@@ -64,7 +64,7 @@
    "isAutonomousMode": "true",
    "isBlockInputEnabled": "true",
    "isClickProtectionEnabled": "false",
-   "isEnabled": "false",
+   "isEnabled": "true",
    "isNotifyMaxClicksReached": "false",
    "isSuperpairsEnabled": "false",
    "isSuperpairsValuableOnly": "true"

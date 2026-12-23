@@ -211,6 +211,11 @@ final class Release110Cases {
         switch (cls + "." + key) {
             case "experiments.ExperimentsConfig.getEmergencyCancelKeyCode":
                 return word(Mod.get("macrostop.MacroStopConfig", key));
+            case "terminals.TerminalSolverConfig.getMelodyLookaheadClicks": {
+                // The release counted the matched row too; the saved number was turned into the extra rows.
+                int extra = (Integer) Mod.get(cls, key);
+                return String.valueOf(extra == 0 ? 0 : extra + 1);
+            }
             case "secrets.SecretsConfig.isButtonsFullBox":
                 return String.valueOf(word(Mod.get(cls, "getButtonShape")).equals("FULL"));
             case "storageoverlay.StorageOverlayConfig.isDarkMode":

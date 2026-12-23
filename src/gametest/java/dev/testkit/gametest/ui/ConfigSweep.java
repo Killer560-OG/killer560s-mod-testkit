@@ -291,7 +291,8 @@ final class ConfigSweep {
      * down, inside a list or an object). Everything else must load as it does when that key is fine, or missing.
      */
     static void badValue(UiCase c) {
-        List<Singleton> all = singletons(c);
+        List<Singleton> all = new ArrayList<>(singletons(c));
+        STATIC_STORES.keySet().forEach(rel -> all.add(new Singleton(rel, Mod.cls(rel))));
         Map<String, String> verdicts = new TreeMap<>();
         int[] n = new int[3]; // configs checked, bad values tried, configs that lost another setting
         for (Singleton s : all) {
@@ -304,11 +305,15 @@ final class ConfigSweep {
         c.check(n[0] >= 120 && n[1] > 1500, "only " + n[1] + " bad values in " + n[0] + " configs - the sweep did not reach them");
     }
 
+    /** A list, and the setting that says which of its entries is picked: a longer list moves it. */
+    private static final Map<String, String> INDEX_INTO = Map.of("savedThemes", "gui.MenuConfig.activeSaved",
+            "pages", "petwheel.PetWheelConfig.pageIndex");
+
     private static String badValues(UiCase c, Singleton s, int[] n) {
         Path p = configPath(s.cls());
         String original = null;
         try {
-            save(instance(s.cls()));
+            saveAny(s);
             if (p == null || !Files.isRegularFile(p)) {
                 return "NO-FILE";
             }
@@ -344,7 +349,7 @@ final class ConfigSweep {
                     JsonObject got = reloaded(s, p, broken);
                     List<String> reset = new ArrayList<>();
                     for (String k : steady) {
-                        if (k.equals(key) || good.get(k).equals(got.get(k))) {
+                        if (k.equals(key) || good.get(k).equals(got.get(k)) || (s.rel() + "." + k).equals(INDEX_INTO.get(key))) {
                             continue;
                         }
                         if (without == null) {
@@ -378,7 +383,7 @@ final class ConfigSweep {
             if (original != null) {
                 try {
                     Files.writeString(p, original, StandardCharsets.UTF_8);
-                    load(s.cls());
+                    loadAny(s);
                 } catch (Throwable t) {
                     c.problem(s.rel() + ": could not restore its file: " + UiCase.describe(t));
                 }
@@ -396,15 +401,19 @@ final class ConfigSweep {
             }
         } else if (v.isJsonArray()) {
             out.add(new JsonPrimitive("no such value"));
-            com.google.gson.JsonArray one = new com.google.gson.JsonArray();
-            one.add(new JsonObject());
-            one.addAll(v.getAsJsonArray());
-            out.add(one);
+            for (JsonElement entry : List.of(new JsonObject(), new JsonPrimitive("no such value"))) {
+                com.google.gson.JsonArray one = new com.google.gson.JsonArray();
+                one.add(entry);
+                one.addAll(v.getAsJsonArray());
+                out.add(one);
+            }
         } else if (v.isJsonObject()) {
             out.add(new JsonPrimitive("no such value"));
-            JsonObject one = v.getAsJsonObject().deepCopy();
-            one.add(one.keySet().isEmpty() ? "entry" : one.keySet().iterator().next(), new JsonPrimitive("no such value"));
-            out.add(one);
+            for (JsonElement entry : List.of(new JsonObject(), new JsonPrimitive("no such value"))) {
+                JsonObject one = v.getAsJsonObject().deepCopy();
+                one.add(one.keySet().isEmpty() ? "entry" : one.keySet().iterator().next(), entry);
+                out.add(one);
+            }
         }
         return out;
     }
@@ -414,8 +423,8 @@ final class ConfigSweep {
         // On one line, unlike anything the mod writes, so its own save shows.
         String text = file.toString();
         Files.writeString(p, text, StandardCharsets.UTF_8);
-        load(s.cls());
-        save(instance(s.cls()));
+        loadAny(s);
+        saveAny(s);
         return saved(p, text) ? JsonParser.parseString(read(p)).getAsJsonObject() : null;
     }
 
@@ -432,7 +441,19 @@ final class ConfigSweep {
 
     // ---- 1222: a save replaces the file -----------------------------------------------------------------------
 
-    /** A save that is run by hand: no *Config singleton. */
+    /** Settings kept by a class that is no *Config singleton, and its static load and save. */
+    private static final Map<String, List<String>> STATIC_STORES = Map.of(
+            "accounts.AccountViewPrefs", List.of("reload", "save"),
+            "autotrap.AutoTrap", List.of("load", "save"),
+            "gfs.LegitGfs", List.of("reload", "save"),
+            "gui.ModuleKeybinds", List.of("load", "save"),
+            "gui.ScreenThemes", List.of("load", "save"),
+            "hud.HudTextStyle", List.of("load", "save"),
+            "roomsim.SimLoadout", List.of("reload", "persist"),
+            "streamer.StreamerMode", List.of("reload", "save"),
+            "util.BoxStyles", List.of("load", "save"),
+            "util.SlotStyles", List.of("load", "save"));
+    /** Only saved here: a flipped switch would look up the song that is playing, and the proxies load on first use. */
     private static final Map<String, String> OTHER_SAVES = Map.of("spotify.SpotifyLyricsFeature", "saveConfig",
             "proxy.config.AccountProxyStore", "save");
 
@@ -442,7 +463,9 @@ final class ConfigSweep {
      */
     static void atomicSave(UiCase c) {
         List<Singleton> all = new ArrayList<>(singletons(c));
+        STATIC_STORES.keySet().forEach(rel -> all.add(new Singleton(rel, Mod.cls(rel))));
         OTHER_SAVES.keySet().forEach(rel -> all.add(new Singleton(rel, Mod.cls(rel))));
+        c.onClient(mc -> Mod.staticCall("proxy.config.AccountProxyStore", "get", "testkit")); // it reads its file on first use
         Map<String, String> verdicts = new TreeMap<>();
         int[] n = new int[2]; // files replaced, files written in place
         for (Singleton s : all) {
@@ -526,8 +549,18 @@ final class ConfigSweep {
     private static void saveAny(Singleton s) throws Throwable {
         if (OTHER_SAVES.containsKey(s.rel())) {
             Mod.staticCall(s.rel(), OTHER_SAVES.get(s.rel()));
+        } else if (STATIC_STORES.containsKey(s.rel())) {
+            Mod.staticCall(s.rel(), STATIC_STORES.get(s.rel()).get(1));
         } else {
             save(instance(s.cls()));
+        }
+    }
+
+    private static void loadAny(Singleton s) throws Throwable {
+        if (STATIC_STORES.containsKey(s.rel())) {
+            Mod.staticCall(s.rel(), STATIC_STORES.get(s.rel()).get(0));
+        } else {
+            load(s.cls());
         }
     }
 
@@ -545,7 +578,8 @@ final class ConfigSweep {
         if (key.matches("(?i).*(seeded|migrated|defaulted|V\\d+|\\d{4})$")) {
             return true;
         }
-        return rel.equals("voicetotext.VoiceToTextConfig") && key.equals("sendToPartyChat");
+        return rel.equals("voicetotext.VoiceToTextConfig") && key.equals("sendToPartyChat")
+                || rel.equals("leapmenu.LeapMenuConfig") && key.equals("format"); // its file version
     }
 
     /** A file-format number (PathfindingConfig "version", CustomScoreboardConfig "lookVersion"): not a setting. */

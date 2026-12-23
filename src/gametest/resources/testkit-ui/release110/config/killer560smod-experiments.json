@@ -1,5 +1,5 @@
 {
-  "enabled": false,
+  "enabled": true,
   "superpairsEnabled": false,
   "superpairsValuableOnly": true,
   "delayMs": 350,
