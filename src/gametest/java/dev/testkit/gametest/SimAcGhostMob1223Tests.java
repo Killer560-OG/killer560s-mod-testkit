@@ -231,6 +231,11 @@ public class SimAcGhostMob1223Tests implements FabricClientGameTest {
         }
         unclear(ctx, two);
         Watch w3 = new Watch(ctx, two, IDS + 40, false, again);
+        for (SimAutoClearTests.Room r3 : SimAutoClearTests.floor(ctx)) {
+            if (r3.cleared() && (r3.name().equals(one.room()) || r3.name().equals(two.room()))) {
+                failures.add("setup: " + r3.name() + " counts as cleared before the whole run");
+            }
+        }
         long log = LogTap.mark();
         r = SimAutoClear1020Tests.runCaseWith(ctx, "whole run", () -> ModUnderTest.staticCall(AUTO, "start"), t -> w3.tick());
         line = w3.done("whole run", r, r.lastLine);
@@ -395,13 +400,14 @@ public class SimAcGhostMob1223Tests implements FabricClientGameTest {
         ctx.waitTicks(5);
     }
 
+    /** The zombie comes first: a room opened again with only an earlier part's dead one in it is cleared at the sim's next check. */
     private static UUID zombie(ClientGameTestContext ctx, Spots s, List<String> failures) {
-        unclear(ctx, s);
         List<SimAutoClearTests.Placed> placed = SimAutoClear1020Tests.spawnAt(ctx, s.room(), List.of(s.zombie()));
         if (placed.isEmpty()) {
             failures.add("setup: could not spawn the zombie in " + s.room());
             return null;
         }
+        unclear(ctx, s);
         return placed.get(0).id();
     }
 
