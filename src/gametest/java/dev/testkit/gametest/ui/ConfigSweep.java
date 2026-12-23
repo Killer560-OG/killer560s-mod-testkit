@@ -142,6 +142,7 @@ final class ConfigSweep {
 
     static void save(Object inst) throws Throwable {
         invoke(inst.getClass().getMethod("save"), inst);
+        Mod.staticCall("shared.SharedWriter", "drain", 3000L); // some write on that thread: late, it would undo the test's next edit
     }
 
     static void load(Class<?> k) throws Throwable {
