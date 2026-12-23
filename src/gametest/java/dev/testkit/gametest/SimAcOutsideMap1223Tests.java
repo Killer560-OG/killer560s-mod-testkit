@@ -16,7 +16,9 @@ import java.util.BitSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -352,7 +354,10 @@ public class SimAcOutsideMap1223Tests implements FabricClientGameTest {
                 failures.add("no " + DOOR_KINDS[kind] + " door with open sky over it on any floor, so that kind was not tested");
             }
         }
-        if (all.inside < 100_000 || all.outside < 50_000) {
+        if (all.open.size() > 25) {
+            failures.add(all.open.size() + " tiles could not be judged (their rooms stand open to the sky), want 25 at most of about 200");
+        }
+        if (all.inside < 200_000 || all.outside < 50_000) {
             failures.add("too few landings to mean anything: " + all);
         }
         if (all.lost > 0) {
@@ -369,6 +374,7 @@ public class SimAcOutsideMap1223Tests implements FabricClientGameTest {
     private static final class Tally {
         int inside, outside, lost, taken, unreachable, topsTaken, floors;
         final int[] tops = new int[DOOR_KINDS.length];
+        final Set<String> open = new TreeSet<>();
         final List<String> lostAt = new ArrayList<>();
         final List<String> takenAt = new ArrayList<>();
 
@@ -380,6 +386,7 @@ public class SimAcOutsideMap1223Tests implements FabricClientGameTest {
             unreachable += t.unreachable;
             topsTaken += t.topsTaken;
             floors += t.floors;
+            open.addAll(t.open);
             for (int i = 0; i < tops.length; i++) {
                 tops[i] += t.tops[i];
             }
@@ -395,7 +402,8 @@ public class SimAcOutsideMap1223Tests implements FabricClientGameTest {
             }
             return inside + " landings inside, " + lost + " refused " + lostAt + "; " + outside + " outside, " + taken
                     + " taken that a warp from inside can hit " + takenAt + ", " + unreachable + " taken that none can; door tops "
-                    + doors + ", " + topsTaken + " taken; doorway floors " + floors;
+                    + doors + ", " + topsTaken + " taken; doorway floors " + floors + "; tiles open to the sky, not judged: "
+                    + open.size() + " " + open;
         }
     }
 
@@ -406,6 +414,7 @@ public class SimAcOutsideMap1223Tests implements FabricClientGameTest {
         }
         Sky sky = new Sky(mc);
         Tally t = new Tally();
+        boolean[] open = openTiles(sky, t.open);
         for (int y = sky.y0 + 1; y < sky.y0 + sky.ny - 3; y++) {
             for (int z = -201; z <= -9; z++) {
                 for (int x = -201; x <= -9; x++) {
@@ -413,7 +422,7 @@ public class SimAcOutsideMap1223Tests implements FabricClientGameTest {
                         continue;
                     }
                     BlockPos b = new BlockPos(x, y, z);
-                    if (!is("etherwarpable", b)) {
+                    if (open[tile(x, z)] || !is("etherwarpable", b)) {
                         continue;
                     }
                     boolean taken = is("underCover", b);
@@ -459,6 +468,40 @@ public class SimAcOutsideMap1223Tests implements FabricClientGameTest {
             }
         }
         return t;
+    }
+
+    /** The tile a column is in; the line between two tiles goes with the one before it. */
+    private static int tile(int x, int z) {
+        return Math.max(0, Math.floorDiv(z + 200, 32)) * 6 + Math.max(0, Math.floorDiv(x + 200, 32));
+    }
+
+    /**
+     * The tiles whose inside the flood reached ({@code names}: their rooms). A drawn floor cuts a door where a room has no
+     * doorway, and that opens the room to the sky: nothing there tells inside from outside, so its landings are not judged.
+     */
+    private static boolean[] openTiles(Sky sky, Set<String> names) {
+        int low = (Integer) ModUnderTest.staticCall(LAYOUT, "simYOffset") + 75;
+        int[] in = new int[36];
+        int[] out = new int[36];
+        for (int y = sky.y0 + 1; y <= low; y++) {
+            for (int z = -200; z < -9; z++) {
+                for (int x = -200; x < -9; x++) {
+                    if (Math.floorMod(x + 201, 32) != 0 && Math.floorMod(z + 201, 32) != 0 && !sky.pass(x, y, z)
+                            && sky.pass(x, y + 1, z) && sky.pass(x, y + 2, z)) {
+                        (sky.out(new BlockPos(x, y + 1, z)) ? out : in)[tile(x, z)]++;
+                    }
+                }
+            }
+        }
+        boolean[] open = new boolean[36];
+        for (int i = 0; i < 36; i++) {
+            open[i] = out[i] > in[i];
+            if (open[i]) {
+                names.add(SimAutoClear1020Tests.roomNameAt(-185 + 32 * (i % 6) + 0.5, -185 + 32 * (i / 6) + 0.5) + " (" + out[i]
+                        + " of " + (in[i] + out[i]) + ")");
+            }
+        }
+        return open;
     }
 
     private static void note(List<String> at, BlockPos b) {
@@ -562,6 +605,7 @@ public class SimAcOutsideMap1223Tests implements FabricClientGameTest {
                     }
                 }
             }
+            BitSet shut = doorways();
             int layer = nx * nz;
             int[] open = new int[1 << 16];
             int n = 0;
@@ -588,7 +632,7 @@ public class SimAcOutsideMap1223Tests implements FabricClientGameTest {
                         case 4 -> y > 0 ? i - layer : -1;
                         default -> y < ny - 1 ? i + layer : -1;
                     };
-                    if (j >= 0 && pass.get(j) && !out.get(j)) {
+                    if (j >= 0 && pass.get(j) && !out.get(j) && !shut.get(j)) {
                         out.set(j);
                         if (n == open.length) {
                             open = Arrays.copyOf(open, n * 2);
@@ -597,6 +641,31 @@ public class SimAcOutsideMap1223Tests implements FabricClientGameTest {
                     }
                 }
             }
+        }
+
+        /** Every door's opening, one block deep: a room open to the sky must not make its neighbors look open too. */
+        private BitSet doorways() {
+            BitSet shut = new BitSet(nx * ny * nz);
+            Object layout = ModUnderTest.staticCall(LAYOUT, "capture");
+            for (int i = 0; i < GRID * GRID; i++) {
+                if ((Integer) ModUnderTest.call(layout, "doorType", new Class<?>[]{int.class}, new Object[]{i}) <= 0) {
+                    continue;
+                }
+                BlockPos mid = (BlockPos) ModUnderTest.staticCall(LAYOUT, "cellCenter", new Class<?>[]{int.class}, new Object[]{i});
+                boolean alongX = i % GRID % 2 == 1;
+                for (int t = -1; t <= 1; t++) {
+                    boolean roofed = false;
+                    for (int y = y0 + ny - 1; y >= y0; y--) {
+                        int c = index(mid.getX() + (alongX ? 0 : t), y, mid.getZ() + (alongX ? t : 0));
+                        if (!pass.get(c)) {
+                            roofed = true;
+                        } else if (roofed) {
+                            shut.set(c);
+                        }
+                    }
+                }
+            }
+            return shut;
         }
 
         private int index(int x, int y, int z) {
