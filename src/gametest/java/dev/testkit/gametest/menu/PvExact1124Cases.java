@@ -449,9 +449,9 @@ final class PvExact1124Cases {
         String core = c.onClient(mc -> (String) Mod.call(page, "debugTip", "Core Task"));
         PvStyle1104Cases.look(bad, core.startsWith("§6Skill Level Up: ") && core.contains("|§6Museum Progression: §c§lNOT DETECTABLE!|")
                 && core.contains("|§6Fairy Soul: ") && core.contains("|§6Fast Travel Scroll: ") && core.contains("||§7Progress: §5")
-                && core.endsWith("/14,235 XP)|"), "NEU level: Core Task hover " + core);
+                && core.endsWith("/16,472 XP)|"), "NEU level: Core Task hover " + core);
         String ess = c.onClient(mc -> (String) Mod.call(page, "debugTip", "Essence"));
-        PvStyle1104Cases.look(bad, ess.contains("§6Wither Essence: ") && ess.contains("§6Undead Essence: ") && !ess.contains("Forest"),
+        PvStyle1104Cases.look(bad, ess.contains("§6Wither Essence: ") && ess.contains("§6Undead Essence: ") && ess.contains("§6Forest Essence: "),
                 "NEU level: Essence hover " + ess);
         String lvl = c.onClient(mc -> (String) Mod.call(page, "debugTip", "Level"));
         PvStyle1104Cases.look(bad, lvl.matches("§7Progress: §5\\d+% §8\\(\\d+/100 XP\\)\\|"), "NEU level: Level hover " + lvl);
