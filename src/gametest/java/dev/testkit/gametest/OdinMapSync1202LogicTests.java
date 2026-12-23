@@ -97,17 +97,17 @@ public class OdinMapSync1202LogicTests implements FabricClientGameTest {
              AutoCloseable s = Mod.with("partydata.PartyDataConfig", "ShareEnabled", true)) {
             Mod.staticCall("bridge.BridgeFeature", "onSettingsChanged");
             // 1. Odin Bridge off: no connection (control: the same run connects once it is on).
-            until(ctx, 80, () -> false);
+            until(ctx, OFF_LOOK, () -> false);
             check(problems, "switch off still connected", 0, odin.connections());
             Mod.set("bridge.BridgeConfig", "setOdin", true);
             Mod.staticCall("bridge.BridgeFeature", "onSettingsChanged");
+            long on = System.currentTimeMillis();
             if (!until(ctx, 400, () -> odin.connections() == 1)) {
                 problems.add("no connection with the switch on (connections " + odin.connections() + ")");
                 return;
             }
+            long connected = System.currentTimeMillis();
             check(problems, "path", "/m123AB", odin.paths().get(0));
-            until(ctx, 100, () -> false);
-            check(problems, "extra connections on an F5 run (melody socket must stay shut)", 1, odin.connections());
             for (Object ad : (List<?>) Mod.staticCall("bridge.BridgeFeature", "adapters")) {
                 if ("Odin Map".equals(Mod.call(ad, "displayName"))) {
                     adapter = ad;
@@ -188,6 +188,10 @@ public class OdinMapSync1202LogicTests implements FabricClientGameTest {
             }
             check(problems, "frames the server saw", 2, odin.frames().size());
 
+            // A second connection gets five seconds from the first one to show up; steps 2 to 4 ran inside them.
+            until(ctx, 100, () -> System.currentTimeMillis() - connected > 5_000);
+            check(problems, "extra connections on an F5 run (melody socket must stay shut)", 1, odin.connections());
+
             // 5. Drop: the bridge reconnects after its 30 s backoff and resends the room.
             odin.dropAll();
             // The 30 s is asserted from the adapter's own schedule and then skipped, not waited out in every base run.
@@ -204,8 +208,10 @@ public class OdinMapSync1202LogicTests implements FabricClientGameTest {
             if (!until(ctx, 200, () -> odin.connections() == 2)) {
                 problems.add("no reconnect after a drop (connections " + odin.connections() + ")");
             } else {
-                until(ctx, 40, () -> false);
-                check(problems, "resend after reconnect", true, Mod.call(adapter, "send", "TestPlayer", ROOM, new int[]{cell}));
+                // A send while the socket is still opening is refused and remembers nothing.
+                Object open = adapter;
+                check(problems, "resend after reconnect", true, until(ctx, 100,
+                        () -> (Boolean) Mod.call(open, "send", "TestPlayer", ROOM, new int[]{cell})));
             }
 
             // 6. Switch off closes it.
@@ -214,6 +220,11 @@ public class OdinMapSync1202LogicTests implements FabricClientGameTest {
             if (!until(ctx, 200, () -> odin.open() == 0)) {
                 problems.add("socket still open after switching off: " + odin.open());
             }
+            // The look in step 1 only counts when a connection is far quicker than it: on a slow PC, look that much longer now.
+            if (connected - on > OFF_LOOK * 50L / 2) {
+                until(ctx, (int) ((connected - on) / 25), () -> false);
+            }
+            check(problems, "connections while off again", 2, odin.connections());
         } finally {
             Mod.staticCall("util.SkyblockGate", "setEnabled", gateWas);
             Mod.set("interop.InteropConfig", "setEnabled", interopWas);
@@ -285,6 +296,9 @@ public class OdinMapSync1202LogicTests implements FabricClientGameTest {
     private static String snapshot() {
         return Mod.staticCall(STATE, "roomSnapshot").toString() + Mod.staticCall(INTEL, "roomSnapshot");
     }
+
+    /** Ticks the bridge is watched with its switch off. */
+    private static final int OFF_LOOK = 40;
 
     private static boolean until(ClientGameTestContext ctx, int ticks, BooleanSupplier until) {
         for (int t = 0; t < ticks; t += 5) {

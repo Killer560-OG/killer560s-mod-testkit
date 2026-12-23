@@ -118,7 +118,8 @@ final class Denick1213Cases {
                 }));
                 Mod.set(CFG, "setEnabled", true);
             });
-            ctx.waitTicks(45);
+            // Past the scan that switching on starts. The periodic one (every 40 ticks) is at a random phase however long this is.
+            ctx.waitTicks(5);
             join(100, 79, "P");
             join(179, 1, "Nk");
             ctx.waitTicks(5);
@@ -257,7 +258,7 @@ final class Denick1213Cases {
                 }));
                 Mod.set(CFG, "setEnabled", true);
             });
-            ctx.waitTicks(45);
+            ctx.waitTicks(5);
             c.check("test UUID versions", nick.version() == 1 && fake.version() == 3, "");
             join(600, 1, "Real");
             ctx.runOnClient(mc -> {
@@ -313,7 +314,7 @@ final class Denick1213Cases {
                 }));
                 Mod.set(CFG, "setEnabled", true);
             });
-            ctx.waitTicks(45);
+            ctx.waitTicks(5);
             ctx.runOnClient(mc -> {
                 for (int i = 700; i < 730; i++) tab(mc.getConnection()).put(v4(i), withBlob(v4(i), "Own" + i, v4(i), "own" + i, "c2lnbmVk"));
                 tab(mc.getConnection()).put(v4(730), withBlob(v4(730), "Other730", v4(999), "SomeoneElse", "c2lnbmVk"));

@@ -495,6 +495,10 @@ public final class Scenario {
                 + "\"" + reason) + ", connection " + (mc.getConnection() == null ? "none" : "open");
     }
 
+    private static final int JOIN_RETRY_TICKS = 5;
+    /** At least 30 s of trying. */
+    private static final int JOIN_TRIES = 120;
+
     private void connect() {
         // A join can fail before any packet listener exists ("Failed to connect to the server", a DisconnectedScreen
         // with no connection), which Disconnects never hears. On 26.2 the second join of a run did exactly that
@@ -519,12 +523,15 @@ public final class Scenario {
                 break;
             }
             String why = ctx.computeOnClient(Scenario::describeScreen);
-            if (attempt >= 15) {
+            if (attempt >= JOIN_TRIES) {
                 throw new AssertionError("[" + name + "] could not reach " + TestServer.address() + " in " + attempt
                         + " tries: " + why);
             }
-            System.out.println("[" + name + "] join " + attempt + " failed (" + why + ") - retrying in 2 s");
-            ctx.waitTicks(40);
+            // The port is bound a moment before the server takes a login, so most restarts turn a fast client away once.
+            if (attempt == 1) {
+                System.out.println("[" + name + "] join 1 failed (" + why + ") - trying again every " + JOIN_RETRY_TICKS + " ticks");
+            }
+            ctx.waitTicks(JOIN_RETRY_TICKS);
         }
         String refused = Disconnects.last();
         if (refused != null) {
@@ -550,10 +557,10 @@ public final class Scenario {
                 mc.disconnectWithProgressScreen();
             }
         });
-        ctx.waitFor(mc -> mc.level == null, 600);
-        ctx.waitTicks(20);
+        ctx.waitFor(mc -> mc.level == null && mc.getConnection() == null, 600);
+        ctx.waitTicks(5);
         ctx.setScreen(TitleScreen::new);
-        ctx.waitTicks(10);
+        ctx.waitTicks(5);
     }
 
     /**
@@ -671,11 +678,18 @@ public final class Scenario {
         server.mark();
     }
 
-    /** Cheat once and report whether the anticheat noticed. */
+    /** Cheat once and report whether the anticheat noticed: within 60 ticks, and past its last line about it (20 ticks with no more). */
     private boolean detectorSeesCheat() {
         ctx.runOnClient(mc -> mc.player.setPos(mc.player.getX() + 6.0, mc.player.getY(), mc.player.getZ()));
-        ctx.waitTicks(60);
-        return !flags().isEmpty();
+        int seen = 0;
+        int quiet = 0;
+        for (int t = 0; t < 60 && (seen == 0 || quiet < 20); t++) {
+            ctx.waitTick();
+            int now = flags().size();
+            quiet = now == seen ? quiet + 1 : 0;
+            seen = now;
+        }
+        return seen > 0;
     }
 
     /**

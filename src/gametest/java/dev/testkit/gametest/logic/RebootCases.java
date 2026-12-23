@@ -140,24 +140,33 @@ final class RebootCases {
             Path out = root.resolve("launches.txt");
             List<String> prefix = fakeLauncher(root, out);
 
-            game = AutoUpdateCases.dummyParent(root, 5);
+            Path helperLog = work.resolve("reboot.log");
+            game = AutoUpdateCases.dummyParent(root, 60);
             long helperPid = spawn(game.pid(), prefix, work, root.resolve("installer.pid"), 120);
             c.check("relauncher started", helperPid > 0, "pid " + helperPid);
             // Auto Update's installer starts at CLIENT_STOPPING, AFTER the relauncher; it lives past the game.
-            installer = AutoUpdateCases.dummyParent(root, 10);
+            installer = AutoUpdateCases.dummyParent(root, 60);
             Files.writeString(root.resolve("installer.pid"), Long.toString(installer.pid()));
 
-            long t0 = System.nanoTime();
-            AutoUpdateCases.waitUntil(() -> System.nanoTime() - t0 > 3_000_000_000L, 10);
-            c.check("dummy game still running at +3 s (the wait is real)", game.isAlive());
-            c.check("relauncher still waiting at +3 s", alive(helperPid));
+            c.check("relauncher waits for the game", AutoUpdateCases.saysAndHolds(helperLog, "waiting for game " + game.pid()),
+                    AutoUpdateCases.read(helperLog));
+            c.check("dummy game still running (the wait is real)", game.isAlive());
+            c.check("relauncher still waiting", alive(helperPid));
+            c.check("launcher not started while the game runs", !AutoUpdateCases.read(helperLog).contains("running ["),
+                    AutoUpdateCases.read(helperLog));
             c.eq("launcher not run while the game runs", List.of(), lines(out));
 
             Process g = game;
+            AutoUpdateCases.end(game);
             c.check("dummy game exits", AutoUpdateCases.waitUntil(() -> !g.isAlive(), 30));
+            c.check("relauncher waits for the installer", AutoUpdateCases.saysAndHolds(helperLog, "waiting for the Auto Update installer (pid "
+                    + installer.pid() + ")"), AutoUpdateCases.read(helperLog));
             c.check("installer still running after the game exited", installer.isAlive());
+            c.check("launcher not started while the installer runs", !AutoUpdateCases.read(helperLog).contains("running ["),
+                    AutoUpdateCases.read(helperLog));
             c.eq("launcher not run while the installer runs", List.of(), lines(out));
             Process inst = installer;
+            AutoUpdateCases.end(installer);
             c.check("dummy installer exits", AutoUpdateCases.waitUntil(() -> !inst.isAlive(), 30));
 
             String log = waitHelper(helperPid, work);
