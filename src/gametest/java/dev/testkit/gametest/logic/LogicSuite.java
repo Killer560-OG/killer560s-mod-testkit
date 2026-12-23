@@ -243,6 +243,8 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.runOffClient(ctx, "1129-logic-trap-room-needed", TrapRoom1129Cases::needed);
         LogicCase.runOffClient(ctx, "1130-logic-ap-frontier", RoomPick1130Cases::frontier);
         LogicCase.runOffClient(ctx, "1130-logic-ap-puzzle-factor", RoomPick1130Cases::puzzleFactor);
+        LogicCase.runOffClient(ctx, "1223-logic-ap-museum", ApOrder1223Cases::museum);
+        LogicCase.runOffClient(ctx, "1223-logic-ap-trap", ApOrder1223Cases::trap);
         LogicCase.runOffClient(ctx, "1208-logic-icepath-hitbox-config", IcePathHitbox1208Cases::config);
         LogicCase.runOffClient(ctx, "1209-logic-icepath-hitbox-style", IcePathHitbox1208Cases::style);
         LogicCase.runOffClient(ctx, "1208-logic-icepath-clip", IcePathClip1208Cases::clip);
