@@ -28,6 +28,8 @@ import java.util.Map;
 public class PerfBitsTest implements FabricClientGameTest {
 
     private static final String NAME = "95-perf-bits";
+    /** The longest the safety net may take to ask a skipped gate again. */
+    private static final int MAX_RECHECK_TICKS = 600;
     private static final String BITS = "util.FeatureBits";
 
     /** bit name -> config class (under com.killer560.hub.), setter, raw getter. Add a row with every gated listener. */
@@ -267,15 +269,18 @@ public class PerfBitsTest implements FabricClientGameTest {
             snapshot(); // refreshed: off
             setField(Mod.cfg(cls), "enabled", true); // behind the setter's back
         });
-        ctx.waitTicks(60); // ~1.5 frames a tick in a gametest loop: well over 64 skips
-        boolean bit = ctx.computeOnClient(mc -> {
-            // read the live bit WITHOUT a refresh: FeatureBits.ON[id]
-            String snap = currentWithoutRefresh(name);
-            return Boolean.parseBoolean(snap);
-        });
+        // The gate is asked again on every 64th skipped frame, and a loaded client may draw far less than a frame a tick.
+        int ticks = 0;
+        boolean bit = false;
+        while (!bit && ticks < MAX_RECHECK_TICKS) {
+            ctx.waitTicks(5);
+            ticks += 5;
+            // the live bit WITHOUT a refresh: FeatureBits.ON[id]
+            bit = ctx.computeOnClient(mc -> Boolean.parseBoolean(currentWithoutRefresh(name)));
+        }
         List<String> errors = LogTap.modErrorsSince(mark);
         boolean named = errors.stream().anyMatch(l -> l.contains("FeatureBits") && l.contains(name));
-        report.add("safety net: field set behind the setter -> bit " + bit + " after 60 ticks, ERROR naming it: " + named);
+        report.add("safety net: field set behind the setter -> bit " + bit + " after " + ticks + " ticks, ERROR naming it: " + named);
         if (!bit || !named) {
             failures.add("a switch set without FeatureBits.changed() was not caught by the re-check (bit " + bit
                     + ", ERROR line " + named + ")");
