@@ -304,6 +304,11 @@ final class HxStray1125Cases {
             c.hx().give(4, "minecraft:iron_sword[custom_data={id:\"HYPERION\"},unbreakable={}]");
             c.hx().give(5, "minecraft:stick");
             standAt(c, XA, Y, ZA);
+            // manaLore writes on the sword in hand, and a slow server sends it a second late.
+            for (int i = 0; i < 200 && !c.onClient(mc -> mc.player.getInventory().getItem(4).is(net.minecraft.world.item.Items.IRON_SWORD)
+                    && mc.player.getInventory().getItem(5).is(net.minecraft.world.item.Items.STICK)); i++) {
+                c.ctx().waitTick();
+            }
             int warps0 = warps(c);
             BlockPos block = floor(XA + 8, ZA);
             dev.testkit.harness.WireCapture.describe = p -> p instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket s
