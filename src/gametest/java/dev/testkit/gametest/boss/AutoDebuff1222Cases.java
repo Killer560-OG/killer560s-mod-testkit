@@ -7,6 +7,7 @@ import dev.testkit.gametest.SameTick;
 import dev.testkit.gametest.hx.HxKit;
 import dev.testkit.gametest.hx.Session;
 import dev.testkit.gametest.mod.Mod;
+import dev.testkit.harness.Latency;
 import dev.testkit.harness.PacketTrace;
 
 import net.minecraft.client.KeyMapping;
@@ -45,6 +46,8 @@ import java.util.function.BooleanSupplier;
  *   (Wither Dragons off, a Dark Claymore: left clicks only), 1222-autodebuff-healer-flay (the whip every 10 ticks).</li>
  *   <li>1222-autodebuff-walk: 44 blocks from the spot at Speed 400, a step on the way: there with time for two shots, then as ever.
  *   -walk-round: lava lies across the straight line. -walk-keys: his own key takes over in the middle of it.</li>
+ *   <li>1222-autodebuff-ping-40 / -100 / -200 / -spike: -walk with that much more round trip (the spike: 40 ms, and 300 ms from 12
+ *   ticks before the spawn on). The wand's use reaches the server a round trip and a tick or two after the dragon.</li>
  *   <li>1222-autodebuff-walk-next: Red lives on; he hits it, leaves in time and is at Orange first.</li>
  *   <li>1222-autodebuff-two-dragons: Orange counts down beside Red, the split pair: he stays until Red is dead, then runs over and
  *   sprays Orange late.</li>
@@ -104,6 +107,10 @@ final class AutoDebuff1222Cases {
         s.test("1222-same-autodebuff-click", c -> run(c, Kind.MAGE, SameTick.Act.KEY_OPEN_CLICK));
         s.test("1222-same-autodebuff-tp", c -> run(c, Kind.MAGE, SameTick.Act.TP));
         s.test("1222-autodebuff-walk", c -> run(c, Kind.WALK, null));
+        for (int ms : new int[]{40, 100, 200}) {
+            s.test("1222-autodebuff-ping-" + ms, c -> lagged(c, ms, 0));
+        }
+        s.test("1222-autodebuff-ping-spike", c -> lagged(c, 40, 300));
         s.test("1222-autodebuff-walk-round", c -> run(c, Kind.WALK_ROUND, null));
         s.test("1222-autodebuff-walk-keys", c -> run(c, Kind.WALK_KEYS, null));
         s.test("1222-autodebuff-walk-next", c -> run(c, Kind.WALK_NEXT, null));
@@ -151,6 +158,8 @@ final class AutoDebuff1222Cases {
         private int secondAt;
         /** The most slot changes one client tick sent. Not PacketTrace's count: its tick starts behind the mod's START handlers. */
         private int slots, slotsInTick;
+        /** The server's tick right behind each summon. */
+        private final List<Integer> cameAt = new ArrayList<>();
         private float yaw, pitch;
         private final List<String> window = new ArrayList<>();
         private boolean winHis, winOurs, movedSinceEnd, echoNext, jump, usedThisTick;
@@ -407,8 +416,31 @@ final class AutoDebuff1222Cases {
         c.server().command("particle minecraft:flame " + spot[2] + ".0 19.0 " + spot[3] + ".0 2 3 2 0 20 force @a");
     }
 
-    private static void summon(Session c, int[] spot) {
+    private static void summon(Session c, Wire w, int[] spot) {
         c.server().command("summon minecraft:ender_dragon " + spot[2] + ".0 14.0 " + spot[3] + ".0 {NoAI:1b,Silent:1b,Tags:[\"tkdebuff\"]}");
+        w.cameAt.add(c.hx().call("server.tick").getAsInt());
+    }
+
+    /** Milliseconds of round trip added for this case, and from 12 ticks before the spawn on. */
+    private static int lagMs, spikeMs;
+
+    private static void lagged(Session c, int ms, int spike) throws Exception {
+        lagMs = ms;
+        spikeMs = spike;
+        c.onClient(mc -> {
+            Latency.install(ms);
+            return null;
+        });
+        try {
+            run(c, Kind.WALK, null);
+        } finally {
+            lagMs = spikeMs = 0;
+            c.onClient(mc -> {
+                Latency.remove();
+                return null;
+            });
+            c.ctx().waitTicks(10);
+        }
     }
 
     private static void run(Session c, Kind kind, SameTick.Act act) throws Exception {
@@ -454,6 +486,7 @@ final class AutoDebuff1222Cases {
             int over = 0;       // ticks since the countdown's end
             boolean opened = false;
             boolean nearTp = false;
+            boolean spiked = false;
             double top = FLOOR;
             for (int i = 0; i < 420 && !(!two && came == 1 && w.age >= 45); i++) {
                 int left = c.onClient(mc -> left());
@@ -475,6 +508,13 @@ final class AutoDebuff1222Cases {
                     }
                     return mc.player.getY();
                 }));
+                if (spikeMs > 0 && left <= 12 && !spiked) {
+                    spiked = true;
+                    c.onClient(mc -> {
+                        Latency.install(spikeMs);
+                        return null;
+                    });
+                }
                 if (kind == Kind.KEYS && left <= 30) {
                     keys(c);
                     return;
@@ -497,7 +537,7 @@ final class AutoDebuff1222Cases {
                 }
                 if (w.secondAt > 0 && came >= 1 && came < 3 && w.now >= w.secondAt) {
                     came = 3;
-                    summon(c, spots[spots.length - 1]);
+                    summon(c, w, spots[spots.length - 1]);
                 }
                 if (came == 3 && (w.sprays.size() >= 2 && w.now > w.secondAt + 60 || w.now > w.secondAt + 110)) break;
                 if (menu && !kind.way() && !opened && left <= 14) { // open over the wand's swap, the jump and the spawn
@@ -518,7 +558,7 @@ final class AutoDebuff1222Cases {
                 boolean due = kind == Kind.EARLY ? left <= 4 : over == 3;
                 if (due && came == 0) {
                     came = 1;
-                    summon(c, spots[0]);
+                    summon(c, w, spots[0]);
                 }
             }
             c.ctx().waitTicks(3);
@@ -628,6 +668,13 @@ final class AutoDebuff1222Cases {
         c.note(String.format(Locale.ROOT, "at the spots with %s ticks left (-99: never); last run %d ticks, %d of them sprinting; %d tick(s) in lava",
                 java.util.Arrays.toString(w.thereAt), w.walked, w.sprinted, w.inLava));
         want(bad, w.inLava == 0, "he ran into lava");
+        List<Integer> wand = server.stream().filter(e -> "minecraft:blaze_rod".equals(e.get("item").getAsString())).map(e -> e.get("tick").getAsInt()).toList();
+        List<Integer> behind = new ArrayList<>();
+        for (int i = 0; i < Math.min(wand.size(), w.cameAt.size()); i++) behind.add(wand.get(i) - w.cameAt.get(i));
+        c.note("server ticks from each dragon to the wand's use: " + behind + (lagMs > 0 ? " with " + lagMs + (spikeMs > 0 ? ", then " + spikeMs : "")
+                + " ms more round trip" : ""));
+        int trip = (Math.max(lagMs, spikeMs) + 49) / 50;
+        want(bad, kind != Kind.WALK || act != null || behind.stream().allMatch(b -> b <= trip + 3), "the wand reached the server late: " + behind);
         want(bad, !kind.way() || w.thereAt[0] >= (act != null ? 8 : kind == Kind.WALK_KEYS ? 14 : 38),
                 "he was at the spot too late (" + w.thereAt[0] + " ticks left)");
         want(bad, kind != Kind.WALK_NEXT || w.thereAt[1] >= 16, "he was at Orange's spot too late (" + w.thereAt[1] + " ticks left)");
