@@ -18,7 +18,8 @@ import java.util.concurrent.TimeUnit;
 /**
  * 1223-logic-luck-accounts (leakstate-luck-1223): the chest bonuses How Lucky Are You reads (Treasure accessory, Boss Luck
  * perk) belong to one account's SkyBlock profile. Another account with a profile of the same name, an answer that comes in
- * after the switch and somebody else's mod profile bring nothing. On the TEST thread: an answer is filed by a client task.
+ * after the switch and somebody else's mod profile bring nothing, and the account switched to is asked for at once. On the
+ * TEST thread: an answer is filed by a client task.
  */
 final class LuckAccounts1223Cases {
     private static final String CFG = "luck.LuckConfig";
@@ -35,6 +36,7 @@ final class LuckAccounts1223Cases {
                 Optional.empty());
         Path file = (Path) Mod.field(CFG, "CONFIG_PATH");
         String was = Files.exists(file) ? Files.readString(file) : null;
+        Object askedAt = Mod.field(BONUS, "askedAt");
         try {
             onClient(() -> Mod.staticCall(BONUS, "seen", PROFILE, 3, 0)); // the Accessory Bag
             answer(first.getProfileId(), 4);
@@ -57,8 +59,18 @@ final class LuckAccounts1223Cases {
             Mod.staticCall(STORE, "drain");
             onClient(() -> Mod.staticCall(STORE, "load"));
             c.eq("and after a restart", "3/4", bonuses());
+
+            onClient(() -> Mod.call(Mod.cfg(CFG), "setEnabled", true));
+            long minuteAgo = System.currentTimeMillis() - 60_000L;
+            Mod.setField(BONUS, "askedAt", minuteAgo);
+            onClient(() -> Mod.staticCall(BONUS, "refresh"));
+            c.eq("an account asked for a minute ago is not asked for again", minuteAgo, Mod.field(BONUS, "askedAt"));
+            signIn(second);
+            onClient(() -> Mod.staticCall(BONUS, "refresh"));
+            c.check("the account switched to is asked for at once", (Long) Mod.field(BONUS, "askedAt") > minuteAgo, "not asked for");
         } finally {
             signIn(first);
+            Mod.setField(BONUS, "askedAt", askedAt);
             if (was == null) {
                 Files.deleteIfExists(file);
             } else {
