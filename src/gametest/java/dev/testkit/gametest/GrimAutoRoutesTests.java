@@ -454,6 +454,13 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             s.test("62-argrim-awaitskip", GrimAutoRoutesTests::caseAwaitSkip);
             s.test("62-argrim-1015-clickwarp", GrimAutoRoutesTests::caseClickWarp); // ar-nexttick-1015
             s.test("62-argrim-1017-breakerwarp", c -> caseBreakerWarpPaired(c, null)); // ar-bridges-bat-1017
+            s.test("62-argrim-1222-halftaken-button", c -> caseHalfTaken(c, false, null)); // zpew-blockhalf-taken-1222
+            s.test("62-argrim-1222-halftaken-chest", c -> caseHalfTaken(c, true, null));
+            s.test("62-argrim-1222-halftaken-use", c -> caseHalfTaken(c, true, dev.testkit.gametest.SameTick.Act.USE));
+            s.test("62-argrim-1222-halftaken-attack", c -> caseHalfTaken(c, true, dev.testkit.gametest.SameTick.Act.ATTACK));
+            s.test("62-argrim-1222-halftaken-swap", c -> caseHalfTaken(c, true, dev.testkit.gametest.SameTick.Act.SWAP));
+            s.test("62-argrim-1222-halftaken-openclick", c -> caseHalfTaken(c, true, dev.testkit.gametest.SameTick.Act.OPEN_CLICK));
+            s.test("62-argrim-1222-halftaken-tp", c -> caseHalfTaken(c, true, dev.testkit.gametest.SameTick.Act.TP));
             // autoroutes-stuck-1126: the breaker use that pairs the click goes ONCE, then the warp; his actions in those ticks.
             for (dev.testkit.gametest.SameTick.Act a : List.of(
                     dev.testkit.gametest.SameTick.Act.USE, dev.testkit.gametest.SameTick.Act.ATTACK,
@@ -5380,6 +5387,181 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 dev.testkit.gametest.mod.Mod.set(iwCfg, "setEnabled", false);
             });
         }
+    }
+
+    /**
+     * zpew-blockhalf-taken-1222: his lever click with the Aspect of the Void in hand is unpaired, and the route's next warp
+     * looks at a block in reach that takes a right click for itself, sneaking or not: a button on the target block's face
+     * (another look onto that block misses it), or a chest that is the target (every look meets it). The warp's block half
+     * used to go to it: the button was pressed or the chest opened, and the use after it fired nothing. Now no click of the
+     * route goes to it and the warp lands. {@code act}: his own action in the tick of the warp's use.
+     */
+    private static void caseHalfTaken(Session c, boolean chest, dev.testkit.gametest.SameTick.Act act) {
+        ClientGameTestContext ctx = c.ctx();
+        String label = "halftaken-" + (act != null ? act.name().toLowerCase(Locale.ROOT) : chest ? "chest" : "button");
+        resetRoutes(ctx);
+        arena(ctx, false);
+        ctx.runOnClient(mc -> {
+            try {
+                ModUnderTest.staticCall("com.killer560.hub.autoroutes.RouteRunMemory", "reset", new Class<?>[]{},
+                        new Object[]{});
+            } catch (AssertionError ignored) {
+                // an older jar: no run memory
+            }
+        });
+        Map<int[], String> put = new LinkedHashMap<>();
+        put.put(new int[]{8, F, 8}, "minecraft:lever[face=floor,facing=east,powered=false]");
+        if (chest) {
+            put.put(new int[]{9, F, 6}, "minecraft:chest");
+        } else {
+            put.put(new int[]{6, F + 1, 8}, "minecraft:stone");
+        }
+        setBlocks(ctx, put);
+        if (!chest) {
+            String side = ctx.computeOnClient(mc -> {
+                Object frame = ModUnderTest.staticCall(FRAME, "current");
+                BlockPos block = real(frame, 6, F + 1, 8);
+                BlockPos front = real(frame, 6, F + 1, 7);
+                for (Direction d : Direction.values()) {
+                    if (block.relative(d).equals(front)) {
+                        return d.getSerializedName();
+                    }
+                }
+                throw new AssertionError("the button's spot is not beside its block");
+            });
+            setBlocks(ctx, Map.of(new int[]{6, F + 1, 7}, "minecraft:stone_button[face=wall,facing=" + side + ",powered=false]"));
+        }
+        double tx = chest ? 9.5 : 6.5;
+        double ty = chest ? F + 1 : F + 2;
+        double tz = chest ? 6.5 : 8.5;
+        JsonObject w = chest
+                ? node("ETHERWARP", 6, 6, relYawTo(6, 6, 9, 6), (float) Math.toDegrees(Math.atan2(1.27 - 0.5, 3.0)))
+                : node("ETHERWARP", 6, 6, relYawTo(6, 6, 6, 8), (float) -Math.toDegrees(Math.atan2(1.5 - 1.27, 1.375)));
+        w.addProperty("landing", String.format(Locale.US, "%.3f %.3f %.3f", tx, ty + 0.05, tz));
+        w.addProperty("start", true);
+        w.addProperty("awaitEnabled", true);
+        w.addProperty("await", "SECRET");
+        w.addProperty("amount", 1);
+        writeRoute(ctx, List.of(w));
+        long mark = LogTap.mark();
+        c.hx().call("dungeon.blockClicks", "on", true);
+        dev.testkit.gametest.SameTick st = null;
+        try {
+            warpOnto(ctx, 6.5, 10.5, 6, 6);
+            check(waitFor(ctx, 60, () -> logHas(mark, "Node #1 ETHERWARP begins")), label + ": the await node never began (at "
+                    + relPos(ctx) + ")");
+            ctx.waitTicks(10);
+            ctx.runOnClient(mc -> {
+                mc.player.getInventory().setSelectedSlot(0);
+                BlockPos lever = real(ModUnderTest.staticCall(FRAME, "current"), 8, F, 8);
+                Vec3 eye = mc.player.getEyePosition();
+                double dx = lever.getX() + 0.5 - eye.x;
+                double dy = lever.getY() + 0.1 - eye.y;
+                double dz = lever.getZ() + 0.5 - eye.z;
+                float yaw = (float) -Math.toDegrees(Math.atan2(dx, dz));
+                mc.player.setYRot(mc.player.getYRot() + net.minecraft.util.Mth.wrapDegrees(yaw - mc.player.getYRot()));
+                mc.player.setXRot((float) -Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz))));
+            });
+            ctx.waitTicks(3);
+            check(!logHas(mark, "secrets met"), label + ": the await was met before the click");
+            JsonObject before = stats();
+            int airTurns = airTurns(ctx);
+            startSampling(ctx);
+            long m = LogTap.mark();
+            boolean tp = act == dev.testkit.gametest.SameTick.Act.TP;
+            if (act != null && !tp) {
+                st = ctx.computeOnClient(mc -> {
+                    dev.testkit.gametest.SameTick t = dev.testkit.gametest.SameTick.start(act, 1,
+                            p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 6, 7);
+                    t.allow(6);
+                    return t;
+                });
+            }
+            if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
+                c.server().command("execute as @a at @s run summon zombie ^ ^ ^1.5 {NoAI:1b,Invulnerable:1b,Silent:1b,"
+                        + "Tags:[\"sametick\"]}");
+            }
+            boolean landed;
+            List<Sample> s;
+            List<dev.testkit.harness.WireCapture.Sent> wire;
+            dev.testkit.gametest.SameTick open = st;
+            try {
+                ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.start());
+                ctx.runOnClient(mc -> {
+                    BlockPos lever = real(ModUnderTest.staticCall(FRAME, "current"), 8, F, 8);
+                    mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, new BlockHitResult(
+                            new Vec3(lever.getX() + 0.5, lever.getY() + 0.1, lever.getZ() + 0.5), Direction.UP, lever, false));
+                    dev.testkit.compat.McCompat.swingArm(mc.player);
+                });
+                Vec3 top = ctx.computeOnClient(mc -> {
+                    Object frame = ModUnderTest.staticCall(FRAME, "current");
+                    return (Vec3) ModUnderTest.staticCall(COORDS, "toReal", new Class<?>[]{frame.getClass(), double.class,
+                            double.class, double.class}, new Object[]{frame, tx, ty, tz});
+                });
+                for (int k = 0; tp && k < 5; k++) { // the click, its three gap ticks and the warp's own
+                    c.server().command("execute as @a at @s run tp @s ~ ~ ~");
+                    ctx.waitTick();
+                }
+                landed = waitFor(ctx, 60, () -> ctx.computeOnClient(mc -> mc.player.position().distanceTo(top) < 0.4));
+                ctx.waitTicks(10);
+            } finally {
+                if (open != null) {
+                    ctx.runOnClient(mc -> open.close()); // before stopSampling: its tap sits on the watch's
+                }
+                s = stopSampling(ctx);
+                wire = ctx.computeOnClient(mc -> {
+                    List<dev.testkit.harness.WireCapture.Sent> l = dev.testkit.harness.WireCapture.snapshot();
+                    dev.testkit.harness.WireCapture.stop();
+                    return l;
+                });
+                if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
+                    c.server().command("kill @e[tag=sametick]");
+                }
+            }
+            printTrace(label, s);
+            for (String l : LogTap.since(m)) {
+                if (l.contains("[RightClick]") || l.contains("ETHERWARP") || l.contains("Etherwarp") || l.contains("sends click #")) {
+                    println("  " + l);
+                }
+            }
+            double taken = delta(before, "clicksTaken");
+            long halves = wire.stream().filter(x -> x.type().equals("minecraft:use_item_on")).count() - 1;
+            int turned = airTurns(ctx) - airTurns;
+            c.note(String.format(Locale.ROOT, "%s: clicks a block took %.0f (his lever's is one), uses dropped with one %.0f, block "
+                    + "halves of the route %d, looks into the air %d, server etherwarps %.0f, landed %s", label, taken,
+                    (double) delta(before, "usesTaken"), halves, turned, (double) delta(before, "etherwarps"), landed));
+            check(logHas(m, "lever at") && logHas(m, "secrets met"), label + ": the lever click did not meet the await");
+            check(taken == 1, label + ": the server's blocks took " + taken + " click(s), expected his lever click alone - the "
+                    + "warp's block half went to the " + (chest ? "chest" : "button"));
+            check(delta(before, "usesTaken") == 0, label + ": a use was dropped with a click a block took");
+            boolean his = act == dev.testkit.gametest.SameTick.Act.USE || act == dev.testkit.gametest.SameTick.Act.SWAP;
+            if (!his) {
+                check(landed, label + ": the warp did not land on its block (at " + relPos(ctx) + ")");
+            }
+            if (act == null) {
+                check(delta(before, "etherwarps") == 1, label + ": the server made " + delta(before, "etherwarps")
+                        + " etherwarp(s), expected 1");
+                check(chest ? halves == 0 && turned >= 1 : halves == 1, label + ": " + halves + " block half(s) and " + turned
+                        + " look(s) into the air, expected " + (chest ? "none and at least one" : "one, beside the button"));
+            }
+            if (st != null) {
+                dev.testkit.gametest.SameTick.judge(c, st, label, dev.testkit.gametest.SameTick.Expect.ACTED);
+            }
+            noteFlags(c, s);
+        } finally {
+            c.hx().call("dungeon.blockClicks", "on", false);
+        }
+    }
+
+    /** {@code RightClick.airTurns}, or 0 on a jar without it. */
+    private static int airTurns(ClientGameTestContext ctx) {
+        return ctx.computeOnClient(mc -> {
+            try {
+                return (Integer) ModUnderTest.staticCall("com.killer560.hub.util.RightClick", "airTurns", new Class<?>[]{}, new Object[]{});
+            } catch (AssertionError older) {
+                return 0;
+            }
+        });
     }
 
     private static void caseClickWarp(Session c) {

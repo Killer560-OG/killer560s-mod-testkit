@@ -40,6 +40,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxAcDoorOnly1115Cases.register(s);
                     HxDoorPrime1122Cases.register(s);
                     HxStandEye1123Cases.register(s);
+                    HxHalfTaken1222Cases.register(s);
                     HxStray1125Cases.register(s);
                     HxAuraClose1203Cases.register(s);
                     HxPuzzleClose1202Cases.register(s);
