@@ -207,5 +207,16 @@ final class ItemsAudit1216bCases {
         c.check(got[0] == 20_000_000L, "a Legendary Spirit stack priced " + got[0] + ", want the Legendary 20,000,000");
         c.check(got[1] == 20_000_000L, "a gold '[Lvl 1] Spirit' chest lore line priced " + got[1]
                 + ", want the Legendary 20,000,000");
+        // Each pet rarity by its section-sign code, then colors no pet has (a code, and a style color).
+        String tiers = c.onClient(mc -> {
+            StringBuilder out = new StringBuilder();
+            for (String code : "f a 9 5 6 d b c 7".split(" ")) {
+                out.append(Mod.staticCall("croesus.DungeonChestValuer", "nameTier",
+                        Component.literal("§7[Lvl 1] §" + code + "Spirit"))).append(' ');
+            }
+            return out.append(Mod.staticCall("croesus.DungeonChestValuer", "nameTier",
+                    Component.literal("[Lvl 1] Spirit").withStyle(ChatFormatting.AQUA))).toString();
+        });
+        c.check("COMMON UNCOMMON RARE EPIC LEGENDARY MYTHIC null null null null".equals(tiers), "pet line rarities by color: " + tiers);
     }
 }

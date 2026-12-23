@@ -86,6 +86,7 @@ public class BossSuite implements FabricClientGameTest {
                     QueueLeap1119Cases.register(s); // queueleap-1119
                     // His own use / attack / hotbar swap in the same tick as each P3 aura's packet (1105-same-*, grimsame-1105).
                     SameTickCases.register(s);
+                    TermTrigger1216Cases.register(s); // Terminal Triggerbot same-tick + retry (audit-boss2-1216 #4)
                     I4Stun1213Cases.register(s); // Auto Stun Goldor same-tick Grim cases
                     I4Release1214Cases.register(s); // Auto i4 release same-tick Grim cases
                     I4Terror1116Cases.register(s); // Auto i4 Terror Aim same-tick Grim cases (1116-same-i4terror-*, i4terror-1116)
@@ -96,6 +97,7 @@ public class BossSuite implements FabricClientGameTest {
                     // M7 P5 with Hypixel's floorless P5 sidebar: dragons tracked, box, tracer, title, end splits (1108-boss-dragons-p5, dragons1108).
                     WitherDragonsP5Cases.register(s);
                     M7Dragons1204Cases.register(s); // m7dragons-fix-1204 (1204-boss-relics-prestart, 1204-boss-dragon-noburst)
+                    AutoDebuff1222Cases.register(s); // autodebuff-restore-1222 (1222-autodebuff-*, 1222-same-autodebuff-*)
                     Ee3RouteGrimCases.register(s); // ee3route-1109
                     R1RouteGrim1203Cases.register(s); // ap3-newroutes-1203-r1 (AP3 route i4 -> S1, crouch through the Breaker window)
                     Ap3CrouchGrim1203Cases.register(s); // ap3crouch-1203 (AP3 crouch:<n> on Grim, same-tick use/swap/dig/attack)

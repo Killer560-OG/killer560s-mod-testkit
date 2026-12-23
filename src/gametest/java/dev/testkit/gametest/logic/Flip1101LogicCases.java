@@ -74,22 +74,27 @@ final class Flip1101LogicCases {
         UUID other = UUID.randomUUID();
         Object market = record(ah + "$Market", 2_000_000L, lowest, 2_100_000L, 5);
         Object settings = record(ah + "$Settings", 10, 10, 1_000_000L, 100_000L, 0L, 3);
-        Object flip = evaluate(ah, other, "HYPERION", "Hyperion", 1_000_000L, market, settings, 0L);
+        Object flip = evaluate(ah, other, "HYPERION", "Hyperion", 1_000_000L, market, settings, Long.MAX_VALUE);
         c.check("a half-price BIN is a flip", flip != null);
         if (flip != null) {
             // 2,000,000 less 1% = 1,980,000; less 1% fee (19,800) and 1% tax (19,800) = 1,940,400; less 1,000,000.
             c.eq("sells at", 1_980_000L, Mod.call(flip, "sellAt"));
             c.eq("profit", 940_400L, Mod.call(flip, "profit"));
         }
-        Object self = evaluate(ah, lowest, "HYPERION", "Hyperion", 1_000_000L, market, settings, 0L);
+        Object self = evaluate(ah, lowest, "HYPERION", "Hyperion", 1_000_000L, market, settings, Long.MAX_VALUE);
         c.check("the cheapest one judged against the second", self != null
                 && ((Number) Mod.call(self, "sellAt")).longValue() == 2_079_000L, String.valueOf(self));
         Object thin = record(ah + "$Market", 2_000_000L, lowest, 2_100_000L, 2);
-        c.eq("too few listings", null, evaluate(ah, other, "X", "X", 1_000_000L, thin, settings, 0L));
+        c.eq("too few listings", null, evaluate(ah, other, "X", "X", 1_000_000L, thin, settings, Long.MAX_VALUE));
         c.eq("dearer than the purse", null,
                 evaluate(ah, other, "X", "X", 1_000_000L, market, settings, 900_000L));
         c.eq("no flip at the market price", null,
-                evaluate(ah, other, "X", "X", 1_950_000L, market, settings, 0L));
+                evaluate(ah, other, "X", "X", 1_950_000L, market, settings, Long.MAX_VALUE));
+        // ahadvisor-purse-1222: the purse has no "no cap" value. 0 (nobody could read it) buys nothing.
+        c.eq("a purse of 0 buys nothing", null,
+                evaluate(ah, other, "HYPERION", "Hyperion", 1_000_000L, market, settings, 0L));
+        c.check("a purse of exactly the price buys it",
+                evaluate(ah, other, "HYPERION", "Hyperion", 1_000_000L, market, settings, 1_000_000L) != null);
 
         Pattern started = Mod.pattern("ahflip.AhPriceCopier", "STARTED_LINE");
         c.check("started", started.matcher("BIN Auction started for Wither Boots!").matches());

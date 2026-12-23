@@ -22,7 +22,7 @@ import java.util.Map;
  *
  * <p>Changed again by the owner on 2026-10-19 (mod 146ef2e1 / d287cbba, MapPainter.roomColor): "the map is not labeling
  * blood or showing it as red either for funny map". The room behind the blood door is now drawn in the BLOOD color,
- * darkened as unexplored (NoammAddons' {@code color.darker().darker()}, then Darken Unexplored), in both styles; and a
+ * darkened as unexplored ({@code color.darker().darker()}, then Darken Unexplored), in both styles; and a
  * Funny Map unopened room is its own type color darkened the same way. The expected colors are computed with the mod's
  * own {@code MapPainter.unexploredFill}/{@code unopenedFill} from the live config (tkdebt-1101), and the case still
  * checks the meaning: Blood reads red, Cell is not Blood's color, no "?" on Blood.

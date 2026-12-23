@@ -15,7 +15,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 362-logic-boss-timers: the SkyBlock 0.27.2 timings ported from NoammAddons 1.2.9 (mod branch noamm-129), driven
+ * 362-logic-boss-timers: the SkyBlock 0.27.2 timings, driven
  * through the mod's own chat handlers so each check proves the handler ACTED (a field moved), not just that a constant
  * holds a number. Runs in the throwaway singleplayer world: Blood Camp reads the level's game time and Auto i4 reads the
  * device wall's blocks, which are set client-side here and put back afterwards.
@@ -59,7 +59,7 @@ final class BossTimerCases {
             c.eq("Goldor's line ends Start", -1, R.get(TT, "goldorStartTime"));
             // f7hud-1102: Goldor's tick is GoldorTick now (a remembered server tick, not a counter).
             c.check("Goldor's line starts the Tick", (Boolean) Mod.staticCall(GT, "active"), "GoldorTick inactive");
-            c.eq("the Tick reads 60 on Goldor's line (his first hit is a period after it: Odin, NoammAddons, masktimer-1105)", 60, Mod.staticCall(GT, "remaining"));
+            c.eq("the Tick reads 60 on Goldor's line (his first hit is a period after it, masktimer-1105)", 60, Mod.staticCall(GT, "remaining"));
 
             chat(TT, "onChatMessage", "[BOSS] Necron: I'm afraid, your journey ends now.");
             c.eq("old Necron line no longer starts the drop timer", -1, R.get(TT, "necronTicks"));
@@ -91,7 +91,7 @@ final class BossTimerCases {
             c.check("the run's first Watcher line arms the clock", open >= 0, "bloodOpenTick " + open);
 
             // The throwaway world's game time is only a few ticks, so the greeting is placed at tick 0 and the last
-            // wave comes "now": a gap under 18 s, the fast Watcher -> kill at greeting + 400 ticks (Noamm 1.2.9). The
+            // wave comes "now": a gap under 18 s, the fast Watcher -> kill at greeting + 400 ticks. The
             // slow-pacing table is unchanged code and needs a world 18 s old, so it is not exercised here.
             R.set(BC, "bloodOpenTick", 0L);
             chat(BC, "onChat", "[BOSS] The Watcher: Let's see how you can handle this.");
@@ -140,7 +140,7 @@ final class BossTimerCases {
             }
 
             // Forced: lit = top-left (aim x 67.5), only top-middle left, its right neighbor done -> its aim is 67.5 too.
-            // Noamm 1.2.9 re-rolls it away, and with nothing else left there is no prediction.
+            // The prediction is re-rolled away, and with nothing else left there is no prediction.
             BlockPos lit = dev.get(0);
             Mod.staticCall(I4, "resetDevice", "362");
             for (int i = 2; i < dev.size(); i++) {
@@ -513,7 +513,7 @@ final class BossTimerCases {
             c.eq("Lightning 455t 100 ticks on", "Lightning: 455t", stormLine());
             serverTicks(470);
             c.eq("Lightning holds at 0 until the lightning goes off", "Lightning: 0t", stormLine());
-            // Purple is ONE 62-tick countdown from the lightning line (NoammAddons), then the line goes away (timers2-1103).
+            // Purple is ONE 62-tick countdown from the lightning line, then the line goes away (timers2-1103).
             chat(TT, "onChatMessage", "[BOSS] Storm: ENERGY HEED MY CALL!");
             c.eq("the lightning line switches to the purple countdown", "Purple: 62t", stormLine());
             serverTicks(62);

@@ -14,10 +14,10 @@ import static dev.testkit.gametest.hx.HxKit.*;
  * checker ... the extra score from getting the first bat of a run by someone with the Murkbat attribute, just like how
  * Prince works").
  *
- * <p>The line is Hypixel's {@code A Bat has been slain. +1 Bonus Score}, the same string Odin ({@code Mimic.kt}) and
- * Skyblocker ({@code DungeonScore.java}) match; the Murkbat shard's Rekindle attribute is "+1 Bonus Score", "Limit of +1
- * Score per run", and the wiki's Dungeon Score page says it works out as one per PLAYER, up to 5 (which Odin counts
- * since 2026-10-05). The mod counts one per player: his own line, and a party mate's "Bat Killed!" for that mate.
+ * <p>The line is Hypixel's {@code A Bat has been slain. +1 Bonus Score};
+ * the Murkbat shard's Rekindle attribute is "+1 Bonus Score", "Limit of +1
+ * Score per run", and the wiki's Dungeon Score page says it works out as one per PLAYER, up to 5.
+ * The mod counts one per player: his own line, and a party mate's "Bat Killed!" for that mate.
  *
  * <ul>
  *   <li>521-hx-scorecalc-bat-line: forged copies (all chat, party chat, guild chat, extra text, another player's
