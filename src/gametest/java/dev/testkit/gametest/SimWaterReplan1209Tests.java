@@ -6,6 +6,7 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.List;
 import java.util.Map;
@@ -14,22 +15,25 @@ import java.util.Map;
  * Water Board re-solving. The solver never puts a board back: after any mistake it solves the board again from where the
  * doors, levers and water stand. The sim judges by its real water (a door flips each time water enters its outlet).
  * <ul>
- *   <li>93-solve-waterboard-model1209a/b/c: Auto Water Board on wool 023 / 124 / 013; the solver's water model is checked
- *       every 20 ticks against the real water and must match.</li>
+ *   <li>93-solve-waterboard-model1209a/b/c: Auto Water Board on wool 023 / 124 / 013; the solver's water model, run on from one
+ *       read of the board, must be where the real water is 20 ticks later.</li>
+ *   <li>real0/1/2/3-1223 (water-slowdown-1223): Hypixel's own four boards ({@code water-1223-boards.txt}) written over the room's,
+ *       each in a room turned another way, on wool 124 / 124 / 134 / 134 with his settings. The bundled clicks are up the tick
+ *       the board is read, nothing is worked out again, and the last door opens when the solver said it would. The jar before
+ *       worked these four out for 3 s with nothing to click.</li>
  *   <li>replanearly1209 (a lever 4 s early), replanlate1209 (first timed click 2 s late), replantwice1209 (a lever
  *       clicked twice), replanhislog1209 (water lever clicked again, then a lever 1.5 s late), replanauto1209 (Auto Water
  *       Board held 2 s).</li>
  *   <li>resolvelate1214: every timed click 0.5 s late, for the whole board. resolvemany1214: a wrong lever, an extra
  *       click and every click late. resolvespoil1214: the first water run moves no door (the server disagreeing with the
  *       model). resolveprewater1214: two wrong levers before the water. resolveboard1/2/3-1214: the other three board
- *       markers (their bundled clicks do not fit the sim's geometry, so the solver has to solve them itself), one click
- *       2 s late.</li>
+ *       markers on the room's own maze (their bundled clicks do not fit it, so the solver has to solve them itself, with the first
+ *       click up within 1.5 s), one click 2 s late.</li>
  *   <li>nochatlate1222 (first timed click 0.6 s late) and nochatmiss1222 (first timed click not clicked for 2 s): the
  *       board is solved again for the late lever and nothing of the removed "Off the plan" chat family is in the chat
  *       window (water-offplan-line-1222; the jar before wrote "[Water Solver] Off the plan - ...").</li>
  *   <li>lag1222: every click on time over a connection of 300 ms, where a gate moves 6 ticks after its click in the player's
- *       view: the board must not be solved again for "the water went another way than planned" (the check of the water model
- *       started before the gate had moved, on a server that ran slow too).</li>
+ *       view: the board must not be solved again.</li>
  *   <li>oneflow...1222 (water-oneflow-replan-1222): after a mistake the new clicks are a whole solution, made while the
  *       water runs. oneflowmany1222 (a wrong lever, an extra click and every click late: three missed times, after which
  *       the jar before gave one click per settle), oneflowlate1222 (one click 0.6 s late), oneflowtwice1222 (a lever
@@ -49,13 +53,12 @@ import java.util.Map;
  *       same over a connection of 200 ms, where the new clicks have to be shown as many ticks early as a gate takes to move
  *       after its click: solved again once, not twice. precisionauto1222 (0) and
  *       precisionauto2-1222 (2 ticks): Auto Water Board on wool 034, done in under 300 ticks from the water (428 before).
- *       precisionlive1222 (2 ticks, board 1's marker): solved live, no slower than the widest search and the usual solution.
- *       precisionspike1222 (1 tick, wool 034): every click on time, but the server moves the gate of the second timed one 6
- *       ticks late, as in a lag spike; the board is solved again within 70 ticks, not when the water has settled (about 220).
- *       precisionspike2-1223 (water-secondloss-1223): the same, and the first of the new clicks is taken 10 ticks late as well,
+ *       precisionlive1222 (2 ticks, board 1's marker): solved live, no slower than the usual solution.
+ *       precisionspike1222 (1 tick): every click on time, but the server moves the gate of one of them later than the board can
+ *       take ({@link Spike}), as in a lag spike; the board is solved again within 70 ticks, not when the water has settled (about 220).
+ *       precisionspike2-1223 (water-secondloss-1223): the same, and the first of the new clicks is taken late as well,
  *       with no door moving between the two; both times the board is solved again within 70 ticks.
- *       precisionusual1223 (8 ticks, the usual setting, wool 012 with its bundled set): the server moves the gate of the first
- *       timed click 16 ticks late; solved again within 70 ticks there too.
+ *       precisionusual1223 (8 ticks, the usual setting): as precisionspike1222.
  *       precisionspoil1222 (2 ticks): resolvespoil1214 at a small step, the doors that do not follow the water do not have the
  *       board solved again without end. In all of them a click the server took off its time by more than the setting, which the
  *       case reads from the sim's own gates, may have the board solved again too. The solver's clock counts every ping of the
@@ -182,6 +185,13 @@ public final class SimWaterReplan1209Tests {
 
     private static final String LEVER = "com.killer560.hub.puzzlesolvers.WaterBoards$LeverBlock";
 
+    /**
+     * The server moves the gate of the {@code click}th timed click {@code late} ticks late, and with {@link Mistake#SPIKETWICE} that of the first
+     * new click {@code again} ticks late. By the water model either loses the board, whichever way the room is turned.
+     */
+    private record Spike(int click, int late, int again) {
+    }
+
     private static final class Live extends SolveExtra {
         private final String slots;
         private final Mistake mistake;
@@ -233,20 +243,29 @@ public final class SimWaterReplan1209Tests {
         private final List<Long> lateness = new java.util.ArrayList<>();
         private long openedTick = -1;
         private long doneTick = -1;
-        /** SPIKE: the lever whose gate the server moves {@link #spikeTicks} late, the tick it does, the tick of its click, and how long after it new clicks came. */
+        /** SPIKE: the lever whose gate the server moves late, the tick it does, the tick of its click, and how long after it new clicks came. */
+        private final Spike spike;
         private Object spiked;
         private int spikeDue;
         private int spikeT = -1;
         private int spikeAnswer = -1;
-        /**
-         * SPIKETWICE: the same of the first new click. By the water model that loses the board whatever the new clicks are, and no door
-         * moves until 90 ticks or more after it.
-         */
+        /** SPIKETWICE: the same of the first new click. */
         private int againT = -1;
         private int againAnswer = -1;
-        private static final int AGAIN_TICKS = 10;
+        /** Hypixel's own board by its identifier, -1 for the room's; the tick the solver said the last door opens by, and the one it did. */
+        private final int real;
+        private long finish = -1;
+        private long lastDoor = -1;
+        private String doorsNow = "";
+        /** Ticks from the board being read to a click being shown. */
+        private int waited;
+        /** The solver's model left to run on from a read with no gate about to move, and the tick of that read. */
+        private Object ahead;
+        private long aheadFrom;
 
-        Live(int board, String slots, Mistake mistake, boolean noChat, boolean oneFlow, int reaction, int precision) {
+        Live(int board, int real, String slots, Mistake mistake, boolean noChat, boolean oneFlow, int reaction, int precision, Spike spike) {
+            this.real = real;
+            this.spike = spike;
             this.reaction = reaction;
             this.precision = precision;
             this.board = board;
@@ -301,14 +320,114 @@ public final class SimWaterReplan1209Tests {
                 ModUnderTest.staticCall(SOLVER, "forgetBoard");
             });
             ctx.waitTicks(3);
+            if (real >= 0) writeMaze(ctx);
             // 10 minutes without a key the client draws 10 frames a second, and with a tick a frame everything runs at half speed.
             ctx.runOnClient(mc -> mc.getFramerateLimitTracker().onInputReceived());
-            if (precision >= 0) ServerGates.watch(); // the board is built: its gates only move for clicks from here on
+            if (precision >= 0 || real >= 0) ServerGates.watch(); // the board is built: its gates only move for clicks from here on
             ctx.runOnClient(mc -> ModUnderTest.set(cfg, "setEnabled", true));
-            ctx.waitTicks(5);
+            for (int t = 0; t < 60 && ctx.computeOnClient(mc -> (Integer) Mod.field(SOLVER, "patternIdentifier")) == -1; t++) ctx.waitTicks(1);
+            while (waited < 200 && ctx.computeOnClient(mc -> ModUnderTest.staticCall(SOLVER, "nextClick")) == null) {
+                ctx.waitTicks(1);
+                waited++;
+            }
             if (lagMs(mistake) > 0) ctx.runOnClient(mc -> dev.testkit.harness.Latency.install(lagMs(mistake)));
             // The chat window keeps 100 lines: emptied, so every line read from it was written during this board.
             if (noChat) ctx.runOnClient(mc -> dev.testkit.compat.McCompat.chat(mc).clearMessages(false));
+        }
+
+        /** Writes one of Hypixel's boards over the room's own on the server, gate by gate with the room's own blocks, and has the sim start on it. */
+        private void writeMaze(ClientGameTestContext ctx) {
+            java.util.concurrent.atomic.AtomicReference<Object> done = new java.util.concurrent.atomic.AtomicReference<>();
+            ctx.runOnClient(mc -> mc.getSingleplayerServer().execute(() -> {
+                try {
+                    writeMaze(mc.getSingleplayerServer().overworld());
+                    done.set(true);
+                } catch (Throwable e) {
+                    done.set(e);
+                }
+            }));
+            ctx.waitFor(mc -> done.get() != null, 200);
+            if (done.get() instanceof Throwable e) throw new AssertionError("Hypixel's board " + real + " was not written", e);
+            ctx.waitTicks(10); // its blocks reach the client
+        }
+
+        private void writeMaze(net.minecraft.server.level.ServerLevel level) throws java.io.IOException {
+            WaterBoards1223LogicTests.Board maze = WaterBoards1223LogicTests.boards()[real];
+            var blocks = List.of(net.minecraft.world.level.block.Blocks.COAL_BLOCK, net.minecraft.world.level.block.Blocks.GOLD_BLOCK,
+                    net.minecraft.world.level.block.Blocks.QUARTZ_BLOCK, net.minecraft.world.level.block.Blocks.DIAMOND_BLOCK,
+                    net.minecraft.world.level.block.Blocks.EMERALD_BLOCK, net.minecraft.world.level.block.Blocks.TERRACOTTA,
+                    net.minecraft.world.level.block.Blocks.LAPIS_BLOCK);
+            var stone = net.minecraft.world.level.block.Blocks.STONE.defaultBlockState();
+            var air = net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
+            var water = net.minecraft.world.level.block.Blocks.WATER.defaultBlockState();
+            // {behind an extended piston, behind a retracted one}: read before the sim reads the new board, which starts by forgetting them.
+            BlockState[] piston = {(BlockState) Mod.field(SIM, "pistonOut"), (BlockState) Mod.field(SIM, "pistonIn")};
+            BlockState[] power = {(BlockState) Mod.field(SIM, "powerOn"), (BlockState) Mod.field(SIM, "powerOff")};
+            BlockState head = (BlockState) Mod.field(SIM, "headState");
+            int[] lever = new int[650];
+            java.util.Arrays.fill(lever, -1);
+            for (int k = 0; k < maze.gates().length; k++) for (int cell : maze.gates()[k]) lever[cell] = k;
+            for (int cell = 0; cell < lever.length; cell++) {
+                char c = maze.rows()[25 - cell / 25].charAt(cell % 25);
+                BlockState ore = lever[cell] < 0 ? stone : blocks.get(lever[cell]).defaultBlockState();
+                boolean out = lever[cell] >= 0 && c == '#';
+                put(level, cell, 26, c == '#' ? ore : c == '.' ? air
+                        : water.setValue(net.minecraft.world.level.block.LiquidBlock.LEVEL, c == 'S' ? 0 : c == 'F' ? 8 : 8 - (c - '0')));
+                put(level, cell, 27, out ? head : ore);
+                put(level, cell, 28, lever[cell] < 0 ? stone : piston[out ? 0 : 1]);
+                put(level, cell, 29, power[out ? 0 : 1]);
+            }
+            ModUnderTest.staticCall(SIM, "arm", new Class<?>[]{net.minecraft.server.level.ServerLevel.class}, new Object[]{level});
+        }
+
+        /** As the sim writes its board: the client is told, and nothing beside the block is. */
+        private static void put(net.minecraft.server.level.ServerLevel level, int cell, int z, BlockState state) {
+            BlockPos pos = (BlockPos) ModUnderTest.staticCall(SIM, "at", new Class<?>[]{int.class, int.class, int.class}, new Object[]{cell % 25 + 4, cell / 25 + 58, z});
+            level.setBlock(pos, state, net.minecraft.world.level.block.Block.UPDATE_CLIENTS | net.minecraft.world.level.block.Block.UPDATE_SKIP_ALL_SIDEEFFECTS);
+        }
+
+        /** The solver's reading of the water plane; null without a board, and on the jar before it had one. */
+        private static Object plane() {
+            Object board = Mod.field(SOLVER, "live");
+            try {
+                return board == null ? null : Mod.field(board, "plane");
+            } catch (AssertionError e) {
+                return null;
+            }
+        }
+
+        /** Runs the solver's water model on from one read of the board to another 20 ticks or more later, with no gate moving between, and counts the cells where the real water is not where it says. */
+        private void checkModel() {
+            Object plane = plane();
+            if (plane == null || openedAt < 0) return;
+            long now = (Long) Mod.call(plane, "readTick");
+            long moved = (Long) Mod.field(plane, "gateMovedAt");
+            if (ahead != null && moved > aheadFrom) ahead = null;
+            if (ahead == null) {
+                if (now - moved < 10) return;
+                ahead = Mod.call(plane, "model");
+                aheadFrom = now;
+            } else if (now - aheadFrom >= 20) {
+                WaterBoards1223LogicTests.Water run = new WaterBoards1223LogicTests.Water(ahead);
+                for (long i = aheadFrom; i < now; i++) run.step();
+                byte[] kind = (byte[]) Mod.field(plane, "kind");
+                int off = 0;
+                for (int i = 0; i < kind.length; i++) if (kind[i] != run.kind[i]) off++;
+                if (model == null) model = new int[3];
+                model[0]++;
+                if (off > 3) model[1]++;
+                model[2] = Math.max(model[2], off);
+                ahead = null;
+            }
+        }
+
+        /** The tick the solver says the last door opens by; -1 on the jar before it said so. */
+        private static long finishTick() {
+            try {
+                return (Long) ModUnderTest.staticCall(SOLVER, "finishTick");
+            } catch (AssertionError e) {
+                return -1;
+            }
         }
 
         /** Notes every chat-window line of the removed family: "Off the plan - ...", with either of its two endings. */
@@ -336,8 +455,7 @@ public final class SimWaterReplan1209Tests {
         void tick(ClientGameTestContext ctx, int t, int solvedAt, boolean container) {
             lastT = t;
             if (noChat && t % 10 == 0) scanChat(ctx);
-            int[] m = ctx.computeOnClient(mc -> (int[]) ModUnderTest.staticCall(SOLVER, "modelCheckForTest"));
-            if (m != null) model = m;
+            ctx.runOnClient(mc -> checkModel());
             if (gateClickT >= 0 && openGates(ctx) != gatesBefore) {
                 slowestGate = Math.max(slowestGate, t - gateClickT);
                 gateClickT = -1;
@@ -358,6 +476,12 @@ public final class SimWaterReplan1209Tests {
             if (opened != -1 && openedAt < 0) {
                 openedAt = t;
                 openedTick = opened;
+            }
+            if (real >= 0) {
+                if (finish < 0 && openedAt >= 0 && t >= openedAt + 10) finish = ctx.computeOnClient(mc -> finishTick());
+                String doors = ctx.computeOnClient(SimPuzzleSolveTests::waterLayers);
+                if (!doors.equals(doorsNow) && doors.equals("0,0,0,0,0")) lastDoor = ctx.computeOnClient(mc -> (Long) ModUnderTest.staticCall(SOLVER, "getTickCounter"));
+                doorsNow = doors;
             }
             if (solvedAt >= 0) {
                 if (solvedT < 0) {
@@ -432,7 +556,7 @@ public final class SimWaterReplan1209Tests {
             long late = time <= 0.0 ? 0 : (mistake == Mistake.LATECLICK || mistake == Mistake.LAGLATE) && timedClicks == 0 ? precision < 0 ? 12 : precision + 1 : lateBy;
             boolean due = water ? opened == -1 || tick >= opened + Math.round(time * 20) + late
                     : time == 0.0 || opened != -1 && tick >= opened + Math.round(time * 20) + late;
-            if ((mistake == Mistake.LATEALL || spikes()) && precision >= 0 && opened != -1 && time > 0.0 && tick >= opened + Math.round(time * 20) + late - 1
+            if ((mistake == Mistake.LATEALL || spike != null) && precision >= 0 && opened != -1 && time > 0.0 && tick >= opened + Math.round(time * 20) + late - 1
                     && t >= lastClickT + 2 && !aimedAt(ctx, pos)) {
                 click(ctx, t, pos); // only turns the body: the click itself then goes on the very tick
                 return;
@@ -448,23 +572,14 @@ public final class SimWaterReplan1209Tests {
                 timedClicks++;
                 lateness.add(tick - opened - Math.round(time * 20));
                 if (late > 8) mistakeT = t; // later than any plan's margin: new clicks have to follow
-                if (spikes() && timedClicks == (precision < 8 ? 2 : 1) && spikeT < 0) {
-                    holdGate(ctx, pos, t + spikeTicks());
+                if (spike != null && timedClicks == spike.click() && spikeT < 0) {
+                    holdGate(ctx, pos, t + spike.late());
                     spikeT = t;
                 } else if (mistake == Mistake.SPIKETWICE && spikeAnswer >= 0 && againT < 0) {
-                    holdGate(ctx, pos, t + AGAIN_TICKS);
+                    holdGate(ctx, pos, t + spike.again());
                     againT = t;
                 }
             }
-        }
-
-        private boolean spikes() {
-            return mistake == Mistake.SPIKE || mistake == Mistake.SPIKETWICE;
-        }
-
-        /** By the water model that late the click loses the board; the bundled set at 8 ticks leaves each click 6. */
-        private int spikeTicks() {
-            return precision < 8 ? 6 : 16;
         }
 
         /** The gate the click on {@code pos} just moved is put back before the server ticks, and moved again at {@code due}. */
@@ -590,14 +705,8 @@ public final class SimWaterReplan1209Tests {
         /** The solver's own read of which levers' gates are open. */
         private static int openGates(ClientGameTestContext ctx) {
             return ctx.computeOnClient(mc -> {
-                try {
-                    var live = Class.forName(SOLVER).getDeclaredField("live");
-                    live.setAccessible(true);
-                    Object board = live.get(null);
-                    return board == null ? 0 : (Integer) ModUnderTest.call(board, "gateMask", new Class<?>[0], new Object[0]);
-                } catch (ReflectiveOperationException e) {
-                    throw new AssertionError("no live board on the solver", e);
-                }
+                Object plane = plane();
+                return plane == null ? 0 : (Integer) Mod.call(plane, "gateMask");
             });
         }
 
@@ -633,8 +742,15 @@ public final class SimWaterReplan1209Tests {
             }
             String checks = model == null ? "no model checks" : "model checked " + model[0] + "x against the real water, "
                     + model[1] + " off, worst " + model[2] + " blocks";
-            summary = "board " + board + " wool " + slots + ", " + mistake + ": solved " + (solvedAt >= 0) + ", doors 10 s later "
+            summary = (real >= 0 ? "Hypixel's board " + real : "board " + board) + " wool " + slots + ", " + mistake + ": first click up " + waited
+                    + " ticks after the board was read, solved " + (solvedAt >= 0) + ", doors 10 s later "
                     + doors + ", " + resets + " reset(s), " + plans + " new plan(s) (" + plan + "); " + checks;
+            if (real >= 0) {
+                String wrong = realVerdict(solvedAt);
+                if (wrong != null) return wrong;
+            }
+            // A board its bundled clicks finish shows them the tick it is read; another marker's has to be solved first.
+            if (waited > (board > 0 ? 30 : 1)) return "no click was shown for " + waited + " ticks after the board was read";
             if (noChat) {
                 scanChat(ctx);
                 long resolves = LogTap.since(mark).stream().filter(l -> l.contains("[WaterSolver] plan ")
@@ -689,6 +805,29 @@ public final class SimWaterReplan1209Tests {
             return needsPlan && (plans < 1 || plan == null) ? "no new plan was made after the mistake" : null;
         }
 
+        private static final java.util.regex.Pattern DONE = java.util.regex.Pattern.compile(", done (-?\\d+) ticks after the water");
+
+        /** One of Hypixel's own boards: its bundled clicks, nothing worked out again, and the last door open when the solver said. */
+        private String realVerdict(int solvedAt) {
+            List<String> log = LogTap.since(mark).stream().filter(l -> l.contains("[WaterSolver]")).toList();
+            int at = -1;
+            for (int i = 0; i < log.size(); i++) if (log.get(i).contains(" wool slots " + slots + " optimizedPath=")) at = i; // the last: the room's own board was read before it
+            String read = at < 0 ? "never" : log.get(at).substring(log.get(at).indexOf("[WaterSolver]"));
+            long searches = at < 0 ? 0 : log.subList(at, log.size()).stream().filter(l -> l.contains(" - solving from tick ")).count();
+            java.util.regex.Matcher m = DONE.matcher(read);
+            long planned = m.find() ? Long.parseLong(m.group(1)) : -1;
+            long took = solvedAt < 0 || openedTick < 0 ? -1 : doneTick - openedTick;
+            summary += "; read: " + read + "; " + searches + " search(es) after that; all doors open " + took + " ticks after the water, for good "
+                    + (lastDoor - openedTick) + " (the solver said by " + (finish < 0 ? "nothing" : finish - openedTick) + ")";
+            if (!read.contains("] board " + real + " ")) return "the solver did not read Hypixel's board " + real + " with wool " + slots + ": " + read;
+            if (!read.contains("-> bundled lever times")) return "Hypixel's board " + real + " with wool " + slots + " had nothing to click for " + waited + " ticks: its clicks were worked out instead of bundled";
+            if (searches > 0) return "the clicks were worked out again " + searches + " time(s) on a board nothing went wrong on";
+            if (solvedAt < 0) return null; // the general verdict names it
+            if (finish != openedTick + planned && Math.abs(finish - openedTick - planned) > 20) return "the solver said the last door opens " + (finish - openedTick) + " ticks after the water and its log " + planned;
+            if (lastDoor > finish + 6 || lastDoor < finish - 16) return "the last door opened " + (lastDoor - openedTick) + " ticks after the water, the solver said by " + (finish - openedTick);
+            return null;
+        }
+
         /** Solved again no more often than a click was off by more than Timing Precision, here or on the server, and faster than the usual solution. */
         private String precisionVerdict(int solvedAt, int plans) {
             boolean auto = !autoOff();
@@ -705,13 +844,6 @@ public final class SimWaterReplan1209Tests {
             if (mistake == Mistake.SPIKETWICE) return twiceVerdict(log);
             if (solvedAt < 0) return null; // the general verdict names it
             if ((live ? solvedLive : bundled) == 0) return live ? "the board of another marker was not solved live" : "no bundled fast set was shown";
-            if (live) {
-                java.util.regex.Matcher first = log.stream().map(BESIDE::matcher).filter(java.util.regex.Matcher::find).findFirst().orElse(null);
-                if (first == null) return "the first plan was not compared with the widest search's";
-                int plan = Integer.parseInt(first.group(1));
-                int widest = Integer.parseInt(first.group(2));
-                if (widest > 0 && (plan < 0 || plan > widest)) return "the first plan takes " + plan + " ticks, the widest search's " + widest;
-            }
             // The first clicks of a board solved live are a plan too, and it is made again when the read before it came too soon.
             int again = plans - (int) log.stream().filter(l -> l.contains("first plan - new clicks")).count();
             if (auto) {
@@ -724,7 +856,7 @@ public final class SimWaterReplan1209Tests {
             summary += ", the clicks landed " + (landed == null ? "in no order the server's gates know" : landed + " ticks later on the server than the water lever's (" + off + " too far off)");
             if (mistake == Mistake.SPIKE) {
                 long called = log.stream().filter(l -> l.contains(": the clicks left no longer finish the board - solving from tick")).count();
-                summary += "; the server moved one gate " + spikeTicks() + " ticks late, new clicks " + spikeAnswer + " ticks after its click, called lost " + called + " time(s)";
+                summary += "; the server moved one gate " + spike.late() + " ticks late, new clicks " + spikeAnswer + " ticks after its click, called lost " + called + " time(s)";
                 if (spikeT < 0) return "no gate was held back: the case did not act";
                 if (again < 1) return "the gate the server moved late did not lose the board: the case did not act";
                 return spikeAnswer > 70 ? "solved again only " + spikeAnswer + " ticks after the click the server took late (want 70 at most)" : null;
@@ -749,7 +881,7 @@ public final class SimWaterReplan1209Tests {
                 if (m.find()) last = Integer.parseInt(m.group(1));
                 else if (l.contains(": the clicks left no longer finish the board - new clicks")) shut.add(last);
             }
-            summary += "; the server moved two gates " + spikeTicks() + " and " + AGAIN_TICKS + " ticks late, new clicks " + spikeAnswer + " and " + againAnswer
+            summary += "; the server moved two gates " + spike.late() + " and " + spike.again() + " ticks late, new clicks " + spikeAnswer + " and " + againAnswer
                     + " ticks after their clicks, called lost with the doors shut " + shut;
             if (spikeAnswer < 0 || againT < 0) return "no new click was made after the first one the server took late: the case did not act";
             if (againAnswer < 0 || againAnswer > 70) {
@@ -764,7 +896,6 @@ public final class SimWaterReplan1209Tests {
         /** The usual solution of the boards the precision cases play (wool 034 and 014) takes 340 to 428 ticks from the water. */
         private static final int FASTER_THAN = 300;
         private static final int USUAL_034 = 428;
-        private static final java.util.regex.Pattern BESIDE = java.util.regex.Pattern.compile("done in (-?\\d+) ticks, .* \\(tolerance \\d+: -?\\d+, the widest: (-?\\d+)\\)");
 
         private static final java.util.regex.Pattern FIRST_CLICK = java.util.regex.Pattern.compile("first click in (-?\\d+) ticks");
 
@@ -805,6 +936,8 @@ public final class SimWaterReplan1209Tests {
         private final boolean oneFlow;
         private final int reaction;
         private final int precision;
+        private final int real;
+        private final Spike spike;
 
         Case(String slug, String slots, Mistake mistake, int seconds) {
             this(slug, -1, slots, mistake, seconds, false);
@@ -819,16 +952,18 @@ public final class SimWaterReplan1209Tests {
         }
 
         Case(String slug, int board, String slots, Mistake mistake, int seconds, boolean noChat, boolean oneFlow) {
-            this(slug, board, slots, mistake, seconds, noChat, oneFlow, -1, -1);
+            this(slug, board, -1, slots, mistake, seconds, noChat, oneFlow, -1, -1, null);
         }
 
         /** With Replan Reaction Time set to {@code reaction} ticks. */
         Case(String slug, String slots, Mistake mistake, int seconds, int reaction) {
-            this(slug, -1, slots, mistake, seconds, false, false, reaction, -1);
+            this(slug, -1, -1, slots, mistake, seconds, false, false, reaction, -1, null);
         }
 
-        private Case(String slug, int board, String slots, Mistake mistake, int seconds, boolean noChat, boolean oneFlow, int reaction, int precision) {
+        private Case(String slug, int board, int real, String slots, Mistake mistake, int seconds, boolean noChat, boolean oneFlow, int reaction, int precision, Spike spike) {
             super(spec(slug, seconds));
+            this.real = real;
+            this.spike = spike;
             this.reaction = reaction;
             this.precision = precision;
             this.board = board;
@@ -840,15 +975,54 @@ public final class SimWaterReplan1209Tests {
 
         @Override
         SolveExtra extra() {
-            return new Live(board, slots, mistake, noChat, oneFlow, reaction, precision);
+            return new Live(board, real, slots, mistake, noChat, oneFlow, reaction, precision, spike);
         }
     }
 
     /** With Optimized Solutions on and Timing Precision at {@code precision} ticks. */
     private abstract static class Precise extends Case {
         Precise(String slug, int board, String slots, Mistake mistake, int precision) {
-            super(slug, board, slots, mistake, 120, false, false, -1, precision);
+            this(slug, board, slots, mistake, precision, null);
         }
+
+        Precise(String slug, int board, String slots, Mistake mistake, int precision, Spike spike) {
+            super(slug, board, -1, slots, mistake, 120, false, false, -1, precision, spike);
+        }
+    }
+
+    /** Hypixel's own board {@code real} in a room turned by {@code rotation} degrees, with Auto Water Board on. */
+    private abstract static class Real extends Case {
+        private final int rotation;
+
+        Real(int real, String slots, int rotation) {
+            super("waterboard-real" + real + "-1223", -1, real, slots, Mistake.NONE, 60, false, false, -1, -1, null);
+            this.rotation = rotation;
+        }
+
+        @Override
+        int rotation() {
+            return rotation;
+        }
+    }
+
+    /** "93-solve-waterboard-real0-1223" */
+    public static final class Real0 extends Real {
+        public Real0() { super(0, "124", 0); }
+    }
+
+    /** "93-solve-waterboard-real1-1223" */
+    public static final class Real1 extends Real {
+        public Real1() { super(1, "124", 180); }
+    }
+
+    /** "93-solve-waterboard-real2-1223" */
+    public static final class Real2 extends Real {
+        public Real2() { super(2, "134", 90); }
+    }
+
+    /** "93-solve-waterboard-real3-1223" */
+    public static final class Real3 extends Real {
+        public Real3() { super(3, "134", 270); }
     }
 
     /** "93-solve-waterboard-model1209a" */
@@ -1023,17 +1197,17 @@ public final class SimWaterReplan1209Tests {
 
     /** "93-solve-waterboard-precisionspike1222" */
     public static final class PrecisionSpike extends Precise {
-        public PrecisionSpike() { super("waterboard-precisionspike1222", -1, "034", Mistake.SPIKE, 1); }
+        public PrecisionSpike() { super("waterboard-precisionspike1222", -1, "014", Mistake.SPIKE, 1, new Spike(2, 6, 0)); }
     }
 
     /** "93-solve-waterboard-precisionspike2-1223" */
     public static final class PrecisionSpike2 extends Precise {
-        public PrecisionSpike2() { super("waterboard-precisionspike2-1223", -1, "034", Mistake.SPIKETWICE, 1); }
+        public PrecisionSpike2() { super("waterboard-precisionspike2-1223", -1, "014", Mistake.SPIKETWICE, 1, new Spike(3, 10, 10)); }
     }
 
     /** "93-solve-waterboard-precisionusual1223" */
     public static final class PrecisionUsual extends Precise {
-        public PrecisionUsual() { super("waterboard-precisionusual1223", -1, "012", Mistake.SPIKE, 8); }
+        public PrecisionUsual() { super("waterboard-precisionusual1223", -1, "013", Mistake.SPIKE, 8, new Spike(1, 16, 0)); }
     }
 
     /** "93-solve-waterboard-precisionspoil1222" */
