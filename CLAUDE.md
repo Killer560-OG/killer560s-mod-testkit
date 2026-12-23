@@ -148,7 +148,7 @@ asserts the anticheat said nothing; `Scenario.runExpectingFlags` records what it
 a sweep wants. `TestMap` builds the arena. `TestServer` launches the dedicated server. `ModUnderTest`
 reaches into the mod by reflection. `src/client/java/dev/testkit/harness/PacketWatch` counts outbound
 packets per tick, fed by mixins on `ClientCommonPacketListenerImpl#send` and `Minecraft#tick`. `hx/Session`
-runs many cases on one server start (a start takes about 7 s).
+runs many cases on one server start (a start takes 10-20 s: `docs/LESSONS-RUNNING.md` "What a server start costs").
 
 ## Writing a case (full wording: `docs/LESSONS-CASES.md`)
 

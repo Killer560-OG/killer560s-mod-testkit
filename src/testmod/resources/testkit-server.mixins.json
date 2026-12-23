@@ -7,8 +7,10 @@
 		"AccessorPlayerInfoUpdatePacket",
 		"InvokerArmorStand",
 		"MixinCommands",
+		"MixinCrashReport",
 		"MixinInventoryWriter",
 		"MixinServerGamePacketListener",
+		"MixinServerLevel",
 		"MixinServerSignUpdate"
 	],
 	"injectors": {

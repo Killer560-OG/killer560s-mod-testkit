@@ -534,8 +534,8 @@ public final class TestServer implements AutoCloseable {
                 } catch (IOException ignored) {
                     // logging must never be the reason a test fails
                 }
-                // Vanilla prints this once the server is accepting connections.
-                if (line.contains("Done (") || line.contains("For help, type")) {
+                // The companion mod prints this in its first tick; a login at vanilla's "Done" is still turned away.
+                if (line.contains("[testkit] taking players")) {
                     ready.countDown();
                 }
             }

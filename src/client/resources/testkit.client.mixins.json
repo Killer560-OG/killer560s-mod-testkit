@@ -9,6 +9,7 @@
 		"MixinClientGameTestRunner",
 		"MixinClientPacketListener",
 		"MixinConnection",
+		"MixinCrashReport",
 		"MixinEnderpearlSpread",
 		"MixinFixedWaits",
 		"MixinForeignTermMenu",

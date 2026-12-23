@@ -11,6 +11,9 @@
 		"testkit-server-grimprobe.mixins.json"
 	],
 	"entrypoints": {
+		"preLaunch": [
+			"dev.testkit.server.EarlyClasses"
+		],
 		"server": [
 			"dev.testkit.server.TestKitServer"
 		]

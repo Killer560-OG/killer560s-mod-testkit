@@ -501,9 +501,8 @@ public final class Scenario {
 
     private void connect() {
         // A join can fail before any packet listener exists ("Failed to connect to the server", a DisconnectedScreen
-        // with no connection), which Disconnects never hears. On 26.2 the second join of a run did exactly that
-        // every time, the moment the restarted server said Done (2026-10-04), and then sat out the whole minute.
-        // That one is retried; anything the server SAYS is still a refusal and fails at once.
+        // with no connection), which Disconnects never hears. That one is retried; anything the server SAYS is a
+        // refusal and fails at once.
         for (int attempt = 1; ; attempt++) {
             Disconnects.clear();
             ctx.runOnClient(mc -> {
@@ -527,7 +526,7 @@ public final class Scenario {
                 throw new AssertionError("[" + name + "] could not reach " + TestServer.address() + " in " + attempt
                         + " tries: " + why);
             }
-            // The port is bound a moment before the server takes a login, so most restarts turn a fast client away once.
+            // TestServer.start returns once the server takes logins, so this line in a log is worth a look.
             if (attempt == 1) {
                 System.out.println("[" + name + "] join 1 failed (" + why + ") - trying again every " + JOIN_RETRY_TICKS + " ticks");
             }

@@ -50,8 +50,9 @@ a later one replaced says "Superseded", or "Since <job>" with what holds now.
 ## The mod jar, versions and gradle properties
 
 - The default mod jar is the newest snapshot under `jarsDir` matching `modJarPattern`, never the mod's build/libs (it
-  moves under a run). `-Minecraft` follows the jar's `fabric.mod.json` when not given. A server start is about 7 s
-  (launch to "Done"; a scenario's join, arm and settle add ~15 s); `hx/Session` runs many cases on one start.
+  moves under a run). `-Minecraft` follows the jar's `fabric.mod.json` when not given. A server start takes 10-20 s
+  ("What a server start costs" below; a scenario's join, arm and settle add ~15 s); `hx/Session` runs many cases on one
+  start.
 - `-Psuite=<name>` reads `suites.properties`.
 - Never start two `run-sharded.ps1` at once: both use the same shard worktrees (`<shardsDir>/<mc>-1`...), and two
   started in the same second share one `build/sharded-<timestamp>` folder - on 2026-10-07 the menu run quietly died
@@ -296,6 +297,11 @@ a later one replaced says "Superseded", or "Since <job>" with what holds now.
 
 ## Joins and server starts that fail
 
+- A FIRST JOIN THAT FAILS IS NOT NORMAL ANY MORE (tkspeed2-1223, 2026-12-23): Fabric API closes every login on a dedicated
+  server without a word until all SERVER_STARTED listeners have run, and vanilla prints "Done" up to two seconds before
+  that. The kit connected at "Done", so 278 of 462 first joins in the lanes' logs failed and were tried again.
+  `TestServer.start` now waits for the companion mod's `[testkit] taking players`, printed in the server's first tick.
+  `Scenario.connect` still tries again, but a `join 1 failed` line in a log is worth a look now.
 - "could not reach localhost:N ... Failed to connect to the server" on every join, with the server up and the port free,
   was the mod's Proxy Client sending the join through killer560's REAL universal proxy (Prism's shared
   `prismaccountswitcher/universal-proxy.json`, on since 16:06 on 2026-10-15). build.gradle points
@@ -313,6 +319,30 @@ a later one replaced says "Superseded", or "Since <job>" with what holds now.
   `-Dminecraft.api.discovery.host=https://discovery.minecraftservices.com/minecraft/client` (a value given there
   replaces the default), so the real fetch hangs like the 01:07 failures; `-Djdk.net.hosts.file` is NOT honored by
   authlib's HttpURLConnection path (tried, base still joined). No system network change.
+
+## What a server start costs (tkspeed2-1223, 2026-12-23)
+
+- 124 past starts took a median of 19 s from launch to "Done", every tenth one over 37 s. Old and new start in turn on the
+  same busy machine, 5 rounds, medians: launch until players are taken 28.6 s -> 20.8 s, 81 -> 26 CPU seconds; on a calm
+  one 23 s -> 13 s. What was cut, all of it in `src/testmod` or the launch spec:
+  - `MixinCrashReport`: vanilla writes a crash report at every start to have its classes ready, 2 s of asking Windows about
+    the hardware. The client skips it too.
+  - `MixinServerLevel`: the places of all 128 strongholds, worked out although structures are off. With structures on, and
+    for whoever asks (`/locate`), nothing changed.
+  - `EarlyClasses`: some ten thousand classes, loaded one after another by the main thread. Three helper threads load them
+    ahead of it from `testkit-boot-classes.txt`. `-PtestServerJvmArgs=-Dtestkit.earlyClasses=false` turns it off.
+  - `-XX:TieredStopAtLevel=1`: the optimizing compiler took some 45 CPU seconds of every start. A case that needs the
+    server's code at full speed gives `-PtestServerJvmArgs=-XX:TieredStopAtLevel=4`.
+  - The chunks around the spawn are asked for when the server has started, not when the client joins.
+- A stale class list only costs speed (the log says `N of M listed classes loaded early`). To write it again after a new
+  Minecraft, GrimAC or Fabric API: one case with `-PtestServerJvmArgs="-Dtestkit.earlyClasses=false@@-Xlog:class+load:file=classes.log"`,
+  then `sed -nE '/ dev\.testkit\.server\.EarlyClasses /,$ s/^.* ([A-Za-z0-9_.$]+) source: (file|jar):.*/\1/p'
+  run/testserver/classes.log | grep -Ev '^(com\.llamalad7|org\.spongepowered|org\.objectweb)\.' >
+  src/testmod/resources/testkit-boot-classes.txt`.
+- Those three packages stay out of the list: with them in it 4 of 6 starts hung for good. Mixin loads MixinExtras classes
+  while it holds the one lock every class load needs, and a helper that is loading the same class waits for that lock.
+  `EarlyClasses` loads all of MixinExtras by itself before any helper starts. If a start ever stands still before
+  "Loading PacketEvents", take a `jstack` of the server and look for `testkit-classes-`.
 
 ## GrimAC's experimental checks, and long sessions
 
