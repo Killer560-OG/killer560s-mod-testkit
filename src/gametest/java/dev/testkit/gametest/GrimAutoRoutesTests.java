@@ -863,6 +863,18 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                             (dev.testkit.gametest.SameTick.Act) lc[2], "-second".equals(lc[0])));
                 }
             }
+            // written out for a ready line's preflight: 62-argrim-1223-cryptquick, 62-argrim-1223-cryptquick-same-useclick,
+            // 62-argrim-1223-cryptquick-same-attack, 62-argrim-1223-cryptquick-same-swap, 62-argrim-1223-cryptquick-same-openclick,
+            // 62-argrim-1223-cryptquick-same-tp, 62-argrim-1223-cryptquick-second
+            if (dev.testkit.gametest.mod.Mod.isCheat()) {
+                for (Object[] q : new Object[][]{{"", null}, {"-same-useclick", dev.testkit.gametest.SameTick.Act.USE_CLICK},
+                        {"-same-attack", dev.testkit.gametest.SameTick.Act.ATTACK}, {"-same-swap", dev.testkit.gametest.SameTick.Act.SWAP},
+                        {"-same-openclick", dev.testkit.gametest.SameTick.Act.OPEN_CLICK}, {"-same-tp", dev.testkit.gametest.SameTick.Act.TP},
+                        {"-second", null}}) {
+                    s.test("62-argrim-1223-cryptquick" + q[0], c -> caseCryptQuick(c, (dev.testkit.gametest.SameTick.Act) q[1],
+                            "-second".equals(q[0])));
+                }
+            }
             s.test("62-argrim-1122-steporder", c -> caseStepOrder(c, null)); // arorder-check-1122
             s.test("62-argrim-1122-steporder-same-use", c -> caseStepOrder(c, dev.testkit.gametest.SameTick.Act.USE));
             s.test("62-argrim-1122-steporder-same-swap", c -> caseStepOrder(c, dev.testkit.gametest.SameTick.Act.SWAP));
@@ -10268,9 +10280,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
 
     /**
      * A crypt node: the Crypt Weapon (Hyperion) used straight down until a prince/crypt kill is counted. It HOLDS the use
-     * key (killer560, 2026-10-06: "hold right click ... do not have it spam click"), so its uses must come at the cadence
-     * of a held right click, packet for packet: the control first holds the real use key with the Hyperion, looking
-     * straight down, and the node's use ticks are compared with it.
+     * key (killer560, 2026-10-06: "hold right click ... do not have it spam click"), so after the one use it sends itself as
+     * it starts its uses must come at the cadence of a held right click, packet for packet: the control first holds the real
+     * use key with the Hyperion, looking straight down, and the node's use ticks are compared with it.
      */
     private static void caseCrypt(Session c) {
         ClientGameTestContext ctx = c.ctx();
@@ -10306,9 +10318,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         boolean done = waitFor(ctx, 40, () -> logHas(m, "CRYPT: 1 kill(s)"));
         ctx.waitTicks(20);
         List<Sample> s = stopSampling(ctx);
-        ArChainMeasure.Held node = ArChainMeasure.held(0);
+        ArChainMeasure.Held all = ArChainMeasure.held(0);
+        ArChainMeasure.Held node = all.afterFirst();
         boolean keyUp = ctx.computeOnClient(mc -> !mc.options.keyUse.isDown());
         printTrace("crypt", s);
+        check(all.firstIsBare(), "the crypt node's first use is not one bare use a held key's pace before the next: " + all.describe());
         check(acted, "the crypt node never used its weapon");
         check(done, "the crypt node did not finish on the prince kill");
         check(control.every(4), "the vanilla control did not use every 4 ticks: " + control.describe());
@@ -10320,6 +10334,119 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         c.note("crypt: held use, " + node.describe() + " - vanilla control " + control.describe()
                 + " (the server emulates no Wither Impact - only the client's packets are under test)");
         noteFlags(c, s);
+    }
+
+    /**
+     * 62-argrim-1223-cryptquick: a Hyperion crypt node beside its undead uses it in the tick the route starts, with a bare use that
+     * carries its own straight-down look and the sneak of the warp behind it already held; the undead's death sound ends
+     * the node and the warp goes in that tick. His own action is put into every tick just before the start, so it meets the
+     * first use, and every five ticks after it. The use and the warp must go out, he must land, and GrimAC stay silent.
+     * "-second" runs it twice back to back.
+     */
+    private static void caseCryptQuick(Session c, dev.testkit.gametest.SameTick.Act act, boolean second) {
+        ClientGameTestContext ctx = c.ctx();
+        resetRoutes(ctx);
+        arena(ctx, false);
+        c.server().command("item replace entity @a hotbar.7 with stick");
+        c.server().command("item replace entity @a hotbar.8 with stick");
+        ctx.runOnClient(mc -> {
+            ModUnderTest.call(ModUnderTest.config(AR_CONFIG), "setCryptWeapon", new Class<?>[]{enumClass("CryptWeapon")},
+                    new Object[]{ModUnderTest.enumValue(AR_CONFIG + "$CryptWeapon", "HYPERION")});
+            ModUnderTest.set(ModUnderTest.config(AR_CONFIG), "setCryptAttackTicks", 60);
+        });
+        dev.testkit.gametest.SameTick st = null;
+        try {
+            for (int run = 0; run < (second ? 2 : 1); run++) {
+                tpRel(ctx, 14.5, 8.5, 0f, 0f);
+                Vec3 at = ctx.computeOnClient(mc -> {
+                    Object frame = ModUnderTest.staticCall(FRAME, "current");
+                    return (Vec3) ModUnderTest.staticCall(COORDS, "toReal", new Class<?>[]{frame.getClass(), double.class,
+                            double.class, double.class}, new Object[]{frame, 14.5, (double) F, 16.2});
+                });
+                JsonObject mob = c.hx().call("dungeon.starred", "x", at.x, "y", at.y, "z", at.z, "name",
+                        "⚔ Crypt Undead 512.6k❤").getAsJsonObject();
+                ctx.waitTicks(20);
+                JsonObject crypt = node("CRYPT", 14, 14, 0f, 10f);
+                crypt.addProperty("start", true);
+                writeRoute(ctx, List.of(crypt, ew(14, 14, 20, 20, false)));
+                forgetRunMemory(ctx);
+                ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(7));
+                if (act != null) {
+                    st = ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act, 5,
+                                    p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 7, 8)
+                            .armedBy(() -> atNode(mc)).forceWhen(() -> atNode(mc)
+                                    && !(Boolean) ModUnderTest.staticCall(EXECUTOR, "isRunning")));
+                }
+                long m = LogTap.mark();
+                startSampling(ctx);
+                walkOnto(ctx, 14.5, 10.5, 14, 14);
+                boolean acted = waitFor(ctx, 40, () -> logHas(m, "CRYPT acted"));
+                if (act == dev.testkit.gametest.SameTick.Act.TP) {
+                    for (int k = 0; k < 3; k++) {
+                        ctx.waitTicks(5);
+                        c.server().command("execute as @a at @s run tp @s ~ ~ ~");
+                    }
+                }
+                ctx.waitTicks(act == null ? 1 : 12);
+                c.server().command("kill " + mob.get("mob").getAsString());
+                c.server().command("kill " + mob.get("stand").getAsString());
+                boolean warped = waitFor(ctx, 60, () -> logHas(m, "ETHERWARP acted"));
+                Vec3 landed = waitLanded(ctx, 20, 20, 60);
+                ctx.waitTicks(10);
+                List<Sample> sm = stopSampling(ctx);
+                String rep = "";
+                if (st != null) {
+                    dev.testkit.gametest.SameTick s2 = st;
+                    ctx.runOnClient(mc -> s2.close());
+                    st = null;
+                    rep = s2.report() + ", first use " + s2.firstFeature();
+                    check(s2.done() > 0 && s2.playerWindows() > 0 && s2.featureWindows() > 0, act
+                            + ": his action or the node's use never reached the wire - nothing tested (" + rep + ")");
+                    check(act == dev.testkit.gametest.SameTick.Act.SWAP || act == dev.testkit.gametest.SameTick.Act.TP
+                            ? s2.both() > 0 || s2.playerRightAfterFeature() > 0 : s2.firstFeatureMet(), act
+                            + ": his action was in neither the first use's tick nor the one before it (" + rep + ")");
+                }
+                println("cryptquick-grim " + act + " run " + run + ": acted " + acted + ", kill counted " + logHas(m, "CRYPT: 1 kill(s)")
+                        + ", warped " + warped + ", landed " + landed + ", use_item " + count(sm, "use_item") + " " + rep);
+                for (String l : LogTap.since(m)) {
+                    if (l.contains("CRYPT")) {
+                        println("  " + l.replaceAll("^.*?\\[AutoRoutes\\]", "[AutoRoutes]"));
+                    }
+                }
+                check(acted, "the crypt node never used its Hyperion");
+                check(act != null || logHas(m, "CRYPT acted 0 tick(s)"), "the first use did not go in the tick the node started");
+                check(logHas(m, "CRYPT: 1 kill(s)") || logHas(m, "left click skipped the kill wait"),
+                        "the undead's death did not end the crypt node");
+                check(warped && landed != null, "the warp behind the crypt node did not go or did not land (" + landed + ")");
+                c.note("cryptquick " + act + ": use_item " + count(sm, "use_item") + " " + rep);
+                noteFlags(c, sm);
+                ctx.runOnClient(mc -> ModUnderTest.staticCall(EXECUTOR, "stop", new Class<?>[]{String.class},
+                        new Object[]{"test"}));
+                ctx.waitTicks(5);
+            }
+        } finally {
+            if (st != null) {
+                dev.testkit.gametest.SameTick s3 = st;
+                ctx.runOnClient(mc -> s3.close());
+            }
+            c.server().command("clear @a stick");
+            ctx.runOnClient(mc -> {
+                ModUnderTest.staticCall(EXECUTOR, "stop", new Class<?>[]{String.class}, new Object[]{"test"});
+                ModUnderTest.set(ModUnderTest.config(AR_CONFIG), "setCryptAttackTicks", 100);
+                mc.player.getInventory().setSelectedSlot(3);
+            });
+        }
+    }
+
+    /** He has walked to within a block and a half of the node at relative (14, 14): the route starts in the next few ticks. */
+    private static boolean atNode(net.minecraft.client.Minecraft mc) {
+        Object frame = ModUnderTest.staticCall(FRAME, "current");
+        if (frame == null || mc.player == null) {
+            return false;
+        }
+        Vec3 p = (Vec3) ModUnderTest.staticCall(COORDS, "toRelative", new Class<?>[]{frame.getClass(), Vec3.class},
+                new Object[]{frame, mc.player.position()});
+        return Math.abs(p.x - 14.5) < 1 && p.z > 12.5 && p.z < 16;
     }
 
     /**

@@ -113,6 +113,13 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
      */
     private static final String MAPWAIT = "1129-sim-instacost-quiz-mapwait";
     /**
+     * 1223-sim-quizfirst-tombs: COST_QUIZ's trip with Allow Insta Clearing on and a Superboom and a Hyperion in the hotbar. A
+     * prince's tomb or a crypt is Auto Clear's last step, so on the way to the Quiz the hold is on in every tick an Auto Clear
+     * runs and no tomb is opened. Origin set the hold only in the decision a Quiz First trip never makes, and opened every tomb
+     * it passed (8 and 9 seconds in his two such runs of 12-23).
+     */
+    private static final String QUIZ_TOMBS = "1223-sim-quizfirst-tombs";
+    /**
      * 1129-sim-autopilot-300-midstep (killer560 2026-11-29: "it keeps finishing rooms when it has 300 score instead of
      * stopping mid auto route to clear rooms to finish the run"): Solo 300; at the start of the first Auto Clear after 2 s
      * the sim's score is pushed (every room cleared, every secret, five crypts) and the calculator held at 305 (the sim's
@@ -192,11 +199,15 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
     private boolean iceWait;
     private int iceTours;
     private final List<String> iceBad = new ArrayList<>();
-    private static final List<String> COST_TRIPS = List.of(COST_QUIZ, COST_ICE, COST_BLOOD, MAPWAIT);
+    private static final List<String> COST_TRIPS = List.of(COST_QUIZ, COST_ICE, COST_BLOOD, MAPWAIT, QUIZ_TOMBS);
 
     private static boolean quizCase(String n) {
-        return n.equals(COST_QUIZ) || n.equals(MAPWAIT);
+        return n.equals(COST_QUIZ) || n.equals(MAPWAIT) || n.equals(QUIZ_TOMBS);
     }
+    /** QUIZ_TOMBS: the tomb step's lines before the Quiz, and the Auto Clear ticks with its hold on and off. */
+    private final List<String> tombLines = new ArrayList<>();
+    private int heldTicks;
+    private int openTicks;
     /** Priority cases: the tick the trip's goal was reached (-1 none) and when each room was cleared (sim line). */
     private int goalTick = -1;
     private final Map<String, Integer> clearedAt = new HashMap<>();
@@ -280,7 +291,7 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                     + " clear-everything-first order (1121-sim-acplan-clearthensecret)");
         }
         for (String n : new String[]{SOLO, PARTY_ON, PARTY_OFF, CLEAR_THEN, SKIP_BLOOD, INSTA, INSTA_AP, COST_ALL, COST_BIG, BADROOMS,
-                COST_QUIZ, COST_ICE, COST_BLOOD, ICE_SOLVER, MAPWAIT, MID300, NEED, CHESTBLOOD, MW_FLOORS, SOLO_BLOOD,
+                COST_QUIZ, COST_ICE, COST_BLOOD, ICE_SOLVER, MAPWAIT, QUIZ_TOMBS, MID300, NEED, CHESTBLOOD, MW_FLOORS, SOLO_BLOOD,
                 TRIP_WAIT, ICE_LAST, CRYPT_KILL, CRYPT_COVER, CRYPT_MET, CRYPT_OFF}) {
             if (!System.getProperty("testkit.scenario", "").isBlank() && !Scenario.skip(n)) {
                 sims.add(n);
@@ -624,7 +635,7 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
             }
         }
         boolean cryptCase = CRYPT_CASES.contains(name);
-        if (cryptCase) {
+        if (cryptCase || name.equals(QUIZ_TOMBS)) {
             // A Superboom in the first free hotbar slot (the last one when none is free).
             java.util.concurrent.atomic.AtomicReference<Boolean> given = new java.util.concurrent.atomic.AtomicReference<>();
             ctx.runOnClient(mc -> {
@@ -735,6 +746,9 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         instaAt.clear();
         instaSeq.clear();
         onTheWay.clear();
+        tombLines.clear();
+        heldTicks = 0;
+        openTicks = 0;
         boolean held = name.equals(MAPWAIT) && Boolean.TRUE.equals(ctx.computeOnClient(mc -> holdMap(true)));
         if (!name.equals(MAPWAIT) && (name.equals(INSTA_AP) || allArm(name) || COST_TRIPS.contains(name))) {
             String why = ctx.computeOnClient(mc -> name.equals(INSTA_AP) ? armInsta() : armCost(name));
@@ -942,6 +956,9 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                 } else if (clearing && l.contains("[AutoRoutes] Node #") && l.contains(" armed ")) {
                     armsInClear.add("t" + tick + " " + l.replaceAll("^.*?\\[AutoRoutes\\] ", ""));
                 }
+                if (name.equals(QUIZ_TOMBS) && goalTick < 0 && l.contains("[AutoClear] Prince:")) {
+                    tombLines.add("t" + tick + " " + l.replaceAll("^.*?\\[AutoClear\\] ", ""));
+                }
                 if (cryptCase) {
                     Matcher cs = CRYPT_SAY.matcher(l);
                     Matcher cg = CRYPT_GO.matcher(l);
@@ -1002,6 +1019,11 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                 }
             }
             mark = upTo;
+            if (name.equals(QUIZ_TOMBS) && clearing && goalTick < 0) {
+                boolean on = ctx.computeOnClient(mc -> tombsHeld());
+                heldTicks += on ? 1 : 0;
+                openTicks += on ? 0 : 1;
+            }
             if (name.equals(ICE_LAST) && quizAt < 0 && Boolean.TRUE.equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall(
                     "com.killer560.hub.puzzlesolvers.QuizState", "started")))) {
                 quizAt = tick;
@@ -1133,7 +1155,7 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                     : "Ice Fill never waited for the Quiz (the case could not act)") + "; " + iceTours + " tour line(s) with Ice"
                     + " Fill while it waited, Ice Fill before the Quiz in " + iceBad.size() + (iceBad.isEmpty() ? ""
                     : ": " + iceBad.get(0)) + "; Quiz began at " + (quizAt < 0 ? "never" : quizAt) + "; " + did);
-            case INSTA_AP, COST_ALL, COST_BIG, BADROOMS, COST_QUIZ, COST_ICE, COST_BLOOD, ICE_SOLVER, MAPWAIT, MW_FLOORS -> {
+            case INSTA_AP, COST_ALL, COST_BIG, BADROOMS, COST_QUIZ, COST_ICE, COST_BLOOD, ICE_SOLVER, MAPWAIT, QUIZ_TOMBS, MW_FLOORS -> {
                 // judged by instaAp / instaCost
             }
             case CHESTBLOOD -> {
@@ -1512,7 +1534,7 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
             }
             return;
         }
-        if (COST_TRIPS.contains(name)) {
+        if (COST_TRIPS.contains(name) && !name.equals(QUIZ_TOMBS)) {
             instaFor = false;
             one(ctx, name);
             if (lastPicks == null) {
@@ -1532,6 +1554,13 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         String seq = String.join(">", lastPicks.stream().map(p -> p[0].charAt(0) + ":" + p[1]).toList());
         if (name.equals(COST_BIG)) {
             instaBig(name, seq);
+            return;
+        }
+        if (name.equals(QUIZ_TOMBS)) {
+            List<String> opening = tombLines.stream().filter(l -> l.contains("opening it") || l.contains("Superboom ")).toList();
+            row(name, goalTick >= 0 && heldTicks > 0 && openTicks == 0 && opening.isEmpty(), "Quiz begun at tick " + goalTick
+                    + ", Auto Clear ticks before it with tombs held back " + heldTicks + ", not held back " + openTicks
+                    + ", tombs being opened " + opening + ", every tomb line " + tombLines + "; picks " + seq);
             return;
         }
         if (name.equals(COST_ALL)) {
@@ -2005,6 +2034,17 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
             }
         } catch (Exception ignored) {
             // the sandbox is emptied next start anyway
+        }
+    }
+
+    /** Client thread: whether Auto Clear holds tombs back for the run's last phase. */
+    private static boolean tombsHeld() {
+        try {
+            java.lang.reflect.Field f = Class.forName("com.killer560.hub.autoclear.AutoClearFeature").getDeclaredField("princeLast");
+            f.setAccessible(true);
+            return f.getBoolean(null);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
         }
     }
 
