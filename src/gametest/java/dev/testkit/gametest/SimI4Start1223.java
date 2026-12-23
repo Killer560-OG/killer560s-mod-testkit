@@ -5,6 +5,7 @@ import dev.testkit.harness.WireCapture;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
+import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
 import net.minecraft.world.entity.boss.wither.WitherBoss;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.phys.AABB;
@@ -40,6 +41,7 @@ final class SimI4Start1223 {
     private static final String DEATH = "I should have known that I stood no chance.";
     private static final String GOLDOR = "Who dares trespass into my domain?";
     private static final String WHY = "[Auto Stun Goldor] No shot: ";
+    private static final String SLOT = "SLOT ";
     /** Longer than the gap in which a Goldor line still belongs to the Storm death before it. */
     private static final int STALE = 200;
 
@@ -48,7 +50,8 @@ final class SimI4Start1223 {
 
     static void run(ClientGameTestContext ctx, List<String> f) throws Exception {
         Object cfg = ModUnderTest.config(CFG);
-        WireCapture.describe = p -> p instanceof ServerboundPlayerActionPacket a ? a.getAction().name() : "";
+        WireCapture.describe = p -> p instanceof ServerboundPlayerActionPacket a ? a.getAction().name()
+                : p instanceof ServerboundSetCarriedItemPacket s ? SLOT + s.getSlot() : "";
         try {
             SimArmor1115.selectNone(ctx);
             start(ctx, "S1", true);
@@ -66,12 +69,11 @@ final class SimI4Start1223 {
             });
             section1(ctx, f, "a first Section 1 start");
 
-            long mark = capture();
+            long mark = capture(ctx);
             SimBossTpto1109.clickSection(ctx, f, "Death (i4)");
             if (until(ctx, "the menu's Death (i4) on the plate", SimI4Start1223::onPlate, 600)) {
                 stun(ctx, f, "the menu's Death (i4)", mark);
                 select(ctx, "TERROR");
-                tp(ctx, 73.5, 169, 50.5, 0, 0);
                 mark = typed(ctx, f, "/start i4 with Terror");
                 stun(ctx, f, "/start i4 with Terror", mark);
                 select(ctx, "NONE");
@@ -105,14 +107,29 @@ final class SimI4Start1223 {
         ctx.waitTicks(3);
     }
 
-    /** A fresh wire capture and the log mark that goes with it. */
-    private static long capture() {
+    /** Off the plate onto P2's floor, then a fresh wire capture and the log mark that goes with it. */
+    private static long capture(ClientGameTestContext ctx) {
+        away(ctx);
         WireCapture.start();
         return LogTap.mark();
     }
 
+    private static void away(ClientGameTestContext ctx) {
+        tp(ctx, 73.5, 169, 50.5, 0, 0);
+    }
+
+    /** Releases the server read with the Last Breath (slot 1) in hand: Auto i4 lets the Terminator go the same way at the device. */
     private static long releases() {
-        return WireCapture.snapshot().stream().filter(s -> "RELEASE_USE_ITEM".equals(s.text())).count();
+        int slot = 0;
+        long n = 0;
+        for (WireCapture.Sent s : WireCapture.snapshot()) {
+            if (s.text().startsWith(SLOT)) {
+                slot = Integer.parseInt(s.text().substring(SLOT.length()));
+            } else if (slot == 1 && "RELEASE_USE_ITEM".equals(s.text())) {
+                n++;
+            }
+        }
+        return n;
     }
 
     private static List<String> reasons(long mark) {
@@ -129,7 +146,7 @@ final class SimI4Start1223 {
     }
 
     private static long typed(ClientGameTestContext ctx, List<String> f, String how) {
-        long mark = capture();
+        long mark = capture(ctx);
         ctx.runOnClient(mc -> mc.player.connection.sendCommand("start i4"));
         expect(f, how + ": puts him on the i4 plate", until(ctx, how + " on the plate", SimI4Start1223::onPlate, 600), true);
         return mark;
@@ -143,29 +160,30 @@ final class SimI4Start1223 {
         expect(f, how + ": Goldor's line", waitChat(ctx, mark, GOLDOR, 200), true);
         int goldor = serverTick(ctx);
         int flash = 0;
+        int[] bounced = {0};
         for (int i = 0; i < 25; i++) {
             flash = Math.max(flash, ctx.computeOnClient(mc -> mc.level.getEntitiesOfClass(WitherBoss.class,
                     new AABB(PLATE, PLATE).inflate(60)).stream().mapToInt(w -> w.hurtTime).max().orElse(0)));
-            ctx.waitTick();
+            // An arrow he turned away is slow beside him; one flying past does about 3 blocks a tick, one in a wall 0.
+            serverRun(ctx, s -> {
+                double[] g = (double[]) ModUnderTest.staticCall(FIGHT, "bossPos", new Class<?>[]{String.class}, new Object[]{"Goldor"});
+                bounced[0] += g == null ? 0 : (int) s.overworld().getEntitiesOfClass(AbstractArrow.class,
+                        new AABB(g[0] - 3, g[1] - 4, g[2] - 3, g[0] + 3, g[1] + 5, g[2] + 3)).stream()
+                        .mapToDouble(a -> a.getDeltaMovement().length()).filter(v -> v > 0.01 && v < 1.0).count();
+            });
         }
         int hitAt = LogTap.since(mark).stream().filter(l -> l.contains("[BossSim] Goldor hit at P3 t")).findFirst()
                 .map(l -> Integer.parseInt(l.replaceAll(".*Goldor hit at P3 t (\\d+).*", "$1"))).orElse(-1);
-        int[] arrows = {-1};
-        serverRun(ctx, s -> {
-            double[] g = (double[]) ModUnderTest.staticCall(FIGHT, "bossPos", new Class<?>[]{String.class}, new Object[]{"Goldor"});
-            arrows[0] = s.overworld().getEntitiesOfClass(AbstractArrow.class,
-                    new AABB(g[0] - 3, g[1] - 4, g[2] - 3, g[0] + 3, g[1] + 5, g[2] + 3)).size();
-        });
         println(NAME, how + ": death line " + (storm - plate) + " ticks after the plate, Goldor " + (goldor - storm)
                 + " later, released " + releases() + " time(s) at death + "
                 + ModUnderTest.staticCall("com.killer560.hub.i4sensors.GoldorStun", "lastReleaseTick") + ", Goldor hit at P3 t " + hitAt
-                + ", flash " + flash + ", arrows left by him " + arrows[0] + ", said " + reasons(mark));
+                + ", flash " + flash + ", bounced " + bounced[0] + ", said " + reasons(mark));
         expect(f, how + ": time to get ready on the plate (" + (storm - plate) + " ticks)", storm - plate >= 40, true);
         expect(f, how + ": Goldor comes as in the whole fight (" + (goldor - storm) + " ticks)", Math.abs(goldor - storm - 62) <= 4, true);
         expect(f, how + ": releases on the wire", releases(), 1L);
         expect(f, how + ": his arrow hits Goldor within 5 ticks (P3 t " + hitAt + ")", hitAt >= 0 && hitAt <= 5, true);
         expect(f, how + ": Goldor flashes red", flash > 0, true);
-        expect(f, how + ": arrows bouncing by Goldor", arrows[0], 0);
+        expect(f, how + ": ticks an arrow bounced off Goldor", bounced[0], 0);
         expect(f, how + ": nothing to explain", reasons(mark), List.of());
         expect(f, how + ": the Terminator is back in hand", ctx.computeOnClient(mc -> mc.player.getInventory().getSelectedSlot()), 0);
     }
@@ -181,7 +199,7 @@ final class SimI4Start1223 {
 
     private static void late(ClientGameTestContext ctx, List<String> f) {
         long mark = typed(ctx, f, "/start i4, off the plate at the death");
-        tp(ctx, 73.5, 169, 50.5, 0, 0);
+        away(ctx);
         expect(f, "off the plate: Goldor's line", waitChat(ctx, mark, GOLDOR, 400), true);
         ctx.waitTicks(10);
         expect(f, "off the plate: nothing said", reasons(mark), List.of());
@@ -192,7 +210,7 @@ final class SimI4Start1223 {
 
     /** His path: Section 1 from the menu, then the i4 plate: one line of chat, naming the start that works, and no shot. */
     private static void section1(ClientGameTestContext ctx, List<String> f, String how) throws Exception {
-        long mark = capture();
+        long mark = capture(ctx);
         SimBossTpto1109.clickSection(ctx, f, "Section 1");
         expect(f, how + ": Goldor's line", waitChat(ctx, mark, GOLDOR, 1200), true);
         until(ctx, how + " loaded", mc -> McCompat.screen(mc) == null, 200);
