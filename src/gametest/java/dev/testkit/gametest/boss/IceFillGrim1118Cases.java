@@ -48,7 +48,7 @@ final class IceFillGrim1118Cases {
         if (!dev.testkit.gametest.mod.Mod.isCheat()) {
             return; // Auto Ice Fill is cheat build only
         }
-        for (String act : new String[]{"use", "swap", "tp", "move", "again", "chain", "chain-use", "chain-swap", "chain-tp"}) {
+        for (String act : new String[]{"use", "hisclick", "swap", "tp", "move", "again", "chain", "chain-use", "chain-swap", "chain-tp"}) {
             s.test(PREFIX + act, c -> run(c, act));
         }
     }
@@ -97,6 +97,7 @@ final class IceFillGrim1118Cases {
         mostAhead = 0;
         SameTick.Act a = switch (act.startsWith("chain-") ? act.substring(6) : act) {
             case "use" -> SameTick.Act.USE;
+            case "hisclick" -> SameTick.Act.USE_CLICK; // his real right click: the hop waits a tick (ab2fix-1216)
             case "swap" -> SameTick.Act.SWAP;
             case "tp" -> SameTick.Act.TP;
             default -> null;
@@ -117,7 +118,7 @@ final class IceFillGrim1118Cases {
             WireCapture.start();
             if (a != null) {
                 SameTick.Act aa = a;
-                st = c.onClient(mc -> SameTick.start(aa, 1, p -> p instanceof ServerboundUseItemPacket && driving, 0, 1));
+                st = c.onClient(mc -> SameTick.start(aa, aa == SameTick.Act.USE_CLICK ? 2 : 1, p -> p instanceof ServerboundUseItemPacket && driving, 0, 1));
             }
             hops = 0;
             for (int lap = 0; lap < laps; lap++) {
@@ -195,7 +196,7 @@ final class IceFillGrim1118Cases {
                 SameTick s2 = st;
                 st = null;
                 SameTick.judge(c, s2, "auto ice fill hop", a == SameTick.Act.USE ? SameTick.Expect.ACTED
-                        : SameTick.Expect.SHARE);
+                        : a == SameTick.Act.USE_CLICK ? SameTick.Expect.APART : SameTick.Expect.SHARE);
             }
             c.check(c.scenario().flags().size() == flags0, "GrimAC flagged Auto Ice Fill's hops (" + act + ")");
         } finally {
