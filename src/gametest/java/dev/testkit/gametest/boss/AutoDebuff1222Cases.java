@@ -352,9 +352,16 @@ final class AutoDebuff1222Cases {
         return "fill " + (spot[0] - 7) + " " + (FLOOR - 1) + " " + (spot[1] - 7) + " " + (spot[0] + 7) + " " + (FLOOR + 28) + " " + (spot[1] + 7) + " ";
     }
 
-    /** The way to Red's spot (its floor one lower until a step 7 blocks before it), or the one from there to Orange's, cut out of the rock. */
+    /** The way to Red's spot (its floor one lower until a step 7 blocks before it), or the one from there to Orange's, cut out
+     *  of a block of stone set first: the test world is a sea floor, and its water would run in. */
     private static void way(Session c, Kind kind, boolean back) {
         String with = back ? " stone" : " air";
+        if (kind.two()) {
+            c.server().command("fill 21 3 49 57 34 66 stone");
+            c.server().command("fill 58 3 49 93 34 66 stone");
+        } else {
+            c.server().command("fill 21 3 7 37 34 64 stone");
+        }
         if (kind.two()) {
             c.server().command("fill 22 6 50 92 33 65" + with);
             c.server().command("fill 38 5 50 74 5 65" + with);
