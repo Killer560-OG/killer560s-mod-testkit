@@ -106,7 +106,8 @@ final class ThornAim1223Cases {
             c.server().command("forceload add 34 42 46 76");
             c.server().sync(20);
             c.server().command("fill 34 167 42 46 169 56 stone");
-            SameTickGapCases.onPlatform(c, 40.5, 170.0, 47.7, new BlockPos(40, 169, 47));
+            // Not onPlatform: its first landing can beat the chunk (GroundSpoof in the setup).
+            SimonSaysCases.arriveAt(c, 40.5, 170.0, 47.7, 0f, 0f);
             slot(c, 4);
             c.hx().sidebar("SKYBLOCK", "The Catac§combs §7(F4)");
             c.waitUntil("DungeonState F4", mc -> "F4".equals(Mod.staticCall("secrets.DungeonState", "getFloor")), 100);
