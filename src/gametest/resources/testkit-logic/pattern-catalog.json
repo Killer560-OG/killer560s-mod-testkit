@@ -1,14 +1,14 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-22T19:30:45",
+ "generatedAt": "2026-12-22T19:54:28",
  "modSource": "batch",
- "modGitSha": "0cf24cade8779ab29edd1b28b17416f2e9297819",
+ "modGitSha": "b82ac3e0ffe44090052b14d22cc1ebddaed71472",
  "modSourceDirty": false,
- "count": 1096,
+ "count": 1097,
  "byKind": {
   "dynamic": 13,
   "element": 63,
-  "field": 973,
+  "field": 974,
   "local": 47
  },
  "unresolved": 179,
@@ -12086,6 +12086,18 @@
    "expr": "\"^Keys: \\\\S ([✗✓]) \\\\S (\\\\d{1,2})x$\""
   },
   {
+   "id": "shareextra.NameShareCollector#NAME",
+   "cls": "shareextra.NameShareCollector",
+   "field": "NAME",
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/shareextra/NameShareCollector.java",
+   "line": 28,
+   "regex": "[A-Za-z0-9_]{1,16}",
+   "flags": null,
+   "kind": "field",
+   "expr": "\"[A-Za-z0-9_]{1,16}\""
+  },
+  {
    "id": "shareextra.ShareBlocklist#EMAIL",
    "cls": "shareextra.ShareBlocklist",
    "field": "EMAIL",
@@ -13039,7 +13051,7 @@
    "field": "NAME",
    "index": null,
    "file": "src/main/java/com/killer560/hub/warpout/WarpOutCommand.java",
-   "line": 25,
+   "line": 41,
    "regex": "[A-Za-z0-9_]{1,16}",
    "flags": null,
    "kind": "field",
@@ -13051,7 +13063,7 @@
    "field": "NO_GUILD",
    "index": null,
    "file": "src/main/java/com/killer560/hub/warpout/WarpOutCommand.java",
-   "line": 27,
+   "line": 43,
    "regex": "^You(?: must be| are not| aren't|'re not) in a guild\\b.*",
    "flags": null,
    "kind": "field",
