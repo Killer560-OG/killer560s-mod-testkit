@@ -1536,8 +1536,8 @@ public class CoopMultiplayerTests implements FabricClientGameTest {
 
     // ============================================================================================ 1111-mp-startat
 
-    private static final String[] START_KEYS = {"CLEAR", "P1", "P2", "S1", "S2", "S3", "S4", "CORE", "P4", "P5"};
-    private static final List<String> START_LABELS = List.of("Clear", "P1 Maxor", "P2 Storm", "P3 Section 1", "P3 Section 2",
+    private static final String[] START_KEYS = {"CLEAR", "P1", "P2", "I4", "S1", "S2", "S3", "S4", "CORE", "P4", "P5"};
+    private static final List<String> START_LABELS = List.of("Clear", "P1 Maxor", "P2 Storm", "P2 Death (i4)", "P3 Section 1", "P3 Section 2",
             "P3 Section 3", "P3 Section 4", "P3 Core", "P4 Necron", "P5 Dragons");
 
     /**
