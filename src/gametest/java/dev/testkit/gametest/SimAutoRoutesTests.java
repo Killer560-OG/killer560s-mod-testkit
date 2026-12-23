@@ -14109,6 +14109,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             arena(ctx, false);
             giveHotbar(ctx);
             int[] gap = new int[2];
+            int fresh = -1;
+            int again = -1;
             for (int pass = 0; pass < 2; pass++) {
                 boolean with = pass == 1;
                 forgetRunMemory(ctx);
@@ -14155,13 +14157,24 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                     check(stood, "the unsneak in the middle never reached the server: the sneak it heard was " + sneaks(s, uses.get(0)));
                     check(logHas(m, "Node #2 UNSNEAK acted 0 tick(s)") && logHas(m, "Node #4 UNSNEAK acted 0 tick(s)"),
                             "the two unsneak nodes did not act at once: " + acted(m));
+                    fresh = actedAfter(m, "Node #1 ETHERWARP");
+                    again = actedAfter(m, "Node #3 ETHERWARP");
                     standsAtTheEnd(s, last, label);
                 }
             }
-            println("unsneak mid: from one use to the next " + gap[0] + " tick(s) without the node, " + gap[1] + " with it");
-            check(gap[1] - gap[0] <= 2, "the unsneak in the middle cost " + (gap[1] - gap[0]) + " ticks: the shift goes up in the tick "
-                    + "the use would go, down the tick after, and the use follows it");
+            println("unsneak mid: from one use to the next " + gap[0] + " tick(s) without the node, " + gap[1] + " with it; the first warp"
+                    + " went " + fresh + " tick(s) after its node fired, the one behind the unsneak " + again);
+            // Both sneak from standing; the shift-up has one tick of its own before the second does.
+            check(fresh >= 0 && again >= 0 && again <= fresh + 1, "the warp behind the unsneak went " + again + " ticks after its node"
+                    + " fired, the route's first one " + fresh + ": want one tick more at most");
             resetRoutes(ctx);
+        }
+
+        /** The ticks from {@code node}'s firing to its act in the log since {@code mark}, or -1. */
+        private static int actedAfter(long mark, String node) {
+            java.util.regex.Pattern p = java.util.regex.Pattern.compile(java.util.regex.Pattern.quote(node) + " acted (\\d+) tick");
+            return LogTap.since(mark).stream().map(p::matcher).filter(java.util.regex.Matcher::find)
+                    .mapToInt(x -> Integer.parseInt(x.group(1))).findFirst().orElse(-1);
         }
 
         /**

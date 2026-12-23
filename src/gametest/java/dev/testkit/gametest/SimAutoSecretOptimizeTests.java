@@ -757,7 +757,10 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
             for (LastCase c : cases) {
                 Long end = finishedAt.get(c.room());
                 Long reg = registeredAt.get(c.room());
-                boolean gone = ctx.computeOnClient(mc -> mc.level.getBlockState(c.stand()).isAir());
+                // Asked of the log: the sim gives a broken block back after ten seconds, which can be before the run's end.
+                String dig = "START_DESTROY_BLOCK " + c.stand().toShortString() + " ";
+                boolean gone = log.stream().dropWhile(l -> !l.contains(dig))
+                        .anyMatch(l -> l.contains("Breaker: all ") && l.contains("block(s) gone"));
                 println(name, c.room() + ": placed block " + c.stand().toShortString() + (gone ? " broken" : " STILL THERE")
                         + ", chest registered " + reg + ", route end " + end);
                 if (end != null && !gone) {

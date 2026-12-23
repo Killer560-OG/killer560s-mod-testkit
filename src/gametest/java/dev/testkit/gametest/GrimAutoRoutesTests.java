@@ -3896,6 +3896,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 node("UNSNEAK", 18, 22, 0f, 0f)));
         c.hx().call("dungeon.reset");
         boolean use = act == dev.testkit.gametest.SameTick.Act.USE;
+        boolean attack = act == dev.testkit.gametest.SameTick.Act.ATTACK;
+        boolean click = act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK;
         dev.testkit.gametest.SameTick st = null;
         long m = LogTap.mark();
         try {
@@ -3906,13 +3908,16 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                             .armedBy(() -> use ? unsneaks(m) >= (midway ? 1 : 2) : logHas(m, "Etherwarp use sent"));
                     if (use) {
                         t.allow(1);
+                    } else if (attack || click) {
+                        t.allow(4); // the route's warp waits for each of his clicks: one in every tick would hold it for good
                     }
                     return t;
                 });
             }
-            if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
-                // A husk in his held view (north) at each landing, so his click there is an attack.
-                for (int x : new int[]{12, 18}) {
+            if (attack) {
+                // A husk in his held view (north) at the start and at each landing, so his click there is an attack; the one at
+                // the start lets the click of the landing's tick be pressed the tick before.
+                for (int x : new int[]{6, 12, 18}) {
                     Vec3 v = ctx.computeOnClient(mc -> {
                         Object frame = ModUnderTest.staticCall(FRAME, "current");
                         return (Vec3) ModUnderTest.staticCall(COORDS, "toReal", new Class<?>[]{frame.getClass(), double.class,
@@ -3922,6 +3927,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                             v.x, v.y, v.z));
                 }
             }
+            Vec3 start = Vec3.atBottomCenterOf(ctx.computeOnClient(mc -> real(ModUnderTest.staticCall(FRAME, "current"), 6, F, 22)));
             Vec3 first = Vec3.atBottomCenterOf(ctx.computeOnClient(mc -> real(ModUnderTest.staticCall(FRAME, "current"), 12, F, 22)));
             Vec3 last = Vec3.atBottomCenterOf(ctx.computeOnClient(mc -> real(ModUnderTest.staticCall(FRAME, "current"), 18, F, 22)));
             startSampling(ctx);
@@ -3946,8 +3952,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             if (st != null) {
                 final dev.testkit.gametest.SameTick his = st;
                 st = null;
-                // his left click while the route runs is its skip click: taken, never sent, so it goes out after the end
-                dev.testkit.gametest.SameTick.judge(c, his, "unsneak " + act, act == dev.testkit.gametest.SameTick.Act.ATTACK
+                // Inventory Walk sends his click right behind the shift-up's own tick end: read in the samples below
+                dev.testkit.gametest.SameTick.judge(c, his, "unsneak " + act, click
                         ? dev.testkit.gametest.SameTick.Expect.ACTED : dev.testkit.gametest.SameTick.Expect.SHARE);
             }
             StringBuilder sneak = new StringBuilder();
@@ -3960,11 +3966,15 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             if (use) {
                 return; // his own right click with the Aspect of the Void is a warp of his: it takes him off the route's spots
             }
-            int one = firstAt(s, first, 0);
-            int two = firstAt(s, last, one);
-            check(one >= 0 && two > one, "he did not land on both spots (samples " + one + ", " + two + ")");
-            check(sneak.substring(one, two).matches("S?\\.+S+"), "between the two landings the server heard " + sneak.substring(one, two)
-                    + " - want the shift up within a tick, then down again for the warp");
+            int zero = firstAt(s, start, 0); // the case before may have left him on one of the landings
+            int one = zero < 0 ? -1 : firstAt(s, first, zero);
+            int two = one < 0 ? -1 : firstAt(s, last, one);
+            check(two > one, "he did not land on both spots (samples " + zero + ", " + one + ", " + two + ")");
+            // his container click lets go of the keys for a tick each time: the shift then goes up more than once
+            check(sneak.substring(one, two).matches(click ? "S?\\.[.S]*S" : "S?\\.+S+"), "between the two landings the server heard "
+                    + sneak.substring(one, two) + " - want the shift up within a tick, then down again for the warp");
+            check(!click || s.subList(one, two).stream().anyMatch(x -> !x.shift() && x.out().contains("player_input")
+                    && x.out().contains("container_click")), "his container click did not go out in the tick of the shift-up");
             check(second || at.distanceTo(last) < 0.6, "he did not stay on the block he landed on: " + relPos(ctx));
             check(second ? sneak.substring(two).matches("S?\\.+S+\\.+S+\\.+") : sneak.substring(two).matches("S?\\.+"),
                     "after the last landing the server heard " + sneak.substring(two) + " - want the shift up within a tick and no sneak after");
