@@ -206,12 +206,12 @@ public class SimAcStarSearch1223 {
     }
 
     /** The mod's test switch: the sim's rooms are made by who stood where, as on Hypixel. An older jar has none. */
-    private static void countsInSim(ClientGameTestContext ctx, boolean on) {
+    static void countsInSim(ClientGameTestContext ctx, boolean on) {
         ctx.runOnClient(mc -> {
             try {
                 Class.forName(KEY_ROOMS).getMethod("testCountsInSim", boolean.class).invoke(null, on);
             } catch (ReflectiveOperationException e) {
-                System.out.println("[1223-sim-ac-unmade] this jar has no testCountsInSim");
+                System.out.println("[starsearch-1223] this jar has no testCountsInSim");
             }
         });
     }

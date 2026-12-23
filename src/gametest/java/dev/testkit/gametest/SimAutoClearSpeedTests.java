@@ -34,6 +34,8 @@ import java.util.regex.Pattern;
  * the trip to the room) is collected; per floor and over all floors the median, mean and worst ticks per CLEARED room
  * are printed as SUMMARY lines, with the buckets they went to. Floors: {@code -PacsCodes=<file>} (one map code a line)
  * replays the same floors on any jar; without it {@code -PacsRuns=N} (default 1) fresh F7s, each printing its MAP CODE.
+ * A line {@code #hypixel N} in that file: mobs come as on Hypixel ({@link SimHypixelMobs}), one room in N insta cleared
+ * (0 = none). A LEFT line per floor names the mob rooms the map does not call cleared at the end.
  * <p>
  * Fails only when nothing was measured (no room cleared, no kill) - so a jar that does not clear cannot pass on an
  * empty table - or when a mod ERROR line appears. GrimAC does not apply: the sim's integrated server has no anticheat.
@@ -56,6 +58,9 @@ public class SimAutoClearSpeedTests implements FabricClientGameTest {
     static final Pattern ROOM_TIME = Pattern.compile("\\[AutoClear\\] room time: (.+?) (\\d+) ticks \\((.+?)\\): trips (\\d+)"
             + " \\((\\d+) ticks, (\\d+) warp use\\(s\\)\\), weapon uses (\\d+), kills (\\d+)(.*)$");
     private static final Pattern BUCKET = Pattern.compile(", ([a-z ]+?) (\\d+)");
+    /** The codes file's {@code #hypixel N}, or -1: the sim's own mobs, all in place at GO. */
+    private static int hypixel = -1;
+    private static int leftTotal;
     private static int quietTotal;
     private static int planWaitTotal;
 
@@ -110,7 +115,9 @@ public class SimAutoClearSpeedTests implements FabricClientGameTest {
         if (!codesFile.isBlank()) {
             try {
                 for (String l : Files.readAllLines(Path.of(codesFile), StandardCharsets.UTF_8)) {
-                    if (!l.isBlank() && !l.startsWith("#")) {
+                    if (l.startsWith("#hypixel")) {
+                        hypixel = Integer.parseInt(l.substring(8).trim());
+                    } else if (!l.isBlank() && !l.startsWith("#")) {
                         codes.add(l.trim());
                     }
                 }
@@ -134,11 +141,16 @@ public class SimAutoClearSpeedTests implements FabricClientGameTest {
                     problems.add("floor " + run + " threw: " + t);
                     t.printStackTrace(System.out);
                 } finally {
+                    SimHypixelMobs.stop();
                     leave(ctx);
                 }
                 all.addAll(rooms);
             }
         } finally {
+            if (hypixel >= 0) {
+                SimAcStarSearch1223.countsInSim(ctx, false);
+            }
+            hypixel = -1;
             ctx.runOnClient(mc -> mc.options.renderDistance().set(renderBefore));
             ctx.runOnClient(mc -> {
                 try {
@@ -154,6 +166,7 @@ public class SimAutoClearSpeedTests implements FabricClientGameTest {
         }
         println("SUMMARY all floors: " + stats(all));
         println("SUMMARY all floors buckets: " + buckets(all));
+        println("SUMMARY all floors LEFT " + leftTotal + " mob room(s) not cleared");
         println("SUMMARY all floors QUIET " + quietTotal + " ticks (room ticks less " + planWaitTotal + " ticks of plan wait)");
         long cleared = all.stream().filter(RoomTime::cleared).count();
         int kills = all.stream().mapToInt(RoomTime::kills).sum();
@@ -219,6 +232,10 @@ public class SimAutoClearSpeedTests implements FabricClientGameTest {
             return "floor " + run + ": no mobs";
         }
         ctx.waitTicks(20);
+        if (hypixel >= 0) {
+            SimAcStarSearch1223.countsInSim(ctx, true);
+            println("floor " + run + " as on Hypixel: " + SimHypixelMobs.start(ctx, hypixel));
+        }
         ctx.runOnClient(mc -> {
             Object cfg = ModUnderTest.config(AUTO_CONFIG);
             ModUnderTest.set(cfg, "setEnabled", true);
@@ -312,6 +329,10 @@ public class SimAutoClearSpeedTests implements FabricClientGameTest {
         quietTotal += quiet;
         planWaitTotal += waited;
         println("floor " + run + " QUIET " + quiet + " ticks (plan wait " + waited + ")");
+        List<String> left = SimAutoClearTests.floor(ctx).stream().filter(r -> r.mob() && !r.cleared())
+                .map(SimAutoClearTests.Room::name).toList();
+        leftTotal += left.size();
+        println("floor " + run + " LEFT: " + left.size() + " mob room(s) not cleared " + left);
         List<String> errors = new ArrayList<>();
         for (String l : log) {
             String[] parts = l.split(" ", 4);
