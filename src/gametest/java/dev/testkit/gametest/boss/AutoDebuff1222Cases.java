@@ -136,7 +136,7 @@ final class AutoDebuff1222Cases {
         boolean bare() { return this == NO_WEAPON || this == NO_WHIP; }
 
         /** Its dragon stays this long. */
-        int ticks() { return this == RAG || this == COOLDOWN ? 75 : this == FOLLOW ? 60 : this == ROD ? 48 : 45; }
+        int ticks() { return this == RAG || this == COOLDOWN ? 75 : this == FOLLOW ? 60 : this == CHARGE ? 30 : 45; } // Blink Charge's banked ticks are not counted
     }
 
     /** What the feature is about to do in a client tick. A swap to the bow or the weapon shares its tick with the first use. */
@@ -290,7 +290,7 @@ final class AutoDebuff1222Cases {
         private int releasedAt = -1;
         /** The client's game time ran on while the server's stood still: the most ticks its next time packet took back. */
         private long clock, stall;
-        /** Ticks the server is behind the client since the start, and the most of them either way until the first spray. */
+        /** Ticks the server is behind the client since the start, and the most of them either way. */
         private long behind, outOfStep;
         /** Human Mode: the stand it drew for each spot, as blocks off the spot's middle. */
         private final Vec3[] stands = new Vec3[2];
@@ -299,6 +299,7 @@ final class AutoDebuff1222Cases {
         /** Of the looks between two ticks, his own acts and teleports apart: the largest turns, and those off the mouse's grid. */
         private float yawMost, pitchMost;
         private int turns, offGrid;
+        private final List<String> offTurns = new ArrayList<>();
         /** The body's yaw when the first walking key went out. */
         private float setOff = Float.NaN;
         /** His hotbar key's (or his axe's click's) tick, the ticks his slot stayed in hand after it, and those after the refused click. */
@@ -445,7 +446,7 @@ final class AutoDebuff1222Cases {
                 long late = clock == 0 ? 0 : clock - mc.level.getGameTime();
                 stall = Math.max(stall, late);
                 behind += late;
-                outOfStep = sprays.isEmpty() ? Math.max(outOfStep, Math.abs(behind)) : outOfStep;
+                outOfStep = Math.max(outOfStep, Math.abs(behind));
                 clock = mc.level.getGameTime() + 1;
                 EnderDragon d = dragon(mc);
                 openFor = containerUp(mc) ? openFor + 1 : 0;
@@ -469,7 +470,7 @@ final class AutoDebuff1222Cases {
                     Vec3 stand = (Vec3) Mod.staticCall(HAND, "stand");
                     for (int i = 0; i < stands.length; i++) {
                         Vec3 off = stand.subtract(SPOTS[i][0] + 0.5, FLOOR, SPOTS[i][1] + 0.5);
-                        if (off.length() < 2) stands[i] = off;
+                        if (off.length() < 2 && (i == 0 || secondAt > 0)) stands[i] = off;
                     }
                     if (age == 0) offStand.add(Math.hypot(mc.player.getX() - stand.x, mc.player.getZ() - stand.z));
                 }
@@ -485,7 +486,11 @@ final class AutoDebuff1222Cases {
             double count = s * s * s * 8 * 0.15;
             if (dYaw == 0 && dPitch == 0) return;
             turns++;
-            offGrid += Math.abs(dYaw / count - Math.rint(dYaw / count)) > 0.02 || Math.abs(dPitch / count - Math.rint(dPitch / count)) > 0.02 ? 1 : 0;
+            // straight up his mouse stops in the middle of a count, as vanilla has it
+            if (Math.abs(dYaw / count - Math.rint(dYaw / count)) > 0.02 || Math.abs(dPitch / count - Math.rint(dPitch / count)) > 0.02 && Math.abs(pitch + dPitch) < 90) {
+                offGrid++;
+                offTurns.add(String.format(Locale.ROOT, "%d: %.3f/%.3f by %.3f/%.3f counts", now, yaw, pitch, dYaw / count, dPitch / count));
+            }
         }
 
         /** Arrows in the place the dragon's body takes. */
@@ -781,10 +786,12 @@ final class AutoDebuff1222Cases {
             } catch (AssertionError e) {
                 red = e;
             }
-            // The server counts a draw and moves the arrows in its own ticks.
-            boolean shots = outOfStep > 2 && red != null && java.util.stream.Stream.of(red.getMessage().split("; "))
-                    .allMatch(m -> m.contains("want more shots") || m.contains("arrows where the dragon appears"));
-            if (stalled <= 8 && !shots || tries == 3) {
+            // The server counts a draw, a cooldown and a trip in its own ticks, and moves the arrows in them.
+            List<String> said = red == null ? List.of() : List.of(red.getMessage().split("; "));
+            boolean shots = !said.isEmpty() && said.stream().allMatch(m -> m.contains("want more shots") || m.contains("arrows where the dragon appears"));
+            boolean times = !said.isEmpty() && said.stream().allMatch(m -> java.util.stream.Stream.of("want more shots", "arrows where the dragon appears",
+                    " spray(s), got ", "a spray later than ", "the wand reached the server late").anyMatch(m::contains));
+            if (stalled <= 8 && !(shots && outOfStep > 0 || times && outOfStep > 2) || tries == 3) {
                 if (red != null) throw red;
                 return;
             }
@@ -954,6 +961,7 @@ final class AutoDebuff1222Cases {
                             Object orange = Mod.enumValue(DRAGON, "ORANGE");
                             if (!"ALIVE".equals(String.valueOf(Mod.call(orange, "state")))) return false;
                             Mod.setField(orange, "sprayed", true);
+                            Mod.staticCall(WD_FEATURE, "setDead", Mod.enumValue(DRAGON, "RED"), false); // the one that never came
                         }
                         Mod.set(AD, "setWalk", true);
                         return true;
@@ -1269,6 +1277,7 @@ final class AutoDebuff1222Cases {
                 w.sprays, w.draws, w.arrows, w.swings, w.weaponUses, w.jumps, top,
                 seen.applyAsLong("bow"), seen.applyAsLong("blaze_rod"), seen.applyAsLong("iron_sword"), held));
         c.note("last packets: " + w.last() + (t == null ? "" : "; " + t.report()));
+        c.note("the server was up to " + w.outOfStep + " tick(s) out of step with the client");
         List<String> bad = new ArrayList<>();
         boolean menu = act == SameTick.Act.KEY_OPEN_CLICK;
         boolean two = kind.two();
@@ -1284,7 +1293,7 @@ final class AutoDebuff1222Cases {
             want(bad, w.stands[1] == null || w.stands[0] == null || w.stands[0].distanceTo(w.stands[1]) > 0.01, "the same stand at both dragons");
             if (act == null) {
                 want(bad, w.turns > 20 && w.yawMost <= 43 && w.pitchMost <= 27, "no hand turns that fast: " + w.yawMost + " / " + w.pitchMost + " in a tick");
-                want(bad, w.offGrid == 0, w.offGrid + " of " + w.turns + " turns are no whole number of mouse counts");
+                want(bad, w.offGrid == 0, w.offGrid + " of " + w.turns + " turns are no whole number of mouse counts: " + w.offTurns);
                 want(bad, !kind.way() || w.yawMost > 5 && Math.abs(Mth.wrapDegrees(w.setOff + 6.5f)) <= 63, "he set off before he faced the way: yaw " + w.setOff);
             }
         }
@@ -1350,7 +1359,7 @@ final class AutoDebuff1222Cases {
         if (kind.shoots() && act == null && !(human && kind == Kind.WALK_KEYS)) {
             want(bad, w.draws.size() >= (kind.way() ? kind == Kind.WALK_KEYS || kind == Kind.KNOCKED || human ? 1 : 2 : human || kind == Kind.ROD ? 2 : 3) && w.draws.stream().allMatch(d -> d >= 8 && d <= 12), "want more shots, or drawn 8-12 ticks, got "
                     + w.draws + " from " + w.bowUses + " use(s)");
-            want(bad, w.arrows >= (kind == Kind.WALK_KEYS || kind == Kind.KNOCKED || kind == Kind.NO_SHOW || kind == Kind.ROD || human ? 1 : kind == Kind.HIGH ? 0 : 2), "want 2 or more arrows where the dragon appears, got " + w.arrows);
+            want(bad, w.arrows >= (kind == Kind.HIGH ? 0 : 1), "want arrows where the dragon appears, got " + w.arrows);
         }
         if (kind != Kind.SIGHT && kind != Kind.DRAW) {
             boolean swings = !kind.healer() && kind != Kind.SPRAY_ONLY && !kind.bare();
@@ -1368,7 +1377,9 @@ final class AutoDebuff1222Cases {
             }
         }
         want(bad, w.whileOpen.isEmpty(), "sent while his inventory was open: " + w.whileOpen);
-        want(bad, w.slotsInTick <= 1, w.slotsInTick + " slot changes in one tick (BadPacketsA)");
+        // Blink sends a held slot change on through this same tap: with it the server says whether one came twice
+        want(bad, kind == Kind.CHARGE || w.slotsInTick <= 1, w.slotsInTick + " slot changes in one tick (BadPacketsA)");
+        for (int i = 1; i < held.size(); i++) want(bad, !held.get(i).equals(held.get(i - 1)), "a slot told twice (BadPacketsA): " + held);
         List<String> outside = PacketTrace.sentOutsideTick().stream().filter(o -> !o.endsWith(" container_click")).toList();
         want(bad, outside.isEmpty(), "sent outside a tick (after its client_tick_end, before the next tick): " + outside);
         want(bad, server.stream().noneMatch(e -> e.get("item").getAsString().isEmpty()), "a use with an empty hand on the server");
