@@ -13238,18 +13238,6 @@
    "expr": "\"[A-Za-z0-9_]{1,16}\""
   },
   {
-   "id": "warpout.WarpOutCommand#NO_GUILD",
-   "cls": "warpout.WarpOutCommand",
-   "field": "NO_GUILD",
-   "index": null,
-   "file": "src/main/java/com/killer560/hub/warpout/WarpOutCommand.java",
-   "line": 43,
-   "regex": "^You(?: must be| are not| aren't|'re not) in a guild\\b.*",
-   "flags": null,
-   "kind": "field",
-   "expr": "\"^You(?: must be| are not| aren't|'re not) in a guild\\\\b.*\""
-  },
-  {
    "id": "witherdoors.WitherDoorsFeature#MORT_START",
    "cls": "witherdoors.WitherDoorsFeature",
    "field": "MORT_START",
