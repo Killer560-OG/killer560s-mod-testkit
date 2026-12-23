@@ -14024,7 +14024,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
 
         /**
          * {@code 1223-ar-unsneak-add}: /ar add unsneak and unshift (with start and await:n) write UNSNEAK nodes; tab completion,
-         * the unknown-type line and /ar help name them; the Add Unsneak Node key adds one; the editor's Type button reaches it.
+         * the unknown-type line and /ar's help name them; the Add Unsneak Node key adds one; the editor's Type button reaches it.
          */
         static void add(ClientGameTestContext ctx) {
             resetRoutes(ctx);
@@ -14053,11 +14053,11 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
 
             long m = LogTap.mark();
             cmd(ctx, "/ar add hop");
-            cmd(ctx, "/ar help");
+            cmd(ctx, "/ar");
             ctx.waitTicks(3);
             check(logHasAll(m, "Unknown node type", "unsneak"), "the unknown-type line does not name unsneak");
-            check(logHasAll(m, "Types:", "unsneak"), "/ar help's type list does not name unsneak");
-            check(logHas(m, "/ar add unsneak"), "/ar help has no /ar add unsneak line");
+            check(logHasAll(m, "Types:", "unsneak"), "/ar's help does not name unsneak among the types");
+            check(logHasAll(m, "/ar add unsneak", "Add Unsneak Node"), "/ar's help has no /ar add unsneak line");
             check(fileNodes(ctx).size() == 2, "a refused /ar add still added a node");
 
             tpRel(ctx, 14.5, 6.5, 0f, 0f);
@@ -14143,24 +14143,24 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 }
                 println("unsneak mid, " + label + ": landed on the first spot at sample " + at + ", uses at " + uses + ", sneak heard from "
                         + "the landing on " + sneaks(s, at) + ", acted: " + acted(m));
-                check(landed && at >= 0 && uses.size() == 2 && uses.get(1) >= at, label + ": the route did not make its two warps (landed "
-                        + landed + ", uses " + uses + ")");
+                check(landed && at >= 0 && uses.size() == 2, label + ": the route did not make its two warps (landed " + landed
+                        + ", uses " + uses + ")");
                 check(s.get(uses.get(0)).shift() && s.get(uses.get(1)).shift(), label + ": a warp's use went out standing");
-                gap[pass] = uses.get(1) - at;
+                gap[pass] = uses.get(1) - uses.get(0);   // a chain's next use goes before the landing reaches the client
                 if (with) {
                     boolean stood = false;
-                    for (int i = at; i < uses.get(1); i++) {
+                    for (int i = uses.get(0) + 1; i < uses.get(1); i++) {
                         stood |= !s.get(i).shift();
                     }
-                    check(stood, "the unsneak in the middle never reached the server: the sneak it heard was " + sneaks(s, at));
+                    check(stood, "the unsneak in the middle never reached the server: the sneak it heard was " + sneaks(s, uses.get(0)));
                     check(logHas(m, "Node #2 UNSNEAK acted 0 tick(s)") && logHas(m, "Node #4 UNSNEAK acted 0 tick(s)"),
                             "the two unsneak nodes did not act at once: " + acted(m));
                     standsAtTheEnd(s, last, label);
                 }
             }
-            println("unsneak mid: landing to the next use " + gap[0] + " tick(s) without the node, " + gap[1] + " with it");
-            check(gap[1] - gap[0] <= 3, "the unsneak in the middle cost " + (gap[1] - gap[0]) + " ticks (the shift-up, the shift-down "
-                    + "and the use are one tick each)");
+            println("unsneak mid: from one use to the next " + gap[0] + " tick(s) without the node, " + gap[1] + " with it");
+            check(gap[1] - gap[0] <= 2, "the unsneak in the middle cost " + (gap[1] - gap[0]) + " ticks: the shift goes up in the tick "
+                    + "the use would go, down the tick after, and the use follows it");
             resetRoutes(ctx);
         }
 
@@ -14177,6 +14177,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             }
             String saved = room;
             resetRoutes(ctx);
+            floorLabel(ctx, "F4");   // no mimic there: a trapped chest is no secret click and the route would wait for its kill
             int[] up = new int[2];
             int[] length = new int[2];
             try {
@@ -14252,8 +14253,13 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 forgetRunMemory(ctx);
                 resetRoutes(ctx);
                 room = saved;
+                floorLabel(ctx, "F7");
                 buildRoom(ctx, 0);
             }
+        }
+
+        static void floorLabel(ClientGameTestContext ctx, String label) {
+            ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_STATE, "setFloorLabel", new Class<?>[]{String.class}, new Object[]{label}));
         }
 
         /** Secret Aura and Auto Close Chest as he plays: 4.5 blocks, chests, levers and essence, paused while he sneaks. */

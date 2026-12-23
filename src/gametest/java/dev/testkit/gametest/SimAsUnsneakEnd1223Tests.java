@@ -86,7 +86,7 @@ public class SimAsUnsneakEnd1223Tests implements FabricClientGameTest {
         List<String> failures = new ArrayList<>();
         try {
             String code = ctx.computeOnClient(mc -> floorCode());
-            SimPlannerGapsTests.buildFloor(ctx, NAME, code);
+            SimPlannerGapsTests.buildFloor(ctx, NAME, code, "F4");   // no mimic: the route's own chest could be it
             body(ctx, failures);
         } catch (Throwable t) {
             failures.add("scenario threw: " + t);
@@ -103,6 +103,7 @@ public class SimAsUnsneakEnd1223Tests implements FabricClientGameTest {
                 ModUnderTest.turnOff(CHEAT_CFG, "setSecretAuraEnabled");
                 ModUnderTest.turnOff("com.killer560.hub.autoclosechest.AutoCloseChestConfig", "setEnabled");
                 mc.options.renderDistance().set(renderBefore);
+                ModUnderTest.staticCall(SIM_STATE, "setFloorLabel", new Class<?>[]{String.class}, new Object[]{"F7"});
                 ModUnderTest.staticCall(SIM_STATE, "leave");
             });
             ctx.runOnClient(mc -> mc.execute(() -> {
@@ -215,12 +216,20 @@ public class SimAsUnsneakEnd1223Tests implements FabricClientGameTest {
             failures.add("could not put him on the route's first node " + start + " (" + ctx.computeOnClient(mc -> mc.player.position()) + ")");
             return;
         }
-        boolean isChest = ctx.computeOnClient(mc -> mc.level.getBlockState(chest).getBlock() instanceof net.minecraft.world.level.block.ChestBlock);
-        println(ROOM + " first node " + start + ", last " + last + ", end chest " + chest + " is a chest " + isChest + ": "
+        // The sim's secret chests appear when he comes near, as Hypixel's do.
+        boolean isChest = ctx.computeOnClient(mc -> {
+            try {
+                return ((java.util.Collection<?>) Class.forName("com.killer560.hub.roomsim.SimSecrets").getField("PLACED_CHESTS")
+                        .get(null)).contains(chest);
+            } catch (ReflectiveOperationException e) {
+                throw new IllegalStateException(e);
+            }
+        });
+        println(ROOM + " first node " + start + ", last " + last + ", end chest " + chest + " is a secret chest " + isChest + ": "
                 + String.format(java.util.Locale.ROOT, "%.2f from the standing eye, %.2f from the crouched one", reach(last, 1.62, chest),
                 reach(last, 1.27, chest)));
         if (!isChest) {
-            failures.add("no chest at " + chest + " - not a reproduction");
+            failures.add("no secret chest at " + chest + " - not a reproduction");
             return;
         }
         long mark = LogTap.mark();

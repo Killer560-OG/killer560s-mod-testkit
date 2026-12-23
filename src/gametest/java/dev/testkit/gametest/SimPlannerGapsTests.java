@@ -233,11 +233,16 @@ public class SimPlannerGapsTests implements FabricClientGameTest {
      * Map on until the full floor graph reports warm.
      */
     static void buildFloor(ClientGameTestContext ctx, String name, String code) {
+        buildFloor(ctx, name, code, "F7");
+    }
+
+    /** {@code label}: the sim's floor (F5 and up make one random secret chest the mimic). */
+    static void buildFloor(ClientGameTestContext ctx, String name, String code, String label) {
         long before = Scenario.simBuildCount(ctx);
         ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(LIVE_MAP_CONFIG), "setInteractiveMapEnabled", false));
         boolean open = ctx.computeOnClient(mc -> mc.getSingleplayerServer() != null);
         ctx.runOnClient(mc -> mc.execute(() -> {
-            ModUnderTest.staticCall(SIM_STATE, "setFloorLabel", new Class<?>[]{String.class}, new Object[]{"F7"});
+            ModUnderTest.staticCall(SIM_STATE, "setFloorLabel", new Class<?>[]{String.class}, new Object[]{label});
             if (open) {
                 ModUnderTest.staticCall("com.killer560.hub.roomsim.SimBuilder", "build",
                         new Class<?>[]{Minecraft.class, String.class}, new Object[]{mc, code});
