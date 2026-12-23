@@ -36,7 +36,8 @@ final class SharedRecordsCases {
         String looks = "roomsim.SimMobLooks";
         Object kind = Mod.field("shared.RecordCatalog", "SIM_MOB_LOOKS");
         Path file = c.onClient(mc -> (Path) Mod.staticCall("shared.SharedRecords", "pathOf", kind));
-        c.check(file.toAbsolutePath().normalize().startsWith(c.onClient(mc -> mc.gameDirectory.toPath().toAbsolutePath().normalize())),
+        Path game = c.onClient(mc -> mc.gameDirectory.toPath());
+        c.check(file.toAbsolutePath().normalize().startsWith(game.toAbsolutePath().normalize()),
                 "the store is this test client's own: " + file);
         JsonArray old = new JsonArray();
         for (int i = 0; i < 6; i++) {
