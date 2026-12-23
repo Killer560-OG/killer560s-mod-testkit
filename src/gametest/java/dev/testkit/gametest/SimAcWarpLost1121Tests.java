@@ -34,7 +34,7 @@ public class SimAcWarpLost1121Tests implements FabricClientGameTest {
     /**
      * mod mwbreak-1205. His 12-05 7:02 PM run was the first with Multi Warp No Blink on Hypixel main: every chain's uses
      * left in one tick and main answered only the first (alpha answers all), so each chain ended "warp 2 never landed".
-     * The sim server runs only the first sneaking use of a client tick ({@link WarpDrop#onePerTick}). A press flown with
+     * The sim server runs only a client tick's uses at its first look ({@link WarpDrop#oneLook}). A press flown with
      * Multi Warps off is the reference; the first No Blink flight must burst (3+ uses in a tick) and lose warps; the next
      * must send one use a tick, lose none, end where the reference did and take no longer from its first use.
      */
@@ -124,7 +124,7 @@ public class SimAcWarpLost1121Tests implements FabricClientGameTest {
             t.printStackTrace(System.out);
         } finally {
             WarpDrop.dropAt = -1;
-            WarpDrop.onePerTick = false;
+            WarpDrop.oneLook = false;
             ctx.runOnClient(mc -> {
                 ModUnderTest.set(ModUnderTest.config(LIVE_MAP_CONFIG), "setEtherwarpTickGap", oldGap);
                 mc.options.renderDistance().set(renderBefore);
@@ -248,7 +248,7 @@ public class SimAcWarpLost1121Tests implements FabricClientGameTest {
                 Vec3 start = ctx.computeOnClient(mc -> mc.player.position());
                 float yaw = ctx.computeOnClient(mc -> mc.player.getYRot());
                 multiWarp(ctx, false);
-                WarpDrop.onePerTick = true;
+                WarpDrop.oneLook = true;
                 WarpDrop.arm(-1);
                 Flight warm = fly(ctx, t);
                 if (!warm.taken || warm.wire.size() < 3 || start.distanceTo(warm.end) < 10) {
@@ -302,7 +302,7 @@ public class SimAcWarpLost1121Tests implements FabricClientGameTest {
             failures.add("no press made 3+ hops over 10+ blocks with a No Blink burst to measure");
             return "";
         } finally {
-            WarpDrop.onePerTick = false;
+            WarpDrop.oneLook = false;
             ctx.runOnClient(mc -> {
                 Object z = ModUnderTest.config(ZPEW_CONFIG);
                 ModUnderTest.set(z, "setMultiWarps", saved[0]);

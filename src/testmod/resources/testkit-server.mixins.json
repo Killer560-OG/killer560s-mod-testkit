@@ -10,6 +10,7 @@
 		"MixinCommands",
 		"MixinInventoryWriter",
 		"MixinServerGamePacketListener",
+		"MixinServerOneLook",
 		"MixinServerSignUpdate"
 	],
 	"injectors": {

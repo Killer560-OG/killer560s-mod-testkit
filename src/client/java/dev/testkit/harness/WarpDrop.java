@@ -23,27 +23,31 @@ public final class WarpDrop {
         dropAt = at;
     }
 
-    /** 1205-sim-mw-oneuse-*: only the first sneaking use of a client tick is run, the rest get no answer (Hypixel main,
-     *  his 12-05 7:02 PM wire: 3 or 10 uses in one tick, one teleport). */
-    public static volatile boolean onePerTick;
+    /** 1205-sim-mw-oneuse-*: Hypixel main's rule (his 12-05 wire): of a client tick's sneaking uses only those at its first
+     *  look are run; one at another look, with no move between them, gets no teleport and no answer. */
+    public static volatile boolean oneLook;
     private static boolean usedThisTick;
+    private static float yaw;
+    private static float pitch;
 
-    /** The client's tick end reached the server. */
-    public static void tickEnd() {
+    /** The client's tick end or a move reached the server: the next use's look is a first one again. */
+    public static void nextLook() {
         usedThisTick = false;
     }
 
-    public static boolean drop(ServerPlayer sp) {
+    public static boolean drop(ServerPlayer sp, float useYaw, float usePitch) {
         if (sp == null || !sp.isShiftKeyDown()) {
             return false;
         }
-        if (onePerTick) {
+        if (oneLook) {
             seen++;
-            if (usedThisTick) {
+            if (usedThisTick && (useYaw != yaw || usePitch != pitch)) {
                 dropped++;
                 return true;
             }
             usedThisTick = true;
+            yaw = useYaw;
+            pitch = usePitch;
             return false;
         }
         if (dropAt < 0) {
