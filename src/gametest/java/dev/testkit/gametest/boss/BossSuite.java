@@ -109,6 +109,7 @@ public class BossSuite implements FabricClientGameTest {
                     TermCloseCases.register(s); // mod lines wait out a terminal opening (1111-termclose-*, termclose-1111)
                     MelodyProgressNow1124Cases.register(s); // melodyprogress-now-1124 / melodycustom-1124
                     InvSortGfs1202GrimCases.register(s); // Inventory Sorter /gfs same-tick Grim cases (1202-invsort-gfs-same-*, invsort-gfs-1202)
+                    CovGap1223Cases.register(s); // P3 Nav, Discord presence lines, Motion Blur, update check (1223-boss-*, covgap-smallfeatures-1223)
                 });
     }
 }

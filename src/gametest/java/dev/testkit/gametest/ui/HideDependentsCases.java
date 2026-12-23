@@ -376,6 +376,7 @@ final class HideDependentsCases {
         "ChocolateFactoryTab|Slot Highlight Style", // follows Highlight Best Upgrade / Highlight Strays, not Hitman Slot Costs
         "AutoExperimentsTab|First Click Delay", "AutoI4Tab|Aim Shake", "AutoRoutesTab|Kill Mimic",
         "AutoRoutesTab|Breaker Block Display", "AutoRoutesTab|Breaker Block Style", "AutoRoutesTab|Breaker Style",
+        "AutoHarpTab|Count", // Repeat Song's selector, not Count Only 100% Runs'
         "AutoTerminalTab|Click Order", "AutoTerminalTab|Max Delay", "AutoTerminalTab|Min Delay",
         "BlinkTab|Charge Mode", "BlinkTab|Charge Ticks", "BloodRushHelperTab|My Spots Color",
         "F7SpotsTab|Release At Tick", "FreecamTab|Speed", "GoldorTriggerbotTab|Click Type",
