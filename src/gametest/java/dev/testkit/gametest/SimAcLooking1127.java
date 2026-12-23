@@ -46,10 +46,10 @@ public class SimAcLooking1127 {
     static final String LIVE_MAP_CONFIG = "com.killer560.hub.livemap.LiveMapConfig";
     static final String AUTO = "com.killer560.hub.autoclear.AutoClearFeature";
     static final String AUTO_CONFIG = "com.killer560.hub.autoclear.AutoClearConfig";
-    /** The mod's ROAM_TAGLESS_AFTER_TICKS (2) plus slack; the old jar waited ROAM_AFTER_TICKS (40). */
-    static final int MAX_TAGLESS = 6;
-    /** The mod's SPOT_EMPTY_TICKS (8) plus slack. */
-    static final int MAX_DONE_AFTER_DEATH = 12;
+    /** B stands past the range of star tags, so its tag is not late: no look goes before the trip (3 ticks before 1223). */
+    static final int MAX_TAGLESS = 2;
+    /** Empty spots in range since before the death hold nothing (8 ticks from the clear's start before 1223). */
+    static final int MAX_DONE_AFTER_DEATH = 3;
     static final Pattern WAITED = Pattern.compile("after (\\d+) tick\\(s\\) with nothing in sight");
 
     public static class Tagless implements FabricClientGameTest {
@@ -554,6 +554,18 @@ public class SimAcLooking1127 {
         if (diedAt.get() < 0 || doneAt.get() < 0 || doneAt.get() - diedAt.get() > MAX_DONE_AFTER_DEATH) {
             failures.add("the room was done " + (doneAt.get() - diedAt.get()) + " ticks after the death (died t="
                     + diedAt.get() + ", done t=" + doneAt.get() + "; want at most " + MAX_DONE_AFTER_DEATH + ")");
+        }
+    }
+
+    /** Whether a wither or blood key's guard is in the room. Client thread. */
+    static boolean guarded(String name) {
+        Object layout = ModUnderTest.staticCall(LAYOUT, "capture");
+        try {
+            return ModUnderTest.staticCall("com.killer560.hub.autoclear.KeyRooms", "guardOf",
+                    new Class<?>[]{Class.forName(LAYOUT), int.class},
+                    new Object[]{layout, SimAutoClear1020Tests.roomIndex(layout, name)}) != null;
+        } catch (ClassNotFoundException e) {
+            throw new IllegalStateException(e);
         }
     }
 

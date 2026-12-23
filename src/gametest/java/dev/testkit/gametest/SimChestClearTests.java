@@ -15,6 +15,7 @@ import net.minecraft.world.phys.Vec3;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
@@ -29,7 +30,8 @@ import java.util.function.Consumer;
  * gives up. He is put in a mob room that has a secret chest, the clear starts, and he clicks the chest by hand with an
  * empty hand (as Secret Aura would under it). The case needs: the rule's "grabbed" line; {@code clearRoom}'s onDone between
  * 3 s and 3 s + 20 ticks after the click, never onGiveUp; then, 30 s after the click, the "may come back" line,
- * {@code clearedInItsEyes} false, and {@code drainReturns} giving the room once and then nothing (bounded).
+ * {@code clearedInItsEyes} false, and {@code drainReturns} giving the room once and then nothing (bounded). While the room
+ * stands among the ones Auto Clear left at a last death and the map may still clear, none of that happens.
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class SimChestClearTests implements FabricClientGameTest {
@@ -343,10 +345,18 @@ public class SimChestClearTests implements FabricClientGameTest {
 
         // ---- 30 s after the chest: it may be come back to, once ----
         long m2 = LogTap.mark();
+        // First with the room left at a last death and the map still inside its time to clear it: nothing is handed back.
+        awaitsMap(ctx, target, true);
         while (clock[0] - clickAt < 30 * 20 + 20) {
             ctx.waitTicks(10);
             clock[0] += 10;
         }
+        if (LogTap.since(m2).stream().anyMatch(l -> l.contains("chest rule: " + target + " still not cleared"))) {
+            failures.add("the rule handed " + target + " back while the map still had its time to clear it after a last death");
+        }
+        awaitsMap(ctx, target, false);
+        ctx.waitTicks(20);
+        clock[0] += 20;
         boolean eyes = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(RULE, "clearedInItsEyes",
                 new Class<?>[]{String.class}, new Object[]{target}));
         @SuppressWarnings("unchecked")
@@ -371,6 +381,19 @@ public class SimChestClearTests implements FabricClientGameTest {
         if (!first.equals(List.of(target)) || !second.isEmpty()) {
             failures.add("the come-back was not handed out exactly once (" + first + ", then " + second + ")");
         }
+    }
+
+    /** Puts the room into (or takes it out of) Auto Clear's rooms left at their last death that wait for the map. */
+    @SuppressWarnings("unchecked")
+    private static void awaitsMap(ClientGameTestContext ctx, String room, boolean on) {
+        ctx.runOnClient(mc -> {
+            Map<String, long[]> m = (Map<String, long[]>) dev.testkit.gametest.mod.Mod.field(AUTO, "handedBack");
+            if (on) {
+                m.put(room, new long[2]);
+            } else {
+                m.remove(room);
+            }
+        });
     }
 
     /** The live map's room name under {@code p}, or null. */
