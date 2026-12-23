@@ -156,6 +156,18 @@ final class FlipSettings1223Cases {
         }
     }
 
+    /** Hypixel's price pages say "Unit price", its confirm pages "Price per unit" (fixtures reskin-bazaar-offer-price, -confirm-sell). */
+    static void unitPrice(LogicCase c) {
+        Object[][] rows = {
+                {"Unit price: 4.7 coins", 4.7}, {"Unit price: 1,924.1 coins", 1_924.1}, {"Unit price: 1 coin", 1.0},
+                {"Price per unit: 4.7 coins", 4.7}, {"Total: 3,008 coins", -1.0}, {"You earn: 3,008 coins", -1.0}};
+        for (Object[] r : rows) {
+            double got = (Double) Mod.staticCall("bazaarflip.BazaarFlipAutopilot", "lorePerUnit",
+                    List.of("Sell Offer Setup", "", "Selling: 640x", (String) r[0], "", "Click to proceed!"));
+            c.check("a unit's price: " + r[0], got == (Double) r[1], "read " + got);
+        }
+    }
+
     static void claimsHis(LogicCase c) {
         claims(c, true, "sold out", false, 62, 62, 4_530.3, 277_719, false, false);
         claims(c, true, "a third sold", false, 64, 21, 1_000, 20_737, false, false);

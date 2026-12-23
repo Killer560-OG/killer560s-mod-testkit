@@ -73,6 +73,7 @@ final class Flip1101MenuCases {
         AhPurse1222Cases.register(s);
         AhUnsold1223MenuCases.register(s);
         BzClaimMine1223Cases.register(s);
+        BzOfferPrice1223Cases.register(s);
     }
 
     static boolean newMod(Session c) {
