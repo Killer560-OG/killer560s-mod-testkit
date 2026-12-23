@@ -98,6 +98,7 @@ public class PerfBitsTest implements FabricClientGameTest {
         GATED.put("Ender Nodes", new String[]{"endernodes.EnderNodes@CFG", "setEnabled", "isEnabledRaw"});
         GATED.put("Auto Superboom", new String[]{"autosuperboom.AutoSuperboomConfig", "setEnabled", "isEnabledRaw"});
         GATED.put("Auto Melody's Harp", new String[]{"islands.AutoHarpFeature@CFG", "setEnabled", "isEnabledRaw"});
+        GATED.put("Harp Repeat", new String[]{"islands.AutoHarpFeature@CFG", "setEnabled", "isEnabledRaw"});
         GATED.put("Melody's Harp Helper", new String[]{"islands.HarpHelperFeature@CFG", "setEnabled", "isEnabledRaw"});
     }
 
@@ -131,7 +132,7 @@ public class PerfBitsTest implements FabricClientGameTest {
     }
 
     /** Bits of cheat-only features: a legit jar never registers them. */
-    static final java.util.Set<String> CHEAT_ONLY = java.util.Set.of("Auto Routes keybinds tick");
+    static final java.util.Set<String> CHEAT_ONLY = java.util.Set.of("Auto Routes keybinds tick", "Auto Melody's Harp", "Harp Repeat");
 
     private static boolean cheatBuild() {
         try {
