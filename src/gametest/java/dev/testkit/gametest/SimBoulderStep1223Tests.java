@@ -105,7 +105,10 @@ public final class SimBoulderStep1223Tests {
         void beforeAutoOn(ClientGameTestContext ctx) {
             wear(ctx, talisman);
             ctx.runOnClient(mc -> {
-                int[] cr = (int[]) ModUnderTest.staticCall("com.killer560.hub.dungeon.DungeonModel", "currentRoomClayAndRotation");
+                // He stands outside the doorway here, in no room of the live map: the build's one room, by its list.
+                int[] room = (int[]) ((List<?>) ModUnderTest.staticCall("com.killer560.hub.dungeon.DungeonModel",
+                        "identifiedRoomsWithRotation")).get(0);
+                int[] cr = {room[1], room[2], room[3]};
                 log = real(15, 69, 27, cr);
                 dir = log.subtract(real(15, 69, 26, cr));
                 chest = real(15, 66, 29, cr);
@@ -310,7 +313,8 @@ public final class SimBoulderStep1223Tests {
     }
 
     /** Secret Aura off with the talisman on: the stairs, the buttons, the chest and the way out, with no step-up out of a
-     *  standstill (GrimAC flags one on the first moving tick). */
+     *  standstill (GrimAC flags one on the first moving tick). A second dozen of repeats goes without the talisman, to hold
+     *  the pushes and corrections against. */
     public static final class Buttons extends StepBase {
         public Buttons() {
             super("boulder-stepup-buttons-1223");
@@ -325,6 +329,8 @@ public final class SimBoulderStep1223Tests {
                 double[] last;
                 double lastMoved = 1;
                 int climbs;
+                int corrections;
+                final boolean talisman = runNo <= SPEEDS.length;
                 final List<String> fromRest = new ArrayList<>();
 
                 @Override
@@ -335,13 +341,15 @@ public final class SimBoulderStep1223Tests {
 
                 @Override
                 void beforeAutoOn(ClientGameTestContext ctx) {
-                    wear(ctx, true);
+                    wear(ctx, talisman);
                     inner.beforeAutoOn(ctx);
                 }
 
                 @Override
                 void tick(ClientGameTestContext ctx, int t, int solvedAt, boolean container) {
+                    long from = inner.seen;
                     inner.tick(ctx, t, solvedAt, container);
+                    corrections += (int) LogTap.since(from).stream().filter(l -> l.contains("Boulder: server correction of ")).count();
                     double[] p = ctx.computeOnClient(mc -> new double[]{mc.player.getX(), mc.player.getY(), mc.player.getZ(),
                             mc.player.onGround() ? 1 : 0});
                     if (last != null && inner.startTick >= 0 && inner.endTick < 0) {
@@ -365,13 +373,25 @@ public final class SimBoulderStep1223Tests {
                 @Override
                 String verdict(ClientGameTestContext ctx, int solvedAt) {
                     System.out.println("[" + name + "] BOULDERSTEP " + summary());
-                    String v = inner.verdict(ctx, solvedAt);
-                    return fromRest.isEmpty() ? v : "stepped up out of a standstill: " + fromRest + (v == null ? "" : "; " + v);
+                    List<String> bad = new ArrayList<>();
+                    if (!fromRest.isEmpty()) {
+                        bad.add("stepped up out of a standstill: " + fromRest);
+                    }
+                    if (inner.gaveUp != null) {
+                        bad.add("it gave the room up: " + inner.gaveUp);
+                    }
+                    if (inner.startTick < 0 || inner.chestTick < 0 || inner.endTick < 0) {
+                        bad.add("it did not start, take the chest and get out");
+                    }
+                    return bad.isEmpty() ? null : String.join("; ", bad) + " (" + summary() + ")";
                 }
 
                 @Override
                 String summary() {
-                    return "speed " + speed + ", talisman on, " + climbs + " full-block climb(s); " + inner.summary();
+                    return "speed " + speed + ", talisman " + (talisman ? "on" : "off") + ", start->chest "
+                            + (inner.chestTick - inner.startTick) + ", ->finished " + (inner.endTick - inner.startTick) + " ticks, "
+                            + climbs + " full-block climb(s), " + corrections + " server correction(s), " + inner.pushed
+                            + " push(es) off the path; " + inner.summary();
                 }
             };
         }

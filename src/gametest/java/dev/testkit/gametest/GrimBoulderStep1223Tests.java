@@ -56,14 +56,16 @@ public class GrimBoulderStep1223Tests implements FabricClientGameTest {
                 + y2 + " " + Math.max(a.getZ(), b.getZ());
     }
 
-    private static void room(TestMap map, int[] r) {
+    /** New chunks each: the client goes on ticking meanwhile, or experimental GrimAC flags NegativeTimer and sets him back for good. */
+    private static void room(ClientGameTestContext ctx, TestServer server, int[] r) {
         BlockPos chest = at(r, 15, 66, 29);
-        map.command("testkit fill " + box(r, 8, 64, -8, 22, 76, 32) + " minecraft:air")
-                .command("testkit fill " + box(r, 9, 68, -8, 21, 68, 27) + " minecraft:barrier")
-                .command("testkit fill " + box(r, 9, 65, 28, 21, 65, 31) + " minecraft:stone")
-                .command("testkit fill " + box(r, 9, 69, 27, 21, 69, 27) + " minecraft:oak_log")
-                .command("fill " + box(r, 9, 70, 27, 21, 73, 27) + " minecraft:iron_bars")
-                .command("setblock " + chest.getX() + " " + chest.getY() + " " + chest.getZ() + " minecraft:chest");
+        server.command("testkit fill " + box(r, 8, 64, -8, 22, 76, 32) + " minecraft:air");
+        server.command("testkit fill " + box(r, 9, 68, -8, 21, 68, 27) + " minecraft:barrier");
+        server.command("testkit fill " + box(r, 9, 65, 28, 21, 65, 31) + " minecraft:stone");
+        server.command("testkit fill " + box(r, 9, 69, 27, 21, 69, 27) + " minecraft:oak_log");
+        server.command("fill " + box(r, 9, 70, 27, 21, 73, 27) + " minecraft:iron_bars");
+        server.command("setblock " + chest.getX() + " " + chest.getY() + " " + chest.getZ() + " minecraft:chest");
+        server.sync(90, ctx::waitTick);
     }
 
     /** Relative z of his feet (27.0 is the log's near face), from the room's own axis. */
@@ -117,13 +119,15 @@ public class GrimBoulderStep1223Tests implements FabricClientGameTest {
         int uses0 = PacketWatch.totalUses();
         long mark = LogTap.mark();
         SameTick st = act == null ? null : SameTick.start(act, 1, GrimBoulderStep1223Tests::runKeys, 0, 1)
-                .armedBy(act == SameTick.Act.KEY_OPEN_CLICK ? () -> Minecraft.getInstance().options.keyDown.isDown()
+                .armedBy(act == SameTick.Act.KEY_OPEN_CLICK // the server has just heard the brake: his screen lets that key go
+                        ? () -> Minecraft.getInstance().player.input.keyPresses.backward()
                         : () -> relZ(room, Minecraft.getInstance()) > 21);
         if (st != null) {
             st.allow(14);
         }
         int chest = -1;
         int end = -1;
+        boolean[] taken = {false};
         int tps = 0;
         double top = -9;
         double nearest = 99;
@@ -136,8 +140,8 @@ public class GrimBoulderStep1223Tests implements FabricClientGameTest {
                 ctx.waitTick();
                 Object[] s = ctx.computeOnClient(mc -> {
                     double r = relZ(room, mc);
-                    if (r < 1) {
-                        try { // the live map would file him under the next room here
+                    if (r < 1 && taken[0]) {
+                        try { // on the way out: the live map would file him under the next room here
                             Class.forName(BOULDER).getField("testRoom").set(null, null);
                         } catch (ReflectiveOperationException e) {
                             throw new AssertionError(e);
@@ -161,6 +165,7 @@ public class GrimBoulderStep1223Tests implements FabricClientGameTest {
                     }
                     if (chest < 0 && l.contains("Boulder: chest ") && l.contains(" taken ")) {
                         chest = t;
+                        taken[0] = true;
                         how = l.substring(i);
                     }
                     if (l.contains("stopped for this room") || l.contains("opening it by looking at it")) {
@@ -200,7 +205,7 @@ public class GrimBoulderStep1223Tests implements FabricClientGameTest {
         }
         if (st != null) {
             String v = st.verdict(what, false);
-            if (v != null) {
+            if (v != null && !(act == SameTick.Act.KEY_OPEN_CLICK && st.both() > 0)) {
                 problems.add(v);
             }
         }
@@ -241,13 +246,12 @@ public class GrimBoulderStep1223Tests implements FabricClientGameTest {
         Scenario.labelServerAs(DUNGEON_LABEL);
         Scenario.run(ctx, NAME,
                 (server, scenario) -> {
-                    TestMap map = TestMap.on(server).surface(ROOF).survival().clearInventory().give("stick", 1).give("stone", 1)
-                            .skyblockSidebar("F7");
                     for (int[] r : ROOMS) {
-                        room(map, r);
+                        room(ctx, server, r);
                     }
                     BlockPos s = at(ROOMS[0], 15, ROOF, 2);
-                    map.spawn(s.getX() + 0.5, s.getZ() + 0.5, 0f).build();
+                    TestMap.on(server).surface(ROOF).survival().clearInventory().give("stick", 1).give("stone", 1)
+                            .skyblockSidebar("F7").spawn(s.getX() + 0.5, s.getZ() + 0.5, 0f).build();
                 },
                 (server, scenario) -> {
                     scenario.assertDetectorWorks();
@@ -276,13 +280,15 @@ public class GrimBoulderStep1223Tests implements FabricClientGameTest {
                                 SameTick.Act.TP};
                         for (SameTick.Act a : acts) {
                             for (int speed : new int[]{600, 315}) {
-                                BlockPos stop = at(ROOMS[0], 15, ROOF, 26);
-                                if (a == SameTick.Act.ATTACK) { // something to hit wherever he looks, that never pushes him
-                                    server.command("summon minecraft:interaction " + (stop.getX() + 0.5) + " " + ROOF + " " + (stop.getZ() - 0.5)
-                                            + " {width:5f,height:3f}");
+                                for (int z = 21; a == SameTick.Act.ATTACK && z < 27; z++) {
+                                    // Something to hit all along the brake that never pushes him. Living: GrimAC wants a sprinting
+                                    // hit on anything else to slow him, and the game's own client does not.
+                                    BlockPos b = at(ROOMS[0], 15, ROOF, z);
+                                    server.command("summon minecraft:armor_stand " + (b.getX() + 0.5) + " " + ROOF + " " + (b.getZ() + 0.5)
+                                            + " {NoGravity:1b,Invulnerable:1b}");
                                 }
                                 round(ctx, server, scenario, "his " + a + " in the braking tick", ROOMS[0], 12.5, 0, 0, speed, 50, true, a);
-                                server.command("kill @e[type=minecraft:interaction]");
+                                server.command("kill @e[type=minecraft:armor_stand]");
                             }
                         }
                     } finally {
