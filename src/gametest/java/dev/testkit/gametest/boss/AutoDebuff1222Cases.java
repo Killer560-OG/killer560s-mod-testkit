@@ -28,6 +28,8 @@ import java.util.function.Consumer;
  * <ul>
  *   <li>1222-autodebuff-mage-fight / -healer-flay: nothing of his; the spray must go on the spawn tick.</li>
  *   <li>1222-autodebuff-two-dragons: Red dies right after its spray while Orange counts down, so a second run follows at once.</li>
+ *   <li>1222-autodebuff-respawn: a second burst over Red, still alive as far as the client knows (its death was never seen): it
+ *   is jumped for and sprayed a second time.</li>
  *   <li>1222-autodebuff-no-wand: no wand in the hotbar: no jump, and nothing used in its place.</li>
  *   <li>1222-same-autodebuff-use / -attack: his click every third tick, and forced into the ticks of the wand's swap, the jump
  *   and the spawn. His click and the feature's swap or use never share a server tick, and the spray still goes.</li>
@@ -45,7 +47,7 @@ final class AutoDebuff1222Cases {
     private static final String WD = "witherdragons.WitherDragonsConfig";
     private static final String WD_FEATURE = "witherdragons.WitherDragonsFeature";
 
-    private enum Kind { FIGHT, FLAY, TWO_DRAGONS, NO_WAND }
+    private enum Kind { FIGHT, FLAY, TWO_DRAGONS, RESPAWN, NO_WAND }
 
     private AutoDebuff1222Cases() {
     }
@@ -57,6 +59,7 @@ final class AutoDebuff1222Cases {
         s.test("1222-autodebuff-mage-fight", c -> run(c, Kind.FIGHT, null));
         s.test("1222-autodebuff-healer-flay", c -> run(c, Kind.FLAY, null));
         s.test("1222-autodebuff-two-dragons", c -> run(c, Kind.TWO_DRAGONS, null));
+        s.test("1222-autodebuff-respawn", c -> run(c, Kind.RESPAWN, null));
         s.test("1222-autodebuff-no-wand", c -> run(c, Kind.NO_WAND, null));
         s.test("1222-same-autodebuff-use", c -> run(c, Kind.FIGHT, SameTick.Act.USE_CLICK));
         s.test("1222-same-autodebuff-attack", c -> run(c, Kind.FIGHT, SameTick.Act.ATTACK));
@@ -78,6 +81,9 @@ final class AutoDebuff1222Cases {
         private int sprayedAt = 999;
         /** Client ticks the first dragon was alive before the first spray. */
         private int late;
+        /** The most slot changes one client tick sent. Not PacketTrace's count: its tick starts behind the mod's START handlers, so
+         *  the slot vanilla sent for his scroll and the feature's swap a tick later are one "tick" there. */
+        private int slotsInTick;
         private final List<String> tick = new ArrayList<>();
         private boolean jump;
         private Consumer<Packet<?>> was;
@@ -106,6 +112,7 @@ final class AutoDebuff1222Cases {
             if (p instanceof ServerboundClientTickEndPacket) {
                 if (jump) jumpTicks.add(List.copyOf(tick));
                 if (uses[2] == 0 && left() == -1) late++;
+                slotsInTick = Math.max(slotsInTick, (int) tick.stream().filter("set_carried_item"::equals).count());
                 jump = false;
                 tick.clear();
             }
@@ -160,6 +167,12 @@ final class AutoDebuff1222Cases {
         return state.equals("SPAWNING") ? (Integer) Mod.call(d, "timeToSpawn") : state.equals("ALIVE") ? -1 : 999;
     }
 
+    /** The dragon's entity is here with its health, which makes it a target for Mage. */
+    private static boolean fighting() {
+        Object d = left() == -1 ? Mod.staticCall(WD_FEATURE, "priorityDragon") : null;
+        return d != null && ((Number) Mod.call(d, "health")).floatValue() > 0f;
+    }
+
     /** END, client thread: his click also goes into the tick of the wand's swap, of the jump and of the spawn (a few times at
      *  most each, so the feature always gets a tick of its own after them). */
     private static BooleanSupplier moments() {
@@ -179,6 +192,7 @@ final class AutoDebuff1222Cases {
         boolean healer = kind == Kind.FLAY;
         boolean click = act == SameTick.Act.KEY_OPEN_CLICK;
         boolean two = kind == Kind.TWO_DRAGONS;
+        boolean twice = two || kind == Kind.RESPAWN;
         int x = healer ? 27 : 56;
         int y = healer ? 14 : 30;
         int z = healer ? 72 : 80;
@@ -186,7 +200,7 @@ final class AutoDebuff1222Cases {
         SameTick st = null;
         try (HxKit.Settings off = GrimTickCases.gateOff(c);
              HxKit.Settings on = new HxKit.Settings(c).with(AD, "OnMage", true).with(AD, "OnHealer", true)
-                     .with(AD, "MeleeAfter", !two).with(AD, "PingCompensation", false).with(AD, "ManualOffsetTicks", 0)
+                     .with(AD, "MeleeAfter", !twice).with(AD, "PingCompensation", false).with(AD, "ManualOffsetTicks", 0)
                      .with(AD, "StopLastBreathTicks", 10).with(AD, "JumpLeadTicks", 6)
                      .with(WD, "Enabled", false).with(WD, "RelicsEnabled", false).with(WD, "DragonPriority", false)
                      .with("splittimers.SplitTimersConfig", "Enabled", false)
@@ -223,15 +237,17 @@ final class AutoDebuff1222Cases {
             c.waitUntil("Red spawning, the priority", mc -> left() <= 100, 60);
 
             // ---- the countdown and the spray
-            int sprays = two ? 2 : kind == Kind.NO_WAND ? 0 : 1;
+            int sprays = twice ? 2 : kind == Kind.NO_WAND ? 0 : 1;
             boolean orange = false;
+            boolean again = false;
             boolean redDead = false;
             boolean dragon = false;
             boolean opened = false;
             boolean nearTp = false;
             int alive = 0;
+            int fought = 0;
             double top = y;
-            for (int i = 0; i < 320 && alive < 45 && !(two && w.uses(2) >= 2); i++) {
+            for (int i = 0; i < 400 && fought < 45 && !(twice && w.uses(2) >= 2); i++) {
                 if (act == SameTick.Act.TP) {
                     int now = c.onClient(mc -> left());
                     boolean near = !nearTp && now <= 5;
@@ -251,6 +267,10 @@ final class AutoDebuff1222Cases {
                     redDead = true;
                     c.server().command("setblock 32 22 59 air");
                 }
+                if (kind == Kind.RESPAWN && !again && left == -1 && w.uses(2) == 1) {
+                    again = true;
+                    c.server().command("particle minecraft:flame 27.0 19.0 59.0 2 3 2 0 20 force @a");
+                }
                 if (click && !opened && left <= 14) { // open over the wand's swap, the jump and the spawn
                     opened = true;
                     c.onClient(mc -> {
@@ -259,8 +279,9 @@ final class AutoDebuff1222Cases {
                     });
                     c.waitUntil("his inventory open", AutoDebuff1222Cases::containerUp, 20);
                 }
-                if (left == -1 && !two) {
+                if (left == -1 && !twice) {
                     alive++;
+                    if (c.onClient(mc -> fighting())) fought++;
                     if (click && alive == 5) {
                         c.onClient(mc -> {
                             mc.player.closeContainer();
@@ -275,6 +296,7 @@ final class AutoDebuff1222Cases {
                 }
             }
             c.ctx().waitTicks(5);
+            c.server().sync(20, () -> c.ctx().waitTicks(1)); // a stalled server is behind: its records are read below
             if (st != null) {
                 SameTick t = st;
                 st = null;
@@ -297,7 +319,7 @@ final class AutoDebuff1222Cases {
                     w.jumps(), top, wandUses, weaponUses, w.last()));
             c.check(w.uses(1) >= 10, "Last Breath was used " + w.uses(1) + " times over the countdown, want 10 or more");
             c.check(w.whileOpen.isEmpty(), "sent while his inventory was open: " + w.whileOpen);
-            c.check(PacketTrace.maxPerTick("set_carried_item") <= 1, "a slot went out twice in one tick (BadPacketsA)");
+            c.check(w.slotsInTick <= 1, w.slotsInTick + " slot changes went out in one tick, want 1 at most");
             List<String> outside = PacketTrace.sentOutsideTick().stream().filter(o -> !o.endsWith(" container_click")).toList();
             c.check(outside.isEmpty(), "sent outside a tick (after its client_tick_end, before the next tick): " + outside);
             boolean still = click || kind == Kind.NO_WAND; // no jump: a menu over the spawn, or nothing to jump for
@@ -309,7 +331,7 @@ final class AutoDebuff1222Cases {
             // One tick late is a server that ran two ticks inside one of the client's.
             c.check(act != null || sprays == 0 || w.sprayedAt == 0 || w.sprayedAt == -1 && w.late <= 1, "the spray went out at "
                     + w.sprayedAt + " ticks to the spawn, " + w.late + " tick(s) after it; want the spawn tick");
-            c.check(two || w.uses(3) >= 2 && weaponUses >= 2, "the weapon was used " + w.uses(3) + " time(s) after the spawn ("
+            c.check(twice || w.uses(3) >= 2 && weaponUses >= 2, "the weapon was used " + w.uses(3) + " time(s) after the spawn ("
                     + weaponUses + " at the server), want 2 or more");
             if (act == SameTick.Act.USE_CLICK || act == SameTick.Act.ATTACK) {
                 String his = act == SameTick.Act.ATTACK ? "attack" : "use_item";
