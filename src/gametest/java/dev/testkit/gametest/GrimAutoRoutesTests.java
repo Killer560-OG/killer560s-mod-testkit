@@ -251,6 +251,14 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             s.test("62-argrim-1129-trapgap-same-click", c -> caseTrapGapWalk(c, dev.testkit.gametest.SameTick.Act.OPEN_CLICK, false));
             s.test("62-argrim-1129-trapgap-same-tp", c -> caseTrapGapWalk(c, dev.testkit.gametest.SameTick.Act.TP, false));
             s.test("62-argrim-1129-trapgap-same-again", c -> caseTrapGapWalk(c, null, true));
+            // trappearl-1223: the next node over his head (the ledge a New Trap pearl can leave him on): the walk climbs.
+            s.test("62-argrim-1223-trapclimb", c -> caseTrapGapWalk(c, null, false, true));
+            s.test("62-argrim-1223-trapclimb-same-use", c -> caseTrapGapWalk(c, dev.testkit.gametest.SameTick.Act.USE, false, true));
+            s.test("62-argrim-1223-trapclimb-same-attack", c -> caseTrapGapWalk(c, dev.testkit.gametest.SameTick.Act.ATTACK, false, true));
+            s.test("62-argrim-1223-trapclimb-same-swap", c -> caseTrapGapWalk(c, dev.testkit.gametest.SameTick.Act.SWAP, false, true));
+            s.test("62-argrim-1223-trapclimb-same-click", c -> caseTrapGapWalk(c, dev.testkit.gametest.SameTick.Act.OPEN_CLICK, false, true));
+            s.test("62-argrim-1223-trapclimb-same-tp", c -> caseTrapGapWalk(c, dev.testkit.gametest.SameTick.Act.TP, false, true));
+            s.test("62-argrim-1223-trapclimb-same-again", c -> caseTrapGapWalk(c, null, true, true));
             s.test("62-argrim-1202-trapexit", c -> caseTrapExitRun(c, null, false));
             s.test("62-argrim-1202-trapexit-same-use", c -> caseTrapExitRun(c, dev.testkit.gametest.SameTick.Act.USE, false));
             s.test("62-argrim-1202-trapexit-same-attack", c -> caseTrapExitRun(c, dev.testkit.gametest.SameTick.Act.ATTACK, false));
@@ -2500,8 +2508,18 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
      * packet (input or look) and his. {@code again}: a third node after another gap, walked onto right after #2.
      */
     private static void caseTrapGapWalk(Session c, dev.testkit.gametest.SameTick.Act act, boolean again) {
+        caseTrapGapWalk(c, act, again, false);
+    }
+
+    /**
+     * {@code climb} (62-argrim-1223-trapclimb*, mod trappearl-1223): #2 lies on a floor 3 over his head, one block beside
+     * him, with three block steps leading up to it (#3 of {@code again} the same once more, 2 higher). The walk must climb
+     * ({@code TrapWalk.beginClimb}: ShortWalk's plan and jumps) and fire the node standing on its floor; on the origin jar
+     * the align slides him under that floor and #2 never fires.
+     */
+    private static void caseTrapGapWalk(Session c, dev.testkit.gametest.SameTick.Act act, boolean again, boolean climb) {
         ClientGameTestContext ctx = c.ctx();
-        String label = "trapgap" + (act == null ? "" : " " + act) + (again ? " again" : "");
+        String label = (climb ? "trapclimb" : "trapgap") + (act == null ? "" : " " + act) + (again ? " again" : "");
         boolean tp = act == dev.testkit.gametest.SameTick.Act.TP;
         resetRoutes(ctx);
         arena(ctx, false);
@@ -2520,10 +2538,21 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             n2.addProperty("x", tp ? 10.3 : 7.9); // the teleport row walks far enough (AP3 planner) for the accept to land in it
             JsonObject n3 = node("ROTATE", 9, 6, 90f, 0f);
             n3.addProperty("x", 9.3);
+            if (climb) {
+                Map<int[], String> steps = new java.util.LinkedHashMap<>();
+                for (int[] b : new int[][]{{7, F, 6}, {8, F, 6}, {8, F + 1, 6}, {4, F + 2, 7}, {5, F + 2, 7}, {6, F + 2, 7},
+                        {7, F + 2, 7}, {8, F + 2, 7}, {5, F + 3, 7}, {4, F + 3, 7}, {4, F + 4, 7}}) {
+                    steps.put(b, "minecraft:stone");
+                }
+                setBlocks(ctx, steps);
+                n2 = climbNode(6.5, F + 3);
+                n3 = climbNode(4.5, F + 5);
+            }
             writeRoute(ctx, again ? List.of(s0, n2, n3) : List.of(s0, n2));
             ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(7));
             JsonObject before = stats();
             int gaps0 = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(EXECUTOR, "trapGapWalks"));
+            int[] climbs0 = climbs(ctx);
             long mark = LogTap.mark();
             walkOnto(ctx, 6.5, 4.2, 6, 6);
             check(waitFor(ctx, 60, () -> ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(EXECUTOR, "awaitingWalk"))),
@@ -2540,8 +2569,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             }
             if (act != null) {
                 st = ctx.computeOnClient(mc -> {
+                    // a climb turns his body to each step and no turn may follow his use (BadPacketsJ): one in 3 ticks
                     dev.testkit.gametest.SameTick t = dev.testkit.gametest.SameTick.start(act,
-                            act == dev.testkit.gametest.SameTick.Act.ATTACK ? 3 : 1,
+                            act == dev.testkit.gametest.SameTick.Act.ATTACK || climb ? 3 : 1,
                             p -> p instanceof net.minecraft.network.protocol.game.ServerboundPlayerInputPacket
                                     || p instanceof net.minecraft.network.protocol.game.ServerboundMovePlayerPacket, 7, 8)
                             .armedBy(() -> dev.testkit.gametest.mod.Mod.field(EXECUTOR, "walkAlignNode") != null);
@@ -2567,8 +2597,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                             "yaw", lookYaw, "pitch", lookPitch);
                 }
                 boolean fired = waitFor(ctx, 200, () -> logHas(mark, "Node #" + nodeNo + " ROTATE"));
-                c.note(label + ": #" + nodeNo + " fired " + fired + " at " + relPos(ctx));
+                Vec3 at = relPos(ctx);
+                c.note(label + ": #" + nodeNo + " fired " + fired + " at " + at);
                 check(fired, label + ": #" + nodeNo + " never fired after the walk onto it");
+                check(!climb || at.y > F + 0.9 + 2 * nodeNo - 2, label + ": #" + nodeNo + " fired from under its floor, at " + at);
             }
             ctx.waitTicks(3);
             long to = System.nanoTime();
@@ -2610,6 +2642,13 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             c.note(label + ": gap walks " + gaps + ", walk packets on the wire " + walkPackets + ", server etherwarps " + warps
                     + ", wire ticks carrying a walk packet and his " + shared + ", " + said);
             check(gaps == goals, label + ": expected " + goals + " gap walk(s), got " + gaps);
+            if (climb) {
+                int[] now = climbs(ctx);
+                c.note(label + ": ShortWalk walks " + (now[0] - climbs0[0]) + ", jumps " + (now[1] - climbs0[1]) + ", "
+                        + String.join(" | ", LogTap.since(mark).stream().filter(l -> l.contains("[ShortWalk]")).toList()));
+                check(now[0] - climbs0[0] >= goals && now[1] - climbs0[1] >= 3, label + ": he was not walked up the steps ("
+                        + (now[0] - climbs0[0]) + " walks, " + (now[1] - climbs0[1]) + " jumps)");
+            }
             check(logHas(mark, "walk gap in a trap room"), label + ": no trap-room gap walk was logged");
             check(!logHas(mark, "warping onto #"), label + ": a warp onto the node was started in a trap room");
             check(walkPackets > 0, label + ": no walk packet on the wire in the gap walk's ticks");
@@ -2639,6 +2678,21 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             trapRoom(ctx, false);
             resetRoutes(ctx);
         }
+    }
+
+    /** A node of {@link #caseTrapGapWalk}'s climb: on the floating floor over z 7, its feet at {@code y}. */
+    private static JsonObject climbNode(double x, int y) {
+        JsonObject n = node("ROTATE", 6, 7, 90f, 0f);
+        n.addProperty("x", x);
+        n.addProperty("y", (double) y);
+        return n;
+    }
+
+    /** ShortWalk's walks started and jumps pressed so far. */
+    private static int[] climbs(ClientGameTestContext ctx) {
+        String walk = "com.killer560.hub.pathfinding.ShortWalk";
+        return ctx.computeOnClient(mc -> new int[]{(Integer) ModUnderTest.staticCall(walk, "walksStarted"),
+                (Integer) ModUnderTest.staticCall(walk, "jumpsPressed")});
     }
 
     /**
