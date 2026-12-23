@@ -635,6 +635,16 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 s.testExpectingFlags("62-argrim-1222-onelook-path", c -> caseOneLook(c, "path"));
                 s.test("62-argrim-1222-onelook-main", GrimAutoRoutesTests::caseOneLookMain);
                 s.test("62-argrim-1222-onelook-bank", GrimAutoRoutesTests::caseOneLookBank);
+                // mod warpack-1223: a warp the server refuses is known at its ack.
+                for (String shape : List.of("lone", "twice", "lost", "last", "chain")) {
+                    s.test("62-argrim-1223-ack-" + shape, c -> caseAck(c, shape, null, false));
+                }
+                s.test("62-argrim-1223-ack-map", GrimAutoRoutesTests::caseAckMap);
+                for (dev.testkit.gametest.SameTick.Act a : List.of(dev.testkit.gametest.SameTick.Act.USE_CLICK, dev.testkit.gametest.SameTick.Act.ATTACK,
+                        dev.testkit.gametest.SameTick.Act.SWAP, dev.testkit.gametest.SameTick.Act.OPEN_CLICK, dev.testkit.gametest.SameTick.Act.TP)) {
+                    s.test("62-argrim-1223-ack-same-" + a.name().toLowerCase(Locale.ROOT), c -> caseAck(c, "lone", a, false));
+                }
+                s.test("62-argrim-1223-ack-same-second", c -> caseAck(c, "lone", null, true));
                 s.testExpectingFlags("62-argrim-1130-nobk-route", c -> noBlinkMw(c, () -> caseChargedChain(c, false)));
                 // mwgaps-1204 (killer560 12-04: "not every auto route is multi-warped still"; his log: a path pair's last hop and an
                 // etherwarp node waited a round trip before the next path node, 32 of them with a secret await met from memory):
@@ -7558,6 +7568,280 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 }
             }
             return next > pts.length ? null : "#" + (next + 1) + " " + java.util.Arrays.toString(next < pts.length ? pts[next] : end);
+        });
+    }
+
+    /** The uses sent and the acks and teleports that came in, each with the client tick it was seen in. */
+    private static final class AckTap {
+        final List<long[]> uses = java.util.Collections.synchronizedList(new ArrayList<>()); // tick, sequence
+        final List<long[]> acks = java.util.Collections.synchronizedList(new ArrayList<>());
+        final List<Vec3> landings = java.util.Collections.synchronizedList(new ArrayList<>());
+        final List<Long> landTicks = java.util.Collections.synchronizedList(new ArrayList<>());
+        private java.util.function.Consumer<net.minecraft.network.protocol.Packet<?>> out0;
+
+        static long now() {
+            return ((Number) ModUnderTest.staticCall(CLEAR, "clientTick")).longValue();
+        }
+
+        void on() {
+            out0 = PacketTrace.tap;
+            PacketTrace.tap = p -> {
+                if (out0 != null) out0.accept(p);
+                if (p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket u) {
+                    uses.add(new long[]{now(), dev.testkit.compat.McPackets.useItemSequence(u)});
+                }
+            };
+            PacketTrace.inTap = p -> {
+                if (p instanceof net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket pp) {
+                    landTicks.add(now());
+                    landings.add(pp.change().position());
+                } else if (p instanceof net.minecraft.network.protocol.game.ClientboundBlockChangedAckPacket a) {
+                    acks.add(new long[]{now(), a.sequence()});
+                }
+            };
+        }
+
+        void off() {
+            PacketTrace.tap = out0;
+            PacketTrace.inTap = null;
+        }
+
+        /** The tick the ack of use {@code n} (from 1) came in, or -1. */
+        long ackOf(int n) {
+            if (uses.size() >= n) {
+                for (long[] a : List.copyOf(acks)) {
+                    if (a[1] >= uses.get(n - 1)[1]) return a[0];
+                }
+            }
+            return -1;
+        }
+    }
+
+    /** One route of {@link #ackFlight}: ticks to the end (9999: never), uses sent, warps the server made, ticks from the refused
+     *  use to its ack and to his landing on its block (9999: never), uses sent after that ack, the first tile missed. */
+    private record AckFlight(String shape, int ticks, int uses, int warps, int ack, int back, int after, String skipped) {
+    }
+
+    /**
+     * 62-argrim-1223-ack-*: a warp the server refuses (acked, no teleport) is known at its ack and sent again from there (mod
+     * warpack-1223), not past the slowest recent landing. {@code lone}: Zero Ping Etherwarp off, the landings before it at 600
+     * ms; {@code twice}: one warp refused three times, so the third resend is a timed one; {@code lost}: a use the server never
+     * acks keeps the time limit; {@code last}: a chain's last warp; {@code chain}: its fourth and all behind it. Every tile is
+     * landed on in order and nothing is sent twice. With {@code act} his own action goes in from the ack to three ticks on
+     * ({@code second}: the map is asked for the same warp there); GrimAC decides.
+     */
+    private static void caseAck(Session c, String shape, dev.testkit.gametest.SameTick.Act act, boolean second) {
+        AckFlight f = ackFlight(c, shape, act, second);
+        if (act != null || second) {
+            check(f.after() > 0, "no warp went out after the refused one's ack: " + f);
+            return;
+        }
+        List<String> problems = new ArrayList<>();
+        if (f.ack() > 60) {
+            problems.add("the refused use was never acked (nothing tested)");
+        }
+        if (f.ticks() == 9999 || f.skipped() != null) {
+            problems.add("the route did not go on over every tile to its end");
+        }
+        int most = switch (shape) {
+            case "lone", "last" -> 2 * f.ack() + 6; // the ack, a tick or two to turn, the landing
+            case "chain" -> 3 * f.ack() + 8; // and the ack of the last use behind it
+            default -> 9999;
+        };
+        if (f.back() > most) {
+            problems.add("the refused warp's block was reached " + f.back() + " ticks after it was sent, want at most " + most);
+        }
+        int extra = shape.equals("twice") ? 3 : 1;
+        if (!shape.equals("chain") && f.uses() != TURNS.length + extra) {
+            problems.add("want " + (TURNS.length + extra) + " uses: one a tile and " + extra + " sent again");
+        }
+        check(problems.isEmpty(), "ack " + problems + ": " + f);
+    }
+
+    private static AckFlight ackFlight(Session c, String shape, dev.testkit.gametest.SameTick.Act act, boolean second) {
+        ClientGameTestContext ctx = c.ctx();
+        boolean lone = shape.equals("lone");
+        boolean chain = shape.equals("chain");
+        int bad = shape.equals("last") ? TURNS.length : shape.equals("lost") ? 1 : 4; // the use that gets no teleport
+        String refuse = switch (shape) {
+            case "twice" -> "4,5,6";
+            case "lost" -> "";
+            case "chain" -> java.util.stream.IntStream.range(4, 40).mapToObj(String::valueOf).collect(java.util.stream.Collectors.joining(","));
+            default -> String.valueOf(bad);
+        };
+        resetRoutes(ctx);
+        arena(ctx, false);
+        List<JsonObject> n = new ArrayList<>();
+        for (int i = 0; i < TURNS.length; i++) {
+            int[] to = i + 1 < TURNS.length ? TURNS[i + 1] : TURNS_END;
+            n.add(ew(TURNS[i][0], TURNS[i][1], to[0], to[1], i == 0));
+        }
+        tpRel(ctx, 15.5, 15.5, 0f, 0f);
+        ctx.waitTicks(3);
+        writeRoute(ctx, n);
+        AckTap tap = new AckTap();
+        dev.testkit.gametest.SameTick st = null;
+        int ticks = 9999;
+        int warps;
+        long m;
+        try {
+            mwOnStart(ctx, true, false, TURNS);
+            ctx.runOnClient(mc -> {
+                arChain(chain || shape.equals("last"), false);
+                dev.testkit.harness.Latency.install(lone ? 600 : 150);
+            });
+            ctx.waitTicks(30);
+            if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
+                Vec3 p = relFeet(ctx, TURNS[3][0] + 0.5, TURNS[3][1] - 1.5); // two blocks down the refused warp's line
+                c.server().command(String.format(Locale.ROOT, "summon armor_stand %.2f %.2f %.2f {NoGravity:1b,Invulnerable:1b,"
+                        + "Tags:[\"ackhit\"]}", p.x, p.y, p.z));
+                ctx.waitTicks(15);
+            }
+            c.hx().call("dungeon.answers", "refuse", refuse, "lose", shape.equals("lost") ? 1 : 0);
+            JsonObject before = stats();
+            m = LogTap.mark();
+            st = ctx.computeOnClient(mc -> {
+                tap.on();
+                if (act == null) {
+                    return null;
+                }
+                return dev.testkit.gametest.SameTick.start(act, Integer.MAX_VALUE,
+                        p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 0, 4)
+                        .digAnywhereWhen(() -> true).forceWhen(() -> tap.ackOf(bad) >= 0 && AckTap.now() - tap.ackOf(bad) <= 3);
+            });
+            ctx.runOnClient(mc -> McCompat.setScreen(mc, null));
+            boolean fast = !lone;
+            boolean open = chain;
+            int asked = 0;
+            for (int i = 1; i <= 600 && ticks == 9999; i++) {
+                ctx.waitTicks(1);
+                if (!fast && tap.landings.size() >= 2) {
+                    fast = true;
+                    ctx.runOnClient(mc -> dev.testkit.harness.Latency.install(100));
+                }
+                if (open && tap.ackOf(bad) >= 0 && ctx.computeOnClient(mc -> AckTap.now()) - tap.ackOf(bad) >= 2) {
+                    open = false; // all that was sent before the ack came has been refused
+                    c.hx().call("dungeon.answers", "refuse", "");
+                }
+                if (act == dev.testkit.gametest.SameTick.Act.TP && tap.uses.size() >= bad && asked < 3) {
+                    asked++; // its packet comes right behind the refused use's ack
+                    c.server().command("execute as @p at @s run tp @s ~ ~ ~");
+                }
+                if (second && asked == 0 && tap.ackOf(bad) >= 0) {
+                    asked++;
+                    ctx.runOnClient(mc -> {
+                        try {
+                            ModUnderTest.staticCall(CLEAR, "clearPath", new Class<?>[]{List.class, Runnable.class},
+                                    new Object[]{mapChainNodes(mc, new int[][]{TURNS[bad - 1]}, TURNS[bad]), null});
+                        } catch (Exception e) {
+                            throw new RuntimeException(e);
+                        }
+                    });
+                }
+                if (waitLanded(ctx, TURNS_END[0], TURNS_END[1], 0) != null) {
+                    ticks = i;
+                } else if ((act != null || second) && tap.ackOf(bad) >= 0
+                        && ctx.computeOnClient(mc -> AckTap.now()) - tap.ackOf(bad) > 100) {
+                    break; // his own warp or teleport may leave him off the route
+                }
+            }
+            check(!second || asked == 1, "the map was never asked for the warp (nothing tested)");
+            ctx.waitTicks(20);
+            warps = delta(before, "etherwarps");
+        } finally {
+            dev.testkit.gametest.SameTick s2 = st;
+            ctx.runOnClient(mc -> {
+                if (s2 != null) s2.close();
+                tap.off();
+            });
+            c.hx().call("dungeon.answers", "refuse", "");
+            c.server().command("kill @e[tag=ackhit]");
+            mwDone(ctx);
+        }
+        for (String l : LogTap.since(m)) {
+            if (l.contains("[AutoRoutes]") && l.matches(".*(never landed|chain broke|retry \\d|no landing|let go|fires again|nothing follows).*")) {
+                println("  ack " + shape + ": " + l);
+            }
+        }
+        long sent = tap.uses.size() >= bad ? tap.uses.get(bad - 1)[0] : Long.MIN_VALUE / 2;
+        long acked = tap.ackOf(bad);
+        int landed = landedOn(ctx, tap.landings, bad < TURNS.length ? TURNS[bad] : TURNS_END);
+        AckFlight f = new AckFlight(shape, ticks, tap.uses.size(), warps, acked < 0 ? 9999 : (int) (acked - sent),
+                landed < 0 ? 9999 : (int) (tap.landTicks.get(landed) - sent),
+                acked < 0 ? 0 : (int) List.copyOf(tap.uses).stream().filter(u -> u[0] > acked).count(),
+                skippedTile(ctx, tap.landings, TURNS, TURNS_END));
+        println("ack " + f);
+        c.note("ack " + f);
+        if (st != null) {
+            dev.testkit.gametest.SameTick.judge(c, st, "resend at the ack", dev.testkit.gametest.SameTick.Expect.ACTED);
+        }
+        return f;
+    }
+
+    /** The index of the first landing on relative tile {@code at}, or -1. */
+    private static int landedOn(ClientGameTestContext ctx, List<Vec3> landings, int[] at) {
+        return ctx.computeOnClient(mc -> {
+            Object frame = ModUnderTest.staticCall(FRAME, "current");
+            for (int i = 0; i < landings.size(); i++) {
+                Vec3 p = (Vec3) ModUnderTest.staticCall(COORDS, "toRelative", new Class<?>[]{frame.getClass(), Vec3.class}, new Object[]{frame, landings.get(i)});
+                if (Math.floor(p.x) == at[0] && Math.floor(p.z) == at[1]) return i;
+            }
+            return -1;
+        });
+    }
+
+    /** 62-argrim-1223-ack-map: three map warps land at 600 ms, then the server refuses a path's only warp: the path is over at
+     *  the ack, where its owner plans again, not three ticks past the slowest landing. */
+    private static void caseAckMap(Session c) {
+        ClientGameTestContext ctx = c.ctx();
+        resetRoutes(ctx);
+        arena(ctx, false);
+        AckTap tap = new AckTap();
+        long over = -1;
+        try {
+            mwOnStart(ctx, true, false, TURNS);
+            ctx.runOnClient(mc -> {
+                arChain(false, false);
+                McCompat.setScreen(mc, null);
+                dev.testkit.harness.Latency.install(600);
+            });
+            ctx.waitTicks(30);
+            mapPath(ctx, java.util.Arrays.copyOf(TURNS, 3), TURNS[3]);
+            check(waitLanded(ctx, TURNS[3][0], TURNS[3][1], 200) != null, "the three slow warps never got him to " + java.util.Arrays.toString(TURNS[3]));
+            ctx.runOnClient(mc -> dev.testkit.harness.Latency.install(100));
+            ctx.waitTicks(30);
+            c.hx().call("dungeon.answers", "refuse", "1");
+            ctx.runOnClient(mc -> tap.on());
+            mapPath(ctx, new int[][]{TURNS[3]}, TURNS[4]);
+            for (int i = 0; i < 100 && over < 0; i++) {
+                ctx.waitTicks(1);
+                if (tap.ackOf(1) >= 0 && !Boolean.TRUE.equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall(CLEAR, "isBusy")))) {
+                    over = ctx.computeOnClient(mc -> AckTap.now());
+                }
+            }
+        } finally {
+            ctx.runOnClient(mc -> {
+                tap.off();
+                ModUnderTest.staticCall(CLEAR, "cancel");
+            });
+            c.hx().call("dungeon.answers", "refuse", "");
+            mwDone(ctx);
+        }
+        String line = "map path of one refused warp: " + tap.uses.size() + " use(s), acked after "
+                + (tap.ackOf(1) < 0 ? -1 : tap.ackOf(1) - tap.uses.get(0)[0]) + " tick(s), over " + (over < 0 ? "never" : over - tap.ackOf(1) + " tick(s) after the ack");
+        println(line);
+        c.note(line);
+        check(tap.uses.size() == 1 && tap.landings.isEmpty(), "want one use and no landing: " + line);
+        check(over >= 0 && over - tap.ackOf(1) <= 4, "the refused warp was not known at its ack: " + line);
+    }
+
+    private static void mapPath(ClientGameTestContext ctx, int[][] pts, int[] end) {
+        ctx.runOnClient(mc -> {
+            try {
+                ModUnderTest.staticCall(CLEAR, "clearPath", new Class<?>[]{List.class, Runnable.class}, new Object[]{mapChainNodes(mc, pts, end), null});
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            }
         });
     }
 

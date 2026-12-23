@@ -39,6 +39,13 @@ public class SimAcWarpLost1121Tests implements FabricClientGameTest {
      * must send one use a tick, lose none, end where the reference did and take no longer from its first use.
      */
     static final String ONE_USE = "1205-sim-mw-oneuse-noblink";
+    /**
+     * mod warpack-1223. The server refuses a trip's last warp (acked, no teleport) while the recent landings read 12 ticks: the
+     * trip is planned again at the ack, not three ticks past those 12. Then it refuses every warp from that one on until the
+     * third "never landed": the trip still gets there (two tries were all it had).
+     */
+    private static final String REFUSED = "1223-sim-map-refused";
+    private static final int REFUSED_MAX = 10;
     private static final String ZPEW_CONFIG = "com.killer560.hub.zpew.ZeroPingEtherwarpConfig";
     private static String name = NAME;
     private static final String SIM_STATE = "com.killer560.hub.roomsim.SimState";
@@ -57,6 +64,7 @@ public class SimAcWarpLost1121Tests implements FabricClientGameTest {
             return;
         }
         runCase(ctx, NAME);
+        runCase(ctx, REFUSED);
     }
 
     /** One scenario of this class's sim flight set-up; {@code SimMwOneUse1205Tests} runs {@link #ONE_USE} through it. */
@@ -118,7 +126,8 @@ public class SimAcWarpLost1121Tests implements FabricClientGameTest {
                 ctx.waitTicks(1);
             }
             ctx.waitTicks(100);   // the floor graph warms (Interactive Map on, in a dungeon)
-            detail = NAME.equals(ONE_USE) ? measureOneUse(ctx, failures) : measure(ctx, failures);
+            detail = NAME.equals(ONE_USE) ? measureOneUse(ctx, failures)
+                    : NAME.equals(REFUSED) ? measureRefused(ctx, failures) : measure(ctx, failures);
         } catch (Throwable t) {
             failures.add("scenario threw: " + t);
             t.printStackTrace(System.out);
@@ -208,12 +217,7 @@ public class SimAcWarpLost1121Tests implements FabricClientGameTest {
             } else if (retry > limit) {
                 failures.add("the retry of the unanswered warp waited " + retry + " tick(s), over " + limit + ": " + facts);
             }
-            // A warp that never landed is not planned again from that spot, so the retry may land on another block of the tile.
-            BlockPos cell = ctx.computeOnClient(mc -> (BlockPos) ModUnderTest.staticCall(LAYOUT, "cellCenter",
-                    new Class<?>[]{int.class}, new Object[]{t[0]}));
-            boolean sameTile = lost != null && Math.round((lost.end.x - cell.getX()) / 32.0) == Math.round((clean.end.x - cell.getX()) / 32.0)
-                    && Math.round((lost.end.z - cell.getZ()) / 32.0) == Math.round((clean.end.z - cell.getZ()) / 32.0);
-            if (!sameTile) {
+            if (lost == null || !sameTile(ctx, t, lost.end, clean.end)) {
                 failures.add("the flight with the lost warp did not get where the clean one did: " + facts);
             }
             return facts;
@@ -314,6 +318,66 @@ public class SimAcWarpLost1121Tests implements FabricClientGameTest {
     }
 
     /** Puts him back on the start spot and look through the sim server, then lets him settle. */
+    private static String measureRefused(ClientGameTestContext ctx, List<String> failures) {
+        for (int[] t : ctx.computeOnClient(SimEtherTicksTests::farthestRooms)) {
+            awaitGround(ctx);
+            Vec3 start = ctx.computeOnClient(mc -> mc.player.position());
+            float yaw = ctx.computeOnClient(mc -> mc.player.getYRot());
+            WarpDrop.arm(0);
+            Flight clean = fly(ctx, t);
+            if (!clean.taken || WarpDrop.seen < 1 || start.distanceTo(clean.end) < 10) {
+                continue;
+            }
+            backTo(ctx, start, yaw);
+            WarpDrop.arm(0);
+            clean = fly(ctx, t); // the trip planned from the same spot, as the ones after it
+            int hops = WarpDrop.seen;
+            Runnable slow = () -> ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.livemap.autoclear.WarpPace",
+                    "noteLandingTicks", new Class<?>[]{int.class}, new Object[]{12}));
+            backTo(ctx, start, yaw);
+            WarpDrop.arm(hops);
+            Flight once = fly(ctx, t, slow);
+            int refused = WarpDrop.dropped;
+            int retry = once.wire.size() > hops ? once.wire.get(hops) - once.wire.get(hops - 1) : -1;
+            backTo(ctx, start, yaw);
+            long m = LogTap.mark();
+            WarpDrop.arm(hops);
+            WarpDrop.count = 1000;
+            Flight more = fly(ctx, t, () -> {
+                if (LogTap.since(m).stream().filter(l -> l.contains("never landed")).count() >= 3) {
+                    WarpDrop.count = 0;
+                }
+            });
+            String facts = String.format(java.util.Locale.US, "%d hop(s); the last refused (%d): next warp %d tick(s) after it, ended %.1f"
+                    + " blocks from the clean end; %d refused in a row: ended %.1f blocks from it", hops, refused, retry,
+                    once.end.distanceTo(clean.end), WarpDrop.dropped, more.end.distanceTo(clean.end));
+            println(facts);
+            if (refused != 1 || WarpDrop.dropped < 3) {
+                failures.add("too few warps refused (nothing tested): " + facts);
+            }
+            if (retry < 0 || retry > REFUSED_MAX) {
+                failures.add("the refused warp was not planned again at its ack (over " + REFUSED_MAX + " ticks): " + facts);
+            }
+            if (!sameTile(ctx, t, once.end, clean.end)) {
+                failures.add("the trip with one refused warp did not get there: " + facts);
+            }
+            if (!sameTile(ctx, t, more.end, clean.end)) {
+                failures.add("the trip refused three times did not get there: " + facts);
+            }
+            return facts;
+        }
+        failures.add("no press made 1+ hops over 10+ blocks to measure");
+        return "";
+    }
+
+    /** A warp that never landed is not planned again from that spot, so a retry may land on another block of the tile. */
+    private static boolean sameTile(ClientGameTestContext ctx, int[] t, Vec3 a, Vec3 b) {
+        BlockPos cell = ctx.computeOnClient(mc -> (BlockPos) ModUnderTest.staticCall(LAYOUT, "cellCenter",
+                new Class<?>[]{int.class}, new Object[]{t[0]}));
+        return Math.round((a.x - cell.getX()) / 32.0) == Math.round((b.x - cell.getX()) / 32.0)
+                && Math.round((a.z - cell.getZ()) / 32.0) == Math.round((b.z - cell.getZ()) / 32.0);
+    }
+
     private static void backTo(ClientGameTestContext ctx, Vec3 start, float yaw) {
         String tp = String.format(java.util.Locale.US, "tp @a %.3f %.3f %.3f %.2f 0", start.x, start.y, start.z, yaw);
         ctx.runOnClient(mc -> {
@@ -331,6 +395,10 @@ public class SimAcWarpLost1121Tests implements FabricClientGameTest {
     }
 
     private static Flight fly(ClientGameTestContext ctx, int[] t) {
+        return fly(ctx, t, () -> { });
+    }
+
+    private static Flight fly(ClientGameTestContext ctx, int[] t, Runnable eachTick) {
         ctx.runOnClient(mc -> PacketTrace.start());
         Boolean ok = ctx.computeOnClient(mc -> {
             Object layout = ModUnderTest.staticCall(LAYOUT, "capture");
@@ -342,6 +410,7 @@ public class SimAcWarpLost1121Tests implements FabricClientGameTest {
         boolean busySeen = false;
         for (int i = 0; i < 900 && Boolean.TRUE.equals(ok); i++) {
             ctx.waitTicks(1);
+            eachTick.run();
             spots.add(ctx.computeOnClient(mc -> mc.player.position()));
             boolean busy = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(EXECUTOR, "isBusy"));
             busySeen |= busy;
