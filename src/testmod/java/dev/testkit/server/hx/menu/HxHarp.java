@@ -24,6 +24,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * A fake Melody's Harp ("Harp - Test", 6 rows) whose rows advance like Hypixel's, for Auto Melody's Harp (autoharp-1120).
@@ -43,6 +44,7 @@ import java.util.List;
  *       changes the round trip from that server step on; with downMs only the click's way changes (his spikes on
  *       Hypixel delayed the clicks, never the board: autoharp-misses-1124). Every judged click is answered with a
  *       pling downMs later, as Hypixel answers every harp click.</li>
+ *   <li>{@code lost}: [step, ...]: a click on that step's note never reaches the server: no answer, and the note is missed.</li>
  * </ul>
  * Events: {@code harp.click} {slot, col, step, ok, ms (into its step), rx (received, ms clock mod 100000)},
  * {@code harp.render} {step, at, adv}, {@code harp.split} {step, ticks}, {@code harp.freeze} {step, ticks, at}, {@code harp.miss} {j, col}, {@code harp.done} {ok, wrong, missed}.
@@ -88,6 +90,9 @@ final class HxHarp implements HxMenus.Ticking {
     private int wrong;
     private int missed;
     private boolean done;
+    private int[] lost = new int[0];
+    /** Runs once the last note is gone (the Personal Harp's score); null for menu.harp, whose window stays. */
+    private Consumer<HxHarp> onDone;
 
     private HxHarp(int[][] notes, int stepTicks, int pingMs, int[][] stalls) {
         this.notes = notes;
@@ -113,7 +118,12 @@ final class HxHarp implements HxMenus.Ticking {
     }
 
     private static JsonElement open(MinecraftServer server, JsonObject a) {
-        ServerPlayer player = HxPrimitives.player(server, a);
+        JsonObject out = new JsonObject();
+        out.addProperty("containerId", start(server, HxPrimitives.player(server, a), "Test", a, null).containerId);
+        return out;
+    }
+
+    static HxChestMenu start(MinecraftServer server, ServerPlayer player, String song, JsonObject a, Consumer<HxHarp> onDone) {
         JsonArray steps = a.getAsJsonArray("steps");
         int[][] notes = new int[steps.size()][];
         for (int j = 0; j < notes.length; j++) {
@@ -159,12 +169,23 @@ final class HxHarp implements HxMenus.Ticking {
                 h.pingSteps[i][2] = ps.get(i).getAsJsonArray().size() > 2 ? ps.get(i).getAsJsonArray().get(2).getAsInt() : -1;
             }
         }
+        if (a.has("lost")) {
+            JsonArray l = a.getAsJsonArray("lost");
+            h.lost = new int[l.size()];
+            for (int i = 0; i < l.size(); i++) {
+                h.lost[i] = l.get(i).getAsInt();
+            }
+        }
+        h.onDone = onDone;
         h.hist.add(new long[]{now(), 0});
-        HxChestMenu menu = HxMenus.open(player, 6, Component.literal("Harp - Test"), items, SCRIPT, h);
+        HxChestMenu menu = HxMenus.open(player, 6, Component.literal("Harp - " + song), items, SCRIPT, h);
         h.render(server, menu, 0, 35);
-        JsonObject out = new JsonObject();
-        out.addProperty("containerId", menu.containerId);
-        return out;
+        return menu;
+    }
+
+    /** The score in percent, a wrong click taking a note's worth. */
+    int score() {
+        return Math.max(0, Math.round(100f * (ok - wrong) / Math.max(1, ok + missed)));
     }
 
     private JsonObject counts() {
@@ -258,6 +279,9 @@ final class HxHarp implements HxMenus.Ticking {
         if (!done && n >= last && pending.isEmpty() && shownN == n) {
             done = true;
             HxEvents.custom("harp.done", player, counts());
+            if (onDone != null) {
+                onDone.accept(this);
+            }
         }
     }
 
@@ -305,6 +329,9 @@ final class HxHarp implements HxMenus.Ticking {
     private void judge(ServerPlayer player, int slot, int step, long at, long tickNow) {
         int col = slot - 37;
         int j = step - 4;
+        if (contains(lost, j)) {
+            return;
+        }
         boolean right = j >= 0 && j < notes.length && !played[j][col] && contains(notes[j], col);
         if (right) {
             played[j][col] = true;
