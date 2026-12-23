@@ -1,0 +1,325 @@
+package dev.testkit.gametest.hx;
+
+import dev.testkit.compat.McPackets;
+import dev.testkit.gametest.ModUnderTest;
+import dev.testkit.gametest.SameTick;
+import dev.testkit.gametest.mod.Mod;
+import dev.testkit.harness.PacketTrace;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.event.Event;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
+import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.phys.Vec3;
+
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
+
+import static dev.testkit.gametest.hx.HxKit.*;
+
+/**
+ * SAME-TICK GRIM CASES for a puzzle's last click on the way out (mod puzzlespeed-chest-1223, cheat jar): the mod's own
+ * {@code RewardChest}, with Auto Secret reading as running, puts an empty slot (or, with none, the Dungeonbreaker) in hand and clicks
+ * the chest in one tick, and the trip is handed to {@code ClearExecutor.clearPath} in that tick, as Dungeon Autopilot does from the end
+ * sent with the click. The same packets as Tic Tac Toe's last square and Three Weirdos' chest. The chest has a block on it, so it opens
+ * no window, as on Hypixel. Six legs, each from a server teleport back to the start, every second one with no empty slot. On the wire:
+ * the chest click never goes with the AOTV, the first warp's use 1 to {@link #MAX_GAP} ticks later, and GrimAC (default and
+ * experimental checkouts) says nothing.
+ * <ul>
+ *   <li>1223-hx-chestexit-same-idle, -use, -dig, -swap, -click, -tp: his right click, left click, scroll, container click or the server's
+ *       teleport accept in the click's and the warp's ticks.</li>
+ *   <li>1223-hx-chestexit-same-twice: two chests started in one tick (Ice Fill's two): both clicked, then one warp.</li>
+ * </ul>
+ */
+final class HxChestExit1223Cases {
+
+    private static final String CE = "livemap.autoclear.ClearExecutor";
+    private static final String ACTIVITIES = "com.killer560.hub.modules.Activities";
+    private static final String AOTV = "minecraft:diamond_shovel[custom_data={id:\"ASPECT_OF_THE_VOID\",ethermerge:1,"
+            + "tuned_transmission:4},unbreakable={}]";
+    private static final String BREAKER = "minecraft:diamond_pickaxe[custom_data={id:\"DUNGEONBREAKER\"},unbreakable={}]";
+    private static final int AOTV_SLOT = 2;
+    private static final int EMPTY_SLOT = 6;
+    private static final int LEGS = 6;
+    private static final int MAX_GAP = 3;
+    private static final Identifier PHASE = Identifier.fromNamespaceAndPath("testkit", "chestexit_click");
+
+    private static boolean hooked;
+    private static volatile int tickNo;
+    /** Chest steps still to click, ticked where the puzzle autos run; the path goes to the executor in the last click's tick. */
+    private static final List<Object> steps = new ArrayList<>();
+    private static List<Object> path;
+    private static final List<BlockPos> chests = new ArrayList<>();
+    private static volatile int clicks;
+    private static volatile int clickTick;
+    private static volatile int useTick;
+    private static volatile int uses;
+    private static volatile String clickedWith = "";
+
+    private HxChestExit1223Cases() {
+    }
+
+    static void register(Session s) {
+        for (String a : new String[]{"idle", "use", "dig", "swap", "click", "tp", "twice"}) {
+            s.test("1223-hx-chestexit-same-" + a, c -> same(c, a));
+        }
+    }
+
+    private static void hook() {
+        if (hooked) {
+            return;
+        }
+        hooked = true;
+        // After the mod's tick counter, before its default-phase handlers (ClearExecutor's START): where Auto Puzzles runs.
+        ClientTickEvents.START_CLIENT_TICK.addPhaseOrdering(
+                Identifier.fromNamespaceAndPath("killer560smod", "client_tick_count"), PHASE);
+        ClientTickEvents.START_CLIENT_TICK.addPhaseOrdering(PHASE, Event.DEFAULT_PHASE);
+        ClientTickEvents.START_CLIENT_TICK.register(PHASE, mc -> {
+            tickNo++;
+            if (steps.isEmpty() || mc.player == null) {
+                return;
+            }
+            for (Object step : List.copyOf(steps)) {
+                int before = clicks;
+                invoke(step, "tick", new Class<?>[]{Minecraft.class}, mc);
+                if (clicks > before) {
+                    steps.remove(step); // clicked: outside a dungeon room there is no end to take back
+                }
+            }
+            if (steps.isEmpty()) {
+                // Dungeon Autopilot owns the executor while it travels (the Interactive Map itself is off here).
+                ModUnderTest.staticCall("com.killer560.hub." + CE, "setExternalOwner", new Class<?>[]{boolean.class}, new Object[]{true});
+                ModUnderTest.staticCall("com.killer560.hub." + CE, "clearPath", new Class<?>[]{List.class, Runnable.class},
+                        new Object[]{path, null});
+            }
+        });
+    }
+
+    private static Object invoke(Object o, String name, Class<?>[] types, Object... args) {
+        try {
+            Method m = o.getClass().getDeclaredMethod(name, types);
+            m.setAccessible(true);
+            return m.invoke(o, args);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e.getCause() == null ? e : e.getCause());
+        }
+    }
+
+    /** A reward chest step on {@code chest}, started (a chest that is never locked, as Ice Path's and Ice Fill's). */
+    private static Object step(BlockPos chest) {
+        try {
+            Class<?> k = Class.forName("com.killer560.hub.autopuzzles.RewardChest");
+            Constructor<?> make = k.getDeclaredConstructor(String.class, int[].class, int[].class, int.class, Supplier.class);
+            make.setAccessible(true);
+            Object step = make.newInstance("Test", new int[3], new int[6], 1, null);
+            for (Object[] f : new Object[][]{{"fixedTarget", true}, {"target", chest}}) {
+                Field field = k.getDeclaredField((String) f[0]);
+                field.setAccessible(true);
+                field.set(step, f[1]);
+            }
+            invoke(step, "start", new Class<?>[0]);
+            return step;
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    private static Field activities() throws ReflectiveOperationException {
+        Field all = Class.forName(ACTIVITIES).getDeclaredField("all");
+        all.setAccessible(true);
+        return all;
+    }
+
+    private static boolean feature(Packet<?> p) {
+        return p instanceof ServerboundUseItemPacket
+                || p instanceof ServerboundUseItemOnPacket u && chests.contains(McPackets.useItemOnHitResult(u).getBlockPos());
+    }
+
+    private static void same(Session c, String a) {
+        if (!Mod.isCheat()) {
+            c.skipLegit("legit jar: Auto Puzzles and Dungeon Autopilot are cheat-only");
+            return;
+        }
+        SameTick.Act act = switch (a) {
+            case "use" -> SameTick.Act.USE_CLICK;
+            case "dig" -> SameTick.Act.DIG;
+            case "swap" -> SameTick.Act.SWAP;
+            case "click" -> SameTick.Act.CLICK;
+            case "tp" -> SameTick.Act.TP;
+            default -> null;
+        };
+        // His own clicks and scrolls go with a stick in hand: with the AOTV they would be warps of his.
+        boolean holdsAotv = act == null || act == SameTick.Act.TP;
+        hook();
+        SameTick st = null;
+        Consumer<Packet<?>> prevTap = null;
+        boolean tapped = false;
+        Object before = null;
+        dungeon(c);
+        BlockPos door = (BlockPos) Mod.staticCall("livemap.DungeonLayout", "doorBlock", 1);
+        int x = door.getX();
+        int z = door.getZ();
+        Vec3 start = new Vec3(x + 0.5, 69.0, z - 4.5);
+        BlockPos goal = new BlockPos(x, 68, z + 5);
+        List<BlockPos> put = "twice".equals(a) ? List.of(new BlockPos(x - 2, 69, z - 5), new BlockPos(x + 2, 69, z - 5))
+                : List.of(new BlockPos(x - 2, 69, z - 5));
+        try {
+            before = activities().get(null);
+            c.server().command("forceload add " + (x - 14) + " " + (z - 14) + " " + (x + 14) + " " + (z + 14));
+            c.server().command(String.format("fill %d 67 %d %d 68 %d stone", x - 12, z - 12, x + 12, z + 12));
+            c.server().command(String.format("fill %d 69 %d %d 75 %d air", x - 12, z - 12, x + 12, z + 12));
+            for (BlockPos p : put) {
+                c.server().command(String.format("setblock %d %d %d minecraft:chest", p.getX(), p.getY(), p.getZ()));
+                c.server().command(String.format("setblock %d %d %d minecraft:stone", p.getX(), p.getY() + 1, p.getZ()));
+            }
+            c.server().command("gamemode survival @p");
+            for (int s = 0; s < 9; s++) {
+                c.hx().give(s, s == AOTV_SLOT ? AOTV : s == 7 ? BREAKER : "minecraft:stick");
+            }
+            c.hx().call("dungeon.abilities", "enabled", true);
+            c.ctx().waitTicks(5);
+            c.hx().call("dungeon.tp", "x", start.x, "y", start.y, "z", start.z, "yaw", 0f, "pitch", 20f);
+            c.waitUntil("the chests on the client", mc -> put.stream().allMatch(p -> mc.level.getBlockState(p)
+                    .getBlock() instanceof net.minecraft.world.level.block.ChestBlock), 200);
+            c.onClient(mc -> {
+                Mod.staticCall("util.RightClick", "reset"); // an earlier case's unpaired block click
+                chests.clear();
+                chests.addAll(put);
+                Mod.staticCall("modules.Activities", "register", "autosecret", (BooleanSupplier) () -> true, (Consumer<String>) why -> {
+                });
+                return null;
+            });
+            int warps0 = HxBeamsExit1129Cases.warps(c);
+            List<String> bad = new ArrayList<>();
+            int good = 0;
+            for (int leg = 0; leg < LEGS; leg++) {
+                boolean emptySlot = !holdsAotv || leg % 2 == 0;
+                c.hx().give(EMPTY_SLOT, emptySlot ? "minecraft:air" : "minecraft:stick");
+                c.hx().call("dungeon.tp", "x", start.x, "y", start.y, "z", start.z, "yaw", 0f, "pitch", 20f + leg);
+                c.waitUntil("standing at the start", mc -> mc.player.onGround() && mc.player.position().distanceTo(start) < 0.05
+                        && mc.player.getDeltaMovement().horizontalDistanceSqr() < 1e-6
+                        && mc.player.getInventory().getItem(EMPTY_SLOT).isEmpty() == emptySlot, 200);
+                c.onClient(mc -> {
+                    mc.player.getInventory().setSelectedSlot(holdsAotv ? AOTV_SLOT : 4);
+                    return null;
+                });
+                c.ctx().waitTicks(3);
+                if (leg == 0) {
+                    st = act == null ? null : c.onClient(mc -> SameTick.start(act,
+                            act == SameTick.Act.USE_CLICK || act == SameTick.Act.DIG ? 2 : 1, HxChestExit1223Cases::feature, 4, 5));
+                    prevTap = PacketTrace.tap;
+                    Consumer<Packet<?>> chain = prevTap;
+                    PacketTrace.tap = p -> {
+                        if (chain != null) {
+                            chain.accept(p);
+                        }
+                        var pl = Minecraft.getInstance().player;
+                        if (pl != null && p instanceof ServerboundUseItemOnPacket u && !steps.isEmpty()
+                                && chests.contains(McPackets.useItemOnHitResult(u).getBlockPos())) {
+                            clicks++;
+                            clickTick = tickNo;
+                            clickedWith = pl.getMainHandItem().isEmpty() ? "empty" : pl.getMainHandItem().getItem().toString();
+                        } else if (pl != null && p instanceof ServerboundUseItemPacket && clickTick >= 0 && steps.isEmpty()
+                                && pl.getInventory().getSelectedSlot() == AOTV_SLOT) {
+                            uses++;
+                            useTick = useTick < 0 ? tickNo : useTick;
+                        }
+                    };
+                    tapped = true;
+                }
+                List<Object> nodes = c.onClient(mc -> HxBeamsExit1129Cases.path(mc, start, goal));
+                c.onClient(mc -> {
+                    clicks = 0;
+                    clickTick = -1;
+                    useTick = -1;
+                    uses = 0;
+                    clickedWith = "";
+                    path = nodes;
+                    for (BlockPos p : put) {
+                        steps.add(step(p));
+                    }
+                    return null;
+                });
+                boolean landed = false;
+                for (int t = 0; t < 80 && !landed; t++) {
+                    c.ctx().waitTick();
+                    landed = useTick >= 0 && c.onClient(mc -> mc.player.position().distanceTo(Vec3.atBottomCenterOf(goal.above())) < 1.5);
+                }
+                c.onClient(mc -> {
+                    steps.clear();
+                    Mod.staticCall(CE, "cancel");
+                    return null;
+                });
+                int gap = clickTick < 0 || useTick < 0 ? -1 : useTick - clickTick;
+                // His own use every other tick takes the tick the warp wanted (one use a tick, ActionGate).
+                int most = act == SameTick.Act.USE_CLICK ? MAX_GAP + 2 : MAX_GAP;
+                c.note(String.format(Locale.ROOT, "leg %d (%s): %d click(s), the last at t%d with %s, warp t%d (+%d), %d warp use(s), landed %s",
+                        leg + 1, emptySlot ? "empty slot" : "no empty slot", clicks, clickTick, clickedWith, useTick, gap, uses, landed));
+                String wrong = clicks != put.size() ? clicks + " chest click(s), want " + put.size()
+                        : clickedWith.contains("shovel") ? "the chest was clicked with the AOTV"
+                        : gap < 1 || gap > most ? "the warp went " + gap + " tick(s) after the last click (want 1-" + most + ")"
+                        : uses != 1 ? uses + " warp uses for one path" : !landed ? "the warp never landed" : null;
+                if (wrong == null) {
+                    good++;
+                } else {
+                    bad.add("leg " + (leg + 1) + ": " + wrong);
+                }
+                c.ctx().waitTicks(4);
+            }
+            int warps = HxBeamsExit1129Cases.warps(c) - warps0;
+            c.note("chest exit " + a + ": " + good + " of " + LEGS + " legs good, " + warps + " warp(s) landed on the server");
+            PacketTrace.tap = prevTap;
+            tapped = false;
+            c.check(bad.isEmpty(), String.join("; ", bad));
+            c.check(warps >= LEGS - 1, "only " + warps + " warp(s) landed");
+            if (st != null) {
+                SameTick.judge(c, st, "chest exit", SameTick.Expect.ACTED);
+                st = null;
+            }
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        } finally {
+            if (tapped) {
+                PacketTrace.tap = prevTap;
+            }
+            SameTick open = st;
+            Object registered = before;
+            c.onClient(mc -> {
+                if (open != null) {
+                    open.close();
+                }
+                steps.clear();
+                Mod.staticCall(CE, "cancel");
+                ModUnderTest.staticCall("com.killer560.hub." + CE, "setExternalOwner", new Class<?>[]{boolean.class}, new Object[]{false});
+                try {
+                    if (registered != null) {
+                        activities().set(null, registered);
+                    }
+                } catch (ReflectiveOperationException e) {
+                    throw new AssertionError(e);
+                }
+                return null;
+            });
+            for (BlockPos p : put) {
+                c.server().command(String.format("fill %d %d %d %d %d %d air", p.getX(), p.getY(), p.getZ(), p.getX(), p.getY() + 1, p.getZ()));
+            }
+            c.server().command("gamemode creative @p");
+            c.hx().call("dungeon.abilities", "enabled", false);
+            c.server().command("forceload remove all");
+            for (int s = 0; s < 9; s++) {
+                c.hx().give(s, "minecraft:air");
+            }
+            hub(c);
+        }
+    }
+}

@@ -1,0 +1,397 @@
+package dev.testkit.gametest;
+
+import dev.testkit.compat.McPackets;
+import dev.testkit.gametest.mod.Mod;
+import dev.testkit.harness.Latency;
+import dev.testkit.harness.PacketTrace;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.event.Event;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ServerboundClientTickEndPacket;
+import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
+import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.ButtonBlock;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
+
+/**
+ * A puzzle's last click to his first warp out (mod puzzlespeed-chest-1223, cheat build). Dungeon Autopilot plays one puzzle on
+ * {@link SimBeamsExit1129Tests}' floor and leaves for the next room, 40 ms before his client hears the server. The reward chests
+ * answer as on Hypixel: the lid, no window.
+ * <ul>
+ *   <li>1223-exit-icepath, 1223-exit-icefill, 1223-exit-tictactoe, 1223-exit-weirdos: the first warp goes within {@link #BOUND}
+ *       client ticks of the last click and the server takes it, every click went once, and he is not sent back. Fails on a jar from
+ *       before that branch. Tic Tac Toe's solved line comes with him rooms away and is filed under Tic Tac Toe alone.</li>
+ *   <li>1223-lostexit-icepath, 1223-lostexit-icefill, 1223-lostexit-tictactoe: the server never gets one click (Ice Path's, the
+ *       first of Ice Fill's two, his last square): he comes back for that one alone, it is done, and he leaves again.</li>
+ * </ul>
+ * {@code -PsolveRepeat=N} plays each N times: odd runs at step height 0.6 with an empty hotbar slot, even ones at 1.0 with none, so
+ * the Dungeonbreaker stands in.
+ */
+@dev.testkit.harness.RequiresMod("killer560smod")
+public class SimChestExit1223Tests implements FabricClientGameTest {
+
+    /** {@code clicks}: his clicks on the room's chests or buttons; {@code lost}: the one (1 = the first) the server never gets. */
+    private record Case(String name, String room, String setter, String solver, String puzzle, int clicks, int lost) {
+    }
+
+    private static final Case[] CASES = {
+            new Case("1223-exit-icepath", "Ice Path", "setAutoIcePathEnabled", "IcePathSolverConfig", "SimIcePathPuzzle", 1, 0),
+            new Case("1223-exit-icefill", "Ice Fill", "setAutoIceFillEnabled", "IceFillSolverConfig", "SimIceFillPuzzle", 2, 0),
+            new Case("1223-exit-tictactoe", "Tic Tac Toe", "setAutoTicTacToeEnabled", "TicTacToeSolverConfig", "SimTicTacToePuzzle", 4, 0),
+            new Case("1223-exit-weirdos", "Three Weirdos", "setAutoWeirdosEnabled", "WeirdosSolverConfig", "SimQuizPuzzle", 1, 0),
+            new Case("1223-lostexit-icepath", "Ice Path", "setAutoIcePathEnabled", "IcePathSolverConfig", "SimIcePathPuzzle", 1, 1),
+            new Case("1223-lostexit-icefill", "Ice Fill", "setAutoIceFillEnabled", "IceFillSolverConfig", "SimIceFillPuzzle", 2, 1),
+            new Case("1223-lostexit-tictactoe", "Tic Tac Toe", "setAutoTicTacToeEnabled", "TicTacToeSolverConfig", "SimTicTacToePuzzle", 4, 4)};
+    private static final int PING_MS = 40;
+    static final int BOUND = 2;
+    /** Ticks he is watched once everything is done and he is out: longer than an unanswered click is given. */
+    private static final int AWAY_TICKS = 40;
+    private static final String AS = "autosecret.AutoSecretFeature";
+    private static final String PUZZLES = "autopuzzles.AutoPuzzlesConfig";
+    private static final String ACTIVITY = "autopuzzles.AutoPuzzleActivity";
+
+    private static boolean hooked;
+    /** The room under test; null: the block callbacks do nothing. */
+    private static volatile String room;
+    private static volatile int lose;
+    private static final AtomicInteger CLICKS = new AtomicInteger();
+    private static final Set<BlockPos> LIDS = ConcurrentHashMap.newKeySet();
+    private static final List<String> WIRE = new ArrayList<>();
+    private static Consumer<Packet<?>> prevTap;
+    private static boolean tapped;
+
+    @Override
+    public void runTest(ClientGameTestContext ctx) {
+        List<String> failed = new ArrayList<>();
+        int runs = Math.max(1, Integer.getInteger("testkit.solveRepeat", 1));
+        for (Case c : CASES) {
+            for (int k = 1; k <= runs && !Scenario.skip(c.name); k++) {
+                int run = k;
+                String label = runs == 1 ? c.name : c.name + "#" + k;
+                try {
+                    SimBeamsExit1129Tests.onFloor(ctx, label, () -> SimBeamsExit1129Tests.floorCode(false, c.room),
+                            failures -> play(ctx, c, label, run, failures), () -> off(ctx, c));
+                } catch (AssertionError e) {
+                    failed.add(label + ": " + e.getMessage());
+                }
+            }
+        }
+        if (!failed.isEmpty()) {
+            throw new AssertionError(String.join(" | ", failed));
+        }
+    }
+
+    private static boolean here(BlockPos at) {
+        String r = room;
+        return r != null && r.equals(ModUnderTest.staticCall("com.killer560.hub.roomsim.SimState", "roomNameAt",
+                new Class<?>[]{int.class, int.class}, new Object[]{at.getX(), at.getZ()}));
+    }
+
+    private static void hook() {
+        if (hooked) {
+            return;
+        }
+        hooked = true;
+        Identifier first = Identifier.fromNamespaceAndPath("testkit", "chestexit_first");
+        UseBlockCallback.EVENT.addPhaseOrdering(first, Event.DEFAULT_PHASE);
+        // The sim judges Tic Tac Toe's buttons on the client and every chest on the server: one count, and one loss, per click.
+        UseBlockCallback.EVENT.register(first, (player, level, hand, hit) -> {
+            Block b = level.getBlockState(hit.getBlockPos()).getBlock();
+            if (!(level.isClientSide() ? b instanceof ButtonBlock : b instanceof ChestBlock) || !here(hit.getBlockPos())) {
+                return InteractionResult.PASS;
+            }
+            return CLICKS.incrementAndGet() == lose ? InteractionResult.FAIL : InteractionResult.PASS;
+        });
+        // After the sim's own handlers: Hypixel's whole answer to a puzzle's reward chest is its lid.
+        UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
+            BlockPos at = hit.getBlockPos();
+            Block b = level.getBlockState(at).getBlock();
+            if (level.isClientSide() || !(b instanceof ChestBlock) || !here(at)) {
+                return InteractionResult.PASS;
+            }
+            level.blockEvent(at, b, 1, 1);
+            LIDS.add(at.immutable());
+            return InteractionResult.SUCCESS;
+        });
+    }
+
+    private static void play(ClientGameTestContext ctx, Case c, String label, int run, List<String> failures) {
+        boolean emptySlot = run % 2 == 1;
+        double step = emptySlot ? 0.6 : 1.0;
+        hook();
+        ctx.runOnClient(mc -> {
+            var server = mc.getSingleplayerServer();
+            var uuid = mc.player.getUUID();
+            server.execute(() -> {
+                var sp = server.getPlayerList().getPlayer(uuid);
+                for (int i = 0; i < 9; i++) {
+                    sp.getInventory().setItem(i, i == 5 && emptySlot ? ItemStack.EMPTY : new ItemStack(Items.STICK));
+                }
+                sp.getInventory().setItem(0, item("ASPECT_OF_THE_VOID"));
+                sp.getInventory().setItem(1, item("TERMINATOR"));
+                sp.getInventory().setItem(7, item("DUNGEONBREAKER"));
+                sp.getAttribute(Attributes.STEP_HEIGHT).setBaseValue(step);
+            });
+        });
+        ctx.waitTicks(10);
+        Vec3 spot = ctx.computeOnClient(mc -> doorway(mc, c.room));
+        if (spot == null || !SimPlannerGapsTests.place(ctx, spot)) {
+            failures.add("could not put him inside the doorway of " + c.room + " (" + spot + ", he is at "
+                    + ctx.computeOnClient(mc -> mc.player.position()) + ")");
+            return;
+        }
+        ctx.runOnClient(mc -> {
+            CLICKS.set(0);
+            LIDS.clear();
+            lose = c.lost;
+            room = c.room;
+            puzzle(c, true);
+            Latency.install(PING_MS);
+        });
+        ctx.waitTicks(5);
+        long mark = LogTap.mark();
+        ctx.runOnClient(mc -> tapOn());
+        if (!Boolean.TRUE.equals(ctx.computeOnClient(mc -> (Boolean) Mod.staticCall(AS, "startAutopilot")))) {
+            failures.add("Dungeon Autopilot refused to start");
+            return;
+        }
+        int t = 0;
+        boolean running = true;
+        for (int away = 0; t < 2400 && away < AWAY_TICKS && running; t++) {
+            ctx.waitTicks(1);
+            running = ctx.computeOnClient(mc -> (Boolean) Mod.staticCall(AS, "isRunning"));
+            away = ctx.computeOnClient(mc -> done(c) && !c.room.equals(liveRoom())) ? away + 1 : 0;
+        }
+        ctx.runOnClient(mc -> tapOff());
+        List<String> sent;
+        synchronized (WIRE) {
+            sent = new ArrayList<>(WIRE);
+        }
+        List<String> log = LogTap.since(mark);
+        for (String l : log) {
+            if (l.contains("[AutoSecret]") || l.contains("[AutoPuzzles]") || l.contains("mustTurn") || l.contains("[RightClick]")) {
+                String p = l.replaceAll("^.*?\\[(AutoSecret|AutoPuzzles|RightClick)\\]", "[$1]");
+                println(label, "  log: " + (p.length() > 230 ? p.substring(0, 230) + "..." : p));
+            }
+        }
+        int click = -1;
+        for (int i = 0; i < sent.size(); i++) {
+            if (sent.get(i).startsWith("click")) {
+                click = i;
+            }
+        }
+        int warp = -1;
+        int ends = 0;
+        for (int i = click + 1; click >= 0 && i < sent.size() && warp < 0; i++) {
+            if (sent.get(i).startsWith("end")) {
+                ends++;
+            } else if (sent.get(i).startsWith("use ASPECT_OF_THE_VOID")) {
+                warp = i;
+            }
+        }
+        double carried = warp < 0 ? 0 : carried(sent, warp);
+        boolean back = log.stream().anyMatch(l -> l.contains("got no answer - going back to it"));
+        boolean done = ctx.computeOnClient(mc -> done(c));
+        String endRoom = ctx.computeOnClient(mc -> liveRoom());
+        String filed = ctx.computeOnClient(mc -> String.valueOf(((Map<?, ?>) Mod.field(ACTIVITY, "solvedRooms")).keySet()));
+        println(label, String.format(Locale.ROOT, "RESULT %s step %.1f %s: last click to first warp %s tick(s) (bound %d), carried %.1f"
+                        + " [%s -> %s]; %d click(s), %d lid(s), done %s; went back %s; solved line filed under %s; ended in %s at t=%d",
+                c.room, step, emptySlot ? "empty slot" : "no empty slot", warp < 0 ? "no warp," : ends, BOUND, carried,
+                click < 0 ? "no click" : sent.get(click), warp < 0 ? "none" : sent.get(warp), CLICKS.get(), LIDS.size(), done, back,
+                filed, endRoom, t));
+        if (!done || CLICKS.get() < c.clicks) {
+            failures.add(c.room + " was not done: " + CLICKS.get() + " click(s), " + LIDS.size() + " lid(s)"
+                    + (running ? "" : ", the autopilot stopped"));
+            return;
+        }
+        if (c.room.equals(endRoom)) {
+            failures.add("he was still in " + c.room);
+        }
+        if (CLICKS.get() != c.clicks + (c.lost > 0 ? 1 : 0)) {
+            failures.add(CLICKS.get() + " click(s), want " + c.clicks + (c.lost > 0 ? " and the lost one again" : ""));
+        }
+        if (back != c.lost > 0) {
+            failures.add(back ? "he was sent back though every click was answered" : "the lost click never brought him back");
+        }
+        if (c.lost > 0) {
+            return;
+        }
+        if (warp < 0) {
+            failures.add("no warp went out after the last click");
+        } else if (ends > BOUND) {
+            failures.add("the first warp went " + ends + " tick(s) after the last click (bound " + BOUND + ")");
+        } else if (carried < 3.0) {
+            failures.add(String.format(Locale.ROOT, "the server did not take the first warp: carried %.1f blocks", carried));
+        }
+        if ("Tic Tac Toe".equals(c.room) && !"[Tic Tac Toe]".equals(filed)) {
+            failures.add("the solved line of Tic Tac Toe was filed under " + filed);
+        }
+    }
+
+    /** Horizontal distance from where the warp at {@code use} went out to the farthest of the next 10 tick ends. */
+    private static double carried(List<String> sent, int use) {
+        double[] from = null;
+        for (int i = use - 1; i >= 0 && from == null; i--) {
+            from = SimBeamsExit1129Tests.at(sent.get(i));
+        }
+        double most = 0;
+        int seen = 0;
+        for (int i = use + 1; from != null && i < sent.size() && seen < 10; i++) {
+            double[] q = SimBeamsExit1129Tests.at(sent.get(i));
+            if (q != null) {
+                seen++;
+                most = Math.max(most, Math.hypot(q[0] - from[0], q[2] - from[2]));
+            }
+        }
+        return most;
+    }
+
+    /** Every lid is up, or for the two rooms the sim itself ends on the click, the sim calls the puzzle solved. */
+    private static boolean done(Case c) {
+        return c.room.startsWith("Ice ") ? LIDS.size() >= c.clicks
+                : (Boolean) Mod.staticCall("roomsim.puzzles." + c.puzzle, "isComplete");
+    }
+
+    private static ItemStack item(String id) {
+        return (ItemStack) ModUnderTest.staticCall("com.killer560.hub.roomsim.SimItems", "build", new Class<?>[]{String.class},
+                new Object[]{id});
+    }
+
+    private static String liveRoom() {
+        Object e = Mod.staticCall("livemap.LiveMapFeature", "currentRoomEntry");
+        return e == null ? "none" : String.valueOf(Mod.field(e, "name"));
+    }
+
+    /** Standing room two or three blocks inside the room's doorway, which the floor turns east. */
+    private static Vec3 doorway(Minecraft mc, String room) {
+        Object layout = ModUnderTest.staticCall("com.killer560.hub.livemap.DungeonLayout", "capture");
+        int r = SimAcDomeLever1128Tests.roomNamed(layout, room);
+        int[] cr = r < 0 ? null : (int[]) ModUnderTest.call(layout, "clayRotation", new Class<?>[]{int.class}, new Object[]{r});
+        if (cr == null) {
+            return null;
+        }
+        BlockPos middle = (BlockPos) ModUnderTest.staticCall("com.killer560.hub.puzzlesolvers.PuzzleCoords", "real",
+                new Class<?>[]{int.class, int.class, int.class, int[].class}, new Object[]{15, 69, 15, cr});
+        for (int in = 13; in >= 10; in--) {
+            for (int dy : new int[]{0, 1, -1, 2, -2, 3}) {
+                BlockPos p = middle.offset(in, dy, 0);
+                if (mc.level.getBlockState(p.below()).isCollisionShapeFullBlock(mc.level, p.below())
+                        && mc.level.getBlockState(p).getCollisionShape(mc.level, p).isEmpty()
+                        && mc.level.getBlockState(p.above()).getCollisionShape(mc.level, p.above()).isEmpty()) {
+                    return Vec3.atBottomCenterOf(p);
+                }
+            }
+        }
+        return null;
+    }
+
+    /** Auto Puzzles with only this room's auto (and its solver) on. */
+    private static void puzzle(Case c, boolean on) {
+        Object auto = ModUnderTest.config(Mod.ROOT + PUZZLES);
+        for (String s : new String[]{"setAutoQuizEnabled", "setAutoWeirdosEnabled", "setAutoBlazeEnabled", "setAutoBeamsEnabled",
+                "setAutoIcePathEnabled", "setAutoWaterEnabled", "setAutoTicTacToeEnabled", "setAutoIceFillEnabled",
+                "setAutoBoulderEnabled", "setAutoTeleportMazeEnabled", "setTicTacToeAuraChestEnabled", "setIceFillAdaptive"}) {
+            ModUnderTest.set(auto, s, false);
+        }
+        ModUnderTest.set(auto, "setAutoPuzzlesMasterEnabled", on);
+        ModUnderTest.set(auto, "setEtherwarpReposition", true);
+        ModUnderTest.set(auto, "setAutoPuzzlePathingEnabled", true);
+        ModUnderTest.set(auto, "setIceFillDelayTicks", 2);
+        ModUnderTest.set(auto, "setWeirdosTalkToNpcs", true);
+        ModUnderTest.set(auto, c.setter, on);
+        Object solver = ModUnderTest.config(Mod.ROOT + "puzzlesolvers." + c.solver);
+        ModUnderTest.set(solver, "setEnabled", on);
+        if ("Ice Fill".equals(c.room)) {
+            ModUnderTest.set(solver, "setOptimizedPath", false);
+        }
+    }
+
+    private static void off(ClientGameTestContext ctx, Case c) {
+        ctx.runOnClient(mc -> {
+            tapOff();
+            room = null;
+            puzzle(c, false);
+            if (mc.getConnection() != null) {
+                Latency.remove();
+            }
+        });
+    }
+
+    private static void tapOn() {
+        synchronized (WIRE) {
+            WIRE.clear();
+        }
+        prevTap = PacketTrace.tap;
+        Consumer<Packet<?>> chain = prevTap;
+        PacketTrace.tap = p -> {
+            if (chain != null) {
+                chain.accept(p);
+            }
+            String s = describe(p);
+            if (s != null) {
+                synchronized (WIRE) {
+                    WIRE.add(s);
+                }
+            }
+        };
+        tapped = true;
+    }
+
+    private static void tapOff() {
+        if (tapped) {
+            PacketTrace.tap = prevTap;
+            tapped = false;
+        }
+    }
+
+    private static String describe(Packet<?> p) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.level == null) {
+            return null;
+        }
+        if (p instanceof ServerboundClientTickEndPacket) {
+            return String.format(Locale.ROOT, "end %.2f %.2f %.2f", mc.player.getX(), mc.player.getY(), mc.player.getZ());
+        }
+        if (p instanceof ServerboundUseItemPacket) {
+            return "use " + held(mc);
+        }
+        if (p instanceof ServerboundUseItemOnPacket u) {
+            BlockPos at = McPackets.useItemOnHitResult(u).getBlockPos();
+            Block b = mc.level.getBlockState(at).getBlock();
+            if ((b instanceof ChestBlock || b instanceof ButtonBlock) && here(at)) {
+                return "click " + (b instanceof ChestBlock ? "chest " : "button ") + at.toShortString() + " with " + held(mc);
+            }
+        }
+        return null;
+    }
+
+    private static String held(Minecraft mc) {
+        ItemStack stack = mc.player.getMainHandItem();
+        return stack.isEmpty() ? "an empty hand" : String.valueOf(ModUnderTest.staticCall("com.killer560.hub.util.ItemNbt", "skyblockId",
+                new Class<?>[]{ItemStack.class}, new Object[]{stack}));
+    }
+
+    private static void println(String label, String s) {
+        System.out.println("[" + label + "] " + s);
+    }
+}
