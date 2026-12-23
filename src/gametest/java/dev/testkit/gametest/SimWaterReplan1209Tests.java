@@ -19,8 +19,8 @@ import java.util.Map;
  *       read of the board, must be where the real water is 20 ticks later.</li>
  *   <li>real0/1/2/3-1223 (water-slowdown-1223): Hypixel's own four boards ({@code water-1223-boards.txt}) written over the room's,
  *       each in a room turned another way, on wool 124 / 124 / 134 / 134 with his settings. The bundled clicks are up the tick
- *       the board is read, nothing is worked out again, and the last door opens when the solver said it would. The jar before
- *       worked these four out for 3 s with nothing to click.</li>
+ *       the board is read, nothing is worked out again, and the last door opens on the tick the solver's water model has for the
+ *       clicks as the sim took them. The jar before worked these four out for 3 s with nothing to click.</li>
  *   <li>replanearly1209 (a lever 4 s early), replanlate1209 (first timed click 2 s late), replantwice1209 (a lever
  *       clicked twice), replanhislog1209 (water lever clicked again, then a lever 1.5 s late), replanauto1209 (Auto Water
  *       Board held 2 s).</li>
@@ -108,7 +108,9 @@ public final class SimWaterReplan1209Tests {
 
     /** The server ticks at which the sim's own gates moved: a click on time for the client can still land a tick or more off there. */
     private static final class ServerGates {
-        private static final List<long[]> MOVES = new java.util.concurrent.CopyOnWriteArrayList<>(); // {server tick, lever ordinal}
+        private static final List<long[]> MOVES = new java.util.concurrent.CopyOnWriteArrayList<>(); // {server tick, lever ordinal, tick of the sim's water}
+        /** The tick of the sim's water since which no door has been shut, -1 while one is. */
+        private static volatile long allOpen;
         private static volatile boolean on;
         private static boolean hooked;
         private static long tick;
@@ -117,6 +119,7 @@ public final class SimWaterReplan1209Tests {
         static void watch() {
             on = false;
             MOVES.clear();
+            allOpen = -1;
             open = -1;
             on = true;
             everyPing(true);
@@ -127,8 +130,11 @@ public final class SimWaterReplan1209Tests {
                 tick++;
                 if (!on) return;
                 int now = read();
-                for (int i = 0; open >= 0 && i < 7; i++) if (((now ^ open) & 1 << i) != 0) MOVES.add(new long[]{tick, i});
+                long water = waterTick();
+                for (int i = 0; open >= 0 && i < 7; i++) if (((now ^ open) & 1 << i) != 0) MOVES.add(new long[]{tick, i, water});
                 open = now;
+                if (!((java.util.Set<?>) sim("closed")).isEmpty()) allOpen = -1;
+                else if (allOpen < 0) allOpen = water;
             });
         }
 
@@ -151,6 +157,48 @@ public final class SimWaterReplan1209Tests {
             } catch (ReflectiveOperationException e) {
                 throw new AssertionError("no " + field + " on the sim's Water Board", e);
             }
+        }
+
+        /** The clock of the sim's water, which can run two ticks in one of the server's; the server's own on a jar whose water has none. */
+        private static long waterTick() {
+            try {
+                Object water = sim("water");
+                return water == null ? tick : ((Number) ModUnderTest.call(water, "now", new Class<?>[0], new Object[0])).longValue();
+            } catch (AssertionError e) {
+                return tick;
+            }
+        }
+
+        /**
+         * Ticks from the water lever to the last door on Hypixel's board {@code real}: as the sim had it, then the soonest and the latest by the solver's
+         * water model with every click taken at the tick the sim took it (or the one before: two can run between two reads). Null without a finished run.
+         */
+        static long[] lastDoor(int real, String wool) throws ReflectiveOperationException, java.io.IOException {
+            on = false;
+            int n = MOVES.size();
+            int water = -1;
+            int[] lever = new int[n];
+            for (int i = 0; i < n; i++) {
+                lever[i] = (int) MOVES.get(i)[1];
+                if (lever[i] == 6 && water < 0) water = i;
+            }
+            if (water < 0 || allOpen < 0) return null;
+            BlockPos a = (BlockPos) ModUnderTest.staticCall(SIM, "at", new Class<?>[]{int.class, int.class, int.class}, new Object[]{4, 58, 26});
+            BlockPos b = (BlockPos) ModUnderTest.staticCall(SIM, "at", new Class<?>[]{int.class, int.class, int.class}, new Object[]{5, 58, 26});
+            int turned = b.getX() > a.getX() ? 0 : b.getZ() > a.getZ() ? 90 : b.getX() < a.getX() ? 180 : 270;
+            WaterBoards1223LogicTests.Water start = WaterBoards1223LogicTests.start(WaterBoards1223LogicTests.boards()[real], turned);
+            java.util.Random random = new java.util.Random(1223);
+            long from = MOVES.get(0)[2] - 10; // the first click comes on the model's tick 10; a gate is seen moved the tick after its click
+            long[] out = {allOpen - MOVES.get(water)[2] + 1, Long.MAX_VALUE, Long.MIN_VALUE};
+            for (int run = 0; run < 100; run++) {
+                long[] at = new long[n];
+                for (int i = 0; i < n; i++) at[i] = Math.max(i == 0 ? 1 : at[i - 1], MOVES.get(i)[2] - from - (run == 0 ? 0 : random.nextInt(2)));
+                int done = WaterBoards1223LogicTests.done(start, WaterBoards1223LogicTests.shut(wool), new WaterBoards1223LogicTests.Clicks(lever, at, water));
+                if (done < 0) continue;
+                out[1] = Math.min(out[1], done - at[water]);
+                out[2] = Math.max(out[2], done - at[water]);
+            }
+            return out;
         }
 
         private static int read() {
@@ -878,8 +926,17 @@ public final class SimWaterReplan1209Tests {
             if (searches > 0) return "the clicks were worked out again " + searches + " time(s) on a board nothing went wrong on";
             if (solvedAt < 0) return null; // the general verdict names it
             if (finish != openedTick + planned && Math.abs(finish - openedTick - planned) > 20) return "the solver said the last door opens " + (finish - openedTick) + " ticks after the water and its log " + planned;
-            if (lastDoor > finish + 6 || lastDoor < finish - 16) return "the last door opened " + (lastDoor - openedTick) + " ticks after the water, the solver said by " + (finish - openedTick);
-            return null;
+            long[] door;
+            try {
+                door = ServerGates.lastDoor(real, slots);
+            } catch (ReflectiveOperationException | java.io.IOException e) {
+                throw new AssertionError("Hypixel's board " + real + " could not be run on the solver's water model", e);
+            }
+            if (door == null) return "the sim moved no gate or has a door shut: the case did not act";
+            summary += "; in the sim the last door opened " + door[0] + " ticks after the water, by the solver's water model with the same clicks " + door[1] + " to " + door[2];
+            if (door[1] > door[2]) return "the solver's water model does not finish the board with the clicks that finished it in the sim";
+            return door[0] >= door[1] - 3 && door[0] <= door[2] + 3 ? null : "the last door opened " + door[0] + " ticks after the water, the solver's water model has "
+                    + door[1] + " to " + door[2] + " for the same clicks";
         }
 
         /** Solved again no more often than a click was off by more than Timing Precision, here or on the server, and faster than the usual solution. */
