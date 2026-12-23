@@ -30,7 +30,7 @@ import java.util.UUID;
 
 /**
  * 1015-noamm-map (2026-10-15): the legit Dungeon Map, read from what the
- * HUD map draws and what it places, on a sim floor holding a Hypixel-style map item (the same five-room floor and map as
+ * HUD map draws and what it places, on a sim floor holding a Hypixel-style map item (the same floor and map as
  * {@link SimMapItemTests}).
  * <ul>
  *   <li><b>unopened door</b>: the door the map item paints gray (85), New Trap - Andesite, is drawn in the unopened
@@ -101,10 +101,11 @@ public class SimNoammMapTests implements FabricClientGameTest {
             placements.put(1 * ROOM_GRID + 1, "Entrance");
             placements.put(1 * ROOM_GRID + 2, "New Trap");
             placements.put(1 * ROOM_GRID + 3, "Andesite");
+            placements.put(1 * ROOM_GRID + 4, "Blood");
+            // The trap, the Entrance and Blood have one door, so Andesite needs a way round them or Play refuses the floor.
             placements.put(2 * ROOM_GRID + 1, "Cell");
-            // A trap has one door, so Andesite and Blood need their own way round it or Play refuses the floor.
             placements.put(2 * ROOM_GRID + 2, "Banners");
-            placements.put(2 * ROOM_GRID + 3, "Blood");
+            placements.put(2 * ROOM_GRID + 3, "Temple");
 
             // ================================================================ a clean map first
             SimMapItemTests.lastOrigin = null;

@@ -83,6 +83,7 @@
 			"dev.testkit.gametest.SimEntranceExit1126Tests",
 			"dev.testkit.gametest.SimMapEditorTests",
 			"dev.testkit.gametest.SimPuzzleDoor1122Tests",
+			"dev.testkit.gametest.SimDrawnOneDoor1222Tests",
 			"dev.testkit.gametest.SimCrossDoor1123Tests",
 			"dev.testkit.gametest.SimMapFilterTests",
 			"dev.testkit.gametest.SimDesignerFloorTests",
