@@ -22,6 +22,9 @@ import java.util.List;
  *   <li>nochatlate1222 (first timed click 0.6 s late) and nochatmiss1222 (first timed click not clicked for 2 s): the
  *       board is solved again for the late lever and nothing of the removed "Off the plan" chat family is in the chat
  *       window (water-offplan-line-1222; the jar before wrote "[Water Solver] Off the plan - ...").</li>
+ *   <li>lag1222: every click on time over a connection of 300 ms, where a gate moves 6 ticks after its click in the player's
+ *       view: the board must not be solved again for "the water went another way than planned" (the check of the water model
+ *       started before the gate had moved, on a server that ran slow too).</li>
  *   <li>oneflow...1222 (water-oneflow-replan-1222): after a mistake the new clicks are a whole solution, made while the
  *       water runs. oneflowmany1222 (a wrong lever, an extra click and every click late: three missed times, after which
  *       the jar before gave one click per settle), oneflowlate1222 (one click 0.6 s late), oneflowtwice1222 (a lever
@@ -50,7 +53,9 @@ public final class SimWaterReplan1209Tests {
     }
 
     /** What a case does to the board: nothing (the model cases), or one mistake of the player's. */
-    enum Mistake { NONE, EARLY, LATE, TWICE, HISLOG, AUTOLATE, LATEALL, MANY, SPOIL, PREWATER, LATECLICK, DURING, EACH }
+    enum Mistake { NONE, EARLY, LATE, TWICE, HISLOG, AUTOLATE, LATEALL, MANY, SPOIL, PREWATER, LATECLICK, DURING, EACH, LAG }
+
+    private static final int LAG_MS = 300;
 
     private static final String TIDY = "com.killer560.hub.chattidy.ChatTidy";
 
@@ -88,6 +93,10 @@ public final class SimWaterReplan1209Tests {
         private int timedClicks;
         private int chestT = -1;
         private int lastT;
+        /** LAG: the gates open before the last click and its tick until one moves, and the most ticks any took. */
+        private int gatesBefore;
+        private int gateClickT = -1;
+        private int slowestGate = -1;
         /** The case also reads the chat window: no line of the removed "Off the plan" family may be in it. */
         private final boolean noChat;
         private final java.util.Set<String> offPlanChat = new java.util.LinkedHashSet<>();
@@ -129,6 +138,7 @@ public final class SimWaterReplan1209Tests {
             ctx.waitTicks(3);
             ctx.runOnClient(mc -> ModUnderTest.set(cfg, "setEnabled", true));
             ctx.waitTicks(5);
+            if (mistake == Mistake.LAG) ctx.runOnClient(mc -> dev.testkit.harness.Latency.install(LAG_MS));
             // The chat window keeps 100 lines: emptied, so every line read from it was written during this board.
             if (noChat) ctx.runOnClient(mc -> dev.testkit.compat.McCompat.chat(mc).clearMessages(false));
         }
@@ -160,6 +170,10 @@ public final class SimWaterReplan1209Tests {
             if (noChat && t % 10 == 0) scanChat(ctx);
             int[] m = ctx.computeOnClient(mc -> (int[]) ModUnderTest.staticCall(SOLVER, "modelCheckForTest"));
             if (m != null) model = m;
+            if (gateClickT >= 0 && openGates(ctx) != gatesBefore) {
+                slowestGate = Math.max(slowestGate, t - gateClickT);
+                gateClickT = -1;
+            }
             int plans = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(SOLVER, "planSerial"));
             long opened = ctx.computeOnClient(mc -> (Long) ModUnderTest.staticCall(SOLVER, "getOpenedWaterTick"));
             if (plans > plansSeen) {
@@ -327,10 +341,29 @@ public final class SimWaterReplan1209Tests {
             return t >= arrived + 3;
         }
 
+        /** The solver's own read of which levers' gates are open. */
+        private static int openGates(ClientGameTestContext ctx) {
+            return ctx.computeOnClient(mc -> {
+                try {
+                    var live = Class.forName(SOLVER).getDeclaredField("live");
+                    live.setAccessible(true);
+                    Object board = live.get(null);
+                    return board == null ? 0 : (Integer) ModUnderTest.call(board, "gateMask", new Class<?>[0], new Object[0]);
+                } catch (ReflectiveOperationException e) {
+                    throw new AssertionError("no live board on the solver", e);
+                }
+            });
+        }
+
         private boolean click(ClientGameTestContext ctx, int t, BlockPos pos) {
+            int gates = mistake == Mistake.LAG ? openGates(ctx) : 0;
             boolean ok = ctx.computeOnClient(mc -> Boolean.TRUE.equals(ModUnderTest.staticCall(AUTO, "leverClickForTest",
                     new Class<?>[]{BlockPos.class}, new Object[]{pos})));
             if (ok) {
+                if (mistake == Mistake.LAG) {
+                    gatesBefore = gates;
+                    gateClickT = t;
+                }
                 lastClicked = pos;
                 lastClickT = t;
             }
@@ -358,6 +391,15 @@ public final class SimWaterReplan1209Tests {
                 if (resolves == 0) return "the board was never solved again for the late lever: the case did not act";
                 if (!offPlanChat.isEmpty()) return "Water Board Solver wrote in chat: " + offPlanChat;
             }
+            if (mistake == Mistake.LAG) {
+                ctx.runOnClient(mc -> dev.testkit.harness.Latency.remove());
+                long astray = LogTap.since(mark).stream().filter(l -> l.contains("[WaterSolver] plan ")
+                        && l.contains("the water went another way than planned - solving from tick")).count();
+                summary += "; the slowest gate moved " + slowestGate + " ticks after its click, solved again " + astray
+                        + " time(s) for water said to go another way";
+                if (slowestGate < 5) return "no gate moved 5 or more ticks after its click (" + slowestGate + "): the case did not act";
+                if (astray != 0) return "every click was on time, but the board was solved again " + astray + " time(s): the water went another way than planned";
+            }
             if (oneFlow) {
                 List<String> log = LogTap.since(mark).stream().filter(l -> l.contains("[WaterSolver]")).toList();
                 long settle = log.stream().filter(l -> l.contains("waiting for the water to settle")).count();
@@ -381,7 +423,7 @@ public final class SimWaterReplan1209Tests {
             if (!doors.equals("0,0,0,0,0")) return "a door is shut 10 s after the board was solved: " + doors;
             if (model == null || model[0] < 5) return "the water model was checked " + (model == null ? 0 : model[0]) + " times (want 5+)";
             if (model[1] * 5 > model[0] || mistake == Mistake.NONE && model[2] > 3) return "the water model did not match the real water: " + checks;
-            boolean needsPlan = mistake != Mistake.NONE && mistake != Mistake.PREWATER && mistake != Mistake.LATEALL;
+            boolean needsPlan = mistake != Mistake.NONE && mistake != Mistake.PREWATER && mistake != Mistake.LATEALL && mistake != Mistake.LAG;
             return needsPlan && (plans < 1 || plan == null) ? "no new plan was made after the mistake" : null;
         }
 
@@ -508,6 +550,11 @@ public final class SimWaterReplan1209Tests {
     /** "93-solve-waterboard-nochatmiss1222" */
     public static final class NoChatMiss extends Case {
         public NoChatMiss() { super("waterboard-nochatmiss1222", -1, "023", Mistake.LATE, 100, true); }
+    }
+
+    /** "93-solve-waterboard-lag1222" */
+    public static final class Lag extends Case {
+        public Lag() { super("waterboard-lag1222", "023", Mistake.LAG, 100); }
     }
 
     /** "93-solve-waterboard-oneflowmany1222" */
