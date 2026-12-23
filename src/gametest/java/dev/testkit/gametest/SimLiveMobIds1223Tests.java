@@ -52,8 +52,9 @@ public class SimLiveMobIds1223Tests implements FabricClientGameTest {
     private static final String MOB_ESP = "com.killer560.hub.mobesp.MobEspFeature";
     /** Live mobs the floor must have (it gets 84 at three a tile), or the case tested nothing. */
     private static final int MIN_MOBS = 60;
-    /** The cells he looks round from: every mob of the floor is within the sim's 128 block view of one. */
-    private static final int[][] SPOTS = {{1, 1}, {4, 1}, {1, 4}, {4, 4}};
+    /** The grid cells he looks round from (rooms are on the even ones, doors between): every mob of the floor is within the
+     *  sim's 128 block view of one. */
+    private static final int[][] SPOTS = {{2, 2}, {8, 2}, {2, 8}, {8, 8}};
     private static final Pattern PERSISTENT = Pattern.compile("Loading (\\d+) persistent chunks");
 
     /** A starred mob on the server. */
@@ -147,6 +148,8 @@ public class SimLiveMobIds1223Tests implements FabricClientGameTest {
             SimAutoClearTests.awaitFloorChunks(ctx);
             ctx.waitTicks(40);
             seen.addAll(ctx.computeOnClient(SimLiveMobIds1223Tests::targets));
+            println("looked round from " + ctx.computeOnClient(mc -> mc.player.blockPosition().toShortString()) + ": "
+                    + seen.size() + " starred mob(s) in the target list so far");
         }
         Map<UUID, Mob> back = check(ctx, "after he was 8000 blocks away", all, placed, problems, said);
         List<String> lost = back.entrySet().stream().filter(e -> !seen.contains(e.getKey()))
