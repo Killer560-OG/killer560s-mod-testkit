@@ -264,6 +264,10 @@ final class FlipperInline1223Cases {
                     bad.add((l.top() - above.bottom()) + " empty pixels over \"" + l.names().get(0) + "\"");
                 }
                 above = l;
+                if (l.widgets().stream().filter(Mod.cls("gui.ThemedSliderButton")::isInstance)
+                        .map(FlipperInline1223Cases::overTrack).distinct().count() > 1) {
+                    bad.add("the sliders of " + l.names() + " are drawn two different ways");
+                }
                 for (AbstractWidget w : l.widgets()) {
                     String text = ModScreenDriver.label(w);
                     int cut = text.indexOf(": ");
@@ -297,8 +301,14 @@ final class FlipperInline1223Cases {
         }
     }
 
-    /** One screenshot per screenful of the open drawer. */
+    /** Whether a slider draws its text over a full-width track instead of beside a short one. */
+    private static boolean overTrack(AbstractWidget slider) {
+        return ((int[]) Mod.call(slider, "trackRange"))[0] - slider.getX() <= 6;
+    }
+
+    /** One screenshot per screenful of the open drawer, the mouse out of the way. */
     private static void pages(UiCase c, Screen s, String label) throws Exception {
+        c.ctx().getInput().setCursorPos(4, 4);
         int[] size = c.onClient(mc -> new int[]{(Integer) Mod.field(s, "maxScroll"), (Integer) Mod.field(s, "visibleContentHeight")});
         for (int page = 0, at = 0; page < 8; page++, at += size[1] - 24) {
             int offset = Math.min(at, size[0]);

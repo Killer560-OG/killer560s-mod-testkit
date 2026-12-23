@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-23T11:54:54",
+ "generatedAt": "2026-12-23T12:30:25",
  "modSource": "flipcooldown-1222",
- "modGitSha": "d4de72368a1f97565af341f90cb5defcb0a55014",
+ "modGitSha": "5f21553e6ff44687a4e1a08fad22acac32d33947",
  "modSourceDirty": false,
  "count": 1110,
  "byKind": {
