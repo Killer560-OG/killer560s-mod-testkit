@@ -70,6 +70,11 @@ import java.util.function.Consumer;
  *   (its gate lets only a swap go in such a tick), and one just before the spawn.</li>
  *   <li>1222-same-autodebuff-walk-use / -attack / -swap / -click / -tp: the same on the way there.</li>
  *   <li>1223-autodebuff-no-mana: the server refuses the first spray for want of mana: another half a second later.</li>
+ *   <li>1223-autodebuff-cooldown: the only Mage, his wand ready again after 31 ticks. The server refuses the first spray on cooldown for
+ *   2 s: the second goes half a second before those are over, the third as soon as the wand is ready.</li>
+ *   <li>1223-autodebuff-ragnarock: he picks his Ragnarock Axe and clicks it twice in the middle of the shots. The first click is refused,
+ *   and the bow is back half a second after his pick; the second casts, and the axe stays in hand for its 66 ticks, past the spawn.</li>
+ *   <li>1223-autodebuff-no-weapon / -no-whip: a Mage and a Healer with nothing to hit with: the spray, one chat line, and his look is his.</li>
  *   <li>1223-autodebuff-his-slot: a hotbar key of his at the dragon keeps his slot in hand for half a second, and he has it back
  *   once the dragon is dead.</li>
  *   <li>1223-autodebuff-dead: he dies in the middle of the shots: nothing goes out and his look is his until he is revived.</li>
@@ -89,7 +94,8 @@ final class AutoDebuff1222Cases {
     private static final String WD_FEATURE = "witherdragons.WitherDragonsFeature";
 
     private enum Kind {
-        SIGHT, DRAW, MAGE, EARLY, SPRAY_ONLY, CLAYMORE, HEALER, TWO_DRAGONS, RESPAWN, NO_WAND, NO_MANA, HIS_SLOT, DEAD, KEYS, WALK, WALK_ROUND, WALK_KEYS, KNOCKED, PLAYERS, WALK_NEXT, SPLIT, NO_SHOW, ROD;
+        SIGHT, DRAW, MAGE, EARLY, SPRAY_ONLY, CLAYMORE, HEALER, TWO_DRAGONS, RESPAWN, NO_WAND, NO_MANA, HIS_SLOT, DEAD, KEYS, WALK, WALK_ROUND, WALK_KEYS, KNOCKED, PLAYERS, WALK_NEXT, SPLIT, NO_SHOW, ROD,
+        COOLDOWN, RAG, NO_WEAPON, NO_WHIP;
 
         /** He starts away from the spot. */
         boolean way() { return this == WALK || this == WALK_ROUND || this == WALK_KEYS || this == KNOCKED || this == PLAYERS; }
@@ -99,7 +105,13 @@ final class AutoDebuff1222Cases {
         /** Orange is the only dragon he does. */
         boolean toOrange() { return this == SPLIT || this == NO_SHOW; }
 
-        boolean healer() { return this == HEALER || this == SPLIT; }
+        boolean healer() { return this == HEALER || this == SPLIT || this == NO_WHIP; }
+
+        /** Nothing to hit the dragon with. */
+        boolean bare() { return this == NO_WEAPON || this == NO_WHIP; }
+
+        /** Its dragon stays this long. */
+        int ticks() { return this == ROD || this == RAG || this == COOLDOWN ? 75 : 45; }
     }
 
     /** What the feature is about to do in a client tick. A swap to the bow or the weapon shares its tick with the first use. */
@@ -116,6 +128,7 @@ final class AutoDebuff1222Cases {
     /** Where the others stand on his straight way to Red's spot, the last one right in front of it: x, feet, z. */
     private static final double[][] CROWD = {{26.0, 5, 25.7}, {27.25, 5, 36.7}, {28.5, 5, 47.5}, {29.4, 6, 55.3}};
     private static final String MASK = "maskinvincibility.MaskInvincibilityConfig";
+    private static final String PARTY = "leapmenu.PartyTracker";
 
     private AutoDebuff1222Cases() {
     }
@@ -154,6 +167,10 @@ final class AutoDebuff1222Cases {
         s.test("1222-same-autodebuff-walk-click", c -> run(c, Kind.WALK, SameTick.Act.KEY_OPEN_CLICK));
         s.test("1222-same-autodebuff-walk-tp", c -> run(c, Kind.WALK, SameTick.Act.TP));
         s.test("1223-autodebuff-no-mana", c -> run(c, Kind.NO_MANA, null));
+        s.test("1223-autodebuff-cooldown", c -> run(c, Kind.COOLDOWN, null));
+        s.test("1223-autodebuff-ragnarock", c -> run(c, Kind.RAG, null));
+        s.test("1223-autodebuff-no-weapon", c -> run(c, Kind.NO_WEAPON, null));
+        s.test("1223-autodebuff-no-whip", c -> run(c, Kind.NO_WHIP, null));
         s.test("1223-autodebuff-his-slot", c -> run(c, Kind.HIS_SLOT, null));
         s.test("1223-autodebuff-dead", c -> run(c, Kind.DEAD, null));
         s.test("1223-autodebuff-split-change", c -> run(c, Kind.SPLIT, null));
@@ -241,8 +258,12 @@ final class AutoDebuff1222Cases {
         private int turns, offGrid;
         /** The body's yaw when the first walking key went out. */
         private float setOff = Float.NaN;
-        /** His hotbar key's tick, and the ticks his slot stayed in hand after it. */
-        private int hisKey = -1, hisKept;
+        /** His hotbar key's (or his axe's click's) tick, the ticks his slot stayed in hand after it, and those after the refused click. */
+        private int hisKey = -1, hisKept, refusedKept;
+        /** Late ticks of a dragon he has nothing to hit with, and those his look was held in. */
+        private int late, lateHeld;
+        /** Where the client's log was at the start. */
+        private long log0;
         private int walked, sprinted, inLava;
         /** The spot whose spawning dragon the arrows are for, and the hits he took with their red flash still on. */
         private int place, knocks, hurt;
@@ -715,6 +736,7 @@ final class AutoDebuff1222Cases {
         int[][] spots = two ? SPOTS : new int[][]{SPOTS[0]};
         Wire w = new Wire();
         w.place = kind.toOrange() ? 1 : 0;
+        int cut = c.onClient(mc -> (Integer) Mod.staticField(PARTY, "mageCut"));
         SameTick st = null;
         try (HxKit.Settings off = GrimTickCases.gateOff(c);
              HxKit.Settings on = new HxKit.Settings(c).with(AD, "OnMage", true).with(AD, "OnHealer", true)
@@ -725,6 +747,14 @@ final class AutoDebuff1222Cases {
             arena(c, kind, kind.healer() ? "Healer" : "Mage", kind.healer() ? "FLAMING_FLAY"
                     : kind == Kind.CLAYMORE ? "DARK_CLAYMORE" : "HYPERION", spots);
             if (kind == Kind.NO_WAND) c.server().command("item replace entity @a hotbar.2 with air");
+            if (kind.bare()) c.server().command("item replace entity @a hotbar.3 with air");
+            if (kind == Kind.RAG) c.server().command("item replace entity @a hotbar.4 with golden_axe[custom_data={id:\"RAGNAROCK_AXE\"}]");
+            if (kind == Kind.COOLDOWN) {
+                c.onClient(mc -> {
+                    Mod.setField(PARTY, "mageCut", 69); // the only Mage, at his level
+                    return null;
+                });
+            }
             if (kind == Kind.ROD) {
                 c.server().command("item replace entity @a hotbar.6 with fishing_rod");
                 on.with(MASK, "SwapStepDelayTicks", 0).with(MASK, "RodReturnToPreviousSlot", true);
@@ -755,6 +785,7 @@ final class AutoDebuff1222Cases {
             c.server().sync(20);
             c.server().mark(); // the feature is still off: what the setup did is not its doing
             long mark = c.hx().head();
+            w.log0 = dev.testkit.gametest.LogTap.mark();
             c.onClient(mc -> {
                 PacketTrace.start();
                 w.install();
@@ -789,7 +820,7 @@ final class AutoDebuff1222Cases {
             int hit = 0;
             int asked = 0;      // mask swaps
             double top = FLOOR;
-            for (int i = 0; i < 420 && !(!two && came == 1 && w.age >= (kind == Kind.ROD ? 75 : 45)); i++) {
+            for (int i = 0; i < 420 && !(!two && came == 1 && w.age >= kind.ticks()); i++) {
                 int left = c.onClient(mc -> left());
                 if (act == SameTick.Act.TP) {
                     boolean near = !nearTp && left <= 5;
@@ -810,6 +841,10 @@ final class AutoDebuff1222Cases {
                     }
                     for (var o : mc.level.players()) {
                         if (o != mc.player && o.getBoundingBox().intersects(mc.player.getBoundingBox())) w.touched.add(o.getScoreboardName());
+                    }
+                    if (kind.bare() && w.age >= 10) {
+                        w.late++;
+                        w.lateHeld += (Boolean) Mod.staticCall("util.ViewFreeze", "isHeld") ? 1 : 0;
                     }
                     w.knocks += mc.player.hurtTime > w.hurt ? 1 : 0;
                     w.hurt = mc.player.hurtTime;
@@ -879,6 +914,14 @@ final class AutoDebuff1222Cases {
                     mana = true;
                     c.hx().call("actionbar.packet", "text", "\u00a7c1000/1000\u2764     \u00a7b1000/1000\u270e Mana");
                 }
+                if (kind == Kind.COOLDOWN && !refused && !w.sprays.isEmpty()) {
+                    refused = true;
+                    c.hx().chat("This ability is on cooldown for 2s.");
+                }
+                if (kind == Kind.RAG && (asked == 0 && left <= 46 || asked == 1 && left <= 26)) {
+                    w.refusedKept = w.hisKept;
+                    rag(c, w, asked++ == 0);
+                }
                 if (kind == Kind.DEAD && !refused && left <= 40 && w.bowUses > 0) {
                     refused = true;
                     dead(c, w);
@@ -929,6 +972,7 @@ final class AutoDebuff1222Cases {
             SameTick t = st;
             c.onClient(mc -> {
                 ahead = null;
+                Mod.setField(PARTY, "mageCut", cut);
                 if (t != null) t.close();
                 w.uninstall();
                 PacketTrace.stop();
@@ -957,6 +1001,23 @@ final class AutoDebuff1222Cases {
             }
             c.server().command("forceload remove " + chunks(kind, spots[0]));
         }
+    }
+
+    /** His axe's number key, his click two ticks later, and the server's refusal of it. */
+    private static void rag(Session c, Wire w, boolean refused) {
+        c.onClient(mc -> {
+            KeyMapping.click(mc.options.keyHotbarSlots[4].getDefaultKey());
+            return null;
+        });
+        c.ctx().waitTicks(2);
+        c.onClient(mc -> {
+            KeyMapping.click(mc.options.keyUse.getDefaultKey());
+            w.hisKey = w.now;
+            w.hisKept = 0;
+            return null;
+        });
+        c.ctx().waitTicks(3);
+        if (refused) c.hx().chat("This ability is on cooldown for 3s.");
     }
 
     /** Something at {@code where} hits him, with its knockback. */
@@ -1044,7 +1105,7 @@ final class AutoDebuff1222Cases {
         List<String> bad = new ArrayList<>();
         boolean menu = act == SameTick.Act.KEY_OPEN_CLICK;
         boolean two = kind.two();
-        int sprays = kind == Kind.NO_WAND ? 0 : two && !kind.toOrange() || kind == Kind.RESPAWN || kind == Kind.NO_MANA ? 2 : 1;
+        int sprays = kind == Kind.NO_WAND ? 0 : two && !kind.toOrange() || kind == Kind.RESPAWN || kind == Kind.NO_MANA ? 2 : kind == Kind.COOLDOWN ? 3 : 1;
         if (human) {
             c.note(String.format(Locale.ROOT, "HUMAN: spray %s tick(s) after it came, first hit at %d; stands %s, %s blocks from them then; %d turns, at most %.1f / %.1f degrees a tick,"
                             + " %d off the mouse's grid; set off with the body at yaw %.1f", w.sprays.stream().map(u -> u.age).toList(),
@@ -1063,6 +1124,18 @@ final class AutoDebuff1222Cases {
         c.note(String.format(Locale.ROOT, "at the spots with %s ticks left (-99: never); last run %d ticks, %d of them sprinting; %d tick(s) in lava",
                 java.util.Arrays.toString(w.thereAt), w.walked, w.sprinted, w.inLava));
         want(bad, w.inLava == 0, "he ran into lava");
+        if (kind.bare() || kind == Kind.NO_WAND) {
+            long said = ClickGuardCases.chatLines(w.log0, "in your hotbar.");
+            want(bad, said == 1, "want one chat line about the missing item, got " + said);
+            want(bad, !kind.bare() || w.late > 20 && w.lateHeld == 0, "his look was held in " + w.lateHeld + " of " + w.late + " ticks with nothing to do for it");
+        }
+        if (kind == Kind.RAG) {
+            c.note("the axe stayed in hand for " + w.refusedKept + " tick(s) after the refused click, for " + w.hisKept + " after the cast");
+            want(bad, seen.applyAsLong("golden_axe") == 2 && w.strayLooks.isEmpty(), "want his two axe clicks with his own look on the server, got "
+                    + seen.applyAsLong("golden_axe") + ", other looks " + w.strayLooks);
+            want(bad, w.refusedKept >= 5 && w.refusedKept <= 14, "the bow was not back after the refused click: " + w.refusedKept);
+            want(bad, w.hisKept >= 62 && w.hisKept <= 70, "want the axe in hand for the 66 ticks of its cast, got " + w.hisKept);
+        }
         List<Integer> wand = server.stream().filter(e -> "minecraft:blaze_rod".equals(e.get("item").getAsString())).map(e -> e.get("tick").getAsInt()).toList();
         List<Integer> behind = new ArrayList<>();
         for (int i = 0; i < Math.min(wand.size(), w.cameAt.size()); i++) behind.add(wand.get(i) - w.cameAt.get(i));
@@ -1081,23 +1154,28 @@ final class AutoDebuff1222Cases {
             want(bad, w.sprays.size() == sprays && (act == SameTick.Act.USE_KEY || seen.applyAsLong("blaze_rod") == sprays),
                     "want " + sprays + " spray(s), got " + w.sprays);
             // of two 60 ticks apart he sprays both, 53 blocks between them; Human reacts 1-4 ticks late and may still be busy with the bow
-            int late = kind == Kind.NO_MANA ? 18 : kind == Kind.DEAD ? 6 : kind == Kind.KNOCKED ? 4 : (kind == Kind.TWO_DRAGONS ? 10 : act == null ? 1 : 14) + (human ? 6 : 0);
+            int late = kind == Kind.NO_MANA ? 18 : kind == Kind.COOLDOWN ? 70 : kind == Kind.RAG ? 45 : kind == Kind.DEAD ? 6 : kind == Kind.KNOCKED ? 4 : (kind == Kind.TWO_DRAGONS ? 10 : act == null ? 1 : 14) + (human ? 6 : 0);
             want(bad, kind != Kind.NO_MANA || w.sprays.size() == 2 && w.sprays.get(0).age <= 1 && w.sprays.get(1).age >= 10, "want the refused spray"
                     + " tried again after 10 ticks: " + w.sprays);
+            if (kind == Kind.COOLDOWN && w.sprays.size() == 3) {
+                int[] at = w.sprays.stream().mapToInt(Use::age).toArray();
+                want(bad, at[0] <= 1 && at[1] >= 28 && at[1] <= 36 && at[2] - at[1] >= 31 && at[2] - at[1] <= 33,
+                        "want the refused spray again after 30 ticks and the next one 31 later: " + java.util.Arrays.toString(at));
+            }
             want(bad, w.sprays.stream().allMatch(u -> u.age <= late && u.angle <= 30 && u.blocks < 8),
                     "a spray later than " + late + " tick(s), off the dragon or out of reach: " + w.sprays);
-            int jumps = menu && !kind.way() ? 0 : sprays;
+            int jumps = menu && !kind.way() ? 0 : kind == Kind.NO_MANA || kind == Kind.COOLDOWN ? 1 : sprays;
             want(bad, act == SameTick.Act.TP || two || kind.way() || kind == Kind.DEAD || w.jumps == jumps && (jumps == 0 || top > FLOOR + 0.9),
                     "want " + jumps + " jump(s), got " + w.jumps + " (top y " + top + ")");
         }
-        if (kind != Kind.SIGHT && kind != Kind.DEAD && act == null && !(human && kind == Kind.WALK_KEYS)) {
+        if (kind != Kind.SIGHT && kind != Kind.DEAD && kind != Kind.RAG && act == null && !(human && kind == Kind.WALK_KEYS)) {
             want(bad, w.draws.size() >= (kind.way() ? kind == Kind.WALK_KEYS || kind == Kind.KNOCKED || human ? 1 : 2 : human || kind == Kind.ROD ? 2 : 3) && w.draws.stream().allMatch(d -> d >= 8 && d <= 12), "want more shots, or drawn 8-12 ticks, got "
                     + w.draws + " from " + w.bowUses + " use(s)");
             want(bad, w.arrows >= (kind == Kind.WALK_KEYS || kind == Kind.KNOCKED || kind == Kind.NO_SHOW || kind == Kind.ROD || human ? 1 : 2), "want 2 or more arrows where the dragon appears, got " + w.arrows);
         }
         if (kind != Kind.SIGHT && kind != Kind.DRAW) {
-            boolean swings = !kind.healer() && kind != Kind.SPRAY_ONLY;
-            boolean uses = kind != Kind.CLAYMORE && kind != Kind.SPRAY_ONLY;
+            boolean swings = !kind.healer() && kind != Kind.SPRAY_ONLY && !kind.bare();
+            boolean uses = kind != Kind.CLAYMORE && kind != Kind.SPRAY_ONLY && !kind.bare();
             // his slot stays his for 10 of the 16 ticks between two scrolls, and after a teleport a hand turns to the dragon anew
             int least = act == SameTick.Act.SWAP || act == SameTick.Act.TP && human ? 1 : 3;
             want(bad, swings ? w.swings >= least : w.swings == 0, "want " + (swings ? least + " or more" : "no") + " left clicks, got " + w.swings);
