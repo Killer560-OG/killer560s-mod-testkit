@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 import static dev.testkit.gametest.hx.HxKit.*;
 import static dev.testkit.gametest.hx.HxLowball1222Cases.*;
@@ -90,6 +91,8 @@ final class HxLowballAuto1223Cases {
         HxRejoin1111Cases.awayAndBack(c, at[0], at[1], at[2]);
         scoreboard(c, id, purse);
         c.hx().tab(List.of("Area: " + island, "Profile: Test"), null, null);
+        // A key pressed under the loading screen does nothing, and a held one is let go when it closes.
+        c.waitUntil("the loading screen to close", mc -> McCompat.screen(mc) == null, 100);
     }
 
     /** Every line the server got this case: by itself (/ac), then by the key or typed (plain chat). */
@@ -128,8 +131,9 @@ final class HxLowballAuto1223Cases {
         return (Map<String, Long>) Mod.field(AUTO, "SENT");
     }
 
-    private static void screen(Session c, Screen screen) {
-        c.ctx().runOnClient(mc -> McCompat.setScreen(mc, screen));
+    /** Made on the client thread: a screen may not be built on the test's. */
+    private static void screen(Session c, Supplier<Screen> screen) {
+        run(c, () -> McCompat.setScreen(Minecraft.getInstance(), screen.get()));
     }
 
     private static void newHub(Session c, double[] at) {
@@ -233,9 +237,9 @@ final class HxLowballAuto1223Cases {
         expect(c, "a hub left at once for the Dungeon Hub", AD1);
 
         hop(c, at, "m6F", "Hub", COINS);
-        screen(c, new ChatScreen("", false));
+        screen(c, () -> new ChatScreen("", false));
         decided(c);
-        screen(c, null);
+        screen(c, () -> null);
         c.ctx().waitTicks(100);
         expect(c, "a chat screen open when it was due", AD1);
 
@@ -251,11 +255,11 @@ final class HxLowballAuto1223Cases {
 
     private static void waits(Session c, double[] at) {
         hop(c, at, "m1A", "Hub", COINS);
-        c.ctx().runOnClient(mc -> McCompat.setScreen(mc, new InventoryScreen(mc.player)));
+        screen(c, () -> new InventoryScreen(Minecraft.getInstance().player));
         c.ctx().waitTicks(120);
         expect(c, "a menu open");
         c.check(c.onClient(mc -> McCompat.screen(mc) instanceof InventoryScreen), "the menu was closed by something");
-        screen(c, null);
+        screen(c, () -> null);
         arrives(c, "the menu closed", AD1);
         taken(c, TEXT1);
 
@@ -275,10 +279,14 @@ final class HxLowballAuto1223Cases {
     }
 
     private static void keys(Session c, boolean down) {
-        c.ctx().runOnClient(mc -> {
-            mc.options.keyUp.setDown(down);
-            mc.options.keyDown.setDown(down);
-        });
+        var input = c.ctx().getInput();
+        if (down) {
+            input.holdKey(o -> o.keyUp);
+            input.holdKey(o -> o.keyDown);
+        } else {
+            input.releaseKey(o -> o.keyUp);
+            input.releaseKey(o -> o.keyDown);
+        }
     }
 
     private static void refused(Session c, double[] at) {
