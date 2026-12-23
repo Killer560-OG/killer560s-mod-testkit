@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-23T11:19:26",
+ "generatedAt": "2026-12-23T12:26:56",
  "modSource": "flipper-inline-1223",
- "modGitSha": "1ef07036b6751b8dae5e4a0bd9f9ab9d7922d480",
+ "modGitSha": "eff64de5e3b210bffe8563601c59d353585b1539",
  "modSourceDirty": false,
  "count": 1110,
  "byKind": {
