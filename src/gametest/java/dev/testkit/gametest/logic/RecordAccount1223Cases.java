@@ -249,6 +249,7 @@ final class RecordAccount1223Cases {
             gate.countDown();
             named(late);
             drain();
+            c.eq("the late name did arrive", "ZzLateGuildie", Mod.staticCall(NAMES, "nameFor", late));
             Set<String> saved = names(read(b).getAsJsonArray("members"), "name");
             c.check("a name arriving after the switch stays off the second account's list", !inGuild("ZzLateGuildie") && !saved.contains("zzlateguildie"),
                     "guild list " + Mod.field(GUILD, "MEMBERS") + ", in the file: " + saved);
