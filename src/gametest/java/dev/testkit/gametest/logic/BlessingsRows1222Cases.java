@@ -126,13 +126,13 @@ final class BlessingsRows1222Cases {
         long id = Thread.currentThread().threadId();
         int sum = 0;
         for (int i = 0; i < 2000; i++) {
-            sum += (int) w.invokeExact() + (int) h.invokeExact();
+            sum += read(w, h);
         }
         int n = 20000;
         long a0 = tmx.getThreadAllocatedBytes(id);
         long t0 = System.nanoTime();
         for (int i = 0; i < n; i++) {
-            sum += (int) w.invokeExact() + (int) h.invokeExact();
+            sum += read(w, h);
         }
         long t1 = System.nanoTime();
         long bytes = tmx.getThreadAllocatedBytes(id) - a0;
@@ -180,6 +180,14 @@ final class BlessingsRows1222Cases {
 
     private static int height() {
         return (Integer) Mod.call(hud(), "height");
+    }
+
+    private static int read(MethodHandle w, MethodHandle h) {
+        try {
+            return (int) w.invokeExact() + (int) h.invokeExact();
+        } catch (Throwable t) {
+            throw new AssertionError(t);
+        }
     }
 
     private static MethodHandle reader(String name) throws ReflectiveOperationException {
