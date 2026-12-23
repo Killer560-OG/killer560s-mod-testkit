@@ -201,7 +201,8 @@ which must make it repaint; a replay that differs after its own tick fails the r
 
 `perf/PerfLayoutGuessTest`, ~2 min, only when named. The other scenes hold no dungeon map item, so the mod guesses no room
 there; this one hands him 1222-sim-layout-guess-hud's painted map item and turns Predict Unseen Rooms off and on in turn in
-one client. With the same map the switch may cost 5 us a frame (144 fps) and 1000 bytes a tick, and no guess is worked out;
+one client. With the same map the switch may raise the map's own row by 15% + 5 us a frame (144 fps) and 1000 bytes a tick, and no guess
+is worked out;
 when the map changes, one guess is, on the mod's own thread, and the longest callback on the client thread may grow by 1 ms.
 ## Idle cost (95-perf-idle) and the unwrapped listener span
 

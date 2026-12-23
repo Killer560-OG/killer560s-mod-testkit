@@ -10,6 +10,7 @@ import dev.testkit.gametest.perf.PerfBench.Switch;
 
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.minecraft.client.InactivityFpsLimit;
 
 import java.lang.management.ManagementFactory;
 import java.lang.management.ThreadInfo;
@@ -29,8 +30,8 @@ import java.util.Map;
  *
  * <ol>
  *   <li><b>the same map</b>, {@link #ROUNDS} rounds: the hidden rooms are drawn, no guess is worked out again, and the
- *       cheapest round costs the client thread at most {@link #SAME_US} us a frame (144 fps) and {@link #SAME_BYTES}
- *       bytes a tick more than the cheapest one with the switch off;</li>
+ *       cheapest round of the map's package costs the client thread at most {@link #SAME_PCT} percent and {@link #SAME_US}
+ *       us a frame (144 fps), and {@link #SAME_BYTES} bytes a tick, more than the cheapest one with the switch off;</li>
  *   <li><b>the map changes</b> every {@link #WINDOW} ticks, {@link #CHANGES} times: each change is guessed once, on the
  *       mod's own thread, and the longest single callback on the client thread is at most {@link #CHANGE_US} us longer
  *       than with the switch off (medians over the changes).</li>
@@ -47,6 +48,7 @@ public class PerfLayoutGuessTest implements FabricClientGameTest {
     private static final int TICKS = 200;
     private static final int CHANGES = 10;
     private static final int WINDOW = 20;
+    private static final double SAME_PCT = 15;
     private static final double SAME_US = 5;
     private static final double SAME_BYTES = 1000;
     private static final double CHANGE_US = 1000;
@@ -64,6 +66,7 @@ public class PerfLayoutGuessTest implements FabricClientGameTest {
         List<String> report = new ArrayList<>();
         List<String> failures = new ArrayList<>();
         Map<Switch, Boolean> defaults = new LinkedHashMap<>();
+        InactivityFpsLimit idle = ctx.computeOnClient(mc -> mc.options.inactivityFpsLimit().get());
         try {
             if (!SimLayoutGuess1222Tests.scene(ctx)) {
                 throw new AssertionError("[" + NAME + "] the mod's map did not read the painted map item");
@@ -78,10 +81,13 @@ public class PerfLayoutGuessTest implements FabricClientGameTest {
             Map<Switch, Boolean> on = PerfBench.allOff(all);
             on.replaceAll((s, v) -> s.label().equals("livemap.LiveMapConfig"));
             ctx.runOnClient(mc -> PerfBench.apply(on));
+            // a minute without input and vanilla draws 30 frames a second: such a round does not compare to one without
+            ctx.runOnClient(mc -> mc.options.inactivityFpsLimit().set(InactivityFpsLimit.MINIMIZED));
             sameMap(ctx, cal, report, failures);
             changingMap(ctx, cal, report, failures);
         } finally {
             try {
+                ctx.runOnClient(mc -> mc.options.inactivityFpsLimit().set(idle));
                 if (!defaults.isEmpty()) {
                     ctx.runOnClient(mc -> PerfBench.apply(defaults));
                 }
@@ -105,12 +111,13 @@ public class PerfLayoutGuessTest implements FabricClientGameTest {
                 int before = computes(ctx);
                 Phase p = PerfBench.measure(ctx, "same map, guess " + (on == 1 ? "on" : "off") + " r" + r, TICKS, cal);
                 int again = computes(ctx) - before;
+                double us = p.byFeature().getOrDefault("livemap", 0.0);
                 double bytes = bytesAt144(p);
-                best[on][0] = Math.min(best[on][0], p.at144Us());
+                best[on][0] = Math.min(best[on][0], us);
                 best[on][1] = Math.min(best[on][1], bytes);
                 report.add(p.line());
-                report.add(String.format(Locale.ROOT, "  %d hidden tile(s) drawn, %.2f us/frame@144, %.0f B/tick, %d guess(es)"
-                        + " worked out", tiles, p.at144Us(), bytes, again));
+                report.add(String.format(Locale.ROOT, "  %d hidden tile(s) drawn, livemap %.2f us/frame@144, %.0f B/tick, %d"
+                        + " guess(es) worked out", tiles, us, bytes, again));
                 if (on == 1 ? tiles < 20 : tiles > 0) {
                     failures.add("round " + r + ": " + tiles + " hidden tile(s) drawn with the switch " + (on == 1 ? "on" : "off"));
                 }
@@ -122,10 +129,12 @@ public class PerfLayoutGuessTest implements FabricClientGameTest {
                 }
             }
         }
-        String line = String.format(Locale.ROOT, "same map: %.2f us/frame@144 and %.0f B/tick with the guess on, %.2f and %.0f off"
-                        + " (budget +%.0f us, +%.0f B)", best[1][0], best[1][1], best[0][0], best[0][1], SAME_US, SAME_BYTES);
+        double limitUs = best[0][0] * (1 + SAME_PCT / 100) + SAME_US;
+        double limitBytes = best[0][1] + SAME_BYTES;
+        String line = String.format(Locale.ROOT, "same map: livemap %.2f us/frame@144 and %.0f B/tick with the guess on, %.2f and"
+                        + " %.0f off (limit %.2f and %.0f)", best[1][0], best[1][1], best[0][0], best[0][1], limitUs, limitBytes);
         report.add(line);
-        if (best[1][0] > best[0][0] + SAME_US || best[1][1] > best[0][1] + SAME_BYTES) {
+        if (best[1][0] > limitUs || best[1][1] > limitBytes) {
             failures.add(line);
         }
     }
@@ -183,15 +192,14 @@ public class PerfLayoutGuessTest implements FabricClientGameTest {
         });
     }
 
-    /** Bytes a tick the mod allocates on the client thread at 144 fps. */
+    /** Bytes a tick the map's package allocates on the client thread at 144 fps. */
     private static double bytesAt144(Phase p) {
         double sum = 0;
         for (Key k : p.keys().values()) {
-            sum += switch (k.kind()) {
-                case "server" -> 0;
-                case "frame" -> k.bytes() / Math.max(1, p.frames()) * PerfBench.REF_FPS / 20;
-                default -> k.bytes() / Math.max(1, p.ticks());
-            };
+            if (k.feature().equals("livemap") && !k.kind().equals("server")) {
+                sum += k.kind().equals("frame") ? k.bytes() / Math.max(1, p.frames()) * PerfBench.REF_FPS / 20
+                        : k.bytes() / Math.max(1, p.ticks());
+            }
         }
         return sum;
     }

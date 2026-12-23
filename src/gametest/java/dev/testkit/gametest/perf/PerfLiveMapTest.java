@@ -285,17 +285,22 @@ public class PerfLiveMapTest implements FabricClientGameTest {
                 !(Boolean) Mod.get("livemap.predict.PredictiveRoomsConfig", "isEnabledRaw")));
         out.put("Map Background color", mc -> Mod.set("livemap.LiveMapConfig", "setMapBackground", 0xC0102030));
         out.put("Room Labels: Name + Secrets", mc -> Mod.set("livemap.LiveMapConfig", "setRoomLabels", 4));
-        out.put("walked into another room", mc -> moveToRoom((net.minecraft.client.Minecraft) mc, 3));
+        out.put("walked into another room", mc -> moveToAnotherRoom((net.minecraft.client.Minecraft) mc));
         return out;
     }
 
-    /** Puts him (server side) on the floor at the middle of the current layout's room {@code room}'s first tile. */
-    private static void moveToRoom(net.minecraft.client.Minecraft mc, int room) {
+    /** Puts him (server side) on the floor at the middle of another room's first tile: the first room with a floor there. */
+    private static void moveToAnotherRoom(net.minecraft.client.Minecraft mc) {
         Object layout = Mod.staticCall("livemap.DungeonLayout", "current");
-        int tile = ((int[]) Mod.call(layout, "tiles", room))[0];
-        net.minecraft.core.BlockPos c = (net.minecraft.core.BlockPos) Mod.staticCall("livemap.DungeonLayout", "cellCenter", tile);
-        int x = c.getX();
-        int z = c.getZ();
+        int here = (Integer) Mod.call(layout, "currentRoom");
+        int rooms = (Integer) Mod.call(layout, "roomCount");
+        List<net.minecraft.core.BlockPos> centers = new ArrayList<>();
+        for (int r = 0; r < rooms; r++) {
+            if (r != here) {
+                centers.add((net.minecraft.core.BlockPos) Mod.staticCall("livemap.DungeonLayout", "cellCenter",
+                        ((int[]) Mod.call(layout, "tiles", r))[0]));
+            }
+        }
         int fromY = (int) Math.floor(mc.player.getY()) + 12;
         var server = mc.getSingleplayerServer();
         java.util.UUID uuid = mc.player.getUUID();
@@ -305,12 +310,14 @@ public class PerfLiveMapTest implements FabricClientGameTest {
                 return;
             }
             var level = sp.level();
-            for (int y = fromY; y > fromY - 40 && y > level.getMinY(); y--) {
-                net.minecraft.core.BlockPos b = new net.minecraft.core.BlockPos(x, y, z);
-                if (!level.getBlockState(b).isAir() && level.getBlockState(b.above()).isAir()
-                        && level.getBlockState(b.above(2)).isAir()) {
-                    sp.teleportTo(x + 0.5, y + 1, z + 0.5);
-                    return;
+            for (net.minecraft.core.BlockPos c : centers) {
+                for (int y = fromY; y > fromY - 40 && y > level.getMinY(); y--) {
+                    net.minecraft.core.BlockPos b = c.atY(y);
+                    if (!level.getBlockState(b).isAir() && level.getBlockState(b.above()).isAir()
+                            && level.getBlockState(b.above(2)).isAir()) {
+                        sp.teleportTo(b.getX() + 0.5, y + 1, b.getZ() + 0.5);
+                        return;
+                    }
                 }
             }
         });
