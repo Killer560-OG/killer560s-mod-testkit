@@ -29,15 +29,15 @@ import static dev.testkit.gametest.hx.HxKit.*;
 
 /**
  * SAME-TICK GRIM CASES for a puzzle's last click on the way out (mod puzzlespeed-chest-1223, cheat jar): the mod's own
- * {@code RewardChest}, with Auto Secret reading as running, puts an empty slot (or, with none, the Dungeonbreaker) in hand and clicks
- * the chest in one tick, and the trip is handed to {@code ClearExecutor.clearPath} in that tick, as Dungeon Autopilot does from the end
- * sent with the click. The same packets as Tic Tac Toe's last square and Three Weirdos' chest. The chest has a block on it, so it opens
- * no window, as on Hypixel. Six legs, each from a server teleport back to the start, every second one with no empty slot. On the wire:
- * the chest click never goes with the AOTV, the first warp's use 1 to {@link #MAX_GAP} ticks later, and GrimAC (default and
- * experimental checkouts) says nothing.
+ * {@code RewardChest}, with Auto Secret reading as running, takes the AOTV in hand and clicks the chest in one tick, and the trip is
+ * handed to {@code ClearExecutor.clearPath} in that tick, as Dungeon Autopilot does from the end sent with the click. The same packets as
+ * Tic Tac Toe's last square. The chest has a block on it, so it opens no window, as on Hypixel. Six legs, each from a server teleport back
+ * to the start. On the wire: the chest click goes with the AOTV, the first warp's use {@link #GAP} ticks later and never sooner, and
+ * GrimAC (default and experimental checkouts) says nothing.
  * <ul>
- *   <li>1223-hx-chestexit-same-idle, -use, -dig, -swap, -click, -tp: his right click, left click, scroll, container click or the server's
- *       teleport accept in the click's and the warp's ticks.</li>
+ *   <li>1223-hx-chestexit-same-idle, -use, -dig, -swap, -click, -tp: his right click, left click, scroll (off the AOTV in every tick of
+ *       the gap), inventory click in the chest click's own server tick, or a server teleport one tick later in each leg, from before the
+ *       click to after the warp. His own clicks go while a stick is in hand: with the AOTV they would be warps of his.</li>
  *   <li>1223-hx-chestexit-same-twice: two chests started in one tick (Ice Fill's two): both clicked, then one warp.</li>
  * </ul>
  */
@@ -47,11 +47,11 @@ final class HxChestExit1223Cases {
     private static final String ACTIVITIES = "com.killer560.hub.modules.Activities";
     private static final String AOTV = "minecraft:diamond_shovel[custom_data={id:\"ASPECT_OF_THE_VOID\",ethermerge:1,"
             + "tuned_transmission:4},unbreakable={}]";
-    private static final String BREAKER = "minecraft:diamond_pickaxe[custom_data={id:\"DUNGEONBREAKER\"},unbreakable={}]";
     private static final int AOTV_SLOT = 2;
-    private static final int EMPTY_SLOT = 6;
+    private static final int STICK_SLOT = 4;
     private static final int LEGS = 6;
-    private static final int MAX_GAP = 3;
+    /** util/ClickGap: tick ends between a block click and a warp. */
+    private static final int GAP = 3;
     private static final Identifier PHASE = Identifier.fromNamespaceAndPath("testkit", "chestexit_click");
 
     private static boolean hooked;
@@ -154,12 +154,10 @@ final class HxChestExit1223Cases {
             case "use" -> SameTick.Act.USE_CLICK;
             case "dig" -> SameTick.Act.DIG;
             case "swap" -> SameTick.Act.SWAP;
-            case "click" -> SameTick.Act.CLICK;
+            case "click" -> SameTick.Act.OPEN_CLICK;
             case "tp" -> SameTick.Act.TP;
             default -> null;
         };
-        // His own clicks and scrolls go with a stick in hand: with the AOTV they would be warps of his.
-        boolean holdsAotv = act == null || act == SameTick.Act.TP;
         hook();
         SameTick st = null;
         Consumer<Packet<?>> prevTap = null;
@@ -184,7 +182,7 @@ final class HxChestExit1223Cases {
             }
             c.server().command("gamemode survival @p");
             for (int s = 0; s < 9; s++) {
-                c.hx().give(s, s == AOTV_SLOT ? AOTV : s == 7 ? BREAKER : "minecraft:stick");
+                c.hx().give(s, s == AOTV_SLOT ? AOTV : s == 8 ? "minecraft:air" : "minecraft:stick"); // his inventory click takes slot 9
             }
             c.hx().call("dungeon.abilities", "enabled", true);
             c.ctx().waitTicks(5);
@@ -203,20 +201,22 @@ final class HxChestExit1223Cases {
             List<String> bad = new ArrayList<>();
             int good = 0;
             for (int leg = 0; leg < LEGS; leg++) {
-                boolean emptySlot = !holdsAotv || leg % 2 == 0;
-                c.hx().give(EMPTY_SLOT, emptySlot ? "minecraft:air" : "minecraft:stick");
-                c.hx().call("dungeon.tp", "x", start.x, "y", start.y, "z", start.z, "yaw", 0f, "pitch", 20f + leg);
+                c.hx().call("dungeon.tp", "x", start.x, "y", start.y, "z", start.z, "yaw", 0f, "pitch", 40f + leg);
                 c.waitUntil("standing at the start", mc -> mc.player.onGround() && mc.player.position().distanceTo(start) < 0.05
-                        && mc.player.getDeltaMovement().horizontalDistanceSqr() < 1e-6
-                        && mc.player.getInventory().getItem(EMPTY_SLOT).isEmpty() == emptySlot, 200);
+                        && mc.player.getDeltaMovement().horizontalDistanceSqr() < 1e-6, 200);
+                int from = act == null && leg % 2 == 1 ? AOTV_SLOT : STICK_SLOT;
                 c.onClient(mc -> {
-                    mc.player.getInventory().setSelectedSlot(holdsAotv ? AOTV_SLOT : 4);
+                    mc.player.getInventory().setSelectedSlot(from);
                     return null;
                 });
                 c.ctx().waitTicks(3);
                 if (leg == 0) {
                     st = act == null ? null : c.onClient(mc -> SameTick.start(act,
-                            act == SameTick.Act.USE_CLICK || act == SameTick.Act.DIG ? 2 : 1, HxChestExit1223Cases::feature, 4, 5));
+                            act == SameTick.Act.USE_CLICK || act == SameTick.Act.DIG ? 2 : 1, HxChestExit1223Cases::feature,
+                            STICK_SLOT, STICK_SLOT + 1));
+                    if (act == SameTick.Act.USE_CLICK) {
+                        st.heldOnly();
+                    }
                     prevTap = PacketTrace.tap;
                     Consumer<Packet<?>> chain = prevTap;
                     PacketTrace.tap = p -> {
@@ -238,7 +238,11 @@ final class HxChestExit1223Cases {
                     tapped = true;
                 }
                 List<Object> nodes = c.onClient(mc -> HxBeamsExit1129Cases.path(mc, start, goal));
+                SameTick his = st;
                 c.onClient(mc -> {
+                    if (act == SameTick.Act.OPEN_CLICK) {
+                        his.allow(1); // at the end of the tick that turns onto the chest: the click goes out in the same server tick
+                    }
                     clicks = 0;
                     clickTick = -1;
                     useTick = -1;
@@ -252,6 +256,9 @@ final class HxChestExit1223Cases {
                 });
                 boolean landed = false;
                 for (int t = 0; t < 80 && !landed; t++) {
+                    if (act == SameTick.Act.TP && t == leg) {
+                        c.server().command("execute as @a at @s run tp @s ~ ~ ~");
+                    }
                     c.ctx().waitTick();
                     landed = useTick >= 0 && c.onClient(mc -> mc.player.position().distanceTo(Vec3.atBottomCenterOf(goal.above())) < 1.5);
                 }
@@ -261,13 +268,13 @@ final class HxChestExit1223Cases {
                     return null;
                 });
                 int gap = clickTick < 0 || useTick < 0 ? -1 : useTick - clickTick;
-                // His own use every other tick takes the tick the warp wanted (one use a tick, ActionGate).
-                int most = act == SameTick.Act.USE_CLICK ? MAX_GAP + 2 : MAX_GAP;
-                c.note(String.format(Locale.ROOT, "leg %d (%s): %d click(s), the last at t%d with %s, warp t%d (+%d), %d warp use(s), landed %s",
-                        leg + 1, emptySlot ? "empty slot" : "no empty slot", clicks, clickTick, clickedWith, useTick, gap, uses, landed));
+                // His left click or a server teleport may take the tick the warp wanted: his goes first.
+                int most = act == SameTick.Act.DIG || act == SameTick.Act.TP || act == SameTick.Act.USE_CLICK ? GAP + 2 : GAP;
+                c.note(String.format(Locale.ROOT, "leg %d (from slot %d): %d click(s), the last at t%d with %s, warp t%d (+%d), %d warp use(s), landed %s",
+                        leg + 1, from, clicks, clickTick, clickedWith, useTick, gap, uses, landed));
                 String wrong = clicks != put.size() ? clicks + " chest click(s), want " + put.size()
-                        : clickedWith.contains("shovel") ? "the chest was clicked with the AOTV"
-                        : gap < 1 || gap > most ? "the warp went " + gap + " tick(s) after the last click (want 1-" + most + ")"
+                        : !clickedWith.contains("shovel") ? "the chest was clicked with " + clickedWith + ", not the AOTV"
+                        : gap < GAP || gap > most ? "the warp went " + gap + " tick(s) after the last click (want " + GAP + "-" + most + ")"
                         : uses != 1 ? uses + " warp uses for one path" : !landed ? "the warp never landed" : null;
                 if (wrong == null) {
                     good++;
@@ -283,7 +290,7 @@ final class HxChestExit1223Cases {
             c.check(bad.isEmpty(), String.join("; ", bad));
             c.check(warps >= LEGS - 1, "only " + warps + " warp(s) landed");
             if (st != null) {
-                SameTick.judge(c, st, "chest exit", SameTick.Expect.ACTED);
+                SameTick.judge(c, st, "chest exit", act == SameTick.Act.OPEN_CLICK ? SameTick.Expect.SHARE : SameTick.Expect.ACTED);
                 st = null;
             }
         } catch (ReflectiveOperationException e) {
