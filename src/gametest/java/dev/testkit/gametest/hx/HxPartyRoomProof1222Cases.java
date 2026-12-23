@@ -8,6 +8,7 @@ import dev.testkit.gametest.mod.Mod;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.User;
 import java.io.IOException;
+import java.lang.reflect.Proxy;
 import java.net.URLDecoder;
 import java.net.http.WebSocketHandshakeException;
 import java.nio.charset.StandardCharsets;
@@ -18,6 +19,7 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.TreeSet;
 import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutionException;
 import static dev.testkit.gametest.hx.HxKit.*;
 
@@ -46,6 +48,8 @@ final class HxPartyRoomProof1222Cases {
     private static final String TAGC = "spotify.SongShareConfig";
     private static final String RELAY = "killer560.net.relay";
     private static final String HEADER = "x-room-names";
+    /** Data no feature of the mod reads. */
+    private static final String DATA = "tk.v1.party";
 
     static void register(Session s) {
         s.test("1222-hx-partyroom-names", HxPartyRoomProof1222Cases::names);
@@ -280,31 +284,40 @@ final class HxPartyRoomProof1222Cases {
 
     /**
      * A stranger who knows the names and a mate whose mod shows none wait in the room, then this mod joins. The mod and the
-     * mate hear each other on any relay, also after the party changed. A relay that checks the names closes the stranger
-     * before he hears a thing, and one no from it keeps the mod out.
+     * mate hear each other on any relay. One that checks the names closes the stranger before he hears or says a thing, and
+     * its one no keeps the mod out; on one that does not he is heard, which shows that the case would notice him.
      */
     private static void live(Session c, String url) throws Exception {
         String me = self(c);
         UUID id = c.onClient(mc -> mc.getUser().getProfileId());
         boolean checks = checksNames(url);
         String room = roomOf(names(c, "HxMateA", "HxMateB"));
-        try (Settings s = base(c, url, HxSpotifyDocCases.token(id, me));
+        List<String> heard = new CopyOnWriteArrayList<>();
+        Object ears = ears(heard);
+        try (Settings s = base(c, url, HxSpotifyDocCases.token(id, me)).custom(() -> Mod.staticCall(RC, "addListener", ears),
+                     () -> ((List<?>) Mod.field(RC, "extraListeners")).removeIf(l -> l == ears));
              Peer stranger = new Peer(url, room, UUID.randomUUID(), "HxStranger");
              Peer mate = new Peer(url, room, UUID.randomUUID(), "HxMateA")) {
             c.waitUntil("the stranger and the mate are in the room", mc -> stranger.saw("join", "HxMateA"), 200);
             party(c);
             awaitConnected(c, room);
             c.waitUntil("the mate hears the mod join", mc -> mate.saw("join", me), 200);
-            c.waitUntil("the mod sees the mate", mc -> online().contains("HxMateA"), 200);
-            c.onClient(mc -> Mod.staticCall(RC, "sendData", "tk.v1.party", new JsonPrimitive("for the party")));
-            c.waitUntil("the mate reads the mod's data", mc -> mate.got.stream().anyMatch(m -> m.contains("for the party")), 200);
-            c.note(url + (checks ? " checks" : " ignores") + " the names: the mod sees " + c.onClient(mc -> online())
-                    + ", the stranger's close code is " + stranger.closed + " and he got " + stranger.got.size() + " messages");
+            c.onClient(mc -> Mod.staticCall(RC, "sendData", DATA, new JsonPrimitive("from the mod")));
+            c.waitUntil("the mate reads the mod's data", mc -> mate.got.stream().anyMatch(m -> m.contains("from the mod")), 200);
             if (checks) {
-                c.check(stranger.closed == 4003, "the stranger is still in the room");
-                c.check(!c.onClient(mc -> online()).contains("HxStranger"), "the stranger is on the mod's list");
-                c.check(!stranger.saw("join", me) && stranger.got.stream().noneMatch(m -> m.contains("for the party")), "the stranger heard the party: " + stranger.got);
+                c.waitUntil("the relay closes the stranger", mc -> stranger.closed == 4003, 200);
             }
+            for (Peer peer : List.of(stranger, mate)) {
+                peer.ws.sendText("{\"type\":\"data\",\"key\":\"" + DATA + "\",\"value\":\"from " + (peer == mate ? "the mate" : "a stranger") + "\"}", true);
+            }
+            c.waitUntil("the mod reads the mate's data", mc -> heard.contains("HxMateA"), 200);
+            if (checks) {
+                c.check(!heard.contains("HxStranger"), "the mod read a stranger's data: " + heard);
+                c.check(!stranger.saw("join", me) && stranger.got.stream().noneMatch(m -> m.contains("from the mod")), "the stranger heard the party: " + stranger.got);
+            } else {
+                c.waitUntil("a relay that ignores the names lets the stranger in (control)", mc -> heard.contains("HxStranger"), 200);
+            }
+            c.note(url + (checks ? " checks" : " ignores") + " the names: the mod heard " + heard + ", the stranger was closed with " + stranger.closed);
 
             c.hx().chat("HxMateB has left the party.");
             awaitConnected(c, roomOf(names(c, "HxMateA")));
@@ -325,8 +338,14 @@ final class HxPartyRoomProof1222Cases {
         }
     }
 
-    @SuppressWarnings("unchecked")
-    private static List<String> online() {
-        return (List<String>) Mod.staticCall(RC, "online");
+    /** A listener of the mod's relay link that writes down whose {@link #DATA} it got. */
+    private static Object ears(List<String> heard) {
+        Class<?> type = Mod.cls("relay.RelayListener");
+        return Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type}, (self, method, args) -> {
+            if (method.getName().equals("onData") && DATA.equals(args[1])) {
+                heard.add((String) args[0]);
+            }
+            return null;
+        });
     }
 }
