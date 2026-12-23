@@ -20,11 +20,11 @@ import java.util.zip.ZipOutputStream;
  * 1223-logic-gif-size: a small GIF that names a huge screen or a huge frame is turned down as too large, before a picture that
  * size is made. Sizes past what Java can make at all, so a jar without the check fails without filling the client's memory.
  */
-final class FileChecks1223Cases {
+final class SizeChecks1223Cases {
     private static final String MODEL = "vosk-model-small-en-us-0.15";
     private static final String VOSK = "killer560.net.vosk";
 
-    private FileChecks1223Cases() {
+    private SizeChecks1223Cases() {
     }
 
     static void speechModel(LogicCase c) throws Exception {

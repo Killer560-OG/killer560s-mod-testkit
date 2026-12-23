@@ -203,8 +203,8 @@ public class LogicSuite implements FabricClientGameTest {
         ScanBugsCases.ctx = ctx;
         LogicCase.runOffClient(ctx, "1104-logic-scanbugs", ScanBugsCases::scan);
         LogicCase.runOffClient(ctx, "1214-logic-box-style-check", BoxStyleCheckCases::check); // mod outline-sweep-1214
-        LogicCase.runOffClient(ctx, "1223-logic-speech-model", FileChecks1223Cases::speechModel); // mod modsec3-1223
-        LogicCase.runOffClient(ctx, "1223-logic-gif-size", FileChecks1223Cases::gifSize);
+        LogicCase.runOffClient(ctx, "1223-logic-speech-model", SizeChecks1223Cases::speechModel); // mod modsec3-1223
+        LogicCase.runOffClient(ctx, "1223-logic-gif-size", SizeChecks1223Cases::gifSize);
         // ---- theme assets on demand (mod themedl-1104): a local release, TEST thread
         ThemeAssetsCases.ctx = ctx;
         LogicCase.runOffClient(ctx, "1104-logic-themedl-offline", ThemeAssetsCases::offline);
