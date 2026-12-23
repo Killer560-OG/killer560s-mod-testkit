@@ -496,9 +496,10 @@ public class SimAcWarpLost1121Tests implements FabricClientGameTest {
         bar(ctx, 9000);
         WarpDrop.arm(0);
         Flight next = fly(ctx, t);
+        int lines = fallbacks(m).size();   // before the facts are printed: they quote the line
         String facts = "first chain: " + lost.most + " in a tick, " + refused + " refused, chat " + said + "; same world: up to "
                 + same.most + " in a tick; next world of the connection: up to " + next.most + " in a tick, chat lines in all "
-                + fallbacks(m).size();
+                + lines;
         println(facts);
         if (lost.most < 3 || refused < 2) {
             failures.add("the first chain was not refused (nothing tested): " + facts);
@@ -506,7 +507,7 @@ public class SimAcWarpLost1121Tests implements FabricClientGameTest {
         if (same.most != 1) {
             failures.add("the fallback did not act in the same world: " + facts);
         }
-        if (said.size() != 1 || fallbacks(m).size() != 1) {
+        if (said.size() != 1 || lines != 1) {
             failures.add("not one chat line about the fallback: " + facts);
         }
         if (next.most < 3) {
