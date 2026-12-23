@@ -1,6 +1,7 @@
 package dev.testkit.gametest;
 
 import dev.testkit.compat.McCompat;
+import dev.testkit.gametest.mod.Mod;
 import dev.testkit.harness.PacketTrace;
 import dev.testkit.harness.WarpDrop;
 
@@ -155,6 +156,9 @@ public class SimAcWarpLost1121Tests implements FabricClientGameTest {
      * out shorter drops nothing; it is flown again with its own count (twice at most).
      */
     private static String measure(ClientGameTestContext ctx, List<String> failures) {
+        if (!name.equals(NAME)) {
+            return measureLatch(ctx, failures);
+        }
         List<int[]> rooms = ctx.computeOnClient(SimEtherTicksTests::farthestRooms);
         for (int attempt = 0; attempt < Math.min(5, rooms.size()); attempt++) {
             int[] t = rooms.get(attempt);
@@ -331,6 +335,10 @@ public class SimAcWarpLost1121Tests implements FabricClientGameTest {
     }
 
     private static Flight fly(ClientGameTestContext ctx, int[] t) {
+        return fly(ctx, t, () -> { });
+    }
+
+    private static Flight fly(ClientGameTestContext ctx, int[] t, Runnable eachTick) {
         ctx.runOnClient(mc -> PacketTrace.start());
         Boolean ok = ctx.computeOnClient(mc -> {
             Object layout = ModUnderTest.staticCall(LAYOUT, "capture");
@@ -342,6 +350,7 @@ public class SimAcWarpLost1121Tests implements FabricClientGameTest {
         boolean busySeen = false;
         for (int i = 0; i < 900 && Boolean.TRUE.equals(ok); i++) {
             ctx.waitTicks(1);
+            eachTick.run();
             spots.add(ctx.computeOnClient(mc -> mc.player.position()));
             boolean busy = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(EXECUTOR, "isBusy"));
             busySeen |= busy;
@@ -382,5 +391,246 @@ public class SimAcWarpLost1121Tests implements FabricClientGameTest {
 
     private static void println(String s) {
         System.out.println("[" + name + "] " + s);
+    }
+
+    // ---- mod mw-latch-1223: 1223-sim-mw-latch-* (SimMwLatch1223Tests) ----
+
+    /**
+     * His 12-23 floors on alpha: 56 of 57 No Blink chains landed whole, one had mana for its first warp only, and every chain
+     * after it went one warp a tick until he disconnected. Each case is a connection of its own.
+     *
+     * <p>KEEP: a chain lands, the next is refused behind its first warp: the one after it leaves in one tick again.
+     * WORLD: the first chain is refused: one chat line, one warp a tick; in the next world of the connection chains are back.
+     * MANA: the server has mana for one warp. A bar that lags lets the chain go, and its loss is put down to mana; a bar
+     * that is right (106, his 72 a warp) lets one warp go and holds the rest. The chain after them leaves in one tick.
+     */
+    static final String KEEP = "1223-sim-mw-latch-keep";
+    static final String WORLD = "1223-sim-mw-latch-world";
+    static final String MANA = "1223-sim-mw-latch-mana";
+    private static final String ZPEW = "zpew.ZeroPingEtherwarp";
+
+    private static String measureLatch(ClientGameTestContext ctx, List<String> failures) {
+        hisLore(ctx);
+        try {
+            for (int[] t : ctx.computeOnClient(SimEtherTicksTests::farthestRooms)) {
+                awaitGround(ctx);
+                Vec3 start = ctx.computeOnClient(mc -> mc.player.position());
+                float yaw = ctx.computeOnClient(mc -> mc.player.getYRot());
+                multiWarp(ctx, true);
+                zpew(ctx, "setMultiWarps", false); // a whole chain would be proof
+                bar(ctx, 9000);
+                WarpDrop.arm(0);
+                Flight off = fly(ctx, t);
+                backTo(ctx, start, yaw);
+                if (!off.taken || off.wire.size() < 5 || !arrived(ctx, t, off)) {
+                    println("press to room " + t[1] + ": " + (off.taken ? "taken" : "REFUSED") + ", uses on " + off.wire);
+                    continue;
+                }
+                multiWarp(ctx, true);
+                long m = LogTap.mark();
+                return name.equals(KEEP) ? keep(ctx, failures, t, start, yaw, m)
+                        : name.equals(WORLD) ? nextWorld(ctx, failures, t, start, yaw, m) : mana(ctx, failures, t, start, yaw, m);
+            }
+            failures.add("no press made 5+ hops to measure");
+            return "";
+        } finally {
+            zpew(ctx, "setMultiWarps", false);
+            zpew(ctx, "setNoBlink", false);
+            ctx.runOnClient(mc -> Mod.staticCall("playerstats.PlayerStatsFeature", "resetManaReading"));
+        }
+    }
+
+    private static String keep(ClientGameTestContext ctx, List<String> failures, int[] t, Vec3 start, float yaw, long m) {
+        WarpDrop.arm(0);
+        Flight whole = fly(ctx, t);
+        int[] chain = firstChain(ctx);
+        backTo(ctx, start, yaw);
+        WarpDrop.arm(chain[0] + 1);
+        WarpDrop.count = chain[1] - 1;
+        Flight lost = fly(ctx, t);
+        int refused = WarpDrop.dropped;
+        backTo(ctx, start, yaw);
+        WarpDrop.arm(0);
+        Flight next = fly(ctx, t);
+        String facts = "a chain of " + chain[1] + " landed whole; the next flight sent " + lost.most + " in a tick and had " + refused
+                + " refused; the flight after it sent " + next.most + " in a tick; chat " + fallbacks(m);
+        println(facts);
+        if (whole.most < 3 || lost.most < 3 || refused < 2) {
+            failures.add("no whole chain and refused chain (nothing tested): " + facts);
+        }
+        if (next.most < 3) {
+            failures.add("one refused chain switched chains off on a server that had just run one whole: " + facts);
+        }
+        if (!fallbacks(m).isEmpty()) {
+            failures.add("chat says chains go one warp a tick: " + facts);
+        }
+        if (!arrived(ctx, t, whole) || !arrived(ctx, t, lost) || !arrived(ctx, t, next)) {
+            failures.add("a flight did not get there: " + facts);
+        }
+        return facts;
+    }
+
+    private static String nextWorld(ClientGameTestContext ctx, List<String> failures, int[] t, Vec3 start, float yaw, long m) {
+        WarpDrop.arm(2);
+        WarpDrop.count = 1000;
+        Flight lost = fly(ctx, t, () -> {
+            if (LogTap.since(m).stream().anyMatch(l -> l.contains("never landed"))) {
+                WarpDrop.count = 0;
+            }
+        });
+        int refused = WarpDrop.dropped;
+        backTo(ctx, start, yaw);
+        WarpDrop.arm(0);
+        Flight same = fly(ctx, t);
+        List<String> said = fallbacks(m);
+        command(ctx, "execute in minecraft:the_end run tp @a 1000.5 100 1000.5");
+        ctx.waitFor(mc -> mc.level != null && mc.level.dimension() == net.minecraft.world.level.Level.END, 400);
+        ctx.waitTicks(5);
+        backTo(ctx, start, yaw);
+        SimEtherTicksTests.awaitFloorChunks(ctx);
+        ctx.waitTicks(100);
+        bar(ctx, 9000);
+        WarpDrop.arm(0);
+        Flight next = fly(ctx, t);
+        String facts = "first chain: " + lost.most + " in a tick, " + refused + " refused, chat " + said + "; same world: up to "
+                + same.most + " in a tick; next world of the connection: up to " + next.most + " in a tick, chat lines in all "
+                + fallbacks(m).size();
+        println(facts);
+        if (lost.most < 3 || refused < 2) {
+            failures.add("the first chain was not refused (nothing tested): " + facts);
+        }
+        if (same.most != 1) {
+            failures.add("the fallback did not act in the same world: " + facts);
+        }
+        if (said.size() != 1 || fallbacks(m).size() != 1) {
+            failures.add("not one chat line about the fallback: " + facts);
+        }
+        if (next.most < 3) {
+            failures.add("the next world of the connection started without Multi Warps: " + facts);
+        }
+        if (!arrived(ctx, t, lost) || !arrived(ctx, t, same) || !arrived(ctx, t, next)) {
+            failures.add("a flight did not get there: " + facts);
+        }
+        return facts;
+    }
+
+    private static String mana(ClientGameTestContext ctx, List<String> failures, int[] t, Vec3 start, float yaw, long m) {
+        int cap = ctx.computeOnClient(mc -> (Integer) Mod.staticCall(ZPEW, "burstCap", 20));
+        Flight stale = poorFlight(ctx, t, 9000, "\u00a7c\u00a7lNOT ENOUGH MANA", new int[2]);
+        long unpaid = LogTap.since(m).stream().filter(l -> l.contains("was not paid for (mana)")).count();
+        int capAfter = ctx.computeOnClient(mc -> (Integer) Mod.staticCall(ZPEW, "burstCap", 20));
+        backTo(ctx, start, yaw);
+        int[] poor = new int[2];
+        Flight held = poorFlight(ctx, t, 106, manaBar(34), poor);
+        backTo(ctx, start, yaw);
+        WarpDrop.arm(0);
+        Flight next = fly(ctx, t);
+        String facts = "bar 9000, mana for one: " + stale.most + " in a tick, " + unpaid + " loss(es) put down to mana, width cap " + cap
+                + " -> " + capAfter + "; bar 106 at 72 a warp: " + poor[0] + " sent before the refill, " + poor[1] + " of them refused;"
+                + " the next flight sent " + next.most + " in a tick; chat " + fallbacks(m);
+        println(facts);
+        if (stale.most < 3) {
+            failures.add("the chain on the stale bar never left (nothing tested): " + facts);
+        }
+        if (unpaid < 1 || capAfter != cap) {
+            failures.add("a loss for lack of mana counted against the server: " + facts);
+        }
+        if (poor[0] != 1 || poor[1] != 0) {
+            failures.add("warps left that the mana did not pay for: " + facts);
+        }
+        if (next.most < 3 || !fallbacks(m).isEmpty()) {
+            failures.add("running out of mana switched chains off: " + facts);
+        }
+        if (!arrived(ctx, t, stale) || !arrived(ctx, t, held) || !arrived(ctx, t, next)) {
+            failures.add("a flight did not get there: " + facts);
+        }
+        return facts;
+    }
+
+    /** A flight while the server has mana for its first warp only: the bar shows {@code before}, {@code after} a tick behind
+     *  that warp, and 30 ticks later mana is back. {@code poor}: the uses sent and refused until then. */
+    private static Flight poorFlight(ClientGameTestContext ctx, int[] t, int before, String after, int[] poor) {
+        bar(ctx, before);
+        WarpDrop.arm(2);
+        WarpDrop.count = 1000;
+        int[] ticks = {0};
+        return fly(ctx, t, () -> {
+            if (WarpDrop.seen == 0) {
+                return;
+            }
+            if (++ticks[0] == 1) {
+                bar(ctx, after);
+            } else if (ticks[0] == 30) {
+                poor[0] = WarpDrop.seen;
+                poor[1] = WarpDrop.dropped;
+                WarpDrop.count = 0;
+                bar(ctx, 9000);
+            }
+        });
+    }
+
+    /** Of the flight just flown: the 1-based number of the first use of its first tick with three or more, and how many. */
+    private static int[] firstChain(ClientGameTestContext ctx) {
+        return ctx.computeOnClient(mc -> {
+            int before = 0;
+            for (int i = 0; i < PacketTrace.tickCount(); i++) {
+                int n = java.util.Collections.frequency(PacketTrace.sentOn(i), "use_item");
+                if (n > 2) {
+                    return new int[]{before + 1, n};
+                }
+                before += n;
+            }
+            return new int[]{0, 0};
+        });
+    }
+
+    static List<String> fallbacks(long m) {
+        return LogTap.since(m).stream().filter(l -> l.contains("[CHAT]") && l.contains("one warp a tick")).toList();
+    }
+
+    /** Whether the flight ended in the tile it was pressed to (its center to a corner is 22.6 blocks). */
+    private static boolean arrived(ClientGameTestContext ctx, int[] t, Flight f) {
+        BlockPos cell = ctx.computeOnClient(mc -> (BlockPos) ModUnderTest.staticCall(LAYOUT, "cellCenter",
+                new Class<?>[]{int.class}, new Object[]{t[0]}));
+        return Math.hypot(f.end.x - cell.getX(), f.end.z - cell.getZ()) < 23;
+    }
+
+    private static void zpew(ClientGameTestContext ctx, String setter, boolean on) {
+        ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(ZPEW_CONFIG), setter, on));
+    }
+
+    /** His action bar, with Hypixel's own icons behind the numbers. */
+    static String manaBar(int mana) {
+        return String.format(java.util.Locale.US, "\u00a7c9,983/12,382\uE010     \u00a7a4,395\uE008     \u00a7b%,d/9,494\uE003", mana);
+    }
+
+    static void bar(ClientGameTestContext ctx, int mana) {
+        bar(ctx, manaBar(mana));
+    }
+
+    static void bar(ClientGameTestContext ctx, String text) {
+        ctx.runOnClient(mc -> Mod.staticCall("playerstats.PlayerStatsFeature", "onActionBar",
+                (Object) net.minecraft.network.chat.Component.literal(text)));
+    }
+
+    /** His Aspect of the Void's ability lines from a recorder session; U+E003 is Hypixel's mana icon. */
+    static void hisLore(ClientGameTestContext ctx) {
+        ctx.runOnClient(mc -> {
+            var server = mc.getSingleplayerServer();
+            var lore = java.util.stream.Stream.of("Ability: Instant Transmission RIGHT CLICK", "Mana Cost: 18\uE003",
+                    "Ability: Ether Transmission SNEAK RIGHT CLICK", "Soulflow Cost: 1", "Mana Cost: 72\uE003")
+                    .map(s -> (net.minecraft.network.chat.Component) net.minecraft.network.chat.Component.literal(s)).toList();
+            server.execute(() -> server.getPlayerList().getPlayers().get(0).getInventory().getItem(0).set(
+                    net.minecraft.core.component.DataComponents.LORE, new net.minecraft.world.item.component.ItemLore(lore)));
+        });
+        ctx.waitTicks(10);
+    }
+
+    private static void command(ClientGameTestContext ctx, String command) {
+        ctx.runOnClient(mc -> {
+            var server = mc.getSingleplayerServer();
+            server.execute(() -> server.getCommands().performPrefixedCommand(
+                    server.createCommandSourceStack().withSuppressedOutput(), command));
+        });
     }
 }

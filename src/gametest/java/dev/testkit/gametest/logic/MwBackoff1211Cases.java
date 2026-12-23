@@ -1,6 +1,9 @@
 package dev.testkit.gametest.logic;
 
+import dev.testkit.gametest.LogTap;
 import dev.testkit.gametest.mod.Mod;
+
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 
 /**
  * 1211-logic-mw-backoff (mod ewaim-mwbackoff-1211): Multi Warp's burst width backs off one after a partial grant (the server
@@ -46,5 +49,45 @@ final class MwBackoff1211Cases {
             Mod.staticCall(Z, "cleanBurst", cap(20));
         }
         c.check("recovers from the floor", cap(10) == 10, "cap(10)=" + cap(10));
+    }
+
+    /**
+     * 1223-logic-mw-main-address (mod mw-latch-1223): Hypixel main runs one warp a tick and is known by its address, so no
+     * chain is lost finding out; alpha runs chains. A world change on main keeps it, a disconnect clears it, one chat line.
+     */
+    static void mainAddress(LogicCase c) throws Exception {
+        String cfg = "zpew.ZeroPingEtherwarpConfig";
+        try (AutoCloseable multi = Mod.with(cfg, "MultiWarps", true); AutoCloseable noBlink = Mod.with(cfg, "NoBlink", true);
+                AutoCloseable width = Mod.with(cfg, "WarpsPerTick", 1)) {
+            c.eq("a chain goes in one tick (premise)", 10, chain());
+            join("alpha.hypixel.net");
+            c.eq("on alpha too", 10, chain());
+            join("mc.hypixel.net");
+            c.eq("one warp a tick on main", 1, chain());
+            try (TestSingleplayerContext sp = ManaResetCases.ctx.worldBuilder().create()) {
+                ManaResetCases.ctx.waitTicks(3);
+                c.eq("a world change keeps it", 1, chain());
+                long m = LogTap.mark();
+                ManaResetCases.ctx.runOnClient(mc -> {
+                    for (int i = 0; i < 3; i++) {
+                        Mod.staticCall(Z, "chainWentSingle", Mod.enumValue("zpew.ZpewSource", "AUTO_ROUTES"));
+                    }
+                });
+                ManaResetCases.ctx.waitTicks(3);
+                var said = LogTap.since(m).stream().filter(l -> l.contains("[CHAT]") && l.contains("one warp a tick")).toList();
+                c.check("chat says so once", said.size() == 1, said.toString());
+            }
+            ManaResetCases.ctx.waitTicks(3);
+            c.eq("a disconnect clears it", 10, chain());
+            c.note("10 on alpha, 1 on main through a world change, 10 again after leaving");
+        }
+    }
+
+    private static int chain() {
+        return ManaResetCases.ctx.computeOnClient(mc -> (Integer) Mod.staticCall(Z, "chainMax"));
+    }
+
+    private static void join(String address) {
+        ManaResetCases.ctx.runOnClient(mc -> Mod.staticCall(Z, "joined", address));
     }
 }
