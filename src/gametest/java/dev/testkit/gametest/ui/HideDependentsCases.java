@@ -91,7 +91,7 @@ final class HideDependentsCases {
         "WitherDragonsTab||Dragon Priority|First Dragon Only;Solo Priority",
         "ZoomTab||Scroll While Zoomed|Scroll Step",
         // The 12-15 walk of every tab.
-        "AutoArrowAlignTab||Trigger Bot|Trigger Bot Only During P3;Trigger Bot Delay;Trigger Bot Clicks Per Tick;Disable Trigger Bot While Crouching",
+        "AutoArrowAlignTab||Trigger Bot|Trigger Bot Only During P3;Trigger Bot Delay;Trigger Bot Clicks Per Tick;Leave Last Arrow;Disable Trigger Bot While Crouching",
         "AutoArrowAlignTab||Aura|Aura Only During P3;Disable Aura While Crouching;Aura Clicks Per Tick;Turn And Click Same Tick;Aura Cooldown;Aura Range",
         "AutoClearTab||Hide When Low|Hide Below;Wait Until",
         "AutoExperimentsTab||Auto-Solve Superpairs|Superpairs Pairs",
