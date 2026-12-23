@@ -287,10 +287,13 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         }
         for (String n : new String[]{SOLO, PARTY_ON, PARTY_OFF, CLEAR_THEN, SKIP_BLOOD, INSTA, INSTA_AP, COST_ALL, COST_BIG, BADROOMS,
                 COST_QUIZ, COST_ICE, COST_BLOOD, ICE_SOLVER, MAPWAIT, MID300, NEED, CHESTBLOOD, MW_FLOORS, SOLO_BLOOD,
-                TRIP_WAIT, ICE_LAST, CRYPT_KILL, CRYPT_COVER, CRYPT_MET, CRYPT_OFF, HERE}) {
+                TRIP_WAIT, ICE_LAST, CRYPT_KILL, CRYPT_COVER, CRYPT_MET, CRYPT_OFF}) {
             if (!System.getProperty("testkit.scenario", "").isBlank() && !Scenario.skip(n)) {
                 sims.add(n);
             }
+        }
+        if (!System.getProperty("testkit.scenario", "").isBlank() && !Scenario.skip(HERE)) {
+            sims.add(HERE);
         }
         if (!sims.isEmpty()) {
             if (!dev.testkit.gametest.mod.Mod.isCheat()) {
