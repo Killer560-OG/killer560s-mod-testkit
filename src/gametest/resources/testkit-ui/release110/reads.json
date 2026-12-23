@@ -1,0 +1,338 @@
+{
+ "touched": {
+  "accounts.core.SessionLoginStore": {
+   "getLastKnownName": "FixtureName",
+   "getToken": "fixture-not-a-token"
+  },
+  "autocorrect.AutoCorrectConfig": {
+   "isEnabled": "true"
+  },
+  "autojoinskyblock.AutoJoinSkyblockConfig": {
+   "isEnabled": "true"
+  },
+  "automeow.AutoMeowConfig": {
+   "getCatVolume": "0.6",
+   "isEnabled": "true",
+   "isPlayCatNoises": "false"
+  },
+  "clicktranslate.ClickTranslateConfig": {
+   "getTargetLanguageCode": "es",
+   "isEnabled": "false"
+  },
+  "copychat.CopyChatConfig": {
+   "isEnabled": "true"
+  },
+  "cringe.CringeLines": {
+   "added": "A line of my own",
+   "deleted 1": "I don't fear death. I fear disappointing my own potential.",
+   "deleted 2": "This isn't even my final form.",
+   "kept": "I am the strongest existence in this world. You just haven't realized it yet."
+  },
+  "dvd.DvdConfig": {
+   "isDvdEnabled": "true"
+  },
+  "dvd.DvdEntry": {
+   "backgroundEnabled": "true",
+   "boxHeight": "74",
+   "boxWidth": "184",
+   "changeColorOnCornerHit": "true",
+   "changeColorOnWallHit": "true",
+   "contentType": "GIF",
+   "cornerHitSoundFile": "fixture cornerHitSoundFile",
+   "cornerHitText": "fixture cornerHitText",
+   "enabled": "false",
+   "gifFileName": "fixture gifFileName",
+   "id": "00000000-0000-0000-0000-000000000110",
+   "name": "fixture name",
+   "scale": "1.5",
+   "speedMultiplier": "1.5",
+   "text": "fixture text",
+   "textColorHex": "33AAFF"
+  },
+  "emotes.ChatEmoteConfig": {
+   "isEnabled": "false"
+  },
+  "experiments.ExperimentsConfig": {
+   "getAutoRenewCount": "2",
+   "getDelayMs": "350",
+   "getEmergencyCancelKeyCode": "75",
+   "getFirstClickDelayMs": "700",
+   "getRandomDelayMaxMs": "75",
+   "getStopStrategy": "MAX_XP",
+   "getTitanicMaxPriceCoins": "2500000.0",
+   "isAutoSwapGuardianPet": "true",
+   "isAutonomousMode": "true",
+   "isBlockInputEnabled": "true",
+   "isClickProtectionEnabled": "false",
+   "isEnabled": "false",
+   "isNotifyMaxClicksReached": "false",
+   "isSuperpairsEnabled": "false",
+   "isSuperpairsValuableOnly": "true"
+  },
+  "fullbright.FullbrightConfig": {
+   "isEnabled": "true"
+  },
+  "gifplayer.GifPlayerConfig": {
+   "audio song.mp3": "false",
+   "getSpeedMultiplier": "1.5",
+   "getVolume": "0.4",
+   "gif dance.gif": "false",
+   "isAudioEnabled": "false",
+   "isEnabled": "false"
+  },
+  "gifplayer.GifPlayerFeature": {
+   "file": "dance.gif"
+  },
+  "hud.HudConfig": {
+   "element experiments_start_button": "31,47,1.25",
+   "element gif_player_dance.gif": "61,68,2.0",
+   "element rng_meter_ranking": "41,54,1.5",
+   "element storage_overlay": "51,61,1.75",
+   "getEditKeyCode": "72"
+  },
+  "leapmessage.LeapMessageConfig": {
+   "getCustomMessage": "On my way to {name}",
+   "isCringeEnabled": "true",
+   "isEnabled": "true",
+   "isLeapingToEnabled": "true"
+  },
+  "nofire.NoFireConfig": {
+   "isEnabled": "true"
+  },
+  "proxy.config.AccountProxyStore": {
+   "00000000-0000-0000-0000-000000000560": "SOCKS4 127.0.0.1:9 fixture-user fixture-not-a-password"
+  },
+  "proxy.config.ProxyConfig": {
+   "getHost": "127.0.0.1",
+   "getPassword": "fixture-not-a-password",
+   "getPort": "9",
+   "getType": "SOCKS4",
+   "getUsername": "fixture-user",
+   "hasValidAddress": "true",
+   "isEnabled": "true"
+  },
+  "rngmeter.RngItemLog": {
+   "Fixture Chest": "Fixture Drop 1234"
+  },
+  "rngmeter.RngMeterConfig": {
+   "getRefreshIntervalMinutes": "25",
+   "isEnabled": "false",
+   "isUseInstantBuyPrice": "true"
+  },
+  "screenshotcopy.ScreenshotCopyConfig": {
+   "isEnabled": "true"
+  },
+  "secrets.SecretsConfig": {
+   "isBossOnly": "true",
+   "isButtonsEnabled": "true",
+   "isButtonsFullBox": "true",
+   "isChestsEnabled": "true",
+   "isDungeonsOnly": "true",
+   "isEssenceEnabled": "true",
+   "isLeversEnabled": "true",
+   "isMasterEnabled": "true"
+  },
+  "spotify.SpotifyLyricsFeature": {
+   "chatDestination": "GUILD",
+   "enabled": "true",
+   "fullLyrics": "false",
+   "lastFmApiKey": "fixture-not-a-key",
+   "lastFmUsername": "fixture-user",
+   "lyricTimingOffsetMs": "1500",
+   "profanityLevel": "NONE"
+  },
+  "storageoverlay.StorageOverlayCache": {
+   "known": "00000000-0000-0000-0000-000000000560|Fixture|backpack_2",
+   "page": "00000000-0000-0000-0000-000000000560|Fixture|enderchest_1"
+  },
+  "storageoverlay.StorageOverlayConfig": {
+   "getColumns": "2",
+   "getCustomNames": {
+    "00000000-0000-0000-0000-000000000560|Fixture|enderchest_1": "Fixture Page"
+   },
+   "getScale": "1.2",
+   "isDarkMode": "false",
+   "isEnabled": "false"
+  },
+  "terminals.TerminalSolverConfig": {
+   "getAutoClickMaxDelayMs": "150",
+   "getAutoClickMinDelayMs": "130",
+   "getMelodyLookaheadClicks": "2",
+   "getMelodySkipMode": "ALL",
+   "getScale": "1.5",
+   "isAutoMelodyEnabled": "true",
+   "isAutoNumbersEnabled": "true",
+   "isAutoPanesEnabled": "true",
+   "isAutoRubixEnabled": "true",
+   "isAutoSelectEnabled": "true",
+   "isAutoStartsWithEnabled": "true",
+   "isAutoTerminalsEnabled": "true",
+   "isBlockInputWhileAutoClicking": "false",
+   "isCustomGuiEnabled": "true",
+   "isEnabled": "true",
+   "isMelodyEnabled": "false",
+   "isNumbersEnabled": "false",
+   "isNumbersThreeTierReveal": "true",
+   "isPanesEnabled": "false",
+   "isRubixEnabled": "false",
+   "isSelectEnabled": "false",
+   "isStartsWithEnabled": "false"
+  },
+  "translate.TranslateConfig": {
+   "getTargetLanguageCode": "de",
+   "isEnabled": "true"
+  },
+  "window.WindowModeConfig": {
+   "getSavedWindowedHeight": "720",
+   "getSavedWindowedWidth": "1280",
+   "getSavedWindowedX": "40",
+   "getSavedWindowedY": "60",
+   "hasSavedWindowedBounds": "true",
+   "isBorderlessFullscreenEnabled": "true"
+  }
+ },
+ "defaults": {
+  "accounts.core.SessionLoginStore": {
+   "getLastKnownName": "",
+   "getToken": ""
+  },
+  "autocorrect.AutoCorrectConfig": {
+   "isEnabled": "false"
+  },
+  "autojoinskyblock.AutoJoinSkyblockConfig": {
+   "isEnabled": "false"
+  },
+  "automeow.AutoMeowConfig": {
+   "getCatVolume": "1.0",
+   "isEnabled": "false",
+   "isPlayCatNoises": "true"
+  },
+  "clicktranslate.ClickTranslateConfig": {
+   "getTargetLanguageCode": "en",
+   "isEnabled": "true"
+  },
+  "copychat.CopyChatConfig": {
+   "isEnabled": "false"
+  },
+  "emotes.ChatEmoteConfig": {
+   "isEnabled": "true"
+  },
+  "experiments.ExperimentsConfig": {
+   "getAutoRenewCount": "0",
+   "getDelayMs": "200",
+   "getEmergencyCancelKeyCode": "-1",
+   "getFirstClickDelayMs": "1000",
+   "getRandomDelayMaxMs": "0",
+   "getStopStrategy": "MAX_CLICKS",
+   "getTitanicMaxPriceCoins": "0.0",
+   "isAutoSwapGuardianPet": "false",
+   "isAutonomousMode": "false",
+   "isBlockInputEnabled": "false",
+   "isClickProtectionEnabled": "true",
+   "isEnabled": "true",
+   "isNotifyMaxClicksReached": "true",
+   "isSuperpairsEnabled": "true",
+   "isSuperpairsValuableOnly": "false"
+  },
+  "fullbright.FullbrightConfig": {
+   "isEnabled": "false"
+  },
+  "gifplayer.GifPlayerConfig": {
+   "getSpeedMultiplier": "1.0",
+   "getVolume": "0.5",
+   "isAudioEnabled": "true",
+   "isEnabled": "true"
+  },
+  "hud.HudConfig": {
+   "getEditKeyCode": "-1"
+  },
+  "leapmessage.LeapMessageConfig": {
+   "getCustomMessage": "Leaping to {name}",
+   "isCringeEnabled": "false",
+   "isEnabled": "false",
+   "isLeapingToEnabled": "false"
+  },
+  "nofire.NoFireConfig": {
+   "isEnabled": "false"
+  },
+  "proxy.config.ProxyConfig": {
+   "getHost": "",
+   "getPassword": "",
+   "getPort": "1080",
+   "getType": "SOCKS5",
+   "getUsername": "",
+   "hasValidAddress": "false",
+   "isEnabled": "false"
+  },
+  "rngmeter.RngMeterConfig": {
+   "getRefreshIntervalMinutes": "10",
+   "isEnabled": "true",
+   "isUseInstantBuyPrice": "false"
+  },
+  "screenshotcopy.ScreenshotCopyConfig": {
+   "isEnabled": "false"
+  },
+  "secrets.SecretsConfig": {
+   "isBossOnly": "false",
+   "isButtonsEnabled": "false",
+   "isButtonsFullBox": "false",
+   "isChestsEnabled": "false",
+   "isDungeonsOnly": "false",
+   "isEssenceEnabled": "false",
+   "isLeversEnabled": "false",
+   "isMasterEnabled": "false"
+  },
+  "spotify.SpotifyLyricsFeature": {
+   "chatDestination": "PARTY",
+   "enabled": "true",
+   "fullLyrics": "true",
+   "lastFmApiKey": "",
+   "lastFmUsername": "",
+   "lyricTimingOffsetMs": "5000",
+   "profanityLevel": "ALL"
+  },
+  "storageoverlay.StorageOverlayConfig": {
+   "getColumns": "3",
+   "getCustomNames": {},
+   "getScale": "1.0",
+   "isDarkMode": "true",
+   "isEnabled": "true"
+  },
+  "terminals.TerminalSolverConfig": {
+   "getAutoClickMaxDelayMs": "200",
+   "getAutoClickMinDelayMs": "120",
+   "getMelodyLookaheadClicks": "0",
+   "getMelodySkipMode": "EDGES",
+   "getScale": "1.0",
+   "isAutoMelodyEnabled": "false",
+   "isAutoNumbersEnabled": "false",
+   "isAutoPanesEnabled": "false",
+   "isAutoRubixEnabled": "false",
+   "isAutoSelectEnabled": "false",
+   "isAutoStartsWithEnabled": "false",
+   "isAutoTerminalsEnabled": "false",
+   "isBlockInputWhileAutoClicking": "true",
+   "isCustomGuiEnabled": "false",
+   "isEnabled": "false",
+   "isMelodyEnabled": "true",
+   "isNumbersEnabled": "true",
+   "isNumbersThreeTierReveal": "false",
+   "isPanesEnabled": "true",
+   "isRubixEnabled": "true",
+   "isSelectEnabled": "true",
+   "isStartsWithEnabled": "true"
+  },
+  "translate.TranslateConfig": {
+   "getTargetLanguageCode": "",
+   "isEnabled": "false"
+  },
+  "window.WindowModeConfig": {
+   "getSavedWindowedHeight": "480",
+   "getSavedWindowedWidth": "854",
+   "getSavedWindowedX": "0",
+   "getSavedWindowedY": "0",
+   "hasSavedWindowedBounds": "false",
+   "isBorderlessFullscreenEnabled": "false"
+  }
+ }
+}

@@ -1,0 +1,17 @@
+{
+  "enabled": false,
+  "superpairsEnabled": false,
+  "superpairsValuableOnly": true,
+  "delayMs": 350,
+  "autonomousMode": true,
+  "firstClickDelayMs": 700,
+  "stopStrategy": "MAX_XP",
+  "blockInputEnabled": true,
+  "autoRenewCount": 2,
+  "titanicMaxPriceCoins": 2500000.0,
+  "randomDelayMaxMs": 75,
+  "autoSwapGuardianPet": true,
+  "emergencyCancelKeyCode": 75,
+  "clickProtectionEnabled": false,
+  "notifyMaxClicksReached": false
+}

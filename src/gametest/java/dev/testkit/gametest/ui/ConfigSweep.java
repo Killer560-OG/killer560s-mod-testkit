@@ -191,36 +191,9 @@ final class ConfigSweep {
                 return "SKIP (file is not a JSON object)";
             }
             JsonObject base = parsed.getAsJsonObject();
-            JsonObject flipped = base.deepCopy();
             List<String> bools = new ArrayList<>();
             List<String> nums = new ArrayList<>();
-            for (Map.Entry<String, JsonElement> e : base.entrySet()) {
-                if (!e.getValue().isJsonPrimitive()) {
-                    continue;
-                }
-                JsonPrimitive v = e.getValue().getAsJsonPrimitive();
-                if (isMarker(s.rel(), e.getKey()) || isVersionKey(e.getKey()) || notKept(s.rel(), e.getKey())) {
-                    // left as saved: flipping a migration marker or a file version makes the file read as an OLD one,
-                    // so load() re-runs that migration and resets the real settings it covers (run 1, 2026-10-22:
-                    // LiveMap noammLook1019 -> textShadow/playerHeadMarkers, Pathfinding version 2->1 -> autoWalk,
-                    // CustomScoreboard lookVersion 2->1 -> roundedCorners). Those settings are then checked properly.
-                    continue;
-                }
-                if (v.isBoolean()) {
-                    flipped.addProperty(e.getKey(), !v.getAsBoolean());
-                    bools.add(e.getKey());
-                } else if (v.isNumber()) {
-                    double d = v.getAsDouble();
-                    if (d == Math.rint(d) && Math.abs(d) < 1e9) {
-                        // ints: a nearby value (toward zero for big ones keeps most clamps happy)
-                        long nv = d > 1 ? (long) d - 1 : (long) d + 1;
-                        flipped.addProperty(e.getKey(), nv);
-                    } else {
-                        flipped.addProperty(e.getKey(), d * 0.9);
-                    }
-                    nums.add(e.getKey());
-                }
-            }
+            JsonObject flipped = flip(s, base, bools, nums);
             Files.writeString(p, new GsonBuilder().setPrettyPrinting().create().toJson(flipped), StandardCharsets.UTF_8);
             load(s.cls());
             save(instance(s.cls()));
@@ -275,6 +248,286 @@ final class ConfigSweep {
                     c.problem(s.rel() + ": could not restore its file: " + UiCase.describe(t));
                 }
             }
+        }
+    }
+
+    /** {@code base} with every top-level boolean flipped and every number nudged; the keys it changed go into the lists. */
+    private static JsonObject flip(Singleton s, JsonObject base, List<String> bools, List<String> nums) {
+        JsonObject flipped = base.deepCopy();
+        for (Map.Entry<String, JsonElement> e : base.entrySet()) {
+            if (!e.getValue().isJsonPrimitive()) {
+                continue;
+            }
+            JsonPrimitive v = e.getValue().getAsJsonPrimitive();
+            if (isMarker(s.rel(), e.getKey()) || isVersionKey(e.getKey()) || notKept(s.rel(), e.getKey())) {
+                // left as saved: flipping a migration marker or a file version makes the file read as an OLD one,
+                // so load() re-runs that migration and resets the real settings it covers (run 1, 2026-10-22:
+                // LiveMap noammLook1019 -> textShadow/playerHeadMarkers, Pathfinding version 2->1 -> autoWalk,
+                // CustomScoreboard lookVersion 2->1 -> roundedCorners). Those settings are then checked properly.
+                continue;
+            }
+            if (v.isBoolean()) {
+                flipped.addProperty(e.getKey(), !v.getAsBoolean());
+                bools.add(e.getKey());
+            } else if (v.isNumber()) {
+                double d = v.getAsDouble();
+                if (d == Math.rint(d) && Math.abs(d) < 1e9) {
+                    // ints: a nearby value (toward zero for big ones keeps most clamps happy)
+                    long nv = d > 1 ? (long) d - 1 : (long) d + 1;
+                    flipped.addProperty(e.getKey(), nv);
+                } else {
+                    flipped.addProperty(e.getKey(), d * 0.9);
+                }
+                nums.add(e.getKey());
+            }
+        }
+        return flipped;
+    }
+
+    // ---- 1222: one damaged value ------------------------------------------------------------------------------
+
+    /**
+     * 1222-ui-config-badvalue: with every setting off its default, one key at a time holds a value of the wrong kind (also one level
+     * down, inside a list or an object). Everything else must load as it does when that key is fine, or missing.
+     */
+    static void badValue(UiCase c) {
+        List<Singleton> all = singletons(c);
+        Map<String, String> verdicts = new TreeMap<>();
+        int[] n = new int[3]; // configs checked, bad values tried, configs that lost another setting
+        for (Singleton s : all) {
+            verdicts.put(s.rel(), c.onClient(mc -> badValues(c, s, n)));
+        }
+        StringBuilder table = new StringBuilder();
+        verdicts.forEach((k, v) -> table.append("\n  ").append(k).append(": ").append(v));
+        c.note("per config:" + table);
+        c.note(n[0] + " configs, " + n[1] + " bad values, " + n[2] + " configs lost another setting");
+        c.check(n[0] >= 120 && n[1] > 1500, "only " + n[1] + " bad values in " + n[0] + " configs - the sweep did not reach them");
+    }
+
+    private static String badValues(UiCase c, Singleton s, int[] n) {
+        Path p = configPath(s.cls());
+        String original = null;
+        try {
+            save(instance(s.cls()));
+            if (p == null || !Files.isRegularFile(p)) {
+                return "NO-FILE";
+            }
+            original = read(p);
+            if (!JsonParser.parseString(original).isJsonObject()) {
+                return "SKIP (file is not a JSON object)";
+            }
+            JsonObject file = flip(s, JsonParser.parseString(original).getAsJsonObject(), new ArrayList<>(), new ArrayList<>());
+            JsonObject good = reloaded(s, p, file);
+            if (good == null) {
+                return "SKIP (save() wrote nothing)";
+            }
+            // A value that differs between two loads of one file (a clock, a random name) says nothing here.
+            JsonObject again = reloaded(s, p, file);
+            List<String> steady = new ArrayList<>();
+            for (String k : good.keySet()) {
+                if (!isMarker(s.rel(), k) && !isVersionKey(k) && good.get(k).equals(again.get(k))) {
+                    steady.add(k);
+                }
+            }
+            n[0]++;
+            int tried = 0;
+            List<String> lost = new ArrayList<>();
+            for (String key : file.keySet()) {
+                if (isMarker(s.rel(), key) || isVersionKey(key)) {
+                    continue;
+                }
+                JsonObject without = null;
+                for (JsonElement bad : damaged(file.get(key))) {
+                    tried++;
+                    JsonObject broken = file.deepCopy();
+                    broken.add(key, bad);
+                    JsonObject got = reloaded(s, p, broken);
+                    List<String> reset = new ArrayList<>();
+                    for (String k : steady) {
+                        if (k.equals(key) || good.get(k).equals(got.get(k))) {
+                            continue;
+                        }
+                        if (without == null) {
+                            JsonObject cut = file.deepCopy();
+                            cut.remove(key);
+                            without = reloaded(s, p, cut);
+                        }
+                        // one setting's default may follow another setting
+                        if (!String.valueOf(without.get(k)).equals(String.valueOf(got.get(k)))) {
+                            reset.add(k);
+                        }
+                    }
+                    if (!reset.isEmpty()) {
+                        String text = bad.toString();
+                        lost.add(key + "=" + (text.length() > 60 ? text.substring(0, 60) + ".." : text) + " resets " + reset.size() + " other(s) "
+                                + reset.subList(0, Math.min(4, reset.size())));
+                    }
+                }
+            }
+            n[1] += tried;
+            if (lost.isEmpty()) {
+                return "PASS " + tried + " bad values";
+            }
+            n[2]++;
+            c.problem(s.rel() + ": " + lost.size() + " bad value(s) took other settings along, first: " + lost.get(0));
+            return "FAIL " + lost;
+        } catch (Throwable t) {
+            c.problem(s.rel() + ": the bad-value sweep threw " + UiCase.describe(t));
+            return "FAIL threw " + UiCase.describe(t);
+        } finally {
+            if (original != null) {
+                try {
+                    Files.writeString(p, original, StandardCharsets.UTF_8);
+                    load(s.cls());
+                } catch (Throwable t) {
+                    c.problem(s.rel() + ": could not restore its file: " + UiCase.describe(t));
+                }
+            }
+        }
+    }
+
+    /** What a hand edit or an older build may leave in place of {@code v}: another kind of value, a word, a list or object with one bad entry. */
+    private static List<JsonElement> damaged(JsonElement v) {
+        List<JsonElement> out = new ArrayList<>();
+        if (v.isJsonPrimitive()) {
+            out.add(new JsonObject());
+            if (!v.getAsJsonPrimitive().isBoolean()) {
+                out.add(new JsonPrimitive("no such value"));
+            }
+        } else if (v.isJsonArray()) {
+            out.add(new JsonPrimitive("no such value"));
+            com.google.gson.JsonArray one = new com.google.gson.JsonArray();
+            one.add(new JsonObject());
+            one.addAll(v.getAsJsonArray());
+            out.add(one);
+        } else if (v.isJsonObject()) {
+            out.add(new JsonPrimitive("no such value"));
+            JsonObject one = v.getAsJsonObject().deepCopy();
+            one.add(one.keySet().isEmpty() ? "entry" : one.keySet().iterator().next(), new JsonPrimitive("no such value"));
+            out.add(one);
+        }
+        return out;
+    }
+
+    /** What the config saves after loading {@code file}; null when it saves nothing. A save on another thread is waited for. */
+    private static JsonObject reloaded(Singleton s, Path p, JsonObject file) throws Throwable {
+        // On one line, unlike anything the mod writes, so its own save shows.
+        String text = file.toString();
+        Files.writeString(p, text, StandardCharsets.UTF_8);
+        load(s.cls());
+        save(instance(s.cls()));
+        return saved(p, text) ? JsonParser.parseString(read(p)).getAsJsonObject() : null;
+    }
+
+    /** Whether {@code p} stops holding {@code text} within a second. */
+    private static boolean saved(Path p, String text) throws Exception {
+        for (int i = 0; i < 100; i++) {
+            if (!text.equals(read(p))) {
+                return true;
+            }
+            Thread.sleep(10);
+        }
+        return false;
+    }
+
+    // ---- 1222: a save replaces the file -----------------------------------------------------------------------
+
+    /** A save that is run by hand: no *Config singleton. */
+    private static final Map<String, String> OTHER_SAVES = Map.of("spotify.SpotifyLyricsFeature", "saveConfig",
+            "proxy.config.AccountProxyStore", "save");
+
+    /**
+     * 1222-ui-config-atomic-save: save() puts a finished file in the old one's place, so a crash during it cannot leave a cut-off file.
+     * A second name (hard link) for the old file tells: a write into the file itself shows through it.
+     */
+    static void atomicSave(UiCase c) {
+        List<Singleton> all = new ArrayList<>(singletons(c));
+        OTHER_SAVES.keySet().forEach(rel -> all.add(new Singleton(rel, Mod.cls(rel))));
+        Map<String, String> verdicts = new TreeMap<>();
+        int[] n = new int[2]; // files replaced, files written in place
+        for (Singleton s : all) {
+            verdicts.put(s.rel(), c.onClient(mc -> replaces(c, s, n)));
+        }
+        StringBuilder table = new StringBuilder();
+        verdicts.forEach((k, v) -> table.append("\n  ").append(k).append(": ").append(v));
+        c.note("per config:" + table);
+        c.note(n[0] + " files replaced whole, " + n[1] + " written in place");
+        c.check(n[0] + n[1] >= 140, "only " + (n[0] + n[1]) + " saves seen");
+    }
+
+    private static String replaces(UiCase c, Singleton s, int[] n) {
+        Map<Path, String> before = new LinkedHashMap<>();
+        Map<Path, Path> links = new LinkedHashMap<>();
+        List<String> out = new ArrayList<>();
+        List<Path> made = new ArrayList<>();
+        try {
+            List<Path> files = new ArrayList<>();
+            for (Field f : s.cls().getDeclaredFields()) {
+                if (Modifier.isStatic(f.getModifiers()) && f.getType() == Path.class) {
+                    f.setAccessible(true);
+                    Path p = (Path) f.get(null);
+                    if (p != null && p.toString().endsWith(".json")) {
+                        files.add(p);
+                        if (!Files.exists(p)) {
+                            made.add(p);
+                        }
+                    }
+                }
+            }
+            saveAny(s);
+            for (Path p : files) {
+                if (Files.isRegularFile(p)) {
+                    before.put(p, read(p));
+                    Files.writeString(p, before.get(p) + " ", StandardCharsets.UTF_8);
+                    Path link = p.resolveSibling(p.getFileName() + ".1222");
+                    Files.deleteIfExists(link);
+                    Files.createLink(link, p);
+                    links.put(p, link);
+                }
+            }
+            saveAny(s);
+            for (Map.Entry<Path, Path> e : links.entrySet()) {
+                String old = before.get(e.getKey()) + " ";
+                String name = e.getKey().getFileName().toString();
+                if (!saved(e.getKey(), old)) {
+                    out.add(name + " not written");
+                } else if (read(e.getValue()).equals(old)) {
+                    n[0]++;
+                    out.add(name + " replaced");
+                } else {
+                    n[1]++;
+                    out.add(name + " WRITTEN IN PLACE");
+                    c.problem(s.rel() + " writes " + name + " in place: a crash during the save leaves it cut off");
+                }
+            }
+            return links.isEmpty() ? "NO-FILE" : String.join(", ", out);
+        } catch (Throwable t) {
+            c.problem(s.rel() + ": threw " + UiCase.describe(t));
+            return "FAIL threw " + UiCase.describe(t);
+        } finally {
+            try {
+                for (Map.Entry<Path, String> e : before.entrySet()) {
+                    if (links.containsKey(e.getKey())) {
+                        Files.deleteIfExists(links.get(e.getKey()));
+                    }
+                    Files.writeString(e.getKey(), e.getValue(), StandardCharsets.UTF_8);
+                }
+                if (OTHER_SAVES.containsKey(s.rel())) {
+                    for (Path p : made) {
+                        Files.deleteIfExists(p);
+                    }
+                }
+            } catch (Exception e) {
+                c.problem(s.rel() + ": could not put its file back: " + UiCase.describe(e));
+            }
+        }
+    }
+
+    private static void saveAny(Singleton s) throws Throwable {
+        if (OTHER_SAVES.containsKey(s.rel())) {
+            Mod.staticCall(s.rel(), OTHER_SAVES.get(s.rel()));
+        } else {
+            save(instance(s.cls()));
         }
     }
 
