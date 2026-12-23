@@ -83,6 +83,7 @@ public class BossSuite implements FabricClientGameTest {
                     CrystalLeap1112Cases.register(s); // crystalleap-1112
                     CrystalLeap1124Cases.register(s); // crystalleap-fast-1124
                     I3Leap1124Cases.register(s); // leap-p3-labels-i3-1124
+                    I4LeapOut1223Cases.register(s); // I4 Leap Out: 1223-i4out-*, 1223-same-i4out-* (tkcover2-1222)
                     QueueLeap1119Cases.register(s); // queueleap-1119
                     // His own use / attack / hotbar swap in the same tick as each P3 aura's packet (1105-same-*, grimsame-1105).
                     SameTickCases.register(s);
