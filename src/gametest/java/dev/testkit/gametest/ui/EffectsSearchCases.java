@@ -532,7 +532,7 @@ final class EffectsSearchCases {
             {"motion blur", "!", "MotionBlurTab"},
             // cheat jar only (skipped where the card is not in the menu)
             {"auto routes", "!", "AutoRoutesTab"},
-            {"trigger bot", "", "SecretAuraTab", "TerminalTriggerbotTab", "GoldorTriggerbotTab", "ThornTriggerbotTab",
+            {"trigger bot", "", "SecretAuraTab", "TerminalTriggerbotTab", "GoldorTriggerbotTab", "ThornTab",
                     "AutoSimonSaysTab", "AutoBloodCampTab"},
             {"auto terms", "", "AutoTerminalTab"},
             {"breaker aura", "!", "BreakerAuraTab"},
@@ -1531,8 +1531,8 @@ final class EffectsSearchCases {
         if (Mod.isCheat()) {
             List<Object> keys = new ArrayList<>(((Map<?, ?>) Mod.field("gui.ModuleKeybinds", "EXTRAS")).keySet());
             keys.remove("StructureScannerTab");
-            c.check(keys.size() >= 2 && keys.subList(0, 2).equals(List.of("ThornTriggerbotTab", "SecretTriggerbotTab")),
-                    "the folded toggle keys are not registered in their order: " + keys);
+            c.check(!keys.isEmpty() && "SecretTriggerbotTab".equals(keys.get(0)) && !keys.contains("ThornTriggerbotTab"),
+                    "Secret Triggerbot's folded toggle key is not first, or Thorn Triggerbot has one again: " + keys);
         }
         c.note("auto hooks: " + got + "; a blocker stopped a mod-sent command; automation.txt " + labels.size() + " lines in order");
     }
