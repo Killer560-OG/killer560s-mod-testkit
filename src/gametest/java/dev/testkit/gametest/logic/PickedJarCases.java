@@ -454,6 +454,7 @@ final class PickedJarCases {
 
             // nothing kept: adding DVD must go through the update check, with the marker there and Auto Update off
             AutoUpdateCases.deleteTree(staging);
+            Files.deleteIfExists(staging.resolveSibling("feature-picks.json"));
             Mod.call(cfg, "setEnabled", false);
             try (AutoUpdateCases.Fake f = new AutoUpdateCases.Fake()) {
                 AutoUpdateCases.Release rel = new AutoUpdateCases.Release("v9.9.9", false, 1216);
