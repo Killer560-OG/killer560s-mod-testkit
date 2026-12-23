@@ -131,8 +131,9 @@ final class SimBossDebuff1222 {
                         r.alive == 0 ? -1 : r.gaps / r.alive, r.far));
                 boolean apart = k == 1, close = k == 3;
                 want(f, r.alive > 0, who + " never appeared");
-                int late = human ? close ? 30 : 8 : close ? 14 : 1;
-                want(f, apart || close && healer || r.age >= 0 && r.age <= late, who + ": wand " + r.age + " tick(s) after it appeared, want 0 to " + late);
+                int late = human ? 8 : close ? 14 : 1;
+                // 2 s behind Orange a hand is there when Blue has climbed out of the wand's reach already
+                want(f, apart || close && (healer || human) || r.age >= 0 && r.age <= late, who + ": wand " + r.age + " tick(s) after it appeared, want 0 to " + late);
                 want(f, r.spray == null || r.took, who + ": the spray missed it: " + r.spray);
                 want(f, apart || close || r.there >= 12, who + ": at its spot with " + r.there + " ticks left, want 12 or more");
                 want(f, apart || close || r.shots >= 1, who + ": no Last Breath shot before it");

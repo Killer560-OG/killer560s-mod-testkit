@@ -232,14 +232,18 @@ final class AutoDebuff1222Cases {
         /** The server's tick right behind each summon. */
         private final List<Integer> cameAt = new ArrayList<>();
         private float yaw, pitch;
+        /** His camera, which stays where it was at the start. */
+        private float camYaw, camPitch;
+        /** His click in the inventory, in ticks behind the last shot. */
+        private int clickAfter = -1;
         private final List<String> window = new ArrayList<>();
         private boolean winHis, winOurs, movedSinceEnd, echoNext, jump;
         private java.util.function.Consumer<Packet<?>> was;
         private boolean installed;
 
         void install() {
-            yaw = Minecraft.getInstance().player.getYRot();
-            pitch = Minecraft.getInstance().player.getXRot();
+            camYaw = yaw = Minecraft.getInstance().player.getYRot();
+            camPitch = pitch = Minecraft.getInstance().player.getXRot();
             was = PacketTrace.tap;
             installed = true;
             PacketTrace.tap = p -> {
@@ -273,6 +277,7 @@ final class AutoDebuff1222Cases {
             echoNext = p instanceof ServerboundAcceptTeleportationPacket;
             window.add(p.type().id().getPath());
             if (p instanceof ServerboundSetCarriedItemPacket) slotsInTick = Math.max(slotsInTick, ++slots);
+            if (p instanceof net.minecraft.network.protocol.game.ServerboundContainerClickPacket && clickAfter < 0 && releasedAt >= 0) clickAfter = now - releasedAt;
             boolean vanillaRelease = p instanceof ServerboundPlayerActionPacket a
                     && a.getAction() == ServerboundPlayerActionPacket.Action.RELEASE_USE_ITEM && !ours(p); // the draw a menu of his ended
             if (vanillaRelease) drawFrom = -1;
@@ -282,7 +287,7 @@ final class AutoDebuff1222Cases {
                 winHis |= !ours;
                 window.set(window.size() - 1, window.get(window.size() - 1) + (ours ? "(F)" : "(P)"));
                 if (ours) feature(p);
-                else if (p instanceof ServerboundUseItemPacket u && (Math.abs(Mth.wrapDegrees(McPackets.useItemYRot(u))) > 1f || Math.abs(McPackets.useItemXRot(u)) > 1f)) {
+                else if (p instanceof ServerboundUseItemPacket u && (Math.abs(Mth.wrapDegrees(McPackets.useItemYRot(u) - camYaw)) > 1f || Math.abs(McPackets.useItemXRot(u) - camPitch) > 1f)) {
                     strayLooks.add(String.format(Locale.ROOT, "%.1f/%.1f", McPackets.useItemYRot(u), McPackets.useItemXRot(u)));
                 }
             }
@@ -625,7 +630,7 @@ final class AutoDebuff1222Cases {
             });
             if (act != null) {
                 st = c.onClient(mc -> {
-                    SameTick t = SameTick.start(act, 3, w::ours, 4, 5);
+                    SameTick t = SameTick.start(act, act == SameTick.Act.SWAP ? 16 : 3, w::ours, 4, 5); // a slot he picks stays his for 10
                     if (act == SameTick.Act.USE_KEY || act == SameTick.Act.ATTACK) t.forceWhen(moments(w));
                     if (act == SameTick.Act.ATTACK) t.digAnywhereWhen(() -> true);
                     // at the bow: in the tick its next draw is due
@@ -643,6 +648,7 @@ final class AutoDebuff1222Cases {
             boolean nearTp = false;
             boolean spiked = false;
             boolean refused = false;
+            boolean mana = false;
             int redAt = -1;     // Red's own time, once Orange is his
             int hit = 0;
             double top = FLOOR;
@@ -651,7 +657,7 @@ final class AutoDebuff1222Cases {
                 if (act == SameTick.Act.TP) {
                     boolean near = !nearTp && left <= 5;
                     nearTp |= near;
-                    if (near || i % 12 == 0) { // on the way: to where he is, a block back
+                    if (near || i % (human && kind.way() ? 20 : 12) == 0) { // on the way: to where he is, a block back (a hand needs longer over the step)
                         c.server().command(kind.way() && w.thereAt[0] == -99 ? "execute as @a at @s run tp @s ~ ~ ~-1 0 0"
                                 : "tp @a " + (spots[0][0] + 0.5) + " " + FLOOR + " " + (spots[0][1] + 0.5) + " 0 0");
                     }
@@ -728,8 +734,8 @@ final class AutoDebuff1222Cases {
                 if (kind == Kind.NO_MANA && !refused && !w.sprays.isEmpty()) {
                     refused = true;
                     c.hx().call("actionbar.packet", "text", "\u00a7c1000/1000\u2764     \u00a7c\u00a7lNOT ENOUGH MANA");
-                } else if (kind == Kind.NO_MANA && w.sprays.size() > 1 && refused) {
-                    refused = false;
+                } else if (kind == Kind.NO_MANA && w.sprays.size() > 1 && !mana) {
+                    mana = true;
                     c.hx().call("actionbar.packet", "text", "\u00a7c1000/1000\u2764     \u00a7b1000/1000\u270e Mana");
                 }
                 if (kind == Kind.DEAD && !refused && left <= 40 && w.bowUses > 0) {
@@ -939,9 +945,11 @@ final class AutoDebuff1222Cases {
         if (kind != Kind.SIGHT && kind != Kind.DRAW) {
             boolean swings = !kind.healer() && kind != Kind.SPRAY_ONLY;
             boolean uses = kind != Kind.CLAYMORE && kind != Kind.SPRAY_ONLY;
-            want(bad, swings ? w.swings >= 3 : w.swings == 0, "want " + (swings ? "3 or more" : "no") + " left clicks, got " + w.swings);
-            want(bad, uses ? w.weaponUses >= 3 && seen.applyAsLong("iron_sword") >= 3 : w.weaponUses == 0,
-                    "want " + (uses ? "3 or more" : "no") + " weapon uses, got " + w.weaponUses);
+            // his slot stays his for 10 of the 16 ticks between two scrolls, and after a teleport a hand turns to the dragon anew
+            int least = act == SameTick.Act.SWAP || act == SameTick.Act.TP && human ? 1 : 3;
+            want(bad, swings ? w.swings >= least : w.swings == 0, "want " + (swings ? least + " or more" : "no") + " left clicks, got " + w.swings);
+            want(bad, uses ? w.weaponUses >= least && seen.applyAsLong("iron_sword") >= least : w.weaponUses == 0,
+                    "want " + (uses ? least + " or more" : "no") + " weapon uses, got " + w.weaponUses);
             want(bad, w.hits.stream().allMatch(u -> u.age >= 0 && u.angle <= 30), "hits off the dragon: " + w.hits);
             for (int i = 1; kind.healer() && i < w.weaponAt.size(); i++) {
                 want(bad, w.weaponAt.get(i) - w.weaponAt.get(i - 1) >= 10, "Flay faster than its cooldown: " + w.weaponAt);
@@ -956,7 +964,9 @@ final class AutoDebuff1222Cases {
             want(bad, act == SameTick.Act.TP || w.hisTicks > 0 || menu, "his action never reached the wire (nothing tested)");
             want(bad, act == SameTick.Act.TP || w.shared.isEmpty(), "his action and the feature's in one server tick: " + w.shared);
             want(bad, w.strayLooks.isEmpty(), "his own uses went with another look than his camera's: " + w.strayLooks);
-            want(bad, !menu || kind.way() || t.playerWithinTwoAfterFeature() > 0 || t.both() > 0, "his inventory click was not next to the feature's packets");
+            // his key goes in where the next draw is due, a tick behind the shot (a hand pauses 2-4 ticks there); his click two ticks after the key
+            want(bad, !menu || kind.way() || w.clickAfter >= 0 && w.clickAfter <= (human ? 9 : 4), "his inventory click was not next to the feature's packets: " + w.clickAfter
+                    + " ticks behind the shot");
         }
         c.check(bad.isEmpty(), String.join("; ", bad));
     }
