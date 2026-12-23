@@ -307,6 +307,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxStarredMatch1125Cases.register(s);
                     HxStreamSafe1214Cases.register(s); // 1214-esp-streamsafe (mod streamsafe-1214)
                     HxStreamSafeMore1215Cases.register(s); // 1215-hx-streamsafe-* (mod streamsafe-more-1215)
+                    HxStreamSafeClick1223Cases.register(s); // 1223-hx-streamsafe-click-back (mod streamsafe-clickback-1223)
                     HxArrowParticles1117Cases.register(s);
                     // mod invisibug-1122: Invisibug Highlight.
                     s.register20(HxInvisibug1122Cases::register);
