@@ -111,6 +111,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.run(ctx, "2775-logic-bazaarflip", BazaarFlipLogicCases::run);
         LogicCase.run(ctx, "2797-logic-flip-1101", Flip1101LogicCases::run);
         LogicCase.run(ctx, "1210-logic-bzflip-unstackable", Bzflip1210Cases::run);
+        LogicCase.run(ctx, "1222-logic-bzscan-most-profit", Bzflip1210Cases::mostProfit);
         LogicCase.run(ctx, "1215-logic-bzflip-orders", BzOrders1215Cases::run);
         LogicCase.run(ctx, "1216-logic-bzflip-order-fallback", BzOrders1215Cases::fallback);
         LogicCase.run(ctx, "1216-logic-bzflip-junk-bids", BzOrders1215Cases::junk);
