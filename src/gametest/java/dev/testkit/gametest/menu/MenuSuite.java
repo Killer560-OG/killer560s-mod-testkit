@@ -272,6 +272,8 @@ public class MenuSuite implements FabricClientGameTest {
                     AhBids1215MenuCases.register(s);
                     // ---- 1216 ahclaim-1216: Manage Bids / Your Bids Claim All as recorded, claimed flips are listed ----
                     AhClaim1216MenuCases.register(s);
+                    // ---- 1222 cookie-commands-1222: no Cookie Buff command without the buff, his own menus left alone ----
+                    AhCookie1222MenuCases.register(s);
                     // ---- 1216 flipaudit-1216: AH Flipper prices per item (stacks) ----
                     FlipAudit1216Cases.register(s);
                     // ---- 1216 items-fix-1216: Listing Helper exact item, scroll key, pack-disabler icons ----

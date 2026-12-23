@@ -63,7 +63,9 @@ final class Flip1101MenuCases {
         MenuSuite.test(s, "2796-menu-ah-flipper-macro", c -> ahFlipper(c, true, false));
         MenuSuite.test(s, "3172-menu-ah-flipper-start-button", c -> ahFlipper(c, true, true));
         // audit-auto-ahflip (12-16): the auction view that comes up is not the queued flip's: never bought
-        MenuSuite.test(s, "1216-menu-ah-flipper-other-auction", c -> ahFlipper(c, true, false, true));
+        MenuSuite.test(s, "1216-menu-ah-flipper-other-auction", c -> ahFlipper(c, true, false, "BIN Auction View"));
+        // cookie-commands-1222: a menu of his own comes up instead: never clicked, never closed
+        MenuSuite.test(s, "1222-menu-ah-flipper-foreign-menu", c -> ahFlipper(c, true, false, AhCookie1222MenuCases.HARP));
         MenuSuite.test(s, "2797-menu-ah-split-migrate", Flip1101MenuCases::splitMigrate);
         MenuSuite.test(s, "3171-menu-ah-flipper-instant", Flip1101MenuCases::ahInstant);
         AhPurse1222Cases.register(s);
@@ -644,12 +646,12 @@ final class Flip1101MenuCases {
      * the card's Start button starts it, the next flip is bought, and Stop ends it. 2796 starts through the same toggle.
      */
     static void ahFlipper(Session c, boolean macro, boolean card) throws Exception {
-        ahFlipper(c, macro, card, false);
+        ahFlipper(c, macro, card, null);
     }
 
-    /** {@code other} (1216): the BIN Auction View that opens shows another item at another price (an auction he opened
-     *  himself in the window): the macro must not click Buy, must leave that view open, and buys nothing. */
-    static void ahFlipper(Session c, boolean macro, boolean card, boolean other) throws Exception {
+    /** {@code his} (1216, 1222): the title of a menu he opened himself in the window, a BIN Auction View of another item
+     *  at another price or no auction at all: the macro must not click in it, must leave it open, and buys nothing. */
+    static void ahFlipper(Session c, boolean macro, boolean card, String his) throws Exception {
         if (!newMod(c)) {
             return;
         }
@@ -710,10 +712,10 @@ final class Flip1101MenuCases {
                         13, FlipCroesusCases.item("minecraft:paper", "§eBUYING ITEM:"),
                         15, FlipCroesusCases.item("minecraft:red_terracotta", "§cCancel")),
                         Map.of(11, FlipCroesusCases.closeWith(String.format("You purchased %s for %,d coins!", name, price))));
-                JsonObject view = FlipCroesusCases.menu("BIN Auction View", 6, Map.of(
-                        13, FlipCroesusCases.item("minecraft:paper", other ? "§fSomeone Else's Thing" : "§f" + name),
+                JsonObject view = FlipCroesusCases.menu(his == null ? "BIN Auction View" : his, 6, Map.of(
+                        13, FlipCroesusCases.item("minecraft:paper", his != null ? "§fSomeone Else's Thing" : "§f" + name),
                         31, FlipCroesusCases.item("minecraft:gold_nugget", "§6Buy Item Right Now",
-                                String.format("§7Price: §6%,d coins", other ? price * 3 + 11 : price)),
+                                String.format("§7Price: §6%,d coins", his != null ? price * 3 + 11 : price)),
                         49, FlipCroesusCases.item("minecraft:arrow", "§aGo Back")),
                         Map.of(31, FlipCroesusCases.open(confirm)));
                 c.hx().call("menu.onCommand", Hx.args("name", "viewauction", "menu", view));
@@ -786,20 +788,20 @@ final class Flip1101MenuCases {
                     Mod.staticCall("ahflip.AhFlipper", "judgePageForTest", body, 0L);
                 });
             }
-            if (other) {
-                c.waitUntil("the other auction's view up", mc -> McCompat.screen(mc) != null
-                        && McCompat.screen(mc).getTitle().getString().contains("BIN Auction View"), 200);
+            if (his != null) {
+                c.waitUntil("his menu up", mc -> McCompat.screen(mc) != null
+                        && McCompat.screen(mc).getTitle().getString().contains(his), 200);
                 sleepTicks(c, 3000);
                 String status = c.onClient(mc -> String.valueOf(Mod.staticCall("ahflip.AhFlipMacro", "statusForTest")));
                 boolean stillOpen = c.onClient(mc -> McCompat.screen(mc) != null
-                        && McCompat.screen(mc).getTitle().getString().contains("BIN Auction View"));
-                c.note("other auction: status " + status + ", clicks " + FlipCroesusCases.allClicks(c) + ", commands "
-                        + c.commands() + ", his view still open " + stillOpen);
+                        && McCompat.screen(mc).getTitle().getString().contains(his));
+                c.note(his + ": status " + status + ", clicks " + FlipCroesusCases.allClicks(c) + ", commands "
+                        + c.commands() + ", still open " + stillOpen);
                 c.check(c.commands().contains("viewauction " + id), "premise: the macro never sent /viewauction: " + c.commands());
-                c.check(FlipCroesusCases.clicksOn(c, "BIN Auction View").isEmpty(),
-                        "the macro clicked on an auction that is not the flip: " + FlipCroesusCases.clicksOn(c, "BIN Auction View"));
+                c.check(FlipCroesusCases.clicksOn(c, his).isEmpty(),
+                        "the macro clicked in a menu that is not the flip's: " + FlipCroesusCases.clicksOn(c, his));
                 c.check(status.startsWith("0|") && status.endsWith("|IDLE"), "the macro bought or is still mid-buy: " + status);
-                c.check(stillOpen, "the macro closed the auction view he had open");
+                c.check(stillOpen, "the macro closed the menu he had open");
                 return;
             }
             c.waitUntil("the macro to buy", mc -> String.valueOf(Mod.staticCall("ahflip.AhFlipMacro", "statusForTest"))
