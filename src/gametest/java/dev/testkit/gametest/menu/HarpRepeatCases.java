@@ -277,24 +277,32 @@ final class HarpRepeatCases {
         Object options = c.onClient(mc -> mc.options);
         Object was = c.onClient(mc -> Mod.field(options, "pauseOnLostFocus"));
         try (Scene s = new Scene(c)) {
+            c.ctx().runOnClient(mc -> Mod.setField(options, "pauseOnLostFocus", true));
             s.harp("", "repeat", true, "stopAt", 3);
             s.play(11);
-            c.ctx().runOnClient(mc -> Mod.setField(options, "pauseOnLostFocus", true));
+            focus(c, false);
             int paused = 0;
             for (int t = 0; t < 2000 && (s.scores().isEmpty() || c.onClient(HarpRepeatCases::running)); t++) {
                 paused += c.onClient(mc -> McCompat.screen(mc) instanceof PauseScreen) ? 1 : 0;
                 c.ctx().waitTicks(1);
             }
-            c.ctx().runOnClient(mc -> Mod.setField(options, "pauseOnLostFocus", was));
+            focus(c, true);
             c.note("ticks in the pause menu of the game out of focus: " + paused);
-            s.expect("Stop At 3", List.of(FRERE, FRERE, FRERE), 3);
+            c.check(paused > 0, "the pause menu never opened over the harp");
+            s.expect("Stop At 3, the game out of focus", List.of(FRERE, FRERE, FRERE), 3);
             s.harp(",\"miss\":[1]", "repeat", true, "stopAt", 2, "perfectOnly", true);
             s.play(11);
             s.awaitEnd(2000);
             s.expect("Count Only 100% Runs, Stop At 2, the first run missed", List.of(FRERE, FRERE, FRERE), 3);
         } finally {
+            focus(c, true);
             c.ctx().runOnClient(mc -> Mod.setField(options, "pauseOnLostFocus", was));
         }
+    }
+
+    /** He is in another program, where the game opens its pause menu once no window is open, or back. */
+    private static void focus(Session c, boolean on) {
+        c.ctx().runOnClient(mc -> Mod.setField(mc.getWindow(), "focused", on));
     }
 
     private static void total(Session c) throws Exception {
