@@ -29,6 +29,10 @@ import java.util.List;
  *       (each of the six levers clicked wrongly, one after the other). Each must show no "waiting for the water to
  *       settle" and no "next step" plan, only whole plans, every click of a plan for running water with its time, and
  *       new clicks within 3 s of the mistake.</li>
+ *   <li>reaction...1222 (water-reaction-slider-1222): the first click of new clicks for running water is never sooner after
+ *       they appear than Replan Reaction Time, and the board is solved when they are clicked at their times. reactionone1222
+ *       (1 s, each of the six levers clicked wrongly), reactionmax1222 (3 s, a lever clicked twice), reactionzero1222 (0 s,
+ *       as reactionone), reactionauto1222 (Auto Water Board with the setting at 3 s: it keeps its own 0.75 s).</li>
  * </ul>
  * Every case must end with all five doors open and still open 10 s later, with no reset. The player is played by
  * teleporting to each lever and clicking when the solver shows it due.
@@ -97,8 +101,13 @@ public final class SimWaterReplan1209Tests {
         private int mistakeT = -1;
         private int worstAnswer = -1;
         private final List<String> untimed = new java.util.ArrayList<>();
+        /** Replan Reaction Time in ticks, -1 to leave it; what it was before; and the least ticks from new clicks for running water being seen to the first of them. */
+        private final int reaction;
+        private int reactionBefore = -1;
+        private long soonest = Long.MAX_VALUE;
 
-        Live(int board, String slots, Mistake mistake, boolean noChat, boolean oneFlow) {
+        Live(int board, String slots, Mistake mistake, boolean noChat, boolean oneFlow, int reaction) {
+            this.reaction = reaction;
             this.board = board;
             this.slots = slots;
             this.mistake = mistake;
@@ -113,9 +122,22 @@ public final class SimWaterReplan1209Tests {
             super.begin(name, mark);
             ModUnderTest.staticCall(SIM, "forceBoardForTest", new Class<?>[]{int.class, String.class}, new Object[]{board, slots});
             if (mistake == Mistake.SPOIL) ModUnderTest.staticCall(SIM, "spoilRunsForTest", new Class<?>[]{int.class}, new Object[]{1});
+            if (reaction >= 0) reactionBefore = setReaction(reaction);
             resets0 = resets();
             plans0 = (Integer) ModUnderTest.staticCall(SOLVER, "planSerial");
             plansSeen = plans0;
+        }
+
+        /** Sets Replan Reaction Time and gives what it was; -1 on a jar without it, whose new clicks are then judged by the same times. */
+        private static int setReaction(int ticks) {
+            Object cfg = ModUnderTest.config("com.killer560.hub.puzzlesolvers.WaterSolverConfig");
+            try {
+                int before = (Integer) cfg.getClass().getMethod("getReplanReactionTicks").invoke(cfg);
+                ModUnderTest.set(cfg, "setReplanReactionTicks", ticks);
+                return before;
+            } catch (ReflectiveOperationException e) {
+                return -1;
+            }
         }
 
         /** As the recovery cases: cycle the solver once the client has the forced board, so it reads what the room shows. */
@@ -165,7 +187,7 @@ public final class SimWaterReplan1209Tests {
             if (plans > plansSeen) {
                 if (mistake == Mistake.HISLOG && plansSeen == plans0 && injectStage >= 2) holdArmed = true;
                 plansSeen = plans;
-                if (oneFlow) newPlan(ctx, t, opened);
+                if (oneFlow || reaction >= 0) newPlan(ctx, t, opened);
             }
             if (opened != -1 && openedAt < 0) openedAt = t;
             if (solvedAt >= 0) {
@@ -191,6 +213,11 @@ public final class SimWaterReplan1209Tests {
             mistakeT = -1;
             if (opened == -1) return; // clicks for water at rest start at a click of his own
             List<Object> clicks = ctx.computeOnClient(mc -> (List<Object>) ModUnderTest.staticCall(SOLVER, "upcomingClicks"));
+            if (!clicks.isEmpty()) {
+                double first = (Double) ModUnderTest.call(clicks.get(0), "time", new Class<?>[0], new Object[0]);
+                long tick = ctx.computeOnClient(mc -> (Long) ModUnderTest.staticCall(SOLVER, "getTickCounter"));
+                soonest = Math.min(soonest, opened + Math.round(first * 20) - tick);
+            }
             StringBuilder times = new StringBuilder();
             boolean bad = false; // none listed: a click of his own has them worked out again already
             for (Object c : clicks) {
@@ -346,6 +373,7 @@ public final class SimWaterReplan1209Tests {
             long resetLines = LogTap.since(mark).stream().filter(l -> l.contains("[WaterSolver]")
                     && (l.contains("resetting the board") || l.contains("Board failed"))).count();
             ModUnderTest.staticCall(SIM, "clearForTest");
+            if (reactionBefore >= 0) setReaction(reactionBefore);
             String checks = model == null ? "no model checks" : "model checked " + model[0] + "x against the real water, "
                     + model[1] + " off, worst " + model[2] + " blocks";
             summary = "board " + board + " wool " + slots + ", " + mistake + ": solved " + (solvedAt >= 0) + ", doors 10 s later "
@@ -376,6 +404,10 @@ public final class SimWaterReplan1209Tests {
                 if (!untimed.isEmpty()) return "new clicks for running water without a time on every click: " + untimed;
                 if (worstAnswer > 60) return "new clicks came " + worstAnswer + " ticks after a mistake (want 60 at most)";
             }
+            if (reaction >= 0) {
+                String wrong = reactionVerdict();
+                if (wrong != null) return wrong;
+            }
             if (resets != 0 || resetLines != 0) return "the board was reset (" + resets + ", " + resetLines + " log lines)";
             if (solvedAt < 0) return "the board did not solve by its real water";
             if (!doors.equals("0,0,0,0,0")) return "a door is shut 10 s after the board was solved: " + doors;
@@ -383,6 +415,29 @@ public final class SimWaterReplan1209Tests {
             if (model[1] * 5 > model[0] || mistake == Mistake.NONE && model[2] > 3) return "the water model did not match the real water: " + checks;
             boolean needsPlan = mistake != Mistake.NONE && mistake != Mistake.PREWATER && mistake != Mistake.LATEALL;
             return needsPlan && (plans < 1 || plan == null) ? "no new plan was made after the mistake" : null;
+        }
+
+        private static final java.util.regex.Pattern FIRST_CLICK = java.util.regex.Pattern.compile("first click in (-?\\d+) ticks");
+
+        /** The time from new clicks for running water appearing to the first of them, by the solver's own log and by the clicks as read a tick later. */
+        private String reactionVerdict() {
+            List<Integer> leads = new java.util.ArrayList<>();
+            for (String l : LogTap.since(mark)) {
+                java.util.regex.Matcher m = l.contains("[WaterSolver]") && l.contains(" - new clicks ") ? FIRST_CLICK.matcher(l) : null;
+                if (m != null && m.find()) leads.add(Integer.parseInt(m.group(1)));
+            }
+            summary += "; Replan Reaction Time " + reaction + " ticks (" + (reactionBefore < 0 ? "this jar has no such setting" : "was " + reactionBefore)
+                    + "): first of the new clicks in " + leads + " ticks, read a tick later at least " + (soonest == Long.MAX_VALUE ? "none" : soonest);
+            if (leads.isEmpty() || mistake != Mistake.AUTOLATE && soonest == Long.MAX_VALUE) return "no new clicks for running water: the case did not act";
+            int least = java.util.Collections.min(leads);
+            if (mistake == Mistake.AUTOLATE) {
+                return least >= reaction ? "Auto Water Board waited out the player's Replan Reaction Time: first new click in " + leads + " ticks" : null;
+            }
+            // The clicks are read by the case a tick or two after they were put up.
+            if (least < reaction || soonest < reaction - 2) {
+                return "a new click was due " + Math.min(least, soonest) + " ticks after it appeared (want " + reaction + " or more): " + leads;
+            }
+            return null;
         }
 
         @Override
@@ -397,6 +452,7 @@ public final class SimWaterReplan1209Tests {
         private final Mistake mistake;
         private final boolean noChat;
         private final boolean oneFlow;
+        private final int reaction;
 
         Case(String slug, String slots, Mistake mistake, int seconds) {
             this(slug, -1, slots, mistake, seconds, false);
@@ -411,7 +467,17 @@ public final class SimWaterReplan1209Tests {
         }
 
         Case(String slug, int board, String slots, Mistake mistake, int seconds, boolean noChat, boolean oneFlow) {
+            this(slug, board, slots, mistake, seconds, noChat, oneFlow, -1);
+        }
+
+        /** With Replan Reaction Time set to {@code reaction} ticks. */
+        Case(String slug, String slots, Mistake mistake, int seconds, int reaction) {
+            this(slug, -1, slots, mistake, seconds, false, false, reaction);
+        }
+
+        private Case(String slug, int board, String slots, Mistake mistake, int seconds, boolean noChat, boolean oneFlow, int reaction) {
             super(spec(slug, seconds));
+            this.reaction = reaction;
             this.board = board;
             this.slots = slots;
             this.mistake = mistake;
@@ -421,7 +487,7 @@ public final class SimWaterReplan1209Tests {
 
         @Override
         SolveExtra extra() {
-            return new Live(board, slots, mistake, noChat, oneFlow);
+            return new Live(board, slots, mistake, noChat, oneFlow, reaction);
         }
     }
 
@@ -533,5 +599,25 @@ public final class SimWaterReplan1209Tests {
     /** "93-solve-waterboard-onefloweach1222" */
     public static final class OneFlowEach extends Case {
         public OneFlowEach() { super("waterboard-onefloweach1222", -1, "023", Mistake.EACH, 240, false, true); }
+    }
+
+    /** "93-solve-waterboard-reactionone1222" */
+    public static final class ReactionOne extends Case {
+        public ReactionOne() { super("waterboard-reactionone1222", "023", Mistake.EACH, 240, 20); }
+    }
+
+    /** "93-solve-waterboard-reactionmax1222" */
+    public static final class ReactionMax extends Case {
+        public ReactionMax() { super("waterboard-reactionmax1222", "023", Mistake.TWICE, 120, 60); }
+    }
+
+    /** "93-solve-waterboard-reactionzero1222" */
+    public static final class ReactionZero extends Case {
+        public ReactionZero() { super("waterboard-reactionzero1222", "013", Mistake.EACH, 240, 0); }
+    }
+
+    /** "93-solve-waterboard-reactionauto1222" */
+    public static final class ReactionAuto extends Case {
+        public ReactionAuto() { super("waterboard-reactionauto1222", "023", Mistake.AUTOLATE, 100, 60); }
     }
 }
