@@ -57,6 +57,8 @@ public class SimAcRushFirst1223Tests implements FabricClientGameTest {
     private static final String WITHER_OPEN = "opened a WITHER door!";
     private static final Pattern PICK = Pattern.compile("\\| pick (?:SECRET|CLEAR|PUZZLE|EXPLORE) (.+?) -?[\\d.]+/[\\d.]+s=");
     private static final Pattern NEXT_ROOM = Pattern.compile("\\[AutoClear\\] next room (.+?) \\(");
+    /** Ticks from the Blood Key's drop to its door's opening line: a trip to the key and one to the door, no 3 s stand between. */
+    private static final int KEY_TO_DOOR = 70;
     private static final Pattern CLEARED = Pattern.compile("\\[Sim\\] room cleared: (.+?) \\(");
     private final List<String> all = new ArrayList<>();
 
@@ -230,10 +232,11 @@ public class SimAcRushFirst1223Tests implements FabricClientGameTest {
         int stuckAt = -1;
         int pilotAt = -1;
         int keyAt = -1;
+        int bloodKeyAt = -1;
         long seen = LogTap.mark();
         ctx.runOnClient(mc -> Mod.staticCall(DA, "setOn", true));
         int t = 0;
-        for (; t < 9000 && !done && bad.isEmpty(); t += 2) {
+        for (; t < 5000 && !done && bad.isEmpty(); t += 2) {
             ctx.waitTicks(2);
             if (t % 20 == 0) {
                 ctx.runOnClient(mc -> SimAcBloodFirst1118Tests.drawKeys(mc.getSingleplayerServer()));
@@ -254,6 +257,8 @@ public class SimAcRushFirst1223Tests implements FabricClientGameTest {
                     cleared.add(c.group(1));
                 } else if (l.contains(BLOOD_OPEN)) {
                     doorAt = doorAt < 0 ? t : doorAt;
+                } else if (l.contains("its Blood Key drops at ")) {
+                    bloodKeyAt = bloodKeyAt < 0 ? t : bloodKeyAt;
                 } else if (l.contains(WITHER_OPEN)) {
                     doors++;
                 } else if (l.contains("a Wither Key lies in view - going for it")) {
@@ -293,7 +298,8 @@ public class SimAcRushFirst1223Tests implements FabricClientGameTest {
             };
         }
         facts.add("rooms " + String.join(", ", visits.entrySet().stream().map(e -> e.getKey() + " " + sec(e.getValue())).toList())
-                + "; cleared " + cleared + "; Blood door open " + sec(doorAt) + ", over at " + sec(t));
+                + "; cleared " + cleared + "; Blood Key down " + sec(bloodKeyAt) + ", Blood door open " + sec(doorAt)
+                + ", over at " + sec(t));
         if (!bad.isEmpty()) {
             return;
         }
@@ -302,6 +308,10 @@ public class SimAcRushFirst1223Tests implements FabricClientGameTest {
         }
         if (picks == 0 || !name.equals(HELD) && doorAt < 0) {
             bad.add(picks + " pick(s), Blood door open " + sec(doorAt) + ": nothing was tested");
+        }
+        if (!name.equals(DOOR) && !name.equals(HELD) && (bloodKeyAt < 0 || doorAt - bloodKeyAt > KEY_TO_DOOR)) {
+            bad.add("the Blood door opened " + (doorAt - bloodKeyAt) + " ticks after its key dropped in the last room, want "
+                    + KEY_TO_DOOR + " at most: the rush did not go for the key at once");
         }
         switch (name) {
             case CLEAR -> {
