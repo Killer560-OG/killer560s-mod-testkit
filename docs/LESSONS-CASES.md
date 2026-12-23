@@ -2,7 +2,7 @@
 
 Moved from CLAUDE.md on 2026-12-22 (testkit-claudemd-condense-1222). The short live form of each rule is in CLAUDE.md;
 this file has the details, measurements, dates and quotes. When the two differ, CLAUDE.md is newer. An older rule that
-a later one replaced says "Superseded".
+a later one replaced says "Superseded", or "Since <job>" with what holds now.
 
 Menu, HUD and screenshot cases: .claude/rules/cases-ui.md. Movement, Blink, AP3, routes, Inventory Walk and
 Simon Says cases: .claude/rules/cases-grim.md. One scenario's own history: grep docs/scenario-lessons.md.

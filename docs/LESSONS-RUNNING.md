@@ -2,7 +2,7 @@
 
 Moved from CLAUDE.md on 2026-12-22 (testkit-claudemd-condense-1222). The short live form of each rule is in CLAUDE.md;
 this file has the details, measurements, dates and quotes. When the two differ, CLAUDE.md is newer. An older rule that
-a later one replaced says "Superseded".
+a later one replaced says "Superseded", or "Since <job>" with what holds now.
 
 ## Machine configuration
 
@@ -150,7 +150,8 @@ a later one replaced says "Superseded".
   at startup: the run's orphan test server inherited the pipe, so `tr` waits for an EOF that never comes and a queue
   script stalls for hours (ship1101e, 2026-11-02, twice; the log stops at exactly 64 KB, tr's buffer). Write the output
   straight to the file (`> log 2>&1`), and after any FROZEN run kill that checkout's `runTestServer` java before the
-  next one.
+  next one. Since tkdebt-1101 run-scenario.ps1 ends that leftover server itself when the next run starts in the
+  checkout.
 - Four `run-scenario.ps1` runs started from one PowerShell script with `Start-Job` (three in brand-new worktrees) all
   ended "TIMED OUT after 240 s" with no client started (mapfail-1104). The same four ran fine after
   `./gradlew compileGametestJava` in each new worktree, each started as its own PowerShell tool background command with
@@ -205,7 +206,8 @@ a later one replaced says "Superseded".
   takes well over an hour on a loaded machine (~1.6 min a case), longer than a 3600 s deadline: split it in two runs
   (zpewc/1025/worksfor, then zpewmt/zpewlk/ecancel). With nine clients up, clients froze at world changes and the
   watcher closed them, leaving the checkout's server on its port (zpew2-1101, 2026-11-02); kill
-  `<checkout>\build\loom-cache\argFiles\runTestServer` java before the next entry.
+  `<checkout>\build\loom-cache\argFiles\runTestServer` java before the next entry. Since tkdebt-1101 run-scenario.ps1
+  ends that leftover server itself when the next run starts in the checkout.
 - `1026-blink-` on 26.2 needs about 45 min alone (and `1026-blink-both` "(b) did not act", bank 13 of 20, is a load
   flake that passes alone): give it -Timeout 6000, not 2400.
 
@@ -350,7 +352,8 @@ a later one replaced says "Superseded".
   exported KM_SHIP=1 and KM_CLIENT_CAP=1 put every ticket at the head and starved other agents' 4-15 min runs for hours.
   KM_CLIENT_CAP=1 only on a single-client timing case with honest minutes. Call clientslot.sh from each run's OWN
   subshell, `( clientslot.sh ...; run )`, never from the lane subshell: its pid stays alive, so every finished run kept
-  a record (5 stale ones filled the cap of 6 and the next ticket waited 30+ min).
+  a record (5 stale ones filled the cap of 6 and the next ticket waited 30+ min). The mod's CLAUDE.md of 2026-12-22 also
+  gives KM_SHIP=1 to runs a pending push waits on and to a fix he waits on.
 - Reruns launched while other agents' runs fill the clientslot gate exited 1 at once with "finished with non-zero exit
   value -1" and no summary; run them one after another with KM_CLIENT_CAP=1, and never start two scripts that use the
   same checkout. (2026-11-10)

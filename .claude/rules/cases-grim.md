@@ -40,7 +40,9 @@ experimental-checks config. 62-argrim: docs/argrim.md. 63-ap3: docs/ap3.md.
 - Simon Says device tps (ss-tpflags-1115): every dungeon.tp onto the device floor arrives 0.4 above it (y 120.4), not at
   120.0, also the second tp that only turns the player (BossAuraTurnCases.simonAuto, SameTickGapCases.autoSs): a tp
   reply at 120.0 claims airborne while the next packet is predicted on the ground (GroundSpoof + Simulation). 5 wide
-  runs (3 on 26.3, 2 on 26.2, 13 Simon Says cases each) all clean with server use_block counted.
+  runs (3 on 26.3, 2 on 26.2, 13 Simon Says cases each) all clean with server use_block counted. Superseded for the
+  arrival itself since flake-ss-grimsim-1121 (`arriveAt`, the entry above: onto the floor at 120.0 in server-set
+  flight); the second tp that only turns him still goes to 120.4.
 - Leave the Simon Says device (`dungeon.tp` away, a few ticks) BEFORE `boss.ss.clear`: clearing first drops him through
   the floor it stood on and GrimAC flags the fall (GroundSpoof + Simulation x1-x4) at the next case's start, which reads
   as the mod (1018-ss-stim-momentum on 26.3, 1101-ss-skip-second on 26.2, 2026-11-01). DocPuzzleCases and
@@ -50,7 +52,8 @@ experimental-checks config. 62-argrim: docs/argrim.md. 63-ap3: docs/ap3.md.
   test's serverRun read first, so it now waits (up to 200 ticks) for the impact line and asserts it. A fixed waitTicks
   after a client use is not a wait for the server. 1116-leverfreeze-tp once drew one GroundSpoof on a tp onto the
   freshly filled arena floor (log lost, 6 of 6 reruns clean): LeverBest1112Cases.standAt now lands high, waits for
-  Grim's copy of the floor (boss.grim.block) and arrives 0.4 above it, as SimonSaysCases.tpToDevice does.
+  Grim's copy of the floor (boss.grim.block) and arrives 0.4 above it, as SimonSaysCases.tpToDevice does. Since
+  flake-ss-grimsim-1121 `standAt` and `tpToDevice` both call `SimonSaysCases.arriveAt` (above).
 - A tp to where he already stands passes its own position wait before the teleport lands, and the landing then resets
   the look: 799 waits 20 ticks after it and only then looks away from the stand (the bot had clicked it the tick P3
   began).
