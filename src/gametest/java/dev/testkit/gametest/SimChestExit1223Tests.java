@@ -38,14 +38,14 @@ import java.util.function.Consumer;
  * {@link SimBeamsExit1129Tests}' floor and leaves for the next room, 40 ms before his client hears the server. The reward chests
  * answer as on Hypixel: the lid, no window.
  * <ul>
- *   <li>1223-exit-icepath, 1223-exit-icefill, 1223-exit-tictactoe: the first warp goes {@link #GAP} client ticks after the last
- *       click, no later and never sooner (Hypixel drops many warps sent sooner after a click), and the server takes it; every click
- *       went once, and he is not sent back. Fails on a jar from before that branch. Tic Tac Toe's solved line comes with him rooms
- *       away and is filed under Tic Tac Toe alone.</li>
+ *   <li>1223-exit-icepath, 1223-exit-icefill, 1223-exit-tictactoe, 1223-exit-weirdos: the last click goes from the run's
+ *       {@link Hand} and the first warp that hand's gap after it, no later and never sooner (Hypixel drops many warps sent sooner
+ *       after a click), and the server takes it; every click went once, and he is not sent back. Fails on a jar from before that
+ *       branch. Tic Tac Toe's solved line comes with him rooms away and is filed under Tic Tac Toe alone.</li>
  *   <li>1223-lostexit-icepath, 1223-lostexit-icefill, 1223-lostexit-tictactoe: the server never gets one click (Ice Path's, the
  *       first of Ice Fill's two, his last square): he comes back for that one alone, it is done, and he leaves again.</li>
  * </ul>
- * {@code -PsolveRepeat=N} plays each N times: odd runs at step height 0.6, even ones at 1.0.
+ * {@code -PsolveRepeat=N} plays each N times: odd runs at step height 0.6, even ones at 1.0; the hands go round every four runs.
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class SimChestExit1223Tests implements FabricClientGameTest {
@@ -54,16 +54,32 @@ public class SimChestExit1223Tests implements FabricClientGameTest {
     private record Case(String name, String room, String setter, String solver, String puzzle, int clicks, int lost) {
     }
 
+    /** What his hotbar offers the last click, and the tick ends until a warp may follow it (util/ClickGap). */
+    private enum Hand {
+        BREAKER("DUNGEONBREAKER", 2), EMPTY("an empty hand", 2), WARP("ASPECT_OF_THE_VOID", 3);
+
+        final String with;
+        final int gap;
+
+        Hand(String with, int gap) {
+            this.with = with;
+            this.gap = gap;
+        }
+
+        static Hand of(int run) {
+            return run % 4 == 3 ? EMPTY : run % 4 == 0 ? WARP : BREAKER;
+        }
+    }
+
     private static final Case[] CASES = {
             new Case("1223-exit-icepath", "Ice Path", "setAutoIcePathEnabled", "IcePathSolverConfig", "SimIcePathPuzzle", 1, 0),
             new Case("1223-exit-icefill", "Ice Fill", "setAutoIceFillEnabled", "IceFillSolverConfig", "SimIceFillPuzzle", 2, 0),
             new Case("1223-exit-tictactoe", "Tic Tac Toe", "setAutoTicTacToeEnabled", "TicTacToeSolverConfig", "SimTicTacToePuzzle", 4, 0),
+            new Case("1223-exit-weirdos", "Three Weirdos", "setAutoWeirdosEnabled", "WeirdosSolverConfig", "SimQuizPuzzle", 1, 0),
             new Case("1223-lostexit-icepath", "Ice Path", "setAutoIcePathEnabled", "IcePathSolverConfig", "SimIcePathPuzzle", 1, 1),
             new Case("1223-lostexit-icefill", "Ice Fill", "setAutoIceFillEnabled", "IceFillSolverConfig", "SimIceFillPuzzle", 2, 1),
             new Case("1223-lostexit-tictactoe", "Tic Tac Toe", "setAutoTicTacToeEnabled", "TicTacToeSolverConfig", "SimTicTacToePuzzle", 4, 4)};
     private static final int PING_MS = 40;
-    /** util/ClickGap: tick ends between a block click and a warp. */
-    private static final int GAP = 3;
     /** Ticks he is watched once everything is done and he is out: longer than an unanswered click is given. */
     private static final int AWAY_TICKS = 40;
     private static final String AS = "autosecret.AutoSecretFeature";
@@ -137,6 +153,7 @@ public class SimChestExit1223Tests implements FabricClientGameTest {
 
     private static void play(ClientGameTestContext ctx, Case c, String label, int run, List<String> failures) {
         double step = run % 2 == 1 ? 0.6 : 1.0;
+        Hand hand = Hand.of(run);
         hook();
         ctx.runOnClient(mc -> {
             var server = mc.getSingleplayerServer();
@@ -148,6 +165,9 @@ public class SimChestExit1223Tests implements FabricClientGameTest {
                 }
                 sp.getInventory().setItem(0, item("ASPECT_OF_THE_VOID"));
                 sp.getInventory().setItem(1, item("TERMINATOR"));
+                if (hand != Hand.WARP) {
+                    sp.getInventory().setItem(7, hand == Hand.EMPTY ? ItemStack.EMPTY : item("DUNGEONBREAKER"));
+                }
                 sp.getAttribute(Attributes.STEP_HEIGHT).setBaseValue(step);
             });
         });
@@ -214,7 +234,7 @@ public class SimChestExit1223Tests implements FabricClientGameTest {
         String filed = ctx.computeOnClient(mc -> String.valueOf(((Map<?, ?>) Mod.field(ACTIVITY, "solvedRooms")).keySet()));
         println(label, String.format(Locale.ROOT, "RESULT %s step %.1f: last click to first warp %s tick(s) (want %d), carried %.1f"
                         + " [%s -> %s]; %d click(s), %d lid(s), done %s; went back %s; solved line filed under %s; ended in %s at t=%d",
-                c.room, step, warp < 0 ? "no warp," : ends, GAP, carried,
+                c.room, step, warp < 0 ? "no warp," : ends, hand.gap, carried,
                 click < 0 ? "no click" : sent.get(click), warp < 0 ? "none" : sent.get(warp), CLICKS.get(), LIDS.size(), done, back,
                 filed, endRoom, t));
         if (!done || CLICKS.get() < c.clicks) {
@@ -234,10 +254,13 @@ public class SimChestExit1223Tests implements FabricClientGameTest {
         if (c.lost > 0) {
             return;
         }
+        if (click >= 0 && !sent.get(click).endsWith("with " + hand.with)) {
+            failures.add("the last click was not made with " + hand.with + ": " + sent.get(click));
+        }
         if (warp < 0) {
             failures.add("no warp went out after the last click");
-        } else if (ends != GAP) {
-            failures.add("the first warp went " + ends + " tick(s) after the last click (want " + GAP + ")");
+        } else if (ends != hand.gap) {
+            failures.add("the first warp went " + ends + " tick(s) after the last click (want " + hand.gap + ")");
         } else if (carried < 3.0) {
             failures.add(String.format(Locale.ROOT, "the server did not take the first warp: carried %.1f blocks", carried));
         }
@@ -264,10 +287,10 @@ public class SimChestExit1223Tests implements FabricClientGameTest {
         return most;
     }
 
-    /** Every lid is up, or for the two rooms the sim itself ends on the click, the sim calls the puzzle solved. */
+    /** Every lid is up, or for the rooms the sim itself ends on the click, the sim calls the puzzle solved. */
     private static boolean done(Case c) {
-        return c.room.startsWith("Ice ") ? LIDS.size() >= c.clicks
-                : (Boolean) Mod.staticCall("roomsim.puzzles." + c.puzzle, "isComplete");
+        return c.room.startsWith("Ice ") ? LIDS.size() >= c.clicks : (Boolean) Mod.staticCall("roomsim.puzzles." + c.puzzle,
+                "Three Weirdos".equals(c.room) ? "isWeirdosComplete" : "isComplete");
     }
 
     private static ItemStack item(String id) {
