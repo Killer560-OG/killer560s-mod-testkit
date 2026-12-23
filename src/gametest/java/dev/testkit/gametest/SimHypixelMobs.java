@@ -45,6 +45,9 @@ final class SimHypixelMobs {
         Vec3 home;
         boolean noAi;
         boolean made;
+        /** How near he came to it, and whether the server ever sent it to him. */
+        double nearest = Double.MAX_VALUE;
+        boolean sent;
     }
 
     private static volatile List<One> mobs = List.of();
@@ -53,6 +56,21 @@ final class SimHypixelMobs {
     private static boolean registered;
 
     private SimHypixelMobs() {
+    }
+
+    /**
+     * Before the sim places its mobs: the floor's chunks stay loaded. A chunk stored and loaded again gives its mobs and
+     * tags new entity ids in an order Hypixel never sends, and a mob whose tag is not the next id is no starred mob to the mod.
+     */
+    static void keepLoaded(ClientGameTestContext ctx) {
+        onServer(ctx, server -> {
+            for (int x = -14; x <= 1; x++) {
+                for (int z = -14; z <= 1; z++) {
+                    server.overworld().setChunkForced(x, z, true);
+                }
+            }
+            return null;
+        });
     }
 
     /** After the sim placed its live mobs: takes them away until their rooms' checks. A line for the log. */
@@ -109,6 +127,38 @@ final class SimHypixelMobs {
         mobs = List.of();
     }
 
+    /**
+     * What each of {@code rooms} (not cleared at the end) still holds on the server. {@code lost[0]}: the rooms where that
+     * is no fault of the clear: no mob is alive, or he came near every one of them and it was never sent to him or its star
+     * tag is not the entity after it (see {@link #keepLoaded}).
+     */
+    static List<String> holds(ClientGameTestContext ctx, List<String> rooms, int[] lost) {
+        List<One> all = mobs;
+        return onServer(ctx, server -> {
+            List<String> out = new ArrayList<>();
+            for (String room : rooms) {
+                List<String> alive = new ArrayList<>();
+                boolean seen = false;
+                for (One m : all) {
+                    Entity e = m.room.equals(room) ? server.overworld().getEntity(m.pair[0]) : null;
+                    if (e == null || !e.isAlive()) {
+                        continue;
+                    }
+                    Entity tag = server.overworld().getEntity(m.pair[1]);
+                    boolean tagged = tag != null && tag.getId() == e.getId() + 1;
+                    seen |= m.sent && tagged || m.nearest > MOB_RANGE - 8;
+                    alive.add(!m.made ? "one not made, he never came next to the room" : String.format(java.util.Locale.US,
+                            "%s id %d tag %s at %s, he came within %.0f, %s", e.getName().getString(), e.getId(),
+                            tag == null ? "gone" : tag.getId(), e.blockPosition().toShortString(), m.nearest,
+                            m.sent ? "sent" : "never sent"));
+                }
+                lost[0] += seen ? 0 : 1;
+                out.add(room + ": " + (alive.isEmpty() ? "none alive on the server" : String.join(" / ", alive)));
+            }
+            return out;
+        });
+    }
+
     /** The room's tiles and the tiles next to them. */
     private static Set<Integer> around(int[] tiles) {
         Set<Integer> out = new HashSet<>();
@@ -147,8 +197,11 @@ final class SimHypixelMobs {
                             "markCleared", new Class<?>[]{String.class}, new Object[]{m.room}));
                 }
             }
-            range(level, mob, MOB_RANGE);
+            m.sent |= range(level, mob, MOB_RANGE);
             range(level, level.getEntity(m.pair[1]), TAG_RANGE);
+            if (m.made) {
+                m.nearest = Math.min(m.nearest, Math.hypot(mob.getX() - he.getX(), mob.getZ() - he.getZ()));
+            }
         }
     }
 
@@ -166,23 +219,26 @@ final class SimHypixelMobs {
         }
     }
 
-    /** The server sends {@code e} within this many blocks (level distance), as Hypixel's tracker does. */
-    private static void range(ServerLevel level, Entity e, int blocks) {
+    /** The server sends {@code e} within this many blocks (level distance), as Hypixel's tracker does. True: he has it. */
+    private static boolean range(ServerLevel level, Entity e, int blocks) {
         if (e == null) {
-            return;
+            return false;
         }
         try {
             Field map = ChunkMap.class.getDeclaredField("entityMap");
             map.setAccessible(true);
             Object tracked = ((Int2ObjectMap<?>) map.get(level.getChunkSource().chunkMap)).get(e.getId());
             if (tracked == null) {
-                return;
+                return false;
             }
             Field range = tracked.getClass().getDeclaredField("range");
             range.setAccessible(true);
             if (range.getInt(tracked) != blocks) {
                 range.setInt(tracked, blocks);
             }
+            Field seenBy = tracked.getClass().getDeclaredField("seenBy");
+            seenBy.setAccessible(true);
+            return !((Set<?>) seenBy.get(tracked)).isEmpty();
         } catch (ReflectiveOperationException x) {
             throw new AssertionError("the server's tracker has other fields in this version", x);
         }

@@ -61,6 +61,7 @@ public class SimAutoClearSpeedTests implements FabricClientGameTest {
     /** The codes file's {@code #hypixel N}, or -1: the sim's own mobs, all in place at GO. */
     private static int hypixel = -1;
     private static int leftTotal;
+    private static int lostTotal;
     private static int quietTotal;
     private static int planWaitTotal;
 
@@ -166,7 +167,8 @@ public class SimAutoClearSpeedTests implements FabricClientGameTest {
         }
         println("SUMMARY all floors: " + stats(all));
         println("SUMMARY all floors buckets: " + buckets(all));
-        println("SUMMARY all floors LEFT " + leftTotal + " mob room(s) not cleared");
+        println("SUMMARY all floors LEFT " + leftTotal + " mob room(s) not cleared, and " + lostTotal
+                + " with no mob he could have known of");
         println("SUMMARY all floors QUIET " + quietTotal + " ticks (room ticks less " + planWaitTotal + " ticks of plan wait)");
         long cleared = all.stream().filter(RoomTime::cleared).count();
         int kills = all.stream().mapToInt(RoomTime::kills).sum();
@@ -209,6 +211,9 @@ public class SimAutoClearSpeedTests implements FabricClientGameTest {
             }));
         }
         ctx.waitFor(mc -> mc.level != null, 2400);
+        if (hypixel >= 0) {
+            SimHypixelMobs.keepLoaded(ctx);
+        }
         Scenario.awaitSimBuild(ctx, before);
         ctx.waitTicks(80);
         SimAutoClearTests.awaitFloorChunks(ctx);
@@ -331,8 +336,12 @@ public class SimAutoClearSpeedTests implements FabricClientGameTest {
         println("floor " + run + " QUIET " + quiet + " ticks (plan wait " + waited + ")");
         List<String> left = SimAutoClearTests.floor(ctx).stream().filter(r -> r.mob() && !r.cleared())
                 .map(SimAutoClearTests.Room::name).toList();
-        leftTotal += left.size();
-        println("floor " + run + " LEFT: " + left.size() + " mob room(s) not cleared " + left);
+        int[] lost = {0};
+        List<String> holds = hypixel < 0 ? left : SimHypixelMobs.holds(ctx, left, lost);
+        leftTotal += left.size() - lost[0];
+        lostTotal += lost[0];
+        println("floor " + run + " LEFT: " + left.size() + " mob room(s) not cleared, " + lost[0]
+                + " of them with no mob he could have known of " + holds);
         List<String> errors = new ArrayList<>();
         for (String l : log) {
             String[] parts = l.split(" ", 4);
