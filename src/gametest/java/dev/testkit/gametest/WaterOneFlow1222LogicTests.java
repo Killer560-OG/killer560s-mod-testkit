@@ -101,8 +101,11 @@ public class WaterOneFlow1222LogicTests implements FabricClientGameTest {
             recent.add(new int[]{Integer.parseInt(a[1]) * W + Integer.parseInt(a[0]), Integer.parseInt(a[2])});
         }
         recent.sort((p, q) -> Integer.compare(q[1], p[1]));
-        Method changed = WaterBoards1223LogicTests.method("WaterFlowModel", "changed", int.class, int.class);
-        for (int[] r : recent) if (r[1] <= 5) changed.invoke(m, r[0], Math.max(0, 4 - r[1]));
+        for (int[] r : recent) {
+            for (String wake : new String[]{"wake", "wakeAround"}) {
+                if (r[1] <= 5) WaterBoards1223LogicTests.method("WaterFlowModel", wake, int.class, int.class).invoke(m, r[0], Math.max(0, 4 - r[1]));
+            }
+        }
         return m;
     }
 

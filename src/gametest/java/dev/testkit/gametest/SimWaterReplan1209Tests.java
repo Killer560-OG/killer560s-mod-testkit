@@ -463,6 +463,11 @@ public final class SimWaterReplan1209Tests {
                 byte[] kind = (byte[]) Mod.field(plane, "kind");
                 int off = 0;
                 for (int i = 0; i < kind.length; i++) if (kind[i] != run.kind[i]) off++;
+                if (off > 3) {
+                    StringBuilder where = new StringBuilder();
+                    for (int i = 0; i < kind.length; i++) if (kind[i] != run.kind[i]) where.append(' ').append(i % 25).append(',').append(i / 25).append(':').append(kind[i]).append('/').append(run.kind[i]);
+                    System.out.println("[model check] off at " + off + " cells, read at " + aheadFrom + " and " + now + ", a gate last moved at " + moved + " (cell:real/model):" + where);
+                }
                 if (model == null) model = new int[3];
                 model[0]++;
                 if (off > 3) model[1]++;
@@ -901,7 +906,8 @@ public final class SimWaterReplan1209Tests {
             if (!doors.equals("0,0,0,0,0")) return "a door is shut 10 s after the board was solved: " + doors;
             int checked = precision >= 0 ? 3 : 5; // a check needs 20 ticks with no click and no gate moving: the clicks of a fast set leave few
             if (model == null || model[0] < checked) return "the water model was checked " + (model == null ? 0 : model[0]) + " times (want " + checked + "+)";
-            if (model[1] * 5 > model[0] || mistake == Mistake.NONE && model[2] > 3) return "the water model did not match the real water: " + checks;
+            // a client that stood still for some ticks reads the water late, which spoils the check it falls in: 1223-logic-water-boards has the exact one
+            if (model[1] * 5 > model[0] || mistake == Mistake.NONE && model[1] > 1) return "the water model did not match the real water: " + checks;
             boolean needsPlan = mistake != Mistake.NONE && mistake != Mistake.PREWATER && mistake != Mistake.LAG
                     && (mistake != Mistake.LATEALL || precision >= 0 && plans > 0);
             return needsPlan && (plans < 1 || plan == null) ? "no new plan was made after the mistake" : null;

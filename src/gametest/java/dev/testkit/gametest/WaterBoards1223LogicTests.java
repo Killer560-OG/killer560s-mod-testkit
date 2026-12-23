@@ -26,6 +26,8 @@ import java.util.SplittableRandom;
  *       of the cells that got or lost water there do so within 2 ticks of it, and next to none else does. A jar that runs the water by today's
  *       rules is given the boards through its own methods and gets about two in three.</li>
  *   <li>The same runs read as the solver reads a board: one that was finished is never called lost.</li>
+ *   <li>Every bundled solution run and read tick by tick: from the water it saw change the solver knows which water runs next and in what order,
+ *       so the board it restores from a read runs on just as the real one, at all but 1 in 1000 reads.</li>
  *   <li>A bundled solution for all 40 boards at every Timing Precision: it opens all five doors at its times and with its timed clicks up to that
  *       many ticks off (each alone both ways, all late, all early, alternating), leaves the walks between the levers their time, is no slower
  *       than the next wider step's, and at 8 ticks no slower than the clicks bundled before.</li>
@@ -394,6 +396,7 @@ public class WaterBoards1223LogicTests implements FabricClientGameTest {
             recorded(problems);
             if (!before()) {
                 looks(problems);
+                restored(problems);
                 solutions(problems);
                 turnedLevers(problems);
             }
@@ -530,6 +533,49 @@ public class WaterBoards1223LogicTests implements FabricClientGameTest {
         say(finished + " finished runs of the recorded boards read every 5 ticks: " + wrong + " of " + looks + " looks said lost, never 5 in a row");
         if (finished < 24 || looks < 1500) problems.add("only " + finished + " finished runs with " + looks + " looks (want 24 and 1500): the case did not act");
         if (wrong * 20 > looks) problems.add(wrong + " of " + looks + " looks at finished boards said lost");
+    }
+
+    /** Every bundled solution run in all four rotations: the board the solver restores at each read against the one that was read, 40 ticks on. */
+    private static void restored(List<String> problems) throws Exception {
+        int reads = 0;
+        int wrong = 0;
+        String first = null;
+        for (int b = 0; b < 4; b++) {
+            for (String wool : wools()) {
+                Clicks clicks = bundled(WIDEST, b, wool, -1);
+                if (clicks == null) continue; // solutions() names it
+                for (int rot = 0; rot < 360; rot += 90) {
+                    Water m = start(boards()[b], rot);
+                    Object plane = plane(dirs(rot), ordered(boards()[b].gates(), rot));
+                    int k = 0;
+                    for (long t = 1; t < clicks.at()[clicks.at().length - 1] + 200; t++) {
+                        while (k < clicks.lever().length && clicks.at()[k] <= t) m.toggle(clicks.lever()[k++]);
+                        m.step();
+                        invoke(planeRead, plane, t);
+                        for (int c = 0; c < W * H; c++) invoke(planeSee, plane, c, m.kind[c], m.kind[c] == WET ? m.level[c] : (byte) 0, t == 1);
+                        if (t <= clicks.at()[clicks.water()] || k < clicks.lever().length && clicks.at()[k] <= t + 1) continue; // a click on its way is not to be seen
+                        reads++;
+                        Water real = m.copy();
+                        Water own = model(plane);
+                        for (int s = 1; s <= 40; s++) {
+                            real.step();
+                            own.step();
+                            if (Arrays.equals(real.kind, own.kind)) continue;
+                            wrong++;
+                            if (first == null) {
+                                int c = Arrays.mismatch(real.kind, own.kind);
+                                first = "board " + b + " wool " + wool + ", room turned " + rot + ", read at " + t + ": " + s + " ticks on at " + c % W + "," + c / W;
+                            }
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        String told = wrong + " of " + reads + " boards restored from a read run another way than the real one within 40 ticks" + (first == null ? "" : " (first: " + first + ")");
+        say(told);
+        if (reads < 50000) problems.add("only " + reads + " reads of running boards (want 50000): the case did not act");
+        if (wrong * 1000 > reads) problems.add(told + ", want 1 in 1000 at most");
     }
 
     /** Every bundled solution, in all four rotations. */
