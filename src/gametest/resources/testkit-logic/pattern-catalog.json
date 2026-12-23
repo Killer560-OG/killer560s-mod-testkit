@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-23T16:41:16",
+ "generatedAt": "2026-12-23T17:10:03",
  "modSource": "batch",
- "modGitSha": "49984824ceefba3cc88a13f6126edef18e9da333",
+ "modGitSha": "cd7521511d480b4e906ee1ddc57bcede6e0f17b4",
  "modSourceDirty": false,
  "count": 1111,
  "byKind": {
@@ -8731,7 +8731,7 @@
    "field": "STATE_FIELD",
    "index": null,
    "file": "src/main/java/com/killer560/hub/profiles/BlankProfile.java",
-   "line": 36,
+   "line": 37,
    "regex": "(?i).*(migrat|defaulted|seeded).*",
    "flags": null,
    "kind": "field",
