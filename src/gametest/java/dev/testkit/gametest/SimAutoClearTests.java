@@ -912,12 +912,21 @@ public class SimAutoClearTests implements FabricClientGameTest {
         int toward = 0;
         int trips = 0;
         String plan = null;
+        String firstPlan = null;
         for (String l : LogTap.since(mark)) {
             toward += l.contains("[AutoClear] etherwarp toward") ? 1 : 0;
             trips += l.contains("[Path] running") ? 1 : 0;
-            if (plan == null && l.contains("[AutoClear] reposition plan")) {
+            if (l.contains("[AutoClear] reposition plan") && (plan == null || plan.contains("scan cut")
+                    && l.contains("finished off-thread"))) {
                 plan = l.replaceAll("^.*?\\[AutoClear\\]", "[AutoClear]");
+                firstPlan = firstPlan == null ? plan : firstPlan;
             }
+        }
+        // The game thread's share of the first plan (candidate scan + planner) stays under 3 ms; a cut scan finishes off-thread.
+        java.util.regex.Matcher ms = java.util.regex.Pattern.compile("candidate block\\(s\\)[^,]*, ([0-9.]+) ms")
+                .matcher(firstPlan == null ? "" : firstPlan);
+        if (!ms.find() || Double.parseDouble(ms.group(1)) >= 3.0) {
+            failures.add("repositions: the first reposition plan took 3 ms or more on the game thread (" + firstPlan + ")");
         }
         println("repositions: " + r + "; etherwarp trips run " + trips + " (\"etherwarp toward\" lines " + toward + "); plan "
                 + plan + "; zombies " + after

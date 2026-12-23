@@ -1,30 +1,16 @@
 package dev.testkit.gametest;
 
-import com.google.gson.JsonArray;
-import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.testkit.gametest.mod.Mod;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 
-import java.io.ByteArrayOutputStream;
-import java.io.DataInputStream;
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
-import java.net.InetAddress;
-import java.net.ServerSocket;
-import java.net.Socket;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 import java.util.ArrayList;
-import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BooleanSupplier;
 
 /**
@@ -53,7 +39,7 @@ public class OdinMapSync1202LogicTests implements FabricClientGameTest {
         ModUnderTest.require("killer560smod");
         List<String> problems = new ArrayList<>();
         String oldOverride = System.getProperty("killer560.net.odin-ws");
-        try (FakeOdin odin = new FakeOdin()) {
+        try (FakeWebSocketServer odin = new FakeWebSocketServer()) {
             System.setProperty("killer560.net.odin-ws", "ws://127.0.0.1:" + odin.port());
             run(ctx, odin, problems);
         } catch (Exception e) {
@@ -77,7 +63,7 @@ public class OdinMapSync1202LogicTests implements FabricClientGameTest {
     }
 
     @SuppressWarnings("unchecked")
-    private void run(ClientGameTestContext ctx, FakeOdin odin, List<String> problems) throws Exception {
+    private void run(ClientGameTestContext ctx, FakeWebSocketServer odin, List<String> problems) throws Exception {
         Set<String> members = (Set<String>) Mod.field("leapmenu.PartyTracker", "MEMBERS");
         members.add("Mate_A");
         Mod.staticCall(STATE, "reset");
@@ -98,16 +84,16 @@ public class OdinMapSync1202LogicTests implements FabricClientGameTest {
             Mod.staticCall("bridge.BridgeFeature", "onSettingsChanged");
             // 1. Odin Bridge off: no connection (control: the same run connects once it is on).
             until(ctx, 80, () -> false);
-            check(problems, "switch off still connected", 0, odin.connections());
+            check(problems, "switch off still connected", 0, odin.requests().size());
             Mod.set("bridge.BridgeConfig", "setOdin", true);
             Mod.staticCall("bridge.BridgeFeature", "onSettingsChanged");
-            if (!until(ctx, 400, () -> odin.connections() == 1)) {
-                problems.add("no connection with the switch on (connections " + odin.connections() + ")");
+            if (!until(ctx, 400, () -> odin.requests().size() == 1)) {
+                problems.add("no connection with the switch on (connections " + odin.requests().size() + ")");
                 return;
             }
-            check(problems, "path", "/m123AB", odin.paths().get(0));
+            check(problems, "path", "/m123AB", odin.requests().get(0).path());
             until(ctx, 100, () -> false);
-            check(problems, "extra connections on an F5 run (melody socket must stay shut)", 1, odin.connections());
+            check(problems, "extra connections on an F5 run (melody socket must stay shut)", 1, odin.requests().size());
             for (Object ad : (List<?>) Mod.staticCall("bridge.BridgeFeature", "adapters")) {
                 if ("Odin Map".equals(Mod.call(ad, "displayName"))) {
                     adapter = ad;
@@ -171,7 +157,7 @@ public class OdinMapSync1202LogicTests implements FabricClientGameTest {
             // 4. Outbound: Odin's shape; found only from our own read.
             int cell = 4 * 11 + 2; // tile (1,2)
             check(problems, "first frame queued", true, Mod.call(adapter, "send", "TestPlayer", ROOM, new int[]{cell}));
-            JsonObject sent = odin.waitFrame(ctx, 0);
+            JsonObject sent = waitFrame(ctx, odin, 0);
             check(problems, "no foundSecrets from a relayed count", false, sent != null && sent.has("foundSecrets"));
             check(problems, "playerName", "TestPlayer", sent == null ? null : sent.get("playerName").getAsString());
             check(problems, "roomName", ROOM, sent == null ? null : sent.get("roomName").getAsString());
@@ -180,7 +166,7 @@ public class OdinMapSync1202LogicTests implements FabricClientGameTest {
             check(problems, "steady room not resent", false, Mod.call(adapter, "send", "TestPlayer", ROOM, new int[]{cell}));
             Mod.staticCall(STATE, "offerRoomSecrets", ROOM, 3, 4, Mod.enumValue("interop.InteropSource", "SELF"), null);
             check(problems, "own count queued", true, Mod.call(adapter, "send", "TestPlayer", ROOM, new int[]{cell}));
-            JsonObject own = odin.waitFrame(ctx, 1);
+            JsonObject own = waitFrame(ctx, odin, 1);
             check(problems, "foundSecrets own", 3, own == null || !own.has("foundSecrets") ? -1 : own.get("foundSecrets").getAsInt());
             check(problems, "connector cell refused", false, Mod.call(adapter, "send", "TestPlayer", ROOM, new int[]{1}));
             try (AutoCloseable off = Mod.with("partydata.PartyDataConfig", "ShareEnabled", false)) {
@@ -199,10 +185,10 @@ public class OdinMapSync1202LogicTests implements FabricClientGameTest {
                 problems.add("the retry after a drop is " + wait[0] + " ms away, wanted the 30 s backoff");
             }
             until(ctx, 40, () -> false);
-            check(problems, "reconnected before the backoff ran out", 1, odin.connections());
+            check(problems, "reconnected before the backoff ran out", 1, odin.requests().size());
             retryAt(ad).set(0);
-            if (!until(ctx, 200, () -> odin.connections() == 2)) {
-                problems.add("no reconnect after a drop (connections " + odin.connections() + ")");
+            if (!until(ctx, 200, () -> odin.requests().size() == 2)) {
+                problems.add("no reconnect after a drop (connections " + odin.requests().size() + ")");
             } else {
                 until(ctx, 40, () -> false);
                 check(problems, "resend after reconnect", true, Mod.call(adapter, "send", "TestPlayer", ROOM, new int[]{cell}));
@@ -286,6 +272,11 @@ public class OdinMapSync1202LogicTests implements FabricClientGameTest {
         return Mod.staticCall(STATE, "roomSnapshot").toString() + Mod.staticCall(INTEL, "roomSnapshot");
     }
 
+    private static JsonObject waitFrame(ClientGameTestContext ctx, FakeWebSocketServer odin, int index) {
+        until(ctx, 100, () -> odin.frames().size() > index);
+        return odin.frames().size() > index ? JsonParser.parseString(odin.frames().get(index)).getAsJsonObject() : null;
+    }
+
     private static boolean until(ClientGameTestContext ctx, int ticks, BooleanSupplier until) {
         for (int t = 0; t < ticks; t += 5) {
             if (until.getAsBoolean()) {
@@ -299,154 +290,6 @@ public class OdinMapSync1202LogicTests implements FabricClientGameTest {
     private static void check(List<String> problems, String what, Object want, Object got) {
         if (!String.valueOf(want).equals(String.valueOf(got))) {
             problems.add(what + ": wanted " + want + " got " + got);
-        }
-    }
-
-    /** A minimal RFC 6455 server: handshake, masked client text frames in, unmasked text out, abrupt drop. */
-    private static final class FakeOdin implements AutoCloseable {
-        private final ServerSocket server;
-        private final List<Socket> sockets = new CopyOnWriteArrayList<>();
-        private final List<String> paths = new CopyOnWriteArrayList<>();
-        private final List<String> frames = new CopyOnWriteArrayList<>();
-
-        FakeOdin() throws IOException {
-            server = new ServerSocket(0, 8, InetAddress.getLoopbackAddress());
-            Thread t = new Thread(this::accept, "testkit-fake-odin");
-            t.setDaemon(true);
-            t.start();
-        }
-
-        int port() {
-            return server.getLocalPort();
-        }
-
-        int connections() {
-            return paths.size();
-        }
-
-        List<String> paths() {
-            return paths;
-        }
-
-        List<String> frames() {
-            return frames;
-        }
-
-        int open() {
-            return (int) sockets.stream().filter(s -> !s.isClosed()).count();
-        }
-
-        JsonObject waitFrame(ClientGameTestContext ctx, int index) {
-            until(ctx, 100, () -> frames.size() > index);
-            return frames.size() > index ? JsonParser.parseString(frames.get(index)).getAsJsonObject() : null;
-        }
-
-        void send(String text) throws IOException {
-            Socket s = sockets.get(sockets.size() - 1);
-            byte[] p = text.getBytes(StandardCharsets.UTF_8);
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
-            out.write(0x81);
-            if (p.length < 126) {
-                out.write(p.length);
-            } else {
-                out.write(126);
-                out.write(p.length >> 8);
-                out.write(p.length & 0xFF);
-            }
-            out.write(p);
-            synchronized (s) {
-                s.getOutputStream().write(out.toByteArray());
-                s.getOutputStream().flush();
-            }
-        }
-
-        void dropAll() {
-            for (Socket s : sockets) {
-                try {
-                    s.setSoLinger(true, 0);
-                    s.close();
-                } catch (IOException ignored) {
-                }
-            }
-        }
-
-        private void accept() {
-            while (!server.isClosed()) {
-                try {
-                    Socket s = server.accept();
-                    Thread t = new Thread(() -> serve(s), "testkit-fake-odin-conn");
-                    t.setDaemon(true);
-                    t.start();
-                } catch (IOException e) {
-                    return;
-                }
-            }
-        }
-
-        private void serve(Socket s) {
-            try {
-                InputStream in = s.getInputStream();
-                StringBuilder head = new StringBuilder();
-                while (!head.toString().endsWith("\r\n\r\n")) {
-                    int b = in.read();
-                    if (b < 0) {
-                        return;
-                    }
-                    head.append((char) b);
-                }
-                String path = head.substring(head.indexOf(" ") + 1, head.indexOf(" HTTP"));
-                String key = null;
-                for (String line : head.toString().split("\r\n")) {
-                    if (line.toLowerCase().startsWith("sec-websocket-key:")) {
-                        key = line.substring(line.indexOf(':') + 1).trim();
-                    }
-                }
-                String accept = Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-1")
-                        .digest((key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").getBytes(StandardCharsets.US_ASCII)));
-                OutputStream out = s.getOutputStream();
-                out.write(("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: "
-                        + accept + "\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
-                out.flush();
-                sockets.add(s);
-                paths.add(path);
-                DataInputStream data = new DataInputStream(in);
-                while (true) {
-                    int b0 = data.read();
-                    if (b0 < 0) {
-                        return;
-                    }
-                    int op = b0 & 0x0F;
-                    int len = data.read() & 0x7F;
-                    if (len == 126) {
-                        len = data.readUnsignedShort();
-                    }
-                    byte[] mask = new byte[4];
-                    data.readFully(mask);
-                    byte[] body = new byte[len];
-                    data.readFully(body);
-                    for (int i = 0; i < len; i++) {
-                        body[i] ^= mask[i & 3];
-                    }
-                    if (op == 1) {
-                        frames.add(new String(body, StandardCharsets.UTF_8));
-                    } else if (op == 8) {
-                        s.close();
-                        return;
-                    }
-                }
-            } catch (Exception ignored) {
-                try {
-                    s.close();
-                } catch (IOException e) {
-                    // closed
-                }
-            }
-        }
-
-        @Override
-        public void close() throws IOException {
-            dropAll();
-            server.close();
         }
     }
 }

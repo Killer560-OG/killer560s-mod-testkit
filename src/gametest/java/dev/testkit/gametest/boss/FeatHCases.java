@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * featH-1109 (Odin sweep item 27): Terminator Auto Clicker and Ghost Block, both cheat-only, in the boss session's arena
+ * featH-1109: Terminator Auto Clicker and Ghost Block, both cheat-only, in the boss session's arena
  * (the Lights Device floor, z 134-144). Every case runs on GrimAC default AND on a checkout with experimental-checks on.
  * <ul>
  *   <li>1109-termclick-&lt;act&gt;: Terminator in both hotbar slots, use key held, 15 CPS (the slider's top); his own use /

@@ -40,6 +40,33 @@ final class Friends1104Cases {
         MenuSuite.test(s, "1112-ui-fl-online-first", Friends1104Cases::onlineFirst);
         MenuSuite.test(s, "1212-menu-fl-sync-once", Friends1104Cases::syncOnce);
         MenuSuite.test(s, "1212-menu-lfg-catches-up", Friends1104Cases::lfgCatchesUp);
+        MenuSuite.test(s, "1212-menu-friends-partial-sync", Friends1104Cases::partialSync);
+    }
+
+    /** A sync that stopped part-way must not drop the friends it never reached, or their notes. */
+    static void partialSync(Session c) throws Exception {
+        String got = c.onClient(mc -> {
+            Object cfg = Mod.cfg(CFG);
+            List<?> made = (List<?>) Mod.call(cfg, "applyRealSync", List.of("HxReadOne", "HxUnread"), false);
+            try {
+                made.get(1).getClass().getField("note").set(made.get(1), "keep me");
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError(e);
+            }
+            Mod.call(cfg, "applyRealSync", List.of("HxReadOne"), true);
+            Object kept = Mod.call(cfg, "byName", "HxUnread");
+            String partial;
+            try {
+                partial = kept == null ? "gone" : String.valueOf(kept.getClass().getField("note").get(kept));
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError(e);
+            }
+            Mod.call(cfg, "applyRealSync", List.of("HxReadOne"), false);
+            String full = Mod.call(cfg, "byName", "HxUnread") == null ? "gone" : "kept";
+            Mod.call(cfg, "applyRealSync", new ArrayList<String>(), false);
+            return partial + "/" + full;
+        });
+        c.check(got.equals("keep me/gone"), "partial then full sync: " + got);
     }
 
     /** name, area (null: no line), online hint. */

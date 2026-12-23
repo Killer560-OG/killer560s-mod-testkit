@@ -170,7 +170,7 @@ public class SimMenuTidyTests implements FabricClientGameTest {
             int wMax = Math.max(clear.w(), Math.max(load.w(), play.w()));
             check(wMax - wMin <= 1, tag + ": Clear/Load/Play widths " + clear.w() + "/" + load.w() + "/" + play.w());
             int gap1 = load.x() - (clear.x() + clear.w());
-            // The Mobs button (mod doc-adm-sim-1101) sits between Load and Play when the jar has it: four evenly.
+            // The Mobs button sits between Load and Play when the jar has it: four evenly.
             Box mobs = null;
             for (Box b : boxes) {
                 if (b.label().startsWith("Mobs: ") && b.y() == load.y()) {

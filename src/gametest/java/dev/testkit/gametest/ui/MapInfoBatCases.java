@@ -36,7 +36,7 @@ final class MapInfoBatCases {
     private static final int MAP_BG = HudFixCases.MAP_BG;
     private static final int GREEN = 0x55FF55;
     private static final int RED = 0xFF5555;
-    /** Since mod map-overhaul-1015 (killer560, 2026-10-15: "Make the extra info overlay look more like noamm's"): secrets
+    /** Since mod map-overhaul-1015 (killer560, 2026-10-15): secrets
      *  as found/needed/total and crypts, then score, deaths and M | P | B, each letter green when done and red when not. */
     private static final Pattern ROW1 = Pattern.compile("^Secrets: \\d{1,3}/(?:\\d{1,3}|\\?|-)(?:/\\d{1,3})?   Crypts: \\d{1,2}$");
     private static final Pattern ROW2 = Pattern.compile("^Score: (?:\\d{1,3} \\((?:S\\+|S|A|B|C|D)\\)|\\?)   Deaths: \\d{1,2}   "

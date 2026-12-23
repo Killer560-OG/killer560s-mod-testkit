@@ -42,6 +42,8 @@ final class SimDevPractice1118 {
     static final String LATESTART = "1215-sim-ss-autostart-late";
     /** Auto SS finishes the practice three times while a second game adds runs to the record: every run is counted once. */
     static final String AUTORUNS = "1215-sim-ss-autoruns";
+    /** The Restart button mid-attempt, then no start press: the blank device is a restart, never "Device BROKE". */
+    static final String RESTART_NOBREAK = "1216-sim-ss-restart-nobreak";
     private static final String B = "com.killer560.hub.bosssim.";
     private static final String PRACTICE = B + "BossPractice";
     private static final String DEVICES = B + "BossDevices";
@@ -331,6 +333,52 @@ final class SimDevPractice1118 {
                     }
                 }
             });
+        }
+    }
+
+    static void restartNoBreak(ClientGameTestContext ctx, List<String> f) {
+        List<AutoCloseable> undo = new ArrayList<>();
+        ctx.runOnClient(mc -> {
+            for (String[] s : new String[][]{{"SolverEnabled", "true"}, {"Enabled", "true"}, {"AutoSimonSaysEnabled", "false"},
+                    {"AutoSolveEnabled", "false"}, {"AutoStartEnabled", "false"}, {"AutoRestartEnabled", "false"},
+                    {"TriggerBotEnabled", "false"}}) {
+                undo.add(dev.testkit.gametest.mod.Mod.with("simonsays.SimonSaysConfig", s[0], Boolean.parseBoolean(s[1])));
+            }
+        });
+        try {
+            ctx.runOnClient(mc -> mc.execute(() -> ModUnderTest.staticCall(SIM, "startPractice",
+                    new Class<?>[]{Minecraft.class, int.class}, new Object[]{mc, 1})));
+            waitRunning(ctx, 1);
+            useBlock(ctx, SS_START, Direction.EAST);
+            expect(f, "the show reached its input window", until(ctx, "SS input", mc -> (Boolean) call(DEVICES, "ssInput"), 300), true);
+            expect(f, "the solver saw the show (break detection armed)", ctx.computeOnClient(mc -> breakArmed()), true);
+            long mark = LogTap.mark();
+            pressRestart(ctx);
+            expect(f, "after Restart: device IDLE", call(DEVICES, "ssState"), "IDLE");
+            ctx.waitTicks(60);
+            List<String> broke = LogTap.since(mark).stream().filter(l -> l.contains("Device BROKE")).toList();
+            println(RESTART_NOBREAK, "after Restart, 60 ticks with no start press: " + broke);
+            expect(f, "no 'Device BROKE' after the Restart button", broke.isEmpty(), true);
+        } finally {
+            ctx.runOnClient(mc -> {
+                for (int i = undo.size() - 1; i >= 0; i--) {
+                    try {
+                        undo.get(i).close();
+                    } catch (Exception e) {
+                        System.out.println("[1216] restore failed: " + e);
+                    }
+                }
+            });
+        }
+    }
+
+    private static boolean breakArmed() {
+        try {
+            var fl = Class.forName("com.killer560.hub.simonsays.SimonSaysFeature").getDeclaredField("breakArmed");
+            fl.setAccessible(true);
+            return fl.getBoolean(null);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
         }
     }
 

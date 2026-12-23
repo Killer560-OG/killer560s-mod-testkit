@@ -26,7 +26,7 @@ import java.util.TreeSet;
  *
  * <p>Shapes measured against GrimAC 2.3.74, each shot on its own server mark so its flags are its own:
  * <ul>
- *   <li>{@code rsa} (harness): n uses at n looks, nothing between - RSA's Auto Routes shape. Expected BadPacketsJ.</li>
+ *   <li>{@code bare} (harness): n uses at n looks, nothing between. Expected BadPacketsJ.</li>
  *   <li>{@code before} (harness): look packet THEN use, per warp (how a 1.8 server picks up a look). Expected BadPacketsJ:
  *       the check wants each use's look reported by the NEXT tick packet.</li>
  *   <li>{@code after} (harness, no bank): use then a look-only packet carrying that look, the last use reported by the
@@ -132,7 +132,7 @@ public class ZpewLooksTests implements FabricClientGameTest {
             for (int i = 0; i < n; i++) {
                 boolean last = i == n - 1;
                 switch (shape) {
-                    case "rsa" -> use(mc, yaws[i], pitches[i]);
+                    case "bare" -> use(mc, yaws[i], pitches[i]);
                     case "before" -> {
                         rot(mc, yaws[i], pitches[i]);
                         use(mc, yaws[i], pitches[i]);
@@ -388,7 +388,7 @@ public class ZpewLooksTests implements FabricClientGameTest {
                 ctx.getInput().holdKey(o -> o.keyShift);
                 ZpewCampaignTests.latency(ctx, lat);
                 // The harness shapes, Charge off.
-                for (String shape : new String[]{"rsa", "before"}) {
+                for (String shape : new String[]{"bare", "before"}) {
                     Result r = shot(ctx, server, hx, scenario, who, lat, shape + " n=2", harness(shape, 2), 2);
                     if (r.ticks() != 1 || !r.flags().contains("BadPacketsJ")) {
                         problems.add(shape + ": expected two uses in one tick to draw BadPacketsJ, got " + r);

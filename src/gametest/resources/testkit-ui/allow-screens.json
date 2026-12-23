@@ -74,7 +74,7 @@
     {"class": "roomsim.SimSessionEndedScreen", "why": "package-private constructor; a co-op guest sees it only when the owner drops the session (testkit 1109-coop-two opens it for real)"},
     {"class": "accounts.gui.AccountProxyConfigScreen", "why": "needs a real PrismAccount (accounts/gui/AccountProxyConfigScreen.java:24); the accounts store is the empty fixture"},
     {"class": "autoroutes.AutoRoutesEditScreen", "why": "needs a Route and RouteNode of the dungeon room the player stands in (autoroutes/AutoRoutesCommands.java:390 refuses to open it otherwise)"},
-    {"class": "bosssim.BossStartScreen", "why": "mod doc-adm-boss-1101: the F7 boss sim start menu (/simboss); SimBossTests 1101-boss-* open and run it"},
+    {"class": "bosssim.BossStartScreen", "why": "the F7 boss sim start menu (/simboss); SimBossTests 1101-boss-* open and run it"},
     {"class": "intro.IntroScreen", "why": "mod intro-1101: the first-launch tour, opened over the title screen; IntroSuite 1101-ui-intro-* drive every scene"},
     {"class": "invsort.SortingInventoryScreen", "why": "mod doc-invsort-1101: wraps a real container menu (needs an open inventory); 1101-invsort-* drive it"},
     {"class": "luck.LuckScreen", "why": "mod doc-rng-1101: /luck reads the shared luck store; HxLuckCases 1101-luck-* open it and check its rows"}

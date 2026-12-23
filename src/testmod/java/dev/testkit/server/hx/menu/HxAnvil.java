@@ -43,8 +43,8 @@ import java.util.concurrent.atomic.AtomicInteger;
  * recorded rather than hidden: two books merge enchant by enchant (equal levels +1, otherwise the higher; no cap), any
  * other pair yields a copy of the left item. Every combine is an {@code anvil.combine} event naming both inputs and the
  * result, which is the server-side truth the cases assert on. Then, with {@code claim:"slot"} (default) the result
- * sits in 13 and 22 reads "Claim the result item above!" until 22 or 13 is clicked (the double click on 22 QUOI's
- * module sends); with {@code claim:"direct"} it goes straight into the inventory. {@code preview:true} shows the result
+ * sits in 13 and 22 reads "Claim the result item above!" until 22 or 13 is clicked (the double click on 22 an auto
+ * combine sends); with {@code claim:"direct"} it goes straight into the inventory. {@code preview:true} shows the result
  * in 13 while both inputs are filled (this fake's choice; whether Hypixel previews is not verified). {@code
  * previewOverride} replaces that preview with a given stack, to test a mismatching preview. Closing the anvil returns
  * its inputs and an unclaimed result to the inventory.

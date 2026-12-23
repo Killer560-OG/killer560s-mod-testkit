@@ -12586,7 +12586,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         private ArAuraAwaitCases() {
         }
 
-        /** Hypixel's Wither Essence skull profile id (AuraQuoiTests 842). */
+        /** Hypixel's Wither Essence skull profile id (SecretAuraRulesTests 842). */
         private static final String ESSENCE_ID = "[I;677717835,815216974,-2125861790,-1670195120]";
 
         private static void essence(ClientGameTestContext ctx, int[] at) {

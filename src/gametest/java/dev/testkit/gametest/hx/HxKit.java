@@ -5,13 +5,22 @@ import dev.testkit.compat.McCompat;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.mojang.authlib.GameProfile;
 
 import dev.testkit.gametest.Fixtures;
 import dev.testkit.gametest.LogTap;
 import dev.testkit.gametest.mod.Mod;
 
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundPlayerInfoRemovePacket;
+import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket;
+import net.minecraft.world.level.GameType;
+
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.UUID;
 import java.util.function.Supplier;
 
 /**
@@ -169,6 +178,31 @@ public final class HxKit {
     /** Run on the client thread (setters, mod calls that touch game state). */
     public static void run(Session c, Runnable r) {
         c.ctx().runOnClient(mc -> r.run());
+    }
+
+    /** Puts {@code name} in the client's tab list the way a server lists a player. Client thread. */
+    public static void tabPlayer(Minecraft mc, UUID id, String name) {
+        ClientboundPlayerInfoUpdatePacket packet = new ClientboundPlayerInfoUpdatePacket(
+                EnumSet.of(ClientboundPlayerInfoUpdatePacket.Action.ADD_PLAYER,
+                        ClientboundPlayerInfoUpdatePacket.Action.UPDATE_LISTED,
+                        ClientboundPlayerInfoUpdatePacket.Action.UPDATE_GAME_MODE),
+                List.of());
+        try {
+            java.lang.reflect.Field f = ClientboundPlayerInfoUpdatePacket.class.getDeclaredField("entries");
+            f.setAccessible(true);
+            f.set(packet, List.of(new ClientboundPlayerInfoUpdatePacket.Entry(id, new GameProfile(id, name), true, 0,
+                    GameType.SURVIVAL, Component.literal(name), true, 0, null)));
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError("could not fill the player info packet: " + e, e);
+        }
+        mc.getConnection().handlePlayerInfoUpdate(packet);
+    }
+
+    /** Takes players {@link #tabPlayer} added out of the tab list again. Client thread. */
+    public static void tabGone(Minecraft mc, List<UUID> ids) {
+        if (mc.getConnection() != null) {
+            mc.getConnection().handlePlayerInfoRemove(new ClientboundPlayerInfoRemovePacket(ids));
+        }
     }
 
     /** The client player's name. */

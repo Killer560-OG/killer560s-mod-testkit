@@ -200,6 +200,7 @@ public final class HxPrimitives implements HxModule {
             return null;
         });
         HxBridge.register("cmd.stub", HxPrimitives::cmdStub);
+        HxClickRefusals.register();
     }
 
     // ---- text and targets --------------------------------------------------------------------------------

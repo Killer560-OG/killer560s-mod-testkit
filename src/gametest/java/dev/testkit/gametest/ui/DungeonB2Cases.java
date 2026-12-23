@@ -1038,8 +1038,9 @@ final class DungeonB2Cases {
             List<String> rows = labels(c, s);
             c.note(tab + " rows, every switch off: " + rows);
             c.check(rows.stream().noneMatch(l -> l.startsWith("Color")), "a Color row is built with every switch off: " + rows);
-            c.check(rows.stream().noneMatch(l -> l.startsWith("Style:") || l.startsWith("Room Scoped") || l.startsWith("Maxor")),
-                    "Style / Room Scoped / boss rows are built with every switch off: " + rows);
+            c.check(rows.stream().noneMatch(l -> l.startsWith("Style:") || l.startsWith("Room Scoped") || l.startsWith("Maxor")
+                            || l.startsWith("Include Next Rooms")),
+                    "Style / Room Scoped / Include Next Rooms / boss rows are built with every switch off: " + rows);
             // One real click on Starred Mobs: the tab rebuilds with exactly one Color row and the Style row.
             double[] b = button(c, s, "Starred Mobs:");
             realClick(c, s, b[0] + b[2] / 2, b[1] + b[3] / 2, 0);
@@ -1067,6 +1068,8 @@ final class DungeonB2Cases {
                         sw[i] + " alone: expected exactly one Color row: " + rows);
                 c.check(sw[i].equals("setBats") == rows.stream().anyMatch(l -> l.startsWith("Room Scoped")),
                         sw[i] + " alone: Room Scoped must show only for Bats: " + rows);
+                c.check(sw[i].equals("setStarredMobs") == rows.stream().anyMatch(l -> l.startsWith("Include Next Rooms")),
+                        sw[i] + " alone: Include Next Rooms must show only for Starred Mobs: " + rows);
             }
             int kept = c.onClient(mc -> (Integer) Mod.call(Mod.cfg(ESP_CFG), "getStarredColor"));
             c.check(kept == 0xFF112233, "the saved Starred color was lost while its row was hidden: " + Integer.toHexString(kept));

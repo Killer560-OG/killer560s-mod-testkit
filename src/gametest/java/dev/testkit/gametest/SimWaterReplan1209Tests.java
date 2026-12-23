@@ -1,9 +1,14 @@
 package dev.testkit.gametest;
 
+import dev.testkit.gametest.mod.Mod;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.core.BlockPos;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * Water Board re-solving. The solver never puts a board back: after any mistake it solves the board again from where the
@@ -19,6 +24,38 @@ import java.util.List;
  *       model). resolveprewater1214: two wrong levers before the water. resolveboard1/2/3-1214: the other three board
  *       markers (their bundled clicks do not fit the sim's geometry, so the solver has to solve them itself), one click
  *       2 s late.</li>
+ *   <li>nochatlate1222 (first timed click 0.6 s late) and nochatmiss1222 (first timed click not clicked for 2 s): the
+ *       board is solved again for the late lever and nothing of the removed "Off the plan" chat family is in the chat
+ *       window (water-offplan-line-1222; the jar before wrote "[Water Solver] Off the plan - ...").</li>
+ *   <li>lag1222: every click on time over a connection of 300 ms, where a gate moves 6 ticks after its click in the player's
+ *       view: the board must not be solved again for "the water went another way than planned" (the check of the water model
+ *       started before the gate had moved, on a server that ran slow too).</li>
+ *   <li>oneflow...1222 (water-oneflow-replan-1222): after a mistake the new clicks are a whole solution, made while the
+ *       water runs. oneflowmany1222 (a wrong lever, an extra click and every click late: three missed times, after which
+ *       the jar before gave one click per settle), oneflowlate1222 (one click 0.6 s late), oneflowtwice1222 (a lever
+ *       clicked twice), oneflowduring1222 (a second wrong lever while the new clicks are worked out), onefloweach1222
+ *       (each of the six levers clicked wrongly, one after the other). Each must show no "waiting for the water to
+ *       settle" and no "next step" plan, only whole plans, every click of a plan for running water with its time, and
+ *       new clicks within 3 s of the mistake.</li>
+ *   <li>reaction...1222 (water-reaction-slider-1222): the first click of new clicks for running water is never sooner after
+ *       they appear than Replan Reaction Time, and the board is solved when they are clicked at their times. reactionone1222
+ *       (1 s, each of the six levers clicked wrongly), reactionmax1222 (3 s, a lever clicked twice), reactionzero1222 (0 s,
+ *       as reactionone), reactionauto1222 (Auto Water Board with the setting at 3 s: it keeps its own 0.75 s).</li>
+ *   <li>precision...1222 (water-precision-slider-1222): Optimized Solutions on with Timing Precision at the given ticks, on
+ *       the sim's board 0 (a bundled fast set) or on it with another board's marker (none fits: solved live).
+ *       precisionlate1222 (4 ticks, wool 034) and precisionedge1222 (2 ticks, wool 014): every timed click late by exactly
+ *       the setting; the real water still finishes the board and nothing is solved again. precisionmiss1222 (4 ticks): the
+ *       first timed click one tick later than that; the board is solved again and finished. precisionlag1222 (2 ticks): the
+ *       same over a connection of 200 ms, where the new clicks have to be shown as many ticks early as a gate takes to move
+ *       after its click: solved again once, not twice. precisionauto1222 (0) and
+ *       precisionauto2-1222 (2 ticks): Auto Water Board on wool 034, done in under 300 ticks from the water (428 before).
+ *       precisionlive1222 (2 ticks, board 1's marker): solved live, no slower than the widest search and the usual solution.
+ *       precisionspike1222 (1 tick, wool 034): every click on time, but the server moves the gate of the second timed one 6
+ *       ticks late, as in a lag spike; the board is solved again within 70 ticks, not when the water has settled (about 220).
+ *       precisionspoil1222 (2 ticks): resolvespoil1214 at a small step, the doors that do not follow the water do not have the
+ *       board solved again without end. In all of them a click the server took off its time by more than the setting, which the
+ *       case reads from the sim's own gates, may have the board solved again too. The solver's clock counts every ping of the
+ *       sim in them, as on Hypixel ({@code ServerGates.everyPing}).</li>
  * </ul>
  * Every case must end with all five doors open and still open 10 s later, with no reset. The player is played by
  * teleporting to each lever and clicking when the solver shows it due.
@@ -40,7 +77,14 @@ public final class SimWaterReplan1209Tests {
     }
 
     /** What a case does to the board: nothing (the model cases), or one mistake of the player's. */
-    enum Mistake { NONE, EARLY, LATE, TWICE, HISLOG, AUTOLATE, LATEALL, MANY, SPOIL, PREWATER }
+    enum Mistake { NONE, EARLY, LATE, TWICE, HISLOG, AUTOLATE, LATEALL, MANY, SPOIL, PREWATER, LATECLICK, DURING, EACH, LAG, LAGLATE, SPIKE }
+
+    /** The connection of the two lag cases, in ms from the server to the player. */
+    private static int lagMs(Mistake mistake) {
+        return mistake == Mistake.LAG ? 300 : mistake == Mistake.LAGLATE ? 200 : 0;
+    }
+
+    private static final String TIDY = "com.killer560.hub.chattidy.ChatTidy";
 
     /** Resets counted by a jar that still has them; 0 on one that has none. */
     private static int resets() {
@@ -50,6 +94,89 @@ public final class SimWaterReplan1209Tests {
             return 0;
         }
     }
+
+    /** The server ticks at which the sim's own gates moved: a click on time for the client can still land a tick or more off there. */
+    private static final class ServerGates {
+        private static final List<long[]> MOVES = new java.util.concurrent.CopyOnWriteArrayList<>(); // {server tick, lever ordinal}
+        private static volatile boolean on;
+        private static boolean hooked;
+        private static long tick;
+        private static int open;
+
+        static void watch() {
+            on = false;
+            MOVES.clear();
+            open = -1;
+            on = true;
+            everyPing(true);
+            if (hooked) return;
+            hooked = true;
+            ServerLifecycleEvents.SERVER_STOPPING.register(server -> everyPing(false));
+            ServerTickEvents.END_SERVER_TICK.register(server -> {
+                tick++;
+                if (!on) return;
+                int now = read();
+                for (int i = 0; open >= 0 && i < 7; i++) if (((now ^ open) & 1 << i) != 0) MOVES.add(new long[]{tick, i});
+                open = now;
+            });
+        }
+
+        /**
+         * The sim pings once a server tick, and the mod's clock counts each of those pings on Hypixel only. Anywhere else it goes
+         * over to the client's own ticks when they come in bursts, as on a busy PC, and those run several ticks off the water.
+         */
+        private static void everyPing(boolean on) {
+            Mod.staticCall(CLOCK, "hypixelForTest", on ? Boolean.TRUE : (Object) null);
+            Mod.setField(CLOCK, "testNanos", on ? Long.MIN_VALUE : 0L); // MIN_VALUE: not held to the wall clock either
+        }
+
+        private static final String CLOCK = "util.PerTickServerClock";
+
+        private static Object sim(String field) {
+            try {
+                java.lang.reflect.Field f = Class.forName(SIM).getDeclaredField(field);
+                f.setAccessible(true);
+                return f.get(null);
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError("no " + field + " on the sim's Water Board", e);
+            }
+        }
+
+        private static int read() {
+            Map<?, ?> out = (Map<?, ?>) sim("SLOT_OUT");
+            int mask = 0;
+            for (Map.Entry<?, ?> e : ((Map<?, ?>) sim("GATES")).entrySet()) mask |= pushed(out, (List<?>) e.getValue()) << ((Enum<?>) e.getKey()).ordinal();
+            return mask | pushed(out, (List<?>) sim("WATER_GATE")) << 6;
+        }
+
+        private static int pushed(Map<?, ?> out, List<?> slots) {
+            return !slots.isEmpty() && Boolean.TRUE.equals(out.get(ModUnderTest.call(slots.get(0), "face", new Class<?>[0], new Object[0]))) ? 1 : 0;
+        }
+
+        private static final java.util.regex.Pattern CLICK = java.util.regex.Pattern.compile("step advanced: (\\w+) lever clicked .*?, tick (\\d+), ");
+
+        /** How many ticks later than the water lever's each click after it landed on the server, counted from the client's own ticks; null when the two do not pair up. */
+        static List<Long> landed(List<String> log) {
+            on = false;
+            List<long[]> clicks = new java.util.ArrayList<>();
+            for (String l : log) {
+                java.util.regex.Matcher m = CLICK.matcher(l);
+                if (m.find()) clicks.add(new long[]{Long.parseLong(m.group(2)), ((Enum<?>) ModUnderTest.enumValue(LEVER, m.group(1))).ordinal()});
+            }
+            if (clicks.size() != MOVES.size()) return null;
+            List<Long> late = new java.util.ArrayList<>();
+            long water = Long.MIN_VALUE;
+            for (int i = 0; i < clicks.size(); i++) {
+                if (clicks.get(i)[1] != MOVES.get(i)[1]) return null;
+                long d = MOVES.get(i)[0] - clicks.get(i)[0];
+                if (water != Long.MIN_VALUE) late.add(d - water);
+                else if (clicks.get(i)[1] == 6) water = d;
+            }
+            return late;
+        }
+    }
+
+    private static final String LEVER = "com.killer560.hub.puzzlesolvers.WaterBoards$LeverBlock";
 
     private static final class Live extends SolveExtra {
         private final String slots;
@@ -76,12 +203,47 @@ public final class SimWaterReplan1209Tests {
         private int timedClicks;
         private int chestT = -1;
         private int lastT;
+        /** LAG and LAGLATE: the gates open before the last click and its tick until one moves, and the most ticks any took. */
+        private int gatesBefore;
+        private int gateClickT = -1;
+        private int slowestGate = -1;
+        /** The case also reads the chat window: no line of the removed "Off the plan" family may be in it. */
+        private final boolean noChat;
+        private final java.util.Set<String> offPlanChat = new java.util.LinkedHashSet<>();
+        /** The case also wants every new plan whole and made while the water runs (water-oneflow-replan-1222). */
+        private final boolean oneFlow;
+        /** Tick of a mistake no new plan has answered yet, the longest any took to be answered, and plans with an untimed click. */
+        private int mistakeT = -1;
+        private int worstAnswer = -1;
+        private final List<String> untimed = new java.util.ArrayList<>();
+        /** Replan Reaction Time in ticks, -1 to leave it; what it was before; and the least ticks from new clicks for running water being seen to the first of them. */
+        private final int reaction;
+        private int reactionBefore = -1;
+        private long soonest = Long.MAX_VALUE;
+        /** The ticks the solver itself leaves before the first new click while Auto Water Board is on, read as each new plan shows; -1 before one did. */
+        private int autoWait = -1;
+        /** Timing Precision in ticks with Optimized Solutions on, -1 to leave both; what they were; and how late each timed click was. */
+        private final int precision;
+        private int precisionBefore = -1;
+        private boolean optimizedBefore;
+        private final List<Long> lateness = new java.util.ArrayList<>();
+        private long openedTick = -1;
+        private long doneTick = -1;
+        /** SPIKE: the lever whose gate the server moves {@link #SPIKE_TICKS} late, the tick of its click, and how long after it new clicks came. */
+        private Object spiked;
+        private int spikeT = -1;
+        private int spikeAnswer = -1;
+        private static final int SPIKE_TICKS = 6;
 
-        Live(int board, String slots, Mistake mistake) {
+        Live(int board, String slots, Mistake mistake, boolean noChat, boolean oneFlow, int reaction, int precision) {
+            this.reaction = reaction;
+            this.precision = precision;
             this.board = board;
             this.slots = slots;
             this.mistake = mistake;
-            this.lateBy = mistake == Mistake.LATEALL || mistake == Mistake.MANY ? 10 : 0;
+            this.noChat = noChat;
+            this.oneFlow = oneFlow;
+            this.lateBy = mistake != Mistake.LATEALL && mistake != Mistake.MANY ? 0 : precision < 0 ? 10 : precision;
             this.holdArmed = mistake == Mistake.LATE;
         }
 
@@ -90,9 +252,33 @@ public final class SimWaterReplan1209Tests {
             super.begin(name, mark);
             ModUnderTest.staticCall(SIM, "forceBoardForTest", new Class<?>[]{int.class, String.class}, new Object[]{board, slots});
             if (mistake == Mistake.SPOIL) ModUnderTest.staticCall(SIM, "spoilRunsForTest", new Class<?>[]{int.class}, new Object[]{1});
+            if (reaction >= 0) reactionBefore = setReaction(reaction);
+            if (precision >= 0) {
+                Object cfg = ModUnderTest.config("com.killer560.hub.puzzlesolvers.WaterSolverConfig");
+                optimizedBefore = ModUnderTest.getBoolean(cfg, "isOptimizedPath");
+                ModUnderTest.set(cfg, "setOptimizedPath", true);
+                try {
+                    precisionBefore = (Integer) cfg.getClass().getMethod("getPrecisionTicks").invoke(cfg);
+                    ModUnderTest.set(cfg, "setPrecisionTicks", precision);
+                } catch (ReflectiveOperationException e) {
+                    precisionBefore = -1; // a jar without the setting: its usual solutions are judged by the same times
+                }
+            }
             resets0 = resets();
             plans0 = (Integer) ModUnderTest.staticCall(SOLVER, "planSerial");
             plansSeen = plans0;
+        }
+
+        /** Sets Replan Reaction Time and gives what it was; -1 on a jar without it, whose new clicks are then judged by the same times. */
+        private static int setReaction(int ticks) {
+            Object cfg = ModUnderTest.config("com.killer560.hub.puzzlesolvers.WaterSolverConfig");
+            try {
+                int before = (Integer) cfg.getClass().getMethod("getReplanReactionTicks").invoke(cfg);
+                ModUnderTest.set(cfg, "setReplanReactionTicks", ticks);
+                return before;
+            } catch (ReflectiveOperationException e) {
+                return -1;
+            }
         }
 
         /** As the recovery cases: cycle the solver once the client has the forced board, so it reads what the room shows. */
@@ -104,8 +290,25 @@ public final class SimWaterReplan1209Tests {
                 ModUnderTest.staticCall(SOLVER, "forgetBoard");
             });
             ctx.waitTicks(3);
+            // 10 minutes without a key the client draws 10 frames a second, and with a tick a frame everything runs at half speed.
+            ctx.runOnClient(mc -> mc.getFramerateLimitTracker().onInputReceived());
+            if (precision >= 0) ServerGates.watch(); // the board is built: its gates only move for clicks from here on
             ctx.runOnClient(mc -> ModUnderTest.set(cfg, "setEnabled", true));
             ctx.waitTicks(5);
+            if (lagMs(mistake) > 0) ctx.runOnClient(mc -> dev.testkit.harness.Latency.install(lagMs(mistake)));
+            // The chat window keeps 100 lines: emptied, so every line read from it was written during this board.
+            if (noChat) ctx.runOnClient(mc -> dev.testkit.compat.McCompat.chat(mc).clearMessages(false));
+        }
+
+        /** Notes every chat-window line of the removed family: "Off the plan - ...", with either of its two endings. */
+        @SuppressWarnings("unchecked")
+        private void scanChat(ClientGameTestContext ctx) {
+            List<String> lines = ctx.computeOnClient(mc -> (List<String>) ModUnderTest.staticCall(TIDY, "testChatLines",
+                    new Class<?>[]{int.class}, new Object[]{100}));
+            for (String l : lines) {
+                String s = l.toLowerCase(java.util.Locale.ROOT);
+                if (s.contains("off the plan") || s.contains("let the water settle") || s.contains("clicks shown are new")) offPlanChat.add(l);
+            }
         }
 
         @Override
@@ -121,17 +324,34 @@ public final class SimWaterReplan1209Tests {
         @Override
         void tick(ClientGameTestContext ctx, int t, int solvedAt, boolean container) {
             lastT = t;
+            if (noChat && t % 10 == 0) scanChat(ctx);
             int[] m = ctx.computeOnClient(mc -> (int[]) ModUnderTest.staticCall(SOLVER, "modelCheckForTest"));
             if (m != null) model = m;
+            if (gateClickT >= 0 && openGates(ctx) != gatesBefore) {
+                slowestGate = Math.max(slowestGate, t - gateClickT);
+                gateClickT = -1;
+            }
             int plans = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(SOLVER, "planSerial"));
+            long opened = ctx.computeOnClient(mc -> (Long) ModUnderTest.staticCall(SOLVER, "getOpenedWaterTick"));
             if (plans > plansSeen) {
                 if (mistake == Mistake.HISLOG && plansSeen == plans0 && injectStage >= 2) holdArmed = true;
                 plansSeen = plans;
+                if (oneFlow || reaction >= 0) newPlan(ctx, t, opened);
+                if (spikeT >= 0 && spikeAnswer < 0) spikeAnswer = t - spikeT;
             }
-            long opened = ctx.computeOnClient(mc -> (Long) ModUnderTest.staticCall(SOLVER, "getOpenedWaterTick"));
-            if (opened != -1 && openedAt < 0) openedAt = t;
+            if (spiked != null && t >= spikeT + SPIKE_TICKS) {
+                moveGate(ctx, spiked);
+                spiked = null;
+            }
+            if (opened != -1 && openedAt < 0) {
+                openedAt = t;
+                openedTick = opened;
+            }
             if (solvedAt >= 0) {
-                if (solvedT < 0) solvedT = t;
+                if (solvedT < 0) {
+                    solvedT = t;
+                    doneTick = ctx.computeOnClient(mc -> (Long) ModUnderTest.staticCall(SOLVER, "getTickCounter"));
+                }
                 if (autoOff() && chestT < 0) { // stand on Auto Water's chest spot, so Secret Aura can take the reward
                     BlockPos chest = ctx.computeOnClient(mc -> (BlockPos) ModUnderTest.staticCall(SIM, "rewardChestPos"));
                     if (chest != null) SimPuzzleRoundTests.serverTeleport(ctx, chest.getX() + 0.5, chest.getY() + 2, chest.getZ() + 0.5);
@@ -146,15 +366,44 @@ public final class SimWaterReplan1209Tests {
             }
         }
 
-        /** Holds Auto Water Board off for 40 ticks once its first timed click is next. */
+        /** New clicks are up: how long the mistake waited for them, and whether each click of a plan for running water has its time. */
+        @SuppressWarnings("unchecked")
+        private void newPlan(ClientGameTestContext ctx, int t, long opened) {
+            if (mistakeT >= 0) worstAnswer = Math.max(worstAnswer, t - mistakeT);
+            mistakeT = -1;
+            if (opened == -1) return; // clicks for water at rest start at a click of his own
+            if (mistake == Mistake.AUTOLATE) autoWait = Math.max(autoWait, ctx.computeOnClient(mc ->
+                    (Integer) ModUnderTest.staticCall(SOLVER, "reaction", new Class<?>[0], new Object[0])));
+            List<Object> clicks = ctx.computeOnClient(mc -> (List<Object>) ModUnderTest.staticCall(SOLVER, "upcomingClicks"));
+            if (!clicks.isEmpty()) {
+                double first = (Double) ModUnderTest.call(clicks.get(0), "time", new Class<?>[0], new Object[0]);
+                long tick = ctx.computeOnClient(mc -> (Long) ModUnderTest.staticCall(SOLVER, "getTickCounter"));
+                soonest = Math.min(soonest, opened + Math.round(first * 20) - tick);
+            }
+            StringBuilder times = new StringBuilder();
+            boolean bad = false; // none listed: a click of his own has them worked out again already
+            for (Object c : clicks) {
+                double time = (Double) ModUnderTest.call(c, "time", new Class<?>[0], new Object[0]);
+                times.append(times.length() == 0 ? "" : " ").append(time);
+                bad |= time <= 0.0;
+            }
+            if (bad) untimed.add("plan " + (plansSeen - plans0) + " at tick " + t + ": [" + times + "]");
+        }
+
+        /**
+         * Keeps Auto Water Board from its first timed click: switched off for 110 ticks, or with a reaction time set held by
+         * his open inventory for 80, because the new clicks are his own to make (and wait for him) while it is off.
+         */
         private void autoLate(ClientGameTestContext ctx, int t) {
             Object cfg = ModUnderTest.config("com.killer560.hub.autopuzzles.AutoPuzzlesConfig");
             if (injectStage == 0 && openedAt >= 0 && t >= openedAt + 5) {
-                ctx.runOnClient(mc -> ModUnderTest.set(cfg, "setAutoWaterEnabled", false));
+                if (reaction >= 0) ctx.runOnClient(mc -> dev.testkit.compat.McCompat.setScreen(mc, new InventoryScreen(mc.player)));
+                else ctx.runOnClient(mc -> ModUnderTest.set(cfg, "setAutoWaterEnabled", false));
                 injectStage = 1;
                 injectAt = t;
-            } else if (injectStage == 1 && t >= injectAt + 110) {
-                ctx.runOnClient(mc -> ModUnderTest.set(cfg, "setAutoWaterEnabled", true));
+            } else if (injectStage == 1 && t >= injectAt + (reaction >= 0 ? 80 : 110)) {
+                if (reaction >= 0) ctx.runOnClient(mc -> dev.testkit.compat.McCompat.setScreen(mc, null));
+                else ctx.runOnClient(mc -> ModUnderTest.set(cfg, "setAutoWaterEnabled", true));
                 injectStage = 2;
             }
         }
@@ -168,9 +417,14 @@ public final class SimWaterReplan1209Tests {
             boolean water = Boolean.TRUE.equals(ModUnderTest.call(next, "water", new Class<?>[0], new Object[0]));
             if (!goTo(ctx, t, pos)) return;
             long tick = ctx.computeOnClient(mc -> (Long) ModUnderTest.staticCall(SOLVER, "getTickCounter"));
-            long late = time > 0.0 ? lateBy : 0;
+            long late = time <= 0.0 ? 0 : (mistake == Mistake.LATECLICK || mistake == Mistake.LAGLATE) && timedClicks == 0 ? precision < 0 ? 12 : precision + 1 : lateBy;
             boolean due = water ? opened == -1 || tick >= opened + Math.round(time * 20) + late
                     : time == 0.0 || opened != -1 && tick >= opened + Math.round(time * 20) + late;
+            if ((mistake == Mistake.LATEALL || mistake == Mistake.SPIKE) && precision >= 0 && opened != -1 && time > 0.0 && tick >= opened + Math.round(time * 20) + late - 1
+                    && t >= lastClickT + 2 && !aimedAt(ctx, pos)) {
+                click(ctx, t, pos); // only turns the body: the click itself then goes on the very tick
+                return;
+            }
             if (!due || t < lastClickT + 3) return;
             if (holdArmed && opened != -1 && time > 0.0) {
                 holdArmed = false;
@@ -178,12 +432,54 @@ public final class SimWaterReplan1209Tests {
                 plansAtHold = plansSeen;
             }
             if (holdUntil >= 0 && t < holdUntil && plansSeen == plansAtHold) return; // a new plan ends the hold
-            if (click(ctx, t, pos) && opened != -1 && time > 0.0) timedClicks++;
+            if (click(ctx, t, pos) && opened != -1 && time > 0.0) {
+                timedClicks++;
+                lateness.add(tick - opened - Math.round(time * 20));
+                if (late > 8) mistakeT = t; // later than any plan's margin: new clicks have to follow
+                if (mistake == Mistake.SPIKE && timedClicks == 2 && spikeT < 0) { // put back before the server ticks, moved again later
+                    List<BlockPos> levers = ctx.computeOnClient(mc -> leverPositions());
+                    spiked = enumAt(levers.indexOf(pos));
+                    moveGate(ctx, spiked);
+                    spikeT = t;
+                }
+            }
+        }
+
+        @SuppressWarnings("unchecked")
+        private static List<BlockPos> leverPositions() {
+            return (List<BlockPos>) ModUnderTest.staticCall(SOLVER, "leverPositionsForTest");
+        }
+
+        private static Object enumAt(int ordinal) {
+            try {
+                return Class.forName(LEVER).getEnumConstants()[ordinal];
+            } catch (ClassNotFoundException e) {
+                throw new AssertionError("no " + LEVER, e);
+            }
+        }
+
+        /** Moves a lever's blocks on the server the way its click does, with no click. */
+        private static void moveGate(ClientGameTestContext ctx, Object lever) {
+            ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM, "toggleGate", new Class<?>[]{net.minecraft.server.MinecraftServer.class, ((Enum<?>) lever).getDeclaringClass()},
+                    new Object[]{mc.getSingleplayerServer(), lever}));
+        }
+
+        /** Whether the look last told to the server meets {@code pos}: a lever click it does not meet turns the body and goes a tick later. */
+        private static boolean aimedAt(ClientGameTestContext ctx, BlockPos pos) {
+            return ctx.computeOnClient(mc -> Boolean.TRUE.equals(ModUnderTest.staticCall("com.killer560.hub.autopuzzles.AutoPuzzleUtil", "aimedAt",
+                    new Class<?>[]{net.minecraft.client.player.LocalPlayer.class, BlockPos.class}, new Object[]{mc.player, pos})));
         }
 
         /** The case's own mistake; true while it is busy with it. */
         private boolean injected(ClientGameTestContext ctx, int t) {
-            List<BlockPos> levers = ctx.computeOnClient(mc -> (List<BlockPos>) ModUnderTest.staticCall(SOLVER, "leverPositionsForTest"));
+            int before = lastClickT;
+            boolean busy = inject(ctx, t);
+            if (lastClickT != before) mistakeT = t;
+            return busy;
+        }
+
+        private boolean inject(ClientGameTestContext ctx, int t) {
+            List<BlockPos> levers = ctx.computeOnClient(mc -> leverPositions());
             switch (mistake) {
                 case EARLY -> {
                     if (injectStage == 0 && openedAt >= 0 && t >= openedAt + 10) {
@@ -223,6 +519,28 @@ public final class SimWaterReplan1209Tests {
                         return true;
                     }
                 }
+                case DURING -> {
+                    // A wrong lever, then another 8 ticks on: the second lands while the new clicks are worked out.
+                    if (injectStage < 2 && openedAt >= 0 && t >= (injectStage == 0 ? openedAt + 10 : injectAt + 8)) {
+                        BlockPos wrong = levers.get(injectStage == 0 ? 3 : 0);
+                        if (goTo(ctx, t, wrong) && click(ctx, t, wrong)) {
+                            injectStage++;
+                            injectAt = t;
+                        }
+                        return true;
+                    }
+                }
+                case EACH -> {
+                    // Each of the six levers in turn, 3 s apart, his own clicks going on in between.
+                    if (injectStage < 6 && openedAt >= 0 && t >= (injectStage == 0 ? openedAt + 10 : injectAt + 60)) {
+                        BlockPos wrong = levers.get(injectStage);
+                        if (goTo(ctx, t, wrong) && t >= lastClickT + 3 && click(ctx, t, wrong)) {
+                            injectStage++;
+                            injectAt = t;
+                        }
+                        return true;
+                    }
+                }
                 default -> { }
             }
             return false;
@@ -239,10 +557,29 @@ public final class SimWaterReplan1209Tests {
             return t >= arrived + 3;
         }
 
+        /** The solver's own read of which levers' gates are open. */
+        private static int openGates(ClientGameTestContext ctx) {
+            return ctx.computeOnClient(mc -> {
+                try {
+                    var live = Class.forName(SOLVER).getDeclaredField("live");
+                    live.setAccessible(true);
+                    Object board = live.get(null);
+                    return board == null ? 0 : (Integer) ModUnderTest.call(board, "gateMask", new Class<?>[0], new Object[0]);
+                } catch (ReflectiveOperationException e) {
+                    throw new AssertionError("no live board on the solver", e);
+                }
+            });
+        }
+
         private boolean click(ClientGameTestContext ctx, int t, BlockPos pos) {
+            int gates = lagMs(mistake) > 0 ? openGates(ctx) : 0;
             boolean ok = ctx.computeOnClient(mc -> Boolean.TRUE.equals(ModUnderTest.staticCall(AUTO, "leverClickForTest",
                     new Class<?>[]{BlockPos.class}, new Object[]{pos})));
             if (ok) {
+                if (lagMs(mistake) > 0) {
+                    gatesBefore = gates;
+                    gateClickT = t;
+                }
                 lastClicked = pos;
                 lastClickT = t;
             }
@@ -258,17 +595,148 @@ public final class SimWaterReplan1209Tests {
             long resetLines = LogTap.since(mark).stream().filter(l -> l.contains("[WaterSolver]")
                     && (l.contains("resetting the board") || l.contains("Board failed"))).count();
             ModUnderTest.staticCall(SIM, "clearForTest");
+            if (reactionBefore >= 0) setReaction(reactionBefore);
+            if (precision >= 0) {
+                Object cfg = ModUnderTest.config("com.killer560.hub.puzzlesolvers.WaterSolverConfig");
+                ModUnderTest.set(cfg, "setOptimizedPath", optimizedBefore);
+                if (precisionBefore >= 0) ModUnderTest.set(cfg, "setPrecisionTicks", precisionBefore);
+            }
             String checks = model == null ? "no model checks" : "model checked " + model[0] + "x against the real water, "
                     + model[1] + " off, worst " + model[2] + " blocks";
             summary = "board " + board + " wool " + slots + ", " + mistake + ": solved " + (solvedAt >= 0) + ", doors 10 s later "
                     + doors + ", " + resets + " reset(s), " + plans + " new plan(s) (" + plan + "); " + checks;
+            if (noChat) {
+                scanChat(ctx);
+                long resolves = LogTap.since(mark).stream().filter(l -> l.contains("[WaterSolver] plan ")
+                        && (l.contains(" late - solving from tick") || l.contains("not clicked in time - solving from tick"))).count();
+                summary += "; " + resolves + " re-solve(s) for the late lever, \"Off the plan\" chat lines: " + offPlanChat;
+                if (resolves == 0) return "the board was never solved again for the late lever: the case did not act";
+                if (!offPlanChat.isEmpty()) return "Water Board Solver wrote in chat: " + offPlanChat;
+            }
+            if (lagMs(mistake) > 0) {
+                ctx.runOnClient(mc -> dev.testkit.harness.Latency.remove());
+                long astray = LogTap.since(mark).stream().filter(l -> l.contains("[WaterSolver] plan ")
+                        && l.contains("the water went another way than planned - solving from tick")).count();
+                summary += "; the slowest gate moved " + slowestGate + " ticks after its click, solved again " + astray
+                        + " time(s) for water said to go another way";
+                if (slowestGate < lagMs(mistake) / 50 - 1) return "no gate moved " + (lagMs(mistake) / 50 - 1) + " or more ticks after its click (" + slowestGate + "): the case did not act";
+                if (astray != 0) return "every " + (mistake == Mistake.LAG ? "" : "other ") + "click was on time, but the board was solved again " + astray + " time(s): the water went another way than planned";
+            }
+            if (oneFlow) {
+                List<String> log = LogTap.since(mark).stream().filter(l -> l.contains("[WaterSolver]")).toList();
+                long settle = log.stream().filter(l -> l.contains("waiting for the water to settle")).count();
+                long steps = log.stream().filter(l -> l.contains(": next step - solving from tick")).count();
+                long running = log.stream().filter(l -> l.contains("- solving from tick") && l.contains("water running")).count();
+                List<String> partial = log.stream().filter(l -> l.contains(" - new clicks ") && l.contains("(done at +-")).toList();
+                long whole = log.stream().filter(l -> l.contains(" - new clicks ") && !l.contains("(done at +-")).count();
+                summary += "; one flow: " + running + " search(es) from running water, " + whole + " whole plan(s), " + partial.size()
+                        + " that do not finish the board, " + settle + " wait(s) for the water to settle, " + steps
+                        + " next-step plan(s), slowest answer to a mistake " + worstAnswer + " ticks, plans with an untimed click " + untimed;
+                if (running == 0 || whole == 0 || worstAnswer < 0) return "no mistake was answered with new clicks from running water: the case did not act";
+                if (settle != 0) return "the solver waited for the water to settle " + settle + " time(s) instead of giving the clicks";
+                if (steps != 0 || !partial.isEmpty()) {
+                    return "the solver gave " + (steps + partial.size()) + " plan(s) that do not finish the board (one click at a time): " + partial;
+                }
+                if (!untimed.isEmpty()) return "new clicks for running water without a time on every click: " + untimed;
+                if (worstAnswer > 60) return "new clicks came " + worstAnswer + " ticks after a mistake (want 60 at most)";
+            }
+            if (reaction >= 0) {
+                String wrong = reactionVerdict();
+                if (wrong != null) return wrong;
+            }
+            if (precision >= 0) {
+                String wrong = precisionVerdict(solvedAt, plans);
+                if (wrong != null) return wrong;
+            }
             if (resets != 0 || resetLines != 0) return "the board was reset (" + resets + ", " + resetLines + " log lines)";
             if (solvedAt < 0) return "the board did not solve by its real water";
             if (!doors.equals("0,0,0,0,0")) return "a door is shut 10 s after the board was solved: " + doors;
-            if (model == null || model[0] < 5) return "the water model was checked " + (model == null ? 0 : model[0]) + " times (want 5+)";
+            int checked = precision >= 0 ? 3 : 5; // a check needs 20 ticks with no click and no gate moving: the clicks of a fast set leave few
+            if (model == null || model[0] < checked) return "the water model was checked " + (model == null ? 0 : model[0]) + " times (want " + checked + "+)";
             if (model[1] * 5 > model[0] || mistake == Mistake.NONE && model[2] > 3) return "the water model did not match the real water: " + checks;
-            boolean needsPlan = mistake != Mistake.NONE && mistake != Mistake.PREWATER && mistake != Mistake.LATEALL;
+            boolean needsPlan = mistake != Mistake.NONE && mistake != Mistake.PREWATER && mistake != Mistake.LAG
+                    && (mistake != Mistake.LATEALL || precision >= 0 && plans > 0);
             return needsPlan && (plans < 1 || plan == null) ? "no new plan was made after the mistake" : null;
+        }
+
+        /** Solved again no more often than a click was off by more than Timing Precision, here or on the server, and faster than the usual solution. */
+        private String precisionVerdict(int solvedAt, int plans) {
+            boolean auto = !autoOff();
+            boolean live = board > 0;
+            List<String> log = LogTap.since(mark).stream().filter(l -> l.contains("[WaterSolver]")).toList();
+            long bundled = log.stream().filter(l -> l.contains("tolerance=" + precision + " -> bundled lever times")).count();
+            long solvedLive = log.stream().filter(l -> l.contains("tolerance=" + precision + " -> solving it as it stands")).count();
+            long over = lateness.stream().filter(l -> Math.abs(l) > precision).count();
+            long exact = lateness.stream().filter(l -> l == lateBy).count();
+            long took = solvedAt < 0 || openedTick < 0 ? -1 : doneTick - openedTick;
+            summary += "; Timing Precision " + precision + " ticks (" + (precisionBefore < 0 ? "this jar has no such setting" : "was " + precisionBefore)
+                    + "): " + bundled + " bundled fast set(s), " + solvedLive + " solved live, timed clicks late by " + lateness + " ticks, done "
+                    + took + " ticks after the water";
+            if (solvedAt < 0) return null; // the general verdict names it
+            if ((live ? solvedLive : bundled) == 0) return live ? "the board of another marker was not solved live" : "no bundled fast set was shown";
+            if (live) {
+                java.util.regex.Matcher first = log.stream().map(BESIDE::matcher).filter(java.util.regex.Matcher::find).findFirst().orElse(null);
+                if (first == null) return "the first plan was not compared with the widest search's";
+                int plan = Integer.parseInt(first.group(1));
+                int widest = Integer.parseInt(first.group(2));
+                if (widest > 0 && (plan < 0 || plan > widest)) return "the first plan takes " + plan + " ticks, the widest search's " + widest;
+            }
+            // The first clicks of a board solved live are a plan too, and it is made again when the read before it came too soon.
+            int again = plans - (int) log.stream().filter(l -> l.contains("first plan - new clicks")).count();
+            if (auto) {
+                over = log.stream().filter(l -> l.contains("off the plan: the ") && (l.contains("s late - next") || l.contains("s early - next"))).count();
+                summary += ", Auto Water Board off by more than that " + over + " time(s)";
+            }
+            List<Long> landed = ServerGates.landed(log);
+            int off = 0;
+            if (landed != null) for (long d : landed) if (Math.abs(d + (mistake == Mistake.LATEALL ? lateBy : 0)) > precision) off++;
+            summary += ", the clicks landed " + (landed == null ? "in no order the server's gates know" : landed + " ticks later on the server than the water lever's (" + off + " too far off)");
+            if (mistake == Mistake.SPIKE) {
+                long called = log.stream().filter(l -> l.contains(": the clicks left no longer finish the board - solving from tick")).count();
+                summary += "; the server moved one gate " + SPIKE_TICKS + " ticks late, new clicks " + spikeAnswer + " ticks after its click, called lost " + called + " time(s)";
+                if (spikeT < 0) return "no gate was held back: the case did not act";
+                if (again < 1) return "the gate the server moved late did not lose the board: the case did not act";
+                return spikeAnswer > 70 ? "solved again only " + spikeAnswer + " ticks after the click the server took late (want 70 at most)" : null;
+            }
+            if (mistake == Mistake.SPOIL) return again > 4 ? "solved again " + again + " times for one run of water that moved no door" : null;
+            if (again > over + off) return "solved again " + again + " time(s) for " + over + " click(s) more than " + precision + " ticks off and " + off + " on the server: late by " + lateness;
+            if (mistake == Mistake.LATEALL && exact < 2) return "only " + exact + " timed click(s) were " + precision + " ticks late: the case did not act";
+            if ((mistake == Mistake.LATECLICK || mistake == Mistake.LAGLATE) && (over == 0 || again < 1)) {
+                return "a click later than " + precision + " ticks did not have the board solved again: late by " + lateness + ", " + again + " new plan(s)";
+            }
+            int most = live ? USUAL_034 : FASTER_THAN; // a live search has a time limit: on a busy PC it finds less
+            if (again == 0 && took > most) return "the board took " + took + " ticks from the water (want " + most + " at most)";
+            return null;
+        }
+
+        /** The usual solution of the boards the precision cases play (wool 034 and 014) takes 340 to 428 ticks from the water. */
+        private static final int FASTER_THAN = 300;
+        private static final int USUAL_034 = 428;
+        private static final java.util.regex.Pattern BESIDE = java.util.regex.Pattern.compile("done in (-?\\d+) ticks, .* \\(tolerance \\d+: -?\\d+, the widest: (-?\\d+)\\)");
+
+        private static final java.util.regex.Pattern FIRST_CLICK = java.util.regex.Pattern.compile("first click in (-?\\d+) ticks");
+
+        /** The time from new clicks for running water appearing to the first of them, by the solver's own log and by the clicks as read a tick later. */
+        private String reactionVerdict() {
+            List<Integer> leads = new java.util.ArrayList<>();
+            for (String l : LogTap.since(mark)) {
+                java.util.regex.Matcher m = l.contains("[WaterSolver]") && l.contains(" - new clicks ") ? FIRST_CLICK.matcher(l) : null;
+                if (m != null && m.find()) leads.add(Integer.parseInt(m.group(1)));
+            }
+            summary += "; Replan Reaction Time " + reaction + " ticks (" + (reactionBefore < 0 ? "this jar has no such setting" : "was " + reactionBefore)
+                    + "): first of the new clicks in " + leads + " ticks, read a tick later at least " + (soonest == Long.MAX_VALUE ? "none" : soonest);
+            if (leads.isEmpty() || mistake != Mistake.AUTOLATE && soonest == Long.MAX_VALUE) return "no new clicks for running water: the case did not act";
+            int least = java.util.Collections.min(leads);
+            if (mistake == Mistake.AUTOLATE) { // the board's own next useful click can be further off than either wait: what the solver allows is what counts
+                summary += ", Auto Water Board's own wait " + autoWait + " ticks";
+                if (autoWait < 0) return "no new clicks for running water: the case did not act";
+                return autoWait >= reaction ? "Auto Water Board waits out the player's Replan Reaction Time: " + autoWait + " ticks before the first of its new clicks" : null;
+            }
+            // The clicks are read by the case a tick or two after they were put up.
+            if (least < reaction || soonest < reaction - 2) {
+                return "a new click was due " + Math.min(least, soonest) + " ticks after it appeared (want " + reaction + " or more): " + leads;
+            }
+            return null;
         }
 
         @Override
@@ -281,21 +749,53 @@ public final class SimWaterReplan1209Tests {
         private final int board;
         private final String slots;
         private final Mistake mistake;
+        private final boolean noChat;
+        private final boolean oneFlow;
+        private final int reaction;
+        private final int precision;
 
         Case(String slug, String slots, Mistake mistake, int seconds) {
-            this(slug, -1, slots, mistake, seconds);
+            this(slug, -1, slots, mistake, seconds, false);
         }
 
         Case(String slug, int board, String slots, Mistake mistake, int seconds) {
+            this(slug, board, slots, mistake, seconds, false);
+        }
+
+        Case(String slug, int board, String slots, Mistake mistake, int seconds, boolean noChat) {
+            this(slug, board, slots, mistake, seconds, noChat, false);
+        }
+
+        Case(String slug, int board, String slots, Mistake mistake, int seconds, boolean noChat, boolean oneFlow) {
+            this(slug, board, slots, mistake, seconds, noChat, oneFlow, -1, -1);
+        }
+
+        /** With Replan Reaction Time set to {@code reaction} ticks. */
+        Case(String slug, String slots, Mistake mistake, int seconds, int reaction) {
+            this(slug, -1, slots, mistake, seconds, false, false, reaction, -1);
+        }
+
+        private Case(String slug, int board, String slots, Mistake mistake, int seconds, boolean noChat, boolean oneFlow, int reaction, int precision) {
             super(spec(slug, seconds));
+            this.reaction = reaction;
+            this.precision = precision;
             this.board = board;
             this.slots = slots;
             this.mistake = mistake;
+            this.noChat = noChat;
+            this.oneFlow = oneFlow;
         }
 
         @Override
         SolveExtra extra() {
-            return new Live(board, slots, mistake);
+            return new Live(board, slots, mistake, noChat, oneFlow, reaction, precision);
+        }
+    }
+
+    /** With Optimized Solutions on and Timing Precision at {@code precision} ticks. */
+    private abstract static class Precise extends Case {
+        Precise(String slug, int board, String slots, Mistake mistake, int precision) {
+            super(slug, board, slots, mistake, 120, false, false, -1, precision);
         }
     }
 
@@ -372,5 +872,110 @@ public final class SimWaterReplan1209Tests {
     /** "93-solve-waterboard-resolveboard3-1214" */
     public static final class Board3 extends Case {
         public Board3() { super("waterboard-resolveboard3-1214", 3, "124", Mistake.LATE, 150); }
+    }
+
+    /** "93-solve-waterboard-nochatlate1222" */
+    public static final class NoChatLate extends Case {
+        public NoChatLate() { super("waterboard-nochatlate1222", -1, "023", Mistake.LATECLICK, 100, true); }
+    }
+
+    /** "93-solve-waterboard-nochatmiss1222" */
+    public static final class NoChatMiss extends Case {
+        public NoChatMiss() { super("waterboard-nochatmiss1222", -1, "023", Mistake.LATE, 100, true); }
+    }
+
+    /** "93-solve-waterboard-lag1222" */
+    public static final class Lag extends Case {
+        public Lag() { super("waterboard-lag1222", "023", Mistake.LAG, 100); }
+    }
+
+    /** "93-solve-waterboard-oneflowmany1222" */
+    public static final class OneFlowMany extends Case {
+        public OneFlowMany() { super("waterboard-oneflowmany1222", -1, "013", Mistake.MANY, 180, false, true); }
+    }
+
+    /** "93-solve-waterboard-oneflowlate1222" */
+    public static final class OneFlowLate extends Case {
+        public OneFlowLate() { super("waterboard-oneflowlate1222", -1, "023", Mistake.LATECLICK, 100, false, true); }
+    }
+
+    /** "93-solve-waterboard-oneflowtwice1222" */
+    public static final class OneFlowTwice extends Case {
+        public OneFlowTwice() { super("waterboard-oneflowtwice1222", -1, "023", Mistake.TWICE, 100, false, true); }
+    }
+
+    /** "93-solve-waterboard-oneflowduring1222" */
+    public static final class OneFlowDuring extends Case {
+        public OneFlowDuring() { super("waterboard-oneflowduring1222", -1, "124", Mistake.DURING, 120, false, true); }
+    }
+
+    /** "93-solve-waterboard-onefloweach1222" */
+    public static final class OneFlowEach extends Case {
+        public OneFlowEach() { super("waterboard-onefloweach1222", -1, "023", Mistake.EACH, 240, false, true); }
+    }
+
+    /** "93-solve-waterboard-reactionone1222" */
+    public static final class ReactionOne extends Case {
+        public ReactionOne() { super("waterboard-reactionone1222", "023", Mistake.EACH, 240, 20); }
+    }
+
+    /** "93-solve-waterboard-reactionmax1222" */
+    public static final class ReactionMax extends Case {
+        public ReactionMax() { super("waterboard-reactionmax1222", "023", Mistake.TWICE, 120, 60); }
+    }
+
+    /** "93-solve-waterboard-reactionzero1222" */
+    public static final class ReactionZero extends Case {
+        public ReactionZero() { super("waterboard-reactionzero1222", "013", Mistake.EACH, 240, 0); }
+    }
+
+    /** "93-solve-waterboard-reactionauto1222" */
+    public static final class ReactionAuto extends Case {
+        public ReactionAuto() { super("waterboard-reactionauto1222", "023", Mistake.AUTOLATE, 100, 60); }
+    }
+
+    /** "93-solve-waterboard-precisionlate1222" */
+    public static final class PrecisionLate extends Precise {
+        public PrecisionLate() { super("waterboard-precisionlate1222", -1, "034", Mistake.LATEALL, 4); }
+    }
+
+    /** "93-solve-waterboard-precisionedge1222" */
+    public static final class PrecisionEdge extends Precise {
+        public PrecisionEdge() { super("waterboard-precisionedge1222", -1, "014", Mistake.LATEALL, 2); }
+    }
+
+    /** "93-solve-waterboard-precisionmiss1222" */
+    public static final class PrecisionMiss extends Precise {
+        public PrecisionMiss() { super("waterboard-precisionmiss1222", -1, "034", Mistake.LATECLICK, 4); }
+    }
+
+    /** "93-solve-waterboard-precisionlag1222" */
+    public static final class PrecisionLag extends Precise {
+        public PrecisionLag() { super("waterboard-precisionlag1222", -1, "023", Mistake.LAGLATE, 2); }
+    }
+
+    /** "93-solve-waterboard-precisionauto1222" */
+    public static final class PrecisionAuto extends Precise {
+        public PrecisionAuto() { super("waterboard-precisionauto1222", -1, "034", Mistake.NONE, 0); }
+    }
+
+    /** "93-solve-waterboard-precisionauto2-1222" */
+    public static final class PrecisionAuto2 extends Precise {
+        public PrecisionAuto2() { super("waterboard-precisionauto2-1222", -1, "034", Mistake.NONE, 2); }
+    }
+
+    /** "93-solve-waterboard-precisionlive1222" */
+    public static final class PrecisionLive extends Precise {
+        public PrecisionLive() { super("waterboard-precisionlive1222", 1, "034", Mistake.NONE, 2); }
+    }
+
+    /** "93-solve-waterboard-precisionspike1222" */
+    public static final class PrecisionSpike extends Precise {
+        public PrecisionSpike() { super("waterboard-precisionspike1222", -1, "034", Mistake.SPIKE, 1); }
+    }
+
+    /** "93-solve-waterboard-precisionspoil1222" */
+    public static final class PrecisionSpoil extends Precise {
+        public PrecisionSpoil() { super("waterboard-precisionspoil1222", -1, "234", Mistake.SPOIL, 2); }
     }
 }

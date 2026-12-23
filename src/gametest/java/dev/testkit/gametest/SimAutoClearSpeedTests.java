@@ -178,6 +178,8 @@ public class SimAutoClearSpeedTests implements FabricClientGameTest {
         ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_LIVE, "configure", new Class<?>[]{int.class, double.class,
                 boolean.class, boolean.class}, new Object[]{perTile, hp, walk, true}));
         long before = Scenario.simBuildCount(ctx);
+        // The build's own run places the live mobs at its GO; the begin below restarts the clock and keeps them.
+        long mark = LogTap.mark();
         if (code == null) {
             ctx.runOnClient(mc -> mc.execute(() -> {
                 Object floor = ModUnderTest.enumValue(FLOOR_GEN + "$Floor", "F7");
@@ -200,7 +202,6 @@ public class SimAutoClearSpeedTests implements FabricClientGameTest {
         String mapCode = ctx.computeOnClient(mc -> String.valueOf(ModUnderTest.staticCall(SIM_STATE, "mapCode")));
         println("floor " + run + " MAP CODE: " + mapCode);
         giveLoadout(ctx, hype);
-        long mark = LogTap.mark();
         ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_RUN, "begin", new Class<?>[]{Minecraft.class, BlockPos.class},
                 new Object[]{mc, ModUnderTest.staticCall("com.killer560.hub.roomsim.SimBuilder", "entranceDoor")}));
         for (int i = 0; i < 600 && !ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(SIM_RUN, "isRunning")); i++) {

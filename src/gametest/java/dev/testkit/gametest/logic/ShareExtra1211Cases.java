@@ -184,7 +184,7 @@ public final class ShareExtra1211Cases {
         return (String) Mod.staticCall(FEATURE, "countsForTest");
     }
 
-    static int count(String name) {
+    public static int count(String name) {
         for (String p : counts().split(" ")) {
             if (p.startsWith(name + "=")) {
                 return Integer.parseInt(p.substring(name.length() + 1));
@@ -216,11 +216,14 @@ public final class ShareExtra1211Cases {
             c.check("a fresh config is OFF (only the tour or its skip turns it on)", !enabled());
             c.check("with no skip notice waiting", !(Boolean) Mod.call(cfg(), "isSkipNotice"));
             c.check("and no account name shared", !(Boolean) Mod.call(cfg(), "isShareIdent"));
+            c.check("and no player names", !(Boolean) Mod.call(cfg(), "isShareNames"));
             c.check("loading defaults wrote no file", !Files.exists(f));
             c.check("the gate is false", !(Boolean) Mod.staticCall(FEATURE, "gateForTest"));
             Object locked = Mod.field("profiles.ProfileManager", "IMPORT_LOCKED_FIELDS");
             c.check("someone else's profile can never switch it", String.valueOf(locked).contains("killer560smod-shareextra.json"),
                     String.valueOf(locked));
+            Object keys = ((Map<?, ?>) locked).get("killer560smod-shareextra.json");
+            c.check("nor its player names", ((java.util.Collection<?>) keys).containsAll(List.of("shareNames", "namesKnown")), String.valueOf(keys));
             Object excluded = Mod.field("profiles.ProfileData", "EXCLUDED_NAMES");
             c.check("the install id never rides in a profile", String.valueOf(excluded).contains("shareextra-id.txt"),
                     String.valueOf(excluded));
