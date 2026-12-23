@@ -66,6 +66,9 @@ final class HxStormM51111Cases {
             beam(c, null, false, 57.5);
         });
         s.testExpectingFlags("1214-autolivid-debuff-range", c -> beam(c, null, false, 50.5, true));
+        // item-timers-1223: a Mage's wand is ready again after a quarter of the 5 s, and is cast again then.
+        s.testExpectingFlags("1223-autolivid-mage-spray", c -> beam(c, null, false, 50.5, false, "Mage"));
+        s.testExpectingFlags("1223-same-autolivid-mage-spray-use", c -> beam(c, SameTick.Act.USE, false, 50.5, false, "Mage"));
         s.testExpectingFlags("1111-autom5-fight", c -> m5(c, null));
         s.testExpectingFlags("1111-same-autom5-use", c -> m5(c, SameTick.Act.USE));
         s.testExpectingFlags("1111-same-autom5-swap", c -> m5(c, SameTick.Act.SWAP));
@@ -149,8 +152,13 @@ final class HxStormM51111Cases {
         beam(c, act, mageOnly, sprayZ, false);
     }
 
-    /** {@code sprayZ} non-zero: the wand in slot 2 and Livid there, with the Ice Spray switch on or ({@code debuff}) Debuff Only. */
     private static void beam(Session c, SameTick.Act act, boolean mageOnly, double sprayZ, boolean debuff) {
+        beam(c, act, mageOnly, sprayZ, debuff, "Archer");
+    }
+
+    /** {@code sprayZ} non-zero: the wand in slot 2 and Livid there, with the Ice Spray switch on or ({@code debuff}) Debuff Only,
+     *  playing {@code cls}. */
+    private static void beam(Session c, SameTick.Act act, boolean mageOnly, double sprayZ, boolean debuff, String cls) {
         if (!Mod.isCheat()) {
             c.skipLegit("legit jar: Auto Livid is cheat-only");
             return;
@@ -167,6 +175,7 @@ final class HxStormM51111Cases {
         c.server().command("tp @a 4.5 106 45.5 0 0");
         java.util.function.Consumer<Packet<?>> prev = PacketTrace.tap;
         int[] wire = new int[2]; // [swings, attacks]
+        java.util.List<Integer> wandUses = new java.util.ArrayList<>(); // his tick count at each use with the wand held
         SameTick st = null;
         Predicate<Packet<?>> swing = p -> p.getClass().getSimpleName().contains("Punch") || p.getClass().getSimpleName().contains("Swing");
         try (Settings set = new Settings(c).with(cfg, "Enabled", true).with(cfg, "AutoM5", true)
@@ -185,7 +194,7 @@ final class HxStormM51111Cases {
             }
             sidebar(c, "template", "dungeon", "floor", "M5");
             c.waitUntil("in M5", mc -> "M5".equals(Mod.staticCall("secrets.DungeonState", "getFloor")), 100);
-            asClass(c, "Archer");
+            asClass(c, cls);
             c.waitUntil("the client sees the red wool", mc -> mc.level != null
                     && mc.level.getBlockState(new BlockPos(5, 108, 43)).getBlock().getDescriptionId().endsWith("red_wool"), 200);
             c.onClient(mc -> {
@@ -204,6 +213,7 @@ final class HxStormM51111Cases {
                     if (prev != null) prev.accept(p);
                     if (swing.test(p)) wire[0]++;
                     if (attack(p)) wire[1]++;
+                    if (p instanceof ServerboundUseItemPacket && mc.player.getInventory().getSelectedSlot() == 2) wandUses.add(mc.player.tickCount);
                 };
                 return null;
             });
@@ -212,6 +222,33 @@ final class HxStormM51111Cases {
             c.hx().chat("[BOSS] Livid: Welcome, you've arrived right on time. I am Livid, the Master of Shadows.");
             c.waitUntil("Auto Livid started", mc -> intOf(M5, "runs") > runs0, 40);
             run(c, () -> Mod.setField(HxAlerts1025Cases.LIVID, "invulnTicks", 5));
+            if (spraying && cls.equals("Mage")) {
+                int ready = (int) Math.ceil(100 * c.onClient(mc -> ((Number) Mod.staticCall("leapmenu.PartyTracker", "mageCooldownMultiplier")).doubleValue()));
+                c.check(ready <= 40, "the only Mage's 5 s wand is ready after " + ready + " ticks, want about 25 (nothing tested)");
+                if (act != null) {
+                    st = c.onClient(mc -> SameTick.start(act, 3, p -> p instanceof ServerboundSetCarriedItemPacket
+                            || p instanceof ServerboundUseItemPacket, 0, 1));
+                }
+                c.ctx().waitTicks(130);
+                int sprays = c.onClient(mc -> intOf(M5, "sprays")) - sprays0;
+                java.util.List<Integer> uses = c.onClient(mc -> java.util.List.copyOf(wandUses));
+                c.note("Mage, wand ready after " + ready + " ticks: sprays " + sprays + " in 130 ticks, wand uses at " + uses);
+                c.check(sprays >= 3 && uses.size() >= 3, "the wand was cast " + sprays + " times in 130 ticks (" + uses.size()
+                        + " uses on the wire), it is ready every " + ready);
+                for (int i = 1; act == null && i < uses.size(); i++) {
+                    int gap = uses.get(i) - uses.get(i - 1);
+                    c.check(gap >= ready && gap <= ready + 10, "two casts " + gap + " ticks apart, the wand is ready after " + ready);
+                }
+                for (String f : c.scenario().flags()) {
+                    c.check(f.contains("InvalidInteractTarget") && f.contains("entityId=7725"), "anticheat flagged: " + f);
+                }
+                if (st != null) {
+                    SameTick cur = st;
+                    st = null;
+                    SameTick.judge(c, cur, "auto livid mage spray", SameTick.Expect.ACTED);
+                }
+                return;
+            }
             c.ctx().waitTicks(100);
             if (spraying) {
                 // Any class: within 7 blocks (past melee reach, so the crosshair holds no entity) one cast, beyond it none.
