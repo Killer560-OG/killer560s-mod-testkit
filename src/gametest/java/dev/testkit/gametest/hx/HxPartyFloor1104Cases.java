@@ -38,6 +38,8 @@ final class HxPartyFloor1104Cases {
         s.test("1118-reinv-leader", HxPartyFloor1104Cases::reinvLeader);
         s.test("1118-reinv-kick-rejoin", HxPartyFloor1104Cases::reinvKickRejoin);
         s.test("1118-reinv-off", HxPartyFloor1104Cases::reinvOff);
+        s.test("1223-partycmd-reinvite-word", HxPartyFloor1104Cases::reinviteWord);
+        s.test("1223-partycmd-guild-coop-dm", HxPartyFloor1104Cases::otherChats);
         s.test("1130-reinv-member-leave", HxPartyFloor1104Cases::selfLeave);
         s.test("1130-reinv-member-kicked", HxPartyFloor1104Cases::selfKicked);
         s.test("1130-reinv-member-other", HxPartyFloor1104Cases::selfOther);
@@ -87,6 +89,55 @@ final class HxPartyFloor1104Cases {
             c.check(commandsStarting(c, "p kick HxMateB").isEmpty(), "kicked a member who had already left: " + c.commands());
             c.hx().chat("HxMateB joined the party.");
             c.waitUntil("HxMateB back in the party list", mc -> ((java.util.List<?>) Mod.staticCall("leapmenu.PartyTracker", "teammates")).contains("HxMateB"), 40);
+        }
+    }
+
+    /** A teammate's "!coords" in guild, co-op or a DM: nothing with that chat off, answered into that same chat with it on. */
+    private static void otherChats(Session c) {
+        Object cfg = c.onClient(mc -> Mod.cfg(PCC));
+        Object coords = c.onClient(mc -> Mod.enumValue(PCC + "$Command", "COORDS"));
+        boolean wasCoords = c.onClient(mc -> (Boolean) Mod.call(cfg, "isOn", coords));
+        String[][] chats = {{"GUILD", "§2Guild > §b[MVP§c+§b] HxMateA §e[Member]§f: !coords", "gc "},
+                {"COOP", "§bCo-op > §b[MVP§c+§b] HxMateA§f: !coords", "cc "},
+                {"PRIVATE", "§dFrom §b[MVP§c+§b] HxMateA§7: §7!coords", "msg HxMateA "}};
+        Settings set = ptSettings(c).custom(() -> Mod.call(cfg, "setOn", coords, true), () -> Mod.call(cfg, "setOn", coords, wasCoords));
+        for (String[] chat : chats) {
+            Object ch = c.onClient(mc -> Mod.enumValue(PCC + "$Channel", chat[0]));
+            boolean was = c.onClient(mc -> (Boolean) Mod.call(cfg, "isChannelOn", ch));
+            set.custom(() -> Mod.call(cfg, "setChannelOn", ch, false), () -> Mod.call(cfg, "setChannelOn", ch, was));
+        }
+        try (set) {
+            ptPrepare(c);
+            c.hx().stub(null, "gc", "cc", "msg");
+            for (String[] chat : chats) {
+                c.hx().chat(chat[1]);
+            }
+            assertNoCommand(c, 60, "gc ", "cc ", "msg ", "pc ");
+            for (String[] chat : chats) {
+                run(c, () -> Mod.call(cfg, "setChannelOn", Mod.enumValue(PCC + "$Channel", chat[0]), true));
+                c.hx().chat(chat[1]);
+                String answer = awaitCommand(c, chat[2], 60);
+                double[] at = c.scenario().playerPosition();
+                String want = chat[2] + String.format(java.util.Locale.US, "%.0f, %.0f, %.0f", at[0], at[1], at[2]);
+                c.check(answer.equals(want), chat[0] + ": /" + answer + ", want /" + want);
+            }
+            c.ctx().waitTicks(20);
+            c.check(count(c, "gc ") == 1 && count(c, "cc ") == 1 && count(c, "msg ") == 1 && count(c, "pc ") == 0,
+                    "one answer each, in its own chat: " + c.commands());
+        }
+    }
+
+    /** The long word does what !reinv does, in any letter case; a word that only starts with it does nothing. */
+    private static void reinviteWord(Session c) {
+        try (Settings set = reinvSettings(c, false)) {
+            ptPrepare(c);
+            c.hx().chat(PARTY_LINE + "HxMateA§f: !reinvited");
+            assertNoCommand(c, 60, "p kick HxMateA", "p invite HxMateA");
+            c.hx().chat(PARTY_LINE + "HxMateA§f: !Reinvite");
+            awaitCommand(c, "p kick HxMateA", 80);
+            awaitCommand(c, "p invite HxMateA", 160);
+            c.ctx().waitTicks(20);
+            c.check(count(c, "p kick HxMateA") == 1 && count(c, "p invite HxMateA") == 1, "sent more than once: " + c.commands());
         }
     }
 
