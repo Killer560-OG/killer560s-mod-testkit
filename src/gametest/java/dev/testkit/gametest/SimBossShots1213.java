@@ -514,7 +514,7 @@ final class SimBossShots1213 {
         Object built = Class.forName(P + "WalkWaypoint").getField("BUILT_IN").get(null);
         expect(f, "the built-in walk-to spot", fmt((double) get(built, "x")) + " " + fmt((double) get(built, "y")) + " "
                 + fmt((double) get(built, "z")) + " " + get(built, "phase"), "93.500 164.500 94.500 P2");
-        Path file = (Path) field(STANDING, "FILE");
+        Path file = (Path) field(STANDING, "CONFIG_PATH");
         String before = Files.exists(file) ? Files.readString(file, StandardCharsets.UTF_8) : null;
         try {
             int saved = walkCount(ctx);
@@ -669,7 +669,7 @@ final class SimBossShots1213 {
         List<String> files = List.of(DRAGON, CFG, STANDING);
         java.util.Map<Path, byte[]> saved = new java.util.LinkedHashMap<>();
         for (String c : files) {
-            Path p = (Path) field(c, "FILE");
+            Path p = (Path) field(c, "CONFIG_PATH");
             saved.put(p, Files.exists(p) ? Files.readAllBytes(p) : null);
             Files.deleteIfExists(p);
             ctx.runOnClient(mc -> ModUnderTest.staticCall(c, "load"));
