@@ -21,9 +21,9 @@ import java.util.stream.Stream;
  *   <li>1216-ui-audit-autotrap-shared: an Auto Trap capture made after a profile was saved survives applying that profile
  *       (in memory and on disk); captures in the old per-profile file and in every profile's copy fold into the shared
  *       routes file once, newest per room and mode, and not before the old file can be read.</li>
- *   <li>1216-ui-audit-blank-locked: New Blank Profile with one live file held open by another program: every other live
- *       file comes back unchanged, the active profile is not overwritten with the all-OFF state, and the held file's
- *       restore completes once it is released.</li>
+ *   <li>1216-ui-audit-blank-locked: New Blank Profile with two live files held open by another program, one of them the
+ *       Leap Menu's, which the blank values are saved over: every live file comes back unchanged, the held ones while they
+ *       are still held, and the active profile is not overwritten with the all-OFF state.</li>
  *   <li>1216-ui-audit-other-retired: a stale, newer copy of a setting in config/killer560/other/ is retired when a profile
  *       is applied, so the next start cannot adopt it over the applied file.</li>
  * </ul>
@@ -185,8 +185,15 @@ final class AuditData1216Cases {
         String applied = ProfileDataCases.apply(c, "tk-1216-bl-orig");
         c.check(applied.startsWith("true"), "applying the snapshot failed: " + applied);
         Path held = ProfileDataCases.modPath(c, "killer560smod-autotrap.json");
-        c.onClient(mc -> Mod.staticCall(AT, "setEnabled", false));
+        Path leap = ProfileDataCases.modPath(c, "killer560smod-leapmenu.json");
+        byte[] leapWas = read(leap);
+        c.onClient(mc -> {
+            Mod.staticCall(AT, "setEnabled", false);
+            Mod.call(Mod.cfg("leapmenu.LeapMenuConfig"), "setShowResetNotice", true);
+            return Mod.call(Mod.cfg("leapmenu.LeapMenuConfig"), "save");
+        });
         c.check(Files.isRegularFile(held), "Auto Trap's settings file was not written");
+        byte[] leapOn = Files.readAllBytes(leap);
         Map<Path, byte[]> before = snapshot(c);
         Path profileDir = ProfileDataCases.profilesDir().resolve("tk-1216-bl-orig");
         Map<String, byte[]> profileBefore = new LinkedHashMap<>();
@@ -197,10 +204,11 @@ final class AuditData1216Cases {
         }
         c.note(before.size() + " live setting file(s), " + profileBefore.size() + " in the active profile");
         String made;
-        // A FileInputStream is opened without delete sharing on Windows: the restore's replace of this file fails.
-        try (FileInputStream lock = new FileInputStream(held.toFile())) {
+        // A FileInputStream is opened without delete sharing on Windows: neither file can be replaced, only written in place.
+        try (FileInputStream lock = new FileInputStream(held.toFile()); FileInputStream lock2 = new FileInputStream(leap.toFile())) {
             made = c.onClient(mc -> HudMenuProfilesCases.resultText(Mod.staticCall(PM, "createBlankProfile", blank)));
-            c.note("blank profile with the file held: " + made);
+            c.note("blank profile with the files held: " + made);
+            c.check(java.util.Arrays.equals(Files.readAllBytes(leap), leapOn), "the Leap Menu's file, held open, kept the blank values");
             c.ticks(80); // two auto-save polls while the file is still held
             List<String> profileChanged = new ArrayList<>();
             for (Map.Entry<String, byte[]> e : profileBefore.entrySet()) {
@@ -212,7 +220,8 @@ final class AuditData1216Cases {
             c.check(profileChanged.isEmpty(), profileChanged.size() + " file(s) of the active profile were overwritten while "
                     + "the restore was incomplete: " + profileChanged.subList(0, Math.min(8, profileChanged.size())));
         }
-        c.ticks(80); // released: the next poll finishes the restore
+        put(leap, leapWas);
+        c.onClient(mc -> Mod.staticCall("leapmenu.LeapMenuConfig", "load"));
         Map<Path, byte[]> after = snapshot(c);
         List<String> lost = new ArrayList<>();
         for (Map.Entry<Path, byte[]> e : before.entrySet()) {
