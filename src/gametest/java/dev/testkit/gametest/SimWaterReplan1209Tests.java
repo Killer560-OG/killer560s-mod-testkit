@@ -127,6 +127,8 @@ public final class SimWaterReplan1209Tests {
         private final int reaction;
         private int reactionBefore = -1;
         private long soonest = Long.MAX_VALUE;
+        /** The ticks the solver itself leaves before the first new click while Auto Water Board is on, read as each new plan shows; -1 before one did. */
+        private int autoWait = -1;
         /** Timing Precision in ticks with Optimized Solutions on, -1 to leave both; what they were; and how late each timed click was. */
         private final int precision;
         private int precisionBefore = -1;
@@ -264,6 +266,8 @@ public final class SimWaterReplan1209Tests {
             if (mistakeT >= 0) worstAnswer = Math.max(worstAnswer, t - mistakeT);
             mistakeT = -1;
             if (opened == -1) return; // clicks for water at rest start at a click of his own
+            if (mistake == Mistake.AUTOLATE) autoWait = Math.max(autoWait, ctx.computeOnClient(mc ->
+                    (Integer) ModUnderTest.staticCall(SOLVER, "reaction", new Class<?>[0], new Object[0])));
             List<Object> clicks = ctx.computeOnClient(mc -> (List<Object>) ModUnderTest.staticCall(SOLVER, "upcomingClicks"));
             if (!clicks.isEmpty()) {
                 double first = (Double) ModUnderTest.call(clicks.get(0), "time", new Class<?>[0], new Object[0]);
@@ -562,8 +566,10 @@ public final class SimWaterReplan1209Tests {
                     + "): first of the new clicks in " + leads + " ticks, read a tick later at least " + (soonest == Long.MAX_VALUE ? "none" : soonest);
             if (leads.isEmpty() || mistake != Mistake.AUTOLATE && soonest == Long.MAX_VALUE) return "no new clicks for running water: the case did not act";
             int least = java.util.Collections.min(leads);
-            if (mistake == Mistake.AUTOLATE) {
-                return least >= reaction ? "Auto Water Board waited out the player's Replan Reaction Time: first new click in " + leads + " ticks" : null;
+            if (mistake == Mistake.AUTOLATE) { // the board's own next useful click can be further off than either wait: what the solver allows is what counts
+                summary += ", Auto Water Board's own wait " + autoWait + " ticks";
+                if (autoWait < 0) return "no new clicks for running water: the case did not act";
+                return autoWait >= reaction ? "Auto Water Board waits out the player's Replan Reaction Time: " + autoWait + " ticks before the first of its new clicks" : null;
             }
             // The clicks are read by the case a tick or two after they were put up.
             if (least < reaction || soonest < reaction - 2) {
