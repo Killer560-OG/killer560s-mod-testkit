@@ -31,9 +31,8 @@ import java.util.function.Function;
  * <p>1223-ui-gallery-amber and -light: one picture of every screen the mod opens, with sample data, on the 854x480 canvas a
  * 2560x1440 monitor gives. A tool to look at the mod's screens side by side, not a check: {@link UiSuite} runs it only when
  * the scenario filter names it. {@code TESTKIT_GALLERY=Reminders,Carry} limits it to screens whose name holds one of the
- * parts, {@code TESTKIT_GALLERY_CANVAS=1920x1080x4,1280x960x4} adds pictures in Amber at other window widths, heights and GUI
- * scales, named after the canvas height (gallery-amber270). Beside the pictures it writes {@code gallery-<theme>.tsv}: every
- * screen's panel and every control's box.
+ * parts. Amber also has them on a 480x270 and a 320x240 canvas, named after the height (gallery-amber270). Beside the pictures
+ * it writes {@code gallery-<theme>.tsv}: every screen's panel and every control's box.
  */
 final class ScreenGallery1223Cases {
 
@@ -350,13 +349,7 @@ final class ScreenGallery1223Cases {
 
     static void gallery(UiCase c, Deny deny, String theme) throws Exception {
         StringBuilder boxes = new StringBuilder("screen\tkind\tlabel\tx\ty\tw\th\n");
-        List<int[]> sizes = new ArrayList<>(List.of(CANVASES[0]));
-        String more = System.getenv("TESTKIT_GALLERY_CANVAS");
-        if (more != null && !more.isBlank() && theme.equals("AMBER")) {
-            for (String size : more.split(",")) {
-                sizes.add(java.util.Arrays.stream(size.split("x")).mapToInt(Integer::parseInt).toArray());
-            }
-        }
+        List<int[]> sizes = theme.equals("AMBER") ? List.of(CANVASES[0], CANVASES[1], new int[]{1280, 960, 4}) : List.of(CANVASES[0]);
         canvas(c, theme, CANVASES[0], () -> {
             for (int[] size : sizes) {
                 HudEditorCases.setWindow(c, size[0], size[1], size[2]);
