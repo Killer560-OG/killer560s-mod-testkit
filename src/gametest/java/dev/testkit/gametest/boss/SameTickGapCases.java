@@ -65,7 +65,7 @@ final class SameTickGapCases {
         }
     }
 
-    private static void zombie(Session c, double x, double y, double z) {
+    static void zombie(Session c, double x, double y, double z) {
         c.server().command("summon zombie " + x + " " + y + " " + z + " {NoAI:1b,Invulnerable:1b,Silent:1b,Tags:[\"sametick\"]}");
         c.waitUntil("the zombie under his crosshair", mc -> mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult, 100);
     }

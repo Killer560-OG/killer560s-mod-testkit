@@ -1178,15 +1178,22 @@ final class HxSpotifyDocCases {
     // ---- 2870: Song Tag through a real relay, as killer560 saw it fail (spotreal-1106) -------------------------------
 
     /** A raw relay member (another account's mod, as the relay sees it): every text frame it gets lands in {@code got}. */
-    private static final class Peer implements AutoCloseable {
+    static final class Peer implements AutoCloseable {
         final List<String> got = new CopyOnWriteArrayList<>();
         final WebSocket ws;
+        /** The code the relay closed this member with, 0 while he is in. */
+        volatile int closed;
 
-        Peer(String base, String room, UUID id, String name) throws Exception {
+        /** @param headers name, value, name, value ... for the join */
+        Peer(String base, String room, UUID id, String name, String... headers) throws Exception {
             StringBuilder partial = new StringBuilder();
             URI uri = URI.create(base.replaceFirst("^http", "ws") + "/ws?room=" + java.net.URLEncoder.encode(room, StandardCharsets.UTF_8)
                     + "&token=" + java.net.URLEncoder.encode(token(id, name), StandardCharsets.UTF_8));
-            ws = HttpClient.newHttpClient().newWebSocketBuilder().buildAsync(uri, new WebSocket.Listener() {
+            WebSocket.Builder builder = HttpClient.newHttpClient().newWebSocketBuilder();
+            for (int i = 0; i < headers.length; i += 2) {
+                builder.header(headers[i], headers[i + 1]);
+            }
+            ws = builder.buildAsync(uri, new WebSocket.Listener() {
                 @Override
                 public CompletionStage<?> onText(WebSocket w, CharSequence data, boolean last) {
                     partial.append(data);
@@ -1195,6 +1202,12 @@ final class HxSpotifyDocCases {
                         partial.setLength(0);
                     }
                     w.request(1);
+                    return null;
+                }
+
+                @Override
+                public CompletionStage<?> onClose(WebSocket w, int code, String reason) {
+                    closed = code;
                     return null;
                 }
             }).get(15, java.util.concurrent.TimeUnit.SECONDS);
