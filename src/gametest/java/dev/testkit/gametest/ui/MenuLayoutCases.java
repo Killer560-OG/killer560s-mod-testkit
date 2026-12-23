@@ -1021,7 +1021,7 @@ final class MenuLayoutCases {
 
     /** {@link DefaultsOff1104Cases#allOn} plus the menu search's scan flag, so a row hidden while its switch or choice
      *  is off (hide-dependents-1214) is built too. */
-    private static AutoCloseable allRows(UiCase c) throws Exception {
+    static AutoCloseable allRows(UiCase c) throws Exception {
         AutoCloseable on = DefaultsOff1104Cases.allOn(c);
         c.onClient(mc -> {
             R.setStatic(Mod.cls("gui.tab.BaseTab"), "searchScan", true);
