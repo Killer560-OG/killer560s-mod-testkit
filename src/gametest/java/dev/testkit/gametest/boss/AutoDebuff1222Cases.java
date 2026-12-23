@@ -63,6 +63,7 @@ import java.util.function.BooleanSupplier;
  *   <li>1223-autodebuff-no-mana: the server refuses the first spray for want of mana: another half a second later.</li>
  *   <li>1223-autodebuff-his-slot: a hotbar key of his at the dragon keeps his slot in hand for half a second, and he has it back
  *   once the dragon is dead.</li>
+ *   <li>1223-autodebuff-dead: he dies in the middle of the shots: nothing goes out and his look is his until he is revived.</li>
  *   <li>1223-autodebuff-human / -next / -mage / -healer and 1223-same-autodebuff-human-...: the same with Human Mode on. Every look goes
  *   out as a hand turns it, in whole mouse counts, he sets off once he faces the way, and he stands beside the spot, never on it.</li>
  * </ul>
@@ -76,7 +77,7 @@ final class AutoDebuff1222Cases {
     private static final String WD_FEATURE = "witherdragons.WitherDragonsFeature";
 
     private enum Kind {
-        SIGHT, DRAW, MAGE, EARLY, SPRAY_ONLY, CLAYMORE, HEALER, TWO_DRAGONS, RESPAWN, NO_WAND, NO_MANA, HIS_SLOT, KEYS, WALK, WALK_ROUND, WALK_KEYS, WALK_NEXT;
+        SIGHT, DRAW, MAGE, EARLY, SPRAY_ONLY, CLAYMORE, HEALER, TWO_DRAGONS, RESPAWN, NO_WAND, NO_MANA, HIS_SLOT, DEAD, KEYS, WALK, WALK_ROUND, WALK_KEYS, WALK_NEXT;
 
         /** He starts away from the spot. */
         boolean way() { return this == WALK || this == WALK_ROUND || this == WALK_KEYS; }
@@ -126,6 +127,7 @@ final class AutoDebuff1222Cases {
         s.test("1222-same-autodebuff-walk-tp", c -> run(c, Kind.WALK, SameTick.Act.TP));
         s.test("1223-autodebuff-no-mana", c -> run(c, Kind.NO_MANA, null));
         s.test("1223-autodebuff-his-slot", c -> run(c, Kind.HIS_SLOT, null));
+        s.test("1223-autodebuff-dead", c -> run(c, Kind.DEAD, null));
         s.test("1223-autodebuff-human", c -> human(c, Kind.WALK, null));
         s.test("1223-autodebuff-human-next", c -> human(c, Kind.WALK_NEXT, null));
         s.test("1223-autodebuff-human-mage", c -> human(c, Kind.MAGE, null));
@@ -381,6 +383,10 @@ final class AutoDebuff1222Cases {
             return new Use(left(), d == null ? -1 : Math.max(0, d.getId() == dragonId ? age + 1 : 0),
                     Math.toDegrees(Math.acos(Mth.clamp(Vec3.directionFromRotation(pitch, yaw).dot(to), -1, 1))),
                     d == null ? -1 : mc.player.getEyePosition().distanceTo(feet));
+        }
+
+        synchronized int sent() {
+            return log.size();
         }
 
         synchronized String last() {
@@ -691,6 +697,10 @@ final class AutoDebuff1222Cases {
                     refused = false;
                     c.hx().call("actionbar.packet", "text", "\u00a7c1000/1000\u2764     \u00a7b1000/1000\u270e Mana");
                 }
+                if (kind == Kind.DEAD && !refused && left <= 40 && w.bowUses > 0) {
+                    refused = true;
+                    dead(c, w);
+                }
                 if (kind == Kind.HIS_SLOT && w.age >= 8 && w.hisKey < 0) {
                     c.onClient(mc -> {
                         KeyMapping.click(mc.options.keyHotbarSlots[4].getDefaultKey());
@@ -778,6 +788,23 @@ final class AutoDebuff1222Cases {
         c.check(on > still + 3, "the run did not go on after his key");
     }
 
+    /** The tab list has him dead for a while. */
+    private static void dead(Session c, Wire w) {
+        String me = HxKit.self(c);
+        HxKit.tab(c, "template", "dungeon", "players", List.of(HxKit.player("HxMateA", "Mage", "[MVP+]"), HxKit.player("HxMateB", "Berserk", null),
+                HxKit.player(me, "DEAD", null)));
+        c.waitUntil("his tab line to read DEAD", mc -> (Boolean) Mod.staticCall("leapmenu.PartyTracker", "isDead", me), 100);
+        c.ctx().waitTicks(2);
+        int from = w.sent();
+        c.ctx().waitTicks(10);
+        int sent = w.sent() - from;
+        boolean ours = c.onClient(mc -> (Boolean) Mod.staticCall("util.ViewFreeze", "isHeld") || mc.options.keyUse.isDown());
+        HxKit.selfClass(c, "Mage");
+        c.waitUntil("him alive again", mc -> !(Boolean) Mod.staticCall("leapmenu.PartyTracker", "isDead", me), 100);
+        c.note("dead: " + sent + " packet(s) of the feature in 10 ticks, his look or his use key held: " + ours);
+        c.check(sent == 0 && !ours, "it went on while he was dead");
+    }
+
     /** His camera looks east, his body up at the spawn north-west of him: W still walks him east. */
     private static void keys(Session c) {
         c.onClient(mc -> {
@@ -852,16 +879,16 @@ final class AutoDebuff1222Cases {
             want(bad, w.sprays.size() == sprays && (act == SameTick.Act.USE_KEY || seen.applyAsLong("blaze_rod") == sprays),
                     "want " + sprays + " spray(s), got " + w.sprays);
             // of two 60 ticks apart he sprays both, 53 blocks between them; Human reacts 1-4 ticks late and may still be busy with the bow
-            int late = kind == Kind.NO_MANA ? 18 : (kind == Kind.TWO_DRAGONS ? 10 : act == null ? 1 : 14) + (human ? 6 : 0);
+            int late = kind == Kind.NO_MANA ? 18 : kind == Kind.DEAD ? 6 : (kind == Kind.TWO_DRAGONS ? 10 : act == null ? 1 : 14) + (human ? 6 : 0);
             want(bad, kind != Kind.NO_MANA || w.sprays.size() == 2 && w.sprays.get(0).age <= 1 && w.sprays.get(1).age >= 10, "want the refused spray"
                     + " tried again after 10 ticks: " + w.sprays);
             want(bad, w.sprays.stream().allMatch(u -> u.age <= late && u.angle <= 30 && u.blocks < 8),
                     "a spray later than " + late + " tick(s), off the dragon or out of reach: " + w.sprays);
             int jumps = menu && !kind.way() ? 0 : sprays;
-            want(bad, act == SameTick.Act.TP || two || kind.way() || w.jumps == jumps && (jumps == 0 || top > FLOOR + 0.9),
+            want(bad, act == SameTick.Act.TP || two || kind.way() || kind == Kind.DEAD || w.jumps == jumps && (jumps == 0 || top > FLOOR + 0.9),
                     "want " + jumps + " jump(s), got " + w.jumps + " (top y " + top + ")");
         }
-        if (kind != Kind.SIGHT && act == null) {
+        if (kind != Kind.SIGHT && kind != Kind.DEAD && act == null) {
             want(bad, w.draws.size() >= (kind.way() ? kind == Kind.WALK_KEYS || human ? 1 : 2 : human ? 2 : 3) && w.draws.stream().allMatch(d -> d >= 8 && d <= 12), "want more shots, or drawn 8-12 ticks, got "
                     + w.draws + " from " + w.bowUses + " use(s)");
             want(bad, w.arrows >= (kind == Kind.WALK_KEYS || human ? 1 : 2), "want 2 or more arrows where the dragon appears, got " + w.arrows);
