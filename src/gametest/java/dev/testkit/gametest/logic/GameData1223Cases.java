@@ -203,6 +203,17 @@ public final class GameData1223Cases {
 
     static void names(LogicCase c) throws Exception {
         String repo = "itembrowser.SkyblockItemRepository", overlay = "rngmeter.RngMeterOverlay";
+        Map<?, ?> ids = (Map<?, ?>) Mod.field("rngmeter.RngItemNames", "BY_NAME");
+        List<String> dead = new ArrayList<>();
+        for (String[] k : new String[][] {{"Combo I", "ENCHANTMENT_ULTIMATE_COMBO_1"}, {"No Pain No Gain I", "ENCHANTMENT_ULTIMATE_NO_PAIN_NO_GAIN_1"},
+                {"Last Stand I", "ENCHANTMENT_ULTIMATE_LAST_STAND_1"}, {"Bank II", "ENCHANTMENT_ULTIMATE_BANK_2"}, {"Wisdom I", "ENCHANTMENT_ULTIMATE_WISDOM_1"},
+                {"Soul Eater I", "ENCHANTMENT_ULTIMATE_SOUL_EATER_1"}, {"One For All", "ENCHANTMENT_ULTIMATE_ONE_FOR_ALL_1"}, {"Spirit Bow", "ITEM_SPIRIT_BOW"},
+                {"Ancient Rose", "GOLEM_POPPY"}, {"Vampire Fang", "PET_ITEM_VAMPIRE_FANG"}}) {
+            if (!k[1].equals(ids.get(k[0]))) {
+                dead.add(k[0] + "=" + ids.get(k[0]));
+            }
+        }
+        c.check("the RNG Meter's own rewards carry ids Hypixel sells or lists", dead.isEmpty(), dead.toString());
         Object before = Mod.staticCall(repo, "getItems");
         List<Object> list = new ArrayList<>();
         String[][] known = {{"NATURE_SPIRIT", "§9Nature Spirit"}, {"POINTY_EYE", "Pointy Eye"}, {"ETHERWARP_MERGER", "Etherwarp Merger"},
