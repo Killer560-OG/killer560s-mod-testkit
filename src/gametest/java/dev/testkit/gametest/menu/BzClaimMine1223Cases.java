@@ -21,6 +21,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -166,6 +167,13 @@ final class BzClaimMine1223Cases {
     }
 
     // ---- what the session did ---------------------------------------------------------------------------------------
+
+    /** Claim My Sell Offers off. The cases of older faults also run on a jar from before that switch, which has nothing to turn off. */
+    private static void claimsOff(MenuKit.Cfg cfg) {
+        if (Arrays.stream(Mod.cls(CFG).getMethods()).anyMatch(m -> m.getName().equals("setClaimMyOffers"))) {
+            cfg.set(CFG, "ClaimMyOffers", false);
+        }
+    }
 
     private static void start(Session c) {
         String refusal = FlipCroesusCases.start(c);
@@ -364,7 +372,7 @@ final class BzClaimMine1223Cases {
         claims(first, 11, second, "286,671 coins from selling 64x Magmag at 4,530.2");
 
         try (AutoCloseable w = world(c, page(Map.of())); MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
-            cfg.set(CFG, "ClaimMyOffers", false);
+            claimsOff(cfg);
             int before = BazaarFlipCustomCases.profitCycles(c);
             start(c);
             awaitSold(c, FIRST); // Manage Orders was read with nothing in it: what it lists next is new
@@ -460,7 +468,7 @@ final class BzClaimMine1223Cases {
         make.setAccessible(true);
         Object again = make.newInstance("MAGMAG", "Magmag", 4_000.0, 64L, "relist of BUY|magmag|3999.9|64");
         try (AutoCloseable w = world(c, page(Map.of())); MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
-            cfg.set(CFG, "ClaimMyOffers", false);
+            claimsOff(cfg);
             start(c);
             boolean ending = false;
             for (int i = 0; i < 1200 && !ending && BazaarFlipCustomCases.running(c); i++) {
