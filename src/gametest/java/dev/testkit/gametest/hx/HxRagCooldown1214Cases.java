@@ -81,6 +81,8 @@ final class HxRagCooldown1214Cases {
             team(c, "Archer", "Berserk");
             cast(c);
             expect(c, "Archer", 17_000);
+            c.ctx().getInput().pressKey(o -> o.keyUse); // the line answers a click with the axe
+            c.ctx().waitTicks(2);
             c.hx().chat("\u00a7cThis ability is on cooldown for 9s.");
             c.ctx().waitTicks(5);
             expect(c, "after Hypixel said 9s", 9_000);
