@@ -245,7 +245,8 @@ final class HxWarpout1222Cases {
         relay.gate = new CountDownLatch(1);
         WireCapture.start();
         type(c, command);
-        c.waitUntil("the relay asked by /" + command + "; the game was sent " + wire(), mc -> relay.posts.size() > from, 60);
+        c.waitUntil("a request by /" + command, mc -> relay.posts.size() > from || !wire().isEmpty(), 60);
+        c.check(relay.posts.size() > from, "/" + command + " asked the relay nothing and sent the game " + wire());
         c.ctx().waitTicks(10);
         c.check(said(c, mark).isEmpty(), "/" + command + " said " + said(c, mark) + " before the relay answered");
         relay.gate.countDown();
@@ -278,11 +279,6 @@ final class HxWarpout1222Cases {
         Stub relay = new Stub();
         try {
             relay.on(c);
-            // A bare /warpout and a text that is no Minecraft name ask nobody.
-            silent(c, relay, "warpout", "Usage: /warpout <ign> [reason]");
-            silent(c, relay, "warpout not-a-name", "That is not a Minecraft name. Usage: /warpout <ign> [reason]");
-            silent(c, relay, "warpout SeventeenLetters_ come here", "That is not a Minecraft name. Usage: /warpout <ign> [reason]");
-
             // Accepted: the relay's own line, then how it ended, asked for until it is over and said once.
             GuiMessage first = newest(c);
             relay.open.add("id1");
@@ -294,6 +290,11 @@ final class HxWarpout1222Cases {
             int done = relay.polls.size();
             c.ctx().waitTicks(50);
             c.check(relay.polls.size() == done && said(c, first).size() == 2, "after the end: " + (relay.polls.size() - done) + " more polls, said " + said(c, first));
+
+            // A bare /warpout and a text that is no Minecraft name ask nobody.
+            silent(c, relay, "warpout", "Usage: /warpout <ign> [reason]");
+            silent(c, relay, "warpout not-a-name", "That is not a Minecraft name. Usage: /warpout <ign> [reason]");
+            silent(c, relay, "warpout SeventeenLetters_ come here", "That is not a Minecraft name. Usage: /warpout <ign> [reason]");
 
             // With a reason, exactly as typed; two at once, the later one over first.
             GuiMessage both = newest(c);
