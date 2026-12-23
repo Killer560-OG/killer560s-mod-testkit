@@ -37,7 +37,7 @@ final class FlipCroesusCases {
         MenuSuite.test(s, "766-menu-croesus-key-revisit", c -> croesus(c, true));
         MenuSuite.test(s, "767-menu-croesus-no-key-chest", c -> croesus(c, false));
         // grim-sametick-gaps-1222: the click on Croesus himself with his own action in its tick
-        for (String how : List.of("use", "attack", "swap", "click", "tp", "second")) {
+        for (String how : List.of("use", "attack", "swap", "click", "tp", "second", "second-use")) {
             MenuSuite.test(s, "1222-menu-croesus-npc-same-" + how, c -> croesus(c, true, how));
         }
         // doc-auto-1101: Kismet rerolls a poor Bedrock chest BEFORE any chest is opened; Reroll Floors
@@ -432,14 +432,15 @@ final class FlipCroesusCases {
     /**
      * {@code how} (1222, cheat jar only): his own action in the tick of the NPC click. His back is to Croesus, so the body is
      * turned to him first and the click goes the tick after. "second": Croesus never answers the right click, so Auto Croesus
-     * tries its one left click too (an attack needs its swing behind it, GrimAC PacketOrderB) and then stops.
+     * tries its one left click too (an attack needs its swing behind it, GrimAC PacketOrderB) and then stops; "second-use": his right
+     * click is on its way as each goes, and the left click waits it out.
      */
     static void croesus(Session c, boolean worthAKey, String how) throws Exception {
         if (how != null && !Mod.isCheat()) {
             c.skipLegit("legit jar: no Auto Croesus");
             return;
         }
-        boolean second = "second".equals(how);
+        boolean second = how != null && how.startsWith("second");
         MenuKit.reset(c);
         Object prices = c.onClient(mc -> Mod.field(Mod.field("rngmeter.RngMeterEngine", "PRICES"), "bazaarSellPrice"));
         @SuppressWarnings("unchecked")
@@ -506,7 +507,7 @@ final class FlipCroesusCases {
                 round.until("Auto Croesus to finish", over, 900);
             }
             if (second) {
-                secondAttempt(c, round);
+                secondAttempt(c, round, "second-use".equals(how));
                 return;
             }
             if (how != null) {
@@ -556,16 +557,17 @@ final class FlipCroesusCases {
     /** His action from the tick the body is turned to Croesus; teleports every other tick from the claim to the click. */
     private static SameTickActs.Round npcRound(Session c, String how) {
         String auto = "croesus.AutoCroesusFeature";
-        SameTick.Act act = SameTickActs.WORLD.get(how);
+        boolean second = how.startsWith("second");
+        SameTick.Act act = "second-use".equals(how) ? SameTick.Act.USE_CLICK : SameTickActs.WORLD.get(how);
         java.util.function.BooleanSupplier everyOther = SameTickActs.every(2);
         java.util.function.BooleanSupplier when = act == SameTick.Act.TP
                 ? () -> Set.of("WAIT_AFTER_CLAIM", "WAIT_REOPEN").contains(String.valueOf(Mod.field(auto, "state"))) && everyOther.getAsBoolean()
                 : SameTickActs.firstTicks(() -> (Boolean) Mod.call(Mod.field(auto, "TURN"), "isTurned") ? "turned" : null,
                         act == SameTick.Act.ATTACK ? 1 : 2);
-        return SameTickActs.round(c, act, when, p -> npcClick(p, act == null), 4, 5);
+        return SameTickActs.round(c, act, when, p -> npcClick(p, second), 4, 5);
     }
 
-    private static void secondAttempt(Session c, SameTickActs.Round round) {
+    private static void secondAttempt(Session c, SameTickActs.Round round, boolean withUse) {
         c.check(!c.events("use_entity").isEmpty() && c.events("attack_entity").size() == 1, "want a right and one left click on"
                 + " Croesus, the server got " + c.events("use_entity").size() + " and " + c.events("attack_entity").size());
         List<dev.testkit.harness.WireCapture.Sent> wire = c.onClient(mc -> dev.testkit.harness.WireCapture.snapshot());
@@ -575,6 +577,12 @@ final class FlipCroesusCases {
         List<String> tick = hit < 0 || end < hit ? List.of() : types.subList(hit, end);
         c.note("left click on Croesus, its packets to the tick's end: " + tick);
         c.check(tick.contains(dev.testkit.compat.McPackets.swingId()), "the left click on Croesus sent no swing: " + tick);
+        if (withUse) {
+            int use = types.subList(0, hit).lastIndexOf("use_item");
+            long gap = use < 0 ? -1 : types.subList(use, hit).stream().filter("client_tick_end"::equals).count();
+            c.check(!tick.contains("use_item") && gap >= 1 && gap <= 3, "the left click on Croesus did not follow his right click a tick"
+                    + " or two later (gap " + gap + "): " + tick);
+        }
         round.judgeSecond("Croesus' right then left click", 2);
     }
 
