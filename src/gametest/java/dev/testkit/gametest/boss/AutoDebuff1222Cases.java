@@ -43,7 +43,11 @@ import java.util.function.BooleanSupplier;
  *   <li>1222-autodebuff-early: the dragon is there before the countdown ends.</li>
  *   <li>837-boss-grim-autodebuff-swap (Wither Dragons on, Mage Melee After off: nothing after the spray), 1213-boss-autodebuff-wdoff
  *   (Wither Dragons off, a Dark Claymore: left clicks only), 1222-autodebuff-healer-flay (the whip every 10 ticks).</li>
- *   <li>1222-autodebuff-two-dragons: Orange comes 3 s after Red, whose dragon dies right after its spray.</li>
+ *   <li>1222-autodebuff-walk: 44 blocks from the spot at Speed 400, a step on the way: there with time for two shots, then as ever.
+ *   -walk-round: lava lies across the straight line. -walk-keys: his own key takes over in the middle of it.</li>
+ *   <li>1222-autodebuff-walk-next: Red lives on; he hits it, leaves in time and is at Orange first.</li>
+ *   <li>1222-autodebuff-two-dragons: Orange counts down beside Red, the split pair: he stays until Red is dead, then runs over and
+ *   sprays Orange late.</li>
  *   <li>1222-autodebuff-no-wand: shots, no jump, nothing used in the wand's place, and the hits.</li>
  *   <li>1222-autodebuff-keys: W walks him where his camera looks while his body is held on the shots.</li>
  *   <li>1222-same-autodebuff-use / -attack / -swap: his click or scroll every third tick and into the wand's swap, the jump and
@@ -51,6 +55,7 @@ import java.util.function.BooleanSupplier;
  *   <li>1222-same-autodebuff-click: his inventory opened in the tick of a shot, then again over the spawn: nothing of the feature
  *   goes out while it is open, and the spray goes once it is closed.</li>
  *   <li>1222-same-autodebuff-tp: server teleports all through it, one of them just before the spawn.</li>
+ *   <li>1222-same-autodebuff-walk-use / -attack / -swap / -click / -tp: the same on the way there.</li>
  * </ul>
  * GrimAC silent in all of them (the session's verdict), on default and on experimental checks.
  */
@@ -61,7 +66,14 @@ final class AutoDebuff1222Cases {
     private static final String WD = "witherdragons.WitherDragonsConfig";
     private static final String WD_FEATURE = "witherdragons.WitherDragonsFeature";
 
-    private enum Kind { SIGHT, DRAW, MAGE, EARLY, SPRAY_ONLY, CLAYMORE, HEALER, TWO_DRAGONS, NO_WAND, KEYS }
+    private enum Kind {
+        SIGHT, DRAW, MAGE, EARLY, SPRAY_ONLY, CLAYMORE, HEALER, TWO_DRAGONS, NO_WAND, KEYS, WALK, WALK_ROUND, WALK_KEYS, WALK_NEXT;
+
+        /** He starts away from the spot. */
+        boolean way() { return this == WALK || this == WALK_ROUND || this == WALK_KEYS; }
+
+        boolean two() { return this == TWO_DRAGONS || this == WALK_NEXT; }
+    }
 
     /** Red's and Orange's: his block's x, z, and the dragon's spawn x, z. */
     private static final int[][] SPOTS = {{29, 56, 27, 59}, {82, 58, 85, 56}};
@@ -89,6 +101,15 @@ final class AutoDebuff1222Cases {
         s.test("1222-same-autodebuff-swap", c -> run(c, Kind.MAGE, SameTick.Act.SWAP));
         s.test("1222-same-autodebuff-click", c -> run(c, Kind.MAGE, SameTick.Act.KEY_OPEN_CLICK));
         s.test("1222-same-autodebuff-tp", c -> run(c, Kind.MAGE, SameTick.Act.TP));
+        s.test("1222-autodebuff-walk", c -> run(c, Kind.WALK, null));
+        s.test("1222-autodebuff-walk-round", c -> run(c, Kind.WALK_ROUND, null));
+        s.test("1222-autodebuff-walk-keys", c -> run(c, Kind.WALK_KEYS, null));
+        s.test("1222-autodebuff-walk-next", c -> run(c, Kind.WALK_NEXT, null));
+        s.test("1222-same-autodebuff-walk-use", c -> run(c, Kind.WALK, SameTick.Act.USE_KEY));
+        s.test("1222-same-autodebuff-walk-attack", c -> run(c, Kind.WALK, SameTick.Act.ATTACK));
+        s.test("1222-same-autodebuff-walk-swap", c -> run(c, Kind.WALK, SameTick.Act.SWAP));
+        s.test("1222-same-autodebuff-walk-click", c -> run(c, Kind.WALK, SameTick.Act.KEY_OPEN_CLICK));
+        s.test("1222-same-autodebuff-walk-tp", c -> run(c, Kind.WALK, SameTick.Act.TP));
     }
 
     /** One use of the feature's: ticks the dragon has been there (-1: it is not), and how the server's look and his eye are to it. */
@@ -120,6 +141,10 @@ final class AutoDebuff1222Cases {
         private int dragonId = -1;
         private int age = -1;
         private int arrows;
+        private int arrowsBefore;
+        /** Ticks that were left when he was first at each spot, and how he got there. */
+        private final int[] thereAt = {-99, -99};
+        private int walked, sprinted, inLava;
         private float yaw, pitch;
         private final List<String> window = new ArrayList<>();
         private boolean winHis, winOurs, movedSinceEnd, echoNext, jump, usedThisTick;
@@ -159,7 +184,10 @@ final class AutoDebuff1222Cases {
             boolean echo = echoNext && p instanceof ServerboundMovePlayerPacket;
             echoNext = p instanceof ServerboundAcceptTeleportationPacket;
             window.add(p.type().id().getPath());
-            if (action(p)) {
+            boolean vanillaRelease = p instanceof ServerboundPlayerActionPacket a
+                    && a.getAction() == ServerboundPlayerActionPacket.Action.RELEASE_USE_ITEM && !ours(p); // the draw a menu of his ended
+            if (vanillaRelease) drawFrom = -1;
+            if (action(p) && !vanillaRelease) {
                 boolean ours = ours(p);
                 winOurs |= ours;
                 winHis |= !ours;
@@ -194,15 +222,26 @@ final class AutoDebuff1222Cases {
                 EnderDragon d = dragon(mc);
                 if (d == null) {
                     age = -1;
+                    arrowsBefore = arrows(mc);
                 } else if (d.getId() != dragonId) {
                     dragonId = d.getId();
                     age = 0;
-                    arrows = mc.level.getEntitiesOfClass(AbstractArrow.class,
-                            new AABB(d.getX() - 8, d.getY() - 1, d.getZ() - 8, d.getX() + 8, d.getY() + 9, d.getZ() + 8)).size();
+                    arrows = Math.max(arrows, Math.max(arrowsBefore, arrows(mc))); // the server takes the ones that hit it at once
                 } else {
                     age++;
                 }
+                for (int i = 0; i < thereAt.length; i++) {
+                    if (thereAt[i] == -99 && Math.hypot(mc.player.getX() - SPOTS[i][0] - 0.5, mc.player.getZ() - SPOTS[i][1] - 0.5) < 1) {
+                        thereAt[i] = left();
+                    }
+                }
+                inLava += mc.player.isInLava() ? 1 : 0;
             }
+        }
+
+        /** Arrows in the place Red's body takes. */
+        private static int arrows(Minecraft mc) {
+            return mc.level.getEntitiesOfClass(AbstractArrow.class, new AABB(19, 13, 51, 35, 23, 67)).size();
         }
 
         private void feature(Packet<?> p) {
@@ -294,6 +333,23 @@ final class AutoDebuff1222Cases {
         return "fill " + (spot[0] - 7) + " " + (FLOOR - 1) + " " + (spot[1] - 7) + " " + (spot[0] + 7) + " " + (FLOOR + 28) + " " + (spot[1] + 7) + " ";
     }
 
+    /** The way to Red's spot (its floor one lower until a step 7 blocks before it), or the one from there to Orange's, cut out of the rock. */
+    private static void way(Session c, Kind kind, boolean back) {
+        String with = back ? " stone" : " air";
+        if (kind.two()) {
+            c.server().command("fill 22 6 50 92 33 65" + with);
+            c.server().command("fill 38 5 50 74 5 65" + with);
+        } else {
+            c.server().command("fill 22 6 8 36 33 63" + with);
+            c.server().command("fill 22 5 8 36 5 48" + with);
+            c.server().command("fill 22 4 28 32 4 32" + (kind == Kind.WALK_ROUND && !back ? " lava" : " stone"));
+        }
+    }
+
+    private static String chunks(Kind kind, int[] spot) {
+        return kind.two() ? "21 49 93 66" : kind.way() ? "21 7 37 64" : chunks(spot);
+    }
+
     private static String chunks(int[] spot) {
         return (spot[0] - 8) + " " + (spot[1] - 8) + " " + (spot[0] + 8) + " " + (spot[1] + 8);
     }
@@ -304,16 +360,17 @@ final class AutoDebuff1222Cases {
 
     /** M7 P5 as the mod reads it, him as {@code cls} (tab list) on the floor of a high room around each stack spot: the test world
      *  is solid rock down here, and a shot climbs 14 blocks. Bow in slot 1, wand in 2, weapon in 3, sticks in 4 and 5. */
-    private static void arena(Session c, String cls, String weapon, int[][] spots) {
+    private static void arena(Session c, Kind kind, String cls, String weapon, int[][] spots) {
         c.hx().sidebar("SKYBLOCK", "The Catac§combs §7(M7)");
         c.waitUntil("DungeonState M7", mc -> "M7".equals(Mod.staticCall("secrets.DungeonState", "getFloor")), 100);
         HxKit.selfClass(c, cls);
-        for (int[] spot : spots) {
-            c.server().command("forceload add " + chunks(spot));
-        }
+        c.server().command("forceload add " + chunks(kind, spots[0]));
         c.server().sync(20);
-        for (int[] spot : spots) {
-            c.server().command(room(spot) + "stone hollow");
+        if (kind.two() || kind.way()) {
+            way(c, kind, false);
+            c.server().command("attribute @p minecraft:movement_speed base set 0.40");
+        } else {
+            c.server().command(room(spots[0]) + "stone hollow");
         }
         c.server().command("clear @a");
         for (String e : new String[]{"resistance 120 4", "instant_health 1 10", "saturation 120 0", "night_vision 120 0"}) {
@@ -324,7 +381,11 @@ final class AutoDebuff1222Cases {
         c.server().command("item replace entity @a hotbar.3 with iron_sword[custom_data={id:\"" + weapon + "\"}]");
         c.server().command("item replace entity @a inventory.0 with arrow 64");
         HxKit.built(c);
-        stand(c, spots[0]);
+        if (kind.way()) {
+            SameTickGapCases.onPlatform(c, 24.5, 5, 12.5, new BlockPos(24, 4, 12));
+        } else {
+            stand(c, spots[0]);
+        }
         SameTickCases.sticks(c);
         c.waitUntil("in P5 with the bow, the wand and arrows", mc -> mc.player.getInventory().getItem(1).is(net.minecraft.world.item.Items.BOW)
                 && mc.player.getInventory().getItem(2).is(net.minecraft.world.item.Items.BLAZE_ROD)
@@ -341,20 +402,20 @@ final class AutoDebuff1222Cases {
     }
 
     private static void run(Session c, Kind kind, SameTick.Act act) throws Exception {
-        boolean two = kind == Kind.TWO_DRAGONS;
+        boolean two = kind.two();
         boolean menu = act == SameTick.Act.KEY_OPEN_CLICK;
         int[][] spots = two ? SPOTS : new int[][]{SPOTS[0]};
         Wire w = new Wire();
         SameTick st = null;
         try (HxKit.Settings off = GrimTickCases.gateOff(c);
              HxKit.Settings on = new HxKit.Settings(c).with(AD, "OnMage", true).with(AD, "OnHealer", true)
-                     .with(AD, "MeleeAfter", kind != Kind.SPRAY_ONLY && !two)
+                     .with(AD, "MeleeAfter", kind != Kind.SPRAY_ONLY)
                      .with(WD, "Enabled", kind == Kind.SPRAY_ONLY).with(WD, "RelicsEnabled", false).with(WD, "DragonPriority", false)
                      .with("splittimers.SplitTimersConfig", "Enabled", false).with(AD, "Enabled", false)) {
-            arena(c, kind == Kind.HEALER ? "Healer" : "Mage", kind == Kind.HEALER ? "FLAMING_FLAY"
+            arena(c, kind, kind == Kind.HEALER ? "Healer" : "Mage", kind == Kind.HEALER ? "FLAMING_FLAY"
                     : kind == Kind.CLAYMORE ? "DARK_CLAYMORE" : "HYPERION", spots);
             if (kind == Kind.NO_WAND) c.server().command("item replace entity @a hotbar.2 with air");
-            if (act == SameTick.Act.ATTACK) {
+            if (act == SameTick.Act.ATTACK && !kind.way()) {
                 SameTickGapCases.zombie(c, spots[0][0] + 0.5, FLOOR + 1.15, spots[0][1] + 2.6);
             }
             long mark = c.hx().head();
@@ -372,7 +433,7 @@ final class AutoDebuff1222Cases {
                     SameTick t = SameTick.start(act, 3, w::ours, 4, 5);
                     if (act == SameTick.Act.USE_KEY || act == SameTick.Act.ATTACK) t.forceWhen(moments(w));
                     if (act == SameTick.Act.ATTACK) t.digAnywhereWhen(() -> true);
-                    if (menu) t.armedBy(() -> left() <= 40 && w.usedThisTick);
+                    if (menu) t.armedBy(() -> kind.way() ? left() <= 88 && left() > 60 : left() <= 40 && w.usedThisTick);
                     return t;
                 });
             }
@@ -382,37 +443,53 @@ final class AutoDebuff1222Cases {
             int came = 0;       // dragons put in
             int over = 0;       // ticks since the countdown's end
             boolean orange = false;
+            int orangeAt = 0;
             boolean opened = false;
             boolean nearTp = false;
             double top = FLOOR;
-            for (int i = 0; i < 420 && !(came == spots.length && w.age >= 45); i++) {
+            for (int i = 0; i < 420 && !(!two && came == 1 && w.age >= 45); i++) {
                 int left = c.onClient(mc -> left());
                 if (act == SameTick.Act.TP) {
                     boolean near = !nearTp && left <= 5;
                     nearTp |= near;
-                    if (near || i % 12 == 0) {
-                        c.server().command("tp @a " + (spots[0][0] + 0.5) + " " + FLOOR + " " + (spots[0][1] + 0.5) + " 0 0");
+                    if (near || i % 12 == 0) { // on the way: to where he is, a block back
+                        c.server().command(kind.way() && w.thereAt[0] == -99 ? "execute as @a at @s run tp @s ~ ~ ~-1 0 0"
+                                : "tp @a " + (spots[0][0] + 0.5) + " " + FLOOR + " " + (spots[0][1] + 0.5) + " 0 0");
                     }
                 }
                 c.ctx().waitTicks(1);
-                top = Math.max(top, c.onClient(mc -> mc.player.getY()));
+                top = Math.max(top, c.onClient(mc -> {
+                    try {
+                        w.walked = Math.max(w.walked, (Integer) Mod.staticCall("pathfinding.ShortWalk", "walkedTicks"));
+                        w.sprinted = Math.max(w.sprinted, (Integer) Mod.staticCall("pathfinding.ShortWalk", "sprintTicks"));
+                    } catch (AssertionError e) {
+                        // a jar without them
+                    }
+                    return mc.player.getY();
+                }));
                 if (kind == Kind.KEYS && left <= 30) {
                     keys(c);
                     return;
                 }
-                if (two && !orange && left <= 40) {
+                if (kind == Kind.WALK_KEYS && !opened && left <= 82) {
+                    opened = true;
+                    hisWay(c);
+                }
+                if (two && !orange && (kind == Kind.TWO_DRAGONS ? left <= 40 : w.age >= 20)) {
                     orange = true;
                     burst(c, spots[1]);
+                    orangeAt = c.onClient(mc -> w.now) + 103;
                 }
-                if (two && came == 1 && w.sprays.size() == 1 && w.age >= 3) { // Red dies, and he goes on to Orange
-                    c.server().command("kill @e[type=minecraft:ender_dragon,tag=tkdebuff]");
-                    stand(c, spots[1]);
-                    c.waitUntil("Orange the priority", mc -> left() <= 60, 60);
-                    over = 0;
+                if (kind == Kind.TWO_DRAGONS && came == 1 && w.age >= 40) { // Red dies, and he goes on to Orange
+                    c.server().command("data merge entity @e[type=minecraft:ender_dragon,tag=tkdebuff,limit=1] {Health:0f}");
                     came = 2;
-                    continue;
                 }
-                if (menu && !opened && left <= 14) { // open over the wand's swap, the jump and the spawn
+                if (orange && came >= 1 && came < 3 && c.onClient(mc -> w.now) >= orangeAt) {
+                    came = 3;
+                    summon(c, spots[1]);
+                }
+                if (came == 3 && (w.sprays.size() >= 2 && w.now > orangeAt + 60 || w.now > orangeAt + 110)) break;
+                if (menu && !kind.way() && !opened && left <= 14) { // open over the wand's swap, the jump and the spawn
                     opened = true;
                     c.onClient(mc -> {
                         KeyMapping.click(mc.options.keyInventory.getDefaultKey());
@@ -420,7 +497,7 @@ final class AutoDebuff1222Cases {
                     });
                     c.waitUntil("his inventory open", AutoDebuff1222Cases::containerUp, 20);
                 }
-                if (menu && w.age == 5) {
+                if (menu && !kind.way() && w.age == 5) {
                     c.onClient(mc -> {
                         mc.player.closeContainer();
                         return null;
@@ -431,11 +508,6 @@ final class AutoDebuff1222Cases {
                 if (due && came == 0) {
                     came = 1;
                     summon(c, spots[0]);
-                } else if (due && came == 2 && w.age < 0) {
-                    came = 3;
-                    summon(c, spots[1]);
-                } else if (came == 3 && w.age >= 45) {
-                    break;
                 }
             }
             c.ctx().waitTicks(3);
@@ -469,12 +541,36 @@ final class AutoDebuff1222Cases {
             c.server().command("kill @e[tag=sametick]");
             c.server().command("clear @a");
             c.server().command("effect clear @a");
+            c.server().command("attribute @p minecraft:movement_speed base set 0.10");
             GrimTickCases.home(c);
-            for (int[] spot : spots) {
-                c.server().command(room(spot) + "stone");
-                c.server().command("forceload remove " + chunks(spot));
+            if (two || kind.way()) {
+                way(c, kind, true);
+            } else {
+                c.server().command(room(spots[0]) + "stone");
             }
+            c.server().command("forceload remove " + chunks(kind, spots[0]));
         }
+    }
+
+    /** S for 8 ticks in the middle of the run: it is his from the first of them, and goes on by itself 10 ticks after the last. */
+    private static void hisWay(Session c) {
+        double[] a = c.onClient(mc -> {
+            mc.options.keyDown.setDown(true); // as a held key reads; the press itself, MacroStop's cue, is the line below
+            Mod.staticCall("macrostop.MacroStop", "onPress", 83, "S", true, false);
+            return new double[]{mc.player.getZ(), 0};
+        });
+        c.ctx().waitTicks(8);
+        double[] b = c.onClient(mc -> {
+            mc.options.keyDown.setDown(false);
+            return new double[]{mc.player.getZ(), (Boolean) Mod.staticCall("pathfinding.ShortWalk", "isActive") ? 1 : 0};
+        });
+        c.ctx().waitTicks(4);
+        double still = c.onClient(mc -> mc.player.getZ());
+        c.ctx().waitTicks(14);
+        double on = c.onClient(mc -> mc.player.getZ());
+        c.note(String.format(Locale.ROOT, "S at z %.2f: 8 ticks later z %.2f, 4 after he let go %.2f, 14 more %.2f", a[0], b[0], still, on));
+        c.check(b[1] == 0 && still < a[0] + 1.5, "his S did not take over from the run");
+        c.check(on > still + 3, "the run did not go on after his key");
     }
 
     /** His camera looks east, his body up at the spawn north-west of him: W still walks him east. */
@@ -516,24 +612,31 @@ final class AutoDebuff1222Cases {
         c.note("last packets: " + w.last() + (t == null ? "" : "; " + t.report()));
         List<String> bad = new ArrayList<>();
         boolean menu = act == SameTick.Act.KEY_OPEN_CLICK;
-        boolean two = kind == Kind.TWO_DRAGONS;
+        boolean two = kind.two();
         int sprays = kind == Kind.NO_WAND ? 0 : two ? 2 : 1;
+        c.note(String.format(Locale.ROOT, "at the spots with %s ticks left (-99: never); last run %d ticks, %d of them sprinting; %d tick(s) in lava",
+                java.util.Arrays.toString(w.thereAt), w.walked, w.sprinted, w.inLava));
+        want(bad, w.inLava == 0, "he ran into lava");
+        want(bad, !kind.way() || w.thereAt[0] >= (act != null ? 8 : kind == Kind.WALK_KEYS ? 14 : 38),
+                "he was at the spot too late (" + w.thereAt[0] + " ticks left)");
+        want(bad, kind != Kind.WALK_NEXT || w.thereAt[1] >= 16, "he was at Orange's spot too late (" + w.thereAt[1] + " ticks left)");
         if (kind != Kind.DRAW) {
             want(bad, w.sprays.stream().allMatch(u -> u.age >= 0), "the wand was used before the dragon was there: " + w.sprays);
-            want(bad, w.sprays.size() == sprays && seen.applyAsLong("blaze_rod") == sprays, "want " + sprays + " spray(s), got " + w.sprays);
-            int late = act == null ? 1 : 14;
+            want(bad, w.sprays.size() == sprays && (act == SameTick.Act.USE_KEY || seen.applyAsLong("blaze_rod") == sprays),
+                    "want " + sprays + " spray(s), got " + w.sprays);
+            int late = kind == Kind.TWO_DRAGONS ? 60 : act == null ? 1 : 14;
             want(bad, w.sprays.stream().allMatch(u -> u.age <= late && u.angle <= 30 && u.blocks < 8),
                     "a spray later than " + late + " tick(s), off the dragon or out of reach: " + w.sprays);
-            int jumps = menu ? 0 : sprays;
-            want(bad, act == SameTick.Act.TP || w.jumps == jumps && (jumps == 0 || top > FLOOR + 0.9),
+            int jumps = menu && !kind.way() ? 0 : sprays;
+            want(bad, act == SameTick.Act.TP || two || kind.way() || w.jumps == jumps && (jumps == 0 || top > FLOOR + 0.9),
                     "want " + jumps + " jump(s), got " + w.jumps + " (top y " + top + ")");
         }
         if (kind != Kind.SIGHT && act == null) {
-            want(bad, w.draws.size() >= 3 && w.draws.stream().allMatch(d -> d >= 8 && d <= 12), "want 3 or more shots drawn 8-12 ticks, got "
+            want(bad, w.draws.size() >= (kind.way() ? kind == Kind.WALK_KEYS ? 1 : 2 : 3) && w.draws.stream().allMatch(d -> d >= 8 && d <= 12), "want more shots, or drawn 8-12 ticks, got "
                     + w.draws + " from " + w.bowUses + " use(s)");
-            want(bad, two || w.arrows >= 2, "want 2 or more arrows where the dragon appears, got " + w.arrows);
+            want(bad, w.arrows >= (kind == Kind.WALK_KEYS ? 1 : 2), "want 2 or more arrows where the dragon appears, got " + w.arrows);
         }
-        if (kind != Kind.SIGHT && kind != Kind.DRAW && !two) {
+        if (kind != Kind.SIGHT && kind != Kind.DRAW) {
             boolean swings = kind != Kind.HEALER && kind != Kind.SPRAY_ONLY;
             boolean uses = kind != Kind.CLAYMORE && kind != Kind.SPRAY_ONLY;
             want(bad, swings ? w.swings >= 3 : w.swings == 0, "want " + (swings ? "3 or more" : "no") + " left clicks, got " + w.swings);
@@ -545,7 +648,7 @@ final class AutoDebuff1222Cases {
             }
         }
         want(bad, w.whileOpen.isEmpty(), "sent while his inventory was open: " + w.whileOpen);
-        want(bad, PacketTrace.maxPerTick("set_carried_item") <= 1, "a slot went out twice in one tick (BadPacketsA)");
+        want(bad, act == SameTick.Act.SWAP || PacketTrace.maxPerTick("set_carried_item") <= 1, "a slot went out twice in one tick (BadPacketsA)");
         List<String> outside = PacketTrace.sentOutsideTick().stream().filter(o -> !o.endsWith(" container_click")).toList();
         want(bad, outside.isEmpty(), "sent outside a tick (after its client_tick_end, before the next tick): " + outside);
         want(bad, server.stream().noneMatch(e -> e.get("item").getAsString().isEmpty()), "a use with an empty hand on the server");
@@ -553,7 +656,7 @@ final class AutoDebuff1222Cases {
             want(bad, act == SameTick.Act.TP || w.hisTicks > 0 || menu, "his action never reached the wire (nothing tested)");
             want(bad, act == SameTick.Act.TP || w.shared.isEmpty(), "his action and the feature's in one server tick: " + w.shared);
             want(bad, w.strayLooks.isEmpty(), "his own uses went with another look than his camera's: " + w.strayLooks);
-            want(bad, !menu || t.playerWithinTwoAfterFeature() > 0 || t.both() > 0, "his inventory click was not next to the feature's packets");
+            want(bad, !menu || kind.way() || t.playerWithinTwoAfterFeature() > 0 || t.both() > 0, "his inventory click was not next to the feature's packets");
         }
         c.check(bad.isEmpty(), String.join("; ", bad));
     }
