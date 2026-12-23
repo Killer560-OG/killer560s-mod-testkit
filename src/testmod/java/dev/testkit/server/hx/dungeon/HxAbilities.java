@@ -102,6 +102,16 @@ public final class HxAbilities {
     private static final java.util.Map<java.util.UUID, Long> CLICK_TAKEN = new java.util.concurrent.ConcurrentHashMap<>();
     private static int clicksTaken;
     private static int usesTaken;
+    /**
+     * Hypixel fires a right click's ability from its BLOCK half (icefill-warpguard-look-1222): a sneaking etherwarp click on
+     * a block that leaves it to the item warps at once, along the look the server heard last, and the use sent behind it
+     * does nothing. His logs, isolated warps whose two looks met different blocks: 41 of 45 clicked on a block landed along
+     * the heard look, 1118 of 1214 clicked in the air along the use's own. Off unless a case asks.
+     */
+    private static volatile boolean blockCasts;
+    /** Game time of each player's last warp from a block half: the next use within a tick is its second half. */
+    private static final java.util.Map<java.util.UUID, Long> BLOCK_CAST = new java.util.concurrent.ConcurrentHashMap<>();
+    private static int warpsFromBlock;
 
     private static final double ETHERWARP_RANGE = 57.0;
     private static final double ETHERWARP_LANDING_OFFSET = 0.05;
@@ -120,6 +130,8 @@ public final class HxAbilities {
         if (!on) {
             blockClicks = false; // a case's teardown ends the emulation: the next case starts without the block clicks
             CLICK_TAKEN.clear();
+            blockCasts = false;
+            BLOCK_CAST.clear();
         }
         System.out.println("[testkit] hypixel ability emulation " + (on ? "ON" : "off"));
     }
@@ -171,6 +183,11 @@ public final class HxAbilities {
                     && takesClick(level.getBlockState(hit.getBlockPos()).getBlock())) {
                 CLICK_TAKEN.put(sp.getUUID(), level.getGameTime());
                 clicksTaken++;
+            } else if (blockCasts && hand == net.minecraft.world.InteractionHand.MAIN_HAND && sp.isShiftKeyDown()
+                    && etherwarpRange(sp.getItemInHand(hand)) > 0) {
+                BLOCK_CAST.put(sp.getUUID(), level.getGameTime());
+                warpsFromBlock++;
+                etherwarp(sp, etherwarpRange(sp.getItemInHand(hand)));
             }
             return InteractionResult.PASS;
         });
@@ -208,6 +225,7 @@ public final class HxAbilities {
         o.addProperty("standingEyeCast", standingEyeCast);
         o.addProperty("clicksTaken", clicksTaken);
         o.addProperty("usesTaken", usesTaken);
+        o.addProperty("warpsFromBlock", warpsFromBlock);
         o.addProperty("superbooms", superbooms);
         o.addProperty("boomDrops", boomDrops);
         o.addProperty("boomBlocks", boomBlocks);
@@ -234,6 +252,7 @@ public final class HxAbilities {
         standingEyeWarps = 0;
         clicksTaken = 0;
         usesTaken = 0;
+        warpsFromBlock = 0;
         superbooms = 0;
         boomDrops = 0;
         lastBoomTick = Long.MIN_VALUE / 2;
@@ -255,6 +274,12 @@ public final class HxAbilities {
         blockClicks = on;
         CLICK_TAKEN.clear();
         System.out.println("[testkit] hypixel block clicks " + (on ? "ON" : "off"));
+    }
+
+    static void setBlockCasts(boolean on) {
+        blockCasts = on;
+        BLOCK_CAST.clear();
+        System.out.println("[testkit] hypixel casts from the block half " + (on ? "ON" : "off"));
     }
 
     private static boolean takesClick(net.minecraft.world.level.block.Block b) {
@@ -309,22 +334,38 @@ public final class HxAbilities {
             usesTaken++;
             return InteractionResult.PASS; // the second half of a click the block took: no ability
         }
+        Long cast = blockCasts ? BLOCK_CAST.remove(sp.getUUID()) : null;
+        if (cast != null && sp.level().getGameTime() - cast <= 1) {
+            return InteractionResult.PASS; // the second half of a click that already warped from its block half
+        }
         // Only the use packet: a use-on-block with these items does nothing (shovel on stone), and a vanilla client
         // follows an unconsumed use-on-block with a use, so one click is one ability.
         CompoundTag tag = held.get(DataComponents.CUSTOM_DATA).copyTag();
         int tuners = Math.min(MAX_TUNERS, Math.max(0, tag.getIntOr("tuned_transmission", 0)));
-        boolean ethermerge = conduit || tag.getIntOr("ethermerge", 0) == 1;
+        double etherRange = etherwarpRange(held);
         boolean sneaking = sp.isShiftKeyDown();
         if (sneakLag && sneaking && !SNEAK_HEARD.contains(sp.getUUID())) {
             sneaking = false;
             sneakLagMisses++;
         }
-        if (sneaking && ethermerge) {
-            etherwarp(sp, ETHERWARP_RANGE + tuners);
+        if (sneaking && etherRange > 0) {
+            etherwarp(sp, etherRange);
         } else if (aspect) {
             transmission(sp, TRANSMISSION_BASE + tuners);
         }
         return InteractionResult.SUCCESS;
+    }
+
+    /** How far a sneaking right click with {@code held} etherwarps; 0 for an item that does not. */
+    private static double etherwarpRange(ItemStack held) {
+        String id = skyblockId(held);
+        boolean conduit = "ETHERWARP_CONDUIT".equals(id);
+        if (!conduit && !"ASPECT_OF_THE_VOID".equals(id) && !"ASPECT_OF_THE_END".equals(id)) {
+            return 0;
+        }
+        CompoundTag tag = held.get(DataComponents.CUSTOM_DATA).copyTag();
+        return conduit || tag.getIntOr("ethermerge", 0) == 1
+                ? ETHERWARP_RANGE + Math.min(MAX_TUNERS, Math.max(0, tag.getIntOr("tuned_transmission", 0))) : 0;
     }
 
     /** {@code TeleportUtils.getLook}: the direction a yaw/pitch points. */

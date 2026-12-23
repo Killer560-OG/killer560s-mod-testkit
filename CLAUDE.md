@@ -656,8 +656,12 @@ AP3 runtime (63-ap3: look/use entry tick, held-walk rule per node type, stopwatc
   hopper, lever or button to the block and the use behind it (same or next server tick) fires no ability, as Hypixel does
   sneaking or not (stats `clicksTaken`, `usesTaken`). Off unless a case asks; it ends with `dungeon.abilities enabled=false`,
   which every zpew `tearDown` sends. hx still fires abilities from the USE half; Hypixel fires them from the BLOCK half (the
-  teleport precedes its resend of the clicked block, 191 of 191 in his logs), so a check built on that order cannot be
-  proven on hx until `HxAbilities` fires from `UseBlockCallback`.
+  teleport precedes its resend of the clicked block, 191 of 191 in his logs), so a check built on that order needs
+  `dungeon.blockCasts` too.
+- `dungeon.blockCasts` (icefill-warpguard-look-1222, `1222-zpew-flick`): with it on, hx warps a sneaking etherwarp click on a
+  block that does not take it from the BLOCK half, along the look the server last heard, and the use behind it (same or next
+  server tick) does nothing; a use in the air keeps casting along its own look (stat `warpsFromBlock`). Off unless a case
+  asks; it ends with `dungeon.abilities enabled=false` like `dungeon.blockClicks`.
 - With experimental checks on, Blink Charge draws `BadPacketsV*` (a still position packet within 19 ticks of the last, no
   teleport in the tick before) about once per server teleport it keeps its bank through ("teleport confirmed - bank kept ...
   answers sent back to back with the confirm", then the flag ~0.5 s later), with no ZPEW press in between: 1027-zpewlk-*
