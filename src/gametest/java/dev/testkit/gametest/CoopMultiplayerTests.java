@@ -814,12 +814,13 @@ public class CoopMultiplayerTests implements FabricClientGameTest {
 
     private static int invitesReceived() { return (Integer) ModUnderTest.staticCall(REACH, "receivedForTest"); }
 
-    /** Focuses a box and presses Enter (its wired button runs). */
+    /** Focuses a box and presses Enter (its wired action runs). */
     private static boolean enterIn(ClientGameTestContext ctx, String label) {
         boolean focused = ctx.computeOnClient(mc -> {
             Screen s = McCompat.screen(mc);
             for (var ch : s == null ? List.<net.minecraft.client.gui.components.events.GuiEventListener>of() : s.children()) {
                 if (ch instanceof EditBox b && b.getMessage().getString().equals(label)) {
+                    s.setFocused(null); // an earlier Enter took the box's cursor but left it the screen's focus
                     s.setFocused(b);
                     return true;
                 }
@@ -1408,14 +1409,14 @@ public class CoopMultiplayerTests implements FabricClientGameTest {
                     && has(ctx, "Leave") && !has(ctx, "Close Room") && !has(ctx, "Create Room"), true);
             long mark = LogTap.mark();
             setBox(ctx, "Speed (100-500)", "250");
-            DesignerKit.click(ctx, "Set");
-            expect(f, facts, "request sent", message(ctx), "Asked the owner: Set.");
+            enterIn(ctx, "Speed (100-500)");
+            expect(f, facts, "request sent", message(ctx), "Asked the owner: Speed.");
             expect(f, facts, "owner's answer", paceUntil(ctx, () -> chatSeen(mark, "[Sim] Speed set to 250."), 10_000), true);
             CoopSync.put("mp-guest-speed1", "1");
             CoopSync.await(ctx, "mp-speed-off", 120);
             long mark2 = LogTap.mark();
             setBox(ctx, "Speed (100-500)", "300");
-            DesignerKit.click(ctx, "Set");
+            enterIn(ctx, "Speed (100-500)");
             expect(f, facts, "refused", paceUntil(ctx, () -> chatSeen(mark2, "[Sim] The owner does not let guests change speed."),
                     10_000), true);
             CoopSync.put("mp-guest-speed2", "1");
