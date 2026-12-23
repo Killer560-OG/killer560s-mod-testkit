@@ -991,6 +991,7 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "947-ui-menu-a-custom-colour", MenuACases::customColour);
                     // ---- Profiles page (948) ----
                     UiCase.run(ctx, "948-ui-menu-profiles-page", MenuProfilesCases::page);
+                    UiCase.run(ctx, "1223-ui-profile-load-no-stall", MenuProfilesCases::loadNoStall);
                     // ---- killer560's 2026-10-13 menu list (980-989) ----
                     UiCase.run(ctx, "980-ui-docmenu-home", DocMenuCases::home);
                     UiCase.run(ctx, "981-ui-docmenu-mod-hud", DocMenuCases::modHud);

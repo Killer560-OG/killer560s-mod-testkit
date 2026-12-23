@@ -14,6 +14,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 /**
  * The Profiles page of the Option A menu (mod menu-profiles-ctrlf; killer560, 2026-10-13: "I dont like how this profile
@@ -129,6 +132,31 @@ final class MenuProfilesCases {
     private static String marker() throws Exception {
         Path m = (Path) R.getStatic(R.cls(PM), "ACTIVE_MARKER");
         return Files.exists(m) ? Files.readString(m, StandardCharsets.UTF_8).trim() : null;
+    }
+
+    /** A real click on the card's Load; null, or why there was nothing to click. */
+    private static String clickLoad(Screen s, String profile) {
+        AbstractWidget card = panel(s, profile);
+        AbstractWidget load = card == null ? null : buttonIn(s, card, "Load");
+        if (load == null) {
+            return "no Load on the " + profile + " card";
+        }
+        click(s, load);
+        return null;
+    }
+
+    /** Load works in the background: ticks until {@code profile}'s card is the active one (no Load, no "Loading..."). */
+    private static void waitLoaded(UiCase c, Screen s, String profile) {
+        for (int i = 0; i < 600; i++) {
+            boolean active = c.onClient(mc -> {
+                AbstractWidget card = panel(s, profile);
+                return card != null && buttonIn(s, card, "Load") == null && buttonIn(s, card, "Loading...") == null;
+            });
+            if (active) {
+                return;
+            }
+            c.ticks(1);
+        }
     }
 
     static void page(UiCase c) throws Exception {
@@ -270,17 +298,10 @@ final class MenuProfilesCases {
             c.check(why == null, why);
 
             // Load: a real click on the alpha card's Load.
-            why = c.onClient(mc -> {
-                AbstractWidget card = panel(s[0], alpha);
-                AbstractWidget load = card == null ? null : buttonIn(s[0], card, "Load");
-                if (load == null) {
-                    return "no Load on the " + alpha + " card";
-                }
-                click(s[0], load);
-                return null;
-            });
+            why = c.onClient(mc -> clickLoad(s[0], alpha));
             c.check(why == null, why);
             loaded = true;
+            waitLoaded(c, s[0], alpha);
             c.ticks(2);
             String now = marker();
             c.note("after Load: the active marker on disk reads '" + now + "'");
@@ -523,15 +544,10 @@ final class MenuProfilesCases {
                 Mod.staticCall("notify.ModOverlayMessage", "show", "", 0L);
                 showProfiles(s[0]);
                 Mod.call(s[0], "refresh");
-                AbstractWidget card = panel(s[0], other);
-                AbstractWidget load = card == null ? null : buttonIn(s[0], card, "Load");
-                if (load == null) {
-                    return "no Load on the " + other + " card";
-                }
-                click(s[0], load);
-                return null;
+                return clickLoad(s[0], other);
             });
             c.check(why == null, why);
+            waitLoaded(c, s[0], other);
             c.check(other.equals(marker()), "Load did not make " + other + " active (marker '" + marker() + "')");
             Object shown = Mod.staticCall("notify.ModOverlayMessage", "current");
             c.check(shown == null, "Load put '" + shown + "' on screen");
@@ -560,5 +576,165 @@ final class MenuProfilesCases {
                 return null;
             });
         }
+    }
+
+    /**
+     * 1223: Load leaves the game running while a profile's files are read and written (killer560's logs: 1 to 2.2 s for every
+     * switch, four of them in an F7 boss). First the mod's profile code is kept busy from another thread, so a Load that does its
+     * work inside the click keeps the game standing exactly that long; the profile's folder goes meanwhile, and the switch must then
+     * say so and leave Load usable. Then a switch with 200 more setting files. The game is not ticked between the last file and the
+     * reload, and two features save themselves there with the old profile's values, as a running one does: the new profile's values
+     * must win in memory, on disk and in its own folder.
+     */
+    static void loadNoStall(UiCase c) throws Exception {
+        String a = "tk-1223-a";
+        String b = "tk-1223-b";
+        String gone = "tk-1223-gone";
+        String moved = "tk-1223-moved";
+        String health = "bosshealth.BossHealthConfig";
+        String blessings = "blessings.BlessingsConfig";
+        Class<?> pm = R.cls(PM);
+        Path markerPath = (Path) R.getStatic(pm, "ACTIVE_MARKER");
+        String activeBefore = marker();
+        Path root = (Path) Mod.staticCall("util.ModPaths", "root");
+        Path healthFile = (Path) Mod.staticCall("util.ModPaths", "config", "killer560smod-bosshealth.json");
+        Path blessingsFile = (Path) Mod.staticCall("util.ModPaths", "config", "killer560smod-blessings.json");
+        Map<Path, byte[]> before = MasterSweepCases.snapshotTree(root);
+        CountDownLatch held = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        Screen[] s = new Screen[1];
+        try {
+            c.onClient(mc -> {
+                try {
+                    // B: Boss Health on, no Blessings file, 200 more files. A (active) and the one that goes: Boss Health off, Blessings on.
+                    Mod.call(Mod.cfg(health), "setEnabled", true);
+                    Mod.call(Mod.cfg(health), "save");
+                    Files.deleteIfExists(blessingsFile);
+                    Mod.staticCall(PM, "saveCurrentAsProfile", b);
+                    for (int i = 0; i < 200; i++) {
+                        Files.writeString(dir(b).resolve("killer560smod-zz1223-" + i + ".json"), "{\"pad\":\"" + "x".repeat(900) + "\"}");
+                    }
+                    Mod.call(Mod.cfg(health), "setEnabled", false);
+                    Mod.call(Mod.cfg(health), "save");
+                    Mod.call(Mod.cfg(blessings), "setHud", true);
+                    Mod.call(Mod.cfg(blessings), "save");
+                    Mod.staticCall(PM, "saveCurrentAsProfile", a);
+                    Mod.staticCall(PM, "saveCurrentAsProfile", gone);
+                    Mod.staticCall(PM, "applyProfile", a);
+                    s[0] = MenuACases.open(mc);
+                } catch (Exception e) {
+                    throw new AssertionError(e);
+                }
+                showProfiles(s[0]);
+                return null;
+            });
+            c.ticks(3);
+            c.check(a.equals(marker()), "control: " + a + " is not active (marker '" + marker() + "')");
+
+            Thread busy = new Thread(() -> {
+                synchronized (pm) {
+                    held.countDown();
+                    try {
+                        release.await(8, TimeUnit.SECONDS);
+                    } catch (InterruptedException ignored) {
+                        // the case is over
+                    }
+                }
+            }, "testkit-profile-lock");
+            busy.setDaemon(true);
+            busy.start();
+            c.check(held.await(30, TimeUnit.SECONDS), "control: the profile code never became free");
+            long start = System.nanoTime();
+            String why = c.onClient(mc -> clickLoad(s[0], gone));
+            long ms = (System.nanoTime() - start) / 1_000_000L;
+            c.check(why == null, why);
+            c.note("the click on Load returned after " + ms + " ms with the profile code busy");
+            c.check(ms < 4000, "the click on Load kept the game standing for " + ms + " ms, until the profile's files were done");
+            c.ticks(2);
+            String label = c.onClient(mc -> {
+                AbstractWidget card = panel(s[0], gone);
+                return card == null ? "(no card)" : buttonIn(s[0], card, "Loading...") != null ? "Loading..." : "Load";
+            });
+            c.check(busy.isAlive(), "control: the profile code was free again before the page was read");
+            c.check("Loading...".equals(label), "the card's button reads '" + label + "' during the switch");
+            Files.move(dir(gone), dir(moved));
+            release.countDown();
+            waitSwitched(c);
+            Object shown = Mod.staticCall("notify.ModOverlayMessage", "current");
+            c.check(String.valueOf(shown).contains("No profile named"), "a Load that failed shows '" + shown + "'");
+            c.check(a.equals(marker()), "a Load that failed changed the active profile to '" + marker() + "'");
+
+            start = System.nanoTime();
+            why = c.onClient(mc -> clickLoad(s[0], b));
+            ms = (System.nanoTime() - start) / 1_000_000L;
+            c.check(why == null, why);
+            while (!b.equals(marker()) && System.nanoTime() - start < 60_000_000_000L) {
+                Thread.sleep(5);   // not a tick: the reload has to wait
+            }
+            long files = (System.nanoTime() - start) / 1_000_000L;
+            c.check(b.equals(marker()), "Load did not make " + b + " active on disk (marker '" + marker() + "')");
+            c.check(Files.readString(healthFile).contains("\"enabled\": true") && !Files.exists(blessingsFile)
+                    && !(Boolean) Mod.get(health, "isEnabledRaw"), "control: the files should be " + b + "'s and the values in memory still " + a + "'s");
+            c.onClient(mc -> {
+                Mod.call(Mod.cfg(health), "save");
+                Mod.call(Mod.cfg(blessings), "save");
+                return null;
+            });
+            c.check(Files.readString(healthFile).contains("\"enabled\": false") && Files.exists(blessingsFile),
+                    "control: the two late saves did not reach the disk");
+            start = System.nanoTime();
+            waitSwitched(c);
+            c.note("the click took " + ms + " ms, the files were in place after " + files + " ms, the reload was done "
+                    + (System.nanoTime() - start) / 1_000_000L + " ms after the late saves");
+            waitLoaded(c, s[0], b);
+            for (String when : new String[]{"after the reload", "after an auto-save"}) {
+                if (when.equals("after an auto-save")) {
+                    Thread.sleep(2600);
+                }
+                c.check((Boolean) Mod.get(health, "isEnabledRaw") && !(Boolean) Mod.get(blessings, "getHudRaw"),
+                        when + " the values in memory are not " + b + "'s");
+                c.check(Files.readString(healthFile).contains("\"enabled\": true") && !Files.exists(blessingsFile),
+                        when + " the live files hold " + a + "'s values");
+                c.check(Files.readString(dir(b).resolve(healthFile.getFileName())).contains("\"enabled\": true")
+                        && !Files.exists(dir(b).resolve(blessingsFile.getFileName())), when + " " + a + "'s values are in " + b + "'s folder");
+            }
+            c.check(Files.exists((Path) Mod.staticCall("util.ModPaths", "config", "killer560smod-zz1223-199.json")),
+                    "a file only " + b + " has did not become a live one");
+            MenuACases.shot(c, s[0], "profile-loaded", null);
+        } finally {
+            release.countDown();
+            try {
+                waitSwitched(c);
+            } catch (Throwable ignored) {
+                // a jar from before "loading" existed: its Load is over when the click is
+            }
+            c.onClient(mc -> {
+                McCompat.setScreen(mc, null);
+                for (String p : new String[]{a, b, gone, moved}) {
+                    Mod.staticCall(PM, "deleteProfile", p);
+                }
+                return null;
+            });
+            if (activeBefore == null) {
+                Files.deleteIfExists(markerPath);
+            }
+            MasterSweepCases.restoreTree(root, before);
+            c.onClient(mc -> {
+                Mod.staticCall(PM, "reloadAllConfigs");
+                if (Quiet.enabled()) {
+                    Quiet.apply();
+                }
+                Mod.staticCall("util.SkyblockGate", "setEnabled", false);
+                return null;
+            });
+        }
+    }
+
+    /** Ticks until no Load is under way. */
+    private static void waitSwitched(UiCase c) {
+        for (int i = 0; i < 1200 && Mod.staticField("gui.tab.ProfilesTab", "loading") != null; i++) {
+            c.ticks(1);
+        }
+        c.check(Mod.staticField("gui.tab.ProfilesTab", "loading") == null, "the switch never ended");
     }
 }
