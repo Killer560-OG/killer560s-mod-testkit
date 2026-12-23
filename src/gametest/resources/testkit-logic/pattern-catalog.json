@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-23T12:32:45",
+ "generatedAt": "2026-12-23T15:01:31",
  "modSource": "flipolder-1223",
- "modGitSha": "4eda5cd07ddb44f1b345e8092c5527bb102cafd1",
+ "modGitSha": "3d3fb53bdbe818fb3183be6950d0ee653a334921",
  "modSourceDirty": false,
  "count": 1110,
  "byKind": {
