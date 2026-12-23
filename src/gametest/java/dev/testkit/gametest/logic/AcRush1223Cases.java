@@ -44,8 +44,13 @@ final class AcRush1223Cases {
                 c.eq("every rush room done: nothing before the Blood door" + as, "nothing",
                         pick(c, RushFloors1223.layout(quiz, "Cages", Set.of(37, 83, 61, 25, 33), Set.of()), "Red Green",
                                 "Beams", "Deathmite", "Redstone Warrior", "Cages"));
-                c.eq("the Blood door not on the map yet: the nearest wither door" + as, "Beams by door 83",
+                c.eq("the Blood door not on the map yet: the next wither door's room" + as, "Beams by door 83",
                         pick(c, RushFloors1223.layout(quiz, "Red Green", Set.of(37), Set.of("Blood", 55)), "Red Green"));
+                c.eq("the same from a room off the way: not that room" + as, "Beams by door 83",
+                        pick(c, RushFloors1223.layout(quiz, "Atlas", Set.of(37), Set.of("Blood", 55)), "Red Green"));
+                c.eq("the Blood door not on the map yet, the Fairy room behind the next door" + as, "Tomioka by door 23",
+                        pick(c, RushFloors1223.layout(dragon, "Perch", Set.of(3, 27, 13), Set.of("Blood", 69)),
+                                "Lots Of Floors", "Catwalk", "Banners", "Perch"));
                 List<String> none = names(RushFloors1223.layout(quiz, "Red Green", Set.of(37),
                         Set.of("Blood", 55, 83, 61, 37, 25, 33)), "BLOOD_RUSH_SPLIT");
                 c.check("no door on the map yet: other rooms, not the yellow one" + as, none.contains("Atlas")
