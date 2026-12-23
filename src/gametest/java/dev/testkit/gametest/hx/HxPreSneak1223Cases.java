@@ -107,6 +107,7 @@ final class HxPreSneak1223Cases {
         BlockPos door = null;
         SameTick st = null;
         try {
+            c.server().command("gamemode survival @p");   // creative's inventory is another menu, and stays his open one
             door = HxAcDoorOnly1115Cases.stage(c, act == SameTick.Act.ATTACK);
             BlockPos chest = door.above();
             c.server().command(String.format("fill %d %d %d %d %d %d stone", door.getX(), door.getY(), door.getZ(),
@@ -148,12 +149,15 @@ final class HxPreSneak1223Cases {
                     if (act == SameTick.Act.TP && t % 2 == 0) {
                         c.server().command("execute as @a at @s run tp @s ~ ~ ~");
                     }
-                    if (act == SameTick.Act.CLICK && (opened < 0 && c.onClient(mc -> !CLICKS.isEmpty()) || t == opened + 8)) {
+                    if (act == SameTick.Act.CLICK && (opened < 0 ? c.onClient(mc -> !CLICKS.isEmpty()) : t == opened + 8)) {
                         boolean open = opened < 0;
                         opened = open ? t : opened;
                         c.onClient(mc -> {
-                            dev.testkit.compat.McCompat.setScreen(mc, open
-                                    ? new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player) : null);
+                            if (open) {
+                                dev.testkit.compat.McCompat.setScreen(mc, new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
+                            } else {
+                                mc.player.closeContainer();
+                            }
                             return null;
                         });
                     }
@@ -162,7 +166,7 @@ final class HxPreSneak1223Cases {
                 int[] r = c.onClient(mc -> {
                     driving = false;
                     if (dev.testkit.compat.McCompat.screen(mc) != null) {
-                        dev.testkit.compat.McCompat.setScreen(mc, null);
+                        mc.player.closeContainer();
                     }
                     return new int[]{CLICKS.isEmpty() ? -1 : CLICKS.get(0), CLICKS.size() < 2 ? -1 : CLICKS.get(1), down, up};
                 });
