@@ -19,14 +19,63 @@ import java.util.List;
  * model when made at their times, the first no sooner than the lead, and every click timed when the water was running. A jar
  * from before the fix is called the way its feature called the planner from his third missed time on (plan 4 and later:
  * untimed) and fails with no clicks.
+ *
+ * <p>"1222-logic-water-reaction" (water-reaction-slider-1222) plans the same boards with the leads of a Replan Reaction Time
+ * of 0, 1 and 3 seconds, and checks that the setting is 0.75 s in a new file, is kept in 0 to 3 s and is still there after a
+ * save and a load.
  */
 public class WaterOneFlow1222LogicTests implements FabricClientGameTest {
-    private static final String NAME = "1222-logic-water-oneflow";
+    /** Ticks the feature allows for the search on top of the reaction time. */
+    private static final int SEARCH = 9;
+    private final String name;
+    private final long[] leads;
+
+    public WaterOneFlow1222LogicTests() {
+        this("1222-logic-water-oneflow", SEARCH + 15);
+    }
+
+    WaterOneFlow1222LogicTests(String name, long... leads) {
+        this.name = name;
+        this.leads = leads;
+    }
+
+    /** "1222-logic-water-reaction" */
+    public static final class Reaction extends WaterOneFlow1222LogicTests {
+        public Reaction() {
+            super("1222-logic-water-reaction", SEARCH, SEARCH + 20, SEARCH + 60);
+        }
+
+        @Override
+        void setting(List<String> problems) throws ReflectiveOperationException {
+            int fresh = reaction();
+            if (fresh != 15) problems.add("Replan Reaction Time is " + fresh + " ticks in a new file (want 15)");
+            for (int[] c : new int[][]{{20, 20}, {0, 0}, {500, 60}, {-3, 0}}) {
+                Object cfg = ModUnderTest.config(CONFIG);
+                ModUnderTest.set(cfg, "setReplanReactionTicks", c[0]);
+                inv(cfg, "save");
+                Class.forName(CONFIG).getMethod("load").invoke(null);
+                if (reaction() != c[1]) problems.add("Replan Reaction Time set to " + c[0] + " ticks is " + reaction() + " after a save and a load (want " + c[1] + ")");
+            }
+            Object cfg = ModUnderTest.config(CONFIG);
+            ModUnderTest.set(cfg, "setReplanReactionTicks", fresh);
+            inv(cfg, "save");
+        }
+
+        private static final String CONFIG = "com.killer560.hub.puzzlesolvers.WaterSolverConfig";
+
+        private static int reaction() {
+            return ModUnderTest.getInt(ModUnderTest.config(CONFIG), "getReplanReactionTicks");
+        }
+    }
+
+    /** What a case checks beside the boards. */
+    void setting(List<String> problems) throws ReflectiveOperationException {
+    }
+
     private static final String MODEL = "com.killer560.hub.puzzlesolvers.WaterFlowModel";
     private static final String PLANNER = "com.killer560.hub.puzzlesolvers.WaterReplanner";
     private static final int W = 25;
     private static final int H = 26;
-    private static final long LEAD = 24;
     private static final int[][] LEVER_XZ = {{20, 10}, {20, 15}, {20, 20}, {10, 20}, {10, 15}, {10, 10}, {15, 5}};
     private static final int[] OUTLETS = {20, 16, 11, 6, 2};
     /** The feature's search time for running water, and its longer ones after a search that found nothing. */
@@ -78,7 +127,7 @@ public class WaterOneFlow1222LogicTests implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
-        if (Scenario.skip(NAME)) {
+        if (Scenario.skip(name)) {
             return;
         }
         ModUnderTest.require("killer560smod");
@@ -96,23 +145,26 @@ public class WaterOneFlow1222LogicTests implements FabricClientGameTest {
             for (Method m : cls.getMethods()) if (m.getName().equals("plan")) planMethod = m;
             if (planMethod == null) throw new NoSuchMethodException("WaterReplanner.plan");
             boolean before = planMethod.getParameterCount() == 5; // the jar before the fix: plan(..., untimed)
-            for (String file : new String[]{"water-hisboard3-1222.txt", "water-simboard0-1222.txt"}) {
-                plans(file, file.contains("his") ? 39 : 26, cls, planMethod, before, gap, problems);
+            for (long lead : leads) {
+                for (String file : new String[]{"water-hisboard3-1222.txt", "water-simboard0-1222.txt"}) {
+                    plans(file, file.contains("his") ? 39 : 26, lead, cls, planMethod, before, gap, problems);
+                }
             }
+            setting(problems);
         } catch (Throwable t) {
             problems.add("threw: " + t + (t.getCause() == null ? "" : " / " + t.getCause()));
         }
         for (String p : problems) {
-            System.out.println("[" + NAME + "] FAIL: " + p);
+            System.out.println("[" + name + "] FAIL: " + p);
         }
         if (!problems.isEmpty()) {
             throw new AssertionError(String.join("; ", problems));
         }
-        System.out.println("[" + NAME + "] PASS");
+        System.out.println("[" + name + "] PASS");
     }
 
-    /** Plans every board read of {@code file} ({@code want} of them) and notes what is wrong with its clicks. */
-    private static void plans(String file, int want, Class<?> cls, Method planMethod, boolean before, int[][] gap, List<String> problems) throws Exception {
+    /** Plans every board read of {@code file} ({@code want} of them) with no click before {@code lead} and notes what is wrong with its clicks. */
+    private void plans(String file, int want, long lead, Class<?> cls, Method planMethod, boolean before, int[][] gap, List<String> problems) throws Exception {
         int[][] gates = new int[7][];
         List<Dump> dumps = new ArrayList<>();
         List<String> lines = new ArrayList<>();
@@ -144,15 +196,15 @@ public class WaterOneFlow1222LogicTests implements FabricClientGameTest {
         for (Dump d : dumps) {
             Object m = model(d, gates);
             boolean running = (Boolean) inv(m, "busy");
-            String where = file.substring(6, file.indexOf('-', 6)) + " plan " + d.plan() + " (tick " + d.tick() + ", doors shut " + d.shut() + ", water " + (running ? "running" : "at rest") + ")";
+            String where = file.substring(6, file.indexOf('-', 6)) + " lead " + lead + " plan " + d.plan() + " (tick " + d.tick() + ", doors shut " + d.shut() + ", water " + (running ? "running" : "at rest") + ")";
             Object planner = null;
             Object plan = null;
             int rung = 0;
             for (; rung < BUDGETS_MS.length; rung++) {
                 planner = cls.getConstructor(int[].class, int.class, int[][].class, long.class)
                         .newInstance(OUTLETS, 4, gap, System.nanoTime() + BUDGETS_MS[rung] * 1_000_000L);
-                plan = before ? planMethod.invoke(planner, m, d.shut(), LEAD, List.of(), d.plan() >= 4)
-                        : planMethod.invoke(planner, m, d.shut(), LEAD, List.of());
+                plan = before ? planMethod.invoke(planner, m, d.shut(), lead, List.of(), d.plan() >= 4)
+                        : planMethod.invoke(planner, m, d.shut(), lead, List.of());
                 // The jar before did not search running water again: it showed nothing until the water had settled.
                 if ((Boolean) inv(plan, "ok") || before) break;
             }
@@ -179,10 +231,10 @@ public class WaterOneFlow1222LogicTests implements FabricClientGameTest {
             }
             if (!running) continue;
             long firstTick = (Long) inv(clicks.get(0), "tick");
-            if (firstTick < LEAD) problems.add(where + ": the first click is " + firstTick + " ticks after the read (lead " + LEAD + ")");
+            if (firstTick < lead) problems.add(where + ": the first click is " + firstTick + " ticks after the read (lead " + lead + ")");
             if ((Integer) inv(plan, "timedFrom") != 0) problems.add(where + ": not every click has a time (timed from click " + inv(plan, "timedFrom") + ")");
         }
-        System.out.println("[" + NAME + "] " + file + ": " + dumps.size() + " boards, " + planned + " whole plans (" + first + " in the first "
+        System.out.println("[" + name + "] " + file + ", lead " + lead + ": " + dumps.size() + " boards, " + planned + " whole plans (" + first + " in the first "
                 + BUDGETS_MS[0] + " ms; margin 8: " + margins[8] + ", 6: " + margins[6] + ", 4: " + margins[4] + ", 2: " + margins[2] + ", 0: " + margins[0]
                 + "), " + byItself + " the water finishes by itself" + (before ? "; planner called as the jar before the fix called it" : ""));
         if (dumps.size() != want) problems.add(file + ": " + dumps.size() + " boards read (want " + want + ")");
