@@ -1,6 +1,8 @@
 package dev.testkit.gametest;
 
+import dev.testkit.gametest.mod.Mod;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.core.BlockPos;
@@ -52,7 +54,8 @@ import java.util.Map;
  *       ticks late, as in a lag spike; the board is solved again within 70 ticks, not when the water has settled (about 220).
  *       precisionspoil1222 (2 ticks): resolvespoil1214 at a small step, the doors that do not follow the water do not have the
  *       board solved again without end. In all of them a click the server took off its time by more than the setting, which the
- *       case reads from the sim's own gates, may have the board solved again too.</li>
+ *       case reads from the sim's own gates, may have the board solved again too. The solver's clock counts every ping of the
+ *       sim in them, as on Hypixel ({@code ServerGates.everyPing}).</li>
  * </ul>
  * Every case must end with all five doors open and still open 10 s later, with no reset. The player is played by
  * teleporting to each lever and clicking when the solver shows it due.
@@ -105,8 +108,10 @@ public final class SimWaterReplan1209Tests {
             MOVES.clear();
             open = -1;
             on = true;
+            everyPing(true);
             if (hooked) return;
             hooked = true;
+            ServerLifecycleEvents.SERVER_STOPPING.register(server -> everyPing(false));
             ServerTickEvents.END_SERVER_TICK.register(server -> {
                 tick++;
                 if (!on) return;
@@ -115,6 +120,17 @@ public final class SimWaterReplan1209Tests {
                 open = now;
             });
         }
+
+        /**
+         * The sim pings once a server tick, and the mod's clock counts each of those pings on Hypixel only. Anywhere else it goes
+         * over to the client's own ticks when they come in bursts, as on a busy PC, and those run several ticks off the water.
+         */
+        private static void everyPing(boolean on) {
+            Mod.staticCall(CLOCK, "hypixelForTest", on ? Boolean.TRUE : (Object) null);
+            Mod.setField(CLOCK, "testNanos", on ? Long.MIN_VALUE : 0L); // MIN_VALUE: not held to the wall clock either
+        }
+
+        private static final String CLOCK = "util.PerTickServerClock";
 
         private static Object sim(String field) {
             try {
@@ -274,6 +290,8 @@ public final class SimWaterReplan1209Tests {
                 ModUnderTest.staticCall(SOLVER, "forgetBoard");
             });
             ctx.waitTicks(3);
+            // 10 minutes without a key the client draws 10 frames a second, and with a tick a frame everything runs at half speed.
+            ctx.runOnClient(mc -> mc.getFramerateLimitTracker().onInputReceived());
             if (precision >= 0) ServerGates.watch(); // the board is built: its gates only move for clicks from here on
             ctx.runOnClient(mc -> ModUnderTest.set(cfg, "setEnabled", true));
             ctx.waitTicks(5);
@@ -402,7 +420,7 @@ public final class SimWaterReplan1209Tests {
             long late = time <= 0.0 ? 0 : (mistake == Mistake.LATECLICK || mistake == Mistake.LAGLATE) && timedClicks == 0 ? precision < 0 ? 12 : precision + 1 : lateBy;
             boolean due = water ? opened == -1 || tick >= opened + Math.round(time * 20) + late
                     : time == 0.0 || opened != -1 && tick >= opened + Math.round(time * 20) + late;
-            if ((mistake == Mistake.LATEALL || mistake == Mistake.SPIKE) && precision >= 0 && opened != -1 && time > 0.0 && tick == opened + Math.round(time * 20) + late - 1
+            if ((mistake == Mistake.LATEALL || mistake == Mistake.SPIKE) && precision >= 0 && opened != -1 && time > 0.0 && tick >= opened + Math.round(time * 20) + late - 1
                     && t >= lastClickT + 2 && !aimedAt(ctx, pos)) {
                 click(ctx, t, pos); // only turns the body: the click itself then goes on the very tick
                 return;
