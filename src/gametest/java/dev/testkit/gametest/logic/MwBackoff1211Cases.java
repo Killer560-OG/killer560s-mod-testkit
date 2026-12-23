@@ -59,14 +59,14 @@ final class MwBackoff1211Cases {
         String cfg = "zpew.ZeroPingEtherwarpConfig";
         try (AutoCloseable multi = Mod.with(cfg, "MultiWarps", true); AutoCloseable noBlink = Mod.with(cfg, "NoBlink", true);
                 AutoCloseable width = Mod.with(cfg, "WarpsPerTick", 1)) {
-            c.eq("a chain goes in one tick (premise)", 10, chain());
+            c.eq("a chain goes in one tick (premise)", true, chains());
             join("alpha.hypixel.net");
-            c.eq("on alpha too", 10, chain());
+            c.eq("on alpha too", true, chains());
             join("mc.hypixel.net");
-            c.eq("one warp a tick on main", 1, chain());
+            c.eq("not on main", false, chains());
             try (TestSingleplayerContext sp = ManaResetCases.ctx.worldBuilder().create()) {
                 ManaResetCases.ctx.waitTicks(3);
-                c.eq("a world change keeps it", 1, chain());
+                c.eq("a world change keeps it", false, chains());
                 long m = LogTap.mark();
                 ManaResetCases.ctx.runOnClient(mc -> {
                     for (int i = 0; i < 3; i++) {
@@ -78,13 +78,15 @@ final class MwBackoff1211Cases {
                 c.check("chat says so once", said.size() == 1, said.toString());
             }
             ManaResetCases.ctx.waitTicks(3);
-            c.eq("a disconnect clears it", 10, chain());
-            c.note("10 on alpha, 1 on main through a world change, 10 again after leaving");
+            c.eq("a disconnect clears it", true, chains());
+            c.note("chains on alpha, none on main through a world change, again after leaving");
         }
     }
 
-    private static int chain() {
-        return ManaResetCases.ctx.computeOnClient(mc -> (Integer) Mod.staticCall(Z, "chainMax"));
+    /** Whether a No Blink chain leaves in one tick. */
+    private static boolean chains() {
+        return ManaResetCases.ctx.computeOnClient(mc -> (Boolean) Mod.call(Mod.cfg("zpew.ZeroPingEtherwarpConfig"),
+                "effectiveNoBlink") && (Integer) Mod.staticCall(Z, "chainMax") > 1);
     }
 
     private static void join(String address) {

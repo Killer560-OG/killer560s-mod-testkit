@@ -11786,6 +11786,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             List<String> bad = new ArrayList<>();
             StringBuilder facts = new StringBuilder();
             long all = LogTap.mark();
+            SimAcWarpLost1121Tests.hisLore(ctx, true);
             try (AutoCloseable on = Mod.with(zpew, "Enabled", true); AutoCloseable dungeons = Mod.with(zpew, "DungeonsOnly", false);
                     AutoCloseable multi = Mod.with(zpew, "MultiWarps", true); AutoCloseable noBlink = Mod.with(zpew, "NoBlink", true)) {
                 for (String run : new String[]{"whole", "refused", "next", "late bar", "right bar", "last"}) {
@@ -11794,7 +11795,6 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                     resetRoutes(ctx);
                     arena(ctx, false);
                     giveHotbar(ctx);
-                    SimAcWarpLost1121Tests.hisLore(ctx);
                     setBlocks(ctx, Map.of(new int[]{8, F, 23}, FLOOR_LEVER));
                     ctx.runOnClient(mc -> dev.testkit.harness.Latency.install(150));
                     long m = LogTap.mark();
@@ -11825,7 +11825,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         ctx.runOnClient(mc -> dev.testkit.harness.Latency.remove());
                         ctx.waitTicks(20);
                     }
-                    int most = lastUseTicks.stream().mapToInt(t -> java.util.Collections.frequency(lastUseTicks, t)).max().orElse(0);
+                    int most = lastMostUses;
                     boolean unpaid = logHas(m, "was not paid for (mana)");
                     facts.append(run).append(": ").append(most).append(" in a tick").append(lost ? ", " + seen[1] + " sent and "
                             + seen[2] + " refused in 30 ticks" + (unpaid ? ", put down to mana" : "") : "").append("; ");
@@ -11842,6 +11842,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             } catch (Exception e) {
                 throw new AssertionError("latch: " + e, e);
             } finally {
+                SimAcWarpLost1121Tests.hisLore(ctx, false);
                 ctx.runOnClient(mc -> Mod.staticCall("playerstats.PlayerStatsFeature", "resetManaReading"));
                 resetRoutes(ctx);
                 forgetRunMemory(ctx);
@@ -11854,8 +11855,9 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             check(bad.isEmpty(), String.join(" | ", bad) + " (" + facts + ")");
         }
 
-        /** The last {@link #flyPair}: the ticks its uses went out on, uses the sim dropped, and its hold lines. */
+        /** The last {@link #flyPair}: the ticks its uses went out on, the most in one, uses the sim dropped, and its hold lines. */
         private static List<Integer> lastUseTicks = List.of();
+        private static int lastMostUses;
         private static int lastDropped;
         private static long lastHeld;
 
@@ -12062,6 +12064,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             }
             int uses = useTicks(s).size();
             lastUseTicks = useTicks(s).stream().map(Sample::tick).toList();
+            lastMostUses = s.stream().mapToInt(x -> java.util.Collections.frequency(x.out(), "use_item")).max().orElse(0);
             lastDropped = dropped;
             lastHeld = LogTap.since(m).stream().filter(l -> l.contains("hear the look first") || l.contains("look early")).count();
             boolean noLanding = logHas(m, "no landing after");

@@ -410,7 +410,7 @@ public class SimAcWarpLost1121Tests implements FabricClientGameTest {
     private static final String ZPEW = "zpew.ZeroPingEtherwarp";
 
     private static String measureLatch(ClientGameTestContext ctx, List<String> failures) {
-        hisLore(ctx);
+        hisLore(ctx, true);
         try {
             for (int[] t : ctx.computeOnClient(SimEtherTicksTests::farthestRooms)) {
                 awaitGround(ctx);
@@ -436,6 +436,7 @@ public class SimAcWarpLost1121Tests implements FabricClientGameTest {
         } finally {
             zpew(ctx, "setMultiWarps", false);
             zpew(ctx, "setNoBlink", false);
+            hisLore(ctx, false);
             ctx.runOnClient(mc -> Mod.staticCall("playerstats.PlayerStatsFeature", "resetManaReading"));
         }
     }
@@ -483,11 +484,14 @@ public class SimAcWarpLost1121Tests implements FabricClientGameTest {
         WarpDrop.arm(0);
         Flight same = fly(ctx, t);
         List<String> said = fallbacks(m);
+        Object[] floor = ctx.computeOnClient(mc -> publishedFloor());
         command(ctx, "execute in minecraft:the_end run tp @a 1000.5 100 1000.5");
         ctx.waitFor(mc -> mc.level != null && mc.level.dimension() == net.minecraft.world.level.Level.END, 400);
         ctx.waitTicks(5);
         backTo(ctx, start, yaw);
         SimEtherTicksTests.awaitFloorChunks(ctx);
+        // The level change emptied the live map, and the sim tells it the floor only as it builds one.
+        ctx.runOnClient(mc -> Mod.staticCall("livemap.LiveMapFeature", "publishSimFloor", floor));
         ctx.waitTicks(100);
         bar(ctx, 9000);
         WarpDrop.arm(0);
@@ -521,12 +525,13 @@ public class SimAcWarpLost1121Tests implements FabricClientGameTest {
         int capAfter = ctx.computeOnClient(mc -> (Integer) Mod.staticCall(ZPEW, "burstCap", 20));
         backTo(ctx, start, yaw);
         int[] poor = new int[2];
+        long cost = warpCost(ctx);
         Flight held = poorFlight(ctx, t, 106, manaBar(34), poor);
         backTo(ctx, start, yaw);
         WarpDrop.arm(0);
         Flight next = fly(ctx, t);
         String facts = "bar 9000, mana for one: " + stale.most + " in a tick, " + unpaid + " loss(es) put down to mana, width cap " + cap
-                + " -> " + capAfter + "; bar 106 at 72 a warp: " + poor[0] + " sent before the refill, " + poor[1] + " of them refused;"
+                + " -> " + capAfter + "; bar 106 at " + cost + " a warp: " + poor[0] + " sent before the refill, " + poor[1] + " of them refused;"
                 + " the next flight sent " + next.most + " in a tick; chat " + fallbacks(m);
         println(facts);
         if (stale.most < 3) {
@@ -613,17 +618,57 @@ public class SimAcWarpLost1121Tests implements FabricClientGameTest {
                 (Object) net.minecraft.network.chat.Component.literal(text)));
     }
 
-    /** His Aspect of the Void's ability lines from a recorder session; U+E003 is Hypixel's mana icon. */
-    static void hisLore(ClientGameTestContext ctx) {
-        ctx.runOnClient(mc -> {
-            var server = mc.getSingleplayerServer();
-            var lore = java.util.stream.Stream.of("Ability: Instant Transmission RIGHT CLICK", "Mana Cost: 18\uE003",
+    /** The live map's floor as the arguments of {@code LiveMapFeature.publishSimFloor}. Client thread. */
+    private static Object[] publishedFloor() {
+        Object layout = ModUnderTest.staticCall(LAYOUT, "capture");
+        int[] cells = new int[121];
+        int[] doors = new int[121];
+        for (int i = 0; i < 121; i++) {
+            cells[i] = (Integer) Mod.call(layout, "roomOfCell", i);
+            doors[i] = (Integer) Mod.call(layout, "doorType", i);
+        }
+        String[] names = new String[(Integer) Mod.call(layout, "roomCount")];
+        int[][] clay = new int[names.length][];
+        for (int i = 0; i < names.length; i++) {
+            names[i] = (String) Mod.call(layout, "name", i);
+            clay[i] = (int[]) Mod.call(layout, "clayRotation", i);
+        }
+        return new Object[]{cells, doors, names, clay};
+    }
+
+    private static volatile boolean loreOn;
+    private static boolean loreHooked;
+
+    /** While on, every Aspect of the Void wears his own one's ability lines (a recorder session; U+E003 is Hypixel's mana
+     *  icon), put back each tick: the sim writes its own tooltip, 10 mana a warp, over them every second. */
+    static void hisLore(ClientGameTestContext ctx, boolean on) {
+        loreOn = on;
+        if (!loreHooked) {
+            loreHooked = true;
+            var lore = new net.minecraft.world.item.component.ItemLore(java.util.stream.Stream.of(
+                    "Ability: Instant Transmission RIGHT CLICK", "Mana Cost: 18\uE003",
                     "Ability: Ether Transmission SNEAK RIGHT CLICK", "Soulflow Cost: 1", "Mana Cost: 72\uE003")
-                    .map(s -> (net.minecraft.network.chat.Component) net.minecraft.network.chat.Component.literal(s)).toList();
-            server.execute(() -> server.getPlayerList().getPlayers().get(0).getInventory().getItem(0).set(
-                    net.minecraft.core.component.DataComponents.LORE, new net.minecraft.world.item.component.ItemLore(lore)));
-        });
+                    .map(s -> (net.minecraft.network.chat.Component) net.minecraft.network.chat.Component.literal(s)).toList());
+            net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(server -> {
+                if (!loreOn) {
+                    return;
+                }
+                for (var player : server.getPlayerList().getPlayers()) {
+                    for (var stack : player.getInventory().getNonEquipmentItems()) {
+                        if (stack.is(net.minecraft.world.item.Items.DIAMOND_SHOVEL)) {
+                            stack.set(net.minecraft.core.component.DataComponents.LORE, lore);
+                        }
+                    }
+                }
+            });
+        }
         ctx.waitTicks(10);
+    }
+
+    /** What the held item's tooltip says one etherwarp costs, as the mod reads it. */
+    static long warpCost(ClientGameTestContext ctx) {
+        return ctx.computeOnClient(mc -> ((Number) Mod.staticCall("playerstats.PlayerStatsFeature", "abilityCost",
+                mc.player.getMainHandItem(), true)).longValue());
     }
 
     private static void command(ClientGameTestContext ctx, String command) {
