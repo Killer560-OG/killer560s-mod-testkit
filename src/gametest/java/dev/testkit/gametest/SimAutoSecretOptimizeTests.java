@@ -475,7 +475,8 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
      * 1223-sim-ap-lastnode-click (mod aclt-lastnode-1223). His Pirate (12-05): the route ended on 4614 by a chest in Secret
      * Aura's reach, the search for the next trip held the sneak down until 4617 ("pause while sneaking" stopped the aura), its
      * in-range Click Cooldown ran until 4619, turn, click on 4620. 147's scaffolding (one-node routes by one secret left) with
-     * that switch on and his 150 ms cooldown: the click goes at most {@link #LAST_CLICK_MAX} ticks after the route's end, and
+     * that switch on and his 150 ms cooldown: the click goes at most {@link #LAST_CLICK_MAX} ticks after the route's end (after
+     * the secret's block came, when the sim puts it down later than that), and
      * 147's own checks still hold (the secret registered before the warp out).
      */
     private static void lastClickBody(ClientGameTestContext ctx, List<String> failures) {
@@ -637,6 +638,7 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
         // The tick this loop first saw each line on: the aura's own tick= is another counter than the executor's.
         Map<String, Long> endSeen = new HashMap<>();
         Map<String, Long> clickSeen = new HashMap<>();
+        Map<String, Long> thereSeen = new HashMap<>();
         String[] waitRoom = {null};
         String[] clearRoom = {null};
         String[] waitEnd = {null};
@@ -647,6 +649,10 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
             for (LastCase c : cases) {
                 if (!registeredAt.containsKey(c.room()) && serverFound(c.room()) >= c.total()) {
                     registeredAt.put(c.room(), now);
+                }
+                if (clickMode && !thereSeen.containsKey(c.room())
+                        && ctx.computeOnClient(mc -> !mc.level.getBlockState(c.secret()).isAir())) {
+                    thereSeen.put(c.room(), now);
                 }
             }
             for (String l : LogTap.since(mark)) {
@@ -808,14 +814,17 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
             for (LastCase c : cases) {
                 Long end = endSeen.get(c.room());
                 Long click = clickSeen.get(c.room());
-                println(name, c.room() + " (" + c.kind() + "): route end seen on " + end + ", the aura's click on " + click);
+                Long there = thereSeen.get(c.room());
+                println(name, c.room() + " (" + c.kind() + "): route end seen on " + end + ", its block on " + there
+                        + ", the aura's click on " + click);
                 if (c.kind().equals("item") || end == null || click != null && click < end) {
                     continue;   // no click of the aura's, or it went before the route ended
                 }
                 judged++;
-                if (click == null || click - end > LAST_CLICK_MAX) {
+                long from = there == null ? end : Math.max(end, there);
+                if (click == null || click - from > LAST_CLICK_MAX) {
                     failures.add(c.room() + " (" + c.kind() + "): Secret Aura's click on the last secret went "
-                            + (click == null ? "never" : (click - end) + " ticks") + " after the route's end (at most "
+                            + (click == null ? "never" : (click - from) + " ticks") + " after the route's end or its block (at most "
                             + LAST_CLICK_MAX + ")");
                 }
             }
