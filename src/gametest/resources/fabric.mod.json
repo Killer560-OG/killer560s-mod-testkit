@@ -388,6 +388,7 @@
 			"dev.testkit.gametest.SimWaterReplan1209Tests$Board3",
 			"dev.testkit.gametest.SimWaterReplan1209Tests$NoChatLate",
 			"dev.testkit.gametest.SimWaterReplan1209Tests$NoChatMiss",
+			"dev.testkit.gametest.SimWaterReplan1209Tests$Lag",
 			"dev.testkit.gametest.SimWaterReplan1209Tests$OneFlowMany",
 			"dev.testkit.gametest.SimWaterReplan1209Tests$OneFlowLate",
 			"dev.testkit.gametest.SimWaterReplan1209Tests$OneFlowTwice",
