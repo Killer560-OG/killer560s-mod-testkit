@@ -4,6 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.sun.net.httpserver.HttpServer;
 import dev.testkit.gametest.mod.Mod;
 
 import net.minecraft.nbt.CompoundTag;
@@ -18,9 +19,7 @@ import java.lang.reflect.Modifier;
 import java.net.Authenticator;
 import java.net.CookieHandler;
 import java.net.InetSocketAddress;
-import java.net.Proxy;
 import java.net.ProxySelector;
-import java.net.SocketAddress;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpHeaders;
@@ -31,8 +30,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Base64;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -41,6 +43,8 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLParameters;
@@ -150,6 +154,35 @@ public final class GameData1223Cases {
         c.check("Essence's total counts every shop that has perks", cat.get("essence_shop_task").getAsInt() == shops
                 && levels.getAsJsonObject("essence_shop_task").has("essence_forest_shop"), shops + " " + levels.getAsJsonObject("essence_shop_task"));
 
+        JsonObject related = levels.getAsJsonObject("skill_related_task"), mine = related.getAsJsonObject("mining"), fish = related.getAsJsonObject("fishing");
+        c.check("Skill Related Task's total is the sum of its tasks", cat.get("skill_related_task").getAsInt() == sum(mine, "hotm", "commission_milestone",
+                "potm", "crystal_nucleus", "fossil_research") + sum(related.getAsJsonObject("farming"), "anita_shop_upgrades") + sum(fish, "trophy_fish"),
+                cat.get("skill_related_task") + " vs " + related);
+        c.check("the removed Rock and Dolphin milestones give no XP", !mine.has("rock_milestone") && !fish.has("dolphin_milestone"), related.toString());
+        Set<String> safari = strings(levels.getAsJsonObject("essence_perks").get("ESSENCE_SAFARI"));
+        c.check("the Safari shop's eagle perk counts under either spelling", safari.containsAll(Set.of("eagle_advantage", "eagles_advantage")), safari.toString());
+
+        Object drops = Mod.staticCall("luck.DropTable", "get");
+        for (Object[] w : new Object[][] {{"Superior Dragon", 367, "Power VII", 450, 12_500}, {"End Stone Protector", 310, "Protection VII", 240, 50_000}}) {
+            String act = "mob:" + w[0], book = "Enchanted Book (" + w[2] + ")";
+            c.check("the table knows the " + w[0], act.equals(Mod.call(drops, "mobActivity", w[0], w[1])), String.valueOf(Mod.call(drops, "mobActivity", w[0], w[1])));
+            Object d = Mod.call(drops, "find", act, book), dye = Mod.call(drops, "find", act, "Pearlescent Dye");
+            c.check(w[0] + " shows " + w[2] + "'s odds with their Quality and expects none", d != null && !(Boolean) Mod.call(d, "tracked")
+                    && ("1% per kill with " + w[3] + " Quality or more").equals(Mod.call(d, "chanceText")), String.valueOf(d));
+            c.check(w[0] + " drops the Pearlescent Dye at 1 in " + w[4], dye != null && Math.abs((Double) Mod.call(dye, "chance") * (Integer) w[4] - 1) < 1e-9,
+                    String.valueOf(dye));
+            Object key = Mod.staticCall("luck.LuckDetector", "keyFor", drops, book);
+            c.check("a " + w[2] + " drop line is given to the " + w[0], (act + "|" + book).equals(key), String.valueOf(key));
+        }
+        List<String> markup = new ArrayList<>();
+        for (Object d : (List<?>) Mod.call(drops, "drops")) {
+            if (String.valueOf(Mod.call(d, "chanceText")).contains("[[")) {
+                markup.add(String.valueOf(d));
+            }
+        }
+        c.check("no odds are shown with wiki markup in them", markup.isEmpty(), markup.toString());
+        weights(c);
+
         JsonObject ench = resource("skyblock/missing-enchants.json");
         JsonObject types = ench.getAsJsonObject("types");
         List<String> gone = new ArrayList<>();
@@ -191,6 +224,31 @@ public final class GameData1223Cases {
                 && (Integer) Mod.call(tuba, "cooldownSeconds") == 20, Mod.call(golem, "cooldownSeconds") + " " + Mod.call(tuba, "cooldownSeconds"));
         Object power = Mod.staticCall("accadvisor.AccessoryRanker", "mp", "SOME_ID", "VERY_SPECIAL");
         c.check("a Very Special accessory gives no power", ((Number) power).intValue() == 0, String.valueOf(power));
+    }
+
+    /** Both weights of one made-up profile, against numbers worked out apart from the mod with the two formulas' own published tables. */
+    private static void weights(LogicCase c) throws Exception {
+        Map<String, Double> skills = Map.of("mining", 130_000_000.0, "foraging", 60_000_000.0, "enchanting", 111_672_425.0, "farming", 20_000_000.0,
+                "combat", 250_000_000.0, "fishing", 3_000_000.0, "alchemy", 55_172_425.0, "taming", 70_000_000.0);
+        Map<String, Double> classes = Map.of("healer", 1_000_000.0, "mage", 600_000_000.0, "berserk", 20_000_000.0, "archer", 0.0, "tank", 123_456.0);
+        Map<Integer, Double> normal = Map.of(0, 5.0, 1, 30.0, 4, 120.0, 5, 1500.0, 7, 2500.0), master = Map.of(1, 10.0, 3, 40.0, 5, 900.0, 6, 1400.0, 7, 19.0);
+        Map<String, Double> slayers = Map.of("zombie", 2_500_000.0, "spider", 1_100_000.0, "wolf", 400_000.0, "enderman", 1_000_000.0, "blaze", 60_000.0);
+        Constructor<?> input = Mod.cls("profileviewer.data.SkyblockWeight$Input").getDeclaredConstructors()[0];
+        input.setAccessible(true);
+        Object in = input.newInstance(skills, 900_000_000.0, classes, normal, master, slayers);
+        for (Object[] w : new Object[][] {
+                {"senither", 5560.6231241327705, 519.5243054001877, 1828.2163800279648, 317.77085838888206, 9762.200541283004, 1094.6614630668607},
+                {"lily", 7649.517658934378, 234.67380910240956, 2399.6629728088365, 0.0, 14648.130961202492, 0.0}}) {
+            Object result = Mod.staticCall("profileviewer.data.SkyblockWeight", (String) w[0], in);
+            int at = 1;
+            for (String group : List.of("skills", "slayers", "dungeons")) {
+                Object g = Mod.call(result, group);
+                double weight = (Double) Mod.call(g, "weight"), over = (Double) Mod.call(g, "overflow");
+                double wantWeight = (Double) w[at++], wantOver = (Double) w[at++];
+                c.check(w[0] + " weight: " + group, Math.abs(weight - wantWeight) < 1e-6 && Math.abs(over - wantOver) < 1e-6,
+                        weight + " + " + over + ", expected " + wantWeight + " + " + wantOver);
+            }
+        }
     }
 
     // ---- 1223-logic-gamedata-names -----------------------------------------------------------------------------------
@@ -580,50 +638,101 @@ public final class GameData1223Cases {
         }
     }
 
-    /** A new room database whose download fails must leave the downloaded copy in use. */
+    /** The room data's site as a server here: only a whole archive with a readable list replaces the rooms already on disk. */
     private static void rooms(LogicCase c) throws Exception {
-        String db = "roomdatabase.RoomDatabase";
+        String db = "roomdatabase.RoomDatabase", property = "killer560.net.noamm", wasSite = System.getProperty(property);
+        List<String> asked = Collections.synchronizedList(new ArrayList<>());
+        byte[][] answer = {null};
+        HttpServer site = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        site.createContext("/", x -> {
+            String path = x.getRequestURI().getPath();
+            asked.add(path);
+            byte[] body = path.endsWith("/version") ? "testkit-new\n".getBytes(StandardCharsets.UTF_8) : answer[0];
+            x.sendResponseHeaders(body == null ? 503 : 200, body == null || body.length == 0 ? -1 : body.length);
+            if (body != null && body.length > 0) {
+                x.getResponseBody().write(body);
+            }
+            x.close();
+        });
+        site.start();
+        System.setProperty(property, "http://127.0.0.1:" + site.getAddress().getPort());
         Path dir = (Path) Mod.staticCall(db, "dataDir");
         Path version = dir.resolve("version.txt"), rooms = dir.resolve("rooms-modern.json");
         byte[] wasVersion = Files.exists(version) ? Files.readAllBytes(version) : null, wasRooms = Files.exists(rooms) ? Files.readAllBytes(rooms) : null;
         Object cores = Mod.field(db, "byCoreHash"), names = Mod.field(db, "byName");
-        ProxySelector direct = ProxySelector.getDefault();
-        String offline = System.getProperty("killer560.net.offline");
-        int[] refused = {0};
         try {
-            System.clearProperty("killer560.net.offline"); // the version check is real, the download below is refused
-            Files.createDirectories(dir);
-            Files.writeString(version, "testkit-old", StandardCharsets.UTF_8);
-            Files.writeString(rooms, "[{\"name\":\"Testkit Room\",\"cores\":[560]}]", StandardCharsets.UTF_8);
-            Mod.setField(db, "byCoreHash", null);
-            Mod.setField(db, "byName", null);
-            ProxySelector.setDefault(new ProxySelector() {
-                @Override
-                public List<Proxy> select(URI uri) {
-                    if (!uri.toString().contains("/data/download")) {
-                        return List.of(Proxy.NO_PROXY);
-                    }
-                    refused[0]++;
-                    return List.of(new Proxy(Proxy.Type.HTTP, new InetSocketAddress("127.0.0.1", 1)));
-                }
-
-                @Override
-                public void connectFailed(URI uri, SocketAddress sa, java.io.IOException e) {
-                }
-            });
-            Mod.staticCall(db, "loadBlocking");
-            Map<?, ?> now = (Map<?, ?>) Mod.field(db, "byName");
-            c.check("a failed room database download keeps the copy already here (" + refused[0] + " downloads refused)",
-                    now != null && now.containsKey("Testkit Room"), now == null ? "no rooms" : now.size() + " rooms");
-        } finally {
-            if (offline != null) {
-                System.setProperty("killer560.net.offline", offline);
+            String old = "[{\"name\":\"Testkit Room\",\"cores\":[560]}]";
+            StringBuilder list = new StringBuilder("[{\"name\":\"Testkit New Room\",\"cores\":[561]}");
+            for (int i = 1; i <= 300; i++) {
+                list.append(",{\"name\":\"Testkit ").append(Integer.toHexString(i * 7919)).append("\",\"cores\":[").append(i * 104729).append("]}");
             }
-            ProxySelector.setDefault(direct);
+            byte[] whole = archive("rooms-modern.json", list + "]");
+            Map<String, byte[]> bad = new LinkedHashMap<>();
+            bad.put("an error", null);
+            bad.put("an empty file", new byte[0]);
+            bad.put("a web page", "<html>Just a moment...</html>".getBytes(StandardCharsets.UTF_8));
+            bad.put("a cut-off archive", Arrays.copyOf(whole, whole.length / 2));
+            bad.put("an archive without the room list", archive("rooms-next.json", list + "]"));
+            bad.put("a room list that is no JSON", archive("rooms-modern.json", list.toString()));
+            bad.put("a room list with other field names", archive("rooms-modern.json", "[{\"id\":\"Testkit New Room\",\"hashes\":[561]}]"));
+            Files.createDirectories(dir);
+            for (Map.Entry<String, byte[]> e : bad.entrySet()) {
+                answer[0] = e.getValue();
+                Set<?> now = roomsAfter(db, asked, version, "testkit-old", rooms, old);
+                c.check("a room download answered with " + e.getKey() + " keeps the rooms already here",
+                        asked.equals(List.of("/na/data/version", "/na/data/download")) && now.equals(Set.of("Testkit Room"))
+                                && old.equals(Files.readString(rooms)) && "testkit-old".equals(Files.readString(version)),
+                        "asked " + asked + ", rooms " + few(now) + ", on disk " + Files.size(rooms) + " bytes as " + Files.readString(version));
+            }
+            answer[0] = whole;
+            Set<?> now = roomsAfter(db, asked, version, "testkit-old", rooms, old);
+            c.check("a whole new room list is used and saved", asked.size() == 2 && now.size() == 301 && now.contains("Testkit New Room")
+                    && (list + "]").equals(Files.readString(rooms)) && "testkit-new".equals(Files.readString(version)), "asked " + asked + ", rooms " + few(now));
+            now = roomsAfter(db, asked, version, "testkit-new", rooms, old);
+            c.check("the newest room list is not downloaded again", asked.equals(List.of("/na/data/version")) && now.equals(Set.of("Testkit Room")),
+                    "asked " + asked + ", rooms " + few(now));
+            now = roomsAfter(db, asked, version, "testkit-new", rooms, list.toString());
+            c.check("a damaged room list on disk is downloaded again", asked.size() == 2 && now.size() == 301, "asked " + asked + ", rooms " + few(now));
+        } finally {
+            if (wasSite == null) {
+                System.clearProperty(property);
+            } else {
+                System.setProperty(property, wasSite);
+            }
+            site.stop(0);
             restore(version, wasVersion);
             restore(rooms, wasRooms);
             Mod.setField(db, "byCoreHash", cores);
             Mod.setField(db, "byName", names);
         }
+    }
+
+    /** One load with these files on disk: the names of the rooms in use after it (none = nothing loaded). */
+    private static Set<?> roomsAfter(String db, List<String> asked, Path version, String hash, Path rooms, String list) throws Exception {
+        asked.clear();
+        Files.writeString(version, hash, StandardCharsets.UTF_8);
+        Files.writeString(rooms, list, StandardCharsets.UTF_8);
+        Mod.setField(db, "byCoreHash", null);
+        Mod.setField(db, "byName", null);
+        Mod.staticCall(db, "loadBlocking");
+        Map<?, ?> now = (Map<?, ?>) Mod.field(db, "byName");
+        return now == null ? Set.of() : now.keySet();
+    }
+
+    private static String few(Set<?> rooms) {
+        return rooms.size() + (rooms.size() < 4 ? " " + rooms : "");
+    }
+
+    /** A download like the real one: a folder of data files, the room list somewhere in the middle. */
+    private static byte[] archive(String file, String text) throws Exception {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try (ZipOutputStream zip = new ZipOutputStream(out)) {
+            for (String[] e : new String[][] {{"", ""}, {"enchants.json", "{}"}, {file, text}, {"runSplits.json", "{}"}}) {
+                zip.putNextEntry(new ZipEntry("Testkit-data/" + e[0]));
+                zip.write(e[1].getBytes(StandardCharsets.UTF_8));
+                zip.closeEntry();
+            }
+        }
+        return out.toByteArray();
     }
 }

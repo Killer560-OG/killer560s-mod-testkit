@@ -453,6 +453,9 @@ final class PvExact1124Cases {
         String ess = c.onClient(mc -> (String) Mod.call(page, "debugTip", "Essence"));
         PvStyle1104Cases.look(bad, ess.contains("§6Wither Essence: ") && ess.contains("§6Undead Essence: ") && ess.contains("§6Forest Essence: "),
                 "NEU level: Essence hover " + ess);
+        String related = c.onClient(mc -> (String) Mod.call(page, "debugTip", "Skill Related Task"));
+        PvStyle1104Cases.look(bad, related.contains("§6Trophy Fish: ") && !related.contains("Rock Milestone") && !related.contains("Dolphin Milestone")
+                && related.endsWith("/5,683 XP)|"), "NEU level: Skill Related Task hover " + related);
         String lvl = c.onClient(mc -> (String) Mod.call(page, "debugTip", "Level"));
         PvStyle1104Cases.look(bad, lvl.matches("§7Progress: §5\\d+% §8\\(\\d+/100 XP\\)\\|"), "NEU level: Level hover " + lvl);
         // The hover on screen: the cursor on the Slaying Task bar shows its task lines.
