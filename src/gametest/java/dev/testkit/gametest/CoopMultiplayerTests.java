@@ -1668,7 +1668,7 @@ public class CoopMultiplayerTests implements FabricClientGameTest {
             // /start (the short name of /simboss): a bad value gets the usage line, p2 jumps the fight to Storm, stop ends it.
             long smark = LogTap.mark();
             ctx.runOnClient(mc -> mc.player.connection.sendCommand("start nonsense"));
-            expect(f, facts, "/start bad input lists the values", paceUntil(ctx, () -> chatSeen(smark, "Use /start p1|p2|s1|s2|s3|s4|core|p4|p5|stop"), 5_000), true);
+            expect(f, facts, "/start bad input lists the values", paceUntil(ctx, () -> chatSeen(smark, "Use /start p1|p2|i4|s1|s2|s3|s4|core|p4|p5|stop"), 5_000), true);
             ctx.runOnClient(mc -> mc.player.connection.sendCommand("start p2"));
             expect(f, facts, "/start p2 starts Storm", paceUntil(ctx, () -> (Boolean) ModUnderTest.staticCall(FIGHT, "running"), 120_000), true);
             ctx.runOnClient(mc -> mc.player.connection.sendCommand("start stop"));
