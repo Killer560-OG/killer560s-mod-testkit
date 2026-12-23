@@ -1660,3 +1660,11 @@ The 15 / 9 / 9 rechecks of 1027-ap3-section-s1, 1026-blink-items-b and 1026-blin
 - 1027-ap3-section-s1 (real fail, then pass on recheck): the case sends a teammate's S1 lines while the player stands in the lane. Lanes 7..17 lie inside the S3 box, so in the full 1027-ap3- group P3SectionTracker.lineSection read "Tester"'s 7/7 as S3's and S1 never finished; alone (recheck) it got lane 1, outside the box. Position-dependent, not random. Fixed in the mod by d8454d0d7 (12-02 12:33: a teammate's S1 lines count for S1 wherever you stand); lanes cut before that commit still failed it.
 - 1026-blink-items-b / 1026-blink-lag: they PASSED their first run. items-b was reported FLAGGED ("flags expected": it used runExpectingFlags) and lag likewise before it judged its own flags; train.py read a FLAGGED row as no verdict, so `dead_parts` called the single-case run's only part dead and queued a recheck that passed. Testkit e8f23afbb (12-02) made both PASS rows; train.py's `dead_parts` now also counts a FLAGGED row as a case that ran.
 - Rule: a case that is the only part of a run must end in a PASS row (runJudgingOwnFlags / assertClean), never a FLAGGED row; and a case whose result depends on its lane must be run inside its real group, not alone, to reproduce.
+
+## Warp mana and warp timing cases (mw-latch-1223)
+
+- The sim rewrites the item lore every 20 server ticks and a level change empties its live map: a case that needs Hypixel's own lore line (a cost with the mana icon right after the number) puts it back at END_SERVER_TICK, and publishes the floor again after a world change.
+- `useTicks(s)` has one entry per TICK with a use, not one per use: count uses per tick from the wire.
+- A case that counts log lines counts them before it prints facts that quote those lines.
+- `hx.give` can reach the client seconds later on a slow server: wait until the slot holds the item before the trip starts (1202-hx-mana-hold ran without its warp item).
+- The retry after a lost warp may take 2 x the slowest recent landing + 6 ticks: the mod waits that landing + 3 from the landing BEFORE the lost warp, which itself can come a full landing after the lost use. A fixed limit fails on a loaded PC.
