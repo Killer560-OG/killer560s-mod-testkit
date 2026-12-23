@@ -816,7 +816,8 @@ public class SimApFix1123Tests implements FabricClientGameTest {
             }
         }
         int settled = 0;
-        for (int t = 0; t < 20 && left >= 0; t++) {
+        // Up to the next trip: a later step's own settle is not the give-up's.
+        for (int t = 0; t < 20 && left >= 0 && !"TRAVEL".equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall(AS, "phaseName"))); t++) {
             settled += settling(ctx) ? 1 : 0;
             ctx.waitTicks(1);
         }

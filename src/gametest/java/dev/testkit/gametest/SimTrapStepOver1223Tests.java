@@ -1,6 +1,7 @@
 package dev.testkit.gametest;
 
 import com.google.gson.JsonObject;
+import dev.testkit.gametest.mod.Mod;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 
@@ -87,7 +88,12 @@ public class SimTrapStepOver1223Tests implements FabricClientGameTest {
             return;
         }
         SimAutoSecretTests.writeRoutes(ctx, Map.of());
-        ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.autoroutes.RouteRunMemory", "reset"));
+        ctx.runOnClient(mc -> {
+            ModUnderTest.staticCall("com.killer560.hub.autoroutes.RouteRunMemory", "reset");
+            // The rotation before taught the mod that this route of plain nodes takes no secret, so its room was worth no trip.
+            Mod.call(Mod.field("autoroutes.SecretCoverage", "LEARNED"), "clearForTest");
+            ((Map<?, ?>) Mod.field("autoroutes.SecretCoverage", "CACHE")).clear();
+        });
         long mark = LogTap.mark();
         Boolean started = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS, "startAutopilot"));
         boolean written = false;
