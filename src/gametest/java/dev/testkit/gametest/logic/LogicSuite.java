@@ -160,6 +160,8 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.runOffClient(ctx, "784-logic-autoupdate-helper", AutoUpdateCases::helper);
         LogicCase.runOffClient(ctx, "785-logic-autoupdate-helper-refuse", AutoUpdateCases::helperRefuse);
         LogicCase.runOffClient(ctx, "786-logic-autoupdate-stall", AutoUpdateCases::stall);
+        LogicCase.runOffClient(ctx, "1223-logic-profile-file-checks", FileChecks1223Cases::profiles);
+        LogicCase.runOffClient(ctx, "1223-logic-updater-file-checks", FileChecks1223Cases::updater);
         // ---- end Auto Update
         // ---- /reboot (reboot-cmd, 2026-10-13) - own block
         LogicCase.runOffClient(ctx, "991-logic-reboot-detect", RebootCases::detect);

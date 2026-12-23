@@ -244,6 +244,9 @@ final class PickedJarCases {
                 Path added = stagedJar(staging);
                 c.check("the added module is in the new jar", ids(json(added, "killer560smod/installed-modules.json")).containsAll(Set.of("zoom", newer.get(0))));
                 sound(c, "the jar with the added module", added);
+                Object otherVariant = Mod.staticCall(UPD, "stageLocalPick", staging.resolve("source-full.jar"), mc,
+                        variant.equals("cheat") ? "legit" : "cheat", channel, List.of("zoom"), staging);
+                c.eq("the other variant is never cut from this one", null, otherVariant);
                 Path addCopy = out().resolve("add-" + newer.get(0) + ".jar");
                 Files.copy(added, addCopy, StandardCopyOption.REPLACE_EXISTING);
 
@@ -254,9 +257,6 @@ final class PickedJarCases {
                 sound(c, "the jar after the removal", stagedJar(staging));
                 Object notThere = Mod.staticCall(UPD, "stageLocalPick", addCopy, mc, variant, channel, List.of("zoom", newer.get(1)), staging);
                 c.eq("a picked jar cannot add a module it does not hold (that needs a download)", null, notThere);
-                Object otherVariant = Mod.staticCall(UPD, "stageLocalPick", staging.resolve("source-full.jar"), mc,
-                        variant.equals("cheat") ? "legit" : "cheat", channel, List.of("zoom"), staging);
-                c.eq("the other variant is never cut from this one", null, otherVariant);
             } finally {
                 AutoUpdateCases.deleteTree(staging);
             }
