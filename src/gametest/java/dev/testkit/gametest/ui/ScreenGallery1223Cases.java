@@ -319,7 +319,7 @@ final class ScreenGallery1223Cases {
         fill(c, "carries", () -> Mod.staticCall("carrytracker.CarryTracker", "warm", (Object) null));
         c.ticks(10);
         fill(c, "carries", () -> {
-            Mod.call(Mod.cfg("carrytracker.CarryConfig"), "setEnabled", true);
+            Mod.call(Mod.cfg("carrytracker.CarryTrackerConfig"), "setEnabled", true);
             Runnable nothing = () -> { };
             String[] who = {"Alice_L", "Bob_J", "Carl_Z", "Dora_M"};
             for (int i = 0; i < who.length; i++) {
