@@ -7,10 +7,13 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeSet;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.zip.GZIPInputStream;
 
 /**
@@ -19,11 +22,15 @@ import java.util.zip.GZIPInputStream;
  * table's source files by the mod's tools/bloodrush/gen-br-fixture.py, not from the jar's br-data.json, so a bug in the
  * jar's generator or loader shows up as a difference. Lines: B (a box, in table order), P (the plan for a room entered at a
  * door, per team size, normal and master, killer and door runner), M (a miniboss room).
+ *
+ * <p>1223-logic-bloodrush-corners: every box of the jar's table has its low corner first, though the source names the two corners
+ * in either order, and a look recorded in the middle of any box is found for that box (the sim's Real Mob Looks).
  */
 public final class BloodRushTableCases {
 
     static final String FIXTURE = "/testkit-fixtures/br-table-fixture.txt.gz";
     private static final String FEATURE = "bloodrush.BloodRushHelperFeature";
+    private static final String LOOKS = "roomsim.SimMobLooks";
 
     private BloodRushTableCases() {
     }
@@ -55,6 +62,45 @@ public final class BloodRushTableCases {
         }
         String stacks = s.substring(bar + 1);
         return s.substring(0, bar) + "|" + (stacks.replace(";", "").replace(",", "").isEmpty() ? "" : stacks);
+    }
+
+    /** "x1,y1,z1,x2,y2,z2;..." with each box's low corner first. */
+    private static String ordered(String boxes) {
+        return boxes.equals("none") ? boxes : Arrays.stream(boxes.split(";")).map(box -> {
+            int[] b = Arrays.stream(box.split(",")).mapToInt(Integer::parseInt).toArray();
+            return IntStream.range(0, 6).map(i -> i < 3 ? Math.min(b[i], b[i + 3]) : Math.max(b[i - 3], b[i]))
+                    .mapToObj(Integer::toString).collect(Collectors.joining(","));
+        }).collect(Collectors.joining(";"));
+    }
+
+    static void corners(LogicCase c) {
+        int boxes = 0;
+        List<String> reversed = new ArrayList<>();
+        List<String> lost = new ArrayList<>();
+        try {
+            for (String room : ((String) Mod.staticCall(FEATURE, "tableRoomsForTest")).split(",")) {
+                int[][] table = (int[][]) Mod.staticCall("bloodrush.BloodRushData", "boxes", room);
+                for (int i = 0; i < table.length; i++) {
+                    int[] b = table[i];
+                    boxes++;
+                    if (b[0] > b[3] || b[1] > b[4] || b[2] > b[5]) {
+                        reversed.add(room + " " + (i + 1));
+                    }
+                    Mod.staticCall(LOOKS, "resetForTest", false);
+                    Mod.staticCall(LOOKS, "putForTest", room, (b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2,
+                            "minecraft:skeleton", "Skeleton Master", null, 0f);
+                    if (Mod.staticCall(LOOKS, "lookIn", room, b) == null) {
+                        lost.add(room + " " + (i + 1));
+                    }
+                }
+            }
+        } finally {
+            Mod.staticCall(LOOKS, "resetForTest", true);
+        }
+        c.check("the table has its boxes", boxes >= 300, boxes + " box(es)");
+        c.check("every spawn box has its low corner first", reversed.isEmpty(), reversed.size() + " of " + boxes + " have not: " + reversed);
+        c.check("a look recorded in the middle of a spawn box is found for it", lost.isEmpty(), lost.size() + " of " + boxes
+                + " never: " + lost);
     }
 
     static void table(LogicCase c) throws Exception {
@@ -90,8 +136,8 @@ public final class BloodRushTableCases {
         c.check("the fixture has plans with a real answer to compare (the feature acted)", planned >= 500, planned + " of " + plans);
         int mismatchBoxes = 0;
         for (Map.Entry<String, List<String>> e : boxes.entrySet()) {
-            String got = (String) Mod.staticCall(FEATURE, "tableBoxesForTest", e.getKey());
-            String want = String.join(";", e.getValue());
+            String got = ordered((String) Mod.staticCall(FEATURE, "tableBoxesForTest", e.getKey()));
+            String want = ordered(String.join(";", e.getValue()));
             if (!got.equals(want)) {
                 mismatchBoxes++;
                 if (bad.size() < 6) {
