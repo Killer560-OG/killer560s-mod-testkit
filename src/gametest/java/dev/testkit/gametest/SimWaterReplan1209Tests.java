@@ -54,10 +54,11 @@ import java.util.Map;
  *       after its click: solved again once, not twice. precisionauto1222 (0) and
  *       precisionauto2-1222 (2 ticks): Auto Water Board on wool 034, done in under 300 ticks from the water (428 before).
  *       precisionlive1222 (2 ticks, board 1's marker): solved live, no slower than the usual solution.
- *       precisionspike1222 (1 tick, wool 034): every click on time, but the server moves one gate late, as in a lag spike: that of
- *       the second timed click, or the first after it, that then loses the board by the solver's own model, by the least ticks (6 to
- *       18) that do. The board is called lost within 70 ticks, not when the water has settled (about 220), and new clicks come;
- *       how long their search takes is up to the PC and only noted.
+ *       precisionspike1222 (1 tick, wool 014, on which no door moves soon after the late click: that would hold the call back):
+ *       every click on time, but the server moves one gate late, as in a lag spike: that of the second timed click, or the first
+ *       after it, that then loses the board by the solver's own model, by the least ticks (6 to 18) that do. The board is called
+ *       lost within 70 ticks, not when the water has settled (about 220), and new clicks come; how long their search takes is up to
+ *       the PC and only noted.
  *       precisionspike2-1223 (water-secondloss-1223): the same, and one of the new clicks is taken 10 ticks late or more as well, on
  *       all but a busy PC with no door moving between the two; both times the board is called lost within 70 ticks.
  *       precisionusual1223 (8 ticks, the usual setting, wool 013 with its bundled set): the same from the first timed click on, by 16
@@ -1261,12 +1262,12 @@ public final class SimWaterReplan1209Tests {
 
     /** "93-solve-waterboard-precisionspike1222" */
     public static final class PrecisionSpike extends Precise {
-        public PrecisionSpike() { super("waterboard-precisionspike1222", -1, "034", Mistake.SPIKE, 1); }
+        public PrecisionSpike() { super("waterboard-precisionspike1222", -1, "014", Mistake.SPIKE, 1); }
     }
 
     /** "93-solve-waterboard-precisionspike2-1223" */
     public static final class PrecisionSpike2 extends Precise {
-        public PrecisionSpike2() { super("waterboard-precisionspike2-1223", -1, "034", Mistake.SPIKETWICE, 1); }
+        public PrecisionSpike2() { super("waterboard-precisionspike2-1223", -1, "014", Mistake.SPIKETWICE, 1); }
     }
 
     /** "93-solve-waterboard-precisionusual1223" */
