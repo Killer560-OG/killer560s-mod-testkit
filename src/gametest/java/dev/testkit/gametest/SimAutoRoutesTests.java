@@ -3247,20 +3247,17 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
      * landing after 61 ticks" and the route lets the node go off its ring. Fixed then: the warp goes again a round trip
      * later (the click is paired by then) and lands on the target.
      * <p>
-     * arstk-eaten-1126: since mod aa0f8f5ee (2026-11-25) a use whose server ray meets a block sends its block half on THAT
-     * block first (here the plate, the block the 1.54 ray meets), so the use pairs with its own click and nothing is
-     * eaten at all: the case now asserts that - no use dropped, the plate's block click and one use, no resend, no
-     * timeout, landed on the target within 10 ticks of the chest window closing. The resend it used to prove can no
-     * longer happen in this geometry (the sim drops a use only when the server's ray meets a block).
+     * use-halfclick-turntick-1223: the warp waits three ticks after a click made with its own item, and from then on a click
+     * takes no use on Hypixel (nor in the sim), whatever the server's ray meets: the use goes alone, with no click on the
+     * plate, no look into the air and no resend, and lands within 10 ticks of the chest window closing.
      */
     /**
      * autoroutes-stuck-1126 (killer560 2026-11-26: "my auto routes keep getting stuck"; his Banners #5 ETHERWARP 01:07:31,
-     * Mines #6, Cathedral #3, Purple Flags #12). 96-ar-1016-eaten's plate and chest WITH the Dungeon Breaker in the hotbar:
-     * the chest click (AOTV in hand) is unpaired, the warp's look is unpairable, so the route pairs the click with a bare
-     * breaker use first. Since aa0f8f5ee RightClick cleared the click only when every server eye's ray met a block; here the
-     * 1.54 ray meets the plate and the 1.27 one passes under it, so the click stayed unpaired and the route spent it again
-     * every tick (swap to the breaker, use, swap back) and never sent the warp - 153 breaker uses in 154 ticks in his log.
-     * Fixed: one spend, the warp the tick after, landed on the target.
+     * Mines #6, Cathedral #3, Purple Flags #12): the route paired the click with a bare Dungeon Breaker use before the warp,
+     * and spent it again every tick (153 breaker uses in 154 ticks in his log), the warp never sent. No breaker use pairs a
+     * click any more (use-halfclick-turntick-1223). Here 96-ar-1016-eaten's plate and chest with the chest clicked with the
+     * Dungeon Breaker, so the warp comes a tick or two after a click that still takes a use: only the server's 1.54 ray meets
+     * the plate, so no block half can pair the use. The server must hear a look into the air first, then the use goes alone.
      */
     private void caseSpendLoop(ClientGameTestContext ctx) {
         ctx.runOnClient(mc -> ModUnderTest.turnOff(CHEAT_CFG, "setSecretAuraEnabled"));
@@ -3283,10 +3280,13 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         n.addProperty("await", "SECRET");
         n.addProperty("amount", 1);
         writeRoute(ctx, List.of(n));
-        ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(0));
+        ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(2)); // the Dungeon Breaker clicks the chest
         tpRel(ctx, 6.5, 20.5, yaw, pitch);
         ctx.waitTicks(10);
         Vec3 top = ctx.computeOnClient(mc -> ArPathLandCases.toRealPublic(16.5, F + 6, 20.5));
+        int air0 = rightClickCount(ctx, "airTurns");
+        int dropped0 = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall("com.killer560.hub.roomsim.SimAbilities",
+                "usesTakenAsClickHalf"));
         long m = LogTap.mark();
         boolean met;
         boolean landed;
@@ -3314,16 +3314,20 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             if (l.contains("[RightClick] use seq") && l.contains("DUNGEONBREAKER")) breakerUses++;
             if (l.contains("RightClick") || l.contains("Etherwarp") || l.contains("ETHERWARP")) println("spendloop log: " + l);
         }
+        int airTurns = rightClickCount(ctx, "airTurns") - air0;
+        int dropped = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall("com.killer560.hub.roomsim.SimAbilities",
+                "usesTakenAsClickHalf")) - dropped0;
         println(String.format(Locale.US, "spendloop: await met %s, breaker spends %d (breaker uses on the wire %d), warp uses "
-                + "%d, landed on the target %s %d tick(s) after the chest window closed", met, spends, breakerUses, warpUses,
-                landed, landTick));
+                + "%d, looks into the air %d, dropped by the sim %d, landed on the target %s %d tick(s) after the chest window "
+                + "closed", met, spends, breakerUses, warpUses, airTurns, dropped, landed, landTick));
         resetRoutes(ctx);
         forgetRunMemory(ctx);
         check(met, "the chest click never met the await - nothing flew");
-        check(spends >= 1, "no Dungeon Breaker use paired the chest click - the case it is about never happened");
-        check(spends == 1 && breakerUses == 1, "the breaker use that pairs the chest click went " + spends + " time(s) ("
-                + breakerUses + " on the wire), expected once - the spend loop that froze his routes");
-        check(warpUses >= 1, "the warp's use never went out after the spend");
+        check(spends == 0 && breakerUses == 0, "a Dungeon Breaker use went out to pair the chest click (" + spends + " spend(s), "
+                + breakerUses + " on the wire)");
+        check(warpUses == 1 && dropped == 0, "expected one warp use and none dropped as the chest click's second half (" + warpUses
+                + " sent, " + dropped + " dropped)");
+        check(airTurns >= 1, "the server was told no look into the air - the warp did not come while the click takes a use");
         check(landed && landTick <= 10, "he did not land on the target within 10 ticks of the await (landed " + landed
                 + ", tick " + landTick + ")");
     }
@@ -3334,10 +3338,6 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         resetRoutes(ctx);
         arena(ctx, false);
         giveHotbar(ctx);
-        // No Dungeon Breaker: with one in the hotbar the route pairs the chest click with a breaker use before the warp
-        // (mod ar-bridges-bat-1017, case 96-ar-1017-bridges) and nothing is eaten. This case keeps the resend, the
-        // fallback when there is no breaker to pair it with.
-        giveSlot(ctx, 2, null);
         int[] chest = {8, F, 23};
         Map<int[], BlockState> put = new LinkedHashMap<>();
         put.put(new int[]{7, F + 2, 20}, Blocks.STONE.defaultBlockState());
@@ -3359,6 +3359,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         tpRel(ctx, 6.5, 20.5, yaw, pitch);
         ctx.waitTicks(10);
         Vec3 top = ctx.computeOnClient(mc -> ArPathLandCases.toRealPublic(16.5, F + 6, 20.5));
+        int air0 = rightClickCount(ctx, "airTurns");
         long m = LogTap.mark();
         BlockPos plate = ctx.computeOnClient(mc -> BlockPos.containing(ArPathLandCases.toRealPublic(7.5, F + 2.5, 20.5)));
         boolean met;
@@ -3380,7 +3381,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         int dropped = 0;
         int uses = 0;
         int plateClicks = 0;
-        boolean pairedOwn = false;
+        boolean oldClick = false;
         String plateAt = plate.getX() + ", " + plate.getY() + ", " + plate.getZ();
         for (String l : LogTap.since(m)) {
             if (l.contains("dropped, as on Hypixel")) {
@@ -3388,7 +3389,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             }
             if (l.contains("[RightClick] use seq")) {
                 uses++;
-                pairedOwn |= l.contains("pairs with its own");
+                oldClick |= l.contains("| unpaired block click at") && l.contains("server ray meets ")
+                        && !l.contains("server ray meets nothing");
             }
             if (l.contains("[RightClick] block click seq") && l.contains(" at " + plateAt + " ")) {
                 plateClicks++;
@@ -3399,16 +3401,17 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         }
         boolean resent = logHas(m, "sending the warp again");
         boolean timedOut = logHas(m, "no landing after");
-        println(String.format(Locale.US, "eaten: await met %s, uses %d, plate block clicks %d, paired with its own %s, "
-                + "dropped by the sim %d, resent %s, timed out %s, landed on the target %s %d tick(s) after the window closed",
-                met, uses, plateClicks, pairedOwn, dropped, resent, timedOut, landed, landTick));
+        int airTurns = rightClickCount(ctx, "airTurns") - air0;
+        println(String.format(Locale.US, "eaten: await met %s, uses %d, plate block clicks %d, looks into the air %d, the server's "
+                + "ray met a block with the click stored %s, dropped by the sim %d, resent %s, timed out %s, landed on the target "
+                + "%s %d tick(s) after the window closed", met, uses, plateClicks, airTurns, oldClick, dropped, resent, timedOut,
+                landed, landTick));
         resetRoutes(ctx);
         forgetRunMemory(ctx);
         check(met, "the chest click never met the await - nothing flew");
-        check(plateClicks == 1, "the warp's block half did not go on the plate the server's ray meets once (" + plateClicks
-                + " block click(s) at " + plateAt + ")");
-        check(uses == 1 && pairedOwn, "expected one use, paired with its own block click (" + uses + " use(s), paired "
-                + pairedOwn + ")");
+        check(uses == 1 && plateClicks == 0 && airTurns == 0, "the click is three ticks old, so the use must go alone (" + uses
+                + " use(s), " + plateClicks + " block click(s) at " + plateAt + ", " + airTurns + " look(s) into the air)");
+        check(oldClick, "the server's ray met no block at the use, or no click was stored - nothing tested");
         check(dropped == 0, "a use was dropped as the chest click's second half (" + dropped + ")");
         check(!resent && !timedOut, "the warp was sent again (" + resent + ") or timed out (" + timedOut + ")");
         check(landed && landTick <= 10, "he did not land on the target within 10 ticks of the window closing (landed "
@@ -5237,7 +5240,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             // Vanilla's right click on the floor with the Hyperion is two packets on Hypixel (the block, then the use,
             // which pairs it). The sim's ability hook once ended it after the block half, so util/RightClick held that
             // click unpaired for good and 96-ar-chain, run next, waited a tick at every corner (mod ar-merge-regress-1015).
-            boolean pairedUp = ctx.computeOnClient(mc -> !(Boolean) ModUnderTest.staticCall("com.killer560.hub.util.RightClick",
+            boolean pairedUp = ctx.computeOnClient(mc -> !(Boolean) dev.testkit.gametest.mod.Mod.staticField("util.RightClick",
                     "unpaired"));
             println("awaitskip crypt: skipped=" + skipped + ", use key up=" + useUp + ", every click paired=" + pairedUp);
             check(skipped, "his left click did not end the crypt node's wait for a kill");
@@ -6167,8 +6170,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
      * so the lever click stays unpaired on the server. #2's breaker opens the hole, and #15's warp down it passes 0.27
      * under the rim from the client's 1.27 eye while the 1.8 server's 1.54 ray meets the rim: on main the warp is taken as
      * the lever click's second half and dropped (a resend a round trip later, on a jar from before 2026-10-16 the 61-tick
-     * timeout). Fixed: a Dungeon Breaker use pairs the click first and the warp lands the tick after, nothing dropped.
-     * The whole route must then run to its end with every secret it routes.
+     * timeout). That was the sim: on Hypixel a click that old takes no use (use-halfclick-turntick-1223), so the warp goes in
+     * its own tick with no Dungeon Breaker use before it. The whole route must run to its end with every secret it routes.
      */
     private void caseBridges(ClientGameTestContext ctx) {
         String saved = room;
@@ -6208,8 +6211,6 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 if (l.contains("[STDOUT]")) {
                     continue;
                 }
-                // A warp eaten as the lever click's second half. The fix's own Dungeon Breaker use is dropped by the sim on
-                // purpose (that is the pairing), so only an etherwarp item's use counts here.
                 if (l.contains("dropped, as on Hypixel") && l.contains("use of ASPECT_OF_THE_VOID")) {
                     dropped++;
                 }
@@ -6236,9 +6237,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                             + "resent %s, timed out %s, #15 landed %s, essences %d, bat %s, mimic/chest %s, item %s", ended,
                     complete, paired, breakerPaired, dropped, resent, timedOut, i15 >= 0, essences,
                     logHas(m, "secret bat killed"), logHas(m, "Node #8 PATH: await 1/1"), logHas(m, "item picked up by you")));
-            check(paired || dropped > 0, "the lever click was neither paired nor a warp dropped - the case never happened");
-            check(!paired || breakerPaired == 1, "the Dungeon Breaker use was logged as sent but the sim's server paired "
-                    + breakerPaired + " breaker use(s) with the lever click");
+            check(!paired && breakerPaired == 0, "a Dungeon Breaker use went out to pair the lever click (logged " + paired + ", "
+                    + breakerPaired + " taken by the sim's server)");
             check(dropped == 0, dropped + " use(s) dropped as the lever click's second half (the warp down the hole)");
             check(!resent && !timedOut, "a warp had to be sent again or timed out (resent " + resent + ", timed out "
                     + timedOut + ")");
@@ -8218,6 +8218,22 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
     }
 
     /** A real right click on a relative block, through the game mode (his click). */
+    /** Whether a "[RightClick] use seq" line says the ray along the look the server had heard met a block. */
+    private static boolean meetsBlock(String useLine) {
+        return useLine.contains("server ray meets ") && !useLine.contains("server ray meets nothing");
+    }
+
+    /** One of {@code util/RightClick}'s counters, 0 on a jar without it. */
+    private static int rightClickCount(ClientGameTestContext ctx, String name) {
+        return ctx.computeOnClient(mc -> {
+            try {
+                return (Integer) ModUnderTest.staticCall("com.killer560.hub.util.RightClick", name, new Class<?>[]{}, new Object[]{});
+            } catch (AssertionError older) {
+                return 0;
+            }
+        });
+    }
+
     private static void rightClick(ClientGameTestContext ctx, int x, int y, int z, Direction face) {
         ctx.runOnClient(mc -> {
             BlockPos pos = real(ModUnderTest.staticCall(FRAME, "current"), x, y, z);
@@ -11565,8 +11581,9 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
      *   <li>{@code 96-ar-1118-nodechain}: two bare etherwarp nodes after a chest clicked with the AOTV held (Secret Aura's
      *   click). 11 of 32 such chains in his routes (Altar #2-#5, Layers #10-#14) sat a tick on the second node "waiting for
      *   the server to hear the look first": the look the server heard (the first warp's, carrying on into the arena wall
-     *   2.5 blocks past the landing) meets a block, so the use would pair with the stored click. The second node
-     *   fires on the first warp's prediction since arwarp20-1202, so its use must go at most 2 ticks after the first's.</li>
+     *   2.5 blocks past the landing) meets a block, so the use would pair with the stored click. The click is more than
+     *   three ticks old by then and takes no use on Hypixel (use-halfclick-turntick-1223), and the second node fires on the
+     *   first warp's prediction (arwarp20-1202): its use must go the tick after the first's.</li>
      *   <li>{@code 96-ar-1118-freshsneak}: the start node is fired standing, so its sneak goes out in the use's own tick, and
      *   Hypixel casts that use from the standing eye ({@link dev.testkit.harness.FreshSneakEye}). All 7 wrong landings in
      *   his routes were such uses. A stone floats at (9, F+1, 20): the crouched ray passes under it onto (12, 20), the
@@ -11621,15 +11638,16 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             int turns = answerTurns(ctx) - turns0;
             println("nodechain: answer turns " + turns + ", node #2 " + acted);
             check(landed, "nodechain: node #2's warp did not land on (12, 12), at " + relPos(ctx));
-            check(logHas(m, "hear the look first") || logHas(m, "server hears that look"),
-                    "nodechain: no block click was unpaired at node #2 - the case tests nothing");
+            List<String> useLines = LogTap.since(m).stream().filter(l -> l.contains("[RightClick] use seq")).toList();
+            check(useLines.size() >= 2 && meetsBlock(useLines.get(1)),
+                    "nodechain: the look the server had heard met no block at node #2's use - the case tests nothing: " + useLines);
             // arwarp20-1202: the chain no longer waits for the landing, so node #2 fires (and turns) on the prediction and
             // "acted 0" / the turn in the teleport answer are the old wait's marks. What counts is the uses' distance.
             int gap = useTick(m, 2) - useTick(m, 1);
             println("nodechain: " + gap + " tick(s) between the two uses, on the prediction "
                     + logHas(m, "taken as landed on its prediction"));
-            check(useTick(m, 1) >= 0 && useTick(m, 2) >= 0 && gap >= 1 && gap <= 2,
-                    "nodechain: node #2's use went " + gap + " tick(s) after node #1's, expected 1 or 2: " + acted);
+            check(useTick(m, 1) >= 0 && useTick(m, 2) >= 0 && gap == 1,
+                    "nodechain: node #2's use went " + gap + " tick(s) after node #1's, expected 1: " + acted);
         }
 
         private static int answerTurns(ClientGameTestContext ctx) {
@@ -11717,7 +11735,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
          * coming out as 20 warps a second". Six hops after a lever clicked with the AOTV held (the click stays unpaired: no
          * ray meets a block within 4.5; a chest's window closing mid-chain is held for Inventory Walk's still tick, which
          * never came up in 1475 hops of his logs), 150 ms of round trip. Open floor: every gap one tick. Then a block stands two past
-         * landing 2 on hop 2's line, so from there the heard look meets it: hop 3 must be held, never sent to be eaten.
+         * landing 2 on hop 2's line, so from there the heard look meets it: the click is long past its third tick and takes no
+         * use (use-halfclick-turntick-1223), so hop 3 goes in its own tick too.
          * Both: every landing in order and no use taken as the click's second half.
          */
         static void unpairedChain(ClientGameTestContext ctx) {
@@ -11749,7 +11768,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 for (int i = 1; i < lastUseTicks.size(); i++) {
                     gaps.add(lastUseTicks.get(i) - lastUseTicks.get(i - 1));
                 }
-                println(label + ": gaps between uses " + gaps + ", held before the use " + lastHeld + ", sim dropped " + lastDropped);
+                println(label + ": gaps between uses " + gaps + ", held before the use " + lastHeld + ", sim dropped " + lastDropped
+                        + ", uses after the first with a block in the heard look " + lastBlockRays);
                 if (lastUseTicks.size() != targets.length) {
                     bad.add(label + ": " + lastUseTicks.size() + " use(s) for " + targets.length + " hops");
                 }
@@ -11757,12 +11777,11 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                     bad.add(label + ": the sim took " + lastDropped + " use(s) as the click's second half");
                 }
                 long over = gaps.stream().filter(g -> g != 1).count();
-                if (!blocked && over > 0) {
+                if (over > 0) {
                     bad.add(label + ": " + over + " gap(s) of " + gaps.size() + " were not one tick: " + gaps);
                 }
-                // The premise of the second pass: hop 3 really was held there, and only there.
-                if (blocked && (gaps.size() < 2 || gaps.get(1) < 2 || over > 1)) {
-                    bad.add(label + ": expected one hold, before hop 3: " + gaps);
+                if (blocked && lastBlockRays == 0) {
+                    bad.add(label + ": the look the server had heard never met the block - nothing tested");
                 }
             }
             resetRoutes(ctx);
@@ -11774,6 +11793,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         private static List<Integer> lastUseTicks = List.of();
         private static int lastDropped;
         private static long lastHeld;
+        private static long lastBlockRays;
 
         private static volatile boolean syncArmed;
         private static volatile Vec3 syncLastEnd;
@@ -11972,6 +11992,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             lastUseTicks = useTicks(s).stream().map(Sample::tick).toList();
             lastDropped = dropped;
             lastHeld = LogTap.since(m).stream().filter(l -> l.contains("hear the look first") || l.contains("look early")).count();
+            lastBlockRays = LogTap.since(m).stream().filter(l -> l.contains("[RightClick] use seq")).skip(1)
+                    .filter(SimAutoRoutesTests::meetsBlock).count();
             boolean noLanding = logHas(m, "no landing after");
             println(String.format(Locale.US, "pathland %s: await met %s, %d warp(s) planned, %d use(s) sent, landings reached "
                             + "%d of %d, off-plan spots %s, sim dropped %d use(s) as a click's second half, 'no landing' %s",
@@ -12007,8 +12029,9 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
      * look whose rays agree. The mismatch is built: an ETHERWARP start node at (6, 20) awaiting a chest clicked with the
      * AOTV held, aimed at the west face of a raised block at (11, F, 20), with a stone block floating at (9, F+1, 20) that
      * only the 1.8 eye's ray meets (geometry found by search, killer560s-mod-logs/reaim-geom.py). He already looks along the
-     * warp, so the control (no floating block) sends on its firing tick. The old jar sends the same and the sim drops it;
-     * the new one re-aims and lands on the block one tick after the control.
+     * warp, so the control (no floating block) sends on its firing tick. The warp waits three ticks after a click made with
+     * its own item, and from then on the click takes no use (use-halfclick-turntick-1223): no re-aim, no tick for it. A third
+     * run clicks the chest with the Dungeon Breaker, so the warp comes while the click still takes a use: it must land too.
      */
     static final class ArReaimCases {
 
@@ -12054,25 +12077,29 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             check(mismatch.dropped() == 0 && !mismatch.noLanding(), "mismatch: the server dropped the warp as the chest "
                     + "click's second half (" + mismatch.dropped() + " use(s)) - the client sent a look it could not pair");
             check(mismatch.landed() && mismatch.off().isEmpty(), "mismatch: did not land on the raised block - off " + mismatch.off());
-            check(mismatch.reaimed(), "mismatch: no re-aim line - the case it is about never happened");
-            // The re-aim's one tick (the server hearing the new look) overlaps the click-gap hold (mod c81e0cf0: a warp
-            // waits until 2 ticks after a block click with the same item), which also costs the control a tick when the
-            // chest click was that recent: control 2 (click-gap 1), mismatch 2 (re-aim over it), preexisting-1026 under
-            // load. Without the hold the re-aim is the control's tick count plus one, as before.
-            // The same-tick hold (mod: a use_item_on already went out this server tick, so the warp acts next tick, GrimAC
-            // PacketOrderE) costs a side one tick whenever the chest's click lands in the warp's own server tick, which
-            // is the load-dependent phase (arreaim-1115: control 1 or 2, mismatch 2 or 3), and ADDS to the re-aim's tick
-            // (control 2 / mismatch 3 with both held). Judge each side's ticks minus its own hold; the re-aim still costs
-            // exactly one more, overlapping only the click-gap hold.
+            check(!mismatch.reaimed(), "mismatch: re-aimed for a click three ticks old, which takes no use");
+            // Each side's ticks minus its own holds: the click gap, the same-tick hold (a use_item_on already went out this
+            // server tick, GrimAC PacketOrderE) and, here only, the sneak's age (no look lands on the block from both eyes).
             int base = control.acted() - control.clickGap() - (control.tickHold() ? 1 : 0);
-            // No look lands on the block from both eye heights, so the warp also waits for its fresh sneak to age
-            // (standeye-ar-1123, 814beef0a): the re-aim's turn overlaps the first of those held ticks, each further one adds.
-            int want = base + Math.max(1, control.clickGap()) + (mismatch.tickHold() ? 1 : 0)
-                    + Math.max(0, mismatch.freshHolds() - 1);
-            check(mismatch.acted() == want, "mismatch: the warp went " + mismatch.acted() + " tick(s) after firing, the "
-                    + "control " + control.acted() + " (click-gap hold " + control.clickGap() + ") - the re-aim must cost "
-                    + "exactly one tick, overlapping any click-gap hold (want " + want + ")");
+            int most = base + mismatch.clickGap() + (mismatch.tickHold() ? 1 : 0) + mismatch.freshHolds();
+            check(mismatch.acted() <= most, "mismatch: the warp went " + mismatch.acted() + " tick(s) after firing, the control "
+                    + control.acted() + " - the block only the server's ray meets must cost no tick (at most " + most + ")");
+            clickSlot = 2;
+            Run fresh;
+            try {
+                fresh = clean(ctx, true, new int[]{9, F, 23});
+            } finally {
+                clickSlot = 0;
+                resetRoutes(ctx);
+                forgetRunMemory(ctx);
+            }
+            println("reaim fresh click: " + fresh);
+            check(fresh.met() && fresh.landed() && fresh.dropped() == 0 && !fresh.noLanding() && fresh.off().isEmpty(),
+                    "fresh click (Dungeon Breaker): the warp did not land cleanly - " + fresh);
         }
+
+        /** The hotbar slot the chest is clicked with: the warp's own item, or (2) the Dungeon Breaker. */
+        private static int clickSlot;
 
         /**
          * {@link #run} again while the clicked chest's window arrived after the await was met and the warp started over
@@ -12134,7 +12161,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             n.addProperty("await", "SECRET");
             n.addProperty("amount", 1);
             writeRoute(ctx, List.of(n));
-            ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(0));
+            ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(clickSlot));
             // Already looking along the warp: the server has heard its look, so nothing needs turning in the control.
             tpRel(ctx, 6.5, 20.5, yaw, pitch);
             ctx.waitTicks(10);
