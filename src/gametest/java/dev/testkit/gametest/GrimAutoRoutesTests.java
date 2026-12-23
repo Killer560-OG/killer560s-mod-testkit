@@ -940,6 +940,12 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 // The chain layout: a zombie beside him and a pair 4 either side of the line 11 on (its own plan group): the
                 // casts chain with no etherwarp. His action goes in the same ticks as those chain casts.
                 s.test("62-argrim-1117-chain", c -> caseAutoClearHype(c, null, false, true));
+                // The same with the chained cast's use timed: 2 ticks after the cast in place, where a held key repeats only after 4.
+                s.test("62-argrim-1223-hoppress", c -> {
+                    caseAutoClearHype(c, null, false, true);
+                    c.note("the chained cast's use went " + acChainGap + " tick(s) after the cast in place");
+                    check(acChainGap <= 3, "the chained cast's use went " + acChainGap + " ticks after the cast in place");
+                });
                 // Right after the plain chain row: the chain is taken only where it is the cheaper link, and the prices Auto Clear
                 // has learned by the later rows (his swaps and teleports in the same ticks) can tip a close choice to the trip.
                 s.test("62-argrim-1117-same-chain-second", c -> caseAutoClearHype(c, null, true, true));
@@ -12400,6 +12406,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     }
     /** Trip price every plan row starts from (0 = none learned); the walk row prices every etherwarp trip out. */
     private static double acTripPrice;
+    /** Ticks between the first two uses on the wire of the last chain row. */
+    private static int acChainGap;
     /** 62-argrim-1125-plan-moved: the server puts him in the middle of the arena when the plan's first etherwarp lands. */
     private static boolean acPlanShove;
     /**
@@ -12671,6 +12679,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             c.note("chain lines " + chained + ", Auto Clear weapon uses " + featureUses + ", use_item ticks on the wire "
                     + uses.size());
             check(chained >= 1, "no Wither Impact chain cast (the chain case tested nothing)");
+            acChainGap = uses.size() < 2 ? 99 : uses.get(1).tick() - uses.get(0).tick();
             check(uses.size() >= 2, "the chained cast never reached the wire: Auto Clear weapon uses " + featureUses
                     + ", use_item ticks " + uses.size());
             check(warps == 0, warps + " etherwarp(s) in the chain layout");
