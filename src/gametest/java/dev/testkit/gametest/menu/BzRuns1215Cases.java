@@ -172,9 +172,10 @@ final class BzRuns1215Cases {
     }
 
     /**
-     * Hypixel's "Placing orders is on cooldown for up to 1 minute!" in the middle of a cycle: the session keeps running,
-     * the NPC sale it holds stock for finishes during the pause, nothing is bought until the pause ends, and then it buys
-     * again by itself.
+     * Hypixel's "Placing orders is on cooldown for up to 1 minute!" in the middle of a cycle: an Insta Buy places no
+     * order, so the session keeps selling to the NPC and Insta Buying during the pause (his 07-09 log: one went through
+     * 19 s into it). A line that answers an Insta Buy itself, with no order placed before it, holds those back too until
+     * the pause is over, and then it buys again by itself.
      */
     static void orderCooldown(Session c) throws Exception {
         if (BazaarFlipCustomCases.cheatOnly(c) != null) {
@@ -191,23 +192,47 @@ final class BzRuns1215Cases {
             }
             c.hx().chat("§6[Bazaar] §cPlacing orders is on cooldown for up to 1 minute!");
             awaitSold(c, FIRST);
-            c.ctx().waitTicks(100);
+            for (int i = 0; i < 400 && BazaarFlipCustomCases.given(c) < 2 * FIRST && BazaarFlipCustomCases.running(c); i++) {
+                c.ctx().waitTicks(1);
+            }
+            int during = BazaarFlipCustomCases.given(c);
             long left = c.onClient(mc -> (Long) Mod.field(ap, "cooldownUntilMs") - System.currentTimeMillis());
-            c.check(left > 40_000 && left <= 60_000, "the pause has " + left + " ms left, want about 50 s");
             c.check(BazaarFlipCustomCases.running(c), "stopped on the cooldown: " + BazaarFlipCustomCases.stopReason(c));
-            c.check(BazaarFlipCustomCases.given(c) == FIRST, "bought during the cooldown: " + BazaarFlipCustomCases.given(c));
+            c.check(during >= 2 * FIRST, "no Insta Buy during the cooldown: bought " + during + ", " + left + " ms left");
+            c.check(left > 10_000 && left <= 60_000, "the pause has " + left + " ms left: the second buy did not come during it");
+
+            // The line again while an Insta Buy is under way and no order was placed: that trade is what it refused.
+            awaitSold(c, during);
+            for (int i = 0; i < 1200 && !c.onClient(mc -> buying(ap)) && BazaarFlipCustomCases.running(c); i++) {
+                c.ctx().waitTicks(1);
+            }
+            c.check(c.onClient(mc -> buying(ap)), "no third Insta Buy began: " + BazaarFlipCustomCases.stopReason(c));
+            c.hx().chat("§6[Bazaar] §cPlacing orders is on cooldown for up to 1 minute!");
+            c.ctx().waitTicks(5);
+            int before = BazaarFlipCustomCases.given(c);
+            c.ctx().waitTicks(160);
+            c.check(BazaarFlipCustomCases.running(c), "stopped on the refused Insta Buy: " + BazaarFlipCustomCases.stopReason(c));
+            c.check(BazaarFlipCustomCases.given(c) == before, "an Insta Buy ran though the line refused one: " + before + " to "
+                    + BazaarFlipCustomCases.given(c));
             // The rest of the minute is skipped: the pause now ends in a second.
             c.ctx().runOnClient(mc -> Mod.setField(ap, "cooldownUntilMs", System.currentTimeMillis() + 1_000L));
-            for (int i = 0; i < 600 && BazaarFlipCustomCases.given(c) < 2 * FIRST && BazaarFlipCustomCases.running(c); i++) {
+            for (int i = 0; i < 600 && BazaarFlipCustomCases.given(c) <= before && BazaarFlipCustomCases.running(c); i++) {
                 c.ctx().waitTicks(1);
             }
             int given = BazaarFlipCustomCases.given(c);
             String reason = BazaarFlipCustomCases.stopReason(c);
             FlipCroesusCases.requestStop(c);
-            c.check(given >= 2 * FIRST, "no buy after the cooldown: bought " + given + ", stop " + reason);
+            c.check(given > before, "no buy after the cooldown: bought " + given + ", stop " + reason);
             c.check(FlipMarket.logged(mark, "order cooldown over"), "no \"cooldown over\" line");
-            c.note("order cooldown mid sale: sold " + FIRST + " during it, bought again after it (" + given + ")");
+            c.note("order cooldown mid sale: sold and bought again during it (" + during + ", " + left
+                    + " ms left); refused mid Insta Buy: waited, then bought again (" + given + ")");
         }
+    }
+
+    /** Whether the autopilot's job under way is an Insta Buy. */
+    private static boolean buying(String ap) {
+        Object a = Mod.field(ap, "action");
+        return a != null && Mod.cls("bazaarflip.autopilot.FlipAction$InstaBuy").isInstance(a);
     }
 
     static void ahTurn(Session c) throws Exception {
