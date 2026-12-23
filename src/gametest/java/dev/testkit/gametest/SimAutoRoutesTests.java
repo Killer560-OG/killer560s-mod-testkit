@@ -113,6 +113,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             "96-ar-1020-boomsneak",
             // sarcophagus-boom-nochange-1126: a boom the server drops while its cracked wall stands is sent again; one with nothing to blow is not
             "96-ar-1126-boomdrop", "96-ar-1126-boomgone", "96-ar-1203-waterfallbrick",
+            "96-ar-1223-boomcool", "96-ar-1223-boomempty",
             "96-ar-398-offnode", "96-ar-398-regrow",
             // ar-nodes block (mod ar-nodes, 2026-10-11): run before 96-ar-edit's Go To, like the cases above.
             "96-ar-656-dbaddbreak", "96-ar-657-dbeditattack", "96-ar-658-dbreach", "96-ar-659-ewblockwait",
@@ -379,8 +380,10 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "1201-simfire-punch" -> caseFirePunch(ctx);
                         case "96-ar-museum" -> caseMuseum(ctx);
                         case "96-ar-1020-boomsneak" -> caseBoomSneak(ctx);
-                        case "96-ar-1126-boomdrop" -> caseBoomDrop(ctx, false);
-                        case "96-ar-1126-boomgone" -> caseBoomDrop(ctx, true);
+                        case "96-ar-1126-boomdrop" -> caseBoomDrop(ctx, "drop");
+                        case "96-ar-1126-boomgone" -> caseBoomDrop(ctx, "gone");
+                        case "96-ar-1223-boomcool" -> caseBoomDrop(ctx, "cool");
+                        case "96-ar-1223-boomempty" -> caseBoomDrop(ctx, "empty");
                         case "96-ar-1203-waterfallbrick" -> caseWaterfallBrick(ctx);
                         case "96-ar-1016-eaten" -> caseEatenHop(ctx);
                         case "1126-arstuck-spendloop" -> caseSpendLoop(ctx);
@@ -3599,25 +3602,29 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
 
     /**
      * sarcophagus-boom-nochange-1126 (his 2026-11-26 Sarcophagus: #2 BOOM went 5 ticks after #1, changed nothing, the cracked
-     * wall stood and #4 waited 7 s). Two booms on one tile at two walls; the sim drops a Superboom within 12 ticks of the last
-     * one (dev hook SimItems.testBoomGap), so #2 changes nothing. boomdrop: wall 2 is cracked brick, so it must be sent again
-     * (>= 16 ticks after) and blow it. boomgone (control): wall 2 is plain stone, nothing to blow, so it must NOT be sent again.
+     * wall stood and #4 waited 7 s) and boomanswer-1223: Hypixel takes no Superboom within 400 ms of the last one it took, and
+     * one it takes explodes before its ack. Two booms on one tile at two walls, the sim's cooldown moved (SimItems.testBoomGap).
+     * boomcool (7 ticks): #2 goes 8 ticks behind #1 and blows its cracked wall at once. boomdrop (10 ticks): #2 is refused,
+     * goes again at that answer and blows it. boomgone: wall 2 is plain stone, so #2 is over at its answer and never sent
+     * again. boomempty: the same for a single boom.
      */
-    private void caseBoomDrop(ClientGameTestContext ctx, boolean control) {
+    private void caseBoomDrop(ClientGameTestContext ctx, String how) {
+        boolean stone = how.equals("gone") || how.equals("empty");
+        boolean single = how.equals("empty");
         resetRoutes(ctx);
         arena(ctx, false);
         giveHotbar(ctx);
         forgetRunMemory(ctx);
         BlockState cracked = Blocks.CRACKED_STONE_BRICKS.defaultBlockState();
-        BlockState wall2 = control ? Blocks.STONE.defaultBlockState() : cracked;
+        BlockState wall2 = stone ? Blocks.STONE.defaultBlockState() : cracked;
         setBlocks(ctx, Map.of(new int[]{12, F, 14}, cracked, new int[]{12, F + 1, 14}, cracked,
                 new int[]{17, F, 14}, wall2, new int[]{17, F + 1, 14}, wall2));
         ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.SimItems", "testBoomGap",
-                new Class<?>[]{int.class}, new Object[]{12}));
+                new Class<?>[]{int.class}, new Object[]{how.equals("drop") ? 10 : 7}));
         try {
-            JsonObject b1 = node("BOOM", 14, 14, 90f, 0f);
+            JsonObject b1 = node("BOOM", 14, 14, single ? -90f : 90f, 0f);
             b1.addProperty("start", true);
-            writeRoute(ctx, List.of(b1, node("BOOM", 14, 14, -90f, 0f)));
+            writeRoute(ctx, single ? List.of(b1) : List.of(b1, node("BOOM", 14, 14, -90f, 0f)));
             ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(3));
             tpRel(ctx, 14.5, 10.5, 0f, 0f);
             ctx.waitTicks(10);
@@ -3625,20 +3632,38 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             tpRel(ctx, 14.5, 14.5, 0f, 0f);
             boolean done = waitFor(ctx, 200, () -> logHas(m, "complete") || logHas(m, "Stopped"));
             ctx.waitTicks(5);
-            long again = LogTap.since(m).stream().filter(l -> l.contains("sending it again")).count();
-            long sends = LogTap.since(m).stream().filter(l -> l.contains("BOOM: START+ABORT dig sent")).count();
-            println("boomdrop control=" + control + ": done " + done + ", sends " + sends + ", resent " + again
-                    + ", wall 1 air " + blockAir(ctx, 12, F + 1, 14) + ", wall 2 air " + blockAir(ctx, 17, F + 1, 14));
+            long again = LogTap.since(m).stream().filter(l -> l.contains("sending it again") || l.contains("sending it once more"))
+                    .count();
+            List<Integer> sent = new ArrayList<>(); // the route's tick of every tap
+            int waited = -1; // ticks from the last tap to "nothing left to blow"
+            for (String l : LogTap.since(m)) {
+                if (l.contains("BOOM: START+ABORT dig sent")) {
+                    sent.add(Integer.parseInt(l.replaceAll("^.* at tick (\\d+) - .*$", "$1").trim()));
+                }
+                if (l.contains("Boom: nothing changed within")) {
+                    waited = Integer.parseInt(l.replaceAll("^.*nothing changed within (\\d+) tick.*$", "$1").trim());
+                }
+            }
+            int sends = sent.size();
+            int span = sends == 0 ? -1 : sent.get(sends - 1) - sent.get(0);
+            println("boom" + how + ": done " + done + ", sent at ticks " + sent + ", resent " + again + ", nothing left after " + waited
+                    + " tick(s), wall 1 air " + blockAir(ctx, 12, F + 1, 14) + ", wall 2 air " + blockAir(ctx, 17, F + 1, 14));
             check(done && logHas(m, "\" complete"), "the route did not complete");
-            check(blockAir(ctx, 12, F + 1, 14) && blockAir(ctx, 12, F, 14), "boom #1 did not blow its wall");
-            check(logHas(m, "Boom: nothing changed") || again > 0, "boom #2 was not dropped, so the case proves nothing");
-            if (control) {
-                check(again == 0 && sends == 2, "a boom with nothing to blow was sent again (" + sends + " sends, " + again
-                        + " resends)");
+            check(single || blockAir(ctx, 12, F + 1, 14) && blockAir(ctx, 12, F, 14), "boom #1 did not blow its wall");
+            if (stone) {
                 check(!blockAir(ctx, 17, F + 1, 14), "the plain stone wall was blown");
+                check(again == 0 && sends == (single ? 1 : 2), "a boom with nothing to blow was sent again (" + sends + " sends, "
+                        + again + " resends)");
+                check(waited >= 0 && waited <= 3, "the boom the server had answered was waited on for " + waited + " tick(s)");
             } else {
-                check(again == 1 && sends == 3, "boom #2 was not sent again once (" + sends + " sends, " + again + " resends)");
-                check(blockAir(ctx, 17, F + 1, 14) && blockAir(ctx, 17, F, 14), "the resent boom did not blow wall 2");
+                check(blockAir(ctx, 17, F + 1, 14) && blockAir(ctx, 17, F, 14), "boom #2 did not blow wall 2");
+                if (how.equals("cool")) {
+                    check(sends == 2 && again == 0 && span <= 9, "boom #2 did not go once, 8 ticks behind #1 (" + sent + ")");
+                } else {
+                    check(again >= 1 && sends == again + 2, "boom #2 was not refused and sent again (" + sent + ", " + again
+                            + " resends)");
+                    check(span <= 14, "the refused boom waited until " + span + " ticks behind #1 to go again");
+                }
             }
         } finally {
             ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.SimItems", "testBoomGap",
