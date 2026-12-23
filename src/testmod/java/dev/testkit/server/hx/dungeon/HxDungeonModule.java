@@ -69,6 +69,13 @@ public final class HxDungeonModule implements HxModule {
             HxAbilities.setBlockClicks(args != null && args.has("on") && args.get("on").getAsBoolean());
             return null;
         });
+        HxBridge.register("dungeon.answers", (server, args) -> {
+            HxAbilities.setAnswers(args != null && args.has("refuse") ? args.get("refuse").getAsString() : "",
+                    args != null && args.has("lose") ? args.get("lose").getAsInt() : 0,
+                    args != null && args.has("blockHalf") && args.get("blockHalf").getAsBoolean(),
+                    args != null && args.has("ackLeadMs") ? args.get("ackLeadMs").getAsInt() : -1);
+            return null;
+        });
         HxBridge.register("dungeon.standingEye", (server, args) -> {
             HxAbilities.setStandingEyeWarps(args != null && args.has("warps") ? args.get("warps").getAsInt() : 0);
             HxAbilities.setStandingFresh(args != null && args.has("fresh") && args.get("fresh").getAsBoolean(),

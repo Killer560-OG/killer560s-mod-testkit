@@ -103,6 +103,21 @@ public final class HxAbilities {
     private static int clicksTaken;
     private static int usesTaken;
 
+    /**
+     * The answers a case asks for ({@link #setAnswers}), all off by default. {@code REFUSE}: these etherwarps, counted from the
+     * call, make no teleport and are acked like any use. {@code loseUses}: the next uses the server never hears (no warp, no
+     * ack). {@code blockHalf}: Hypixel's block click - the warp fires from the click's block half, so the answers go out as
+     * teleport, resent blocks, ack, and its use half does nothing. {@code ackLeadMs}: the ack goes out this long BEFORE its
+     * teleport, an order Hypixel never sends; -1 off, 0 right before it.
+     */
+    private static final Set<Integer> REFUSE = new HashSet<>();
+    private static int warpUses;
+    private static int warpsRefused;
+    private static int loseUses;
+    private static int usesLost;
+    private static boolean blockHalf;
+    private static int ackLeadMs = -1;
+
     private static final double ETHERWARP_RANGE = 57.0;
     private static final double ETHERWARP_LANDING_OFFSET = 0.05;
     private static final double TRANSMISSION_BASE = 8.0;
@@ -120,6 +135,7 @@ public final class HxAbilities {
         if (!on) {
             blockClicks = false; // a case's teardown ends the emulation: the next case starts without the block clicks
             CLICK_TAKEN.clear();
+            setAnswers("", 0, false, -1);
         }
         System.out.println("[testkit] hypixel ability emulation " + (on ? "ON" : "off"));
     }
@@ -171,6 +187,10 @@ public final class HxAbilities {
                     && takesClick(level.getBlockState(hit.getBlockPos()).getBlock())) {
                 CLICK_TAKEN.put(sp.getUUID(), level.getGameTime());
                 clicksTaken++;
+            } else if (blockHalf && hand == InteractionHand.MAIN_HAND && sp.isShiftKeyDown()
+                    && etherwarpRange(sp.getItemInHand(hand)) > 0) {
+                CLICK_TAKEN.put(sp.getUUID(), level.getGameTime());
+                etherwarp(sp, etherwarpRange(sp.getItemInHand(hand)));
             }
             return InteractionResult.PASS;
         });
@@ -208,6 +228,8 @@ public final class HxAbilities {
         o.addProperty("standingEyeCast", standingEyeCast);
         o.addProperty("clicksTaken", clicksTaken);
         o.addProperty("usesTaken", usesTaken);
+        o.addProperty("warpsRefused", warpsRefused);
+        o.addProperty("usesLost", usesLost);
         o.addProperty("superbooms", superbooms);
         o.addProperty("boomDrops", boomDrops);
         o.addProperty("boomBlocks", boomBlocks);
@@ -257,6 +279,31 @@ public final class HxAbilities {
         System.out.println("[testkit] hypixel block clicks " + (on ? "ON" : "off"));
     }
 
+    /** {@code refuse}: 1-based numbers of the etherwarps from now on that get no teleport, comma-separated. */
+    static void setAnswers(String refuse, int lose, boolean fromBlockHalf, int leadMs) {
+        REFUSE.clear();
+        for (String n : refuse.split(",")) {
+            if (!n.isBlank()) {
+                REFUSE.add(Integer.parseInt(n.trim()));
+            }
+        }
+        warpUses = 0;
+        loseUses = lose;
+        blockHalf = fromBlockHalf;
+        ackLeadMs = leadMs;
+        CLICK_TAKEN.clear();
+    }
+
+    /** From {@code handleUseItem}'s head, server thread: true drops this use before the server hears it. */
+    public static boolean losesUse() {
+        if (!enabled || loseUses <= 0) {
+            return false;
+        }
+        loseUses--;
+        usesLost++;
+        return true;
+    }
+
     private static boolean takesClick(net.minecraft.world.level.block.Block b) {
         return b instanceof net.minecraft.world.level.block.ChestBlock || b instanceof net.minecraft.world.level.block.HopperBlock
                 || b instanceof net.minecraft.world.level.block.LeverBlock || b instanceof net.minecraft.world.level.block.ButtonBlock;
@@ -304,7 +351,7 @@ public final class HxAbilities {
         if (!aspect && !conduit) {
             return InteractionResult.PASS;
         }
-        Long taken = blockClicks ? CLICK_TAKEN.remove(sp.getUUID()) : null;
+        Long taken = blockClicks || blockHalf ? CLICK_TAKEN.remove(sp.getUUID()) : null;
         if (taken != null && sp.level().getGameTime() - taken <= 1) {
             usesTaken++;
             return InteractionResult.PASS; // the second half of a click the block took: no ability
@@ -338,8 +385,21 @@ public final class HxAbilities {
         return level.getBlockState(pos).getCollisionShape(level, pos).isEmpty();
     }
 
+    /** The range an etherwarp item casts at, 0 for any other. */
+    private static double etherwarpRange(ItemStack held) {
+        String id = skyblockId(held);
+        CompoundTag tag = id == null ? null : held.get(DataComponents.CUSTOM_DATA).copyTag();
+        boolean aspect = "ASPECT_OF_THE_VOID".equals(id) || "ASPECT_OF_THE_END".equals(id);
+        return "ETHERWARP_CONDUIT".equals(id) || aspect && tag.getIntOr("ethermerge", 0) == 1
+                ? ETHERWARP_RANGE + Math.min(MAX_TUNERS, Math.max(0, tag.getIntOr("tuned_transmission", 0))) : 0;
+    }
+
     private static void etherwarp(ServerPlayer sp, double range) {
         ServerLevel level = (ServerLevel) sp.level();
+        if (REFUSE.contains(++warpUses)) {
+            warpsRefused++;
+            return;
+        }
         if (warpPush > 0 && --warpPush == 0) {
             Vec3 to = warpPushTo != null ? warpPushTo : new Vec3(sp.getX() + 1.0, sp.getY(), sp.getZ());
             System.out.println("[testkit] etherwarp answered by a one-block push to " + to);
@@ -611,6 +671,12 @@ public final class HxAbilities {
 
     /** {@code SimAbilities.teleport}: a real server teleport, rotation relative and zero. */
     private static void teleport(ServerPlayer sp, double x, double y, double z) {
+        if (ackLeadMs >= 0) {
+            sp.connection.send(new net.minecraft.network.protocol.game.ClientboundBlockChangedAckPacket(
+                    ((dev.testkit.server.mixin.AccessorServerGamePacketListener) sp.connection).testkit$ackUpTo()));
+            sp.connection.resumeFlushing();
+            java.util.concurrent.locks.LockSupport.parkNanos(ackLeadMs * 1_000_000L);
+        }
         sp.teleportTo((ServerLevel) sp.level(), x, y, z, Set.of(Relative.Y_ROT, Relative.X_ROT), 0f, 0f, false);
         lastLanding = new Vec3(x, y, z);
     }

@@ -5,6 +5,7 @@
 	"compatibilityLevel": "JAVA_25",
 	"server": [
 		"AccessorPlayerInfoUpdatePacket",
+		"AccessorServerGamePacketListener",
 		"InvokerArmorStand",
 		"MixinCommands",
 		"MixinInventoryWriter",
