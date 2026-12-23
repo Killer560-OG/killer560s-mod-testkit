@@ -45,6 +45,7 @@ final class HxChatKeybindsCases {
         s.test("625-hx-chat-keybinds-custom-live", HxChatKeybindsCases::customLive);
         s.test("1111-hx-cmdkey-first", HxChatKeybindsCases::cmdFirst);
         s.test("1117-sim-cmdkeys-outside", HxChatKeybindsCases::simCmdKeysOutside);
+        s.test("1223-hx-chat-controls", HxChatKeybindsCases::controls);
         s.test("1118-sim-menus-outside", HxChatKeybindsCases::simMenusOutside);
     }
 
@@ -250,6 +251,15 @@ final class HxChatKeybindsCases {
                 at.add(w.nanos());
             }
         }
+    }
+
+    /** 1223-hx-chat-controls: a mod line with a color code and a control character in it (a setting from a shared profile can
+     *  carry them; the server kicks for either) goes out with spaces there, and the player stays connected. */
+    private static void controls(Session c) throws Exception {
+        run(c, () -> Mod.staticCall("util.OutgoingChat", "command", "pc cf \u00a7cred\u0007 line"));
+        c.ctx().waitTicks(20);
+        c.check(c.onClient(mc -> mc.getConnection() != null && mc.level != null), "the server kicked for the line");
+        c.check(c.commands().contains("pc cf  cred  line"), "want 'pc cf  cred  line' at the server: " + c.commands());
     }
 
     private static void cmdFirst(Session c) {
