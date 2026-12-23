@@ -1,14 +1,14 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-23T12:03:52",
- "modSource": "batchb",
- "modGitSha": "ca6b93b04ef6be28e85c6e2f9b8ed23119d43078",
+ "generatedAt": "2026-12-23T15:04:52",
+ "modSource": "batch",
+ "modGitSha": "d2551051a4817378bcb412689217817cb3224c06",
  "modSourceDirty": false,
- "count": 1112,
+ "count": 1111,
  "byKind": {
   "dynamic": 14,
   "element": 63,
-  "field": 988,
+  "field": 987,
   "local": 47
  },
  "unresolved": 180,
@@ -13231,23 +13231,11 @@
    "field": "NAME",
    "index": null,
    "file": "src/main/java/com/killer560/hub/warpout/WarpOutCommand.java",
-   "line": 41,
+   "line": 42,
    "regex": "[A-Za-z0-9_]{1,16}",
    "flags": null,
    "kind": "field",
    "expr": "\"[A-Za-z0-9_]{1,16}\""
-  },
-  {
-   "id": "warpout.WarpOutCommand#NO_GUILD",
-   "cls": "warpout.WarpOutCommand",
-   "field": "NO_GUILD",
-   "index": null,
-   "file": "src/main/java/com/killer560/hub/warpout/WarpOutCommand.java",
-   "line": 43,
-   "regex": "^You(?: must be| are not| aren't|'re not) in a guild\\b.*",
-   "flags": null,
-   "kind": "field",
-   "expr": "\"^You(?: must be| are not| aren't|'re not) in a guild\\\\b.*\""
   },
   {
    "id": "witherdoors.WitherDoorsFeature#MORT_START",

@@ -17,7 +17,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.TreeMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
@@ -872,75 +871,5 @@ final class MenuProfilesCases {
             putBack(c, root, before, activeBefore, used, old, renamed, made, blank, last);
             Files.deleteIfExists(zip);
         }
-    }
-
-    /**
-     * 1223: New Blank Profile changes nothing that is in use. It emptied the live files, switched every config off and put the files back,
-     * and the switches of the files it left out (Map Cycler, Leap Menu, Name Changer...) stayed off for good.
-     */
-    static void blankKeepsLive(UiCase c) throws Exception {
-        String blank = "tk-1223-blank";
-        // the Leap Menu's file is one every profile shares: a blank profile has no copy of it
-        String[][] on = {{"mapcycler.MapCyclerConfig", "Enabled", "killer560smod-mapcycler.json", "enabled"},
-                {"leapmenu.LeapMenuConfig", "ShowResetNotice", "killer560smod-leapmenu.json", "showResetNotice"}};
-        String activeBefore = marker();
-        Path root = (Path) Mod.staticCall("util.ModPaths", "root");
-        Map<Path, byte[]> before = MasterSweepCases.snapshotTree(root);
-        Screen[] s = new Screen[1];
-        try {
-            c.onClient(mc -> {
-                for (String[] o : on) {
-                    Mod.call(Mod.cfg(o[0]), "set" + o[1], true);
-                    Mod.call(Mod.cfg(o[0]), "save");
-                }
-                try {
-                    s[0] = MenuACases.open(mc);
-                } catch (Exception e) {
-                    throw new AssertionError(e);
-                }
-                showProfiles(s[0]);
-                return null;
-            });
-            c.ticks(3);
-            Map<String, String> live = settings();
-            String why = c.onClient(mc -> makeAs(s[0], blank, "New Blank Profile"));
-            c.check(why == null, why);
-            waitPage(c);
-            Map<String, String> now = settings();
-            List<String> changed = new ArrayList<>();
-            for (String file : live.keySet()) {
-                if (!live.get(file).equals(now.get(file))) {
-                    changed.add(file);
-                }
-            }
-            c.note(live.size() + " live setting files compared, changed: " + changed);
-            c.check(live.size() >= 5 && live.containsKey(on[0][2]) && live.containsKey(on[1][2]), "control: live files " + live.keySet());
-            c.check(changed.isEmpty(), "making a blank profile changed the live files " + changed);
-            for (String[] o : on) {
-                boolean is = c.onClient(mc -> (Boolean) Mod.field(Mod.cfg(o[0]), o[3]));
-                c.check(is, "making a blank profile switched " + o[0] + " " + o[1] + " off");
-            }
-            c.check(!Files.exists(dir(blank).resolve(on[1][2])), "the blank profile has its own copy of the shared " + on[1][2]);
-            for (String file : new String[]{on[0][2], "killer560smod-termism.json", "killer560smod-autotrap.json"}) {
-                c.check(!com.google.gson.JsonParser.parseString(Files.readString(dir(blank).resolve(file))).getAsJsonObject()
-                        .get("enabled").getAsBoolean(), "the blank profile's " + file + " is switched on");
-            }
-            String hud = "killer560smod-hud.json";
-            c.check(!live.containsKey(hud) || live.get(hud).equals(Files.readString(dir(blank).resolve(hud))),
-                    "the blank profile's HUD layout is not the live one");
-        } finally {
-            putBack(c, root, before, activeBefore, blank);
-        }
-    }
-
-    /** Every live setting file's text, by name. */
-    @SuppressWarnings("unchecked")
-    private static Map<String, String> settings() throws Exception {
-        Mod.staticCall("shared.SharedWriter", "drain", 20_000L);
-        Map<String, String> out = new TreeMap<>();
-        for (Path p : (Iterable<Path>) Mod.staticCall("util.ModPaths", "settingFiles")) {
-            out.put(p.getFileName().toString(), Files.readString(p));
-        }
-        return out;
     }
 }

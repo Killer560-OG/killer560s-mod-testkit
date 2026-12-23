@@ -91,7 +91,7 @@ import java.util.List;
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class UiSuite implements FabricClientGameTest {
 
-    static final String[] TITLE_CASES = {"1222-ui-boot-release110", "340-ui-mainmenu", "330-ui-migrate", "1222-ui-release110", "310-ui-config-file-roundtrip",
+    static final String[] TITLE_CASES = {"1222-ui-boot-release110", "340-ui-mainmenu", "330-ui-migrate", "1222-ui-release110", "1223-ui-release2612", "1223-ui-cache-badentry", "310-ui-config-file-roundtrip",
             "1222-ui-config-badvalue", "1222-ui-config-atomic-save",
             "311-ui-config-setters", "1216-ui-config-setters-enumstr", "320-ui-profiles", "1216-ui-profile-reload-all", "1102-ui-profile-streamer", "380-ui-autoscale",
             // title-262 (2026-10-13)
@@ -106,7 +106,7 @@ public class UiSuite implements FabricClientGameTest {
             "399-ui-stat-bars-vitality-xp", "407-ui-stat-bars-layout", "401-ui-scoreboard-editor",
             "1104-ui-mining-pulled-jar", "1104-ui-mining-pulled-menu", "1104-ui-mining-pulled-tabs",
             "1118-ui-sounddisabler-tab", "1118-ui-sounddisabler-screen", "1104-ui-mining-pulled-profit", "1104-ui-mining-chmap", "1105-ui-chmap-tab", "1104-ui-themematch-pixels", "1104-ui-themematch-audit", "1108-ui-lightcontrast", "1108-ui-salvage-highlight", "1113-ui-accadvisor", "1213-ui-accadv-soulbound", "1214-ui-accadv-layout", "1114-ui-accadv-drag", "1114-ui-accadv-mode", "1114-ui-accadv-copy", "1115-ui-bugcmd", "1124-ui-gardencopper", "1124-ui-gaps-rows", "1210-ui-dupclass-one-tab", "1211-ui-cardreset", "1211-ui-cardreset-menu", "1216-ui-cardreset-backup", "1211-ui-cardreset-crash", "1122-ui-bugreport-menu", "1122-ui-bugreport-parts", "1205-ui-bugreport-content", "1210-ui-bugreport-private", "1122-ui-bugreport-text", "1122-ui-bugreport-bg", "1118-ui-ttt-walkout-gone", "412-ui-no-new-tab", "413-ui-testing-variant",
-            "1126-ui-testjar-no-mining-foraging", "1213-ui-antimacro-held", "1213-ui-wproutes-held", "1213-ui-aura-delay-slider", "1126-ui-craftcost", "1126-ui-craftcost-real", "1126-ui-screenshot-edit", "1211-ui-tradetotal", "1216-ui-tradetotal-gridcoins", "1216-ui-lowball-traderating", "1216-ui-lowball-calc", "1216-ui-tradelog", "1222-ui-tradelog-flip", "1216-ui-lowball-partner", "1119-ui-chestvalue", "1125-ui-chestvalue-scroll", "1125-ui-chestvalue-minion", "1212-ui-valuehover", "1213-ui-tooltipstyle", "1108-ui-itemquality", "1108-ui-chestclick", "1108-ui-icedmobs", "1213-ui-iced-over-esp", "1108-ui-roomname",
+            "1126-ui-testjar-no-mining-foraging", "1213-ui-antimacro-held", "1213-ui-wproutes-held", "1223-ui-spotcards", "1223-ui-spotcards-migrate", "1223-ui-spotcards-restart", "1213-ui-aura-delay-slider", "1126-ui-craftcost", "1126-ui-craftcost-real", "1126-ui-screenshot-edit", "1211-ui-tradetotal", "1216-ui-tradetotal-gridcoins", "1216-ui-lowball-traderating", "1216-ui-lowball-calc", "1216-ui-tradelog", "1222-ui-tradelog-flip", "1216-ui-lowball-partner", "1119-ui-chestvalue", "1125-ui-chestvalue-scroll", "1125-ui-chestvalue-minion", "1212-ui-valuehover", "1213-ui-tooltipstyle", "1108-ui-itemquality", "1108-ui-chestclick", "1108-ui-icedmobs", "1213-ui-iced-over-esp", "1108-ui-roomname",
             "1213-ui-screenshot-editor-cover", "1213-ui-screenshot-delete",
             "425-ui-bazaar-icons", "427-ui-pack-disabler-models",
             "428-ui-pack-disabler-pack-push", "430-ui-pack-disabler-screens",
@@ -145,7 +145,7 @@ public class UiSuite implements FabricClientGameTest {
     /** killer560's 2026-10-08 HUD / menu / profiles list ({@link HudMenuProfilesCases}). Own block for merges. */
     static final String[] HUD_MENU_PROFILES_CASES = {"611-ui-hud-key-screens", "612-ui-hud-editor-clean",
             "613-ui-hud-editor-settings", "614-ui-bars-editor", "615-ui-menu-hud-scale", "616-ui-menu-factor-math",
-            "617-ui-profile-blank", "618-ui-profile-share", "1215-ui-config-module-folder"};
+            "617-ui-profile-blank", "1223-ui-profile-blank-live-kept", "618-ui-profile-share", "1215-ui-config-module-folder"};
     /** killer560's 2026-10-08 Chat Keybinds + Command Shortcuts merge ({@link ChatKeybindsMergeCases}); 623-625 are in the
      *  Hx session. Own block for merges. */
     static final String[] CHAT_KEYBINDS_MERGE_CASES = {"621-ui-chat-keybinds-merged-tab", "622-ui-chat-keybinds-migration"};
@@ -207,7 +207,7 @@ public class UiSuite implements FabricClientGameTest {
             "989-ui-docmenu-saved-themes"};
     /** The Profiles page redesign (mod menu-profiles-ctrlf, {@link MenuProfilesCases}). Own block for merges. */
     static final String[] MENU_PROFILES_CASES = {"948-ui-menu-profiles-page", "1223-ui-profile-load-no-stall",
-            "1223-ui-profile-page-no-stall", "1223-ui-profile-blank-live-kept"};
+            "1223-ui-profile-page-no-stall"};
     /** killer560's 2026-10-15 custom names + profiles list (mod names-profiles-1015, {@link NamesProfilesCases}; 1553 is in
      *  {@link MenuProfilesCases}). Own block for merges. */
     static final String[] NAMES_PROFILES_CASES = {"1550-ui-np-command-names", "1551-ui-np-rank", "1552-ui-np-shared-names",
@@ -575,6 +575,8 @@ public class UiSuite implements FabricClientGameTest {
             UiCase.run(ctx, "340-ui-mainmenu", MiscCases::mainMenu);
             UiCase.run(ctx, "330-ui-migrate", MiscCases::migrate);
             UiCase.run(ctx, "1222-ui-release110", Release110Cases::update);
+            UiCase.run(ctx, "1223-ui-release2612", Release2612Cases::update);
+            UiCase.run(ctx, "1223-ui-cache-badentry", CacheBadEntryCases::run);
             UiCase.run(ctx, "310-ui-config-file-roundtrip", ConfigSweep::fileLevel);
             UiCase.run(ctx, "1222-ui-config-badvalue", ConfigSweep::badValue);
             UiCase.run(ctx, "1222-ui-config-atomic-save", ConfigSweep::atomicSave);
@@ -754,6 +756,7 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "615-ui-menu-hud-scale", HudMenuProfilesCases::menuScale);
                     UiCase.run(ctx, "616-ui-menu-factor-math", HudMenuProfilesCases::menuFactorMath);
                     UiCase.run(ctx, "617-ui-profile-blank", HudMenuProfilesCases::blankProfile);
+                    UiCase.run(ctx, "1223-ui-profile-blank-live-kept", HudMenuProfilesCases::blankKeepsLive);
                     UiCase.run(ctx, "618-ui-profile-share", HudMenuProfilesCases::shareProfile);
                     UiCase.run(ctx, "1215-ui-config-module-folder", HudMenuProfilesCases::configFolders);
                     // ---- chat keybinds merge (621-622) ----
@@ -924,6 +927,9 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "1126-ui-testjar-no-mining-foraging", TestJarNoMiningForaging1126Cases::check);
                     UiCase.run(ctx, "1213-ui-antimacro-held", AntiMacroHeld1213Cases::check);
                     UiCase.run(ctx, "1213-ui-wproutes-held", WpRoutesHeld1213Cases::check);
+                    UiCase.run(ctx, "1223-ui-spotcards", SpotCards1223Cases::cards);
+                    UiCase.run(ctx, "1223-ui-spotcards-migrate", SpotCards1223Cases::migrate);
+                    UiCase.run(ctx, "1223-ui-spotcards-restart", SpotCards1223Cases::restart);
                     UiCase.run(ctx, "1213-ui-aura-delay-slider", SliderCases::auraDelay);
                     UiCase.run(ctx, "1126-ui-craftcost", CraftCost1126Cases::craftCost);
                     UiCase.run(ctx, "1126-ui-screenshot-edit", ScreenshotEdit1126Cases::edit);
@@ -1005,7 +1011,6 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "948-ui-menu-profiles-page", MenuProfilesCases::page);
                     UiCase.run(ctx, "1223-ui-profile-load-no-stall", MenuProfilesCases::loadNoStall);
                     UiCase.run(ctx, "1223-ui-profile-page-no-stall", MenuProfilesCases::pageNoStall);
-                    UiCase.run(ctx, "1223-ui-profile-blank-live-kept", MenuProfilesCases::blankKeepsLive);
                     UiCase.run(ctx, "1223-ui-settings-off-thread", SettingsWrite1223Cases::offThread);
                     UiCase.run(ctx, "1223-ui-settings-slow-disk", SettingsWrite1223Cases::slowDisk);
                     // ---- killer560's 2026-10-13 menu list (980-989) ----

@@ -58,8 +58,8 @@ final class Release110Cases {
     static void update(UiCase c) {
         List<String> lost = c.onClient(mc -> {
             try {
-                return update();
-            } catch (IOException e) {
+                return installs(c);
+            } catch (Throwable e) {
                 throw new AssertionError(e);
             }
         });
@@ -76,16 +76,43 @@ final class Release110Cases {
         c.onClient(mc -> compare("a real start", "touched", skip)).forEach(c::problem);
     }
 
-    private static List<String> update() throws IOException {
-        Path config = FabricLoader.getInstance().getConfigDir();
+    /** Copies the settings folder aside, for {@link #bringBack}. */
+    static Path putAside() throws IOException {
         Path root = (Path) Mod.staticCall("util.ModPaths", "root");
-        Path shared = (Path) Mod.staticCall("shared.SharedRecords", "root");
-        if (shared.startsWith(Path.of(System.getProperty("user.home"), ".killer560smod"))) {
-            throw new AssertionError("this client uses the real shared folder " + shared);
+        if (shared().startsWith(Path.of(System.getProperty("user.home"), ".killer560smod"))) {
+            throw new AssertionError("this client uses the real shared folder " + shared());
         }
-        Path backup = config.resolveSibling("release110-backup");
+        copy(root, backup());
+        return root;
+    }
+
+    /** The settings folder as it was, read again by every class that keeps settings. */
+    static void bringBack(UiCase c, Path root) throws Throwable {
+        empty(root);
+        copy(backup(), root);
+        empty(backup());
+        for (ConfigSweep.Singleton s : ConfigSweep.stores(c)) {
+            ConfigSweep.loadAny(s);
+        }
+        load();
+        if (Quiet.enabled()) {
+            Quiet.apply();
+        }
+        Mod.staticCall("util.SkyblockGate", "setEnabled", false);
+    }
+
+    private static Path backup() {
+        return FabricLoader.getInstance().getConfigDir().resolveSibling("release110-backup");
+    }
+
+    private static Path shared() {
+        return (Path) Mod.staticCall("shared.SharedRecords", "root");
+    }
+
+    private static List<String> installs(UiCase c) throws Throwable {
+        Path config = FabricLoader.getInstance().getConfigDir();
         Path gifs = config.resolve("killer560smod-gifs");
-        copy(root, backup);
+        Path root = putAside();
         List<String> lost = new ArrayList<>();
         try {
             // Nothing ever changed: the release left only the folders it makes at every start.
@@ -129,21 +156,14 @@ final class Release110Cases {
 
             lost.addAll(order());
         } finally {
-            empty(root);
-            copy(backup, root);
-            empty(backup);
-            Files.deleteIfExists(shared.resolve("gifs").resolve("dance.gif"));
-            load();
-            if (Quiet.enabled()) {
-                Quiet.apply();
-            }
-            Mod.staticCall("util.SkyblockGate", "setEnabled", false);
+            Files.deleteIfExists(shared().resolve("gifs").resolve("dance.gif"));
+            bringBack(c, root);
         }
         return lost;
     }
 
     /** ModBoot's order: move the old files, look for broken ones, run the fixes, then load. */
-    private static void start() {
+    static void start() {
         Mod.staticCall("shared.SharedFolders", "forgetForTest");
         Mod.staticCall("util.ModPaths", "migrateAll");
         Mod.staticCall("util.ConfigJson", "backupUnreadableSettings");
@@ -151,7 +171,7 @@ final class Release110Cases {
         load();
     }
 
-    private static void load() {
+    static void load() {
         // Keeps its values when it has no file.
         Mod.setField("spotify.SpotifyLyricsFeature", "enabled", false);
         Mod.staticCall("profiles.ProfileManager", "reloadAllConfigs");
@@ -303,7 +323,7 @@ final class Release110Cases {
             String[][] rows = {{null, "1"}, {"0", "1"}, {"1.0.9", "1"}, {"1.0.10", "0"}, {"1.0.11", "0"}, {"1.1.0", "0"}};
             for (String[] row : rows) {
                 ran[0] = 0;
-                Mod.staticCall(cls, "runForProfile", new Object[]{row[0]});
+                Mod.staticCall(cls, "runForProfile", row[0], "26.3");
                 if (!row[1].equals(String.valueOf(ran[0]))) {
                     wrong.add("[version order] settings from " + row[0] + ": the 1.0.10 fix ran " + ran[0] + " time(s), not " + row[1]);
                 }
@@ -338,7 +358,7 @@ final class Release110Cases {
         return both;
     }
 
-    private static void copy(Path from, Path to) throws IOException {
+    static void copy(Path from, Path to) throws IOException {
         try (Stream<Path> all = Files.walk(from)) {
             for (Path p : all.toList()) {
                 Path d = to.resolve(from.relativize(p).toString());
@@ -352,7 +372,7 @@ final class Release110Cases {
     }
 
     /** Deletes the folder and what is in it; a file another thread holds open stays. */
-    private static void empty(Path dir) throws IOException {
+    static void empty(Path dir) throws IOException {
         if (!Files.isDirectory(dir)) {
             return;
         }

@@ -81,6 +81,13 @@ final class ConfigSweep {
     private ConfigSweep() {
     }
 
+    /** Every class that keeps settings: the singletons and {@link #STATIC_STORES}. */
+    static List<Singleton> stores(UiCase c) {
+        List<Singleton> all = new ArrayList<>(singletons(c));
+        STATIC_STORES.keySet().forEach(rel -> all.add(new Singleton(rel, Mod.cls(rel))));
+        return all;
+    }
+
     static List<Singleton> singletons(UiCase c) {
         List<Singleton> out = new ArrayList<>();
         for (String fq : JarIndex.classNames(s -> s.endsWith("Config"))) {
@@ -292,8 +299,7 @@ final class ConfigSweep {
      * down, inside a list or an object). Everything else must load as it does when that key is fine, or missing.
      */
     static void badValue(UiCase c) {
-        List<Singleton> all = new ArrayList<>(singletons(c));
-        STATIC_STORES.keySet().forEach(rel -> all.add(new Singleton(rel, Mod.cls(rel))));
+        List<Singleton> all = stores(c);
         Map<String, String> verdicts = new TreeMap<>();
         int[] n = new int[3]; // configs checked, bad values tried, configs that lost another setting
         for (Singleton s : all) {
@@ -463,8 +469,7 @@ final class ConfigSweep {
      * A second name (hard link) for the old file tells: a write into the file itself shows through it.
      */
     static void atomicSave(UiCase c) {
-        List<Singleton> all = new ArrayList<>(singletons(c));
-        STATIC_STORES.keySet().forEach(rel -> all.add(new Singleton(rel, Mod.cls(rel))));
+        List<Singleton> all = stores(c);
         OTHER_SAVES.keySet().forEach(rel -> all.add(new Singleton(rel, Mod.cls(rel))));
         c.onClient(mc -> Mod.staticCall("proxy.config.AccountProxyStore", "get", "testkit")); // it reads its file on first use
         Map<String, String> verdicts = new TreeMap<>();
@@ -547,7 +552,7 @@ final class ConfigSweep {
         }
     }
 
-    private static void saveAny(Singleton s) throws Throwable {
+    static void saveAny(Singleton s) throws Throwable {
         if (OTHER_SAVES.containsKey(s.rel())) {
             Mod.staticCall(s.rel(), OTHER_SAVES.get(s.rel()));
         } else if (STATIC_STORES.containsKey(s.rel())) {
@@ -557,7 +562,7 @@ final class ConfigSweep {
         }
     }
 
-    private static void loadAny(Singleton s) throws Throwable {
+    static void loadAny(Singleton s) throws Throwable {
         if (STATIC_STORES.containsKey(s.rel())) {
             Mod.staticCall(s.rel(), STATIC_STORES.get(s.rel()).get(0));
         } else {

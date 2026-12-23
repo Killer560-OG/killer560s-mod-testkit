@@ -4,6 +4,7 @@ import dev.testkit.compat.McCompat;
 import dev.testkit.gametest.LogTap;
 import dev.testkit.gametest.TextRuns;
 import dev.testkit.gametest.mod.Mod;
+import dev.testkit.gametest.mod.Quiet;
 import dev.testkit.harness.Report;
 
 import com.mojang.blaze3d.platform.Window;
@@ -27,13 +28,16 @@ import java.lang.reflect.Modifier;
 import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import java.util.zip.ZipFile;
 
 /**
@@ -871,6 +875,119 @@ final class HudMenuProfilesCases {
         c.check(!gateNow, "Skyblock Only was not put back off after the case");
     }
 
+    /**
+     * 1223: New Blank Profile changes nothing that is in use. It saved every config switched off over the live files and put back only the
+     * files a profile carries: the Leap Menu's notice, Per-Profile Names and the first-launch tour's seen mark stayed off, and of a settings
+     * file with an old copy in other/ the old copy came back, the one in use was gone.
+     */
+    static void blankKeepsLive(UiCase c) throws Exception {
+        String blank = "tk 1223 blank";
+        String[][] on = {{"leapmenu.LeapMenuConfig", "ShowResetNotice", "showResetNotice"},
+                {"namechanger.NameChangerConfig", "PerProfileNames", "perProfileNames"},
+                {"intro.IntroConfig", "Done", "done"}, {"autosprint.AutoSprintConfig", "Enabled", "enabled"}};
+        String twin = "killer560smod-autosprint.json";
+        Class<?> pm = R.cls("profiles.ProfileManager");
+        Path marker = (Path) R.getStatic(pm, "ACTIVE_MARKER");
+        boolean marked = Files.exists(marker);
+        Path root = (Path) Mod.staticCall("util.ModPaths", "root");
+        Map<Path, byte[]> before = MasterSweepCases.snapshotTree(root);
+        Map<String, String> was = new TreeMap<>();
+        List<Object> held = new ArrayList<>();
+        ModScreenDriver d = tabByClass(c, "ProfilesTab");
+        try {
+            String why = c.onClient(mc -> {
+                try {
+                    for (String[] o : on) {
+                        Object cfg = Mod.cfg(o[0]);
+                        Mod.call(cfg, "set" + o[1], true);
+                        Mod.call(cfg, "save");
+                        held.add(cfg);
+                    }
+                    Path old = root.resolve("other").resolve(twin);
+                    Files.createDirectories(old.getParent());
+                    Files.writeString(old, "{\"enabled\": false}");
+                    Files.setLastModifiedTime(old, FileTime.fromMillis(System.currentTimeMillis() - 86_400_000L));
+                    was.putAll(settingFiles(root));
+                    if (was.size() < 5 || !was.getOrDefault("skyblock/autosprint/" + twin, "").contains("true")) {
+                        return "control: the live files are " + was.keySet();
+                    }
+                    R.setStatic(R.cls("gui.tab.ProfilesTab"), "newProfileName", blank);
+                    rebuild(d);
+                    return pressRow(d, "New Blank Profile") ? null : "the Profiles tab has no New Blank Profile row";
+                } catch (Exception e) {
+                    throw new AssertionError(UiCase.describe(e), e);
+                }
+            });
+            c.check(why == null, why);
+            MenuProfilesCases.waitPage(c);
+            List<String> changed = c.onClient(mc -> {
+                try {
+                    Map<String, String> now = settingFiles(root);
+                    List<String> wrong = new ArrayList<>();
+                    for (Map.Entry<String, String> e : was.entrySet()) {
+                        String text = now.remove(e.getKey());
+                        if (!e.getValue().equals(text)) {
+                            wrong.add((text == null ? "gone: " : "changed: ") + e.getKey());
+                        }
+                    }
+                    now.keySet().forEach(f -> wrong.add("new: " + f));
+                    for (int i = 0; i < on.length; i++) {
+                        if (Mod.cfg(on[i][0]) != held.get(i) || !(Boolean) Mod.field(held.get(i), on[i][2])) {
+                            wrong.add("in memory: " + on[i][0]);
+                        }
+                    }
+                    return wrong;
+                } catch (Exception e) {
+                    throw new AssertionError(UiCase.describe(e), e);
+                }
+            });
+            c.check(changed.isEmpty(), "making a blank profile changed what is in use: " + changed);
+            c.note(was.size() + " files compared before and after, none changed");
+            Path made = ((Path) R.getStatic(pm, "PROFILES_DIR")).resolve(blank);
+            c.check(!Files.exists(made.resolve("killer560smod-leapmenu.json")), "the blank profile has its own copy of the shared leap menu file");
+            for (String file : new String[]{twin, "killer560smod-termism.json", "killer560smod-autotrap.json"}) {
+                c.check(!com.google.gson.JsonParser.parseString(Files.readString(made.resolve(file))).getAsJsonObject()
+                        .get("enabled").getAsBoolean(), "the blank profile's " + file + " is switched on");
+            }
+            Path hud = (Path) Mod.staticCall("util.ModPaths", "config", "killer560smod-hud.json");
+            c.check(!Files.exists(hud) || Files.mismatch(hud, made.resolve("killer560smod-hud.json")) == -1,
+                    "the blank profile's HUD layout is not the live one");
+        } finally {
+            c.onClient(mc -> {
+                McCompat.setScreen(mc, null);
+                Mod.staticCall("profiles.ProfileManager", "deleteProfile", blank);
+                return null;
+            });
+            if (!marked) {
+                Files.deleteIfExists(marker);
+            }
+            Mod.staticCall("shared.SharedWriter", "drain", 20_000L);
+            MasterSweepCases.restoreTree(root, before);
+            c.onClient(mc -> {
+                Mod.staticCall("profiles.ProfileManager", "reloadAllConfigs");
+                if (Quiet.enabled()) {
+                    Quiet.apply();
+                }
+                Mod.staticCall("util.SkyblockGate", "setEnabled", false);
+                return null;
+            });
+        }
+    }
+
+    /** Every settings file under {@code root} by its path, old copies and files no profile carries too. */
+    private static Map<String, String> settingFiles(Path root) throws java.io.IOException {
+        Mod.staticCall("shared.SharedWriter", "drain", 20_000L);
+        Map<String, String> out = new TreeMap<>();
+        try (Stream<Path> s = Files.walk(root, 3)) {
+            for (Path p : (Iterable<Path>) s::iterator) {
+                if (Files.isRegularFile(p) && p.getFileName().toString().endsWith(".json")) {
+                    out.put(root.relativize(p).toString().replace('\\', '/'), Files.readString(p));
+                }
+            }
+        }
+        return out;
+    }
+
     private static boolean getBool(Object cfg, String prop) {
         try {
             return (Boolean) Mod.call(cfg, "is" + prop);
@@ -922,7 +1039,10 @@ final class HudMenuProfilesCases {
         int fields = 0;
         int walked = 0;
         for (ConfigSweep.Singleton s : configs) {
-            if (s.rel().equals("hud.HudConfig") || s.rel().equals("proxy.config.ProxyConfig")) {
+            Path file = ConfigSweep.configPath(s.cls());
+            if (s.rel().equals("hud.HudConfig") || s.rel().equals("proxy.config.ProxyConfig")
+                    // a file no profile carries (the seen mark of the first-launch tour) is as it was
+                    || file != null && !(Boolean) Mod.staticCall("profiles.ProfileManager", "isSettingFileName", file.getFileName().toString())) {
                 kept.add(s.rel());
                 continue;
             }
