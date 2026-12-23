@@ -218,8 +218,10 @@ public class SimLeaveWaits1129Tests implements FabricClientGameTest {
         int start = -1;
         int done = -1;
         int pickAt = -1;
-        for (; ticks < 12 * 1200; ticks += 5) {
-            ctx.waitTicks(5);
+        int lever = -1;   // the first lever click: what comes before it is the way there, not the puzzle
+        int step = 5;     // to the tick once he is on his way to it, so two runs compare
+        for (; ticks < 12 * 1200; ticks += step) {
+            ctx.waitTicks(step);
             if (ctx.computeOnClient(mc -> mc.level == null || mc.player == null)) {
                 failures.add("the world went away");
                 if (chest) {
@@ -238,9 +240,13 @@ public class SimLeaveWaits1129Tests implements FabricClientGameTest {
                     if (log.get(i).contains("pick PUZZLE " + puzzle)) {
                         start = ticks;
                         pickAt = i;
+                        step = 1;
                         break;
                     }
                 }
+            }
+            if (lever < 0 && log.stream().anyMatch(l -> l.contains("Water: clicked "))) {
+                lever = ticks;
             }
             if (log.stream().anyMatch(l -> l.contains(doneLine))) {
                 done = ticks;
@@ -264,7 +270,7 @@ public class SimLeaveWaits1129Tests implements FabricClientGameTest {
             judgeChest(name, log, wire.after, failures);
             return;
         }
-        int span = done - start;
+        int span = done - (lever < 0 ? start : lever);
         int cleared = 0;
         List<String> clicks = new ArrayList<>();
         int late = 0;
