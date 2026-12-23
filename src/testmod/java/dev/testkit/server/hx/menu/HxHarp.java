@@ -30,7 +30,8 @@ import java.util.function.Consumer;
  * A fake Melody's Harp ("Harp - Test", 6 rows) whose rows advance like Hypixel's, for Auto Melody's Harp (autoharp-1120).
  * The notes of step j are listed by column (0-6). At logical step n, note j is a colored wool at row n-j (rows 0-3, slot
  * 9*row+1+column) and a Block of Quartz in the click row (slots 37-43) when n-j is 4; at n-j = 5 it is gone. A click on
- * a click-row slot is right when it reaches the board while that note shows quartz, once.
+ * a click-row slot is right when it reaches the board while that note shows quartz, once. A note that was missed is marked
+ * for the one step after it, wool under its column (slots 46-52).
  * <ul>
  *   <li>{@code stepTicks}: server ticks per step. {@code stalls}: [[step, extraTicks], ...] holds the rows that long
  *       after that step (server lag). {@code freezes}: [[step, ticks into it, ticks], ...] freezes the server there
@@ -45,9 +46,11 @@ import java.util.function.Consumer;
  *       Hypixel delayed the clicks, never the board: autoharp-misses-1124). Every judged click is answered with a
  *       pling downMs later, as Hypixel answers every harp click.</li>
  *   <li>{@code lost}: [step, ...]: a click on that step's note never reaches the server: no answer, and the note is missed.</li>
+ *   <li>{@code late}: [[step, ticks], ...]: a click on that step's note only counts that many ticks after the note is gone,
+ *       which takes its mark back, as Hypixel does with a click it hears a moment too late.</li>
  * </ul>
  * Events: {@code harp.click} {slot, col, step, ok, ms (into its step), rx (received, ms clock mod 100000)},
- * {@code harp.render} {step, at, adv}, {@code harp.split} {step, ticks}, {@code harp.freeze} {step, ticks, at}, {@code harp.miss} {j, col}, {@code harp.done} {ok, wrong, missed}.
+ * {@code harp.render} {step, at, adv}, {@code harp.split} {step, ticks}, {@code harp.freeze} {step, ticks, at}, {@code harp.miss} {j, col}, {@code harp.late} {j, col}, {@code harp.done} {ok, wrong, missed}.
  * {@code menu.harp.state} returns the same counts.
  */
 final class HxHarp implements HxMenus.Ticking {
@@ -91,6 +94,10 @@ final class HxHarp implements HxMenus.Ticking {
     private int missed;
     private boolean done;
     private int[] lost = new int[0];
+    private int[][] late = new int[0][];
+    /** The clicks that count late: {note, column, ticks after it is gone}. */
+    private final Deque<int[]> lateClicks = new ArrayDeque<>();
+    private static final int ALL_SLOTS = 42;
     /** Runs once the last note is gone (the Personal Harp's score); null for menu.harp, whose window stays. */
     private Consumer<HxHarp> onDone;
 
@@ -176,11 +183,23 @@ final class HxHarp implements HxMenus.Ticking {
                 h.lost[i] = l.get(i).getAsInt();
             }
         }
+        if (a.has("late")) {
+            JsonArray l = a.getAsJsonArray("late");
+            h.late = new int[l.size()][];
+            for (int i = 0; i < l.size(); i++) {
+                h.late[i] = new int[]{l.get(i).getAsJsonArray().get(0).getAsInt(), l.get(i).getAsJsonArray().get(1).getAsInt()};
+            }
+        }
         h.onDone = onDone;
         h.hist.add(new long[]{now(), 0});
         HxChestMenu menu = HxMenus.open(player, 6, Component.literal("Harp - " + song), items, SCRIPT, h);
-        h.render(server, menu, 0, 35);
+        h.render(server, menu, 0, ALL_SLOTS);
         return menu;
+    }
+
+    /** The step the harp is at. */
+    int step() {
+        return n;
     }
 
     /** The score in percent, a wrong click taking a note's worth. */
@@ -248,6 +267,18 @@ final class HxHarp implements HxMenus.Ticking {
         for (int i = 0; i < runs && frozen == 0; i++) {
             harpTick(player, now, last);
         }
+        if (!lateClicks.isEmpty() && n - 5 == lateClicks.peekFirst()[0] && harpTicks - lastAdvance >= lateClicks.peekFirst()[2]) {
+            int[] c = lateClicks.pollFirst();
+            played[c[0]][c[1]] = true;
+            ok++;
+            missed--;
+            acks.addLast(now);
+            JsonObject e = new JsonObject();
+            e.addProperty("j", c[0]);
+            e.addProperty("col", c[1]);
+            HxEvents.custom("harp.late", player, e);
+            render(server, menu, shownN, ALL_SLOTS);
+        }
         while (!acks.isEmpty() && acks.peekFirst() <= now) {
             acks.pollFirst();
             player.connection.send(new ClientboundSoundPacket(Holder.direct(SoundEvent.createVariableRangeEvent(
@@ -255,10 +286,10 @@ final class HxHarp implements HxMenus.Ticking {
                     player.getZ(), 1f, 1f, player.getRandom().nextLong()));
         }
         if (restIn > 0 && --restIn == 0) {
-            render(server, menu, shownN, 35);
+            render(server, menu, shownN, ALL_SLOTS);
         }
         for (int show = shownN + 1; show <= logicalAt(now - downMs + TICK_JITTER_MS); show++) {
-            int slots = 35;
+            int slots = ALL_SLOTS;
             for (int[] sp : splits) {
                 if (sp[0] == show) {
                     slots = 1;
@@ -332,6 +363,12 @@ final class HxHarp implements HxMenus.Ticking {
         if (contains(lost, j)) {
             return;
         }
+        for (int[] l : late) {
+            if (l[0] == j && contains(notes[j], col)) {
+                lateClicks.addLast(new int[]{j, col, l[1]});
+                return;
+            }
+        }
         boolean right = j >= 0 && j < notes.length && !played[j][col] && contains(notes[j], col);
         if (right) {
             played[j][col] = true;
@@ -374,6 +411,15 @@ final class HxHarp implements HxMenus.Ticking {
                     menu.items().setItem(slot, s);
                     slots--;
                 }
+            }
+        }
+        int gone = step - 5;
+        for (int col = 0; col < 7 && slots > 0; col++) {
+            boolean mark = gone >= 0 && gone < notes.length && contains(notes[gone], col) && !played[gone][col];
+            ItemStack s = mark ? HxMenus.stack(server, "minecraft:" + WOOL[col] + "_wool", 1) : HxMenus.filler(server);
+            if (!ItemStack.matches(menu.items().getItem(46 + col), s)) {
+                menu.items().setItem(46 + col, s);
+                slots--;
             }
         }
         menu.broadcastChanges();
