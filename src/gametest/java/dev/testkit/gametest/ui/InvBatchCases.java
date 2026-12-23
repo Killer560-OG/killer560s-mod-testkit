@@ -834,13 +834,12 @@ final class InvBatchCases {
                 }
                 return -1;
             });
-            int pickerRows = (Integer) Mod.field(picker, "rows");
+            int pickerRows = (Integer) Mod.field(Mod.field(picker, "list"), "rows");
             c.note("Custom Item search 'trident': the Minecraft Trident is row " + row + " of " + pickerRows + " shown");
             c.check(row >= 0 && row < pickerRows, "the Custom Item search 'trident' does not show the Minecraft Trident on screen (row "
                     + row + ")");
-            int listY = (Integer) Mod.field(picker, "listY");
-            int pickerX = (Integer) Mod.field(picker, "panelX");
-            click(c, picker, pickerX + 20, listY + row * 18 + 9);
+            int[] at = c.onClient(mc -> Mod.row(picker, "list", row));
+            click(c, picker, at[0] + 10, at[1] + at[3] / 2.0);
             clickWidget(c, picker, widget(c, picker, "Apply to Selected"));
             awaitScreen(c, "CustomItemsScreen");
             String[] models = c.onClient(mc -> new String[]{

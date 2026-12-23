@@ -376,11 +376,7 @@ final class SocialCases {
             List<String> out = new ArrayList<>();
             List<Txt> texts = texts(mc, s);
             List<AbstractWidget> ws = Frames.widgets(s);
-            int listX = intField(s, "listX");
-            int listY = intField(s, "listY");
-            int listW = intField(s, "listW");
-            int listH = intField(s, "listH");
-            int[] list = {listX - 1, listY - 1, listW + 2, listH + 2};
+            int[] list = Mod.area(s, "list");
             for (int i = 0; i < ws.size(); i++) {
                 AbstractWidget w = ws.get(i);
                 int[] r = rect(w);
@@ -455,10 +451,8 @@ final class SocialCases {
             Txt row = list.stream().filter(t -> t.s().startsWith("1h 32m  |")).findFirst().orElse(null);
             c.check(row != null, "the row did not draw '1h 32m  | ...': " + list);
             c.check(list.stream().noneMatch(t -> t.s().contains("1h 32m 5s")), "the list row shows seconds");
-            int listX = c.onClient(mc -> intField(s, "listX"));
-            int listY = c.onClient(mc -> intField(s, "listY"));
-            int listW = c.onClient(mc -> intField(s, "listW"));
-            pressAt(c, new int[]{listX + 40, listY, listW - 80, 20});
+            int[] first = c.onClient(mc -> Mod.row(s, "list", 0));
+            pressAt(c, new int[]{first[0] + 40, first[1], first[2] - 80, first[3]});
             Screen detail = current(c);
             Object selected = c.onClient(mc -> Mod.field(detail, "selected"));
             c.check(selected != null, "a real press on the row did not open the player's detail");
@@ -757,17 +751,16 @@ final class SocialCases {
         });
     }
 
-    /** {list outline rect, panel rect} of a FriendsListScreen. */
+    /** {the list's box, or the box of an open friend's page; panel rect} of a FriendsListScreen. */
     static int[][] layoutRects(Screen s) {
-        int listX = intField(s, "listX");
-        int listY = intField(s, "listY");
-        int listW = intField(s, "listW");
-        int listH = intField(s, "listH");
+        int pageY = intField(s, "top") + 22; // under the note's box
+        int[] box = Mod.field(s, "selected") == null ? Mod.area(s, "list")
+                : new int[]{intField(s, "left"), pageY, intField(s, "inner"), intField(s, "bottom") - pageY};
         int panelX = intField(s, "panelX");
         int panelY = intField(s, "panelY");
         int panelW = intField(s, "panelW");
         int panelH = intField(s, "panelH");
-        return new int[][]{{listX - 1, listY - 1, listW + 2, listH + 2}, {panelX, panelY, panelW, panelH}};
+        return new int[][]{box, {panelX, panelY, panelW, panelH}};
     }
 
     // ---- 596 ---------------------------------------------------------------------------------------------------

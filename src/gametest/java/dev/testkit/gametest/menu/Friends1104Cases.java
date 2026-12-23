@@ -194,11 +194,8 @@ final class Friends1104Cases {
             pick(c, 1); // Bedwars: only HxPalD, row 0
             c.check(shownNames(c).equals(List.of("HxPalD")), "Bedwars should show D, got " + shownNames(c));
             Screen s = SocialCases.current(c);
-            int listX = SocialCases.intField(s, "listX");
-            int listY = SocialCases.intField(s, "listY");
-            int listW = SocialCases.intField(s, "listW");
-            int rowRight = listX + listW - 8 - 2;
-            double px = rowRight - 3 - 40 - 3 - 12;
+            int[] row = c.onClient(mc -> Mod.row(s, "list", 0));
+            double px = row[0] + row[2] - 3 - 40 - 4 - 13;
             List<String> sent = new CopyOnWriteArrayList<>();
             PacketTrace.tap = p -> {
                 if (p instanceof ServerboundChatCommandPacket cmd) {
@@ -211,7 +208,7 @@ final class Friends1104Cases {
                 return null;
             });
             try {
-                clickGui(c, px, listY + 11);
+                clickGui(c, px, row[1] + row[3] / 2.0);
                 c.ctx().waitTicks(6);
             } finally {
                 PacketTrace.stop();

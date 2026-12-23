@@ -791,10 +791,10 @@ final class PartyFinder1018Cases {
             reset(c);
             Screen s = openScreen(c);
             c.ticks(2);
-            String start = c.onClient(mc -> (String) Mod.call(s, "headerRightForTest"));
+            String start = c.onClient(mc -> (String) Mod.call(s, "headerNote"));
             Screen d = openDungeons(c);
             c.ticks(2);
-            String tab = c.onClient(mc -> (String) Mod.call(d, "headerRightForTest"));
+            String tab = c.onClient(mc -> (String) Mod.call(d, "headerNote"));
             String me = self(c);
             c.onClient(mc -> {
                 Object spec = Mod.staticCall(F, "spec", Mod.enumValue(CAT, "DUNGEONS"), "M7", "", new LinkedHashMap<String, Integer>(), 5, false);
@@ -802,7 +802,7 @@ final class PartyFinder1018Cases {
                 return null;
             });
             c.ticks(2);
-            String listing = c.onClient(mc -> (String) Mod.call(McCompat.screen(mc), "headerRightForTest"));
+            String listing = c.onClient(mc -> (String) Mod.call(McCompat.screen(mc), "headerNote"));
             String json = listingJson("acac00000001", me, "M7", "{}", 1, 5, "mod");
             c.onClient(mc -> {
                 Mod.staticCall(F, "onUpsertForTest", "{\"listing\":" + json + "}");
@@ -810,7 +810,7 @@ final class PartyFinder1018Cases {
             });
             me(c, "{\"listing\":" + json + ",\"requests\":[],\"outgoing\":[]}");
             c.ticks(2);
-            String listed = c.onClient(mc -> (String) Mod.call(McCompat.screen(mc), "headerRightForTest"));
+            String listed = c.onClient(mc -> (String) Mod.call(McCompat.screen(mc), "headerNote"));
             boolean commands = c.onClient(mc -> {
                 var d2 = net.fabricmc.fabric.impl.command.client.ClientCommandInternals.getActiveDispatcher();
                 return d2 != null && d2.getRoot().getChild("pf") != null && d2.getRoot().getChild("partyfinder") != null;

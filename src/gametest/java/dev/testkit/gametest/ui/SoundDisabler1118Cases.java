@@ -185,16 +185,6 @@ final class SoundDisabler1118Cases {
         });
     }
 
-    private static int priv(Object screen, String name) {
-        try {
-            Method m = screen.getClass().getDeclaredMethod(name);
-            m.setAccessible(true);
-            return (Integer) m.invoke(screen);
-        } catch (ReflectiveOperationException e) {
-            throw new AssertionError("no " + name + " on the screen", e);
-        }
-    }
-
     private static boolean click(Screen s, double x, double y) {
         MouseButtonEvent ev = new MouseButtonEvent(x, y, new MouseButtonInfo(dev.testkit.compat.McKeys.mouse(0), 0));
         boolean took = s.mouseClicked(ev, false);
@@ -262,9 +252,10 @@ final class SoundDisabler1118Cases {
             search(c, "note block harp");
             c.check(listed(c).get(0).equals(harp), "row 0 is " + listed(c).get(0) + ", wanted " + harp);
             int[] p = c.onClient(mc -> {
-                Screen s = McCompat.screen(mc);
-                int[] b = (int[]) Mod.call(s, "themedPanelBounds");
-                return new int[]{b[1] + 70 + 10, priv(s, "sliderX"), priv(s, "muteX"), priv(s, "playX")};
+                // Row 0 from its right end: Preview (18 wide), Mute (44), then the slider.
+                int[] row = Mod.row(McCompat.screen(mc), "list", 0);
+                int right = row[0] + row[2];
+                return new int[]{row[1] + row[3] / 2, right - 166, right - 66, right - 20};
             });
             int sliderW = 96;
             c.onClient(mc -> click(McCompat.screen(mc), p[1] + sliderW * 0.75, p[0]));

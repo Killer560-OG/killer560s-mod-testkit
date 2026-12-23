@@ -111,8 +111,8 @@ public class SimMapFilterTests implements FabricClientGameTest {
                 + " puzzles");
         Path filterShot = shot(ctx, "filter-screen");
         println("filter screen screenshot " + filterShot);
-        click(ctx, "Done");
-        check(isEditor(ctx), "Done did not return to the designer");
+        click(ctx, "Back");
+        check(isEditor(ctx), "Back did not return to the designer");
 
         List<String> list1 = listed(ctx);
         println("after 1x1 only + 3 puzzles: " + list1.size() + " of " + total + " listed");
@@ -166,7 +166,7 @@ public class SimMapFilterTests implements FabricClientGameTest {
         click(ctx, "Filters");
         click(ctx, allowed.get(1));
         click(ctx, allowed.get(2));
-        click(ctx, "Done");
+        click(ctx, "Back");
         plan = generateFeasible(ctx);
         if (plan != null) {
             String note = (String) call(ctx, plan, "filterNote");
@@ -197,7 +197,7 @@ public class SimMapFilterTests implements FabricClientGameTest {
         }
         check(!has(ctx, "hasKind", "NORMAL") && has(ctx, "hasKind", "TRAP"), "the Kind chips other than Normal are not "
                 + "the chosen kinds");
-        click(ctx, "Done");
+        click(ctx, "Back");
         long chatMark = LogTap.mark();
         click(ctx, "Generate");
         plan = generated(ctx);
@@ -251,7 +251,7 @@ public class SimMapFilterTests implements FabricClientGameTest {
         click(ctx, "Clear all");
         int active = (Integer) ctx.computeOnClient(mc -> ModUnderTest.staticCall(FILTERS, "activeCount"));
         check(active == 0, "Clear all left " + active + " active");
-        click(ctx, "Done");
+        click(ctx, "Back");
         int afterReset = listed(ctx).size();
         println("after Clear all: " + afterReset + " of " + total);
         check(afterReset == total, "after Clear all the list shows " + afterReset + " of " + total);

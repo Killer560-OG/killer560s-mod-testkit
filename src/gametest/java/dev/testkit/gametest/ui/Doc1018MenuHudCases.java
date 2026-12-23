@@ -1645,7 +1645,7 @@ final class Doc1018MenuHudCases {
             });
             c.note("the customize menu: " + customRows);
             c.check(has(customRows, "Base:") && has(customRows, "Slot Color Source") && has(customRows, "Accent Source")
-                    && has(customRows, "Done"), "the customize menu is missing its rows: " + customRows);
+                    && has(customRows, "Back"), "the customize menu is missing its rows: " + customRows);
             shot(c, "customize");
             closeScreen(c);
 

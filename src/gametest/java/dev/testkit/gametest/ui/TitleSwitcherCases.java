@@ -33,7 +33,7 @@ import java.util.Set;
  *   from the look before it (the two Green gradient looks only differ in Mod Settings, so they are judged by the
  *   gradient they set); a right click steps back one;</li>
  *   <li>the picker: a real click on Main Menu Looks opens it; real clicks on three entries show each (the lit chip
- *   follows, the background changes) and Done goes back to the title screen in the last pick;</li>
+ *   follows, the background changes) and Back goes back to the title screen in the last pick;</li>
  *   <li>nothing was saved: the main menu and menu config files are byte-identical afterwards, every saved setting reads
  *   as before, and turning the switcher off gives back the saved look (scenes and gradient at their defaults).</li>
  * </ul>
@@ -334,12 +334,12 @@ final class TitleSwitcherCases {
                 }
                 String done = c.onClient(mc -> {
                     Screen s = McCompat.screen(mc);
-                    AbstractWidget d = byLabel(s, "Done");
+                    AbstractWidget d = byLabel(s, "Back");
                     if (d == null) {
-                        return "no Done in the picker";
+                        return "no Back in the picker";
                     }
                     click(s, d, 0);
-                    return McCompat.screen(mc) instanceof TitleScreen ? null : "Done left " + McCompat.screen(mc);
+                    return McCompat.screen(mc) instanceof TitleScreen ? null : "Back left " + McCompat.screen(mc);
                 });
                 c.check(done == null, done);
                 c.ticks(10);

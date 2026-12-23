@@ -23,14 +23,16 @@ import java.util.function.Function;
 
 /**
  * 1223-ui-screens-onelook (mod screens-onelook-1223): the mod's windows each placed their own header, Back, boxes and
- * buttons, so no two looked alike. Every window of {@link #ONE_LOOK} must now have the same header, title place, Back,
- * padding, text box height and button height, with every control inside the padding and none over another, on a large
+ * buttons, so no two looked alike. Every screen built on the mod's one shared window ({@code gui.WindowScreen}) must have Back
+ * and its title in the same place, every control inside the padding and none over another, and no text outside the panel, under
+ * the edge of a control or over another text; those of {@link #ONE_LOOK} also the same text box and button height. On a large
  * canvas and on two small ones.
  *
  * <p>1223-ui-gallery-amber and -light: one picture of every screen the mod opens, with sample data, on the 854x480 canvas a
  * 2560x1440 monitor gives. A tool to look at the mod's screens side by side, not a check: {@link UiSuite} runs it only when
  * the scenario filter names it. {@code TESTKIT_GALLERY=Reminders,Carry} limits it to screens whose name holds one of the
- * parts. Beside the pictures it writes {@code gallery-<theme>.tsv}: every screen's panel and every control's box.
+ * parts, {@code TESTKIT_GALLERY_CANVAS=1920x1080x4} takes another window width, height and GUI scale. Beside the pictures it
+ * writes {@code gallery-<theme>.tsv}: every screen's panel and every control's box.
  */
 final class ScreenGallery1223Cases {
 
@@ -44,9 +46,15 @@ final class ScreenGallery1223Cases {
             {"social.BestFriendsScreen", "@60,90"}, {"social.FriendsListScreen", "@60,90"}, {"leapmenu.LeapOrderScreen", "Mage"},
             {"roomsim.SimMenuScreen", "Load a Room"}, {"lfg.LfgScreen", "Dungeons"}, {"scoreboard.ScoreboardEditorScreen", "Settings"}};
 
-    /** The windows built on the mod's one shared window. */
+    /** Windows with one row of boxes and buttons over a list: these are measured to the pixel. */
     private static final List<String> ONE_LOOK = List.of("qol.RemindersScreen", "carrytracker.CarryScreen",
             "autosell.AutoSellListScreen", "thorn.StunSpotListScreen");
+    /** The class they are built on. */
+    private static final String WINDOW = "gui.WindowScreen";
+    /** The node types the two node editors are looked at with. */
+    private static final List<String> AP3_NODES = List.of("ALIGN", "LEAP", "TERMINAL", "BOOM", "CRYSTAL");
+    private static final List<String> ROUTE_NODES = List.of("ETHERWARP", "USE_ITEM", "DUNGEON_BREAKER", "ALIGN");
+    private static final String ROUTE_EDITOR = "autoroutes.AutoRoutesEditScreen";
     /** Window width, height and GUI scale: the owner's 854x480 canvas, then 480x270 and 427x240. */
     private static final int[][] CANVASES = {{1708, 960, 2}, {1920, 1080, 4}, {854, 480, 2}};
 
@@ -58,35 +66,49 @@ final class ScreenGallery1223Cases {
     static void oneLook(UiCase c, Deny deny) throws Exception {
         // what is measured -> the value -> the windows that have it
         Map<String, Map<String, List<String>>> seen = new java.util.TreeMap<>();
-        canvas(c, "AMBER", () -> {
-            sampleData(c);
+        java.util.Set<String> windows = new java.util.TreeSet<>();
+        canvas(c, "AMBER", CANVASES[0], () -> {
             for (int[] size : CANVASES) {
                 HudEditorCases.setWindow(c, size[0], size[1], size[2]);
-                for (JsonElement e : deny.screens.getAsJsonArray("screens")) {
-                    String rel = e.getAsJsonObject().get("class").getAsString();
-                    if (!ONE_LOOK.contains(rel)) {
-                        continue;
+                String on = " on " + size[0] / size[2] + "x" + size[1] / size[2];
+                each(c, deny, ScreenGallery1223Cases::shared, (rel, name, s) -> {
+                    String at = name.substring(name.indexOf('.') + 1) + on;
+                    if (!open(c, s, at)) {
+                        return;
                     }
-                    String at = rel.substring(rel.indexOf('.') + 1) + " on " + size[0] / size[2] + "x" + size[1] / size[2];
-                    Screen s = c.onClient(mc -> ScreenSweep.construct(c, mc, rel, e.getAsJsonObject()).get(0).screen());
-                    c.onClient(mc -> {
-                        McCompat.setScreen(mc, s);
-                        return null;
-                    });
-                    c.ticks(4);
-                    c.check(c.onClient(mc -> McCompat.screen(mc) == s), at + " did not open");
-                    c.onClient(mc -> measure(c, s, at)).forEach((what, value) -> seen
-                            .computeIfAbsent(what, k -> new java.util.TreeMap<>()).computeIfAbsent(value, k -> new ArrayList<>()).add(at));
+                    windows.add(rel);
+                    look(c, seen, at, s, ONE_LOOK.contains(rel));
                     AbstractWidget back = c.onClient(mc -> control(s, "Back"));
                     if (back != null) {
                         c.clickWidget(s, back);
                         c.ticks(2);
-                        c.check(c.onClient(mc -> McCompat.screen(mc) != s), at + ": Back left the window up");
+                        if (c.onClient(mc -> McCompat.screen(mc) == s)) {
+                            c.problem(at + ": Back left the window up");
+                        }
+                    }
+                    for (String[] state : STATES) {
+                        if (state[0].equals(rel) && open(c, s, at)) {
+                            press(c, s, state[1]);
+                            Screen then = c.onClient(McCompat::screen);
+                            if (then == s) {
+                                look(c, seen, at + " after " + state[1], s, ONE_LOOK.contains(rel));
+                            }
+                        }
+                    }
+                });
+                if (Mod.has(ROUTE_EDITOR) && shared(ROUTE_EDITOR)) {
+                    for (String type : ROUTE_NODES) {
+                        c.onClient(mc -> {
+                            routeNode(mc, type, s -> look(c, seen, "AutoRoutesEditScreen " + type + on, s, false));
+                            return null;
+                        });
                     }
                 }
             }
         });
-        c.check(!seen.isEmpty(), "no window was measured");
+        c.note(windows.size() + " windows measured: " + windows);
+        c.check(windows.containsAll(ONE_LOOK), "not every window of " + ONE_LOOK + " was measured");
+        c.check(windows.size() >= (Mod.isCheat() ? 40 : 30), "only " + windows.size() + " windows are built on the one shared window");
         seen.forEach((what, values) -> {
             c.note(what + ": " + (values.size() == 1 ? values.keySet() : values));
             if (values.size() > 1) {
@@ -95,23 +117,68 @@ final class ScreenGallery1223Cases {
         });
     }
 
-    /** What must be alike on every window, and a problem for each control outside the padding or over another. */
-    private static Map<String, String> measure(UiCase c, Screen s, String at) {
+    /** True for a screen built on the mod's one shared window; on a jar without it, for the windows it was made for. */
+    private static boolean shared(String rel) {
+        return ONE_LOOK.contains(rel) || Mod.has(WINDOW) && Mod.cls(WINDOW).isAssignableFrom(Mod.cls(rel));
+    }
+
+    /** Shows {@code s}; false, and a problem, when it does not stay up. */
+    private static boolean open(UiCase c, Screen s, String at) {
+        c.onClient(mc -> {
+            McCompat.setScreen(mc, s);
+            return null;
+        });
+        c.ticks(4);
+        if (c.onClient(mc -> McCompat.screen(mc) == s)) {
+            return true;
+        }
+        c.problem(at + " did not stay open");
+        return false;
+    }
+
+    private static void look(UiCase c, Map<String, Map<String, List<String>>> seen, String at, Screen s, boolean exact) {
+        c.onClient(mc -> measure(c, s, at, exact)).forEach((what, value) -> seen.computeIfAbsent(what, k -> new java.util.TreeMap<>())
+                .computeIfAbsent(value, k -> new ArrayList<>()).add(at));
+    }
+
+    /** A text as drawn: its box {x0, y0, x1, y1}, without what a scroll area cuts off. */
+    private record Run(String text, float[] box) {
+        boolean meets(float x0, float y0, float x1, float y1) {
+            return box[0] < x1 - 1 && x0 < box[2] - 1 && box[1] < y1 - 2 && y0 < box[3] - 2;
+        }
+
+        boolean within(float x0, float y0, float x1, float y1) {
+            return box[0] >= x0 && box[1] >= y0 && box[2] <= x1 && box[3] <= y1;
+        }
+    }
+
+    /**
+     * What must be alike on every window ({@code exact}: the heights of its boxes and buttons too), and a problem for each
+     * control outside the padding or over another and for each text that is not readable where it stands.
+     */
+    private static Map<String, String> measure(UiCase c, Screen s, String at, boolean exact) {
         Map<String, String> out = new java.util.TreeMap<>();
         int[] p = (int[]) Mod.call(s, "themedPanelBounds");
         AbstractWidget back = control(s, "Back");
         out.put("Back's box in the panel", back == null ? "none" : box(back, p));
+        List<Run> runs = new ArrayList<>();
         net.minecraft.client.renderer.state.gui.GuiRenderState state = new net.minecraft.client.renderer.state.gui.GuiRenderState();
         s.extractRenderStateWithTooltipAndSubtitles(
                 new net.minecraft.client.gui.GuiGraphicsExtractor(Minecraft.getInstance(), state, -1, -1), -1, -1, 0.5f);
-        String title = s.getTitle().getString();
-        out.put("The title's place in the panel", "not drawn");
         state.forEachText(t -> {
-            var b = TextRuns.box(t);
-            if (b != null && b.top() < p[1] + 26 && TextRuns.string(t).equals(title)) {
-                out.put("The title's place in the panel", (b.left() - p[0]) + "," + (b.top() - p[1]));
+            float[] b = TextRuns.screenBox(t, 1);
+            if (t.scissor != null) {
+                b = new float[]{Math.max(b[0], t.scissor.left()), Math.max(b[1], t.scissor.top()),
+                        Math.min(b[2], t.scissor.right()), Math.min(b[3], t.scissor.bottom())};
+            }
+            if (!TextRuns.string(t).isBlank() && b[0] < b[2] && b[1] < b[3]) {
+                runs.add(new Run(TextRuns.string(t), b));
             }
         });
+        String title = Mod.has(WINDOW) ? ChatFormatting.stripFormatting((String) Mod.field(s, "heading")) : s.getTitle().getString();
+        Run drawn = runs.stream().filter(r -> r.box[1] < p[1] + 26 && r.text.equals(title)).findFirst().orElse(null);
+        out.put("The title's place in the panel", drawn == null ? "not drawn"
+                : (int) drawn.box[0] - p[0] + "," + ((int) drawn.box[1] - p[1]));
         List<AbstractWidget> all = new ArrayList<>();
         for (GuiEventListener l : s.children()) {
             if (l instanceof AbstractWidget w && w.visible && w != back) {
@@ -122,12 +189,14 @@ final class ScreenGallery1223Cases {
         for (int i = 0; i < all.size(); i++) {
             AbstractWidget w = all.get(i);
             boolean text = w instanceof net.minecraft.client.gui.components.EditBox;
-            String height = String.valueOf(w.getHeight());
-            String was = out.putIfAbsent(text ? "Text box height" : "Button height", height);
-            if (was != null && !was.equals(height)) {
-                c.problem(at + ": \"" + label(w) + "\" is " + height + " high beside others of " + was);
+            if (exact) {
+                String height = String.valueOf(w.getHeight());
+                String was = out.putIfAbsent(text ? "Text box height" : "Button height", height);
+                if (was != null && !was.equals(height)) {
+                    c.problem(at + ": \"" + label(w) + "\" is " + height + " high beside others of " + was);
+                }
+                boxLeft = text ? Math.min(boxLeft, w.getX() - p[0]) : boxLeft;
             }
-            boxLeft = text ? Math.min(boxLeft, w.getX() - p[0]) : boxLeft;
             if (w.getX() < p[0] + 8 || w.getY() < p[1] + 26 || w.getX() + w.getWidth() > p[0] + p[2] - 8
                     || w.getY() + w.getHeight() > p[1] + p[3] - 8) {
                 c.problem(at + ": \"" + label(w) + "\" is outside the padding: " + box(w, p) + " in a panel of " + p[2] + "x" + p[3]);
@@ -143,7 +212,43 @@ final class ScreenGallery1223Cases {
         if (boxLeft != Integer.MAX_VALUE) {
             out.put("The first text box, from the panel's left", String.valueOf(boxLeft));
         }
+        if (back != null) {
+            all.add(back);
+        }
+        List<String> cut = new ArrayList<>();
+        for (int i = 0; i < runs.size(); i++) {
+            Run r = runs.get(i);
+            if (r.text.endsWith("...") || r.text.endsWith("\u2026")) {
+                cut.add(r.text);
+            }
+            if (!r.within(p[0] + 4, p[1] + 4, p[0] + p[2] - 3, p[1] + p[3] - 3)) {
+                c.problem(at + ": \"" + r.text + "\" is outside the panel: " + place(r, p) + " in " + p[2] + "x" + p[3]);
+            }
+            for (AbstractWidget w : all) {
+                float x = w.getX();
+                float y = w.getY();
+                if (r.meets(x, y, x + w.getWidth(), y + w.getHeight())
+                        && !r.within(x - 1, y - 2, x + w.getWidth() + 1, y + w.getHeight() + 2)) {
+                    c.problem(at + ": \"" + r.text + "\" (" + place(r, p) + ") runs under \"" + label(w) + "\" (" + box(w, p) + ")");
+                }
+            }
+            for (int j = i + 1; j < runs.size(); j++) {
+                Run o = runs.get(j);
+                if (!o.text.equals(r.text) && r.meets(o.box[0], o.box[1], o.box[2], o.box[3])) {
+                    c.problem(at + ": \"" + r.text + "\" (" + place(r, p) + ") and \"" + o.text + "\" (" + place(o, p)
+                            + ") are drawn over each other");
+                }
+            }
+        }
+        if (!cut.isEmpty()) {
+            c.note(at + ": cut short: " + cut);
+        }
         return out;
+    }
+
+    private static String place(Run r, int[] p) {
+        return String.format(java.util.Locale.ROOT, "%.0f,%.0f to %.0f,%.0f", r.box[0] - p[0], r.box[1] - p[1], r.box[2] - p[0],
+                r.box[3] - p[1]);
     }
 
     private static String box(AbstractWidget w, int[] p) {
@@ -165,25 +270,41 @@ final class ScreenGallery1223Cases {
         return System.getProperty("testkit.scenario", "").contains(NAME);
     }
 
-    /** Runs {@code body} in {@code theme} on the owner's canvas with Auto Scale off, and puts everything back after. */
-    private static void canvas(UiCase c, String theme, Fill body) throws Exception {
+    /** Runs {@code body} in {@code theme} with the sample data, on this canvas ({@link #CANVASES}) with Auto Scale off, and puts
+     *  everything back after. */
+    private static void canvas(UiCase c, String theme, int[] size, Fill body) throws Exception {
         int[] window = HudEditorCases.windowSize(c);
         int gui = c.onClient(mc -> mc.options.guiScale().get());
         Object hud = c.onClient(mc -> Mod.cfg("hud.HudConfig"));
         boolean auto = c.onClient(mc -> (Boolean) Mod.call(hud, "isAutoScale"));
         String themeBefore = c.onClient(mc -> MenuACases.themeName());
+        Object map = c.onClient(mc -> Mod.cfg("livemap.LiveMapConfig"));
+        String mapTheme = c.onClient(mc -> String.valueOf(Mod.call(map, "getMapTheme")));
+        int scheme = c.onClient(mc -> (Integer) Mod.call(map, "newScheme"));
+        Object ap3 = Mod.isCheat() ? c.onClient(mc -> Mod.cfg("ap3.Ap3Config")) : null;
+        String chains = ap3 == null ? null : (String) Mod.call(ap3, "getChainsFile");
+        boolean force = ap3 != null && (Boolean) Mod.staticCall("ap3.Ap3Feature", "isForceDungeon");
         try {
             c.onClient(mc -> {
                 Mod.call(hud, "setAutoScale", false);
                 return null;
             });
-            HudEditorCases.setWindow(c, 1708, 960, 2);
+            HudEditorCases.setWindow(c, size[0], size[1], size[2]);
             OnlineLook1222Cases.theme(c, theme);
+            sampleData(c);
             body.run();
         } finally {
             c.onClient(mc -> {
                 McCompat.setScreen(mc, null);
                 Mod.call(hud, "setAutoScale", auto);
+                Mod.call(map, "deleteScheme", scheme);
+                Mod.call(map, "setMapThemeName", mapTheme);
+                if (ap3 != null) {
+                    ((Path) Mod.staticCall("ap3.Ap3Store", "file")).toFile().delete();
+                    Mod.call(ap3, "setChainsFile", chains);
+                    Mod.staticCall("ap3.Ap3Feature", "setForceDungeon", force);
+                    Mod.staticCall("ap3.Ap3Store", "reload");
+                }
                 return null;
             });
             OnlineLook1222Cases.theme(c, themeBefore);
@@ -191,41 +312,55 @@ final class ScreenGallery1223Cases {
         }
     }
 
+    /** What is done with a screen: its class, its name in the pictures and the screen itself, not opened yet. */
+    @FunctionalInterface
+    private interface Visit {
+        void at(String rel, String name, Screen s) throws Exception;
+    }
+
+    /** Builds every screen whose class {@code wanted} takes, one after the other. */
+    private static void each(UiCase c, Deny deny, java.util.function.Predicate<String> wanted, Visit visit) throws Exception {
+        for (JsonElement e : deny.screens.getAsJsonArray("screens")) {
+            JsonObject spec = e.getAsJsonObject();
+            String rel = spec.get("class").getAsString();
+            if (SKIP.contains(rel) || !Mod.has(rel) || !wanted.test(rel)) {
+                continue;
+            }
+            for (ScreenSweep.Built b : c.onClient(mc -> ScreenSweep.construct(c, mc, rel, spec))) {
+                visit.at(rel, b.label(), b.screen());
+            }
+        }
+        for (Map.Entry<String, Function<Minecraft, Object>> e : specials().entrySet()) {
+            String rel = e.getKey().split(" ")[0];
+            if (!Mod.has(rel) || !wanted.test(rel)) {
+                continue;
+            }
+            Screen s = null;
+            try {
+                s = (Screen) c.onClient(e.getValue());
+            } catch (Throwable t) {
+                c.note(e.getKey() + ": not built, " + UiCase.describe(t));
+            }
+            if (s != null) {
+                visit.at(rel, e.getKey(), s);
+            }
+        }
+    }
+
     static void gallery(UiCase c, Deny deny, String theme) throws Exception {
         StringBuilder boxes = new StringBuilder("screen\tkind\tlabel\tx\ty\tw\th\n");
-        canvas(c, theme, () -> {
-            sampleData(c);
-            for (JsonElement e : deny.screens.getAsJsonArray("screens")) {
-                JsonObject spec = e.getAsJsonObject();
-                String rel = spec.get("class").getAsString();
-                if (SKIP.contains(rel) || !chosen(rel) || !Mod.has(rel)) {
-                    continue;
-                }
-                for (ScreenSweep.Built b : c.onClient(mc -> ScreenSweep.construct(c, mc, rel, spec))) {
-                    shoot(c, theme, b.label(), b.screen(), boxes);
+        String size = System.getenv("TESTKIT_GALLERY_CANVAS");
+        canvas(c, theme, size == null || size.isBlank() ? CANVASES[0]
+                : java.util.Arrays.stream(size.split("x")).mapToInt(Integer::parseInt).toArray(),
+                () -> each(c, deny, ScreenGallery1223Cases::chosen, (rel, name, s) -> {
+                    shoot(c, theme, name, s, boxes);
                     for (String[] state : STATES) {
                         if (state[0].equals(rel)) {
-                            press(c, b.screen(), state[1]);
-                            shoot(c, theme, b.label() + "+" + state[1], c.onClient(McCompat::screen), boxes);
+                            press(c, s, state[1]);
+                            shoot(c, theme, name + "+" + state[1], c.onClient(McCompat::screen), boxes);
                         }
                     }
-                }
-            }
-            for (Map.Entry<String, Function<Minecraft, Object>> e : specials(c).entrySet()) {
-                if (!chosen(e.getKey())) {
-                    continue;
-                }
-                Screen s = null;
-                try {
-                    s = (Screen) c.onClient(e.getValue());
-                } catch (Throwable t) {
-                    c.note(e.getKey() + ": not built, " + UiCase.describe(t));
-                }
-                if (s != null) {
-                    shoot(c, theme, e.getKey(), s, boxes);
-                }
-            }
-        });
+                }));
         Path out = Report.dir().resolve("screens").resolve("gallery-" + theme.toLowerCase(java.util.Locale.ROOT) + ".tsv");
         Files.createDirectories(out.getParent());
         Files.writeString(out, boxes);
@@ -317,8 +452,8 @@ final class ScreenGallery1223Cases {
         c.ticks(4);
     }
 
-    /** Screens allow-screens.json cannot build: each needs more than plain arguments. */
-    private static Map<String, Function<Minecraft, Object>> specials(UiCase c) {
+    /** Screens allow-screens.json cannot build: each needs more than plain arguments. The name is its class, then what is in it. */
+    private static Map<String, Function<Minecraft, Object>> specials() {
         Map<String, Function<Minecraft, Object>> out = new java.util.LinkedHashMap<>();
         out.put("bosssim.BossStartScreen", mc -> make("bosssim.BossStartScreen", (Object) null));
         out.put("roomsim.SimSessionEndedScreen", mc -> make("roomsim.SimSessionEndedScreen", "the owner left"));
@@ -330,7 +465,11 @@ final class ScreenGallery1223Cases {
         out.put("invsort.InvSortLoadoutPick", mc -> make("invsort.InvSortLoadoutPick",
                 make("invsort.InventorySorterScreen", (Object) null), 0));
         out.put("invsort.SortingInventoryScreen", mc -> make("invsort.SortingInventoryScreen", mc.player));
-        out.put("autoroutes.AutoRoutesEditScreen", mc -> make("autoroutes.AutoRoutesEditScreen", null, null));
+        out.put(ROUTE_EDITOR, mc -> make(ROUTE_EDITOR, null, null));
+        for (int i = 0; i < AP3_NODES.size(); i++) {
+            int node = i;
+            out.put("ap3.Ap3EditScreen " + AP3_NODES.get(i), mc -> make("ap3.Ap3EditScreen", null, node));
+        }
         out.put("intro.IntroScreen", mc -> make("intro.IntroScreen", (Object) null));
         out.put("screenshotcopy.ScreenshotEditorScreen", mc -> {
             try (var files = Files.list(Report.dir().resolve("screens"))) {
@@ -341,6 +480,27 @@ final class ScreenGallery1223Cases {
             }
         });
         return out;
+    }
+
+    /** Shows the Auto Routes node editor on a node of this type while {@code look} runs. It needs the route of the room you stand
+     *  in: a recording lends it one, within one client task, since the next tick ends a recording outside a dungeon. */
+    @SuppressWarnings("unchecked")
+    private static void routeNode(Minecraft mc, String type, java.util.function.Consumer<Screen> look) {
+        String recorder = "autoroutes.RouteRecorder";
+        Object route = make("autoroutes.Route", "Cathedral-6");
+        Object node = make("autoroutes.RouteNode", Mod.enumValue("autoroutes.RouteNode$Type", type), 12.5, 70.0, -8.5, 90f, 12f, 0);
+        ((List<Object>) Mod.call(route, "nodes")).add(node);
+        Mod.setField(recorder, "route", route);
+        Mod.setField(recorder, "frame", make("autoroutes.RouteCoords$Frame", "Cathedral-6", 0, 0, 0));
+        Mod.setField(recorder, "recording", true);
+        try {
+            Screen s = (Screen) make(ROUTE_EDITOR, route, node);
+            McCompat.setScreen(mc, s);
+            look.accept(s);
+        } finally {
+            Mod.staticCall(recorder, "discard");
+            McCompat.setScreen(mc, null);
+        }
     }
 
     /** The first declared constructor that takes these arguments. */
@@ -409,6 +569,21 @@ final class ScreenGallery1223Cases {
             }
         });
         fill(c, "auto sell", () -> Mod.call(Mod.cfg("autosell.AutoSellConfig"), "addDefaults"));
+        if (Mod.isCheat()) {
+            fill(c, "AP3 nodes", () -> {
+                Mod.call(Mod.cfg("ap3.Ap3Config"), "setChainsFile", "testkit-gallery-1223");
+                Mod.staticCall("ap3.Ap3Feature", "setForceDungeon", true);
+                StringBuilder nodes = new StringBuilder();
+                for (String type : AP3_NODES) {
+                    nodes.append(nodes.isEmpty() ? "" : ",").append("{\"type\":\"").append(type)
+                            .append("\",\"x\":100.5,\"y\":115.0,\"z\":41.5,\"width\":2.0,\"length\":1.0}");
+                }
+                Path file = (Path) Mod.staticCall("ap3.Ap3Store", "file");
+                Files.createDirectories(file.getParent());
+                Files.writeString(file, "{\"version\":2,\"chains\":{\"BOSS\":{\"class\":\"\",\"nodes\":[" + nodes + "]}}}");
+                Mod.staticCall("ap3.Ap3Store", "reload");
+            });
+        }
         fill(c, "online", () -> Mod.staticCall("onlinecount.OnlineScreen", "setFixtureForTest", "{\"total\":31,\"byLocation\":"
                 + "[[\"Dungeon Hub\",9],[\"Catacombs\",8],[\"Hub\",5],[\"Private Island\",4],[\"Garden\",3],[\"Not in SkyBlock\",2]]}"));
         fill(c, "best friends", () -> {

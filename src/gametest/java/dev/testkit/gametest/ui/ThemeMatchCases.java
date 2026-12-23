@@ -129,8 +129,8 @@ final class ThemeMatchCases {
             int[] green = sampleAll(c, "GREEN");
             int greenAccent = c.onClient(mc -> (Integer) Mod.call(Mod.staticCall("gui.OverlayThemes", "menu"), "accent"));
             c.note("green theme accent " + MenuACases.hex(greenAccent));
-            String[] what = {"Crystal Hollows Map border", "Edit Held Item edge line", "Interactive Map frame ring"};
-            int[] amberWant = {0xCC6600, 0xCC6600, -1};
+            String[] what = {"Crystal Hollows Map border", "Edit Held Item frame ring", "Interactive Map frame ring"};
+            int[] amberWant = {0xCC6600, 0x4A3420, -1};
             for (int i = 0; i < what.length; i++) {
                 c.note(what[i] + ": Amber " + MenuACases.hex(amber[i]) + ", Green " + MenuACases.hex(green[i]));
                 if (amber[i] == Integer.MIN_VALUE || green[i] == Integer.MIN_VALUE) {
@@ -145,8 +145,9 @@ final class ThemeMatchCases {
                 c.check(GreenThemeSuite.green(green[i]), what[i] + " on Green is not green: " + MenuACases.hex(green[i]));
                 c.check(green[i] != amber[i], what[i] + " did not change between Amber and Green");
             }
-            c.check(near(green[0], greenAccent) && near(green[1], greenAccent), "the CH map border / held item line are not the"
-                    + " green accent " + MenuACases.hex(greenAccent));
+            c.check(near(green[0], greenAccent), "the CH map border is not the green accent " + MenuACases.hex(greenAccent));
+            int greenRing = c.onClient(mc -> (Integer) Mod.field("gui.MenuStyle", "FRAME_RING")); // Green is still on
+            c.check(near(green[1], greenRing), "the held item window's frame is not the green theme's ring " + MenuACases.hex(greenRing));
         } finally {
             c.onClient(mc -> {
                 McCompat.setScreen(mc, null);
@@ -172,14 +173,12 @@ final class ThemeMatchCases {
                     (Integer) Mod.field(renderer, "x1"), (Integer) Mod.field(renderer, "y1")};
         });
         out[0] = r[2] > r[0] ? pixel(img, ch, r[0] - 1, (r[1] + r[3]) / 2) : Integer.MIN_VALUE;
-        // Edit Held Item: a one-pixel line down the column's inner edge.
+        // Edit Held Item: its window's frame ring, on the side toward the item.
         Screen held = open(c, "helditem.HeldItemEditScreen", (Object) null);
         img = shot(c, "helditem-" + theme.toLowerCase());
         int[] h = c.onClient(mc -> {
-            int w = Math.min(200, Math.max(80, held.width / 2 - 12));
-            int px = (Integer) Mod.field(held, "panelX");
-            boolean left = (Boolean) Mod.field(held, "panelLeft");
-            return new int[]{left ? px + w - 1 : px, held.height - 3};
+            int[] b = (int[]) Mod.call(held, "themedPanelBounds");
+            return new int[]{(Boolean) Mod.field(held, "panelLeft") ? b[0] + b[2] : b[0] - 1, b[1] + b[3] / 2};
         });
         out[1] = pixel(img, held, h[0], h[1]);
         // Interactive (dungeon) Map: the theme's frame ring two pixels outside the map.

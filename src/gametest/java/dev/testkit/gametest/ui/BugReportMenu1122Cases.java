@@ -112,8 +112,10 @@ final class BugReportMenu1122Cases {
         String desc = "Steps: open the menu and type this description";
         typeInto(c, s, titleBox(c, s), title);
         typeInto(c, s, descBox(c, s), desc);
-        c.note("typed: title='" + field(c, s, "titleText") + "' description='" + field(c, s, "descText") + "'");
-        c.check(title.equals(field(c, s, "titleText")), "the Title box did not take the typed text: " + field(c, s, "titleText"));
+        AbstractWidget box = titleBox(c, s);
+        String typed = c.onClient(mc -> ((EditBox) box).getValue());
+        c.note("typed: title='" + typed + "' description='" + field(c, s, "descText") + "'");
+        c.check(title.equals(typed), "the Title box did not take the typed text: " + typed);
         c.check(desc.equals(field(c, s, "descText")), "the Description box did not take the typed text: " + field(c, s, "descText"));
 
         Path dir = (Path) Mod.staticCall("util.ModPaths", "config", "bug-reports");

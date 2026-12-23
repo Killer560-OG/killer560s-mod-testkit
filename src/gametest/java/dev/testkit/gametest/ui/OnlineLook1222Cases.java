@@ -56,7 +56,7 @@ final class OnlineLook1222Cases {
 
     /** A sim screen and the plain buttons whose look is sampled. */
     private static final String[][] FRAMED = {
-            {"bosssim.BossStartScreen", "Back", "Section 1"},
+            {"bosssim.BossStartScreen", "Section 1", "Simon Says"},
             {"roomsim.SimMultiplayerScreen", "Join", "Create Room"},
             {"roomsim.SimSessionEndedScreen", "Back to Sim Menu"}};
 
@@ -233,24 +233,26 @@ final class OnlineLook1222Cases {
             return;
         }
         Button refresh = button(look, "Refresh");
-        Button done = button(look, "Done");
-        if (refresh == null || done == null) {
-            c.problem(tag + "no Refresh and Done on the screen: " + look.buttons);
+        Button back = button(look, "Back");
+        if (refresh == null || back == null) {
+            c.problem(tag + "no Refresh and Back on the screen: " + look.buttons);
             return;
         }
-        c.note(tag + "frame " + frame + "; Refresh " + refresh.box + "; Done " + done.box + "; panel "
+        c.note(tag + "frame " + frame + "; Refresh " + refresh.box + "; Back " + back.box + "; panel "
                 + (look.panel == null ? "not reported" : look.panel.toString()));
 
-        for (Button b : List.of(refresh, done)) {
+        for (Button b : List.of(refresh, back)) {
             if (!b.box.within(frame, 4 - slack)) {
                 c.problem(tag + b.label + " is not inside the page: button " + b.box + ", frame " + frame);
             }
         }
-        if (refresh.box.hits(done.box)) {
-            c.problem(tag + "Refresh and Done overlap: " + refresh.box + " and " + done.box);
+        if (refresh.box.hits(back.box)) {
+            c.problem(tag + "Refresh and Back overlap: " + refresh.box + " and " + back.box);
         }
-        if (refresh.box.y0 != done.box.y0 || refresh.box.y1 != done.box.y1) {
-            c.problem(tag + "Refresh and Done are not on one line: " + refresh.box + " and " + done.box);
+        // Back is the left end of the header bar, which is 22 high and 4 inside the frame.
+        if (Math.abs(back.box.x0 - frame.x0 - 4) > slack || Math.abs(back.box.y0 - frame.y0 - 4) > slack
+                || Math.abs(back.box.y1 - frame.y0 - 26) > slack) {
+            c.problem(tag + "Back is not the header bar's left end: " + back.box + ", frame " + frame);
         }
         if (!frame.within(new Box(0, 0, look.width, look.height), 2 - slack)) {
             c.problem(tag + "the frame leaves the " + look.width + "x" + look.height + " screen: " + frame);
@@ -264,7 +266,7 @@ final class OnlineLook1222Cases {
             return;
         }
 
-        List<Row> rows = content(c, tag, reply, look, frame, refresh, done);
+        List<Row> rows = content(c, tag, reply, look, frame, refresh, back);
         int n = reply.rows.length;
         if (n > 0 && (rows.isEmpty() || rows.get(0).index != 0)) {
             c.problem(tag + "the first row is not drawn");
@@ -293,14 +295,14 @@ final class OnlineLook1222Cases {
         // More rows than the page holds: the wheel reaches the last one, and it is still on the page.
         if (!rows.isEmpty() && rows.size() < n) {
             Look end = wheel(c, s, reply, -1, n);
-            List<Row> last = content(c, tag + "scrolled to the end, ", reply, end, frame, refresh, done);
+            List<Row> last = content(c, tag + "scrolled to the end, ", reply, end, frame, refresh, back);
             if (last.isEmpty() || last.get(last.size() - 1).index != n - 1 || last.get(0).index == 0) {
                 c.problem(tag + "the wheel does not reach the last of " + n + " rows: it shows "
                         + (last.isEmpty() ? "none" : "rows " + (last.get(0).index + 1) + " to "
                         + (last.get(last.size() - 1).index + 1)));
             }
-            List<Row> back = rows(reply, wheel(c, s, reply, 1, n));
-            if (back.isEmpty() || back.get(0).index != 0) {
+            List<Row> up = rows(reply, wheel(c, s, reply, 1, n));
+            if (up.isEmpty() || up.get(0).index != 0) {
                 c.problem(tag + "the wheel does not come back to the first row");
             }
             c.note(tag + rows.size() + " of " + n + " rows on the page, the rest by the wheel");
@@ -311,8 +313,8 @@ final class OnlineLook1222Cases {
      * The checks on what one frame drew inside {@code frame}: every text and symbol on the page, none over another or
      * over a button, the rows in their columns and each with its own symbol. Returns the rows it found.
      */
-    private static List<Row> content(UiCase c, String tag, Reply reply, Look look, Box frame, Button refresh, Button done) {
-        List<Button> buttons = List.of(refresh, done);
+    private static List<Row> content(UiCase c, String tag, Reply reply, Look look, Box frame, Button refresh, Button back) {
+        List<Button> buttons = List.of(refresh, back);
         List<Text> body = new ArrayList<>();
         for (Text t : look.texts) {
             if (!t.box.within(frame, 2)) {

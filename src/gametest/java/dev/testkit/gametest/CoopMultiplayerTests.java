@@ -204,22 +204,26 @@ public class CoopMultiplayerTests implements FabricClientGameTest {
             String otherMc = mcv.equals("26.3") ? "26.2" : "26.3";
             stub.addRoom(UUID.randomUUID().toString(), "TkOwnerD", "Tk Other Version Room", null, 4, otherMc, protocol);
 
-            // The sim menu: Multiplayer between its own separator and Back, set apart from F7 Boss above it.
+            // The sim menu: Multiplayer alone at the column's foot, set apart from F7 Boss above it; Back is in the header.
             ctx.runOnClient(mc -> McCompat.setScreen(mc, (Screen) ModUnderTest.staticCall(R + "SimMenuNav", "open",
                     new Class<?>[]{Screen.class}, new Object[]{new TitleScreen()})));
             ctx.waitTicks(5);
             int[] ys = ctx.computeOnClient(mc -> {
                 AbstractWidget mp = widget(mc, "Multiplayer"), boss = widget(mc, "F7 Boss"), back = widget(mc, "Back");
+                Object nav = DesignerKit.reflect(McCompat.screen(mc), "nav");
+                int side = (Integer) DesignerKit.reflect(nav, "sideY");
                 return mp == null || boss == null || back == null ? null
-                        : new int[]{boss.getY() + boss.getHeight(), mp.getY(), mp.getY() + mp.getHeight(), back.getY()};
+                        : new int[]{boss.getY() + boss.getHeight(), mp.getY(), mp.getY() + mp.getHeight(),
+                                back.getY() + back.getHeight(), side, side + (Integer) DesignerKit.reflect(nav, "sideH")};
             });
             if (ys == null) {
                 f.add("no Multiplayer / F7 Boss / Back entry in the sim menu: " + DesignerKit.labels(ctx));
                 return;
             }
-            facts.add("F7 Boss ends y " + ys[0] + ", Multiplayer y " + ys[1] + "-" + ys[2] + ", Back y " + ys[3]);
+            facts.add("F7 Boss ends y " + ys[0] + ", Multiplayer y " + ys[1] + "-" + ys[2] + ", Back ends y " + ys[3] + ", column y " + ys[4] + "-" + ys[5]);
             expect(f, facts, "Multiplayer set apart below F7 Boss (gap > the 3 px item gap)", ys[1] - ys[0] > 6, true);
-            expect(f, facts, "Multiplayer 12 px above Back (its separator between)", ys[3] - ys[2], 12);
+            expect(f, facts, "Multiplayer 6 px over the column's end", ys[5] - ys[2], 6);
+            expect(f, facts, "Back over the column, in the header", ys[3] <= ys[4], true);
             expect(f, facts, "clicked Multiplayer", DesignerKit.click(ctx, "Multiplayer"), true);
             ctx.waitTicks(3);
             expect(f, facts, "screen after Multiplayer", screenName(ctx), "SimMultiplayerScreen");

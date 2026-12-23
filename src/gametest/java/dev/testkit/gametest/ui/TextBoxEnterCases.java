@@ -431,7 +431,7 @@ final class TextBoxEnterCases {
         return s;
     }
 
-    /** The color picker: Enter in the hex box applies the typed color (its onChange gets it) and closes, as Done does. */
+    /** The color picker: Enter in the hex box applies the typed color (its onChange gets it) and closes, as Back does. */
     private static void picker(UiCase c, int[] stats) {
         int[] got = {0};
         boolean[] called = {false};
@@ -468,7 +468,7 @@ final class TextBoxEnterCases {
         c.note("color picker: Enter -> onChange " + (called[0] ? String.format("#%08X", got[0]) : "not called")
                 + ", closed " + closed + ", commits +" + (commitCount(c) - commitsBefore));
         c.check(commitCount(c) == commitsBefore + 1, "color picker: Enter in the hex box ran no commit");
-        c.check(closed, "color picker: Enter did not close it like Done");
+        c.check(closed, "color picker: Enter did not close it like Back");
         c.check(called[0] && (got[0] & 0xFFFFFF) == 0x33CC66, "color picker: Enter did not apply #33CC66");
         if (called[0] && closed) {
             stats[1]++;
