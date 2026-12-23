@@ -33,6 +33,13 @@ import java.util.List;
  *       they appear than Replan Reaction Time, and the board is solved when they are clicked at their times. reactionone1222
  *       (1 s, each of the six levers clicked wrongly), reactionmax1222 (3 s, a lever clicked twice), reactionzero1222 (0 s,
  *       as reactionone), reactionauto1222 (Auto Water Board with the setting at 3 s: it keeps its own 0.75 s).</li>
+ *   <li>precision...1222 (water-precision-slider-1222): Optimized Solutions on with Timing Precision at the given ticks, on
+ *       the sim's board 0 (a bundled fast set) or on it with another board's marker (none fits: solved live).
+ *       precisionlate1222 (4 ticks, wool 034) and precisionedge1222 (2 ticks, wool 014): every timed click late by exactly
+ *       the setting; the real water still finishes the board and nothing is solved again. precisionmiss1222 (4 ticks): the
+ *       first timed click one tick later than that; the board is solved again and finished. precisionauto1222 (0) and
+ *       precisionauto2-1222 (2 ticks): Auto Water Board on wool 034, done in under 300 ticks from the water (428 before).
+ *       precisionlive1222 (2 ticks, board 1's marker): solved live, faster than 300 ticks too.</li>
  * </ul>
  * Every case must end with all five doors open and still open 10 s later, with no reset. The player is played by
  * teleporting to each lever and clicking when the solver shows it due.
@@ -105,15 +112,23 @@ public final class SimWaterReplan1209Tests {
         private final int reaction;
         private int reactionBefore = -1;
         private long soonest = Long.MAX_VALUE;
+        /** Timing Precision in ticks with Optimized Solutions on, -1 to leave both; what they were; and how late each timed click was. */
+        private final int precision;
+        private int precisionBefore = -1;
+        private boolean optimizedBefore;
+        private final List<Long> lateness = new java.util.ArrayList<>();
+        private long openedTick = -1;
+        private long doneTick = -1;
 
-        Live(int board, String slots, Mistake mistake, boolean noChat, boolean oneFlow, int reaction) {
+        Live(int board, String slots, Mistake mistake, boolean noChat, boolean oneFlow, int reaction, int precision) {
             this.reaction = reaction;
+            this.precision = precision;
             this.board = board;
             this.slots = slots;
             this.mistake = mistake;
             this.noChat = noChat;
             this.oneFlow = oneFlow;
-            this.lateBy = mistake == Mistake.LATEALL || mistake == Mistake.MANY ? 10 : 0;
+            this.lateBy = mistake != Mistake.LATEALL && mistake != Mistake.MANY ? 0 : precision < 0 ? 10 : precision;
             this.holdArmed = mistake == Mistake.LATE;
         }
 
@@ -123,6 +138,17 @@ public final class SimWaterReplan1209Tests {
             ModUnderTest.staticCall(SIM, "forceBoardForTest", new Class<?>[]{int.class, String.class}, new Object[]{board, slots});
             if (mistake == Mistake.SPOIL) ModUnderTest.staticCall(SIM, "spoilRunsForTest", new Class<?>[]{int.class}, new Object[]{1});
             if (reaction >= 0) reactionBefore = setReaction(reaction);
+            if (precision >= 0) {
+                Object cfg = ModUnderTest.config("com.killer560.hub.puzzlesolvers.WaterSolverConfig");
+                optimizedBefore = ModUnderTest.getBoolean(cfg, "isOptimizedPath");
+                ModUnderTest.set(cfg, "setOptimizedPath", true);
+                try {
+                    precisionBefore = (Integer) cfg.getClass().getMethod("getPrecisionTicks").invoke(cfg);
+                    ModUnderTest.set(cfg, "setPrecisionTicks", precision);
+                } catch (ReflectiveOperationException e) {
+                    precisionBefore = -1; // a jar without the setting: its usual solutions are judged by the same times
+                }
+            }
             resets0 = resets();
             plans0 = (Integer) ModUnderTest.staticCall(SOLVER, "planSerial");
             plansSeen = plans0;
@@ -189,9 +215,15 @@ public final class SimWaterReplan1209Tests {
                 plansSeen = plans;
                 if (oneFlow || reaction >= 0) newPlan(ctx, t, opened);
             }
-            if (opened != -1 && openedAt < 0) openedAt = t;
+            if (opened != -1 && openedAt < 0) {
+                openedAt = t;
+                openedTick = opened;
+            }
             if (solvedAt >= 0) {
-                if (solvedT < 0) solvedT = t;
+                if (solvedT < 0) {
+                    solvedT = t;
+                    doneTick = ctx.computeOnClient(mc -> (Long) ModUnderTest.staticCall(SOLVER, "getTickCounter"));
+                }
                 if (autoOff() && chestT < 0) { // stand on Auto Water's chest spot, so Secret Aura can take the reward
                     BlockPos chest = ctx.computeOnClient(mc -> (BlockPos) ModUnderTest.staticCall(SIM, "rewardChestPos"));
                     if (chest != null) SimPuzzleRoundTests.serverTeleport(ctx, chest.getX() + 0.5, chest.getY() + 2, chest.getZ() + 0.5);
@@ -250,7 +282,7 @@ public final class SimWaterReplan1209Tests {
             boolean water = Boolean.TRUE.equals(ModUnderTest.call(next, "water", new Class<?>[0], new Object[0]));
             if (!goTo(ctx, t, pos)) return;
             long tick = ctx.computeOnClient(mc -> (Long) ModUnderTest.staticCall(SOLVER, "getTickCounter"));
-            long late = time <= 0.0 ? 0 : mistake == Mistake.LATECLICK && timedClicks == 0 ? 12 : lateBy;
+            long late = time <= 0.0 ? 0 : mistake == Mistake.LATECLICK && timedClicks == 0 ? precision < 0 ? 12 : precision + 1 : lateBy;
             boolean due = water ? opened == -1 || tick >= opened + Math.round(time * 20) + late
                     : time == 0.0 || opened != -1 && tick >= opened + Math.round(time * 20) + late;
             if (!due || t < lastClickT + 3) return;
@@ -262,6 +294,7 @@ public final class SimWaterReplan1209Tests {
             if (holdUntil >= 0 && t < holdUntil && plansSeen == plansAtHold) return; // a new plan ends the hold
             if (click(ctx, t, pos) && opened != -1 && time > 0.0) {
                 timedClicks++;
+                lateness.add(tick - opened - Math.round(time * 20));
                 if (late > 8) mistakeT = t; // later than any plan's margin: new clicks have to follow
             }
         }
@@ -374,6 +407,11 @@ public final class SimWaterReplan1209Tests {
                     && (l.contains("resetting the board") || l.contains("Board failed"))).count();
             ModUnderTest.staticCall(SIM, "clearForTest");
             if (reactionBefore >= 0) setReaction(reactionBefore);
+            if (precision >= 0) {
+                Object cfg = ModUnderTest.config("com.killer560.hub.puzzlesolvers.WaterSolverConfig");
+                ModUnderTest.set(cfg, "setOptimizedPath", optimizedBefore);
+                if (precisionBefore >= 0) ModUnderTest.set(cfg, "setPrecisionTicks", precisionBefore);
+            }
             String checks = model == null ? "no model checks" : "model checked " + model[0] + "x against the real water, "
                     + model[1] + " off, worst " + model[2] + " blocks";
             summary = "board " + board + " wool " + slots + ", " + mistake + ": solved " + (solvedAt >= 0) + ", doors 10 s later "
@@ -408,14 +446,49 @@ public final class SimWaterReplan1209Tests {
                 String wrong = reactionVerdict();
                 if (wrong != null) return wrong;
             }
+            if (precision >= 0) {
+                String wrong = precisionVerdict(solvedAt, plans);
+                if (wrong != null) return wrong;
+            }
             if (resets != 0 || resetLines != 0) return "the board was reset (" + resets + ", " + resetLines + " log lines)";
             if (solvedAt < 0) return "the board did not solve by its real water";
             if (!doors.equals("0,0,0,0,0")) return "a door is shut 10 s after the board was solved: " + doors;
             if (model == null || model[0] < 5) return "the water model was checked " + (model == null ? 0 : model[0]) + " times (want 5+)";
             if (model[1] * 5 > model[0] || mistake == Mistake.NONE && model[2] > 3) return "the water model did not match the real water: " + checks;
-            boolean needsPlan = mistake != Mistake.NONE && mistake != Mistake.PREWATER && mistake != Mistake.LATEALL;
+            boolean needsPlan = mistake != Mistake.NONE && mistake != Mistake.PREWATER && (mistake != Mistake.LATEALL || precision >= 0 && plans > 0);
             return needsPlan && (plans < 1 || plan == null) ? "no new plan was made after the mistake" : null;
         }
+
+        /** Solved again exactly as often as a click was later than Timing Precision, and faster than the usual solution. */
+        private String precisionVerdict(int solvedAt, int plans) {
+            boolean auto = !autoOff();
+            boolean live = board > 0;
+            List<String> log = LogTap.since(mark).stream().filter(l -> l.contains("[WaterSolver]")).toList();
+            long bundled = log.stream().filter(l -> l.contains("tolerance=" + precision + " -> bundled lever times")).count();
+            long solvedLive = log.stream().filter(l -> l.contains("tolerance=" + precision + " -> solving it as it stands")).count();
+            long over = lateness.stream().filter(l -> Math.abs(l) > precision).count();
+            long exact = lateness.stream().filter(l -> l == lateBy).count();
+            long took = solvedAt < 0 || openedTick < 0 ? -1 : doneTick - openedTick;
+            summary += "; Timing Precision " + precision + " ticks (" + (precisionBefore < 0 ? "this jar has no such setting" : "was " + precisionBefore)
+                    + "): " + bundled + " bundled fast set(s), " + solvedLive + " solved live, timed clicks late by " + lateness + " ticks, done "
+                    + took + " ticks after the water";
+            if (solvedAt < 0) return null; // the general verdict names it
+            if ((live ? solvedLive : bundled) == 0) return live ? "the board of another marker was not solved live" : "no bundled fast set was shown";
+            int own = live ? 1 : 0; // the first clicks of a board solved live are a plan too
+            if (auto) {
+                if (plans != own) return "Auto Water Board needed " + (plans - own) + " more plan(s): its clicks were off by more than " + precision + " ticks";
+            } else if (mistake == Mistake.LATEALL) {
+                if (exact < 2) return "only " + exact + " timed click(s) were " + precision + " ticks late: the case did not act";
+                if (over == 0 && plans != own) return (plans - own) + " new plan(s) though no click was more than " + precision + " ticks late: " + lateness;
+            } else if (over == 0 || plans - own < 1) {
+                return "a click later than " + precision + " ticks did not have the board solved again: late by " + lateness + ", " + plans + " new plan(s)";
+            }
+            if (mistake != Mistake.LATECLICK && over == 0 && took > FASTER_THAN) return "the board took " + took + " ticks from the water (want " + FASTER_THAN + " at most)";
+            return null;
+        }
+
+        /** The usual solution of the boards the precision cases play (wool 034 and 014) takes 340 to 428 ticks from the water. */
+        private static final int FASTER_THAN = 300;
 
         private static final java.util.regex.Pattern FIRST_CLICK = java.util.regex.Pattern.compile("first click in (-?\\d+) ticks");
 
@@ -453,6 +526,7 @@ public final class SimWaterReplan1209Tests {
         private final boolean noChat;
         private final boolean oneFlow;
         private final int reaction;
+        private final int precision;
 
         Case(String slug, String slots, Mistake mistake, int seconds) {
             this(slug, -1, slots, mistake, seconds, false);
@@ -467,17 +541,18 @@ public final class SimWaterReplan1209Tests {
         }
 
         Case(String slug, int board, String slots, Mistake mistake, int seconds, boolean noChat, boolean oneFlow) {
-            this(slug, board, slots, mistake, seconds, noChat, oneFlow, -1);
+            this(slug, board, slots, mistake, seconds, noChat, oneFlow, -1, -1);
         }
 
         /** With Replan Reaction Time set to {@code reaction} ticks. */
         Case(String slug, String slots, Mistake mistake, int seconds, int reaction) {
-            this(slug, -1, slots, mistake, seconds, false, false, reaction);
+            this(slug, -1, slots, mistake, seconds, false, false, reaction, -1);
         }
 
-        private Case(String slug, int board, String slots, Mistake mistake, int seconds, boolean noChat, boolean oneFlow, int reaction) {
+        private Case(String slug, int board, String slots, Mistake mistake, int seconds, boolean noChat, boolean oneFlow, int reaction, int precision) {
             super(spec(slug, seconds));
             this.reaction = reaction;
+            this.precision = precision;
             this.board = board;
             this.slots = slots;
             this.mistake = mistake;
@@ -487,7 +562,14 @@ public final class SimWaterReplan1209Tests {
 
         @Override
         SolveExtra extra() {
-            return new Live(board, slots, mistake, noChat, oneFlow, reaction);
+            return new Live(board, slots, mistake, noChat, oneFlow, reaction, precision);
+        }
+    }
+
+    /** With Optimized Solutions on and Timing Precision at {@code precision} ticks. */
+    private abstract static class Precise extends Case {
+        Precise(String slug, int board, String slots, Mistake mistake, int precision) {
+            super(slug, board, slots, mistake, 120, false, false, -1, precision);
         }
     }
 
@@ -619,5 +701,35 @@ public final class SimWaterReplan1209Tests {
     /** "93-solve-waterboard-reactionauto1222" */
     public static final class ReactionAuto extends Case {
         public ReactionAuto() { super("waterboard-reactionauto1222", "023", Mistake.AUTOLATE, 100, 60); }
+    }
+
+    /** "93-solve-waterboard-precisionlate1222" */
+    public static final class PrecisionLate extends Precise {
+        public PrecisionLate() { super("waterboard-precisionlate1222", -1, "034", Mistake.LATEALL, 4); }
+    }
+
+    /** "93-solve-waterboard-precisionedge1222" */
+    public static final class PrecisionEdge extends Precise {
+        public PrecisionEdge() { super("waterboard-precisionedge1222", -1, "014", Mistake.LATEALL, 2); }
+    }
+
+    /** "93-solve-waterboard-precisionmiss1222" */
+    public static final class PrecisionMiss extends Precise {
+        public PrecisionMiss() { super("waterboard-precisionmiss1222", -1, "034", Mistake.LATECLICK, 4); }
+    }
+
+    /** "93-solve-waterboard-precisionauto1222" */
+    public static final class PrecisionAuto extends Precise {
+        public PrecisionAuto() { super("waterboard-precisionauto1222", -1, "034", Mistake.NONE, 0); }
+    }
+
+    /** "93-solve-waterboard-precisionauto2-1222" */
+    public static final class PrecisionAuto2 extends Precise {
+        public PrecisionAuto2() { super("waterboard-precisionauto2-1222", -1, "034", Mistake.NONE, 2); }
+    }
+
+    /** "93-solve-waterboard-precisionlive1222" */
+    public static final class PrecisionLive extends Precise {
+        public PrecisionLive() { super("waterboard-precisionlive1222", 1, "034", Mistake.NONE, 2); }
     }
 }
