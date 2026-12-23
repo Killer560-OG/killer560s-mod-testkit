@@ -1,18 +1,16 @@
 package dev.testkit.server;
 
 import java.io.BufferedReader;
-import java.io.IOException;
 import java.io.InputStreamReader;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.stream.Stream;
+import java.util.stream.Collectors;
 
-import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.entrypoint.PreLaunchEntrypoint;
+import org.spongepowered.asm.mixin.MixinEnvironment;
+import org.spongepowered.asm.mixin.transformer.IMixinTransformer;
 
 /**
  * Loads the classes a start needs on threads of their own, ahead of the main thread, which otherwise loads some ten
@@ -30,28 +28,24 @@ public class EarlyClasses implements PreLaunchEntrypoint {
         if ("false".equals(System.getProperty("testkit.earlyClasses"))) {
             return;
         }
-        // Mixin loads MixinExtras classes while it holds the lock every class load needs. A helper halfway into one of
-        // them would wait for that lock, and its holder for the helper, for good. Loaded here, before any helper runs,
-        // none is left to wait for.
-        for (Path root : FabricLoader.getInstance().getModContainer("mixinextras").orElseThrow().getRootPaths()) {
-            try (Stream<Path> files = Files.walk(root)) {
-                files.map(file -> root.relativize(file).toString()).filter(name -> name.endsWith(".class"))
-                        .forEach(name -> load(name.substring(0, name.length() - 6).replace('/', '.')));
-            } catch (IOException e) {
-                throw new UncheckedIOException(e);
-            }
-        }
         List<String> names = new BufferedReader(new InputStreamReader(
                 EarlyClasses.class.getResourceAsStream("/testkit-boot-classes.txt"), StandardCharsets.UTF_8)).lines().toList();
-        AtomicInteger next = new AtomicInteger();
+        MixinEnvironment environment = MixinEnvironment.getCurrentEnvironment();
+        IMixinTransformer mixin = (IMixinTransformer) environment.getActiveTransformer();
+        Map<Boolean, List<String>> changed = names.stream()
+                .collect(Collectors.partitioningBy(name -> mixin.couldTransformClass(environment, name)));
         AtomicInteger loaded = new AtomicInteger();
+        // Every class load needs Mixin's one lock, and Mixin loads further classes while it holds it to change one. A
+        // thread halfway into one of those waits for the lock, and its holder for that thread, for good. So the classes
+        // with mixins load here, before any helper runs. The helpers' classes load nothing under the lock.
+        changed.get(true).forEach(name -> load(name, loaded));
+        List<String> plain = changed.get(false);
+        AtomicInteger next = new AtomicInteger();
         AtomicInteger running = new AtomicInteger(THREADS);
         for (int i = 1; i <= THREADS; i++) {
             Thread helper = new Thread(() -> {
-                for (int at; (at = next.getAndIncrement()) < names.size(); ) {
-                    if (load(names.get(at))) {
-                        loaded.incrementAndGet();
-                    }
+                for (int at; (at = next.getAndIncrement()) < plain.size(); ) {
+                    load(plain.get(at), loaded);
                 }
                 if (running.decrementAndGet() == 0) {
                     System.out.println("[testkit] " + loaded.get() + " of " + names.size() + " listed classes loaded early");
@@ -62,12 +56,12 @@ public class EarlyClasses implements PreLaunchEntrypoint {
         }
     }
 
-    private static boolean load(String name) {
+    private static void load(String name, AtomicInteger loaded) {
         try {
             Class.forName(name, false, EarlyClasses.class.getClassLoader());
-            return true;
+            loaded.incrementAndGet();
         } catch (ClassNotFoundException | NoClassDefFoundError gone) {
-            return false;
+            // the list is older than the jars
         }
     }
 }

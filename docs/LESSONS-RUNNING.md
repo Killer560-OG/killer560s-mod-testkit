@@ -330,7 +330,8 @@ a later one replaced says "Superseded", or "Since <job>" with what holds now.
   - `MixinServerLevel`: the places of all 128 strongholds, worked out although structures are off. With structures on, and
     for whoever asks (`/locate`), nothing changed.
   - `EarlyClasses`: some ten thousand classes, loaded one after another by the main thread. Three helper threads load them
-    ahead of it from `testkit-boot-classes.txt`. `-PtestServerJvmArgs=-Dtestkit.earlyClasses=false` turns it off.
+    ahead of it from `testkit-boot-classes.txt`, all but the 250 with mixins, which load first and alone.
+    `-PtestServerJvmArgs=-Dtestkit.earlyClasses=false` turns it off.
   - `-XX:TieredStopAtLevel=1`: the optimizing compiler took some 45 CPU seconds of every start. A case that needs the
     server's code at full speed gives `-PtestServerJvmArgs=-XX:TieredStopAtLevel=4`.
   - The chunks around the spawn are asked for when the server has started, not when the client joins.
@@ -339,10 +340,14 @@ a later one replaced says "Superseded", or "Since <job>" with what holds now.
   then `sed -nE '/ dev\.testkit\.server\.EarlyClasses /,$ s/^.* ([A-Za-z0-9_.$]+) source: (file|jar):.*/\1/p'
   run/testserver/classes.log | grep -Ev '^(com\.llamalad7|org\.spongepowered|org\.objectweb)\.' >
   src/testmod/resources/testkit-boot-classes.txt`.
-- Those three packages stay out of the list: with them in it 4 of 6 starts hung for good. Mixin loads MixinExtras classes
-  while it holds the one lock every class load needs, and a helper that is loading the same class waits for that lock.
-  `EarlyClasses` loads all of MixinExtras by itself before any helper starts. If a start ever stands still before
-  "Loading PacketEvents", take a `jstack` of the server and look for `testkit-classes-`.
+- Never let a helper thread load a class with mixins. Mixin loads further classes while it holds the one lock every class
+  load needs; a second thread that is loading the same class waits for that lock, and the start stands still for good. With
+  mixin classes on the helpers 1 start in 41 hung (on `sun.misc.Unsafe`, wanted by MixinExtras and by netty at once), and 4
+  in 6 while the three packages above were in the list too.
+- After a change to `EarlyClasses` or the list, prove it instead of counting starts: give the server
+  `-Xlog:class+load+cause=info:file=cause.log` and `-XX:LogClassLoadingCauseFor=*` (150 MB, a Java stack for every load).
+  From the first load by a `testkit-classes-` thread on, no listed class may have a `MixinTransformer` frame in its stack.
+  For a start that stands still, `jstack` the server: it names the deadlock.
 
 ## GrimAC's experimental checks, and long sessions
 
