@@ -18,17 +18,19 @@ import java.util.concurrent.atomic.AtomicReference;
 /**
  * <b>1222-sim-hl-nextroom</b> (mod highlight-next-room-1222, killer560 2026-12-22: "if I'm in green room, it will still
  * work on the room right in front ... it would still show if I'm in green room, the mobs in gold room"). Hypixel sends the
- * next room's mobs before their name tags, so Dungeon Mob Highlight's Include Next Rooms draws a mob waiting on one of that
- * room's starred spawn spots until the map shows the room opened.
+ * next room's mobs before their name tags, so Dungeon Mob Highlight's Include Next Rooms takes a mob on one of that room's
+ * starred spawn spots for starred until its own tag shows.
  * <p>
  * On 1122-sim-ac-killplan's fixed floor with the sim's own mobs removed, he stands in the Entrance; the room a door away
- * and a room two doors away each get one spawn spot (BloodRushData.putForTest) at a cell center, and client-only zombies
- * with chosen ids are put: A on the next room's spot with no tag, B seven blocks off it, D beside it with a plain name
- * tag one id up, E beside it with a starred tag (the control: drawn on any jar), C on the far room's spot.
+ * and a room two doors away each get one spawn spot (BloodRushData.putForTest) at a cell center, and client-only mobs with
+ * chosen ids are put there ({@link #WHAT}).
  * <p>
- * Asserts by MobEspFeature.drawnColors: switch off, only E; switch on, A too (in E's color) and never B, C or D, with the
- * spots not rebuilt while he stands still; after he walks into the next room A is no longer drawn (opened: real tags
- * only) and C is (now one door away); switch off again, C is gone. A jar without the switch fails on the first of these.
+ * Asserts by MobEspFeature.drawnColors, each time exactly which of them are drawn: switch off, only the tagged starred
+ * one; switch on, also the two on the next room's spot, in its color, not in Auto Clear's starred list, the spots not
+ * rebuilt while he stands still and the room scan asked for; the same once the map shows that room opened with him still
+ * in the Entrance, as it does on Hypixel when the run starts; in the next room they stay and the far room's joins them, a
+ * mob that turns up on a spot there does not; a plain tag ends a mob's highlight for good, also after the tag is gone; back
+ * in the Entrance the room he has been in is not guessed at again. A jar without the switch fails at the first of these.
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class SimHlNextRoom1222Tests implements FabricClientGameTest {
@@ -40,7 +42,17 @@ public class SimHlNextRoom1222Tests implements FabricClientGameTest {
     private static final String LAYOUT = "com.killer560.hub.livemap.DungeonLayout";
     private static final String HELD_MAP = "com.killer560.hub.livemap.HeldMap";
     private static final String BOXES = "com.killer560.hub.bloodrush.BloodRushData";
-    private static final int A = 931_000, B = 931_002, C = 931_004, D = 931_006, E = 931_008;
+    private static final String SCANNER = "com.killer560.hub.livemap.LiveMapFeature";
+    /** Ids with room for each mob's tag stand: one after the mob, three after a Withermancer. */
+    private static final int A = 931_000, B = 931_002, C = 931_004, D = 931_006, E = 931_008, W = 931_010, H = 931_014,
+            G = 931_016;
+    private static final int[] IDS = {A, B, C, D, E, W, H, G};
+    private static final String[] WHAT = {"the untagged mob on the next room's spawn spot",
+            "the untagged mob 6 blocks from the next room's spot", "the untagged mob on the far room's spot",
+            "the mob with a plain tag on the next room's spot", "the control mob with a starred tag",
+            "the Withermancer with a plain tag on the next room's spot",
+            "the untagged mob 2.2 blocks from the next room's spot (one of his four Gold mobs)",
+            "the mob that turned up on the spot after he was in the room"};
 
     /** What the scene stands on: the rooms by layout index, their names and the two spawn spots in the world. */
     private record Scene(String here, String next, String far, BlockPos nextSpot, BlockPos farSpot, String problem) {
@@ -90,7 +102,7 @@ public class SimHlNextRoom1222Tests implements FabricClientGameTest {
         } finally {
             System.clearProperty("testkit.mobfloorCode");
             ctx.runOnClient(mc -> {
-                for (int id = A; id <= E + 1 && mc.level != null; id++) {
+                for (int id = A; id <= G + 1 && mc.level != null; id++) {
                     mc.level.removeEntity(id, Entity.RemovalReason.DISCARDED);
                 }
                 ModUnderTest.staticCall(BOXES, "resetForTest");
@@ -139,6 +151,11 @@ public class SimHlNextRoom1222Tests implements FabricClientGameTest {
             tag(mc, D + 1, n.getX() - 1.0, n.getY() + 2.0, n.getZ() + 0.5, "Zombie Knight 1.3M\u2764");
             zombie(mc, E, n.getX() + 0.5, n.getY(), n.getZ() + 2.0);
             tag(mc, E + 1, n.getX() + 0.5, n.getY() + 2.0, n.getZ() + 2.0, "\u272f Zombie Knight 1.3M\u2764");
+            var wither = new net.minecraft.world.entity.monster.skeleton.WitherSkeleton(
+                    net.minecraft.world.entity.EntityTypes.WITHER_SKELETON, mc.level);
+            put(mc, wither, W, n.getX() + 0.5, n.getY(), n.getZ() - 1.0);
+            tag(mc, W + 3, n.getX() + 0.5, n.getY() + 2.5, n.getZ() - 1.0, "Withermancer 1.2M\u2764");
+            zombie(mc, H, n.getX() + 3.5, n.getY(), n.getZ() + 0.5);
             zombie(mc, C, f.getX() + 0.5, f.getY(), f.getZ() + 0.5);
         });
         boolean hasSwitch = ctx.computeOnClient(mc -> {
@@ -158,22 +175,32 @@ public class SimHlNextRoom1222Tests implements FabricClientGameTest {
             failures.add("the control mob with a starred tag is not drawn, so the highlight never ran: " + off.keySet());
             return;
         }
-        check(failures, off, "switch off", false, false, false);
+        check(failures, off, "switch off", E);
         if (!hasSwitch) {
             failures.add("this jar has no Include Next Rooms switch: from the Entrance the mob waiting on " + s.next()
                     + "'s starred spawn spot is not highlighted (drawn " + off.keySet() + ")");
             return;
         }
 
-        // ---- switch on: the mob on the next room's spot, none of the others ----
+        // ---- switch on: the mobs on the next room's spot, none of the others ----
+        String scanOff = scanners(ctx);
         ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(ESP_CONFIG), "setNextRooms", true));
         ctx.waitTicks(15);
         Map<Integer, Integer> on = drawn(ctx);
-        println("switch on: drawn " + on.keySet());
-        check(failures, on, "switch on in " + s.here(), true, false, true);
+        String scanOn = scanners(ctx);
+        println("switch on: drawn " + on.keySet() + "; room scan asked for by " + scanOn + ", before by " + scanOff);
+        check(failures, on, "switch on in " + s.here(), A, E, H);
         if (on.containsKey(A) && !on.get(A).equals(on.get(E))) {
             failures.add("the predicted mob is drawn in " + Integer.toHexString(on.get(A)) + ", a starred one in "
                     + Integer.toHexString(on.get(E)));
+        }
+        List<Integer> clear = starredForAutoClear(ctx);
+        if (!clear.contains(E) || clear.contains(A)) {
+            failures.add("Auto Clear's starred list must hold the tagged mob and no predicted one, it holds " + clear);
+        }
+        if (List.of(scanOff.split(",")).contains("NextRooms") || !List.of(scanOn.split(",")).contains("NextRooms")) {
+            failures.add("the room scan must be asked for by NextRooms only while the switch is on: off " + scanOff + ", on "
+                    + scanOn);
         }
         ctx.waitTicks(40);
         int rebuilds = rebuilds(ctx);
@@ -182,52 +209,96 @@ public class SimHlNextRoom1222Tests implements FabricClientGameTest {
         println("spot rebuilds over 100 ticks standing still: " + (after - rebuilds) + " (total " + after + ")");
         if (after < 1 || after - rebuilds > 4) {
             failures.add("the spawn spots were rebuilt " + (after - rebuilds) + " time(s) in 100 ticks standing still (total "
-                    + after + "): they must be rebuilt on a room or map change only");
+                    + after + "): they must be rebuilt on a room or layout change only");
         }
-        Map<Integer, Integer> still = drawn(ctx);
-        check(failures, still, "switch on, 140 ticks later", true, false, true);
+        check(failures, drawn(ctx), "switch on, 140 ticks later", A, E, H);
 
-        // ---- he walks into the next room: it is opened (real tags only), and the far room is now one door away ----
+        // ---- the map shows the next room opened while he still stands in the Entrance, as Hypixel's does at the start ----
+        boolean opened = ctx.computeOnClient(mc -> {
+            Object layout = ModUnderTest.staticCall(LAYOUT, "current");
+            int next = SimAutoClear1020Tests.roomIndex(layout, s.next());
+            ModUnderTest.staticCall(HELD_MAP, "simVisit", new Class<?>[]{int.class}, new Object[]{next});
+            return (Boolean) ModUnderTest.staticCall(HELD_MAP, "roomOpened", new Class<?>[]{int.class},
+                    new Object[]{tiles(layout, next)[0]});
+        });
+        ctx.waitTicks(15);
+        Map<Integer, Integer> shown = drawn(ctx);
+        println("map shows " + s.next() + " opened: " + opened + ", he is in " + here(ctx) + ": drawn " + shown.keySet());
+        if (!opened || !s.here().equals(here(ctx))) {
+            failures.add("the map could not be made to show " + s.next() + " opened with him in " + s.here());
+        }
+        check(failures, shown, "map shows " + s.next() + " opened, he is still in " + s.here(), A, E, H);
+
+        // ---- he walks into the next room: its mobs stay, the far room is now one door away ----
         if (!moveTo(ctx, s.nextSpot().offset(3, 0, 3))) {
             failures.add("no floor to stand on in " + s.next());
             return;
         }
-        String now = ctx.computeOnClient(mc -> roomName(ModUnderTest.staticCall(LAYOUT, "current"),
-                (Integer) ModUnderTest.call(ModUnderTest.staticCall(LAYOUT, "current"), "currentRoom", new Class<?>[]{},
-                        new Object[]{})));
+        ctx.runOnClient(mc -> zombie(mc, G, s.nextSpot().getX() - 0.5, s.nextSpot().getY(), s.nextSpot().getZ() - 0.5));
+        ctx.waitTicks(15);
         Map<Integer, Integer> inside = drawn(ctx);
-        println("in " + now + ": drawn " + inside.keySet());
-        if (!s.next().equals(now)) {
-            failures.add("he was put in " + s.next() + " but stands in " + now);
+        println("in " + here(ctx) + ": drawn " + inside.keySet());
+        if (!s.next().equals(here(ctx))) {
+            failures.add("he was put in " + s.next() + " but stands in " + here(ctx));
             return;
         }
-        check(failures, inside, "in " + now + " (opened)", false, true, true);
+        check(failures, inside, "in " + s.next(), A, C, E, H);
+
+        // ---- a plain tag ends the first one's highlight for good, also once the stand is out of range again ----
+        ctx.runOnClient(mc -> tag(mc, A + 1, s.nextSpot().getX() + 0.5, s.nextSpot().getY() + 2.0, s.nextSpot().getZ() + 0.5,
+                "Zombie Soldier 1.2M\u2764"));
+        ctx.waitTicks(15);
+        Map<Integer, Integer> tagged = drawn(ctx);
+        ctx.runOnClient(mc -> mc.level.removeEntity(A + 1, Entity.RemovalReason.DISCARDED));
+        ctx.waitTicks(15);
+        Map<Integer, Integer> untagged = drawn(ctx);
+        println("with a plain tag: drawn " + tagged.keySet() + ", the tag gone again: " + untagged.keySet());
+        check(failures, tagged, "its plain tag arrived", C, E, H);
+        check(failures, untagged, "its plain tag is gone again", C, E, H);
+
+        // ---- back in the Entrance: a room he has been in is not guessed at again ----
+        if (!moveTo(ctx, entrance)) {
+            failures.add("no way back into the Entrance");
+            return;
+        }
+        Map<Integer, Integer> back = drawn(ctx);
+        println("back in " + here(ctx) + ": drawn " + back.keySet());
+        check(failures, back, "back in " + here(ctx), C, E, H);
 
         // ---- switch off again ----
         ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(ESP_CONFIG), "setNextRooms", false));
         ctx.waitTicks(15);
         Map<Integer, Integer> last = drawn(ctx);
         println("switch off again: drawn " + last.keySet());
-        check(failures, last, "switch off again", false, false, true);
+        check(failures, last, "switch off again", E);
     }
 
-    /** A drawn exactly when {@code a}, C exactly when {@code c}, B and D never, E when {@code e}. */
-    private static void check(List<String> failures, Map<Integer, Integer> drawn, String when, boolean a, boolean c, boolean e) {
-        if (drawn.containsKey(A) != a) {
-            failures.add(when + ": the untagged mob on the next room's spawn spot is " + (a ? "NOT drawn" : "drawn"));
+    /** Of the mobs put there, exactly {@code want} are drawn. */
+    private static void check(List<String> failures, Map<Integer, Integer> drawn, String when, Integer... want) {
+        for (int i = 0; i < IDS.length; i++) {
+            boolean wanted = List.of(want).contains(IDS[i]);
+            if (drawn.containsKey(IDS[i]) != wanted) {
+                failures.add(when + ": " + WHAT[i] + " is " + (wanted ? "NOT drawn" : "drawn"));
+            }
         }
-        if (drawn.containsKey(C) != c) {
-            failures.add(when + ": the untagged mob on the far room's spawn spot is " + (c ? "NOT drawn" : "drawn"));
-        }
-        if (drawn.containsKey(B)) {
-            failures.add(when + ": the mob seven blocks from any spawn spot is drawn");
-        }
-        if (drawn.containsKey(D)) {
-            failures.add(when + ": the mob with a plain name tag is drawn");
-        }
-        if (e && !drawn.containsKey(E)) {
-            failures.add(when + ": the mob with a starred tag is no longer drawn");
-        }
+    }
+
+    /** The features the world scan runs for, comma-joined. */
+    private static String scanners(ClientGameTestContext ctx) {
+        return ctx.computeOnClient(mc -> (String) ModUnderTest.staticCall(SCANNER, "scanConsumers", new Class<?>[]{}, new Object[]{}));
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<Integer> starredForAutoClear(ClientGameTestContext ctx) {
+        return ctx.computeOnClient(mc -> ((List<Entity>) ModUnderTest.staticCall(ESP, "starredMobs",
+                new Class<?>[]{Minecraft.class}, new Object[]{mc})).stream().map(Entity::getId).toList());
+    }
+
+    private static String here(ClientGameTestContext ctx) {
+        return ctx.computeOnClient(mc -> {
+            Object layout = ModUnderTest.staticCall(LAYOUT, "current");
+            return roomName(layout, (Integer) ModUnderTest.call(layout, "currentRoom", new Class<?>[]{}, new Object[]{}));
+        });
     }
 
     /** Client thread: the room he is in, a room a door from it the map shows unopened, and a room a door past that one. */
@@ -317,8 +388,10 @@ public class SimHlNextRoom1222Tests implements FabricClientGameTest {
     }
 
     private static void zombie(Minecraft mc, int id, double x, double y, double z) {
-        net.minecraft.world.entity.monster.zombie.Zombie m = new net.minecraft.world.entity.monster.zombie.Zombie(
-                dev.testkit.compat.McEntities.ZOMBIE, mc.level);
+        put(mc, new net.minecraft.world.entity.monster.zombie.Zombie(dev.testkit.compat.McEntities.ZOMBIE, mc.level), id, x, y, z);
+    }
+
+    private static void put(Minecraft mc, Entity m, int id, double x, double y, double z) {
         m.setId(id);
         m.setPos(x, y, z);
         mc.level.addEntity(m);
