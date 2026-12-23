@@ -222,8 +222,9 @@ a later one replaced says "Superseded", or "Since <job>" with what holds now.
   summary. (artestfix-1115)
 - Two runs must never share one checkout (run5's k2 and m4 both died NOT RUN). (ap3grp2-1110)
 - run-scenario.ps1 cleans up after itself today (read in the script 2026-12-22): it ends this checkout's leftover client
-  and server at its start, and the whole tree of its run after a freeze, a hang or the deadline. The next three entries
-  are from before that or from a killed queue script, where nothing is left to do it.
+  and server at its start, and the whole tree of its run after a freeze, a hang or the deadline. Since tkspeed3-1223 a
+  server also ends by itself when its client does, however that went (`ClientWatch`). The next three entries are from
+  before that.
 - A run the freeze watcher closes ("FROZEN - the client was closed automatically") while the Test thread waits in
   `TestServer.start` (a slow dedicated-server start under load, not a hang) leaves that run's dedicated test server
   running: the next run on the same port then fails with "Anticheat test server exited with code 0 before it was ready"
@@ -323,7 +324,7 @@ a later one replaced says "Superseded", or "Since <job>" with what holds now.
 ## What a server start costs (tkspeed2-1223, 2026-12-23)
 
 - 124 past starts took a median of 19 s from launch to "Done", every tenth one over 37 s. Old and new start in turn on the
-  same busy machine, 5 rounds, medians: launch until players are taken 28.6 s -> 20.8 s, 81 -> 26 CPU seconds; on a calm
+  same busy machine, 5 rounds, medians: launch until players are taken 28.6 s -> 18.2 s, 85 -> 25 CPU seconds; on a calm
   one 23 s -> 13 s. What was cut, all of it in `src/testmod` or the launch spec:
   - `MixinCrashReport`: vanilla writes a crash report at every start to have its classes ready, 2 s of asking Windows about
     the hardware. The client skips it too.
@@ -335,6 +336,16 @@ a later one replaced says "Superseded", or "Since <job>" with what holds now.
   - `-XX:TieredStopAtLevel=1`: the optimizing compiler took some 45 CPU seconds of every start. A case that needs the
     server's code at full speed gives `-PtestServerJvmArgs=-XX:TieredStopAtLevel=4`.
   - The chunks around the spawn are asked for when the server has started, not when the client joins.
+- The first server of a run boots beside the client, not after it, when the filter is sure to need one: it names a session or
+  `00-smoke`, or is empty (`TestServer.startEarly`, a preLaunch entrypoint; tkspeed3-1223). It loads everything and holds
+  before its first tick until the first console line (`-Dtestkit.hold=true`, `MixinHoldFirstTick`), which `TestServer.start`
+  writes. So clock, world and GrimAC are those of a server started for the case, however long it stood there. The log says
+  `test server ready on ..., started with the client`. A dead one, or a case with a saved world, gets a normal start.
+- A join is over when the world is there, not a fixed 2 s after the login (`Scenario.awaitWorld`, tkspeed3-1223): the client
+  has reported itself loaded (before that the server ignores its moves, clicks and attacks, so a case that starts early
+  loses its first input) and closed the loading screen, every chunk in view has come (waited for at most 40 ticks), the
+  server has answered a console line written after that, and 5 ticks have passed. A client that does not get there in
+  60 s fails with the screen it stands on instead of going into the case half loaded.
 - A stale class list only costs speed (the log says `N of M listed classes loaded early`). To write it again after a new
   Minecraft, GrimAC or Fabric API: one case with `-PtestServerJvmArgs="-Dtestkit.earlyClasses=false@@-Xlog:class+load:file=classes.log"`,
   then `sed -nE '/ dev\.testkit\.server\.EarlyClasses /,$ s/^.* ([A-Za-z0-9_.$]+) source: (file|jar):.*/\1/p'

@@ -99,8 +99,8 @@ machine-config block, scenarios ask `dev.testkit.gametest.Machine`.
   `-ProgressMinutes` (20). For a hang they miss, `jstack` the client, kill only its PID and rerun; PASS lines in the log
   and `build/testkit-report/cases/*.log` are the evidence for what already ran.
 - "exited with code 0 before it was ready" (FAILED TO BIND TO PORT): something still holds the port, mostly a server
-  left by a killed run. run-scenario.ps1 ends its own checkout's leftovers at its start, after a freeze and at the end;
-  after a killed queue script, end that checkout's `runTestServer` java yourself when no such run follows.
+  left by a killed run. run-scenario.ps1 ends its own checkout's leftovers at its start, after a freeze and at the end, and
+  a server ends by itself when its client is gone: after a killed queue script, end the client and the server follows.
 - After a power loss check that `run/testserver/banned-ips.json`, `banned-players.json` and `ops.json` parse, and write
   `[]` into any that do not. Before a 26.2 run in a checkout that ran 26.3, move `run/testserver/world` aside. The next
   run rebuilds `build/run/clientGameTest`: copy `crash-reports/` out first.

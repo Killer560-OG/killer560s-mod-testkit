@@ -542,9 +542,57 @@ public final class Scenario {
         // volume happens to be.
         ctx.runOnClient(mc -> mc.options.getSoundSourceOptionInstance(
                 net.minecraft.sounds.SoundSource.MASTER).set(0.0));
-        ctx.waitTicks(40);
+        awaitWorld();
         System.out.println("[" + name + "] connected as "
                 + ctx.computeOnClient(mc -> mc.player.getGameProfile().name()));
+    }
+
+    /** Ticks a join may wait for the last chunks. */
+    private static final int CHUNK_TICKS = 40;
+    /** Ticks of standing in the finished world before a join counts as over. */
+    private static final int SETTLE_TICKS = 5;
+
+    /**
+     * From the login to a player who is in the world on both sides: the client has built the section around him, told the
+     * server so (it ignores his moves, clicks and attacks before that) and closed the loading screen, the chunks in view are
+     * here, and the server has answered a line written after all of it.
+     */
+    private void awaitWorld() {
+        int[] ticks = {0};
+        try {
+            ctx.waitFor(mc -> Disconnects.last() != null
+                    || playing(mc) && (ticks[0]++ >= CHUNK_TICKS || missingChunks(mc) == 0), 1200);
+        } catch (AssertionError timedOut) {
+            throw new AssertionError("[" + name + "] logged in, but the world did not load in 60 s: "
+                    + ctx.computeOnClient(Scenario::describeScreen), timedOut);
+        }
+        server.sync(30, ctx::waitTick);
+        ctx.waitTicks(SETTLE_TICKS);
+        if (Disconnects.last() != null) {
+            throw new AssertionError("[" + name + "] the test server ended the connection during the join: \""
+                    + Disconnects.last() + "\"");
+        }
+    }
+
+    private static boolean playing(net.minecraft.client.Minecraft mc) {
+        return mc.getConnection() != null && mc.getConnection().hasClientLoaded()
+                && !(dev.testkit.compat.McCompat.screen(mc) instanceof net.minecraft.client.gui.screens.LevelLoadingScreen);
+    }
+
+    /** Chunks the server sends at this distance that have not arrived. */
+    private static int missingChunks(net.minecraft.client.Minecraft mc) {
+        int distance = mc.options.getEffectiveRenderDistance();
+        var center = mc.player.chunkPosition();
+        int missing = 0;
+        for (int x = center.x() - distance - 1; x <= center.x() + distance + 1; x++) {
+            for (int z = center.z() - distance - 1; z <= center.z() + distance + 1; z++) {
+                if (net.minecraft.server.level.ChunkTrackingView.isInViewDistance(center.x(), center.z(), distance, x, z)
+                        && !mc.level.getChunkSource().hasChunk(x, z)) {
+                    missing++;
+                }
+            }
+        }
+        return missing;
     }
 
     private void disconnect() {
