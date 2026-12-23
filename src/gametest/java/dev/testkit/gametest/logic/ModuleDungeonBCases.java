@@ -38,7 +38,9 @@ final class ModuleDungeonBCases {
                 {"p3status", "P3StatusModule", "P3 Status", "P3 Status"},
                 {"posmsg", "PosmsgModule", "Posmsg", "Posmsg"},
                 {"p4platform", "P4PlatformModule", "P4 Platform Highlight", "P4 Platform Highlight"},
-                {"f7spots", "F7SpotsModule", "F7 Spots", "Storm Bow"},
+                {"f7spots", "F7SpotsModule", "Last Breath Helper", null},
+                {"f7spots", "F7SpotsModule", "Wither Aim Spots", "Storm Bow"},
+                {"f7spots", "F7SpotsModule", "Standing Spots", null},
                 {"ragaxe", "RagAxeModule", "Rag Axe", "Rag Axe"},
                 {"dungeonqol", "DungeonQolModule", "Item Quality", "Item Quality"}};
         if (java.util.Arrays.stream(rows).noneMatch(r -> Mod.has(r[0] + "." + r[1]))) {
