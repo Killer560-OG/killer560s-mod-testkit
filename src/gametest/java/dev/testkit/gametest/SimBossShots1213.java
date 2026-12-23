@@ -22,7 +22,7 @@ import static dev.testkit.gametest.SimBossTests.start;
 import static dev.testkit.gametest.SimBossTests.tp;
 
 /**
- * F7 Spots' built-in boss shots (lbaim-1213, killer560 2026-12-13: Last Breath spots for Storm's high crush under the purple
+ * Wither Aim Spots' built-in boss shots (lbaim-1213, killer560 2026-12-13: Last Breath spots for Storm's high crush under the purple
  * pillar, tank and archer, Goldor from i4 for Berserker, the F7 Mage beam; class rules for the P5 spots; one built-in walk-to
  * spot). Each needs the mod's {@code f7spots.BossShot}, so all three fail on a jar without it.
  * <ul>
@@ -31,11 +31,14 @@ import static dev.testkit.gametest.SimBossTests.tp;
  * before any block stops it (Storm's purple pillar with its bottom at y 181, as at the recorded high crush); the beam line
  * meets no block; the targets are the recorded crush spot and Goldor's spawn; every aim marker draws from anywhere.</li>
  * <li>{@code 1214-boss-aimpoints}: standing on each stand spot (and away from them) every shot draws a "Stand: X" box in the
- * Waypoint Color and an "Aim: X" marker in the Aim Spot Color at the point the crosshair goes, outside any block.</li>
+ * Stand Box Color and an "Aim: X" marker in the Aim Marker Color at the point the crosshair goes, outside any block.</li>
  * <li>{@code 1213-boss-shotfilter}: which shot shows for every floor x class x Only Show On M7 x Show i4 Spot In F7, the
  * dragon Last Breath points for Mage/Healer/Tank only and the arrow-stack points for Berserker/Archer only.</li>
- * <li>{@code 1213-boss-walkbuiltin}: the one built-in walk-to spot, an old saved list cleared once into the backup file
- * with later adds kept, and Fit To Block Shape's half-high box on the slab under it.</li>
+ * <li>{@code 1213-boss-walkbuiltin}: the one built-in standing spot, an added one kept through a reload, and Fit To Block
+ * Shape's half-high box on the slab under it.</li>
+ * <li>{@code 1223-boss-spotcards} (f7spots-split-1223): with one card on only its own spots draw at Storm, Goldor and the
+ * dragons, with all three off none; the dragon card shows a dragon's spot only while it is up unless Show Every Dragon is on,
+ * with the Wither Dragons card off; each Add button saves for the fight it is pressed in and nothing in another.</li>
  * </ul>
  */
 final class SimBossShots1213 {
@@ -44,10 +47,14 @@ final class SimBossShots1213 {
     static final String FILTER = "1213-boss-shotfilter";
     static final String WALK = "1213-boss-walkbuiltin";
     static final String AIMPOINTS = "1214-boss-aimpoints";
+    static final String CARDCASE = "1223-boss-spotcards";
 
     private static final String P = "com.killer560.hub.f7spots.";
     private static final String SHOT = P + "BossShot";
-    private static final String CFG = P + "F7SpotsConfig";
+    private static final String CFG = P + "WitherAimSpotsConfig";
+    private static final String DRAGON = P + "LastBreathHelperConfig";
+    private static final String STANDING = P + "StandingSpotsConfig";
+    private static final String WITHER_DRAGON = "com.killer560.hub.witherdragons.WitherDragon";
     private static final String RENDER = P + "F7SpotsRenderer";
     private static final String FIGHT = "com.killer560.hub.bosssim.BossFight";
     private static final String TRACKER = "com.killer560.hub.fastleap.Floor7Tracker";
@@ -62,6 +69,7 @@ final class SimBossShots1213 {
             case FILTER -> filter(ctx, f);
             case WALK -> walk(ctx, f);
             case AIMPOINTS -> aimPoints(ctx, f);
+            case CARDCASE -> cards(ctx, f);
             default -> f.add("unknown case " + name);
         }
     }
@@ -123,9 +131,9 @@ final class SimBossShots1213 {
         start(ctx, "P2", true);
         try {
             ctx.runOnClient(mc -> {
-                set("setAimSpots", true);
-                set("setAimAllClasses", true);
-                set("setAimAllSituations", true);
+                set("setEnabled", true);
+                set("setAllClasses", true);
+                set("setCurrentPhaseOnly", false);
             });
             // Every stand box and its aim marker draw, near a stand spot or not.
             tp(ctx, 57.3, 169.0, 64.7, -90f, 0f);
@@ -148,9 +156,9 @@ final class SimBossShots1213 {
             }
         } finally {
             ctx.runOnClient(mc -> {
-                set("setAimSpots", false);
-                set("setAimAllClasses", false);
-                set("setAimAllSituations", false);
+                set("setEnabled", false);
+                set("setAllClasses", false);
+                set("setCurrentPhaseOnly", true);
             });
             SimBossTests.cleanup(ctx);
         }
@@ -198,13 +206,13 @@ final class SimBossShots1213 {
             "Goldor LB (Berserker)", new Vec3(74.309, 123.984, 38.430));
 
     private static void aimPoints(ClientGameTestContext ctx, List<String> f) throws Exception {
-        int walkDefault = (int) Class.forName(CFG).getField("DEFAULT_WALK_COLOR").get(null);
+        int walkDefault = (int) Class.forName(CFG).getField("DEFAULT_STAND_COLOR").get(null);
         int aimDefault = (int) Class.forName(CFG).getField("DEFAULT_AIM_COLOR").get(null);
-        expect(f, "the default stand (Waypoint) color differs from the default Aim Spot Color", walkDefault != aimDefault, true);
+        expect(f, "the default Stand Box Color differs from the default Aim Marker Color", walkDefault != aimDefault, true);
         int[] saved = ctx.computeOnClient(mc -> {
             try {
                 Object c = cfg();
-                return new int[]{(int) c.getClass().getMethod("getWalkColor").invoke(c),
+                return new int[]{(int) c.getClass().getMethod("getStandColor").invoke(c),
                         (int) c.getClass().getMethod("getAimColor").invoke(c)};
             } catch (ReflectiveOperationException e) {
                 throw new AssertionError(e);
@@ -222,10 +230,10 @@ final class SimBossShots1213 {
         start(ctx, "P2", false);
         try {
             ctx.runOnClient(mc -> {
-                set("setAimSpots", true);
-                set("setAimAllClasses", true);
-                set("setAimAllSituations", true);
-                set("setAimLabels", true);
+                set("setEnabled", true);
+                set("setAllClasses", true);
+                set("setCurrentPhaseOnly", false);
+                set("setShowNames", true);
                 setColors(walkDefault, aimDefault);
             });
             highCrushPillar(ctx, minX, minZ);
@@ -241,9 +249,9 @@ final class SimBossShots1213 {
             checkMarks(ctx, f, "own colors", 0xFF112233, 0xFF445566);
         } finally {
             ctx.runOnClient(mc -> {
-                set("setAimSpots", false);
-                set("setAimAllClasses", false);
-                set("setAimAllSituations", false);
+                set("setEnabled", false);
+                set("setAllClasses", false);
+                set("setCurrentPhaseOnly", true);
                 setColors(saved[0], saved[1]);
             });
             SimBossTests.cleanup(ctx);
@@ -253,7 +261,7 @@ final class SimBossShots1213 {
     private static void setColors(int walk, int aim) {
         try {
             Object c = cfg();
-            c.getClass().getMethod("setWalkColor", int.class).invoke(c, walk);
+            c.getClass().getMethod("setStandColor", int.class).invoke(c, walk);
             c.getClass().getMethod("setAimColor", int.class).invoke(c, aim);
         } catch (ReflectiveOperationException e) {
             throw new AssertionError(e);
@@ -395,10 +403,10 @@ final class SimBossShots1213 {
         boolean[] saved = ctx.computeOnClient(mc -> {
             try {
                 Object c = cfg();
-                return new boolean[]{(boolean) cfgClass.getMethod("isAimM7Only").invoke(c),
-                        (boolean) cfgClass.getMethod("isAimI4InF7").invoke(c),
-                        (boolean) cfgClass.getMethod("isAimAllClasses").invoke(c),
-                        (boolean) cfgClass.getMethod("isAimAllSituations").invoke(c)};
+                return new boolean[]{(boolean) cfgClass.getMethod("isM7Only").invoke(c),
+                        (boolean) cfgClass.getMethod("isI4InF7").invoke(c),
+                        (boolean) cfgClass.getMethod("isAllClasses").invoke(c),
+                        (boolean) cfgClass.getMethod("isCurrentPhaseOnly").invoke(c)};
             } catch (ReflectiveOperationException e) {
                 throw new AssertionError(e);
             }
@@ -406,8 +414,8 @@ final class SimBossShots1213 {
         int checked = 0;
         try {
             ctx.runOnClient(mc -> {
-                set("setAimAllClasses", false);
-                set("setAimAllSituations", false);
+                set("setAllClasses", false);
+                set("setCurrentPhaseOnly", true);
             });
             for (String floor : new String[]{"F7", "M7"}) {
                 for (Object cls : classes) {
@@ -415,8 +423,8 @@ final class SimBossShots1213 {
                     for (boolean m7only : new boolean[]{false, true}) {
                         for (boolean i4f7 : new boolean[]{false, true}) {
                             ctx.runOnClient(mc -> {
-                                set("setAimM7Only", m7only);
-                                set("setAimI4InF7", i4f7);
+                                set("setM7Only", m7only);
+                                set("setI4InF7", i4f7);
                             });
                             boolean anyFloor = !m7only || floor.equals("M7");
                             for (Object s : shots) {
@@ -457,8 +465,8 @@ final class SimBossShots1213 {
             // The F7 Mage beam vs M7 at the tank spot, spelled out.
             Object mage = ModUnderTest.enumValue(CLASS, "MAGE");
             ctx.runOnClient(mc -> {
-                set("setAimM7Only", false);
-                set("setAimI4InF7", false);
+                set("setM7Only", false);
+                set("setI4InF7", false);
             });
             for (Object s : shots) {
                 if ((boolean) get(s, "beam")) {
@@ -492,10 +500,10 @@ final class SimBossShots1213 {
             expect(f, "matrix size (2 floors x 5 classes x 4 settings x shots)", checked, 2 * classes.length * 4 * shots.size());
         } finally {
             ctx.runOnClient(mc -> {
-                set("setAimM7Only", saved[0]);
-                set("setAimI4InF7", saved[1]);
-                set("setAimAllClasses", saved[2]);
-                set("setAimAllSituations", saved[3]);
+                set("setM7Only", saved[0]);
+                set("setI4InF7", saved[1]);
+                set("setAllClasses", saved[2]);
+                set("setCurrentPhaseOnly", saved[3]);
             });
         }
     }
@@ -506,41 +514,30 @@ final class SimBossShots1213 {
         Object built = Class.forName(P + "WalkWaypoint").getField("BUILT_IN").get(null);
         expect(f, "the built-in walk-to spot", fmt((double) get(built, "x")) + " " + fmt((double) get(built, "y")) + " "
                 + fmt((double) get(built, "z")) + " " + get(built, "phase"), "93.500 164.500 94.500 P2");
-        Path file = (Path) field(CFG, "CONFIG_PATH");
-        Path backup = (Path) field(CFG, "WALK_BACKUP");
+        Path file = (Path) field(STANDING, "FILE");
         String before = Files.exists(file) ? Files.readString(file, StandardCharsets.UTF_8) : null;
         try {
-            Files.deleteIfExists(backup);
-            Files.createDirectories(file.getParent());
-            Files.writeString(file, "{\"walkWaypoints\": true, \"walkWaypointList\": [{\"x\": 93.0, \"y\": 164.0, \"z\": 94.0,"
-                    + " \"label\": \"Spot 1\", \"phase\": \"P2\", \"floor\": \"M7\", \"color\": 0}]}", StandardCharsets.UTF_8);
-            ctx.runOnClient(mc -> ModUnderTest.staticCall(CFG, "load"));
-            expect(f, "an old saved walk-to list is cleared on load", walkCount(ctx), 0);
-            String b = Files.exists(backup) ? Files.readString(backup, StandardCharsets.UTF_8) : "";
-            expect(f, "the old list is in the backup file", b.contains("Spot 1"), true);
-            expect(f, "the config now carries walkListVersion 1",
-                    Files.readString(file, StandardCharsets.UTF_8).contains("\"walkListVersion\": 1"), true);
+            int saved = walkCount(ctx);
             ctx.runOnClient(mc -> {
                 try {
-                    Object c = cfg();
-                    Class<?> w = Class.forName(P + "WalkWaypoint");
-                    Object wp = w.getConstructors()[0].newInstance(10.0, 170.0, 10.0, "Mine", 0, "P2", "BOTH");
-                    c.getClass().getMethod("addWalkWaypoint", w).invoke(c, wp);
+                    Object c = ModUnderTest.staticCall(STANDING, "getInstance");
+                    Object spots = c.getClass().getMethod("spots").invoke(c);
+                    Object wp = Class.forName(P + "WalkWaypoint").getConstructors()[0].newInstance(10.0, 170.0, 10.0, "Mine", 0, "P2", "BOTH");
+                    spots.getClass().getMethod("add", Object.class).invoke(spots, wp);
                     c.getClass().getMethod("save").invoke(c);
                 } catch (ReflectiveOperationException e) {
                     throw new AssertionError(e);
                 }
-                ModUnderTest.staticCall(CFG, "load");
+                ModUnderTest.staticCall(STANDING, "load");
             });
-            expect(f, "a spot added after the update stays after a reload", walkCount(ctx), 1);
+            expect(f, "an added spot stays after a reload", walkCount(ctx), saved + 1);
         } finally {
             if (before == null) {
                 Files.deleteIfExists(file);
             } else {
                 Files.writeString(file, before, StandardCharsets.UTF_8);
             }
-            Files.deleteIfExists(backup);
-            ctx.runOnClient(mc -> ModUnderTest.staticCall(CFG, "load"));
+            ctx.runOnClient(mc -> ModUnderTest.staticCall(STANDING, "load"));
         }
         start(ctx, "P2", false);
         try {
@@ -570,13 +567,190 @@ final class SimBossShots1213 {
     }
 
     private static int walkCount(ClientGameTestContext ctx) {
+        return ctx.computeOnClient(mc -> spots(STANDING).size());
+    }
+
+    /** The own spots saved on a card. */
+    private static List<?> spots(String card) {
+        try {
+            Object c = ModUnderTest.staticCall(card, "getInstance");
+            Object spots = c.getClass().getMethod("spots").invoke(c);
+            return (List<?>) spots.getClass().getMethod("all").invoke(spots);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(card, e);
+        }
+    }
+
+    // ---- 1223-boss-spotcards ----
+
+    /** Spots drawn over 10 ticks by {Last Breath Helper, Wither Aim Spots, Standing Spots}. */
+    private static long[] drawn(ClientGameTestContext ctx) {
+        ctx.waitTicks(3);
+        long[] a = ctx.computeOnClient(mc -> (long[]) ModUnderTest.staticCall(RENDER, "drawnCounts"));
+        ctx.waitTicks(10);
+        long[] b = ctx.computeOnClient(mc -> (long[]) ModUnderTest.staticCall(RENDER, "drawnCounts"));
+        return new long[]{b[0] - a[0], b[1] - a[1], b[2] - a[2]};
+    }
+
+    private static void setOn(ClientGameTestContext ctx, String card, String setter, boolean v) {
+        ctx.runOnClient(mc -> {
+            try {
+                Object c = ModUnderTest.staticCall(card, "getInstance");
+                c.getClass().getMethod(setter, boolean.class).invoke(c, v);
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError(card + "." + setter, e);
+            }
+        });
+    }
+
+    private static final String[] CARDS = {DRAGON, CFG, STANDING};
+    private static final String[] CARD_NAMES = {"Last Breath Helper", "Wither Aim Spots", "Standing Spots"};
+
+    /** Turns each card on alone in turn: only that card may draw, and only when {@code want} says it has a spot here. */
+    private static void oneByOne(ClientGameTestContext ctx, List<String> f, String where, boolean... want) {
+        for (int card = -1; card < CARDS.length; card++) {
+            for (int i = 0; i < CARDS.length; i++) {
+                setOn(ctx, CARDS[i], "setEnabled", i == card);
+            }
+            long[] d = drawn(ctx);
+            String on = card < 0 ? "every card off" : "only " + CARD_NAMES[card] + " on";
+            println(CARDCASE, where + ", " + on + ": drew " + java.util.Arrays.toString(d));
+            for (int i = 0; i < CARDS.length; i++) {
+                expect(f, where + ", " + on + ": " + CARD_NAMES[i] + " spots drawn", d[i] > 0, i == card && want[i]);
+            }
+        }
+        setOn(ctx, CARDS[CARDS.length - 1], "setEnabled", false);
+    }
+
+    private static boolean dragonShown(ClientGameTestContext ctx, Object spot) {
         return ctx.computeOnClient(mc -> {
             try {
-                Object c = cfg();
-                return ((List<?>) c.getClass().getMethod("getWalkWaypoints").invoke(c)).size();
+                Class<?> cfg = Class.forName(DRAGON), aim = Class.forName(P + "AimSpot"), cls = Class.forName(CLASS);
+                return (boolean) Class.forName(RENDER).getMethod("dragonShows", cfg, aim, cls)
+                        .invoke(null, ModUnderTest.staticCall(DRAGON, "getInstance"), spot, null);
             } catch (ReflectiveOperationException e) {
                 throw new AssertionError(e);
             }
         });
+    }
+
+    private static String dragonState(String name) {
+        try {
+            Object d = ModUnderTest.enumValue(WITHER_DRAGON, name);
+            return String.valueOf(d.getClass().getMethod("state").invoke(d));
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    /** Presses {@code method}'s Add button and says what it saved on {@code card} ("" for nothing); a saved spot is removed again. */
+    private static String add(ClientGameTestContext ctx, String card, String method) {
+        return ctx.computeOnClient(mc -> {
+            int before = spots(card).size();
+            ModUnderTest.staticCall(P + "F7SpotsFeature", method);
+            List<?> now = spots(card);
+            if (now.size() == before) {
+                return "";
+            }
+            String got = String.valueOf(now.get(now.size() - 1));
+            try {
+                Object c = ModUnderTest.staticCall(card, "getInstance");
+                Object list = c.getClass().getMethod("spots").invoke(c);
+                list.getClass().getMethod("removeLast").invoke(list);
+                c.getClass().getMethod("save").invoke(c);
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError(e);
+            }
+            return got;
+        });
+    }
+
+    private static void cards(ClientGameTestContext ctx, List<String> f) throws Exception {
+        List<String> files = List.of(DRAGON, CFG, STANDING);
+        java.util.Map<Path, byte[]> saved = new java.util.LinkedHashMap<>();
+        for (String c : files) {
+            Path p = (Path) field(c, "FILE");
+            saved.put(p, Files.exists(p) ? Files.readAllBytes(p) : null);
+            Files.deleteIfExists(p);
+            ctx.runOnClient(mc -> ModUnderTest.staticCall(c, "load"));
+        }
+        Object dragonsCard = ModUnderTest.config("com.killer560.hub.witherdragons.WitherDragonsConfig");
+        try {
+            // Its own switch has to be enough to track the dragons.
+            ctx.runOnClient(mc -> ModUnderTest.set(dragonsCard, "setEnabled", false));
+            setOn(ctx, DRAGON, "setAllClasses", true);
+            setOn(ctx, CFG, "setAllClasses", true);
+
+            start(ctx, "P2", false);
+            tp(ctx, 57.3, 169.0, 64.7, -90f, 0f);
+            oneByOne(ctx, f, "F7 Storm", false, true, true);
+            String aim = add(ctx, CFG, "addWitherSpot"), stand = add(ctx, STANDING, "addStandingSpot"),
+                    dragon = add(ctx, DRAGON, "addDragonSpot");
+            println(CARDCASE, "added at Storm: aim " + aim + "; stand " + stand + "; dragon '" + dragon + "'");
+            expect(f, "Add Spot Where You Aim at Storm tags Storm", aim.contains("situation=P2_STORM"), true);
+            expect(f, "Add Spot Here at Storm tags P2 and F7", stand.contains("phase=P2") && stand.contains("floor=F7")
+                    && stand.contains("x=57.0, y=169.0, z=64.0"), true);
+            expect(f, "Last Breath Helper saves nothing at Storm", dragon, "");
+            double x = Double.parseDouble(aim.replaceAll(".*\\[x=([-0-9.]+),.*", "$1"));
+            expect(f, "the saved aim point is what the crosshair is on, not the eye (looking east from x 57.3, saved x " + x + ")",
+                    x > 57.3 + 4.5, true);
+            SimBossTests.cleanup(ctx);
+
+            start(ctx, "S1", true);
+            oneByOne(ctx, f, "M7 Goldor", false, true, false);
+            SimBossTests.cleanup(ctx);
+
+            SimBossTests.fixDragonOrder();
+            start(ctx, "P5", true);
+            ctx.waitFor(mc -> "P5".equals(String.valueOf(ModUnderTest.staticCall(TRACKER, "getPhase"))), 400);
+            // Below the arena top the phase is the dragons'; every dragon at once is Show Every Dragon.
+            setOn(ctx, DRAGON, "setEveryDragon", true);
+            oneByOne(ctx, f, "M7 dragons, Show Every Dragon", true, false, false);
+            List<?> lb = (List<?>) Class.forName(P + "AimSpots").getField("DRAGON_LB").get(null);
+            java.util.Map<String, Object> byDragon = new java.util.LinkedHashMap<>();
+            for (Object s : lb) {
+                byDragon.put(String.valueOf(get(s, "situation")), s);
+            }
+            println(CARDCASE, "dragon spots for " + byDragon.keySet());
+            expect(f, "a Last Breath spot for each of the five dragons", byDragon.size(), 5);
+            setOn(ctx, DRAGON, "setEnabled", true);
+            for (var e : byDragon.entrySet()) {
+                expect(f, "Show Every Dragon on: " + e.getKey() + " shows", dragonShown(ctx, e.getValue()), true);
+            }
+            setOn(ctx, DRAGON, "setEveryDragon", false);
+            ctx.waitFor(mc -> !"DEAD".equals(dragonState("RED")), 400);
+            String states = ctx.computeOnClient(mc -> {
+                StringBuilder b = new StringBuilder();
+                for (String d : new String[]{"RED", "ORANGE", "GREEN", "BLUE", "PURPLE"}) {
+                    b.append(d).append(' ').append(dragonState(d)).append(' ');
+                }
+                return b.toString().trim();
+            });
+            println(CARDCASE, "with the Wither Dragons card off: " + states);
+            int shown = 0;
+            for (var e : byDragon.entrySet()) {
+                boolean up = !states.contains(e.getKey().substring("P5_".length()) + " DEAD");
+                shown += up ? 1 : 0;
+                expect(f, "Show Every Dragon off: " + e.getKey() + " shows only while its dragon is up", dragonShown(ctx, e.getValue()), up);
+            }
+            expect(f, "some dragon is up and some is not", shown > 0 && shown < 5, true);
+            long[] d = drawn(ctx);
+            println(CARDCASE, "Show Every Dragon off, " + shown + " up: drew " + java.util.Arrays.toString(d));
+            expect(f, "Show Every Dragon off: the living dragons' spots draw", d[0] > 0, true);
+            String own = add(ctx, DRAGON, "addDragonSpot"), wither = add(ctx, CFG, "addWitherSpot");
+            println(CARDCASE, "added at the dragons: " + own + "; wither '" + wither + "'");
+            expect(f, "Add Spot Where You Aim at the dragons saves one for every dragon", own.contains("situation=ANY"), true);
+            expect(f, "Wither Aim Spots saves nothing at the dragons", wither, "");
+        } finally {
+            for (var e : saved.entrySet()) {
+                if (e.getValue() == null) {
+                    Files.deleteIfExists(e.getKey());
+                } else {
+                    Files.write(e.getKey(), e.getValue());
+                }
+            }
+            ctx.runOnClient(mc -> files.forEach(c -> ModUnderTest.staticCall(c, "load")));
+            SimBossTests.cleanup(ctx);
+        }
     }
 }
