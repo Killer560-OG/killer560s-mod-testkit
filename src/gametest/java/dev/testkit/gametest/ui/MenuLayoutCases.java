@@ -173,7 +173,9 @@ final class MenuLayoutCases {
             // Craft Cost (mod craftcost-hud-1126): Items card, legit in both builds, OFF.
             "gui.tab.CraftCostTab",
             // Lowball Calculator and Trade Log (mod lowball-1216): Items cards, legit in both builds, OFF.
-            "gui.tab.LowballCalcTab", "gui.tab.TradeLogTab");
+            "gui.tab.LowballCalcTab", "gui.tab.TradeLogTab",
+            // Lowball Ads and Seller Highlight (mod lowball-adhelper): Items cards, legit in both builds, OFF.
+            "gui.tab.LowballAdsTab", "gui.tab.SellerHighlightTab");
     /** Sub-tabs renamed by this change: old scope -> new scope. */
     static final Map<String, String> RENAMED = Map.of("Crosshair", "Custom Crosshair",
             // Merged into Chat Keybinds (mod chat-keybinds-merge, killer560 2026-10-08): its rows are now built there.
@@ -1019,7 +1021,7 @@ final class MenuLayoutCases {
 
     /** {@link DefaultsOff1104Cases#allOn} plus the menu search's scan flag, so a row hidden while its switch or choice
      *  is off (hide-dependents-1214) is built too. */
-    private static AutoCloseable allRows(UiCase c) throws Exception {
+    static AutoCloseable allRows(UiCase c) throws Exception {
         AutoCloseable on = DefaultsOff1104Cases.allOn(c);
         c.onClient(mc -> {
             R.setStatic(Mod.cls("gui.tab.BaseTab"), "searchScan", true);
