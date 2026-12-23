@@ -30,6 +30,10 @@ import java.util.Set;
  * (nearest block that does the job and one warp away, at most 40 tried), and that the second choice from the same place
  * costs a third of the first or less: nothing about which blocks one warp reaches has changed. Cost is what the game
  * thread allocates, which other load on the PC does not move; the times are printed beside it.
+ * <p>
+ * Two more searches of the same tick: the way on foot back to a block outside the walk search's box (1,268 of the 1,483
+ * way-out checks in his log) is answered without a search, and still found at the box's edge; and a searched trip asks
+ * whether it may end beside its goal only about the block its last warp lands on, never about the one it leaves from.
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class SimAcTickCost1223Tests implements FabricClientGameTest {
@@ -38,12 +42,18 @@ public class SimAcTickCost1223Tests implements FabricClientGameTest {
     private static final String AUTO = "com.killer560.hub.autoclear.AutoClearFeature";
     private static final String LAYOUT = "com.killer560.hub.livemap.DungeonLayout";
     private static final String TP = "com.killer560.hub.livemap.autoclear.TeleportUtils";
+    private static final String EXEC = "com.killer560.hub.livemap.autoclear.ClearExecutor";
     private static final String SIM_MOBS = "com.killer560.hub.roomsim.SimMobs";
     private static final int MOBS = 16;
     private static final int PLACES = 5;
     private static final int ROOMS = 4;
     private static final int FIRST_ID = 990_100;
     private static final int TRIES = 40;
+    /** LocalPlanner's box and how far beside its goal a trip may end (EtherwarpPathfinder.NEAR_RADIUS). */
+    private static final int WALK_BOX = 24;
+    private static final int NEAR = 5;
+    private static final java.util.regex.Pattern PLANNED =
+            java.util.regex.Pattern.compile("(?:running|refused a plan of) (\\d+) warp\\(s\\)");
 
     /** One tick's choice: the plan block it goes for, the trip's block, and what it cost. */
     private record Pick(int next, BlockPos spot, long bytes, long nanos) {
@@ -179,6 +189,130 @@ public class SimAcTickCost1223Tests implements FabricClientGameTest {
         if (second * 3 > first) {
             failures.add(String.format(Locale.US, "choosing again from the same place costs %,d KB against %,d KB for the first"
                     + " choice: the same rays are cast again", second / 1024, first / 1024));
+        }
+        List<List<BlockPos>> floor = new ArrayList<>();
+        for (int room : rooms) {
+            floor.add(ctx.computeOnClient(mc -> stands(mc, room)));
+        }
+        ctx.runOnClient(mc -> walks(mc, floor, failures));
+        nearLandings(ctx, floor, failures);
+    }
+
+    /** Client thread: ways on foot to blocks outside the search's box (none, and no search), and one that ends at its edge. */
+    private static void walks(Minecraft mc, List<List<BlockPos>> floor, List<String> failures) {
+        var threads = (com.sun.management.ThreadMXBean) java.lang.management.ManagementFactory.getThreadMXBean();
+        int asked = 0;
+        long bytes = 0;
+        long nanos = 0;
+        for (int r = 0; r < floor.size(); r++) {
+            BlockPos goal = floor.get((r + 1) % floor.size()).get(0);
+            for (BlockPos from : spread(floor.get(r), 4, 14)) {
+                if (Math.max(Math.abs(goal.getX() - from.getX()), Math.abs(goal.getZ() - from.getZ())) <= WALK_BOX + 1) {
+                    continue;
+                }
+                asked++;
+                long b = threads.getCurrentThreadAllocatedBytes();
+                long t = System.nanoTime();
+                boolean way = walkExists(mc, from, goal);
+                nanos += System.nanoTime() - t;
+                bytes += threads.getCurrentThreadAllocatedBytes() - b;
+                if (way) {
+                    failures.add("a way on foot from " + from.toShortString() + " to " + goal.toShortString()
+                            + ", outside the search's box");
+                }
+            }
+        }
+        println(String.format(Locale.US, "WALKS %d to a block outside the box: %,d KB in %.1f ms", asked, bytes / 1024,
+                nanos / 1e6));
+        if (asked < 8) {
+            failures.add("only " + asked + " ways on foot to a block outside the box were asked");
+        } else if (bytes > asked * 16_384L) {
+            failures.add(String.format(Locale.US, "%d ways on foot to blocks outside the search's box cost %,d KB in %.1f ms:"
+                    + " the whole box is searched for nothing", asked, bytes / 1024, nanos / 1e6));
+        }
+        for (List<BlockPos> stands : floor) {
+            Set<BlockPos> set = new java.util.HashSet<>(stands);
+            for (BlockPos from : stands) {
+                int n = 1;
+                while (n <= WALK_BOX && set.contains(from.offset(n, 0, 0))) {
+                    n++;
+                }
+                if (n > WALK_BOX) {
+                    BlockPos edge = from.offset(WALK_BOX + 1, 0, 0);
+                    println("EDGE from " + from.toShortString() + " to " + edge.toShortString());
+                    if (!walkExists(mc, from, edge)) {
+                        failures.add("no way on foot along a straight floor from " + from.toShortString() + " to the edge of the"
+                                + " box, " + edge.toShortString());
+                    }
+                    return;
+                }
+            }
+        }
+        failures.add("no straight floor of " + WALK_BOX + " blocks to try the box's edge on");
+    }
+
+    private static boolean walkExists(Minecraft mc, BlockPos from, BlockPos goal) {
+        return (Boolean) ModUnderTest.staticCall("com.killer560.hub.pathfinding.ShortWalk", "walkExists", new Class<?>[]{
+                net.minecraft.world.level.Level.class, LocalPlayer.class, BlockPos.class, BlockPos.class},
+                new Object[]{mc.level, mc.player, from, goal});
+    }
+
+    /**
+     * Trips of two warps or more to blocks he can land on, and one to a block under the floor: what the caller is asked about
+     * is a landing beside the goal. The trips are held before their first warp and dropped: he goes nowhere.
+     */
+    private static void nearLandings(ClientGameTestContext ctx, List<List<BlockPos>> floor, List<String> failures) {
+        int far = 0;
+        int beside = 0;
+        for (List<BlockPos> stands : floor) {
+            List<BlockPos> spots = spread(stands, 6, 14);
+            for (int i = 0; i + 1 < spots.size(); i++) {
+                BlockPos place = spots.get(i);
+                boolean under = i == 0;
+                BlockPos goal = spots.get(i + 1).below(under ? 2 : 1);
+                List<BlockPos> asked = Collections.synchronizedList(new ArrayList<>());
+                java.util.function.Predicate<BlockPos> veto = b -> {
+                    asked.add(b.immutable());
+                    return under;
+                };
+                long mark = LogTap.mark();
+                ctx.runOnClient(mc -> {
+                    ModUnderTest.staticCall(EXEC, "cancel");
+                    ModUnderTest.staticCall(EXEC, "setHold", new Class<?>[]{boolean.class}, new Object[]{true});
+                    at(mc, new Vec3(place.getX() + 0.5, place.getY(), place.getZ() + 0.5), () -> ModUnderTest.staticCall(EXEC,
+                            "etherPathFast", new Class<?>[]{BlockPos.class, Runnable.class,
+                                    java.util.function.Predicate.class}, new Object[]{goal, null, veto}));
+                });
+                ctx.waitTicks(12);
+                ctx.runOnClient(mc -> ModUnderTest.staticCall(EXEC, "cancel"));
+                String said = "";
+                int warps = 0;
+                for (String l : LogTap.since(mark)) {
+                    java.util.regex.Matcher m = PLANNED.matcher(l);
+                    if (m.find()) {
+                        said = l.replaceAll("^.*?\\[Path\\]", "[Path]");
+                        warps = Integer.parseInt(m.group(1));
+                    }
+                }
+                println("TRIP from " + place.toShortString() + " to " + goal.toShortString() + (under ? " under the floor" : "")
+                        + ": asked about " + asked + "; " + said);
+                if (warps > 1 && !under) {
+                    far++;
+                }
+                for (BlockPos b : asked) {
+                    boolean near = Math.abs(b.getX() - goal.getX()) <= NEAR && Math.abs(b.getY() - goal.getY()) <= NEAR
+                            && Math.abs(b.getZ() - goal.getZ()) <= NEAR;
+                    if (!near || b.equals(goal)) {
+                        failures.add("a trip of " + warps + " warp(s) to " + goal.toShortString() + " asked whether it may end on "
+                                + b.toShortString() + ", which is no landing beside its goal");
+                    } else if (said.contains("refused a plan of")) {
+                        beside++;
+                    }
+                }
+            }
+        }
+        if (far < 4 || beside < 1) {
+            failures.add("only " + far + " trips of two warps or more, " + beside + " refused beside their goal - not exercised");
         }
     }
 
