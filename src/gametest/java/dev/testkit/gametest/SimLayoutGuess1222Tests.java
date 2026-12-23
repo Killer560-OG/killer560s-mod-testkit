@@ -230,8 +230,7 @@ public class SimLayoutGuess1222Tests implements FabricClientGameTest {
         Map<Integer, String> out = new LinkedHashMap<>();
         out.put(34, "Entrance");
         put(out, "2x2", "NORMAL", 20, 22);
-        put(out, "1x1", "PUZZLE", 17);
-        put(out, "1x1", "TRAP", 35);
+        put(out, "1x1", "PUZZLE", 17, 35);
         put(out, "1x1", "NORMAL", 14, 32, 8, 2, 1, 0);
         return out;
     }
