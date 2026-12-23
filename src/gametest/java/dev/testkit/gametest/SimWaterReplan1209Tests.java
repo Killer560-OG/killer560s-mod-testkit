@@ -54,6 +54,8 @@ import java.util.Map;
  *       ticks late, as in a lag spike; the board is solved again within 70 ticks, not when the water has settled (about 220).
  *       precisionspike2-1223 (water-secondloss-1223): the same, and the first of the new clicks is taken 10 ticks late as well,
  *       with no door moving between the two; both times the board is solved again within 70 ticks.
+ *       precisionusual1223 (8 ticks, the usual setting, wool 012 with its bundled set): the server moves the gate of the first
+ *       timed click 16 ticks late; solved again within 70 ticks there too.
  *       precisionspoil1222 (2 ticks): resolvespoil1214 at a small step, the doors that do not follow the water do not have the
  *       board solved again without end. In all of them a click the server took off its time by more than the setting, which the
  *       case reads from the sim's own gates, may have the board solved again too. The solver's clock counts every ping of the
@@ -231,12 +233,11 @@ public final class SimWaterReplan1209Tests {
         private final List<Long> lateness = new java.util.ArrayList<>();
         private long openedTick = -1;
         private long doneTick = -1;
-        /** SPIKE: the lever whose gate the server moves {@link #SPIKE_TICKS} late, the tick it does, the tick of its click, and how long after it new clicks came. */
+        /** SPIKE: the lever whose gate the server moves {@link #spikeTicks} late, the tick it does, the tick of its click, and how long after it new clicks came. */
         private Object spiked;
         private int spikeDue;
         private int spikeT = -1;
         private int spikeAnswer = -1;
-        private static final int SPIKE_TICKS = 6;
         /**
          * SPIKETWICE: the same of the first new click. By the water model that loses the board whatever the new clicks are, and no door
          * moves until 90 ticks or more after it.
@@ -447,8 +448,8 @@ public final class SimWaterReplan1209Tests {
                 timedClicks++;
                 lateness.add(tick - opened - Math.round(time * 20));
                 if (late > 8) mistakeT = t; // later than any plan's margin: new clicks have to follow
-                if (spikes() && timedClicks == 2 && spikeT < 0) {
-                    holdGate(ctx, pos, t + SPIKE_TICKS);
+                if (spikes() && timedClicks == (precision < 8 ? 2 : 1) && spikeT < 0) {
+                    holdGate(ctx, pos, t + spikeTicks());
                     spikeT = t;
                 } else if (mistake == Mistake.SPIKETWICE && spikeAnswer >= 0 && againT < 0) {
                     holdGate(ctx, pos, t + AGAIN_TICKS);
@@ -459,6 +460,11 @@ public final class SimWaterReplan1209Tests {
 
         private boolean spikes() {
             return mistake == Mistake.SPIKE || mistake == Mistake.SPIKETWICE;
+        }
+
+        /** By the water model that late the click loses the board; the bundled set at 8 ticks leaves each click 6. */
+        private int spikeTicks() {
+            return precision < 8 ? 6 : 16;
         }
 
         /** The gate the click on {@code pos} just moved is put back before the server ticks, and moved again at {@code due}. */
@@ -718,7 +724,7 @@ public final class SimWaterReplan1209Tests {
             summary += ", the clicks landed " + (landed == null ? "in no order the server's gates know" : landed + " ticks later on the server than the water lever's (" + off + " too far off)");
             if (mistake == Mistake.SPIKE) {
                 long called = log.stream().filter(l -> l.contains(": the clicks left no longer finish the board - solving from tick")).count();
-                summary += "; the server moved one gate " + SPIKE_TICKS + " ticks late, new clicks " + spikeAnswer + " ticks after its click, called lost " + called + " time(s)";
+                summary += "; the server moved one gate " + spikeTicks() + " ticks late, new clicks " + spikeAnswer + " ticks after its click, called lost " + called + " time(s)";
                 if (spikeT < 0) return "no gate was held back: the case did not act";
                 if (again < 1) return "the gate the server moved late did not lose the board: the case did not act";
                 return spikeAnswer > 70 ? "solved again only " + spikeAnswer + " ticks after the click the server took late (want 70 at most)" : null;
@@ -743,7 +749,7 @@ public final class SimWaterReplan1209Tests {
                 if (m.find()) last = Integer.parseInt(m.group(1));
                 else if (l.contains(": the clicks left no longer finish the board - new clicks")) shut.add(last);
             }
-            summary += "; the server moved two gates " + SPIKE_TICKS + " and " + AGAIN_TICKS + " ticks late, new clicks " + spikeAnswer + " and " + againAnswer
+            summary += "; the server moved two gates " + spikeTicks() + " and " + AGAIN_TICKS + " ticks late, new clicks " + spikeAnswer + " and " + againAnswer
                     + " ticks after their clicks, called lost with the doors shut " + shut;
             if (spikeAnswer < 0 || againT < 0) return "no new click was made after the first one the server took late: the case did not act";
             if (againAnswer < 0 || againAnswer > 70) {
@@ -1023,6 +1029,11 @@ public final class SimWaterReplan1209Tests {
     /** "93-solve-waterboard-precisionspike2-1223" */
     public static final class PrecisionSpike2 extends Precise {
         public PrecisionSpike2() { super("waterboard-precisionspike2-1223", -1, "034", Mistake.SPIKETWICE, 1); }
+    }
+
+    /** "93-solve-waterboard-precisionusual1223" */
+    public static final class PrecisionUsual extends Precise {
+        public PrecisionUsual() { super("waterboard-precisionusual1223", -1, "012", Mistake.SPIKE, 8); }
     }
 
     /** "93-solve-waterboard-precisionspoil1222" */
