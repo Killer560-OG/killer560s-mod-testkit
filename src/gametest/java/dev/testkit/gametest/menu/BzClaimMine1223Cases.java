@@ -45,6 +45,8 @@ import java.util.Map;
  *       and booked; the session used to take hers for its own.</li>
  *   <li>1223-menu-bzflip-hold-clock (flipfollow-1223): an earlier game's offer sold while he was away. The session that claims it
  *       ends its hold clock, though that is the first thing this game reports and Hold Time Scoring is off.</li>
+ *   <li>1223-menu-bzflip-ending-rebuy (flipfollow-1223): a buy order is canceled to be placed again higher, then the session has to
+ *       end. It sells the stock it holds and orders nothing.</li>
  * </ul>
  */
 final class BzClaimMine1223Cases {
@@ -70,6 +72,7 @@ final class BzClaimMine1223Cases {
         MenuSuite.test(s, "1223-menu-bzflip-claim-row", BzClaimMine1223Cases::row);
         MenuSuite.test(s, "1223-menu-bzflip-coop-order", BzClaimMine1223Cases::coop);
         MenuSuite.test(s, "1223-menu-bzflip-hold-clock", BzClaimMine1223Cases::holdClock);
+        MenuSuite.test(s, "1223-menu-bzflip-ending-rebuy", BzClaimMine1223Cases::endingRebuy);
         MenuSuite.test(s, "1223-menu-bzflip-claim-sametick-use", c -> sameTick(c, SameTick.Act.USE, "use_item"));
         MenuSuite.test(s, "1223-menu-bzflip-claim-sametick-attack", c -> sameTick(c, SameTick.Act.ATTACK, "attack"));
         MenuSuite.test(s, "1223-menu-bzflip-claim-sametick-swap", c -> sameTick(c, SameTick.Act.SWAP, "set_carried_item"));
@@ -443,6 +446,45 @@ final class BzClaimMine1223Cases {
             } else {
                 Files.writeString(held, was);
             }
+        }
+    }
+
+    // ---- an ending session ------------------------------------------------------------------------------------------
+
+    static void endingRebuy(Session c) throws Exception {
+        if (BazaarFlipCustomCases.cheatOnly(c) != null) {
+            return;
+        }
+        String why = "time to end";
+        Constructor<?> make = Mod.cls("bazaarflip.autopilot.FlipAction$PlaceBuyOrder").getDeclaredConstructors()[0];
+        make.setAccessible(true);
+        Object again = make.newInstance("MAGMAG", "Magmag", 4_000.0, 64L, "relist of BUY|magmag|3999.9|64");
+        try (AutoCloseable w = world(c, page(Map.of())); MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
+            cfg.set(CFG, "ClaimMyOffers", false);
+            start(c);
+            boolean ending = false;
+            for (int i = 0; i < 1200 && !ending && BazaarFlipCustomCases.running(c); i++) {
+                ending = c.onClient(mc -> {
+                    if (!(Boolean) Mod.staticCall(AP, "holdsStock")) {
+                        return false;
+                    }
+                    Mod.setField(AP, "followUp", again); // what a relist leaves once its cancel went through
+                    Mod.setField(AP, "followUpRelists", 1);
+                    return (Boolean) Mod.staticCall(AP, "endSoon", why);
+                });
+                c.ctx().waitTicks(1);
+            }
+            c.check(ending, "premise: it never held stock" + stopped(c));
+            for (int i = 0; i < 1200 && BazaarFlipCustomCases.running(c); i++) {
+                c.ctx().waitTicks(1);
+            }
+            List<String> asked = c.commands().stream().filter(s -> s.startsWith("bz")).toList();
+            c.check(asked.stream().noneMatch(s -> s.contains("Magmag")), "ending, yet it went to place the buy order again: " + asked);
+            c.check(!BazaarFlipCustomCases.running(c) && BazaarFlipCustomCases.stopReason(c).equals(why), "it did not end as asked"
+                    + stopped(c) + ", stop reason " + BazaarFlipCustomCases.stopReason(c));
+            c.check(BazaarFlipCustomCases.given(c) > 0 && BazaarFlipCustomCases.sold(c) == BazaarFlipCustomCases.given(c), "sold "
+                    + BazaarFlipCustomCases.sold(c) + " of the " + BazaarFlipCustomCases.given(c) + " it held");
+            c.note("ended after selling " + BazaarFlipCustomCases.sold(c) + "; commands " + asked);
         }
     }
 

@@ -2,9 +2,18 @@ package dev.testkit.gametest.logic;
 
 import com.google.gson.JsonObject;
 import dev.testkit.gametest.mod.Mod;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.User;
 
+import java.lang.reflect.Field;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -15,6 +24,10 @@ import java.util.regex.Pattern;
  *       Chestplate bought, "Groovy Helix Chestplate" sold), so the sold name holds the bought one; the longest bought name
  *       wins, then a copy whose sale line was seen, then the oldest. The collected line with his recorded wording.</li>
  *   <li>1223-logic-bzflip-claims-his: which open orders Claim My Sell Offers claims.</li>
+ *   <li>1223-logic-bzflip-order-owner (flipfollow-1223): whose order it is from the co-op's By line, under a rank the mod
+ *       has never seen too: an order without an owner counts as his own.</li>
+ *   <li>1223-logic-ahflip-unsold-account (flipfollow-1223): a buy still waiting on the writer when he switches accounts in game
+ *       stays with the account that made it, in the file and in the count.</li>
  * </ul>
  */
 final class FlipSettings1223Cases {
@@ -22,6 +35,84 @@ final class FlipSettings1223Cases {
     private static final String UNSOLD = "ahflip.AhUnsold";
 
     private FlipSettings1223Cases() {
+    }
+
+    static void owner(LogicCase c) {
+        String[][] rows = {{null, null}, {"§7By: §a[VIP] Steve", "Steve"}, {"§7By: §b[MVP§c+§b] Beans0123", "Beans0123"},
+                {"§7By: §7Steve", "Steve"}, {"§7By: §c[§fYOUTUBE§c] Steve", "Steve"}, {"§7By: §c[ዞ] Steve", "Steve"},
+                {"§7By: §6[MVP++ 2] Steve", "Steve"}};
+        for (String[] r : rows) {
+            List<String> lore = new ArrayList<>(List.of("§7Offer amount: §a64§7x", "§7Price per unit: §61,000.0 coins"));
+            if (r[0] != null) {
+                lore.add(r[0]);
+            }
+            Object got = Mod.call(Mod.staticCall("auction.BazaarOrderParser", "parse", "§6§lSELL §aMagmag", lore), "owner");
+            c.check("owner of " + r[0], java.util.Objects.equals(got, r[1]), "read " + got + ", want " + r[1]);
+        }
+    }
+
+    static void unsoldAccount(LogicCase c) throws Exception {
+        String key = "ZZ_SWITCH";
+        User first = Minecraft.getInstance().getUser();
+        Path a = unsoldFile();
+        Path b = null;
+        try {
+            Mod.staticCall(UNSOLD, "forget");
+            drain();
+            CountDownLatch hold = new CountDownLatch(1);
+            Mod.staticCall("shared.SharedWriter", "submit", (Runnable) () -> {
+                try {
+                    hold.await(30, TimeUnit.SECONDS);
+                } catch (InterruptedException ignored) {
+                }
+            });
+            Mod.staticCall(UNSOLD, "bought", key, "Zz Switch");
+            signIn(new User("TkBravo", UUID.fromString("b2b2b2b2-0000-4000-8000-000000001223"), "0", Optional.empty(), Optional.empty()));
+            b = unsoldFile();
+            hold.countDown();
+            drain();
+            c.check("a buy waiting at the switch is in the file of the account that made it", !a.equals(b) && holds(a, key) && !holds(b, key),
+                    "first account " + holds(a, key) + ", second " + holds(b, key));
+            c.check("the second account counts none", held(key) == 0, "it counts " + held(key));
+            signIn(first);
+            c.check("the first counts it again on the way back", held(key) == 1, "it counts " + held(key));
+        } finally {
+            signIn(first);
+            Mod.staticCall(UNSOLD, "forget");
+            drain();
+            if (b != null) {
+                Files.deleteIfExists(b);
+            }
+        }
+    }
+
+    /** Asked twice: the first answer after a switch is that the file is still being read. */
+    private static int held(String key) {
+        Mod.staticCall(UNSOLD, "held", key);
+        drain();
+        return (Integer) Mod.staticCall(UNSOLD, "held", key);
+    }
+
+    private static boolean holds(Path file, String key) throws java.io.IOException {
+        return Files.exists(file) && Files.readString(file).contains("\"" + key + "\"");
+    }
+
+    private static Path unsoldFile() {
+        return (Path) Mod.staticCall("shared.SharedRecords", "pathOf", Mod.field("shared.RecordCatalog", "AH_UNSOLD"));
+    }
+
+    private static void drain() {
+        Mod.staticCall("shared.SharedWriter", "drain", 30_000L);
+    }
+
+    /** What the in-game account switcher does as far as the records go. */
+    private static void signIn(User user) throws ReflectiveOperationException {
+        Field f = Minecraft.class.getDeclaredField("user");
+        f.setAccessible(true);
+        if (f.get(Minecraft.getInstance()) != user) {
+            f.set(Minecraft.getInstance(), user);
+            Mod.staticCall("shared.SharedRecords", "accountChanged");
+        }
     }
 
     private static JsonObject copy(long t, String name) {
