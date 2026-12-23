@@ -1,14 +1,14 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-23T11:16:29",
+ "generatedAt": "2026-12-23T15:44:21",
  "modSource": "batch",
- "modGitSha": "8720a788a3ddcd57b3d97d28b6683f16a540c715",
+ "modGitSha": "8968ee1561d91dce4a7a97c9706867ad9d244d6c",
  "modSourceDirty": false,
- "count": 1110,
+ "count": 1111,
  "byKind": {
   "dynamic": 14,
   "element": 63,
-  "field": 986,
+  "field": 987,
   "local": 47
  },
  "unresolved": 180,
@@ -6391,7 +6391,7 @@
    "field": "NOT_LEADER",
    "index": null,
    "file": "src/main/java/com/killer560/hub/mapcycler/MapCyclerFeature.java",
-   "line": 63,
+   "line": 66,
    "regex": "^(?:Only the instance creator can re-queue!|You are not the party leader!?|You must be the party leader.*|Only the party leader can .*)$",
    "flags": null,
    "kind": "field",
@@ -6403,7 +6403,7 @@
    "field": "THROTTLE",
    "index": null,
    "file": "src/main/java/com/killer560/hub/mapcycler/MapCyclerFeature.java",
-   "line": 66,
+   "line": 69,
    "regex": "^(?:Command Failed: This command is on cooldown!.*|You are already queued.*|Cannot join .* for a moment!.*|There was a problem joining.*|Couldn't find a server.*)$",
    "flags": null,
    "kind": "field",
@@ -8736,6 +8736,30 @@
    "flags": null,
    "kind": "field",
    "expr": "\"(?i).*(migrat|defaulted|seeded).*\""
+  },
+  {
+   "id": "profiles.ProfileData#CARRIED_FILE",
+   "cls": "profiles.ProfileData",
+   "field": "CARRIED_FILE",
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/profiles/ProfileData.java",
+   "line": 115,
+   "regex": "killer560smod-(?:cringe/cringe-lines\\.txt|customscoreboard/background\\.png|crosshair-presets/[A-Za-z0-9 _-]{1,32}\\.json)",
+   "flags": null,
+   "kind": "field",
+   "expr": "\"killer560smod-(?:cringe/cringe-lines\\\\.txt\" + \"|customscoreboard/background\\\\.png|crosshair-presets/[A-Za-z0-9 _-]{1,32}\\\\.json)\""
+  },
+  {
+   "id": "profiles.ProfileManager#SETTING_FILE",
+   "cls": "profiles.ProfileManager",
+   "field": "SETTING_FILE",
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/profiles/ProfileManager.java",
+   "line": 136,
+   "regex": "killer560smod-[a-z0-9._-]+\\.json",
+   "flags": null,
+   "kind": "field",
+   "expr": "\"killer560smod-[a-z0-9._-]+\\\\.json\""
   },
   {
    "id": "profileviewer.api.ProfileViewerApi#NAME",
@@ -13207,23 +13231,11 @@
    "field": "NAME",
    "index": null,
    "file": "src/main/java/com/killer560/hub/warpout/WarpOutCommand.java",
-   "line": 41,
+   "line": 42,
    "regex": "[A-Za-z0-9_]{1,16}",
    "flags": null,
    "kind": "field",
    "expr": "\"[A-Za-z0-9_]{1,16}\""
-  },
-  {
-   "id": "warpout.WarpOutCommand#NO_GUILD",
-   "cls": "warpout.WarpOutCommand",
-   "field": "NO_GUILD",
-   "index": null,
-   "file": "src/main/java/com/killer560/hub/warpout/WarpOutCommand.java",
-   "line": 43,
-   "regex": "^You(?: must be| are not| aren't|'re not) in a guild\\b.*",
-   "flags": null,
-   "kind": "field",
-   "expr": "\"^You(?: must be| are not| aren't|'re not) in a guild\\\\b.*\""
   },
   {
    "id": "witherdoors.WitherDoorsFeature#MORT_START",

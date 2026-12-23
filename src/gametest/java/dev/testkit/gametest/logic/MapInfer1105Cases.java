@@ -72,7 +72,7 @@ final class MapInfer1105Cases {
     /** The two-ways floor: Gold one tile, so Pit fits up or down; both blank slots are unseen. */
     private static final String[] TWO_WAYS = with(with(with(PIT, 1, "? = = = = ="), 2, ".?e=e#f=f#i"), 3, "? # # # # =");
 
-    private static String[] with(String[] rows, int gz, String row) {
+    static String[] with(String[] rows, int gz, String row) {
         String[] out = rows.clone();
         out[gz] = row;
         return out;
@@ -147,7 +147,7 @@ final class MapInfer1105Cases {
         return fills;
     }
 
-    private static List<String> fills(GuiRenderState state) {
+    static List<String> fills(GuiRenderState state) {
         List<String> fills = new ArrayList<>();
         for (Object el : fillElements(state)) {
             ScreenRectangle b = ((net.minecraft.client.renderer.state.gui.ScreenArea) el).bounds();
