@@ -181,10 +181,12 @@ public class SimAcWarpLost1121Tests implements FabricClientGameTest {
                     + " %d tick(s) after its use", warm.wire.size(), hops, clean.wire, land));
             Flight lost = null;
             int dropped = 0;
+            int[] slow = {0};
             for (int tryNo = 0; tryNo < 3 && dropped == 0 && hops >= 1; tryNo++) {
                 backTo(ctx, start, yaw);
                 WarpDrop.arm(hops);
-                lost = fly(ctx, t);
+                lost = fly(ctx, t, () -> slow[0] = Math.max(slow[0], ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(
+                        "com.killer560.hub.livemap.autoclear.WarpPace", "slowestRecentLanding", new Class<?>[]{}, new Object[]{}))));
                 dropped = WarpDrop.dropped;
                 if (dropped == 0) {
                     println("flight " + (tryNo + 1) + " made only " + WarpDrop.seen + " use(s), none dropped; again with that count");
@@ -192,18 +194,15 @@ public class SimAcWarpLost1121Tests implements FabricClientGameTest {
                 }
             }
             WarpDrop.dropAt = -1;
-            // The old rule waited STALL_TICKS (20) after the last landing before planning again, so its retry is 21+;
-            // the refused-warp rule waits twice the slowest landing + 2 (at least 3), so allow that, never 21.
-            // The mod waits for the slowest of its last landings + 3, and one of those is longer than the clean flight's on a
-            // loaded PC (12 ticks seen), so the limit reads the same ring.
-            int slow = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall("com.killer560.hub.livemap.autoclear.WarpPace",
-                    "slowestRecentLanding", new Class<?>[]{}, new Object[]{}));
-            int limit = Math.min(20, Math.max(Math.max(MAX, slow + 4), 2 * Math.max(land, 0) + 6));
+            // The old rule waited STALL_TICKS (20) after the last landing before planning again, so its retry is 21+. The mod
+            // waits the slowest of its last landings + 3 from the landing before the lost one, which itself comes up to as late
+            // after the lost use, and plans and turns for 3 more ticks. The ring is read all flight long: it holds 5 landings.
+            int limit = Math.min(20, Math.max(MAX, 2 * Math.max(land, slow[0]) + 6));
             double offEnd = lost == null ? -1 : lost.end.distanceTo(clean.end);
             int retry = lost != null && dropped == 1 && lost.wire.size() > hops ? lost.wire.get(hops) - lost.wire.get(hops - 1) : -1;
             String facts = String.format(java.util.Locale.US, "%d hop(s); dropped use %d (%d dropped), wire uses %s, retry %d"
-                    + " tick(s) after the dropped use (limit %d, clean last landing %d), ended %.1f blocks from the clean"
-                    + " flight's end", hops, hops, dropped, lost == null ? List.of() : lost.wire, retry, limit, land, offEnd);
+                    + " tick(s) after the dropped use (limit %d, clean last landing %d, slowest recent %d), ended %.1f blocks from the"
+                    + " clean flight's end", hops, hops, dropped, lost == null ? List.of() : lost.wire, retry, limit, land, slow[0], offEnd);
             println(facts);
             if (dropped != 1) {
                 failures.add("the sim dropped " + dropped + " use(s), not 1: " + facts);
