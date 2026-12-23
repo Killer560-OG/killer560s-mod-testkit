@@ -1,12 +1,16 @@
 package dev.testkit.gametest;
 
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import dev.testkit.harness.Latency;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
+import net.minecraft.world.phys.Vec3;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
@@ -14,13 +18,16 @@ import java.util.Locale;
  * Auto Debuff through a whole M7 Phase 5 of the boss sim, on the real arena: five dragons, each dead 50 ticks after it appeared
  * (about what one lives on Hypixel), the next one counting down a second later. For every dragon the case prints and judges when
  * he was at its spot, the shots before it, the wand's delay behind its appearance, the hits, and how far its hitbox was. The sim
- * has no Ice Spray, no whip and no GrimAC: the wand's use is the mod's own count, and the wire is judged by the boss suite's cases.
+ * has no Ice Spray, no whip and no GrimAC: a spray counts when the server's dragon was within the wand's 8 blocks and 33 degrees of
+ * him at its use, and the wire is judged by the boss suite's cases.
  */
 final class SimBossDebuff1222 {
 
     static final String MAGE = "1222-boss-autodebuff-five";
     static final String HEALER = "1222-boss-autodebuff-five-healer";
     static final String HUMAN = "1223-boss-autodebuff-five-human";
+    /** A measurement, 15 minutes long and judged by nobody: every class at every round trip, only when it is asked for by name. */
+    static final String TABLE = "1223-boss-autodebuff-table";
 
     private static final String AD = "com.killer560.hub.autodebuff.";
     private static final String FEATURE = AD + "AutoDebuffFeature";
@@ -38,14 +45,39 @@ final class SimBossDebuff1222 {
         private int there = -99, shots, age = -1, hits, alive;
         private double gaps, far;
         private boolean gone;
+        /** The first spray against the server's own dragon, null before it. */
+        private String spray;
+        private boolean took;
     }
 
     private SimBossDebuff1222() {
     }
 
     static void run(String name, ClientGameTestContext ctx, List<String> f) throws Exception {
-        boolean healer = name.equals(HEALER);
-        boolean human = name.equals(HUMAN);
+        if (!name.equals(TABLE)) {
+            five(name, ctx, f, name.equals(HEALER) ? "HEALER" : "MAGE", name.equals(HUMAN), 0, 0);
+            return;
+        }
+        for (String set : new String[]{"MAGE fast", "HEALER fast", "TANK fast", "MAGE human", "HEALER human"}) {
+            String cls = set.substring(0, set.indexOf(' '));
+            boolean human = set.endsWith("human");
+            boolean all = !human && !cls.equals("TANK"); // a Tank does what a Healer does
+            for (int[] ping : all ? new int[][]{{0, 0}, {40, 0}, {100, 0}, {200, 0}, {40, 300}} : new int[][]{{40, 0}, {200, 0}}) {
+                String what = set + " " + ping[0] + (ping[1] > 0 ? "/" + ping[1] : "") + " ms";
+                List<String> odd = new ArrayList<>();
+                try {
+                    five(name + " " + what, ctx, odd, cls, human, ping[0], ping[1]);
+                } catch (Throwable t) {
+                    odd.add(String.valueOf(t));
+                }
+                SimBossTests.println(name, what + ", off the marks of the case without a ping: " + odd);
+            }
+        }
+    }
+
+    /** One Phase 5 as {@code cls}, {@code ping} ms of round trip, {@code spike} ms (0: none) from 12 ticks before each spawn to 20 behind it. */
+    private static void five(String name, ClientGameTestContext ctx, List<String> f, String cls, boolean human, int ping, int spike) throws Exception {
+        boolean healer = !cls.equals("MAGE");
         Object cfg = ModUnderTest.config(AD + "AutoDebuffConfig");
         Object[] dragons = Class.forName(DRAGON).getEnumConstants();
         Method spot = Class.forName(FEATURE).getDeclaredMethod("spot", Class.forName(DRAGON));
@@ -56,7 +88,7 @@ final class SimBossDebuff1222 {
         int[] count = new int[4];
         int[] bad = new int[2]; // ticks in lava, ticks dead
         order(ORDER);
-        SimClasses1116.pick(ctx, healer ? "HEALER" : "MAGE", 50);
+        SimClasses1116.pick(ctx, cls, 50);
         try {
             SimBossTests.start(ctx, "P5", true);
             SimBossTests.command(ctx, "attribute @p minecraft:movement_speed base set 0.40");
@@ -68,15 +100,19 @@ final class SimBossDebuff1222 {
             ctx.waitTicks(5);
             ctx.runOnClient(mc -> {
                 counts(count);
-                for (String on : new String[]{"setOnMage", "setOnHealer", "setMeleeAfter", "setWalk", "setEnabled"}) {
+                for (String on : new String[]{"setOnMage", "setOnHealer", "setOnTank", "setMeleeAfter", "setWalk", "setEnabled"}) {
                     ModUnderTest.set(cfg, on, true);
                 }
                 if (human) ModUnderTest.set(cfg, "setHuman", true);
+                if (ping > 0) Latency.install(ping);
             });
+            int[] lag = {ping};
             for (int i = 0; i < 2000 && !(rows[0].gone && rows[1].gone && rows[2].gone && rows[3].gone && rows[4].gone); i++) {
                 ctx.waitTicks(1);
                 boolean kill = ctx.computeOnClient(mc -> {
                     try {
+                        int want = spike > 0 && spiking(current.get(null), dragons, rows) ? spike : ping;
+                        if (want != lag[0]) Latency.install(lag[0] = want);
                         return tick(mc, dragons, rows, spot, current.get(null), count, bad);
                     } catch (ReflectiveOperationException e) {
                         throw new AssertionError(e);
@@ -90,12 +126,14 @@ final class SimBossDebuff1222 {
                 Row r = rows[ORDER[k]];
                 String who = String.valueOf(SimBossTests.field(dragons[ORDER[k]], "colourName"));
                 SimBossTests.println(name, String.format(Locale.ROOT, "%d %s: at its spot with %d ticks left, %d shot(s), wand %d tick(s) after it"
-                                + " appeared, %d hit(s) in the %d ticks it lived, its hitbox %.1f blocks off on average and %.1f at most",
-                        k + 1, who, r.there, r.shots, r.age, r.hits, r.alive, r.alive == 0 ? -1 : r.gaps / r.alive, r.far));
+                                + " appeared (%s), %d hit(s) in the %d ticks it lived, its hitbox %.1f blocks off on average and %.1f at most",
+                        k + 1, who, r.there, r.shots, r.age, r.spray == null ? "none" : (r.took ? "took, " : "MISSED, ") + r.spray, r.hits, r.alive,
+                        r.alive == 0 ? -1 : r.gaps / r.alive, r.far));
                 boolean apart = k == 1, close = k == 3;
                 want(f, r.alive > 0, who + " never appeared");
                 int late = human ? close ? 30 : 8 : close ? 14 : 1;
                 want(f, apart || close && healer || r.age >= 0 && r.age <= late, who + ": wand " + r.age + " tick(s) after it appeared, want 0 to " + late);
+                want(f, r.spray == null || r.took, who + ": the spray missed it: " + r.spray);
                 want(f, apart || close || r.there >= 12, who + ": at its spot with " + r.there + " ticks left, want 12 or more");
                 want(f, apart || close || r.shots >= 1, who + ": no Last Breath shot before it");
                 want(f, apart || r.hits >= (k == 2 ? 1 : 3), who + ": only " + r.hits + " hit(s)");
@@ -106,7 +144,9 @@ final class SimBossDebuff1222 {
             ctx.runOnClient(mc -> {
                 ModUnderTest.set(cfg, "setEnabled", false);
                 if (human) ModUnderTest.set(cfg, "setHuman", false);
+                if (ping > 0) Latency.remove();
             });
+            if (ping > 0) ctx.waitTicks(10);
             order(null);
             SimBossTests.cleanup(ctx);
             SimClasses1116.pick(ctx, "MAGE", 50);
@@ -127,6 +167,28 @@ final class SimBossDebuff1222 {
         for (int i = 0; i < names.length; i++) into[i] = (Integer) SimBossTests.call(FEATURE, names[i]);
     }
 
+    /** Around the spawn of the dragon he is on. */
+    private static boolean spiking(Object on, Object[] dragons, Row[] rows) {
+        if (on == null) return false;
+        int alive = rows[java.util.Arrays.asList(dragons).indexOf(on)].alive;
+        return "SPAWNING".equals(String.valueOf(SimBossTests.spec(on, "state"))) ? (Integer) SimBossTests.spec(on, "timeToSpawn") <= 12 : alive < 20;
+    }
+
+    /** Whether the wand's use can take the dragon where the SERVER has it now: with a round trip that is not where the client draws it. */
+    private static void sprayed(Minecraft mc, EnderDragon seen, Row r) {
+        Entity there = seen == null ? null : mc.getSingleplayerServer().getPlayerList().getPlayers().get(0).level().getEntity(seen.getId());
+        if (there == null) {
+            r.spray = "no dragon on the server";
+            return;
+        }
+        Vec3 eye = mc.player.getEyePosition();
+        double blocks = eye.distanceTo(there.position());
+        double off = Math.toDegrees(Math.acos(Math.min(1, Vec3.directionFromRotation(mc.player.getXRot(), mc.player.getYRot())
+                .dot(there.position().add(0, 1.5, 0).subtract(eye).normalize()))));
+        r.took = blocks < 8 && off <= 33;
+        r.spray = String.format(Locale.ROOT, "%.1f blocks and %.0f degrees off, %d ticks old on the server", blocks, off, there.tickCount);
+    }
+
     /** One client tick; true when a dragon has lived long enough. */
     private static boolean tick(Minecraft mc, Object[] dragons, Row[] rows, Method spot, Object on, int[] count, int[] bad)
             throws ReflectiveOperationException {
@@ -145,7 +207,10 @@ final class SimBossDebuff1222 {
                 }
                 r.shots += now[0] - count[0];
                 r.hits += now[2] - count[2] + now[3] - count[3];
-                if (now[1] > count[1] && r.age < 0) r.age = (Integer) SimBossTests.call(FEATURE, "lastSprayAge");
+                if (now[1] > count[1] && r.age < 0) {
+                    r.age = (Integer) SimBossTests.call(FEATURE, "lastSprayAge");
+                    sprayed(mc, e, r);
+                }
             }
             if (e == null) {
                 r.gone |= r.alive > 0;
