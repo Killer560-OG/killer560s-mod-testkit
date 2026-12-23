@@ -30,7 +30,8 @@ import java.util.Map;
  * <ul>
  *   <li>701 Inventory Search fills a matching slot solid in the highlight color (screenshot, GUI 2) and nothing else.</li>
  *   <li>702 the search bar's NEU-style calculator: a table of sums, plain text left alone, and "= result" after a sum
- *       typed into the bar with real key presses.</li>
+ *       typed into the bar with real key presses. 1222-ui-invsearch-factorial: factorial, sqrt and percent forms, and
+ *       searches holding a ! or % that still search.</li>
  *   <li>703 Slot Binds by the bind key alone: press on one slot, press on the other; a left click in between binds
  *       nothing; an illegal pair binds nothing.</li>
  *   <li>704 Pet Wheel: no Slices setting, no "pet(s) on the wheel" line, one page for 14 pets, and the label grows
@@ -378,6 +379,95 @@ final class ItemUiCases {
             setQuery(c, "");
             InvBatchCases.restoreConfig(c, ISC, isPath, oldIs);
         }
+    }
+
+    // ==== 1222 factorial, sqrt and percent forms; searches with ! or % ================================================
+
+    static void calculatorForms(UiCase c) throws Exception {
+        String[][] old = {
+                {"2^3^2", "64"}, {"1,5*2", "3"}, {"1/3", "0.33333"}, {"1/3*3", "0.99999"}, {"2s+10", "138"}, {"1e*2", "320"},
+                {"2kk", "2,000,000"}, {"5%%", "0.0005"}, {"50%*200", "100"}, {"10%", "0.1"}, {"10%(3)", "0.3"}, {"100+5%*3", "100.15"},
+                {"1b*3.5%", "35,000,000"}, {"-2^2", "4"}, {"6/2(3)", "9"}, {"2(1+1)", "4"},
+                {"+5%", null}, {"+10% defense", null}, {"50% off", null}, {"wow!", null}, {"!", null}, {"%", null}, {"2 3", null},
+                {"10", null}, {"(5)", null}, {"5% of mana", null}};
+        String[][] now = {
+                {"10!", "3,628,800"}, {"3!!", "720"}, {"-3!", "-6"}, {"2^3!", "64"}, {"(2+3)!", "120"}, {"2(3+4)!", "10,080"},
+                {"20!", "2,432,902,008,176,640,000"}, {"25!", "1.551121 x 10^25"}, {"sqrt 16", "4"}, {"sqrt(2)", "1.41421"},
+                {"5% of 2m", "100,000"}, {"2m + 5%", "2,100,000"}, {"2m - 5%", "1,900,000"},
+                {"10!!", null}, {"2.5!", null}, {"2 3!", null}, {"1 of 3", null}, {"sqrt", null}};
+        c.check(wrongSums(c, old).isEmpty(), "what the bar read before changed: " + wrongSums(c, old));
+        c.check(wrongSums(c, now).isEmpty(), "new forms: " + wrongSums(c, now));
+
+        // The heaviest text the bar takes, on the client thread.
+        String heavy = "1000!+".repeat(32) + "1000!";
+        long took = c.onClient(mc -> {
+            long at = System.nanoTime();
+            Object got = Mod.staticCall(CALC, "resultFor", heavy);
+            long ms = (System.nanoTime() - at) / 1_000_000;
+            return "1.327878 x 10^2569".equals(got) ? ms : -1L;
+        });
+        c.note(heavy.length() + " characters of 1000! took " + took + " ms");
+        c.check(took >= 0 && took < 250, "33 factorials of 1000 took " + took + " ms (-1: wrong answer)");
+
+        Path isPath = InvBatchCases.configPath(c, ISC);
+        byte[] oldIs = InvBatchCases.read(isPath);
+        try {
+            InvBatchCases.survival(c); // creative turns InventoryScreen into the creative inventory
+            ItemStack year = new ItemStack(Items.DIAMOND_SWORD);
+            year.set(DataComponents.CUSTOM_NAME, Component.literal("Happy New Year!"));
+            ItemStack lore = new ItemStack(Items.GOLDEN_SWORD);
+            lore.set(DataComponents.LORE, new net.minecraft.world.item.component.ItemLore(List.of(Component.literal("Gives +10% Defense"))));
+            InvBatchCases.inventory(c, Map.of(9, year, 10, lore));
+            c.onClient(mc -> {
+                Mod.call(Mod.cfg(ISC), "setEnabled", true);
+                Mod.call(Mod.cfg(ISC), "setSearchLore", true);
+                return null;
+            });
+            setQuery(c, "");
+            openInventory(c);
+            for (String[] row : new String[][]{{"year!", "true false"}, {"+10%", "false true"}, {"10% def", "false true"}, {"10!", "false false"}}) {
+                setQuery(c, row[0]);
+                c.ticks(1);
+                String got = c.onClient(mc -> Mod.staticCall(ISF, "slotMatches", mc.player.getInventory().getItem(9)) + " "
+                        + Mod.staticCall(ISF, "slotMatches", mc.player.getInventory().getItem(10)));
+                c.note("searching " + row[0] + " highlights (New Year!, +10% Defense): " + got);
+                c.check(row[1].equals(got), "searching " + row[0] + " highlights " + got + ", want " + row[1]);
+            }
+
+            // Typed for real, then Enter.
+            setQuery(c, "");
+            int[] box = c.onClient(mc -> (int[]) Mod.field(ISF, "lastBoxBounds"));
+            c.check(box != null, "the search bar was not drawn");
+            hoverGui(c, box[0] + box[2] / 2.0, box[1] + box[3] / 2.0);
+            c.ctx().getInput().pressMouse(dev.testkit.compat.McKeys.mouse(0));
+            c.ticks(2);
+            c.ctx().getInput().typeChars("10!");
+            c.ticks(3);
+            String bar = c.onClient(mc -> (String) Mod.staticCall(ISF, "barText"));
+            c.check("10! \u00a77= \u00a7a3,628,800".equals(bar), "after typing 10! the bar reads " + bar);
+            c.ctx().getInput().pressKey(dev.testkit.compat.McKeys.nat(257)); // Enter
+            c.ticks(3);
+            String after = c.onClient(mc -> (String) Mod.staticCall(ISF, "barText"));
+            c.note("typed 10!: \"" + bar + "\", after Enter: \"" + after + "\"");
+            c.check("3628800".equals(after), "after Enter the bar reads " + after);
+        } finally {
+            closeScreen(c);
+            setQuery(c, "");
+            InvBatchCases.restoreConfig(c, ISC, isPath, oldIs);
+            InvBatchCases.inventory(c, Map.of());
+        }
+    }
+
+    /** The rows {text, wanted result or null for a search} the bar reads differently. */
+    private static List<String> wrongSums(UiCase c, String[][] rows) {
+        List<String> wrong = new ArrayList<>();
+        for (String[] row : rows) {
+            String got = c.onClient(mc -> (String) Mod.staticCall(CALC, "resultFor", row[0]));
+            if (!java.util.Objects.equals(got, row[1])) {
+                wrong.add(row[0] + " -> " + got + " (want " + row[1] + ")");
+            }
+        }
+        return wrong;
     }
 
     // ==== 703 slot binds by key ========================================================================================

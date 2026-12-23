@@ -57,7 +57,7 @@ final class KeybindMouseCases {
     private KeybindMouseCases() {
     }
 
-    private record Row(String name, int ordinal) {
+    record Row(String name, int ordinal) {
         String key(String tab) {
             return tab + " | " + name + (ordinal > 0 ? " #" + (ordinal + 1) : "");
         }
@@ -382,7 +382,7 @@ final class KeybindMouseCases {
     }
 
     /** The row's widget, scrolled into the pane's visible part; null when it is not there. */
-    private static AbstractWidget reveal(Screen s, Row row) {
+    static AbstractWidget reveal(Screen s, Row row) {
         try {
             for (int attempt = 0; attempt < 4; attempt++) {
                 R.call0(s, "rebuild");
@@ -434,18 +434,18 @@ final class KeybindMouseCases {
     }
 
     /** GUI coordinates to window pixels, through the menu's Auto Scale factor. */
-    private static double[] window(Minecraft mc, Screen s, double gx, double gy) {
+    static double[] window(Minecraft mc, Screen s, double gx, double gy) {
         float f = ((Number) Mod.staticCall("hud.AutoScale", "appliedFactor", s)).floatValue();
         var w = mc.getWindow();
         return new double[]{gx * f * w.getScreenWidth() / (double) w.getGuiScaledWidth(),
                 gy * f * w.getScreenHeight() / (double) w.getGuiScaledHeight()};
     }
 
-    private static Path configRoot() {
+    static Path configRoot() {
         return FabricLoader.getInstance().getConfigDir().resolve("killer560");
     }
 
-    private static Map<Path, byte[]> snapshot(Path root) throws IOException {
+    static Map<Path, byte[]> snapshot(Path root) throws IOException {
         Map<Path, byte[]> out = new LinkedHashMap<>();
         if (!Files.isDirectory(root)) {
             return out;
@@ -474,7 +474,7 @@ final class KeybindMouseCases {
     }
 
     /** Puts every file back as {@code original} had it (new files deleted) and reloads the mod's configs. */
-    private static void restore(UiCase c, Path root, Map<Path, byte[]> original) {
+    static void restore(UiCase c, Path root, Map<Path, byte[]> original) {
         try {
             Map<Path, byte[]> now = snapshot(root);
             boolean changed = false;
