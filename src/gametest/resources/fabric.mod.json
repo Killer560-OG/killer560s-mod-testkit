@@ -406,6 +406,7 @@
 			"dev.testkit.gametest.SimWaterReplan1209Tests$PrecisionAuto2",
 			"dev.testkit.gametest.SimWaterReplan1209Tests$PrecisionLive",
 			"dev.testkit.gametest.SimWaterReplan1209Tests$PrecisionSpike",
+			"dev.testkit.gametest.SimWaterReplan1209Tests$PrecisionSpike2",
 			"dev.testkit.gametest.SimWaterReplan1209Tests$PrecisionSpoil",
 			"dev.testkit.gametest.WaterOneFlow1222LogicTests",
 			"dev.testkit.gametest.WaterOneFlow1222LogicTests$Reaction",
