@@ -2668,10 +2668,15 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     ctx.runOnClient(mc -> his.allow(0));
                 }
                 trapRoom(ctx, true);
+                // Off the start node before the route is there: the last run's warp left him on it, so the route began at
+                // once and walkOnto's own teleport hit him in the middle of its sprint.
+                tpRel(ctx, 14.5, 5.5, 0f, 0f);
+                ctx.waitTicks(10);
                 writeRoute(ctx, List.of(w));
                 ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(7));
                 if (hits) {
-                    c.server().command("execute at @a[limit=1] run summon interaction ~ ~-1.5 ~ {width:5f,height:5f,"
+                    // wide enough for the whole run, so his crosshair is on it in the very ticks his clicks go
+                    c.server().command("execute at @a[limit=1] run summon interaction ~ ~-1.5 ~ {width:16f,height:5f,"
                             + "Tags:[\"nowayhit\"]}");
                 }
                 walkOnto(ctx, 14.5, 5.5, 14, 8);
@@ -2698,9 +2703,6 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 int first = -1;
                 Vec3 at = null;
                 for (int t = 0; t < 60 && at == null; t++) {
-                    if (hits) {
-                        c.server().command("execute as @e[tag=nowayhit] at @a[limit=1] run tp @s ~ ~-1.5 ~");
-                    }
                     if (t == 1 && again) {
                         ctx.computeOnClient(mc -> stepOverWarp());
                     }
