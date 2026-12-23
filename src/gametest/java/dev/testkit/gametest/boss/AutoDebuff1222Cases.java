@@ -290,6 +290,8 @@ final class AutoDebuff1222Cases {
         private int releasedAt = -1;
         /** The client's game time ran on while the server's stood still: the most ticks its next time packet took back. */
         private long clock, stall;
+        /** Ticks the server is behind the client since the start, and the most of them either way until the first spray. */
+        private long behind, outOfStep;
         /** Human Mode: the stand it drew for each spot, as blocks off the spot's middle. */
         private final Vec3[] stands = new Vec3[2];
         /** How far from it he was when each dragon came. */
@@ -440,7 +442,10 @@ final class AutoDebuff1222Cases {
                 due = null;
                 pressed = tickHis = tickOurs = tickAnswer = false;
                 Minecraft mc = Minecraft.getInstance();
-                stall = Math.max(stall, clock - mc.level.getGameTime());
+                long late = clock == 0 ? 0 : clock - mc.level.getGameTime();
+                stall = Math.max(stall, late);
+                behind += late;
+                outOfStep = sprays.isEmpty() ? Math.max(outOfStep, Math.abs(behind)) : outOfStep;
                 clock = mc.level.getGameTime() + 1;
                 EnderDragon d = dragon(mc);
                 openFor = containerUp(mc) ? openFor + 1 : 0;
@@ -762,25 +767,28 @@ final class AutoDebuff1222Cases {
     }
 
     /** Ticks the test server stood still in the last try, and whether this run had a dragon yet. */
-    private static long stalled;
+    private static long stalled, outOfStep;
     private static boolean warm;
 
     /** Again when the test server stood still in it, at most twice: the PC was busy, and the anticheat's clock and the arrows'
      *  flight then say nothing about the feature. */
     private static void run(Session c, Kind kind, SameTick.Act act) throws Exception {
         for (int tries = 1; ; tries++) {
-            stalled = 0;
+            stalled = outOfStep = 0;
             AssertionError red = null;
             try {
                 once(c, kind, act);
             } catch (AssertionError e) {
                 red = e;
             }
-            if (stalled <= 8 || tries == 3) {
+            // The server counts a draw and moves the arrows in its own ticks.
+            boolean shots = outOfStep > 2 && red != null && java.util.stream.Stream.of(red.getMessage().split("; "))
+                    .allMatch(m -> m.contains("want more shots") || m.contains("arrows where the dragon appears"));
+            if (stalled <= 8 && !shots || tries == 3) {
                 if (red != null) throw red;
                 return;
             }
-            c.note("try " + tries + " does not count, the test server stood still for " + stalled + " ticks in it" + (red == null ? "" : "; it said " + red.getMessage()));
+            c.note("try " + tries + " does not count, the test server stood still for " + stalled + " ticks in it and was " + outOfStep + " out of step" + (red == null ? "" : "; it said " + red.getMessage()));
         }
     }
 
@@ -1074,6 +1082,7 @@ final class AutoDebuff1222Cases {
             judge(c, kind, act, w, t, mark, top);
         } finally {
             stalled = w.stall;
+            outOfStep = w.outOfStep;
             SameTick t = st;
             c.onClient(mc -> {
                 ahead = null;
