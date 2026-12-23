@@ -57,7 +57,7 @@ final class CardResetCases {
         return instance(f.cfg.getClass().getName());
     }
 
-    private static boolean ready(UiCase c) throws InterruptedException {
+    static boolean ready(UiCase c) throws InterruptedException {
         c.onClient(mc -> MenuACases.leaves());
         for (int i = 0; i < 60; i++) {
             if ((Boolean) c.onClient(mc -> Mod.staticCall(RESET, "ready"))) {
