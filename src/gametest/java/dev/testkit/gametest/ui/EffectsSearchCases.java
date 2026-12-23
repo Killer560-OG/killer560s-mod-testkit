@@ -1716,6 +1716,7 @@ final class EffectsSearchCases {
             "Favorites", "a sidebar page of the menu itself",
             "Menu Memory", "the menu reopening where it was",
             "Reboot", "the /reboot command",
+            "Warp Out", "the /warpout command",
             "Online Count", "always on with no setting; /online is a Discord command");
 
     private static final java.util.regex.Pattern README_LINE = java.util.regex.Pattern.compile("^\\*\\*([^*]{1,60})\\*\\* - (.+)$");

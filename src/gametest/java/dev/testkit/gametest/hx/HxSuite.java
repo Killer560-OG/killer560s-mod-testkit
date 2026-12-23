@@ -206,6 +206,7 @@ public class HxSuite implements FabricClientGameTest {
                     s.register20(HxTreeRegen1123Cases::register);
                     HxTeamLedger1124Cases.register(s);
                     HxCommandUsage1205Cases.register(s);
+                    HxWarpout1222Cases.register(s); // 1222-hx-warpout-command (mod warpout-cmd-1222)
                     s.register20(HxSweepOverlay1124Cases::register);
                     // Highlight Optimal Blocks: practical picks and every tree of the kind last broken (mod optimal-blocks-reachable-1124).
                     s.register20(HxSweepReach1124Cases::register);
