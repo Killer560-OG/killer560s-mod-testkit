@@ -4,10 +4,12 @@
 	"package": "dev.testkit.server.mixin",
 	"compatibilityLevel": "JAVA_25",
 	"server": [
+		"AccessorConsoleInput",
 		"AccessorPlayerInfoUpdatePacket",
 		"InvokerArmorStand",
 		"MixinCommands",
 		"MixinCrashReport",
+		"MixinHoldFirstTick",
 		"MixinInventoryWriter",
 		"MixinServerGamePacketListener",
 		"MixinServerLevel",

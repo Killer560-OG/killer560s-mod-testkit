@@ -12,6 +12,7 @@
 	],
 	"entrypoints": {
 		"preLaunch": [
+			"dev.testkit.server.ClientWatch",
 			"dev.testkit.server.EarlyClasses"
 		],
 		"server": [

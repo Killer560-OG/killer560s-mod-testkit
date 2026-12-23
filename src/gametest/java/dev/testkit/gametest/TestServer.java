@@ -63,8 +63,13 @@ public final class TestServer implements AutoCloseable {
     private static final int START_TIMEOUT_SECONDS = 180;
     private static final int STOP_TIMEOUT_SECONDS = 30;
 
+    /** Started while the client boots, see {@link #startEarly}. */
+    private static TestServer early;
+
     private final Process process;
+    private final CountDownLatch ready = new CountDownLatch(1);
     private final Writer console;
+    private final Thread reader = new Thread(this::pump, "anticheat-server-log");
     private final List<String> log = new ArrayList<>();
     private int marked;
     private int syncCounter;
@@ -148,12 +153,69 @@ public final class TestServer implements AutoCloseable {
     }
 
     /**
+     * The preLaunch entrypoint: when the filter is sure to need a server, the first one loads beside the client instead of
+     * after it. It holds before its first tick (the server's MixinHoldFirstTick) until {@link #start} takes it, so the case
+     * finds a server as fresh as one started for it.
+     */
+    public static void startEarly() {
+        String filter = System.getProperty("testkit.scenario", "");
+        if (System.getProperty("testkit.testserver.launch") == null || dev.testkit.harness.ScenarioList.active()
+                || !(filter.isBlank() || filter.matches(".*(00-smoke|-session(?![a-z])).*"))) {
+            return;
+        }
+        try {
+            early = launch(null, null, true);
+        } catch (RuntimeException | Error e) {
+            // The case starts one of its own, and reports what is wrong if that fails too.
+            System.out.println("[anticheat] no server ahead of the first case: " + e);
+        }
+    }
+
+    /**
      * Launch the server and block until it reports itself ready.
      *
      * @throws AssertionError if it never becomes ready — with the tail of its log, because a server
      *                        that failed to start is a mod-loading problem and the reason is in there
      */
     public static TestServer start() {
+        Path seed = seedWorld;
+        int[] spawn = seedSpawn;
+        seedWorld = null;
+        seedSpawn = null;
+        TestServer server = early;
+        early = null;
+        boolean ahead = server != null && seed == null && server.process.isAlive();
+        if (ahead) {
+            server.command("testkit ping go"); // any line ends its hold
+        } else {
+            if (server != null) {
+                // It died, or this case wants another world: both need the run folder to themselves.
+                server.process.destroyForcibly().onExit().join();
+            }
+            server = launch(seed, null, false);
+        }
+        for (int attempt = 1; !server.awaitReady(attempt < 3); attempt++) {
+            server = launch(seed, "failed to bind (attempt " + attempt + ")", false);
+        }
+        System.out.println("[anticheat] test server ready on " + address() + (ahead ? ", started with the client" : ""));
+        if (seed != null) {
+            System.out.println("[anticheat] world seeded from " + seed.getFileName());
+            if (spawn != null) {
+                // Before the client joins: the join puts a new player at the world spawn.
+                server.command("setworldspawn " + spawn[0] + " " + spawn[1] + " " + spawn[2]);
+                server.sync(30);
+            }
+        }
+        return server;
+    }
+
+    /**
+     * Stage the world and the configuration and start the process, without waiting for it.
+     *
+     * @param portTaken why the port must move, or null to move it only when something holds it
+     * @param hold      load everything, then wait for the first console line before the first tick
+     */
+    private static TestServer launch(Path seed, String portTaken, boolean hold) {
         String spec = System.getProperty("testkit.testserver.launch");
         if (spec == null) {
             throw new AssertionError("No test server launch spec. Run via Gradle so writeTestServerLaunch "
@@ -188,14 +250,14 @@ public final class TestServer implements AutoCloseable {
         command.add(props.getProperty("main"));
         command.addAll(split(props.getProperty("args")));
         command.add("nogui");
+        command.add(1, "-Dtestkit.client=" + ProcessHandle.current().pid());
+        if (hold) {
+            command.add(1, "-Dtestkit.hold=true");
+        }
 
         File dir = new File(props.getProperty("dir"));
         dir.mkdirs();
         wipeWorld(dir);
-        Path seed = seedWorld;
-        int[] spawn = seedSpawn;
-        seedWorld = null;
-        seedSpawn = null;
         if (seed != null) {
             copyWorld(seed, new File(dir, "world").toPath());
         }
@@ -208,76 +270,59 @@ public final class TestServer implements AutoCloseable {
         // one a FAILED TO BIND: another checkout's server held this checkout's port (two checkouts picked the same port
         // within a minute; the port is chosen when Gradle configures, a minute or more before the server binds). A taken
         // port is now moved here, right before the bind, and a bind failure retries on a new port.
-        TestServer server = null;
-        for (int attempt = 1; ; attempt++) {
-            if (!portsFree(port)) {
-                movePort(dir, command, "is taken before the start");
-            }
-            Process process;
-            try {
-                process = new ProcessBuilder(command)
-                        .directory(dir)
-                        .redirectErrorStream(true)
-                        .start();
-            } catch (IOException e) {
-                throw new AssertionError("Could not start the anticheat test server", e);
-            }
-
-            server = new TestServer(process);
-            CountDownLatch ready = new CountDownLatch(1);
-            TestServer s = server;
-            Thread pump = new Thread(() -> s.pump(ready), "anticheat-server-log");
-            pump.setDaemon(true);
-            pump.start();
-
-            // Polled rather than one long await, because a server that dies during startup never signals
-            // readiness and the useful information is its own output. Counting down when the stream closes
-            // would be worse than useless: it makes a dead server report itself ready, and the client then
-            // fails with a bare "connection refused" that says nothing about the real cause.
-            try {
-                long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(START_TIMEOUT_SECONDS);
-                boolean bindFailed = false;
-                while (!ready.await(500, TimeUnit.MILLISECONDS)) {
-                    if (!process.isAlive()) {
-                        pump.join(2000);
-                        bindFailed = server.logContains("FAILED TO BIND");
-                        if (bindFailed && attempt < 3) {
-                            break;
-                        }
-                        String hint = bindFailed
-                                ? "Port " + port + " is taken — another server, or another checkout running its "
-                                        + "suite. Stop it, or change server-port in "
-                                        + new File(dir, "server.properties") + ".\n"
-                                : "";
-                        throw new AssertionError("Anticheat test server exited with code "
-                                + process.exitValue() + " before it was ready:\n" + hint + server.tail(25));
-                    }
-                    if (System.nanoTime() > deadline) {
-                        server.close();
-                        throw new AssertionError("Anticheat test server did not start within "
-                                + START_TIMEOUT_SECONDS + "s:\n" + server.tail(25));
-                    }
-                }
-                if (!bindFailed) {
-                    break;
-                }
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                server.close();
-                throw new AssertionError("Interrupted waiting for the anticheat test server", e);
-            }
-            movePort(dir, command, "failed to bind (attempt " + attempt + ")");
+        if (portTaken == null && !portsFree(port)) {
+            portTaken = "is taken before the start";
         }
-        System.out.println("[anticheat] test server ready on " + address());
-        if (seed != null) {
-            System.out.println("[anticheat] world seeded from " + seed.getFileName());
-            if (spawn != null) {
-                // Before the client joins: the join puts a new player at the world spawn.
-                server.command("setworldspawn " + spawn[0] + " " + spawn[1] + " " + spawn[2]);
-                server.sync(30);
-            }
+        if (portTaken != null) {
+            movePort(dir, command, portTaken);
         }
-        return server;
+        try {
+            TestServer server = new TestServer(new ProcessBuilder(command)
+                    .directory(dir)
+                    .redirectErrorStream(true)
+                    .start());
+            server.reader.setDaemon(true);
+            server.reader.start();
+            return server;
+        } catch (IOException e) {
+            throw new AssertionError("Could not start the anticheat test server", e);
+        }
+    }
+
+    /** Block until the server takes players. False when its port was taken and {@code retry} allows another go. */
+    private boolean awaitReady(boolean retry) {
+        // Polled rather than one long await, because a server that dies during startup never signals
+        // readiness and the useful information is its own output. Counting down when the stream closes
+        // would be worse than useless: it makes a dead server report itself ready, and the client then
+        // fails with a bare "connection refused" that says nothing about the real cause.
+        try {
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(START_TIMEOUT_SECONDS);
+            while (!ready.await(500, TimeUnit.MILLISECONDS)) {
+                if (!process.isAlive()) {
+                    reader.join(2000);
+                    boolean bindFailed = logContains("FAILED TO BIND");
+                    if (bindFailed && retry) {
+                        return false;
+                    }
+                    String hint = bindFailed
+                            ? "Port " + port + " is taken — another server, or another checkout running its "
+                                    + "suite. Stop it, or change server-port in run/testserver/server.properties.\n"
+                            : "";
+                    throw new AssertionError("Anticheat test server exited with code "
+                            + process.exitValue() + " before it was ready:\n" + hint + tail(25));
+                }
+                if (System.nanoTime() > deadline) {
+                    close();
+                    throw new AssertionError("Anticheat test server did not start within "
+                            + START_TIMEOUT_SECONDS + "s:\n" + tail(25));
+                }
+            }
+            return true;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            close();
+            throw new AssertionError("Interrupted waiting for the anticheat test server", e);
+        }
     }
 
     /** Copy a saved world into the server's world folder. See {@link #seedWorldFrom} for what is left out. */
@@ -518,7 +563,7 @@ public final class TestServer implements AutoCloseable {
         }
     }
 
-    private void pump(CountDownLatch ready) {
+    private void pump() {
         try (BufferedReader reader = new BufferedReader(
                 new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
             String line;
