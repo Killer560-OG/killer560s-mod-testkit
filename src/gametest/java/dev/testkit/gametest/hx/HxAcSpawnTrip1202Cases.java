@@ -558,6 +558,12 @@ final class HxAcSpawnTrip1202Cases {
                 });
             }
             Menu.stop();
+            c.onClient(mc -> {   // a leg the end of the run cut off leaves his menu up, and nothing goes in the next case
+                if (dev.testkit.compat.McCompat.screen(mc) != null) {
+                    dev.testkit.compat.McCompat.setScreen(mc, null);
+                }
+                return null;
+            });
             clean(c);
         }
     }
