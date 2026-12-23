@@ -1022,9 +1022,9 @@ final class ProfileDataCases {
             Mod.call(g, "setGifFileEnabled", on, true);
             Mod.call(g, "setGifFileEnabled", off, false);
             Mod.call(g, "save");
+            Mod.staticCall(GIF_FEATURE, "reload"); // on the client thread, as the game calls it
             return null;
         });
-        Mod.staticCall(GIF_FEATURE, "reload");
     }
 
     static void savePreset(UiCase c, String name) {
