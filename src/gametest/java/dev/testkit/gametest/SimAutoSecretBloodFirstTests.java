@@ -428,6 +428,10 @@ public class SimAutoSecretBloodFirstTests implements FabricClientGameTest {
         ctx.runOnClient(mc -> ModUnderTest.staticCall(PILOT, "setOn", new Class<?>[]{boolean.class}, new Object[]{false}));
         stopAll(ctx);
         ctx.waitTicks(5);
+        for (int i = 0; i < 40 && ctx.computeOnClient(mc -> mc.level.getBlockState(bloodLock)
+                .is(net.minecraft.world.level.block.Blocks.BARRIER)); i++) {
+            ctx.waitTicks(1);   // an opened door's blocks stand as barriers for ~14 ticks before they go
+        }
         List<String> log = LogTap.since(mark);
         for (String l : log) {
             if (l.contains("[AutoSecret]") || l.contains("[AutoClear]") || l.contains("[Autopilot]")
