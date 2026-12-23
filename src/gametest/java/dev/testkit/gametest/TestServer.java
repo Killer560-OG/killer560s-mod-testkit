@@ -44,6 +44,14 @@ public final class TestServer implements AutoCloseable {
     /** Whether this client JVM has started a server yet, so the console log starts fresh once per run. */
     private static boolean startedOnce;
 
+    static {
+        dev.testkit.harness.ClientChain.onReset(() -> {
+            startedOnce = false;
+            seedWorldFrom(null, null);
+            Scenario.acceptedFlag = null;
+        });
+    }
+
     /** Read from the staged {@code server.properties} on every start, so changing it there is all it takes. */
     private static int port = 25565;
 
