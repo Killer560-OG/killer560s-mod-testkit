@@ -1,0 +1,398 @@
+package dev.testkit.gametest.logic;
+
+import dev.testkit.gametest.mod.Mod;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.state.gui.GuiRenderState;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * Mod branch map-predictor-1222 (killer560, 2026-12-22, on his map with Cathedral and Grand Library open: "that gray room
+ * should be split into something else that will look more like what the actual rooms are going to be. It is complete
+ * prediction on the legit side, though no scanning ... it needs to figure out that there's probably something in that
+ * bottom right area, probably a puzzle or a trap, and so it would show that prediction"; then: the scan that names what
+ * you see stays, "the actual predictor portion is stuff that you cannot see, and it is just taking an educated guess").
+ * Drives the Dungeon Map's Predict Unseen Rooms ({@code livemap.PredictedLayout}) through its test hooks, no world needed.
+ *
+ * <p>A floor is one string per grid row. Room cells: an opened room by type (E entrance, N normal, P puzzle), '?' a
+ * gray room the map shows, '.' not shown. Gaps: '=' a join, 'D' a door, 'W' a wither door, 'E' the entrance door, '#' a
+ * wall. An answer lists "c,r TYPE type% shape room%" per guessed tile, then the Blood Room pick and the draw count.
+ *
+ * <ul>
+ *   <li>1222-logic-layout-guess-shot: his picture. With "Puzzles: (2)" and one puzzle room open, the corner behind the
+ *       Library (a one-door dead end) is guessed a special room, the puzzle; with 1 puzzle none is left and it is the
+ *       trap; with 3 the puzzle is surer; once the map shows the corner it is no guess.</li>
+ *   <li>1222-logic-layout-guess-live: the same floor as map item colors, read by the real map reader, gives the same
+ *       guess; with the block scan knowing the corner is the trap room the guess does not change (no block of a guessed
+ *       tile is used).</li>
+ *   <li>1222-logic-layout-guess-idle: one guess is worked out when the map changes and none over 2000 more ticks, nor
+ *       when the map item is read again unchanged; the shared layout answers type, confidence (1 for a known room) and
+ *       the Blood Room pick; the corner turns into the real room when the map shows it.</li>
+ *   <li>1222-logic-layout-guess-draw: the guessed corner is filled in its type's color, darker than a real room, inside
+ *       a thin outline in the menu theme's color; no shown room is painted over; nothing once the map shows the room or
+ *       with the switch off.</li>
+ *   <li>1222-logic-layout-guess-scan (cheat): the scanned trap room replaces the wrong puzzle guess, in the view and,
+ *       with Funny Map on, through the shared layout and the painter; the unscanned rest stays guessed.</li>
+ * </ul>
+ */
+final class LayoutGuess1222Cases {
+
+    private static final String PL = "livemap.PredictedLayout";
+    private static final String LMF = "livemap.LiveMapFeature";
+    private static final List<String> SPECIAL = List.of("PUZZLE", "TRAP", "CHAMPION");
+    /** Grid cells: the corner tile 5,5, a Cathedral tile and the Entrance. */
+    private static final int CORNER = 120;
+    private static final int CATHEDRAL = 70;
+    private static final int ENTRANCE = 118;
+    /** The corner tile on a map drawn at scale 1. */
+    private static final int[] CORNER_RECT = {100, 100, 116, 116};
+
+    /** His picture: Cathedral (2x2) at columns 2-3, Grand Library (2x2) beside it behind a wither door, the Entrance
+     *  under the Library, a puzzle room open above it, a wither door up out of Cathedral, and gray rooms behind three
+     *  doors: above Cathedral, below it, and the bottom right corner (its other side is the Entrance's wall). */
+    static final String[] SHOT = {
+            ". . . . . .",
+            "           ",
+            ". . . . . .",
+            "          #",
+            ". . ? . .#P",
+            "    W # # D",
+            ". .#N=N#N=N",
+            "    === ===",
+            ". .#N=NWN=N",
+            "    D # E D",
+            ". . ? .#E#?"};
+    private static final String[] OPENED = MapInfer1105Cases.with(SHOT, 10, ". . ? .#E#P");
+    /** The block scan's floor: only the corner, the trap room. */
+    private static final String[] CORNER_SCAN = {"", "", "", "", "", "", "", "", "", "", "          a"};
+    private static final String[] TRAP_ROOM = {"New Trap|1x1|TRAP"};
+
+    static void shot(LogicCase c) {
+        if (missing(c)) {
+            return;
+        }
+        String two = guess(SHOT, 2);
+        c.check("whole floors fit his picture (the guess acted)", draws(two) > 0, two);
+        c.eq("2 puzzles, one open: the corner behind the Library is a special room, shown as the puzzle", "PUZZLE",
+                typeAt(two, "5,5"));
+        String one = guess(SHOT, 1);
+        c.eq("1 puzzle and it is open: no puzzle is left for the corner, it is the trap", "TRAP", typeAt(one, "5,5"));
+        String three = guess(SHOT, 3);
+        c.eq("3 puzzles: the corner is the puzzle", "PUZZLE", typeAt(three, "5,5"));
+        c.check("... and surer than with one puzzle missing", percentAt(three, "5,5") > percentAt(two, "5,5"),
+                percentAt(three, "5,5") + "% against " + percentAt(two, "5,5") + "%");
+        c.check("the Blood Room is picked among the tiles not opened", two.contains(" | blood ") && !two.contains(" | blood none"),
+                two);
+        String opened = guess(OPENED, 2);
+        c.check("the map shows the corner: it is no guess any more", draws(opened) > 0 && typeAt(opened, "5,5") == null,
+                opened);
+    }
+
+    static void live(LogicCase c) {
+        if (missing(c)) {
+            return;
+        }
+        try {
+            reset();
+            Mod.staticCall(LMF, "testLoadMapColors", (Object) SHOT);
+            String plain = live(false, 2);
+            c.check("the live map item gives a guess (the predictor acted)", draws(plain) > 0, plain);
+            c.eq("the map item's colors read as his picture: the same guess as the floor written as text", guess(SHOT, 2),
+                    plain);
+            Mod.staticCall(LMF, "testLoadFloor", CORNER_SCAN, TRAP_ROOM);
+            Mod.staticCall(LMF, "testLoadMapColors", (Object) SHOT);
+            c.eq("the block scan has the corner as the trap room: the guess is the same, no block of that tile is used",
+                    plain, live(false, 2));
+        } finally {
+            reset();
+        }
+    }
+
+    static void idle(LogicCase c) {
+        if (missing(c)) {
+            return;
+        }
+        Object[] saved = begin();
+        try {
+            Mod.staticCall(LMF, "testLoadMapColors", (Object) SHOT);
+            int base = computes();
+            Object first = Mod.staticCall(PL, "testPoll");
+            c.eq("the map changed: one guess is worked out", base + 1, computes());
+            c.check("... and the shared layout holds it", (Boolean) Mod.call(first, "any"), about(first, CORNER));
+            long start = System.nanoTime();
+            Object last = first;
+            for (int i = 0; i < 2000; i++) {
+                last = Mod.staticCall(PL, "testPoll");
+            }
+            long micros = (System.nanoTime() - start) / 1000;
+            c.eq("2000 more ticks with the map unchanged: no guess is worked out again", base + 1, computes());
+            c.check("... and the same layout is answered", last == first, "another object");
+            c.note("2000 unchanged ticks took " + micros + " us, the test's reflection included");
+            Mod.staticCall(LMF, "testLoadMapColors", (Object) SHOT);
+            Object again = Mod.staticCall(PL, "testPoll");
+            c.check("the map item read again with nothing new on it: still no new guess",
+                    computes() == base + 1 && again == first, (computes() - base) + " guess(es)");
+
+            c.check("the corner behind the Library is a guess", (Boolean) Mod.call(first, "guessed", CORNER),
+                    about(first, CORNER));
+            String type = String.valueOf(Mod.call(first, "type", CORNER));
+            c.check("... of a special room, never a plain one", SPECIAL.contains(type), type);
+            float sure = (Float) Mod.call(first, "confidence", CORNER);
+            c.check("... with its chance for a feature to weigh, below 1", sure > 0f && sure < 1f, String.valueOf(sure));
+            c.eq("an opened room is known: Cathedral's type, confidence 1, no guess", "NORMAL 1.0 false",
+                    about(first, CATHEDRAL));
+            c.eq("... and the Entrance", "ENTRANCE 1.0 false", about(first, ENTRANCE));
+            int blood = (Integer) Mod.call(first, "bloodTile");
+            float bloodSure = (Float) Mod.call(first, "bloodConfidence");
+            c.check("the Blood Room pick is a tile the map has not opened, with its chance",
+                    blood >= 0 && (Boolean) Mod.call(first, "guessed", blood) && bloodSure > 0f && bloodSure < 1f,
+                    "cell " + blood + " " + bloodSure);
+            c.note("door chance of the corner's door " + Mod.call(first, "doorChance", 109) + ", wither chance of the door"
+                    + " above Cathedral " + Mod.call(first, "witherChance", 59));
+
+            Mod.staticCall(LMF, "testLoadMapColors", (Object) OPENED);
+            Object second = Mod.staticCall(PL, "testPoll");
+            c.eq("the map showed the corner room: one new guess is worked out", base + 2, computes());
+            c.eq("... and the corner is the real room at once", "PUZZLE 1.0 false", about(second, CORNER));
+            c.check("... under a new version for the map's draw cache",
+                    (Integer) Mod.call(second, "version") > (Integer) Mod.call(first, "version"),
+                    Mod.call(first, "version") + " then " + Mod.call(second, "version"));
+            Mod.call(saved[1], "setLayoutGuess", false);
+            Object off = Mod.staticCall(PL, "testPoll");
+            c.check("the switch off: no layout and nothing worked out", !(Boolean) Mod.call(off, "any")
+                    && computes() == base + 2, (computes() - base) + " guess(es)");
+        } finally {
+            end(saved);
+        }
+    }
+
+    static void draw(LogicCase c) {
+        if (missing(c)) {
+            return;
+        }
+        Object[] saved = begin();
+        try {
+            Mod.staticCall(LMF, "testLoadMapColors", (Object) SHOT);
+            Object layout = Mod.staticCall(PL, "testPoll");
+            String type = String.valueOf(Mod.call(layout, "type", CORNER));
+            int real = (Integer) Mod.staticCall("livemap.MapPainter", "typeColor", type, saved[0]);
+            int outline = (Integer) Mod.staticCall("gui.ThemeAccent", "accent", 0xFFCC6600) & 0x00FFFFFF | 0xC0000000;
+            List<int[]> all = fills(saved[0]);
+            List<int[]> corner = on(all, CORNER_RECT);
+            int[] tile = null;
+            int edges = 0;
+            for (int[] f : corner) {
+                if (f[4] == outline && (f[2] - f[0] == 1 || f[3] - f[1] == 1)) {
+                    edges++;
+                } else if (Arrays.equals(Arrays.copyOf(f, 4), CORNER_RECT)) {
+                    tile = f;
+                }
+            }
+            c.check("the guessed corner room is drawn: its tile is filled (the painter acted)", tile != null, show(corner));
+            c.check("... in its guessed type's color (" + type + "), darker than a real room of that type",
+                    tile != null && darker(tile[4], real),
+                    tile == null ? "no fill" : String.format(Locale.ROOT, "%08X against %08X", tile[4], real));
+            c.check("... inside a thin outline in the menu theme's color on its four sides, and nothing else",
+                    edges == 4 && corner.size() == 5, show(corner));
+            List<int[]> over = new ArrayList<>();
+            over.addAll(on(all, 40, 60, 76, 96)); // Cathedral
+            over.addAll(on(all, 80, 60, 116, 96)); // Grand Library
+            over.addAll(on(all, 80, 100, 96, 116)); // the Entrance
+            over.addAll(on(all, 100, 40, 116, 56)); // the open puzzle room
+            c.check("no room the map already shows is painted over", over.isEmpty(), show(over));
+            c.check("the other hidden tiles are drawn as guesses too", all.size() > corner.size(), all.size() + " fill(s)");
+
+            Mod.staticCall(LMF, "testLoadMapColors", (Object) OPENED);
+            Mod.staticCall(PL, "testPoll");
+            List<int[]> shown = on(fills(saved[0]), CORNER_RECT);
+            c.check("the map shows the corner room: its guess is gone at once", shown.isEmpty(), show(shown));
+
+            Mod.staticCall(LMF, "testLoadMapColors", (Object) SHOT);
+            Mod.staticCall(PL, "testPoll");
+            Mod.call(saved[1], "setLayoutGuess", false);
+            List<int[]> off = fills(saved[0]);
+            c.check("the switch off: nothing is drawn", off.isEmpty(), off.size() + " fill(s)");
+        } finally {
+            end(saved);
+        }
+    }
+
+    static void scan(LogicCase c) {
+        if (missing(c)) {
+            return;
+        }
+        Object[] saved = begin();
+        try {
+            Mod.staticCall(LMF, "testLoadFloor", CORNER_SCAN, TRAP_ROOM);
+            Mod.staticCall(LMF, "testLoadMapColors", (Object) SHOT);
+            String guess = live(false, 2);
+            String scanned = live(true, 2);
+            c.eq("from the map alone the corner is guessed, and wrongly: the puzzle", "PUZZLE", typeAt(guess, "5,5"));
+            c.check("with the scan as a fact the corner is known as the trap room", scanned.contains(" | known 5,5 TRAP"),
+                    scanned);
+            c.check("... and no guess any more, while the rest of the floor still is",
+                    typeAt(scanned, "5,5") == null && typeAt(scanned, "0,0") != null && draws(scanned) > 0, scanned);
+
+            Object item = Mod.staticCall(PL, "testPoll");
+            c.check("the map item map: the shared layout answers the corner as a guess",
+                    (Boolean) Mod.call(item, "guessed", CORNER), about(item, CORNER));
+            Mod.call(saved[0], "setFunnyMap", true);
+            Object funny = Mod.staticCall(PL, "testPoll");
+            c.eq("Funny Map on: the shared layout answers the scanned room, confidence 1, no guess", "TRAP 1.0 false",
+                    about(funny, CORNER));
+            List<int[]> all = fills(saved[0]);
+            List<int[]> corner = on(all, CORNER_RECT);
+            c.check("... the guess painter leaves the scanned tile to the map", corner.isEmpty(), show(corner));
+            c.check("... and still draws the tiles the scan has not reached", !all.isEmpty(), all.size() + " fill(s)");
+            Mod.call(saved[0], "setFunnyMap", false);
+            Object back = Mod.staticCall(PL, "testPoll");
+            c.check("Funny Map off again: the corner is a guess again",
+                    (Boolean) Mod.call(back, "guessed", CORNER) && !on(fills(saved[0]), CORNER_RECT).isEmpty(),
+                    about(back, CORNER));
+        } finally {
+            end(saved);
+        }
+    }
+
+    private static boolean missing(LogicCase c) {
+        try {
+            Class.forName("com.killer560.hub.livemap.PredictedLayout");
+            return false;
+        } catch (ClassNotFoundException e) {
+            c.skip("Predict Unseen Rooms", "this jar has no livemap.PredictedLayout");
+            return true;
+        }
+    }
+
+    private static String guess(String[] rows, int puzzles) {
+        return (String) Mod.staticCall(PL, "testGuess", 7, rows, puzzles);
+    }
+
+    private static String live(boolean scan, int puzzles) {
+        return (String) Mod.staticCall(PL, "testLive", "F7", scan, puzzles);
+    }
+
+    private static int computes() {
+        return (Integer) Mod.staticCall(PL, "testComputes");
+    }
+
+    /** A layout's answer for a room cell: "TYPE confidence guessed". */
+    private static String about(Object layout, int idx) {
+        return Mod.call(layout, "type", idx) + " " + Mod.call(layout, "confidence", idx) + " "
+                + Mod.call(layout, "guessed", idx);
+    }
+
+    /** Funny Map off, the switch on, the Skyblock gate out of the way, guesses worked out at once on F7 and none
+     *  remembered from an earlier case. Answers {LiveMapConfig, PredictiveRoomsConfig, the three values to put back}. */
+    private static Object[] begin() {
+        Object lm = Mod.staticCall("livemap.LiveMapConfig", "getInstance");
+        Object pc = Mod.staticCall("livemap.predict.PredictiveRoomsConfig", "getInstance");
+        Object[] saved = {lm, pc, Mod.call(lm, "isFunnyMapRaw"), Mod.call(pc, "isLayoutGuessRaw"),
+                Mod.staticCall("util.SkyblockGate", "isEnabled")};
+        Mod.staticCall("util.SkyblockGate", "setEnabled", false);
+        Mod.call(lm, "setFunnyMap", false);
+        reset();
+        Mod.staticCall(PL, "testInline", "F7");
+        Mod.call(pc, "setLayoutGuess", false);
+        Mod.staticCall(PL, "testPoll");
+        Mod.call(pc, "setLayoutGuess", true);
+        return saved;
+    }
+
+    private static void end(Object[] saved) {
+        reset();
+        Mod.call(saved[1], "setLayoutGuess", false);
+        Mod.staticCall(PL, "testPoll");
+        Mod.staticCall(PL, "testInline", (Object) null);
+        Mod.call(saved[0], "setFunnyMap", saved[2]);
+        Mod.call(saved[1], "setLayoutGuess", saved[3]);
+        Mod.staticCall("util.SkyblockGate", "setEnabled", saved[4]);
+    }
+
+    /** No scanned floor and no map item. */
+    private static void reset() {
+        Mod.staticCall(LMF, "testLoadFloor", new String[0], new String[0]);
+        Mod.staticCall(LMF, "testLoadMapColors", (Object) new String[0]);
+    }
+
+    /** The guessed type of tile "c,r" in an answer, null when the tile is not guessed. */
+    private static String typeAt(String answer, String tile) {
+        String[] entry = entry(answer, tile);
+        return entry == null ? null : entry[1];
+    }
+
+    private static int percentAt(String answer, String tile) {
+        String[] entry = entry(answer, tile);
+        return entry == null ? -1 : Integer.parseInt(entry[2].replace("%", ""));
+    }
+
+    /** One tile's {"c,r", TYPE, type%, shape, room%} in an answer. */
+    private static String[] entry(String answer, String tile) {
+        int end = answer.indexOf(" | blood");
+        String[] words = (end < 0 ? "" : answer.substring(0, end)).trim().split(" ");
+        for (int i = 0; i + 4 < words.length; i += 5) {
+            if (words[i].equals(tile)) {
+                return Arrays.copyOfRange(words, i, i + 5);
+            }
+        }
+        return null;
+    }
+
+    /** How many whole floors fit, -1 when the answer is no guess at all. */
+    private static int draws(String answer) {
+        int at = answer.indexOf(" | draws ");
+        return at < 0 ? -1 : Integer.parseInt(answer.substring(at + 9).split(" ")[0]);
+    }
+
+    /** The guess painter's fills on a map drawn at scale 1: {left, top, right, bottom, color}. */
+    private static List<int[]> fills(Object lm) {
+        GuiRenderState state = new GuiRenderState();
+        GuiGraphicsExtractor g = new GuiGraphicsExtractor(Minecraft.getInstance(), state, -1, -1);
+        Mod.staticCall(PL, "draw", g, lm, 0f, 0f, 1f);
+        List<int[]> out = new ArrayList<>();
+        for (String fill : MapInfer1105Cases.fills(state)) {
+            String[] p = fill.split("[,#-]");
+            out.add(new int[]{Integer.parseInt(p[0]), Integer.parseInt(p[1]), Integer.parseInt(p[2]),
+                    Integer.parseInt(p[3]), (int) Long.parseLong(p[4], 16)});
+        }
+        return out;
+    }
+
+    /** The fills that touch the rectangle {left, top, right, bottom}. */
+    private static List<int[]> on(List<int[]> fills, int... r) {
+        List<int[]> out = new ArrayList<>();
+        for (int[] f : fills) {
+            if (f[0] < r[2] && f[2] > r[0] && f[1] < r[3] && f[3] > r[1]) {
+                out.add(f);
+            }
+        }
+        return out;
+    }
+
+    private static String show(List<int[]> fills) {
+        StringBuilder sb = new StringBuilder();
+        for (int[] f : fills) {
+            sb.append(String.format(Locale.ROOT, "%d,%d-%d,%d#%08X ", f[0], f[1], f[2], f[3], f[4]));
+        }
+        return fills.isEmpty() ? "no fill" : sb.toString().trim();
+    }
+
+    /** No color channel brighter than the real color's and at least one darker. */
+    private static boolean darker(int fill, int real) {
+        boolean lower = false;
+        for (int shift = 0; shift <= 16; shift += 8) {
+            int a = fill >> shift & 0xFF;
+            int b = real >> shift & 0xFF;
+            if (a > b) {
+                return false;
+            }
+            lower |= a < b;
+        }
+        return lower;
+    }
+}

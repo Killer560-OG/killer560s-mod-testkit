@@ -304,6 +304,13 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.run(ctx, "1105-logic-mapinfer-live", MapInfer1105Cases::live);
         LogicCase.run(ctx, "1105-logic-mapq-infer-noquestion", MapInfer1105Cases::noQuestion);
         LogicCase.run(ctx, "1105-logic-mapq-predict-unsure", MapInfer1105Cases::predictUnsure);
+        LogicCase.run(ctx, "1222-logic-layout-guess-shot", LayoutGuess1222Cases::shot);
+        LogicCase.run(ctx, "1222-logic-layout-guess-live", LayoutGuess1222Cases::live);
+        LogicCase.run(ctx, "1222-logic-layout-guess-idle", LayoutGuess1222Cases::idle);
+        LogicCase.run(ctx, "1222-logic-layout-guess-draw", LayoutGuess1222Cases::draw);
+        if (dev.testkit.gametest.mod.Mod.isCheat()) {
+            LogicCase.run(ctx, "1222-logic-layout-guess-scan", LayoutGuess1222Cases::scan);
+        }
         LogicCase.run(ctx, "1118-logic-mapclick-predicted", MapClick1118Cases::predicted);
         LogicCase.run(ctx, "1208-logic-map-self-yaw", MapSpin1208Cases::selfYaw);
         LogicCase.run(ctx, "1106-maplabel-recenter", MapLabel1106Cases::recenter);
