@@ -2,8 +2,14 @@ package dev.testkit.gametest.hx;
 
 import dev.testkit.gametest.LogTap;
 import dev.testkit.gametest.mod.Mod;
+import dev.testkit.harness.PacketTrace;
 
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ServerboundChatCommandPacket;
+
+import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicLong;
 
 import static dev.testkit.gametest.hx.HxKit.*;
 
@@ -37,6 +43,7 @@ final class HxPartyFloor1104Cases {
         s.test("1108-partycmd-no-cooldown", HxPartyFloor1104Cases::noCooldown);
         s.test("1118-reinv-leader", HxPartyFloor1104Cases::reinvLeader);
         s.test("1118-reinv-kick-rejoin", HxPartyFloor1104Cases::reinvKickRejoin);
+        s.test("1223-reinv-chosen-delay", HxPartyFloor1104Cases::reinvChosenDelay);
         s.test("1118-reinv-off", HxPartyFloor1104Cases::reinvOff);
         s.test("1130-reinv-member-leave", HxPartyFloor1104Cases::selfLeave);
         s.test("1130-reinv-member-kicked", HxPartyFloor1104Cases::selfKicked);
@@ -51,7 +58,7 @@ final class HxPartyFloor1104Cases {
 
     private static Settings reinvSettings(Session c, boolean kick) {
         return ptSettings(c).with(RP_CFG, "Enabled", true).with(RP_CFG, "AutoRejoin", false)
-                .with(RP_CFG, "RejoinOnKick", kick).with(RP_CFG, "ReinvDelay", 2).with(RP_CFG, "RejoinWindow", 60);
+                .with(RP_CFG, "RejoinOnKick", kick).with(PCC, "ReinvDelay", 2).with(RP_CFG, "RejoinWindow", 60);
     }
 
     /** Party list lines (leader {@code leader}) read by the leader tracker; a following plain line refreshes Reparty's snapshot. */
@@ -87,6 +94,39 @@ final class HxPartyFloor1104Cases {
             c.check(commandsStarting(c, "p kick HxMateB").isEmpty(), "kicked a member who had already left: " + c.commands());
             c.hx().chat("HxMateB joined the party.");
             c.waitUntil("HxMateB back in the party list", mc -> ((java.util.List<?>) Mod.staticCall("leapmenu.PartyTracker", "teammates")).contains("HxMateB"), 40);
+        }
+    }
+
+    /** The invite leaves the CHOSEN delay after the kick, timed as the packets are sent: 2 s and 8 s, both away from the default 5. */
+    private static void reinvChosenDelay(Session c) {
+        java.util.function.Consumer<Packet<?>> oldTap = PacketTrace.tap;
+        List<String> gaps = new ArrayList<>();
+        try (Settings set = reinvSettings(c, false)) {
+            for (int delay : new int[]{2, 8}) {
+                run(c, () -> Mod.call(Mod.cfg(PCC), "setReinvDelay", delay));
+                ptPrepare(c);
+                AtomicLong kicked = new AtomicLong();
+                AtomicLong invited = new AtomicLong();
+                PacketTrace.tap = packet -> {
+                    if (packet instanceof ServerboundChatCommandPacket p) {
+                        if (p.command().equals("p kick HxMateA")) {
+                            kicked.compareAndSet(0, System.nanoTime());
+                        } else if (p.command().equals("p invite HxMateA")) {
+                            invited.compareAndSet(0, System.nanoTime());
+                        }
+                    }
+                };
+                c.hx().chat(PARTY_LINE + "HxMateA§f: !reinv");
+                c.waitUntil("the kick and the invite sent with a delay of " + delay + " s",
+                        mc -> kicked.get() != 0 && invited.get() != 0, (delay + 10) * 20);
+                long gap = (invited.get() - kicked.get()) / 1_000_000L;
+                gaps.add(delay + " s chosen -> invite " + gap + " ms after the kick");
+                // Due on the first client tick past the delay; the rest is room for a loaded PC, short of the default.
+                c.check(gap >= delay * 1_000L - 60 && gap <= delay * 1_000L + 1_500L, String.join("; ", gaps));
+            }
+            c.note(String.join("; ", gaps));
+        } finally {
+            PacketTrace.tap = oldTap;
         }
     }
 
