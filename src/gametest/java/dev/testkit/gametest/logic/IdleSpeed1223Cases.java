@@ -11,6 +11,7 @@ import dev.testkit.harness.IdleLimit;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 
+import net.minecraft.client.InactivityFpsLimit;
 import net.minecraft.util.Util;
 
 import java.lang.management.ManagementFactory;
@@ -40,27 +41,31 @@ final class IdleSpeed1223Cases {
 
     /** Ten minutes and a half without input, made up by turning the tracker's clock back; the window's own flag the same way. */
     static void shortCase(LogicCase c) {
+        InactivityFpsLimit found = option(InactivityFpsLimit.AFK);
         try (TestSingleplayerContext sp = ctx.worldBuilder().create()) {
             ctx.waitTicks(20);
             IdleLimit.on = true;
-            idleSince(Util.getMillis() - 630_000L);
-            c.check("control: the game slows an idle client down", slow(measure(4), "LONG_AFK"), measure(1).toString());
+            Speed idle = measure(4, true);
+            c.check("control: the game slows an idle client down", slow(idle, "LONG_AFK"), idle.toString());
             IdleLimit.on = false;
-            full(c, "without input", measure(4));
+            full(c, "without input", measure(4, false));
             idleSince(Util.getMillis());
             minimized(true);
             IdleLimit.on = true;
-            c.check("control: the game slows a minimized client down", slow(measure(4), "WINDOW_ICONIFIED"), measure(1).toString());
+            Speed hidden = measure(4, false);
+            c.check("control: the game slows a minimized client down", slow(hidden, "WINDOW_ICONIFIED"), hidden.toString());
             IdleLimit.on = false;
-            full(c, "minimized", measure(4));
+            full(c, "minimized", measure(4, false));
         } finally {
             IdleLimit.on = false;
             minimized(false);
+            option(found);
         }
     }
 
     /** The same without any made-up clock: eleven minutes of real waiting on the game's own limits, then without them. */
     static void tenMinutes(LogicCase c) {
+        InactivityFpsLimit found = option(InactivityFpsLimit.AFK);
         try (TestSingleplayerContext sp = ctx.worldBuilder().create()) {
             ctx.waitTicks(20);
             IdleLimit.on = true;
@@ -68,18 +73,19 @@ final class IdleSpeed1223Cases {
             long start = System.nanoTime();
             Speed last = null;
             for (int part = 1; System.nanoTime() - start < 660_000_000_000L; part++) {
-                last = measure(30);
+                last = measure(30, false);
                 c.note(String.format(Locale.ROOT, "game's limits on, minute %.1f: %s", (System.nanoTime() - start) / 60e9, last));
             }
             c.check("before: eleven minutes without input leave a slow client", slow(last, "LONG_AFK"), String.valueOf(last));
             IdleLimit.on = false;
             for (int part = 1; part <= 3; part++) {
-                Speed now = measure(30);
+                Speed now = measure(30, false);
                 c.note(String.format(Locale.ROOT, "limits off, minute %.1f: %s", (System.nanoTime() - start) / 60e9, now));
                 full(c, "after, part " + part, now);
             }
         } finally {
             IdleLimit.on = false;
+            option(found);
         }
     }
 
@@ -92,7 +98,8 @@ final class IdleSpeed1223Cases {
         c.check(what + ": full speed", s.reason.equals("NONE") && s.limit > 30 && s.fps > 15 && s.ticks > 15, s.toString());
     }
 
-    private static Speed measure(int seconds) {
+    /** {@code idle}: at every tick the last input is made ten and a half minutes old, so a mouse over the window changes nothing. */
+    private static Speed measure(int seconds, boolean idle) {
         OperatingSystemMXBean os = (OperatingSystemMXBean) ManagementFactory.getOperatingSystemMXBean();
         long t0 = System.nanoTime();
         long cpu0 = os.getProcessCpuTime();
@@ -100,6 +107,9 @@ final class IdleSpeed1223Cases {
         long ticks0 = FrameClock.tickCount();
         int server0 = serverTicks();
         while (System.nanoTime() - t0 < seconds * 1_000_000_000L) {
+            if (idle) {
+                idleSince(Util.getMillis() - 630_000L);
+            }
             ctx.waitTick();
         }
         double s = (System.nanoTime() - t0) / 1e9;
@@ -115,6 +125,15 @@ final class IdleSpeed1223Cases {
 
     private static int serverTicks() {
         return ctx.computeOnClient(mc -> mc.getSingleplayerServer().getTickCount());
+    }
+
+    /** On "Minimized" the game never slows an idle client, and a run may start with that in its options file. */
+    private static InactivityFpsLimit option(InactivityFpsLimit value) {
+        return ctx.computeOnClient(mc -> {
+            InactivityFpsLimit before = mc.options.inactivityFpsLimit().get();
+            mc.options.inactivityFpsLimit().set(value);
+            return before;
+        });
     }
 
     private static void idleSince(long millis) {
