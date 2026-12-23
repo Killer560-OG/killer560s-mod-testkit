@@ -67,8 +67,8 @@ The client ends, and the script starts the next filter in a new one, when
 - the reset itself threw.
 
 A run that FAILS in a used client says nothing about the mod yet: it is repeated once in a fresh client, and only that result
-counts. Filters that need JVM flags of their own or a client nothing has run in (`95-perf`, `95-mixin`, smoke, boot) always
-get their own.
+counts. Filters that need JVM flags of their own or a client nothing has run in (`95-perf`, `95-mixin`, `00-smoke`,
+`65-smoke`, boot) always get their own.
 
 What this cannot see is a run that PASSES because of something an earlier run left in memory outside the settings, the records and
 the hooks, such as a cache or a listener. So a used client's pass is fine for repeats and for sorting out which case
@@ -77,8 +77,9 @@ breaks, while the run that proves a change is done in a fresh client, as the nig
 ## How the client-slot gate counts it
 
 One ticket for one client and the summed minutes covers the whole chain. There is never more than one client, never an idle
-one, and a replacement starts only after the old one is gone. The gate has to accept that the client of a ticket changes
-its pid during the run; `run-scenario.ps1`'s own relaunch after a failed start needs the same.
+one, and a replacement starts only after the old one is gone. Since version 7 the gate remembers a run's client by pid, keeps
+the run's place for 2 minutes after that client is gone, and gives the place to the next client that shows up. A replacement
+takes 10 to 60 seconds, so the gate needs nothing new for a chain.
 
 Keep a chain with GrimAC's experimental checks under about 9 minutes in all: a client session longer than that often draws
 `NegativeTimer*` from the harness itself (LESSONS-RUNNING.md).

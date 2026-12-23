@@ -23,6 +23,10 @@ measure a layout, the bookkeeping) are in .claude/rules/cases-ui.md.
   test cheat, never test a legit feature"): legit must compile, nothing is run on it per change.
 - **Do not wait out a production timer.** Assert the schedule the mod holds, then move it (1202-logic-odinmap skips a 30
   s reconnect backoff this way). A case in every base run is paid for hundreds of times a day.
+- **"Nothing was sent" needs one long look, not one a step.** Wait for the queue to be empty after each step, and at the end
+  of the case stay two seconds and check the exact total (`ModBoardsCases.noneLate`: 38 s of fixed waits in every base run
+  became 10). The lag and server-tick classes read `PerTickServerClock.wallMs()`: step that clock with `wallForTest` and
+  `tickForTest` instead of sleeping. A stand-in process ends when the case says so (`AutoUpdateCases.end`).
 - **Timing under load**: an exact count that assumes no ping gap or stall fails on a busy PC. Read the mod's stall
   counter and retry or widen only when it moved.
 

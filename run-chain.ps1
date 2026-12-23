@@ -19,7 +19,7 @@ $here = $PSScriptRoot
 $chain = Join-Path $here "build/chain"
 $reuse = $env:KM_REUSE_CLIENT -eq "1"
 # These need JVM flags of their own (build.gradle reads them off the filter) or a client nothing has run in.
-$alone = '95-perf|95-mixin|smoke|boot'
+$alone = '95-perf|95-mixin|(^|,|00-|65-)smoke|boot'
 $filters = @($Scenario -split ';' | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne "" })
 if ($filters.Count -eq 0) { Write-Host "No filter given"; exit 4 }
 $pass = @{}

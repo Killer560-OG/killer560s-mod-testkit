@@ -89,6 +89,9 @@ machine-config block, scenarios ask `dev.testkit.gametest.Machine`.
   case name, then the case parts: `200-menu-session:,226-menu`, `100-hx-session:,1102-hx-goldor-tick`,
   `500-boss-session:,1102-boss-maxorcrys`. Without it 0 cases run and the run "passes"; the bare session name runs the
   WHOLE session.
+- Several short runs on one jar (a case repeated, finding which case breaks): `run-chain.ps1 -Scenario 'a;b;c'`, one gate
+  ticket for all. `KM_REUSE_CLIENT=1` (off by default) keeps one client for them, put back to a fresh state in between
+  (docs/client-reuse.md). The run that proves a change stays a normal run.
 - Deadlines: run-scenario.ps1 stops at 240 s by default, run-suite.ps1 at 1200 s. Pass `-TimeoutSeconds`: 5400 for a
   full `-ui-` run, 9000 for the ZPEW campaign (`1027-zpew`) or split it in two.
 - Watchdogs end a client that stops responding (~16 s; on a loaded PC set `TESTKIT_HUNG_SECONDS=120` rather than loosen
