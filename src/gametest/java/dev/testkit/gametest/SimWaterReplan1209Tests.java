@@ -528,6 +528,9 @@ public final class SimWaterReplan1209Tests {
                     + took + " ticks after the water";
             if (solvedAt < 0) return null; // the general verdict names it
             if ((live ? solvedLive : bundled) == 0) return live ? "the board of another marker was not solved live" : "no bundled fast set was shown";
+            if (live && log.stream().noneMatch(l -> l.contains(" (tolerance " + precision + ": ") && l.contains(", the widest: "))) {
+                return "the first plan was not compared with the widest search's";
+            }
             // The first clicks of a board solved live are a plan too, and it is made again when the read before it came too soon.
             int again = plans - (int) log.stream().filter(l -> l.contains("first plan - new clicks")).count();
             if (auto) {

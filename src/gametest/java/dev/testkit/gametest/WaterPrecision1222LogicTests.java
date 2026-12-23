@@ -32,6 +32,9 @@ import java.util.function.BooleanSupplier;
  *       than the next wider step's, the widest no longer than the usual plan. A step may keep a usual bundled set nothing
  *       faster was found for: that one has neither the walks nor the random room. The model is stepped by this case, not by
  *       the planner. At one tick more than the step at least one of its sets fails.</li>
+ *   <li>Given the widest step's plan of the same board as well (as the solver does for a board with no bundled fast set), a
+ *       search at steps 2, 5 and 7 that had little time gives one with the room of its step that is no slower than
+ *       either, for every wool set of boards 0 and 3.</li>
  *   <li>A plan made at a step for water that is running finishes the board and has the same room, its first click no sooner
  *       than asked for.</li>
  * </ul>
@@ -86,6 +89,7 @@ public class WaterPrecision1222LogicTests implements FabricClientGameTest {
             setting(problems);
             usual(problems);
             for (int board : new int[]{0, 3}) steps(board, problems);
+            beside(problems);
             running(problems);
         } catch (Throwable t) {
             problems.add("threw: " + t + (t.getCause() == null ? "" : " / " + t.getCause()));
@@ -225,14 +229,62 @@ public class WaterPrecision1222LogicTests implements FabricClientGameTest {
         return 0;
     }
 
-    /** A plan of the mod's planner whose search ends after {@code checks} looks at the clock. */
-    private static Object plan(int tolerance, int[][] gap, Object model, int shut, long lead, List<?> seeds, int checks) throws ReflectiveOperationException {
+    /** The mod's planner with a search that ends after {@code checks} looks at the clock. */
+    private static Object planner(int tolerance, int[][] gap, int checks) throws ReflectiveOperationException {
         int[] n = {0};
         BooleanSupplier stop = () -> ++n[0] > checks;
-        Object planner = Class.forName(WaterOneFlow1222LogicTests.PLANNER)
+        return Class.forName(WaterOneFlow1222LogicTests.PLANNER)
                 .getConstructor(int[].class, int.class, int[][].class, long.class, BooleanSupplier.class, boolean.class, int.class)
                 .newInstance(WaterOneFlow1222LogicTests.OUTLETS, 4, gap, Long.MAX_VALUE, stop, false, tolerance);
-        return WaterOneFlow1222LogicTests.inv(planner, "plan", model, shut, lead, seeds);
+    }
+
+    private static Object plan(int tolerance, int[][] gap, Object model, int shut, long lead, List<?> seeds, int checks) throws ReflectiveOperationException {
+        return WaterOneFlow1222LogicTests.inv(planner(tolerance, gap, checks), "plan", model, shut, lead, seeds);
+    }
+
+    /** A tight search that ends early is given the widest step's plan: the better one for the step comes out, never a slower one. */
+    private void beside(List<String> problems) throws Exception {
+        Class<?> planClass = Class.forName(WaterOneFlow1222LogicTests.PLANNER + "$Plan");
+        Method orBetter = method(WaterOneFlow1222LogicTests.PLANNER, "orBetter", planClass, List.class);
+        Method room = Class.forName(WaterOneFlow1222LogicTests.PLANNER).getMethod("margin", Class.forName(WaterOneFlow1222LogicTests.MODEL), int.class, List.class);
+        Method stillSeed = method(FEATURE, "stillSeed", Map.class, int[][].class);
+        Method byLever = method(BOARDS, "byLever", Map.class);
+        int widest = 0;
+        int own = 0;
+        for (int board : new int[]{0, 3}) {
+            int[][] gates = new int[7][];
+            Object still = WaterOneFlow1222LogicTests.model(WaterOneFlow1222LogicTests.read("water-still" + board + "-1222.txt", gates).get(0), gates);
+            for (String wool : wools()) {
+                List<Object> seeds = new ArrayList<>();
+                for (boolean optimized : new boolean[]{true, false}) {
+                    seeds.add(stillSeed.invoke(null, byLever.invoke(null, bundled(optimized, board, wool)), gaps(WIDEST)));
+                }
+                Object wide = plan(WIDEST, gaps(WIDEST), still, shut(wool), 10, seeds, 4000);
+                Object clicks = WaterOneFlow1222LogicTests.inv(wide, "clicks");
+                for (int t : new int[]{7, 5, 2}) {
+                    String where = "board " + board + " wool " + wool + " at " + t + " ticks beside the widest search";
+                    Object planner = planner(t, gaps(t), 2000);
+                    Object alone = WaterOneFlow1222LogicTests.inv(planner, "plan", still, shut(wool), 10L, List.of());
+                    Object both = orBetter.invoke(planner, alone, clicks);
+                    long wideWorth = (Integer) room.invoke(planner, still, shut(wool), clicks) < t ? Long.MAX_VALUE : worth(wide, t);
+                    long aloneWorth = number(alone, "margin").intValue() < t || number(alone, "done").longValue() < 0 ? Long.MAX_VALUE : worth(alone, t);
+                    long least = Math.min(wideWorth, aloneWorth);
+                    if (number(both, "done").longValue() < 0 || least != Long.MAX_VALUE && (number(both, "margin").intValue() != t || worth(both, t) > least)) {
+                        problems.add(where + ": done " + number(both, "done") + " with room for " + number(both, "margin") + " ticks (alone " + number(alone, "done")
+                                + ", the widest " + number(wide, "done") + ")");
+                    }
+                    if (wideWorth < aloneWorth) widest++;
+                    else own++;
+                }
+            }
+        }
+        System.out.println("[" + NAME + "] beside the widest search: its plan was the better one " + widest + " times, the step's own " + own + " times");
+        if (widest < 5 || own < 5) problems.add("the widest search's plan was the better one " + widest + " times, the step's own " + own + " (want 5 of each): the case did not act");
+    }
+
+    /** What the planner compares plans of the same room by: the tick the last door moves, and the step once for every click. */
+    private static long worth(Object plan, int tolerance) throws ReflectiveOperationException {
+        return number(plan, "done").longValue() + (long) ((List<?>) WaterOneFlow1222LogicTests.inv(plan, "clicks")).size() * tolerance;
     }
 
     /** The tick the last door moved when these clicks open all five on a copy of {@code start}, else -1. */
