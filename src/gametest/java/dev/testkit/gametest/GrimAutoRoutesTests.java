@@ -478,6 +478,14 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 s.test("62-argrim-1127-chainalways-path-ping400", c -> caseChainAlways(c, true, 400, null, null));
                 s.test("62-argrim-1127-chainalways-path-spike", c -> caseChainAlways(c, true, 150, null, "spike"));
                 s.test("62-argrim-1127-chainalways-path-correction", c -> caseChainAlways(c, true, 150, null, "correction"));
+                // The fourth node stands on a slab: its warp goes from the landing 0.55 over it.
+                s.test("62-argrim-1223-lowblock", c -> caseChainAlways(c, false, 150, null, "slab"));
+                for (dev.testkit.gametest.SameTick.Act a : List.of(dev.testkit.gametest.SameTick.Act.USE,
+                        dev.testkit.gametest.SameTick.Act.ATTACK, dev.testkit.gametest.SameTick.Act.SWAP,
+                        dev.testkit.gametest.SameTick.Act.TP)) {
+                    s.test("62-argrim-1223-lowblock-same-" + a.name().toLowerCase(Locale.ROOT),
+                            c -> caseChainAlways(c, false, 150, a, "slab"));
+                }
                 // 62-argrim-1127-chainalways-path-same-use, 62-argrim-1127-chainalways-path-same-openclick,
                 // 62-argrim-1127-chainalways-path-same-attack, 62-argrim-1127-chainalways-path-same-swap,
                 // 62-argrim-1127-chainalways-path-same-tp
@@ -6420,6 +6428,12 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 n.add(ew(pts[i][0], pts[i][1], to[0], to[1], i == 0));
             }
         }
+        boolean slab = "slab".equals(twist);
+        if (slab) {
+            setBlocks(ctx, Map.of(new int[]{pts[3][0], F, pts[3][1]}, "minecraft:smooth_stone_slab"));
+            n.get(2).addProperty("landing", String.format(Locale.US, "%.3f %.3f %.3f", pts[3][0] + 0.5, F + 1.05, pts[3][1] + 0.5));
+            n.get(3).addProperty("y", F + 0.5);
+        }
         if (click) {
             n.get(0).addProperty("awaitEnabled", true);
             n.get(0).addProperty("await", "SECRET");
@@ -6507,7 +6521,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             }
             String third = path ? "(path warp " : "ETHERWARP acted";
             long tpNanos = 0L;
-            if (tp || twist != null) {
+            if (tp || twist != null && !slab) {
                 check(waitFor(ctx, 200, () -> LogTap.since(m).stream().filter(l -> l.contains(third)).count() >= 3),
                         tag + ": premise: the route never sent its third warp");
                 if ("stall".equals(twist)) {
@@ -6595,6 +6609,13 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 check(corrections == 0 && reports == 0, tag + ": " + corrections + " correction line(s) - a landing read "
                         + "as a correction");
             }
+            if (slab) {
+                String begins = LogTap.since(m).stream().filter(l -> l.contains("#4 ETHERWARP begins")).findFirst().orElse("none");
+                println(tag + ": " + begins);
+                check(begins.matches(".*begins: player \\([-0-9.]+, \\d+\\.05, .*"), tag + ": the node on the slab did not start on the "
+                        + "landing over it: " + begins);
+                check(tp || ownWarps || acted == pts.length, tag + ": " + acted + " of " + pts.length + " warps acted");
+            }
             if ("spike".equals(twist)) {
                 check(dev.testkit.harness.LagSpike.held() >= 0 && dev.testkit.harness.LagSpike.releasedAt() > 0,
                         tag + ": the lag spike never ran");
@@ -6662,6 +6683,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     dev.testkit.gametest.mod.Mod.set("invwalk.InventoryWalkConfig", "setEnabled", invWalkWas);
                 }
             });
+            if (slab) {
+                setBlocks(ctx, Map.of(new int[]{pts[3][0], F, pts[3][1]}, "minecraft:air"));
+            }
             c.server().command("kill @e[tag=chainalwaysst]");
             ensureInRoom(ctx);
             ctx.waitTicks(5);
