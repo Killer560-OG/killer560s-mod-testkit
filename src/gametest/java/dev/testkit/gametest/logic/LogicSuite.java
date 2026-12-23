@@ -295,6 +295,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.runOffClient(ctx, "1202-logic-stcback-needed", AcModes1202Cases::stcNeeded);
         LogicCase.runOffClient(ctx, "1202-logic-stcback-missedinsta", AcModes1202Cases::stcMissedInsta);
         LogicCase.runOffClient(ctx, "1202-logic-stcback-comeback", AcModes1202Cases::stcComeBack);
+        LogicCase.runOffClient(ctx, "1223-logic-luck-kill-saves", LuckSaves1223Cases::saves); // mod luck-kill-saves-1223
         LogicCase.runOffClient(ctx, "1202-logic-ap-tourtie", c -> TourTie1202Cases.sameOrder(c, ctx));
         LogicCase.runOffClient(ctx, "1223-logic-ap-order-cost", OrderCost1223Cases::cost); // mod ap-decide-hitch-1223
         LogicCase.runOffClient(ctx, "1129-logic-partyloop-plan", PartyLoop1129Cases::plan);
