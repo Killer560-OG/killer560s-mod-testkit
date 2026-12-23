@@ -1668,3 +1668,4 @@ The 15 / 9 / 9 rechecks of 1027-ap3-section-s1, 1026-blink-items-b and 1026-blin
 - A case that counts log lines counts them before it prints facts that quote those lines.
 - `hx.give` can reach the client seconds later on a slow server: wait until the slot holds the item before the trip starts (1202-hx-mana-hold ran without its warp item).
 - The retry after a lost warp may take 2 x the slowest recent landing + 6 ticks: the mod waits that landing + 3 from the landing BEFORE the lost warp, which itself can come a full landing after the lost use. A fixed limit fails on a loaded PC.
+- A next node that WAITS for the landing before it, instead of firing from the prediction, needs a block click left unpaired (a floor lever clicked with the AOTV held) and a target within 4.5 blocks of that landing (96-ar-1223-refused-next).

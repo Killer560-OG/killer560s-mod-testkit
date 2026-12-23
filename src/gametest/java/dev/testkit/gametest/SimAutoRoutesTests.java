@@ -150,6 +150,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             "96-ar-1202-unpaired",
             // mw-latch-1223: a refused No Blink chain, or one mana did not pay for, does not switch chains off
             "96-ar-1223-latch",
+            // warpack-1223: a refused node warp with the next node already waiting for its landing goes again (his Lots Of Floors, 225 ticks)
+            "96-ar-1223-refused-next",
             // rightclick-reaim-1015: a warp whose server ray meets a block the client cannot click is re-aimed, one tick
             "96-ar-1015-reaim",
             // small-dungeon (2026-10-15): a secret bat already alive when the bat node arms is killed and counted
@@ -425,6 +427,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "96-ar-1015-pathland" -> ArPathLandCases.pathLand(ctx);
                         case "96-ar-1202-unpaired" -> ArPathLandCases.unpairedChain(ctx);
                         case "96-ar-1223-latch" -> ArPathLandCases.latch(ctx);
+                        case "96-ar-1223-refused-next" -> ArPathLandCases.refusedNext(ctx);
                         case "96-ar-1015-reaim" -> ArReaimCases.reaim(ctx);
                         case "96-ar-1016-activeframe" -> ArRenderCases.activeFrame(ctx);
                         case "96-ar-1016-keyawait" -> ArRedstoneKeyCases.keyAwait(ctx);
@@ -11853,6 +11856,123 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 bad.add("chat says chains go one warp a tick: " + said);
             }
             check(bad.isEmpty(), String.join(" | ", bad) + " (" + facts + ")");
+        }
+
+        /**
+         * {@code 96-ar-1223-refused-next} (warpack-1223). killer560's Lots Of Floors, 2026-12-23 2:44:39 PM: the server refused
+         * node #5's warp while node #6, begun from its predicted landing, waited for that landing (a chest's click unpaired, its
+         * look told and a block within reach of it). The route gave the warp 60 ticks, let #6 go and stood where no node was
+         * left for him until Auto Secret gave up, 225 ticks in all. Three such nodes with his settings (Zero Ping Etherwarp off,
+         * Multi Warps No Blink), once with a lever and once in his order, the clicked chest's window arriving between the use and
+         * its answer: the refused warp goes again and the route runs to its end.
+         */
+        static void refusedNext(ClientGameTestContext ctx) {
+            List<String> bad = new ArrayList<>();
+            for (boolean chest : new boolean[]{false, true}) {
+                String why = refusedNext(ctx, chest);
+                if (why != null) {
+                    bad.add((chest ? "chest: " : "lever: ") + why);
+                }
+            }
+            check(bad.isEmpty(), String.join(" | ", bad));
+        }
+
+        private static String refusedNext(ClientGameTestContext ctx, boolean chest) {
+            String zpew = "zpew.ZeroPingEtherwarpConfig";
+            int[][] tiles = {{14, 20}, {16, 20}, {22, 14}};
+            resetRoutes(ctx);
+            forgetRunMemory(ctx);
+            arena(ctx, false);
+            giveHotbar(ctx);
+            setBlocks(ctx, Map.of(new int[]{8, F, 23}, chest ? Blocks.CHEST.defaultBlockState() : FLOOR_LEVER));
+            JsonObject start = ew(6, 20, 14, 20, true);
+            start.addProperty("awaitEnabled", true);
+            start.addProperty("await", "SECRET");
+            start.addProperty("amount", 1);
+            writeRoute(ctx, List.of(start, ew(14, 20, 16, 20, false), ew(16, 20, 22, 14, false)));
+            long m = LogTap.mark();
+            List<Vec3> answered = java.util.Collections.synchronizedList(new ArrayList<>());
+            var tapBefore = PacketTrace.tap;
+            boolean met;
+            int refusedAt = -1;
+            int windowAt = -1;
+            int endAt = -1;
+            try (AutoCloseable off = Mod.with(zpew, "Enabled", false); AutoCloseable dungeons = Mod.with(zpew, "DungeonsOnly", false);
+                    AutoCloseable multi = Mod.with(zpew, "MultiWarps", true); AutoCloseable noBlink = Mod.with(zpew, "NoBlink", true)) {
+                ctx.runOnClient(mc -> {
+                    mc.player.getInventory().setSelectedSlot(0);
+                    dev.testkit.harness.Latency.install(chest ? 250 : 150);
+                });
+                tpRel(ctx, 6.5, 20.5, 90f, 80f);
+                ctx.waitTicks(15);
+                dev.testkit.harness.WarpDrop.arm(1);
+                PacketTrace.tap = p -> {
+                    if (tapBefore != null) {
+                        tapBefore.accept(p);
+                    }
+                    var me = net.minecraft.client.Minecraft.getInstance().player;
+                    if (p instanceof net.minecraft.network.protocol.game.ServerboundAcceptTeleportationPacket && me != null) {
+                        answered.add(me.position());
+                    }
+                };
+                rightClick(ctx, 8, F, 23, Direction.UP);
+                met = waitFor(ctx, 40, () -> awaitMet(m));
+                for (int t = 0; met && t < 200 && endAt < 0; t++) {
+                    ctx.waitTicks(1);
+                    if (refusedAt < 0 && dev.testkit.harness.WarpDrop.dropped > 0) {
+                        refusedAt = t;
+                    }
+                    if (chest && ctx.computeOnClient(mc -> {
+                        boolean open = McCompat.screen(mc) != null;
+                        if (open) {
+                            mc.player.closeContainer();
+                        }
+                        return open;
+                    })) {
+                        windowAt = t;
+                    }
+                    if (waitLanded(ctx, 22, 14, 0) != null) {
+                        endAt = t;
+                    }
+                }
+                ctx.waitTicks(10);
+            } catch (Exception e) {
+                throw new AssertionError("refused next: " + e, e);
+            } finally {
+                PacketTrace.tap = tapBefore;
+                dev.testkit.harness.WarpDrop.dropAt = -1;
+                ctx.runOnClient(mc -> dev.testkit.harness.Latency.remove());
+                ctx.waitTicks(20);
+                resetRoutes(ctx);
+                forgetRunMemory(ctx);
+            }
+            int seen = dev.testkit.harness.WarpDrop.seen;
+            int refused = dev.testkit.harness.WarpDrop.dropped;
+            boolean waited = logHas(m, "the look is told and meets a block within reach");
+            List<String> landed = new ArrayList<>();
+            for (Vec3 a : List.copyOf(answered)) {
+                for (int[] tile : tiles) {
+                    if (a.distanceTo(ctx.computeOnClient(mc -> toReal(tile[0] + 0.5, F, tile[1] + 0.5))) < 0.35) {
+                        landed.add(tile[0] + "/" + tile[1]);
+                    }
+                }
+            }
+            for (String l : LogTap.since(m)) {
+                if (l.contains("[AutoRoutes]") && l.matches(".*(Zero Ping Chain|never landed|fires again|let go|trace idle|late chest|complete$).*")) {
+                    println("  " + l);
+                }
+            }
+            String facts = "refused " + refused + " of " + seen + " warps, the next node waited for the landing " + waited + (chest
+                    ? ", the chest's window " + (windowAt < 0 ? "never came" : windowAt - refusedAt + " ticks after the refused warp") : "")
+                    + ", landed on " + landed + ", at the end " + (endAt < 0 ? "never" : endAt - refusedAt + " ticks after the refused warp");
+            println("refused next, " + (chest ? "chest: " : "lever: ") + facts);
+            if (!met || refused != 1 || !waited || chest && windowAt < 0) {
+                return "no refused warp with the next node waiting for its landing - nothing tested (await met " + met + "): " + facts;
+            }
+            if (endAt < 0 || !landed.equals(List.of("14/20", "16/20", "22/14"))) {
+                return "the route did not go on from the refused warp to its end: " + facts;
+            }
+            return endAt - refusedAt <= 60 && seen == 4 ? null : "want the end within 60 ticks and only the refused warp sent twice: " + facts;
         }
 
         /** The last {@link #flyPair}: the ticks its uses went out on, the most in one, uses the sim dropped, and its hold lines. */
