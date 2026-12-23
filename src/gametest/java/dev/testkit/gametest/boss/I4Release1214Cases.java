@@ -46,10 +46,12 @@ final class I4Release1214Cases {
             long since = c.hx().head();
             WireCapture.start();
             st = c.onClient(mc -> {
-                // Armed at the end of a shot's tick (the bow is drawing), so his action lands in the release's tick.
+                // Armed at the end of a shot's tick (the bow is drawing), so his action lands in the release's tick. His use is
+                // counted from slot 4: from slot 0 every shot of Auto i4's own counted as his.
                 SameTick s = SameTick.start(act == SameTick.Act.USE ? SameTick.Act.USE_KEY : act, 1,
                         p -> p instanceof ServerboundPlayerActionPacket a
-                                && a.getAction() == ServerboundPlayerActionPacket.Action.RELEASE_USE_ITEM, 0, 4);
+                                && a.getAction() == ServerboundPlayerActionPacket.Action.RELEASE_USE_ITEM,
+                        act == SameTick.Act.USE ? 4 : 0, 4);
                 s.armedBy(() -> Minecraft.getInstance().player.isUsingItem()).allow(act == SameTick.Act.ATTACK ? 8 : 1);
                 if (act == SameTick.Act.ATTACK) {
                     s.digAnywhereWhen(() -> true);
@@ -65,18 +67,9 @@ final class I4Release1214Cases {
             c.check(shots > 0, "Auto i4 never shot - nothing tested");
             SameTick s2 = st;
             st = null;
-            if (act == SameTick.Act.ATTACK) {
-                // Vanilla drops an attack click while an item is in use, so his click cannot share the release's tick: it
-                // is pressed while the bow draws and around the shots after it.
-                c.note(s2.verdict("auto i4 release ATTACK"));
-                c.check(s2.done() > 0 && s2.featurePackets() > 0, "clicks " + s2.done() + ", releases " + s2.featurePackets());
-                c.onClient(mc -> {
-                    s2.close();
-                    return null;
-                });
-            } else {
-                SameTick.judge(c, s2, "auto i4 release " + act, SameTick.Expect.ACTED);
-            }
+            // Vanilla drops a use or attack click while an item is in use, so the wire can carry only his swap with the release: his
+            // click is pressed for the release's tick.
+            SameTick.judge(c, s2, "auto i4 release " + act, act == SameTick.Act.SWAP ? SameTick.Expect.SHARE : SameTick.Expect.INPUT);
             List<String> flags = c.scenario().flags();
             List<String> mine = List.copyOf(flags.subList(flags0, flags.size()));
             c.check(mine.isEmpty(), "GrimAC flagged Auto i4's release (" + act + "): " + mine);
