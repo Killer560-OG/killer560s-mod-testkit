@@ -280,8 +280,14 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
     private final List<String> instaLines = new ArrayList<>();
     /** Rooms whose pick said "bad room X insta clear first (Intentionally Insta Clear Bad Rooms)" this run. */
     private final Map<String, Integer> badFirst = new TreeMap<>();
-    /** Bad rooms the mod logged "can be insta cleared, goes first" for this run (its own judgment, never a typed list). */
-    private final Set<String> goesFirst = new TreeSet<>();
+    /** Bad rooms the mod logged "can be insta cleared, goes first" for this run (its own judgment, never a typed list) -> the
+     *  picks made before its last such line: from there on it is a bad room's turn. */
+    private final Map<String, Integer> goesFirst = new TreeMap<>();
+    /** Rooms whose trip sent its first warp {@link #DRAW_MS} or more after its press: the sim may show a room next door by then. */
+    private final Set<String> lateTrips = new HashSet<>();
+    /** The sim shows a room he stands next door to after a random 8-15 ticks. */
+    private static final int DRAW_MS = 400;
+    private static final Pattern FIRST_WARP = Pattern.compile("\\[Path\\] running .* - ([\\d.]+) ms from the press to the first warp's turn");
     private static final Pattern GOES_FIRST = Pattern.compile("\\[Autopilot\\] bad room (.+?): can be insta cleared, goes first");
 
     @Override
@@ -764,6 +770,7 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         instaLines.clear();
         badFirst.clear();
         goesFirst.clear();
+        lateTrips.clear();
         iceRoomHere = ctx.computeOnClient(SimAutopilotTests::readStatus).stream().anyMatch(r -> "Ice Fill".equals(r.name()));
         goalTick = -1;
         clearedAt.clear();
@@ -1038,7 +1045,11 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                 }
                 Matcher gf = GOES_FIRST.matcher(l);
                 if (gf.find()) {
-                    goesFirst.add(gf.group(1));
+                    goesFirst.put(gf.group(1), picks.size());   // said again after it was taken back: from there
+                }
+                Matcher fw = FIRST_WARP.matcher(l);
+                if (fw.find() && Double.parseDouble(fw.group(1)) >= DRAW_MS && !picks.isEmpty()) {
+                    lateTrips.add(picks.get(picks.size() - 1)[1]);
                 }
                 Matcher m = PICK.matcher(l);
                 if (planEnd < 0 && l.contains("[Autopilot] the plan is used up short of 300")) {
@@ -1633,22 +1644,21 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         if (name.equals(BADROOMS)) {
             // A bad room on the blood rush path is the rush's, one behind a shut door or a key room is not ready at the start: the
             // mod's own "can be insta cleared, goes first" lines say which rooms count. Floors are run until two rooms count, so
-            // one room never decides the case.
+            // one room never decides the case. A floor whose path search stalled is run once more.
             String keep = System.getProperty("testkit.mobfloorCode");
-            badTot = new int[3];
+            badTot = new int[5];
             badNotes.clear();
             try {
                 for (String code : new String[]{SimAcPreSneakTests.CODE, SimStrandCagesTests.CODE, InstaClearTests.LIVE_FLOOR_CODE}) {
                     System.setProperty("testkit.mobfloorCode", code);
-                    armList = new ArrayList<>();
-                    armTiles.clear();
-                    if (!badRooms(ctx, name) || badTot[0] >= 2) {
+                    if (!badRooms(ctx, name, true) || badTot[0] >= 2) {
                         break;
                     }
                 }
                 row(name, badTot[0] >= 2 && badNotes.stream().noneMatch(s -> s.startsWith("!")) && badTot[1] * 2 > badTot[0]
-                                && badTot[1] > badTot[2],
-                        "countable bad rooms " + badTot[0] + ", insta cleared ON " + badTot[1] + " OFF " + badTot[2] + "; " + badNotes);
+                                && badTot[1] >= badTot[2] && badTot[3] < badTot[4],
+                        "countable bad rooms " + badTot[0] + ", insta cleared ON " + badTot[1] + " OFF " + badTot[2]
+                                + ", picks before them ON " + badTot[3] + " OFF " + badTot[4] + "; " + badNotes);
             } finally {
                 if (keep == null) {
                     System.clearProperty("testkit.mobfloorCode");
@@ -1747,61 +1757,85 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
 
     /**
      * 1202-sim-badrooms (acbadrooms-1202, killer560 2026-12-02: "insta-clear those rooms first and then go back to
-     * secreting"): the fixed floor with every mob room armed as an insta room and Allow Insta Clearing ON, Intentionally
-     * Insta Clear Bad Rooms OFF then ON (Secret Then Clear is not the sim's default, so Solo 300 runs). Bad rooms are the
-     * armed ones BadRooms calls bad (by their tiles). ON: at least two bad rooms (the floor must have them), the first
-     * picks are CLEAR picks of bad rooms only until every bad room is insta cleared or gone, the bad rooms really insta
-     * cleared (the sim's own line) are at least as many as OFF's and more than half of them, no SECRET is picked before the
-     * last of those picks, and the "insta clear" lines of the run name its trip and both times; OFF's picks are printed.
+     * secreting"): one floor in Solo 300 with every mob room armed as an insta room and Allow Insta Clearing ON,
+     * Intentionally Insta Clear Bad Rooms OFF then ON. The rooms that count are the bad ones the mod said "can be insta
+     * cleared, goes first" for. With ON more than half of them are insta cleared (the sim's own line) and no fewer than with
+     * OFF, from that line on no other room is picked before one of them, its first pick is the setting's, and over the floors
+     * they come after fewer picks than with OFF. OFF never says it. OFF insta clearing them too is no fault: since the plan
+     * prices every trip (8f868beba0, 12-05) it mostly does, only later.
+     *
+     * @param retry a counted room lost behind a path search longer than the sim's shortest wait before it shows a room next
+     *              door is no judgment on the plan: the floor is run once more
+     * @return false when nothing ran
      */
-    private boolean badRooms(ClientGameTestContext ctx, String name) {
-        Set<String> offInsta = new HashSet<>();
-        int offSaid = 0;
-        for (boolean on : new boolean[]{false, true}) {
-            badFor = on;
-            instaFor = true;
-            one(ctx, name);
-            if (lastPicks == null) {
-                return false;
-            }
-            String seq = String.join(">", lastPicks.stream().map(p -> p[0].charAt(0) + ":" + p[1]).toList());
-            if (!on) {
-                offInsta = new HashSet<>(instaAt.keySet());
-                offSaid = badFirst.size();
-                System.out.println("[" + name + "] OFF: insta cleared " + offInsta + "; picks " + seq);
-                stop(ctx);
-                SimMobFloorTests.leave(ctx);
-                continue;
-            }
-            List<String> count = new ArrayList<>(goesFirst);
-            int onDone = (int) count.stream().filter(instaAt::containsKey).count();
-            int offDone = (int) count.stream().filter(offInsta::contains).count();
-            // The mod decided each counted room: its first pick is the one that says insta clear first, not a normal pick before it.
-            for (String r : count) {
-                int firstPick = -1;
-                for (int i = 0; i < lastPicks.size() && firstPick < 0; i++) {
-                    firstPick = lastPicks.get(i)[1].equals(r) ? i : -1;
-                }
-                if (!badFirst.containsKey(r) || badFirst.get(r) != firstPick) {
-                    badNotes.add("!" + r + " first picked at " + firstPick + ", insta first said at " + badFirst.get(r));
-                }
-            }
-            if (offSaid > 0) {
-                badNotes.add("!OFF said insta clear first " + offSaid + " time(s)");
-            }
-            badTot[0] += count.size();
-            badTot[1] += onDone;
-            badTot[2] += offDone;
-            badNotes.add("floor " + armList + ": counted " + count + ", insta cleared ON " + instaAt.keySet() + " OFF " + offInsta);
-            System.out.println("[" + name + "] ON: counted " + count + ", insta cleared " + onDone + " (OFF " + offDone + "), said first "
-                    + badFirst + "; picks " + seq);
-            stop(ctx);
-            SimMobFloorTests.leave(ctx);
+    private boolean badRooms(ClientGameTestContext ctx, String name, boolean retry) {
+        armList = new ArrayList<>();
+        armTiles.clear();
+        instaFor = true;
+        badFor = false;
+        one(ctx, name);
+        if (lastPicks == null) {
+            return false;
         }
+        Map<String, Integer> offAt = new TreeMap<>(instaAt);
+        List<String[]> offPicks = lastPicks;
+        int offSaid = badFirst.size();
+        System.out.println("[" + name + "] OFF: insta cleared " + offAt + "; picks " + badSeq(offPicks));
+        stop(ctx);
+        SimMobFloorTests.leave(ctx);
+        badFor = true;
+        one(ctx, name);
+        if (lastPicks == null) {
+            return false;
+        }
+        Set<String> count = goesFirst.keySet();
+        System.out.println("[" + name + "] ON: counted " + goesFirst + ", insta cleared " + instaAt + ", said first " + badFirst
+                + ", late trips " + lateTrips + "; picks " + badSeq(lastPicks));
+        stop(ctx);
+        SimMobFloorTests.leave(ctx);
+        if (retry && count.stream().anyMatch(r -> !instaAt.containsKey(r) && lateTrips.contains(r))) {
+            System.out.println("[" + name + "] a counted room was lost behind a path search over " + DRAW_MS + " ms: once more");
+            return badRooms(ctx, name, false);
+        }
+        for (String r : count) {
+            // The mod decided each counted room: its first pick is the one that says insta clear first, not a normal pick before it.
+            int first = firstPick(lastPicks, r);
+            if (badFirst.getOrDefault(r, -1) != first) {
+                badNotes.add("!" + r + " first picked at " + first + ", insta first said at " + badFirst.get(r));
+            }
+            List<String> before = lastPicks.subList(Math.min(goesFirst.get(r), first), first).stream().map(p -> p[1])
+                    .filter(x -> !count.contains(x)).toList();
+            if (!before.isEmpty()) {
+                badNotes.add("!" + before + " picked before " + r + ", which was to go first");
+            }
+            badTot[3] += first;
+            badTot[4] += firstPick(offPicks, r);
+        }
+        if (offSaid > 0) {
+            badNotes.add("!OFF said insta clear first " + offSaid + " time(s)");
+        }
+        badTot[0] += count.size();
+        badTot[1] += (int) count.stream().filter(instaAt::containsKey).count();
+        badTot[2] += (int) count.stream().filter(offAt::containsKey).count();
+        badNotes.add("floor " + armList + ": counted " + count + ", insta cleared ON " + new TreeMap<>(instaAt) + " OFF " + offAt);
         return true;
     }
 
-    private int[] badTot = new int[3];
+    private static String badSeq(List<String[]> picks) {
+        return String.join(">", picks.stream().map(p -> p[0].charAt(0) + ":" + p[1]).toList());
+    }
+
+    /** The place of {@code room}'s first pick, or the number of picks when it had none. */
+    private static int firstPick(List<String[]> picks, String room) {
+        int i = 0;
+        while (i < picks.size() && !picks.get(i)[1].equals(room)) {
+            i++;
+        }
+        return i;
+    }
+
+    /** BADROOMS over its floors: rooms counted, insta cleared ON, OFF, picks made before them ON, OFF. */
+    private int[] badTot = new int[5];
     private final List<String> badNotes = new ArrayList<>();
 
     /** Ticks from each CLEAR pick to the sim's "room cleared" line for rooms that were not insta cleared. */
