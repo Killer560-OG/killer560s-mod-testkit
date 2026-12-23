@@ -7,6 +7,8 @@ import dev.testkit.gametest.hx.Session;
 import dev.testkit.gametest.mod.Mod;
 import dev.testkit.harness.PacketTrace;
 
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.event.Event;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -15,11 +17,12 @@ import net.minecraft.network.protocol.game.ServerboundClientTickEndPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerInputPacket;
 import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
+import net.minecraft.resources.Identifier;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
-import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 /**
@@ -31,8 +34,9 @@ import java.util.function.Consumer;
  *   <li>1222-autodebuff-respawn: a second burst over Red, still alive as far as the client knows (its death was never seen): it
  *   is jumped for and sprayed a second time.</li>
  *   <li>1222-autodebuff-no-wand: no wand in the hotbar: no jump, and nothing used in its place.</li>
- *   <li>1222-same-autodebuff-use / -attack: his click every third tick, and forced into the ticks of the wand's swap, the jump
- *   and the spawn. His click and the feature's swap or use never share a server tick, and the spray still goes.</li>
+ *   <li>1222-same-autodebuff-use / -attack: his click every third tick, and in the very tick the swap to the wand, the jump and
+ *   the spray are due (see {@link #aimClicks}). His click and the feature's swap or use never share a server tick, and the spray
+ *   goes in the first tick he leaves it.</li>
  *   <li>1222-same-autodebuff-swap: a scroll between two sticks every tick, the hits after the spawn included.</li>
  *   <li>1222-same-autodebuff-click: E, a click and Escape in the tick of a use, then his inventory open over the spawn: nothing
  *   of the feature goes out while it is open, and the spray goes once it is closed.</li>
@@ -48,6 +52,14 @@ final class AutoDebuff1222Cases {
     private static final String WD_FEATURE = "witherdragons.WitherDragonsFeature";
 
     private enum Kind { FIGHT, FLAY, TWO_DRAGONS, RESPAWN, NO_WAND }
+
+    /** What the feature is about to do in a client tick. */
+    private enum Due { SWAP, JUMP, SPRAY }
+
+    private static final Identifier AHEAD = Identifier.parse("testkit:autodebuff_ahead");
+    private static boolean hooked;
+    /** START_CLIENT_TICK ahead of every mod's handler, while a case with an aimed click runs. */
+    private static volatile Consumer<Minecraft> ahead;
 
     private AutoDebuff1222Cases() {
     }
@@ -85,6 +97,15 @@ final class AutoDebuff1222Cases {
          *  the slot vanilla sent for his scroll and the feature's swap a tick later are one "tick" there. */
         private int slotsInTick;
         private final List<String> tick = new ArrayList<>();
+        /** The feature's uses in the running client tick. */
+        private int ours;
+        /** What was due at the running client tick's START (aimed clicks only, else null), and what packet tells his click. */
+        private Due due;
+        private String his;
+        /** Per Due, the ticks his click went out in while it was due. */
+        private final int[] met = new int[Due.values().length];
+        /** Ticks the spray was due in that carried neither his click nor the spray (one with a server correction is not free). */
+        private int idle;
         private boolean jump;
         private Consumer<Packet<?>> was;
         private boolean installed;
@@ -113,6 +134,12 @@ final class AutoDebuff1222Cases {
                 if (jump) jumpTicks.add(List.copyOf(tick));
                 if (uses[2] == 0 && left() == -1) late++;
                 slotsInTick = Math.max(slotsInTick, (int) tick.stream().filter("set_carried_item"::equals).count());
+                if (due != null) {
+                    if (tick.stream().filter(his::equals).count() > (his.equals("use_item") ? ours : 0)) met[due.ordinal()]++;
+                    else if (due == Due.SPRAY && ours == 0 && !tick.contains("accept_teleportation")) idle++;
+                }
+                due = null;
+                ours = 0;
                 jump = false;
                 tick.clear();
             }
@@ -128,6 +155,7 @@ final class AutoDebuff1222Cases {
             } else if (p instanceof ServerboundUseItemPacket) {
                 int slot = mc.player.getInventory().getSelectedSlot();
                 uses[slot]++;
+                ours++;
                 what = left + " use " + slot;
                 if (slot == 2) sprayedAt = Math.min(sprayedAt, left);
                 if (left >= 0 && left <= 10 && slot != 2) beforeSpawn.add(what);
@@ -137,6 +165,12 @@ final class AutoDebuff1222Cases {
             if (log.size() < 400) log.add(what);
             if (containerUp(mc)) whileOpen.add(what);
             return true;
+        }
+
+        /** At START: what the tick has due; true while his click has not been in such a tick yet. */
+        synchronized boolean starts(Due d) {
+            due = d;
+            return d != null && met[d.ordinal()] == 0;
         }
 
         synchronized boolean usedThisTick() {
@@ -173,18 +207,39 @@ final class AutoDebuff1222Cases {
         return d != null && ((Number) Mod.call(d, "health")).floatValue() > 0f;
     }
 
-    /** END, client thread: his click also goes into the tick of the wand's swap, of the jump and of the spawn (a few times at
-     *  most each, so the feature always gets a tick of its own after them). */
-    private static BooleanSupplier moments() {
-        int[] budget = {2, 6, 3};
-        return () -> {
-            int left = left();
-            if (left < 0 || left > 11) return false;
-            boolean wand = Minecraft.getInstance().player.getInventory().getSelectedSlot() == 2;
-            boolean jumped = (Boolean) Mod.field(AD_FEATURE, "jumpedThisSpawn");
-            int i = !wand ? 0 : !jumped ? 1 : 2;
-            if (i == 1 && left > 8 || i == 2 && left > 2) return false;
-            return budget[i]-- > 0;
+    /** What the feature will do in the tick that starts now unless his click holds it, in its own order (AutoDebuffFeature.tick). */
+    private static Due due(Minecraft mc, Wire w) {
+        int left = left();
+        if (left > 10 || w.uses(2) > 0) return null;
+        if (left == -1) return Due.SPRAY;
+        if (mc.player.getInventory().getSelectedSlot() != 2) return Due.SWAP;
+        if (left <= 6 && mc.player.onGround() && !(Boolean) Mod.field(AD_FEATURE, "jumpedThisSpawn")) return Due.JUMP;
+        return left == 0 ? Due.SPRAY : null;
+    }
+
+    /**
+     * His click in the first tick each {@link Due} comes up in: pressed at that tick's START ahead of the mod, which sees it queued as
+     * it sees a press between two ticks. Not foretold at the END before: a countdown value that comes twice or never makes it miss.
+     */
+    private static void aimClicks(SameTick st, SameTick.Act act, Wire w) {
+        if (!hooked) {
+            hooked = true;
+            ClientTickEvents.START_CLIENT_TICK.addPhaseOrdering(AHEAD, Event.DEFAULT_PHASE);
+            ClientTickEvents.START_CLIENT_TICK.register(AHEAD, mc -> {
+                Consumer<Minecraft> a = ahead;
+                if (a != null) a.accept(mc);
+            });
+        }
+        boolean[] now = {false};
+        st.forceWhen(() -> now[0]);
+        ahead = mc -> {
+            KeyMapping key = act == SameTick.Act.ATTACK ? mc.options.keyAttack : mc.options.keyUse;
+            // One of his every-third clicks may be queued for this tick already: it is the aimed one then.
+            if (w.starts(due(mc, w)) && !(Boolean) Mod.staticCall("util.ActionGate", "hisClickQueued", key)) {
+                now[0] = true;
+                st.injectNow(mc);
+                now[0] = false;
+            }
         };
     }
 
@@ -193,10 +248,12 @@ final class AutoDebuff1222Cases {
         boolean click = act == SameTick.Act.KEY_OPEN_CLICK;
         boolean two = kind == Kind.TWO_DRAGONS;
         boolean twice = two || kind == Kind.RESPAWN;
+        boolean aimed = act == SameTick.Act.USE_CLICK || act == SameTick.Act.ATTACK;
         int x = healer ? 27 : 56;
         int y = healer ? 14 : 30;
         int z = healer ? 72 : 80;
         Wire w = new Wire();
+        w.his = act == SameTick.Act.ATTACK ? "attack" : "use_item";
         SameTick st = null;
         try (HxKit.Settings off = GrimTickCases.gateOff(c);
              HxKit.Settings on = new HxKit.Settings(c).with(AD, "OnMage", true).with(AD, "OnHealer", true)
@@ -228,7 +285,7 @@ final class AutoDebuff1222Cases {
                 int every = act == SameTick.Act.SWAP ? 1 : 3;
                 st = c.onClient(mc -> {
                     SameTick t = SameTick.start(act, every, w::feature, 4, 5);
-                    if (act == SameTick.Act.USE_CLICK || act == SameTick.Act.ATTACK) t.forceWhen(moments());
+                    if (aimed) aimClicks(t, act, w);
                     if (click) t.armedBy(() -> left() <= 40 && w.usedThisTick());
                     return t;
                 });
@@ -316,7 +373,9 @@ final class AutoDebuff1222Cases {
             long weaponUses = items.stream().filter("minecraft:iron_sword"::equals).count();
             c.note(String.format(Locale.ROOT, "%d Last Breath use(s), %d spray(s) (first at %d ticks), %d hit(s), %d jump(s) to y %.2f;"
                     + " the server saw %d wand and %d weapon use(s); last packets: %s", w.uses(1), w.uses(2), w.sprayedAt, w.uses(3),
-                    w.jumps(), top, wandUses, weaponUses, w.last()));
+                    w.jumps(), top, wandUses, weaponUses, w.last())
+                    + (aimed ? "; ticks with his click while the swap, the jump and the spray were due: " + Arrays.toString(w.met)
+                    + ", ticks the spray was due in with neither: " + w.idle : ""));
             c.check(w.uses(1) >= 10, "Last Breath was used " + w.uses(1) + " times over the countdown, want 10 or more");
             c.check(w.whileOpen.isEmpty(), "sent while his inventory was open: " + w.whileOpen);
             c.check(w.slotsInTick <= 1, w.slotsInTick + " slot changes went out in one tick, want 1 at most");
@@ -333,14 +392,16 @@ final class AutoDebuff1222Cases {
                     + w.sprayedAt + " ticks to the spawn, " + w.late + " tick(s) after it; want the spawn tick");
             c.check(twice || w.uses(3) >= 2 && weaponUses >= 2, "the weapon was used " + w.uses(3) + " time(s) after the spawn ("
                     + weaponUses + " at the server), want 2 or more");
-            if (act == SameTick.Act.USE_CLICK || act == SameTick.Act.ATTACK) {
-                String his = act == SameTick.Act.ATTACK ? "attack" : "use_item";
-                c.check(w.jumpTicks.get(0).contains(his), "his click was not in the jump's tick (nothing tested): " + w.jumpTicks);
-                c.check(w.sprayedAt < 0, "his clicks did not take the spawn tick (nothing tested), sprayed at " + w.sprayedAt);
+            if (aimed) {
+                c.check(Arrays.stream(w.met).allMatch(n -> n > 0), "his click was in " + Arrays.toString(w.met)
+                        + " tick(s) with the swap, the jump and the spray due, want each at least once (nothing tested)");
+                c.check(w.jumpTicks.get(0).contains(w.his), "his click was not in the jump's tick (nothing tested): " + w.jumpTicks);
+                c.check(w.idle == 0, "the spray was due in " + w.idle + " tick(s) without his click and did not go");
             }
         } finally {
             SameTick t = st;
             c.onClient(mc -> {
+                ahead = null;
                 if (t != null) t.close();
                 w.uninstall();
                 PacketTrace.stop();
