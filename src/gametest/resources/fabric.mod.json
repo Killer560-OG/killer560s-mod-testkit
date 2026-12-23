@@ -454,6 +454,7 @@
 			"dev.testkit.gametest.SimPuzzleSolveTests$BlazeMissLower",
 			"dev.testkit.gametest.SimPuzzleSolveTests$BlazeSilentMiss",
 			"dev.testkit.gametest.SimPuzzleSolveTests$BlazeChestWindow",
+			"dev.testkit.gametest.SimPuzzleSolveTests$BlazeChestDrop",
 			"dev.testkit.gametest.SimPuzzleSolveTests$CreeperBeams",
 			"dev.testkit.gametest.SimPuzzleSolveTests$CreeperBeamsStandEye",
 			"dev.testkit.gametest.SimPuzzleSolveTests$Boulder",
