@@ -183,6 +183,7 @@
 			"dev.testkit.gametest.SimAcGiveUp1127Tests",
 			"dev.testkit.gametest.SimAcNoAotv1216Tests",
 			"dev.testkit.gametest.SimBeginTwice1216Tests",
+			"dev.testkit.gametest.SimLiveMobIds1223Tests",
 			"dev.testkit.gametest.SimAcTagLag1123Tests",
 			"dev.testkit.gametest.SimPathLandTests",
 			"dev.testkit.gametest.SimIcePathShoveTests",
@@ -195,6 +196,7 @@
 			"dev.testkit.gametest.SimInteractiveMapTests",
 			"dev.testkit.gametest.SimMapHudTests",
 			"dev.testkit.gametest.SimMapItemTests",
+			"dev.testkit.gametest.SimLayoutGuess1222Tests",
 			"dev.testkit.gametest.SimMapBloodTests",
 			"dev.testkit.gametest.SimMapPrerunTests",
 			"dev.testkit.gametest.SimMapDoorColorTests",
@@ -562,6 +564,7 @@
 			"dev.testkit.gametest.perf.SimPerfTest",
 			"dev.testkit.gametest.perf.PerfLiveMapTest",
 			"dev.testkit.gametest.perf.PerfPredictTest",
+			"dev.testkit.gametest.perf.PerfLayoutGuessTest",
 			"dev.testkit.gametest.perf.PerfIdleTest",
 			"dev.testkit.gametest.perf.PerfStutterTest",
 			"dev.testkit.gametest.perf.PerfBitsTest"
