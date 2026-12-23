@@ -118,6 +118,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.run(ctx, "353-logic-hostile-anchors", HostileCases::sweep);
         LogicCase.run(ctx, "355-logic-experiments-puzzles", SolverCases::experimentsAndPuzzles);
         LogicCase.run(ctx, "356-logic-score-blessings", DomainCases::scoreAndBlessings);
+        LogicCase.run(ctx, "1222-logic-blessings-rows", BlessingsRows1222Cases::run);
         LogicCase.run(ctx, "358-logic-mapcode-floorlayout", DomainCases::mapCodeAndLayout);
         LogicCase.run(ctx, "1224-logic-sim-sealedcut", DomainCases::sealedCuts);
         LogicCase.run(ctx, "359-logic-bazaar-party", DomainCases::bazaarAndParty);
