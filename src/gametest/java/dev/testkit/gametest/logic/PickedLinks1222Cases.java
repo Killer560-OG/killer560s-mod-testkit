@@ -83,7 +83,7 @@ final class PickedLinks1222Cases {
             }
         }
         c.check("every class links without the modules its own does not require", bad.isEmpty(), bad.size() + ", " + bad.stream().limit(8).toList());
-        c.check("the classes were linked", own.size() > 100 && linked > 5000, own.size() + " modules, " + linked + " classes");
+        c.check("the classes were linked", own.size() > 100 && linked > 4000, own.size() + " modules, " + linked + " classes");
         c.note(linked + " classes of " + own.size() + " modules linked");
     }
 

@@ -19,9 +19,10 @@ import java.util.Map;
  * 1222-logic-picked-calls: features that used to call a class of a module their own does not require, each on the classes of
  * a jar picked without it ({@link PickedLoader}): the call that threw NoClassDefFoundError there now does the feature's work.
  * <pre>
- * Dungeon Map      without the automation library: its hooks install, with no insta-clear recorder
+ * Dungeon Map      without the automation library: its hooks install, with no insta-clear recorder, and a new run drops
+ *                  the party data
  * Interactive Map  brings the warp engine; Stream Safe brings its window library
- * core alone       a teammate's Melody progress, and the party data of a new run
+ * core alone       a teammate's Melody progress
  * Enchant Colors   without Slot Text: the levels of a chat line's Roman numerals
  * Profit Tracker   without Croesus Profit: the tracker list, minus Croesus
  * Chat In Menus    without Chat Tabs and Copy Chat: whether a click is on the chat
@@ -94,7 +95,7 @@ final class PickedCalls1222Cases {
             Object got = p.call("bridge.BridgeTables", "melodyPercentForClayRow", 3);
             return full.equals(got) && (Integer) full > 0 ? null : "expected " + full + ", got " + got;
         });
-        on(ctx, c, "core", List.of("autoclear/"), "a new run drops the party's data", p -> {
+        on(ctx, c, "livemap", List.of("autoclear/"), "a new run drops the party's data", p -> {
             @SuppressWarnings("unchecked")
             Map<String, String> sent = (Map<String, String>) p.field("partydata.PartyDataFeature", "SENT").get(null);
             sent.put("counter", "1");
