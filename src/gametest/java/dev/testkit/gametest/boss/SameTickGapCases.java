@@ -71,17 +71,13 @@ final class SameTickGapCases {
     }
 
     /**
-     * Onto a platform just built far from home: the first teleport lands before the client has the chunk (GroundSpoof /
-     * Simulation at the landing, setup only), so it goes there once, waits for the blocks, and lands again.
+     * Onto a stone platform just built far from home, {@code floor} its block under him. A plain teleport can land before the
+     * client has the chunk, which GrimAC flags as GroundSpoof, so he arrives the way {@link SimonSaysCases#arriveAt} does.
      */
     static void onPlatform(Session c, double x, double y, double z, BlockPos floor) {
-        c.hx().call("dungeon.tp", "x", x, "y", y, "z", z, "yaw", 0f, "pitch", 0f);
-        c.waitUntil("the client to have the platform", mc -> mc.level.getBlockState(floor)
-                .is(net.minecraft.world.level.block.Blocks.STONE), 200);
-        c.ctx().waitTicks(10);
-        c.hx().call("dungeon.tp", "x", x, "y", y, "z", z, "yaw", 0f, "pitch", 0f);
-        c.waitUntil("the player on the platform", mc -> mc.player.position().distanceTo(new Vec3(x, y, z)) < 0.1
-                && mc.player.onGround(), 200);
+        SimonSaysCases.arriveAt(c, x, y, z, 0f, 0f);
+        c.check(c.onClient(mc -> mc.level.getBlockState(floor).is(net.minecraft.world.level.block.Blocks.STONE)),
+                "he did not arrive on the platform's stone at " + floor.toShortString());
     }
 
     private static void stop(Session c, SameTick st) {
