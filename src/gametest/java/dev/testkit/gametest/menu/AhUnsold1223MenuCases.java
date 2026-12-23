@@ -193,52 +193,52 @@ final class AhUnsold1223MenuCases {
             // 1. Bought, the game closed, sold while he was away: its collected line is the first thing the next game hears.
             scan(c, a, 1);
             awaitBuys(c, 1);
-            JsonObject bought = hold(c, a);
+            JsonObject bought = hold(c, "ah", a.key());
             long held = num(bought, "n");
             c.check(num(bought, "start") > 0, "premise: no clock runs after the buy: " + bought);
             restartGame(c);
             collected(c, a.name(), "Beans0123");
-            JsonObject away = hold(c, a);
+            JsonObject away = hold(c, "ah", a.key());
             c.check(num(away, "start") == 0 && num(away, "n") == held + 1,
                     "sold while he was away and collected, yet its clock runs on: " + away);
 
             // 2. He reforged the next one: its sale line has one more word than the flip he bought.
             scan(c, a, 1);
             awaitBuys(c, 2);
-            JsonObject second = hold(c, a);
+            JsonObject second = hold(c, "ah", a.key());
             c.check(num(second, "start") > 0, "premise: no clock runs after the second buy: " + second);
             sold(c, "Groovy " + a.name());
-            JsonObject reforged = hold(c, a);
+            JsonObject reforged = hold(c, "ah", a.key());
             c.check(num(reforged, "start") == 0 && num(reforged, "n") == held + 2, "sold reforged, yet its clock runs on: " + reforged);
 
             // 3. A third is bought before those coins are collected: their line is not its sale.
             scan(c, a, 1);
             awaitBuys(c, 3);
-            JsonObject third = hold(c, a);
+            JsonObject third = hold(c, "ah", a.key());
             collected(c, "Groovy " + a.name(), "Theresa_owo");
-            JsonObject still = hold(c, a);
+            JsonObject still = hold(c, "ah", a.key());
             c.check(num(third, "start") > 0 && num(still, "start") == num(third, "start") && num(still, "n") == held + 2,
                     "the collected line of a sale already counted ended the next copy's clock: " + third + ", then " + still);
             collected(c, a.name(), "Beans0123");
-            JsonObject last = hold(c, a);
+            JsonObject last = hold(c, "ah", a.key());
             c.check(num(last, "start") == 0 && num(last, "n") == held + 3, "the third one sold while he was away: " + last);
             c.note(a.name() + ": " + away + " after a sale while away, " + reforged + " after a reforged one, " + last + " at the end");
         });
     }
 
-    /** {@code it}'s entry in the shared hold history, once every line so far has got there; empty without one. */
-    private static JsonObject hold(Session c, Item it) throws Exception {
+    /** An item's entry in the shared hold history ("ah" or "bz"), once every line so far has got there; empty without one. */
+    static JsonObject hold(Session c, String side, String key) throws Exception {
         for (int i = 0; i < 3; i++) { // the copies on the writer, the clock on the client thread, the save on the writer
             drain();
             c.ctx().waitTicks(2);
         }
         Path p = path(c, "FLIP_SPEED");
-        JsonObject ah = Files.exists(p) ? JsonParser.parseString(Files.readString(p)).getAsJsonObject().getAsJsonObject("ah") : null;
-        return ah == null || !ah.has(it.key()) ? new JsonObject() : ah.getAsJsonObject(it.key());
+        JsonObject items = Files.exists(p) ? JsonParser.parseString(Files.readString(p)).getAsJsonObject().getAsJsonObject(side) : null;
+        return items == null || !items.has(key) ? new JsonObject() : items.getAsJsonObject(key);
     }
 
     /** "n": the holds counted; "start": when the running clock began, 0 without one. */
-    private static long num(JsonObject hold, String key) {
+    static long num(JsonObject hold, String key) {
         return hold.has(key) ? hold.get(key).getAsLong() : 0;
     }
 
@@ -361,12 +361,17 @@ final class AhUnsold1223MenuCases {
             Mod.setField(UNSOLD, "counts", null);
             Mod.setField(UNSOLD, "asked", false);
             ((Map<?, ?>) Mod.field(UNSOLD, "LANDING")).clear();
-            for (Object side : (Object[]) Mod.field(SPEED, "HISTORY")) {
-                ((Map<?, ?>) side).clear();
-            }
-            Mod.setField(SPEED, "loaded", false);
-            Mod.setField(SPEED, "loading", false);
+            holdsUnread();
         });
+    }
+
+    /** The hold history as a new game has it: not read yet. On the client thread, with nothing left to write. */
+    static void holdsUnread() {
+        for (Object side : (Object[]) Mod.field(SPEED, "HISTORY")) {
+            ((Map<?, ?>) side).clear();
+        }
+        Mod.setField(SPEED, "loaded", false);
+        Mod.setField(SPEED, "loading", false);
     }
 
     /** One of his auctions sold while he is online. */

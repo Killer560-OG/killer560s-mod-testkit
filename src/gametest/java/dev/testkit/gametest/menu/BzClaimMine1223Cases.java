@@ -43,6 +43,8 @@ import java.util.Map;
  *   <li>1223-menu-bzflip-coop-order (flipfollow-1223): in the minute the session placed two offers and a bid, a co-op member
  *       placed the same, and hers are listed first, one of them reading exactly like his. Only his two offers are claimed
  *       and booked; the session used to take hers for its own.</li>
+ *   <li>1223-menu-bzflip-hold-clock (flipfollow-1223): an earlier game's offer sold while he was away. The session that claims it
+ *       ends its hold clock, though that is the first thing this game reports and Hold Time Scoring is off.</li>
  * </ul>
  */
 final class BzClaimMine1223Cases {
@@ -67,6 +69,7 @@ final class BzClaimMine1223Cases {
         MenuSuite.test(s, "1223-menu-bzflip-claim-stuck", BzClaimMine1223Cases::stuck);
         MenuSuite.test(s, "1223-menu-bzflip-claim-row", BzClaimMine1223Cases::row);
         MenuSuite.test(s, "1223-menu-bzflip-coop-order", BzClaimMine1223Cases::coop);
+        MenuSuite.test(s, "1223-menu-bzflip-hold-clock", BzClaimMine1223Cases::holdClock);
         MenuSuite.test(s, "1223-menu-bzflip-claim-sametick-use", c -> sameTick(c, SameTick.Act.USE, "use_item"));
         MenuSuite.test(s, "1223-menu-bzflip-claim-sametick-attack", c -> sameTick(c, SameTick.Act.ATTACK, "attack"));
         MenuSuite.test(s, "1223-menu-bzflip-claim-sametick-swap", c -> sameTick(c, SameTick.Act.SWAP, "set_carried_item"));
@@ -388,6 +391,58 @@ final class BzClaimMine1223Cases {
             c.check(booked.equals(Map.of("MAGMAG", 64, "PRECURSOR_GEAR", 64)), "the profit log holds " + booked
                     + " beside the flips, want 64 of each of his two offers");
             c.note("clicks " + clicks(c) + "; booked " + booked + "; " + looks(c) + " looks at the orders");
+        }
+    }
+
+    // ---- how long a flip was held -----------------------------------------------------------------------------------
+
+    static void holdClock(Session c) throws Exception {
+        if (BazaarFlipCustomCases.cheatOnly(c) != null) {
+            return;
+        }
+        String speed = "fliphub.FlipSpeed";
+        JsonObject sold = page(Map.of(11, order(false, "Magmag", 64, 64, "4,530.2", null, false, "286,671 coins")));
+        claims(sold, 11, page(Map.of()), "286,671 coins from selling 64x Magmag at 4,530.2");
+        Path held = (Path) Mod.staticField(AP, "HELD_FILE");
+        String was = Files.exists(held) ? Files.readString(held) : null;
+        try (AutoCloseable w = world(c, sold); MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
+            cfg.set(CFG, "ClaimMyOffers", false).set("fliphub.FlipHubConfig", "HoldScoring", false);
+
+            // The earlier game: bought, listed, closed.
+            c.ctx().runOnClient(mc -> Mod.staticCall(speed, "started", Mod.enumValue("fliphub.FlipHub$Side", "BAZAAR"), "MAGMAG", "Magmag"));
+            JsonObject open = AhUnsold1223MenuCases.hold(c, "bz", "MAGMAG");
+            c.check(AhUnsold1223MenuCases.num(open, "start") > 0, "premise: no clock runs: " + open);
+            JsonArray order = new JsonArray();
+            order.add(System.currentTimeMillis() - 3_600_000L);
+            order.add(0);
+            JsonObject orders = new JsonObject();
+            orders.add("SELL|magmag|4530.2|64", order);
+            JsonObject file = new JsonObject();
+            String account = c.onClient(mc -> mc.player.getUUID().toString());
+            file.addProperty("uuid", account);
+            file.add("held", new JsonObject());
+            file.add("orders", orders);
+            Files.createDirectories(held.getParent());
+            Files.writeString(held, file.toString());
+            c.ctx().runOnClient(mc -> AhUnsold1223MenuCases.holdsUnread());
+
+            // This game: the session finds it sold out and claims it.
+            start(c);
+            c.check(awaitClicks(c, 1).equals(List.of(11)), "premise: the earlier offer was not claimed: " + clicks(c) + stopped(c));
+            awaitSold(c, FIRST);
+            JsonObject done = AhUnsold1223MenuCases.hold(c, "bz", "MAGMAG");
+            c.check(AhUnsold1223MenuCases.num(done, "start") == 0
+                    && AhUnsold1223MenuCases.num(done, "n") == AhUnsold1223MenuCases.num(open, "n") + 1,
+                    "sold while he was away and claimed, yet its clock runs on: " + done);
+            FlipCroesusCases.requestStop(c);
+            c.note("before " + open + ", after the claim " + done);
+        } finally {
+            Mod.staticCall("shared.SharedWriter", "drain", 10_000L);
+            if (was == null) {
+                Files.deleteIfExists(held);
+            } else {
+                Files.writeString(held, was);
+            }
         }
     }
 
