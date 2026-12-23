@@ -4338,6 +4338,11 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
     }
 
     /** /ar edit n: every control on screen and clickable where drawn, await + start through the real buttons, Go To. */
+    private static void editorShot(ClientGameTestContext ctx, String what) {
+        String name = "node-editor-" + what;
+        dev.testkit.harness.Report.screenshot(name, ctx.takeScreenshot(dev.testkit.harness.Report.fileName(name)));
+    }
+
     private void caseScreen(ClientGameTestContext ctx) {
         resetRoutes(ctx);
         arena(ctx, false);
@@ -4347,11 +4352,13 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         ctx.waitTicks(5);
         openEditor(ctx, 1);
         checkLayout(ctx);
+        editorShot(ctx, "etherwarp");
         press(ctx, "Await Secrets");
         ctx.waitTicks(2);
         check(labels(ctx).containsAll(List.of("None", "1", "2", "3", "4")), "the await dropdown did not open 0-4: "
                 + labels(ctx));
         checkLayout(ctx);
+        editorShot(ctx, "await-open");
         press(ctx, "2");
         ctx.waitTicks(2);
         check(labels(ctx).stream().anyMatch(l -> l.startsWith("Await Secrets: 2")), "the await label did not change");
@@ -4370,6 +4377,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         check(n1.has("start") && !n1.has("awaitEnabled"), "/ar undo twice did not revert both edits: " + n1);
         // Go To node #2 across the arena: the Interactive Map's warp, then edit mode, nothing fired.
         openEditor(ctx, 2);
+        editorShot(ctx, "breaker");
         press(ctx, "Start Node");
         long m = LogTap.mark();
         Vec3 from = relPos(ctx);
