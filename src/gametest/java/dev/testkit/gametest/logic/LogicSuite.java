@@ -200,6 +200,7 @@ public class LogicSuite implements FabricClientGameTest {
         // ---- long-trip pathfinding (mod pathfind-bench-1126): exact-aim shortcut, exact Fairy Soul route order
         LogicCase.run(ctx, "1126-logic-pathfind-shortcut", PathfindBenchCases::shortcut);
         LogicCase.run(ctx, "1126-logic-pathfind-tour", PathfindBenchCases::tour);
+        LogicCase.run(ctx, "1223-logic-walkplan-far-goal", WalkPlan1223Cases::farGoal); // mod automation-start-hitches-1223
         Denick1213Cases.ctx = ctx;
         LogicCase.runOffClient(ctx, "1213-logic-denick-everyone", Denick1213Cases::everyone);
         LogicCase.runOffClient(ctx, "1213-logic-denick-backoff", Denick1213Cases::backoff);

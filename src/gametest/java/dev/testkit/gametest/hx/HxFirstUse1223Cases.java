@@ -1,0 +1,88 @@
+package dev.testkit.gametest.hx;
+
+import com.sun.management.ThreadMXBean;
+import dev.testkit.gametest.mod.Mod;
+
+import java.lang.management.ManagementFactory;
+import java.util.Map;
+
+/**
+ * 1223-hx-firstuse-ticks (firstuse-rest-1223): what one tick of every session of killer560's logs read on the client thread.
+ *
+ * <p>The first inventory look of How Lucky Are You on Skyblock parsed its 440 KB drop table there (25 to 35 ms, 25 MB): it
+ * is read in the background now, and the look waits for it. Judged by what the client thread allocates, which a busy PC
+ * does not change. The first dungeon tick worked out every captured room's block names for the map's room prediction (12
+ * to 18 ms): that is done in the background in the first world, before any dungeon.
+ */
+final class HxFirstUse1223Cases {
+
+    private static final String TABLE = "luck.DropTable", DETECTOR = "luck.LuckDetector";
+    private static final String PREDICTOR = "livemap.predict.RoomPredictor";
+    private static final long LOOK_BYTES = 2_000_000;
+
+    private HxFirstUse1223Cases() {
+    }
+
+    static void register(Session s) {
+        s.test("1223-hx-firstuse-ticks", HxFirstUse1223Cases::ticks);
+    }
+
+    private static void ticks(Session c) {
+        var bean = (ThreadMXBean) ManagementFactory.getThreadMXBean();
+        long bytes = c.onClient(mc -> {
+            Mod.staticCall(DETECTOR, "resetForTest");
+            Mod.setField(TABLE, "instance", null);
+            forget(TABLE, "reading");
+            long b0 = bean.getCurrentThreadAllocatedBytes();
+            Mod.staticCall(DETECTOR, "scanInventory", mc);
+            return bean.getCurrentThreadAllocatedBytes() - b0;
+        });
+        c.note("the first inventory look allocated " + bytes / 1024 + " KB on the client thread");
+        for (int i = 0; i < 200 && c.onClient(mc -> Mod.staticField(TABLE, "instance") == null); i++) {
+            c.ctx().waitTick();
+        }
+        boolean looked = c.onClient(mc -> {
+            Mod.staticCall(DETECTOR, "resetForTest");
+            Mod.staticCall(DETECTOR, "scanInventory", mc);
+            return Mod.staticField(DETECTOR, "snapshot") != null;
+        });
+
+        Object cfg = Mod.cfg("livemap.predict.PredictiveRoomsConfig");
+        boolean was = (Boolean) Mod.call(cfg, "isEnabledRaw");
+        for (int i = 0; i < 600 && !(Boolean) Mod.staticCall("roomsim.RoomLibrary", "isReady"); i++) {
+            c.ctx().waitTick();
+        }
+        Map<?, ?> names = (Map<?, ?>) Mod.staticField(PREDICTOR, "NORM_CACHE");
+        boolean dungeon = c.onClient(mc -> (Boolean) Mod.staticCall("secrets.DungeonState", "isInDungeon"));
+        try {
+            c.hx().sidebar("\u00a7e\u00a7lSKYBLOCK", "\u00a7710/31/26 \u00a78m12AB", "", " \u00a77\u23e3 \u00a7bHub", "", "\u00a7ewww.hypixel.net");
+            c.waitUntil("the mod sees Skyblock", mc -> (Boolean) Mod.staticCall("util.SkyblockGate", "allows"), 100);
+            c.ctx().runOnClient(mc -> {
+                names.clear();
+                Mod.setField(PREDICTOR, "infoCache", null);
+                forget(PREDICTOR, "namesRead");
+                Mod.call(cfg, "setEnabled", true);
+            });
+            for (int i = 0; i < 100 && names.size() < 50; i++) {
+                c.ctx().waitTick();
+            }
+        } finally {
+            c.ctx().runOnClient(mc -> Mod.call(cfg, "setEnabled", was));
+        }
+        c.note("rooms whose block names are worked out before a dungeon: " + names.size());
+
+        c.check(bytes < LOOK_BYTES, "the first inventory look read the drop table on the client thread: " + bytes / 1024 + " KB");
+        c.check(looked, "no inventory look was taken with the table there");
+        c.check(!dungeon, "control: this session is not in a dungeon");
+        c.check(names.size() >= 50, "the first dungeon tick has to work out the rooms' block names: " + names.size() + " done before it");
+    }
+
+    /** Clears a "was done" switch that jars without the fix do not have. */
+    private static void forget(String cls, String flag) {
+        try {
+            Mod.setField(cls, flag, false);
+        } catch (RuntimeException | AssertionError e) {
+            // the jar the case has to fail on
+        }
+    }
+}
