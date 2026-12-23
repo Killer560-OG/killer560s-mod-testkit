@@ -107,8 +107,7 @@ public class MenuAnimSuite implements FabricClientGameTest {
 
     /** The video only runs when its name is in the filter (it takes minutes and writes ~1500 PNGs). */
     private static boolean videoSelected() {
-        String filter = System.getProperty("testkit.scenario", "");
-        return filter.contains(VIDEO);
+        return UiCase.selected(VIDEO) && System.getProperty("testkit.scenario", "").contains(VIDEO);
     }
 
     // =================================================================================================================
