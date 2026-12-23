@@ -17,6 +17,8 @@ import java.util.function.Function;
  *       the rest of the floor is known.</li>
  *   <li>1223-logic-ap-trap: a trap room worth only its room stays undone when the secrets that make up its points are quicker, is kept when
  *       it is quick or the floor has too few secrets, and the need every other rule reads grows by those points.</li>
+ *   <li>1223-logic-ap-waterorder: Water Board is not left for last while a room next door can fill the wait for its chest, that chest alone
+ *       moves no room, and it stays a step of the run once the secrets are covered (a jar that waits at the chest has none of it).</li>
  * </ul>
  */
 final class ApOrder1223Cases {
@@ -192,6 +194,41 @@ final class ApOrder1223Cases {
         List<String> tour = names((List<?>) Mod.call(choice, "tour"));
         c.eq("standing in Museum, just cleared, the next action", "SECRET Museum", names(List.of(Mod.call(choice, "pick"))).get(0));
         c.check("Museum's secrets are in the tour", tour.contains("SECRET Museum"), tour + " | " + Mod.call(choice, "why"));
+    }
+
+    static void water(LogicCase c) throws Exception {
+        // Standing in Well with Pressure Plates, Dip (next door to Water Board) and Water Board left.
+        List<String> keys = List.of("Pressure Plates", "Dip", "Water Board");
+        int here = index("Well");
+        double[] from = keys.stream().mapToDouble(k -> trip(here, index(k))).toArray();
+        double[][] between = keys.stream().map(a -> keys.stream().mapToDouble(b -> trip(index(a), index(b))).toArray()).toArray(double[][]::new);
+        Object chest = Mod.cls(P + "$Candidate").getConstructor(Mod.cls(P + "$Kind"), String.class, double.class, double.class, boolean.class,
+                int.class, boolean.class).newInstance(Mod.enumValue(P + "$Kind", "PUZZLE"), "Water Board", ROOM + 10, from[2] + 0.25, false, -1, true);
+        Object missed = Mod.cls(P + "$Candidate").getConstructor(Mod.cls(P + "$Kind"), String.class, double.class, double.class, boolean.class,
+                int.class, boolean.class).newInstance(Mod.enumValue(P + "$Kind", "SECRET"), "Dip", 1.0, 2.0, false, -1, true);
+        c.eq("go-backs left once the secrets are covered", "[PUZZLE Water Board]",
+                names((List<?>) Mod.staticCall(P, "withoutGoBacks", List.of(missed, chest))).toString());
+        if (!has(P, "waterOrder", 5)) {
+            c.check("the wait for Water Board's chest is planned", false, "no waterOrder in this jar");
+            return;
+        }
+        Map<String, List<Object>> rooms = new java.util.HashMap<>();
+        for (int i = 0; i < keys.size(); i++) {
+            Room r = FLOOR.get(index(keys.get(i)));
+            List<Object> work = new ArrayList<>(List.of(cand(r.puzzle() ? "PUZZLE" : "CLEAR", r.name(), ROOM, from[i] + r.clear(), 0)));
+            if (r.secrets() > 0) {
+                work.add(cand("SECRET", r.name(), r.secrets() * 0.8, from[i] + r.route(), 0));
+            }
+            rooms.put(r.name(), work);
+        }
+        Object full = Mod.staticCall(P, "waterOrder", new int[]{0, 1, 2}, keys, from, between, rooms);
+        c.eq("Dip fills the wait", "[0, 2, 1]", java.util.Arrays.toString((int[]) Mod.call(full, "order")));
+        // 47 ticks of wait less the 1.13 s back from Dip.
+        c.check("seconds of the wait filled", Math.abs((Double) Mod.call(full, "saves") - 1.22) < 0.01, String.valueOf(Mod.call(full, "saves")));
+        rooms.put("Water Board", List.of(chest));
+        Object only = Mod.staticCall(P, "waterOrder", new int[]{0, 1, 2}, keys, from, between, rooms);
+        c.eq("only the chest left: the order stands", "[0, 1, 2] 0.0", java.util.Arrays.toString((int[]) Mod.call(only, "order")) + " "
+                + Mod.call(only, "saves"));
     }
 
     static void trap(LogicCase c) throws Exception {
