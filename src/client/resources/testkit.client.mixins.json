@@ -10,6 +10,7 @@
 		"MixinClientPacketListener",
 		"MixinConnection",
 		"MixinEnderpearlSpread",
+		"MixinFixedWaits",
 		"MixinForeignTermMenu",
 		"MixinInventoryWriter",
 		"MixinForeignTermPackets",

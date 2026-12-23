@@ -27,6 +27,8 @@ measure a layout, the bookkeeping) are in .claude/rules/cases-ui.md.
   of the case stay two seconds and check the exact total (`ModBoardsCases.noneLate`: 38 s of fixed waits in every base run
   became 10). The lag and server-tick classes read `PerTickServerClock.wallMs()`: step that clock with `wallForTest` and
   `tickForTest` instead of sleeping. A stand-in process ends when the case says so (`AutoUpdateCases.end`).
+- **Which waits are worth it:** every run prints its longest fixed waits after the verdict (`[waits]` lines), and
+  `python -I tools/fixed-waits.py <run logs>` adds them up over many logs.
 - **Timing under load**: an exact count that assumes no ping gap or stall fails on a busy PC. Read the mod's stall
   counter and retry or widen only when it moved.
 

@@ -4,6 +4,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 
 import dev.testkit.harness.ClientChain;
+import dev.testkit.harness.FixedWaits;
 import dev.testkit.harness.ModGate;
 import dev.testkit.harness.SuiteVerdict;
 
@@ -76,6 +77,7 @@ public class MixinClientGameTestRunner {
     private static void testkit$verdict(List<?> tests, CallbackInfo ci) {
         String summary = SuiteVerdict.finish();
         System.out.println(summary);
+        FixedWaits.print();
         boolean again = ClientChain.next();
         if (SuiteVerdict.anyFailed()) {
             throw new AssertionError(summary);
