@@ -15,6 +15,11 @@ import java.util.List;
  * release's signed checksums. A real stage in one folder gives the expected jar; a second folder starts with another jar
  * whose staged.json agrees with that release, and a third with another kept release jar. The first parts use only what
  * older builds have too, so there they fail on the result, not on a missing method.
+ *
+ * <p>1223-logic-picks-file: what the next picked jar holds is the player's own waiting change or this jar's pick, never a
+ * file lying in the staging folder.
+ *
+ * <p>1223-logic-web-address: the Video Browser's custom address is a plain http or https address, or none.
  */
 final class FileChecks1223Cases {
 
@@ -24,6 +29,64 @@ final class FileChecks1223Cases {
     private static final String PD = "profiles.ProfileData";
     private static final String PM = "profiles.ProfileManager";
     private static final String UPD = "autoupdate.AutoUpdater";
+    private static final String FP = "autoupdate.FeaturePicks";
+
+    static void webAddress(LogicCase c) {
+        String[][] kept = {{"https://www.youtube.com/shorts", "https://www.youtube.com/shorts"},
+                {"youtube.com/shorts", "https://youtube.com/shorts"}, {"  example.com  ", "https://example.com"},
+                {"http://example.com/a?b=c&d=e#f", "http://example.com/a?b=c&d=e#f"},
+                {"HTTPS://Example.com", "HTTPS://Example.com"}, {"example.com:8443/x", "https://example.com:8443/x"},
+                {"https://example.com/%22x%22", "https://example.com/%22x%22"},
+                {"https://example.com/caf\u00e9", "https://example.com/caf%C3%A9"}};
+        for (String[] k : kept) {
+            c.eq("address kept: " + k[0], k[1], address(k[0]));
+        }
+        for (String s : new String[]{"", "   ", "example.com/a b", "https://example.com/\"x\"", "https://example.com/a\\b",
+                "https://example.com/\nx", "https://", "https:///x", "--x", "https://name:word@example.com/",
+                "file:///C:/x.html", "javascript://x/%0ay", "other-program://x", "x".repeat(2049)}) {
+            c.eq("no web address: " + (s.length() > 60 ? s.length() + " letters" : s.replace("\n", "\\n")), null, address(s));
+        }
+    }
+
+    private static Object address(String text) {
+        return Mod.staticCall("shorts.BrowserLauncher", "normalizeUrl", text);
+    }
+
+    static void picks(LogicCase c) throws Exception {
+        Path staging = (Path) Mod.staticCall("autoupdate.AutoUpdateConfig", "stagingDir");
+        Path lying = staging.resolve("picks.json");
+        Path own = (Path) Mod.staticCall(FP, "file");
+        byte[] lyingBefore = bytes(lying);
+        byte[] ownBefore = bytes(own);
+        String variant = PickedJarCases.variant();
+        String other = variant.equals("cheat") ? "legit" : "cheat";
+        try {
+            Files.createDirectories(staging);
+            Files.deleteIfExists(own);
+            Files.writeString(lying, "{\"pending\": [\"zoom\", \"dvd\"], \"variant\": \"" + other + "\"}");
+            c.eq("the next jar's variant is this jar's own", variant, Mod.staticCall(FP, "variant"));
+            c.eq("and so are its features", Mod.staticCall("modules.Modules", "picked"), Mod.staticCall(FP, "wanted"));
+            Mod.staticCall(FP, "setPending", List.of("zoom"), other);
+            c.eq("the player's own change waits: variant", other, Mod.staticCall(FP, "variant"));
+            c.eq("the player's own change waits: features", List.of("zoom"), Mod.staticCall(FP, "wanted"));
+            c.eq("outside the staging folder", false, own.startsWith(staging));
+        } finally {
+            putBack(lying, lyingBefore);
+            putBack(own, ownBefore);
+        }
+    }
+
+    private static byte[] bytes(Path p) throws Exception {
+        return Files.isRegularFile(p) ? Files.readAllBytes(p) : null;
+    }
+
+    private static void putBack(Path p, byte[] before) throws Exception {
+        if (before == null) {
+            Files.deleteIfExists(p);
+        } else {
+            Files.write(p, before);
+        }
+    }
 
     static void profiles(LogicCase c) throws Exception {
         for (String n : new String[]{"killer560smod-cringe", "killer560smod-crosshair-presets",
