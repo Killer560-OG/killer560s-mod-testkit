@@ -51,7 +51,10 @@ public final class PickedLoader extends ClassLoader {
         Path dir = Files.createTempDirectory(FabricLoader.getInstance().getGameDir(), "k560-pick-");
         try {
             Path jar = dir.resolve("pick.jar");
-            Mod.staticCall("modules.pack.ModulePack", "pick", PickedJarCases.ownJar(), List.of(ids), jar);
+            try (var out = Files.newOutputStream(jar)) {
+                Mod.staticCall("modules.pack.ModulePack", "pick",
+                        Mod.staticCall("modules.pack.ZipRaw", "read", PickedJarCases.ownJar()), List.of(ids), out);
+            }
             return new PickedLoader(jar);
         } finally {
             AutoUpdateCases.deleteTree(dir);

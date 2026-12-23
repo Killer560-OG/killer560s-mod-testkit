@@ -95,6 +95,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxSpotifyDocCases.register(s);
                     HxSongTagParty1105Cases.register(s); // spotshare-1105: the party room survives a warp
                     HxModTag1213Cases.register(s); // modtag-1213: Mod Tag in the lobby room whatever Mod Chat does
+                    HxPartyRoomProof1222Cases.register(s); // partyroom-proof-1222: the relay is shown a party room's names
                     HxPartyState1118Cases.register(s); // partystate-1118: one party tracker, every line form, the tab widget
                     HxSongFix1106Cases.register(s); // songfix-1106: a non-supporter sees a supporter's song and name
                     HxYtLyrics1108Cases.register(s);

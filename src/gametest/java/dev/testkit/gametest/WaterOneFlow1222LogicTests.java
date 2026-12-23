@@ -72,19 +72,19 @@ public class WaterOneFlow1222LogicTests implements FabricClientGameTest {
     void setting(List<String> problems) throws ReflectiveOperationException {
     }
 
-    private static final String MODEL = "com.killer560.hub.puzzlesolvers.WaterFlowModel";
-    private static final String PLANNER = "com.killer560.hub.puzzlesolvers.WaterReplanner";
+    static final String MODEL = "com.killer560.hub.puzzlesolvers.WaterFlowModel";
+    static final String PLANNER = "com.killer560.hub.puzzlesolvers.WaterReplanner";
     private static final int W = 25;
     private static final int H = 26;
     private static final int[][] LEVER_XZ = {{20, 10}, {20, 15}, {20, 20}, {10, 20}, {10, 15}, {10, 10}, {15, 5}};
-    private static final int[] OUTLETS = {20, 16, 11, 6, 2};
+    static final int[] OUTLETS = {20, 16, 11, 6, 2};
     /** The feature's search time for running water, and its longer ones after a search that found nothing. */
     private static final int[] BUDGETS_MS = {400, 800, 1200, 1600};
 
-    private record Dump(int plan, long tick, int shut, String[] rows, String pending) {
+    record Dump(int plan, long tick, int shut, String[] rows, String pending) {
     }
 
-    private static Object inv(Object target, String name, Object... args) throws ReflectiveOperationException {
+    static Object inv(Object target, String name, Object... args) throws ReflectiveOperationException {
         for (Method m : target.getClass().getMethods()) {
             if (m.getName().equals(name) && m.getParameterCount() == args.length) return m.invoke(target, args);
         }
@@ -92,7 +92,7 @@ public class WaterOneFlow1222LogicTests implements FabricClientGameTest {
     }
 
     /** The model the solver builds from a board read ({@code WaterBoardLive.model}), from its logged dump. */
-    private static Object model(Dump d, int[][] gates) throws ReflectiveOperationException {
+    static Object model(Dump d, int[][] gates) throws ReflectiveOperationException {
         Object m = Class.forName(MODEL).getConstructor(int.class, int.class, int.class, int.class, int[][].class).newInstance(W, H, 5, 4, gates);
         boolean[] gateCell = new boolean[W * H];
         for (int[] g : gates) for (int c : g) gateCell[c] = true;
@@ -123,6 +123,34 @@ public class WaterOneFlow1222LogicTests implements FabricClientGameTest {
             }
         }
         return m;
+    }
+
+    /** The board reads of a fixture file, and into {@code gates} the cells of each lever's gates. */
+    static List<Dump> read(String file, int[][] gates) throws java.io.IOException {
+        List<Dump> dumps = new ArrayList<>();
+        List<String> lines = new ArrayList<>();
+        try (BufferedReader in = new BufferedReader(new InputStreamReader(
+                WaterOneFlow1222LogicTests.class.getResourceAsStream("/testkit-logic/" + file), StandardCharsets.UTF_8))) {
+            for (String l = in.readLine(); l != null; l = in.readLine()) lines.add(l);
+        }
+        for (int n = 0; n < lines.size(); n++) {
+            String[] p = lines.get(n).split(" ");
+            if (p[0].equals("GATES")) {
+                int[] cells = new int[p.length - 2];
+                for (int k = 2; k < p.length; k++) {
+                    String[] xy = p[k].split(",");
+                    cells[k - 2] = Integer.parseInt(xy[1]) * W + Integer.parseInt(xy[0]);
+                }
+                gates[Integer.parseInt(p[1])] = cells;
+            } else if (p[0].equals("PLAN")) {
+                String[] rows = new String[H];
+                for (int k = 0; k < H; k++) rows[k] = lines.get(n + 1 + k);
+                dumps.add(new Dump(Integer.parseInt(p[1]), Long.parseLong(p[2]), Integer.parseInt(p[3]), rows,
+                        lines.get(n + 1 + H).substring("pending".length()).trim()));
+                n += H + 1;
+            }
+        }
+        return dumps;
     }
 
     @Override
@@ -166,29 +194,7 @@ public class WaterOneFlow1222LogicTests implements FabricClientGameTest {
     /** Plans every board read of {@code file} ({@code want} of them) with no click before {@code lead} and notes what is wrong with its clicks. */
     private void plans(String file, int want, long lead, Class<?> cls, Method planMethod, boolean before, int[][] gap, List<String> problems) throws Exception {
         int[][] gates = new int[7][];
-        List<Dump> dumps = new ArrayList<>();
-        List<String> lines = new ArrayList<>();
-        try (BufferedReader in = new BufferedReader(new InputStreamReader(
-                WaterOneFlow1222LogicTests.class.getResourceAsStream("/testkit-logic/" + file), StandardCharsets.UTF_8))) {
-            for (String l = in.readLine(); l != null; l = in.readLine()) lines.add(l);
-        }
-        for (int n = 0; n < lines.size(); n++) {
-            String[] p = lines.get(n).split(" ");
-            if (p[0].equals("GATES")) {
-                int[] cells = new int[p.length - 2];
-                for (int k = 2; k < p.length; k++) {
-                    String[] xy = p[k].split(",");
-                    cells[k - 2] = Integer.parseInt(xy[1]) * W + Integer.parseInt(xy[0]);
-                }
-                gates[Integer.parseInt(p[1])] = cells;
-            } else if (p[0].equals("PLAN")) {
-                String[] rows = new String[H];
-                for (int k = 0; k < H; k++) rows[k] = lines.get(n + 1 + k);
-                dumps.add(new Dump(Integer.parseInt(p[1]), Long.parseLong(p[2]), Integer.parseInt(p[3]), rows,
-                        lines.get(n + 1 + H).substring("pending".length()).trim()));
-                n += H + 1;
-            }
-        }
+        List<Dump> dumps = read(file, gates);
         int planned = 0;
         int first = 0;
         int byItself = 0;
