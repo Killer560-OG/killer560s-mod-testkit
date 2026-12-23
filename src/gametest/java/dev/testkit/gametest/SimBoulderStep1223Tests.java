@@ -6,7 +6,10 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -314,10 +317,23 @@ public final class SimBoulderStep1223Tests {
 
     /** Secret Aura off with the talisman on: the stairs, the buttons, the chest and the way out, with no step-up out of a
      *  standstill (GrimAC flags one on the first moving tick). A second dozen of repeats goes without the talisman, to hold
-     *  the pushes and corrections against. */
-    public static final class Buttons extends StepBase {
+     *  the pushes, falls off the stair and corrections against. */
+    public static class Buttons extends StepBase {
         public Buttons() {
-            super("boulder-stepup-buttons-1223");
+            this("boulder-stepup-buttons-1223");
+        }
+
+        Buttons(String slug) {
+            super(slug);
+        }
+
+        boolean talisman() {
+            return runNo <= SPEEDS.length;
+        }
+
+        /** Where he starts from, once the solver has read the board: the doorway. @return a note for the summary. */
+        String place(ClientGameTestContext ctx) {
+            return "";
         }
 
         @Override
@@ -329,8 +345,11 @@ public final class SimBoulderStep1223Tests {
                 double[] last;
                 double lastMoved = 1;
                 int climbs;
+                int falls;
+                double airFrom;
                 int corrections;
-                final boolean talisman = runNo <= SPEEDS.length;
+                String placed = "";
+                final boolean talisman = talisman();
                 final List<String> fromRest = new ArrayList<>();
 
                 @Override
@@ -343,6 +362,7 @@ public final class SimBoulderStep1223Tests {
                 void beforeAutoOn(ClientGameTestContext ctx) {
                     wear(ctx, talisman);
                     inner.beforeAutoOn(ctx);
+                    placed = place(ctx);
                 }
 
                 @Override
@@ -361,6 +381,11 @@ public final class SimBoulderStep1223Tests {
                             }
                         }
                         lastMoved = moved;
+                        if (last[3] == 1 && p[3] == 0) {
+                            airFrom = last[1];
+                        } else if (last[3] == 0 && p[3] == 1 && airFrom - p[1] > 1.6) {
+                            falls++; // a step of the stair is at most 1.5 at speed
+                        }
                     }
                     last = p;
                 }
@@ -388,12 +413,71 @@ public final class SimBoulderStep1223Tests {
 
                 @Override
                 String summary() {
-                    return "speed " + speed + ", talisman " + (talisman ? "on" : "off") + ", start->chest "
+                    return "speed " + speed + ", talisman " + (talisman ? "on" : "off") + placed + ", start->chest "
                             + (inner.chestTick - inner.startTick) + ", ->finished " + (inner.endTick - inner.startTick) + " ticks, "
-                            + climbs + " full-block climb(s), " + corrections + " server correction(s), " + inner.pushed
-                            + " push(es) off the path; " + inner.summary();
+                            + climbs + " full-block climb(s), " + falls + " fall(s), " + corrections + " server correction(s), "
+                            + inner.pushed + " push(es) off the path; " + inner.summary();
                 }
             };
+        }
+    }
+
+    /** No talisman, and he starts where the first button's block is in reach but the button, on the block's far face, is past
+     *  the crosshair's: the auto has to walk nearer (it turned on such a spot for 60 ticks and gave the room up). */
+    public static final class FarButton extends Buttons {
+        public FarButton() {
+            super("boulder-stepoff-1223-farbutton");
+        }
+
+        @Override
+        boolean talisman() {
+            return false;
+        }
+
+        @Override
+        String place(ClientGameTestContext ctx) {
+            ctx.waitFor(mc -> !SimBoulderReread1206Tests.clicks().isEmpty(), 400);
+            double[] at = ctx.computeOnClient(mc -> farSpot(mc, SimBoulderReread1206Tests.clicks().get(0)));
+            if (at == null) {
+                throw new AssertionError("no floor spot has the first button's block in reach and the button out of it");
+            }
+            ctx.runOnClient(mc -> {
+                var server = mc.getSingleplayerServer();
+                server.execute(() -> server.getCommands().performPrefixedCommand(
+                        server.createCommandSourceStack().withSuppressedOutput(),
+                        String.format(Locale.ROOT, "tp @p %.3f %.3f %.3f 0 0", at[0], at[1], at[2])));
+            });
+            ctx.waitFor(mc -> mc.player.onGround() && mc.player.position().distanceTo(new Vec3(at[0], at[1], at[2])) < 0.05, 100);
+            ctx.waitTicks(10);
+            return String.format(Locale.ROOT, ", from %.2f of the button's block and %.2f of the button", at[3], at[4]);
+        }
+
+        /** {x, y, z, eye to the block, eye to the button}: the standing spot with the button farthest off, in plain sight. */
+        private static double[] farSpot(Minecraft mc, BlockPos button) {
+            Vec3 mid = mc.level.getBlockState(button).getShape(mc.level, button).bounds().getCenter()
+                    .add(button.getX(), button.getY(), button.getZ());
+            double[] best = null;
+            for (double y = button.getY() - 1; y < button.getY() - 0.4; y += 0.5) {
+                for (double x = button.getX() - 4; x <= button.getX() + 5; x += 0.25) {
+                    for (double z = button.getZ() - 4; z <= button.getZ() + 5; z += 0.25) {
+                        AABB body = new AABB(x - 0.3, y, z - 0.3, x + 0.3, y + 1.8, z + 0.3);
+                        Vec3 eye = new Vec3(x, y + 1.62, z);
+                        double block = Math.sqrt(new AABB(button).distanceToSqr(eye));
+                        if (block > 3.9 || !mc.level.noCollision(mc.player, body)
+                                || mc.level.noCollision(mc.player, body.move(0, -0.05, 0))) {
+                            continue;
+                        }
+                        var hit = mc.level.clip(new ClipContext(eye, mid.add(mid.subtract(eye).normalize().scale(0.3)),
+                                ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, mc.player));
+                        double off = hit.getLocation().distanceTo(eye);
+                        if (hit.getType() == HitResult.Type.BLOCK && hit.getBlockPos().equals(button) && off > 4.6
+                                && (best == null || off > best[4])) {
+                            best = new double[]{x, y, z, block, off};
+                        }
+                    }
+                }
+            }
+            return best;
         }
     }
 }
