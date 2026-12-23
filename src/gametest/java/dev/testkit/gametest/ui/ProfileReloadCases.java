@@ -44,6 +44,7 @@ final class ProfileReloadCases {
             "util.ModPaths", "its folder table and retired-name list",
             "configversion.ConfigMigrations", "rewrites files before their configs load",
             "configversion.Release110", "rewrites files before their configs load",
+            "f7spots.F7SpotsSplit", "splits the old F7 Spots file into the three cards' files, first thing in each one's load",
             "autoroutes.AutoRoutesCommands", "javac inlined RouteStore.FILE_NAME (RouteStore::reload is listed)",
             "roomsim.SimMenuPrefs", "read from disk every time the sim menu opens, never held",
             "banreport.BanReportFeature", "reads the friends list fresh for each report to scrub names, never held");
