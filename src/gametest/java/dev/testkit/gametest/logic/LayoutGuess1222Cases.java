@@ -6,6 +6,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.state.gui.GuiRenderState;
 
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -29,15 +32,21 @@ import java.util.Locale;
  *       trap; with 3 the puzzle is surer; once the map shows the corner it is no guess.</li>
  *   <li>1222-logic-layout-guess-live: the same floor as map item colors, read by the real map reader, gives the same
  *       guess; with the block scan knowing the corner is the trap room the guess does not change (no block of a guessed
- *       tile is used).</li>
- *   <li>1222-logic-layout-guess-idle: one guess is worked out when the map changes and none over 2000 more ticks, nor
- *       when the map item is read again unchanged; the shared layout answers type, confidence (1 for a known room) and
- *       the Blood Room pick; the corner turns into the real room when the map shows it.</li>
+ *       tile is used). The tab's puzzle rows are in map order (column by column): with the hidden puzzle listed after the
+ *       open one the corner is it for certain, listed before it the corner cannot be; rows whose names do not match the
+ *       opened puzzle rooms count only.</li>
+ *   <li>1222-logic-layout-guess-idle: one guess is worked out when the map changes and none over 40000 more ticks, which
+ *       allocate nothing, nor when the map item is read again unchanged; the shared layout answers type, confidence (1
+ *       for a known room) and the Blood Room pick; the corner turns into the real room when the map shows it.</li>
  *   <li>1222-logic-layout-guess-draw: the guessed corner is filled in its type's color, darker than a real room, inside
  *       a thin outline in the menu theme's color; no shown room is painted over; nothing once the map shows the room or
  *       with the switch off.</li>
  *   <li>1222-logic-layout-guess-scan (cheat): the scanned trap room replaces the wrong puzzle guess, in the view and,
  *       with Funny Map on, through the shared layout and the painter; the unscanned rest stays guessed.</li>
+ *   <li>1222-logic-layout-guess-plan (cheat): what a deciding feature asks. Before the start (no map item) the maps have
+ *       no guess, the planning layout has one from the scan, with the chance of Blood within so many rooms; after it the
+ *       planning layout knows the scanned trap room while the maps still guess it, and asking for both in every tick
+ *       works out neither again.</li>
  * </ul>
  */
 final class LayoutGuess1222Cases {
@@ -71,6 +80,17 @@ final class LayoutGuess1222Cases {
     /** The block scan's floor: only the corner, the trap room. */
     private static final String[] CORNER_SCAN = {"", "", "", "", "", "", "", "", "", "", "          a"};
     private static final String[] TRAP_ROOM = {"New Trap|1x1|TRAP"};
+    /** The block scan's floor before the start: his picture's open rooms, their doors and walls. */
+    private static final String[] PRE_START = {"", "", "", "",
+            "         #d",
+            "    W # # D",
+            "   #a=a#b=b",
+            "    === ===",
+            "   #a=aWb=b",
+            "    D # E D",
+            "       #c# "};
+    private static final String[] ROOMS = {"Cathedral|2x2|NORMAL", "Grand Library|2x2|NORMAL", "Entrance|1x1|ENTRANCE",
+            "Quiz|1x1|PUZZLE", "New Trap|1x1|TRAP"};
 
     static void shot(LogicCase c) {
         if (missing(c)) {
@@ -100,20 +120,29 @@ final class LayoutGuess1222Cases {
         try {
             reset();
             Mod.staticCall(LMF, "testLoadMapColors", (Object) SHOT);
-            String plain = live(false, 2);
+            String plain = live(false, 2, "");
             c.check("the live map item gives a guess (the predictor acted)", draws(plain) > 0, plain);
             c.eq("the map item's colors read as his picture: the same guess as the floor written as text", guess(SHOT, 2),
                     plain);
             Mod.staticCall(LMF, "testLoadFloor", CORNER_SCAN, TRAP_ROOM);
             Mod.staticCall(LMF, "testLoadMapColors", (Object) SHOT);
             c.eq("the block scan has the corner as the trap room: the guess is the same, no block of that tile is used",
-                    plain, live(false, 2));
+                    plain, live(false, 2, ""));
+
+            String after = live(false, 2, "N?");
+            c.eq("tab rows: the hidden puzzle is listed after the open one, and only the corner comes after it on the map:"
+                    + " the corner is the puzzle for certain", "PUZZLE 100", typeAt(after, "5,5") + " " + percentAt(after, "5,5"));
+            c.check("... which the count alone does not say", percentAt(plain, "5,5") < 100, percentAt(plain, "5,5") + "%");
+            String before = live(false, 2, "?N");
+            c.check("tab rows: the hidden puzzle is listed before the open one: the corner is a special room, not a puzzle",
+                    List.of("TRAP", "CHAMPION").contains(String.valueOf(typeAt(before, "5,5"))), before);
+            c.eq("no row has its name yet, though a puzzle room is open: only the count is used", plain, live(false, 2, "??"));
         } finally {
             reset();
         }
     }
 
-    static void idle(LogicCase c) {
+    static void idle(LogicCase c) throws Exception {
         if (missing(c)) {
             return;
         }
@@ -121,20 +150,33 @@ final class LayoutGuess1222Cases {
         try {
             Mod.staticCall(LMF, "testLoadMapColors", (Object) SHOT);
             int base = computes();
-            Object first = Mod.staticCall(PL, "testPoll");
+            Object first = poll(false);
             c.eq("the map changed: one guess is worked out", base + 1, computes());
             c.check("... and the shared layout holds it", (Boolean) Mod.call(first, "any"), about(first, CORNER));
-            long start = System.nanoTime();
+            Class<?> layout = Mod.cls(PL);
+            MethodHandle tick = MethodHandles.lookup().findStatic(layout, "testPoll", MethodType.methodType(layout, boolean.class))
+                    .asType(MethodType.methodType(Object.class, boolean.class));
+            var threads = (com.sun.management.ThreadMXBean) java.lang.management.ManagementFactory.getThreadMXBean();
+            long id = Thread.currentThread().threadId();
             Object last = first;
-            for (int i = 0; i < 2000; i++) {
-                last = Mod.staticCall(PL, "testPoll");
+            long bytes = 0;
+            long nanos = 0;
+            for (int round = 0; round < 2; round++) { // the first warms it up
+                long bytes0 = threads.getThreadAllocatedBytes(id);
+                long nanos0 = System.nanoTime();
+                for (int i = 0; i < 20000; i++) {
+                    last = exact(tick);
+                }
+                nanos = System.nanoTime() - nanos0;
+                bytes = threads.getThreadAllocatedBytes(id) - bytes0;
             }
-            long micros = (System.nanoTime() - start) / 1000;
-            c.eq("2000 more ticks with the map unchanged: no guess is worked out again", base + 1, computes());
+            c.eq("40000 more ticks with the map unchanged: no guess is worked out again", base + 1, computes());
             c.check("... and the same layout is answered", last == first, "another object");
-            c.note("2000 unchanged ticks took " + micros + " us, the test's reflection included");
+            c.check("... with nothing allocated", bytes <= 4096, bytes + " bytes in 20000 ticks");
+            c.check("... in at most 5 us a tick", nanos / 20000 < 5000, nanos / 20000 + " ns a tick");
+            c.note("an unchanged tick costs " + nanos / 20000 + " ns and " + bytes / 20000.0 + " bytes");
             Mod.staticCall(LMF, "testLoadMapColors", (Object) SHOT);
-            Object again = Mod.staticCall(PL, "testPoll");
+            Object again = poll(false);
             c.check("the map item read again with nothing new on it: still no new guess",
                     computes() == base + 1 && again == first, (computes() - base) + " guess(es)");
 
@@ -156,14 +198,14 @@ final class LayoutGuess1222Cases {
                     + " above Cathedral " + Mod.call(first, "witherChance", 59));
 
             Mod.staticCall(LMF, "testLoadMapColors", (Object) OPENED);
-            Object second = Mod.staticCall(PL, "testPoll");
+            Object second = poll(false);
             c.eq("the map showed the corner room: one new guess is worked out", base + 2, computes());
             c.eq("... and the corner is the real room at once", "PUZZLE 1.0 false", about(second, CORNER));
             c.check("... under a new version for the map's draw cache",
                     (Integer) Mod.call(second, "version") > (Integer) Mod.call(first, "version"),
                     Mod.call(first, "version") + " then " + Mod.call(second, "version"));
             Mod.call(saved[1], "setLayoutGuess", false);
-            Object off = Mod.staticCall(PL, "testPoll");
+            Object off = poll(false);
             c.check("the switch off: no layout and nothing worked out", !(Boolean) Mod.call(off, "any")
                     && computes() == base + 2, (computes() - base) + " guess(es)");
         } finally {
@@ -178,7 +220,7 @@ final class LayoutGuess1222Cases {
         Object[] saved = begin();
         try {
             Mod.staticCall(LMF, "testLoadMapColors", (Object) SHOT);
-            Object layout = Mod.staticCall(PL, "testPoll");
+            Object layout = poll(false);
             String type = String.valueOf(Mod.call(layout, "type", CORNER));
             int real = (Integer) Mod.staticCall("livemap.MapPainter", "typeColor", type, saved[0]);
             int outline = (Integer) Mod.staticCall("gui.ThemeAccent", "accent", 0xFFCC6600) & 0x00FFFFFF | 0xC0000000;
@@ -208,12 +250,12 @@ final class LayoutGuess1222Cases {
             c.check("the other hidden tiles are drawn as guesses too", all.size() > corner.size(), all.size() + " fill(s)");
 
             Mod.staticCall(LMF, "testLoadMapColors", (Object) OPENED);
-            Mod.staticCall(PL, "testPoll");
+            poll(false);
             List<int[]> shown = on(fills(saved[0]), CORNER_RECT);
             c.check("the map shows the corner room: its guess is gone at once", shown.isEmpty(), show(shown));
 
             Mod.staticCall(LMF, "testLoadMapColors", (Object) SHOT);
-            Mod.staticCall(PL, "testPoll");
+            poll(false);
             Mod.call(saved[1], "setLayoutGuess", false);
             List<int[]> off = fills(saved[0]);
             c.check("the switch off: nothing is drawn", off.isEmpty(), off.size() + " fill(s)");
@@ -230,19 +272,19 @@ final class LayoutGuess1222Cases {
         try {
             Mod.staticCall(LMF, "testLoadFloor", CORNER_SCAN, TRAP_ROOM);
             Mod.staticCall(LMF, "testLoadMapColors", (Object) SHOT);
-            String guess = live(false, 2);
-            String scanned = live(true, 2);
+            String guess = live(false, 2, "");
+            String scanned = live(true, 2, "");
             c.eq("from the map alone the corner is guessed, and wrongly: the puzzle", "PUZZLE", typeAt(guess, "5,5"));
             c.check("with the scan as a fact the corner is known as the trap room", scanned.contains(" | known 5,5 TRAP"),
                     scanned);
             c.check("... and no guess any more, while the rest of the floor still is",
                     typeAt(scanned, "5,5") == null && typeAt(scanned, "0,0") != null && draws(scanned) > 0, scanned);
 
-            Object item = Mod.staticCall(PL, "testPoll");
+            Object item = poll(false);
             c.check("the map item map: the shared layout answers the corner as a guess",
                     (Boolean) Mod.call(item, "guessed", CORNER), about(item, CORNER));
             Mod.call(saved[0], "setFunnyMap", true);
-            Object funny = Mod.staticCall(PL, "testPoll");
+            Object funny = poll(false);
             c.eq("Funny Map on: the shared layout answers the scanned room, confidence 1, no guess", "TRAP 1.0 false",
                     about(funny, CORNER));
             List<int[]> all = fills(saved[0]);
@@ -250,13 +292,75 @@ final class LayoutGuess1222Cases {
             c.check("... the guess painter leaves the scanned tile to the map", corner.isEmpty(), show(corner));
             c.check("... and still draws the tiles the scan has not reached", !all.isEmpty(), all.size() + " fill(s)");
             Mod.call(saved[0], "setFunnyMap", false);
-            Object back = Mod.staticCall(PL, "testPoll");
+            Object back = poll(false);
             c.check("Funny Map off again: the corner is a guess again",
                     (Boolean) Mod.call(back, "guessed", CORNER) && !on(fills(saved[0]), CORNER_RECT).isEmpty(),
                     about(back, CORNER));
         } finally {
             end(saved);
         }
+    }
+
+    static void plan(LogicCase c) {
+        if (missing(c)) {
+            return;
+        }
+        Object[] saved = begin();
+        try {
+            Mod.staticCall(LMF, "testLoadFloor", PRE_START, ROOMS);
+            c.check("before the start there is no map item: the maps have no guess", !(Boolean) Mod.call(poll(false), "any"),
+                    "a guess without a map");
+            Object plan = poll(true);
+            c.check("... the planning layout has one, from the scan", (Boolean) Mod.call(plan, "any"), "no guess");
+            c.eq("... with the scanned rooms as facts", "NORMAL 1.0 false, ENTRANCE 1.0 false",
+                    about(plan, CATHEDRAL) + ", " + about(plan, ENTRANCE));
+            c.check("... and the corner behind the Library guessed a special room", (Boolean) Mod.call(plan, "guessed", CORNER)
+                    && SPECIAL.contains(String.valueOf(Mod.call(plan, "type", CORNER))), about(plan, CORNER));
+            c.check("... and nothing still being worked out", !(Boolean) Mod.staticCall(PL, "planningPending"), "pending");
+            int[] within = new int[11];
+            boolean rising = true;
+            for (int n = 0; n < within.length; n++) {
+                within[n] = (Integer) Mod.call(plan, "roomsBeforeBlood", 0, Integer.MAX_VALUE, n);
+                rising &= n == 0 || within[n] >= within[n - 1];
+            }
+            c.check("the chance of Blood within N rooms rises with N: none for the two known rooms on the way, nearly sure"
+                    + " within 10, never a full 100", rising && within[1] == 0 && within[10] == 99, Arrays.toString(within));
+            c.eq("... kept to what the cycler has proven: 100 only ever comes from the proof", 99,
+                    Mod.call(plan, "roomsBeforeBlood", 3, 6, 6));
+            c.eq("... and no estimate where the guess knows no such floor", -1, Mod.call(plan, "roomsBeforeBlood", 30, 35, 32));
+
+            String[] scan = MapInfer1105Cases.with(PRE_START, 10, "       #c#e");
+            Mod.staticCall(LMF, "testLoadFloor", scan, ROOMS);
+            Mod.staticCall(LMF, "testLoadMapColors", (Object) SHOT);
+            Object maps = poll(false);
+            plan = poll(true);
+            c.check("the run started: the maps guess the corner the map item hides", (Boolean) Mod.call(maps, "guessed", CORNER),
+                    about(maps, CORNER));
+            c.eq("... and the planning layout knows the scanned trap room there", "TRAP 1.0 false", about(plan, CORNER));
+            int base = computes();
+            boolean kept = true;
+            for (int i = 0; i < 1000; i++) {
+                kept &= poll(false) == maps && poll(true) == plan;
+            }
+            c.check("both asked for in each of 1000 ticks: each keeps its own answer", kept, "another object");
+            c.eq("... and nothing is worked out again", base, computes());
+        } finally {
+            end(saved);
+        }
+    }
+
+    /** {@code testPoll(false)} without the reflection's own garbage. */
+    private static Object exact(MethodHandle poll) {
+        try {
+            return (Object) poll.invokeExact(false);
+        } catch (Throwable t) {
+            throw new AssertionError("testPoll threw", t);
+        }
+    }
+
+    /** The layout as the next client tick gets it: the drawn one, or the planning one. */
+    private static Object poll(boolean planning) {
+        return Mod.staticCall(PL, "testPoll", planning);
     }
 
     private static boolean missing(LogicCase c) {
@@ -273,8 +377,8 @@ final class LayoutGuess1222Cases {
         return (String) Mod.staticCall(PL, "testGuess", 7, rows, puzzles);
     }
 
-    private static String live(boolean scan, int puzzles) {
-        return (String) Mod.staticCall(PL, "testLive", "F7", scan, puzzles);
+    private static String live(boolean scan, int puzzles, String rows) {
+        return (String) Mod.staticCall(PL, "testLive", "F7", scan, puzzles, rows);
     }
 
     private static int computes() {
@@ -298,24 +402,23 @@ final class LayoutGuess1222Cases {
         Mod.call(lm, "setFunnyMap", false);
         reset();
         Mod.staticCall(PL, "testInline", "F7");
-        Mod.call(pc, "setLayoutGuess", false);
-        Mod.staticCall(PL, "testPoll");
         Mod.call(pc, "setLayoutGuess", true);
+        poll(false);
         return saved;
     }
 
     private static void end(Object[] saved) {
         reset();
-        Mod.call(saved[1], "setLayoutGuess", false);
-        Mod.staticCall(PL, "testPoll");
         Mod.staticCall(PL, "testInline", (Object) null);
+        poll(false);
+        poll(true);
         Mod.call(saved[0], "setFunnyMap", saved[2]);
         Mod.call(saved[1], "setLayoutGuess", saved[3]);
         Mod.staticCall("util.SkyblockGate", "setEnabled", saved[4]);
     }
 
     /** No scanned floor and no map item. */
-    private static void reset() {
+    static void reset() {
         Mod.staticCall(LMF, "testLoadFloor", new String[0], new String[0]);
         Mod.staticCall(LMF, "testLoadMapColors", (Object) new String[0]);
     }
