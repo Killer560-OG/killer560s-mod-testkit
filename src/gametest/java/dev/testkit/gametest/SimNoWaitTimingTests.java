@@ -143,6 +143,15 @@ public final class SimNoWaitTimingTests {
                 @Override
                 void configure(Object auto, Object cheat) {
                     ModUnderTest.set(cheat, "setSecretAuraEnabled", false); // the auto claims both chests itself
+                    // The sim's chests answer with a window (Hypixel's with none): never on screen, so none is waited for.
+                    Object close = ModUnderTest.config("com.killer560.hub.autoclosechest.AutoCloseChestConfig");
+                    ModUnderTest.set(close, "setEnabled", true);
+                    ModUnderTest.set(close, "setAuto", true);
+                }
+
+                @Override
+                boolean countsWindowPackets() {
+                    return true;
                 }
 
                 @Override
