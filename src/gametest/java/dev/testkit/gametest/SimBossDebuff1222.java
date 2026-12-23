@@ -27,7 +27,8 @@ final class SimBossDebuff1222 {
     private static final String FIGHT = "com.killer560.hub.bosssim.BossFight";
     /**
      * Red and Purple 2 s apart, with the arena's longest way between them: Purple is the other team's, he cannot be there. Then
-     * Orange and, 2 s behind it, Blue, 36 blocks on: he has to leave Orange after its spray and a hit. Then Green alone.
+     * Orange and, 2 s behind it, Blue, 36 blocks on: he has to leave Orange after its spray and a hit, and the wand is still on its
+     * cooldown when Blue comes: a Mage's is ready 10 ticks later, a Healer's not while Blue lives. Then Green alone.
      */
     private static final int[] ORDER = {0, 4, 1, 3, 2};
     private static final int LIFE = 50;
@@ -90,7 +91,8 @@ final class SimBossDebuff1222 {
                         k + 1, who, r.there, r.shots, r.age, r.hits, r.alive, r.alive == 0 ? -1 : r.gaps / r.alive, r.far));
                 boolean apart = k == 1, close = k == 3;
                 want(f, r.alive > 0, who + " never appeared");
-                want(f, apart || r.age >= 0 && r.age <= (close ? 5 : 1), who + ": wand " + r.age + " tick(s) after it appeared, want 0 to " + (close ? 5 : 1));
+                int late = close ? 14 : 1;
+                want(f, apart || close && healer || r.age >= 0 && r.age <= late, who + ": wand " + r.age + " tick(s) after it appeared, want 0 to " + late);
                 want(f, apart || close || r.there >= 12, who + ": at its spot with " + r.there + " ticks left, want 12 or more");
                 want(f, apart || close || r.shots >= 1, who + ": no Last Breath shot before it");
                 want(f, apart || r.hits >= (k == 2 ? 1 : 3), who + ": only " + r.hits + " hit(s)");
