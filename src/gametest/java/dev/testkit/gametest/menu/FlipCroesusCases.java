@@ -36,6 +36,9 @@ final class FlipCroesusCases {
         // doc-auto-1101: Kismet rerolls a poor Bedrock chest BEFORE any chest is opened; Reroll Floors
         MenuSuite.test(s, "768-menu-croesus-kismet-first", c -> kismetFirst(c, true));
         MenuSuite.test(s, "769-menu-croesus-kismet-floor-off", c -> kismetFirst(c, false));
+        // Reroll By Expected Value against a Reroll Below that says the opposite
+        MenuSuite.test(s, "1223-menu-croesus-reroll-value-yes", c -> rerollByValue(c, 20_000_000L, 0, true));
+        MenuSuite.test(s, "1223-menu-croesus-reroll-value-no", c -> rerollByValue(c, 700_000L, 1000, false));
     }
 
     // ---- small JSON builders ------------------------------------------------------------------------------------
@@ -504,6 +507,42 @@ final class FlipCroesusCases {
      * 1M). With F7 switched off under Reroll Floors (control): no reroll, the Obsidian chest is claimed as before.
      */
     static void kismetFirst(Session c, boolean f7On) throws Exception {
+        kismetFirst(c, f7On, 1000, f7On);
+    }
+
+    /**
+     * Reroll By Expected Value: ten past Bedrock chests of this floor worth {@code claim} each and a 1M Kismet decide for the
+     * 600k chest, whatever Reroll Below ({@code belowK}) says about its 50k profit.
+     */
+    static void rerollByValue(Session c, long claim, int belowK, boolean reroll) throws Exception {
+        String advice = "croesus.RerollAdvice";
+        Object prices = c.onClient(mc -> Mod.field("rngmeter.RngMeterEngine", "PRICES"));
+        Object bedrock = c.onClient(mc -> Mod.enumValue("croesus.DungeonChestValuer$ChestType", "BEDROCK"));
+        @SuppressWarnings("unchecked")
+        Map<String, long[]> kept = (Map<String, long[]>) c.onClient(mc -> Mod.staticField(advice, "CACHE"));
+        try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
+            cfg.set("croesus.CroesusConfig", "AutoRerollByValue", true);
+            c.ctx().runOnClient(mc -> {
+                Mod.call(prices, "putBazaarPriceForTest", "KISMET_FEATHER", 1_000_000L, 1_000_000L);
+                // The claims go where the advice keeps them, so the profit log other cases read stays as it is.
+                Mod.staticCall(advice, "valuesFor", "F7", bedrock);
+                long[] ten = new long[10];
+                java.util.Arrays.fill(ten, claim);
+                kept.put("F7|Bedrock", ten);
+            });
+            Object says = c.onClient(mc -> Mod.staticCall(advice, "forChest", "F7", bedrock, 600_000L));
+            c.check(says != null && (Boolean) Mod.call(says, "enough") && (Boolean) Mod.call(says, "reroll") == reroll,
+                    "premise: the ten claims say " + says);
+            kismetFirst(c, true, belowK, reroll);
+        } finally {
+            c.ctx().runOnClient(mc -> {
+                kept.clear();
+                Mod.call(prices, "removeBazaarPriceForTest", "KISMET_FEATHER");
+            });
+        }
+    }
+
+    private static void kismetFirst(Session c, boolean f7On, int belowK, boolean reroll) throws Exception {
         MenuKit.reset(c);
         Object prices = c.onClient(mc -> Mod.field(Mod.field("rngmeter.RngMeterEngine", "PRICES"), "bazaarSellPrice"));
         @SuppressWarnings("unchecked")
@@ -516,7 +555,7 @@ final class FlipCroesusCases {
                     .set("croesus.CroesusConfig", "AutoKeyMinProfitK", 500)
                     .set("croesus.CroesusConfig", "AutoUseChestKeys", false)
                     .set("croesus.CroesusConfig", "AutoUseKismets", true)
-                    .set("croesus.CroesusConfig", "AutoRerollBelowK", 1000)
+                    .set("croesus.CroesusConfig", "AutoRerollBelowK", belowK)
                     .set("croesus.CroesusConfig", "ChestKeyMode", Mod.enumValue("croesus.CroesusConfig$ChestKeyMode", "SET_PROFIT"))
                     .set("croesus.CroesusConfig", "AutoMinDelayMs", 100)
                     .set("croesus.CroesusConfig", "AutoMaxDelayMs", 150);
@@ -559,13 +598,13 @@ final class FlipCroesusCases {
             List<Integer> bedrock = clicksOn(c, "Bedrock Chest");
             List<Integer> obsidian = clicksOn(c, "Obsidian Chest");
             List<Integer> run = clicksOn(c, RUN_TITLE);
-            if (f7On) {
+            if (reroll) {
                 c.check(bedrock.equals(List.of(50, 31)), "Bedrock clicks " + bedrock + " (want reroll 50, then claim 31); all "
                         + allClicks(c));
                 c.check(obsidian.isEmpty(), "claimed the Obsidian chest instead of rerolling Bedrock first: " + obsidian);
                 c.check(!run.isEmpty() && run.get(0) == 10, "the run view's first click was " + run + ", want Bedrock (10)");
             } else {
-                c.check(!bedrock.contains(50), "rerolled on F7 with F7 switched off: " + bedrock);
+                c.check(!bedrock.contains(50), "rerolled a chest it had to keep: " + bedrock);
                 c.check(obsidian.equals(List.of(31)), "Obsidian clicks " + obsidian + " (want the claim); all " + allClicks(c));
             }
             c.note((f7On ? "F7 on: " : "F7 off: ") + "server got " + allClicks(c));
