@@ -1,14 +1,14 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-23T11:52:46",
- "modSource": "batch",
- "modGitSha": "2ed767975728d65dc43785a8e6ee33d18ab142d4",
+ "generatedAt": "2026-12-23T12:03:52",
+ "modSource": "batchb",
+ "modGitSha": "ca6b93b04ef6be28e85c6e2f9b8ed23119d43078",
  "modSourceDirty": false,
- "count": 1110,
+ "count": 1112,
  "byKind": {
   "dynamic": 14,
   "element": 63,
-  "field": 986,
+  "field": 988,
   "local": 47
  },
  "unresolved": 180,
@@ -8736,6 +8736,30 @@
    "flags": null,
    "kind": "field",
    "expr": "\"(?i).*(migrat|defaulted|seeded).*\""
+  },
+  {
+   "id": "profiles.ProfileData#CARRIED_FILE",
+   "cls": "profiles.ProfileData",
+   "field": "CARRIED_FILE",
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/profiles/ProfileData.java",
+   "line": 115,
+   "regex": "killer560smod-(?:cringe/cringe-lines\\.txt|customscoreboard/background\\.png|crosshair-presets/[A-Za-z0-9 _-]{1,32}\\.json)",
+   "flags": null,
+   "kind": "field",
+   "expr": "\"killer560smod-(?:cringe/cringe-lines\\\\.txt\" + \"|customscoreboard/background\\\\.png|crosshair-presets/[A-Za-z0-9 _-]{1,32}\\\\.json)\""
+  },
+  {
+   "id": "profiles.ProfileManager#SETTING_FILE",
+   "cls": "profiles.ProfileManager",
+   "field": "SETTING_FILE",
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/profiles/ProfileManager.java",
+   "line": 136,
+   "regex": "killer560smod-[a-z0-9._-]+\\.json",
+   "flags": null,
+   "kind": "field",
+   "expr": "\"killer560smod-[a-z0-9._-]+\\\\.json\""
   },
   {
    "id": "profileviewer.api.ProfileViewerApi#NAME",
