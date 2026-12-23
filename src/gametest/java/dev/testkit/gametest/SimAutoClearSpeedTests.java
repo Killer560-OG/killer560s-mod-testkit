@@ -29,12 +29,12 @@ import java.util.regex.Pattern;
  * Each floor: the sim's own live mobs ({@code SimLiveMobs}: {@code -PacsMobs=N} starred mobs a tile, default 2, of
  * {@code -PacsHp=H} health, default 1, walking with {@code -PacsWalk=true}; a starred miniboss in each CHAMPION room),
  * placed by the sim at GO; then Auto Clear started on its own (Any Mob Room, Spirit Sceptre, AOTV - his study run's
- * loadout, no Hyperion unless {@code -PacsHype=true}) until it says it is done or {@code -PacsMinutes} (default 10) run
+ * loadout, no Hyperion unless {@code -PacsHype=true}; {@code -PacsPing=N} makes every answer N ms late, as on a real
+ * connection) until it says it is done or {@code -PacsMinutes} (default 10) run
  * out. Every room's {@code [AutoClear] room time:} line (the mod's RoomClock: from the first tick the clear owns, never
  * the trip to the room) is collected; per floor and over all floors the median, mean and worst ticks per CLEARED room
  * are printed as SUMMARY lines, with the buckets they went to. Floors: {@code -PacsCodes=<file>} (one map code a line)
  * replays the same floors on any jar; without it {@code -PacsRuns=N} (default 1) fresh F7s, each printing its MAP CODE.
- * {@code -PacsPing=N}: the clear hears every answer N ms late, as on a real connection.
  * <p>
  * Fails only when nothing was measured (no room cleared, no kill) - so a jar that does not clear cannot pass on an
  * empty table - or when a mod ERROR line appears. GrimAC does not apply: the sim's integrated server has no anticheat.
