@@ -127,12 +127,12 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
      */
     private static final String QUIZ_TOMBS = "1223-sim-quizfirst-tombs";
     /**
-     * 1129-sim-autopilot-300-midstep (killer560 2026-11-29: "it keeps finishing rooms when it has 300 score instead of
-     * stopping mid auto route to clear rooms to finish the run"): Solo 300; at the start of the first Auto Clear after 2 s
-     * the sim's score is pushed (every room cleared, every secret, five crypts) and the calculator held at 305 (the sim's
-     * puzzle penalty keeps its own tab under 300). The finish
-     * decision must come within 60 ticks (the Score Calculator reads the tab once a second) and before that room's clear
-     * ends; origin finished the clear first.
+     * 1129-sim-autopilot-300-midstep (killer560 2026-12-02: "once it has 300 score, it should continue working. It doesnt
+     * need to stop once it hits 300 score. It should keep going."): Solo 300; at the start of the first Auto Clear after 2 s
+     * the sim's score is pushed (every room counted, all but twelve secrets, five crypts) and the calculator held at 305
+     * (the sim's puzzle penalty keeps its own tab under 300). That room's clear runs to its end, "300 reached - carrying
+     * on" follows, then routes and clears go on, and the run ends by itself with nothing left it can reach and no mob room
+     * uncleared. From 11-29 until that rule 300 cut the clear short and ended the run: a jar of those days fails here.
      */
     private static final String MID300 = "1129-sim-autopilot-300-midstep";
     /**
@@ -800,7 +800,9 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
             }
         }
         int pushTick = -1;
-        int finishTick = -1;
+        int goOnTick = -1;            // 1129-...-300-midstep: the first "300 reached - carrying on" after the push
+        int goOnPicks = 0;
+        String endWhy = null;
         String pushRoom = null;
         String chestRoom = null;
         boolean chestGrabbed = false;
@@ -878,6 +880,7 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         int tick = 0;
         int minutes = Integer.getInteger("testkit.acplanMinutes", cryptCase ? 11 : 7);   // crypt trips come last
         boolean started = false;
+        boolean ended = false;
         long deadline = System.nanoTime() + (minutes + 4L) * 60_000_000_000L;
         for (; tick < minutes * 1200 && System.nanoTime() < deadline; tick++) {
             ctx.waitTicks(1);
@@ -948,8 +951,14 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                         bloodTick = tick;
                     }
                 }
-                if (name.equals(MID300) && pushTick >= 0 && finishTick < 0 && l.contains("| 300 reached - finishing")) {
-                    finishTick = tick;
+                if (name.equals(MID300) && pushTick >= 0) {
+                    if (goOnTick < 0 && l.contains("[Autopilot] 300 reached - carrying on")) {
+                        goOnTick = tick;
+                        goOnPicks = picks.size();
+                    }
+                    if (l.contains("[AutoSecret] stopped: ")) {
+                        endWhy = l.substring(l.indexOf("stopped: ") + 9);
+                    }
                 }
                 if (name.equals(NEED) && pushTick >= 0 && needStop < 0
                         && l.contains("[AutoSecret] the S+ needs no more secrets") && l.contains(" in " + pushRoom)) {
@@ -962,9 +971,7 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                 }
                 Matcher rc = SIM_CLEARED.matcher(l);
                 if (rc.find()) {
-                    if (finishTick < 0 && rc.group(1).equals(pushRoom)) {
-                        pushRoomDone = true;
-                    }
+                    pushRoomDone |= rc.group(1).equals(pushRoom);
                     simCleared.add(rc.group(1));
                     clearedAt.putIfAbsent(rc.group(1), tick);
                 }
@@ -1089,14 +1096,14 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                     && !simCleared.contains(picks.get(picks.size() - 1)[1])) {
                 pushTick = tick;
                 pushRoom = picks.get(picks.size() - 1)[1];
-                ctx.runOnClient(mc -> push300(true));
+                ctx.runOnClient(mc -> push300(true, 12));   // twelve left: routes are worth taking after 300 too
                 score300Forced = 0;
                 System.out.println("[" + name + "] score pushed past 300 at tick " + tick + " in " + pushRoom + "'s clear");
             }
             if (name.equals(CRYPT_FIVE)) {
                 if (pushTick < 0) {
                     pushTick = tick;
-                    ctx.runOnClient(mc -> push300(false));
+                    ctx.runOnClient(mc -> push300(false, 0));
                     score300Forced = 0;
                 }
                 if (Boolean.TRUE.equals(ctx.computeOnClient(mc -> force300()))) {
@@ -1142,9 +1149,6 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                     break;
                 }
             }
-            if (name.equals(MID300) && finishTick >= 0 && tick >= finishTick + 20) {
-                break;
-            }
             if (name.equals(ICE_SOLVER) && !iceSolverOn && tick >= Integer.getInteger("testkit.iceSolverOffTicks", 2400)) {
                 break;   // solver off: two minutes of the run is plenty to show no trip to Ice Fill went out
             }
@@ -1163,6 +1167,7 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
             boolean running = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS, "isRunning"));
             started |= running;
             if (started && !running) {
+                ended = true;
                 break;
             }
             if (name.equals(PARTY_OFF) && !picks.isEmpty() && !picks.get(picks.size() - 1)[0].equals("SECRET")
@@ -1235,12 +1240,21 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                                 + " step began at " + (bloodTick < 0 ? "never" : bloodTick) + " (the room must be cleared first); "
                                 + did);
             }
-            case MID300 -> row(name, pushTick >= 0 && finishTick >= 0 && finishTick - pushTick <= 60 && !pushRoomDone,
-                    pushTick < 0 ? "no Auto Clear step to push the score in (the case could not act); " + did
-                            : "score pushed at " + pushTick + " in " + pushRoom + "'s clear; finish decided at " + finishTick
-                            + " (" + (finishTick < 0 ? "never" : (finishTick - pushTick) + " ticks after, 60 allowed") + "); the"
-                            + " clear " + (pushRoomDone ? "ran to its end first" : "was stopped") + "; last score read " + score
-                            + "; calculator held at 305 on " + score300Forced + " tick(s)");
+            case MID300 -> {
+                int on = goOnTick;
+                long clearsOn = on < 0 ? 0 : clearedAt.values().stream().filter(t -> t > on).count();
+                long routesOn = on < 0 ? 0 : picks.stream().skip(goOnPicks).filter(p -> p[0].equals("SECRET")).count();
+                List<String> uncleared = SimAutoClearTests.floor(ctx).stream().filter(r -> r.mob() && !r.cleared())
+                        .map(SimAutoClearTests.Room::name).toList();
+                row(name, pushTick >= 0 && pushRoomDone && on >= 0 && clearsOn >= 3 && routesOn >= 1 && ended && endWhy != null
+                                && endWhy.contains("nothing left it can reach") && uncleared.isEmpty(),
+                        pushTick < 0 ? "no Auto Clear step to push the score in (the case could not act); " + did
+                                : "score pushed at " + pushTick + " in " + pushRoom + "'s clear, which " + (pushRoomDone
+                                ? "ran to its end" : "was cut short") + "; carried on from " + (on < 0 ? "never" : on) + " with "
+                                + clearsOn + " more room(s) cleared (need 3) and " + routesOn + " route(s) picked (need 1); "
+                                + (ended ? "ended by itself: " + endWhy : "did not end by itself") + "; mob rooms left uncleared "
+                                + uncleared + "; calculator held at 305 on " + score300Forced + " tick(s); " + did);
+            }
             case NEED -> row(name, pushTick >= 0 && needStop >= 0 && needStop - pushTick <= 60 && !pushRoomDone
                             && score >= 0 && score < 300,
                     pushTick < 0 ? "no route running to credit the secrets in (the case could not act); " + did
@@ -2217,7 +2231,6 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         }
     }
 
-    /** Client thread: every room counted cleared, every secret found, five crypts and Paul - a 300 score. */
     /** Tells the chest rule of a chest in the floor's last uncleared mob room (not the blood rush's); its name or null. */
     private static String noteTestChest(ClientGameTestContext ctx) {
         String found = null;
@@ -2253,14 +2266,15 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         }
     }
 
-    private static void push300(boolean crypts) {
+    /** Client thread: every room counted cleared, all secrets but {@code left} found, Paul, and five crypts or none. */
+    private static void push300(boolean crypts, int left) {
         int rooms = (Integer) ModUnderTest.staticCall(SIM_SCORE, "roomsTotal");
         int secrets = (Integer) ModUnderTest.staticCall(SIM_SCORE, "secretsTotal");
         for (int i = (Integer) ModUnderTest.staticCall(SIM_SCORE, "roomsCleared"); i < rooms; i++) {
             ModUnderTest.staticCall(SIM_SCORE, "roomCleared");
         }
-        ModUnderTest.staticCall(SIM_SCORE, "creditRoomSecrets", new Class<?>[]{String.class, int.class},
-                new Object[]{"test-300", secrets});
+        ModUnderTest.staticCall(SIM_SCORE, "creditRoomSecrets", new Class<?>[]{String.class, int.class}, new Object[]{"test-300",
+                Math.max(0, secrets - left - (Integer) ModUnderTest.staticCall(SIM_SCORE, "secretsFound"))});
         for (int i = 0; crypts && i < 5; i++) {
             ModUnderTest.staticCall(SIM_SCORE, "cryptBlown");
         }
