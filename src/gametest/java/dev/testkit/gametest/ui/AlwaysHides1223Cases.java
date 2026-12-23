@@ -221,21 +221,28 @@ final class AlwaysHides1223Cases {
             return null;
         });
         String[] off = OffBannerCases.openOff(c, "HealthAndManaBarsTab");
-        c.check("false".equals(off[0]) && "1".equals(off[1]) && !"0".equals(off[3]),
+        expect(c, "false".equals(off[0]) && "1".equals(off[1]) && !"0".equals(off[3]),
                 "every switch of the card off: the drawer shows no banner or dims nothing: " + String.join(", ", off));
         for (Hide h : HIDES) {
             String[] on = press(c, h);
             c.note(h.row() + " on in the drawer: " + String.join(", ", on));
-            c.check("0".equals(on[1]) && "0".equals(on[2]) && "0".equals(on[3]), h.row()
+            expect(c, "0".equals(on[1]) && "0".equals(on[2]) && "0".equals(on[3]), h.row()
                     + " on and the rest of the card off: banner/Turn on/dimmed rows " + on[1] + "/" + on[2] + "/" + on[3]);
             boolean works = c.onClient(mc -> (Boolean) Mod.call(Mod.cfg(OH), "isHide" + h.key()));
-            c.check(works, h.row() + " is switched on in the drawer but does not act with Object Hider off");
+            expect(c, works, h.row() + " is switched on in the drawer but does not act with Object Hider off");
             if (h.key().equals("HungerBar")) {
                 Report.screenshot(c.name(), c.ctx().takeScreenshot(Report.fileName(c.name() + "-hunger-on")));
             }
             String[] back = press(c, h);
-            c.check("1".equals(back[1]) && !"0".equals(back[3]), h.row() + " off again: banner/dimmed rows " + back[1] + "/"
+            expect(c, "1".equals(back[1]) && !"0".equals(back[3]), h.row() + " off again: banner/dimmed rows " + back[1] + "/"
                     + back[3]);
+        }
+    }
+
+    /** A miss is recorded and the case goes on, so one run names them all. */
+    private static void expect(UiCase c, boolean ok, String miss) {
+        if (!ok) {
+            c.problem(miss);
         }
     }
 
