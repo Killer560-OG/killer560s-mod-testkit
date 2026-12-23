@@ -330,7 +330,8 @@ public class UiSuite implements FabricClientGameTest {
             "1213-ui-map-own-head", "1209-ui-maskinv-order", "1214-ui-noresetpos", "1214-ui-reset-spots",
             "1204-ui-p3leap-cycle", "1212-ui-autokick-stale-times", "1215-ui-iced-boxstyle", "1209-ui-predict-end-card",
             "1202-ui-accadv-costs", "1202-ui-accadv-options", "1202-ui-accadv-plan", "1214-ui-chat-show-price",
-            "1214-ui-chat-show-scroll", ProfileDataCases.HELD_BINDS};
+            "1214-ui-chat-show-scroll", "1222-ui-leak-caps", "1223-accbag-families", "1223-ui-profile-load-no-stall",
+            ProfileDataCases.HELD_BINDS};
     static final String DENY_CASE = "370-ui-deny";
     /** Every array with names of the world block: the world opens when the filter asks for a name in one of them. */
     private static final String[][] WORLD_LISTS = {
