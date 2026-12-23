@@ -159,7 +159,7 @@ final class HxCarryPaid1223Cases {
                 String text = page(c);
                 c.check(text.contains("Paid in full"), "the page: " + text);
                 noDue(c, "the page", text);
-                click(c, starting(c, "< Back"));
+                click(c, starting(c, "Back"));
             }
             closeMenu(c);
             List<?> hud = hudNow(c);
@@ -331,7 +331,7 @@ final class HxCarryPaid1223Cases {
                 shot(c, "list-gui" + gui);
                 openRow(c, 0);
                 shot(c, "page-gui" + gui);
-                click(c, starting(c, "< Back"));
+                click(c, starting(c, "Back"));
             }
             c.note("rows " + rows);
             clear(c);
