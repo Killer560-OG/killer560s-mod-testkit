@@ -29,14 +29,14 @@ import java.util.function.BooleanSupplier;
  *   <li>Every step under 8 has clicks for every wool set of boards 0 and 3 that open all five doors in the water model at
  *       their times and with the timed clicks 1 to that many ticks off (each alone both ways, all late, all early,
  *       alternating, and 40 times each by a random number), leave the walk between two levers its time, and take no longer
- *       than the next wider step's, the widest no longer than the usual plan. A step may keep a usual bundled set nothing
- *       faster was found for: that one has neither the walks nor the random room. The model is stepped by this case, not by
- *       the planner. At one tick more than the step at least one of its sets fails.</li>
+ *       than the next wider step's, the widest no longer than the usual plan (where that has the room of 8). A step may keep
+ *       the usual clicks nothing faster was found for: those have neither the walks nor the random room. The model is stepped
+ *       by this case, not by the planner. At one tick more than the step at least one of its sets fails.</li>
  *   <li>Given the widest step's plan of the same board as well (as the solver does for a board with no bundled fast set), a
  *       search at steps 2, 5 and 7 that had little time gives one with the room of its step that is no slower than
- *       either, for every wool set of boards 0 and 3.</li>
- *   <li>A plan made at a step for water that is running finishes the board and has the same room, its first click no sooner
- *       than asked for.</li>
+ *       either, for every wool set of boards 0 and 3; its own plan leaves every walk its time, the one from the water lever too.</li>
+ *   <li>A plan made at a step for water that is running or at rest finishes the board and has the same room and the walks, its
+ *       first click no sooner than asked for.</li>
  * </ul>
  */
 public class WaterPrecision1222LogicTests implements FabricClientGameTest {
@@ -187,10 +187,13 @@ public class WaterPrecision1222LogicTests implements FabricClientGameTest {
                 if (gap[a][b] != want) problems.add("the walk from lever " + a + " to " + b + " at the widest step is " + gap[a][b] + " ticks (was " + want + ")");
             }
         }
+        int lines = 0; // three board reads of the sim are in there twice
         try (BufferedReader in = new BufferedReader(new InputStreamReader(
                 WaterPrecision1222LogicTests.class.getResourceAsStream("/testkit-logic/water-today-1222.txt"), StandardCharsets.UTF_8))) {
             for (String l = in.readLine(); l != null; l = in.readLine()) {
-                if (l.contains(" | ")) before.put(l.substring(0, l.indexOf(" | ")), l.substring(l.indexOf(" | ") + 3).trim());
+                if (!l.contains(" | ")) continue;
+                lines++;
+                before.put(l.substring(0, l.indexOf(" | ")), l.substring(l.indexOf(" | ") + 3).trim());
             }
         }
         Method stillSeed = method(FEATURE, "stillSeed", Map.class, int[][].class);
@@ -213,8 +216,8 @@ public class WaterPrecision1222LogicTests implements FabricClientGameTest {
                 same += asBefore((file.startsWith("his") ? "his3 " : "sim0 ") + d.plan() + " " + d.tick(), before, p, problems);
             }
         }
-        System.out.println("[" + NAME + "] widest step: " + sets + " usual sets, " + same + " of " + before.size() + " plans as in the jar before");
-        if (before.size() != 85) problems.add(before.size() + " plans of the jar before were read (want 85)");
+        System.out.println("[" + NAME + "] widest step: " + sets + " usual sets, " + same + " of " + lines + " plans as in the jar before");
+        if (lines != 85) problems.add(lines + " plans of the jar before were read (want 85)");
     }
 
     private static int asBefore(String which, Map<String, String> before, Object plan, List<String> problems) throws ReflectiveOperationException {
@@ -265,6 +268,7 @@ public class WaterPrecision1222LogicTests implements FabricClientGameTest {
                     String where = "board " + board + " wool " + wool + " at " + t + " ticks beside the widest search";
                     Object planner = planner(t, gaps(t), 2000);
                     Object alone = WaterOneFlow1222LogicTests.inv(planner, "plan", still, shut(wool), 10L, List.of());
+                    for (String w : shortWalks(levers(alone), ticks(alone), gaps(t))) problems.add(where + ": its own plan leaves " + w);
                     Object both = orBetter.invoke(planner, alone, clicks);
                     long wideWorth = (Integer) room.invoke(planner, still, shut(wool), clicks) < t ? Long.MAX_VALUE : worth(wide, t);
                     long aloneWorth = number(alone, "margin").intValue() < t || number(alone, "done").longValue() < 0 ? Long.MAX_VALUE : worth(alone, t);
@@ -280,6 +284,36 @@ public class WaterPrecision1222LogicTests implements FabricClientGameTest {
         }
         System.out.println("[" + NAME + "] beside the widest search: its plan was the better one " + widest + " times, the step's own " + own + " times");
         if (widest < 5 || own < 5) problems.add("the widest search's plan was the better one " + widest + " times, the step's own " + own + " (want 5 of each): the case did not act");
+    }
+
+    private static int[] levers(Object plan) throws ReflectiveOperationException {
+        return ((List<?>) WaterOneFlow1222LogicTests.inv(plan, "clicks")).stream().mapToInt(c -> number(c, "lever").intValue()).toArray();
+    }
+
+    private static long[] ticks(Object plan) throws ReflectiveOperationException {
+        return ((List<?>) WaterOneFlow1222LogicTests.inv(plan, "clicks")).stream().mapToLong(c -> number(c, "tick").longValue()).toArray();
+    }
+
+    /** The clicks that come sooner after the one before than the walk between the two levers takes. */
+    private static List<String> shortWalks(int[] lever, long[] at, int[][] gap) {
+        List<String> out = new ArrayList<>();
+        for (int k = 1; k < lever.length; k++) {
+            int want = gap[lever[k - 1]][lever[k]];
+            if (at[k] - at[k - 1] < want) out.add((at[k] - at[k - 1]) + " ticks for the walk to click " + (k + 1) + " (want " + want + ")");
+        }
+        return out;
+    }
+
+    /** Whether these are the clicks of {@code was} ("lever:tick lever:tick | done margin tight timedFrom"), those from the water on at the same times after it. */
+    private static boolean asWidest(String was, int[] lever, long[] at, int water) {
+        String[] then = was.substring(0, was.indexOf(" | ")).split(" ");
+        if (then.length != lever.length || water < 0) return false;
+        long opened = Long.parseLong(then[water].split(":")[1]);
+        for (int k = 0; k < then.length; k++) {
+            String[] c = then[k].split(":");
+            if (Integer.parseInt(c[0]) != lever[k] || k > water && Long.parseLong(c[1]) - opened != at[k] - at[water]) return false;
+        }
+        return true;
     }
 
     /** What the planner compares plans of the same room by: the tick the last door moves, and the step once for every click. */
@@ -344,9 +378,10 @@ public class WaterPrecision1222LogicTests implements FabricClientGameTest {
         int[][] gates = new int[7][];
         Object still = WaterOneFlow1222LogicTests.model(WaterOneFlow1222LogicTests.read("water-still" + board + "-1222.txt", gates).get(0), gates);
         Map<String, Integer> wider = new HashMap<>();
-        for (String wool : wools()) { // "clicks | done margin tight timedFrom", the first click at tick 10
+        for (String wool : wools()) { // the first click at tick 10; one with less room than 8 is no bound for a step that needs its own
             String was = before.get("still" + board + " " + wool);
-            wider.put(wool, Integer.parseInt(was.substring(was.indexOf("| ") + 2).split(" ")[0]) - 10);
+            String[] plan = was.substring(was.indexOf("| ") + 2).split(" ");
+            wider.put(wool, Integer.parseInt(plan[1]) < WIDEST ? Integer.MAX_VALUE : Integer.parseInt(plan[0]) - 10);
         }
         for (int t = WIDEST - 1; t >= 0; t--) {
             int[][] gap = gaps(t);
@@ -360,7 +395,6 @@ public class WaterPrecision1222LogicTests implements FabricClientGameTest {
                     problems.add(where + ": no clicks");
                     continue;
                 }
-                boolean usual = set.equals(bundled(true, board, wool)) || set.equals(bundled(false, board, wool));
                 List<?> clicks = (List<?>) stillSeed.invoke(null, byLever.invoke(null, set), gap);
                 int[] lever = new int[clicks.size()];
                 long[] at = new long[clicks.size()];
@@ -369,10 +403,10 @@ public class WaterPrecision1222LogicTests implements FabricClientGameTest {
                     lever[k] = (Integer) WaterOneFlow1222LogicTests.inv(clicks.get(k), "lever");
                     at[k] = (Long) WaterOneFlow1222LogicTests.inv(clicks.get(k), "tick");
                     if (lever[k] == WATER) water = k;
-                    if (!usual && k > 0 && at[k] - at[k - 1] < gap[lever[k - 1]][lever[k]]) {
-                        problems.add(where + ": " + (at[k] - at[k - 1]) + " ticks for the walk to click " + (k + 1) + " (want " + gap[lever[k - 1]][lever[k]] + ")");
-                    }
                 }
+                boolean usual = set.equals(bundled(true, board, wool)) || set.equals(bundled(false, board, wool))
+                        || asWidest(before.get("still" + board + " " + wool), lever, at, water);
+                if (!usual) for (String w : shortWalks(lever, at, gap)) problems.add(where + ": " + w);
                 int done = done(still, shut(wool), lever, at);
                 if (water < 0 || done < 0) {
                     problems.add(where + ": its clicks do not open the doors: " + set);
@@ -423,12 +457,10 @@ public class WaterPrecision1222LogicTests implements FabricClientGameTest {
                 }
                 if (clicks.isEmpty()) continue; // the water finishes it by itself
                 planned++;
-                int[] lever = clicks.stream().mapToInt(c -> number(c, "lever").intValue()).toArray();
-                long[] at = clicks.stream().mapToLong(c -> number(c, "tick").longValue()).toArray();
+                int[] lever = levers(p);
+                long[] at = ticks(p);
                 if (at[0] < lead) problems.add(where + ": the first click is " + at[0] + " ticks after the read (want " + lead + ")");
-                for (int k = 1; k < at.length; k++) {
-                    if (at[k] - at[k - 1] < gap[lever[k - 1]][lever[k]]) problems.add(where + ": " + (at[k] - at[k - 1]) + " ticks for the walk to click " + (k + 1));
-                }
+                for (String w : shortWalks(lever, at, gap)) problems.add(where + ": " + w);
                 if (done(m, d.shut(), lever, at) < 0) problems.add(where + ": its clicks do not open the doors: " + clicks);
                 int margin = (Integer) WaterOneFlow1222LogicTests.inv(p, "margin");
                 if (margin < t) continue; // found no clicks with that much room in the time: it says so in chat
