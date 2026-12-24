@@ -11863,21 +11863,23 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
          * node #5's warp while node #6, begun from its predicted landing, waited for that landing (a chest's click unpaired, its
          * look told and a block within reach of it). The route gave the warp 60 ticks, let #6 go and stood where no node was
          * left for him until Auto Secret gave up, 225 ticks in all. Three such nodes with his settings (Zero Ping Etherwarp off,
-         * Multi Warps No Blink), once with a lever and once in his order, the clicked chest's window arriving between the use and
-         * its answer: the refused warp goes again and the route runs to its end.
+         * Multi Warps No Blink), once with a lever, once in his order, the clicked chest's window arriving between the use and
+         * its answer, and once with no answer at all, as his use got none (the server handled the chest's click late and took the
+         * use in the same tick): the refused warp goes again and the route runs to its end.
          */
         static void refusedNext(ClientGameTestContext ctx) {
             List<String> bad = new ArrayList<>();
-            for (boolean chest : new boolean[]{false, true}) {
-                String why = refusedNext(ctx, chest);
+            for (String shape : new String[]{"lever", "chest", "no answer"}) {
+                String why = refusedNext(ctx, shape);
                 if (why != null) {
-                    bad.add((chest ? "chest: " : "lever: ") + why);
+                    bad.add(shape + ": " + why);
                 }
             }
             check(bad.isEmpty(), String.join(" | ", bad));
         }
 
-        private static String refusedNext(ClientGameTestContext ctx, boolean chest) {
+        private static String refusedNext(ClientGameTestContext ctx, String shape) {
+            boolean chest = shape.equals("chest");
             String zpew = "zpew.ZeroPingEtherwarpConfig";
             int[][] tiles = {{14, 20}, {16, 20}, {22, 14}};
             resetRoutes(ctx);
@@ -11906,6 +11908,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 tpRel(ctx, 6.5, 20.5, 90f, 80f);
                 ctx.waitTicks(15);
                 dev.testkit.harness.WarpDrop.arm(1);
+                dev.testkit.harness.WarpDrop.unanswered = shape.equals("no answer");
                 PacketTrace.tap = p -> {
                     if (tapBefore != null) {
                         tapBefore.accept(p);
@@ -11965,7 +11968,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             String facts = "refused " + refused + " of " + seen + " warps, the next node waited for the landing " + waited + (chest
                     ? ", the chest's window " + (windowAt < 0 ? "never came" : windowAt - refusedAt + " ticks after the refused warp") : "")
                     + ", landed on " + landed + ", at the end " + (endAt < 0 ? "never" : endAt - refusedAt + " ticks after the refused warp");
-            println("refused next, " + (chest ? "chest: " : "lever: ") + facts);
+            println("refused next, " + shape + ": " + facts);
             if (!met || refused != 1 || !waited || chest && windowAt < 0) {
                 return "no refused warp with the next node waiting for its landing - nothing tested (await met " + met + "): " + facts;
             }

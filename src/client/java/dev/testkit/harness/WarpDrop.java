@@ -14,6 +14,8 @@ public final class WarpDrop {
     public static volatile int count = 1;
     public static volatile int seen;
     public static volatile int dropped;
+    /** The refused use gets no ack either: what Hypixel does with a use it takes in the tick of a block click it handled late. */
+    public static volatile boolean unanswered;
 
     private WarpDrop() {
     }
@@ -22,6 +24,7 @@ public final class WarpDrop {
         seen = 0;
         dropped = 0;
         count = 1;
+        unanswered = false;
         dropAt = at;
     }
 

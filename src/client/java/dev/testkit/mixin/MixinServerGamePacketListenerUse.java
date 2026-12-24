@@ -71,7 +71,7 @@ public abstract class MixinServerGamePacketListenerUse {
         if ((dev.testkit.harness.WarpDrop.dropAt >= 0 || dev.testkit.harness.WarpDrop.oneLook) && self.player != null && self.player.level().getServer().isSameThread()
                 && dev.testkit.harness.WarpDrop.drop(self.player, dev.testkit.compat.McPackets.useItemYRot(packet),
                         dev.testkit.compat.McPackets.useItemXRot(packet))) {
-            if (!dev.testkit.harness.WarpDrop.oneLook) { // Hypixel main never acks a use its one-look rule drops
+            if (!dev.testkit.harness.WarpDrop.oneLook && !dev.testkit.harness.WarpDrop.unanswered) { // Hypixel main never acks a use its one-look rule drops
                 self.ackBlockChangesUpTo(dev.testkit.compat.McPackets.useItemSequence(packet));
             }
             ci.cancel();
