@@ -910,7 +910,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 }
             }
             // ac-sneak-churn3-1224: his right click pressed while the aura's turn has the body goes out along his view.
-            s.test("62-argrim-1224-turnuse", GrimAutoRoutesTests::caseTurnUse);
+            s.test("62-argrim-1224-turnuse", c -> caseTurnUse(c, false));
+            s.test("62-argrim-1224-turnuse-fast", c -> caseTurnUse(c, true));
             // grimgapB-1105: his use / attack / hotbar swap in the same server tick as Secret Aura's lever clicks.
             for (dev.testkit.gametest.SameTick.Act a : new dev.testkit.gametest.SameTick.Act[]{
                     dev.testkit.gametest.SameTick.Act.USE, dev.testkit.gametest.SameTick.Act.ATTACK,
@@ -10996,10 +10997,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     }
 
     /**
-     * Secret Aura flips the seven floor levers around him while he presses his real use key every 3 or 4 ticks, looking up
-     * with a stick. Every use on the wire must carry his view, never the look the aura turned the body to.
+     * Secret Aura flips the seven floor levers around him while he presses his real use key every 3 or 4 ticks ({@code fast}:
+     * every second one, so no two free ticks follow each other), looking up with a stick. Every use on the wire must carry his
+     * view, never the look the aura turned the body to.
      */
-    private static void caseTurnUse(Session c) {
+    private static void caseTurnUse(Session c, boolean fast) {
         ClientGameTestContext ctx = c.ctx();
         resetRoutes(ctx);
         arena(ctx, false);
@@ -11026,9 +11028,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 ModUnderTest.call(cfg, "setAuraPauseHolding", new Class<?>[]{String.class}, new Object[]{""});
                 ModUnderTest.set(cfg, "setSecretAuraEnabled", true);
             });
-            for (int i = 0; i < 40 && powered(ctx, cz) < SAME_LEVERS.length; i++) {
+            for (int i = 0; i < (fast ? 70 : 40) && powered(ctx, cz) < SAME_LEVERS.length; i++) {
                 ctx.getInput().pressKey(o -> o.keyUse);
-                ctx.waitTicks(3 + i % 2);
+                ctx.waitTicks(fast ? 2 : 3 + i % 2);
             }
             ctx.waitTicks(5);
             int on = powered(ctx, cz);
@@ -11053,6 +11055,21 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             check(on == SAME_LEVERS.length, "the aura did not flip every lever - " + line);
             check(uses >= 5, "too few right clicks of his went out - " + line);
             check(off.isEmpty(), "a right click of his went out along the aura's aim - " + line);
+            if (fast) {
+                int pairs = 0;
+                int shared = 0;
+                int last = -9;
+                for (Sample x : s) {
+                    if (x.out().contains("use_item")) {
+                        pairs += x.tick() - last == 2 ? 1 : 0;
+                        last = x.tick();
+                        shared += x.out().contains("use_item_on") ? 1 : 0;
+                    }
+                }
+                c.note("turnuse fast: " + pairs + " of his clicks two ticks behind the last, " + shared + " in the tick of an aura click");
+                check(pairs >= 8, "his clicks were not two ticks apart (" + pairs + " of " + uses + ")");
+                check(shared >= 3, "the aura clicked in only " + shared + " tick(s) of his clicks (nothing tested)");
+            }
             noteFlags(c, s);
         } finally {
             ctx.runOnClient(mc -> {
