@@ -38,7 +38,7 @@ import java.util.Map;
  *       water runs. oneflowmany1222 (a wrong lever, an extra click and every click late: three missed times, after which
  *       the jar before gave one click per settle), oneflowlate1222 (one click 0.6 s late), oneflowtwice1222 (a lever
  *       clicked twice), oneflowduring1222 (a second wrong lever while the new clicks are worked out), onefloweach1222
- *       (each of the six levers clicked wrongly, one after the other). Each must show no "waiting for the water to
+ *       (each of the six levers clicked wrongly, one after the other, while there are clicks left to make). Each must show no "waiting for the water to
  *       settle" and no "next step" plan, only whole plans, every click of a plan for running water with its time, and
  *       new clicks within 3 s of the mistake.</li>
  *   <li>reaction...1222 (water-reaction-slider-1222): the first click of new clicks for running water is never sooner after
@@ -149,7 +149,7 @@ public final class SimWaterReplan1209Tests {
 
         private static final String CLOCK = "util.PerTickServerClock";
 
-        private static Object sim(String field) {
+        static Object sim(String field) {
             try {
                 java.lang.reflect.Field f = Class.forName(SIM).getDeclaredField(field);
                 f.setAccessible(true);
@@ -159,7 +159,7 @@ public final class SimWaterReplan1209Tests {
             }
         }
 
-        /** The clock of the sim's water, which can run two ticks in one of the server's; the server's own on a jar whose water has none. */
+        /** The clock of the sim's water; the server's own on a jar whose water has none. */
         private static long waterTick() {
             try {
                 Object water = sim("water");
@@ -232,6 +232,40 @@ public final class SimWaterReplan1209Tests {
                 else if (clicks.get(i)[1] == 6) water = d;
             }
             return late;
+        }
+    }
+
+    /** {the server's ticks watched, those in which the sim's water ran other than one tick of its own}: run by a client that hears of the ticks late, it does. */
+    private static final class WaterSteps {
+        private static volatile boolean on;
+        private static boolean hooked;
+        private static Object water;
+        private static long last;
+        private static int[] seen = {0, 0};
+
+        static void watch() {
+            seen = new int[]{0, 0};
+            water = null;
+            on = true;
+            if (hooked) return;
+            hooked = true;
+            ServerTickEvents.END_SERVER_TICK.register(server -> {
+                if (!on) return;
+                Object now;
+                try {
+                    now = ServerGates.sim("water");
+                } catch (AssertionError e) {
+                    on = false; // a jar whose sim has no water of its own: vanilla's runs in the server's ticks
+                    return;
+                }
+                long tick = now == null ? 0L : ((Number) ModUnderTest.call(now, "now", new Class<?>[0], new Object[0])).longValue();
+                if (now != null && now == water) {
+                    seen[0]++;
+                    if (tick != last + 1) seen[1]++;
+                }
+                water = now;
+                last = tick;
+            });
         }
     }
 
@@ -384,7 +418,10 @@ public final class SimWaterReplan1209Tests {
                 ctx.waitTicks(1);
                 waited++;
             }
-            if (lagMs(mistake) > 0) ctx.runOnClient(mc -> dev.testkit.harness.Latency.install(lagMs(mistake)));
+            if (lagMs(mistake) > 0) {
+                WaterSteps.watch();
+                ctx.runOnClient(mc -> dev.testkit.harness.Latency.install(lagMs(mistake)));
+            }
             // The chat window keeps 100 lines: emptied, so every line read from it was written during this board.
             if (noChat) ctx.runOnClient(mc -> dev.testkit.compat.McCompat.chat(mc).clearMessages(false));
         }
@@ -782,8 +819,10 @@ public final class SimWaterReplan1209Tests {
                     }
                 }
                 case EACH -> {
-                    // Each of the six levers in turn, 3 s apart, his own clicks going on in between.
-                    if (injectStage < 6 && openedAt >= 0 && t >= (injectStage == 0 ? openedAt + 10 : injectAt + 60)) {
+                    // Each of the six levers in turn, 3 s apart, his own clicks going on in between. None with no click left to make: the last door
+                    // is opening then, which solves the board, and the wrong lever's water shuts one later with nobody to open it again.
+                    if (injectStage < 6 && openedAt >= 0 && t >= (injectStage == 0 ? openedAt + 10 : injectAt + 60)
+                            && !ctx.computeOnClient(mc -> (List<?>) ModUnderTest.staticCall(SOLVER, "upcomingClicks")).isEmpty()) {
                         BlockPos wrong = levers.get(injectStage);
                         if (goTo(ctx, t, wrong) && t >= lastClickT + 3 && click(ctx, t, wrong)) {
                             injectStage++;
@@ -871,11 +910,15 @@ public final class SimWaterReplan1209Tests {
                 if (!offPlanChat.isEmpty()) return "Water Board Solver wrote in chat: " + offPlanChat;
             }
             if (lagMs(mistake) > 0) {
+                boolean steps = WaterSteps.on;
+                WaterSteps.on = false;
                 ctx.runOnClient(mc -> dev.testkit.harness.Latency.remove());
                 long astray = LogTap.since(mark).stream().filter(l -> l.contains("[WaterSolver] plan ")
                         && l.contains("the water went another way than planned - solving from tick")).count();
                 summary += "; the slowest gate moved " + slowestGate + " ticks after its click, solved again " + astray
-                        + " time(s) for water said to go another way";
+                        + " time(s) for water said to go another way, the sim's water ran other than one tick in " + WaterSteps.seen[1] + " of " + WaterSteps.seen[0] + " server ticks";
+                if (steps && (WaterSteps.seen[0] < 200 || WaterSteps.seen[1] > 0)) return "the sim's water ran other than one tick in " + WaterSteps.seen[1] + " of the " + WaterSteps.seen[0]
+                        + " server ticks watched (want 200 or more, each with one): a late line shows it out of step with the ticks he counts";
                 if (slowestGate < lagMs(mistake) / 50 - 1) return "no gate moved " + (lagMs(mistake) / 50 - 1) + " or more ticks after its click (" + slowestGate + "): the case did not act";
                 if (astray != 0) return "every " + (mistake == Mistake.LAG ? "" : "other ") + "click was on time, but the board was solved again " + astray + " time(s): the water went another way than planned";
             }
@@ -985,7 +1028,7 @@ public final class SimWaterReplan1209Tests {
                 return calledLate("click", call);
             }
             if (mistake == Mistake.SPOIL) return again > 4 ? "solved again " + again + " times for one run of water that moved no door" : null;
-            // The sim runs its water by the pings, so a burst of late ones moves it several ticks between two reads: that board may be worked out again too.
+            // A burst of late packets shows several ticks of the water between two reads: that board may be worked out again too.
             long stalls = auto ? LogTap.since(mark).stream().filter(l -> l.contains("[StallLag] stall:")).count() : 0;
             if (again > over + off + stalls) return "solved again " + again + " time(s) for " + over + " click(s) more than " + precision + " ticks off, " + off + " on the server and "
                     + stalls + " stall(s): late by " + lateness;
