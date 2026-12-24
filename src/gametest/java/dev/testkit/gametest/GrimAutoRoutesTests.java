@@ -3049,6 +3049,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     private static boolean trapControl(Session c, dev.testkit.gametest.SameTick.Act act, String flag) {
         ClientGameTestContext ctx = c.ctx();
         int flags0 = c.scenario().flags().size();
+        // Off the start node before the route is there: left on it by the case before, the walk begins at once and walkOnto's
+        // own teleport lands in its sprint (one Simulation flag that is neither his click's nor the feature's).
+        tpRel(ctx, 14.5, 5.5, 0f, 0f);
+        ctx.waitTicks(10);
         JsonObject w = node("WALK", 14, 8, 90f, 0f);
         w.addProperty("start", true);
         writeRoute(ctx, List.of(w, node("WALK", 9, 7, 90f, 0f)));
