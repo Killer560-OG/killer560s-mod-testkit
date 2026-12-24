@@ -272,10 +272,11 @@ public class PerfLiveMapTest implements FabricClientGameTest {
         out.put("Text Shadow toggled", mc -> Mod.set("livemap.LiveMapConfig", "setTextShadow",
                 !(Boolean) Mod.get("livemap.LiveMapConfig", "isTextShadow")));
         out.put("Darken Unexplored 0.5", mc -> Mod.set("livemap.LiveMapConfig", "setDarkenUnopened", 0.5f));
-        out.put("Theme: Ocean", mc -> Mod.call(Mod.cfg("livemap.LiveMapConfig"), "setMapThemeName", "OCEAN"));
+        out.put("Theme: Odin", mc -> setTheme("ODIN"));
         out.put("Color By Type off", mc -> Mod.set("livemap.LiveMapConfig", "setColourByType", false));
-        out.put("sim room failed", mc -> Mod.staticCall("roomsim.SimRoomState", "markFailed", roomName(1)));
-        out.put("sim room back to normal", mc -> Mod.staticCall("roomsim.SimRoomState", "clearRoom", roomName(1)));
+        out.put("sim room failed", mc -> failRoom());
+        out.put("sim room back to normal", mc -> ((List<?>) Mod.staticCall("roomsim.SimRoomState", "failedRooms"))
+                .forEach(room -> Mod.staticCall("roomsim.SimRoomState", "clearRoom", room)));
         out.put("sim door made a wither door", mc -> Mod.staticCall("livemap.LiveMapFeature", "setSimDoorWither",
                 normalDoor()));
         out.put("Custom Checkmark Sprite toggled", mc -> Mod.set("livemap.LiveMapConfig", "setCustomCheckmarks",
@@ -284,17 +285,22 @@ public class PerfLiveMapTest implements FabricClientGameTest {
                 !(Boolean) Mod.get("livemap.predict.PredictiveRoomsConfig", "isEnabledRaw")));
         out.put("Map Background color", mc -> Mod.set("livemap.LiveMapConfig", "setMapBackground", 0xC0102030));
         out.put("Room Labels: Name + Secrets", mc -> Mod.set("livemap.LiveMapConfig", "setRoomLabels", 4));
-        out.put("walked into another room", mc -> moveToRoom((net.minecraft.client.Minecraft) mc, 3));
+        out.put("walked into another room", mc -> moveToAnotherRoom((net.minecraft.client.Minecraft) mc));
         return out;
     }
 
-    /** Puts him (server side) on the floor at the middle of the current layout's room {@code room}'s first tile. */
-    private static void moveToRoom(net.minecraft.client.Minecraft mc, int room) {
+    /** Puts him (server side) on the floor at the middle of another room's first tile: the first room with a floor there. */
+    private static void moveToAnotherRoom(net.minecraft.client.Minecraft mc) {
         Object layout = Mod.staticCall("livemap.DungeonLayout", "current");
-        int tile = ((int[]) Mod.call(layout, "tiles", room))[0];
-        net.minecraft.core.BlockPos c = (net.minecraft.core.BlockPos) Mod.staticCall("livemap.DungeonLayout", "cellCenter", tile);
-        int x = c.getX();
-        int z = c.getZ();
+        int here = (Integer) Mod.call(layout, "currentRoom");
+        int rooms = (Integer) Mod.call(layout, "roomCount");
+        List<net.minecraft.core.BlockPos> centers = new ArrayList<>();
+        for (int r = 0; r < rooms; r++) {
+            if (r != here) {
+                centers.add((net.minecraft.core.BlockPos) Mod.staticCall("livemap.DungeonLayout", "cellCenter",
+                        ((int[]) Mod.call(layout, "tiles", r))[0]));
+            }
+        }
         int fromY = (int) Math.floor(mc.player.getY()) + 12;
         var server = mc.getSingleplayerServer();
         java.util.UUID uuid = mc.player.getUUID();
@@ -304,29 +310,42 @@ public class PerfLiveMapTest implements FabricClientGameTest {
                 return;
             }
             var level = sp.level();
-            for (int y = fromY; y > fromY - 40 && y > level.getMinY(); y--) {
-                net.minecraft.core.BlockPos b = new net.minecraft.core.BlockPos(x, y, z);
-                if (!level.getBlockState(b).isAir() && level.getBlockState(b.above()).isAir()
-                        && level.getBlockState(b.above(2)).isAir()) {
-                    sp.teleportTo(x + 0.5, y + 1, z + 0.5);
-                    return;
+            for (net.minecraft.core.BlockPos c : centers) {
+                for (int y = fromY; y > fromY - 40 && y > level.getMinY(); y--) {
+                    net.minecraft.core.BlockPos b = c.atY(y);
+                    if (!level.getBlockState(b).isAir() && level.getBlockState(b.above()).isAir()
+                            && level.getBlockState(b.above(2)).isAir()) {
+                        sp.teleportTo(b.getX() + 0.5, y + 1, b.getZ() + 0.5);
+                        return;
+                    }
                 }
             }
         });
     }
 
-    /** The name of the n-th room of the current layout that has one. */
-    private static String roomName(int n) {
+    /** An unknown name is Real Map to the mod, which is no change at all: a theme that was removed must say so. */
+    private static void setTheme(String name) {
+        Mod.call(Mod.cfg("livemap.LiveMapConfig"), "setMapThemeName", name);
+        String now = String.valueOf(Mod.get("livemap.LiveMapConfig", "getMapTheme"));
+        if (!now.equals(name)) {
+            throw new AssertionError("the mod has no map theme " + name + " any more: it is " + now);
+        }
+    }
+
+    /** Paints the first room of the current layout that can fail as failed (Ice Fill and Ice Path never do). */
+    private static void failRoom() {
         Object layout = Mod.staticCall("livemap.DungeonLayout", "current");
         int rooms = (Integer) Mod.call(layout, "roomCount");
-        int seen = 0;
         for (int r = 0; r < rooms; r++) {
             String name = (String) Mod.call(layout, "name", r);
-            if (name != null && !name.equals("Unknown") && !name.equalsIgnoreCase("Entrance") && seen++ == n) {
-                return name;
+            if (name != null && !name.equals("Unknown") && !name.equalsIgnoreCase("Entrance")) {
+                Mod.staticCall("roomsim.SimRoomState", "markFailed", name);
+                if ((Boolean) Mod.staticCall("roomsim.SimRoomState", "isFailed", name)) {
+                    return;
+                }
             }
         }
-        throw new AssertionError("the sim floor has fewer than " + (n + 1) + " named rooms");
+        throw new AssertionError("no room of the sim floor can fail");
     }
 
     /** A cell holding an ordinary door on the current layout. */
