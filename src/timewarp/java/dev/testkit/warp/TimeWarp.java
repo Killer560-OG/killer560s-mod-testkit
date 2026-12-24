@@ -22,23 +22,37 @@ import java.util.concurrent.locks.LockSupport;
  * The clock of a test client whose time runs faster than the PC's. {@link WarpAgent} points the game's, the mod's and the
  * cases' calls of the JDK's clock here, so ticks, sleeps, schedules and every elapsed-time check stay in step with each
  * other: for the code in the client it is an ordinary client on a slower PC. At rate 1 only the time won so far is added.
+ *
+ * <p>The clock runs ahead for one game tick at a time and then at the PC's pace until {@link #tick} says the next one
+ * began. So a loaded PC gets a client that is less fast, and a stall of 200 ms is not three times as long inside.
  */
 public final class TimeWarp {
 
-    private record Clock(long real, long shown, double rate) {
+    /** How far one {@link #tick} lets the clock run ahead: a game tick, and room for one that starts a little late. */
+    private static final double WINDOW_NANOS = 60e6;
+
+    private record Clock(long real, long shown, double rate, long fastNanos) {
         long at(long now) {
-            return rate == 1 ? shown + (now - real) : shown + (long) ((now - real) * rate);
+            long passed = now - real;
+            return shown + passed + (long) (Math.min(passed, fastNanos) * (rate - 1));
         }
     }
 
-    private static volatile Clock clock = new Clock(0, 0, 1);
+    private static volatile Clock clock = new Clock(0, 0, 1, 0);
 
     private TimeWarp() {
     }
 
     public static synchronized void rate(double rate) {
         long now = System.nanoTime();
-        clock = new Clock(now, clock.at(now), rate);
+        clock = new Clock(now, clock.at(now), rate, (long) (WINDOW_NANOS / rate));
+    }
+
+    /** A game tick begins: the clock may run ahead for the length of it. */
+    public static synchronized void tick() {
+        if (clock.rate != 1) {
+            rate(clock.rate);
+        }
     }
 
     public static double rate() {
@@ -62,16 +76,42 @@ public final class TimeWarp {
         if (clock.rate == 1 || millis <= 0) {
             Thread.sleep(millis);
         } else {
-            Thread.sleep(Duration.ofNanos(real(TimeUnit.MILLISECONDS.toNanos(millis))));
+            sleep(Duration.ofMillis(millis));
         }
     }
 
     public static void sleep(long millis, int nanos) throws InterruptedException {
-        Thread.sleep(Duration.ofNanos(real(TimeUnit.MILLISECONDS.toNanos(millis) + nanos)));
+        sleep(Duration.ofNanos(TimeUnit.MILLISECONDS.toNanos(millis) + nanos));
     }
 
+    /** Never shorter than asked by this clock, which may have slowed down in the meantime. */
     public static void sleep(Duration time) throws InterruptedException {
-        Thread.sleep(Duration.ofNanos(real(time.toNanos())));
+        long until = nanoTime() + time.toNanos();
+        long left = time.toNanos();
+        do {
+            Thread.sleep(Duration.ofNanos(real(left)));
+            left = until - nanoTime();
+        } while (left > 0);
+    }
+
+    /** A scheduled task that came early, because the clock slowed down after it was planned, waits for its time. */
+    private static Runnable due(long delayNanos, Runnable task) {
+        long at = nanoTime() + delayNanos;
+        return () -> {
+            awaitTime(at);
+            task.run();
+        };
+    }
+
+    private static void awaitTime(long at) {
+        long left = at - nanoTime();
+        if (left > 0) {
+            try {
+                sleep(Duration.ofNanos(left));
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
     }
 
     public static void parkNanos(long nanos) {
@@ -88,11 +128,15 @@ public final class TimeWarp {
     }
 
     public static Executor delayedExecutor(long delay, TimeUnit unit) {
-        return CompletableFuture.delayedExecutor(real(unit.toNanos(delay)), TimeUnit.NANOSECONDS);
+        long nanos = unit.toNanos(delay);
+        Executor later = CompletableFuture.delayedExecutor(real(nanos), TimeUnit.NANOSECONDS);
+        return task -> later.execute(due(nanos, task));
     }
 
     public static Executor delayedExecutor(long delay, TimeUnit unit, Executor executor) {
-        return CompletableFuture.delayedExecutor(real(unit.toNanos(delay)), TimeUnit.NANOSECONDS, executor);
+        long nanos = unit.toNanos(delay);
+        Executor later = CompletableFuture.delayedExecutor(real(nanos), TimeUnit.NANOSECONDS, executor);
+        return task -> later.execute(due(nanos, task));
     }
 
     public static ScheduledExecutorService newSingleThreadScheduledExecutor() {
@@ -149,12 +193,18 @@ public final class TimeWarp {
 
         @Override
         public ScheduledFuture<?> schedule(Runnable task, long delay, TimeUnit unit) {
-            return super.schedule(task, real(unit.toNanos(delay)), TimeUnit.NANOSECONDS);
+            long nanos = unit.toNanos(delay);
+            return super.schedule(due(nanos, task), real(nanos), TimeUnit.NANOSECONDS);
         }
 
         @Override
         public <V> ScheduledFuture<V> schedule(Callable<V> task, long delay, TimeUnit unit) {
-            return super.schedule(task, real(unit.toNanos(delay)), TimeUnit.NANOSECONDS);
+            long nanos = unit.toNanos(delay);
+            long at = nanoTime() + nanos;
+            return super.schedule(() -> {
+                awaitTime(at);
+                return task.call();
+            }, real(nanos), TimeUnit.NANOSECONDS);
         }
     }
 }

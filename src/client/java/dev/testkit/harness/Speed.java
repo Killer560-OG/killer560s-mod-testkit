@@ -41,6 +41,13 @@ public final class Speed {
         }
     }
 
+    /** Every client tick: the clock runs ahead one tick at a time, see {@link TimeWarp#tick}. */
+    public static void tick() {
+        if (running != null) {
+            TimeWarp.tick();
+        }
+    }
+
     /** Back to the PC's time until the next test class. */
     public static void real() {
         if (running != null) {
