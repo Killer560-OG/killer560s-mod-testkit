@@ -26,6 +26,9 @@ import java.util.regex.Pattern;
  * <li><b>1223-sim-ac-watch</b>: a starred mob passed on a secret route, out of sight again when its room is handed over, is
  * gone to by its last place, in the tick after the last mob in sight died. A jar that watches nothing on a route flies to
  * spots or quadrants after its look.</li>
+ * <li><b>1223-sim-ac-warpedoff</b>: during the clear a warp takes him from 16 blocks off a starred mob to the room's other
+ * end, out of its range. It is gone back to and dies; a jar that takes every mob gone from nearby for killed hands the room
+ * back with it alive, or looks for it elsewhere.</li>
  * </ul>
  * Cheat build only (Auto Clear); a legit jar prints its own skipped rows.
  */
@@ -61,6 +64,13 @@ public class SimAcStarSearch1223 {
         @Override
         public void runTest(ClientGameTestContext ctx) {
             SimAcLooking1127.run(ctx, "1223-sim-ac-watch", SimAcStarSearch1223::watch);
+        }
+    }
+
+    public static class WarpedOff implements FabricClientGameTest {
+        @Override
+        public void runTest(ClientGameTestContext ctx) {
+            SimAcLooking1127.run(ctx, "1223-sim-ac-warpedoff", SimAcStarSearch1223::warpedOff);
         }
     }
 
@@ -278,6 +288,67 @@ public class SimAcStarSearch1223 {
             }
         } finally {
             SecretHook.set(hook);
+            ctx.runOnClient(mc -> mc.options.renderDistance().set(renderBefore));
+        }
+    }
+
+    // ---- 1223-sim-ac-warpedoff ----
+
+    private static void warpedOff(ClientGameTestContext ctx, String name, List<String> failures) {
+        Ends r = longRoom(ctx, name, failures, false);
+        if (r == null) {
+            return;
+        }
+        double len = Math.hypot(r.near.getX() - r.far.getX(), r.near.getZ() - r.far.getZ());
+        BlockPos from = SimAcLooking1127.floors(ctx, r.far.offset((int) Math.round(16 * (r.near.getX() - r.far.getX()) / len), 0,
+                (int) Math.round(16 * (r.near.getZ() - r.far.getZ()) / len)))[0];
+        if (from == null) {
+            failures.add("premise: no floor 16 blocks from the far end of " + r.room);
+            return;
+        }
+        int renderBefore = ctx.computeOnClient(mc -> mc.options.renderDistance().get());
+        try {
+            SimAcLooking1127.teleport(ctx, from);
+            ctx.waitTicks(40);
+            SimAcLooking1127.killFloorMobs(ctx, r.room);
+            UUID[] z = SimAcLooking1127.spawnZombie(ctx, r.far);
+            ctx.runOnClient(mc -> mc.options.renderDistance().set(3));
+            ctx.waitTicks(40);
+            if (z == null) {
+                failures.add("premise: could not spawn the zombie in " + r.room);
+                return;
+            }
+            double off = Vec3.atBottomCenterOf(from).distanceTo(Vec3.atBottomCenterOf(r.far));
+            boolean saw = off < 20 && ctx.computeOnClient(mc -> SimAcLooking1127.aliveOnClient(mc, z[0])
+                    && SimAcLooking1127.aliveOnClient(mc, z[1]));
+            boolean[] gone = {false};
+            AtomicReference<String> done = new AtomicReference<>();
+            AtomicReference<String> gaveUp = new AtomicReference<>();
+            long mark = LogTap.mark();
+            SimAutoClearTests.Result res = SimAutoClear1020Tests.runCaseWith(ctx, "warpedoff",
+                    () -> SimAcLooking1127.startClear(r.room, done, gaveUp), t -> {
+                        if (t == 1) {   // the clear has seen it once; no use of his can reach the server before this
+                            SimAcLooking1127.teleport(ctx, r.near);
+                        }
+                        gone[0] = gone[0] || !ctx.computeOnClient(mc -> SimAcLooking1127.aliveOnClient(mc, z[0]))
+                                && alive(ctx, r.room, z, r.far);
+                    });
+            String roam = firstRoam(mark);
+            boolean dead = !alive(ctx, r.room, z, r.far);
+            String line = String.format(Locale.US, "%s: seen %.1f blocks off %s, out of view alive after the warp %s, first roam %s,"
+                    + " mob dead %s, onDone=%s onGiveUp=%s, %d tick(s), uses %d", r.room, off, saw, gone[0], roam, dead, done.get(),
+                    gaveUp.get(), res.ticks, res.uses);
+            println(name, line);
+            if (!saw || !gone[0]) {
+                failures.add("premise: the mob was not seen near him, or never out of view alive: " + line);
+            }
+            if (!dead) {
+                failures.add("the mob he was warped away from is still alive: " + line);
+            }
+            if (roam == null || !roam.contains("roam to a known mob") || roam.contains("spawn spot")) {
+                failures.add("the first roam did not go back to the mob he was warped away from: " + line);
+            }
+        } finally {
             ctx.runOnClient(mc -> mc.options.renderDistance().set(renderBefore));
         }
     }
