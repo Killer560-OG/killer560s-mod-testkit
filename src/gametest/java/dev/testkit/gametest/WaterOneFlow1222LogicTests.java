@@ -16,9 +16,7 @@ import java.util.List;
  * testkit-logic/water-hisboard3-1222.txt, with each lever's gate cells worked out from them) and in a run of the sim's
  * resolve cases (26 on board 0, water-simboard0-1222.txt) is planned again by the mod's own planner, with the lead and the
  * search times the feature uses for running water. Each must get a whole plan: clicks that finish the board in the water
- * model when made at their times, the first no sooner than the lead, and every click timed when the water was running. A jar
- * from before the fix is called the way its feature called the planner from his third missed time on (plan 4 and later:
- * untimed) and fails with no clicks.
+ * model when made at their times, the first no sooner than the lead, and every click timed when the water was running.
  *
  * <p>"1222-logic-water-reaction" (water-reaction-slider-1222) plans the same boards with the leads of a Replan Reaction Time
  * of 0, 1 and 3 seconds, and checks that the setting is 0.75 s in a new file, is kept in 0 to 3 s and is still there after a
@@ -91,35 +89,21 @@ public class WaterOneFlow1222LogicTests implements FabricClientGameTest {
         throw new NoSuchMethodException(target.getClass().getName() + "." + name + "/" + args.length);
     }
 
-    /** The model the solver builds from a board read ({@code WaterBoardLive.model}), from its logged dump. */
+    /** The model the solver builds from a board read ({@code WaterPlane.model}), from its logged dump. */
     static Object model(Dump d, int[][] gates) throws ReflectiveOperationException {
-        Object m = Class.forName(MODEL).getConstructor(int.class, int.class, int.class, int.class, int[][].class).newInstance(W, H, 5, 4, gates);
-        boolean[] gateCell = new boolean[W * H];
-        for (int[] g : gates) for (int c : g) gateCell[c] = true;
-        for (int y = 0; y < H; y++) {
-            for (int x = 0; x < W; x++) {
-                char c = d.rows()[H - 1 - y].charAt(x);
-                if (c == '.') inv(m, "setAir", x, y);
-                else if (c == 'S') inv(m, "setWater", x, y, 8, false, true);
-                else if (c == 'F') inv(m, "setWater", x, y, 8, true, false);
-                else if (c != '#') inv(m, "setWater", x, y, c - '0', false, false);
-                if (y == H - 1) inv(m, "freeze", x, y);
-            }
-        }
+        Object plane = WaterBoards1223LogicTests.plane(new int[]{5, 4}, gates);
+        WaterBoards1223LogicTests.show(plane, 100, d.rows(), true);
+        Object m = WaterBoards1223LogicTests.model(plane).model;
         if (d.pending().isEmpty()) return m;
-        List<int[]> recent = new ArrayList<>();
+        List<int[]> recent = new ArrayList<>(); // {cell, ticks since it changed}: the water in and around it runs 5 after that
         for (String tok : d.pending().split(" ")) {
             String[] a = (tok.endsWith("g") ? tok.substring(0, tok.length() - 1) : tok).split("[,:]");
             recent.add(new int[]{Integer.parseInt(a[1]) * W + Integer.parseInt(a[0]), Integer.parseInt(a[2])});
         }
         recent.sort((p, q) -> Integer.compare(q[1], p[1]));
         for (int[] r : recent) {
-            int i = r[0];
-            int due = -r[1] + (gateCell[i] ? 4 : 5);
-            if (due < 0) continue;
-            due = Math.max(1, due);
-            for (int n : new int[]{i, i % W > 0 ? i - 1 : -1, i % W < W - 1 ? i + 1 : -1, i >= W ? i - W : -1, i + W < W * H ? i + W : -1}) {
-                if (n >= 0 && (Boolean) inv(m, "water", n % W, n / W)) inv(m, "schedule", n, due);
+            for (String wake : new String[]{"wake", "wakeAround"}) {
+                if (r[1] <= 5) WaterBoards1223LogicTests.method("WaterFlowModel", wake, int.class, int.class).invoke(m, r[0], Math.max(0, 4 - r[1]));
             }
         }
         return m;
@@ -172,10 +156,9 @@ public class WaterOneFlow1222LogicTests implements FabricClientGameTest {
             Method planMethod = null;
             for (Method m : cls.getMethods()) if (m.getName().equals("plan")) planMethod = m;
             if (planMethod == null) throw new NoSuchMethodException("WaterReplanner.plan");
-            boolean before = planMethod.getParameterCount() == 5; // the jar before the fix: plan(..., untimed)
             for (long lead : leads) {
                 for (String file : new String[]{"water-hisboard3-1222.txt", "water-simboard0-1222.txt"}) {
-                    plans(file, file.contains("his") ? 39 : 26, lead, cls, planMethod, before, gap, problems);
+                    plans(file, file.contains("his") ? 39 : 26, lead, cls, planMethod, gap, problems);
                 }
             }
             setting(problems);
@@ -192,7 +175,7 @@ public class WaterOneFlow1222LogicTests implements FabricClientGameTest {
     }
 
     /** Plans every board read of {@code file} ({@code want} of them) with no click before {@code lead} and notes what is wrong with its clicks. */
-    private void plans(String file, int want, long lead, Class<?> cls, Method planMethod, boolean before, int[][] gap, List<String> problems) throws Exception {
+    private void plans(String file, int want, long lead, Class<?> cls, Method planMethod, int[][] gap, List<String> problems) throws Exception {
         int[][] gates = new int[7][];
         List<Dump> dumps = read(file, gates);
         int planned = 0;
@@ -207,12 +190,10 @@ public class WaterOneFlow1222LogicTests implements FabricClientGameTest {
             Object plan = null;
             int rung = 0;
             for (; rung < BUDGETS_MS.length; rung++) {
-                planner = cls.getConstructor(int[].class, int.class, int[][].class, long.class)
-                        .newInstance(OUTLETS, 4, gap, System.nanoTime() + BUDGETS_MS[rung] * 1_000_000L);
-                plan = before ? planMethod.invoke(planner, m, d.shut(), lead, List.of(), d.plan() >= 4)
-                        : planMethod.invoke(planner, m, d.shut(), lead, List.of());
-                // The jar before did not search running water again: it showed nothing until the water had settled.
-                if ((Boolean) inv(plan, "ok") || before) break;
+                planner = cls.getConstructor(int[].class, int[][].class, long.class)
+                        .newInstance(OUTLETS, gap, System.nanoTime() + BUDGETS_MS[rung] * 1_000_000L);
+                plan = planMethod.invoke(planner, m, d.shut(), lead, List.of());
+                if ((Boolean) inv(plan, "ok")) break;
             }
             List<?> clicks = (List<?>) inv(plan, "clicks");
             if (!(Boolean) inv(plan, "ok")) {
@@ -226,7 +207,7 @@ public class WaterOneFlow1222LogicTests implements FabricClientGameTest {
             planned++;
             if (rung == 0) first++;
             margins[(Integer) inv(plan, "margin")]++;
-            if (!(Boolean) cls.getMethod("finishes", Class.forName(MODEL), int.class, List.class).invoke(planner, m, d.shut(), clicks)) {
+            if ((Long) cls.getMethod("done", Class.forName(MODEL), int.class, List.class).invoke(planner, m, d.shut(), clicks) < 0) {
                 problems.add(where + ": its clicks do not finish the board in the water model: " + clicks);
             }
             long prev = Long.MIN_VALUE;
@@ -242,7 +223,7 @@ public class WaterOneFlow1222LogicTests implements FabricClientGameTest {
         }
         System.out.println("[" + name + "] " + file + ", lead " + lead + ": " + dumps.size() + " boards, " + planned + " whole plans (" + first + " in the first "
                 + BUDGETS_MS[0] + " ms; margin 8: " + margins[8] + ", 6: " + margins[6] + ", 4: " + margins[4] + ", 2: " + margins[2] + ", 0: " + margins[0]
-                + "), " + byItself + " the water finishes by itself" + (before ? "; planner called as the jar before the fix called it" : ""));
+                + "), " + byItself + " the water finishes by itself");
         if (dumps.size() != want) problems.add(file + ": " + dumps.size() + " boards read (want " + want + ")");
         if (planned + byItself < want && problems.isEmpty()) problems.add(file + ": only " + planned + " boards got clicks");
     }

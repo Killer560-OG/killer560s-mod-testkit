@@ -703,7 +703,7 @@ final class OnlineLook1222Cases {
         c.ticks(6);
     }
 
-    private static void theme(UiCase c, String theme) {
+    static void theme(UiCase c, String theme) {
         c.onClient(mc -> {
             Mod.call(Mod.cfg("gui.MenuConfig"), "setTheme", Mod.enumValue("gui.MenuTheme", theme));
             return null;

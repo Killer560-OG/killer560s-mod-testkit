@@ -17,6 +17,8 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.TicketType;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gamerules.GameRules;
@@ -90,12 +92,31 @@ public class TestKitServer implements DedicatedServerModInitializer {
     public void onInitializeServer() {
         ServerTickEvents.END_SERVER_TICK.register(FakePlayerManager::tick);
         ServerTickEvents.END_SERVER_TICK.register(TestKitServer::keepFed);
+        // TestServer waits for this line. Vanilla prints "Done" up to two seconds earlier, while Fabric API still turns
+        // every login away (until all SERVER_STARTED listeners have run).
+        ServerTickEvents.START_SERVER_TICK.register(server -> {
+            if (server.getTickCount() == 1) {
+                System.out.println("[testkit] taking players");
+            }
+        });
         // Set the rules in code rather than through /gamerule. Their ids went snake_case in 26.1.2
         // (fall_damage, not fallDamage), so every camelCase gamerule command in every scenario had been
         // failing silently -- which meant natural regeneration was quietly healing the client back up
         // and a hit counter based on health drops read zero.
         ServerLifecycleEvents.SERVER_STARTED.register(TestKitServer::applyTestRules);
         net.fabricmc.fabric.api.event.player.UseBlockCallback.EVENT.register(TestKitServer::refuseProtected);
+        // Hypixel takes a crouched click on a chest or lever whatever is held; vanilla would use the item instead.
+        net.fabricmc.fabric.api.event.player.UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
+            net.minecraft.world.level.block.state.BlockState state = level.getBlockState(hit.getBlockPos());
+            if (level.isClientSide() || !player.isSecondaryUseActive() || hand != net.minecraft.world.InteractionHand.MAIN_HAND
+                    || player.getMainHandItem().isEmpty()
+                    || !(state.getBlock() instanceof net.minecraft.world.level.block.LeverBlock
+                    || state.getBlock() instanceof net.minecraft.world.level.block.ChestBlock)) {
+                return net.minecraft.world.InteractionResult.PASS;
+            }
+            state.useWithoutItem(level, player, hit);
+            return net.minecraft.world.InteractionResult.SUCCESS;
+        });
         RedstoneKeyPickup.register();
         // A server-side /reset, so 1775-sim-reset-server can prove the mod's sim-only /reset never shadows a server's
         // own: the line must arrive here unchanged, and this command must be the only "reset" the client suggests.
@@ -258,6 +279,10 @@ public class TestKitServer implements DedicatedServerModInitializer {
 
     /** Permanent daylight, no fall damage, no regeneration, no wandering mobs. */
     private static void applyTestRules(net.minecraft.server.MinecraftServer server) {
+        // The first join waits for the chunks around the spawn. Asked for here, they are made while the rest of the start
+        // and the client's own connect go on.
+        server.overworld().getChunkSource().addTicketAndLoadWithRadius(TicketType.PLAYER_SPAWN,
+                ChunkPos.containing(server.getRespawnData().pos()), 4);
         for (ServerLevel level : server.getAllLevels()) {
             GameRules rules = level.getGameRules();
             rules.set(GameRules.ADVANCE_TIME, false, server);

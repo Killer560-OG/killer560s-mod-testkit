@@ -1373,7 +1373,6 @@ public class BlinkStressTests implements FabricClientGameTest {
             Rows rows = new Rows();
             String name = playerName(ctx);
             try {
-                server.command("gamerule doImmediateRespawn true");
                 server.command("spawnpoint " + name + " " + x + " " + SURFACE_Y + " " + z);
                 for (int k = 0; k < 3; k++) {
                     int kk = k;
@@ -1392,13 +1391,16 @@ public class BlinkStressTests implements FabricClientGameTest {
                         ctx.waitTicks(30);
                     }
                     boolean before = kk == 0 ? holding(ctx) : charging(ctx);
+                    Object dying = ctx.computeOnClient(mc -> mc.player);
+                    // GrimAC takes a sprint in the first tick of a new life for the old life's and expects walking speed until the
+                    // server's answer to it is back, with or without Blink: so he walks into the new life.
+                    ctx.getInput().releaseKey(o -> o.keySprint);
                     server.command("kill " + name);
-                    ctx.waitTicks(10);
-                    ctx.runOnClient(mc -> {
-                        if (mc.player != null && mc.player.isDeadOrDying()) {
-                            mc.player.respawn();
-                        }
-                    });
+                    ctx.waitFor(mc -> mc.player != null && mc.player != dying);
+                    if (kk == 0) {
+                        ctx.waitFor(mc -> mc.player.getDeltaMovement().horizontalDistance() > 0);
+                        ctx.getInput().holdKey(o -> o.keySprint);
+                    }
                     ctx.waitTicks(40);
                     releaseKeys(ctx);
                     boolean holdingAfter = holding(ctx);
@@ -1428,7 +1430,6 @@ public class BlinkStressTests implements FabricClientGameTest {
             } finally {
                 chargeOff(ctx);
                 tearDown(ctx, gate);
-                server.command("gamerule doImmediateRespawn false");
             }
             rows.finish(scenario, "1026-blink-death");
         });
@@ -1456,8 +1457,10 @@ public class BlinkStressTests implements FabricClientGameTest {
                         ctx.waitTicks(8);
                         before = holding(ctx);
                         releaseKeys(ctx);
-                        scenario.reconnect();
+                        scenario.toTitle();
+                        // Read before the join: a hold that starts in it can be over when the join returns.
                         holdsAtJoin[0] = num(ctx, "releasedHolds");
+                        scenario.join();
                     } else {
                         chargeOn(ctx);
                         ctx.waitTicks(30);
