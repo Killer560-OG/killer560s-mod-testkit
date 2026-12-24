@@ -54,6 +54,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxQuizMinions1129Cases.register(s);
                     HxLeaveWaits1129Cases.register(s); // Leave Puzzle Waits same-tick warps (ac-puzzle-interleave-1129)
                     HxWaterLeave1223Cases.register(s); // off at Water Board's last lever, back for its chest (ap-water-gap-1223)
+                    HxToggleRest1224Cases.register(s); // features' keys with Minecraft's controls on Toggle
                     HxHideLow1129Cases.register(s);   // 1129-hx-hidelow-same-* (ac-hide-low-1129)
                     HxSocialCases.register(s);
                     HxHudCases.register(s);

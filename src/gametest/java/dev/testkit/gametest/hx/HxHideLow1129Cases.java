@@ -1,5 +1,6 @@
 package dev.testkit.gametest.hx;
 
+import java.util.List;
 import dev.testkit.gametest.SameTick;
 import dev.testkit.gametest.mod.Mod;
 
@@ -35,6 +36,7 @@ final class HxHideLow1129Cases {
         for (String a : new String[]{"idle", "use", "attack", "swap", "click", "tp"}) {
             s.test("1129-hx-hidelow-same-" + a, c -> same(c, a));
         }
+        s.test("1224-hx-hidelow-togglesneak", HxHideLow1129Cases::toggleSneak);
     }
 
     private static void stage(Session c, boolean target) {
@@ -90,6 +92,47 @@ final class HxHideLow1129Cases {
 
     private static int count(Session c, String what) {
         return c.onClient(mc -> (Integer) Mod.staticCall(HIDE, what));
+    }
+
+    /** With Sneak on Toggle the Healer's sneak stays down through the wait and comes up when it ends. */
+    private static void toggleSneak(Session c) {
+        if (!Mod.isCheat()) {
+            c.note("legit jar: Hide When Low is cheat-only (Dungeons Autopilot)");
+            return;
+        }
+        boolean was = c.onClient(mc -> mc.options.toggleCrouch().get());
+        int flags0 = c.scenario().flags().size();
+        try {
+            stage(c, false);
+            c.onClient(mc -> {
+                mc.options.toggleCrouch().set(true);
+                Mod.staticCall(HIDE, "testHealHere", Boolean.TRUE);
+                return null;
+            });
+            c.ctx().waitTicks(5);
+            int down = 0;
+            for (int i = 0; i < 40; i++) {
+                c.ctx().waitTick();
+                down += c.onClient(mc -> mc.options.keyShift.isDown()) ? 1 : 0;
+            }
+            c.onClient(mc -> {
+                Mod.staticCall(HIDE, "testHealHere", (Object) null);
+                return null;
+            });
+            c.ctx().waitTicks(5);
+            boolean after = c.onClient(mc -> mc.options.keyShift.isDown());
+            c.note("sneak down on " + down + " of 40 ticks of the wait, " + (after ? "DOWN" : "up") + " after it");
+            c.check(down >= 38, "the Healer's sneak was down on only " + down + " of 40 ticks");
+            c.check(!after, "sneak is still down after the wait ended");
+            List<String> flags = c.scenario().flags();
+            c.check(flags.size() == flags0, "GrimAC flagged: " + List.copyOf(flags.subList(flags0, flags.size())));
+        } finally {
+            c.onClient(mc -> {
+                mc.options.toggleCrouch().set(was);
+                return null;
+            });
+            clean(c);
+        }
     }
 
     private static void same(Session c, String a) {
