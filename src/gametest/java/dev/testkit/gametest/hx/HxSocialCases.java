@@ -442,7 +442,7 @@ final class HxSocialCases {
                 // ON: sent once, and the reply the mod asked for is read but not shown.
                 set.with(cfgCls, "FromGuild", true);
                 c.waitUntil("/guild list sent", mc -> ((Number) Mod.staticCall("partyinvites.GuildListRequest", "sentForTest")).intValue() == 1, 100);
-                c.check(c.commands().stream().anyMatch(x -> x.equals("guild list")), "no guild list on the wire: " + c.commands());
+                awaitCommand(c, "guild list", 40);
                 c.check(((Number) c.onClient(mc -> Mod.staticCall(REQ, "apiCallsForTest"))).intValue() == 1,
                         "the relay was not tried before the /guild list fallback");
                 reply(c, GUILD_REPLY);
@@ -572,7 +572,7 @@ final class HxSocialCases {
                 set.with(cfgCls, "FromGuild", true);
                 c.waitUntil("fallback sent", mc -> ((Number) Mod.staticCall(REQ, "sentForTest")).intValue() >= 1, 300);
                 c.check(stub.calls.size() == 1, "relay read " + stub.calls.size() + " times before the fallback");
-                c.check(c.commands().stream().anyMatch(x -> x.equals("guild list")), "no /guild list fallback: " + c.commands());
+                awaitCommand(c, "guild list", 40);
                 reply(c, GUILD_REPLY);
                 c.check(member(c, "HxOfficer") && !member(c, "HxStranger"), "the fallback reply was not read");
                 c.ctx().waitTicks(200);
