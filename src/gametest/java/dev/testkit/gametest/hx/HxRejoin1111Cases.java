@@ -394,7 +394,8 @@ final class HxRejoin1111Cases {
         List<String> bad = new ArrayList<>();
         for (boolean ended : new boolean[]{true, false}) {
             String how = ended ? "after its end: " : "left half way: ";
-            try {
+            // Off around the tracked run, whatever an earlier case of this client left on.
+            try (Settings off = new Settings(c).with(SPLIT_CFG, "Enabled", false).with(SCORE_CFG, "Enabled", false)) {
                 pad(c);
                 try (Settings on = settings(c)) {
                     armRun(c);
