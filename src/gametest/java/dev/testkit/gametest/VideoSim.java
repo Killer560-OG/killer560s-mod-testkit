@@ -55,7 +55,7 @@ public final class VideoSim {
         Scenario.awaitSimBuild(ctx, before);
         ctx.waitFor(mc -> McCompat.screen(mc) == null, 1200);
         ctx.waitTicks(80);
-        SimAutoSecretTests.awaitFloorChunks(ctx);
+        FloorChunks.await(ctx);
     }
 
     /** From the title screen: one room by itself, as Load a Room does it. */
