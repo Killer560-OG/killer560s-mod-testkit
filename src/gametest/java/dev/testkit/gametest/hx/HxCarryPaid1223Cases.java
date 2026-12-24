@@ -20,7 +20,8 @@ import static dev.testkit.gametest.hx.HxKit.*;
 /**
  * Mod branch carry-paid-1223 (carry-paid-1223 and carry-hud-alert-1223). A carry with Pay Every blank was paid in full, so
  * nothing of it ever reads as due. Coins count both ways: from finished trades with the player, once, and typed by hand. Show on
- * HUD and Finished Alert are switches on the /carry screen and on the card.
+ * HUD and Finished Alert are switches on the /carry screen and on the card. Branch carry-markpaid-double-1223: coins counted by
+ * Mark Paid are not counted again by the trade that brings them.
  */
 final class HxCarryPaid1223Cases {
 
@@ -36,6 +37,8 @@ final class HxCarryPaid1223Cases {
         s.test("1223-carry-trades", HxCarryPaid1223Cases::trades);
         s.test("1223-carry-trade-first", HxCarryPaid1223Cases::tradeFirst);
         s.test("1223-carry-by-hand", HxCarryPaid1223Cases::byHand);
+        s.test("1223-carry-markpaid-trade", HxCarryPaid1223Cases::markPaidTrade);
+        s.test("1223-carry-markpaid-settled", HxCarryPaid1223Cases::markPaidSettled);
         s.test("1223-carry-rows", HxCarryPaid1223Cases::rows);
         s.test("1223-carry-hud-switch", HxCarryPaid1223Cases::hudSwitch);
         s.test("1223-carry-finished-alert", HxCarryPaid1223Cases::finishedAlert);
@@ -125,6 +128,22 @@ final class HxCarryPaid1223Cases {
     private static void noDue(Session c, String where, String text) {
         c.check(!java.util.regex.Pattern.compile("(?i)\\b(due|owes?|pay)\\b|no payments").matcher(text).find(),
                 where + " of a carry paid in full: " + text);
+    }
+
+    /** What the page's Mark Paid button does. */
+    private static void markPaid(Session c, String name) {
+        run(c, () -> Mod.staticCall(CT, "pay", name, 1, null));
+        drain(c);
+    }
+
+    private static void typePaid(Session c, String name, long coins) {
+        run(c, () -> Mod.staticCall(CT, "setCoins", name, false, coins, null));
+        drain(c);
+    }
+
+    private static void paid(Session c, String name, long coins, long owed, String when) {
+        Object x = carry(c, name);
+        c.check(x != null && num(x, "paid") == coins && num(x, "owed") == owed, when + ", expected paid " + coins + " and due " + owed + ": " + x);
     }
 
     private static int money(Session c, String name) {
@@ -293,6 +312,128 @@ final class HxCarryPaid1223Cases {
             c.check(num(carry(c, "HxHand"), "paid") == 6_000_000L && num(carry(c, "HxHand"), "back") == 1_500_000L,
                     "after a restart: " + carry(c, "HxHand"));
             c.note("Paid and Paid Back typed by hand, due followed: " + carry(c, "HxHand"));
+            clear(c);
+        }
+    }
+
+    /** Mark Paid and the trade that brings those coins count once, whichever comes first; what is over and a later trade count. */
+    private static void markPaidTrade(Session c) {
+        try (Settings set = tracker(c, false, false)) {
+            clear(c);
+            addCarry(c, "HxMark", 5, "F7", 270, 1, 5_000_000L);
+            record(c, "F7", "HxMark");
+            openMenu(c);
+            openRow(c, 0);
+            click(c, starting(c, "Mark Paid"));
+            paid(c, "HxMark", 5_000_000L, 0, "Mark Paid with 5M due");
+            c.check(page(c).contains("Paid set by you: +5.00M"), "the page after Mark Paid: " + page(c));
+            long mark = LogTap.mark();
+            trade(c, "[MVP+] HxMark", " + 5M coins");
+            paid(c, "HxMark", 5_000_000L, 0, "Mark Paid, then the 5M trade");
+            c.check(logLines(mark, "HxMark paid you 5.00M").size() == 1, "one chat line for the trade");
+            c.check(page(c).contains("They paid you 5.00M") && !page(c).contains("set by you"), "the page after the trade: " + page(c));
+            closeMenu(c);
+            record(c, "F7", "HxMark");
+            trade(c, "HxMark", " + 5M coins");
+            paid(c, "HxMark", 10_000_000L, 0, "the trade for the next payment");
+
+            // The trade first: nothing is due then, so Mark Paid adds nothing.
+            addCarry(c, "HxAfter", 9, "F7", 270, 1, 5_000_000L);
+            record(c, "F7", "HxAfter");
+            trade(c, "HxAfter", " + 5M coins");
+            markPaid(c, "HxAfter");
+            paid(c, "HxAfter", 5_000_000L, 0, "the trade, then Mark Paid");
+            record(c, "F7", "HxAfter");
+            c.hx().chat("Trade completed with HxAfter!");
+            c.hx().chat(" + 5M coins");
+            c.ctx().waitTicks(2);
+            markPaid(c, "HxAfter");
+            c.ctx().waitTicks(30);
+            drain(c);
+            paid(c, "HxAfter", 10_000_000L, 0, "Mark Paid in the second after the trade's chat lines");
+            record(c, "F7", "HxAfter");
+            record(c, "F7", "HxAfter");
+            trade(c, "HxAfter", " + 5M coins");
+            paid(c, "HxAfter", 15_000_000L, 5_000_000L, "one of two due payments traded");
+            markPaid(c, "HxAfter");
+            trade(c, "HxAfter", " + 5M coins");
+            paid(c, "HxAfter", 20_000_000L, 0, "the other one marked, then traded");
+
+            addCarry(c, "HxMore", 5, "F7", 270, 1, 5_000_000L);
+            record(c, "F7", "HxMore");
+            markPaid(c, "HxMore");
+            trade(c, "HxMore", " + 12M coins");
+            paid(c, "HxMore", 12_000_000L, 0, "5M marked, then a 12M trade");
+
+            addCarry(c, "HxLess", 5, "F7", 270, 1, 5_000_000L);
+            record(c, "F7", "HxLess");
+            markPaid(c, "HxLess");
+            trade(c, "HxLess", " + 3M coins");
+            paid(c, "HxLess", 5_000_000L, 0, "5M marked, then 3M of it traded");
+            trade(c, "HxLess", " + 2M coins");
+            paid(c, "HxLess", 5_000_000L, 0, "the other 2M traded");
+            trade(c, "HxLess", " + 1M coins");
+            paid(c, "HxLess", 6_000_000L, 0, "1M on top");
+            c.note("mark+trade 5M once, next trade 10M; trade+mark 5M; 5M marked + 12M traded 12M; 5M marked + 3M + 2M 5M, + 1M 6M");
+            clear(c);
+        }
+    }
+
+    /** A typed total, a mark taken back or typed over and one from over an hour ago are not used up; a mark outlives a restart and its carry. */
+    private static void markPaidSettled(Session c) {
+        try (Settings set = tracker(c, false, false)) {
+            clear(c);
+            String[] all = {"HxTyped", "HxFixed", "HxUndo", "HxOld", "HxRestart"};
+            for (String name : all) {
+                addCarry(c, name, 5, "F7", 270, 1, 5_000_000L);
+            }
+            record(c, "F7", all);
+            typePaid(c, "HxTyped", 5_000_000L);
+            markPaid(c, "HxFixed");
+            typePaid(c, "HxFixed", 0);
+            markPaid(c, "HxUndo");
+            run(c, () -> Mod.staticCall(CT, "pay", "HxUndo", -1, null));
+            markPaid(c, "HxOld");
+            run(c, () -> ((JsonObject) Mod.field(CT, "root")).getAsJsonArray("coins").forEach(e -> {
+                if (e.getAsJsonObject().get("player").getAsString().equals("HxOld")) {
+                    e.getAsJsonObject().addProperty("t", e.getAsJsonObject().get("t").getAsLong() - 61 * 60_000L);
+                }
+            }));
+            markPaid(c, "HxRestart");
+            run(c, () -> Mod.staticCall(CT, "reloadForTest"));
+            c.ctx().waitTicks(3);
+            for (String name : all) {
+                paid(c, name, name.equals("HxFixed") || name.equals("HxUndo") ? 0 : 5_000_000L,
+                        name.equals("HxFixed") || name.equals("HxUndo") ? 5_000_000L : 0, "before the trades");
+                trade(c, name, " + 5M coins");
+            }
+            paid(c, "HxTyped", 10_000_000L, 0, "5M typed, then a 5M trade");
+            paid(c, "HxFixed", 5_000_000L, 0, "Mark Paid, Paid typed as 0, then the trade");
+            paid(c, "HxUndo", 5_000_000L, 0, "Mark Paid, Undo Paid, then the trade");
+            paid(c, "HxOld", 10_000_000L, 0, "a trade 61 minutes after Mark Paid");
+            paid(c, "HxRestart", 5_000_000L, 0, "Mark Paid, a restart, then the trade");
+
+            // Chat says 1.3M for 1.25M: the marked payment, the next one, and one of two that are due.
+            addCarry(c, "HxRound", 5, "F7", 270, 1, 1_250_000L);
+            record(c, "F7", "HxRound");
+            markPaid(c, "HxRound");
+            trade(c, "HxRound", " + 1.3M coins");
+            paid(c, "HxRound", 1_250_000L, 0, "1.25M marked, chat said 1.3M");
+            record(c, "F7", "HxRound");
+            record(c, "F7", "HxRound");
+            trade(c, "HxRound", " + 1.3M coins");
+            paid(c, "HxRound", 2_500_000L, 1_250_000L, "one of two due payments, chat said 1.3M");
+
+            // Remove When Done takes the carry away at Mark Paid; its trade is not a payment for the next carry, what is over is.
+            set.with(CFG, "RemoveWhenDone", true);
+            addCarry(c, "HxGone", 1, "F7", 270, 1, 5_000_000L);
+            record(c, "F7", "HxGone");
+            markPaid(c, "HxGone");
+            c.check(carry(c, "HxGone") == null, "still on the list after the last payment: " + carry(c, "HxGone"));
+            trade(c, "HxGone", " + 8M coins");
+            addCarry(c, "HxGone", 3, "F7", 270, 1, 5_000_000L);
+            paid(c, "HxGone", 3_000_000L, 0, "5M marked for the removed carry, an 8M trade, added again");
+            c.note("typed 5M + trade 10M; marked and typed over, or undone, + trade 5M; 61 minutes old 10M; over a restart 5M; 1.3M read as 1.25M; removed carry keeps its 5M");
             clear(c);
         }
     }
