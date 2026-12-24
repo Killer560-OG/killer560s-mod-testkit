@@ -287,6 +287,9 @@ measure a layout, the bookkeeping) are in .claude/rules/cases-ui.md.
 - `System.out.printf` does NOT reach the gametest log - only `println` does. Scenario 82 printed its PASS line and
   silently dropped every per-floor number behind it, so the run "passed" with nothing to read. Use
   `System.out.println(String.format(...))`.
+- `/playsound` and the plugin's `sound` send an UNREGISTERED sound: on the client `getRegisteredName()` is "[unregistered]",
+  while Hypixel's sounds are registered. A feature that goes by that name hears nothing (Auto Creeper Beams, all of
+  1223-hx-beamsmelee-same-* on their first run): use `hx().call("sound", "id", .., "registered", true, ..)`.
 - `c.server().command("playsound ... @p ~ ~ ~ ...")` runs at the console's position (world origin): "The sound is too
   far away to be heard" and the client gets nothing. Use `execute at @p run playsound ...` (1101-ap3-crystal-*,
   2026-11-01). To prove a sound did or did not PLAY, read `harness/SoundProbe.count("minecraft:<id>")` (every sound

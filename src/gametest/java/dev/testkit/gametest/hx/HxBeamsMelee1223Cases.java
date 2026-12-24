@@ -162,8 +162,8 @@ final class HxBeamsMelee1223Cases {
             wrong++;
             return;
         }
-        c.server().command(String.format(Locale.ROOT, "playsound minecraft:entity.elder_guardian.hurt block @a %d.0 %d.0 %d.0 6 %s",
-                d.getX(), d.getY(), d.getZ(), held == null ? "1.3968254" : "2.0"));
+        c.hx().call("sound", "id", "minecraft:entity.elder_guardian.hurt", "registered", true, "source", "BLOCKS", "volume", 6,
+                "pitch", held == null ? 1.3968254 : 2.0, "x", d.getX(), "y", d.getY(), "z", d.getZ());
         if (held == null) {
             held = d;
             return;
@@ -303,7 +303,8 @@ final class HxBeamsMelee1223Cases {
             c.check(bad.isEmpty(), String.join("; ", bad));
             c.check(landed >= 8, "only " + landed + " warp(s) landed (nothing tested)");
             c.check(act == SameTick.Act.DIG || wrong == 0, wrong + " lantern(s) hit before the last one was answered");
-            c.check(act == SameTick.Act.USE_CLICK || !GAPS.contains(0), "a warp went in a hit's own tick: " + GAPS);
+            c.check(act == SameTick.Act.USE_CLICK || act == SameTick.Act.DIG || !GAPS.contains(0),
+                    "a warp went in a hit's own tick: " + GAPS); // his own click can be either of the two
             c.check(!"idle".equals(a) || landing >= 4 && GAPS.stream().filter(g -> g == 1).count() >= 4,
                     "idle: " + landing + " landing-tick hit(s), hit to warp " + GAPS + " (want 4 or more of each at 1 tick)");
             if (st != null) {

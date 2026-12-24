@@ -21,7 +21,8 @@ import java.util.Locale;
  * even ones 1.0.
  * <ul>
  *   <li>{@code 1223-beams-melee-speed}: ticks from that landing to the first etherwarp ({@link #FIRST_MAX}) and to the last
- *       hit ({@link #LAST_MAX}; his run took 62). Fails on a jar from before that branch.</li>
+ *       hit ({@link #LAST_MAX}; his run took 62), and every hit that follows a warp on its landing tick ({@link #LANDING_HITS}:
+ *       one of the eight goes from the stand of the one before). Fails on a jar from before that branch.</li>
  *   <li>{@code 1223-beams-melee-miss}: one hit gets no answer (sim knob {@code SimCreeperPuzzle.setTestDropNext}): the first
  *       one, sent on its landing tick, in odd runs, the joining hit of the second pair in even ones. The room is still solved
  *       with no wrong pair hit, and once a landing-tick hit went unanswered no later hit goes on its landing tick.</li>
@@ -43,6 +44,7 @@ public final class SimBeamsSpeed1223Tests {
     private static final int IN = 3;
     static final int FIRST_MAX = 3;
     static final int LAST_MAX = 52;
+    static final int LANDING_HITS = 7;
 
     public static final class Speed extends SimBeamsMeleeTests.MeleeBase {
         public Speed() {
@@ -182,9 +184,9 @@ public final class SimBeamsSpeed1223Tests {
         String judge() {
             int first = firstWarp - arrived;
             int last = last();
-            if (first > FIRST_MAX || last > LAST_MAX) {
+            if (first > FIRST_MAX || last > LAST_MAX || landingHits < LANDING_HITS) {
                 return "first etherwarp " + first + " tick(s) after the landing (limit " + FIRST_MAX + "), last hit " + last
-                        + " (limit " + LAST_MAX + ")";
+                        + " (limit " + LAST_MAX + "), " + landingHits + " hit(s) on their landing tick (want " + LANDING_HITS + ")";
             }
             return null;
         }
