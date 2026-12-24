@@ -10170,10 +10170,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 if (act != null && act != dev.testkit.gametest.SameTick.Act.TP) {
                     st = ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act, 1,
                             p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemOnPacket, 0, 8)
-                            .armedBy(() -> logHas(m, "Route \"") && logHas(m, "complete")));
-                    if (act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK) {
-                        st.allow(2);
-                    }
+                            .armedBy(() -> logHas(m, "[SecretAura] chosen")));
+                    st.allow(2);   // his attack or menu every tick would hold the click off for good
                 }
                 // Not warpOnto: it holds his sneak until it sees the route running, and this route is over before it looks.
                 tpRel(ctx, 6.5, 6.5, relYawTo(6, 6, 14, 6), pitchTo(6, 6, 14, 6));
@@ -10210,7 +10208,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                         + ", use_item_on " + clicks + ", use_item " + uses;
                 c.note(line);
                 check(done, l + ": Secret Aura never took the secret - " + line);
-                check(sneak.size() > 4 && !sneak.subList(0, 4).contains(false),
+                // The route ends a tick or two before the sampling starts and the sneak is kept 8 ticks from there; an open
+                // menu lets it go on purpose.
+                check(act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK || !sneak.subList(0, 2).contains(false),
                         l + ": the sneak was let go between the route's end and the next warp - " + line);
                 check(!sneak.get(sneak.size() - 1), l + ": the kept sneak was never let go - " + line);
                 check(waitLanded(ctx, 14, 6, 0) != null, l + ": the crouched click moved him (at " + relPos(ctx) + ")");

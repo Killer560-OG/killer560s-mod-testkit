@@ -94,11 +94,11 @@ public class SimAcPreSneakTests implements FabricClientGameTest {
     private static int lastLingered = -1;
     private static int lastGateUses = -1;
     private static int liveRun;
-    private static int keptNoMobs;
     private static int keptWithMobs;
     private static int usesWhileKept;
     private static int liveMobTicks;
-    private static int sinceLive;
+    private static int gateOpenNoMobs;
+    private static int gateOpenWithMobs;
     /** Hop counts the landing changed, at least (settlehop). */
     private static final int MIN_SETTLEHOP = 1;
     /** Last-death leaves only the tiles seen earlier in the visit allowed, at least (sightleave). */
@@ -225,11 +225,11 @@ public class SimAcPreSneakTests implements FabricClientGameTest {
             lastLingered = -1;
             lastGateUses = -1;
             liveRun = 0;
-            keptNoMobs = 0;
             keptWithMobs = 0;
             usesWhileKept = 0;
             liveMobTicks = 0;
-            sinceLive = 100;
+            gateOpenNoMobs = 0;
+            gateOpenWithMobs = 0;
             java.util.Arrays.fill(GAPS, 0);
             java.util.Arrays.fill(CAST_GAPS, 0);
             java.util.Arrays.fill(SETTLE_GAPS, 0);
@@ -363,14 +363,17 @@ public class SimAcPreSneakTests implements FabricClientGameTest {
                 problems.add("no flying hop held the sneak for the trip after it (" + hopPrimeBefore + " -> " + hopPrimeAfter + ")");
             }
         } else if (NAME.equals(GATE)) {
-            println("RESULT kept-sneak ticks with no live starred mob in the room " + keptNoMobs + ", with one (past 2 ticks"
-                    + " of finding it) " + keptWithMobs + ", uses sent on them " + usesWhileKept + "; ticks with a live mob "
+            println("RESULT keep gate open with no live starred mob in the room " + gateOpenNoMobs + " tick(s), with one "
+                    + gateOpenWithMobs + "; kept-sneak ticks with one (past 2 ticks of finding it) " + keptWithMobs + ", uses sent on them " + usesWhileKept + "; ticks with a live mob "
                     + liveMobTicks);
             if (liveMobTicks < 50) {
                 problems.add("only " + liveMobTicks + " tick(s) with a live starred mob in the room: the gate was not tried");
             }
-            if (keptNoMobs < 1) {
-                problems.add("the sneak was never kept with the room's mobs dead");
+            if (gateOpenNoMobs < 1) {
+                problems.add("the keep gate never opened with the room's mobs dead");
+            }
+            if (gateOpenWithMobs > 0) {
+                problems.add("the keep gate was open " + gateOpenWithMobs + " tick(s) with a starred mob alive in the room");
             }
             if (keptWithMobs > 0) {
                 problems.add(keptWithMobs + " tick(s) kept the sneak with a starred mob alive in the room");
@@ -428,6 +431,11 @@ public class SimAcPreSneakTests implements FabricClientGameTest {
         ClientTickEvents.END_CLIENT_TICK.register(SimAcPreSneakTests::probe);
     }
 
+    private static boolean hookTrue(String name) throws ReflectiveOperationException {
+        return ((java.util.function.BooleanSupplier) Class.forName("com.killer560.hub.autoclear.ClearHooks").getField(name)
+                .get(null)).getAsBoolean();
+    }
+
     @SuppressWarnings("unchecked")
     private static void readGate(Minecraft mc) {
         try {
@@ -453,18 +461,17 @@ public class SimAcPreSneakTests implements FabricClientGameTest {
             }
             boolean kept = lastLingered >= 0 && lingered > lastLingered;
             liveRun = live ? liveRun + 1 : 0;
-            // A sneak "just sent" while a mob lives and over the last death: the gate alone decides whether it is kept
-            // (this floor's own trips leave no gap to keep one over).
-            sinceLive = live ? 0 : sinceLive + 1;
-            if (sinceLive <= 2) {
-                ModUnderTest.staticCall(EXEC, "noteSneak");
+            // This floor's own trips leave no gap to keep a sneak over, so the gate itself is read each tick.
+            boolean open = (hookTrue("secretRunning") || hookTrue("clearBusy")) && !hookTrue("standDue");
+            if (open && !live) {
+                gateOpenNoMobs++;
+            } else if (open && liveRun > 2) {
+                gateOpenWithMobs++;
             }
             if (live) {
                 liveMobTicks++;
             }
-            if (kept && !live) {
-                keptNoMobs++;
-            } else if (kept && liveRun > 2) {
+            if (kept && liveRun > 2) {
                 keptWithMobs++;
                 if (uses > lastGateUses) {
                     usesWhileKept++;
