@@ -52,7 +52,13 @@ final class FeaturePage1224Cases {
                     Scenario.skipped(name, "needs a jar built from a pick of modules");
                 }
             } else {
-                LogicCase.runOffClient(ctx, name, name.equals(PAGE) ? c -> page(ctx, c) : c -> shots(ctx, c));
+                LogicCase.runOffClient(ctx, name, name.equals(PAGE) ? c -> {
+                    try {
+                        page(ctx, c);
+                    } finally {
+                        ctx.runOnClient(mc -> McCompat.setScreen(mc, null));
+                    }
+                } : c -> shots(ctx, c));
             }
         }
     }

@@ -380,13 +380,13 @@ final class PickedJarCases {
         c.check("the Auto Update card shows Add More Modules", labels.contains("Add More Modules"), labels);
         c.check("and Tell Me About New Features, on by default", labels.contains("Tell Me About New Features: §aON"), labels);
         Object screen = ctx.computeOnClient(mc -> Mod.staticCall("autoupdate.ChangeFeaturesScreen", "open", (Object) null));
-        String rows = (String) Mod.call(screen, "rowsForTest");
+        String rows = (String) ctx.computeOnClient(mc -> Mod.call(screen, "rowsForTest"));
         c.check("the screen lists Zoom ticked", ("," + rows + ",").contains(",+zoom,"), rows);
         c.check("and other features unticked", ("," + rows + ",").contains(",dvd,"), rows);
         c.check("but no Remove for 2.0 feature", !("," + rows + ",").contains(",mining,"), rows);
 
         Path staging = (Path) Mod.staticCall("autoupdate.AutoUpdateConfig", "stagingDir");
-        Mod.call(screen, "setForTest", "zoom", false);
+        ctx.runOnClient(mc -> Mod.call(screen, "setForTest", "zoom", false));
         ctx.runOnClient(mc -> Mod.call(screen, "applyForTest"));
         String status = waitStatus(ctx, screen);
         c.check("removing Zoom stages at once, no download", status.startsWith("Ready"), status);
@@ -412,8 +412,8 @@ final class PickedJarCases {
             rel.jars.put(AutoUpdateCases.jarName(mc(), variant()), Files.readAllBytes(full));
             rel.publish(f);
             f.reset();
-            Mod.call(screen, "setForTest", "zoom", true);
-            Mod.call(screen, "setForTest", "dvd", true);
+            ctx.runOnClient(mc -> Mod.call(screen, "setForTest", "zoom", true));
+            ctx.runOnClient(mc -> Mod.call(screen, "setForTest", "dvd", true));
             ctx.runOnClient(mc -> Mod.call(screen, "applyForTest"));
             status = waitStatus(ctx, screen);
             c.check("adding DVD downloads the release and stages", status.startsWith("Ready"), status);
@@ -462,10 +462,10 @@ final class PickedJarCases {
                 rel.publish(f);
                 f.reset();
                 Object screen = ctx.computeOnClient(mc -> Mod.staticCall("autoupdate.ChangeFeaturesScreen", "open", (Object) null));
-                String rows = (String) Mod.call(screen, "rowsForTest");
+                String rows = (String) ctx.computeOnClient(mc -> Mod.call(screen, "rowsForTest"));
                 c.check("Change Features lists Zoom ticked and DVD to add", ("," + rows + ",").contains(",+zoom,")
                         && ("," + rows + ",").contains(",dvd,"), rows);
-                Mod.call(screen, "setForTest", "dvd", true);
+                ctx.runOnClient(mc -> Mod.call(screen, "setForTest", "dvd", true));
                 ctx.runOnClient(mc -> Mod.call(screen, "applyForTest"));
                 String status = waitStatus(ctx, screen);
                 c.check("adding DVD stages with the marker there and Auto Update off", status.startsWith("Ready"), status);
