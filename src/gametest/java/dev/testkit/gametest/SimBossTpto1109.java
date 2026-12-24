@@ -174,7 +174,7 @@ final class SimBossTpto1109 {
         }
     }
 
-    private static void clickSection(ClientGameTestContext ctx, List<String> f, String label) throws Exception {
+    static void clickSection(ClientGameTestContext ctx, List<String> f, String label) throws Exception {
         Class<?> screen = Class.forName("com.killer560.hub.bosssim.BossStartScreen");
         ctx.runOnClient(mc -> {
             try {

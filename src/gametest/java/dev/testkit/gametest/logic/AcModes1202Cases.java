@@ -60,9 +60,27 @@ final class AcModes1202Cases {
     @SuppressWarnings("unchecked")
     static void saveForLast(LogicCase c) throws Exception {
         List<Object> out = new ArrayList<>(List.of(cand("SECRET", "Pirate", 3.9, 5), cand("SECRET", "Mossy", 3.9, 5)));
-        Mod.staticCall(A, "holdBackPreBlood", out, new ArrayList<Object>(), "Pirate");
+        Object pirate = Mod.staticCall(A, "holdBackPreBlood", out, new ArrayList<Object>(), "Pirate");
         c.check("Pirate is held back while Mossy's secrets are left", out.size() == 1
                 && "Mossy".equals(Mod.call(out.get(0), "room")), String.valueOf(out.size()));
+        // ap-order-1223: the last room of the plan, not of the floor; the run went to a far room for the secrets Pirate holds.
+        Object[] saved = {Mod.staticField(A, "heldBack"), Mod.staticField(A, "skipPlan"), Mod.staticField(A, "laterWork")};
+        try {
+            Mod.setField(A, "heldBack", pirate);
+            Mod.setField(A, "laterWork", List.of());
+            Mod.setField(A, "skipPlan", java.util.Set.of("Pirate", "Mossy"));
+            c.eq("rooms with Mossy in the plan", 1, ((List<?>) Mod.staticCall(A, "withLastRoom", out)).size());
+            Mod.setField(A, "skipPlan", java.util.Set.of("Pirate"));
+            List<?> last = (List<?>) Mod.staticCall(A, "withLastRoom", out);
+            c.check("Pirate comes in when it is the plan's last room", last.size() == 2 && "Pirate".equals(Mod.call(last.get(1), "room")), last.toString());
+            Mod.setField(A, "laterWork", List.of(cand("SECRET", "Gravel", 3.9, 5)));
+            Mod.setField(A, "skipPlan", java.util.Set.of("Pirate", "Gravel"));
+            c.eq("rooms with one of the plan behind a shut door", 1, ((List<?>) Mod.staticCall(A, "withLastRoom", out)).size());
+        } finally {
+            Mod.setField(A, "heldBack", saved[0]);
+            Mod.setField(A, "skipPlan", saved[1]);
+            Mod.setField(A, "laterWork", saved[2]);
+        }
         List<Object> only = new ArrayList<>(List.of(cand("SECRET", "Pirate", 3.9, 5)));
         Mod.staticCall(A, "holdBackPreBlood", only, new ArrayList<Object>(), "Pirate");
         c.check("with nothing else left Pirate is the last visit", only.size() == 1, String.valueOf(only.size()));

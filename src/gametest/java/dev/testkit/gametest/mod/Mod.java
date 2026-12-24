@@ -167,6 +167,20 @@ public final class Mod {
         }
     }
 
+    /**
+     * Forgets the chests he clicked and what came out of them. The mod keeps them for the whole run, and an item beside such a
+     * chest is its loot, not a secret: an earlier case's chest at the same spot would take this case's item.
+     */
+    public static void forgetChestClicks() {
+        ((java.util.Collection<?>) field("autoroutes.AwaitEvents", "chestClicks")).clear();
+        try {
+            ((java.util.Collection<?>) field("dungeon.SecretDrops", "CLICKED_CHESTS")).clear();
+            ((java.util.Map<?, ?>) field("dungeon.SecretDrops", "LOOT")).clear();
+        } catch (AssertionError older) {
+            // this jar keeps them in chestClicks alone
+        }
+    }
+
     /** A {@code Pattern} constant, e.g. {@code pattern("leapmenu.PartyTracker", "TAB_REGEX")}. */
     public static Pattern pattern(String className, String field) {
         Object v = staticField(className, field);

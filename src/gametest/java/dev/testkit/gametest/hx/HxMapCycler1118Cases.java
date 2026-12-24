@@ -65,6 +65,8 @@ final class HxMapCycler1118Cases {
 
     /** A run not yet begun: the template's "Time Elapsed: 01m 23s" reads as a run already going. */
     private static void dungeon(Session c) {
+        // Score Calculator keeps the time of an earlier case's run while nothing wants its estimate: a run in progress here.
+        run(c, () -> Mod.setField("scorecalc.ScoreCalculatorFeature", "secondsElapsed", -1));
         HxKit.dungeon(c);
         sidebar(c, "template", "dungeon", "floor", "F7", "time", "00s");
         c.ctx().waitTicks(12);
