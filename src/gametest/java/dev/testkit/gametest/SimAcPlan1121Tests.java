@@ -579,6 +579,7 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                     ModUnderTest.set(as, "setSkipUnneededSecrets", false);
                     setEnum(as, "setMode", "Mode", "SOLO_300");
                     setEnum(as, "setRoomBeforeBlood", "RoomBeforeBlood", "SAVE_FOR_LAST");
+                    paulMode("AUTO");
                 } catch (Throwable ignored) {
                     // cleanup must not replace the verdict
                 }
@@ -694,6 +695,8 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
             }
             ModUnderTest.set(as, "setBloodFirst", name.equals(COST_BLOOD));
             ModUnderTest.set(as, "setSkipUnneededSecrets", name.equals(HERE));
+            // Ten bonus points: the S+ then needs about 31 of the floor's 48 secrets, so the plan has rooms to leave out.
+            paulMode(name.equals(HERE) ? "FORCE_ON" : "AUTO");
             if (java.util.Arrays.stream(as.getClass().getMethods()).anyMatch(m -> m.getName().equals("setAutoCrypt"))) {
                 ModUnderTest.set(as, "setAutoCrypt", cryptCase && !name.equals(CRYPT_OFF));
             } else if (cryptCase) {
@@ -2064,6 +2067,12 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         List<?> p = (List<?>) ModUnderTest.staticCall(PATHFINDER, "findPath",
                 new Class<?>[]{layout.getClass(), int.class, int.class, boolean.class}, new Object[]{layout, a, b, true});
         return p == null ? -1 : p.size() - 1;
+    }
+
+    /** Client thread: whether the Score Calculator counts Paul's ten bonus points ({@code AUTO}: whoever the real mayor is). */
+    private static void paulMode(String mode) {
+        Object v = ModUnderTest.enumValue(SCORE_CONFIG + "$PaulMode", mode);
+        ModUnderTest.call(ModUnderTest.config(SCORE_CONFIG), "setPaulMode", new Class<?>[]{v.getClass()}, new Object[]{v});
     }
 
     private static void setEnum(Object cfg, String setter, String type, String value) {

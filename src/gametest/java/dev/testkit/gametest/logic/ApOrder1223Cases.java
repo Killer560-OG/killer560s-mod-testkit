@@ -303,12 +303,16 @@ final class ApOrder1223Cases {
             lost.add(Mod.staticCall(S, "pointsLost", state, tiles));
         }
         c.eq("points a room of 1, 2, 3 and 4 tiles is worth", "[5, 9, 12, 16]", lost.toString());
+        Object sweep = Mod.staticCall(S, "sweeping");   // a run before this case leaves its sweep and its undone trap behind
         try {
+            Mod.staticCall(S, "setSweep", false);
+            Mod.staticCall(S, "setUndone", 0);
             c.eq("secrets needed", "41", String.valueOf(Mod.staticCall(S, "usefulSecrets", state)));
             Mod.staticCall(S, "setUndone", 5);
             c.eq("secrets needed with a 1 tile trap undone", "47", String.valueOf(Mod.staticCall(S, "usefulSecrets", state)));
         } finally {
             Mod.staticCall(S, "setUndone", 0);
+            Mod.staticCall(S, "setSweep", sweep);
         }
     }
 }
