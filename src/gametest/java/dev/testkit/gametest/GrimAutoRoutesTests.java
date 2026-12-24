@@ -215,7 +215,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             // 62-argrim-1223-leverwarp-second.
             for (Object[] bc : new Object[][]{{"", null}, {"-same-use", dev.testkit.gametest.SameTick.Act.USE},
                     {"-same-attack", dev.testkit.gametest.SameTick.Act.ATTACK}, {"-same-swap", dev.testkit.gametest.SameTick.Act.SWAP},
-                    {"-same-tp", dev.testkit.gametest.SameTick.Act.TP}, {"-same-click", dev.testkit.gametest.SameTick.Act.OPEN_CLICK}, {"-second", null}}) {
+                    {"-same-tp", dev.testkit.gametest.SameTick.Act.TP}, {"-same-click", dev.testkit.gametest.SameTick.Act.KEY_OPEN_CLICK}, {"-second", null}}) {
                 dev.testkit.gametest.SameTick.Act act = (dev.testkit.gametest.SameTick.Act) bc[1];
                 boolean second = "-second".equals(bc[0]);
                 s.test("62-argrim-1223-leverwarp" + bc[0], dev.testkit.gametest.mod.Mod.isCheat()
@@ -6092,6 +6092,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         private final List<Integer> gaps = java.util.Collections.synchronizedList(new ArrayList<>());
         private int ends;
         private int clickAt = -1;
+        /** This tick turned the body to the lever, so the next one clicks it. */
+        private boolean turned;
 
         LeverChain(BlockPos[] spot, BlockPos[] lever, int legs, boolean twice) {
             this.spot = spot;
@@ -6111,8 +6113,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         }
 
         void tick(net.minecraft.client.Minecraft mc) {
-            if (!running || mc.player == null) {
-                return;
+            turned = false;
+            if (!running || mc.player == null || (Boolean) puzzleCall("com.killer560.hub.util.ModScreens", "blocksAutomation", mc)) {
+                return; // AutoWater's own tick stops for an open screen too
             }
             if (beamsActive(repo)) {
                 beamsCall(repo, "tick", mc);
@@ -6135,6 +6138,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             if (!(Boolean) puzzleCall(PUZZLE_UTIL, "aimedAt", player, lever[at])
                     || !(Boolean) puzzleCall(PUZZLE_UTIL, "heardLookMeets", player, puzzleCall(PUZZLE_UTIL, "settledEye", player), lever[at])) {
                 puzzleCall(AUTO_WATER, "aimBody", player, lever[at]);
+                turned = true;
                 return;
             }
             if (!(Boolean) puzzleCall(AUTO_WATER, "leverClickForTest", lever[at])) {
@@ -6144,6 +6148,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             legs--;
             at = 1 - at;
             beamsStart(repo, mc, spot[at]);
+        }
+
+        /** Client tick ends since the lever click whose warp has not been used yet, -1 without one. */
+        int sinceClick() {
+            return clickAt < 0 ? -1 : ends - clickAt;
         }
 
         void onSent(net.minecraft.network.protocol.Packet<?> p) {
@@ -6212,11 +6221,16 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 };
                 dev.testkit.gametest.SameTick s = act == null ? null : dev.testkit.gametest.SameTick.start(act,
                         // Each attack turns his body back to what he looks at: one every other tick leaves the auto no tick with its own look heard.
-                        act == dev.testkit.gametest.SameTick.Act.ATTACK || act == dev.testkit.gametest.SameTick.Act.SWAP ? 5 : 3,
+                        act == dev.testkit.gametest.SameTick.Act.ATTACK ? 5 : act == dev.testkit.gametest.SameTick.Act.SWAP ? Integer.MAX_VALUE : 3,
                         p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemOnPacket
                                 || p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 0, 4);
-                if (act == dev.testkit.gametest.SameTick.Act.USE || act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK) {
+                if (act == dev.testkit.gametest.SameTick.Act.USE) {
                     s.behindFeature();
+                } else if (act == dev.testkit.gametest.SameTick.Act.SWAP) {
+                    // By turns right before a lever click, so both are in one server tick, and while the warp waits out its three ticks.
+                    s.forceWhen(() -> chain.legs % 2 == 0 ? chain.turned : chain.sinceClick() == 1);
+                } else if (act == dev.testkit.gametest.SameTick.Act.KEY_OPEN_CLICK) {
+                    s.armedBy(() -> chain.legs == 3 && chain.sinceClick() == 0); // his E in the tick of the third lever click, sneak held
                 }
                 leverChain = chain;
                 return s;
@@ -6246,10 +6260,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     + resent + " sent again, tick ends from click to use " + chain.gaps + (ended ? "" : ", not finished in 400 ticks at " + relPos(ctx))
                     + (st == null ? "" : "; " + act + ": " + st.report());
             c.note("lever and warp chain: " + told);
-            // His use warps him away, his swap takes the AOTV out of his hand and his inventory lets every key go, the sneak too: the auto
-            // starts over each time, so half the way will do.
-            boolean his = act == dev.testkit.gametest.SameTick.Act.USE || act == dev.testkit.gametest.SameTick.Act.SWAP
-                    || act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK;
+            // His use warps him away and his swap takes the AOTV out of his hand: the auto starts over each time, so half the way will do.
+            boolean his = act == dev.testkit.gametest.SameTick.Act.USE || act == dev.testkit.gametest.SameTick.Act.SWAP;
             check(clicked >= (his ? legs / 2 : legs) && warps >= (his ? legs / 2 : legs), "the chain did not do its clicks and warps: " + told);
             check(his || ended, "the chain did not finish: " + told);
             for (int i = 0; i < 2; i++) {
@@ -6258,13 +6270,15 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             if (act == null) {
                 check(resent == 0, "a warp was sent again: " + told);
                 check(chain.gaps.size() == legs && chain.gaps.stream().allMatch(g -> g == 3), "a warp's use did not go three tick ends after its lever click: " + told);
-            } else if (!his || act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK) {
+            } else if (!his) {
                 check(chain.gaps.stream().allMatch(g -> g >= 3), "a warp's use went sooner than three tick ends after its lever click: " + told);
             }
             if (st != null) {
                 check(st.done() > 0 && st.featureWindows() > 0, act + ": his action or the feature never went out (nothing tested): " + told);
                 // His queued left click and a foreign teleport hold the auto for that tick, so those two only have to have gone out.
-                check(act == dev.testkit.gametest.SameTick.Act.ATTACK || act == dev.testkit.gametest.SameTick.Act.TP ? st.playerWindows() > 0 : st.both() > 0,
+                // A real hand clicks in the inventory a tick after it opened, and the auto sends nothing meanwhile.
+                check(act == dev.testkit.gametest.SameTick.Act.ATTACK || act == dev.testkit.gametest.SameTick.Act.TP ? st.playerWindows() > 0
+                                : act == dev.testkit.gametest.SameTick.Act.KEY_OPEN_CLICK ? st.playerWithinTwoAfterFeature() > 0 : st.both() > 0,
                         act + ": no server tick carried the feature's packet and his: " + told);
             }
             noteFlags(c, List.of());
