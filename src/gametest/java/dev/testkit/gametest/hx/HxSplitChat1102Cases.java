@@ -480,6 +480,8 @@ final class HxSplitChat1102Cases {
             List<String> live = c.onClient(mc -> (List<String>) Mod.staticCall(CORE, "lines"));
             c.hx().chat("[BOSS] Necron: You went further than any human before, congratulations.");
             c.waitUntil("Core Entry ended", mc -> (Boolean) Mod.field(CORE, "announced"), 60);
+            // Sent in the tick that ended Core Entry; under load the server hears it a moment after this thread reads on.
+            HxKit.awaitCommand(c, "pc Slowest into core", 100);
             @SuppressWarnings("unchecked")
             List<String> lines = c.onClient(mc -> (List<String>) Mod.staticCall(CORE, "lines"));
             String slowest = c.onClient(mc -> (String) Mod.staticCall(CORE, "slowestHudLine"));

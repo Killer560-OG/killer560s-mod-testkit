@@ -115,7 +115,7 @@ public class UiSuite implements FabricClientGameTest {
             "451-ui-hotbar-theme", "1213-ui-hover-pulse", "452-ui-inventory-theme-settings", "453-ui-storage-overlay-centre",
             "454-ui-storage-overlay-themes",
             "441-ui-bars-under-screens", "1104-ui-barsedit-panel", "1209-ui-drillfuel-mining", "1110-ui-skillxp-text", "1104-ui-maniac-mana", "1117-ui-maniac-replay", "442-ui-bars-absorption", "443-ui-bars-predefined-scale", "444-ui-bars-padding",
-            "445-ui-map-info", "446-ui-split-format", "447-ui-scoreboard-solo", "1216-ui-audit-npc-others", "1216-ui-audit-flipspeed-preload", "1216-ui-audit-hub-priority", "1216-ui-audit-tradelog-clear", "1216-ui-autosell-title-words"};
+            "445-ui-map-info", "446-ui-split-format", "447-ui-scoreboard-solo", "1216-ui-audit-npc-others", "1216-ui-audit-flipspeed-preload", "1216-ui-audit-hub-priority", "1216-ui-audit-tradelog-clear", "1216-ui-autosell-title-words", "1223-ui-lowball-soulbound"};
     /** killer560's 2026-10-07 22:08 polish report ({@link PolishCases}); 472 is in the menu suite. Own block for merges. */
     static final String[] POLISH_CASES = {"471-ui-held-item-name", "473-ui-inventory-line-pixels",
             "474-ui-inventory-shared-lines", "475-ui-inventory-armour-model", "476-ui-bars-text-centred"};
@@ -144,7 +144,7 @@ public class UiSuite implements FabricClientGameTest {
     /** killer560's 2026-10-08 HUD / menu / profiles list ({@link HudMenuProfilesCases}). Own block for merges. */
     static final String[] HUD_MENU_PROFILES_CASES = {"611-ui-hud-key-screens", "612-ui-hud-editor-clean",
             "613-ui-hud-editor-settings", "614-ui-bars-editor", "615-ui-menu-hud-scale", "616-ui-menu-factor-math",
-            "617-ui-profile-blank", "618-ui-profile-share", "1215-ui-config-module-folder"};
+            "617-ui-profile-blank", "1223-ui-profile-blank-live-kept", "618-ui-profile-share", "1215-ui-config-module-folder"};
     /** killer560's 2026-10-08 Chat Keybinds + Command Shortcuts merge ({@link ChatKeybindsMergeCases}); 623-625 are in the
      *  Hx session. Own block for merges. */
     static final String[] CHAT_KEYBINDS_MERGE_CASES = {"621-ui-chat-keybinds-merged-tab", "622-ui-chat-keybinds-migration"};
@@ -744,6 +744,7 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "615-ui-menu-hud-scale", HudMenuProfilesCases::menuScale);
                     UiCase.run(ctx, "616-ui-menu-factor-math", HudMenuProfilesCases::menuFactorMath);
                     UiCase.run(ctx, "617-ui-profile-blank", HudMenuProfilesCases::blankProfile);
+                    UiCase.run(ctx, "1223-ui-profile-blank-live-kept", HudMenuProfilesCases::blankKeepsLive);
                     UiCase.run(ctx, "618-ui-profile-share", HudMenuProfilesCases::shareProfile);
                     UiCase.run(ctx, "1215-ui-config-module-folder", HudMenuProfilesCases::configFolders);
                     // ---- chat keybinds merge (621-622) ----
@@ -935,6 +936,7 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "1216-ui-audit-hub-priority", FlipAudit1216UiCases::hubPriority);
                     UiCase.run(ctx, "1216-ui-audit-tradelog-clear", FlipAudit1216UiCases::tradeLogClear);
                     UiCase.run(ctx, "1216-ui-lowball-partner", Lowball1216Cases::partner);
+                    UiCase.run(ctx, "1223-ui-lowball-soulbound", LowballSoulbound1223Cases::soulbound);
                     UiCase.run(ctx, "1119-ui-chestvalue", ChestValue1119Cases::chestValue);
                     UiCase.run(ctx, "1125-ui-chestvalue-scroll", ChestValue1119Cases::scroll);
                     UiCase.run(ctx, "1125-ui-chestvalue-minion", ChestValue1119Cases::minion);
