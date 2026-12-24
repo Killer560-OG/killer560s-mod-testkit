@@ -189,7 +189,7 @@ final class PuzzleTimingExtra extends SolveExtra {
         long m = LogTap.mark();
         if (m != logMark) {
             for (String l : LogTap.since(logMark)) {
-                if (l.contains(": reward chest at ")) {
+                if (l.contains("[AutoPuzzles]") && l.contains(": reward chest at ")) {   // not the sim's own line
                     add(t, Kind.READY, "reward chest picked"); // logged by the auto at START of this tick
                 }
                 if (l.contains("shot made no arrow")) {
