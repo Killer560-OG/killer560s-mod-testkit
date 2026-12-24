@@ -156,7 +156,7 @@ final class AfterBlood1203Cases {
         var make = Mod.cls(RRM + "$Got").getDeclaredConstructor(String.class, Vec3.class, int.class, String.class,
                 String.class);
         make.setAccessible(true);
-        got.put(key, make.newInstance(key, Vec3.ZERO, (Integer) Mod.staticCall(RRM, "clock") - ago,
+        got.put(key, make.newInstance(key, Vec3.ZERO, (Integer) Mod.staticCall("autoroutes.AwaitEvents", "now") - ago,
                 "chest at 0, 0, 0 (clicked by you)", room));
     }
 
@@ -165,8 +165,9 @@ final class AfterBlood1203Cases {
         String n = "Countcoming Market";
         Object oneShort = room(n, "NORMAL", 5, 1, true);
         Object twoShort = room(n, "NORMAL", 5, 2, true);
-        Mod.staticCall(RRM, "gotSince", 0, (java.util.function.Predicate<Vec3>) p -> false);   // the run's own reset first
+        Mod.staticCall(RRM, "has", "none");   // the run's own reset first
         Map<String, Object> got = (Map<String, Object>) Mod.field(RRM, "got");
+        Set<String> counted = (Set<String>) Mod.field(RRM, "mapCounted");
         String key = "countcoming-1223";
         clean(() -> {
             set("secreted").add(n);
@@ -175,12 +176,17 @@ final class AfterBlood1203Cases {
                 got(got, key, n, 0);
                 c.eq("its one missing secret was just taken: no go-back yet", -1, missing(goBack(oneShort, true)));
                 c.eq("two short and one just taken: gone back to", 2, missing(goBack(twoShort, true)));
+                counted.add(key);
+                c.eq("the one just taken is on the map's count, the missing one is another: gone back to at once", 1,
+                        missing(goBack(oneShort, true)));
+                counted.remove(key);
                 got(got, key, n, 60);
                 c.eq("taken 3 s ago and still short: gone back to", 1, missing(goBack(oneShort, true)));
             } catch (Exception e) {
                 throw new AssertionError(e);
             } finally {
                 got.remove(key);
+                counted.remove(key);
             }
         }, n);
     }
