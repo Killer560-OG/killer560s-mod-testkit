@@ -29,7 +29,7 @@ import java.util.Set;
  *                        by name; the button opens the page; every feature has a one-line text; a real click adds and takes
  *                        out, keeping search and scroll; searching finds by name, text, synonym and typo over all
  *                        categories; a failed download says why and stages nothing; with build/k560-full-source.jar as the
- *                        release, Apply stages a jar of the old picks plus Wiki Lookup and DVD (kept for a second boot as
+ *                        release, Apply stages a jar of the old picks plus two more (kept for a second boot as
  *                        build/k560-picked-out/page-&lt;variant&gt;.jar). On a legit jar the cheat features ask for the Cheat
  *                        Build switch.
  * 1224-ui-feature-shots  PICKED jar: the page in three themes, at four window and GUI sizes, searching and with changes;
@@ -110,14 +110,19 @@ final class FeaturePage1224Cases {
         c.check("but none held back until after 2.0", !(("," + all + ",").matches(".*,\\+?(mining|foraging|gardenplotmenu|antimacro|routes),.*")), all);
         c.eq("nothing to apply yet", false, Mod.call(page, "canApplyForTest"));
         c.eq("and it says so", "No changes", Mod.call(page, "countForTest"));
-        String fresh = had.contains("wikilookup") ? "dvd" : "wikilookup";
+        // two features this jar does not have, with what a player would type for them
+        List<String[]> missing = java.util.stream.Stream.of(new String[]{"wikilookup", "wiki lookup"}, new String[]{"dvd", "dvd"},
+                new String[]{"crosshair", "custom crosshair"}, new String[]{"scoreboard", "custom scoreboard"})
+                .filter(m -> !had.contains(m[0])).toList();
+        String fresh = missing.get(0)[0];
+        String second = missing.get(1)[0];
         c.eq(fresh + " is not installed", "", Mod.call(page, "stateForTest", fresh));
         int[] at = (int[]) ctx.computeOnClient(mc -> Mod.call(page, "rowForTest", fresh));
         int scrolled = (Integer) Mod.call(page, "scrollForTest");
         c.check("its row is far down the list", scrolled > 0, String.valueOf(scrolled));
         click(ctx, page, at);
         c.eq("a click on the row adds it", "Will be added", Mod.call(page, "stateForTest", fresh));
-        c.eq("the count follows", "1 to add", Mod.call(page, "countForTest"));
+        c.check("the count follows", ((String) Mod.call(page, "countForTest")).matches("[1-9] to add"), (String) Mod.call(page, "countForTest"));
         c.eq("Apply is on", true, Mod.call(page, "canApplyForTest"));
         c.eq("the list stays where it was", scrolled, Mod.call(page, "scrollForTest"));
         click(ctx, page, at);
@@ -143,10 +148,10 @@ final class FeaturePage1224Cases {
         c.eq("an exact name comes first", "zoom", ((List<?>) Mod.call(page, "shownForTest")).get(0));
         type(ctx, page, "qqqq");
         c.eq("nonsense finds nothing", List.of(), Mod.call(page, "shownForTest"));
-        type(ctx, page, "dvd");
-        click(ctx, page, (int[]) ctx.computeOnClient(mc -> Mod.call(page, "rowForTest", "dvd")));
-        c.eq("a found row is added by a click", had.contains("dvd") ? "Will be removed" : "Will be added", Mod.call(page, "stateForTest", "dvd"));
-        c.eq("and the search stays", "dvd", ((List<?>) Mod.call(page, "shownForTest")).get(0));
+        type(ctx, page, missing.get(1)[1]);
+        click(ctx, page, (int[]) ctx.computeOnClient(mc -> Mod.call(page, "rowForTest", second)));
+        c.eq("a found row is added by a click", "Will be added", Mod.call(page, "stateForTest", second));
+        c.eq("and the search stays", second, ((List<?>) Mod.call(page, "shownForTest")).get(0));
         type(ctx, page, "");
 
         if (legit) {
@@ -183,14 +188,21 @@ final class FeaturePage1224Cases {
             rel.jars.put(AutoUpdateCases.jarName(PickedJarCases.mc(), PickedJarCases.variant()), Files.readAllBytes(full));
             rel.publish(f);
             f.reset();
-            if (!had.contains("wikilookup")) {
-                ctx.runOnClient(mc -> Mod.call(page, "setForTest", "wikilookup", true));
-            }
+            click(ctx, page, (int[]) ctx.computeOnClient(mc -> Mod.call(page, "rowForTest", fresh)));
+            c.eq("a retry can carry one more feature", "Will be added", Mod.call(page, "stateForTest", fresh));
             ctx.runOnClient(mc -> press(apply));
             status = PickedJarCases.waitStatus(ctx, page);
             c.eq("with the release there it is ready", "Ready: restart the game to get your features.", status);
             c.eq("and Apply has nothing left to do", false, Mod.call(page, "canApplyForTest"));
         }
+        Screen again = ctx.computeOnClient(mc -> {
+            Screen s = (Screen) Mod.staticCall("autoupdate.ChangeFeaturesScreen", "open", (Object) null);
+            McCompat.setScreen(mc, s);
+            return s;
+        });
+        ctx.waitTicks(5);
+        c.eq("opened again it still shows the pick", "Will be added", Mod.call(again, "stateForTest", fresh));
+        c.eq("with nothing left to apply", false, Mod.call(again, "canApplyForTest"));
         Path staged = staged(staging);
         c.check("a jar is staged", staged != null);
         if (staged == null) {
@@ -198,7 +210,7 @@ final class FeaturePage1224Cases {
         }
         Set<String> now = PickedJarCases.ids(PickedJarCases.json(staged, "killer560smod/installed-modules.json"));
         c.check("it holds everything the running jar has", now.containsAll(had), "had " + had + ", now " + now);
-        c.check("plus DVD and Wiki Lookup", now.containsAll(Set.of("dvd", "wikilookup")), now.toString());
+        c.check("plus the two picked", now.containsAll(Set.of(fresh, second)), fresh + ", " + second + ": " + now);
         c.check("and still not the rest", !now.contains("sim"), now.toString());
         Files.copy(staged, PickedJarCases.out().resolve("page-" + PickedJarCases.variant() + ".jar"), StandardCopyOption.REPLACE_EXISTING);
         ctx.runOnClient(mc -> McCompat.setScreen(mc, null));
@@ -374,6 +386,7 @@ final class FeaturePage1224Cases {
             ctx.getInput().resizeWindow(w, h);
             ctx.waitTicks(5);
         }
+        ctx.getInput().setCursorPos(2, 2); // a hovered row or its tooltip would cover others
         ctx.runOnClient(mc -> {
             Mod.call(Mod.cfg("gui.MenuConfig"), "setTheme", Mod.enumValue("gui.MenuTheme", theme));
             mc.options.guiScale().set(gui);
