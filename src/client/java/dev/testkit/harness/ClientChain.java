@@ -51,6 +51,7 @@ public final class ClientChain {
     /** The files a fresh client has, and every setting file as the mod writes it from a fresh client's memory. */
     private static Map<String, byte[]> freshFiles;
     private static Map<String, byte[]> freshSettings;
+    private static String noFresh = "no fresh state was kept";
     private static Map<String, String> freshProperties;
     private static int freshThreads;
 
@@ -99,6 +100,7 @@ public final class ClientChain {
         } catch (Exception e) {
             System.out.println("[chain] one run only, no fresh state to go back to: " + e);
             freshSettings = null;
+            noFresh += ": " + e;
         }
     }
 
@@ -142,7 +144,7 @@ public final class ClientChain {
             return "the client is over " + MAX_MS / 60_000 + " min old";
         }
         if (freshSettings == null) {
-            return "no fresh state was kept";
+            return noFresh;
         }
         if (ProcessHandle.current().children().anyMatch(p -> p.info().command().orElse("").matches("(?i).*javaw?(\\.exe)?"))) {
             return "a server this run started is still running";
@@ -153,7 +155,7 @@ public final class ClientChain {
             List<String> kept = differences(only(freshFiles, RECORDS), records);
             // Every setting file, not only the few a fresh client has: a load() without a file may leave memory as it is.
             put(freshSettings, SETTINGS);
-            onClient("profiles.ProfileManager", "reloadAllConfigs");
+            onClient(() -> mod("profiles.ProfileManager", "reloadAllConfigs").invoke(null));
             List<String> left = differences(freshSettings, settings());
             put(freshFiles, SETTINGS, RECORDS);
             leaked.addAll(kept);
@@ -184,15 +186,41 @@ public final class ClientChain {
 
     /** The setting files as the mod writes them now from memory. */
     private static Map<String, byte[]> settings() throws Exception {
-        onClient("profiles.BlankProfile", "saveEverything");
+        onClient(() -> {
+            for (Object name : (List<?>) mod("profiles.BlankProfile", "configClassNames").invoke(null)) {
+                Class<?> cls = Class.forName((String) name);
+                Object config = mod(cls, "getInstance").invoke(null);
+                if (config != null) {
+                    mod(cls, "save").invoke(config);
+                }
+            }
+        });
         return files(SETTINGS);
     }
 
-    private static void onClient(String modClass, String method) throws Exception {
-        Method m = Class.forName(Coverage.ROOT + modClass).getDeclaredMethod(method);
+    private interface Step {
+        void run() throws Exception;
+    }
+
+    /** Runs {@code step} on the client thread, then waits for the mod's writer thread. */
+    private static void onClient(Step step) throws Exception {
+        ctx.runOnClient(mc -> step.run());
+        mod("shared.SharedWriter", "drain", long.class).invoke(null, 5_000L);
+    }
+
+    private static Method mod(String cls, String name, Class<?>... args) throws Exception {
+        return mod(Class.forName(Coverage.ROOT + cls), name, args);
+    }
+
+    private static Method mod(Class<?> cls, String name, Class<?>... args) throws Exception {
+        Method m;
+        try {
+            m = cls.getMethod(name, args);
+        } catch (NoSuchMethodException e) {
+            m = cls.getDeclaredMethod(name, args);
+        }
         m.setAccessible(true);
-        ctx.runOnClient(mc -> m.invoke(null));
-        Class.forName(Coverage.ROOT + "shared.SharedWriter").getMethod("drain", long.class).invoke(null, 5_000L);
+        return m;
     }
 
     /** Relative path to content of every file under {@code dirs}; lock files and download caches are left out. */
