@@ -27,6 +27,8 @@ import static dev.testkit.gametest.SimKit.direction;
  * and a use a tick after a click. Played here with the mod's own primitives ({@code AutoPuzzleUtil.rotateCamera},
  * {@code gateWorldClick}, {@code interactBlock}, {@code useItemRotated}) in exactly that tick order, on three wall levers
  * at Water Board's height (two above the feet) - a vanilla server has no etherwarp, so the "landing" is the next tick.
+ * The auto itself leaves three ticks between the click and the use since water-refusedwarps-1223 (62-argrim-1223-leverwarp);
+ * the closer order here is the harder one for GrimAC and stays.
  * <p>
  * Not vacuous: every lever must end powered, three uses must have gone out, and GrimAC must say nothing
  * ({@link Scenario#run}, after its positive control).
