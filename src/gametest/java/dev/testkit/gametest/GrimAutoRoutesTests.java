@@ -843,6 +843,28 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 // ac-sneak-churn-1223: between two of Auto Secret's actions the sneak stays down and the aura clicks crouched.
                 s.test("62-argrim-1223-crouch-lever", c -> caseCrouchKeep(c, false, null));
                 s.test("62-argrim-1223-crouch-chest", c -> caseCrouchKeep(c, true, null));
+                // ac-sneak-churn2-1223: Auto Clear alone busy, with no mob to cast at, keeps it too.
+                s.test("62-argrim-1223-clearkeep", c -> {
+                    var old = new java.util.concurrent.atomic.AtomicReference<Object>();
+                    hook("clearBusy", () -> true, old);
+                    try {
+                        caseCrouchKeep(c, false, null, false);
+                    } finally {
+                        hook("clearBusy", (java.util.function.BooleanSupplier) old.get(), null);
+                    }
+                });
+                s.test("62-argrim-1223-same-clearkeep", c -> {
+                    var old = new java.util.concurrent.atomic.AtomicReference<Object>();
+                    hook("clearBusy", () -> true, old);
+                    try {
+                        caseCrouchKeep(c, false, dev.testkit.gametest.SameTick.Act.SWAP, false);
+                        caseCrouchKeep(c, false, dev.testkit.gametest.SameTick.Act.OPEN_CLICK, false);
+                        caseCrouchKeep(c, false, dev.testkit.gametest.SameTick.Act.ATTACK, false);
+                        caseCrouchKeep(c, false, dev.testkit.gametest.SameTick.Act.TP, false);
+                    } finally {
+                        hook("clearBusy", (java.util.function.BooleanSupplier) old.get(), null);
+                    }
+                });
                 for (dev.testkit.gametest.SameTick.Act a : List.of(dev.testkit.gametest.SameTick.Act.SWAP,
                         dev.testkit.gametest.SameTick.Act.ATTACK, dev.testkit.gametest.SameTick.Act.OPEN_CLICK,
                         dev.testkit.gametest.SameTick.Act.TP)) {
@@ -10067,9 +10089,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         }
     }
 
-    private static void secretRunningHook(java.util.function.BooleanSupplier s, java.util.concurrent.atomic.AtomicReference<Object> old) {
+    private static void hook(String name, java.util.function.BooleanSupplier s, java.util.concurrent.atomic.AtomicReference<Object> old) {
         try {
-            java.lang.reflect.Field f = Class.forName("com.killer560.hub.autoclear.ClearHooks").getField("secretRunning");
+            java.lang.reflect.Field f = Class.forName("com.killer560.hub.autoclear.ClearHooks").getField(name);
             if (old != null) {
                 old.set(f.get(null));
             }
@@ -10086,6 +10108,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
      * attack, container click or teleport answer goes into the click's ticks.
      */
     private static void caseCrouchKeep(Session c, boolean chest, dev.testkit.gametest.SameTick.Act act) {
+        caseCrouchKeep(c, chest, act, true);
+    }
+
+    private static void caseCrouchKeep(Session c, boolean chest, dev.testkit.gametest.SameTick.Act act, boolean secretRuns) {
         ClientGameTestContext ctx = c.ctx();
         String label = "crouch keep " + (chest ? "chest" : "lever") + (act == null ? "" : " " + act);
         String cheat = "com.killer560.hub.cheatutils.CheatUtilsConfig";
@@ -10093,7 +10119,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         java.util.concurrent.atomic.AtomicReference<Object> oldHook = new java.util.concurrent.atomic.AtomicReference<>();
         resetRoutes(ctx);
         arena(ctx, false);
-        secretRunningHook(() -> true, oldHook);
+        hook("secretRunning", () -> secretRuns, oldHook);
         dev.testkit.gametest.SameTick st = null;
         try {
             for (int run = 1; run <= (act == null ? 2 : 1); run++) {
@@ -10184,7 +10210,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             if (st != null) {
                 st.close();
             }
-            secretRunningHook((java.util.function.BooleanSupplier) oldHook.get(), null);
+            hook("secretRunning", (java.util.function.BooleanSupplier) oldHook.get(), null);
             ctx.runOnClient(mc -> {
                 dev.testkit.harness.WireCapture.stop();
                 ModUnderTest.turnOff(cheat, "setSecretAuraEnabled");
