@@ -393,7 +393,9 @@ final class HxSpotifyDocCases {
     private static void tab(Session c) throws Exception {
         c.check(has(c), "this jar has no 2026-11-01 Spotify settings (mod before doc-spotify-1101)");
         try (FileGuard g1 = new FileGuard(c, TAGC); FileGuard g2 = new FileGuard(c, HC);
-             Settings s = new Settings(c).with(SC, "OwnNameInF5", false)) {
+             // The switches the rows below belong to: a row is only in the tab while its switch is on.
+             Settings s = new Settings(c).with(SC, "OwnNameInF5", false).with(HC, "HudEnabled", true).with(TAGC, "ShareSong", true)
+                     .with(TAGC, "SongInF5", true)) {
             Object spotify = newTab(c, "gui.tab.SpotifyTab");
             List<AbstractWidget> w = build(c, spotify);
             Pattern seek = Pattern.compile("^(Rewind|Skip Ahead) \\d+s$");
