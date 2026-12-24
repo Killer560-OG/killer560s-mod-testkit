@@ -14832,8 +14832,15 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     .contains("powered=true");
             check(flipped && count(s, "use_item_on") >= 1, "Secret Aura never flipped the lever - nothing tested");
             check(finished, "the route never finished on the aura's click");
-            check(!logHas(m, "the next warp waits for it to register"),
-                    "the warp out was held until the server answered the click");
+            if (act == dev.testkit.gametest.SameTick.Act.DIG) {
+                // His left click also skips the route's secret wait, so the route ends with the lever still unclicked:
+                // there the warp out has to wait for the aura's click.
+                check(logHas(m, "left click skipped the await") && logHas(m, "the next warp waits for it to register"),
+                        "his left click ended the route early and the warp out did not wait for the lever");
+            } else {
+                check(!logHas(m, "the next warp waits for it to register"),
+                        "the warp out was held until the server answered the click");
+            }
             int clickAt = -1;
             int warpAt = -1;
             for (int i = 0; i < s.size(); i++) {
