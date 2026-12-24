@@ -25,7 +25,8 @@ final class HxFirstUse1223Cases {
 
     private static final String TABLE = "luck.DropTable", DETECTOR = "luck.LuckDetector";
     private static final String PREDICTOR = "livemap.predict.RoomPredictor";
-    private static final long LOOK_BYTES = 2_000_000, AHEAD_BYTES = 300_000;
+    /** The first walk planned ahead also links its classes there (1.4 MB); the region of its world is 13 MB more. */
+    private static final long LOOK_BYTES = 2_000_000, AHEAD_BYTES = 5_000_000;
 
     private HxFirstUse1223Cases() {
     }
