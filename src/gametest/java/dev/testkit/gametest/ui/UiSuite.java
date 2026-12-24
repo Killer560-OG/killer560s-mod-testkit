@@ -319,7 +319,7 @@ public class UiSuite implements FabricClientGameTest {
             "517-ui-menu-queue-masters", "518-ui-menu-independent-masters",
             "519-ui-home-cleanup", "525-ui-menu-every-master", "526-ui-ban-report-text", "1214-ui-streamsafe-onlycertain", "1214-ui-hide-dependents", "1215-ui-hide-dependents-audit", "1222-ui-dependents-labels", "1208-ui-tab-spacing", "1209-ui-row-spacing", "1210-ui-multimode-blocks",
             "527-ui-thorn-triggerbot-fold", "528-ui-split-counting-legit", "529-ui-sidebar-scroll-spy",
-            "530-ui-menu-real-switch", "1215-ui-tab-name-header", "539-ui-chat-history-switch", "540-ui-cape-switch", "1209-ui-off-banner", "1215-ui-off-banner-live",
+            "530-ui-menu-real-switch", "1215-ui-tab-name-header", "1224-ui-light-textbox", "539-ui-chat-history-switch", "540-ui-cape-switch", "1209-ui-off-banner", "1215-ui-off-banner-live",
             "1210-ui-profit-no-off-banner", "1210-ui-profile-keeps-marks",
             "1223-ui-reinv-delay-row", "1223-ui-reinv-delay-carry", "1223-ui-always-hides"};
     /** Predictive Rooms inside the Dungeon Map tab (mod todo-predict-ui-1018, {@link PredictInMapCases}). Own block for merges. */
@@ -1071,6 +1071,7 @@ public class UiSuite implements FabricClientGameTest {
                     // ---- a feature that can be off has a real switch; Chat History's switch (mod realswitch-1102) ----
                     UiCase.run(ctx, "530-ui-menu-real-switch", RealSwitchCases::everyRealSwitch);
                     UiCase.run(ctx, "1215-ui-tab-name-header", TabNameHeaderCases::noNameHeader);
+                    UiCase.run(ctx, "1224-ui-light-textbox", LightTextBox1224Cases::boxes);
                     UiCase.run(ctx, "539-ui-chat-history-switch", RealSwitchCases::chatHistory);
                     UiCase.run(ctx, "540-ui-cape-switch", RealSwitchCases::capeSwitch);
                     UiCase.run(ctx, "1209-ui-off-banner", OffBannerCases::offBanner);
