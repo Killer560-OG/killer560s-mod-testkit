@@ -1393,10 +1393,11 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         String onSeq = String.join(">", on.stream().map(p -> p[0].charAt(0) + ":" + p[1]).toList());
         List<String> onDone = instaDone(instaLines);
         // instaroute-1202: an armed room whose secrets the run takes starts with its route, and flips without a CLEAR pick.
+        // A warp passing through may flip it before the pick, so the tick order is not part of it.
         List<String> viaRoute = new ArrayList<>();
         for (String r : onDone) {
             String[] first = on.stream().filter(p -> p[1].equals(r)).findFirst().orElse(null);
-            if (first != null && first[0].equals("SECRET") && instaAt.getOrDefault(r, -1) >= Integer.parseInt(first[2])
+            if (first != null && first[0].equals("SECRET")
                     && routesDone.contains(r) && on.stream().noneMatch(p -> p[0].equals("CLEAR") && p[1].equals(r))) {
                 viaRoute.add(r);
             }
