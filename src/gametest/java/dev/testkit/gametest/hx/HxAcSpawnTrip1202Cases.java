@@ -17,7 +17,9 @@ import static dev.testkit.gametest.hx.HxKit.*;
  * SAME-TICK GRIM CASES for Auto Clear's spawn spot trip (ac-roompredict-1202, cheat jar only): with a Hyperion, a room none
  * of whose mobs is in sight is reached at the block its spawn spots are cleared from. The Hx server has no dungeon, so two
  * one-tile rooms 32 blocks apart are written into the live map's grid (identity, rotation, spawn boxes by putForTest) over a
- * real flat floor, and {@code AutoClearFeature.clearRoom} sends him from one to the other and back.
+ * real flat floor, and {@code AutoClearFeature.clearRoom} sends him from one to the other and back. Neither ever holds a mob,
+ * so the mod may not think that anybody has stood by one long enough for its mobs to exist ({@link #unmade}): it would take
+ * the empty spots in sight for spent and make no trip to them.
  * <ul>
  *   <li>1202-hx-spawntrip-same-&lt;idle|use|attack|swap|click|tp&gt;: his right click, a hit on an interaction entity round
  *       him, a hotbar scroll, an inventory click or the server's teleport accept in the trip's ticks.</li>
@@ -34,8 +36,8 @@ import static dev.testkit.gametest.hx.HxKit.*;
  * 1202-hx-doorlook-same-swap, 1202-hx-doorlook-same-click, 1202-hx-doorlook-same-tp, 1202-hx-doorlook-same-rerun.
  *
  * <p>1223-hx-roam-same-&lt;the same seven&gt; (starsearch-1223): room B is three tiles long with a spawn spot in the first and
- * one in the last, 64 blocks on. He lands at the first; the trip to the other goes as soon as the mobs in range would have
- * been sent, and only the packets of that trip count as the feature's. Each wants 3 or more such trips. Names:
+ * one in the last, 64 blocks on. He lands at the first and stands there until the room's mobs would exist and have been sent;
+ * then the trip to the other goes, and only the packets of that trip count as the feature's. Each wants 3 or more. Names:
  * 1223-hx-roam-same-idle, 1223-hx-roam-same-use, 1223-hx-roam-same-attack, 1223-hx-roam-same-swap,
  * 1223-hx-roam-same-click, 1223-hx-roam-same-tp, 1223-hx-roam-same-rerun.
  *
@@ -58,6 +60,7 @@ final class HxAcSpawnTrip1202Cases {
     private static final String AURA_CFG = "cheatutils.CheatUtilsConfig";
     private static final String MAP = "livemap.LiveMapFeature";
     private static final String BRD = "bloodrush.BloodRushData";
+    private static final String STOOD = "instaclearwarning.BlockInstaClear";
     private static final String[] ROOMS = {"Testkit Trip A", "Testkit Trip B"};
     /** Cells of the 11x11 grid: the two tiles (cell 1 is the door gap between them). */
     private static final int[] TILES = {0, 2};
@@ -437,6 +440,13 @@ final class HxAcSpawnTrip1202Cases {
         });
     }
 
+    /** Forgets who stood where, by which the mod knows that a room's mobs exist. Client thread. */
+    private static Object unmade() {
+        java.util.Arrays.fill((int[]) Mod.field(STOOD, "STOOD"), 0);
+        java.util.Arrays.fill((boolean[]) Mod.field(STOOD, "READY"), false);
+        return null;
+    }
+
     private static boolean roaming() {
         return (Boolean) Mod.field(AC, "roamTrip");
     }
@@ -535,6 +545,9 @@ final class HxAcSpawnTrip1202Cases {
                 if (want != null && (there && ++pause > 4 || ++legTicks > (far ? 110 : 60))) {
                     arrived += there ? 1 : 0;
                     want = null;
+                }
+                if (!far || want == null) {   // (a roam needs room B's mobs made, by his standing in it)
+                    c.onClient(mc -> unmade());
                 }
                 if (want == null && now != null) {
                     String next = now.equals(ROOMS[0]) ? ROOMS[1] : ROOMS[0];
