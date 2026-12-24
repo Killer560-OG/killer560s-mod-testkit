@@ -24,9 +24,10 @@ final class WalkPlan1223Cases {
     private WalkPlan1223Cases() {
     }
 
-    /** A floor at y 69 with a pillar every 12 blocks; what lies at {@code loadedZ} or past it has not arrived. */
+    /** A floor at y 69 (y 61 from {@code pitZ} on) with a pillar every 12 blocks; what lies at {@code loadedZ} or past it has not arrived. */
     private static final class Arena extends ClientLevel {
         private int loadedZ;
+        private int pitZ;
         private long reads;
 
         private Arena() { // never called: the object is made without a constructor
@@ -42,7 +43,7 @@ final class WalkPlan1223Cases {
         public BlockState getBlockState(BlockPos p) {
             reads++;
             boolean pillar = Math.floorMod(p.getX(), 12) < 2 && Math.floorMod(p.getZ() + 5, 12) < 2;
-            return (p.getY() <= 69 || pillar && p.getY() < 80 ? Blocks.STONE : Blocks.AIR).defaultBlockState();
+            return (p.getY() <= (p.getZ() < pitZ ? 69 : 61) || pillar && p.getY() < 80 ? Blocks.STONE : Blocks.AIR).defaultBlockState();
         }
 
         @Override
@@ -62,6 +63,7 @@ final class WalkPlan1223Cases {
         Arena a = (Arena) unsafe.getMethod("allocateInstance", Class.class).invoke(field.get(null), Arena.class);
 
         a.loadedZ = 200;
+        a.pitZ = 200;
         c.eq("mid outside the small box: no way", List.of(), small(c, a, "mid 42 blocks away, small box", MID));
         c.check("nothing is searched for a goal outside the box", a.reads == 0, a.reads + " block reads");
         a.loadedZ = 16;
@@ -81,6 +83,10 @@ final class WalkPlan1223Cases {
         a.loadedZ = 200;
         List<BlockPos> two = plan(c, a, "two goals, one in reach", List.of(MID, START.south(10)), 24, 16, 12_000);
         reaches(c, "the goal in reach of two", two, START.south(10));
+        // A fall may end below the box.
+        a.pitZ = 5;
+        BlockPos under = new BlockPos(5, 62, 6);
+        reaches(c, "a goal a fall below the box", plan(c, a, "8 blocks down, box 4 high", List.of(under), 24, 4, 12_000), under);
     }
 
     private static List<BlockPos> small(LogicCase c, Arena a, String what, BlockPos goal) {
