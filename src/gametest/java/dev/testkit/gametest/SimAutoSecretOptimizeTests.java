@@ -735,8 +735,13 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
                     if (click == null || rel == null || rel - click > 1) {
                         failures.add(c.room() + " (ping row): the warp was let go on " + rel + " for a click sent on " + click
                                 + " - it waited for the server's answer");
-                    } else if (out < click || out - click > 4) {
+                    } else if (out < click || !c.room().equals(waitRoom[0]) && out - click > 4) {
                         failures.add(c.room() + " (ping row): first warp out on " + out + " for a click sent on " + click);
+                    } else if (c.room().equals(waitRoom[0]) && (handTick[0] < 0 || handTick[0] - click > 2)) {
+                        // The room handed to Auto Clear: the next warp is Auto Clear's own, after it planned its way in,
+                        // so the hand-over is what the click must not hold.
+                        failures.add(c.room() + " (ping row): handed to Auto Clear on " + handTick[0]
+                                + " for a click sent on " + click);
                     }
                 }
             }

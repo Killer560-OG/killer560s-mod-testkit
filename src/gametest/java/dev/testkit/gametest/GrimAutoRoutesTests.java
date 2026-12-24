@@ -14756,8 +14756,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             ModUnderTest.set(cfg, "setBloodFirst", false);
         });
         resetRoutes(ctx);
+        forgetCoverage(ctx);
         arena(ctx, true);
         setBlocks(ctx, Map.of(new int[]{leverX, F, leverZ}, "minecraft:lever[face=floor,facing=north,powered=false]"));
+        // Read here: the Autopilot warps out of the room after the route, and there is no frame left to place it by.
+        BlockPos lever = ctx.computeOnClient(mc -> real(ModUnderTest.staticCall(FRAME, "current"), leverX, F, leverZ));
         JsonObject await = node("UNSNEAK", 24, 22, 0f, 0f);
         await.addProperty("awaitEnabled", true);
         await.addProperty("await", "SECRET");
@@ -14808,7 +14811,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 ctx.waitTicks(1);
             }
             if (st != null) {
-                dev.testkit.gametest.SameTick.judge(c, st, "leaveclick " + act, dev.testkit.gametest.SameTick.Expect.ACTED);
+                dev.testkit.gametest.SameTick.judge(c, st, "leaveclick " + act, dev.testkit.gametest.SameTick.Expect.SHARE);
             }
             List<Sample> s = stopSampling(ctx);
             printTrace("leaveclick", s);
@@ -14817,7 +14820,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     println("  " + l.replaceAll("^.*?\\[(AutoSecret|SecretAura)\\]", "[$1]"));
                 }
             }
-            boolean flipped = String.valueOf(blockState(ctx, leverX, F, leverZ)).contains("powered=true");
+            boolean flipped = ctx.computeOnClient(mc -> String.valueOf(mc.level.getBlockState(lever)))
+                    .contains("powered=true");
             check(flipped && count(s, "use_item_on") >= 1, "Secret Aura never flipped the lever - nothing tested");
             check(finished, "the route never finished on the aura's click");
             check(!logHas(m, "the next warp waits for it to register"),
@@ -14832,6 +14836,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 }
             }
             check(warpAt >= 0, "no warp followed the click - nothing tested");
+            if (act == dev.testkit.gametest.SameTick.Act.TP) {
+                check(s.stream().anyMatch(x -> x.out().stream().anyMatch(p -> p.endsWith("accept_teleportation"))
+                        && x.out().stream().anyMatch(p -> p.contains("use_item"))),
+                        "no tick carried both the teleport accept and the click or warp - nothing tested");
+            }
             check(dev.testkit.harness.UseRotationWatch.violations().isEmpty(), "two looks before one movement packet: "
                     + dev.testkit.harness.UseRotationWatch.violations());
             c.note("click in sampled tick " + clickAt + ", next use " + (warpAt - clickAt) + " tick(s) later");
@@ -14851,6 +14860,27 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             });
             writeRoute(ctx, null);
         }
+    }
+
+    /**
+     * The arena's route counts 0 of the room's 2 secrets (its lever is none), which SecretCoverage keeps for that route:
+     * the next case's Autopilot then found the room worth nothing and never went there. Another tag drops the samples.
+     */
+    private static void forgetCoverage(ClientGameTestContext ctx) {
+        ctx.runOnClient(mc -> {
+            try {
+                Class<?> cov = Class.forName("com.killer560.hub.autoroutes.SecretCoverage");
+                java.lang.reflect.Field learned = cov.getDeclaredField("LEARNED");
+                java.lang.reflect.Field cache = cov.getDeclaredField("CACHE");
+                learned.setAccessible(true);
+                cache.setAccessible(true);
+                ModUnderTest.call(learned.get(null), "add", new Class<?>[]{String.class, String.class, double.class},
+                        new Object[]{room, "testkit", 0.0});
+                ((Map<?, ?>) cache.get(null)).clear();
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError("could not forget SecretCoverage's samples", e);
+            }
+        });
     }
 
     private static void caseAutoSecret(Session c, boolean pilot, boolean byKey) {
