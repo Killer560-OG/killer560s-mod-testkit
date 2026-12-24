@@ -168,6 +168,10 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.runOffClient(ctx, "1223-logic-picks-file", FileChecks1223Cases::picks);
         LogicCase.runOffClient(ctx, "1223-logic-web-address", FileChecks1223Cases::webAddress);
         // ---- end Auto Update
+        // ---- settings that were not read are not saved over (mod auditdata-1223), client thread
+        LogicCase.run(ctx, "1223-logic-config-held", HeldFiles1223Cases::config);
+        LogicCase.run(ctx, "1223-logic-posmsg-held", HeldFiles1223Cases::posmsg);
+        LogicCase.run(ctx, "1223-logic-melody-standin", HeldFiles1223Cases::melody);
         // ---- /reboot (reboot-cmd, 2026-10-13) - own block
         LogicCase.runOffClient(ctx, "991-logic-reboot-detect", RebootCases::detect);
         LogicCase.runOffClient(ctx, "992-logic-reboot-helper", RebootCases::helper);
@@ -246,12 +250,23 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.runOffClient(ctx, "1127-logic-goback-enough", GoBackWeigh1127Cases::enough);
         LogicCase.runOffClient(ctx, "1129-logic-apestimate-routeedit", AdaptiveEst1129Cases::routeEdit);
         LogicCase.runOffClient(ctx, "1129-logic-apestimate-untimed", AdaptiveEst1129Cases::untimed);
+        LogicCase.runOffClient(ctx, "1223-logic-ap-roomtimes", AdaptiveEst1129Cases::roomTimes);
         LogicCase.runOffClient(ctx, "1216-logic-costsamples-coalesce", CostSamplesCoalesce1216Cases::coalesce);
         LogicCase.runOffClient(ctx, "1216-logic-kpdecimal", CostSamplesCoalesce1216Cases::kpDecimal);
         LogicCase.runOffClient(ctx, "1211-logic-mw-backoff", MwBackoff1211Cases::backoff);
         LogicCase.runOffClient(ctx, "1129-logic-trap-room-needed", TrapRoom1129Cases::needed);
         LogicCase.runOffClient(ctx, "1130-logic-ap-frontier", RoomPick1130Cases::frontier);
         LogicCase.runOffClient(ctx, "1130-logic-ap-puzzle-factor", RoomPick1130Cases::puzzleFactor);
+        LogicCase.run(ctx, "1223-logic-carry-account", RecordAccount1223Cases::carry);
+        LogicCase.run(ctx, "1223-logic-tradelog-account", RecordAccount1223Cases::tradeLog);
+        LogicCase.run(ctx, "1223-logic-npcsold-account", RecordAccount1223Cases::npcSold);
+        LogicCase.run(ctx, "1223-logic-chocolate-account", RecordAccount1223Cases::chocolate);
+        LogicCase.run(ctx, "1223-logic-guildlist-account", RecordAccount1223Cases::guildList);
+        LogicCase.runOffClient(ctx, "1223-logic-ap-museum", ApOrder1223Cases::museum);
+        LogicCase.runOffClient(ctx, "1223-logic-ap-trap", ApOrder1223Cases::trap);
+        LogicCase.runOffClient(ctx, "1223-logic-ap-waterorder", ApOrder1223Cases::water);
+        LogicCase.runOffClient(ctx, "1223-logic-ap-here", ApOrder1223Cases::here);
+        LogicCase.runOffClient(ctx, "1223-logic-ap-oneoff", ApOrder1223Cases::oneOff);
         LogicCase.runOffClient(ctx, "1208-logic-icepath-hitbox-config", IcePathHitbox1208Cases::config);
         LogicCase.runOffClient(ctx, "1209-logic-icepath-hitbox-style", IcePathHitbox1208Cases::style);
         LogicCase.runOffClient(ctx, "1208-logic-icepath-clip", IcePathClip1208Cases::clip);
@@ -269,6 +284,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.run(ctx, "1203-logic-afterblood-revisited", AfterBlood1203Cases::revisited);
         LogicCase.run(ctx, "1203-logic-afterblood-puzzle", AfterBlood1203Cases::puzzle);
         LogicCase.run(ctx, "1203-logic-afterblood-trap", AfterBlood1203Cases::trap);
+        LogicCase.run(ctx, "1223-logic-goback-countcoming", AfterBlood1203Cases::countComing);
         LogicCase.runOffClient(ctx, "1201-logic-acplay-bloodkey", AcPlay1201Cases::bloodKey);
         LogicCase.runOffClient(ctx, "1201-logic-acplay-keyhold", AcPlay1201Cases::keyHold);
         LogicCase.runOffClient(ctx, "1201-logic-acplay-quiz", AcPlay1201Cases::quiz);
@@ -289,7 +305,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.runOffClient(ctx, "1202-logic-ap-tttpuzzle", LastRoom1202Cases::tttPuzzle);
         LogicCase.runOffClient(ctx, "1202-logic-acmodes-blood", AcModes1202Cases::blood);
         LogicCase.runOffClient(ctx, "1202-logic-acmodes-trap", AcModes1202Cases::trap);
-        LogicCase.runOffClient(ctx, "1202-logic-acmodes-saveforlast", AcModes1202Cases::saveForLast);
+        LogicCase.run(ctx, "1202-logic-acmodes-saveforlast", AcModes1202Cases::saveForLast);
         LogicCase.runOffClient(ctx, "1202-logic-acmodes-ttt", AcModes1202Cases::ttt);
         LogicCase.runOffClient(ctx, "1202-logic-stcback-needed", AcModes1202Cases::stcNeeded);
         LogicCase.runOffClient(ctx, "1202-logic-stcback-missedinsta", AcModes1202Cases::stcMissedInsta);

@@ -39,6 +39,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxTimerbugs1216Cases.register(s);
                     HxAcDoorOnly1115Cases.register(s);
                     HxDoorPrime1122Cases.register(s);
+                    HxBloodDoor1223Cases.register(s);
                     HxStandEye1123Cases.register(s);
                     HxStray1125Cases.register(s);
                     HxAuraClose1203Cases.register(s);
@@ -53,6 +54,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxQuizWarp1129Cases.register(s);
                     HxQuizMinions1129Cases.register(s);
                     HxLeaveWaits1129Cases.register(s); // Leave Puzzle Waits same-tick warps (ac-puzzle-interleave-1129)
+                    HxWaterLeave1223Cases.register(s); // off at Water Board's last lever, back for its chest (ap-water-gap-1223)
                     HxHideLow1129Cases.register(s);   // 1129-hx-hidelow-same-* (ac-hide-low-1129)
                     HxSocialCases.register(s);
                     HxHudCases.register(s);
@@ -144,6 +146,8 @@ public class HxSuite implements FabricClientGameTest {
                     HxDocDhud1101Cases.register(s);
                     // Secret clicks counted only once the server shows them (1211-ar-secretconfirm-*, mod branch secrettracker-1211).
                     HxSecretConfirm1211Cases.register(s);
+                    // A chest's loot is no secret however late, an item secret near a chest is one (1223-ar-chestloot).
+                    HxChestLoot1223Cases.register(s);
                     // Split Timers chat colors from the HUD, Core Entry reads 0 for players already inside
                     // (1102-splitchat-*, mod branch splitchat-1102), own block.
                     HxSplitChat1102Cases.register(s);
@@ -328,6 +332,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxMapCycler1118Cases.register(s);
                     HxMapScan1129Cases.register(s); // 1129-hx-mapscan-* (mod mapscan-trap-1129)
                     HxMapScan1203Cases.register(s); // 1203-hx-mapscan-icefill-variant (mod icefillid-1203)
+                    HxMapScan1223Cases.register(s); // 1223-hx-mapscan-corner-late (mod aclt-corner-1223)
                     HxMapGridTransfer1202Cases.register(s); // 1202-hx-mapgrid-transfer-*
                     HxMapStale1203Cases.register(s); // 1203-hx-mapstale-held-transfer (mod mapstale-1203)
                     // mod qol-port-1126: Calculator, Wiki Lookup, Chat Mention Alert, Reminders, Item Pickup Log (1126-hx-qol-*).

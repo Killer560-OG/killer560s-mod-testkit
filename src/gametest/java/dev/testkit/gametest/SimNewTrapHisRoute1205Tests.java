@@ -13,7 +13,8 @@ import java.util.List;
  * His own New Trap route (copied from his 26.3 Auto Routes file 12-05): the exit pair #7 -> #8 is 16 blocks and carries
  * a 23-tick saved walk planned at a faster movement speed, which at his speed turned into the wall and ran out 10 blocks
  * short in every real run (46-155 ticks). The mod must see the walk ends short, plan a fresh one ahead, and walk out
- * with no wall, no stand and no live re-plan, in all four rotations.
+ * with no wall, no stand and no live re-plan, in all four rotations. The bundled walks are off: they would take him out
+ * past #8 (1223-sim-trap-wayout), and a room they do not cover still needs this.
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class SimNewTrapHisRoute1205Tests implements FabricClientGameTest {
@@ -32,10 +33,12 @@ public class SimNewTrapHisRoute1205Tests implements FabricClientGameTest {
             return;
         }
         speed(ctx, HIS_SPEED);
+        ctx.runOnClient(mc -> dev.testkit.gametest.mod.Mod.setField("com.killer560.hub.autotrap.TrapPrePlans", "testOff", true));
         try {
             SimTrapExitWall1203Tests.runCase(ctx, NAME, SimNewTrapHisRoute1205Tests::install, MAX_LEG,
                     List.of("its saved trap walk ends short at this speed"));
         } finally {
+            ctx.runOnClient(mc -> dev.testkit.gametest.mod.Mod.setField("com.killer560.hub.autotrap.TrapPrePlans", "testOff", false));
             speed(ctx, 100);
         }
     }

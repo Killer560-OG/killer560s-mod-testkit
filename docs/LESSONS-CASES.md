@@ -317,6 +317,9 @@ measure a layout, the bookkeeping) are in .claude/rules/cases-ui.md.
 
 ## Failures that are not regressions, and passes that prove nothing
 
+- `SimAutoRoutesTests`, `GrimAutoRoutesTests` and eleven more classes run Auto Routes with a node height of 1.0; the default, and what he plays, is 0.1.
+  A case about WHERE a node starts (a landing over a slab or hopper, a jump, a fall) passes there whatever the mod does: set 0.1 for the case
+  (`ringHeight`) and put 1.0 back. (`96-ar-1223-lowblock` passed on origin three times before this was seen.)
 - Upstream scenarios 40, 41, 42 ("built 0 block(s)") and 34 ("naked 0, diamond-armored 0") go green proving nothing.
 - **`35-combat-hopping-target` fails on its own, and always has.** The upstream hopping bot rises about 0.79 blocks
   where a vanilla jump is 1.25, so the scenario's "it is not hopping" assertion is correct and the bot is the thing that
