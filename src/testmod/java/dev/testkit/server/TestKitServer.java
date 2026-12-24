@@ -105,6 +105,18 @@ public class TestKitServer implements DedicatedServerModInitializer {
         // and a hit counter based on health drops read zero.
         ServerLifecycleEvents.SERVER_STARTED.register(TestKitServer::applyTestRules);
         net.fabricmc.fabric.api.event.player.UseBlockCallback.EVENT.register(TestKitServer::refuseProtected);
+        // Hypixel takes a crouched click on a chest or lever whatever is held; vanilla would use the item instead.
+        net.fabricmc.fabric.api.event.player.UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
+            net.minecraft.world.level.block.state.BlockState state = level.getBlockState(hit.getBlockPos());
+            if (level.isClientSide() || !player.isSecondaryUseActive() || hand != net.minecraft.world.InteractionHand.MAIN_HAND
+                    || player.getMainHandItem().isEmpty()
+                    || !(state.getBlock() instanceof net.minecraft.world.level.block.LeverBlock
+                    || state.getBlock() instanceof net.minecraft.world.level.block.ChestBlock)) {
+                return net.minecraft.world.InteractionResult.PASS;
+            }
+            state.useWithoutItem(level, player, hit);
+            return net.minecraft.world.InteractionResult.SUCCESS;
+        });
         RedstoneKeyPickup.register();
         // A server-side /reset, so 1775-sim-reset-server can prove the mod's sim-only /reset never shadows a server's
         // own: the line must arrive here unchanged, and this command must be the only "reset" the client suggests.
