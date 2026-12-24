@@ -83,6 +83,8 @@ final class Release110Cases {
             throw new AssertionError("this client uses the real shared folder " + shared());
         }
         copy(root, backup());
+        // As at a start: until the first tick no window follows its settings and gives its size to them.
+        Mod.setField("window.WindowModeFeature", "appliedStartupState", false);
         return root;
     }
 
@@ -95,6 +97,7 @@ final class Release110Cases {
             ConfigSweep.loadAny(s);
         }
         load();
+        Mod.setField("window.WindowModeFeature", "appliedStartupState", true);
         if (Quiet.enabled()) {
             Quiet.apply();
         }

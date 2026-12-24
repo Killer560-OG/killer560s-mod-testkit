@@ -43,15 +43,15 @@ a later one replaced says "Superseded", or "Since <job>" with what holds now.
   visible), `Get-Process .MainWindowHandle` is 0, no taskbar button, and smoke + 511/513 + 1104-menu-pvstyle (same edge
   pixels as shown, so real pixels) + 1104-ui-themematch-audit + 63-ap3-session Grim cases pass identically on 26.3
   cheat, smoke on 26.2; frame counts per run match shown (no uncapped rendering), 95-perf-gate went OVER the same two
-  totals shown and hidden (PC under load that day). The slot gate still counts a hidden client: clientslot.sh greps
-  `tasklist /V` java.exe rows for a title starting `"Minecraft`, and a hidden window keeps its title
-  (`Minecraft* 26.3`). Place-test-window still runs (harmless).
+  totals shown and hidden (PC under load that day). The slot gate counts a hidden client by its command line.
+  A hidden client gets no screen tile and nothing looks for its window (`-PtestWindow=off`).
 
 ## The mod jar, versions and gradle properties
 
 - The default mod jar is the newest snapshot under `jarsDir` matching `modJarPattern`, never the mod's build/libs (it
-  moves under a run). `-Minecraft` follows the jar's `fabric.mod.json` when not given. A server start is about 7 s
-  (launch to "Done"; a scenario's join, arm and settle add ~15 s); `hx/Session` runs many cases on one start.
+  moves under a run). `-Minecraft` follows the jar's `fabric.mod.json` when not given. A server start takes 10-20 s
+  ("What a server start costs" below; a scenario's join, arm and settle add ~15 s); `hx/Session` runs many cases on one
+  start.
 - `-Psuite=<name>` reads `suites.properties`.
 - Never start two `run-sharded.ps1` at once: both use the same shard worktrees (`<shardsDir>/<mc>-1`...), and two
   started in the same second share one `build/sharded-<timestamp>` folder - on 2026-10-07 the menu run quietly died
@@ -221,8 +221,9 @@ a later one replaced says "Superseded", or "Since <job>" with what holds now.
   summary. (artestfix-1115)
 - Two runs must never share one checkout (run5's k2 and m4 both died NOT RUN). (ap3grp2-1110)
 - run-scenario.ps1 cleans up after itself today (read in the script 2026-12-22): it ends this checkout's leftover client
-  and server at its start, and the whole tree of its run after a freeze, a hang or the deadline. The next three entries
-  are from before that or from a killed queue script, where nothing is left to do it.
+  and server at its start, and the whole tree of its run after a freeze, a hang or the deadline. Since tkspeed3-1223 a
+  server also ends by itself when its client does, however that went (`ClientWatch`). The next three entries are from
+  before that.
 - A run the freeze watcher closes ("FROZEN - the client was closed automatically") while the Test thread waits in
   `TestServer.start` (a slow dedicated-server start under load, not a hang) leaves that run's dedicated test server
   running: the next run on the same port then fails with "Anticheat test server exited with code 0 before it was ready"
@@ -258,6 +259,11 @@ a later one replaced says "Superseded", or "Since <job>" with what holds now.
 
 ## Freezes, hangs and the watchdogs
 
+- A RUN THAT GOES AT HALF SPEED AFTER TEN MINUTES (afk10fps-flake-1223, 2026-12-23): the game draws 30 frames a second after
+  a minute without input, 10 after ten minutes and 10 in a minimized window, and Fabric's gametest runs at most one tick a
+  frame, so a client got 10 ticks a second ("Can't keep up ... 301 ticks behind" every 30 s from the integrated server).
+  `MixinFramerateLimitTracker` lifts these limits for test clients; `IdleLimit.on` brings them back for a case that is
+  about them. `1223-logic-idle-speed` guards it, `1223-idle-tenminutes` (13 min, only when named) shows it on real time.
 - A hung client blocked run-scenario.ps1's whole watch loop (no deadline, no freeze kill): `Sync-SlotWindow`'s plain
   `SetWindowPos` WAITS for the window's own thread, so the first tile move after the client hung never returned
   (goldfix-1104: a suspended client sat 22 min past a 2 min watchdog until the backstop; the likely cause of
@@ -296,6 +302,11 @@ a later one replaced says "Superseded", or "Since <job>" with what holds now.
 
 ## Joins and server starts that fail
 
+- A FIRST JOIN THAT FAILS IS NOT NORMAL ANY MORE (tkspeed2-1223, 2026-12-23): Fabric API closes every login on a dedicated
+  server without a word until all SERVER_STARTED listeners have run, and vanilla prints "Done" up to two seconds before
+  that. The kit connected at "Done", so 278 of 462 first joins in the lanes' logs failed and were tried again.
+  `TestServer.start` now waits for the companion mod's `[testkit] taking players`, printed in the server's first tick.
+  `Scenario.connect` still tries again, but a `join 1 failed` line in a log is worth a look now.
 - "could not reach localhost:N ... Failed to connect to the server" on every join, with the server up and the port free,
   was the mod's Proxy Client sending the join through killer560's REAL universal proxy (Prism's shared
   `prismaccountswitcher/universal-proxy.json`, on since 16:06 on 2026-10-15). build.gradle points
@@ -313,6 +324,47 @@ a later one replaced says "Superseded", or "Since <job>" with what holds now.
   `-Dminecraft.api.discovery.host=https://discovery.minecraftservices.com/minecraft/client` (a value given there
   replaces the default), so the real fetch hangs like the 01:07 failures; `-Djdk.net.hosts.file` is NOT honored by
   authlib's HttpURLConnection path (tried, base still joined). No system network change.
+
+## What a server start costs (tkspeed2-1223, 2026-12-23)
+
+- 124 past starts took a median of 19 s from launch to "Done", every tenth one over 37 s. Old and new start in turn on the
+  same busy machine, 5 rounds, medians: launch until players are taken 28.6 s -> 18.2 s, 85 -> 25 CPU seconds; on a calm
+  one 23 s -> 13 s. What was cut, all of it in `src/testmod` or the launch spec:
+  - `MixinCrashReport`: vanilla writes a crash report at every start to have its classes ready, 2 s of asking Windows about
+    the hardware. The client skips it too.
+  - `MixinServerLevel`: the places of all 128 strongholds, worked out although structures are off. With structures on, and
+    for whoever asks (`/locate`), nothing changed.
+  - `EarlyClasses`: some ten thousand classes, loaded one after another by the main thread. Three helper threads load them
+    ahead of it from `testkit-boot-classes.txt`, all but the 250 with mixins, which load first and alone.
+    `-PtestServerJvmArgs=-Dtestkit.earlyClasses=false` turns it off.
+  - `-XX:TieredStopAtLevel=1`: the optimizing compiler took some 45 CPU seconds of every start. A case that needs the
+    server's code at full speed gives `-PtestServerJvmArgs=-XX:TieredStopAtLevel=4`. The price: the chunks of a first arena
+    far from the spawn take 5 to 15 s instead of 2 to 6 (one `Can't keep up!` before the case starts), so `TestServer.sync`
+    never gives up before a minute, whatever limit it is given.
+  - The chunks around the spawn are asked for when the server has started, not when the client joins.
+- The first server of a run boots beside the client, not after it, when the filter is sure to need one: it names a session or
+  `00-smoke`, or is empty (`TestServer.startEarly`, a preLaunch entrypoint; tkspeed3-1223). It loads everything and holds
+  before its first tick until the first console line (`-Dtestkit.hold=true`, `MixinHoldFirstTick`), which `TestServer.start`
+  writes. So clock, world and GrimAC are those of a server started for the case, however long it stood there. The log says
+  `test server ready on ..., started with the client`. A dead one, or a case with a saved world, gets a normal start.
+- A join is over when the world is there, not a fixed 2 s after the login (`Scenario.awaitWorld`, tkspeed3-1223): the client
+  has reported itself loaded (before that the server ignores its moves, clicks and attacks, so a case that starts early
+  loses its first input) and closed the loading screen, every chunk in view has come (waited for at most 40 ticks), the
+  server has answered a console line written after that, and 5 ticks have passed. A client that does not get there in
+  60 s fails with the screen it stands on instead of going into the case half loaded.
+- A stale class list only costs speed (the log says `N of M listed classes loaded early`). To write it again after a new
+  Minecraft, GrimAC or Fabric API: one case with `-PtestServerJvmArgs="-Dtestkit.earlyClasses=false@@-Xlog:class+load:file=classes.log"`,
+  then `sed -nE '/ dev\.testkit\.server\.EarlyClasses /,$ s/^.* ([A-Za-z0-9_.$]+) source: (file|jar):.*/\1/p'
+  run/testserver/classes.log | grep -Ev '^(com\.llamalad7|org\.spongepowered|org\.objectweb)\.' >
+  src/testmod/resources/testkit-boot-classes.txt`.
+- Never let a helper thread load a class with mixins. Mixin loads further classes while it holds the one lock every class
+  load needs; a second thread that is loading the same class waits for that lock, and the start stands still for good. With
+  mixin classes on the helpers 1 start in 41 hung (on `sun.misc.Unsafe`, wanted by MixinExtras and by netty at once), and 4
+  in 6 while the three packages above were in the list too.
+- After a change to `EarlyClasses` or the list, prove it instead of counting starts: give the server
+  `-Xlog:class+load+cause=info:file=cause.log` and `-XX:LogClassLoadingCauseFor=*` (150 MB, a Java stack for every load).
+  From the first load by a `testkit-classes-` thread on, no listed class may have a `MixinTransformer` frame in its stack.
+  For a start that stands still, `jstack` the server: it names the deadlock.
 
 ## GrimAC's experimental checks, and long sessions
 
@@ -388,3 +440,20 @@ a later one replaced says "Superseded", or "Since <job>" with what holds now.
   (`internalEnvironmentVars`) and the classpath (empty when `useArgFile`, the classpath being in Loom's
   `@build/loom-cache/argFiles/runClientGameTest`); the spec action reads those directly. Adding `-cp` next to the
   @argfile made a 29k-char command line.
+
+## Prepared runs (TESTKIT_PREPARE)
+
+- A run waits hours for its client slot and then spent 16 s (median; one in ten over 35 s) of it in Gradle before the client
+  started. With `TESTKIT_PREPARE=1` run-scenario.ps1 does only that part (compile, server staging, run dir, launch spec),
+  starts no client and leaves `build/prepared-run.json`. The next run in the checkout uses that file up: when nothing the
+  run stands on has changed, its client starts at once; else it prints "Prepared run not used, changed since then:
+  <what>" and goes through Gradle as always. run-chain.ps1 can have its first client prepared.
+- What is compared (`Get-RunStamp`): arguments, configuration and JAVA_HOME, the mod jars' SHA-256, files and folders named
+  in `-Extra`, commit, changed and untracked files, compiled classes, every jar of both class paths, the launch files, the run dir, the
+  staged server and whether its ports are free. A new input of Gradle's part, or a new place it writes to, goes in there.
+- `slotrun.sh` (beside clientslot.sh) does both halves: `( slotrun <clients> <minutes> powershell ... -File
+  ./run-scenario.ps1 ... )` takes the ticket, prepares the run while it waits and starts it in the slot. The preparation
+  wipes `build/testkit-report` and the run dir like any run, so judge or copy the last report before that call.
+- Asking Windows for the command lines of all java processes costs about half a second of CPU. Each run did it once or
+  twice a second (watch loop, window tiles, place-test-window.ps1 looking for a window that is hidden), and six runs kept four to five
+  cores busy with it (WmiPrvSE). A client the script started itself is known by its pid: keep such a query out of loops.

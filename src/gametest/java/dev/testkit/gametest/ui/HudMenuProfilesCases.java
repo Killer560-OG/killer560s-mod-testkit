@@ -1073,7 +1073,9 @@ final class HudMenuProfilesCases {
                     if (Modifier.isStatic(mod) || Modifier.isTransient(mod) || f.getType() != boolean.class
                             || STATE_FIELD.matcher(f.getName()).matches()
                             // Share To Website's owed delete: import-locked state, true after any earlier switch-off.
-                            || f.getName().equals("pendingDelete")) {
+                            || f.getName().equals("pendingDelete")
+                            // the custom name's look: one for every profile while Per-Profile Names is off, so no profile holds it
+                            || s.rel().equals("namechanger.NameChangerConfig") && f.getName().startsWith("own") && !f.getName().equals("ownNameEnabled")) {
                         continue;
                     }
                     try {

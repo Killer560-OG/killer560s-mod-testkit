@@ -193,7 +193,7 @@ final class SettingsWrite1223Cases {
         return json.contains("\"" + key + "\": " + value);
     }
 
-    /** A real click on the switch whose label starts with {@code label}, on the open tab. */
+    /** A real click on the switch whose label starts with {@code label}, on the open tab: a row, or the card's own in the drawer's title. */
     private static void press(UiCase c, Screen s, String label) {
         String why = c.onClient(mc -> {
             for (AbstractWidget w : MenuACases.paneRows(s)) {
@@ -201,6 +201,12 @@ final class SettingsWrite1223Cases {
                     MenuProfilesCases.click(s, w);
                     return null;
                 }
+            }
+            Object master = Mod.field(s, "drawerMaster");
+            if (master != null && ((List<?>) Mod.call(master, "parts")).stream().anyMatch(p -> ModScreenDriver.label((AbstractWidget) p).startsWith(label + ":"))) {
+                int[] at = (int[]) Mod.call(s, "drawerSwitchBounds");
+                MenuACases.press(s, at[0] + at[2] / 2.0, at[1] + at[3] / 2.0);
+                return null;
             }
             return "no switch " + label + " on the page";
         });
