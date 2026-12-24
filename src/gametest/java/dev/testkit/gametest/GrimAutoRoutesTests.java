@@ -14810,11 +14810,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 }
                 ctx.waitTicks(1);
             }
-            if (st != null) {
-                dev.testkit.gametest.SameTick.judge(c, st, "leaveclick " + act, dev.testkit.gametest.SameTick.Expect.SHARE);
-            }
             List<Sample> s = stopSampling(ctx);
             printTrace("leaveclick", s);
+            if (st != null) {   // after the trace: a red judge still shows which tick each packet left in
+                dev.testkit.gametest.SameTick.judge(c, st, "leaveclick " + act, dev.testkit.gametest.SameTick.Expect.SHARE);
+            }
             for (String l : LogTap.since(m)) {
                 if (l.contains("[AutoSecret]") || l.contains("click sent")) {
                     println("  " + l.replaceAll("^.*?\\[(AutoSecret|SecretAura)\\]", "[$1]"));
