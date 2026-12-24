@@ -376,6 +376,10 @@ public final class SimWaterReplan1209Tests {
             if (precision >= 0 || real >= 0) ServerGates.watch(); // the board is built: its gates only move for clicks from here on
             ctx.runOnClient(mc -> ModUnderTest.set(cfg, "setEnabled", true));
             for (int t = 0; t < 60 && ctx.computeOnClient(mc -> (Integer) Mod.field(SOLVER, "patternIdentifier")) == -1; t++) ctx.waitTicks(1);
+            // The last room's water must not have run on into this one: a cell left over has the board searched instead of its clicks shown at once.
+            String stray = ctx.computeOnClient(mc -> String.valueOf(plane())).lines().limit(26).skip(3).filter(r -> r.matches("[#.1-7SFa-g]{25}") && r.matches(".*[1-7SFa-g].*"))
+                    .collect(java.util.stream.Collectors.joining(" / "));
+            if (!stray.isEmpty()) throw new AssertionError("the new room holds water below its shut gate: " + stray);
             while (waited < 200 && ctx.computeOnClient(mc -> ModUnderTest.staticCall(SOLVER, "nextClick")) == null) {
                 ctx.waitTicks(1);
                 waited++;
@@ -981,7 +985,10 @@ public final class SimWaterReplan1209Tests {
                 return calledLate("click", call);
             }
             if (mistake == Mistake.SPOIL) return again > 4 ? "solved again " + again + " times for one run of water that moved no door" : null;
-            if (again > over + off) return "solved again " + again + " time(s) for " + over + " click(s) more than " + precision + " ticks off and " + off + " on the server: late by " + lateness;
+            // The sim runs its water by the pings, so a burst of late ones moves it several ticks between two reads: that board may be worked out again too.
+            long stalls = auto ? LogTap.since(mark).stream().filter(l -> l.contains("[StallLag] stall:")).count() : 0;
+            if (again > over + off + stalls) return "solved again " + again + " time(s) for " + over + " click(s) more than " + precision + " ticks off, " + off + " on the server and "
+                    + stalls + " stall(s): late by " + lateness;
             if (mistake == Mistake.LATEALL && exact < 2) return "only " + exact + " timed click(s) were " + precision + " ticks late: the case did not act";
             if ((mistake == Mistake.LATECLICK || mistake == Mistake.LAGLATE) && (over == 0 || again < 1)) {
                 return "a click later than " + precision + " ticks did not have the board solved again: late by " + lateness + ", " + again + " new plan(s)";
