@@ -265,10 +265,10 @@ final class HxModChatPartyCases {
                 if (rows.isEmpty() || !rows.get(0).startsWith("Party Commands: ")) {
                     problems.add("first row is not the general toggle: " + (rows.isEmpty() ? "none" : rows.get(0)));
                 }
-                int want = 1 + channels.length + commands.length;
+                int want = 1 + channels.length + commands.length + 1;   // the last one: Reinvite's delay slider
                 if (rows.size() != want) {
                     problems.add(rows.size() + " rows, want " + want + " (toggle, " + channels.length + " chats, "
-                            + commands.length + " commands)");
+                            + commands.length + " commands, Reinv Delay)");
                 }
                 for (Object ch : channels) {
                     String label = c.onClient(mc -> (String) Mod.call(ch, "label"));
@@ -339,8 +339,9 @@ final class HxModChatPartyCases {
                         problems.add("A: rewritten file still has " + gone);
                     }
                 }
-                if (!rewritten.contains("\"version\": 2")) {
-                    problems.add("A: rewritten file has no version 2: " + rewritten);
+                String version = "\"version\": " + Mod.field(PCC, "VERSION");
+                if (!rewritten.contains(version)) {
+                    problems.add("A: rewritten file has no " + version + ": " + rewritten);
                 }
                 // A again: a version-2 file is read as it is, never migrated twice.
                 c.onClient(mc -> {
@@ -365,13 +366,12 @@ final class HxModChatPartyCases {
                 Map<String, Object> cc = loadState(c);
                 expect(problems, "C", cc, Map.of("enabled", true, "DICE", false, "FPS", true, "WARP", false));
 
-                // D: a fresh install - defaults, nothing written. Every command starts ON since mod 4a7ffc31
-                // (killer560, 2026-10-18: "Party Commands: every command starts ON, Guild and All Chat off").
+                // D: a fresh install - defaults, nothing written. Every command and every chat starts ON (mod 3baf8e8a06).
                 delete(party);
                 delete(chat);
                 Map<String, Object> d = loadState(c);
                 expect(problems, "D", d, Map.of("enabled", false, "COORDS", true, "WARP", true, "ch.PARTY", true,
-                        "ch.ALL", false, "ch.MOD_CHAT", true));
+                        "ch.ALL", true, "ch.MOD_CHAT", true));
                 if (Files.exists(party)) {
                     problems.add("D: a fresh install wrote a config file");
                 }

@@ -46,12 +46,14 @@ import java.util.regex.Pattern;
  *   (default 5; the base branch did 4) are really insta cleared (the sim's own "insta cleared" line, fired at the room's first entry, before any
  *   mob in it can die); ticks and the count printed for the base-vs-branch comparison.</li>
  *   <li>1127-sim-instapick-big (instaclear-pick-1127): the same run; no "insta clear X first" swap gives up a bigger armed room.</li>
- *   <li>1126-sim-instacost-quiz / -icefill / -bloodfirst (killer560 2026-11-26: "it should insta-clear that room before it
- *   and then go into quiz"): with Quiz First, Ice Fill First or Blood First, the mob rooms the trip there would show (on
- *   its door path or next to it; Blood First: next to the rush path, never a rush room) are armed. Run OFF then ON: ON
- *   insta clears at least one of them, picked by that trip's own decide ("insta clear X first: the way to ..."), before
- *   the trip's goal (the Quiz started, the Ice Fill trip decided, the blood door
- *   open), and ON reaches that goal no later than OFF plus one measured kill clear (the room's own clear it saved).</li>
+ *   <li>1126-sim-instacost-quiz / -icefill (killer560 2026-11-26: "it should insta-clear that room before it and then go
+ *   into quiz"): with Quiz First or Ice Fill First, the mob rooms the trip there would show (on its door path or next to
+ *   it) are armed. Run OFF then ON: ON insta clears at least one of them, picked by that trip's own decide ("insta clear X
+ *   first: the way to ..."), before the trip's goal (the Quiz started, the Ice Fill trip decided), and ON reaches that
+ *   goal no later than OFF plus one measured kill clear (the room's own clear it saved).</li>
+ *   <li>1126-sim-instacost-bloodfirst (killer560 2026-12-23: "It should do the full Blood Rush before it does any of the
+ *   other things"): with Blood First, the mob rooms next to the rush path (never a rush room) are armed. ON picks and
+ *   insta clears none of them before the Blood door is open, and opens it no later than OFF plus one kill clear.</li>
  *   <li>1121-sim-acplan-clearfirst: skipped since autopilot-menu-1126 (Clear First was removed; Clear Then Secret is the
  *   clear-everything-first order, 1121-sim-acplan-clearthensecret).</li>
  *   <li>1121-sim-acplan-party-clearfirst: the same floor in Party with Clear Room Before Secreting on: every secret pick in
@@ -116,7 +118,9 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
      * 1223-sim-quizfirst-tombs: COST_QUIZ's trip with Allow Insta Clearing on and a Superboom and a Hyperion in the hotbar. A
      * prince's tomb or a crypt is Auto Clear's last step, so on the way to the Quiz the hold is on in every tick an Auto Clear
      * runs and no tomb is opened. Origin set the hold only in the decision a Quiz First trip never makes, and opened every tomb
-     * it passed (8 and 9 seconds in his two such runs of 12-23).
+     * it passed (8 and 9 seconds in his two such runs of 12-23). His runs went to the Quiz with their first decision; here a
+     * plain one comes first, so the hold is put back to a run's start whenever Quiz First sets out for its next door, and at
+     * least one clear must be picked by Quiz First itself.
      */
     private static final String QUIZ_TOMBS = "1223-sim-quizfirst-tombs";
     /**
@@ -207,6 +211,7 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
     /** QUIZ_TOMBS: the tomb step's lines before the Quiz, and the Auto Clear ticks with its hold on and off. */
     private final List<String> tombLines = new ArrayList<>();
     private int heldTicks;
+    private int quizClears;
     private int openTicks;
     /** Priority cases: the tick the trip's goal was reached (-1 none) and when each room was cleared (sim line). */
     private int goalTick = -1;
@@ -748,6 +753,7 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         onTheWay.clear();
         tombLines.clear();
         heldTicks = 0;
+        quizClears = 0;
         openTicks = 0;
         boolean held = name.equals(MAPWAIT) && Boolean.TRUE.equals(ctx.computeOnClient(mc -> holdMap(true)));
         if (!name.equals(MAPWAIT) && (name.equals(INSTA_AP) || allArm(name) || COST_TRIPS.contains(name))) {
@@ -832,6 +838,7 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         int routesBeforeTrip = -1;
         boolean clearing = false;                         // an Auto Clear is running (its started line, not yet ended)
         List<String> armsInClear = new ArrayList<>();     // route nodes armed while it ran
+        boolean tombsAsAtStart = false;
         for (String l : LogTap.between(-1, mark)) {
             if (l.contains("[Sim] floor with mobs:")) {
                 floorNeedsKey = l.contains("needs the Blood Key");
@@ -956,6 +963,10 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                 } else if (clearing && l.contains("[AutoRoutes] Node #") && l.contains(" armed ")) {
                     armsInClear.add("t" + tick + " " + l.replaceAll("^.*?\\[AutoRoutes\\] ", ""));
                 }
+                if (name.equals(QUIZ_TOMBS) && goalTick < 0) {
+                    tombsAsAtStart |= l.contains("[Autopilot] Opening the way to the Quiz first");
+                    quizClears += l.contains("[Autopilot] decide (Quiz first)") && l.contains("| pick CLEAR ") ? 1 : 0;
+                }
                 if (name.equals(QUIZ_TOMBS) && goalTick < 0 && l.contains("[AutoClear] Prince:")) {
                     tombLines.add("t" + tick + " " + l.replaceAll("^.*?\\[AutoClear\\] ", ""));
                 }
@@ -1019,6 +1030,11 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                 }
             }
             mark = upTo;
+            if (tombsAsAtStart) {
+                tombsAsAtStart = false;
+                ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.autoclear.AutoClearFeature", "princeLast",
+                        new Class<?>[]{boolean.class}, new Object[]{false}));
+            }
             if (name.equals(QUIZ_TOMBS) && clearing && goalTick < 0) {
                 boolean on = ctx.computeOnClient(mc -> tombsHeld());
                 heldTicks += on ? 1 : 0;
@@ -1558,8 +1574,9 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         }
         if (name.equals(QUIZ_TOMBS)) {
             List<String> opening = tombLines.stream().filter(l -> l.contains("opening it") || l.contains("Superboom ")).toList();
-            row(name, goalTick >= 0 && heldTicks > 0 && openTicks == 0 && opening.isEmpty(), "Quiz begun at tick " + goalTick
-                    + ", Auto Clear ticks before it with tombs held back " + heldTicks + ", not held back " + openTicks
+            row(name, goalTick >= 0 && quizClears > 0 && heldTicks > 0 && openTicks == 0 && opening.isEmpty(), "Quiz begun at tick "
+                    + goalTick + ", " + quizClears + " clear(s) picked on its way, Auto Clear ticks before it with tombs held back "
+                    + heldTicks + ", not held back " + openTicks
                     + ", tombs being opened " + opening + ", every tomb line " + tombLines + "; picks " + seq);
             return;
         }
@@ -1603,6 +1620,15 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                     : first != null && armList.contains(first) ? " (armed, not insta cleared)" : " (not an armed room: decided"
                     + " before the map read the armed rooms as unshown)") + "; insta cleared " + instaAt + "; goal ON " + goalTick
                     + "; picks " + seq);
+            return;
+        }
+        if (name.equals(COST_BLOOD)) {
+            List<String> early = instaAt.entrySet().stream().filter(e -> goalTick < 0 || e.getValue() < goalTick)
+                    .map(Map.Entry::getKey).toList();
+            row(name, goalTick >= 0 && offGoal[0] >= 0 && !armList.isEmpty() && early.isEmpty() && onTheWay.isEmpty()
+                            && goalTick <= offGoal[0] + oneClear,
+                    "armed " + armList + ", insta cleared before the Blood door " + early + " (picked first " + onTheWay
+                            + "), the door open OFF " + offGoal[0] + " ON " + goalTick + " (allowed " + (offGoal[0] + oneClear) + ")");
             return;
         }
         row(name, goalTick >= 0 && offGoal[0] >= 0 && !before.isEmpty() && goalTick <= offGoal[0] + oneClear,

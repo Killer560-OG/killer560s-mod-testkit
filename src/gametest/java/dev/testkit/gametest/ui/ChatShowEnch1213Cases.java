@@ -191,7 +191,7 @@ final class ChatShowEnch1213Cases {
             Mod.setField(repo, "triedCache", true);
             Mod.setField(repo, "lastFetchAtMs", System.currentTimeMillis());
             java.util.List<Object> list = new java.util.ArrayList<>((java.util.List<?>) items);
-            list.add(0, entry("HYPERION", "Hyperion"));
+            list.add(0, ItemUiCases.entry("HYPERION", "Hyperion", null, null));
             Mod.staticCall(repo, "setItems", list);
             Mod.call(price, "setEnabled", true);
             ChatComponent chat = (ChatComponent) Mod.staticCall("compat.McCompat", "chat", mc);
@@ -227,20 +227,6 @@ final class ChatShowEnch1213Cases {
                 McCompat.setScreen(mc, null);
                 return null;
             });
-        }
-    }
-
-    private static Object entry(String id, String name) {
-        try {
-            Class<?> k = Mod.cls("itembrowser.SkyblockItemEntry");
-            var ctor = k.getDeclaredConstructors()[0];
-            Object[] args = new Object[ctor.getParameterCount()];
-            args[0] = id;
-            args[1] = name;
-            args[12] = 1;
-            return ctor.newInstance(args);
-        } catch (ReflectiveOperationException e) {
-            throw new AssertionError("SkyblockItemEntry: " + e);
         }
     }
 

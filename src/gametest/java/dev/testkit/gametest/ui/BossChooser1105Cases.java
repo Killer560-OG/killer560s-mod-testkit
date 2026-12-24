@@ -14,7 +14,7 @@ import java.util.List;
  */
 final class BossChooser1105Cases {
 
-    private static final List<String> WANT = List.of("Section 1", "Section 2", "Section 3", "Section 4", "Core", "Back");
+    private static final List<String> WANT = List.of("Death (i4)", "Section 1", "Section 2", "Section 3", "Section 4", "Core", "Back");
 
     private BossChooser1105Cases() {
     }

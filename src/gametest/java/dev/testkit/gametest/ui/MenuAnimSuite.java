@@ -107,8 +107,7 @@ public class MenuAnimSuite implements FabricClientGameTest {
 
     /** The video only runs when its name is in the filter (it takes minutes and writes ~1500 PNGs). */
     private static boolean videoSelected() {
-        String filter = System.getProperty("testkit.scenario", "");
-        return filter.contains(VIDEO);
+        return UiCase.selected(VIDEO) && System.getProperty("testkit.scenario", "").contains(VIDEO);
     }
 
     // =================================================================================================================
@@ -463,15 +462,8 @@ public class MenuAnimSuite implements FabricClientGameTest {
             // ---- the row in the Menu Theme drawer, and a reload ----
             mode("SMOOTH");
             Object themeTab = MenuACases.leaf("MenuThemeTab");
-            AbstractWidget row = c.onClient(mc -> {
-                Mod.call(fresh, "openFeature", themeTab);
-                for (AbstractWidget w : MenuACases.paneRows(fresh)) {
-                    if (w.getMessage().getString().startsWith("Animations")) {
-                        return w;
-                    }
-                }
-                return null;
-            });
+            c.onClient(mc -> Mod.call(fresh, "openFeature", themeTab));
+            AbstractWidget row = animationsRow(c, fresh);
             frame(c, r + 6000);
             c.check(row != null, "the Menu Theme drawer has no Animations row");
             if (row != null) {
@@ -489,9 +481,12 @@ public class MenuAnimSuite implements FabricClientGameTest {
                     return null;
                 });
                 c.check(mode().equals("REDUCED"), "after a reload the setting is " + mode() + ", not REDUCED");
+                // The press rebuilt the drawer: only a row that is on screen has a tooltip.
+                frame(c, r + 7000);
+                AbstractWidget now = animationsRow(c, fresh);
                 String tip = c.onClient(mc -> (String) Mod.staticCall("gui.SettingTooltips", "describe",
-                        Mod.staticCall(SCREEN, "tooltipCategory", row), row,
-                        row.getMessage().getString()));
+                        Mod.staticCall(SCREEN, "tooltipCategory", now), now,
+                        now.getMessage().getString()));
                 c.note("tooltip: " + tip);
                 c.check(tip != null && tip.contains("Smooth"), "the Animations row has no tooltip of its own: " + tip);
             }
@@ -500,6 +495,18 @@ public class MenuAnimSuite implements FabricClientGameTest {
             Mod.call(Mod.cfg("gui.MenuConfig"), "save");
             releaseClock(c);
         }
+    }
+
+    /** The Animations row of the open Menu Theme drawer, or null. */
+    private static AbstractWidget animationsRow(UiCase c, Screen s) {
+        return c.onClient(mc -> {
+            for (AbstractWidget w : MenuACases.paneRows(s)) {
+                if (w.getMessage().getString().startsWith("Animations")) {
+                    return w;
+                }
+            }
+            return null;
+        });
     }
 
     // =================================================================================================================
