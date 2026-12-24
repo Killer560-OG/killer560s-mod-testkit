@@ -184,10 +184,7 @@ final class Autopilot1126Cases {
         cands.add(cand("SECRET", "A", 3.0, 1 + 1));
         cands.add(cand("SECRET", "C", 2.0, 3 + 1));
         cands.add(cand("SECRET", "N", 3.0, 12 + 2));
-        List<String> plan = new ArrayList<>();
-        for (Object o : (List<?>) Mod.staticCall(P, "skipPlan", cands, tr, 5.0)) {
-            plan.add(String.valueOf(o));
-        }
+        List<String> plan = ApOrder1223Cases.plan(cands, tr, 5.0, Map.of());
         c.eq("plan for 5 secret score", "A,C", String.join(",", plan));
         // With that plan, a tour needing 5 takes no secret in N.
         Object ch = Mod.staticCall(P, "chooseFastest", false, cands, tr, 5.0, false, 50_000_000L,

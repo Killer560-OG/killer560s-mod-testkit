@@ -457,11 +457,15 @@ $null = $proc.Handle
 # the run's tree 3 minutes after the deadline. It is killed when this script ends on any path (Stop-Backstop).
 $backstopFile = Join-Path $env:TEMP "tk-backstop-$PID.ps1"
 $backstopBody = @'
-param([int]$Root, [int]$Owner, [int]$Seconds, [string]$Marker)
+param([int]$Root, [int]$Owner, [int]$Seconds, [string]$Marker, [long]$RootStart, [long]$OwnerStart)
+# Windows reuses the pid of an ended process: only one with the start time noted at launch is still ours.
+function Test-SameProcess([int]$Id, [long]$Start) {
+    try { return (Get-Process -Id $Id -ErrorAction Stop).StartTime.ToFileTimeUtc() -eq $Start } catch { return $false }
+}
 Start-Sleep -Seconds $Seconds
-if (-not (Get-Process -Id $Owner -ErrorAction SilentlyContinue)) { exit 0 }
+if (-not (Test-SameProcess $Owner $OwnerStart)) { exit 0 }
 $ids = New-Object System.Collections.ArrayList
-[void]$ids.Add($Root)
+if (Test-SameProcess $Root $RootStart) { [void]$ids.Add($Root) }
 foreach ($p in @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue)) {
     $cl = $p.CommandLine
     if ($cl -and $cl.Replace('\', '/') -like "*$Marker*" -and $cl -like '*fabric.dli.env=*') { [void]$ids.Add([int]$p.ProcessId) }
@@ -471,7 +475,8 @@ foreach ($i in $ids) { & taskkill.exe /PID $i /T /F 2>&1 | Out-Null }
 Set-Content -Path $backstopFile -Encoding utf8 -Value $backstopBody
 # CreateNoWindow (not -WindowStyle Hidden, which still flashes a console for a moment; cmdwindows-1119)
 $bsArgs = @("-NoProfile", "-ExecutionPolicy",
-    "Bypass", "-File", "`"$backstopFile`"", "-Root", $proc.Id, "-Owner", $PID, "-Seconds", ($TimeoutSeconds + 180), "-Marker", "`"$marker`"")
+    "Bypass", "-File", "`"$backstopFile`"", "-Root", $proc.Id, "-Owner", $PID, "-Seconds", ($TimeoutSeconds + 180), "-Marker", "`"$marker`"",
+    "-RootStart", $proc.StartTime.ToFileTimeUtc(), "-OwnerStart", (Get-Process -Id $PID).StartTime.ToFileTimeUtc())
 $backstop = [System.Diagnostics.Process]::Start((New-Object System.Diagnostics.ProcessStartInfo -Property @{ FileName = 'powershell.exe'; Arguments = ($bsArgs -join ' '); UseShellExecute = $false; CreateNoWindow = $true }))
 function Stop-Backstop {
     if ($backstop -and -not $backstop.HasExited) { Stop-Process -Id $backstop.Id -Force -ErrorAction SilentlyContinue }

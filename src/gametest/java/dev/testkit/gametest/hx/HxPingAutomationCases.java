@@ -140,7 +140,7 @@ final class HxPingAutomationCases {
                     {AP3_CFG, "Enabled", "AP3", "cheat"},
             };
             for (String[] f : features) {
-                boolean exists = (cheat || f[3].equals("legit")) && !(f[0].equals(AD_CFG) && Mod.removedFor20());
+                boolean exists = cheat || f[3].equals("legit");
                 if (!exists) {
                     continue;
                 }
@@ -457,10 +457,6 @@ final class HxPingAutomationCases {
     }
 
     private static void autoDebuff(Session c) {
-        if (Mod.removedFor20()) {
-            c.skipCase("Auto Debuff is out of the mod until after 2.0");
-            return;
-        }
         if (!Mod.isCheat()) {
             c.skipLegit("legit jar: no Auto Debuff");
             return;

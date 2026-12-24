@@ -2233,6 +2233,16 @@ public final class SimPuzzleSolveTests {
     /** The walkway cells a color layer fills when out: x 14..16 at y 56, and x 14 and 16 at y 57. */
     private static final int[][] LAYER_CELLS = {{14, 56}, {15, 56}, {16, 56}, {14, 57}, {16, 57}};
 
+    /** Every middle cell of the walkway is out of the way on the client: what a server's unlocked chest looks like to him. */
+    static boolean walkwayClear(Minecraft mc) {
+        for (int z = 15; z <= 19; z++) {
+            if (!mc.level.getBlockState(rel(mc, 15, 56, z)).isAir()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     /** Per color layer z 15..19, how many of its five walkway cells hold wool, e.g. "0,5,5,0,5". */
     static String waterLayers(Minecraft mc) {
         StringBuilder sb = new StringBuilder();

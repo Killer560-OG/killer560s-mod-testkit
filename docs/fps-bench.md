@@ -73,7 +73,8 @@ between runs on a loaded machine; read the probe columns for a feature, the fram
 25% + 10 us, or any one feature package's ALL ON cost exceeds its baseline by more than 50% + 5 us (a feature new since
 the baseline gets the 5 us alone). The baseline is `perf/perf-baseline.properties` (killer560's machine; regenerate on
 another one); `-PperfGateWrite` writes it from the run instead of checking (do that only on a jar you have just
-measured as good, and commit the file with the change that justifies it). Budgets: `-PperfBudgetPct`,
+measured as good, and commit the file with the change that justifies it). A row raised or added by hand raises
+`allon.total` by as much: the gate fails when the total is below the sum of the rows. Budgets: `-PperfBudgetPct`,
 `-PperfBudgetFloorUs`, `-PperfFeaturePct`, `-PperfFeatureFloorUs`; another baseline file: `-PperfBaseline=<file>`.
 Run it before merging anything that adds a HUD element, a render listener or a per-tick handler; when it fails, the
 `OVER` lines in `perf-gate.txt` name the feature package, and 95-perf-features with `-PperfOnly=<it>` says which
@@ -197,6 +198,13 @@ Info) on, then ALL ON plus the map: HUD[live_map] must draw every frame, allocat
 once a tick. Then the cache's verify mode paints every replayed frame afresh and compares element by element while
 thirteen inputs change (settings, a sim room's state, a door, Predictive Rooms, checkmarks, the background), each of
 which must make it repaint; a replay that differs after its own tick fails the run. Fails on main (no cache).
+## Predict Unseen Rooms (95-perf-layoutguess)
+
+`perf/PerfLayoutGuessTest`, ~2 min, only when named. The other scenes hold no dungeon map item, so the mod guesses no room
+there; this one hands him 1222-sim-layout-guess-hud's painted map item and turns Predict Unseen Rooms off and on in turn in
+one client. With the same map the switch may raise the map's own row by 15% + 5 us a frame (144 fps) and 1000 bytes a tick, and no guess
+is worked out;
+when the map changes, one guess is, on the mod's own thread, and the longest callback on the client thread may grow by 1 ms.
 ## Idle cost (95-perf-idle) and the unwrapped listener span
 
 `harness/EventSpan` times every START/END_CLIENT_TICK and after-translucent-terrain/-features listener from outside, by a
