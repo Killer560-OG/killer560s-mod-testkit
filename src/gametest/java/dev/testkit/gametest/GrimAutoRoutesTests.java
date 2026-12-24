@@ -583,6 +583,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             // chain's tick and in the tick Auto Charge starts and ends; card off + Auto Charge off charges nothing; his Charge
             // key's refusal sticks and the key is not read with the card off.
             if (dev.testkit.gametest.mod.Mod.isCheat()) {
+                s.test("62-argrim-1224-burst-offstart", c -> noBlinkMw(c, () -> caseBurstOffStart(c)));
                 s.test("62-argrim-1129-noblink-map", c -> noBlink(c, 100, true, () -> caseMapChain(c, true, null)));
                 s.test("62-argrim-1129-noblink-map-split", c -> noBlink(c, 100, true, () -> caseMapChain(c, true, null, true)));
                 s.test("62-argrim-1129-noblink-route", c -> noBlink(c, 100, true, () -> caseChargedChain(c, false)));
@@ -8381,6 +8382,51 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
      * (Charge on, Charged Chain off): one warp a tick. Both: no teleport hold, every confirm on the wire within 1.5 s of the
      * first use, all twelve server etherwarps, GrimAC silent. With {@code act}, his own action goes into every tick.
      */
+    /**
+     * 62-argrim-1224-burst-offstart (mod ac-cleared-loop-1224): a No Blink chain pressed while he stands off the plan's
+     * first spot. The burst's hop finds no node and drops the position; the same tick then read it (NullPointerException
+     * in ClearExecutor.onTickStart, three of which switch Auto Clear off).
+     */
+    private static void caseBurstOffStart(Session c) {
+        ClientGameTestContext ctx = c.ctx();
+        resetRoutes(ctx);
+        arena(ctx, false);
+        int[][] pts = ArChainMeasure.CHAIN;
+        try {
+            chainSettings(ctx, true);
+            tpRel(ctx, pts[0][0] + 0.5, pts[0][1] + 0.5, relYawTo(pts[0][0], pts[0][1], pts[1][0], pts[1][1]), 0f);
+            ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(0));
+            ctx.waitTicks(10);
+            List<Object> nodes = ctx.computeOnClient(mc -> {
+                try {
+                    return mapChainNodes(mc, pts, ArChainMeasure.END);
+                } catch (Exception e) {
+                    throw new RuntimeException(e);
+                }
+            });
+            tpRel(ctx, pts[0][0] + 1.3, pts[0][1] + 0.5, 0f, 0f);
+            long m = LogTap.mark();
+            ctx.runOnClient(mc -> ModUnderTest.staticCall(CLEAR, "clearPath", new Class<?>[]{List.class, Runnable.class},
+                    new Object[]{nodes, null}));
+            ctx.waitTicks(60);
+            int threw = 0;
+            boolean missed = false;
+            for (String l : LogTap.since(m)) {
+                threw += l.contains("threw on tick") ? 1 : 0;
+                if (l.contains("first spot")) {
+                    missed = true;
+                    println("burst off start: " + l);
+                }
+            }
+            c.note("burst off start: found him off the first spot " + missed + ", tick errors " + threw);
+            check(threw == 0, "the path threw on " + threw + " tick(s)");
+            check(missed, "the path never found him off its first spot - nothing was tested");
+        } finally {
+            ctx.runOnClient(mc -> ModUnderTest.staticCall(CLEAR, "cancel"));
+            chainSettings(ctx, null);
+        }
+    }
+
     private static void caseMapChain(Session c, boolean charged, dev.testkit.gametest.SameTick.Act act) {
         caseMapChain(c, charged, act, false);
     }

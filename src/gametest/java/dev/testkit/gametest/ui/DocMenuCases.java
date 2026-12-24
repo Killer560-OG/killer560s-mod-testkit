@@ -617,7 +617,7 @@ final class DocMenuCases {
     }
 
     private static final Master[] MASTERS = {
-            // Dungeon Alerts, Thorn, Maxor's Crystals, P3 Nav and F7 Spots had a master here until 2026-10-15 (killer560:
+            // Dungeon Alerts, Thorn, Maxor's Crystals, P3 Nav and the F7 spots had a master here until 2026-10-15 (killer560:
             // "not always should the first setting dictate whether the mod as a whole is on or off"): their parts are
             // independent now and the card stands for all of them - 518-ui-menu-independent-masters.
             // Solver Highlights had one here until mod 4a7ffc31 (killer560, 2026-10-18: "remove solver highlights and put
