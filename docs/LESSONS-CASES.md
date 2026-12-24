@@ -29,6 +29,9 @@ measure a layout, the bookkeeping) are in .claude/rules/cases-ui.md.
   `tickForTest` instead of sleeping. A stand-in process ends when the case says so (`AutoUpdateCases.end`).
 - **Which waits are worth it:** every run prints its longest fixed waits after the verdict (`[waits]` lines), and
   `python -I tools/fixed-waits.py <run logs>` adds them up over many logs.
+- **A "nothing happened during X" check reads its count before X.** `1026-blink-disconnect` read the number of holds after
+  the rejoin: a hold that started in the join was over by then, and the case passed for eight weeks on a mod that broke it.
+  For a join: `scenario.toTitle()`, read, `scenario.join()`. A case that turns red when a wait gets shorter may be right.
 - **Timing under load**: an exact count that assumes no ping gap or stall fails on a busy PC. Read the mod's stall
   counter and retry or widen only when it moved. On a busy PC every try of the same work takes two to three times as
   long, the quickest one too, and fixed work timed beside it does not slow down alike. Judge work, not time: the bytes a

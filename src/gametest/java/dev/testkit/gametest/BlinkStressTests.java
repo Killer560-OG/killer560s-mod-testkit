@@ -1456,8 +1456,10 @@ public class BlinkStressTests implements FabricClientGameTest {
                         ctx.waitTicks(8);
                         before = holding(ctx);
                         releaseKeys(ctx);
-                        scenario.reconnect();
+                        scenario.toTitle();
+                        // Read before the join: a hold that starts in it can be over when the join returns.
                         holdsAtJoin[0] = num(ctx, "releasedHolds");
+                        scenario.join();
                     } else {
                         chargeOn(ctx);
                         ctx.waitTicks(30);
