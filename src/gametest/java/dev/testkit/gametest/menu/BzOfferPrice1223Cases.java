@@ -170,16 +170,21 @@ final class BzOfferPrice1223Cases {
         return out;
     }
 
-    /** Waits for the offer, takes its units as Hypixel does, and ends the session. */
-    private static List<String> awaitListed(Session c) {
-        for (int i = 0; i < 600 && listed(c).isEmpty() && BazaarFlipCustomCases.running(c); i++) {
+    /** Offers and clicks add up over the whole case, and some cases run two sessions: those after the first {@code had}. */
+    private static <T> List<T> since(List<T> all, int had) {
+        return List.copyOf(all.subList(had, all.size()));
+    }
+
+    /** Waits for one offer more than the {@code had} of before, takes its units as Hypixel does, and ends the session. */
+    private static List<String> awaitListed(Session c, int had) {
+        for (int i = 0; i < 600 && listed(c).size() == had && BazaarFlipCustomCases.running(c); i++) {
             c.ctx().waitTicks(1);
         }
         c.server().command("clear @a");
         c.ctx().waitTicks(20);
         FlipCroesusCases.requestStop(c);
         c.ctx().waitTicks(5);
-        return listed(c);
+        return since(listed(c), had);
     }
 
     /** What the session typed on price signs: every sign line but the whole amounts of its buys. */
@@ -191,11 +196,13 @@ final class BzOfferPrice1223Cases {
     /** One listing decided at {@code decided} with the best offer at {@code best}: the clicks on the price page and the price listed. */
     private static void listing(Session c, String what, double decided, double best, List<?> orders, int slot, String want)
             throws Exception {
+        int had = listed(c).size();
+        int clicked = FlipCroesusCases.clicksOn(c, OFFER_PRICE).size();
         try (AutoCloseable w = world(c, bazaar(16, pricePage(best, confirm("{line}"))))) {
             queue(c, offer(decided), orders);
             int buys = BazaarFlipCustomCases.signAmounts(c).size();
-            List<String> got = awaitListed(c);
-            List<Integer> clicks = FlipCroesusCases.clicksOn(c, OFFER_PRICE);
+            List<String> got = awaitListed(c, had);
+            List<Integer> clicks = since(FlipCroesusCases.clicksOn(c, OFFER_PRICE), clicked);
             c.check(!clicks.isEmpty(), what + ": it never reached the price page" + stopped(c));
             c.check(got.equals(List.of(want)), what + ": decided " + decided + ", best offer " + best + ", bought at " + EACH
                     + ", listed at " + got + ", want " + want + " (price page clicks " + clicks + ", typed " + prices(c, buys) + ")"
@@ -227,13 +234,15 @@ final class BzOfferPrice1223Cases {
         rebind.add("menu", bazaar(16, pricePage(1_500.0, confirm("{line}"))));
         lower.add("rebind", rebind);
         late.getAsJsonObject("on").add("12", lower);
+        int had = listed(c).size();
+        int clicked = FlipCroesusCases.clicksOn(c, OFFER_PRICE).size();
         try (AutoCloseable w = world(c, bazaar(16, late))) {
             queue(c, offer(2_299.9), null);
-            List<String> got = awaitListed(c);
-            c.check(FlipCroesusCases.clicksOn(c, OFFER_PRICE).equals(List.of(12, 16)) && got.equals(List.of(String.valueOf(AT_COST))),
-                    "undercut to 1,500 after the price page: price page clicks " + FlipCroesusCases.clicksOn(c, OFFER_PRICE)
-                            + ", listed at " + got + ", want 12 then 16 and " + AT_COST + stopped(c));
-            c.note("undercut to 1,500 between the pages: clicks " + FlipCroesusCases.clicksOn(c, OFFER_PRICE) + ", listed at " + got);
+            List<String> got = awaitListed(c, had);
+            List<Integer> clicks = since(FlipCroesusCases.clicksOn(c, OFFER_PRICE), clicked);
+            c.check(clicks.equals(List.of(12, 16)) && got.equals(List.of(String.valueOf(AT_COST))), "undercut to 1,500 after the"
+                    + " price page: price page clicks " + clicks + ", listed at " + got + ", want 12 then 16 and " + AT_COST + stopped(c));
+            c.note("undercut to 1,500 between the pages: clicks " + clicks + ", listed at " + got);
         }
     }
 
