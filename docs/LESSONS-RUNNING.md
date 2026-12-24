@@ -334,7 +334,9 @@ a later one replaced says "Superseded", or "Since <job>" with what holds now.
     ahead of it from `testkit-boot-classes.txt`, all but the 250 with mixins, which load first and alone.
     `-PtestServerJvmArgs=-Dtestkit.earlyClasses=false` turns it off.
   - `-XX:TieredStopAtLevel=1`: the optimizing compiler took some 45 CPU seconds of every start. A case that needs the
-    server's code at full speed gives `-PtestServerJvmArgs=-XX:TieredStopAtLevel=4`.
+    server's code at full speed gives `-PtestServerJvmArgs=-XX:TieredStopAtLevel=4`. The price: the chunks of a first arena
+    far from the spawn take 5 to 15 s instead of 2 to 6 (one `Can't keep up!` before the case starts), so `TestServer.sync`
+    never gives up before a minute, whatever limit it is given.
   - The chunks around the spawn are asked for when the server has started, not when the client joins.
 - The first server of a run boots beside the client, not after it, when the filter is sure to need one: it names a session or
   `00-smoke`, or is empty (`TestServer.startEarly`, a preLaunch entrypoint; tkspeed3-1223). It loads everything and holds

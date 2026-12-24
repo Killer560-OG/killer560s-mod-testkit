@@ -62,6 +62,8 @@ public final class TestServer implements AutoCloseable {
     /** Long enough for a cold dev-classpath server with an anticheat on it. */
     private static final int START_TIMEOUT_SECONDS = 180;
     private static final int STOP_TIMEOUT_SECONDS = 30;
+    /** No {@link #sync} gives up sooner: on a busy PC the server needs 15 s for the chunks of a first far arena. */
+    private static final int MIN_SYNC_SECONDS = 60;
 
     /** Started while the client boots, see {@link #startEarly}. */
     private static TestServer early;
@@ -609,8 +611,9 @@ public final class TestServer implements AutoCloseable {
     public void sync(int timeoutSeconds, Runnable betweenPolls) {
         String token = "sync" + (++syncCounter);
         command("testkit ping " + token);
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(timeoutSeconds);
-        while (System.nanoTime() < deadline) {
+        int limit = Math.max(timeoutSeconds, MIN_SYNC_SECONDS);
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(limit);
+        while (System.nanoTime() < deadline && process.isAlive()) {
             if (logged("pong " + token)) {
                 return;
             }
@@ -625,8 +628,9 @@ public final class TestServer implements AutoCloseable {
                 return;
             }
         }
-        throw new AssertionError("Server did not finish its command queue within " + timeoutSeconds
-                + "s — the map may be half-built:" + System.lineSeparator() + tail(15));
+        throw new AssertionError((process.isAlive() ? "Server did not finish its command queue within " + limit
+                + "s" : "Server process ended before it finished its command queue") + " — the map may be half-built:"
+                + System.lineSeparator() + tail(15));
     }
 
     /** Run a command on the server console, as the console. */
