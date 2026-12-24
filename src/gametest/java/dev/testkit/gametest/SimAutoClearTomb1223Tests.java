@@ -19,6 +19,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
@@ -57,6 +58,7 @@ public class SimAutoClearTomb1223Tests implements FabricClientGameTest {
     private static final String AUTO = "com.killer560.hub.autoclear.AutoClearFeature";
     private static final String AUTO_CONFIG = "com.killer560.hub.autoclear.AutoClearConfig";
     private static final Pattern TRIP = Pattern.compile("\\[AutoClear\\] Prince: etherwarp to (-?\\d+, -?\\d+, -?\\d+) ");
+    private static final Pattern TOMB = Pattern.compile("\\[AutoClear] Prince: \\w+ of \\d+ blocks at (-?\\d+, -?\\d+, -?\\d+) .* - opening it \\(");
     /** Hypixel's two icon glyphs before a crypt undead's and a prince's name. */
     private static final String UNDEAD_ICON = "\uE084\uE083 ", PRINCE_ICON = "\uE084\uE07B ";
 
@@ -180,6 +182,10 @@ public class SimAutoClearTomb1223Tests implements FabricClientGameTest {
         if (has(log, "none appeared after its tomb opened")) {
             failures.add("the step did not see the prince beside it");
         }
+        // the blast can open a crypt beside the tomb too: whatever came out is dead when the room is done
+        if (alive(ctx) > 0) {
+            failures.add(alive(ctx) + " of the tomb's mobs were left alive");
+        }
         return "prince blocks " + before + " -> " + after + ", " + OUT.size() + " mob(s) came out, still alive " + alive(ctx);
     }
 
@@ -240,6 +246,7 @@ public class SimAutoClearTomb1223Tests implements FabricClientGameTest {
         }
         List<String> first = lastPhase(ctx, room, failures);
         List<String> trips = trips(first);
+        Set<String> tried = tombs(first);
         boolean opened = has(first, "[AutoClear] Prince: tomb at") && has(first, " opened (");
         boolean told = later(ctx, room);
         if (trips.isEmpty() && !opened) {
@@ -248,15 +255,17 @@ public class SimAutoClearTomb1223Tests implements FabricClientGameTest {
         if (new HashSet<>(trips).size() < trips.size()) {
             failures.add("the same block was gone to twice: " + trips);
         }
-        if (told) {
-            failures.add("the last phase is told of the tomb again after the step finished with it");
-        }
         List<String> second = lastPhase(ctx, room, failures);
-        if (!trips(second).isEmpty() || has(second, "- opening it (")) {
-            failures.add("a second visit tried the tomb again, trips " + trips(second));
+        Set<String> other = tombs(second);
+        // The room has crypts besides the prince's tomb: it stays noted for them, never for the one the step is finished with.
+        if (told && other.isEmpty()) {
+            failures.add("the last phase is told of the room again with no other tomb to try");
+        }
+        if (!java.util.Collections.disjoint(tried, other)) {
+            failures.add("a second visit tried the same tomb again: " + tried + " then " + other + ", trips " + trips(second));
         }
         return "left for last, told " + with + ", without a Superboom " + without + "; first visit trips " + trips + ", opened " + opened
-                + ", told after it " + told + "; second visit trips " + trips(second);
+                + ", tomb " + tried + ", told after it " + told + "; second visit trips " + trips(second) + ", tomb " + other;
     }
 
     /** Autopilot's last phase for {@code room}, from where the case began. */
@@ -284,6 +293,18 @@ public class SimAutoClearTomb1223Tests implements FabricClientGameTest {
                 new Class<?>[]{String.class}, new Object[]{room}));
     }
 
+    /** Where the tombs lie that the log says were being opened. */
+    private static Set<String> tombs(List<String> log) {
+        Set<String> out = new HashSet<>();
+        for (String l : log) {
+            Matcher m = TOMB.matcher(l);
+            if (m.find()) {
+                out.add(m.group(1));
+            }
+        }
+        return out;
+    }
+
     private static List<String> trips(List<String> log) {
         List<String> out = new ArrayList<>();
         for (String l : log) {
@@ -295,11 +316,11 @@ public class SimAutoClearTomb1223Tests implements FabricClientGameTest {
         return out;
     }
 
-    /** The feature acted: Auto Clear superboomed the tomb, it opened, and the sim let out {@code want} mob(s). */
+    /** The feature acted: Auto Clear superboomed the tomb, it opened, and the sim let out {@code want} mob(s) or more. */
     private static void opened(List<String> log, int out, int want, List<String> failures) {
-        if (!has(log, "[AutoClear] Prince: Superboom 1 on the tomb") || !has(log, " opened (") || out != want) {
+        if (!has(log, "[AutoClear] Prince: Superboom 1 on the tomb") || !has(log, " opened (") || out < want) {
             failures.add("the case did not act: Superboom " + has(log, "[AutoClear] Prince: Superboom 1 on the tomb") + ", opened "
-                    + has(log, " opened (") + ", " + out + " mob(s) came out (want " + want + ")");
+                    + has(log, " opened (") + ", " + out + " mob(s) came out (want " + want + " or more)");
         }
     }
 
