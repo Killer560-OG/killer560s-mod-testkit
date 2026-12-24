@@ -46,6 +46,7 @@ final class I4UseToggle1223Cases {
         boolean toggleWas = c.onClient(mc -> mc.options.toggleUse().get());
         List<Integer> uses = new ArrayList<>();
         List<Integer> releases = new ArrayList<>();
+        List<Integer> keyDown = new ArrayList<>(); // client ticks that ended with the use key down
         int[] tick = new int[1];
         try (HxKit.Settings off = GrimTickCases.gateOff(c);
              HxKit.Settings ip = GrimTickCases.hypixelIp(c);
@@ -53,6 +54,7 @@ final class I4UseToggle1223Cases {
             GrimTickCases.i4Platform(c, "TERMINATOR");
             if (stun) {
                 c.server().command("item replace entity @a hotbar.1 with bow[custom_data={id:\"LAST_BREATH\"}]");
+                c.server().command("give @a arrow 64"); // the platform's own lay in the Last Breath's slot
             } else {
                 c.hx().call("dungeon.shortbow", "enabled", true, "cooldownTicks", 6);
             }
@@ -72,6 +74,9 @@ final class I4UseToggle1223Cases {
                         before.accept(p);
                     }
                     if (p instanceof ServerboundClientTickEndPacket) {
+                        if (net.minecraft.client.Minecraft.getInstance().options.keyUse.isDown()) {
+                            keyDown.add(tick[0]);
+                        }
                         tick[0]++;
                     } else if (p instanceof ServerboundUseItemPacket) {
                         uses.add(tick[0]);
@@ -105,8 +110,13 @@ final class I4UseToggle1223Cases {
             } else {
                 int shots = c.hx().events(since, "shortbow.shot").size();
                 c.check(shots > 0 && !uses.isEmpty(), "Auto i4 never shot (server " + shots + ", uses " + uses.size() + ") - nothing tested");
+                // The server's word that he let go of the shot before can reach him behind the next one: the client then stops
+                // drawing by itself and no release goes out, so there the key must be up.
                 List<Integer> held = uses.stream()
-                        .filter(u -> releases.stream().noneMatch(r -> r > u && r <= u + RELEASE_MAX)).toList();
+                        .filter(u -> releases.stream().noneMatch(r -> r > u && r <= u + RELEASE_MAX) && keyDown.contains(u + 1)).toList();
+                long let = uses.stream().filter(u -> releases.contains(u + 1)).count();
+                c.note(let + " of " + uses.size() + " shots released on the next tick, the use key down at the end of ticks " + keyDown);
+                c.check(let * 2 > uses.size(), "only " + let + " of Auto i4's " + uses.size() + " shots were let go on the next tick");
                 c.check(held.isEmpty(), "Auto i4 did not let go of the bow within " + RELEASE_MAX + " ticks of its shots at " + held);
             }
             c.check(!down, "the use key is still down after the shot");
