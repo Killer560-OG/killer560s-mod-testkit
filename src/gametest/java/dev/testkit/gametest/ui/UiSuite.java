@@ -314,7 +314,7 @@ public class UiSuite implements FabricClientGameTest {
             "527-ui-thorn-triggerbot-fold", "528-ui-split-counting-legit", "529-ui-sidebar-scroll-spy",
             "530-ui-menu-real-switch", "1215-ui-tab-name-header", "539-ui-chat-history-switch", "540-ui-cape-switch", "1209-ui-off-banner", "1215-ui-off-banner-live",
             "1210-ui-profit-no-off-banner", "1210-ui-profile-keeps-marks",
-            "1223-ui-reinv-delay-row", "1223-ui-reinv-delay-carry"};
+            "1223-ui-reinv-delay-row", "1223-ui-reinv-delay-carry", "1223-ui-always-hides"};
     /** Predictive Rooms inside the Dungeon Map tab (mod todo-predict-ui-1018, {@link PredictInMapCases}). Own block for merges. */
     static final String[] PREDICT_IN_MAP_CASES = {"1018-predict-in-map"};
     /** Lever Aura merged into Secret Aura + Menu Theme on overlays (mod aura-themes-1015, {@link AuraThemeCases}). Own block for merges. */
@@ -1011,6 +1011,7 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "540-ui-cape-switch", RealSwitchCases::capeSwitch);
                     UiCase.run(ctx, "1209-ui-off-banner", OffBannerCases::offBanner);
                     UiCase.run(ctx, "1215-ui-off-banner-live", OffBannerCases::liveWhileOff);
+                    UiCase.run(ctx, "1223-ui-always-hides", AlwaysHides1223Cases::run);
                     UiCase.run(ctx, "1210-ui-profit-no-off-banner", AuditSmallFix1210Cases::profitCard);
                     UiCase.run(ctx, "1210-ui-profile-keeps-marks", AuditSmallFix1210Cases::profileKeepsMarks);
                     // ---- Lever Aura in Secret Aura + overlay Menu Themes (1420-1421) ----
