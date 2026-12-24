@@ -1,6 +1,7 @@
 package dev.testkit.gametest.ui;
 
 import dev.testkit.gametest.mod.Mod;
+import dev.testkit.harness.Report;
 
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
