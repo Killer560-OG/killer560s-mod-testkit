@@ -36,7 +36,7 @@ final class DefaultsOff1104Cases {
             {"reparty.RepartyConfig", "enabled", "autoRejoin"},
             {"partyinvites.AutoAcceptInvitesConfig", "enabled"},
             {"splittimers.WatcherHelperConfig", "enabled"},
-            {"carrytracker.CarryTrackerConfig", "enabled"},
+            {"carrytracker.CarryTrackerConfig", "enabled", "hud", "finishedAlert"},
             {"missingenchants.MissingEnchantsConfig", "enabled", "belowMax"},
             {"shareextra.ShareExtraConfig", "enabled", "shareIdent", "shareNames"},
             {"chatingui.ChatInGuiConfig", "enabled"},
@@ -84,13 +84,16 @@ final class DefaultsOff1104Cases {
             {"accadvisor.AccessoryAdvisorConfig", "enabled"},
             {"chestvalue.ChestValueConfig", "enabled"},
             {"craftcost.CraftCostConfig", "enabled"},
-            {"f7spots.F7SpotsConfig", "stormBow", "stormBowTerminator", "stormBowWalk"},
+            {"f7spots.LastBreathHelperConfig", "enabled"},
+            {"f7spots.WitherAimSpotsConfig", "enabled", "stormBow", "stormBowTerminator", "stormBowWalk"},
+            {"f7spots.StandingSpotsConfig", "enabled"},
             {"boss.LividSolverConfig", "autoM5", "m5ArmorSwap"},
             {"mapcycler.MapCyclerConfig", "enabled"},
             {"mapcycler.MapCyclerConfig", "showHud"},
             {"mapcycler.MapCyclerConfig", "hudGreenOnly"},
             {"mapcycler.MapCyclerConfig", "autoEnable"},
             {"qolvisuals.QolVisualsConfig", "enabled"},
+            {"lowball.LowballConfig", "ads", "sellerHighlight"},
     };
 
     /**

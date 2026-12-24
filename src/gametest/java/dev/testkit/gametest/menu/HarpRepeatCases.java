@@ -40,9 +40,16 @@ import java.util.List;
  *   <li>1222-harprepeat-public: a harp that opens the song at once: repeated as well; Perfect All Songs repeats the missed one.</li>
  *   <li>1222-harprepeat-stops: Escape, his click in the harp, the switch, another menu: no use after it. His crosshair off the
  *       harp for 10 s and a harp that never opens (three uses): one line in chat.</li>
+ *   <li>1222-harprestart-miss (Restart on Miss alone, harp-restart-on-miss-1222): the song is left at the mark of its missed
+ *       note, within a step, and played again, six times in a row, until it is at 100%; also at a public harp and when the
+ *       last note is the missed one. -late: a mark Hypixel takes back (the late click counted) restarts nothing.
+ *       -repeat: a song that was left is no run of Repeat Song, and Perfect All Songs goes on with the same song. -stops:
+ *       Escape, his click in the harp, the switch, a harp that does not open again.</li>
  *   <li>1222-harprepeat-tab: the rows, and the typed number: commas, nonsense, out of range, saved and reloaded.</li>
  *   <li>1222-same-harprepeat: his use key, attack, hotbar swap, inventory click and a teleport accept around the mod's use of the
- *       harp, his container click, real click and close in the tick of its song click; run on default and experimental GrimAC.</li>
+ *       harp, his container click, real click and close in the tick of its song click; run on default and experimental GrimAC.
+ *       1222-same-harprestart: his container click, inventory click and use key in the tick it leaves a missed song, and his
+ *       container click, real click and close in that of the song click.</li>
  * </ul>
  */
 final class HarpRepeatCases {
@@ -66,8 +73,13 @@ final class HarpRepeatCases {
         MenuSuite.test(s, "1222-harprepeat-total", HarpRepeatCases::total);
         MenuSuite.test(s, "1222-harprepeat-public", HarpRepeatCases::publicHarp);
         MenuSuite.test(s, "1222-harprepeat-stops", HarpRepeatCases::stops);
+        MenuSuite.test(s, "1222-harprestart-miss", HarpRepeatCases::restart);
+        MenuSuite.test(s, "1222-harprestart-late", HarpRepeatCases::restartLate);
+        MenuSuite.test(s, "1222-harprestart-repeat", HarpRepeatCases::restartRepeat);
+        MenuSuite.test(s, "1222-harprestart-stops", HarpRepeatCases::restartStops);
         MenuSuite.test(s, "1222-harprepeat-tab", HarpRepeatCases::tab);
         MenuSuite.test(s, "1222-same-harprepeat", HarpRepeatCases::sameTick);
+        MenuSuite.test(s, "1222-same-harprestart", HarpRepeatCases::sameTickRestart);
     }
 
     private static boolean legit(Session c) {
@@ -115,7 +127,7 @@ final class HarpRepeatCases {
         }
 
         private void defaults() {
-            for (String k : List.of("enabled", "perfectAll", "repeat", "perfectOnly")) {
+            for (String k : List.of("enabled", "perfectAll", "repeat", "perfectOnly", "restartOnMiss")) {
                 set(k, false);
             }
             set("count", 0);
@@ -174,6 +186,12 @@ final class HarpRepeatCases {
 
         int cancels() {
             return c.events("pharp.cancel").size() - cancels0;
+        }
+
+        /** The songs left before their end. */
+        List<JsonObject> left() {
+            List<JsonObject> e = c.events("pharp.cancel");
+            return e.subList(cancels0, e.size());
         }
 
         List<JsonObject> scores() {
@@ -345,6 +363,117 @@ final class HarpRepeatCases {
         }
     }
 
+    private static void restart(Session c) throws Exception {
+        if (legit(c)) {
+            return;
+        }
+        try (Scene s = new Scene(c)) {
+            s.harp(",\"miss\":[1,2,3,4,5,6]", "restartOnMiss", true);
+            float[] look = c.onClient(mc -> new float[]{mc.player.getYRot(), mc.player.getXRot()});
+            c.ctx().runOnClient(mc -> PacketTrace.start());
+            s.play(11);
+            s.awaitEnd(2000);
+            int perTick = c.onClient(mc -> PacketTrace.maxPerTick("container_click"));
+            float[] after = c.onClient(mc -> new float[]{mc.player.getYRot(), mc.player.getXRot()});
+            c.note("left " + s.left() + ", picks " + s.picks() + ", most container clicks in a tick " + perTick);
+            s.expect("six runs with a miss", List.of(FRERE), 7);
+            c.check(s.cancels() == 6 && s.scores().get(0).get("score").getAsInt() == 100, "left " + s.cancels() + " songs, not 6, or not at 100% at last");
+            for (JsonObject e : s.left()) { // note 1 is gone, and marked, at step 6
+                int at = e.get("step").getAsInt();
+                c.check(FRERE.equals(e.get("song").getAsString()) && (at == 6 || at == 7), "not left at the miss: " + e);
+            }
+            c.check(perTick == 1, perTick + " container clicks in one client tick");
+            c.check(look[0] == after[0] && look[1] == after[1], "his look moved");
+
+            s.harp(",\"open\":true,\"miss\":[1]", "restartOnMiss", true);
+            s.use();
+            s.awaitEnd(1000);
+            s.expect("a public harp", List.of(HYMN), 2);
+            c.check(s.cancels() == 1, "left " + s.cancels() + " songs, not 1");
+
+            s.harp(",\"miss\":[1],\"missNote\":4", "restartOnMiss", true);
+            s.play(11);
+            c.waitUntil("100% in the end", mc -> s.scores().stream().anyMatch(e -> e.get("score").getAsInt() == 100), 600);
+            c.ctx().waitTicks(60);
+            c.note("the last note missed: left " + s.left() + ", scores " + s.scores() + ", uses " + s.uses());
+            c.check(s.uses() == 2 && s.cancels() + s.scores().size() == 2 && !c.onClient(HarpRepeatCases::running), "not two runs: uses " + s.uses());
+        }
+    }
+
+    private static void restartLate(Session c) throws Exception {
+        if (legit(c)) {
+            return;
+        }
+        try (Scene s = new Scene(c)) {
+            for (String late : List.of("[[1,1],[3,1]]", "[[1,2],[3,2]]")) {
+                s.harp(",\"late\":" + late, "restartOnMiss", true);
+                int before = c.events("harp.late").size();
+                s.play(11);
+                s.awaitEnd(600);
+                s.expect("clicks that count late, " + late, List.of(FRERE), 1);
+                c.check(c.events("harp.late").size() == before + 2, "the clicks did not come late");
+                c.check(s.cancels() == 0 && s.scores().get(0).get("score").getAsInt() == 100, "left for a note that counted");
+            }
+        }
+    }
+
+    private static void restartRepeat(Session c) throws Exception {
+        if (legit(c)) {
+            return;
+        }
+        try (Scene s = new Scene(c)) {
+            s.harp(",\"miss\":[1,3]", "restartOnMiss", true, "repeat", true, "stopAt", 2);
+            s.play(11);
+            s.awaitEnd(2000);
+            c.waitUntil("the end", mc -> !running(mc), 1000);
+            s.expect("Repeat Song, Stop At 2, runs 1 and 3 with a miss", List.of(FRERE, FRERE), 4);
+            c.check(s.cancels() == 2, "left " + s.cancels() + " songs, not 2");
+
+            s.harp(",\"miss\":[1,3]", "restartOnMiss", true, "perfectAll", true);
+            s.use();
+            s.awaitEnd(2000);
+            c.note("picks " + s.picks());
+            s.expect("Perfect All Songs, runs 1 and 3 with a miss", List.of(FRERE, GRACE, LULLABY), 6);
+            c.check(s.cancels() == 2, "left " + s.cancels() + " songs, not 2");
+        }
+    }
+
+    private static void restartStops(Session c) throws Exception {
+        if (legit(c)) {
+            return;
+        }
+        try (Scene s = new Scene(c)) {
+            s.harp(",\"miss\":[1]", "repeat", false);
+            s.play(11);
+            s.stopped("all switches off, a miss", 1, 0);
+
+            s.harp("", "restartOnMiss", true);
+            s.play(11);
+            c.ctx().waitTicks(20);
+            c.ctx().getInput().pressKey(McKeys.nat(256)); // GLFW_KEY_ESCAPE
+            s.stopped("Escape in the song", 0, 1);
+
+            s.harp(",\"miss\":[1]", "restartOnMiss", true);
+            s.play(11);
+            HarpHelperCases.cursorTo(c, 4);
+            c.ctx().getInput().pressMouse(McKeys.mouse(0));
+            s.stopped("his click in the harp, then a miss", 1, 0);
+
+            s.harp(",\"miss\":[1]", "restartOnMiss", true);
+            s.play(11);
+            c.waitUntil("the song left", mc -> s.cancels() == 1, 300);
+            s.set("restartOnMiss", false);
+            s.stopped("switched off as the song was left", 0, 1);
+
+            s.harp(",\"miss\":[1]", "restartOnMiss", true);
+            s.play(11);
+            c.hx().call("menu.pharp.busy", "on", true);
+            c.waitUntil("it gives up", mc -> s.cancels() == 1 && !running(mc), 900);
+            c.check(s.uses() == 4 && s.said().size() == 1 && s.said().get(0).contains("does not open"),
+                    "a harp that never opens: uses " + s.uses() + ", said " + s.said());
+        }
+    }
+
     private static void stops(Session c) throws Exception {
         if (legit(c)) {
             return;
@@ -405,7 +534,7 @@ final class HarpRepeatCases {
         try {
             c.ctx().runOnClient(mc -> Mod.call(cfg, "set", "enabled", true));
             List<String> off = BazaarFlipCustomCases.labels(c.onClient(mc -> BazaarFlipCustomCases.build("gui.tab.AutoHarpTab")));
-            c.check(has(off, "Perfect All Songs") && has(off, "Repeat Song"), "the switches are missing: " + off);
+            c.check(has(off, "Perfect All Songs") && has(off, "Repeat Song") && has(off, "Restart on Miss"), "the switches are missing: " + off);
             c.check(under.stream().noneMatch(l -> has(off, l)), "a row of Repeat Song shows while it is off: " + off);
             c.ctx().runOnClient(mc -> Mod.call(cfg, "set", "repeat", true));
             List<AbstractWidget> rows = c.onClient(mc -> BazaarFlipCustomCases.build("gui.tab.AutoHarpTab"));
@@ -505,6 +634,52 @@ final class HarpRepeatCases {
                 c.check(e.get("score").getAsInt() == 100, "a run was not at 100%: " + s.scores());
             }
             c.check(s.said().isEmpty(), "it wrote in chat: " + s.said());
+        } finally {
+            if (st[0] != null) {
+                SameTick last = st[0];
+                c.ctx().runOnClient(mc -> last.close());
+            }
+        }
+    }
+
+    /** His own actions in the tick the mod leaves the missed song, and in the one it picks the song again. */
+    private static void sameTickRestart(Session c) throws Exception {
+        if (legit(c)) {
+            return;
+        }
+        SameTick.Act[] atExit = {SameTick.Act.CLICK, SameTick.Act.OPEN_CLICK, SameTick.Act.USE_KEY};
+        SameTick.Act[] atPick = {SameTick.Act.CLICK, SameTick.Act.SCREEN_CLICK, SameTick.Act.CLOSE};
+        SameTick[] st = new SameTick[1];
+        try (Scene s = new Scene(c)) {
+            s.harp(",\"miss\":[1,2,3]", "restartOnMiss", true);
+            c.ctx().runOnClient(mc -> mc.player.getInventory().setSelectedSlot(0));
+            s.play(11);
+            for (int i = 0; i < atExit.length; i++) {
+                SameTick.Act act = atExit[i];
+                SameTick.Act click = atPick[i];
+                int n = i + 1;
+                st[0] = c.onClient(mc -> SameTick.start(act, 1, p -> "container_close".equals(p.type().id().getPath()), 0, 1));
+                if (act != SameTick.Act.CLICK) { // his clicks go in every tick of the song, the others right behind the close
+                    st[0].behindFeature().allow(1);
+                }
+                c.waitUntil("the song left", mc -> s.cancels() == n, 300);
+                c.ctx().waitTicks(2);
+                SameTick.judge(c, st[0], "the song left with his " + act, SameTick.Expect.SHARE);
+                if (click == SameTick.Act.SCREEN_CLICK) {
+                    MenuKit.awaitScreen(c, LIST, 200);
+                    HarpHelperCases.cursorTo(c, 80); // his click lands on his own last slot, under his cursor
+                }
+                st[0] = c.onClient(mc -> {
+                    SameTick x = SameTick.start(click, 1, p -> p instanceof ServerboundContainerClickPacket k && k.slotNum() < 36 && k.buttonNum() == 0, 0, 1);
+                    return click == SameTick.Act.CLICK ? x.armedBy(() -> due("LIST")) : x.behindFeature();
+                });
+                st[0].allow(1);
+                c.waitUntil("the song again after his " + click, mc -> "PLAYING".equals(step(mc)), 300);
+                SameTick.judge(c, st[0], "the song picked again with his " + click, SameTick.Expect.SHARE);
+                st[0] = null;
+            }
+            s.awaitEnd(600);
+            s.expect("three misses, his actions in the tick of each exit", List.of(FRERE), 4);
         } finally {
             if (st[0] != null) {
                 SameTick last = st[0];

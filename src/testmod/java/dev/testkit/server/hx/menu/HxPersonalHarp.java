@@ -34,14 +34,14 @@ import java.util.List;
  * is "cancelled" and counts for nothing.
  * <ul>
  *   <li>{@code menu.pharp}: {@code songs} [[name, best % (-1 never tried, -2 locked until the song before it is at 90),
- *       completions, perfect completions], ...], {@code steps} (HxHarp's), {@code miss} [the runs, from 1, in which the click
- *       for the second note never reaches the server], {@code lore} (best score and completions shown; default true),
+ *       completions, perfect completions], ...], {@code steps}, {@code late} (HxHarp's), {@code miss} [the runs, from 1, in which the
+ *       click for note {@code missNote} (from 0; default 1) never reaches the server], {@code lore} (best score and completions shown; default true),
  *       {@code open} (a public harp: a use opens the first song at once), {@code busy} (a use only says so in chat). The
  *       stands go two blocks ahead of him.</li>
  *   <li>{@code menu.pharp.busy} {on}, {@code menu.pharp.state}, {@code menu.pharp.clear}.</li>
  * </ul>
  * Events: {@code pharp.use}, {@code pharp.list}, {@code pharp.pick} {slot, button, input, song}, {@code pharp.score} {song,
- * score}, {@code pharp.cancel} {song}.
+ * score}, {@code pharp.cancel} {song, step}.
  */
 final class HxPersonalHarp {
 
@@ -239,14 +239,14 @@ final class HxPersonalHarp {
         }
         if (miss) {
             JsonArray lost = new JsonArray();
-            lost.add(1);
+            lost.add(spec.has("missNote") ? spec.get("missNote").getAsInt() : 1);
             song.add("lost", lost);
         }
         boolean[] finished = new boolean[1];
-        HxChestMenu menu = HxHarp.start(p.level().getServer(), p, s.name, song, harp -> HxMenus.later(() -> {
+        HxChestMenu menu = HxHarp.start(p.level().getServer(), p, s.name, song, over -> HxMenus.later(() -> {
             finished[0] = true;
             p.closeContainer();
-            int score = harp.score();
+            int score = over.score();
             s.best = Math.max(s.best, score);
             s.completions++;
             s.perfect += score == 100 ? 1 : 0;
@@ -256,10 +256,13 @@ final class HxPersonalHarp {
             e.addProperty("score", score);
             HxEvents.custom("pharp.score", p, e);
         }));
+        HxHarp harp = HxMenus.state(menu.containerId, HxHarp.class);
         menu.closeHook = who -> {
             if (!finished[0]) {
                 say(p, "[Harp] Song cancelled! (19%)");
-                HxEvents.custom("pharp.cancel", p, event(s));
+                JsonObject e = event(s);
+                e.addProperty("step", harp.step());
+                HxEvents.custom("pharp.cancel", p, e);
             }
         };
     }
