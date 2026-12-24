@@ -4,18 +4,29 @@ import dev.testkit.compat.McCompat;
 import dev.testkit.gametest.mod.Mod;
 import net.minecraft.client.gui.screens.Screen;
 
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.IntPredicate;
+import java.util.stream.Stream;
 
 /**
  * 1211-ui-cardreset and 1211-ui-cardreset-menu: every card with settings of its own can be reset to defaults (saved, only
@@ -24,6 +35,10 @@ import java.util.function.IntPredicate;
  * <p>The sweep takes every resettable card, sets its switches all on, mixed (several switches) and all off, flips one
  * saved boolean that is not a switch, resets and asserts the value came back, the file was saved and the switches did not
  * move. A second card's changed setting must survive the first's reset. The menu case drives the drawer's Reset word.
+ *
+ * <p>1223-ui-cardreset-others, -alerts and -profile: a config class also names files it only reads (Kit Check and Rag
+ * Axe name Dungeon Alerts' file, which they once took values from). A Reset must leave such a file, the value in it and
+ * the active profile's copies as they were, and must not let its own backup copy pass for the live settings file.
  */
 final class CardResetCases {
 
@@ -148,6 +163,18 @@ final class CardResetCases {
         m.invoke(Modifier.isStatic(m.getModifiers()) ? null : cfg);
     }
 
+    /** Writes every config's file, so each settings file is there before a card is reset. The case counts what it reset. */
+    @SuppressWarnings("unchecked")
+    private static void saveAll() {
+        for (String name : (List<String>) Mod.staticCall("profiles.BlankProfile", "configClassNames")) {
+            try {
+                save(instance(name));
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                System.out.println("[1223-ui-cardreset-others] not saved first: " + name + " " + e);
+            }
+        }
+    }
+
     private static void load(Object cfg) throws ReflectiveOperationException {
         Method m = method(cfg.getClass(), "load");
         m.invoke(Modifier.isStatic(m.getModifiers()) ? null : cfg);
@@ -167,11 +194,25 @@ final class CardResetCases {
         return out;
     }
 
-    private static List<?> parts(Object tab) {
+    /** The switches of the card's sections (mod flipper-inline-1223), then its own. */
+    private static List<Object> parts(Object tab) {
+        List<Object> out = new ArrayList<>();
+        try {
+            for (Object s : (List<?>) tab.getClass().getMethod("sections").invoke(tab)) {
+                out.addAll(parts(s));
+            }
+        } catch (NoSuchMethodException older) {
+            // a jar from before cards had sections
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
         try {
             Object m = Mod.cls("gui.FeatureCards").getMethod("masterSwitch", Mod.cls("gui.tab.BaseTab"), Runnable.class)
                     .invoke(null, tab, null);
-            return m == null ? List.of() : (List<?>) Mod.call(m, "parts");
+            if (m != null) {
+                out.addAll((List<?>) Mod.call(m, "parts"));
+            }
+            return out;
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException(e);
         }
@@ -424,5 +465,474 @@ final class CardResetCases {
                 return null;
             });
         }
+    }
+
+    // ---- 1223: a Reset beside the files of other features and the active profile ----
+
+    private static final String PM = "profiles.ProfileManager";
+    private static final String BACKUP = "killer560smod-card-reset-backup";
+    private static final String ALERTS = "com.killer560.hub.dungeonalerts.DungeonAlertsConfig";
+    private static final String KIT = "com.killer560.hub.kitcheck.KitCheckConfig";
+    private static final String RAG = "com.killer560.hub.ragaxe.RagAxeConfig";
+
+    private static String simple(String className) {
+        return className.substring(className.lastIndexOf('.') + 1);
+    }
+
+    /** Each config class's static Path setting files: the list a Reset works from. */
+    @SuppressWarnings("unchecked")
+    private static Map<String, List<Path>> settingPaths() throws ReflectiveOperationException {
+        Map<String, List<Path>> out = new LinkedHashMap<>();
+        for (String name : (List<String>) Mod.staticCall("profiles.BlankProfile", "configClassNames")) {
+            List<Path> files = new ArrayList<>();
+            for (Field f : Mod.cls(name).getDeclaredFields()) {
+                if (Modifier.isStatic(f.getModifiers()) && Path.class.isAssignableFrom(f.getType())) {
+                    f.setAccessible(true);
+                    Path p = (Path) f.get(null);
+                    if (p != null && (Boolean) Mod.staticCall(PM, "isSettingFileName", p.getFileName().toString())) {
+                        files.add(p);
+                    }
+                }
+            }
+            if (!files.isEmpty()) {
+                out.put(name, files);
+            }
+        }
+        return out;
+    }
+
+    private static Path backupDir() {
+        return (Path) Mod.staticCall("util.ModPaths", "config", BACKUP);
+    }
+
+    /** The live setting files (down to feature-folder depth), without the Reset's backup copies. */
+    private static Set<Path> liveSettingFiles(Path root) throws IOException {
+        Path backup = backupDir();
+        Set<Path> out = new HashSet<>();
+        try (Stream<Path> walk = Files.walk(root, 3)) {
+            for (Path p : (Iterable<Path>) walk::iterator) {
+                if (!p.startsWith(backup) && Files.isRegularFile(p)
+                        && (Boolean) Mod.staticCall(PM, "isSettingFileName", p.getFileName().toString())) {
+                    out.add(p);
+                }
+            }
+        }
+        return out;
+    }
+
+    /** Files a Reset moved out of sight and never brought back or filed as a backup. */
+    private static List<String> held() throws IOException {
+        List<String> out = new ArrayList<>();
+        if (Files.isDirectory(backupDir())) {
+            try (Stream<Path> list = Files.list(backupDir())) {
+                list.map(p -> p.getFileName().toString()).filter(n -> n.endsWith(".held")).forEach(out::add);
+            }
+        }
+        return out;
+    }
+
+    /** Whether the config's save() writes this file: its static paths also name files it only reads. */
+    private static boolean writes(String config, Path p) throws ReflectiveOperationException, IOException {
+        save(instance(config));
+        Mod.staticCall("shared.SharedWriter", "drain", 3000L);
+        if (!Files.isRegularFile(p)) {
+            return false;
+        }
+        byte[] bytes = Files.readAllBytes(p);
+        Files.delete(p);
+        save(instance(config));
+        Mod.staticCall("shared.SharedWriter", "drain", 3000L);
+        if (Files.isRegularFile(p)) {
+            return true;
+        }
+        Files.write(p, bytes);
+        return false;
+    }
+
+    /** Flips one saved boolean of a config that changes its file {@code p}; null when it has none. */
+    private static Flip flipIn(String config, Path p) throws ReflectiveOperationException, IOException {
+        byte[] before = Files.readAllBytes(p);
+        for (Field f : instance(config).getClass().getDeclaredFields()) {
+            if (f.getType() != boolean.class || Modifier.isStatic(f.getModifiers()) || Modifier.isFinal(f.getModifiers())
+                    || Modifier.isTransient(f.getModifiers())) {
+                continue;
+            }
+            f.setAccessible(true);
+            Object cfg = instance(config);
+            boolean old = f.getBoolean(cfg);
+            f.setBoolean(cfg, !old);
+            save(cfg);
+            if (!Arrays.equals(Files.readAllBytes(p), before)) {
+                return new Flip(cfg, f, old);
+            }
+            f.setBoolean(cfg, old);
+            save(cfg);
+        }
+        return null;
+    }
+
+    /**
+     * 1223-ui-cardreset-others: every resettable card is reset once, after a value was changed in each OTHER config whose
+     * settings file one of the card's own configs also names. No setting file but the card's own may go, such a file
+     * stays byte for byte, and the other config still reads its changed value after a reload from disk (a restart).
+     */
+    static void othersKept(UiCase c) throws Exception {
+        c.check(ready(c), "the ownership scan never finished");
+        Path root = c.onClient(mc -> (Path) Mod.staticCall("util.ModPaths", "root"));
+        Map<Path, byte[]> before = TextBoxEnterCases.snapshot(root);
+        List<String> bad = new ArrayList<>();
+        List<String> readers = new ArrayList<>();
+        int[] n = new int[4]; // 0 resettable, 1 cards naming another card's file, 2 values read back, 3 own files replaced
+        try {
+            Map<String, List<Path>> paths = c.onClient(mc -> {
+                try {
+                    saveAll();
+                    return settingPaths();
+                } catch (ReflectiveOperationException e) {
+                    throw new IllegalStateException(e);
+                }
+            });
+            Map<Path, Set<String>> namedBy = new HashMap<>();
+            paths.forEach((cls, files) -> files.forEach(p -> namedBy.computeIfAbsent(p, k -> new TreeSet<>()).add(cls)));
+            List<Object> leaves = c.onClient(mc -> MenuACases.leaves());
+            for (Object tab : leaves) {
+                String why = c.onClient(mc -> {
+                    try {
+                        return resettable(tab) ? resetBesideOthers(tab, root, paths, namedBy, n, readers) : null;
+                    } catch (ReflectiveOperationException | IOException e) {
+                        return MenuACases.name(tab) + ": " + UiCase.describe(e);
+                    }
+                });
+                if (why != null) {
+                    c.problem(why);
+                    bad.add(why);
+                }
+            }
+            List<String> held = c.onClient(mc -> {
+                try {
+                    return held();
+                } catch (IOException e) {
+                    throw new UncheckedIOException(e);
+                }
+            });
+            c.note("resettable cards " + n[0] + ", own files replaced " + n[3] + "; " + n[1]
+                    + " cards have a config that names a settings file another card's config writes: " + readers + "; " + n[2]
+                    + " changed values of those read back after a reload");
+            c.check(n[0] >= 40 && n[3] >= 40, "only " + n[0] + " resettable cards, " + n[3] + " own files replaced (expected 40+ each)");
+            c.check(n[1] >= 1 && n[2] >= 1, "no card's config names another card's settings file any more (" + n[1]
+                    + " cards, " + n[2] + " values): this case proved nothing, rewrite it");
+            c.check(bad.isEmpty(), bad.size() + " cards took another feature's settings with them: " + bad);
+            c.check(held.isEmpty(), "a Reset left files waiting in the backup folder: " + held);
+        } finally {
+            TextBoxEnterCases.restore(root, before);
+            c.onClient(mc -> {
+                try {
+                    Mod.staticCall(PM, "reloadAllConfigs");
+                } catch (Throwable t) {
+                    c.note("reloadAllConfigs after the sweep: " + UiCase.describe(t));
+                }
+                return null;
+            });
+        }
+    }
+
+    /** Resets one card beside a changed value in every other config whose file its own configs name; what broke, or null. */
+    private static String resetBesideOthers(Object tab, Path root, Map<String, List<Path>> paths, Map<Path, Set<String>> namedBy,
+            int[] n, List<String> readers) throws ReflectiveOperationException, IOException {
+        String name = MenuACases.name(tab);
+        n[0]++;
+        Set<String> own = new HashSet<>(configsOf(tab));
+        Set<Path> named = new HashSet<>();
+        // A file one of the card's configs names and a config of ANOTHER card writes, with its bytes before the Reset.
+        Map<Path, byte[]> others = new LinkedHashMap<>();
+        Map<Path, List<String>> writers = new HashMap<>();
+        // The files only the card's own configs write: these the Reset must replace.
+        List<Path> mine = new ArrayList<>();
+        List<Flip> flips = new ArrayList<>();
+        for (String cls : own) {
+            for (Path p : paths.getOrDefault(cls, List.of())) {
+                if (!named.add(p)) {
+                    continue;
+                }
+                boolean ownWrites = false;
+                for (String by : namedBy.get(p)) {
+                    if (!writes(by, p)) {
+                        continue;
+                    }
+                    if (own.contains(by)) {
+                        ownWrites = true;
+                        continue;
+                    }
+                    writers.computeIfAbsent(p, k -> new ArrayList<>()).add(simple(by));
+                    Flip f = flipIn(by, p);
+                    if (f != null) {
+                        flips.add(f);
+                    }
+                }
+                if (writers.containsKey(p)) {
+                    others.put(p, Files.readAllBytes(p));
+                } else if (ownWrites) {
+                    mine.add(p);
+                }
+                // An older copy must not pass for this Reset's.
+                Files.deleteIfExists(backupDir().resolve(p.getFileName()));
+            }
+        }
+        Set<Path> was = liveSettingFiles(root);
+        Mod.staticCall(RESET, "reset", tab);
+        Set<Path> now = liveSettingFiles(root);
+        List<String> bad = new ArrayList<>();
+        for (Path p : was) {
+            // A file only the card's own configs name may go: it is theirs.
+            if (!now.contains(p) && (!named.contains(p) || others.containsKey(p))) {
+                bad.add("deleted " + p.getFileName() + (others.containsKey(p) ? ", the settings of " + writers.get(p) : ", which none of its configs names"));
+            }
+        }
+        for (Map.Entry<Path, byte[]> e : others.entrySet()) {
+            if (now.contains(e.getKey()) && !Arrays.equals(Files.readAllBytes(e.getKey()), e.getValue())) {
+                bad.add("rewrote " + e.getKey().getFileName() + ", the settings of " + writers.get(e.getKey()));
+            }
+        }
+        for (Path p : mine) {
+            if (Files.isRegularFile(backupDir().resolve(p.getFileName()))) {
+                n[3]++;
+            } else {
+                bad.add("did not replace its own " + p.getFileName() + " (no copy of the old one in the backup folder)");
+            }
+        }
+        for (Flip f : flips) {
+            load(cur(f));
+            n[2]++;
+            if (f.field.getBoolean(cur(f)) == f.old) {
+                bad.add(simple(f.cfg.getClass().getName()) + "." + f.field.getName() + " is back at " + f.old + " after a reload from disk");
+            }
+            f.field.setBoolean(cur(f), f.old);
+            save(cur(f));
+        }
+        if (!others.isEmpty()) {
+            n[1]++;
+            others.keySet().forEach(p -> readers.add(name + " -> " + p.getFileName() + " of " + writers.get(p)));
+        }
+        return bad.isEmpty() ? null : name + ": Reset " + String.join("; ", bad);
+    }
+
+    private static JsonObject json(Path file) throws IOException {
+        return Files.isRegularFile(file) ? JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8)).getAsJsonObject() : null;
+    }
+
+    private static Boolean bool(Path file, String key) throws IOException {
+        JsonObject o = json(file);
+        return o == null || !o.has(key) ? null : o.get(key).getAsBoolean();
+    }
+
+    /** Dungeon Alerts with a changed value saved, plus keys an older build kept in its file; returns the file's bytes. */
+    private static byte[] seedAlerts(Path alerts) throws ReflectiveOperationException, IOException {
+        Mod.setField(instance(ALERTS), "shadowAssassinEnabled", true);
+        save(instance(ALERTS));
+        JsonObject o = json(alerts);
+        o.addProperty("duplicateClassAlert", true);
+        o.addProperty("duplicateClassSound", false);
+        o.addProperty("duplicateClassParty", true);
+        o.addProperty("ragCastAlert", false);
+        o.addProperty("ragAnnounceStrength", true);
+        Files.writeString(alerts, new GsonBuilder().setPrettyPrinting().create().toJson(o), StandardCharsets.UTF_8);
+        load(instance(ALERTS));
+        return Files.readAllBytes(alerts);
+    }
+
+    /** What a Reset left of Dungeon Alerts: its file, its value in memory and after a reload; then the file as seeded again. */
+    private static void alertsAfter(Map<String, Object> r, String card, Path alerts, byte[] kept)
+            throws ReflectiveOperationException, IOException {
+        boolean same = Files.isRegularFile(alerts) && Arrays.equals(Files.readAllBytes(alerts), kept);
+        r.put(card + "AlertsFile", same);
+        r.put(card + "AlertsValue", Mod.field(instance(ALERTS), "shadowAssassinEnabled"));
+        load(instance(ALERTS));
+        r.put(card + "AlertsReloaded", Mod.field(instance(ALERTS), "shadowAssassinEnabled"));
+        if (!same) {
+            Files.createDirectories(alerts.getParent());
+            Files.write(alerts, kept);
+            load(instance(ALERTS));
+        }
+    }
+
+    private static String kit() throws ReflectiveOperationException {
+        Object k = instance(KIT);
+        return Mod.call(k, "getLeaps") + " " + Mod.field(k, "dupeSound") + " " + Mod.field(k, "dupeParty");
+    }
+
+    private static String rag() throws ReflectiveOperationException {
+        Object g = instance(RAG);
+        return Mod.field(g, "castAlert") + " " + Mod.field(g, "announceStrength");
+    }
+
+    /**
+     * 1223-ui-cardreset-alerts: Kit Check and Rag Axe each name Dungeon Alerts' settings file, from which they once took
+     * values over. Resetting either leaves that file byte for byte and its value in memory and after a reload from disk,
+     * and puts the card at its DEFAULTS, also after a reload: nothing is taken over again from old keys in that file.
+     */
+    static void alertsKept(UiCase c) throws Exception {
+        c.check(ready(c), "the ownership scan never finished");
+        Path root = c.onClient(mc -> (Path) Mod.staticCall("util.ModPaths", "root"));
+        Map<Path, byte[]> before = TextBoxEnterCases.snapshot(root);
+        Map<String, Object> r = new LinkedHashMap<>();
+        try {
+            c.onClient(mc -> {
+                try {
+                    Path alerts = (Path) Mod.field(ALERTS, "CONFIG_PATH");
+                    byte[] kept = seedAlerts(alerts);
+                    Mod.call(instance(KIT), "setLeaps", 4);
+                    Mod.setField(instance(KIT), "dupeSound", false);
+                    Mod.setField(instance(KIT), "dupeParty", true);
+                    save(instance(KIT));
+                    Mod.setField(instance(RAG), "castAlert", false);
+                    Mod.setField(instance(RAG), "announceStrength", true);
+                    save(instance(RAG));
+                    r.put("defaults", Mod.field(KIT, "MAX_LEAPS") + " true false / true false");
+
+                    r.put("kitReset", Mod.staticCall(RESET, "reset", MenuACases.leaf("KitCheckTab")));
+                    r.put("kit", kit());
+                    alertsAfter(r, "kit", alerts, kept);
+                    load(instance(KIT));
+                    r.put("kitReloaded", kit());
+
+                    r.put("ragReset", Mod.staticCall(RESET, "reset", MenuACases.leaf("RagAxeTab")));
+                    r.put("rag", rag());
+                    alertsAfter(r, "rag", alerts, kept);
+                    load(instance(RAG));
+                    r.put("ragReloaded", rag());
+
+                    JsonObject kitOld = json(backupDir().resolve("killer560smod-kitcheck.json"));
+                    r.put("kitBackup", kitOld != null && kitOld.get("leaps").getAsInt() == 4);
+                    r.put("ragBackup", Boolean.FALSE.equals(bool(backupDir().resolve("killer560smod-ragaxe.json"), "castAlert")));
+                    r.put("held", held());
+                } catch (Throwable t) {
+                    r.put("error", UiCase.describe(t));
+                }
+                return null;
+            });
+        } finally {
+            TextBoxEnterCases.restore(root, before);
+            c.onClient(mc -> {
+                Mod.staticCall(PM, "reloadAllConfigs");
+                return null;
+            });
+        }
+        c.note(r.toString());
+        c.check(!r.containsKey("error"), "threw: " + r.get("error"));
+        String kitDefaults = Mod.field(KIT, "MAX_LEAPS") + " true false";
+        c.check(Boolean.TRUE.equals(r.get("kitReset")) && kitDefaults.equals(r.get("kit")),
+                "Kit Check is not at its defaults after its Reset (leaps, sound, party line: " + r.get("kit") + ", wanted " + kitDefaults + ")");
+        c.check(Boolean.TRUE.equals(r.get("kitAlertsFile")), "a Reset on Kit Check deleted or changed Dungeon Alerts' settings file: " + r);
+        c.check(Boolean.TRUE.equals(r.get("kitAlertsValue")) && Boolean.TRUE.equals(r.get("kitAlertsReloaded")),
+                "Dungeon Alerts lost its Shadow Assassin switch to a Reset on Kit Check (in memory " + r.get("kitAlertsValue")
+                        + ", after a reload from disk " + r.get("kitAlertsReloaded") + ")");
+        c.check(kitDefaults.equals(r.get("kitReloaded")), "Kit Check is not at its defaults after a reload from disk: " + r.get("kitReloaded"));
+        c.check(Boolean.TRUE.equals(r.get("ragReset")) && "true false".equals(r.get("rag")),
+                "Rag Axe is not at its defaults after its Reset (cast alert, announce strength: " + r.get("rag") + ", wanted true false)");
+        c.check(Boolean.TRUE.equals(r.get("ragAlertsFile")), "a Reset on Rag Axe deleted or changed Dungeon Alerts' settings file: " + r);
+        c.check(Boolean.TRUE.equals(r.get("ragAlertsValue")) && Boolean.TRUE.equals(r.get("ragAlertsReloaded")),
+                "Dungeon Alerts lost its Shadow Assassin switch to a Reset on Rag Axe (in memory " + r.get("ragAlertsValue")
+                        + ", after a reload from disk " + r.get("ragAlertsReloaded") + ")");
+        c.check("true false".equals(r.get("ragReloaded")), "Rag Axe is not at its defaults after a reload from disk: " + r.get("ragReloaded"));
+        c.check(Boolean.TRUE.equals(r.get("kitBackup")) && Boolean.TRUE.equals(r.get("ragBackup")),
+                "the Reset kept no copy of the card's own old settings in the backup folder: " + r);
+        c.check(((List<?>) r.get("held")).isEmpty(), "a Reset left files waiting in the backup folder: " + r.get("held"));
+    }
+
+    /**
+     * 1223-ui-cardreset-profile: a Reset's backup copy is not a settings file. With a profile active, Rag Axe (whose
+     * folder sorts after the backup folder) is changed, saved into the profile and reset: ModPaths.settingFiles lists the
+     * live file and nothing of the backup folder, the profile's copy holds the reset value and then a change made after
+     * the Reset, and the profile still carries the file of Dungeon Alerts, which Rag Axe's config only reads.
+     */
+    @SuppressWarnings("unchecked")
+    static void profileKept(UiCase c) throws Exception {
+        c.check(ready(c), "the ownership scan never finished");
+        Path root = c.onClient(mc -> (Path) Mod.staticCall("util.ModPaths", "root"));
+        Map<Path, byte[]> before = TextBoxEnterCases.snapshot(root);
+        String profile = "tk-1223-reset";
+        Path stored = ((Path) Mod.field(PM, "PROFILES_DIR")).resolve(profile);
+        Path live = (Path) Mod.field(RAG, "CONFIG_PATH");
+        Path alerts = (Path) Mod.field(ALERTS, "CONFIG_PATH");
+        Path inProfile = stored.resolve(live.getFileName());
+        Map<String, Object> r = new LinkedHashMap<>();
+        byte[][] kept = new byte[1][];
+        try {
+            c.onClient(mc -> {
+                try {
+                    // An older backup copy would pass for the live file on a build with the fault, before any Reset here.
+                    Files.deleteIfExists(backupDir().resolve(live.getFileName()));
+                    Files.deleteIfExists(backupDir().resolve(alerts.getFileName()));
+                    kept[0] = seedAlerts(alerts);
+                    Mod.setField(instance(RAG), "castAlert", false);
+                    save(instance(RAG));
+                    r.put("saved", Mod.call(Mod.staticCall(PM, "saveCurrentAsProfile", profile), "success"));
+                    Path marker = (Path) Mod.field(PM, "ACTIVE_MARKER");
+                    Files.createDirectories(marker.getParent());
+                    Files.writeString(marker, profile, StandardCharsets.UTF_8);
+                    Mod.staticCall(PM, "syncActiveProfile");
+                    r.put("active", Mod.staticCall(PM, "getActiveProfile"));
+                    r.put("storedBefore", bool(inProfile, "castAlert"));
+                } catch (Throwable t) {
+                    r.put("error", UiCase.describe(t));
+                }
+                return null;
+            });
+            // The profile takes a file only when its time is later than its copy's: keep the writes apart.
+            Thread.sleep(150);
+            c.onClient(mc -> {
+                try {
+                    r.put("reset", Mod.staticCall(RESET, "reset", MenuACases.leaf("RagAxeTab")));
+                    r.put("liveCast", bool(live, "castAlert"));
+                    r.put("backupMade", Boolean.FALSE.equals(bool(backupDir().resolve(live.getFileName()), "castAlert")));
+                    List<Path> listed = (List<Path>) Mod.staticCall("util.ModPaths", "settingFiles");
+                    r.put("backupListed", listed.stream().filter(p -> p.startsWith(backupDir())).map(p -> p.getFileName().toString()).toList());
+                    r.put("liveListed", listed.contains(live));
+                    r.put("storedCast", bool(inProfile, "castAlert"));
+                    r.put("alertsKept", Files.isRegularFile(alerts) && Arrays.equals(Files.readAllBytes(alerts), kept[0]));
+                    Path alertsStored = stored.resolve(alerts.getFileName());
+                    r.put("alertsStored", Files.isRegularFile(alertsStored) && Arrays.equals(Files.readAllBytes(alertsStored), kept[0]));
+                } catch (Throwable t) {
+                    r.put("error", UiCase.describe(t));
+                }
+                return null;
+            });
+            Thread.sleep(150);
+            c.onClient(mc -> {
+                try {
+                    Mod.setField(instance(RAG), "announceStrength", true);
+                    save(instance(RAG));
+                    Mod.staticCall(PM, "syncActiveProfile");
+                    r.put("storedLater", bool(inProfile, "announceStrength"));
+                } catch (Throwable t) {
+                    r.put("error", UiCase.describe(t));
+                }
+                return null;
+            });
+        } finally {
+            c.onClient(mc -> {
+                Mod.staticCall(PM, "deleteProfile", profile);
+                return null;
+            });
+            TextBoxEnterCases.restore(root, before);
+            c.onClient(mc -> {
+                Mod.staticCall(PM, "reloadAllConfigs");
+                return null;
+            });
+        }
+        c.note(r.toString());
+        c.check(!r.containsKey("error"), "threw: " + r.get("error"));
+        c.check(Boolean.TRUE.equals(r.get("saved")) && profile.equals(r.get("active")) && Boolean.FALSE.equals(r.get("storedBefore")),
+                "control: the active profile did not take Rag Axe's changed Cast Alert before the Reset: " + r);
+        c.check(Boolean.TRUE.equals(r.get("reset")) && Boolean.TRUE.equals(r.get("liveCast")) && Boolean.TRUE.equals(r.get("backupMade")),
+                "control: the Reset did not put Rag Axe's Cast Alert back on and keep the old file as its backup: " + r);
+        c.check(((List<?>) r.get("backupListed")).isEmpty() && Boolean.TRUE.equals(r.get("liveListed")),
+                "the Reset's backup copies are listed as live settings files (" + r.get("backupListed") + "; Rag Axe's live file listed: "
+                        + r.get("liveListed") + ")");
+        c.check(Boolean.TRUE.equals(r.get("storedCast")),
+                "the active profile holds Rag Axe's old Cast Alert after the Reset, so loading the profile brings it back: " + r);
+        c.check(Boolean.TRUE.equals(r.get("storedLater")), "a setting changed after the Reset never reached the active profile: " + r);
+        c.check(Boolean.TRUE.equals(r.get("alertsKept")) && Boolean.TRUE.equals(r.get("alertsStored")),
+                "the Reset on Rag Axe took Dungeon Alerts' file from the game or from the active profile: " + r);
     }
 }

@@ -166,7 +166,8 @@ public final class TriggerTiming {
         return id.getNamespace().equals("minecraft") ? id.getPath() : id.toString();
     }
 
-    private static void aim(net.minecraft.client.Minecraft mc, Vec3 at) {
+    /** {@link #look} on the client thread. */
+    public static void aim(net.minecraft.client.Minecraft mc, Vec3 at) {
         Vec3 d = at.subtract(mc.player.getEyePosition());
         mc.player.setYRot((float) Math.toDegrees(Math.atan2(-d.x, d.z)));
         mc.player.setXRot((float) -Math.toDegrees(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z))));

@@ -238,6 +238,9 @@ public class SimGreenStart1122Tests implements FabricClientGameTest {
                             new Object[]{"test over", true});
                 }
             });
+            if (mode == Mode.NOBACK || mode == Mode.TAKING) {
+                SimAutoSecretTests.writeRoutes(ctx, java.util.Map.of());   // its one-node trap route sent later cases to a node in a wall
+            }
             leave(ctx);
         }
         boolean pass = f.isEmpty();

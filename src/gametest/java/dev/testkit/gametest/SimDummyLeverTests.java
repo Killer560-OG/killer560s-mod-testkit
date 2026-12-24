@@ -270,7 +270,7 @@ public class SimDummyLeverTests implements FabricClientGameTest {
         }
 
         // Secret Aura, levers only: no packet at a dummy, the real lever clicked.
-        int memClock = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(RUN_MEMORY, "clock"));
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(RUN_MEMORY, "reset"));
         SERVER_USES.clear();
         SENT_USES.clear();
         PacketTrace.tap = p -> {
@@ -315,25 +315,24 @@ public class SimDummyLeverTests implements FabricClientGameTest {
         }
         check(failed.isEmpty(), String.join(" | ", failed));
         check(toReal >= 1 && serverReal, "Secret Aura never clicked the real lever, so nothing was measured");
-        int realInMemory = memoryNear(ctx, memClock, real);
-        say(c + ": run memory near the real lever since the aura went on: " + realInMemory);
-        check(realInMemory >= 1, "the aura's real-lever click is not in Auto Routes' run memory (counting path dead)");
+        boolean realInMemory = remembered(ctx, real);
+        say(c + ": the real lever in the run memory since the aura went on: " + realInMemory);
+        check(realInMemory, "the aura's real-lever click is not in Auto Routes' run memory (counting path dead)");
 
         // A dummy clicked by hand counts nothing, on the sim's server or in the run memory.
         int foundBefore = foundIn(ctx);
-        int clock2 = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(RUN_MEMORY, "clock"));
         SERVER_USES.clear();
         ctx.runOnClient(mc -> mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND,
                 new BlockHitResult(Vec3.atCenterOf(d1), Direction.SOUTH, d1, false)));
         ctx.waitTicks(20);
         int foundAfter = foundIn(ctx);
-        int memDummy = memoryNear(ctx, clock2, d1);
+        boolean memDummy = remembered(ctx, d1);
         boolean handled = SERVER_USES.contains(d1.asLong());
         say(c + ": a hand click on dummy " + d1.toShortString() + ": server handled it " + handled + ", room count "
-                + foundBefore + " -> " + foundAfter + ", run memory near it " + memDummy);
+                + foundBefore + " -> " + foundAfter + ", in the run memory " + memDummy);
         check(handled, "the hand click on the dummy never reached the server (nothing measured)");
         check(foundAfter == foundBefore, "a dummy lever counted as a secret in the sim's room count");
-        check(memDummy == 0, "a dummy lever was counted in Auto Routes' run memory");
+        check(!memDummy, "a dummy lever was counted in Auto Routes' run memory");
     }
 
     // ============================================================================================ helpers
@@ -345,11 +344,9 @@ public class SimDummyLeverTests implements FabricClientGameTest {
         return l;
     }
 
-    private static int memoryNear(ClientGameTestContext ctx, int since, BlockPos p) {
-        Vec3 c = Vec3.atCenterOf(p);
-        java.util.function.Predicate<Vec3> near = v -> v.distanceTo(c) < 0.75;
-        return ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(RUN_MEMORY, "gotSince",
-                new Class<?>[]{int.class, java.util.function.Predicate.class}, new Object[]{since, near}));
+    private static boolean remembered(ClientGameTestContext ctx, BlockPos p) {
+        return ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(RUN_MEMORY, "gotNear",
+                new Class<?>[]{String.class, Vec3.class, double.class}, new Object[]{"block", Vec3.atCenterOf(p), 0.75}));
     }
 
     private static int foundIn(ClientGameTestContext ctx) {
