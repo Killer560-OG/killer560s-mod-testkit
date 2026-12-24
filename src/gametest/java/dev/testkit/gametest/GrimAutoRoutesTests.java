@@ -887,6 +887,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                             c -> caseCrouchKeep(c, false, a));
                 }
             }
+            // ac-sneak-churn3-1224: his right click pressed while the aura's turn has the body goes out along his view.
+            s.test("62-argrim-1224-turnuse", GrimAutoRoutesTests::caseTurnUse);
             // grimgapB-1105: his use / attack / hotbar swap in the same server tick as Secret Aura's lever clicks.
             for (dev.testkit.gametest.SameTick.Act a : new dev.testkit.gametest.SameTick.Act[]{
                     dev.testkit.gametest.SameTick.Act.USE, dev.testkit.gametest.SameTick.Act.ATTACK,
@@ -10506,8 +10508,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 ctx.waitTicks(2);
                 setBlocks(ctx, Map.of(new int[]{14, F + 1, 8}, chest ? "minecraft:chest[facing=north]"
                         : "minecraft:lever[face=floor,facing=north,powered=false]"));
-                tpRel(ctx, 6.5, 6.5, -90f, 0f);
-                writeRoute(ctx, List.of(ew(6, 6, 14, 6, true)));
+                tpRel(ctx, 6.5, 6.5, relYawTo(6, 6, 14, 6), pitchTo(6, 6, 14, 6));
                 ctx.runOnClient(mc -> {
                     Object cfg = ModUnderTest.config(cheat);
                     ModUnderTest.set(cfg, "setAuraLevers", true);
@@ -10540,17 +10541,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                             .armedBy(() -> logHas(m, "[SecretAura] chosen")));
                     st.allow(2);   // his attack or menu every tick would hold the click off for good
                 }
-                // Not warpOnto: it holds his sneak until it sees the route running, and this route is over before it looks.
-                tpRel(ctx, 6.5, 6.5, relYawTo(6, 6, 14, 6), pitchTo(6, 6, 14, 6));
-                ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(0));
-                ctx.getInput().holdKey(o -> o.keyShift);
-                try {
-                    ctx.waitTicks(4);
-                    ctx.getInput().pressKey(o -> o.keyUse);
-                    ctx.waitTicks(1);
-                } finally {
-                    ctx.getInput().releaseKey(o -> o.keyShift);
-                }
+                // He stands on the start node, so the route goes off as it is loaded. No key of his: a right click pressed to
+                // start it reached the wire after the landing instead, a crouched warp of his own out of the lever's reach.
+                writeRoute(ctx, List.of(ew(6, 6, 14, 6, true)));
                 check(waitFor(ctx, 80, () -> logHas(m, "complete")), l + ": the route never completed");
                 List<Boolean> sneak = new ArrayList<>();
                 boolean done = false;
@@ -10575,6 +10568,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                         + ", use_item_on " + clicks + ", use_item " + uses;
                 c.note(line);
                 check(done, l + ": Secret Aura never took the secret - " + line);
+                check(uses == 1, l + ": the route's own warp is the only item use there may be - " + line);
                 // The route ends a tick or two before the sampling starts and the sneak is kept 8 ticks from there; an open
                 // menu lets it go on purpose.
                 check(act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK || !sneak.subList(0, 2).contains(false),
@@ -10796,6 +10790,76 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             session.server().command("kill @e[tag=sametick]");
             session.server().command("clear @a stick");
             ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(3));
+            resetRoutes(ctx);
+        }
+    }
+
+    /**
+     * Secret Aura flips the seven floor levers around him while he presses his real use key every 3 or 4 ticks, looking up
+     * with a stick. Every use on the wire must carry his view, never the look the aura turned the body to.
+     */
+    private static void caseTurnUse(Session c) {
+        ClientGameTestContext ctx = c.ctx();
+        resetRoutes(ctx);
+        arena(ctx, false);
+        String cheat = "com.killer560.hub.cheatutils.CheatUtilsConfig";
+        ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.cheatutils.SecretAuraFeature", "reset",
+                new Class<?>[]{String.class}, new Object[]{"testkit turnuse"}));
+        int cz = 14;
+        Map<int[], String> levers = new java.util.LinkedHashMap<>();
+        for (int[] l : SAME_LEVERS) {
+            levers.put(new int[]{15 + l[0], F, cz + l[1]}, "minecraft:lever[face=floor,facing=north,powered=false]");
+        }
+        setBlocks(ctx, levers);
+        tpRel(ctx, 15.5, cz + 0.5, 0f, -35f);
+        session.server().command("item replace entity @a hotbar.7 with stick");
+        ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(7));
+        ctx.waitTicks(5);
+        try {
+            float[] view = ctx.computeOnClient(mc -> new float[]{mc.player.getYRot(), mc.player.getXRot()});
+            startSampling(ctx);
+            ctx.runOnClient(mc -> {
+                dev.testkit.harness.WireCapture.start();
+                Object cfg = ModUnderTest.config(cheat);
+                ModUnderTest.set(cfg, "setAuraLevers", true);
+                ModUnderTest.call(cfg, "setAuraPauseHolding", new Class<?>[]{String.class}, new Object[]{""});
+                ModUnderTest.set(cfg, "setSecretAuraEnabled", true);
+            });
+            for (int i = 0; i < 40 && powered(ctx, cz) < SAME_LEVERS.length; i++) {
+                ctx.getInput().pressKey(o -> o.keyUse);
+                ctx.waitTicks(3 + i % 2);
+            }
+            ctx.waitTicks(5);
+            int on = powered(ctx, cz);
+            List<Sample> s = stopSampling(ctx);
+            int uses = 0;
+            List<String> off = new ArrayList<>();
+            for (dev.testkit.harness.WireCapture.Sent p : dev.testkit.harness.WireCapture.snapshot()) {
+                if (!p.className().contains("ServerboundUseItemPacket")) {
+                    continue;
+                }
+                uses++;
+                java.nio.ByteBuffer b = java.nio.ByteBuffer.wrap(p.bytes(), p.bytes().length - 8, 8);   // ends in yaw, pitch
+                float yaw = b.getFloat();
+                float pitch = b.getFloat();
+                if (Math.abs(net.minecraft.util.Mth.wrapDegrees(yaw - view[0])) > 1f || Math.abs(pitch - view[1]) > 1f) {
+                    off.add(String.format(Locale.US, "%.1f/%.1f", yaw, pitch));
+                }
+            }
+            String line = "turnuse: levers " + on + "/" + SAME_LEVERS.length + ", his right clicks on the wire " + uses
+                    + ", off his view (" + view[0] + "/" + view[1] + ") " + off.size() + " " + off;
+            c.note(line);
+            check(on == SAME_LEVERS.length, "the aura did not flip every lever - " + line);
+            check(uses >= 5, "too few right clicks of his went out - " + line);
+            check(off.isEmpty(), "a right click of his went out along the aura's aim - " + line);
+            noteFlags(c, s);
+        } finally {
+            ctx.runOnClient(mc -> {
+                dev.testkit.harness.WireCapture.stop();
+                ModUnderTest.turnOff(cheat, "setSecretAuraEnabled");
+                mc.player.getInventory().setSelectedSlot(3);
+            });
+            session.server().command("clear @a stick");
             resetRoutes(ctx);
         }
     }

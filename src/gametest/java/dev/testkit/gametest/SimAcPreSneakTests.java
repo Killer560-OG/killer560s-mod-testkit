@@ -467,6 +467,8 @@ public class SimAcPreSneakTests implements FabricClientGameTest {
                 gateOpenNoMobs++;
             } else if (open && liveRun > 2) {
                 gateOpenWithMobs++;
+                println("gate open with a live mob: " + ModUnderTest.staticCall("com.killer560.hub.autoclear.AutoClearFeature",
+                        "status"));
             }
             if (live) {
                 liveMobTicks++;
