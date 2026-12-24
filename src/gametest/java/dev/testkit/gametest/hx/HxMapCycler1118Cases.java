@@ -28,8 +28,9 @@ import static dev.testkit.gametest.hx.HxKit.*;
  *       most N room(s) away." (mapcycler-keep-1121, never "on a guess"); least over N: one
  *       {@code /joininstance catacombs_floor_seven} 1 s after the creation cooldown, then nothing while it waits for the
  *       new run;</li>
- *   <li>unsure: nothing before the creation cooldown ends, then always a re-roll 1 s after it, even from a saved file that
- *       still says the old When Unsure = Keep (mapcycler-unsure-1121);</li>
+ *   <li>unsure: nothing before the creation cooldown ends, then a re-roll 1 s after it, even from a saved file that still
+ *       says the old When Unsure = Keep (mapcycler-unsure-1121), or, when the chance of Blood within the limit is at least
+ *       Keep Chance, kept with "Kept: N% likely ..." and no command;</li>
  *   <li>Mort's run-start line stops it quietly with nothing sent after; outside the Entrance room it does nothing until
  *       he is back in it;</li>
  *   <li>a throttle answer backs off (nothing for 5 s) and retries; Max Re-rolls, the blood door, leaving the dungeon,
@@ -64,6 +65,8 @@ final class HxMapCycler1118Cases {
 
     /** A run not yet begun: the template's "Time Elapsed: 01m 23s" reads as a run already going. */
     private static void dungeon(Session c) {
+        // Score Calculator keeps the time of an earlier case's run while nothing wants its estimate: a run in progress here.
+        run(c, () -> Mod.setField("scorecalc.ScoreCalculatorFeature", "secondsElapsed", -1));
         HxKit.dungeon(c);
         sidebar(c, "template", "dungeon", "floor", "F7", "time", "00s");
         c.ctx().waitTicks(12);
@@ -81,8 +84,9 @@ final class HxMapCycler1118Cases {
         return commandsStarting(c, "joininstance").size();
     }
 
-    private static void bounds(Session c, int min, int max) {
-        run(c, () -> Mod.setField(FEAT, "boundsForTest", new int[]{min, max}));
+    /** The least and most rooms before Blood, and optionally the chance in percent that they are within the limit. */
+    private static void bounds(Session c, int... leastMostChance) {
+        run(c, () -> Mod.setField(FEAT, "boundsForTest", leastMostChance));
     }
 
     /** A send 31 s ago: well inside the 45 s "no new run" window: a 0 here made a SENT re-roll
@@ -242,6 +246,22 @@ final class HxMapCycler1118Cases {
                     Mod.call(cfg, "save");
                 });
             }
+
+            // Unproven, the cooldown over: Keep Chance (90) keeps it at 90% with its line and no command, not at 89%.
+            run(c, () -> Mod.call(cfg, "setKeepChance", 90));
+            bounds(c, 2, Integer.MAX_VALUE, 90);
+            clearDelay(c);
+            cooldown(c, 0L);
+            start(c);
+            awaitStop(c, "Kept: 90% likely that Blood is at most 5 room(s) away.", 60);
+            quiet(c, 40, "after a map kept by Keep Chance");
+            bounds(c, 2, Integer.MAX_VALUE, 89);
+            int before89 = sent(c);
+            clearDelay(c);
+            cooldown(c, 0L);
+            start(c);
+            c.waitUntil("a map at 89% re-rolled", mc -> sent(c) > before89, 80);
+            run(c, () -> Mod.staticCall(FEAT, "setRunning", false));
 
             // The blood door: stops.
             cooldown(c, 60_000L);
@@ -766,6 +786,8 @@ final class HxMapCycler1118Cases {
             drawn(c, "Rooms to Blood: 7-9 | At most 5: 0%");
             bounds(c, 2, Integer.MAX_VALUE);
             drawn(c, "Rooms to Blood: 2+ | At most 5: - | Cycler: Off");
+            bounds(c, 2, 9, 87);
+            drawn(c, "Rooms to Blood: 2-9 | At most 5: 87% | Cycler: Off");
             c.check(!running(c) && sent(c) == 0, "the HUD alone started something");
             set(c, "setHudGreenOnly", true);
             run(c, () -> Mod.setField(FEAT, "entranceForTest", false));
