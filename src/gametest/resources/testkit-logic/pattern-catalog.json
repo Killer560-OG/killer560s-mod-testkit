@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-23T20:10:43",
- "modSource": "batch",
- "modGitSha": "c778e331a428786c04a12584c02babba61a07331",
+ "generatedAt": "2026-12-23T20:20:45",
+ "modSource": "batchb",
+ "modGitSha": "e4f8f50698e230031f223b09fe4d6e6b8cf0696b",
  "modSourceDirty": false,
  "count": 1111,
  "byKind": {
@@ -12931,7 +12931,7 @@
    "field": "THORN_BOSS_LINE",
    "index": null,
    "file": "src/main/java/com/killer560/hub/thorn/ThornFeature.java",
-   "line": 34,
+   "line": 35,
    "regex": "^\\[BOSS] Thorn: ",
    "flags": null,
    "kind": "field",
