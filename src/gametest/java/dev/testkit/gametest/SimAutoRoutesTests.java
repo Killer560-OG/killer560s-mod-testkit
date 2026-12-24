@@ -223,7 +223,9 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             // ap-item-await-1130: an await by an item secret out of pickup reach goes at once, by one that never appears after 15 ticks
             "1130-ar-item-below", "96-ar-1202-awaitfar", "1130-ar-item-absent",
             // awaitletgo-1203: an await with nothing countable in reach lets go in the same tick; an item by him still waits
-            "1203-ar-awaitletgo", "1205-ar-pit-chest-await"};
+            "1203-ar-awaitletgo", "1205-ar-pit-chest-await",
+            // ap-roomtimes-1223: a secret bat out of the range an await counts holds none
+            "1224-ar-await-batfar"};
 
     /** Relative feet height of the arena floor's top (the room's own spawn height). */
     private static int F;
@@ -466,6 +468,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "96-ar-1202-awaitfar" -> ArMainServerCases.awaitFar(ctx);
                         case "1203-ar-awaitletgo" -> ArMainServerCases.awaitLetGo(ctx);
                         case "1205-ar-pit-chest-await" -> ArMainServerCases.pitChestAwait(ctx);
+                        case "1224-ar-await-batfar" -> ArMainServerCases.awaitBatFar(ctx);
                         case "96-ar-1017-mimicaim" -> caseMimicAim(ctx);
                         case "96-ar-1015-cryptaim" -> caseCryptAim(ctx);
                         case "96-ar-1201-both-hype" -> caseWeaponBoth(ctx, "hype", 18, "Hyperion", "Wither Impact", false);
@@ -10624,6 +10627,78 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 resetRoutes(ctx);
                 clearItems(ctx);
             }
+        }
+
+        /**
+         * {@code 1224-ar-await-batfar}: a go-back stood its 10 s at Quartz Knight's node for a secret bat 10.2 blocks away, in a
+         * corner of the box the let-go looked in but out of the range an await counts. Driven by Auto Secret with a secret bat
+         * hanging still 11.5 blocks from #2, #2 lets go at once.
+         */
+        static void awaitBatFar(ClientGameTestContext ctx) {
+            ctx.runOnClient(mc -> ModUnderTest.turnOff(CHEAT_CFG, "setSecretAuraEnabled"));
+            resetRoutes(ctx);
+            forgetRunMemory(ctx);
+            arena(ctx, false);
+            giveHotbar(ctx);
+            ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(3));
+            clearItems(ctx);
+            clearAllBats(ctx);
+            writeChain(ctx);
+            try {
+                driven(ctx, true);
+                stillBat(ctx, realNow(ctx, 22, F + 2, 14));
+                check(armChain(ctx), "the route did not start");
+                check(waitLanded(ctx, 14, 6, 60) != null, "#1 never warped him onto #2");
+                long t0 = ctx.computeOnClient(mc -> mc.level.getGameTime());
+                long m = LogTap.mark();
+                double away = ctx.computeOnClient(mc -> {
+                    for (var b : mc.level.getEntitiesOfClass(net.minecraft.world.entity.ambient.Bat.class,
+                            mc.player.getBoundingBox().inflate(10), b -> b.getMaxHealth() == 100f)) {
+                        return (double) b.distanceTo(mc.player);
+                    }
+                    return -1.0;
+                });
+                boolean warped = waitLanded(ctx, 14, 14, 260) != null;
+                long waited = ctx.computeOnClient(mc -> mc.level.getGameTime()) - t0;
+                println(String.format(Locale.US, "awaitbatfar: a secret bat %.1f blocks away in the box, #2 warped on %s after %d tick(s)",
+                        away, warped, waited));
+                check(away > 10, "no secret bat in the box's corner - the case proves nothing");
+                check(logHas(m, "await let go"), "#2's await never let go");
+                check(warped && waited <= 12, "#2 stood " + waited + " tick(s) for a bat no await counts");
+            } finally {
+                driven(ctx, false);
+                stopRoute(ctx);
+                resetRoutes(ctx);
+                clearAllBats(ctx);
+            }
+        }
+
+        private static void clearAllBats(ClientGameTestContext ctx) {
+            serverRun(ctx, (server, sp) -> {
+                List<net.minecraft.world.entity.Entity> gone = new ArrayList<>();
+                for (var e : server.overworld().getAllEntities()) {
+                    if (e instanceof net.minecraft.world.entity.ambient.Bat) {
+                        gone.add(e);
+                    }
+                }
+                gone.forEach(net.minecraft.world.entity.Entity::discard);
+            });
+            ctx.waitTicks(3);
+        }
+
+        /** A secret bat (100 health) that hangs still at {@code spot}. */
+        private static void stillBat(ClientGameTestContext ctx, BlockPos spot) {
+            serverRun(ctx, (server, sp) -> {
+                var bat = new net.minecraft.world.entity.ambient.Bat(net.minecraft.world.entity.EntityTypes.BAT, server.overworld());
+                bat.setNoAi(true);
+                bat.setNoGravity(true);
+                bat.setPersistenceRequired();
+                bat.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(100);
+                bat.setHealth(100f);
+                bat.snapTo(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5, 0f, 0f);
+                server.overworld().addFreshEntity(bat);
+            });
+            ctx.waitTicks(5);
         }
 
         /**
