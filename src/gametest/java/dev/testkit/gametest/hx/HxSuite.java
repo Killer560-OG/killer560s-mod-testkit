@@ -69,6 +69,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxChatKeybindsCases.register(s);
                     // Lowball Ads and Seller Highlight (1222-hx-lowball-ad-send, 1222-hx-seller-highlight), own block.
                     HxLowball1222Cases.register(s);
+                    HxLowballAuto1223Cases.register(s); // Lowball Ads' Auto In New Hub (lowball-autosend-1223)
                     // Profile Viewer + Nickhider changes (691-698, branch nt-pv-nick), own block.
                     HxPvNickCases.register(s);
                     // GUI/HUD items of 2026-10-11 (716-726, branch nt-gui-hud), own block.

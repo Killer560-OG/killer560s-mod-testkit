@@ -26,18 +26,25 @@ import java.util.zip.ZipFile;
  */
 public final class PickedLoader extends ClassLoader {
 
-    private static final String CLASSES = "com/killer560/hub/";
-    private final Map<String, byte[]> files = new HashMap<>();
+    static final String CLASSES = "com/killer560/hub/";
+    private final Map<String, byte[]> files;
 
-    private PickedLoader(Path jar) throws IOException {
+    PickedLoader(Map<String, byte[]> files) {
         super(Minecraft.class.getClassLoader());
+        this.files = files;
+    }
+
+    /** The mod's classes and its own data files in a jar, by entry name. */
+    static Map<String, byte[]> read(Path jar) throws IOException {
+        Map<String, byte[]> out = new HashMap<>();
         try (ZipFile z = new ZipFile(jar.toFile())) {
             for (ZipEntry e : Collections.list(z.entries())) {
-                if (e.getName().endsWith(".class") || e.getName().startsWith("killer560smod")) {
-                    files.put(e.getName(), z.getInputStream(e).readAllBytes());
+                if (e.getName().startsWith(CLASSES) && e.getName().endsWith(".class") || e.getName().startsWith("killer560smod")) {
+                    out.put(e.getName(), z.getInputStream(e).readAllBytes());
                 }
             }
         }
+        return out;
     }
 
     /** Null in a jar that can be cut; else why a case on a pick has to be skipped. */
@@ -55,7 +62,7 @@ public final class PickedLoader extends ClassLoader {
                 Mod.staticCall("modules.pack.ModulePack", "pick",
                         Mod.staticCall("modules.pack.ZipRaw", "read", PickedJarCases.ownJar()), List.of(ids), out);
             }
-            return new PickedLoader(jar);
+            return new PickedLoader(read(jar));
         } finally {
             AutoUpdateCases.deleteTree(dir);
         }
@@ -95,17 +102,20 @@ public final class PickedLoader extends ClassLoader {
 
     @Override
     protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
+        if (!name.startsWith(Mod.ROOT)) {
+            return super.loadClass(name, resolve);
+        }
+        byte[] b = files.get(name.replace('.', '/') + ".class");
+        if (b == null) {
+            throw new ClassNotFoundException(name);
+        }
         // The game's classes implement the game's own accessors, so a mixin interface can only be that one.
-        if (!name.startsWith(Mod.ROOT) || name.contains(".mixin.")) {
+        if (name.contains(".mixin.")) {
             return super.loadClass(name, resolve);
         }
         synchronized (getClassLoadingLock(name)) {
             Class<?> c = findLoadedClass(name);
             if (c == null) {
-                byte[] b = files.get(name.replace('.', '/') + ".class");
-                if (b == null) {
-                    throw new ClassNotFoundException(name);
-                }
                 c = defineClass(name, b, 0, b.length);
             }
             if (resolve) {

@@ -117,6 +117,11 @@ public class PerfGateTest implements FabricClientGameTest {
                 } catch (java.io.IOException e) {
                     throw new AssertionError("[" + NAME + "] could not read " + baselineFile + ": " + e, e);
                 }
+                String wrong = disagreement(base);
+                if (wrong != null) {
+                    report.add(wrong);
+                    failures.add(wrong);
+                }
                 double pct = Double.parseDouble(System.getProperty("testkit.perf.budgetPct", "25")) / 100.0;
                 double floor = Double.parseDouble(System.getProperty("testkit.perf.budgetFloorUs", "10"));
                 double fPct = Double.parseDouble(System.getProperty("testkit.perf.featurePct", "50")) / 100.0;
@@ -172,6 +177,15 @@ public class PerfGateTest implements FabricClientGameTest {
         if (now > limit) {
             failures.add(line);
         }
+    }
+
+    /** A run's total is never below the sum of its rows (1 us for rounding): a row raised by hand raises the total too. */
+    private static String disagreement(Properties base) {
+        double rows = base.stringPropertyNames().stream().filter(k -> k.startsWith("allon.feature."))
+                .mapToDouble(k -> num(base, k)).sum();
+        double total = num(base, "allon.total");
+        return total >= rows - 1 ? null : String.format(Locale.ROOT, "the baseline file disagrees with itself: allon.total"
+                + " is %.2f, the sum of its rows %.2f; raise the total by as much as each row raised or added", total, rows);
     }
 
     private static Path baselinePath() {
