@@ -138,7 +138,8 @@ final class HxWaterChest1115Cases {
                 });
             }
             int ticks = unlocked ? 60 : 140;
-            for (int t = 0; t < ticks; t += 5) {
+            // A stalled server answers late, so the clicks come later: go on until it has seen the eight asked for below.
+            for (int t = 0; t < ticks || unlocked && act != SameTick.Act.TP && t < 300 && c.hx().events(since, "use_block").size() < 8; t += 5) {
                 if (act == SameTick.Act.TP) {
                     STAMPS.add(new long[]{0, System.currentTimeMillis()});
                     c.server().command(tp);
@@ -269,6 +270,8 @@ final class HxWaterChest1115Cases {
             });
             setblock(c, x, y + 1, z, "minecraft:air");
             setblock(c, x, y, z, "minecraft:air");
+            // Else a late answer takes the next case's chest away under its click.
+            c.waitUntil("this case's chest gone from the client", mc -> mc.level.getBlockState(new BlockPos(x, y, z)).isAir(), 200);
             if (act == SameTick.Act.DIG) {
                 c.server().command("gamemode creative @p");
             }
