@@ -20,7 +20,7 @@ import java.util.List;
  */
 final class SearchSplit1202Cases {
 
-    static final String[] CASES = {"1202-ui-search-split"};
+    static final String[] CASES = {"1202-ui-search-split", "1223-ui-search-no-freeze"};
 
     private static final String[] QUERIES = {"terminal", "auto", "aura", "map", "dungeon"};
 
@@ -34,6 +34,7 @@ final class SearchSplit1202Cases {
     private static void search(Screen s, String q) {
         MenuACases.key(s, InputConstants.KEY_F, InputConstants.MOD_CONTROL);
         MenuACases.type(s, q);
+        MenuACases.results(s); // the menu lists the hits when it next draws, or when asked
         Mod.call(s, "layoutPalette");
     }
 

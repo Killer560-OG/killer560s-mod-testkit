@@ -16,6 +16,10 @@ abstract class SolveExtra {
         this.mark = mark;
     }
 
+    /** Puts back what {@link #begin} set. Called when the case is over, also one that failed before its verdict. */
+    void end() {
+    }
+
     /** Client thread, inside the room's configure, with the auto-puzzles and cheat-utils configs. */
     void configure(Object auto, Object cheat) {
     }
