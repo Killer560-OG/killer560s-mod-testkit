@@ -23,6 +23,18 @@ measure a layout, the bookkeeping) are in .claude/rules/cases-ui.md.
   test cheat, never test a legit feature"): legit must compile, nothing is run on it per change.
 - **Do not wait out a production timer.** Assert the schedule the mod holds, then move it (1202-logic-odinmap skips a 30
   s reconnect backoff this way). A case in every base run is paid for hundreds of times a day.
+- **"Nothing was sent" needs one long look, not one a step.** Wait for the queue to be empty after each step, and at the end
+  of the case stay two seconds and check the exact total (`ModBoardsCases.noneLate`: 38 s of fixed waits in every base run
+  became 10). The lag and server-tick classes read `PerTickServerClock.wallMs()`: step that clock with `wallForTest` and
+  `tickForTest` instead of sleeping. A stand-in process ends when the case says so (`AutoUpdateCases.end`).
+- **A shortened wait is proven on a jar broken on purpose.** Break what the case guards in a scratch jar and see the case
+  fail on it. `992-logic-reboot-helper` passed with a relauncher that waits for nobody: that one pauses 3 s before it starts
+  the launcher anyway, longer than the shortened look. Look past such a pause, or read what the helper's log says it saw.
+- **Which waits are worth it:** every run prints its longest fixed waits after the verdict (`[waits]` lines), and
+  `python -I tools/fixed-waits.py <run logs>` adds them up over many logs.
+- **A "nothing happened during X" check reads its count before X.** `1026-blink-disconnect` read the number of holds after
+  the rejoin: a hold that started in the join was over by then, and the case passed for eight weeks on a mod that broke it.
+  For a join: `scenario.toTitle()`, read, `scenario.join()`. A case that turns red when a wait gets shorter may be right.
 - **Timing under load**: an exact count that assumes no ping gap or stall fails on a busy PC. Read the mod's stall
   counter and retry or widen only when it moved. On a busy PC every try of the same work takes two to three times as
   long, the quickest one too, and fixed work timed beside it does not slow down alike. Judge work, not time: the bytes a
@@ -277,6 +289,9 @@ measure a layout, the bookkeeping) are in .claude/rules/cases-ui.md.
   before the feature ever saved must `Files.createDirectories(p.getParent())` first (981 and six others did not,
   2026-10-26). 1026-layout-* (seed `fixtures/seed-layout-fixes-1026`) covers the layout; on an old jar 1026-layout-empty
   lists ~83 empty folders.
+- A case that needs one of the GAME's own options at a value sets it itself and puts back what it found: a run's
+  options.txt can start with something else than the default. 1223-logic-idle-speed took "Inactivity FPS Limit: AFK" for
+  granted and went red in its lane the day every run began to start with "Minimized" (2026-12-23).
 - `pattern-catalog.json` is generated, and goes stale with every mod commit that adds or moves a `Pattern.compile`:
   350/351 failed on 2026-10-05 for that alone. Regenerate it
   (`python -X utf8 tools/extract-patterns.py --mod-source <mod checkout>`) before reading a logic failure as a mod bug,
@@ -317,7 +332,14 @@ measure a layout, the bookkeeping) are in .claude/rules/cases-ui.md.
 
 ## Failures that are not regressions, and passes that prove nothing
 
+- `SimAutoRoutesTests`, `GrimAutoRoutesTests` and eleven more classes run Auto Routes with a node height of 1.0; the default, and what he plays, is 0.1.
+  A case about WHERE a node starts (a landing over a slab or hopper, a jump, a fall) passes there whatever the mod does: set 0.1 for the case
+  (`ringHeight`) and put 1.0 back. (`96-ar-1223-lowblock` passed on origin three times before this was seen.)
 - Upstream scenarios 40, 41, 42 ("built 0 block(s)") and 34 ("naked 0, diamond-armored 0") go green proving nothing.
+- A sprint that is on in the first tick after a death is flagged (`Simulation`, .029 rising to .062) on any client once the server
+  takes more than about three ticks to answer: GrimAC's respawn clears the sprint speed but not `lastSprinting`, so it sees no new
+  sprint until the server's own attribute is back. The first three ticks are in the air and hide it on a quick server. Let him walk
+  into the new life and sprint once he moves (1026-blink-death).
 - **`35-combat-hopping-target` fails on its own, and always has.** The upstream hopping bot rises about 0.79 blocks
   where a vanilla jump is 1.25, so the scenario's "it is not hopping" assertion is correct and the bot is the thing that
   is broken. Measured 2026-09-30 against two different mod jars minutes apart - 0.7661 and 0.7909 - so it is not flaky

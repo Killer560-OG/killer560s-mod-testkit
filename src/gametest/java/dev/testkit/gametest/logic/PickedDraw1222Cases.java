@@ -56,7 +56,7 @@ final class PickedDraw1222Cases {
                 return (Screen) features[0];
             });
             c.check("Change Features draws its buttons", change.contains("Apply") && change.contains("Back"), String.valueOf(change));
-            List<String> rows = features[0] == null ? List.of() : List.of(((String) Mod.call(features[0], "rowsForTest")).split(","));
+            List<String> rows = features[0] == null ? List.of() : List.of(((String) ctx.computeOnClient(mc -> Mod.call(features[0], "rowsForTest"))).split(","));
             c.check("and lists Main Menu as not picked", rows.contains("mainmenu"), String.valueOf(rows));
         }
         PickedLoader items = pick(c, "itembrowser");

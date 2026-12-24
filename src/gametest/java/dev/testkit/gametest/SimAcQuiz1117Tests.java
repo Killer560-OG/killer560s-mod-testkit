@@ -1366,7 +1366,9 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
                         + "): the plan must not ask a pocket's blocks one by one");
             }
         }
-        if (sliceHook && log.stream().noneMatch(l -> l.contains("waits for its way-out check"))) {
+        // A roam trip's wait has no line of its own, only the idle hold's.
+        if (sliceHook && log.stream().noneMatch(l -> l.contains("waits for its way-out check")
+                || l.contains("on 'waiting for a way-out check'"))) {
             failures.add("no trip waited for a way-out verdict with 0.2 ms slices (the race the 11-27 lane hit was not exercised)");
         }
         if (landed) {

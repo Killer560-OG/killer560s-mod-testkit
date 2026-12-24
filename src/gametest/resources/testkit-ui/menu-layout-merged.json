@@ -1399,7 +1399,7 @@
       "key": "waypoint color",
       "to": "Standing Spots",
       "renamed": "spot color",
-      "text": "Color of the boxes.",
+      "text": "Color of the boxes that mark where to stand.",
       "why": "f7spots-split-1223: F7 Spots became Last Breath Helper, Wither Aim Spots and Standing Spots"
     },
     {

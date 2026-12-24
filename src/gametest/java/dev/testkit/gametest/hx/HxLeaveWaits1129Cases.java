@@ -132,18 +132,23 @@ final class HxLeaveWaits1129Cases {
                 Mod.staticCall(CE, "setExternalOwner", false);
                 return null;
             });
-            c.hx().call("dungeon.abilities", "enabled", false);
-            c.server().command("kill @e[tag=sametick]");
-            c.server().command("forceload remove all");
-            for (int s : new int[]{2, 4, 5}) {
-                c.hx().give(s, "minecraft:air");
-            }
-            hub(c);
+            leave(c);
         }
     }
 
+    /** Off the floor of {@link #stage}. */
+    static void leave(Session c) {
+        c.hx().call("dungeon.abilities", "enabled", false);
+        c.server().command("kill @e[tag=sametick]");
+        c.server().command("forceload remove all");
+        for (int s : new int[]{2, 4, 5}) {
+            c.hx().give(s, "minecraft:air");
+        }
+        hub(c);
+    }
+
     /** The floor (as HxQuizWarp1129Cases); returns the two floor blocks 10 apart. */
-    private static BlockPos[] stage(Session c, boolean target) {
+    static BlockPos[] stage(Session c, boolean target) {
         dungeon(c);
         BlockPos door = (BlockPos) Mod.staticCall("livemap.DungeonLayout", "doorBlock", 1);
         int x = door.getX();
@@ -174,7 +179,7 @@ final class HxLeaveWaits1129Cases {
         return new BlockPos[]{new BlockPos(x, 68, z + 5), new BlockPos(x, 68, z - 5)};
     }
 
-    private static int warps(Session c) {
+    static int warps(Session c) {
         return c.hx().call("dungeon.stats").getAsJsonObject().get("etherwarps").getAsInt();
     }
 }

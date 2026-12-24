@@ -33,7 +33,8 @@ import java.util.Locale;
  *   input packet let the sneak go;</li>
  *   <li>on the wire: no lever click while sneaking and no tick with two input packets (GrimAC experimental BadPacketsZ).</li>
  * </ul>
- * Not vacuous: needs the room solved (the base verdict), 2+ timed clicks, 2+ click-then-warp pairs and 2+ landings measured.
+ * Not vacuous: needs the room solved (the base verdict), 2+ timed clicks, 2+ click-then-warp pairs and 2+ landings measured. Played with wool 023,
+ * whose clicks start with two levers on opposite sides and then the water: two landings with a lever due already.
  */
 public final class SimWaterTimingTests {
 
@@ -41,6 +42,7 @@ public final class SimWaterTimingTests {
     }
 
     private static final String SOLVER = "com.killer560.hub.puzzlesolvers.WaterSolverFeature";
+    private static final String SIM = "com.killer560.hub.roomsim.puzzles.SimWaterPuzzle";
 
     public static final class WaterBoardTiming extends SimPuzzleSolveTests.Base {
         public WaterBoardTiming() {
@@ -257,6 +259,17 @@ public final class SimWaterTimingTests {
         private java.util.function.Consumer<Packet<?>> oldTap;
         private String summary = "not evaluated";
         private boolean installed;
+
+        @Override
+        void begin(String name, long mark) {
+            super.begin(name, mark);
+            ModUnderTest.staticCall(SIM, "forceBoardForTest", new Class<?>[]{int.class, String.class}, new Object[]{-1, "023"});
+        }
+
+        @Override
+        void end() {
+            ModUnderTest.staticCall(SIM, "clearForTest");
+        }
 
         @Override
         void configure(Object auto, Object cheat) {

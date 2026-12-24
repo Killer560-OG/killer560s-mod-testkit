@@ -473,6 +473,9 @@ public class SimFullClearTests implements FabricClientGameTest {
         applyPlan(ctx, t);
         if (mode300) {
             SimAutopilotTests.setMode(ctx, "SOLO", false);
+            // His seeded settings may have it off, and then no secret is taken at all.
+            ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autoroutes.AutoRoutesConfig"),
+                    "setEnabled", true));
         }
         long mark = LogTap.mark();
         revealAndPredict(ctx);
