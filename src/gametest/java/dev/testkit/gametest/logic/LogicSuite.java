@@ -40,6 +40,8 @@ import net.minecraft.world.level.block.Blocks;
  *                              thread: it opens and closes a singleplayer world
  * 2776-logic-mana-world-reset the etherwarp mana hold (Stat Bars' action-bar reading) clears on every world change
  *                              (ManaResetCases), TEST thread: it opens and closes a singleplayer world
+ * 1224-logic-ac-tripfirst      a trip right after a door opened does not wait for the whole floor graph (TripFirst1224Cases)
+ * 1224-logic-ac-tripqueue      a trip goes before jobs queued on the planner thread, TEST thread: opens a singleplayer world
  * </pre>
  *
  * The catalog comes from {@code python tools/extract-patterns.py -PmodSource=<mod checkout>}; the mod source is read
@@ -205,6 +207,9 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.runOffClient(ctx, "1213-logic-denick-backoff", Denick1213Cases::backoff);
         LogicCase.runOffClient(ctx, "1214-logic-denick-v1", Denick1213Cases::v1);
         LogicCase.runOffClient(ctx, "1214-logic-denick-ownskin", Denick1213Cases::ownSkin);
+        LogicCase.runOffClient(ctx, "1224-logic-ac-tripfirst", TripFirst1224Cases::tripFirst);
+        TripFirst1224Cases.ctx = ctx;
+        LogicCase.runOffClient(ctx, "1224-logic-ac-tripqueue", TripFirst1224Cases::tripQueue);
         ManaResetCases.ctx = ctx;
         LogicCase.runOffClient(ctx, "2776-logic-mana-world-reset", ManaResetCases::worldReset);
         LogicCase.run(ctx, "1202-logic-mana-lore-cost", ManaResetCases::loreCost);
