@@ -66,6 +66,8 @@ final class QuizGuess1224Cases {
             c.check("guessed", first != null, "no option marked");
             if (first == null) return;
             c.check("a guess blocks no click of his", !click(first.equals("A1") ? 1 : 0), "blocked");
+            // Two different options pressed in one round teach nothing, so the answered round starts afresh.
+            ask(false, "A1", "B1", "C1");
             answer(false, first, true);
             c.eq("called right: the answer from then on", first, ask(false, "C1", "B1", "A1"));
             int other = first.equals("C1") ? 1 : 0;
