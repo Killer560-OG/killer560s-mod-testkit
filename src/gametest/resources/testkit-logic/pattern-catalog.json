@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-24T06:19:14",
+ "generatedAt": "2026-12-24T06:50:16",
  "modSource": "batch",
- "modGitSha": "a7f548188b6e50aa267ab253fae241ab72c84bcd",
+ "modGitSha": "d69219f5a98d4148abd84640d2b6baaf751287c2",
  "modSourceDirty": false,
  "count": 1111,
  "byKind": {
@@ -4927,7 +4927,7 @@
    "field": "DEVICE_DONE",
    "index": null,
    "file": "src/main/java/com/killer560/hub/i4sensors/AutoI4Feature.java",
-   "line": 61,
+   "line": 62,
    "regex": "^(\\w{3,16}) completed a device! \\(\\d/\\d\\)",
    "flags": null,
    "kind": "field",
@@ -4939,7 +4939,7 @@
    "field": "ABILITY_ON_COOLDOWN",
    "index": null,
    "file": "src/main/java/com/killer560/hub/i4sensors/AutoI4Feature.java",
-   "line": 83,
+   "line": 84,
    "regex": "^This ability is on cooldown for \\d+s",
    "flags": null,
    "kind": "field",
