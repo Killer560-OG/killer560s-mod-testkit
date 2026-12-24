@@ -347,8 +347,11 @@ public class SimChestExit1223Tests implements FabricClientGameTest {
         if (c.room.equals(endRoom)) {
             failures.add("he was still in " + c.room);
         }
-        if (CLICKS.get() != c.clicks + (c.lost > 0 ? 1 : 0)) {
-            failures.add(CLICKS.get() + " click(s), want " + c.clicks + (c.lost > 0 ? " and the lost one again" : ""));
+        // Sent back he clicks again, and once more when the chest (4 ticks, as on Hypixel) answers later than the round trip the
+        // auto knows of: its ping tracker does not see this test's latency.
+        int extra = CLICKS.get() - c.clicks;
+        if (c.lost > 0 ? extra < 1 || extra > 2 : extra != 0) {
+            failures.add(CLICKS.get() + " click(s), want " + c.clicks + (c.lost > 0 ? " and the lost one again, at most twice" : ""));
         }
         if (back != c.lost > 0) {
             failures.add(back ? "he was sent back though every click was answered" : "the lost click never brought him back");
