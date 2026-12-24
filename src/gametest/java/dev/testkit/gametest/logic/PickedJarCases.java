@@ -28,10 +28,10 @@ import java.util.zip.ZipFile;
  *                                 exactly the pick (never the full jar), offers only modules newer than its build, drops
  *                                 and names a module the release lacks, is not fetched twice, and adds and removes
  *                                 modules from the kept release jar and from a picked jar with no download
- * 1213-logic-picked-full-jar      FULL jar: no pick, no Change Features row, the update request carries no picks
+ * 1213-logic-picked-full-jar      FULL jar: no pick, no Add More Modules row, the update request carries no picks
  * 1213-logic-picked-boot          PICKED jar: holds exactly the closure of its picks, each picked module registered,
  *                                 an unpicked one absent
- * 1213-ui-picked-change-features  PICKED jar with Zoom: the Auto Update card shows Change Features and Tell Me About New
+ * 1213-ui-picked-change-features  PICKED jar with Zoom: the Auto Update card shows Add More Modules and Tell Me About New
  *                                 Features; the screen lists Zoom ticked; unticking it stages a jar without Zoom (no
  *                                 download); adding a feature downloads the release and stages a jar with it
  * 1213-logic-jar-has-updater      ANY jar: holds the updater and shows its card; the smallest jar it can cut (and, on a
@@ -341,7 +341,7 @@ final class PickedJarCases {
         c.eq("its update request carries no picks (the whole-jar asset, as before)", null, Mod.call(req, "picks"));
         c.eq("and asks for this jar's own variant", variant(), Mod.call(req, "variant"));
         String labels = cardText();
-        c.check("the Auto Update card has no Change Features row", !labels.contains("Change Features")
+        c.check("the Auto Update card has no Add More Modules row", !labels.contains("Add More Modules")
                 && !labels.contains("New Features"), labels);
     }
 
@@ -377,7 +377,7 @@ final class PickedJarCases {
 
     static void screen(ClientGameTestContext ctx, LogicCase c) throws Exception {
         String labels = ctx.computeOnClient(mc -> cardText());
-        c.check("the Auto Update card shows Change Features", labels.contains("Change Features"), labels);
+        c.check("the Auto Update card shows Add More Modules", labels.contains("Add More Modules"), labels);
         c.check("and Tell Me About New Features, on by default", labels.contains("Tell Me About New Features: §aON"), labels);
         Object screen = ctx.computeOnClient(mc -> Mod.staticCall("autoupdate.ChangeFeaturesScreen", "open", (Object) null));
         String rows = (String) Mod.call(screen, "rowsForTest");
