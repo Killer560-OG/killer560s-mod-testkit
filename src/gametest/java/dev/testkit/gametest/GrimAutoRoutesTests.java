@@ -6076,8 +6076,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
 
     /**
      * Auto Water Board between two levers out of each other's reach, step for step as its own tick goes and with its own warp
-     * ({@code AutoWater.REPOSITION}, sneak kept): land and turn to the lever, click it the tick after, start the way back in the
-     * click's tick.
+     * ({@code AutoWater.REPOSITION}): land, turn to the lever and let go of the sneak, click it the tick after, start the way back
+     * in the click's tick.
      */
     private static final class LeverChain {
         private final Object repo;
@@ -6104,9 +6104,6 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 var f = Class.forName(AUTO_WATER).getDeclaredField("REPOSITION");
                 f.setAccessible(true);
                 repo = f.get(null);
-                var k = Class.forName(REPOSITION).getDeclaredField("keepSneak");
-                k.setAccessible(true);
-                k.setBoolean(repo, true);
             } catch (ReflectiveOperationException e) {
                 throw new AssertionError("AutoWater.REPOSITION", e);
             }
@@ -6124,9 +6121,6 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 }
             }
             var player = mc.player;
-            if (player.getPose() == net.minecraft.world.entity.Pose.CROUCHING) {
-                player.setPose(net.minecraft.world.entity.Pose.STANDING);
-            }
             if (!(Boolean) puzzleCall(PUZZLE_UTIL, "at", player, spot[at])) {
                 beamsStart(repo, mc, spot[at]); // his own action took him elsewhere, or the warp gave way to it
                 return;
@@ -6139,6 +6133,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     || !(Boolean) puzzleCall(PUZZLE_UTIL, "heardLookMeets", player, puzzleCall(PUZZLE_UTIL, "settledEye", player), lever[at])) {
                 puzzleCall(AUTO_WATER, "aimBody", player, lever[at]);
                 turned = true;
+                return;
+            }
+            if (player.isShiftKeyDown()) {
+                mc.options.keyShift.setDown(false); // as AutoWater's step: the click goes next tick, unsneaked
                 return;
             }
             if (!(Boolean) puzzleCall(AUTO_WATER, "leverClickForTest", lever[at])) {
