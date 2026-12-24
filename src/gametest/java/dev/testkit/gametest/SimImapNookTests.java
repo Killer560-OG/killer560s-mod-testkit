@@ -34,7 +34,7 @@ import java.util.function.Supplier;
  *
  * <p><b>1224-sim-ac-cryptpocket</b>: after the crypt in the shut chamber over Crypt he opens the floor of that chamber
  * with the Dungeon Breaker, and no trip left it: the first landing the room search took was shut in too, and the search
- * ended there. From the stand beside the hole a press into the next room must fly.
+ * ended there. From the stand beside the hole a trip of theirs into the next room must fly.
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class SimImapNookTests implements FabricClientGameTest {
@@ -230,7 +230,7 @@ public class SimImapNookTests implements FabricClientGameTest {
         }
     }
 
-    /** From the stand beside the hole in the shut chamber over Crypt: a press onto a block of the next room. */
+    /** From the stand beside the hole in the shut chamber over Crypt: a trip onto a block of the next room. */
     private static void pocket(ClientGameTestContext ctx, List<String> failures) {
         // The tomb blown and its undead gone, then the block he digs.
         ctx.runOnClient(mc -> {
@@ -261,8 +261,9 @@ public class SimImapNookTests implements FabricClientGameTest {
                     Vec3.class}, new Object[]{ModUnderTest.staticCall(LAYOUT, "cellCenter", new Class<?>[]{int.class},
                     new Object[]{tile}), POCKET_FEET});
         });
-        trip(ctx, "press onto " + target + " in Bridges", POCKET_FEET, "Bridges", () -> ModUnderTest.staticCall(EXECUTOR,
-                "etherPathArrive", new Class<?>[]{BlockPos.class, Runnable.class}, new Object[]{target, null}), failures);
+        // Auto Clear's and Auto Secret's own kind of trip: it takes the floor graph's "no way" as final, the map's press goes room by room.
+        trip(ctx, "trip onto " + target + " in Bridges", POCKET_FEET, "Bridges", () -> ModUnderTest.staticCall(EXECUTOR,
+                "etherPath", new Class<?>[]{BlockPos.class, Runnable.class}, new Object[]{target, null}), failures);
     }
 
     private static int roomNamed(Object layout, String name) {
