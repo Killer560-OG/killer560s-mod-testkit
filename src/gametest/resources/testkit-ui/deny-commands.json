@@ -22,6 +22,7 @@
     {"input": "breakeraura config list", "expect": "ok", "source": "dungeonextras/BreakerAuraCommands.java:82 (prints to chat; list is under config)"}
   ],
   "parseOnly": [
+    {"root": "lowballad", "why": "Lowball Ads (lowball/LowballAds): sends the player's saved ad line to chat; 1222-hx-lowball-ad-send runs it against the recording server"},
     {"root": "lowball", "why": "Lowball Calculator (lowball/LowballCalc): prints a price quote for the held item or a typed price; 1216-ui-lowball-calc runs it"},
     {"root": "tradelog", "why": "Trade Log (lowball/TradeLog): lists or clears the shared trade record; 1216-ui-tradelog runs it"},
     {"root": "denick", "why": "looks up the players around you on Mojang (network); 1209-logic-denick-* cover what it finds (denicker/DenickerFeature.java)"},
@@ -40,7 +41,7 @@
     {"root": "logreport", "why": "same command as bugreport"},
     {"root": "reparty", "why": "Reparty (mod featC-1108): same command as rp (both names), see rp"},
     {"root": "chmap", "why": "opens the Crystal Hollows Map screen, only while that map is on (else one chat line); mod scanfold-1105, its tab is covered by 1105-ui-chmap-tab"},
-    {"root": "warpout", "why": "Warp Out (warpout/WarpOutCommand): sends one guild chat line to the server; testkit 1222-hx-warpout-command drives it"},
+    {"root": "warpout", "why": "Warp Out (warpout/WarpOutCommand): asks the relay for a real warp out; testkit 1222-hx-warpout-command drives it against a stub"},
     {"root": "reboot", "why": "closes the game and relaunches it through Prism (reboot-cmd); the test client is not started by Prism so it only refuses, but running it in a sweep is pointless - testkit 995 drives it"},
     {"root": "k560tested", "why": "testing jars only (mod -PtestingBuild, testing/TestingCommands.java): prints the marks; 413 runs it and checks its output"},
     {"root": "simwhere", "why": "sim only: .requires the sim, so outside it the command is not even visible (roomsim/SimWhere.java:54)"},

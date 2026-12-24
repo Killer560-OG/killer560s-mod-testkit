@@ -347,7 +347,6 @@ public class SimAutoSecretBloodFirstTests implements FabricClientGameTest {
             Object solo = ModUnderTest.enumValue(AS_CONFIG + "$Mode", "SOLO_300");
             ModUnderTest.call(as, "setMode", new Class<?>[]{solo.getClass()}, new Object[]{solo});
             ModUnderTest.set(as, "setDisableAfterBloodRush", "DOOR".equals(mode) || "CLEAR".equals(mode));
-            ModUnderTest.set(as, "setBloodFirst", false);
             ModUnderTest.staticCall(KEYBINDS, "set", new Class<?>[]{String.class, int.class}, new Object[]{"AutoClearTab", RUSH_KEY});
         });
         int bloodCell = ctx.computeOnClient(mc -> (Integer) ModUnderTest.call(ModUnderTest.staticCall(LAYOUT, "capture"),
@@ -429,6 +428,10 @@ public class SimAutoSecretBloodFirstTests implements FabricClientGameTest {
         ctx.runOnClient(mc -> ModUnderTest.staticCall(PILOT, "setOn", new Class<?>[]{boolean.class}, new Object[]{false}));
         stopAll(ctx);
         ctx.waitTicks(5);
+        for (int i = 0; i < 40 && ctx.computeOnClient(mc -> mc.level.getBlockState(bloodLock)
+                .is(net.minecraft.world.level.block.Blocks.BARRIER)); i++) {
+            ctx.waitTicks(1);   // an opened door's blocks stand as barriers for ~14 ticks before they go
+        }
         List<String> log = LogTap.since(mark);
         for (String l : log) {
             if (l.contains("[AutoSecret]") || l.contains("[AutoClear]") || l.contains("[Autopilot]")

@@ -727,8 +727,12 @@ public class SimMobFloorTests implements FabricClientGameTest {
 
     /** AOTV in slot 0, the Spirit Sceptre in slot 1, slot 8 left empty for the door clicks. */
     static void giveLoadout(ClientGameTestContext ctx) {
+        giveItems(ctx, "ASPECT_OF_THE_VOID", "BAT_WAND");
+    }
+
+    /** His inventory emptied and {@code ids} in the hotbar from its first slot on, the first one held. */
+    static void giveItems(ClientGameTestContext ctx, String... ids) {
         AtomicReference<Boolean> given = new AtomicReference<>();
-        String[] ids = {"ASPECT_OF_THE_VOID", "BAT_WAND"};
         ctx.runOnClient(mc -> {
             var server = mc.getSingleplayerServer();
             UUID uuid = mc.player.getUUID();

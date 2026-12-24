@@ -7,7 +7,8 @@
     "gui.tab.AbilityTimersTab": "gui-hud 805ca633: Ability Timers removed (killer560: \"Remove the ability timers setting that is unneeded.\")",
     "gui.tab.SolverHighlightsTab": "menu-hud-1018 4a7ffc31: the shared Solver Highlights tab became per-solver highlight rows (killer560 2026-10-18)",
     "gui.tab.DungeonInfoTab": "doc-auto-1101: Secrets HUD is a section of the Secret tab (Dungeons > Secrets > Secret), killer560 2026-11-01",
-    "gui.tab.SecretSoundTab": "doc-auto-1101: Secret Sound is a section of the Secret tab (Dungeons > Secrets > Secret), killer560 2026-11-01"
+    "gui.tab.SecretSoundTab": "doc-auto-1101: Secret Sound is a section of the Secret tab (Dungeons > Secrets > Secret), killer560 2026-11-01",
+    "gui.tab.F7SpotsTab": "f7spots-split-1223: F7 Spots became Last Breath Helper, Wither Aim Spots and Standing Spots"
   },
   "goneCheatLeaves": {
     "gui.tab.LeverAuraTab": "aura-themes-1015: Lever Aura became the In Boss part of the Secret Aura tab (cheat jar only)",
@@ -64,7 +65,9 @@
     "gui.tab.KitCheckTab": "Dungeons > Kit Check",
     "gui.tab.KickRejoinTab": "Misc > Kick Rejoin Timer",
     "gui.tab.TradeTotalTab": "Items > Trade Total",
+    "gui.tab.LowballAdsTab": "Items > Lowball Ads",
     "gui.tab.LowballCalcTab": "Items > Lowball Calculator",
+    "gui.tab.SellerHighlightTab": "Items > Seller Highlight",
     "gui.tab.TradeLogTab": "Items > Trade Log",
     "gui.tab.ShareExtraDataTab": "Misc > Share Extra Data",
     "gui.tab.CalculatorTab": "Misc > Calculator",
@@ -125,14 +128,42 @@
     "gui.tab.CollectionTrackerTab": "Misc > Collection Tracker",
     "gui.tab.HarpHelperTab": "Items > Melody's Harp Helper",
     "gui.tab.SpeedMeterTab": "HUD > Speed Meter",
-    "gui.tab.QolVisualsTab": "HUD > QoL Visuals"
+    "gui.tab.QolVisualsTab": "HUD > QoL Visuals",
+    "gui.tab.LastBreathHelperTab": "Dungeons > Last Breath Helper",
+    "gui.tab.WitherAimSpotsTab": "Dungeons > Wither Aim Spots",
+    "gui.tab.StandingSpotsTab": "Dungeons > Standing Spots"
   },
   "tooltips": [
-    {"owner": "Auto Fairy Souls", "key": "auto mode", "text": "How it travels: Walk Only, Walk With Pearls, Etherwarp where it saves walking, or Fast Etherwarp the whole way (needs an etherwarp item in the hotbar).", "why": "hide-dependents-1214: the walk now builds the rows Auto Fairy Souls hides while off, so it reads their current hover"},
-    {"owner": "Auto Fairy Souls", "key": "sprint", "text": "Sprints where the path is clear; it still slows for corners and the soul at any speed.", "why": "hide-dependents-1214: the walk now builds the rows Auto Fairy Souls hides while off, so it reads their current hover"},
-    {"owner": "Auto Fairy Souls", "key": "start/stop key", "text": "Starts or stops Auto Fairy Souls (it has no button).", "why": "hide-dependents-1214: the walk now builds the rows Auto Fairy Souls hides while off, so it reads their current hover"},
-    {"owner": "(unscoped)", "key": "chat keybinds", "text": "Keys or mouse buttons that send a command or chat message you set.", "why": "splitcmds-1213: the typed commands are their own card"},
-    {"owner": "Chat Keybinds", "key": "chat keybinds", "text": "Turns your key binds on or off.", "why": "splitcmds-1213: the typed commands have their own switch"},
+    {
+      "owner": "Auto Fairy Souls",
+      "key": "auto mode",
+      "text": "How it travels: Walk Only, Walk With Pearls, Etherwarp where it saves walking, or Fast Etherwarp the whole way (needs an etherwarp item in the hotbar).",
+      "why": "hide-dependents-1214: the walk now builds the rows Auto Fairy Souls hides while off, so it reads their current hover"
+    },
+    {
+      "owner": "Auto Fairy Souls",
+      "key": "sprint",
+      "text": "Sprints where the path is clear; it still slows for corners and the soul at any speed.",
+      "why": "hide-dependents-1214: the walk now builds the rows Auto Fairy Souls hides while off, so it reads their current hover"
+    },
+    {
+      "owner": "Auto Fairy Souls",
+      "key": "start/stop key",
+      "text": "Starts or stops Auto Fairy Souls (it has no button).",
+      "why": "hide-dependents-1214: the walk now builds the rows Auto Fairy Souls hides while off, so it reads their current hover"
+    },
+    {
+      "owner": "(unscoped)",
+      "key": "chat keybinds",
+      "text": "Keys or mouse buttons that send a command or chat message you set.",
+      "why": "splitcmds-1213: the typed commands are their own card"
+    },
+    {
+      "owner": "Chat Keybinds",
+      "key": "chat keybinds",
+      "text": "Turns your key binds on or off.",
+      "why": "splitcmds-1213: the typed commands have their own switch"
+    },
     {
       "owner": "Screenshot Copy",
       "key": "copy screenshots to clipboard",
@@ -1280,31 +1311,173 @@
     },
     {
       "owner": "F7 Spots",
+      "key": "add aim spot here",
+      "to": "Wither Aim Spots",
+      "renamed": "add spot where you aim",
+      "text": "While you fight a wither, saves the point your crosshair is on as a spot of your own for that wither and your class.",
+      "why": "f7spots-split-1223: F7 Spots became Last Breath Helper, Wither Aim Spots and Standing Spots"
+    },
+    {
+      "owner": "F7 Spots",
+      "key": "add waypoint here",
+      "to": "Standing Spots",
+      "renamed": "add spot here",
+      "text": "Saves the block you stand on for the phase and floor you are on.",
+      "why": "f7spots-split-1223: F7 Spots became Last Breath Helper, Wither Aim Spots and Standing Spots"
+    },
+    {
+      "owner": "F7 Spots",
+      "key": "aim spot color",
+      "to": "Wither Aim Spots",
+      "renamed": "aim marker color",
+      "text": "Color of the \"Aim:\" markers and the spots you added.",
+      "why": "f7spots-split-1223: F7 Spots became Last Breath Helper, Wither Aim Spots and Standing Spots"
+    },
+    {
+      "owner": "F7 Spots",
+      "key": "aim spot distance",
+      "to": "Wither Aim Spots",
+      "renamed": "show distance",
+      "text": "Shows how far away each spot is.",
+      "why": "f7spots-split-1223: F7 Spots became Last Breath Helper, Wither Aim Spots and Standing Spots"
+    },
+    {
+      "owner": "F7 Spots",
+      "key": "aim spot labels",
+      "to": "Wither Aim Spots",
+      "renamed": "show names",
+      "text": "Shows each spot's name above it.",
+      "why": "f7spots-split-1223: F7 Spots became Last Breath Helper, Wither Aim Spots and Standing Spots"
+    },
+    {
+      "owner": "F7 Spots",
+      "key": "aim spot size",
+      "to": "Wither Aim Spots",
+      "renamed": "marker size",
+      "text": "Size of the aim markers, 0.1 to 2 blocks; a far one is drawn bigger.",
+      "why": "f7spots-split-1223: F7 Spots became Last Breath Helper, Wither Aim Spots and Standing Spots"
+    },
+    {
+      "owner": "F7 Spots",
       "key": "aim spots",
-      "text": "Draws Last Breath aim markers for your class: Storm crush and Goldor shots (stand in the \"Stand:\" box, in the Waypoint Color, and put the crosshair on its \"Aim:\" marker), the P5 dragon spots for Mage, Healer and Tank, and any you add.",
-      "why": "lb-aimpoint-waypoints-1214: Stand and Aim markers labeled, stand box in the Waypoint Color"
+      "to": "Wither Aim Spots",
+      "renamed": "wither aim spots",
+      "text": "Marks where your class stands and aims its Last Breath at Storm and Goldor: stand in the \"Stand:\" box and put your crosshair on its \"Aim:\" marker.",
+      "why": "f7spots-split-1223: F7 Spots became Last Breath Helper, Wither Aim Spots and Standing Spots"
     },
     {
       "owner": "F7 Spots",
       "key": "arrow stack spots",
-      "text": "Adds the arrow-stack aim points for the five P5 dragons, for Berserker and Archer (needs Aim Spots on).",
-      "why": "lbaim-1213: built-in Storm/Goldor Last Breath shots, dragon LB points part of Aim Spots by class, one built-in walk-to spot, no waypoint beam"
+      "to": "Last Breath Helper",
+      "text": "Also marks where Berserkers and Archers aim to stack arrows on each dragon.",
+      "why": "f7spots-split-1223: F7 Spots became Last Breath Helper, Wither Aim Spots and Standing Spots"
+    },
+    {
+      "owner": "F7 Spots",
+      "key": "current phase only",
+      "to": "Standing Spots",
+      "text": "Only shows the spots of the boss phase you are in.",
+      "why": "f7spots-split-1223: F7 Spots became Last Breath Helper, Wither Aim Spots and Standing Spots"
+    },
+    {
+      "owner": "F7 Spots",
+      "key": "show all classes",
+      "to": "Last Breath Helper",
+      "text": "Shows the spots of every class, not only yours.",
+      "why": "f7spots-split-1223: F7 Spots became Last Breath Helper, Wither Aim Spots and Standing Spots"
     },
     {
       "owner": "F7 Spots",
       "key": "walk waypoints",
-      "text": "Draws walk-to spots in the F7/M7 boss arena: the built-in P2 spot by the purple pad, plus any you add with Add Waypoint Here.",
-      "why": "lbaim-1213: built-in Storm/Goldor Last Breath shots, dragon LB points part of Aim Spots by class, one built-in walk-to spot, no waypoint beam"
+      "to": "Standing Spots",
+      "renamed": "standing spots",
+      "text": "Marks the blocks to stand on in the F7/M7 boss room: the spot by Storm's purple pad, plus any you add.",
+      "why": "f7spots-split-1223: F7 Spots became Last Breath Helper, Wither Aim Spots and Standing Spots"
+    },
+    {
+      "owner": "F7 Spots",
+      "key": "waypoint color",
+      "to": "Standing Spots",
+      "renamed": "spot color",
+      "text": "Color of the boxes.",
+      "why": "f7spots-split-1223: F7 Spots became Last Breath Helper, Wither Aim Spots and Standing Spots"
+    },
+    {
+      "owner": "F7 Spots",
+      "key": "waypoint distance",
+      "to": "Standing Spots",
+      "renamed": "show distance",
+      "text": "Shows how far away each spot is.",
+      "why": "f7spots-split-1223: F7 Spots became Last Breath Helper, Wither Aim Spots and Standing Spots"
+    },
+    {
+      "owner": "F7 Spots",
+      "key": "waypoint labels",
+      "to": "Standing Spots",
+      "renamed": "show names",
+      "text": "Shows each spot's name above its box.",
+      "why": "f7spots-split-1223: F7 Spots became Last Breath Helper, Wither Aim Spots and Standing Spots"
+    },
+    {
+      "owner": "F7 Spots",
+      "key": "remove last aim spot",
+      "to": "Wither Aim Spots",
+      "renamed": "remove last spot",
+      "text": "Deletes the last spot you added.",
+      "why": "f7spots-split-1223: F7 Spots became Last Breath Helper, Wither Aim Spots and Standing Spots"
+    },
+    {
+      "owner": "F7 Spots",
+      "key": "remove last waypoint",
+      "to": "Standing Spots",
+      "renamed": "remove last spot",
+      "text": "Deletes the last spot you added.",
+      "why": "f7spots-split-1223: F7 Spots became Last Breath Helper, Wither Aim Spots and Standing Spots"
     },
     {
       "owner": "F7 Spots",
       "key": "devonian lb spots",
-      "gone": "lbaim-1213: built-in Storm/Goldor Last Breath shots, dragon LB points part of Aim Spots by class, one built-in walk-to spot, no waypoint beam"
+      "gone": "f7spots-split-1223: F7 Spots became Last Breath Helper, Wither Aim Spots and Standing Spots"
+    },
+    {
+      "owner": "F7 Spots",
+      "key": "last breath aim spots",
+      "gone": "f7spots-split-1223: F7 Spots became Last Breath Helper, Wither Aim Spots and Standing Spots"
+    },
+    {
+      "owner": "F7 Spots",
+      "key": "new aim class",
+      "gone": "f7spots-split-1223: F7 Spots became Last Breath Helper, Wither Aim Spots and Standing Spots"
+    },
+    {
+      "owner": "F7 Spots",
+      "key": "new aim situation",
+      "gone": "f7spots-split-1223: F7 Spots became Last Breath Helper, Wither Aim Spots and Standing Spots"
+    },
+    {
+      "owner": "F7 Spots",
+      "key": "new waypoint floor",
+      "gone": "f7spots-split-1223: F7 Spots became Last Breath Helper, Wither Aim Spots and Standing Spots"
+    },
+    {
+      "owner": "F7 Spots",
+      "key": "new waypoint phase",
+      "gone": "f7spots-split-1223: F7 Spots became Last Breath Helper, Wither Aim Spots and Standing Spots"
+    },
+    {
+      "owner": "F7 Spots",
+      "key": "show all situations",
+      "gone": "f7spots-split-1223: F7 Spots became Last Breath Helper, Wither Aim Spots and Standing Spots"
+    },
+    {
+      "owner": "F7 Spots",
+      "key": "walk-to waypoints",
+      "gone": "f7spots-split-1223: F7 Spots became Last Breath Helper, Wither Aim Spots and Standing Spots"
     },
     {
       "owner": "F7 Spots",
       "key": "waypoint beam",
-      "gone": "lbaim-1213: built-in Storm/Goldor Last Breath shots, dragon LB points part of Aim Spots by class, one built-in walk-to spot, no waypoint beam"
+      "gone": "f7spots-split-1223: F7 Spots became Last Breath Helper, Wither Aim Spots and Standing Spots"
     }
   ]
 }

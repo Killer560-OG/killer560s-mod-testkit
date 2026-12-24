@@ -50,7 +50,7 @@ public final class SimPuzzleAudit1130Tests {
                 void tick(ClientGameTestContext ctx, int t, int solvedAt, boolean container) {
                     long now = LogTap.mark();
                     for (String l : LogTap.since(seen)) {
-                        if (l.contains("Water: lever click sent between")) {
+                        if (l.contains("block click sent: Block{minecraft:lever}")) {
                             clicks++;
                         } else if (l.contains("Water: lever") && l.contains("warping onto")) {
                             warpsAfterClick++;
@@ -69,7 +69,7 @@ public final class SimPuzzleAudit1130Tests {
                             new Class<?>[]{boolean.class}, new Object[]{false}));
                     List<String> bad = new ArrayList<>();
                     if (clicks < 2 || warpsAfterClick < 1) {
-                        bad.add("nothing tested: " + clicks + " sneaking lever click(s), " + warpsAfterClick
+                        bad.add("nothing tested: " + clicks + " lever click(s), " + warpsAfterClick
                                 + " warp(s) after one");
                     }
                     if (dropped != 0) {

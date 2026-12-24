@@ -33,8 +33,9 @@ import java.util.zip.ZipOutputStream;
  *   <li>981 Export then Import into a fresh profile reproduces every file byte for byte; no secret (login token, proxy
  *       password, Last.fm key, Profile Viewer API key) and no excluded cache is in the zip or the profile. A tampered
  *       copy of the zip cannot change his Auto Update channel or sharing settings (mod a8ea619e).</li>
- *   <li>982 a zip from a NEWER build (format 99, unknown setting files and keys, a damaged file, an unknown data
- *       folder, path-escape entries) imports and loads without a throw and says so; junk files are refused.</li>
+ *   <li>982 a zip from a NEWER build (format 99, unknown setting files and keys, a damaged file) imports and loads
+ *       without a throw and says so; unknown data folders and path-escape entries are left out, a crosshair preset
+ *       is kept, and junk files are refused.</li>
  *   <li>983 a profile folder written by a build from BEFORE this change: on such a build (no ProfileData class) the
  *       case saves one and copies it to the transfer folder; on a new build it loads that folder, applies its
  *       settings, leaves the live GIFs alone, and the auto-save then stamps it.</li>
@@ -365,6 +366,8 @@ final class ProfileDataCases {
                 put(z, "killer560smod-tk-broken.json", "{ this is not json");
                 put(z, "data/killer560smod-gifs/tk-future.gif", gifBytes(YELLOW, 20, 20));
                 put(z, "data/killer560smod-tk-new-feature/notes/tk.txt", "hello from the future");
+                put(z, "data/killer560smod-crosshair-presets/tk-982-preset.json", "{\"color\": \"ff0000\"}");
+                put(z, "data/killer560smod-autoupdate-STAGING/killer560smod-9.9.9-26.3-cheat.jar", "planted");
                 put(z, "data/killer560smod-gifs/../../../tk-evil.txt", "escape");
                 put(z, "../tk-evil2.txt", "escape");
                 put(z, "data/killer560smod-voice-model/model.bin", "excluded");
@@ -381,8 +384,13 @@ final class ProfileDataCases {
             c.note("imported profile: " + files.keySet());
             c.check(files.keySet().stream().noneMatch(k -> k.contains("killer560smod-gifs/")),
                     "a profile's GIF folder was imported (GIFs are shared files now)");
-            c.check(files.containsKey("data/killer560smod-tk-new-feature/notes/tk.txt"),
-                    "an unknown (future) data folder was dropped");
+            c.check(files.keySet().stream().noneMatch(k -> k.contains("tk-new-feature")),
+                    "an unknown data folder was imported: " + files.keySet());
+            c.check(files.containsKey("data/killer560smod-crosshair-presets/tk-982-preset.json"),
+                    "the crosshair preset was dropped: " + files.keySet());
+            c.check(files.keySet().stream().filter(k -> k.startsWith("data/")).toList()
+                    .equals(List.of("data/killer560smod-crosshair-presets/tk-982-preset.json")),
+                    "other data files were imported: " + files.keySet());
             c.check(!files.containsKey("killer560smod-tk-broken.json"), "the damaged file was imported");
             c.check(files.keySet().stream().noneMatch(k -> k.contains("voice-model") || k.contains("session-login")
                     || k.contains("evil")), "excluded or escaping entries were imported: " + files.keySet());
@@ -404,8 +412,9 @@ final class ProfileDataCases {
             c.check(Math.abs(speed - 1.25f) < 1e-4, "the future gifplayer settings did not apply (speed " + speed + ")");
             c.check(!Files.exists(gifDir(c).resolve("tk-future.gif")), "the future profile planted a file in the shared GIF folder");
             newData = modPath(c, "killer560smod-tk-new-feature");
-            c.check(Files.isRegularFile(newData.resolve("notes/tk.txt")),
-                    "the unknown data folder was not restored at " + newData);
+            c.check(!Files.exists(newData), "an unknown data folder was restored at " + newData);
+            Path preset = modPath(c, "killer560smod-crosshair-presets").resolve("tk-982-preset.json");
+            c.check(Files.isRegularFile(preset), "the crosshair preset was not restored at " + preset);
             // Junk is refused with a message, never a throw.
             Path junk = tmp.resolve("junk.zip");
             Files.write(junk, new byte[]{1, 2, 3, 4, 5, 6, 7, 8, 9});
@@ -418,6 +427,7 @@ final class ProfileDataCases {
             if (newData != null) {
                 deleteTree(newData);
             }
+            Files.deleteIfExists(modPath(c, "killer560smod-crosshair-presets").resolve("tk-982-preset.json"));
             deleteTree(tmp);
             restore.end(c, name, "tk-982-junk");
         }

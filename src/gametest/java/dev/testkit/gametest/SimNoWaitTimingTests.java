@@ -243,7 +243,7 @@ public final class SimNoWaitTimingTests {
                         ModUnderTest.set(cheat, "setSecretAuraEnabled", true);
                         ModUnderTest.set(cheat, "setAuraChests", true);
                         ModUnderTest.call(cheat, "setAuraRange", new Class<?>[]{double.class}, new Object[]{4.5});
-                    }).sneakAgeWait();
+                    }).clickWarpWait();
         }
     }
 
@@ -263,9 +263,8 @@ public final class SimNoWaitTimingTests {
             return new PuzzleTimingExtra(List.of(Pair.CLICK_USE, Pair.SNEAK_USE, Pair.LAND_ACT, Pair.READY_CLICK), null,
                     SimPuzzleRoundTests.claim("SimWaterPuzzle"), null)
                     .judgeOnly(e -> e.info().endsWith(" chest")) // the levers' own timing is 93-solve-waterboard-timing's
-                    .gate(mc -> (Boolean) ModUnderTest.staticCall("com.killer560.hub.roomsim.puzzles.SimWaterPuzzle",
-                            "isComplete", new Class<?>[]{}, new Object[]{})) // the server unlocks the chest then
-                    .sneakAgeWait(); // the room's first warp (after the map walk, no lever click before it) still waits 1 tick for the sneak to age (mod fd183aef1)
+                    .gate(SimPuzzleSolveTests::walkwayClear) // the chest is unlocked then
+                    .clickWarpWait();
         }
     }
 }
