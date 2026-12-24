@@ -10133,10 +10133,17 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         }
         dev.testkit.gametest.SameTick st = null;
         try {
-            writeRoute(ctx, again ? List.of(ew(5, 6, 25, 6, true), ew(25, 6, 5, 12, false)) : List.of(ew(5, 6, 25, 6, true)));
-            setBlocks(ctx, cube);
+            // Off the node before the route is there: the case before leaves him on it, and it would fire at once.
             tpRel(ctx, 15.5, 20.5, 0f, 0f);
             ctx.waitTicks(10);
+            setBlocks(ctx, cube);
+            writeRoute(ctx, again ? List.of(ew(5, 6, 25, 6, true), ew(25, 6, 5, 12, false)) : List.of(ew(5, 6, 25, 6, true)));
+            ctx.waitTicks(10);
+            // The room's changed blocks are worked in first: the case is about the way flown, not the planner thread's queue.
+            java.util.concurrent.atomic.AtomicBoolean idle = new java.util.concurrent.atomic.AtomicBoolean();
+            ctx.runOnClient(mc -> ModUnderTest.staticCall(CLEAR, "onPlanner", new Class<?>[]{Runnable.class},
+                    new Object[]{(Runnable) () -> idle.set(true)}));
+            check(waitFor(ctx, 600, idle::get), "the planner thread never got free");
             Vec3 spot = ctx.computeOnClient(mc -> Vec3.atBottomCenterOf(real(ModUnderTest.staticCall(FRAME, "current"), 5, F, 6)));
             if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
                 // In his held view from the node (relative +z), so his left click there is an attack.
