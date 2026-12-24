@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-23T17:22:55",
- "modSource": "batchb",
- "modGitSha": "a553d4760dd47fcb5c352751cd5d25267a8a16d4",
+ "generatedAt": "2026-12-23T17:55:30",
+ "modSource": "batch",
+ "modGitSha": "2cac269c8e4fb170e35baa16e2f963946b3d4c3f",
  "modSourceDirty": false,
  "count": 1111,
  "byKind": {
@@ -4999,7 +4999,7 @@
    "field": "DEVICE_DONE",
    "index": null,
    "file": "src/main/java/com/killer560/hub/i4sensors/I4SensorsFeature.java",
-   "line": 47,
+   "line": 48,
    "regex": "^([A-Za-z0-9_]{1,16}) completed a device! \\((\\d)/(\\d)\\)(?:\\s.*)?$",
    "flags": null,
    "kind": "field",
