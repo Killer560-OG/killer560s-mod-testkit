@@ -45,7 +45,7 @@ final class HxFreecamLoading1223Cases {
         }
         Vec3 home = c.onClient(mc -> mc.player.position());
         Vec3 nether = new Vec3(0.5, 101, 0.5), far = new Vec3(FAR, 101, FAR);
-        pads(c);
+        pads(c, home);
         try (Settings set = new Settings(c)) {
             set.with(CFG, "Enabled", false).with(CFG, "StartAtPlayer", false);
             go(c, "the_nether", nether); // every long way is a world change, never a far teleport inside one world
@@ -73,8 +73,12 @@ final class HxFreecamLoading1223Cases {
         }
     }
 
-    /** A floor with air above in both worlds, in chunks that stay loaded. */
-    private static void pads(Session c) {
+    /**
+     * A floor with air above in both worlds, in chunks that stay loaded, and his home chunks kept too: a server that loads
+     * them again on the way back holds its packets for seconds, and GrimAC answers with TimerLimit. Waits until all of it is
+     * there; making the far chunks takes a busy server 7 s.
+     */
+    private static void pads(Session c, Vec3 home) {
         for (String spot : new String[]{"the_nether -16 -16 15 15 -3 100 -3 3 100 3",
                 "overworld 2984 2984 3015 3015 2997 100 2997 3003 100 3003"}) {
             String[] p = spot.split(" ", 6);
@@ -84,16 +88,20 @@ final class HxFreecamLoading1223Cases {
             c.server().command(in + "fill " + p[5] + " minecraft:stone");
             c.server().command(in + "fill " + f[0] + " 101 " + f[2] + " " + f[3] + " 104 " + f[5] + " minecraft:air");
         }
+        int x = (int) Math.floor(home.x), z = (int) Math.floor(home.z);
+        c.server().command("execute in minecraft:overworld run forceload add " + (x - 32) + " " + (z - 32) + " " + (x + 32) + " " + (z + 32));
+        c.server().sync(120, () -> c.ctx().waitTicks(1));
     }
 
     /**
      * The first stuck join of that night, the one he asked about: Hypixel sent 224 of 225 chunks, the missing one next to
      * his own, and vanilla held the loading screen for its full 30 s. Here he arrives in chunk 0, 0 of the Nether and the
-     * chunk at -1, 0 is dropped on its way in. Fails on origin b4511b22f8.
+     * chunk at -1, 0 is dropped on its way in; once in, he walks away from the gap with GrimAC silent. Fails on origin
+     * b4511b22f8.
      */
     private static void missingChunk(Session c) {
         Vec3 home = c.onClient(mc -> mc.player.position());
-        pads(c);
+        pads(c, home);
         int[] dropped = {0};
         try {
             c.ctx().runOnClient(mc -> pipeline(mc).addBefore("packet_handler", "k560-drop", new ChannelInboundHandlerAdapter() {
@@ -111,6 +119,14 @@ final class HxFreecamLoading1223Cases {
             c.note("loading screen: " + ms + " ms with the chunk next to his dropped " + dropped[0] + " time(s), missing on arrival " + gap);
             c.check(dropped[0] > 0 && gap, "no chunk was missing next to his (dropped " + dropped[0] + "): the case proves nothing");
             c.check(ms < LIMIT_MS, "with one chunk next to his missing the loading screen stayed " + ms + " ms");
+            c.ctx().runOnClient(mc -> mc.player.setYRot(-90)); // to +x: the gap is behind him
+            c.ctx().waitTicks(2);
+            double from = c.onClient(mc -> mc.player.getX());
+            c.ctx().getInput().holdKeyFor(o -> o.keyUp, 10);
+            c.ctx().waitTicks(10);
+            double walked = c.onClient(mc -> mc.player.getX()) - from;
+            c.note(String.format(Locale.ROOT, "he then walked %.2f blocks beside the gap", walked));
+            c.check(walked > 1 && walked < 3, "he could not walk in the new world: " + walked + " blocks");
         } finally {
             c.ctx().runOnClient(mc -> pipeline(mc).remove("k560-drop"));
             go(c, "overworld", home);
@@ -130,7 +146,7 @@ final class HxFreecamLoading1223Cases {
         String tp = String.format(Locale.ROOT, "execute in minecraft:%s run tp %s %.2f %.2f %.2f", world, self(c), to.x, to.y, to.z);
         c.server().command(tp);
         c.waitUntil("in the world " + world, mc -> mc.level != null && mc.player != null
-                && mc.level.dimension().toString().contains(world), 200);
+                && mc.level.dimension().toString().contains(world), 600);
         long start = System.nanoTime();
         long ms = 0;
         while (ms < STUCK_MS && c.onClient(mc -> McCompat.screen(mc) instanceof LevelLoadingScreen)) {
