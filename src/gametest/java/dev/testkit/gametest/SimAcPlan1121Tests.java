@@ -1423,11 +1423,22 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         return tick < 0 ? "-" : String.format(Locale.US, "%.1f", tick / 20.0);
     }
 
+    /**
+     * Forgets what earlier runs learned a route covers: these one-node routes end before their secret counts, so a room learns
+     * "0 secrets" and the next run clears it by hand instead of starting with its route.
+     */
+    private static void forgetCoverage(ClientGameTestContext ctx) {
+        String cov = "autoroutes.SecretCoverage";
+        dev.testkit.gametest.mod.Mod.call(dev.testkit.gametest.mod.Mod.field(cov, "LEARNED"), "clearForTest");
+        ctx.runOnClient(mc -> ((Map<?, ?>) dev.testkit.gametest.mod.Mod.field(cov, "CACHE")).clear());
+    }
+
     /** 1126-sim-autopilot-instaclear: the fixed floor with Allow Insta Clearing OFF, then ON, the same rooms armed. */
     private void instaAp(ClientGameTestContext ctx) {
         armList = new ArrayList<>();
         armRush = null;
         instaFor = false;
+        forgetCoverage(ctx);
         one(ctx, INSTA_AP);
         if (lastPicks == null) {
             return;
@@ -1438,6 +1449,7 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         stop(ctx);
         SimMobFloorTests.leave(ctx);
         instaFor = true;
+        forgetCoverage(ctx);
         one(ctx, INSTA_AP);
         if (lastPicks == null) {
             return;
