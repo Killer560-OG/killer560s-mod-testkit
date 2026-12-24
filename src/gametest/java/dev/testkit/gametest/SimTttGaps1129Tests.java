@@ -330,6 +330,7 @@ public class SimTttGaps1129Tests implements FabricClientGameTest {
         }
         Report.caseStarted(LAST);
         List<String> failures = new ArrayList<>();
+        SimAutoSecretTests.writeRoutes(ctx, Map.of());   // a New Trap route an earlier case saved goes before Auto Trap's own
         // The random spread of New Trap's pearl drops him into its pit about one run in nine (1121-sim-trap-routes).
         dev.testkit.harness.PearlSpread.set(true);
         try {
