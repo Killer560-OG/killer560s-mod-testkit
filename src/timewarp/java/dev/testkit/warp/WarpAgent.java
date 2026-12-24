@@ -21,8 +21,8 @@ import java.util.stream.Collectors;
  */
 public final class WarpAgent {
 
-    /** What runs on the client's clock. The report keeps real seconds; logs and libraries keep the PC's time. */
-    private static final List<String> WARPED = List.of("com/killer560/", "net/minecraft/", "com/mojang/", "dev/testkit/", "net/fabricmc/");
+    /** What runs on the client's clock; Netty for the delays put on packets. The report keeps real seconds; logs and libraries keep the PC's time. */
+    private static final List<String> WARPED = List.of("com/killer560/", "net/minecraft/", "com/mojang/", "dev/testkit/", "net/fabricmc/", "io/netty/");
     private static final List<String> REAL = List.of("dev/testkit/warp/", "dev/testkit/harness/Report", "dev/testkit/harness/ClientChain", "dev/testkit/harness/Speed");
     private static final String TO = "dev/testkit/warp/TimeWarp";
 
