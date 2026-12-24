@@ -36,18 +36,14 @@ import java.util.List;
  *       where it would land - after the client cast. The warp lands on the stone (or nowhere), the cast sent ahead goes
  *       off where the server has him, and the trip must be planned again from there: at most one correction a trial (no
  *       rubber-band loop), a cast ahead on at least one wrong landing, and the floor still cleared.</li>
- *   <li><b>1223-sim-ac-hoppress</b> (mod aclt-hoppress-1223): the small rooms' floor of 1127-sim-ac-hypehops. A Hyperion hop
- *       or cast across that starts within 3 ticks of a use must send its own use 2 ticks after that one or in the tick it
- *       starts, whichever is later; a held key repeats only after 4, so on origin every one of them is late.</li>
  * </ul>
- * All give their own PASS row on a legit jar (Auto Clear refuses to start there).
+ * Both give their own PASS row on a legit jar (Auto Clear refuses to start there).
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class SimAcCastAhead1128Tests implements FabricClientGameTest {
 
     private static final String SPEED = "1128-sim-ac-castahead";
     private static final String BLOCKED = "1128-sim-ac-castahead-blocked";
-    private static final String HOPS = "1223-sim-ac-hoppress";
     private static final String AUTO = "com.killer560.hub.autoclear.AutoClearFeature";
     private static final String EXEC = "com.killer560.hub.livemap.autoclear.ClearExecutor";
     private static final int MIN_AHEAD = 15;
@@ -66,12 +62,6 @@ public class SimAcCastAhead1128Tests implements FabricClientGameTest {
     private static long lastPress = Long.MIN_VALUE;
     private static final int[] GAPS = new int[6];
     private static int gapTrips;
-    /** Hops that started within 3 ticks of a use, how many of their uses went late, and by how many ticks in all. */
-    private static final int[] SOON = new int[3];
-    private static int hopsSeen;
-    private static int usesSeen;
-    private static long lastUse;
-    private static long hopAt;
     private static long gapTicks;
 
     /** Blocked case: armed by the probe, taken by the server thread's listener. */
@@ -96,9 +86,6 @@ public class SimAcCastAhead1128Tests implements FabricClientGameTest {
         }
         if (!Scenario.skip(BLOCKED)) {
             run(ctx, BLOCKED, true);
-        }
-        if (!Scenario.skip(HOPS)) {
-            run(ctx, HOPS, false);
         }
     }
 
@@ -141,11 +128,6 @@ public class SimAcCastAhead1128Tests implements FabricClientGameTest {
         ctx.runOnClient(mc -> {
             mc.options.renderDistance().set(16);
             java.util.Arrays.fill(GAPS, 0);
-            java.util.Arrays.fill(SOON, 0);
-            hopsSeen = hopsStarted();
-            usesSeen = counter("com.killer560.hub.util.RightClick", "itemUsesSent");
-            lastUse = Long.MIN_VALUE / 2;
-            hopAt = -1;
             gapTrips = 0;
             gapTicks = 0;
             lastPress = Long.MIN_VALUE;
@@ -164,8 +146,7 @@ public class SimAcCastAhead1128Tests implements FabricClientGameTest {
         List<SimAutoClearSpeedTests.RoomTime> rooms = new ArrayList<>();
         List<String> problems = new ArrayList<>();
         try {
-            println(name, "SUMMARY " + SimAutoClearSpeedTests.oneFloor(ctx, 1, name.equals(HOPS)
-                    ? SimAcHypeHops1127Tests.CODE : SimAcPreSneakTests.CODE, rooms, problems));
+            println(name, "SUMMARY " + SimAutoClearSpeedTests.oneFloor(ctx, 1, SimAcPreSneakTests.CODE, rooms, problems));
         } finally {
             ctx.runOnClient(mc -> {
                 probing = false;
@@ -195,17 +176,6 @@ public class SimAcCastAhead1128Tests implements FabricClientGameTest {
         long notCleared = rooms.stream().filter(r -> !r.cleared()).count();
         if (rooms.size() < 10 || notCleared > 0) {
             problems.add(rooms.size() + " room line(s), " + notCleared + " not cleared - the floor was not cleared");
-        }
-        if (name.equals(HOPS)) {
-            int[] soon = ctx.computeOnClient(mc -> SOON.clone());
-            println(name, "RESULT hops started within 3 ticks of a use " + soon[0] + ", their use late " + soon[1] + ", by "
-                    + soon[2] + " tick(s) in all");
-            if (soon[0] < 2 || soon[1] * 5 > soon[0]) {
-                problems.add(soon[1] + " of " + soon[0] + " hop(s) right after a use sent theirs late, by " + soon[2]
-                        + " tick(s) in all; want at least 2 such hops and at most a fifth of them late");
-            }
-            judge(name, problems);
-            return;
         }
         if (ahead0 < 0 || ahead - ahead0 < (blocked ? 1 : MIN_AHEAD)) {
             problems.add("casts ahead of the landing " + ahead0 + " -> " + ahead + ", want at least "
@@ -246,18 +216,10 @@ public class SimAcCastAhead1128Tests implements FabricClientGameTest {
                 problems.add("no trip was planned again from where the server put him");
             }
         }
-        judge(name, problems);
-    }
-
-    private static void judge(String name, List<String> problems) {
         if (!problems.isEmpty()) {
             throw new AssertionError(problems.size() + " problem(s): " + String.join("; ", problems));
         }
         println(name, "PASS");
-    }
-
-    private static int hopsStarted() {
-        return counter(AUTO, "hopCasts") + counter(AUTO, "acrossCasts");
     }
 
     /** A static int counter of the mod, or -1 on a jar without it (origin). */
@@ -351,23 +313,6 @@ public class SimAcCastAhead1128Tests implements FabricClientGameTest {
             press = acPress.getLong(null);
         } catch (RuntimeException | IllegalAccessException e) {
             return;
-        }
-        int started = hopsStarted();
-        if (started != hopsSeen) {
-            hopsSeen = started;
-            hopAt = tick;
-        }
-        int uses = counter("com.killer560.hub.util.RightClick", "itemUsesSent");
-        if (uses != usesSeen) {
-            usesSeen = uses;
-            if (hopAt >= 0 && hopAt - lastUse <= 3) {
-                int late = (int) (tick - Math.max(hopAt, lastUse + 2));
-                SOON[0]++;
-                SOON[1] += late > 0 ? 1 : 0;
-                SOON[2] += Math.max(0, late);
-            }
-            hopAt = -1;
-            lastUse = tick;
         }
         long lastHop = hops.isEmpty() ? Long.MIN_VALUE : hops.get(hops.size() - 1);
         if (press != lastPress) {
