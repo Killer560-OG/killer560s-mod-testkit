@@ -34,6 +34,7 @@ import net.minecraft.world.level.block.Blocks;
  * 776..786-logic-autoupdate-*  Auto Update against a fake GitHub (asset choice, checksum, same hash, gates, installer):
  *                              AutoUpdateCases; they run on the TEST thread (the installer cases wait seconds)
  * 991..993-logic-reboot-*     /reboot's launcher detection and its relauncher process (RebootCases), TEST thread
+ * 1224-ui-feature-page, -shots  Home's Modules card and Add More Modules of a picked jar (FeaturePage1224Cases), TEST thread
  * 1222-logic-picked-no-mainmenu a jar picked without Main Menu draws the mod's buttons (PickedDraw1222Cases), TEST thread
  * 1222-logic-picked-links      every class links with only what its module requires (PickedLinks1222Cases), TEST thread
  * 1222-logic-picked-calls      features on a jar picked without a module they used to call (PickedCalls1222Cases), TEST
@@ -53,6 +54,7 @@ public class LogicSuite implements FabricClientGameTest {
         long t0 = System.nanoTime();
         CoreOnlyBootCases.run(ctx);
         PickedJarCases.run(ctx);
+        FeaturePage1224Cases.run(ctx);
         PickedDraw1222Cases.run(ctx);
         PickedLinks1222Cases.run(ctx);
         PickedCalls1222Cases.run(ctx);
