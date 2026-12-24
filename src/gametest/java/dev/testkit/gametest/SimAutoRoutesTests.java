@@ -4906,9 +4906,16 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 ctx.waitTicks(3);
                 check(!logHas(m, "secret signal: chest"), "premise: the sneak-paused aura clicked the chest");
                 check(!logHas(m, "secrets met"), "premise: the await was met before the bat");
-                Object taking = ctx.computeOnClient(mc -> ModUnderTest.staticCall(
-                        "com.killer560.hub.cheatutils.SecretAuraFeature", "takingInReach",
-                        new Class<?>[]{Minecraft.class, boolean.class}, new Object[]{mc, false}));
+                Object taking = ctx.computeOnClient(mc -> {
+                    String aura = "com.killer560.hub.cheatutils.SecretAuraFeature";
+                    try {
+                        return ModUnderTest.staticCall(aura, "takingInReach", new Class<?>[]{Minecraft.class},
+                                new Object[]{mc});
+                    } catch (AssertionError before1223) {
+                        return ModUnderTest.staticCall(aura, "takingInReach", new Class<?>[]{Minecraft.class, boolean.class},
+                                new Object[]{mc, false});
+                    }
+                });
                 check(taking != null, "premise: Secret Aura has no secret picked in reach while sneak-paused");
                 spawnBatAt(ctx, 12, F - 1, 17);
                 spawned = true;
