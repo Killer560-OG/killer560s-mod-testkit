@@ -2,8 +2,10 @@ package dev.testkit.gametest;
 
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
@@ -28,7 +30,8 @@ import java.util.regex.Pattern;
  * spots or quadrants after its look.</li>
  * <li><b>1223-sim-ac-warpedoff</b>: during the clear a warp takes him from 16 blocks off a starred mob to the room's other
  * end, out of its range. It is gone back to and dies; a jar that takes every mob gone from nearby for killed hands the room
- * back with it alive, or looks for it elsewhere.</li>
+ * back with it alive, or looks for it elsewhere. A second mob dies in the server tick of that warp: it counts as dead, not as
+ * out of view.</li>
  * </ul>
  * Cheat build only (Auto Clear); a legit jar prints its own skipped rows.
  */
@@ -300,10 +303,12 @@ public class SimAcStarSearch1223 {
             return;
         }
         double len = Math.hypot(r.near.getX() - r.far.getX(), r.near.getZ() - r.far.getZ());
-        BlockPos from = SimAcLooking1127.floors(ctx, r.far.offset((int) Math.round(16 * (r.near.getX() - r.far.getX()) / len), 0,
-                (int) Math.round(16 * (r.near.getZ() - r.far.getZ()) / len)))[0];
-        if (from == null) {
-            failures.add("premise: no floor 16 blocks from the far end of " + r.room);
+        double dx = (r.near.getX() - r.far.getX()) / len, dz = (r.near.getZ() - r.far.getZ()) / len;
+        BlockPos[] at = SimAcLooking1127.floors(ctx, r.far.offset((int) Math.round(16 * dx), 0, (int) Math.round(16 * dz)),
+                r.far.offset((int) Math.round(5 * dx), 0, (int) Math.round(5 * dz)));
+        BlockPos from = at[0];
+        if (from == null || at[1] == null) {
+            failures.add("premise: no floor 5 and 16 blocks from the far end of " + r.room);
             return;
         }
         int renderBefore = ctx.computeOnClient(mc -> mc.options.renderDistance().get());
@@ -312,32 +317,40 @@ public class SimAcStarSearch1223 {
             ctx.waitTicks(40);
             SimAcLooking1127.killFloorMobs(ctx, r.room);
             UUID[] z = SimAcLooking1127.spawnZombie(ctx, r.far);
+            UUID[] k = SimAcLooking1127.spawnZombie(ctx, at[1]);
             ctx.runOnClient(mc -> mc.options.renderDistance().set(3));
             ctx.waitTicks(40);
-            if (z == null) {
-                failures.add("premise: could not spawn the zombie in " + r.room);
+            if (z == null || k == null) {
+                failures.add("premise: could not spawn the two zombies in " + r.room);
                 return;
             }
             double off = Vec3.atBottomCenterOf(from).distanceTo(Vec3.atBottomCenterOf(r.far));
             boolean saw = off < 20 && ctx.computeOnClient(mc -> SimAcLooking1127.aliveOnClient(mc, z[0])
-                    && SimAcLooking1127.aliveOnClient(mc, z[1]));
+                    && SimAcLooking1127.aliveOnClient(mc, z[1]) && SimAcLooking1127.aliveOnClient(mc, k[0])
+                    && SimAcLooking1127.aliveOnClient(mc, k[1]));
             boolean[] gone = {false};
+            boolean[] seenDying = {false};
             AtomicReference<String> done = new AtomicReference<>();
             AtomicReference<String> gaveUp = new AtomicReference<>();
             long mark = LogTap.mark();
             SimAutoClearTests.Result res = SimAutoClear1020Tests.runCaseWith(ctx, "warpedoff",
                     () -> SimAcLooking1127.startClear(r.room, done, gaveUp), t -> {
-                        if (t == 1) {   // the clear has seen it once; no use of his can reach the server before this
-                            SimAcLooking1127.teleport(ctx, r.near);
+                        if (t == 1) {   // the clear has seen them once; no use of his can reach the server before this
+                            killAndTeleport(ctx, k[0], r.near);
                         }
+                        seenDying[0] |= ctx.computeOnClient(mc -> onClientDead(mc, k[0]));
                         gone[0] = gone[0] || !ctx.computeOnClient(mc -> SimAcLooking1127.aliveOnClient(mc, z[0]))
                                 && alive(ctx, r.room, z, r.far);
                     });
             String roam = firstRoam(mark);
             boolean dead = !alive(ctx, r.room, z, r.far);
+            boolean killed = !alive(ctx, r.room, k, at[1]);
+            String lost = "alive at " + at[1].toShortString();
+            boolean keptAsLost = LogTap.since(mark).stream().anyMatch(l -> l.contains("left the client's view") && l.contains(lost));
             String line = String.format(Locale.US, "%s: seen %.1f blocks off %s, out of view alive after the warp %s, first roam %s,"
-                    + " mob dead %s, onDone=%s onGiveUp=%s, %d tick(s), uses %d", r.room, off, saw, gone[0], roam, dead, done.get(),
-                    gaveUp.get(), res.ticks, res.uses);
+                    + " mob dead %s, the one killed in that tick dead %s (its death seen before it was gone %s) and remembered as"
+                    + " alive %s, onDone=%s onGiveUp=%s, %d tick(s), uses %d", r.room, off, saw, gone[0], roam, dead, killed,
+                    seenDying[0], keptAsLost, done.get(), gaveUp.get(), res.ticks, res.uses);
             println(name, line);
             if (!saw || !gone[0]) {
                 failures.add("premise: the mob was not seen near him, or never out of view alive: " + line);
@@ -348,9 +361,46 @@ public class SimAcStarSearch1223 {
             if (roam == null || !roam.contains("roam to a known mob") || roam.contains("spawn spot")) {
                 failures.add("the first roam did not go back to the mob he was warped away from: " + line);
             }
+            if (!killed || keptAsLost) {
+                failures.add("the mob that died in the tick of the warp was not taken for dead: " + line);
+            }
         } finally {
             ctx.runOnClient(mc -> mc.options.renderDistance().set(renderBefore));
         }
+    }
+
+    private static volatile Runnable atTickStart;
+    private static boolean tickStartHooked = false;
+
+    /** Kills {@code mob} and teleports him in one server tick, sent to him in one flush at its end. */
+    private static void killAndTeleport(ClientGameTestContext ctx, UUID mob, BlockPos to) {
+        if (!tickStartHooked) {
+            tickStartHooked = true;
+            ServerTickEvents.START_SERVER_TICK.register(server -> {
+                Runnable r = atTickStart;
+                atTickStart = null;
+                if (r != null) r.run();
+            });
+        }
+        ctx.runOnClient(mc -> {
+            var server = mc.getSingleplayerServer();
+            UUID me = mc.player.getUUID();
+            atTickStart = () -> {
+                var sp = server.getPlayerList().getPlayer(me);
+                if (sp == null || !(server.overworld().getEntity(mob) instanceof LivingEntity e)) return;
+                sp.connection.suspendFlushing();
+                e.kill(server.overworld());
+                sp.teleportTo(to.getX() + 0.5, to.getY(), to.getZ() + 0.5);
+            };
+        });
+    }
+
+    /** Whether his client has {@code id} as a dead mob. */
+    private static boolean onClientDead(Minecraft mc, UUID id) {
+        for (var e : mc.level.entitiesForRendering()) {
+            if (id.equals(e.getUUID())) return !e.isAlive();
+        }
+        return false;
     }
 
     /** What one look on a route costs (it runs every other tick there). */
