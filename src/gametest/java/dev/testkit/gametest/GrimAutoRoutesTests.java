@@ -11059,12 +11059,14 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 int pairs = 0;
                 int shared = 0;
                 int last = -9;
+                List<String> start = List.of();   // sent after the last client_tick_end: the aura clicks before a sample's tick begins
                 for (Sample x : s) {
                     if (x.out().contains("use_item")) {
                         pairs += x.tick() - last == 2 ? 1 : 0;
                         last = x.tick();
-                        shared += x.out().contains("use_item_on") ? 1 : 0;
+                        shared += start.contains("use_item_on") ? 1 : 0;
                     }
+                    start = x.out().subList(x.out().lastIndexOf("client_tick_end") + 1, x.out().size());
                 }
                 c.note("turnuse fast: " + pairs + " of his clicks two ticks behind the last, " + shared + " in the tick of an aura click");
                 check(pairs >= 8, "his clicks were not two ticks apart (" + pairs + " of " + uses + ")");
