@@ -26,7 +26,7 @@ public final class SimNoWaitTimingTests {
 
     // ------------------------------------------------------------------ probes ("ready" moments)
 
-    /** Ice Path: the silverfish stopping is what makes the next shot possible. */
+    /** Ice Path: the silverfish stopping is what makes the next hit possible. */
     private static String icePathProbe(Minecraft mc) {
         Object moving = ModUnderTest.staticCall(MOD + "puzzlesolvers.IcePathSolverFeature", "isSilverfishMoving");
         return Boolean.TRUE.equals(moving) ? "sliding" : "still";
@@ -99,8 +99,8 @@ public final class SimNoWaitTimingTests {
         @Override
         SolveExtra extra() {
             // Secret Aura off: the auto claims the reward chest itself (RewardChest's warp and click are measured too).
-            return new PuzzleTimingExtra(List.of(Pair.SNEAK_USE, Pair.LAND_ACT), SimNoWaitTimingTests::icePathProbe,
-                    SimPuzzleRoundTests.claim("SimIcePathPuzzle"), SimNoWaitTimingTests::minCooldown).sneakAgeWait();
+            return new PuzzleTimingExtra(List.of(Pair.SNEAK_USE), SimNoWaitTimingTests::icePathProbe,
+                    SimPuzzleRoundTests.claim("SimIcePathPuzzle"), SimNoWaitTimingTests::minCooldown).sneakAgeWait().skipLandAct();
         }
     }
 

@@ -55,6 +55,10 @@ import java.util.function.Consumer;
  *   <li>1223-lostexit-icepath, 1223-lostexit-icefill, 1223-lostexit-tictactoe, 1223-lostexit-higherblaze: the server never gets one
  *       click (Ice Path's, the first of Ice Fill's two, his last square, the secret chest's): he comes back for that one alone, it is
  *       done, and he leaves again.</li>
+ *   <li>1223-icepath-speed (mod puzzlespeed-icepath-1223): the silverfish is hit from stop to stop, no shot, and rests
+ *       {@link #REST_MAX} ticks or less on average before the next slide (older jars shoot it and take longer); Auto Clear's melee does
+ *       not take it for a mob. 1223-icepath-miss: the first hit does nothing and is sent again, and after the third slide no hit works:
+ *       two tries, then the shortbow finishes the room.</li>
  * </ul>
  * {@code -PsolveRepeat=N} plays each N times: odd runs at step height 0.6, even ones at 1.0; the hands go round every four runs.
  */
@@ -89,6 +93,8 @@ public class SimChestExit1223Tests implements FabricClientGameTest {
             new Case("1223-exit-weirdos", "Three Weirdos", "setAutoWeirdosEnabled", "WeirdosSolverConfig", "SimQuizPuzzle", 1, 0),
             new Case("1223-exit-higherblaze", "Higher Blaze", "setAutoBlazeEnabled", "BlazeSolverConfig", "SimBlazePuzzle", 1, 0),
             new Case("1223-exit-lowerblaze", "Lower Blaze", "setAutoBlazeEnabled", "BlazeSolverConfig", "SimBlazePuzzle", 1, 0),
+            new Case("1223-icepath-speed", "Ice Path", "setAutoIcePathEnabled", "IcePathSolverConfig", "SimIcePathPuzzle", 1, 0),
+            new Case("1223-icepath-miss", "Ice Path", "setAutoIcePathEnabled", "IcePathSolverConfig", "SimIcePathPuzzle", 1, 0),
             new Case("1223-lostexit-higherblaze", "Higher Blaze", "setAutoBlazeEnabled", "BlazeSolverConfig", "SimBlazePuzzle", 1, 1),
             new Case("1223-lostexit-icepath", "Ice Path", "setAutoIcePathEnabled", "IcePathSolverConfig", "SimIcePathPuzzle", 1, 1),
             new Case("1223-lostexit-icefill", "Ice Fill", "setAutoIceFillEnabled", "IceFillSolverConfig", "SimIceFillPuzzle", 2, 1),
@@ -101,6 +107,9 @@ public class SimChestExit1223Tests implements FabricClientGameTest {
     private static final int CHEST_AFTER = 5;
     /** Blaze: tick ends from all ten names being on the client to his first shot or warp. */
     private static final int ENTRY_MAX = 2;
+    /** Ice Path: ticks at rest before a slide, on average: both ways to the server, three ticks until the silverfish is drawn at rest. */
+    private static final double REST_MAX = 7.5;
+    private static final String ICE = "roomsim.puzzles.SimIcePathPuzzle";
     private static final String AS = "autosecret.AutoSecretFeature";
     private static final String PUZZLES = "autopuzzles.AutoPuzzlesConfig";
     private static final String ACTIVITY = "autopuzzles.AutoPuzzleActivity";
@@ -211,8 +220,12 @@ public class SimChestExit1223Tests implements FabricClientGameTest {
             if (blaze(c)) {
                 mc.getSingleplayerServer().execute(() -> hideChests(mc.getSingleplayerServer().overworld(), BlockPos.containing(spot)));
             }
+            if (c.name.endsWith("-miss")) {
+                Mod.setField(ICE, "ignorePunches", 1);
+            }
             Latency.install(PING_MS);
         });
+        Shoves shoves = c.name.startsWith("1223-icepath-") ? new Shoves(c.name.endsWith("-miss")) : null;
         ctx.waitTicks(5);
         long mark = LogTap.mark();
         ctx.runOnClient(mc -> tapOn());
@@ -238,6 +251,9 @@ public class SimChestExit1223Tests implements FabricClientGameTest {
                 }
             }
             ctx.waitTicks(1);
+            if (shoves != null) {
+                ctx.runOnClient(shoves::tick);
+            }
             running = ctx.computeOnClient(mc -> (Boolean) Mod.staticCall(AS, "isRunning"));
             away = ctx.computeOnClient(mc -> done(c) && !c.room.equals(liveRoom())) ? away + 1 : 0;
         }
@@ -326,7 +342,10 @@ public class SimChestExit1223Tests implements FabricClientGameTest {
         if (back != c.lost > 0) {
             failures.add(back ? "he was sent back though every click was answered" : "the lost click never brought him back");
         }
-        if (c.lost > 0) {
+        if (shoves != null) {
+            shoves.judge(label, sent, log, failures);
+        }
+        if (c.lost > 0 || shoves != null) {
             return;
         }
         if (click >= 0 && !sent.get(click).endsWith("with " + hand.with)) {
@@ -347,6 +366,67 @@ public class SimChestExit1223Tests implements FabricClientGameTest {
         }
         if ("Tic Tac Toe".equals(c.room) && !"[Tic Tac Toe]".equals(filed)) {
             failures.add("the solved line of Tic Tac Toe was filed under " + filed);
+        }
+    }
+
+    /** Ice Path's slides, read off the sim once a tick. */
+    private static final class Shoves {
+        private final boolean miss;
+        private final List<Integer> rests = new ArrayList<>();
+        private int t;
+        private int slides;
+        private int first;
+        private int last;
+        private int rest;
+        private boolean sliding;
+        private boolean mob;
+
+        Shoves(boolean miss) {
+            this.miss = miss;
+        }
+
+        void tick(Minecraft mc) {
+            t++;
+            boolean now = Mod.field(ICE, "targetCell") != null;
+            if (now && !sliding) {
+                if (slides++ > 0) {
+                    rests.add(rest);
+                } else {
+                    first = t;
+                }
+                if (miss && slides == 3) {
+                    Mod.setField(ICE, "ignorePunches", 1000);
+                }
+            }
+            sliding = now;
+            rest = now ? 0 : rest + 1;
+            last = now ? t : last;
+            Object fish = Mod.staticCall("puzzlesolvers.IcePathSolverFeature", "getSilverfish");
+            mob |= fish != null && (Boolean) Mod.staticCall("autoclear.DefendMelee", "mob", mc.player, fish);
+        }
+
+        void judge(String label, List<String> sent, List<String> log, List<String> failures) {
+            long hits = sent.stream().filter(l -> l.startsWith("hit with")).count();
+            long shots = sent.stream().filter(l -> l.startsWith("use TERMINATOR")).count();
+            double average = rests.stream().mapToInt(Integer::intValue).average().orElse(99);
+            println(label, String.format(Locale.ROOT, "RESULT silverfish: %d slides in %d tick(s), at rest before each next one %s, on average"
+                    + " %.1f; %d hit(s), %d shot(s)", slides, last - first + 1, rests, average, hits, shots));
+            if (mob) {
+                failures.add("Auto Clear's melee takes the puzzle's silverfish for a mob");
+            }
+            if (miss) {
+                if (hits < 6 || shots < 1 || log.stream().noneMatch(l -> l.contains("the shortbow from now on"))) {
+                    failures.add(hits + " hit(s) and " + shots + " shot(s): want the unanswered hits sent again, then the shortbow");
+                }
+                return;
+            }
+            if (slides < 8 || hits != slides || shots > 0) {
+                failures.add(slides + " slides by " + hits + " hit(s) and " + shots + " shot(s), want one hit each and no shot");
+            }
+            if (average > REST_MAX) {
+                failures.add(String.format(Locale.ROOT, "the silverfish rested %.1f ticks on average before the next slide (limit %.1f)",
+                        average, REST_MAX));
+            }
         }
     }
 
@@ -517,6 +597,9 @@ public class SimChestExit1223Tests implements FabricClientGameTest {
         }
         if (p instanceof ServerboundUseItemPacket) {
             return "use " + held(mc);
+        }
+        if (HxAttack.is(p)) {
+            return "hit with " + held(mc);
         }
         if (p instanceof ServerboundUseItemOnPacket u) {
             BlockPos at = McPackets.useItemOnHitResult(u).getBlockPos();

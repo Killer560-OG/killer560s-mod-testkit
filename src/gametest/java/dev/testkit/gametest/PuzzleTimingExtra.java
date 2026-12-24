@@ -127,6 +127,14 @@ final class PuzzleTimingExtra extends SolveExtra {
 
     private boolean readyClickJudged = true;
 
+    /** Ice Path: what follows its landings is a hit on the silverfish, which is no {@link Kind} here (1223-icepath-speed times it). */
+    PuzzleTimingExtra skipLandAct() {
+        this.landActJudged = false;
+        return this;
+    }
+
+    private boolean landActJudged = true;
+
     /** Judge the landing and ready gaps only for actions {@code p} accepts (Water Board: the reward chest's click). */
     PuzzleTimingExtra judgeOnly(java.util.function.Predicate<Ev> p) {
         this.judged = p;
@@ -640,7 +648,7 @@ final class PuzzleTimingExtra extends SolveExtra {
             // move while the volley flies, mod puzzles-speed-1016): the shot after it waited on those, not on the landing.
             SimPuzzleRoundTests.say(name, "landing -> next action: all " + landsUnderCooldown + " landing(s) came under a "
                     + "volley or the Shoot cooldown - the next shot waited on those, nothing to judge as the auto's wait");
-        } else {
+        } else if (landActJudged) {
             judge(bad, Pair.LAND_ACT, landAct);
         }
         if (readyClickJudged) {
