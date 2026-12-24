@@ -21,6 +21,7 @@ import net.minecraft.world.level.block.Blocks;
  * 356-logic-score-blessings    ScoreCalculator tables/worked runs/S+ sufficiency, roman numeral parsers
  * 357-logic-items-ap3-routes   ItemIdentity + every skyblockId reader, AP3 push sizes and store precision, routes JSON
  * 358-logic-mapcode-floorlayout MapCode round trip/fuzz, SimFloorLayout helpers and seeded determinism
+ * 1224-logic-sim-sealedcut      the sim's last-resort doorway is never cut into a closed-off corner of a room
  * 359-logic-bazaar-party       Bazaar flip sizing/book direction/ranking, party-command authorization
  * 2775-logic-bazaarflip        cut Instant Buy titles, Bought/You sold/NPC-limit lines, Buy up to, the amount sign,
  *                              typed Target Purse, the scan's NPC-limit cap (BazaarFlipLogicCases)
@@ -88,6 +89,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.run(ctx, "355-logic-experiments-puzzles", SolverCases::experimentsAndPuzzles);
         LogicCase.run(ctx, "356-logic-score-blessings", DomainCases::scoreAndBlessings);
         LogicCase.run(ctx, "358-logic-mapcode-floorlayout", DomainCases::mapCodeAndLayout);
+        LogicCase.run(ctx, "1224-logic-sim-sealedcut", DomainCases::sealedCuts);
         LogicCase.run(ctx, "359-logic-bazaar-party", DomainCases::bazaarAndParty);
         LogicCase.run(ctx, "2775-logic-bazaarflip", BazaarFlipLogicCases::run);
         LogicCase.run(ctx, "2797-logic-flip-1101", Flip1101LogicCases::run);
