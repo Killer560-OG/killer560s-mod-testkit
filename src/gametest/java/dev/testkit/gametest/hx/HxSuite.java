@@ -297,6 +297,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxKickRejoin1103Cases.register(s);
                     HxAntiMacro1211Cases.register(s);
                     HxRejoin1111Cases.register(s);
+                    HxFreecamLoading1223Cases.register(s); // freecam-loading-1223: Freecam on through a world change
                     // mod m3splits-1205: the floor holds through the M3 Guardians sidebar (1205-hx-m3-guardians-floor).
                     HxM3Floor1205Cases.register(s);
                     // mod chport-1104: the Mining features pulled from staging-mining-3 (2026-11-04).
