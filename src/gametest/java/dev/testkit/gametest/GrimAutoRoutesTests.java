@@ -6211,7 +6211,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     chain.onSent(p);
                 };
                 dev.testkit.gametest.SameTick s = act == null ? null : dev.testkit.gametest.SameTick.start(act,
-                        act == dev.testkit.gametest.SameTick.Act.ATTACK ? 2 : act == dev.testkit.gametest.SameTick.Act.SWAP ? 5 : 3,
+                        // Each attack turns his body back to what he looks at: one every other tick leaves the auto no tick with its own look heard.
+                        act == dev.testkit.gametest.SameTick.Act.ATTACK || act == dev.testkit.gametest.SameTick.Act.SWAP ? 5 : 3,
                         p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemOnPacket
                                 || p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 0, 4);
                 if (act == dev.testkit.gametest.SameTick.Act.USE || act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK) {
