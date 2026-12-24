@@ -71,11 +71,25 @@ final class AutoTrap1121MenuCases {
             c.skipLegit("Auto Trap is cheat build only");
             return;
         }
-        Path file = c.onClient(mc -> (Path) Mod.staticCall(AT, "file"));
+        // Since auditdata-1216 the captures have their own shared file (file()) and the switch and modes stay in settingsFile().
+        Path routes = c.onClient(mc -> (Path) Mod.staticCall(AT, "file"));
+        Path file = c.onClient(mc -> {
+            try {
+                return (Path) Mod.staticCall(AT, "settingsFile");
+            } catch (AssertionError | RuntimeException older) {
+                return routes;
+            }
+        });
         byte[] was = Files.exists(file) ? Files.readAllBytes(file) : null;
+        byte[] wasRoutes = routes.equals(file) || !Files.exists(routes) ? null : Files.readAllBytes(routes);
         try {
             // ---- no file: Just Cleared only, bundled -----------------------------------------------------------------
             Files.deleteIfExists(file);
+            Files.deleteIfExists(routes);
+            if (!routes.equals(file)) {
+                Files.createDirectories(routes.getParent()); // a fresh client has no dungeons/autotrap folder yet
+                Files.writeString(routes, "{\"routes\": {}}"); // no fold of the client's own profiles' captures
+            }
             load(c);
             for (String trap : new String[]{"New Trap", "Old Trap"}) {
                 c.check(sel(c, trap).equals("CLEARED"), trap + " out of the box should be CLEARED, is " + sel(c, trap));
@@ -119,6 +133,9 @@ final class AutoTrap1121MenuCases {
             Files.writeString(file, "{\"enabled\": false, \"modes\": {\"New Trap\": \"FULL\", \"Old Trap\": \"FULL\"},"
                     + " \"routes\": {\"New Trap\": {\"FULL\": {\"savedMs\": 1, \"route\": " + routeJson + "}}}}",
                     StandardCharsets.UTF_8);
+            if (!routes.equals(file)) {
+                Files.deleteIfExists(routes); // the old single-file shape moves its captures into the routes file
+            }
             load(c);
             boolean own = c.onClient(mc -> (Boolean) Mod.staticCall(AT, "hasOwnFull", "New Trap"));
             c.check(own, "his own Full Trap capture was not read");
@@ -140,6 +157,13 @@ final class AutoTrap1121MenuCases {
                 Files.deleteIfExists(file);
             } else {
                 Files.write(file, was);
+            }
+            if (!routes.equals(file)) {
+                if (wasRoutes == null) {
+                    Files.deleteIfExists(routes);
+                } else {
+                    Files.write(routes, wasRoutes);
+                }
             }
             load(c);
         }
