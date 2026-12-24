@@ -5879,9 +5879,23 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
      * 96-ar-1223-lowblock: a path's last warp onto a slab puts him a whole block and 0.05 up, 0.55 over the arrival node on the
      * slab. The route goes on from the landing itself, the next warp aimed from where he is; with a block in the way from up
      * there he drops onto the slab first. Both ways: one use each, and the second one lands. The second node has an await of
-     * its own (his Pipes #5 waits for a chest): without one the warps chain from a prediction and never see the landing.
+     * its own (his Pipes #5 waits for a chest): without one the warps chain from a prediction and never see the landing. Run at
+     * the default ring height: this class's 1.0 reaches up to the landing, and nothing is tested.
      */
     private void caseLowBlock(ClientGameTestContext ctx) {
+        ringHeight(ctx, 0.1f);
+        try {
+            lowBlockRuns(ctx);
+        } finally {
+            ringHeight(ctx, 1.0f);
+        }
+    }
+
+    private static void ringHeight(ClientGameTestContext ctx, float height) {
+        ctx.runOnClient(mc -> ModUnderTest.call(ModUnderTest.config(AR_CONFIG), "setHeight", new Class<?>[]{float.class}, new Object[]{height}));
+    }
+
+    private void lowBlockRuns(ClientGameTestContext ctx) {
         resetRoutes(ctx);
         arena(ctx, false);
         giveHotbar(ctx);
