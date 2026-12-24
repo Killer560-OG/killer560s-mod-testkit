@@ -20,7 +20,7 @@ public class SimTrapWayOut1223Tests implements FabricClientGameTest {
     private static final String NAME = "1223-sim-trap-wayout";
     private static final String PAIR = "Path #7 -> #8 in New Trap";
     /** {speed, most ticks from the landing to out of the room}: the bundled walk's own ticks and 3. */
-    private static final int[][] RUNS = {{274, 38}, {303, 35}, {317, 34}, {346, 32}};
+    private static final int[][] RUNS = {{274, 35}, {303, 33}, {317, 31}, {346, 30}};
 
     private static boolean registered;
     private static boolean on;
