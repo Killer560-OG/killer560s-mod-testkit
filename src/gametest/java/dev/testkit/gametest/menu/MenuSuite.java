@@ -148,6 +148,14 @@ public class MenuSuite implements FabricClientGameTest {
                 && Math.abs(mc.player.getY() - SPAWN_Y) < 1e-3 && Math.abs(mc.player.getX() - SPAWN_X) < 0.5, 100);
     }
 
+    /**
+     * The server puts him on the platform, {@code dz} blocks off its middle. After a jump of over 4 blocks the mod's gate holds
+     * every automated click for 6 ticks: one every 4 ticks, to 5 and -5 in turn, holds them all. End with 0.
+     */
+    static void stand(Session c, double dz) {
+        c.server().command("tp @a " + SPAWN_X + " " + SPAWN_Y + " " + (SPAWN_Z + dz));
+    }
+
     static boolean selected(String name) {
         String only = System.getenv("TESTKIT_MENU_ONLY");
         if (only == null || only.isBlank()) {

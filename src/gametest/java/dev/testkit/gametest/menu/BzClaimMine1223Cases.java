@@ -4,6 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
+import dev.testkit.compat.McCompat;
 import dev.testkit.gametest.LogTap;
 import dev.testkit.gametest.SameTick;
 import dev.testkit.gametest.hx.Hx;
@@ -12,7 +13,9 @@ import dev.testkit.gametest.mod.Mod;
 import dev.testkit.harness.WireCapture;
 
 import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
 
@@ -39,8 +42,12 @@ import java.util.Map;
  *       twice and left, two offers that read exactly the same are both claimed, and the session trades on. An offer left
  *       alone is claimed once it reads differently.</li>
  *   <li>1223-menu-bzflip-claim-row: the switch, off by default, saved and read back, its hover.</li>
- *   <li>1223-menu-bzflip-claim-sametick-*: his own use, attack, swap, container click or teleport accept in the claim's
- *       server tick, on the wire; two claims never share one.</li>
+ *   <li>1223-menu-bzflip-claim-sametick-*: his own use, attack, swap or container click in the claim's server tick, on the
+ *       wire; two claims never share one. His teleport accept (-tp): the mod's gate keeps a click out of its client tick, and
+ *       the claims go out between the teleports.</li>
+ *   <li>1224-menu-bzflip-moved: the server moves him again and again while the click on the session's own sold offer is due.
+ *       The gate holds the click for all of it; it goes out once afterwards and the session trades on. It used to count the
+ *       held tries as clicks and stop.</li>
  *   <li>1223-menu-bzflip-coop-order (flipfollow-1223): in the minute the session placed two offers and a bid, a co-op member
  *       placed the same, and hers are listed first, one of them reading exactly like his. Only his two offers are claimed
  *       and booked; the session used to take hers for its own.</li>
@@ -54,6 +61,7 @@ final class BzClaimMine1223Cases {
 
     private static final String CFG = "bazaarflip.BazaarFlipConfig";
     private static final String AP = "bazaarflip.BazaarFlipAutopilot";
+    private static final String FEATURE = "bazaarflip.BazaarFlipFeature";
     private static final String TAB = "gui.tab.BazaarFlipTab";
     private static final String ROW = "Claim My Sell Offers";
     private static final String ORDERS = "Co-op Bazaar Orders";
@@ -74,6 +82,7 @@ final class BzClaimMine1223Cases {
         MenuSuite.test(s, "1223-menu-bzflip-coop-order", BzClaimMine1223Cases::coop);
         MenuSuite.test(s, "1223-menu-bzflip-hold-clock", BzClaimMine1223Cases::holdClock);
         MenuSuite.test(s, "1223-menu-bzflip-ending-rebuy", BzClaimMine1223Cases::endingRebuy);
+        MenuSuite.test(s, "1224-menu-bzflip-moved", BzClaimMine1223Cases::moved);
         MenuSuite.test(s, "1223-menu-bzflip-claim-sametick-use", c -> sameTick(c, SameTick.Act.USE, "use_item"));
         MenuSuite.test(s, "1223-menu-bzflip-claim-sametick-attack", c -> sameTick(c, SameTick.Act.ATTACK, "attack"));
         MenuSuite.test(s, "1223-menu-bzflip-claim-sametick-swap", c -> sameTick(c, SameTick.Act.SWAP, "set_carried_item"));
@@ -496,6 +505,64 @@ final class BzClaimMine1223Cases {
         }
     }
 
+    // ---- the server moves him while a click on his order is due -----------------------------------------------------
+
+    static void moved(Session c) throws Exception {
+        if (BazaarFlipCustomCases.cheatOnly(c) != null) {
+            return;
+        }
+        JsonObject sold = page(Map.of(19, order(false, "Magmag", 62, 62, "4,530.3", null, false, "277,719 coins")));
+        claims(sold, 19, page(Map.of()), "277,719 coins from selling 62x Magmag at 4,530.3");
+        WireCapture.describe = BzClaimMine1223Cases::wireName;
+        try (AutoCloseable w = world(c, page(Map.of())); MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
+            claimsOff(cfg);
+            start(c);
+            awaitSold(c, FIRST); // Manage Orders was read with nothing in it: what it lists next is new
+            orders(c, sold);
+            c.ctx().runOnClient(mc -> Mod.staticCall(AP, "notePending", false, "Magmag"));
+            minuteLater(c);
+            c.waitUntil("the session on its way to collect its offer", mc -> {
+                Object doing = Mod.staticField(AP, "action");
+                return doing != null && doing.getClass().getSimpleName().equals("Collect");
+            }, 1200);
+            long looks = looks(c);
+            for (int i = 0; i < 600 && looks(c) == looks && BazaarFlipCustomCases.running(c); i++) {
+                c.ctx().waitTicks(1);
+            }
+            WireCapture.start();
+            int due = 0;
+            for (int i = 0; i < 20 && BazaarFlipCustomCases.running(c); i++) {
+                if (i % 4 == 0) {
+                    MenuSuite.stand(c, i % 8 == 0 ? 5 : -5);
+                }
+                due += c.onClient(BzClaimMine1223Cases::clickDue) ? 1 : 0;
+                c.ctx().waitTicks(1);
+            }
+            c.check(BazaarFlipCustomCases.running(c), "the server moved him while the click on his order was due" + stopped(c));
+            c.check(due >= 4 && clicks(c).isEmpty(), "premise: the click was due in " + due + " ticks while he was moved, and it"
+                    + " clicked " + clicks(c));
+            List<Integer> got = awaitClicks(c, 1);
+            c.check(got.equals(List.of(19)), "after the moves: clicks on his orders " + got + ", want 19 once" + stopped(c));
+            awaitSold(c, 2 * FIRST);
+            FlipCroesusCases.requestStop(c);
+            c.check(clicks(c).equals(List.of(19)), "clicks on his orders at the end " + clicks(c) + ", want 19 once");
+            int[] wire = wire("accept_teleportation");
+            c.check(wire[0] == 1 && wire[2] == 0 && wire[3] >= 5, "on the wire: " + wire[0] + " claims, " + wire[2]
+                    + " of them in the client tick of one of the " + wire[3] + " teleport accepts, want 1, 0 and at least 5");
+            c.note("the click was held for " + due + " ticks through " + wire[3] + " teleports, then went out once");
+        } finally {
+            WireCapture.stop();
+            WireCapture.describe = null;
+            MenuSuite.stand(c, 0);
+        }
+    }
+
+    /** Whether the flipper stands on Manage Orders with the page read and its own pause over: only the gate holds the click. */
+    private static boolean clickDue(Minecraft mc) {
+        return McCompat.screen(mc) instanceof AbstractContainerScreen<?> s && s.getTitle().getString().equals(ORDERS)
+                && (Boolean) Mod.staticCall(FEATURE, "paced") && (Boolean) Mod.staticCall(FEATURE, "settled", s);
+    }
+
     // ---- the switch -------------------------------------------------------------------------------------------------
 
     static void row(Session c) throws Exception {
@@ -577,6 +644,10 @@ final class BzClaimMine1223Cases {
         return p instanceof ServerboundContainerClickPacket k && (k.slotNum() == 19 || k.slotNum() == 20);
     }
 
+    private static String wireName(Object p) {
+        return claimClick(p) ? "claim" : p instanceof Packet<?> k ? k.type().id().getPath() : "";
+    }
+
     private static void sameTick(Session c, SameTick.Act act, String hisPacket) throws Exception {
         if (BazaarFlipCustomCases.cheatOnly(c) != null) {
             return;
@@ -587,7 +658,8 @@ final class BzClaimMine1223Cases {
         JsonObject two = page(Map.of(19, order(false, "Magmag", 62, 62, "4,530.3", null, false, "277,719 coins"), 20, gear));
         claims(two, 19, one, "277,719 coins from selling 62x Magmag at 4,530.3");
         SameTick st = null;
-        WireCapture.describe = p -> claimClick(p) ? "claim" : p instanceof Packet<?> k ? k.type().id().getPath() : "";
+        boolean tp = act == SameTick.Act.TP;
+        WireCapture.describe = BzClaimMine1223Cases::wireName;
         try (AutoCloseable w = world(c, two); MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
             cfg.set(CFG, "ClaimMyOffers", true);
             TermBurstMode1116Cases.prepare(c, act);
@@ -599,7 +671,7 @@ final class BzClaimMine1223Cases {
                 TermBurstMode1116Cases.attackWhileOpen();
             }
             for (int i = 0; i < 1200 && clicks(c).size() < 2 && BazaarFlipCustomCases.running(c); i++) {
-                if (act == SameTick.Act.TP) {
+                if (tp && i % 3 == 0) { // one every tick would leave the gate no tick for any click
                     c.server().command("execute as @a at @s run tp @s ~ ~ ~");
                 }
                 c.ctx().waitTicks(1);
@@ -607,14 +679,16 @@ final class BzClaimMine1223Cases {
             TermBurst1111Cases.perTick = null;
             SameTick done = st;
             st = null;
-            SameTick.judge(c, done, "claim with his " + act, SameTick.Expect.SHARE);
+            SameTick.judge(c, done, "claim with his " + act, tp ? SameTick.Expect.ACTED : SameTick.Expect.SHARE);
             c.check(BazaarFlipCustomCases.running(c), "his " + act + " ended the session" + stopped(c));
             FlipCroesusCases.requestStop(c);
             c.check(clicks(c).equals(List.of(19, 20)), "clicks on his orders " + clicks(c) + ", want 19 and 20 once each");
             int[] wire = wire(hisPacket);
             c.check(wire[0] == 2 && wire[1] == 2, wire[0] + " claims on the wire in " + wire[1] + " client ticks, want 2 in 2");
-            c.check(wire[2] > 0, "no client tick on the wire carried a claim and his " + hisPacket);
-            c.note("on the wire: 2 claims in 2 client ticks, " + wire[2] + " of them with his " + hisPacket);
+            c.check(wire[3] > 0, "premise: no " + hisPacket + " of his on the wire");
+            c.check(tp == (wire[2] == 0), wire[2] + " client ticks on the wire carried a claim and his " + hisPacket + ", want "
+                    + (tp ? "none" : "one at least"));
+            c.note("on the wire: 2 claims in 2 client ticks, " + wire[2] + " of them with one of his " + wire[3] + " " + hisPacket);
         } finally {
             TermBurst1111Cases.perTick = null;
             SameTick open = st;
@@ -629,15 +703,16 @@ final class BzClaimMine1223Cases {
         }
     }
 
-    /** From the encoded packets: claims, client ticks with a claim, and those of them that also carried {@code his}. */
+    /** From the encoded packets: claims, client ticks with a claim, those of them that also carried {@code his}, all of {@code his}. */
     private static int[] wire(String his) {
-        int[] out = new int[3];
+        int[] out = new int[4];
         int claims = 0;
         boolean acted = false;
         for (WireCapture.Sent s : WireCapture.snapshot()) {
             if (s.text().equals("claim")) {
                 claims++;
             } else if (s.text().equals(his)) {
+                out[3]++;
                 acted = true;
             } else if (s.text().equals("client_tick_end")) {
                 out[0] += claims;
