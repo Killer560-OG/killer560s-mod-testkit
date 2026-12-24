@@ -22,7 +22,9 @@ import java.util.regex.Pattern;
  *   <li>-boulder: told to give up while it works; it walks him out of the room first, as in his log.</li>
  *   <li>-icefill: told to give up while it hops, as a puzzle of the tour.</li>
  *   <li>-icefirst: the same with Ice Fill First on, which waits in a phase of its own.</li>
- *   <li>-maze: the start pad is walled in, so the walk onto it fails by itself.</li>
+ *   <li>-maze: the start pad is walled in, so the walk onto it fails by itself. No warp works in the maze: the auto walks
+ *       him back out of the door first.</li>
+ *   <li>-mazechest: the maze is solved, its last chest never answers. He leaves over the end pad first.</li>
  * </ul>
  * Each: the run leaves its puzzle wait at most 2 ticks after the auto's last line, does not count the puzzle as done, does not
  * go back to it, and he is 8 blocks away within 10 s. FAILS on the origin jar: he stands there until the puzzle's timeout.
@@ -57,7 +59,11 @@ public class SimPuzzleEnded1223Tests implements FabricClientGameTest {
     /** Out of the room, or the walk out failed too. */
     private static final Pattern BOULDER_END = Pattern.compile("Boulder: (finished|stopped for this room - .*\\(stage \\w+, mode)");
     private static final Pattern ICE_END = Pattern.compile("\\[AutoIceFill\\] recovery: gave up");
-    private static final Pattern MAZE_END = Pattern.compile("TeleportMaze: .*not in the entrance, so not walking");
+    /** The origin jar has no such line: nothing is ever told. */
+    private static final Pattern MAZE_END = Pattern.compile("TeleportMaze: gave up on this maze");
+    private static final Pattern MAZE_FAILS = Pattern.compile("TeleportMaze: (no teleport after|chest click not confirmed)");
+    private static final String MAZE_WALL = "1223-sim-puzzle-ended-maze";
+    private static final String MAZE_CHEST = "1223-sim-puzzle-ended-mazechest";
 
     private static final Run[] RUNS = {
             new Run("1223-sim-puzzle-ended-boulder", "Boulder", SimLeaveWaits1129Tests.WATER_FLOOR, "setAutoBoulderEnabled",
@@ -66,7 +72,9 @@ public class SimPuzzleEnded1223Tests implements FabricClientGameTest {
                     "IceFillSolverConfig", "AutoIceFill", "IceFill", ICE_END, false),
             new Run("1223-sim-puzzle-ended-icefirst", "Ice Fill", SimAcBloodFirst1118Tests.FIXED_FLOOR, "setAutoIceFillEnabled",
                     "IceFillSolverConfig", "AutoIceFill", "IceFill", ICE_END, true),
-            new Run("1223-sim-puzzle-ended-maze", "Teleport Maze", SimTttGaps1129Tests.FIXED_FLOOR, "setAutoTeleportMazeEnabled",
+            new Run(MAZE_WALL, "Teleport Maze", SimTttGaps1129Tests.FIXED_FLOOR, "setAutoTeleportMazeEnabled",
+                    "TeleportMazeSolverConfig", "AutoTeleportMaze", null, MAZE_END, false),
+            new Run(MAZE_CHEST, "Teleport Maze", SimTttGaps1129Tests.FIXED_FLOOR, "setAutoTeleportMazeEnabled",
                     "TeleportMazeSolverConfig", "AutoTeleportMaze", null, MAZE_END, false),
     };
 
@@ -124,6 +132,7 @@ public class SimPuzzleEnded1223Tests implements FabricClientGameTest {
                 try {
                     stop();
                     configure(null, iceBefore);
+                    SimMazeLeft1202Tests.ChestStop.setRefuse(0);
                 } catch (Throwable ignored) {
                     // cleanup must not replace the verdict
                 }
@@ -158,9 +167,12 @@ public class SimPuzzleEnded1223Tests implements FabricClientGameTest {
         }
         String waitPhase = run.iceFirst() ? "ICE_FILL" : "PUZZLE_WAIT";
         List<String> log = new ArrayList<>();
-        boolean walled = run.tag() != null;
+        boolean walled = !run.name().equals(MAZE_WALL);
+        if (run.name().equals(MAZE_CHEST)) {
+            SimMazeLeft1202Tests.ChestStop.setRefuse(1000);
+        }
         int worked = 0;
-        int told = -1;        // the tick its auto was told to give up, or the pad's walk failed
+        int told = -1;        // the tick its auto was told to give up, or its walk or chest click failed
         int ended = -1;       // its last line
         int left = -1;        // the run out of its puzzle wait
         int endLine = 0;
@@ -186,7 +198,7 @@ public class SimPuzzleEnded1223Tests implements FabricClientGameTest {
             String phase = ctx.computeOnClient(mc -> phase());
             if (told < 0) {
                 if (run.tag() == null) {
-                    if (log.stream().anyMatch(l -> l.contains("TeleportMaze: no teleport after") || run.isLast(l))) {
+                    if (log.stream().anyMatch(l -> MAZE_FAILS.matcher(l).find())) {
                         told = tick;
                     }
                 } else {
