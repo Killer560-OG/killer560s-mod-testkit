@@ -105,7 +105,15 @@ public class SimTrapStart1122Tests implements FabricClientGameTest {
             failures.add(tag + ": the bundled route's node #1 has no saved walk");
             return;
         }
+        ctx.runOnClient(mc -> dev.testkit.gametest.mod.Mod.staticCall("autoroutes.RouteTimes", "resetForTest"));
         Run a = enter(ctx, tag + " entry 1 (start spot)", start.add(0, 0.05, 0), nodeCount, true);
+        // ap-roomtimes-1223: leaving the trap room is its route's end, so that run is the room's time
+        double[] timed = SimApFix1123Tests.timedRuns(trap);
+        println("entry 1 ran " + a.ran + " tick(s), {runs timed, ticks} " + java.util.Arrays.toString(timed));
+        if (a.ran < 60 || timed == null || timed[0] != 1 || Math.abs(timed[1] - a.ran) > 1) {
+            failures.add(a.tag + ": the run's " + a.ran + " tick(s) are not the trap room's time ({runs timed, ticks} "
+                    + java.util.Arrays.toString(timed) + ")");
+        }
         Run b = enter(ctx, tag + " entry 2 (0.64 off)", start.add(0.45, 0.05, 0.45), nodeCount, false);
         Run c = enter(ctx, tag + " entry 3 (start spot)", start.add(0, 0.05, 0), nodeCount, false);
         String walkAfter = ctx.computeOnClient(mc -> savedWalk(first));
@@ -151,6 +159,8 @@ public class SimTrapStart1122Tests implements FabricClientGameTest {
         boolean lastBegan;
         int guardMax;
         String guardAt = "-";
+        /** Run ticks as he left the trap room, -1 when the route did not end so. */
+        int ran = -1;
 
         @Override
         public String toString() {
@@ -222,6 +232,9 @@ public class SimTrapStart1122Tests implements FabricClientGameTest {
                 // trap-preplan-1130: New Trap's last node is a way out past the door; the route ends as he leaves the
                 // room on the walk to it, so #8 never begins
                 r.lastBegan |= l.contains("reason=left the trap room") && l.contains("node=#" + (nodeCount - 1) + " PATH");
+                if (l.contains("reason=left the trap room")) {
+                    r.ran = Integer.parseInt(l.replaceAll(".* run=(\\d+) tick.*", "$1"));
+                }
             }
             // trapstart-1126: node #6 awaits 1 secret (4a639361c) and the sim's trap room places none: count one through
             // AwaitEvents' own click path (a lever clicked by us), as 1121-sim-trap-routes does, so the route goes on to #8.
