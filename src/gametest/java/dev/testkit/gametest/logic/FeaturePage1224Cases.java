@@ -111,7 +111,7 @@ final class FeaturePage1224Cases {
         c.eq("and it says so", "No changes", Mod.call(page, "countForTest"));
         // two features this jar does not have, with what a player would type for them
         List<String[]> missing = java.util.stream.Stream.of(new String[]{"wikilookup", "wiki lookup"}, new String[]{"dvd", "dvd"},
-                new String[]{"crosshair", "custom crosshair"}, new String[]{"scoreboard", "custom scoreboard"})
+                new String[]{"crosshair", "custom crosshair"}, new String[]{"scoreboard", "custom scoreboard"}, new String[]{"arrowalign", "arrow align"})
                 .filter(m -> !had.contains(m[0])).toList();
         String fresh = missing.get(0)[0];
         String second = missing.get(1)[0];
