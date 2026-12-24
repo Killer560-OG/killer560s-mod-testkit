@@ -598,6 +598,23 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
         ids.forEach(id -> mc.level.removeEntity(id, Entity.RemovalReason.DISCARDED));
     }
 
+    /** Everything the Quiz Solver learned or holds as proved, for both servers; null on a jar that keeps no such facts. */
+    private static String taught() {
+        String facts = "puzzlesolvers.QuizFacts";
+        if (!dev.testkit.gametest.mod.Mod.has(facts)) {
+            return null;
+        }
+        StringBuilder s = new StringBuilder();
+        for (String map : List.of("LEARNED", "LEARNED_ALPHA")) {
+            s.append(dev.testkit.gametest.mod.Mod.field("puzzlesolvers.QuizSolverFeature", map));
+        }
+        for (String server : List.of("MAIN", "ALPHA")) {
+            Object held = dev.testkit.gametest.mod.Mod.field(facts, server);
+            s.append(dev.testkit.gametest.mod.Mod.field(held, "left")).append(dev.testkit.gametest.mod.Mod.field(held, "wrong"));
+        }
+        return s.toString();
+    }
+
     private static void timing(ClientGameTestContext ctx, List<String> failures) {
         if (!dev.testkit.gametest.mod.Mod.isCheat()) {
             Scenario.skipped(TIMING, "Auto Quiz is cheat-only: nothing answers on a legit jar");
@@ -608,6 +625,7 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
             return;
         }
         ctx.runOnClient(mc -> configure(false, false));
+        String taughtBefore = ctx.computeOnClient(mc -> taught());
         long mark = LogTap.mark();
         long before = Scenario.simBuildCount(ctx);
         ctx.runOnClient(mc -> mc.execute(() -> ModUnderTest.staticCall(BUILDER, "buildSingleRoom",
@@ -771,6 +789,12 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
         println(TIMING, "answers: " + sb);
         if (acc.size() != 3) {
             failures.add("Auto Quiz answered " + acc.size() + " of 3 questions");
+        }
+        // The sim asks from the mod's own table: its rounds prove no answer (quiz-learn-1223).
+        String taughtAfter = ctx.computeOnClient(mc -> taught());
+        println(TIMING, "the solver learned from the sim: " + (java.util.Objects.equals(taughtBefore, taughtAfter) ? "nothing" : taughtBefore + " -> " + taughtAfter));
+        if (!java.util.Objects.equals(taughtBefore, taughtAfter)) {
+            failures.add("the sim's rounds were taken as proof: " + taughtBefore + " -> " + taughtAfter);
         }
         // Oruo's pace between questions, from the sim's own log.
         Map<Integer, long[]> announced = new HashMap<>();
