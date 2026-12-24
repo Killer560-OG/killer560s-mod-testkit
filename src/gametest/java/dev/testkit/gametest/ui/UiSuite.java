@@ -1234,6 +1234,7 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "1206-modules-libmovement", EffectsSearchCases::modulesLibMovement);
                     UiCase.run(ctx, "1206-modules-sim", EffectsSearchCases::modulesSim);
                     UiCase.run(ctx, "1202-ui-search-split", SearchSplit1202Cases::split);
+                    UiCase.run(ctx, "1223-ui-search-no-freeze", SearchFreeze1223Cases::noFreeze);
                     UiCase.run(ctx, "1209-ui-infslider", SliderCases::infSliders);
                     UiCase.run(ctx, "1206-modules-mainmenu", EffectsSearchCases::modulesMainMenu);
                     UiCase.run(ctx, "1206-modules-hiders", EffectsSearchCases::modulesHiders);
