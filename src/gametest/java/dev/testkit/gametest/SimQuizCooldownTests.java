@@ -1109,7 +1109,7 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
         boolean gave = false;
         for (String l : log) {
             gave |= l.contains("left to the player");
-            if (gave && l.contains("[Autopilot] decide (")) {
+            if (gave && l.contains("[AutoSecret] endgame:")) {
                 return true;
             }
         }
