@@ -193,6 +193,8 @@ final class AuditData1216Cases {
             return Mod.call(Mod.cfg("leapmenu.LeapMenuConfig"), "save");
         });
         c.check(Files.isRegularFile(held), "Auto Trap's settings file was not written");
+        // The saves above belong to the active profile now; left pending, the blank profile's own first sync stamps profile.json.
+        c.onClient(mc -> Mod.staticCall(PM, "syncActiveProfile"));
         byte[] leapOn = Files.readAllBytes(leap);
         Map<Path, byte[]> before = snapshot(c);
         Path profileDir = ProfileDataCases.profilesDir().resolve("tk-1216-bl-orig");
