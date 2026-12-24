@@ -48,8 +48,23 @@ public final class UiCase {
         this.name = name;
     }
 
+    /** Every name a suite's gate asked about ({@link #selected}). */
+    private static final java.util.Set<String> GATED = new java.util.HashSet<>();
+
+    /** Whether the filter asks for a name in any of {@code lists}. Asks about every one, so {@link #run} knows them all. */
+    static boolean anySelected(String[]... lists) {
+        boolean any = false;
+        for (String[] list : lists) {
+            for (String n : list) {
+                any |= selected(n);
+            }
+        }
+        return any;
+    }
+
     /** Whether {@code name} is selected by the current filter (without starting it). */
     public static boolean selected(String name) {
+        GATED.add(name);
         String filter = System.getProperty("testkit.scenario", "");
         if (filter.isBlank()) {
             return true;
@@ -86,6 +101,9 @@ public final class UiCase {
         UiCase c = new UiCase(ctx, name);
         long started = System.nanoTime();
         try {
+            if (!GATED.contains(name)) {
+                throw new AssertionError("[" + name + "] is in none of its suite's case arrays: asked for alone it runs nothing");
+            }
             Mod.Mark health = Mod.mark();
             Mod.freezePulse();
             if (ctx.computeOnClient(mc -> mc.level != null)) {
