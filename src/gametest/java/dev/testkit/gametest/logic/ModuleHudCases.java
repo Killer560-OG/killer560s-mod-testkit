@@ -19,7 +19,7 @@ final class ModuleHudCases {
     static void run(LogicCase c) {
         // module id, module class, card, hover labels on that card
         String[][] rows = {
-                {"gifplayer", "gifplayer.GifPlayerModule", "GIF Player", "GIFs", "Volume", "Set"},
+                {"gifplayer", "gifplayer.GifPlayerModule", "GIF Player", "GIFs", "Volume", "Speed"},
                 {"dvd", "dvd.DvdModule", "DVD", "DVD", "Volume", "<- Back", "Delete"},
                 {"playerstats", "playerstats.PlayerStatsModule", "Health and Mana Bars", "Stat Bars", "Health Bar"},
                 {"springboots", "dungeonalerts.SpringBootsModule", "Spring Boots", "Spring Boots Overlay", "Height Box"},

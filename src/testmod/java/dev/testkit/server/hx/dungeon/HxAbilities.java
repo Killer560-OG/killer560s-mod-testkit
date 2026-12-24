@@ -66,6 +66,8 @@ public final class HxAbilities {
     private static int boomDrops;
     /** Sarcophagus 2026-11-26: a Superboom within this many ticks of the last one that went off is dropped; 0 = off. */
     private static int boomGap;
+    /** Hypixel's answer to a Superboom it takes: an explosion in the middle of the block in front of the face it hit. */
+    private static boolean boomSound;
     private static long lastBoomTick = Long.MIN_VALUE / 2;
     private static int boomBlocks;
     private static int dungeonBreaks;
@@ -163,7 +165,7 @@ public final class HxAbilities {
             }
             String id = skyblockId(sp.getItemInHand(hand));
             if (isBoom(id)) {
-                superboom(sp, hit.getBlockPos().immutable());
+                superboom(sp, hit.getBlockPos().immutable(), hit.getDirection());
                 return InteractionResult.SUCCESS;
             }
             // The main hand only: a 1.8 server never hears the off hand's click a modern client sends after the use.
@@ -179,7 +181,7 @@ public final class HxAbilities {
                 return InteractionResult.PASS;
             }
             if (isBoom(skyblockId(sp.getItemInHand(hand)))) {
-                superboom(sp, pos.immutable());
+                superboom(sp, pos.immutable(), direction);
                 return InteractionResult.SUCCESS;
             }
             if ("DUNGEONBREAKER".equals(skyblockId(sp.getItemInHand(hand)))) {
@@ -530,8 +532,9 @@ public final class HxAbilities {
     private static int witherImpacts;
     private static int witherHits;
 
-    static void setBoomGap(int ticks) {
+    static void setBoomGap(int ticks, boolean sound) {
         boomGap = ticks;
+        boomSound = sound;
     }
 
     /** twoautos-1202: the etherwarp this many uses on is answered by a one-block push along +x, not by its landing; 0 = off. */
@@ -545,7 +548,7 @@ public final class HxAbilities {
         warpPushTo = to;
     }
 
-    private static void superboom(ServerPlayer sp, BlockPos target) {
+    private static void superboom(ServerPlayer sp, BlockPos target, Direction face) {
         ServerLevel level = (ServerLevel) sp.level();
         if (boomGap > 0) {
             long now = level.getGameTime();
@@ -554,6 +557,11 @@ public final class HxAbilities {
                 return;
             }
             lastBoomTick = now;
+        }
+        if (boomSound) {
+            Vec3 at = Vec3.atCenterOf(target.relative(face));
+            level.playSound(null, at.x, at.y, at.z, net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE.value(),
+                    net.minecraft.sounds.SoundSource.BLOCKS, 1f, 0.9f);
         }
         if (level.getBlockState(target).is(Blocks.SMOOTH_STONE_SLAB)) {
             // A crypt lid (the mod's sim and CryptScanner: a run of smooth stone slabs) - King Midas' altar is one, 35

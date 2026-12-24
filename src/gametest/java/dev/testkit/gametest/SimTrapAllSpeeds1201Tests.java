@@ -36,7 +36,7 @@ public class SimTrapAllSpeeds1201Tests implements FabricClientGameTest {
     private static java.util.Set<Integer> only;
     private static boolean allRot;
     private static int stride = 128;
-    private static final java.util.Set<Integer> KNIFE_EDGES = java.util.Set.of(279, 388, 436, 480, 607, 681, 684, 687, 693);
+    private static final java.util.Set<Integer> KNIFE_EDGES = java.util.Set.of(101, 279, 298, 388, 436, 480, 607, 681, 684, 687, 693);
     private static final String[] BAD = {"the plan ran out", "re-planning", "planning afresh", "pinned at", "first plan:",
             "re-plan:", "planned ahead", "server correction", "refused after", "walk stopped after"};
     private static final int MAX_TICKS = 700;

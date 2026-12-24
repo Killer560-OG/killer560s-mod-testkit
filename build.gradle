@@ -558,6 +558,11 @@ tasks.register("writeTestServerLaunch") {
 		if (!jvm.any { it.startsWith("-Xmx") }) {
 			jvm.add("-Xmx" + (project.findProperty("testServerXmx") ?: "4G"))
 		}
+		// The quick compiler only. The optimizing one spends some 45 CPU seconds on every start, more than it saves a
+		// server that lives for minutes, and a test machine runs several at once.
+		if (!jvm.any { it.startsWith("-XX:TieredStopAtLevel") }) {
+			jvm.add("-XX:TieredStopAtLevel=1")
+		}
 		// Joined with NUL, which TestServer.split() splits on, and not a space: on Windows loom passes the
 		// dev-launch flags in an @argfile whose path can contain spaces, and a space-joined list comes back as
 		// the wrong arguments -- a server that exits before printing anything. Written as the escape rather
