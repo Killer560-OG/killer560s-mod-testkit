@@ -563,8 +563,13 @@ final class EffectsSearchCases {
             {"simon sayz", "!", "SimonSaysTab"},
     };
 
-    /** Nanoseconds a keystroke after the first may cost at its quickest: under twice what the slowest one takes. */
-    private static final long KEY_BOUND = 40_000_000L;
+    /**
+     * Bytes a keystroke after the first may allocate at its leanest, under twice what the hungriest one does. A search that does its
+     * work twice or reads the tabs again needs more, however busy the PC is; its time doubles from other clients alone.
+     */
+    private static final long KEY_BYTES = 700_000;
+    /** Nanoseconds such a key may take at its quickest: for a search that got far slower without allocating more. */
+    private static final long KEY_NANOS = 200_000_000;
 
     private record Found(int index, String line) {
     }
@@ -581,7 +586,8 @@ final class EffectsSearchCases {
         int[] counts = new int[3]; // ran, passed, skipped
         List<String> table = new ArrayList<>();
         List<Long> keys = new ArrayList<>();
-        Map<String, Long> quickest = new LinkedHashMap<>(); // what was typed -> its quickest try
+        Map<String, Long> quickest = new LinkedHashMap<>(); // what was typed -> nanoseconds of its quickest try
+        Map<String, Long> leanest = new LinkedHashMap<>(); // what was typed -> bytes of its leanest try
         int buildsBefore = hasEngine ? ((Number) Mod.field("gui.MenuSearch", "indexBuilds")).intValue() : 0;
         long[] worstKey = {0};
         long[] firstKey = {0};
@@ -646,25 +652,21 @@ final class EffectsSearchCases {
                 });
                 for (int i = 1; i <= q.length(); i++) {
                     String prefix = q.substring(0, i);
-                    long ns = keyNanos(c, s, prefix);
+                    long[] cost = keyCost(c, s, prefix);
+                    long ns = cost[0];
                     if (i == 1) {
                         firstKey[0] = Math.max(firstKey[0], ns);
                     } else {
                         worstKey[0] = Math.max(worstKey[0], ns);
                         keys.add(ns);
                         quickest.merge(prefix, ns, Math::min);
+                        leanest.merge(prefix, cost[1], Math::min);
                     }
                 }
             }
-            // Load, a cold JIT and garbage collection only ever add time, so a key costs what its quickest try took. The
-            // slowest key is typed again until it is under the bound: a try the PC left alone comes soon, a slow search has none.
+            // A key costs what its best try did: load, a cold JIT and garbage collection only ever add to it.
             Map.Entry<String, Long> slowest = Collections.max(quickest.entrySet(), Map.Entry.comparingByValue());
-            int again = 0;
-            for (; again < 100 && slowest.getValue() >= KEY_BOUND; again++) {
-                c.ticks(1);
-                slowest.setValue(Math.min(slowest.getValue(), keyNanos(c, s, slowest.getKey())));
-                slowest = Collections.max(quickest.entrySet(), Map.Entry.comparingByValue());
-            }
+            Map.Entry<String, Long> hungriest = Collections.max(leanest.entrySet(), Map.Entry.comparingByValue());
             String engine = hasEngine ? String.format(Locale.ROOT, "; index build %.1f ms (%s builds), last query %.2f ms",
                     ((Number) Mod.field("gui.MenuSearch", "lastIndexNanos")).longValue() / 1e6,
                     Mod.field("gui.MenuSearch", "indexBuilds"),
@@ -672,12 +674,17 @@ final class EffectsSearchCases {
             keys.sort(null);
             c.note(String.format(Locale.ROOT, "keystroke timing: first key %.1f ms, worst later key %.1f ms%s",
                     firstKey[0] / 1e6, worstKey[0] / 1e6, engine));
-            c.note(String.format(Locale.ROOT, "%d later keys: median %.1f ms, 99th percentile %.1f ms; slowest search '%s' %.1f ms "
-                            + "at its quickest (%d more tries)", keys.size(), keys.get(keys.size() / 2) / 1e6,
-                    keys.get(keys.size() * 99 / 100) / 1e6, slowest.getKey(), slowest.getValue() / 1e6, again));
-            c.check(slowest.getValue() < KEY_BOUND && worstKey[0] < 500_000_000L, String.format(Locale.ROOT,
+            c.note(String.format(Locale.ROOT, "%d later keys: median %.1f ms, 99th percentile %.1f ms; '%s' takes %.1f ms at its quickest, "
+                            + "'%s' allocates %.2f MB at its leanest", keys.size(), keys.get(keys.size() / 2) / 1e6,
+                    keys.get(keys.size() * 99 / 100) / 1e6, slowest.getKey(), slowest.getValue() / 1e6, hungriest.getKey(),
+                    hungriest.getValue() / 1e6));
+            // 0 or less: this Java does not count them.
+            c.check(hungriest.getValue() > 0 && hungriest.getValue() < KEY_BYTES, String.format(Locale.ROOT,
+                    "keystrokes after the first: '%s' allocates %.2f MB (bound %.2f): the search does more work per key, or the menu grew",
+                    hungriest.getKey(), hungriest.getValue() / 1e6, KEY_BYTES / 1e6));
+            c.check(slowest.getValue() < KEY_NANOS && worstKey[0] < 500_000_000L, String.format(Locale.ROOT,
                     "keystrokes after the first: '%s' takes %.1f ms at its quickest (bound %d ms), worst key %.1f ms (bound 500 ms)",
-                    slowest.getKey(), slowest.getValue() / 1e6, KEY_BOUND / 1_000_000, worstKey[0] / 1e6));
+                    slowest.getKey(), slowest.getValue() / 1e6, KEY_NANOS / 1_000_000, worstKey[0] / 1e6));
             if (hasEngine) {
                 int builds = ((Number) Mod.field("gui.MenuSearch", "indexBuilds")).intValue() - buildsBefore;
                 c.check(builds <= 1 + 4 * typed.length, "the search read every tab " + builds
@@ -1809,13 +1816,16 @@ final class EffectsSearchCases {
         }
     }
 
-    /** One keystroke: {@code text} goes into the search box and its results are read. Nanoseconds on the client thread. */
-    private static long keyNanos(UiCase c, Screen s, String text) {
+    /** One keystroke: {@code text} goes into the search box and its results are read. Nanoseconds and bytes of the client thread. */
+    private static long[] keyCost(UiCase c, Screen s, String text) {
         return c.onClient(mc -> {
+            var thread = (com.sun.management.ThreadMXBean) java.lang.management.ManagementFactory.getThreadMXBean();
+            long bytes = thread.getCurrentThreadAllocatedBytes();
             long t0 = System.nanoTime();
             setSearch(s, text);
             MenuACases.results(s);
-            return System.nanoTime() - t0;
+            long ns = System.nanoTime() - t0;
+            return new long[]{ns, thread.getCurrentThreadAllocatedBytes() - bytes};
         });
     }
 
