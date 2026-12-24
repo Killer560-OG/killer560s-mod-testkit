@@ -220,7 +220,9 @@ final class HxBeamsMelee1223Cases {
             c.server().command("gamemode survival @p"); // creative breaks a lantern on the tap
             c.server().command("attribute @p minecraft:fall_damage_multiplier base set 0");
             built(c);
-            c.hx().call("dungeon.tp", "x", out.getX() + 0.5, "y", 69.0, "z", out.getZ() + 0.5, "yaw", 90f, "pitch", 0f);
+            // His own right click with the warp item is a real warp: straight down it leaves him where he is.
+            c.hx().call("dungeon.tp", "x", out.getX() + 0.5, "y", 69.0, "z", out.getZ() + 0.5, "yaw", 90f, "pitch",
+                    act == SameTick.Act.USE_CLICK ? 90f : 0f);
             c.hx().give(AOTV_SLOT, AOTV);
             c.hx().give(4, "minecraft:stick");
             c.hx().give(5, "minecraft:stick");
@@ -278,7 +280,7 @@ final class HxBeamsMelee1223Cases {
                     if (act == SameTick.Act.TP && t % 7 == 3) {
                         c.server().command("execute as @a at @s run tp @s ~ ~ ~");
                     } else if (act == SameTick.Act.MOVE) {
-                        boolean down = t % 7 == 3;
+                        boolean down = t % 7 >= 3 && t % 7 <= 5; // some presses begin in a landing's tick, some are held through it
                         c.onClient(mc -> {
                             mc.options.keyUp.setDown(down);
                             return null;
