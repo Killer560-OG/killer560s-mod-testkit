@@ -127,6 +127,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxAlerts1025Cases.register(s);
                     HxRagStrength1201Cases.register(s);
                     HxRagCooldown1214Cases.register(s); // ragaxe-auto-cooldown-1214
+                    HxRagTimer1223Cases.register(s); // ragaxe-timer-1223
                     HxHideArmor1205Cases.register(s); // hidearmor-1205
                     HxConnectedTextures1213Cases.register(s); // connected-textures-1213
                     HxSpeedMeter1211Cases.register(s); // speedmeter-1211
