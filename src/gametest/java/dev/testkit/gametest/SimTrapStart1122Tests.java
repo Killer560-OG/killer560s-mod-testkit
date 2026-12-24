@@ -105,7 +105,7 @@ public class SimTrapStart1122Tests implements FabricClientGameTest {
             failures.add(tag + ": the bundled route's node #1 has no saved walk");
             return;
         }
-        ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.autoroutes.RouteTimes", "resetForTest"));
+        ctx.runOnClient(mc -> dev.testkit.gametest.mod.Mod.staticCall("autoroutes.RouteTimes", "resetForTest"));
         Run a = enter(ctx, tag + " entry 1 (start spot)", start.add(0, 0.05, 0), nodeCount, true);
         // ap-roomtimes-1223: leaving the trap room is its route's end, so that run is the room's time
         double[] timed = SimApFix1123Tests.timedRuns(trap);

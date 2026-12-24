@@ -587,6 +587,7 @@ public class SimApFix1123Tests implements FabricClientGameTest {
         }
         used.add(room);
         SimAutoSecretTests.writeRoutes(ctx, Map.of(room, route));
+        ctx.runOnClient(mc -> dev.testkit.gametest.mod.Mod.staticCall(TIMES, "resetForTest"));   // an earlier case's times for this room
         long mark = LogTap.mark();
         Boolean started = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS, "start"));
         String target = room;
@@ -802,7 +803,7 @@ public class SimApFix1123Tests implements FabricClientGameTest {
             nodes.add(n);
         }
         SimAutoSecretTests.writeRoutes(ctx, Map.of(room, pick.getValue()));
-        ctx.runOnClient(mc -> ModUnderTest.staticCall(TIMES, "resetForTest"));
+        ctx.runOnClient(mc -> dev.testkit.gametest.mod.Mod.staticCall(TIMES, "resetForTest"));
         freshRun(ctx);
         long mark = LogTap.mark();
         Boolean started = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS, "start"));
