@@ -154,10 +154,10 @@ final class AutoDebuff1222Cases {
     private static volatile Consumer<Minecraft> ahead;
 
     /** Red's and Orange's: his block's x, z, and the dragon's spawn x, z. */
-    private static final int[][] SPOTS = {{29, 56, 27, 59}, {82, 58, 85, 56}};
+    private static final int[][] SPOTS = {{27, 57, 27, 59}, {82, 58, 85, 56}};
     private static final int FLOOR = 6;
     /** Where the others stand on his straight way to Red's spot, the last one right in front of it: x, feet, z. */
-    private static final double[][] CROWD = {{26.0, 5, 25.7}, {27.25, 5, 36.7}, {28.5, 5, 47.5}, {29.4, 6, 55.3}};
+    private static final double[][] CROWD = {{25.38, 5, 25.7}, {26.11, 5, 36.7}, {26.83, 5, 47.5}, {27.35, 6, 55.3}};
     private static final String MASK = "maskinvincibility.MaskInvincibilityConfig";
     private static final String PARTY = "leapmenu.PartyTracker";
     private static final String BLINK = "blink.BlinkConfig";
@@ -682,7 +682,7 @@ final class AutoDebuff1222Cases {
         return "fill " + (spot[0] - 7) + " " + (FLOOR - 1) + " " + (spot[1] - 7) + " " + (spot[0] + 7) + " " + (FLOOR + 28) + " " + (spot[1] + 7) + " ";
     }
 
-    /** The way to Red's spot (its floor one lower until a step 7 blocks before it), or the one from there to Orange's, cut out
+    /** The way to Red's spot (its floor one lower until a step 8 blocks before it), or the one from there to Orange's, cut out
      *  of a block of stone set first: the test world is a sea floor, and its water would run in. */
     private static void way(Session c, Kind kind, boolean back) {
         String with = back ? " stone" : " air";
@@ -870,6 +870,9 @@ final class AutoDebuff1222Cases {
                 c.server().command("testkit frozen Crowd" + i + " true");
             }
             if (kind == Kind.PLAYERS) c.waitUntil("the others on his way", mc -> mc.level.players().size() > CROWD.length, 100);
+            // A body still turning back from the setup would take a second step in the tick reset() below runs in, and an open screen eats his keys.
+            c.waitUntil("his look his own", mc -> !(Boolean) Mod.staticCall("util.ViewFreeze", "isHeld"), 100);
+            c.check(c.onClient(mc -> McCompat.screen(mc) == null), "a screen is open from before (nothing tested)");
             c.server().sync(20);
             c.server().mark(); // the feature is still off: what the setup did is not its doing
             long mark = c.hx().head();
@@ -923,6 +926,7 @@ final class AutoDebuff1222Cases {
                 }
                 c.ctx().waitTicks(1);
                 top = Math.max(top, c.onClient(mc -> {
+                    Mod.staticCall("util.PerTickServerClock", "untrustForTest"); // Grim's transactions are no server ticks
                     try {
                         w.walked = Math.max(w.walked, (Integer) Mod.staticCall("pathfinding.ShortWalk", "walkedTicks"));
                         w.sprinted = Math.max(w.sprinted, (Integer) Mod.staticCall("pathfinding.ShortWalk", "sprintTicks"));
@@ -1078,7 +1082,7 @@ final class AutoDebuff1222Cases {
                 boolean due = kind == Kind.EARLY ? left <= 4 : over == (kind == Kind.HIGH ? 14 : 3);
                 if (due && came == 0) {
                     came = 1;
-                    summon(c, w, spots[0], kind == Kind.HIGH ? 15.2 : 14.0);
+                    summon(c, w, spots[0], kind == Kind.HIGH ? 15.8 : 14.0); // out of reach from the ground, not from a jump
                     if (kind.leaps()) c.server().command("tp @a " + (spots[0][0] + 0.5) + " " + FLOOR + " " + (spots[0][1] + 0.5) + " 0 0");
                 }
             }
@@ -1120,6 +1124,7 @@ final class AutoDebuff1222Cases {
                 Mod.staticCall("witherdragons.WitherDragon", "resetAll");
                 Mod.setField(WD_FEATURE, "priorityDragon", null);
                 if (McCompat.screen(mc) != null) mc.player.closeContainer();
+                if (McCompat.screen(mc) != null) McCompat.setScreen(mc, null); // the mod's own menu stays through closeContainer
                 mc.player.getInventory().setSelectedSlot(0);
                 mc.options.keyJump.setDown(false);
                 mc.options.keyUp.setDown(false);
@@ -1184,29 +1189,28 @@ final class AutoDebuff1222Cases {
         c.check(held && still && !after, "his look was not kept until he closed the inventory, or not let go then");
     }
 
-    /** Human Mode's draws over 2000 dragons each: most reactions 2 to 4 ticks, some much later, at Red never too late, and there the stand on the dragon's side. */
+    /** Human Mode's draws over 2000 dragons each: most reactions 2 to 4 ticks, some much later, and he is always up in his jump when his hand is ready. */
     private static void spread(Session c) {
         int[][] n = c.onClient(mc -> {
             int[][] got = new int[2][10];
             for (int d = 0; d < 2; d++) {
-                Object dragon = Mod.enumValue(DRAGON, d == 0 ? "RED" : "ORANGE");
                 BlockPos spot = new BlockPos(SPOTS[d][0], FLOOR, SPOTS[d][1]);
                 for (int i = 0; i < 2000; i++) {
-                    Mod.staticCall(HAND, "nextDragon", mc.player, dragon, spot, true, 0);
+                    Mod.staticCall(HAND, "nextDragon", mc.player, spot, true, 0);
                     got[d][num(HAND, "reaction")]++;
-                    Vec3 off = ((Vec3) Mod.staticCall(HAND, "stand")).subtract(SPOTS[d][0] + 0.5, FLOOR, SPOTS[d][1] + 0.5);
-                    if (d == 0 && off.x * (SPOTS[d][2] - SPOTS[d][0]) + off.z * (SPOTS[d][3] - SPOTS[d][1]) < 0) got[d][9]++;
+                    int up = num(HAND, "jumpLead") + num(HAND, "reaction"); // ticks since he left the ground: 0.8 blocks or more from the 3rd to the 9th
+                    if (up < 5 || up > 9) got[d][9]++;
                 }
-                Mod.staticCall(HAND, "nextDragon", mc.player, dragon, spot, false, 0);
+                Mod.staticCall(HAND, "nextDragon", mc.player, spot, false, 0);
             }
             return got;
         });
-        c.note("reactions of 0, 1, .. 8 ticks at Red and at Orange (last: stands on the far side): " + java.util.Arrays.deepToString(n));
+        c.note("reactions of 0, 1, .. 8 ticks at Red and at Orange (last: clicks with him not up in his jump): " + java.util.Arrays.deepToString(n));
         for (int[] r : n) {
             c.check(r[0] == 0 && r[2] + r[3] + r[4] > 1200, "want most reactions at 2 to 4 ticks");
+            c.check(r[6] + r[7] + r[8] > 40, "want some late reactions");
+            c.check(r[9] == 0, "he is back on the ground when his hand is ready: " + r[9] + " of 2000");
         }
-        c.check(n[0][7] + n[0][8] + n[0][9] == 0, "a reaction or a stand too far for Red");
-        c.check(n[1][6] + n[1][7] + n[1][8] > 40, "want some late reactions");
     }
 
     /** Something at {@code where} hits him, with its knockback. */
@@ -1280,7 +1284,7 @@ final class AutoDebuff1222Cases {
         c.check(sent == 0 && !ours, "it went on while he was dead");
     }
 
-    /** His camera looks east, his body up at the spawn north-west of him: W still walks him east. */
+    /** His camera looks east, his body up at the spawn south-west of him: W still walks him east. */
     private static void keys(Session c) {
         c.onClient(mc -> {
             Mod.staticCall("util.ViewFreeze", "look", -90f, 0f);
@@ -1334,7 +1338,7 @@ final class AutoDebuff1222Cases {
             if (act == null) {
                 want(bad, w.turns > 20 && w.yawMost <= 43 && w.pitchMost <= 27, "no hand turns that fast: " + w.yawMost + " / " + w.pitchMost + " in a tick");
                 want(bad, w.offGrid == 0, w.offGrid + " of " + w.turns + " turns are no whole number of mouse counts: " + w.offTurns);
-                want(bad, !kind.way() || w.yawMost > 5 && Math.abs(Mth.wrapDegrees(w.setOff + 6.5f)) <= 63, "he set off before he faced the way: yaw " + w.setOff);
+                want(bad, !kind.way() || w.yawMost > 5 && Math.abs(Mth.wrapDegrees(w.setOff + 3.8f)) <= 63, "he set off before he faced the way: yaw " + w.setOff);
             }
         }
         c.note(String.format(Locale.ROOT, "at the spots with %s ticks left (-99: never); last run %d ticks, %d of them sprinting; %d tick(s) in lava",
