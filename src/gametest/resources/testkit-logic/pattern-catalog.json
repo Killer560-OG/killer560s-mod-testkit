@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-24T02:07:01",
- "modSource": "batch",
- "modGitSha": "34e33ce479dd462016927ef7ab4ff364248c355f",
+ "generatedAt": "2026-12-24T02:20:51",
+ "modSource": "batchb",
+ "modGitSha": "a0332466e2eeb55dade0e2fc32dd5b675e395703",
  "modSourceDirty": false,
  "count": 1111,
  "byKind": {
@@ -8743,11 +8743,11 @@
    "field": "CARRIED_FILE",
    "index": null,
    "file": "src/main/java/com/killer560/hub/profiles/ProfileData.java",
-   "line": 115,
-   "regex": "killer560smod-(?:cringe/cringe-lines\\.txt|customscoreboard/background\\.png|crosshair-presets/[A-Za-z0-9 _-]{1,32}\\.json)",
+   "line": 118,
+   "regex": "killer560smod-(?:customscoreboard/background\\.png|crosshair-presets/[A-Za-z0-9 _-]{1,32}\\.json)",
    "flags": null,
    "kind": "field",
-   "expr": "\"killer560smod-(?:cringe/cringe-lines\\\\.txt\" + \"|customscoreboard/background\\\\.png|crosshair-presets/[A-Za-z0-9 _-]{1,32}\\\\.json)\""
+   "expr": "\"killer560smod-(?:customscoreboard/background\\\\.png\" + \"|crosshair-presets/[A-Za-z0-9 _-]{1,32}\\\\.json)\""
   },
   {
    "id": "profiles.ProfileManager#SETTING_FILE",
