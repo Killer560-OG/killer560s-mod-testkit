@@ -25,7 +25,7 @@ public abstract class MixinServerGamePacketListenerUse {
     @Inject(method = "handleUseItemOn", at = @At("HEAD"))
     private void testkit$recordClick(ServerboundUseItemOnPacket packet, CallbackInfo ci) {
         ServerGamePacketListenerImpl self = (ServerGamePacketListenerImpl) (Object) this;
-        if (HypixelUseAfterClick.enabled && self.player != null && self.player.level().getServer().isSameThread()) {
+        if (HypixelUseAfterClick.on() && self.player != null && self.player.level().getServer().isSameThread()) {
             HypixelUseAfterClick.onUseItemOn(self.player, packet);
         }
         if (FreshSneakEye.enabled && self.player != null && self.player.level().getServer().isSameThread()) {
@@ -46,7 +46,7 @@ public abstract class MixinServerGamePacketListenerUse {
     @Inject(method = "handleClientTickEnd", at = @At("HEAD"))
     private void testkit$tickEnd(ServerboundClientTickEndPacket packet, CallbackInfo ci) {
         ServerGamePacketListenerImpl self = (ServerGamePacketListenerImpl) (Object) this;
-        if (HypixelUseAfterClick.enabled && self.player != null && self.player.level().getServer().isSameThread()) {
+        if (HypixelUseAfterClick.on() && self.player != null && self.player.level().getServer().isSameThread()) {
             HypixelUseAfterClick.onMove();
         }
         if (FreshSneakEye.enabled && self.player != null && self.player.level().getServer().isSameThread()) {
@@ -77,7 +77,7 @@ public abstract class MixinServerGamePacketListenerUse {
             ci.cancel();
             return;
         }
-        if (HypixelUseAfterClick.enabled && self.player != null && self.player.level().getServer().isSameThread()
+        if (HypixelUseAfterClick.on() && self.player != null && self.player.level().getServer().isSameThread()
                 && HypixelUseAfterClick.dropUse(self.player, packet)) {
             self.ackBlockChangesUpTo(dev.testkit.compat.McPackets.useItemSequence(packet));
             ci.cancel();

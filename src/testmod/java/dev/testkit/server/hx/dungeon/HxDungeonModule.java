@@ -89,7 +89,8 @@ public final class HxDungeonModule implements HxModule {
             return null;
         });
         HxBridge.register("dungeon.boomGap", (server, args) -> {
-            HxAbilities.setBoomGap(args != null && args.has("ticks") ? args.get("ticks").getAsInt() : 0);
+            HxAbilities.setBoomGap(args != null && args.has("ticks") ? args.get("ticks").getAsInt() : 0,
+                    args != null && args.has("sound") && args.get("sound").getAsBoolean());
             return null;
         });
         // {on}: Hypixel main's rule for several uses in one client tick (HxOneLook). Answers the uses dropped so far; no args only reads.
