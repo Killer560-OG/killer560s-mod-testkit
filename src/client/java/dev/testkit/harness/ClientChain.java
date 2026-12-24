@@ -51,6 +51,8 @@ public final class ClientChain {
     /** The files a fresh client has, and every setting file as the mod writes it from a fresh client's memory. */
     private static Map<String, byte[]> freshFiles;
     private static Map<String, byte[]> freshSettings;
+    /** What a run that changes no setting leaves in the folder. */
+    private static Map<String, byte[]> idleSettings;
     private static String noFresh = "no fresh state was kept";
     private static Map<String, String> freshProperties;
     private static int freshThreads;
@@ -98,6 +100,8 @@ public final class ClientChain {
             settings();
             reload();
             freshSettings = settings();
+            put(freshFiles, SETTINGS, RECORDS);
+            idleSettings = settings();
             put(freshFiles, SETTINGS, RECORDS);
             freshThreads = Thread.getAllStackTraces().size();
         } catch (Exception e) {
@@ -154,7 +158,7 @@ public final class ClientChain {
         }
         try {
             Map<String, byte[]> records = files(RECORDS);
-            leaked.addAll(differences(freshSettings, settings()));
+            leaked.addAll(differences(idleSettings, settings()));
             List<String> kept = differences(only(freshFiles, RECORDS), records);
             // Every setting file, not only the few a fresh client has: a load() without a file may leave memory as it is.
             put(freshSettings, SETTINGS);
