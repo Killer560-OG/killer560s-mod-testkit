@@ -129,7 +129,7 @@ final class TradeFlip1222Cases {
             Mod.set(TT_CFG, "setEnabled", false);
             Mod.set(CFG, "setTradeLog", true);
             Mod.set(CFG, "setTradeSummary", true);
-            Mod.staticCall(LOG, "update", empty, (Runnable) () -> { });
+            Mod.staticCall(LOG, "update", Mod.staticCall(LOG, "log"), empty, (Runnable) () -> { });
             c.check(Lowball1216Cases.trades().isEmpty(), "the log did not start empty");
 
             trade(c, "Bob", "2,000,000", "2M coins", "1x Wither Helmet");
@@ -201,7 +201,7 @@ final class TradeFlip1222Cases {
                     "the unmatched sales line");
         } finally {
             Lowball1216Cases.close(c);
-            Mod.staticCall(LOG, "update", empty, (Runnable) () -> { });
+            Mod.staticCall(LOG, "update", Mod.staticCall(LOG, "log"), empty, (Runnable) () -> { });
             Mod.set(TT_CFG, "setEnabled", wasTotal);
             Mod.set(CFG, "setTradeLog", wasLog);
             Mod.set(CFG, "setTradeSummary", wasSummary);
