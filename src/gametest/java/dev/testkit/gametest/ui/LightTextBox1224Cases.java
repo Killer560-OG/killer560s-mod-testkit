@@ -78,14 +78,14 @@ final class LightTextBox1224Cases {
             }
             return null;
         });
-        c.check(box != null, tag + "no text box in the Nickhider drawer");
+        check(c, box != null, tag + "no text box in the Nickhider drawer");
         if (box == null) {
             return;
         }
         int[] rect = c.onClient(mc -> new int[]{box.getX() + 2, box.getY() + 2, box.getWidth() - 4, box.getHeight() - 4});
         int[] reset = c.onClient(mc -> (int[]) Mod.call(s, "drawerResetBounds"));
         int[] star = c.onClient(mc -> (int[]) Mod.call(s, "drawerStarBounds"));
-        c.check(reset != null, tag + "the drawer has no Reset");
+        check(c, reset != null, tag + "the drawer has no Reset");
         String name = c.name() + "-" + theme.toLowerCase(java.util.Locale.ROOT) + (value.isEmpty() ? "-empty" : "-typed");
         Path taken = c.ctx().takeScreenshot(Report.fileName(name));
         Report.screenshot(name, taken);
@@ -101,18 +101,25 @@ final class LightTextBox1224Cases {
         int txt = c.onClient(mc -> (Integer) Mod.field("gui.MenuStyle", "TXT"));
         c.note(tag + "shadow " + shadow + ", color " + Integer.toHexString(colour) + ", darkest box " + inBox + ", Reset "
                 + inReset + " (dim " + dim + "), star " + inStar + " (dim2 " + dim2 + ")");
-        c.check(shadow == !light, tag + "the box draws its text " + (shadow ? "with" : "without") + " a shadow");
-        c.check(colour == (light ? txt : EditBox.DEFAULT_TEXT_COLOR), tag + "the box text color is " + Integer.toHexString(colour));
+        check(c, shadow == !light, tag + "the box draws its text " + (shadow ? "with" : "without") + " a shadow");
+        check(c, colour == (light ? txt : EditBox.DEFAULT_TEXT_COLOR), tag + "the box text color is " + Integer.toHexString(colour));
         // Something was drawn in all three places, and on a light theme nothing near a shadow's black.
-        c.check(inBox < (light ? 140 : 90), tag + "no text read in the box (darkest " + inBox + ")");
+        check(c, inBox < (light ? 140 : 90), tag + "no text read in the box (darkest " + inBox + ")");
         if (light) {
             // The hint is §8 (85) and a typed value the theme's text (about 34); a shadow of either is a quarter of it.
             int floor = value.isEmpty() ? 60 : lum(txt) - 10;
-            c.check(inBox >= floor, tag + "a shadow under the box text (darkest " + inBox + ", want " + floor + ")");
-            c.check(inReset >= dim - 30 && inReset < dim + 40, tag + "Reset's darkest pixel is " + inReset + ", its color " + dim);
-            c.check(inStar >= dim2 - 30 && inStar < dim2 + 60, tag + "the star's darkest pixel is " + inStar + ", its color " + dim2);
+            check(c, inBox >= floor, tag + "a shadow under the box text (darkest " + inBox + ", want " + floor + ")");
+            check(c, inReset >= dim - 30 && inReset < dim + 40, tag + "Reset's darkest pixel is " + inReset + ", its color " + dim);
+            check(c, inStar >= dim2 - 30 && inStar < dim2 + 60, tag + "the star's darkest pixel is " + inStar + ", its color " + dim2);
         } else {
-            c.check(inReset < dim / 2, tag + "Reset lost its shadow (darkest " + inReset + ", color " + dim + ")");
+            check(c, inReset < dim / 2, tag + "Reset lost its shadow (darkest " + inReset + ", color " + dim + ")");
+        }
+    }
+
+    /** Records and goes on, so every theme gets its picture. */
+    private static void check(UiCase c, boolean ok, String message) {
+        if (!ok) {
+            c.problem(message);
         }
     }
 
