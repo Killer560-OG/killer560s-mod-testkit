@@ -168,6 +168,10 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.runOffClient(ctx, "1223-logic-picks-file", FileChecks1223Cases::picks);
         LogicCase.runOffClient(ctx, "1223-logic-web-address", FileChecks1223Cases::webAddress);
         // ---- end Auto Update
+        // ---- settings that were not read are not saved over (mod auditdata-1223), client thread
+        LogicCase.run(ctx, "1223-logic-config-held", HeldFiles1223Cases::config);
+        LogicCase.run(ctx, "1223-logic-posmsg-held", HeldFiles1223Cases::posmsg);
+        LogicCase.run(ctx, "1223-logic-melody-standin", HeldFiles1223Cases::melody);
         // ---- /reboot (reboot-cmd, 2026-10-13) - own block
         LogicCase.runOffClient(ctx, "991-logic-reboot-detect", RebootCases::detect);
         LogicCase.runOffClient(ctx, "992-logic-reboot-helper", RebootCases::helper);
