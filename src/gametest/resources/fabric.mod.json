@@ -106,6 +106,7 @@
 			"dev.testkit.gametest.SimAutoClearCryptTests",
 			"dev.testkit.gametest.SimAutoClearPrinceLoopTests",
 			"dev.testkit.gametest.SimAutoClearPrinceLastTests",
+			"dev.testkit.gametest.SimAutoClearTomb1223Tests",
 			"dev.testkit.gametest.SimAutoClearMidasLoopTests",
 			"dev.testkit.gametest.SimPuzzleTests",
 			"dev.testkit.gametest.SimPuzzleResetTests",

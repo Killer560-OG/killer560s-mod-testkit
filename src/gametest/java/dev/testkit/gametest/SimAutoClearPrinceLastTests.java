@@ -24,7 +24,8 @@ import static dev.testkit.gametest.SimKit.starred;
  * Hyperion. Part 1: with Autopilot's last-step hold on ({@code princeLast(true)}) a clear of the room leaves the prince's tomb
  * standing, names the room as left for last, and uses no Superboom. Part 2: the last phase goes to the room
  * ({@code princeNow}); the next visit opens the tomb, switches to the Crypt Weapon for the prince and the prince falls.
- * Origin has no hold: part 1 opens the tomb at once.
+ * Origin has no hold: part 1 opens the tomb at once. ac-cleared-loop-1224: with the prince dead the room left for last is
+ * no longer offered, and a tomb step on a cleared room he is not in is a map trip, never handed to Auto Clear from afar.
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class SimAutoClearPrinceLastTests implements FabricClientGameTest {
@@ -248,6 +249,25 @@ public class SimAutoClearPrinceLastTests implements FabricClientGameTest {
             failures.add("part 1: clearRoom ended onDone=" + done.get() + " onGiveUp=" + gaveUp.get());
         }
 
+        // ---- the prince dies elsewhere: a tomb that can no longer add score is not offered ----
+        Object[] dead = ctx.computeOnClient(mc -> {
+            String score = "com.killer560.hub.scorecalc.ScoreCalculatorFeature";
+            dev.testkit.gametest.mod.Mod.setField(score, "princeKilled", true);
+            try {
+                return new Object[]{ModUnderTest.staticCall(score, "isPrinceKilled"),
+                        ModUnderTest.staticCall(AUTO, "cryptsShort", new Class<?>[0], new Object[0]),
+                        ModUnderTest.staticCall(AUTO, "princeLaterHas", new Class<?>[]{String.class}, new Object[]{ROOM})};
+            } finally {
+                dev.testkit.gametest.mod.Mod.setField(score, "princeKilled", false);
+            }
+        });
+        println("prince dead: isPrinceKilled=" + dead[0] + " cryptsShort=" + dead[1] + " princeLaterHas=" + dead[2]);
+        if (!Boolean.TRUE.equals(dead[0])) {
+            failures.add("premise broken: the prince does not read killed");
+        } else if (!Boolean.TRUE.equals(dead[1]) && !Boolean.FALSE.equals(dead[2])) {
+            failures.add("with the prince dead and no crypt wanted, " + ROOM + " is still offered for the last step");
+        }
+
         // ---- Part 2: the last phase goes back for it ----
         // Autopilot's trip walks him into the room before it hands the clear over: put him back where he started.
         AtomicReference<Boolean> back = new AtomicReference<>();
@@ -307,6 +327,70 @@ public class SimAutoClearPrinceLastTests implements FabricClientGameTest {
         }
         if (done.get() == null || gaveUp.get() != null) {
             failures.add("part 2: clearRoom ended onDone=" + done.get() + " onGiveUp=" + gaveUp.get());
+        }
+        lastStepFromAfar(ctx, startAt, failures);
+    }
+
+    /** The room is cleared now: a tomb step picked while he stands outside it must travel there first. */
+    private static void lastStepFromAfar(ClientGameTestContext ctx, BlockPos startAt, List<String> failures) {
+        SimAutoClearTests.setMode(ctx, "ANY_MOB_ROOM", "HYPERION");
+        AtomicReference<Boolean> out = new AtomicReference<>();
+        ctx.runOnClient(mc -> {
+            var server = mc.getSingleplayerServer();
+            UUID me = mc.player.getUUID();
+            server.execute(() -> {
+                var sp = server.getPlayerList().getPlayer(me);
+                BlockPos at = startAt.offset(64, 40, 0);
+                sp.level().setBlockAndUpdate(at.below(), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+                sp.teleportTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
+                out.set(true);
+            });
+        });
+        ctx.waitFor(mc -> out.get() != null, 100);
+        ctx.waitTicks(40);
+        long mark = LogTap.mark();
+        String premise = ctx.computeOnClient(mc -> {
+            try {
+                String as = "com.killer560.hub.autosecret.AutoSecretFeature";
+                Class<?> layoutClass = Class.forName("com.killer560.hub.livemap.DungeonLayout");
+                Object layout = ModUnderTest.staticCall(layoutClass.getName(), "capture");
+                for (Object r : (List<?>) ModUnderTest.staticCall("com.killer560.hub.livemap.RoomStatus", "rooms")) {
+                    if (!ROOM.equals(r.getClass().getMethod("name").invoke(r))) {
+                        continue;
+                    }
+                    int id = (Integer) r.getClass().getMethod("room").invoke(r);
+                    int here = (Integer) layoutClass.getMethod("currentRoom").invoke(layout);
+                    boolean spots = (Boolean) ModUnderTest.staticCall(AUTO, "hasSpawnSpots",
+                            new Class<?>[]{layoutClass, int.class}, new Object[]{layout, id});
+                    ModUnderTest.staticCall(AUTO, "princeNow", new Class<?>[]{String.class}, new Object[]{ROOM});
+                    ModUnderTest.staticCall(as, "goClear", new Class<?>[]{layoutClass, r.getClass(),
+                            java.util.Map.class, String.class}, new Object[]{layout, r, java.util.Map.of(id, 2), "autopilot: "});
+                    return here == id ? "he is still in " + ROOM : spots ? "" : ROOM + " has no spawn spots";
+                }
+                return ROOM + " is not a room of the map";
+            } catch (ReflectiveOperationException e) {
+                throw new RuntimeException(e);
+            }
+        });
+        ctx.waitTicks(10);
+        boolean handed = false;
+        boolean picked = false;
+        for (String l : LogTap.since(mark)) {
+            if (l.contains("[AutoSecret]") || l.contains("[AutoClear]") || l.contains("[Path]")) {
+                println("  afar: " + l.replaceAll("^.*?(\\[(AutoSecret|AutoClear|Path)\\])", "$1"));
+            }
+            handed |= l.contains("[AutoSecret] handing " + ROOM + " to Auto Clear");
+            picked |= l.contains("[AutoSecret] autopilot: clear " + ROOM);
+        }
+        ctx.runOnClient(mc -> {
+            ModUnderTest.staticCall("com.killer560.hub.livemap.autoclear.ClearExecutor", "cancel");
+            ModUnderTest.staticCall(AUTO, "cancel");
+        });
+        println("tomb step from afar: premise '" + premise + "', picked " + picked + ", handed at once " + handed);
+        if (!premise.isEmpty() || !picked) {
+            failures.add("from afar: premise broken (" + premise + ", picked " + picked + ")");
+        } else if (handed) {
+            failures.add("the tomb step on a cleared room he is not in was handed to Auto Clear from afar");
         }
     }
 
