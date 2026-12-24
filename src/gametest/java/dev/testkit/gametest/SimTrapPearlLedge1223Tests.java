@@ -52,6 +52,8 @@ public class SimTrapPearlLedge1223Tests implements FabricClientGameTest {
     private static Entity pearl;
     private static double[] from;
     private static int age;
+    private static double lastY;
+    private static int still;
     private static boolean listening;
 
     @Override
@@ -191,8 +193,13 @@ public class SimTrapPearlLedge1223Tests implements FabricClientGameTest {
                 double fz = Math.cos(yc);
                 him.teleportTo(Math.floor(from[0]) + 0.5 - fz * s[0] + fx * s[1], from[1] + s[2],
                         Math.floor(from[2]) + 0.5 + fx * s[0] + fz * s[1]);
-            } else if (age > FLIGHT && Double.isNaN(restedUp) && him.onGround() && him.getY() < from[1] + s[2] - 0.3) {
-                restedUp = him.getY() - from[1];
+            } else if (age > FLIGHT && Double.isNaN(restedUp)) {
+                // the server has him on the ground a tick before his feet are down: he rests once his height stays the same
+                still = him.getY() == lastY ? still + 1 : 0;
+                lastY = him.getY();
+                if (still >= 2 && him.onGround() && lastY < from[1] + s[2] - 0.3) {
+                    restedUp = lastY - from[1];
+                }
             }
         });
     }

@@ -34,10 +34,11 @@ import java.util.regex.Pattern;
  * with its spread removed, so the route plays on.
  *
  * <p>Per rotation: one pearl only, thrown from the node's own point (all his throws came from it, and Hypixel adds
- * none of his movement to a throw), in the route tick the node began (no tick added); with the look the server got
- * every one of his 18 logged throws lands, the look is clear of every miss by 2.4 deviations ({@link #CLEAR_FLOOR_TENTHS})
- * and at most {@link #MISS_MAX} of {@link #DRAWS} random throws miss; and the whole of 1121's New Trap body passes. On
- * the origin jar the four throws that missed in his game miss.
+ * none of his movement to a throw), in the route tick the node began, or in the next one when the walk onto it ended
+ * sneaking (the look is picked for the standing eye); with the look the server got every one of his 18 logged throws
+ * lands, the look is clear of every miss by 2.4 deviations ({@link #CLEAR_FLOOR_TENTHS}) and at most {@link #MISS_MAX} of
+ * {@link #DRAWS} random throws miss; and the whole of 1121's New Trap body passes. On the origin jar the four throws that
+ * missed in his game miss.
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class SimTrapPearlMargin1222Tests implements FabricClientGameTest {
@@ -65,6 +66,8 @@ public class SimTrapPearlMargin1222Tests implements FabricClientGameTest {
     private static final Pattern LOOK = Pattern.compile("Node (#\\d+) USE_ITEM pearl look (-?[\\d.]+) / (-?[\\d.]+):");
     private static final Pattern BEGAN = Pattern.compile("Node (#\\d+) USE_ITEM begins: .*run tick (\\d+)");
     private static final Pattern USED = Pattern.compile("use sent \\(obvious\\) at tick (\\d+): \\S*PEARL\\S* with body look");
+    /** The walk onto the node ended sneaking: the use waits for the packet that lets go. */
+    private static final String SHIFT_UP = "waiting for the server to have shift up";
     private static final Pattern CLEAR = Pattern.compile("clear of every block by (-?[\\d.]+) deviation");
     private static final Pattern FLOWN = Pattern.compile("flown in (\\d+) ms");
 
@@ -157,6 +160,7 @@ public class SimTrapPearlMargin1222Tests implements FabricClientGameTest {
         String nodeTag = null;
         int began = -1;
         int gap = Integer.MIN_VALUE;
+        int shiftWait = 0;
         for (String l : log) {
             Matcher m = LOOK.matcher(l);
             if (m.find()) {
@@ -166,6 +170,9 @@ public class SimTrapPearlMargin1222Tests implements FabricClientGameTest {
             m = BEGAN.matcher(l);
             if (m.find() && (nodeTag == null || nodeTag.equals(m.group(1)))) {
                 began = Integer.parseInt(m.group(2));
+            }
+            if (began >= 0 && gap == Integer.MIN_VALUE && l.contains(SHIFT_UP)) {
+                shiftWait = 1;
             }
             m = USED.matcher(l);
             if (m.find() && gap == Integer.MIN_VALUE && began >= 0) {
@@ -179,8 +186,9 @@ public class SimTrapPearlMargin1222Tests implements FabricClientGameTest {
         }
         if (gap == Integer.MIN_VALUE) {
             failures.add(tag + "no \"begins\" and \"use sent\" pair for the pearl node in the log");
-        } else if (gap != 0) {
-            failures.add(tag + "the pearl went out " + gap + " route tick(s) after its node began, not in the same tick");
+        } else if (gap < 0 || gap > shiftWait) {
+            failures.add(tag + "the pearl went out " + gap + " route tick(s) after its node began, not in "
+                    + (shiftWait == 0 ? "the same tick" : "the tick after the sneak was let go"));
         }
         if (seen.size() != 1) {
             failures.add(tag + seen.size() + " pearl(s) reached the server on this floor, not exactly 1");
@@ -252,11 +260,12 @@ public class SimTrapPearlMargin1222Tests implements FabricClientGameTest {
         }
         Matcher flown = lookLine == null ? null : FLOWN.matcher(lookLine);
         System.out.println(String.format(Locale.ROOT, "[%s] %s%s | thrown %.3f / %.3f from (%.3f, %.2f, %.3f), %.3f off "
-                        + "the node's point, %d route tick(s) after the node began | his %d logged throws: %d land (his own "
-                        + "look: %d) | clear of every miss by %.1f deviation(s) | random throws that miss: %d of %d, %d at "
-                        + "1.4 times the spread up and along | pick %s ms | %s", NAME, tag, played, t.yaw, t.pitch, t.x, t.y,
-                t.z, off, gap, LOGGED.length, LOGGED.length - misses.size(), LOGGED.length - hisMisses.size(), clear, random,
-                DRAWS, wide, flown != null && flown.find() ? flown.group(1) : "?", lookLine));
+                        + "the node's point, %d route tick(s) after the node began (%d for the sneak) | his %d logged throws: "
+                        + "%d land (his own look: %d) | clear of every miss by %.1f deviation(s) | random throws that miss: "
+                        + "%d of %d, %d at 1.4 times the spread up and along | pick %s ms | %s", NAME, tag, played, t.yaw,
+                t.pitch, t.x, t.y, t.z, off, gap, shiftWait, LOGGED.length, LOGGED.length - misses.size(),
+                LOGGED.length - hisMisses.size(), clear, random, DRAWS, wide,
+                flown != null && flown.find() ? flown.group(1) : "?", lookLine));
     }
 
     /** A spread on the route's axes turned onto the world's; {@code stretch} widens it up and along the throw. */
