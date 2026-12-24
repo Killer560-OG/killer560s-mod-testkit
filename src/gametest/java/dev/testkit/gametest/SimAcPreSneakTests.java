@@ -97,12 +97,16 @@ public class SimAcPreSneakTests implements FabricClientGameTest {
     private static int keptWithMobs;
     private static int liveMobTicks;
     private static int standingCasts;
+    /** Casts across that went from the crouched eye: with the kept sneak still heard, and with a hop's own prime (its use waited out the key repeat). */
     private static int crouchedCasts;
+    private static int primedCasts;
+    private static boolean lastKept;
     /** Tick the sneak was let go with a mob alive and nothing sent standing since, and the tick it went down again. */
     private static int letGoAt = -1;
     private static int pressedAt = -1;
     private static int gateTick;
     private static int waitedWarps;
+    private static final int MAX_WAITED_WARPS = 5;
     private static int waitedTicks;
     /** The kept-sneak row's round trip: with the server's answers in the same tick no trip is ever waited for. */
     private static final int GATE_PING_MS = 60;
@@ -237,6 +241,8 @@ public class SimAcPreSneakTests implements FabricClientGameTest {
             liveMobTicks = 0;
             standingCasts = 0;
             crouchedCasts = 0;
+            primedCasts = 0;
+            lastKept = false;
             letGoAt = -1;
             pressedAt = -1;
             waitedWarps = 0;
@@ -376,18 +382,22 @@ public class SimAcPreSneakTests implements FabricClientGameTest {
         } else if (NAME.equals(GATE)) {
             println("RESULT kept-sneak ticks with a starred mob alive in the room " + keptWithMobs + " of " + liveMobTicks
                     + "; warps that waited for a sneak let go there " + waitedWarps + " (" + waitedTicks + " tick(s)); casts not straight down: "
-                    + standingCasts + " standing, " + crouchedCasts + " crouched");
+                    + standingCasts + " standing, " + crouchedCasts + " under the kept sneak, " + primedCasts + " under a hop's own");
             if (liveMobTicks < 50) {
                 problems.add("only " + liveMobTicks + " tick(s) with a live starred mob in the room: nothing was tried");
             }
             if (keptWithMobs < 1) {
                 problems.add("the sneak was never kept with a starred mob alive in the room");
             }
+            if (waitedWarps > MAX_WAITED_WARPS) {
+                problems.add(waitedWarps + " warp(s) waited " + waitedTicks + " tick(s) for a sneak let go with the mob alive, want at most "
+                        + MAX_WAITED_WARPS);
+            }
             if (standingCasts < 1) {
                 problems.add("no cast but straight down went out: the stand-up before one was not tried");
             }
             if (crouchedCasts > 0) {
-                problems.add(crouchedCasts + " cast(s) not straight down went from the crouched eye");
+                problems.add(crouchedCasts + " cast(s) not straight down went from the crouched eye of the kept sneak");
             }
         } else if (warmYield) {
             if (queuedLines < MIN_QUEUED_LINES) {
@@ -484,7 +494,9 @@ public class SimAcPreSneakTests implements FabricClientGameTest {
                         waitedTicks += gateTick - pressedAt;
                     }
                 } else if (mc.player.getXRot() < 89f) {
-                    if (lastShift) {
+                    if (lastShift && !lastKept) {
+                        primedCasts++;
+                    } else if (lastShift) {
                         crouchedCasts++;
                         println("a crouched cast: " + id + " pitch " + mc.player.getXRot() + ", " + ModUnderTest.staticCall(
                                 "com.killer560.hub.autoclear.AutoClearFeature", "status"));
@@ -502,6 +514,7 @@ public class SimAcPreSneakTests implements FabricClientGameTest {
                 letGoAt = -1;
             }
             lastShift = shift;
+            lastKept = lastLingered >= 0 && lingered > lastLingered;
             lastLingered = lingered;
             lastGateUses = uses;
         } catch (ReflectiveOperationException e) {
