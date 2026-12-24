@@ -62,12 +62,6 @@ final class TrapRoom1129Cases {
                 : Mod.staticCall(P, "chooseFastest", false, cands, travel, need, false, 50_000_000L, none);
     }
 
-    @SuppressWarnings("unchecked")
-    private static List<String> skip(List<Object> cands, Object travel, double need, Map<String, Double> roomPart) {
-        return (List<String>) (newApi("skipPlan", 4) ? Mod.staticCall(P, "skipPlan", cands, travel, need, roomPart)
-                : Mod.staticCall(P, "skipPlan", cands, travel, need));
-    }
-
     private static List<String> tour(Object choice) {
         List<String> out = new ArrayList<>();
         if (choice == null) {
@@ -129,7 +123,7 @@ final class TrapRoom1129Cases {
         List<String> tr2 = tour(fastest(c2, t2, 2.0, Map.of("Trap", room)));
         c.check("the trap's room score does not stand in for the far route's secrets",
                 tr2.contains("SECRET Far") && tr2.contains("SECRET Trap"), tr2.toString());
-        List<String> plan = skip(c2, t2, 2.0, Map.of("Trap", room));
+        List<String> plan = ApOrder1223Cases.plan(c2, t2, 2.0, Map.of("Trap", room));
         c.check("Skip Unnecessary Secrets keeps the trap and the route the need takes",
                 plan.contains("Trap") && plan.contains("Far"), plan.toString());
         // Without a room part (a trap already cleared, or Party) nothing changes: it is an optional route as before.

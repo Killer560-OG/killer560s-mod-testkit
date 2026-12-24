@@ -532,7 +532,7 @@ final class EffectsSearchCases {
             {"motion blur", "!", "MotionBlurTab"},
             // cheat jar only (skipped where the card is not in the menu)
             {"auto routes", "!", "AutoRoutesTab"},
-            {"trigger bot", "", "SecretAuraTab", "TerminalTriggerbotTab", "GoldorTriggerbotTab", "ThornTriggerbotTab",
+            {"trigger bot", "", "SecretAuraTab", "TerminalTriggerbotTab", "GoldorTriggerbotTab", "ThornTab",
                     "AutoSimonSaysTab", "AutoBloodCampTab"},
             {"auto terms", "", "AutoTerminalTab"},
             {"breaker aura", "!", "BreakerAuraTab"},
@@ -629,8 +629,11 @@ final class EffectsSearchCases {
                 if (!ok) c.problem("search '" + q[0] + "' does not list " + String.join(" or ", want)
                         + (exact ? " in its first three results" : "") + " (" + (f.index() < 0 ? "absent" : "#" + (f.index() + 1)) + ")");
             }
-            // Timing: type a few queries one character at a time, as the box does; the first key reads every tab.
-            for (String q : new String[]{"wither esp", "hide potion effects", "secret waypoints", "chat keybinds"}) {
+            // Timing: type a few queries one character at a time, as the box does; the first key reads every tab. Four times
+            // over, because a 99th percentile of fewer than 100 keys is just the worst one.
+            String[] typed = {"wither esp", "hide potion effects", "secret waypoints", "chat keybinds"};
+            for (int turn = 0; turn < 4 * typed.length; turn++) {
+                String q = typed[turn % typed.length];
                 c.onClient(mc -> {
                     setSearch(s, "");
                     return null;
@@ -1527,12 +1530,12 @@ final class EffectsSearchCases {
         c.check(!auto.contains("error reading it"), "an automation.txt line could not be read: " + auto);
 
         Map<?, ?> switches = (Map<?, ?>) Mod.field("profiles.BlankProfile", "EXTRA_SWITCHES");
-        c.check(switches.containsKey("Auto Trap"), "the blank profile's Auto Trap switch is not registered: " + switches.keySet());
+        c.check("enabled".equals(switches.get("killer560smod-autotrap.json")), "the blank profile's Auto Trap switch is not registered: " + switches);
         if (Mod.isCheat()) {
             List<Object> keys = new ArrayList<>(((Map<?, ?>) Mod.field("gui.ModuleKeybinds", "EXTRAS")).keySet());
             keys.remove("StructureScannerTab");
-            c.check(keys.size() >= 2 && keys.subList(0, 2).equals(List.of("ThornTriggerbotTab", "SecretTriggerbotTab")),
-                    "the folded toggle keys are not registered in their order: " + keys);
+            c.check(!keys.isEmpty() && "SecretTriggerbotTab".equals(keys.get(0)) && !keys.contains("ThornTriggerbotTab"),
+                    "Secret Triggerbot's folded toggle key is not first, or Thorn Triggerbot has one again: " + keys);
         }
         c.note("auto hooks: " + got + "; a blocker stopped a mod-sent command; automation.txt " + labels.size() + " lines in order");
     }

@@ -27,8 +27,6 @@ import java.util.Locale;
  *   <li>1105-same-autoss-&lt;act&gt;: Simon Says Auto Solve plays a four-round device behind him (use_item_on).</li>
  *   <li>1105-same-goldor-&lt;act&gt;: the Goldor Triggerbot in Use mode shooting Goldor in P3 (use_item).</li>
  *   <li>1105-same-witherbot-&lt;act&gt;: the same triggerbot in Attack mode, the wither in melee reach (attack).</li>
- *   <li>1105-same-thorn-&lt;act&gt;: the Thorn Triggerbot holding right click with the Tribal Spear on Thorn. No USE case:
- *       the triggerbot holds the very use key his right click would press.</li>
  * </ul>
  * His ATTACK goes on a NoAI zombie between him and the target (the triggerbots trace their own target through it).
  */
@@ -59,9 +57,6 @@ final class SameTickGapCases {
             s.test("1105-same-goldor-" + n, c -> goldor(c, a, false));
             // Wither bot: his right click as a real key press, so the bot can see it coming (USE_KEY).
             s.test("1105-same-witherbot-" + n, c -> goldor(c, a == SameTick.Act.USE ? SameTick.Act.USE_KEY : a, true));
-            if (a != SameTick.Act.USE) {
-                s.test("1105-same-thorn-" + n, c -> thorn(c, a));
-            }
         }
     }
 
@@ -361,88 +356,6 @@ final class SameTickGapCases {
             c.server().sync(5);
             c.server().command("fill 34 148 42 46 154 56 air");
             c.server().command("forceload remove 34 42 46 56");
-            c.server().command("clear @a");
-        }
-    }
-
-    // ---- Thorn Triggerbot -----------------------------------------------------------------------------------------
-
-    private static void thorn(Session c, SameTick.Act act) throws Exception {
-        String cfg = GrimTickCases.THORN_CFG;
-        SameTick st = null;
-        try (HxKit.Settings off = GrimTickCases.gateOff(c);
-             HxKit.Settings ip = GrimTickCases.hypixelIp(c);
-             HxKit.Settings on = new HxKit.Settings(c).with(cfg, "TriggerbotAimed", true)
-                     .custom(() -> Mod.set(cfg, "setTriggerbot", false), () -> Mod.set(cfg, "setTriggerbot", false))) {
-            // Two spears: his swap goes between them and the triggerbot keeps holding.
-            c.server().command("item replace entity @a hotbar.4 with " + GrimTickCases.TRIBAL);
-            c.server().command("item replace entity @a hotbar.5 with " + GrimTickCases.TRIBAL);
-            c.server().command("forceload add 34 42 46 76");
-            c.server().sync(20);
-            c.server().command("fill 34 167 42 46 169 56 stone");
-            onPlatform(c, 40.5, 170.0, 47.7, new BlockPos(40, 169, 47));
-            c.onClient(mc -> {
-                mc.player.getInventory().setSelectedSlot(4);
-                return null;
-            });
-            c.hx().sidebar("SKYBLOCK", "The Catac§combs §7(F4)");
-            c.waitUntil("DungeonState F4", mc -> "F4".equals(Mod.staticCall("secrets.DungeonState", "getFloor")), 100);
-            c.hx().chat("[BOSS] Thorn: Welcome Adventurers! I am Thorn, the Spirit! And host of the Vegan Trials!");
-            c.waitUntil("in the Thorn fight", mc -> Boolean.TRUE.equals(Mod.staticCall("thorn.ThornFeature", "inThornBoss")), 100);
-            c.server().command("kill @e[tag=pngthorn]");
-            c.server().command("summon ghast 40.5 169 62 {Tags:[\"pngthorn\"],NoAI:1b,NoGravity:1b,Silent:1b,"
-                    + "PersistenceRequired:1b,CustomName:\"Thorn\"}");
-            AABB box = new AABB(30, 160, 50, 50, 190, 80);
-            c.waitUntil("the client to have Thorn", mc -> mc.level.getEntitiesOfClass(
-                    net.minecraft.world.entity.monster.Ghast.class, box, e -> e.isAlive()).size() == 1, 200);
-            Vec3 at = c.onClient(mc -> mc.level.getEntitiesOfClass(
-                    net.minecraft.world.entity.monster.Ghast.class, box, e -> e.isAlive()).get(0).getBoundingBox().getCenter());
-            TriggerTiming.look(c, at);
-            c.ctx().waitTicks(3);
-            if (act == SameTick.Act.ATTACK) {
-                zombie(c, 40.5, 170, 49.0);
-            }
-            long since = c.hx().head();
-            SameTick done = SameTickCases.start(c, act, p -> p instanceof ServerboundUseItemPacket);
-            st = done;
-            c.onClient(mc -> {
-                Mod.set(cfg, "setTriggerbot", true);
-                return null;
-            });
-            c.ctx().waitTicks(60);
-            boolean holding = c.onClient(mc -> (Boolean) Mod.staticCall("thorn.ThornTriggerbot", "isHolding"));
-            c.onClient(mc -> {
-                Mod.set(cfg, "setTriggerbot", false);
-                return null;
-            });
-            c.ctx().waitTicks(5);
-            int uses = c.hx().events(since, "use_item").size();
-            c.onClient(mc -> {
-                done.close();
-                return null;
-            });
-            st = null;
-            c.note("thorn: holding " + holding + ", server use_item " + uses + "; " + done.report());
-            c.check(holding, "the triggerbot was not holding right click on Thorn");
-            c.check(uses >= 5, "only " + uses + " spear throws reached the server in 60 ticks");
-            c.check(done.done() > 0 && done.playerWindows() > 0 && done.featureWindows() > 0,
-                    "his " + act + " or the triggerbot's throw never reached the wire (" + done.report() + ")");
-            // Vanilla sends both (the triggerbot only holds the use key): his attack goes before the throw in its own
-            // handleKeybinds, so a shared tick is vanilla's own order, and GrimAC is the judge.
-        } finally {
-            stop(c, st);
-            c.onClient(mc -> {
-                Mod.set(cfg, "setTriggerbot", false);
-                mc.options.keyUse.setDown(false);
-                return null;
-            });
-            c.server().command("kill @e[tag=pngthorn]");
-            c.server().command("kill @e[tag=sametick]");
-            // Home before the floor under him goes: clearing first dropped him a tick (GroundSpoof + Simulation).
-            GrimTickCases.home(c);
-            c.server().sync(5);
-            c.server().command("fill 34 167 42 46 169 56 air");
-            c.server().command("forceload remove 34 42 46 76");
             c.server().command("clear @a");
         }
     }
