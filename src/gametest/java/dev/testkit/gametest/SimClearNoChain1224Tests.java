@@ -208,5 +208,40 @@ public class SimClearNoChain1224Tests implements FabricClientGameTest {
         if (log.subList(at, log.size()).stream().noneMatch(l -> l.contains("[AutoSecret] trip to " + room + " failed (no etherwarp path)"))) {
             problems.add("the refused clear of " + room + " was not treated as a failed trip (done for the run)");
         }
+        ctx.runOnClient(mc -> {
+            if (((java.util.Set<?>) secretField("clearsDone")).contains(room)) {
+                problems.add(room + " is still marked done after its refused clear");
+            }
+        });
+        // Given up for another reason: closed while he stands here, open again from another room, once.
+        long mark2 = LogTap.mark();
+        ctx.runOnClient(mc -> {
+            ModUnderTest.staticCall(SECRET, "start");
+            @SuppressWarnings("unchecked")
+            java.util.Set<String> done = (java.util.Set<String>) secretField("clearsDone");
+            done.add(room);
+            setSecretField("target", room);
+            setSecretField("phase", ModUnderTest.enumValue(SECRET + "$Phase", "AUTO_CLEAR"));
+            ModUnderTest.staticCall(SECRET, "startClear", new Class<?>[]{String.class}, new Object[]{room});
+            ModUnderTest.staticCall(AUTO, "giveUpRoom", new Class<?>[]{String.class}, new Object[]{"test give-up"});
+        });
+        ctx.waitTicks(2);
+        ctx.runOnClient(mc -> {
+            @SuppressWarnings("unchecked")
+            java.util.Map<String, String> waiting = (java.util.Map<String, String>) secretField("clearsToReopen");
+            if (!waiting.containsKey(room)) {
+                problems.add("a given-up clear of " + room + " is not waiting to be opened again");
+                return;
+            }
+            ModUnderTest.staticCall(SECRET, "decide", new Class<?>[]{Minecraft.class}, new Object[]{mc});
+            if (LogTap.since(mark2).stream().anyMatch(l -> l.contains("open again after Auto Clear gave it up"))) {
+                problems.add(room + " was opened again from the same spot");
+            }
+            waiting.put(room, "another room");
+            ModUnderTest.staticCall(SECRET, "decide", new Class<?>[]{Minecraft.class}, new Object[]{mc});
+            if (LogTap.since(mark2).stream().noneMatch(l -> l.contains(room + ": open again after Auto Clear gave it up"))) {
+                problems.add(room + " was not opened again from elsewhere");
+            }
+        });
     }
 }
