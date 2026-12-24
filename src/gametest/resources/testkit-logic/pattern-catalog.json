@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-24T16:51:01",
+ "generatedAt": "2026-12-24T17:15:14",
  "modSource": "batch",
- "modGitSha": "33ab32e23204d6c9453902486b116bde252f2a46",
+ "modGitSha": "828d72688c984b045f5ceaa8abb359b6995cd98e",
  "modSourceDirty": false,
  "count": 1111,
  "byKind": {
@@ -2659,7 +2659,7 @@
    "field": "COINS",
    "index": null,
    "file": "src/main/java/com/killer560/hub/chestvalue/TradeTotal.java",
-   "line": 45,
+   "line": 47,
    "regex": "(\\d[\\d,]*(?:\\.\\d+)?)\\s*([kKmMbB])?",
    "flags": null,
    "kind": "field",
@@ -4915,7 +4915,7 @@
    "field": "SWITCH_TEXT",
    "index": null,
    "file": "src/main/java/com/killer560/hub/gui/SettingsButtonWidget.java",
-   "line": 282,
+   "line": 293,
    "regex": "^(.+?):\\s*(ON|OFF)(?:\\s+(.*))?$",
    "flags": null,
    "kind": "field",
