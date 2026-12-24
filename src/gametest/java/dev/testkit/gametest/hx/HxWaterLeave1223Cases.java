@@ -30,7 +30,8 @@ import static dev.testkit.gametest.hx.HxKit.*;
  * <ul>
  *   <li>1223-hx-waterleave-same-use: his use right behind the lever's click. -swap: his scroll in the click's tick. Both must share a server tick
  *       with a click of the feature.</li>
- *   <li>1223-hx-waterleave-same-attack: his left click queued for the click ticks (ActionGate may keep them apart).</li>
+ *   <li>1223-hx-waterleave-same-attack: his left click queued for the first three click ticks (ActionGate keeps the mod's click
+ *       back for his, so it goes in the tick after his last one).</li>
  *   <li>1223-hx-waterleave-same-again: the click and the trip asked twice in the tick: one lever click a tick, and the warp still goes.</li>
  * </ul>
  */
@@ -52,6 +53,9 @@ final class HxWaterLeave1223Cases {
     private static volatile int rounds;
     private static boolean hooked;
     private static int tickNo;
+    /** Ticks in a row his attack was queued in this step: the mod's click waits for his, so after {@link #ATTACK_TICKS} he stops. */
+    private static int attacks;
+    private static final int ATTACK_TICKS = 3;
     /** Client ticks of the lever clicks on the wire, and the ticks from each to the first warp after it. */
     private static final List<Integer> LEVER_TICKS = Collections.synchronizedList(new ArrayList<>());
     private static final List<Integer> FIRST_WARP = Collections.synchronizedList(new ArrayList<>());
@@ -189,7 +193,11 @@ final class HxWaterLeave1223Cases {
                 st = c.onClient(mc -> SameTick.start(act, 1, HxWaterLeave1223Cases::feature, 4, 5).behindFeature().heldOnly());
             } else if (act != null) {
                 st = c.onClient(mc -> SameTick.start(act, Integer.MAX_VALUE, HxWaterLeave1223Cases::feature, 4, 5)
-                        .forceWhen(() -> step == Step.LEVER || step == Step.CHEST));
+                        .forceWhen(() -> {
+                            boolean click = step == Step.LEVER || step == Step.CHEST;
+                            attacks = click ? attacks + 1 : 0;
+                            return click && (act != SameTick.Act.ATTACK || attacks <= ATTACK_TICKS);
+                        }));
             }
             for (int r = 0; r < ROUNDS; r++) {
                 setblock(c, chest, "minecraft:air");
