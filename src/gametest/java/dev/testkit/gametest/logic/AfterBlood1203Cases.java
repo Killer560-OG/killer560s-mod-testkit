@@ -2,7 +2,10 @@ package dev.testkit.gametest.logic;
 
 import dev.testkit.gametest.mod.Mod;
 
+import java.util.Map;
 import java.util.Set;
+
+import net.minecraft.world.phys.Vec3;
 
 /**
  * afterblood-1203 (killer560 12-03: "it just entered blood with 307 score. it should have opened blood then gone to do more
@@ -20,12 +23,15 @@ import java.util.Set;
  *       puzzle, the blood room and the entrance never are.</li>
  *   <li>1203-logic-afterblood-trap: a trap room is gone to again only while uncleared (its route cut short), once; a
  *       cleared one never (killer560's trap rule).</li>
+ *   <li>1223-logic-goback-countcoming: no go-back while every secret the room reads short was taken in the last second
+ *       (the server's count trails the take); once that is old, or with more short than taken, it is gone back to.</li>
  * </ul>
  */
 final class AfterBlood1203Cases {
     private static final String AS = "autosecret.AutoSecretFeature";
     private static final String AP = "autosecret.Autopilot";
     private static final String SCORE = "autosecret.AutopilotScore";
+    private static final String RRM = "autoroutes.RouteRunMemory";
 
     private AfterBlood1203Cases() {
     }
@@ -141,6 +147,47 @@ final class AfterBlood1203Cases {
             }
             set("sweptAgain").remove(n);
             c.check("before 300: never again", !Boolean.TRUE.equals(Mod.staticCall(AP, "trapAgain", cut)));
+        }, n);
+    }
+
+    /** A secret of his in {@code room}, got {@code ago} ticks before now. */
+    @SuppressWarnings("unchecked")
+    private static void got(Map<String, Object> got, String key, String room, int ago) throws Exception {
+        var make = Mod.cls(RRM + "$Got").getDeclaredConstructor(String.class, Vec3.class, int.class, String.class,
+                String.class);
+        make.setAccessible(true);
+        got.put(key, make.newInstance(key, Vec3.ZERO, (Integer) Mod.staticCall("autoroutes.AwaitEvents", "now") - ago,
+                "chest at 0, 0, 0 (clicked by you)", room));
+    }
+
+    @SuppressWarnings("unchecked")
+    static void countComing(LogicCase c) throws Exception {
+        String n = "Countcoming Market";
+        Object oneShort = room(n, "NORMAL", 5, 1, true);
+        Object twoShort = room(n, "NORMAL", 5, 2, true);
+        Mod.staticCall(RRM, "uncountedInLast", n, 0);   // the run's own reset first
+        Map<String, Object> got = (Map<String, Object>) Mod.field(RRM, "got");
+        Set<String> counted = (Set<String>) Mod.field(RRM, "mapCounted");
+        String key = "countcoming-1223";
+        clean(() -> {
+            set("secreted").add(n);
+            try {
+                c.eq("nothing taken just now: gone back to", 1, missing(goBack(oneShort, true)));
+                got(got, key, n, 0);
+                c.eq("its one missing secret was just taken: no go-back yet", -1, missing(goBack(oneShort, true)));
+                c.eq("two short and one just taken: gone back to", 2, missing(goBack(twoShort, true)));
+                counted.add(key);
+                c.eq("the one just taken is on the map's count, the missing one is another: gone back to at once", 1,
+                        missing(goBack(oneShort, true)));
+                counted.remove(key);
+                got(got, key, n, 60);
+                c.eq("taken 3 s ago and still short: gone back to", 1, missing(goBack(oneShort, true)));
+            } catch (Exception e) {
+                throw new AssertionError(e);
+            } finally {
+                got.remove(key);
+                counted.remove(key);
+            }
         }, n);
     }
 }

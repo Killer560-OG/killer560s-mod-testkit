@@ -130,8 +130,9 @@ final class HideDependentsCases {
         "CollectionTrackerTab||Only Recent|Recent Window",
         "CrosshairTab||Outline|Outline Thickness;Outline Color",
         "CustomCommandsTab||Reparty|Invite Delay",
-        "CustomCommandsTab||Auto Rejoin|Rejoin Window",
-        "CustomCommandsTab||Rejoin After Kick|Reinv Delay",
+        "CustomCommandsTab||Auto Rejoin;Rejoin After Kick|Rejoin Window",
+        "CustomCommandsTab||Rejoin After Kick;Auto Rejoin|Rejoin Window",
+        "PartyCommandsTab||Reinvite|Reinv Delay",
         "DoorKeysTab||Show Tracer|Tracer Thickness",
         "DungeonQueueTab|Party Finder Overlay|Highlight|Joinable Color;Blocked Color",
         "DungeonQueueTab|Party Finder Overlay|Member Count|Count Color",
@@ -174,7 +175,6 @@ final class HideDependentsCases {
         "ThornTab||Spirit Mob Highlight|Spirit Mob Color",
         "ThornTab||Spirit Bow Highlight|Spirit Bow Color",
         "ThornTab||Thorn Highlight;Spirit Bear Highlight;Spirit Mob Highlight;Spirit Bow Highlight|Thorn ESP Style;Thorn ESP Line Width",
-        "ThornTab||Thorn Triggerbot|Only When Aimed At Thorn",
         "AhAdvisorTab||AH Advisor|*",
         "BazaarAdvisorTab||Bazaar Advisor|*",
         "AutoKickTab||F1|Floor 1",
@@ -350,7 +350,7 @@ final class HideDependentsCases {
         // Picked while off: the card is hidden while Streamer Mode is on (1215-ui-off-banner-live).
         "StreamerModeTab|Option",
         // Keys and tools that work while the switch is off (a toggle keybind is how it is turned on).
-        "CustomCommandsTab|Reparty Toggle Keybind", "ThornTab|Triggerbot Toggle Keybind", "SpotifyTab|Next Key",
+        "CustomCommandsTab|Reparty Toggle Keybind", "SpotifyTab|Next Key",
         "SpotifyTab|Play/Pause Key", "SpotifyTab|Previous Key", "SpotifyTab|Rewind Key", "SpotifyTab|Skip Ahead Key",
         "SpotifyTab|Volume Down Key", "SpotifyTab|Volume Up Key", "SpotifyTab|Rewind/Skip Step",
         "SpotifyTab|Volume Key Step", "SpotifyTab|Spotify Volume", "SpotifyTab|Display Censor",
