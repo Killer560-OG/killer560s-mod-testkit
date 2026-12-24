@@ -25,7 +25,7 @@ import java.util.Set;
  * builder-add-modules-1224: Home's Modules card and the Add More Modules page of a jar built from a pick of modules.
  *
  * <pre>
- * 1224-ui-feature-page   PICKED jar (any): Home has the Modules card with Add More Modules first and the installed features
+ * 1224-ui-feature-page   full jar: every feature has a one-line text. PICKED jar (any): that, and Home has the Modules card with Add More Modules first and the installed features
  *                        by name; the button opens the page; every feature has a one-line text; a real click adds and takes
  *                        out, keeping search and scroll; searching finds by name, text, synonym and typo over all
  *                        categories; a failed download says why and stages nothing; with build/k560-full-source.jar as the
@@ -47,7 +47,9 @@ final class FeaturePage1224Cases {
     static void run(ClientGameTestContext ctx) {
         boolean full = !Mod.has("modules.Modules") || Mod.staticCall("autoupdate.FeaturePicks", "active").equals(false);
         for (String name : List.of(PAGE, SHOTS)) {
-            if (full) {
+            if (full && name.equals(PAGE) && Mod.has("modules.Modules")) {
+                LogicCase.runOffClient(ctx, name, c -> texts(c, PickedJarCases.json(PickedJarCases.ownJar(), "killer560smod/module-catalog.json")));
+            } else if (full) {
                 if (!Scenario.skip(name)) {
                     Scenario.skipped(name, "needs a jar built from a pick of modules");
                 }
@@ -91,11 +93,8 @@ final class FeaturePage1224Cases {
             if (!feature) {
                 c.check("the card does not list " + id, !texts.contains(id) && !texts.contains(m.get("name").getAsString()), texts.toString());
             }
-            if (feature) {
-                String blurb = m.has("blurb") ? m.get("blurb").getAsString() : "";
-                c.check(id + " has a one-line text", id.equals("cosmetics") || !blurb.isEmpty() && blurb.length() <= 64, blurb);
-            }
         }
+        texts(c, catalog);
 
         // the page
         ctx.runOnClient(mc -> press(rows.get(0)));
@@ -214,6 +213,20 @@ final class FeaturePage1224Cases {
         c.check("and still not the rest", !now.contains("sim"), now.toString());
         Files.copy(staged, PickedJarCases.out().resolve("page-" + PickedJarCases.variant() + ".jar"), StandardCopyOption.REPLACE_EXISTING);
         ctx.runOnClient(mc -> McCompat.setScreen(mc, null));
+    }
+
+    private static void texts(LogicCase c, JsonObject catalog) {
+        int features = 0;
+        for (JsonElement e : catalog.getAsJsonArray("modules")) {
+            JsonObject m = e.getAsJsonObject();
+            if (m.get("kind").getAsString().equals("feature")) {
+                features++;
+                String blurb = m.has("blurb") ? m.get("blurb").getAsString() : "";
+                c.check(m.get("id").getAsString() + " has a one-line text",
+                        m.get("id").getAsString().equals("cosmetics") || !blurb.isEmpty() && blurb.length() <= 64, blurb);
+            }
+        }
+        c.check("the catalog lists the features", features > 150, String.valueOf(features));
     }
 
     private static Path staged(Path staging) throws Exception {
