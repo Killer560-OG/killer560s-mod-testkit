@@ -8,6 +8,7 @@ import dev.testkit.compat.McCompat;
 import dev.testkit.gametest.Scenario;
 import dev.testkit.gametest.mod.Mod;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
 import net.minecraft.client.gui.screens.TitleScreen;
@@ -23,7 +24,8 @@ import java.util.List;
  * the title screen with no missing class or mixin failure, every installed module's entry class is in the jar and
  * registered, and the module's menu cards are built (a core plus legacy jar has none of the three). The core and legacy classes that name an optional module, and the
  * pause screen with its mixins, load in whatever jar this is; without legacy core's hover table, profile reload and bug
- * report file list still run. SKIP on a full jar and on a core-only jar.
+ * report file list still run. The jar then joins a singleplayer world, walks its input and packet mixins for two seconds
+ * with a server teleport in it, and loads its window library when it has one. SKIP on a full jar and on a core-only jar.
  * 1210-modules-forced-cosmetics (mod ms1210-forcecosmetics): every jar built from a pick of modules, core alone included,
  * carries Player Cosmetics, registered and with its menu cards. SKIP on a full jar.
  */
@@ -145,11 +147,30 @@ final class ModuleAloneCases {
                     new java.util.LinkedHashMap<String, String>())));
             c.check("the bug report's content list runs without legacy", report == null, report);
         }
+        world(ctx, c);
         List<String> log = Files.readAllLines(FabricLoader.getInstance().getGameDir().resolve("logs/latest.log"), StandardCharsets.UTF_8);
         List<String> bad = log.stream().filter(l -> BAD.stream().anyMatch(l::contains)).toList();
         c.check("no missing class, mixin failure or unreadable menu.json in the log", bad.isEmpty(),
                 bad.size() + " line(s), first: " + bad.stream().limit(3).toList());
         c.note("modules " + ids + ": " + cards + " cards, " + log.size() + " log lines");
+    }
+
+    private static void world(ClientGameTestContext ctx, LogicCase c) {
+        if (Mod.has("util.Win32")) {
+            Object why = ctx.computeOnClient(mc -> Mod.staticCall("util.Win32", "ensureLoaded"));
+            c.check("the window library loads", why == null, String.valueOf(why));
+        }
+        try (TestSingleplayerContext world = ctx.worldBuilder().create()) {
+            ctx.waitTicks(20);
+            double from = ctx.computeOnClient(mc -> mc.player.getY());
+            world.getServer().runCommand("execute as @a at @s run tp @s ~ ~40 ~");
+            ctx.waitTicks(5);
+            double to = ctx.computeOnClient(mc -> mc.player.getY());
+            c.check("the server's teleport arrived", to > from + 20, "y " + from + " -> " + to);
+            ctx.waitTicks(20);
+            int ticks = ctx.computeOnClient(mc -> mc.player.tickCount);
+            c.check("the player ticked in the world", ticks > 20, ticks + " ticks");
+        }
     }
 
     private interface Step {

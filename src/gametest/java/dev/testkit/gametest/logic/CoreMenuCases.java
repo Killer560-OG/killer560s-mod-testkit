@@ -53,8 +53,9 @@ final class CoreMenuCases {
                 }).orElse(true);
         // Before ms1210-final a split jar could carry the whole old menu in the legacy module.
         boolean legacy = full || (Boolean) Mod.staticCall("modules.Modules", "installed", "legacy");
-        // From ms1210-final on core puts its own Interop card in Dungeons and Fingerprint Scramble in Misc.
-        List<String> coreFills = Mod.has("FeatureHooks") ? List.of("Dungeons", "Misc") : List.of();
+        // From ms1210-final on core puts Fingerprint Scramble in Misc and, beside lib-social, its Interop card in Dungeons.
+        List<String> coreFills = !Mod.has("FeatureHooks") ? List.of()
+                : installed("lib-social") ? List.of("Dungeons", "Misc") : List.of("Misc");
 
         String built = ctx.computeOnClient(mc -> threw(() -> Mod.staticCall("gui.tab.MenuCategories", "build")));
         if (!c.check("the menu's tab list builds", built == null, built)) {
@@ -118,16 +119,22 @@ final class CoreMenuCases {
             if (installed("clicksound")) {
                 wantHome.add("ClickSoundsTab");
             }
-            wantHome.add("DescriptionsTab");
+            if (installed("descriptions")) {
+                wantHome.add("DescriptionsTab");
+            }
             if (installed("discordrpc")) {
                 wantHome.add("DiscordRpcTab");
             }
             wantHome.addAll(List.of("AutoUpdateTab", "MenuThemeTab", "BanReportTab", "CrashReportTab", "DiscordLinkTab",
                     "ShareToWebsiteTab"));
             if (Mod.isCheat()) {
-                wantHome.add("CorrectionAlarmTab");
+                if (installed("correctionalarm")) {
+                    wantHome.add("CorrectionAlarmTab");
+                }
                 if (installed("streamer")) {
                     wantHome.add("StreamerModeTab");
+                }
+                if (installed("streamsafe")) {
                     wantHome.add("StreamSafeTab");
                 }
             }
@@ -139,10 +146,8 @@ final class CoreMenuCases {
         }
         c.eq("a Modules card only in a jar that is a pick of modules", !full, home.contains("ModulesTab"));
         if (!full) {
-            for (String id : (java.util.Set<String>) Mod.staticCall("modules.Modules", "installedIds")) {
-                c.check("the Modules card lists " + id, moduleLines.stream().anyMatch(l -> l.endsWith(" " + id)),
-                        moduleLines.toString());
-            }
+            c.check("the Modules card starts with Add More Modules (1224-ui-feature-page has the rest)",
+                    index(moduleLines, "Add More Modules") == 0, moduleLines.toString());
         }
 
         // The real screen: open it, then every Home page (with legacy only Mod & HUD: the others are other cases' job), then Profiles.
