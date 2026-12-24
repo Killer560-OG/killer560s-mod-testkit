@@ -275,7 +275,7 @@ public class SimMapLeaveSecretsTests implements FabricClientGameTest {
             if (afterChest[0] != n) {
                 throw new AssertionError("a chest click did not count: the map reads " + afterChest[0] + "/" + n);
             }
-            println("PASS - with Hide actionbar on the map reads the server's " + (n - 1) + "/" + n + ", a lever adds"
+            System.out.println("[" + NAME_HIDDEN + "] PASS - with Hide actionbar on the map reads the server's " + (n - 1) + "/" + n + ", a lever adds"
                     + " nothing, a chest adds one");
         } finally {
             ctx.runOnClient(mc -> ModUnderTest.set(tidy, "setHideActionbar", was));
