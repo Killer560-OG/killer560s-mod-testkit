@@ -40,7 +40,8 @@ general rules in short form, docs/LESSONS-CASES.md their full wording.
   (`HxKit.awaitCommand`). A wait on the mod's own flag or counter ends while the packet is still on its way: 1104-logic-core-dead
   read `[]` in three lanes. `KM_HX_LAG_MS=100` makes such a race fail every time.
 - The menu search cases (1102-ui-search-queries) take their queries from EffectsSearchCases.QUERIES: add a real query
-  there whenever he reports one that found nothing.
+  there whenever he reports one that found nothing. It judges a key by the bytes it allocates, which load cannot
+  change: a red there is a search doing more work per key, or a menu that grew.
 
 ## Clicks and presses
 
