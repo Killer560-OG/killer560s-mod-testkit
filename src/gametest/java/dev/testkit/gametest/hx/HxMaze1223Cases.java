@@ -364,6 +364,8 @@ final class HxMaze1223Cases {
         tp(c, 15.5, 69.0, 6.5, 0.0); // the entrance: the auto walks onto the start pad itself
         int hop = 0;
         int last = tickNo;       // the pads' clock starts over at every teleport
+        int startOn = -1;        // first tick in the start pad's block
+        int startOff = 0;        // ticks out of it among the four after that one: the pad's first check can come at any of them
         boolean sent = false;
         int endAt = -1;
         int outAt = -1;
@@ -381,6 +383,9 @@ final class HxMaze1223Cases {
                 last = now;
                 endAt = hop == 3 ? landedAt : endAt;
                 outAt = hop == 4 ? now : outAt;
+            } else if (!sent && hop == 0 && startOn < 0 && fires(feet, 0) >= 0) {
+                startOn = now;
+                last = now - 1; // its first check comes four ticks from here
             } else if (!sent && hop < 4 && (now - last) % 5 == 0 && fires(feet, hop) >= 0) {
                 if (hop < 3) {
                     tp(c, LANDINGS[hop][0], 69.5, LANDINGS[hop][1], LANDINGS[hop][2]);
@@ -389,6 +394,9 @@ final class HxMaze1223Cases {
                 }
                 hop++;
                 sent = true;
+            }
+            if (startOn >= 0 && now > startOn && now <= startOn + 4 && !feet.equals(at(START[0], 69, START[1]))) {
+                startOff++;
             }
             if (act == SameTick.Act.MOVE && clicks > 0 && stopAt < 0) {
                 stopAt = now + 10;
@@ -416,10 +424,14 @@ final class HxMaze1223Cases {
                     || mc.options.keyRight.isDown();
             return Mod.field(MAZE, "finishStage") + (key ? " with a movement key down" : "");
         });
+        for (int w = 0; w < 40 && clicks > 0 && closes == 0; w++) {
+            c.ctx().waitTick(); // the close leaves once he stands still (StillHold)
+        }
         int opened = c.onClient(mc -> windows()) - windows0;
         c.note(String.format(Locale.ROOT, "speed %.1f step %.1f: %d landing(s), %d without a key in their own tick, chest clicked %d "
-                        + "tick(s) after the last one, sent out after %d, %d chest click(s), %d window(s), %d close(s), %s after %d tick(s)",
-                speed, step, landings, keyless, clickAt - endAt, outAt - endAt, clicks, opened, closes, stage, t));
+                        + "tick(s) after the last one, sent out after %d, %d chest click(s), %d window(s), %d close(s), %s after %d tick(s), "
+                        + "off the start pad %d of the 4 ticks after he got on it",
+                speed, step, landings, keyless, clickAt - endAt, outAt - endAt, clicks, opened, closes, stage, t, startOff));
         if (landings < 3 || endAt < 0) {
             return "the auto never got to the last cell (" + landings + " landing(s), hop " + hop + ")";
         }
@@ -432,9 +444,10 @@ final class HxMaze1223Cases {
         if (outAt < 0 || t >= ROUND_TICKS) {
             return "not sent out and finished in " + ROUND_TICKS + " ticks (hop " + hop + ", " + stage + ")";
         }
-        if (act == null && !twice && (keyless > 0 || clickAt - endAt > 2)) {
+        if (act == null && !twice && (keyless > 0 || clickAt - endAt > 2 || startOff > 0)) {
             return keyless + " landing(s) without a key in their own tick, chest clicked " + (clickAt - endAt)
-                    + " tick(s) after the last landing (want 0, and 2 or less)";
+                    + " tick(s) after the last landing, off the start pad " + startOff
+                    + " of the 4 ticks after he got on it (want 0, 2 or less, and 0)";
         }
         return null;
     }

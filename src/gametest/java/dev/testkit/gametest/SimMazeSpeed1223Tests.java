@@ -23,7 +23,8 @@ import java.util.Locale;
  *   <li>{@code 1223-maze-speed}: a movement key is down in every landing's own tick; in the last cell the chest is clicked
  *       within {@link #CLICK_MAX} ticks of the landing, he is in the end pad's block within {@link #PAD_MAX} ticks of the
  *       chest's answer and never before it, he is sent out within {@link #OUT_MAX} ticks of the landing, and the auto walks on
- *       (or is done) in that tick. Fails on a jar from before that branch.</li>
+ *       (or is done) in that tick; at 100 speed the way into reach and onto the pad alone takes longer. Fails on a jar from
+ *       before that branch.</li>
  *   <li>{@code 1223-maze-slowpad}: only the third click on the chest is answered and the pad ignores its first check: he waits
  *       right beside the pad's block without entering it, then stands in it, steps off and on once and is sent out.</li>
  * </ul>
@@ -42,6 +43,9 @@ public final class SimMazeSpeed1223Tests {
     static final int CLICK_MAX = 2;
     static final int PAD_MAX = 3;
     static final int OUT_MAX = 12;
+    /** At 100 speed: ticks from the landing to the click, and to being sent out. */
+    static final int SLOW_CLICK_MAX = 8;
+    static final int SLOW_OUT_MAX = 20;
 
     private static boolean hooked;
     private static volatile Watch active;
@@ -90,6 +94,7 @@ public final class SimMazeSpeed1223Tests {
     /** One row a client tick, read on START_CLIENT_TICK after the mod's own handlers, so a row shows what the auto did in it. */
     static class Watch extends SolveExtra {
         final double step;
+        final int speed;
         private int n;
         private int seq;
         private int landAt = -1;
@@ -113,6 +118,7 @@ public final class SimMazeSpeed1223Tests {
 
         Watch(int runNo) {
             step = runNo % 2 == 1 ? 0.6 : 1.0;
+            speed = SPEEDS[(runNo - 1) % SPEEDS.length];
         }
 
         @Override
@@ -256,17 +262,19 @@ public final class SimMazeSpeed1223Tests {
 
         String judge() {
             List<String> bad = new ArrayList<>();
+            int clickMax = speed == 100 ? SLOW_CLICK_MAX : CLICK_MAX;
+            int outMax = speed == 100 ? SLOW_OUT_MAX : OUT_MAX;
             if (keyless > 0) {
                 bad.add(keyless + " of " + landings + " landings had no movement key down in their own tick");
             }
-            if (after(endAt, clickAt) > CLICK_MAX) {
-                bad.add("the chest was clicked " + after(endAt, clickAt) + " ticks after the last landing (limit " + CLICK_MAX + ")");
+            if (after(endAt, clickAt) > clickMax) {
+                bad.add("the chest was clicked " + after(endAt, clickAt) + " ticks after the last landing (limit " + clickMax + ")");
             }
             if (after(answerAt, padAt) > PAD_MAX) {
                 bad.add("on the end pad " + after(answerAt, padAt) + " ticks after the chest's answer (limit " + PAD_MAX + ")");
             }
-            if (after(endAt, outAt) > OUT_MAX) {
-                bad.add("sent out " + after(endAt, outAt) + " ticks after the last landing (limit " + OUT_MAX + ")");
+            if (after(endAt, outAt) > outMax) {
+                bad.add("sent out " + after(endAt, outAt) + " ticks after the last landing (limit " + outMax + ")");
             }
             if (doneAt != outAt) {
                 bad.add("walked on " + after(outAt, doneAt) + " tick(s) after he was sent out");
@@ -314,7 +322,7 @@ public final class SimMazeSpeed1223Tests {
 
         @Override
         String judge() {
-            if (farWait > 0.8) {
+            if (farWait > (speed == 500 ? 1.1 : 0.8)) { // one push is a block and more at 500 speed
                 return String.format(Locale.ROOT, "he waited up to %.2f blocks away from the end pad", farWait);
             }
             if (offAt < 0 || offAt - padAt < 20) {
