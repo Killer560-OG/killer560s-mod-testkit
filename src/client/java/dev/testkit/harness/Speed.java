@@ -18,6 +18,7 @@ import java.util.Locale;
 public final class Speed {
 
     private static final double RATE = Double.parseDouble(System.getProperty("testkit.speed", "1"));
+    private static final int MAX_FPS = Integer.getInteger("testkit.maxFps", 1000);
     private static List<String> listed;
     private static String running;
     private static long real;
@@ -46,6 +47,11 @@ public final class Speed {
         if (running != null) {
             TimeWarp.tick();
         }
+    }
+
+    /** Frames a second of the client's own clock: three a tick are enough on a fast one, where 120 would be 360 real ones. */
+    public static int frames(int limit) {
+        return Math.min(limit, running != null ? Math.min(MAX_FPS, 60) : MAX_FPS);
     }
 
     /** Back to the PC's time until the next test class. */
