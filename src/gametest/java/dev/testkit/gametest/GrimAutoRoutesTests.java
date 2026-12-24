@@ -276,12 +276,19 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             s.test("62-argrim-1126-trapplan-same-swap", c -> caseTrapPlan(c, dev.testkit.gametest.SameTick.Act.SWAP));
             // trap-preplan-1130: New Trap's pit exit is a PATH pair whose second node lies past the room's door, crossed at
             // speed with no align; his own use / swap / attack / inventory click in the walk's ticks, and a second run.
-            s.test("62-argrim-1130-trapexit", c -> caseTrapExit(c, null, false));
-            s.test("62-argrim-1130-trapexit-same-use", c -> caseTrapExit(c, dev.testkit.gametest.SameTick.Act.USE, false));
-            s.test("62-argrim-1130-trapexit-same-swap", c -> caseTrapExit(c, dev.testkit.gametest.SameTick.Act.SWAP, false));
-            s.test("62-argrim-1130-trapexit-same-attack", c -> caseTrapExit(c, dev.testkit.gametest.SameTick.Act.ATTACK, false));
-            s.test("62-argrim-1130-trapexit-same-click", c -> caseTrapExit(c, dev.testkit.gametest.SameTick.Act.OPEN_CLICK, false));
-            s.test("62-argrim-1130-trapexit-same-again", c -> caseTrapExit(c, null, true));
+            s.test("62-argrim-1130-trapexit", c -> caseTrapExit(c, null, false, false));
+            s.test("62-argrim-1130-trapexit-same-use", c -> caseTrapExit(c, dev.testkit.gametest.SameTick.Act.USE, false, false));
+            s.test("62-argrim-1130-trapexit-same-swap", c -> caseTrapExit(c, dev.testkit.gametest.SameTick.Act.SWAP, false, false));
+            s.test("62-argrim-1130-trapexit-same-attack", c -> caseTrapExit(c, dev.testkit.gametest.SameTick.Act.ATTACK, false, false));
+            s.test("62-argrim-1130-trapexit-same-click", c -> caseTrapExit(c, dev.testkit.gametest.SameTick.Act.OPEN_CLICK, false, false));
+            s.test("62-argrim-1130-trapexit-same-again", c -> caseTrapExit(c, null, true, false));
+            s.test("62-argrim-1223-trapout", c -> caseTrapExit(c, null, false, true));
+            s.test("62-argrim-1223-trapout-same-use", c -> caseTrapExit(c, dev.testkit.gametest.SameTick.Act.USE, false, true));
+            s.test("62-argrim-1223-trapout-same-attack", c -> caseTrapExit(c, dev.testkit.gametest.SameTick.Act.ATTACK, false, true));
+            s.test("62-argrim-1223-trapout-same-swap", c -> caseTrapExit(c, dev.testkit.gametest.SameTick.Act.SWAP, false, true));
+            s.test("62-argrim-1223-trapout-same-click", c -> caseTrapExit(c, dev.testkit.gametest.SameTick.Act.OPEN_CLICK, false, true));
+            s.test("62-argrim-1223-trapout-same-tp", c -> caseTrapExit(c, dev.testkit.gametest.SameTick.Act.TP, false, true));
+            s.test("62-argrim-1223-trapout-same-again", c -> caseTrapExit(c, null, true, true));
             // apfix-1123: Auto Secret's warp onto a path-less route's walk-gap node, his own actions in the trip's ticks.
             s.test("62-argrim-1123-walkgap", c -> caseWalkGapWarp(c, null, false));
             // A refused etherwarp of a node with no recorded landing goes again with the same look; his own actions in
@@ -1887,8 +1894,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
      * Checks: the walk crosses the way out ("crossed the way out"), no align ran, he is still moving north as it ends, and
      * GrimAC is silent. With {@code act}: his action in every tick of the walk, on the wire in the same server tick as the
      * walk's own movement; {@code again}: the route runs a second time right after the first.
+     * {@code own} (62-argrim-1223-trapout): a route of his own, its second node inside the room with a walk node on it. The
+     * bundled table gets a pair from #1 out through the door, and the walk must be that one, past #2.
      */
-    private static void caseTrapExit(Session c, dev.testkit.gametest.SameTick.Act act, boolean again) {
+    private static void caseTrapExit(Session c, dev.testkit.gametest.SameTick.Act act, boolean again, boolean own) {
         ClientGameTestContext ctx = c.ctx();
         resetRoutes(ctx);
         arena(ctx, false);
@@ -1907,13 +1916,24 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         trapRoom(ctx, true);
         dev.testkit.gametest.SameTick st = null;
         try {
+            // As caseTrapExitRun: his inventory click under the walk's W and sprint is MultiActionsC from his own click. (The
+            // other pair's walk is planned live, and his four clicks are over before it moves.)
+            boolean ownClickFlags = own && act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK && trapControl(c, act, "MultiActionsC");
+            if (ownClickFlags) {
+                resetRoutes(ctx);
+                tpRel(ctx, 20.5, 20.5, 0f, 0f);
+                trapRoom(ctx, true);
+            }
             JsonObject a = node("PATH", 15, 12, 180f, 0f);
             a.addProperty("start", true);
             JsonObject b = node("PATH", 15, -5, 180f, 0f);
             b.addProperty("box", true);
             b.addProperty("width", 2.4);
             b.addProperty("length", 1.0);
-            writeRoute(ctx, List.of(a, b));
+            writeRoute(ctx, own ? List.of(a, node("PATH", 15, 7, 180f, 0f), node("WALK", 15, 7, 180f, 0f)) : List.of(a, b));
+            if (own) {
+                ctx.runOnClient(mc -> bundleDoorWalk());
+            }
             ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(7));
             if (act != null) {
                 st = ctx.computeOnClient(mc -> {
@@ -1935,6 +1955,12 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 tpRel(ctx, 15.5, 12.5, 180f, 0f);
                 boolean started = waitFor(ctx, 40, () -> ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(
                         EXECUTOR, "isRunning")));
+                if (act == dev.testkit.gametest.SameTick.Act.TP) {
+                    ctx.waitTicks(3);
+                    session.hx().call("dungeon.tp", "x", (double) ctx.computeOnClient(mc -> mc.player.getX()), "y",
+                            (double) ctx.computeOnClient(mc -> mc.player.getY()), "z", (double) ctx.computeOnClient(mc -> mc.player.getZ()),
+                            "yaw", lookYaw, "pitch", lookPitch);
+                }
                 // he leaves the room before the way out's box (Auto Routes stops at "room unknown"): where he was, and how fast,
                 // on the last tick the room was still known
                 Vec3[] last = {new Vec3(Double.NaN, 0, Double.NaN)};
@@ -1966,6 +1992,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 c.note(String.format(Locale.ROOT, "run %d: started %s, crossed %s at rel (%.2f, %.2f) speed %.3f - %s", run,
                         started, crossed, end.x, end.z, vz, logLine(m, "walk ends at")));
                 check(started, "run " + run + ": the route never started from #1");
+                check(!own || logHas(m, "pre-planned walk out of the room"), "run " + run + ": the pair did not take the bundled walk out");
                 check(crossed && outOfRoom(m), "run " + run + ": the walk did not cross the way out ("
                         + logLine(m, "[TrapWalk]") + ")");
                 check(!logHas(m, "align starts") && !logHas(m, "aligning onto"), "run " + run
@@ -1974,6 +2001,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 // his attack ends his sprint (vanilla), so the speed is only judged without it
                 check(end.z < 1.0 && (act == dev.testkit.gametest.SameTick.Act.ATTACK || vz > 0.1), String.format(Locale.ROOT, "run %d: he was not crossing past the door at "
                         + "speed as the walk ended (rel z %.2f, speed %.3f)", run, end.z, vz));
+                if (ownClickFlags) {
+                    Scenario.acceptedFlag = l -> l.contains("MultiActionsC");
+                }
                 noteFlags(c, s);
                 if (run == 1 && st != null) {
                     dev.testkit.gametest.SameTick.judge(c, st, "trapexit " + act, dev.testkit.gametest.SameTick.Expect.SHARE);
@@ -1992,8 +2022,28 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
                 c.server().command("kill @e[tag=sametick]");
             }
+            if (own) {
+                ctx.runOnClient(mc -> dev.testkit.gametest.mod.Mod.setField(PREPLANS, "pairs", bundledPairs));
+            }
             trapRoom(ctx, false);
             resetRoutes(ctx);
+        }
+    }
+
+    private static final String PREPLANS = "com.killer560.hub.autotrap.TrapPrePlans";
+    private static Object bundledPairs;
+
+    /** The mod's table with one pair more: this room, from (15.5, 12.5) sprinting north out of the arena's door at every speed. */
+    private static void bundleDoorWalk() {
+        try {
+            bundledPairs = dev.testkit.gametest.mod.Mod.field(PREPLANS, "pairs");
+            Object step = Class.forName(PREPLANS + "$Step").getConstructors()[0].newInstance(1, 0, false, false, true, 180f);
+            List<Object> pairs = new ArrayList<>(bundledPairs == null ? List.of() : (List<?>) bundledPairs);
+            pairs.add(Class.forName(PREPLANS + "$Pair").getConstructors()[0].newInstance(room, 15.5, (double) F, 12.5, 15.5,
+                    (double) F, -4.5, 15.5, (double) F, 12.5, 100, new int[601], List.of(java.util.Collections.nCopies(90, step))));
+            dev.testkit.gametest.mod.Mod.setField(PREPLANS, "pairs", pairs);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError("the bundled trap walks are not readable", e);
         }
     }
 
