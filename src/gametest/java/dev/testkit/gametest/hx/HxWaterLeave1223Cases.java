@@ -187,6 +187,8 @@ final class HxWaterLeave1223Cases {
                 twice = a.equals("again");
                 prevTap = PacketTrace.tap;
                 PacketTrace.tap = HxWaterLeave1223Cases::onSent;
+                // No board here, so no gate says the chest is open; with the score wanted by an earlier case it would read locked.
+                Mod.staticCall(WATER, "setUnlockForTest", Boolean.TRUE);
                 return null;
             });
             if (act == SameTick.Act.USE) {
@@ -245,6 +247,7 @@ final class HxWaterLeave1223Cases {
             c.onClient(mc -> {
                 if (open != null) open.close();
                 PacketTrace.tap = prevTap;
+                Mod.staticCall(WATER, "setUnlockForTest", (Object) null);
                 Mod.staticCall(CE, "cancel");
                 Mod.staticCall(CE, "setExternalOwner", false);
                 if (mc.player != null && mc.player.containerMenu != mc.player.inventoryMenu) {
