@@ -6,12 +6,16 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BiConsumer;
+import java.util.function.Supplier;
 
 /**
  * killer560 (2026-11-27 1:41 AM): "for some reason it couldnt find a route even through there is one." In Pirate (an L,
@@ -27,11 +31,27 @@ import java.util.concurrent.atomic.AtomicReference;
  * a start-node style press ({@code ClearExecutor.etherPathArrive}, exact) onto a block of a room three doors away, and a
  * room click ({@code AutoClearUtils.pathToRoom}) on another. Each must fly him there: he traveled, ended in that room,
  * no "[Interactive Map] Failed" line, no refused warp.
+ *
+ * <p><b>1224-sim-ac-cryptpocket</b>: after the crypt in the shut chamber over Crypt he opens the floor of that chamber
+ * with the Dungeon Breaker, and no trip left it: the first landing the room search took was shut in too, and the search
+ * ended there. From the stand beside the hole a press into the next room must fly.
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class SimImapNookTests implements FabricClientGameTest {
 
     static final String NAME = "1127-sim-imap-nook";
+    private static final String POCKET = "1224-sim-ac-cryptpocket";
+    /** A sim floor with Crypt beside Bridges; the chamber's floor block he opens and his stand beside it, as built there. */
+    private static final String POCKET_CODE =
+            "MC2:CxYIRW50cmFuY2UHQnV0dG9ucwVGbGFncwVGYWlyeQhNdXNocm9vbQdBcmNod2F5BUJsb29kBVN0ZXBzCE5ldyBUcmFwDUNyZWVwZXIg"
+            + "QmVhbXMGTXVzZXVtB0JyaWRnZXMFQ3J5cHQNVGVsZXBvcnQgTWF6ZQRRdWl6A0RpcAdSYWNjb29uBldpemFyZAlPdmVyZ3Jvd24GQ2hhaW5z"
+            + "BENlbGwOUmFyZSBPdmVyZ3Jvd24ACQIAAAAABQEBAAAABgEDAAAABwAAAAAAEQMBAAAAEAIBAAAAAAABAAAAAAAABgEAAAAAAAAAAAABAAAA"
+            + "AAABAAAACAEAAAAABAAAAAAABgEAAAAADwMAAAAAFAEAAAAADQEBAAAAAAABAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAADQEAAwMAAwMAAwMB"
+            + "AAAACgMAAAAADAAADAAADAABAAAADQEAAwMAAwMAAwMAAAAAAAAAAAABAAAAAAAAAAAAAAABAAAAAwMAAwMAAwMBAAAACwIACwIACwIAAAAA"
+            + "FgABAAAAEwABAAAAAAAAAAAAAAAACwIACwIACwIAAAAAAAAAAAABAAAAAgAAAgAAAgAAAAAACwIACwIACwIBAAAADgMAAAAAFQEAAgAAAgAA"
+            + "AgAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAgAAAgAAAgAEAAAAAQIAAAAAEgIAEgIAEgIAEgIAEgI";
+    private static final BlockPos POCKET_HOLE = new BlockPos(-35, -21, -134);
+    private static final Vec3 POCKET_FEET = new Vec3(-34.5, -20.0, -134.5);
     private static final String SIM_STATE = "com.killer560.hub.roomsim.SimState";
     private static final String ROOM_LIBRARY = "com.killer560.hub.roomsim.RoomLibrary";
     private static final String LAYOUT = "com.killer560.hub.livemap.DungeonLayout";
@@ -45,14 +65,23 @@ public class SimImapNookTests implements FabricClientGameTest {
     private static final double[][] SPOTS = {{-63.5, 84.0, -131.5}, {-56.5, 84.0, -130.5}};
     private static final int FAIRY_TILE = 6 * GRID + 4;
     private static final int LONG_HALL_TILE = 8 * GRID + 8;
+    /** The case that runs. */
+    private static String name = NAME;
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
-        if (Scenario.skip(NAME)) {
+        run(ctx, NAME, SimImapNookTests::floorCode, SimImapNookTests::body);
+        run(ctx, POCKET, () -> POCKET_CODE, SimImapNookTests::pocket);
+    }
+
+    private static void run(ClientGameTestContext ctx, String which, Supplier<String> floor,
+                            BiConsumer<ClientGameTestContext, List<String>> body) {
+        if (Scenario.skip(which)) {
             return;
         }
+        name = which;
         if (!dev.testkit.gametest.mod.Mod.isCheat()) { // Auto Clear is cheat build only: its floor graph never warms on a legit jar
-            Scenario.skipped(NAME, "Auto Clear is cheat build only");
+            Scenario.skipped(which, "Auto Clear is cheat build only");
             return;
         }
         ModUnderTest.require("killer560smod");
@@ -60,7 +89,7 @@ public class SimImapNookTests implements FabricClientGameTest {
         ctx.waitTicks(40);
         ctx.runOnClient(mc -> ModUnderTest.turnOff("com.killer560.hub.auction.AuctionConfig", "setAhEnabled"));
         if (SimMapTests.copyRoomsForOthers() < 20) {
-            Scenario.skipped(NAME, "needs real room captures and room database");
+            Scenario.skipped(which, "needs real room captures and room database");
             return;
         }
         Scenario.ensureRoomDatabase(ctx);
@@ -78,10 +107,10 @@ public class SimImapNookTests implements FabricClientGameTest {
         });
         List<String> failures = new ArrayList<>();
         try {
-            String code = ctx.computeOnClient(mc -> floorCode());
+            String code = ctx.computeOnClient(mc -> floor.get());
             println("floor code " + code);
-            SimPlannerGapsTests.buildFloor(ctx, NAME, code);
-            body(ctx, failures);
+            SimPlannerGapsTests.buildFloor(ctx, which, code);
+            body.accept(ctx, failures);
         } catch (Throwable t) {
             failures.add("scenario threw: " + t);
             t.printStackTrace(System.out);
@@ -102,9 +131,9 @@ public class SimImapNookTests implements FabricClientGameTest {
             ctx.waitFor(mc -> McCompat.screen(mc) instanceof net.minecraft.client.gui.screens.TitleScreen);
         }
         if (failures.isEmpty()) {
-            System.out.println("[" + NAME + "] PASS");
+            System.out.println("[" + which + "] PASS");
         } else {
-            System.out.println("[" + NAME + "] FAIL - " + String.join("; ", failures));
+            System.out.println("[" + which + "] FAIL - " + String.join("; ", failures));
             throw new AssertionError(failures.size() + " problem(s): " + String.join("; ", failures));
         }
     }
@@ -195,10 +224,45 @@ public class SimImapNookTests implements FabricClientGameTest {
                         new Class<?>[]{layout.getClass(), int.class, int.class, int.class},
                         new Object[]{layout, r, clickTile, 0});
                 if (!Boolean.TRUE.equals(ok)) {
-                    System.out.println("[" + NAME + "] pathToRoom refused the click on " + clickRoom);
+                    System.out.println("[" + name + "] pathToRoom refused the click on " + clickRoom);
                 }
             }, failures);
         }
+    }
+
+    /** From the stand beside the hole in the shut chamber over Crypt: a press onto a block of the next room. */
+    private static void pocket(ClientGameTestContext ctx, List<String> failures) {
+        // The tomb blown and its undead gone, then the block he digs.
+        ctx.runOnClient(mc -> {
+            var server = mc.getSingleplayerServer();
+            UUID me = mc.player.getUUID();
+            server.execute(() -> ModUnderTest.staticCall("com.killer560.hub.roomsim.SimItems", "superboom", new Class<?>[]{
+                    net.minecraft.server.level.ServerPlayer.class, BlockPos.class, Direction.class}, new Object[]{
+                    server.getPlayerList().getPlayer(me), POCKET_HOLE.offset(-1, 2, 0), Direction.SOUTH}));
+        });
+        ctx.waitTicks(10);
+        ctx.runOnClient(mc -> mc.getSingleplayerServer().execute(() -> {
+            var server = mc.getSingleplayerServer();
+            server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(),
+                    "kill @e[type=!player,distance=..1000]");
+            server.overworld().setBlockAndUpdate(POCKET_HOLE, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+        }));
+        ctx.waitTicks(20);
+        if (!SimPlannerGapsTests.place(ctx, POCKET_FEET)) {
+            failures.add("could not put him beside the hole (" + ctx.computeOnClient(mc -> mc.player.position())
+                    + ") - Crypt's capture differs from that floor");
+            return;
+        }
+        BlockPos target = ctx.computeOnClient(mc -> {
+            Object layout = ModUnderTest.staticCall(LAYOUT, "capture");
+            int tile = ((int[]) ModUnderTest.call(layout, "tiles", new Class<?>[]{int.class},
+                    new Object[]{roomNamed(layout, "Bridges")}))[0];
+            return (BlockPos) ModUnderTest.staticCall(TELEPORT_UTILS, "etherwarpableInTile", new Class<?>[]{BlockPos.class,
+                    Vec3.class}, new Object[]{ModUnderTest.staticCall(LAYOUT, "cellCenter", new Class<?>[]{int.class},
+                    new Object[]{tile}), POCKET_FEET});
+        });
+        trip(ctx, "press onto " + target + " in Bridges", POCKET_FEET, "Bridges", () -> ModUnderTest.staticCall(EXECUTOR,
+                "etherPathArrive", new Class<?>[]{BlockPos.class, Runnable.class}, new Object[]{target, null}), failures);
     }
 
     private static int roomNamed(Object layout, String name) {
@@ -267,6 +331,6 @@ public class SimImapNookTests implements FabricClientGameTest {
     }
 
     private static void println(String s) {
-        System.out.println("[" + NAME + "] " + s);
+        System.out.println("[" + name + "] " + s);
     }
 }
