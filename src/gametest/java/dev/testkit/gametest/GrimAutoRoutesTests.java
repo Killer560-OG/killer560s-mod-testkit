@@ -6442,6 +6442,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             n.get(1).addProperty("y", F + 0.5);
             n.get(2).addProperty("y", F + 0.5);
             n.get(2).addProperty("planFrom", on);
+            // An await of its own, over at once: without one the pairs chain from a prediction and never see the landing.
+            n.get(2).addProperty("awaitEnabled", true);
+            n.get(2).addProperty("await", "DELAY");
+            n.get(2).addProperty("amount", 0);
             n.get(2).getAsJsonArray("hops").set(0, new com.google.gson.JsonPrimitive(on + String.format(Locale.US,
                     " %.6f %.6f %d %d %d %.6f %.6f %.6f", relYawTo(b[0], b[1], pts[7][0], pts[7][1]), Math.toDegrees(Math.atan2(1.77, 6)),
                     pts[7][0], F - 1, pts[7][1], pts[7][0] + 0.5, F + 0.05, pts[7][1] + 0.5)));
@@ -6624,8 +6628,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             if (slab) {
                 String begins = LogTap.since(m).stream().filter(l -> l.contains("#2 PATH begins")).findFirst().orElse("none");
                 println(tag + ": " + begins);
-                check(begins.matches(".*begins: player \\([-0-9.]+, \\d+\\.05, .*"), tag + ": the node on the slab did not start on the "
-                        + "landing over it: " + begins);
+                String over = String.format(Locale.US, ", %.2f, ", relFeet(ctx, pts[6][0] + 0.5, pts[6][1] + 0.5).y + 1.05);
+                check(begins.contains("begins: player (") && begins.substring(0, begins.indexOf(" node (")).contains(over),
+                        tag + ": the node on the slab did not start on the landing over it (" + over + "): " + begins);
                 check(tp || ownWarps || acted == pts.length, tag + ": " + acted + " of " + pts.length + " warps acted");
             }
             if ("spike".equals(twist)) {

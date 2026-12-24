@@ -5878,7 +5878,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
     /**
      * 96-ar-1223-lowblock: a path's last warp onto a slab puts him a whole block and 0.05 up, 0.55 over the arrival node on the
      * slab. The route goes on from the landing itself, the next warp aimed from where he is; with a block in the way from up
-     * there he drops onto the slab first. Both ways: one use each, and the second one lands.
+     * there he drops onto the slab first. Both ways: one use each, and the second one lands. The second node has an await of
+     * its own (his Pipes #5 waits for a chest): without one the warps chain from a prediction and never see the landing.
      */
     private void caseLowBlock(ClientGameTestContext ctx) {
         resetRoutes(ctx);
@@ -5898,6 +5899,9 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         arrival.addProperty("y", F + 0.5);
         JsonObject second = ew(12, 6, 18, 6, false);
         second.addProperty("y", F + 0.5);
+        second.addProperty("awaitEnabled", true);
+        second.addProperty("await", "DELAY");
+        second.addProperty("amount", 0);
         writeRoute(ctx, List.of(first, arrival, second));
         List<String> bad = new ArrayList<>();
         for (boolean lid : new boolean[]{false, true}) {
