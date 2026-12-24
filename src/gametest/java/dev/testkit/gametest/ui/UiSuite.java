@@ -223,7 +223,8 @@ public class UiSuite implements FabricClientGameTest {
     static final String[] PROFILE_DATA_CASES = {"980-ui-profile-data-switch", "981-ui-profile-data-export",
             "982-ui-profile-import-robust", "983-ui-profile-old-format", "984-ui-profile-xfer-export",
             "985-ui-profile-xfer-import", "1112-ui-profile-shared-routes", "1123-ui-leaporder-profile-kept",
-            ProfileFiles1223Cases.IMPORT, ProfileFiles1223Cases.ON_DISK};
+            ProfileFiles1223Cases.IMPORT, ProfileFiles1223Cases.ON_DISK, ProfileFiles1223Cases.SIZES,
+            ProfileFiles1223Cases.PICTURE};
     /** Screen sweep B: standalone screens in the menu theme + Screen Theme (mod sweep-b, {@link ScreenSweepBCases}).
      *  Own block for merges. */
     static final String[] SWEEP_B_CASES = {"1020-ui-sweepb-profit", "1021-ui-sweepb-storage-search",
@@ -926,6 +927,8 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, ProfileDataCases.HELD_BINDS, ProfileDataCases::heldBinds);
                     UiCase.run(ctx, ProfileFiles1223Cases.IMPORT, ProfileFiles1223Cases::importShorts);
                     UiCase.run(ctx, ProfileFiles1223Cases.ON_DISK, ProfileFiles1223Cases::onDisk);
+                    UiCase.run(ctx, ProfileFiles1223Cases.SIZES, ProfileFiles1223Cases::sizes);
+                    UiCase.run(ctx, ProfileFiles1223Cases.PICTURE, ProfileFiles1223Cases::picture);
                     // ---- screen sweep B (1020-1025) ----
                     UiCase.run(ctx, "1020-ui-sweepb-profit", ScreenSweepBCases::profit);
                     UiCase.run(ctx, "1021-ui-sweepb-storage-search", ScreenSweepBCases::storageSearch);

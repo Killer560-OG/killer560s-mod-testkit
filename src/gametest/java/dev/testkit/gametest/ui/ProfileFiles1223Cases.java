@@ -17,6 +17,10 @@ import java.util.zip.ZipOutputStream;
  *
  * <p>1223-ui-profile-on-disk: a profile folder already on disk (another build may have written it) loads its settings,
  * opens YouTube Shorts when its address is no web address, and leaves the update folder as it was.
+ *
+ * <p>1223-ui-profile-import-sizes: a zip with a far too large preset, or with thousands of them, does not import.
+ *
+ * <p>1223-ui-scoreboard-large-picture: a background picture of 64 million pixels is not loaded, a small one is.
  */
 final class ProfileFiles1223Cases {
 
@@ -25,6 +29,8 @@ final class ProfileFiles1223Cases {
 
     static final String IMPORT = "1223-ui-profile-import-shorts";
     static final String ON_DISK = "1223-ui-profile-on-disk";
+    static final String SIZES = "1223-ui-profile-import-sizes";
+    static final String PICTURE = "1223-ui-scoreboard-large-picture";
 
     private static final String PM = "profiles.ProfileManager";
     private static final String CFG = "shorts.ShortsConfig";
@@ -118,6 +124,79 @@ final class ProfileFiles1223Cases {
             Files.deleteIfExists(staging.resolve(NOTE));
             restore.end(c, name);
         }
+    }
+
+    static void sizes(UiCase c) throws Exception {
+        String presets = "data/killer560smod-crosshair-presets/";
+        ProfileDataCases.Restore restore = ProfileDataCases.Restore.begin(c, "tk-1223-sizes-orig");
+        Path tmp = Files.createTempDirectory("tk-1223");
+        List<String> wrong = new ArrayList<>();
+        try {
+            String good = importZip(c, tmp, "tk-1223-good", 3, 200);
+            c.check(good.startsWith("true"), "a normal zip did not import: " + good);
+            Path kept = ProfileDataCases.profilesDir().resolve("tk-1223-good").resolve(presets + "tk0.json");
+            c.check(Files.isRegularFile(kept) && Files.size(kept) == 200, "its presets did not come with it");
+            String large = importZip(c, tmp, "tk-1223-large", 1, 2 * 1024 * 1024);
+            String many = importZip(c, tmp, "tk-1223-many", 1001, 2);
+            c.note("one preset of 2 MB: " + large + "; 1001 presets: " + many);
+            if (large.startsWith("true")) {
+                wrong.add("a preset of 2 MB imported");
+            }
+            if (many.startsWith("true")) {
+                wrong.add("1001 presets imported");
+            }
+            c.check(wrong.isEmpty(), "too much came in: " + wrong);
+        } finally {
+            ProfileDataCases.deleteTree(tmp);
+            restore.end(c, "tk-1223-good", "tk-1223-large", "tk-1223-many");
+        }
+    }
+
+    /** Imports a zip of {@code count} crosshair presets of {@code size} letters each as profile {@code name}. */
+    private static String importZip(UiCase c, Path tmp, String name, int count, int size) throws Exception {
+        Path zip = tmp.resolve(name + ".zip");
+        try (OutputStream out = Files.newOutputStream(zip); ZipOutputStream z = new ZipOutputStream(out)) {
+            ProfileDataCases.put(z, "profile.json", "{\"format\": 2, \"modVersion\": \"1.1.0\"}");
+            ProfileDataCases.put(z, FILE, "{\"zoomPercent\": 150}");
+            for (int i = 0; i < count; i++) {
+                ProfileDataCases.put(z, "data/killer560smod-crosshair-presets/tk" + i + ".json",
+                        "{" + " ".repeat(size - 2) + "}");
+            }
+        }
+        return c.onClient(mc -> HudMenuProfilesCases.resultText(Mod.staticCall(PM, "importProfile", zip.toString(), name)));
+    }
+
+    static void picture(UiCase c) throws Exception {
+        String image = "scoreboard.ScoreboardBackgroundImage";
+        Path file = c.onClient(mc -> (Path) Mod.staticField(image, "FILE"));
+        byte[] before = Files.isRegularFile(file) ? Files.readAllBytes(file) : null;
+        try {
+            Files.createDirectories(file.getParent());
+            draw(file, 64, 64);
+            c.check(shown(c, image), "a picture of 64 x 64 does not load");
+            draw(file, 8000, 8000);
+            c.check(!shown(c, image), "a picture of 8000 x 8000 is decoded and shown");
+        } finally {
+            if (before == null) {
+                Files.deleteIfExists(file);
+            } else {
+                Files.write(file, before);
+            }
+            shown(c, image);
+        }
+    }
+
+    private static void draw(Path file, int w, int h) throws Exception {
+        javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_BYTE_BINARY),
+                "png", file.toFile());
+    }
+
+    /** Whether the board has a background after reading the file again. */
+    private static boolean shown(UiCase c, String image) {
+        return c.onClient(mc -> {
+            Mod.staticCall(image, "reload");
+            return Mod.staticCall(image, "texture") != null;
+        });
     }
 
     /** The address the Video Browser would open now. */
