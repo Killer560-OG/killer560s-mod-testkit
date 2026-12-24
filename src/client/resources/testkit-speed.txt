@@ -1,1 +1,4 @@
 # Test classes that run on the faster clock when speed= is above 1 (docs/speed.md): one simple class name a line.
+# -name keeps one case of a listed class on the PC's time.
+# Measures frames, ticks and processor time a real second.
+-1223-logic-idle-speed

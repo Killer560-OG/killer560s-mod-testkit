@@ -29,6 +29,7 @@ public final class WarpAgent {
     /** Owner and name of a static method, to TimeWarp's name for it; only an overload TimeWarp has too is moved. */
     private static final Map<String, String> CALLS = Map.ofEntries(
             Map.entry("java/lang/System.nanoTime", "nanoTime"), Map.entry("java/lang/System.currentTimeMillis", "currentTimeMillis"),
+            Map.entry("org/lwjgl/sdl/SDLTimer.SDL_GetTicksNS", "nanoTime"), Map.entry("org/lwjgl/glfw/GLFW.glfwGetTime", "seconds"),
             Map.entry("java/lang/Thread.sleep", "sleep"), Map.entry("java/util/concurrent/locks/LockSupport.parkNanos", "parkNanos"),
             Map.entry("java/time/Instant.now", "now"), Map.entry("java/time/LocalDateTime.now", "localDateTime"),
             Map.entry("java/time/LocalTime.now", "localTime"), Map.entry("java/time/LocalDate.now", "localDate"),

@@ -63,6 +63,11 @@ public final class TimeWarp {
         return clock.at(System.nanoTime());
     }
 
+    /** In place of GLFW's clock, which the game's ticks go by on 26.2; on 26.3 it is SDL's, for which {@link #nanoTime} stands. */
+    public static double seconds() {
+        return nanoTime() / 1e9;
+    }
+
     public static long currentTimeMillis() {
         long now = System.nanoTime();
         return System.currentTimeMillis() + (clock.at(now) - now) / 1_000_000;

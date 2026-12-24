@@ -42,6 +42,24 @@ public final class Speed {
         }
     }
 
+    /** A case the list names as {@code -name} keeps the PC's time inside a class that does not. */
+    public static void caseBegins(String name) {
+        if (running != null && listed().contains("-" + name)) {
+            TimeWarp.rate(1);
+        }
+    }
+
+    public static void caseEnds() {
+        if (running != null) {
+            TimeWarp.rate(RATE);
+        }
+    }
+
+    /** The time a file written now gets, which the client's clock may be ahead of. */
+    public static long fileMillis() {
+        return System.currentTimeMillis();
+    }
+
     /** Every client tick: the clock runs ahead one tick at a time, see {@link TimeWarp#tick}. */
     public static void tick() {
         if (running != null) {
