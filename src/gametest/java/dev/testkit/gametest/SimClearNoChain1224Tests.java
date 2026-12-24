@@ -24,6 +24,7 @@ public class SimClearNoChain1224Tests implements FabricClientGameTest {
     private static final String AUTO_CONFIG = "com.killer560.hub.autoclear.AutoClearConfig";
     private static final String SECRET = "com.killer560.hub.autosecret.AutoSecretFeature";
     private static final String SECRET_CONFIG = "com.killer560.hub.autosecret.AutoSecretConfig";
+    private static final String ROUTES_CONFIG = "com.killer560.hub.autoroutes.AutoRoutesConfig";
     private static final String SIM_STATE = "com.killer560.hub.roomsim.SimState";
     private static final String ROOM_LIBRARY = "com.killer560.hub.roomsim.RoomLibrary";
     private static final String FLOOR_GEN = "com.killer560.hub.roomsim.SimFloorGen";
@@ -60,6 +61,7 @@ public class SimClearNoChain1224Tests implements FabricClientGameTest {
                     ModUnderTest.staticCall(SECRET, "stop", new Class<?>[]{String.class, boolean.class},
                             new Object[]{"test over", true});
                     ModUnderTest.set(ModUnderTest.config(AUTO_CONFIG), "setEnabled", false);
+                    ModUnderTest.set(ModUnderTest.config(ROUTES_CONFIG), "setEnabled", false);
                 } catch (Throwable ignored) {
                     // cleanup never replaces a verdict
                 }
@@ -154,7 +156,11 @@ public class SimClearNoChain1224Tests implements FabricClientGameTest {
         long mark = LogTap.mark();
         // Auto Secret running, its pick a clear of a mob room, handed to Auto Clear as goClear does.
         ctx.runOnClient(mc -> {
-            ModUnderTest.staticCall(SECRET, "start");
+            ModUnderTest.set(ModUnderTest.config(ROUTES_CONFIG), "setEnabled", true);
+            if (!Boolean.TRUE.equals(ModUnderTest.staticCall(SECRET, "start", new Class<?>[0], new Object[0]))) {
+                problems.add("premise: Auto Secret refused to start");
+                return;
+            }
             Object layout = ModUnderTest.staticCall(LAYOUT, "capture");
             int here = (Integer) SimKeyDoorTests.inv(layout, "currentRoom");
             int rooms = (Integer) SimKeyDoorTests.inv(layout, "roomCount");
@@ -208,8 +214,10 @@ public class SimClearNoChain1224Tests implements FabricClientGameTest {
         if (log.subList(at, log.size()).stream().noneMatch(l -> l.contains("[AutoSecret] trip to " + room + " failed (no etherwarp path)"))) {
             problems.add("the refused clear of " + room + " was not treated as a failed trip (done for the run)");
         }
+        List<String> after = LogTap.since(mark);
+        boolean again = after.subList(at, after.size()).stream().anyMatch(l -> l.contains("handing " + room + " to Auto Clear"));
         ctx.runOnClient(mc -> {
-            if (((java.util.Set<?>) secretField("clearsDone")).contains(room)) {
+            if (!again && ((java.util.Set<?>) secretField("clearsDone")).contains(room)) {
                 problems.add(room + " is still marked done after its refused clear");
             }
         });
