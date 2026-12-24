@@ -43,6 +43,11 @@ public class SimLeaveWaits1129Tests implements FabricClientGameTest {
             + "AQAAAAAADgIAAAAACgEAAAAAEAEADAAAAAABAAAAAAAAAAAAAAAADgIAAAAAAAAAAAAAEAEADAAAAAAABAAAAAAACwEAAAAADgIAAAAADwMBAA"
             + "AAEAEADAAAAAABAAAAAAABAAAAAAAADgIAAAAADwMAAAAAAAAADAABAAAAAwMAAwMAAwMAAAAADgIBAAAADwMAAAAAEwEAAAAAAAAAAwMAAwMA"
             + "AwMAAAAADgIAAAAADwMAAAABAAAAAgAEAAAAAwMAAwMAAwMAAAAADgIAAAAADwMBAAAAEQE";
+    /** The board and wools of both water cases: one wait of about 180 ticks between its clicks, room for a trip. Most other
+     *  boards' waits are shorter than any room's visit, and then nothing leaves. */
+    private static final int WATER_BOARD = 3;
+    private static final String WATER_WOOLS = "123";
+    private static final String SIM_WATER = "com.killer560.hub.roomsim.puzzles.SimWaterPuzzle";
     private static final String AS = "com.killer560.hub.autosecret.AutoSecretFeature";
     private static final String AS_CONFIG = "com.killer560.hub.autosecret.AutoSecretConfig";
     private static final String PUZ_CONFIG = "com.killer560.hub.autopuzzles.AutoPuzzlesConfig";
@@ -98,6 +103,10 @@ public class SimLeaveWaits1129Tests implements FabricClientGameTest {
                 return;
             }
             System.setProperty("testkit.mobfloorCode", code);
+            if (water) {
+                ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_WATER, "forceBoardForTest",
+                        new Class<?>[]{int.class, String.class}, new Object[]{WATER_BOARD, WATER_WOOLS}));
+            }
             List<String> problems = new ArrayList<>();
             List<String> facts = new ArrayList<>();
             SimMobFloorTests.buildMobFloor(ctx, problems, facts);
@@ -118,6 +127,11 @@ public class SimLeaveWaits1129Tests implements FabricClientGameTest {
             ctx.runOnClient(mc -> {
                 try {
                     ModUnderTest.staticCall(AS, "stop", new Class<?>[]{String.class, boolean.class}, new Object[]{"test over", true});
+                } catch (Throwable ignored) {
+                    // cleanup must not replace the verdict
+                }
+                try {
+                    ModUnderTest.staticCall(SIM_WATER, "clearForTest");
                 } catch (Throwable ignored) {
                     // cleanup must not replace the verdict
                 }
