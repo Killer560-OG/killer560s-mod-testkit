@@ -13143,6 +13143,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         resetRoutes(ctx);
         arena(ctx, false);
         clearStarred(c);
+        if (acTripPrice > 0) {   // a walk row: the Spirit Sceptre a Both row before left would beat the walk
+            c.server().command("item replace entity @a hotbar.5 with air");
+        }
         String auto = "com.killer560.hub.autoclear.AutoClearFeature";
         String autoCfg = "com.killer560.hub.autoclear.AutoClearConfig";
         ctx.runOnClient(mc -> {
