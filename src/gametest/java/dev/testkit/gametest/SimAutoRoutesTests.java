@@ -105,7 +105,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
     private static final String[] CASES = {"96-ar-add", "96-ar-play", "96-ar-interact", "96-ar-await",
             "96-ar-awaitskip", "96-ar-leverwp", "96-ar-complete", "96-ar-mimic",
             "96-ar-crypt", "96-ar-breaker", "96-ar-breakerwait", "96-ar-vanillabreak", "96-ar-pingpong", "96-ar-chain", "96-ar-stackorder", "96-ar-crypthold",
-            "96-ar-1128-cryptnokill", "96-ar-1202-cryptlever",
+            "96-ar-1128-cryptnokill", "96-ar-1202-cryptlever", "96-ar-1223-crypthold", "96-ar-1223-bathold", "96-ar-1223-cryptsecond",
             // sim-crypt-prince-1129: One Try / Skip Kills act only on a Master Mode floor, never the sim's F7 clear
             "96-ar-1129-simskipkills",
             "96-ar-charges", "96-ar-museum",
@@ -476,6 +476,9 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "96-ar-1201-both-lowmana" -> caseWeaponBoth(ctx, "lowmana", 18, "Spirit Sceptre", "Spirit Sceptre", true);
                         case "96-ar-1128-cryptnokill" -> caseCryptNoKill(ctx);
                         case "96-ar-1202-cryptlever" -> caseCryptLever(ctx);
+                        case "96-ar-1223-crypthold" -> caseCryptQuick(ctx, false);
+                        case "96-ar-1223-bathold" -> caseCryptQuick(ctx, true);
+                        case "96-ar-1223-cryptsecond" -> caseCryptSecond(ctx);
                         case "96-ar-1129-simskipkills" -> caseSimSkipKills(ctx);
                         case "96-ar-1013-breakerfall" -> caseBreakerFall(ctx);
                         case "96-ar-1201-spider-burst" -> caseBreakerSpiderBurst(ctx);
@@ -3890,8 +3893,9 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
     /**
      * The crypt node HOLDS right click (killer560, 2026-10-06: "only have the crypt node hold right click for its
      * equivalent of attacking do not have it spam click"). Control first: the harness holds the real use key with a
-     * Hyperion, looking straight down - vanilla's held cadence. Then a crypt node with nothing to kill holds it for its
-     * Crypt Attack Time: the use ticks must be the control's cadence, packet for packet, and stop when it lets go.
+     * Hyperion, looking straight down - vanilla's held cadence. Then a crypt node with nothing to kill sends one use of its
+     * own as it starts and holds the key for its Crypt Attack Time: the use ticks after the first must be the control's
+     * cadence, packet for packet, and stop when it lets go.
      */
     private void caseCryptHold(ClientGameTestContext ctx) {
         resetRoutes(ctx);
@@ -3926,9 +3930,11 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             boolean movedOn = waitFor(ctx, 100, () -> logHas(m, "up, moving on"));
             ctx.waitTicks(20);
             stopSampling(ctx);
-            ArChainMeasure.Held node = ArChainMeasure.held(0);
+            ArChainMeasure.Held all = ArChainMeasure.held(0);
+            ArChainMeasure.Held node = all.afterFirst();
             boolean keyUp = ctx.computeOnClient(mc -> !mc.options.keyUse.isDown());
-            println("crypt hold, crypt node: " + node.describe() + ", use key up after: " + keyUp);
+            println("crypt hold, crypt node: " + all.describe() + ", use key up after: " + keyUp);
+            check(all.firstIsBare(), "the crypt node's first use is not one bare use a held key's pace before the next: " + all.describe());
             check(control.every(4), "the vanilla control did not use every 4 ticks: " + control.describe());
             check(movedOn, "the crypt node did not hold for its attack time and move on");
             check(logHas(m, "holding use"), "the crypt node did not say it was holding use");
@@ -6938,6 +6944,14 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 }))) {
                     failures.add("the secret bat never stood in the world - nothing measured");
                 }
+                // The sim's own blast must not kill it: this bat is taken away alive.
+                serverRun(ctx, (server, sp) -> {
+                    for (var e : server.overworld().getAllEntities()) {
+                        if (e instanceof net.minecraft.world.entity.ambient.Bat) {
+                            dev.testkit.compat.McEntities.setInvulnerable(e, true);
+                        }
+                    }
+                });
             } else {
                 BlockPos at = realNow(ctx, x, F + 2, 13);
                 ctx.runOnClient(mc -> ModUnderTest.staticCall(ArRouteMemoryCases.MEMORY, "gotSecret",
@@ -7686,6 +7700,195 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 ModUnderTest.call(ar, "setCryptAttackTicks", new Class<?>[]{int.class}, new Object[]{100});
                 ModUnderTest.staticCall(SIM_STATE, "setFloorLabel", new Class<?>[]{String.class}, new Object[]{"F7"});
             });
+        }
+    }
+
+    /**
+     * 96-ar-1223-crypthold / 96-ar-1223-bathold: a Hyperion crypt or bat node sends its first Wither Impact in the tick its mob is
+     * there, counts the kill when the server says the mob died (its death sound; the tab list counts a crypt only at its next
+     * refresh, up to a second later) and hands over to the warp behind it in that same tick, the sneak already held. Boom,
+     * crypt and etherwarp on one tile (or a bat node beside a living secret bat and an etherwarp), three runs at other
+     * points of the tab list's second: at most {@code MAX} ticks from the node's start to the warp.
+     */
+    private void caseCryptQuick(ClientGameTestContext ctx, boolean bat) {
+        final int MAX = bat ? 3 : 5;
+        String kind = bat ? "BAT" : "CRYPT";
+        resetRoutes(ctx);
+        clearSecretBats(ctx);
+        clearCryptMobs(ctx);
+        arena(ctx, false);
+        giveHotbar(ctx);
+        giveSlot(ctx, 4, "HYPERION");
+        setArEnum(ctx, bat ? "setBatWeapon" : "setCryptWeapon", "CryptWeapon", "HYPERION");
+        List<String> failures = new ArrayList<>();
+        int total = 0;
+        int uses = 0;
+        try {
+            for (int run = 1; run <= 3; run++) {
+                int x = 25 - 6 * run;
+                String tag = kind + " run " + run;
+                stopRoute(ctx);
+                forgetRunMemory(ctx);
+                ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(3));
+                float p = standPitch(x, 10, x, 12, 0.25);
+                List<JsonObject> nodes = new ArrayList<>();
+                if (bat) {
+                    clearSecretBats(ctx);
+                    spawnBatAt(ctx, x, F + 2, 13);
+                } else {
+                    slabCrypt(ctx, x, 12);
+                    nodes.add(node("BOOM", x, 10, 0f, p));
+                }
+                nodes.add(bat ? node("BAT", x, 10, 0f, p) : cryptNode(x, 10, 0f, p, false, 0));
+                nodes.get(0).addProperty("start", true);
+                nodes.add(ew(x, 10, x, 4, false));
+                tpRel(ctx, x + 0.5, 20.5, 0f, p);
+                writeRoute(ctx, nodes);
+                int c0 = cryptsBlown(ctx);
+                ctx.waitTicks(20 + 7 * run);
+                if (bat && !ctx.computeOnClient(mc -> {
+                    for (var e : mc.level.entitiesForRendering()) {
+                        if (e instanceof net.minecraft.world.entity.ambient.Bat b && b.isAlive() && b.getMaxHealth() == 100f) {
+                            return true;
+                        }
+                    }
+                    return false;
+                })) {
+                    failures.add(tag + ": the secret bat never reached the client - nothing measured");
+                    continue;
+                }
+                long m = LogTap.mark();
+                tpRel(ctx, x + 0.5, 10.5, 0f, p);
+                int begins = -1;
+                int acted = -1;
+                int killed = -1;
+                int warped = -1;
+                for (int t = 0; t < 200 && warped < 0; t++) {
+                    ctx.waitTicks(1);
+                    begins = begins < 0 && logHas(m, kind + " begins") ? t : begins;
+                    acted = acted < 0 && logHas(m, kind + " acted") ? t : acted;
+                    killed = killed < 0 && logHas(m, kind + ": 1 kill(s)") ? t : killed;
+                    warped = logHas(m, "ETHERWARP acted") ? t : warped;
+                }
+                int used = serverUseAims(m).size();
+                Vec3 landed = waitLanded(ctx, x, 4, 60);
+                println(String.format(Locale.ROOT, "RESULT crypthold [%s]: node begins @%d, used @%d, kill @%d, warp @%d: %d tick(s), "
+                        + "%d Wither Impact(s) on the server, crypts blown %d -> %d, landed %s", tag, begins, acted, killed, warped,
+                        warped - begins, used, c0, cryptsBlown(ctx), landed));
+                for (String l : LogTap.since(m)) {
+                    if (l.contains(kind) || l.contains("AwaitEvents") || l.contains("ETHERWARP")) {
+                        println("crypthold log: " + l);
+                    }
+                }
+                if (begins < 0 || acted < 0 || killed < 0 || warped < 0 || landed == null) {
+                    failures.add(tag + ": the node did not begin, use, count its kill and warp (@" + begins + ", @" + acted + ", @"
+                            + killed + ", @" + warped + ", landed " + landed + ")");
+                    continue;
+                }
+                if (!bat && cryptsBlown(ctx) != c0 + 1) {
+                    failures.add(tag + ": the sim counted " + (cryptsBlown(ctx) - c0) + " crypt(s), not 1");
+                }
+                if (warped - begins > MAX) {
+                    failures.add(tag + ": " + (warped - begins) + " ticks from the node's start to the warp, limit " + MAX);
+                }
+                total += warped - begins;
+                uses += used;
+            }
+            println("RESULT crypthold [" + kind + "]: " + total + " ticks and " + uses + " Wither Impact(s) over three runs");
+            if (uses > 4) {
+                failures.add(uses + " Wither Impacts for three kills: the held key went on while the kill was being counted");
+            }
+        } finally {
+            stopRoute(ctx);
+            clearCryptMobs(ctx);
+            clearSecretBats(ctx);
+        }
+        check(failures.isEmpty(), String.join("; ", failures));
+    }
+
+    /** {@code on}: the sim crypt mobs with relative x under {@code x} take no damage (a mob a first hit leaves alive). */
+    private static void shieldCryptMobs(ClientGameTestContext ctx, double x, boolean on) {
+        BlockPos west = realNow(ctx, (int) x, F, 16);
+        serverRun(ctx, (server, sp) -> {
+            for (var e : server.overworld().getAllEntities()) {
+                if (e instanceof net.minecraft.world.entity.monster.zombie.Zombie z && z.hasCustomName()
+                        && isCryptTag(z.getCustomName().getString())) {
+                    dev.testkit.compat.McEntities.setInvulnerable(z, on && z.distanceToSqr(Vec3.atBottomCenterOf(west)) < 4);
+                }
+            }
+        });
+    }
+
+    /**
+     * 96-ar-1223-cryptsecond: what counting a kill at the death sound must not break. (1) One crypt can let out two, and a mob
+     * can outlive the first hit: with two undead beside the node and the second taking no damage from the first Wither
+     * Impact, the node stays until both are dead. (2) The tab list shows a heard kill up to a second later: a crypt node
+     * the route has reached by then, with nothing beside it, must not take that rise for its own kill.
+     */
+    private void caseCryptSecond(ClientGameTestContext ctx) {
+        resetRoutes(ctx);
+        clearCryptMobs(ctx);
+        arena(ctx, false);
+        giveHotbar(ctx);
+        giveSlot(ctx, 4, "HYPERION");
+        setArEnum(ctx, "setCryptWeapon", "CryptWeapon", "HYPERION");
+        ctx.runOnClient(mc -> ModUnderTest.call(ModUnderTest.config(AR_CONFIG), "setCryptAttackTicks",
+                new Class<?>[]{int.class}, new Object[]{40}));
+        try {
+            // ---- (1) the second undead ----
+            writeRoute(ctx, List.of(cryptNode(19, 16, 0f, 60f, true, 0), ew(19, 16, 19, 4, false)));
+            ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(3));
+            tpRel(ctx, 19.5, 20.5, 0f, 60f);
+            spawnCryptMob(ctx, 21, 16);
+            spawnCryptMob(ctx, 17, 16);
+            check(waitFor(ctx, 60, () -> clientCryptMobs(ctx).size() == 2), "the client never saw both undead");
+            shieldCryptMobs(ctx, 17, true);
+            int c0 = cryptsBlown(ctx);
+            long m1 = LogTap.mark();
+            tpRel(ctx, 19.5, 16.5, 0f, 60f);
+            check(waitFor(ctx, 60, () -> !serverUseAims(m1).isEmpty()), "the crypt node never used its Hyperion");
+            int left = clientCryptMobs(ctx).size();
+            shieldCryptMobs(ctx, 17, false);
+            check(waitFor(ctx, 80, () -> logHas(m1, "ETHERWARP acted")), "the route never warped on from the crypt node");
+            int used = serverUseAims(m1).size();
+            println("RESULT cryptsecond (1): " + left + " undead on the client after the first hit, " + used + " Wither Impact(s), crypts "
+                    + c0 + " -> " + cryptsBlown(ctx));
+            check(used >= 2, "one Wither Impact only: the second undead was never hit again");
+            check(cryptsBlown(ctx) == c0 + 2, "the node warped on with an undead alive beside it (" + (cryptsBlown(ctx) - c0)
+                    + " of 2 dead)");
+            waitFor(ctx, 60, () -> !running(ctx));
+            stopRoute(ctx);
+
+            // ---- (2) the tab list's late rise ----
+            clearCryptMobs(ctx);
+            forgetRunMemory(ctx);
+            tpRel(ctx, 13.5, 20.5, 0f, 60f);
+            writeRoute(ctx, List.of(cryptNode(13, 16, 0f, 60f, true, 0), ew(13, 16, 13, 4, false), cryptNode(13, 4, 0f, 60f, false, 0)));
+            spawnCryptMob(ctx, 14, 17);
+            check(waitFor(ctx, 60, () -> clientCryptMobs(ctx).size() == 1), "the client never saw the undead");
+            int c1 = cryptsBlown(ctx);
+            long m2 = LogTap.mark();
+            tpRel(ctx, 13.5, 16.5, 0f, 60f);
+            boolean ended = waitFor(ctx, 200, () -> logHas(m2, "Node #3 CRYPT: 1 kill(s)") || logHas(m2, "up, moving on"));
+            for (String l : LogTap.since(m2)) {
+                if (l.contains("CRYPT") || l.contains("AwaitEvents")) {
+                    println("cryptsecond log: " + l);
+                }
+            }
+            println("RESULT cryptsecond (2): ended " + ended + ", crypts " + c1 + " -> " + cryptsBlown(ctx));
+            check(logHas(m2, "Node #1 CRYPT: 1 kill(s)"), "the first crypt node did not count its kill");
+            check(ended, "the crypt node with nothing beside it never ended");
+            check(cryptsBlown(ctx) == c1 + 1, "the sim counted " + (cryptsBlown(ctx) - c1) + " crypt(s), not 1");
+            check(!logHas(m2, "Node #3 CRYPT: 1 kill(s)"), "the first crypt's late tab rise was counted as the second node's kill");
+        } finally {
+            try {
+                stopRoute(ctx);
+            } catch (Throwable ignored) {
+                // the resets below matter more
+            }
+            clearCryptMobs(ctx);
+            ctx.runOnClient(mc -> ModUnderTest.call(ModUnderTest.config(AR_CONFIG), "setCryptAttackTicks",
+                    new Class<?>[]{int.class}, new Object[]{100}));
         }
     }
 
