@@ -104,8 +104,8 @@ public class UiSuite implements FabricClientGameTest {
             "399-ui-hud-editor-resize", "399-ui-hud-editor-snap",
             "399-ui-stat-bars-vitality-xp", "407-ui-stat-bars-layout", "401-ui-scoreboard-editor",
             "1104-ui-mining-pulled-jar", "1104-ui-mining-pulled-menu", "1104-ui-mining-pulled-tabs",
-            "1118-ui-sounddisabler-tab", "1118-ui-sounddisabler-screen", "1104-ui-mining-pulled-profit", "1104-ui-mining-chmap", "1105-ui-chmap-tab", "1104-ui-themematch-pixels", "1104-ui-themematch-audit", "1108-ui-lightcontrast", "1108-ui-salvage-highlight", "1113-ui-accadvisor", "1213-ui-accadv-soulbound", "1214-ui-accadv-layout", "1114-ui-accadv-drag", "1114-ui-accadv-mode", "1114-ui-accadv-copy", "1115-ui-bugcmd", "1124-ui-gardencopper", "1124-ui-gaps-rows", "1210-ui-dupclass-one-tab", "1211-ui-cardreset", "1211-ui-cardreset-menu", "1216-ui-cardreset-backup", "1211-ui-cardreset-crash", "1122-ui-bugreport-menu", "1122-ui-bugreport-parts", "1205-ui-bugreport-content", "1210-ui-bugreport-private", "1122-ui-bugreport-text", "1122-ui-bugreport-bg", "1118-ui-ttt-walkout-gone", "412-ui-no-new-tab", "413-ui-testing-variant",
-            "1126-ui-testjar-no-mining-foraging", "1213-ui-antimacro-held", "1213-ui-wproutes-held", "1213-ui-aura-delay-slider", "1126-ui-craftcost", "1126-ui-craftcost-real", "1126-ui-screenshot-edit", "1211-ui-tradetotal", "1216-ui-tradetotal-gridcoins", "1216-ui-lowball-traderating", "1216-ui-lowball-calc", "1216-ui-tradelog", "1222-ui-tradelog-flip", "1216-ui-lowball-partner", "1119-ui-chestvalue", "1125-ui-chestvalue-scroll", "1125-ui-chestvalue-minion", "1212-ui-valuehover", "1213-ui-tooltipstyle", "1108-ui-itemquality", "1108-ui-chestclick", "1108-ui-icedmobs", "1213-ui-iced-over-esp", "1108-ui-roomname",
+            "1118-ui-sounddisabler-tab", "1118-ui-sounddisabler-screen", "1104-ui-mining-pulled-profit", "1104-ui-mining-chmap", "1105-ui-chmap-tab", "1104-ui-themematch-pixels", "1104-ui-themematch-audit", "1108-ui-lightcontrast", "1108-ui-salvage-highlight", "1113-ui-accadvisor", "1213-ui-accadv-soulbound", "1214-ui-accadv-layout", "1114-ui-accadv-drag", "1114-ui-accadv-mode", "1114-ui-accadv-copy", "1115-ui-bugcmd", "1124-ui-gardencopper", "1124-ui-gaps-rows", "1210-ui-dupclass-one-tab", "1211-ui-cardreset", "1211-ui-cardreset-menu", "1216-ui-cardreset-backup", "1223-ui-cardreset-others", "1223-ui-cardreset-alerts", "1223-ui-cardreset-profile", "1211-ui-cardreset-crash", "1122-ui-bugreport-menu", "1122-ui-bugreport-parts", "1205-ui-bugreport-content", "1210-ui-bugreport-private", "1122-ui-bugreport-text", "1122-ui-bugreport-bg", "1118-ui-ttt-walkout-gone", "412-ui-no-new-tab", "413-ui-testing-variant",
+            "1126-ui-testjar-no-mining-foraging", "1213-ui-antimacro-held", "1213-ui-wproutes-held", "1223-ui-spotcards", "1223-ui-spotcards-migrate", "1223-ui-spotcards-restart", "1213-ui-aura-delay-slider", "1126-ui-craftcost", "1126-ui-craftcost-real", "1126-ui-screenshot-edit", "1211-ui-tradetotal", "1216-ui-tradetotal-gridcoins", "1216-ui-lowball-traderating", "1216-ui-lowball-calc", "1216-ui-tradelog", "1222-ui-tradelog-flip", "1216-ui-lowball-partner", "1119-ui-chestvalue", "1125-ui-chestvalue-scroll", "1125-ui-chestvalue-minion", "1212-ui-valuehover", "1213-ui-tooltipstyle", "1108-ui-itemquality", "1108-ui-chestclick", "1108-ui-icedmobs", "1213-ui-iced-over-esp", "1108-ui-roomname",
             "1213-ui-screenshot-editor-cover", "1213-ui-screenshot-delete",
             "425-ui-bazaar-icons", "427-ui-pack-disabler-models",
             "428-ui-pack-disabler-pack-push", "430-ui-pack-disabler-screens",
@@ -115,7 +115,7 @@ public class UiSuite implements FabricClientGameTest {
             "451-ui-hotbar-theme", "1213-ui-hover-pulse", "452-ui-inventory-theme-settings", "453-ui-storage-overlay-centre",
             "454-ui-storage-overlay-themes",
             "441-ui-bars-under-screens", "1104-ui-barsedit-panel", "1209-ui-drillfuel-mining", "1110-ui-skillxp-text", "1104-ui-maniac-mana", "1117-ui-maniac-replay", "442-ui-bars-absorption", "443-ui-bars-predefined-scale", "444-ui-bars-padding",
-            "445-ui-map-info", "446-ui-split-format", "447-ui-scoreboard-solo", "1223-ui-flipper-inline", "1223-ui-flipper-inline-keys", "1223-ui-flipper-inline-find", "1223-ui-flipper-inline-reset", "1216-ui-audit-npc-others", "1216-ui-audit-flipspeed-preload", "1216-ui-audit-hub-priority", "1216-ui-audit-tradelog-clear", "1216-ui-autosell-title-words"};
+            "445-ui-map-info", "446-ui-split-format", "447-ui-scoreboard-solo", "1223-ui-flipper-inline", "1223-ui-flipper-inline-keys", "1223-ui-flipper-inline-find", "1223-ui-flipper-inline-reset", "1216-ui-audit-npc-others", "1216-ui-audit-flipspeed-preload", "1216-ui-audit-hub-priority", "1216-ui-audit-tradelog-clear", "1216-ui-autosell-title-words", "1223-ui-lowball-soulbound"};
     /** killer560's 2026-10-07 22:08 polish report ({@link PolishCases}); 472 is in the menu suite. Own block for merges. */
     static final String[] POLISH_CASES = {"471-ui-held-item-name", "473-ui-inventory-line-pixels",
             "474-ui-inventory-shared-lines", "475-ui-inventory-armour-model", "476-ui-bars-text-centred"};
@@ -144,7 +144,9 @@ public class UiSuite implements FabricClientGameTest {
     /** killer560's 2026-10-08 HUD / menu / profiles list ({@link HudMenuProfilesCases}). Own block for merges. */
     static final String[] HUD_MENU_PROFILES_CASES = {"611-ui-hud-key-screens", "612-ui-hud-editor-clean",
             "613-ui-hud-editor-settings", "614-ui-bars-editor", "615-ui-menu-hud-scale", "616-ui-menu-factor-math",
-            "617-ui-profile-blank", "618-ui-profile-share", "1215-ui-config-module-folder"};
+            "617-ui-profile-blank", "1223-ui-profile-blank-live-kept", "618-ui-profile-share", "1215-ui-config-module-folder",
+            "1216-ui-audit-autotrap-shared", "1216-ui-audit-blank-locked", "1216-ui-audit-other-retired",
+            "1216-ui-audit-content-shared"};
     /** killer560's 2026-10-08 Chat Keybinds + Command Shortcuts merge ({@link ChatKeybindsMergeCases}); 623-625 are in the
      *  Hx session. Own block for merges. */
     static final String[] CHAT_KEYBINDS_MERGE_CASES = {"621-ui-chat-keybinds-merged-tab", "622-ui-chat-keybinds-migration"};
@@ -213,7 +215,8 @@ public class UiSuite implements FabricClientGameTest {
     /** Profiles carry everything, across jars (mod profiles-all, {@link ProfileDataCases}). Own block for merges. */
     static final String[] PROFILE_DATA_CASES = {"980-ui-profile-data-switch", "981-ui-profile-data-export",
             "982-ui-profile-import-robust", "983-ui-profile-old-format", "984-ui-profile-xfer-export",
-            "985-ui-profile-xfer-import", "1112-ui-profile-shared-routes", "1123-ui-leaporder-profile-kept"};
+            "985-ui-profile-xfer-import", "1112-ui-profile-shared-routes", "1123-ui-leaporder-profile-kept",
+            ProfileFiles1223Cases.IMPORT, ProfileFiles1223Cases.ON_DISK};
     /** Screen sweep B: standalone screens in the menu theme + Screen Theme (mod sweep-b, {@link ScreenSweepBCases}).
      *  Own block for merges. */
     static final String[] SWEEP_B_CASES = {"1020-ui-sweepb-profit", "1021-ui-sweepb-storage-search",
@@ -310,7 +313,8 @@ public class UiSuite implements FabricClientGameTest {
             "519-ui-home-cleanup", "525-ui-menu-every-master", "526-ui-ban-report-text", "1214-ui-streamsafe-onlycertain", "1214-ui-hide-dependents", "1215-ui-hide-dependents-audit", "1208-ui-tab-spacing", "1209-ui-row-spacing", "1210-ui-multimode-blocks",
             "527-ui-thorn-triggerbot-fold", "528-ui-split-counting-legit", "529-ui-sidebar-scroll-spy",
             "530-ui-menu-real-switch", "1215-ui-tab-name-header", "539-ui-chat-history-switch", "540-ui-cape-switch", "1209-ui-off-banner", "1215-ui-off-banner-live",
-            "1210-ui-profit-no-off-banner", "1210-ui-profile-keeps-marks"};
+            "1210-ui-profit-no-off-banner", "1210-ui-profile-keeps-marks",
+            "1223-ui-reinv-delay-row", "1223-ui-reinv-delay-carry"};
     /** Predictive Rooms inside the Dungeon Map tab (mod todo-predict-ui-1018, {@link PredictInMapCases}). Own block for merges. */
     static final String[] PREDICT_IN_MAP_CASES = {"1018-predict-in-map"};
     /** Lever Aura merged into Secret Aura + Menu Theme on overlays (mod aura-themes-1015, {@link AuraThemeCases}). Own block for merges. */
@@ -325,10 +329,29 @@ public class UiSuite implements FabricClientGameTest {
     static final String[] TRAJECTORY_CASES = {"1080-ui-traj-shortbow", "1081-ui-traj-terminator-spread",
             "1082-ui-traj-normal-bow-drawn-only", "1083-ui-traj-shortbows-setting", "1208-ui-traj-accuracy",
             "1208-ui-traj-entity-stop", "1209-ui-traj-thrown"};
-    /** World-block cases that were in no list, so a run naming only them opened no world and ran 0 (lane-missing-leaprow-1120).
-     *  Keep every {@code UiCase.run} name of the world block in some array. */
-    static final String[] UNLISTED_1120 = {"1215-ui-salvage-accent", "1118-ui-imap-hudclick-gone", "1213-ui-itemlist-textures", "1108-ui-map-border-theme", "1108-ui-splittimers-columns", "1117-ui-pack-disabler-owner-looks", "1110-ui-leaprow", "1117-ui-reclaim-highlight", "1117-ui-reclaim-report", "1117-ui-reclaim-legit-no-cheat", "1109-ui-autokick-joined-other-party", "1216-ui-autokick-not-leader", "1109-ui-cmdprefix-names", "1109-ui-cmdprefix-alt", "1109-ui-cmdprefix-persist", "1118-ui-prefixopen", "1109-ui-autoclose-migrate", "1109-ui-ub-menumerges", "1109-ui-ub-darkchat", "1109-ui-ub-switches", "1109-ui-ub-cards", "1109-ui-ub-shortbows", "1109-ui-ub-friends", "1109-ui-ub-leapmodes", "1109-ui-ub-itemquality", "1109-ui-ub-ethershape", "1209-ui-ethoutline-line", "1109-ui-ub-chatsuggest", "1109-ui-ub-salvagebg", "1117-accbag-owned-missing", "1119-ui-search-caret", "955-ui-colour-copy-paste"};
+    /** World-block cases with no array of their own. {@link UiCase#run} fails a case that is in none. */
+    static final String[] UNLISTED_1120 = {"1215-ui-salvage-accent", "1118-ui-imap-hudclick-gone", "1213-ui-itemlist-textures", "1108-ui-map-border-theme", "1108-ui-splittimers-columns", "1117-ui-pack-disabler-owner-looks", "1110-ui-leaprow", "1117-ui-reclaim-highlight", "1117-ui-reclaim-report", "1117-ui-reclaim-legit-no-cheat", "1109-ui-autokick-joined-other-party", "1216-ui-autokick-not-leader", "1109-ui-cmdprefix-names", "1109-ui-cmdprefix-alt", "1109-ui-cmdprefix-persist", "1118-ui-prefixopen", "1109-ui-autoclose-migrate", "1109-ui-ub-menumerges", "1109-ui-ub-darkchat", "1109-ui-ub-switches", "1109-ui-ub-cards", "1109-ui-ub-shortbows", "1109-ui-ub-friends", "1109-ui-ub-leapmodes", "1109-ui-ub-itemquality", "1109-ui-ub-ethershape", "1209-ui-ethoutline-line", "1109-ui-ub-chatsuggest", "1109-ui-ub-salvagebg", "1117-accbag-owned-missing", "1119-ui-search-caret", "955-ui-colour-copy-paste",
+            "1213-ui-map-own-head", "1209-ui-maskinv-order", "1214-ui-noresetpos", "1214-ui-reset-spots",
+            "1204-ui-p3leap-cycle", "1212-ui-autokick-stale-times", "1215-ui-iced-boxstyle", "1209-ui-predict-end-card",
+            "1202-ui-accadv-costs", "1202-ui-accadv-options", "1202-ui-accadv-plan", "1214-ui-chat-show-price",
+            "1214-ui-chat-show-scroll", "1222-ui-leak-caps", "1223-accbag-families", "1223-ui-profile-load-no-stall",
+            ProfileDataCases.HELD_BINDS};
     static final String DENY_CASE = "370-ui-deny";
+    /** Every array with names of the world block: the world opens when the filter asks for a name in one of them. */
+    private static final String[][] WORLD_LISTS = {
+            WORLD_CASES, POLISH_CASES, MAPINFO_CASES, CHAT_CASES, MAPHEAD_CASES, DUNGEON_FIX_CASES, INV_BATCH_CASES,
+            CMD_SHORTCUTS_CASES, MENU_LAYOUT_CASES, HUD_MENU_PROFILES_CASES, CHAT_KEYBINDS_MERGE_CASES,
+            HELD_OUTLINE_CASES, LEAPORDER_CASES, LEAP2_CASES, UNLISTED_1120, LEAPQUEUE_CASES, ITEM_UI_CASES,
+            DUNGEON_B2_CASES, SLOT_TEXT_CASES, SMALL_DUNGEON_CASES, AUTOKICK2_CASES, PARTY_FINDER_1018_CASES,
+            NOAMM_NEVER_CASES, CYCLE_BACK_CASES, TEXTBOX_ENTER_CASES, ShareExtraUi1211Cases.CASES, DOC_SMALL_CASES,
+            DOC_SMALL_1101_CASES, CMDCLEAN_1101_CASES, MENU_A_CASES, HUD_KEY2_CASES, HUD_KEY3_CASES, BAR_STYLE_CASES,
+            INV_THEME_CENTRE_CASES, CHROMA_WAVE_CASES, MENU_PROFILES_CASES, PROFILE_DATA_CASES, LOCKSTAR_HEAD_CASES,
+            DOC_MENU_CASES, DOC_MISC_CASES, DOC_DUNGEONS_CASES, TURBO_CHROMA_CASES, SWEEP_B_CASES, SCREEN_SWEEP_C_CASES,
+            TRAIL_RIBBON_CASES, EW_NEARFACE_CASES, SWEAT_CASES, DOC_1018_MENU_HUD_CASES, TRAIL_SHARE_CASES,
+            MENU_ORDER_CASES, AURA_THEME_CASES, TRAIL_HUD_CASES, LIGHTS_DEVICE_CASES, NAMES_PROFILES_CASES,
+            SOUND_DESC_CASES, MAP_OVERHAUL_CASES, TRAJECTORY_CASES, MOB_SKIN_CASES, PREDICT_IN_MAP_CASES,
+            DocMenu1101Cases.CASES, KeybindMouseCases.CASES, EffectsSearchCases.CASES, SearchSplit1202Cases.CASES,
+            SliderCases.INF_CASES, StorageSearchCases.CASES, PvJoinCases.CASES, ProtectStarCases.CASES};
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
@@ -338,216 +361,18 @@ public class UiSuite implements FabricClientGameTest {
             for (String n : TITLE_CASES) {
                 dev.testkit.gametest.Scenario.skip(n);
             }
-            for (String n : WORLD_CASES) {
-                dev.testkit.gametest.Scenario.skip(n);
-            }
-            for (String n : POLISH_CASES) {
-                dev.testkit.gametest.Scenario.skip(n);
-            }
-            for (String n : MENU_LAYOUT_CASES) {
-                dev.testkit.gametest.Scenario.skip(n);
-            }
-            for (String n : MAPINFO_CASES) {
-                dev.testkit.gametest.Scenario.skip(n);
-            }
-            for (String n : MAP_OVERHAUL_CASES) {
-                dev.testkit.gametest.Scenario.skip(n);
-            }
-            for (String n : CHAT_CASES) {
-                dev.testkit.gametest.Scenario.skip(n);
-            }
-            for (String n : MAPHEAD_CASES) {
-                dev.testkit.gametest.Scenario.skip(n);
-            }
-            for (String n : DUNGEON_FIX_CASES) {
-                dev.testkit.gametest.Scenario.skip(n);
-            }
-            for (String n : INV_BATCH_CASES) {
-                dev.testkit.gametest.Scenario.skip(n);
-            }
-            for (String n : CMD_SHORTCUTS_CASES) {
-                dev.testkit.gametest.Scenario.skip(n);
-            }
-            for (String n : HUD_MENU_PROFILES_CASES) {
-                dev.testkit.gametest.Scenario.skip(n);
-            }
-            for (String n : CHAT_KEYBINDS_MERGE_CASES) {
-                dev.testkit.gametest.Scenario.skip(n);
-            }
-            for (String n : HELD_OUTLINE_CASES) {
-                dev.testkit.gametest.Scenario.skip(n);
-            }
-            for (String n : LEAPORDER_CASES) {
-                dev.testkit.gametest.Scenario.skip(n);
-            }
-            for (String n : LEAP2_CASES) {
-                dev.testkit.gametest.Scenario.skip(n);
-            }
-            for (String n : UNLISTED_1120) {
-                dev.testkit.gametest.Scenario.skip(n);
-            }
-            for (String n : LEAPQUEUE_CASES) {
-                dev.testkit.gametest.Scenario.skip(n);
-            }
-            for (String n : ITEM_UI_CASES) {
-                dev.testkit.gametest.Scenario.skip(n);
-            }
-            for (String n : DUNGEON_B2_CASES) {
-                dev.testkit.gametest.Scenario.skip(n);
-            }
-            for (String n : SMALL_DUNGEON_CASES) {
-                dev.testkit.gametest.Scenario.skip(n);
-            }
-            for (String n : AUTOKICK2_CASES) {
-                dev.testkit.gametest.Scenario.skip(n);
-            }
-            for (String n : CYCLE_BACK_CASES) {
-                dev.testkit.gametest.Scenario.skip(n);
-            }
-            for (String n : TEXTBOX_ENTER_CASES) {
-                dev.testkit.gametest.Scenario.skip(n);
-            }
-            for (String n : ShareExtraUi1211Cases.CASES) {
-                dev.testkit.gametest.Scenario.skip(n);
-            }
-            for (String n : PARTY_FINDER_1018_CASES) {
-                dev.testkit.gametest.Scenario.skip(n);
-            }
-            for (String n : NOAMM_NEVER_CASES) {
-                dev.testkit.gametest.Scenario.skip(n);
-            }
-            for (String n : DOC_SMALL_CASES) {
-                dev.testkit.gametest.Scenario.skip(n);
-            }
-            for (String n : DOC_SMALL_1101_CASES) {
-                dev.testkit.gametest.Scenario.skip(n);
-            }
-            for (String n : CMDCLEAN_1101_CASES) {
-                dev.testkit.gametest.Scenario.skip(n);
-            }
-            for (String n : HUD_KEY2_CASES) {
-                dev.testkit.gametest.Scenario.skip(n);
-            }
-            for (String n : MENU_PROFILES_CASES) {
-                dev.testkit.gametest.Scenario.skip(n);
-            }
-            for (String n : PROFILE_DATA_CASES) {
-                dev.testkit.gametest.Scenario.skip(n);
-            }
-            for (String n : DOC_MENU_CASES) {
-                dev.testkit.gametest.Scenario.skip(n);
-            }
-            for (String n : SWEEP_B_CASES) {
-                dev.testkit.gametest.Scenario.skip(n);
-            }
-            for (String n : HUD_KEY3_CASES) {
-                dev.testkit.gametest.Scenario.skip(n);
-            }
-            for (String n : BAR_STYLE_CASES) {
-                dev.testkit.gametest.Scenario.skip(n);
-            }
-            for (String n : DOC_DUNGEONS_CASES) {
-                dev.testkit.gametest.Scenario.skip(n);
-            }
-            for (String n : INV_THEME_CENTRE_CASES) {
-                dev.testkit.gametest.Scenario.skip(n);
-            }
-            for (String n : CHROMA_WAVE_CASES) {
-                dev.testkit.gametest.Scenario.skip(n);
-            }
-            for (String n : TRAIL_RIBBON_CASES) {
-                dev.testkit.gametest.Scenario.skip(n);
-            }
-            for (String n : TRAIL_SHARE_CASES) {
-                dev.testkit.gametest.Scenario.skip(n);
-            }
-            for (String n : MOB_SKIN_CASES) {
-                dev.testkit.gametest.Scenario.skip(n);
-            }
-            for (String n : TRAIL_HUD_CASES) {
-                dev.testkit.gametest.Scenario.skip(n);
-            }
-            for (String n : NAMES_PROFILES_CASES) {
-                dev.testkit.gametest.Scenario.skip(n);
-            }
-            for (String n : SOUND_DESC_CASES) {
-                dev.testkit.gametest.Scenario.skip(n);
-            }
-            for (String n : MENU_ORDER_CASES) {
-                dev.testkit.gametest.Scenario.skip(n);
-            }
-            for (String n : AURA_THEME_CASES) {
-                dev.testkit.gametest.Scenario.skip(n);
-            }
-            for (String n : LIGHTS_DEVICE_CASES) {
-                dev.testkit.gametest.Scenario.skip(n);
-            }
-            for (String n : LOCKSTAR_HEAD_CASES) {
-                dev.testkit.gametest.Scenario.skip(n);
-            }
-            for (String n : DOC_MISC_CASES) {
-                dev.testkit.gametest.Scenario.skip(n);
-            }
-            for (String n : TURBO_CHROMA_CASES) {
-                dev.testkit.gametest.Scenario.skip(n);
-            }
-            for (String n : SCREEN_SWEEP_C_CASES) {
-                dev.testkit.gametest.Scenario.skip(n);
-            }
-            for (String n : SWEAT_CASES) {
-                dev.testkit.gametest.Scenario.skip(n);
-            }
-            for (String n : DOC_1018_MENU_HUD_CASES) {
-                dev.testkit.gametest.Scenario.skip(n);
-            }
-            for (String n : EW_NEARFACE_CASES) {
-                dev.testkit.gametest.Scenario.skip(n);
-            }
-            for (String n : TRAJECTORY_CASES) {
-                dev.testkit.gametest.Scenario.skip(n);
-            }
-            for (String n : DocMenu1101Cases.CASES) {
-                dev.testkit.gametest.Scenario.skip(n);
-            }
-            for (String n : KeybindMouseCases.CASES) {
-                dev.testkit.gametest.Scenario.skip(n);
-            }
-            for (String n : EffectsSearchCases.CASES) {
-                dev.testkit.gametest.Scenario.skip(n);
-            }
-            for (String n : SliderCases.INF_CASES) {
-                dev.testkit.gametest.Scenario.skip(n);
-            }
-            for (String n : SearchSplit1202Cases.CASES) {
-                dev.testkit.gametest.Scenario.skip(n);
-            }
-            for (String n : PvJoinCases.CASES) {
-                dev.testkit.gametest.Scenario.skip(n);
-            }
-            for (String n : StorageSearchCases.CASES) {
-                dev.testkit.gametest.Scenario.skip(n);
-            }
-            for (String n : ProtectStarCases.CASES) {
-                dev.testkit.gametest.Scenario.skip(n);
+            for (String[] list : WORLD_LISTS) {
+                for (String n : list) {
+                    dev.testkit.gametest.Scenario.skip(n);
+                }
             }
             dev.testkit.gametest.Scenario.skip(DENY_CASE);
             return;
         }
-        boolean anyTitle = any(TITLE_CASES);
-        boolean anyWorld = any(WORLD_CASES) || any(POLISH_CASES) || any(MAPINFO_CASES) || any(CHAT_CASES) || any(MAPHEAD_CASES)
-                || any(DUNGEON_FIX_CASES) || any(INV_BATCH_CASES) || any(CMD_SHORTCUTS_CASES) || any(MENU_LAYOUT_CASES)
-                || any(HUD_MENU_PROFILES_CASES) || any(CHAT_KEYBINDS_MERGE_CASES) || any(HELD_OUTLINE_CASES)
-                || any(LEAPORDER_CASES) || any(LEAP2_CASES) || any(UNLISTED_1120) || any(LEAPQUEUE_CASES) || any(ITEM_UI_CASES) || any(DUNGEON_B2_CASES) || any(SLOT_TEXT_CASES) || any(SMALL_DUNGEON_CASES)
-                || any(AUTOKICK2_CASES) || any(PARTY_FINDER_1018_CASES) || any(NOAMM_NEVER_CASES) || any(CYCLE_BACK_CASES) || any(TEXTBOX_ENTER_CASES) || any(ShareExtraUi1211Cases.CASES) || any(DOC_SMALL_CASES) || any(DOC_SMALL_1101_CASES) || any(CMDCLEAN_1101_CASES) || any(MENU_A_CASES) || any(HUD_KEY2_CASES)
-                || any(HUD_KEY3_CASES) || any(BAR_STYLE_CASES) || any(INV_THEME_CENTRE_CASES) || any(CHROMA_WAVE_CASES)
-                || any(MENU_PROFILES_CASES) || any(PROFILE_DATA_CASES) || any(LOCKSTAR_HEAD_CASES)
-                || any(DOC_MENU_CASES) || any(DOC_MISC_CASES) || any(DOC_DUNGEONS_CASES) || any(TURBO_CHROMA_CASES)
-                || any(SWEEP_B_CASES) || any(SCREEN_SWEEP_C_CASES) || any(TRAIL_RIBBON_CASES) || any(EW_NEARFACE_CASES) || any(SWEAT_CASES) || any(DOC_1018_MENU_HUD_CASES)
-                || any(TRAIL_SHARE_CASES) || any(MENU_ORDER_CASES) || any(AURA_THEME_CASES) || any(TRAIL_HUD_CASES)
-                || any(LIGHTS_DEVICE_CASES) || any(NAMES_PROFILES_CASES) || any(SOUND_DESC_CASES) || any(MAP_OVERHAUL_CASES)
-                || any(TRAJECTORY_CASES) || any(MOB_SKIN_CASES) || any(PREDICT_IN_MAP_CASES)
-                || any(DocMenu1101Cases.CASES) || any(KeybindMouseCases.CASES) || any(EffectsSearchCases.CASES) || any(SearchSplit1202Cases.CASES) || any(SliderCases.INF_CASES) || any(StorageSearchCases.CASES) || any(PvJoinCases.CASES) || any(ProtectStarCases.CASES);
-        if (!anyTitle && !anyWorld && !UiCase.selected(DENY_CASE)) {
+        boolean anyTitle = UiCase.anySelected(TITLE_CASES);
+        boolean anyWorld = UiCase.anySelected(WORLD_LISTS);
+        boolean deny370 = UiCase.selected(DENY_CASE);
+        if (!anyTitle && !anyWorld && !deny370) {
             return;
         }
         ModUnderTest.require("killer560smod");
@@ -647,6 +472,9 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "1211-ui-cardreset", CardResetCases::sweep);
                     UiCase.run(ctx, "1211-ui-cardreset-menu", CardResetCases::menu);
                     UiCase.run(ctx, "1216-ui-cardreset-backup", CardResetCases::backupPlace);
+                    UiCase.run(ctx, "1223-ui-cardreset-others", CardResetCases::othersKept);
+                    UiCase.run(ctx, "1223-ui-cardreset-alerts", CardResetCases::alertsKept);
+                    UiCase.run(ctx, "1223-ui-cardreset-profile", CardResetCases::profileKept);
                     UiCase.run(ctx, "1214-ui-noresetpos", MenuRemovals1214Cases::noResetPosition);
                     UiCase.run(ctx, "1214-ui-reset-spots", MenuRemovals1214Cases::resetSpots);
                     UiCase.run(ctx, "1104-ui-themematch-pixels", ThemeMatchCases::pixels);
@@ -742,8 +570,13 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "615-ui-menu-hud-scale", HudMenuProfilesCases::menuScale);
                     UiCase.run(ctx, "616-ui-menu-factor-math", HudMenuProfilesCases::menuFactorMath);
                     UiCase.run(ctx, "617-ui-profile-blank", HudMenuProfilesCases::blankProfile);
+                    UiCase.run(ctx, "1223-ui-profile-blank-live-kept", HudMenuProfilesCases::blankKeepsLive);
                     UiCase.run(ctx, "618-ui-profile-share", HudMenuProfilesCases::shareProfile);
                     UiCase.run(ctx, "1215-ui-config-module-folder", HudMenuProfilesCases::configFolders);
+                    UiCase.run(ctx, "1216-ui-audit-autotrap-shared", AuditData1216Cases::autotrapShared);
+                    UiCase.run(ctx, "1216-ui-audit-blank-locked", AuditData1216Cases::blankLocked);
+                    UiCase.run(ctx, "1216-ui-audit-other-retired", AuditData1216Cases::otherRetired);
+                    UiCase.run(ctx, "1216-ui-audit-content-shared", AuditData1216Cases::contentShared);
                     // ---- chat keybinds merge (621-622) ----
                     UiCase.run(ctx, "621-ui-chat-keybinds-merged-tab", ChatKeybindsMergeCases::mergedTab);
                     UiCase.run(ctx, "622-ui-chat-keybinds-migration", ChatKeybindsMergeCases::migration);
@@ -912,6 +745,9 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "1126-ui-testjar-no-mining-foraging", TestJarNoMiningForaging1126Cases::check);
                     UiCase.run(ctx, "1213-ui-antimacro-held", AntiMacroHeld1213Cases::check);
                     UiCase.run(ctx, "1213-ui-wproutes-held", WpRoutesHeld1213Cases::check);
+                    UiCase.run(ctx, "1223-ui-spotcards", SpotCards1223Cases::cards);
+                    UiCase.run(ctx, "1223-ui-spotcards-migrate", SpotCards1223Cases::migrate);
+                    UiCase.run(ctx, "1223-ui-spotcards-restart", SpotCards1223Cases::restart);
                     UiCase.run(ctx, "1213-ui-aura-delay-slider", SliderCases::auraDelay);
                     UiCase.run(ctx, "1126-ui-craftcost", CraftCost1126Cases::craftCost);
                     UiCase.run(ctx, "1126-ui-screenshot-edit", ScreenshotEdit1126Cases::edit);
@@ -934,6 +770,7 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "1216-ui-audit-hub-priority", FlipAudit1216UiCases::hubPriority);
                     UiCase.run(ctx, "1216-ui-audit-tradelog-clear", FlipAudit1216UiCases::tradeLogClear);
                     UiCase.run(ctx, "1216-ui-lowball-partner", Lowball1216Cases::partner);
+                    UiCase.run(ctx, "1223-ui-lowball-soulbound", LowballSoulbound1223Cases::soulbound);
                     UiCase.run(ctx, "1119-ui-chestvalue", ChestValue1119Cases::chestValue);
                     UiCase.run(ctx, "1125-ui-chestvalue-scroll", ChestValue1119Cases::scroll);
                     UiCase.run(ctx, "1125-ui-chestvalue-minion", ChestValue1119Cases::minion);
@@ -1028,6 +865,8 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "1112-ui-profile-shared-routes", ProfileDataCases::sharedRoutes);
                     UiCase.run(ctx, "1123-ui-leaporder-profile-kept", ProfileDataCases::leapOrderKept);
                     UiCase.run(ctx, ProfileDataCases.HELD_BINDS, ProfileDataCases::heldBinds);
+                    UiCase.run(ctx, ProfileFiles1223Cases.IMPORT, ProfileFiles1223Cases::importShorts);
+                    UiCase.run(ctx, ProfileFiles1223Cases.ON_DISK, ProfileFiles1223Cases::onDisk);
                     // ---- screen sweep B (1020-1025) ----
                     UiCase.run(ctx, "1020-ui-sweepb-profit", ScreenSweepBCases::profit);
                     UiCase.run(ctx, "1021-ui-sweepb-storage-search", ScreenSweepBCases::storageSearch);
@@ -1160,6 +999,8 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "1214-ui-streamsafe-onlycertain", StreamSafeCardCases::card);
                     UiCase.run(ctx, "1214-ui-hide-dependents", HideDependentsCases::hide);
                     UiCase.run(ctx, "1215-ui-hide-dependents-audit", HideDependentsCases::audit);
+                    UiCase.run(ctx, "1223-ui-reinv-delay-row", ReinvDelay1223Cases::row);
+                    UiCase.run(ctx, "1223-ui-reinv-delay-carry", ReinvDelay1223Cases::carry);
                     UiCase.run(ctx, "1208-ui-tab-spacing", TabSpacingCases::spacing);
                     UiCase.run(ctx, "1209-ui-row-spacing", TabSpacingCases::rowSpacing);
                     UiCase.run(ctx, "1210-ui-multimode-blocks", TabSpacingCases::multiModeBlocks);
@@ -1224,6 +1065,7 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "1206-modules-libmovement", EffectsSearchCases::modulesLibMovement);
                     UiCase.run(ctx, "1206-modules-sim", EffectsSearchCases::modulesSim);
                     UiCase.run(ctx, "1202-ui-search-split", SearchSplit1202Cases::split);
+                    UiCase.run(ctx, "1223-ui-search-no-freeze", SearchFreeze1223Cases::noFreeze);
                     UiCase.run(ctx, "1209-ui-infslider", SliderCases::infSliders);
                     UiCase.run(ctx, "1206-modules-mainmenu", EffectsSearchCases::modulesMainMenu);
                     UiCase.run(ctx, "1206-modules-hiders", EffectsSearchCases::modulesHiders);
@@ -1245,12 +1087,4 @@ public class UiSuite implements FabricClientGameTest {
         }
     }
 
-    private static boolean any(String[] names) {
-        for (String n : names) {
-            if (UiCase.selected(n)) {
-                return true;
-            }
-        }
-        return false;
-    }
 }
