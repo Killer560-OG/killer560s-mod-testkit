@@ -165,7 +165,7 @@ final class AfterBlood1203Cases {
         String n = "Countcoming Market";
         Object oneShort = room(n, "NORMAL", 5, 1, true);
         Object twoShort = room(n, "NORMAL", 5, 2, true);
-        Mod.staticCall(RRM, "uncountedInLast", n, 0);   // the run's own reset first
+        Mod.staticCall(RRM, "has", "none");   // the run's own reset first
         Map<String, Object> got = (Map<String, Object>) Mod.field(RRM, "got");
         Set<String> counted = (Set<String>) Mod.field(RRM, "mapCounted");
         String key = "countcoming-1223";
