@@ -492,6 +492,14 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 s.test("62-argrim-1127-chainalways-path-ping400", c -> caseChainAlways(c, true, 400, null, null));
                 s.test("62-argrim-1127-chainalways-path-spike", c -> caseChainAlways(c, true, 150, null, "spike"));
                 s.test("62-argrim-1127-chainalways-path-correction", c -> caseChainAlways(c, true, 150, null, "correction"));
+                // The first pair ends on a slab: the second one flies from the landing 0.55 over it.
+                s.test("62-argrim-1223-lowblock", c -> caseChainAlways(c, true, 150, null, "slab"));
+                for (dev.testkit.gametest.SameTick.Act a : List.of(dev.testkit.gametest.SameTick.Act.USE,
+                        dev.testkit.gametest.SameTick.Act.ATTACK, dev.testkit.gametest.SameTick.Act.SWAP,
+                        dev.testkit.gametest.SameTick.Act.TP)) {
+                    s.test("62-argrim-1223-lowblock-same-" + a.name().toLowerCase(Locale.ROOT),
+                            c -> caseChainAlways(c, true, 150, a, "slab"));
+                }
                 // 62-argrim-1127-chainalways-path-same-use, 62-argrim-1127-chainalways-path-same-openclick,
                 // 62-argrim-1127-chainalways-path-same-attack, 62-argrim-1127-chainalways-path-same-swap,
                 // 62-argrim-1127-chainalways-path-same-tp
@@ -6718,6 +6726,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         caseChainAlways(c, path, ms, act, twist, false);
     }
 
+    private static void ringHeight(ClientGameTestContext ctx, float height) {
+        ctx.runOnClient(mc -> ModUnderTest.call(ModUnderTest.config(AR_CONFIG), "setHeight", new Class<?>[]{float.class}, new Object[]{height}));
+    }
+
     /**
      * {@code click} (62-argrim-1202-unpaired-*, mod arwarp20-1202): the start node awaits a secret, and the lever two blocks
      * west (no window to close mid-chain) is clicked with the AOTV in hand, so a block click is unpaired for the whole chain. It must still chain; only
@@ -6741,6 +6753,28 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 int[] to = i + 1 < pts.length ? pts[i + 1] : end;
                 n.add(ew(pts[i][0], pts[i][1], to[0], to[1], i == 0));
             }
+        }
+        boolean slab = "slab".equals(twist);
+        if (slab) {
+            int[] a = pts[5];
+            int[] b = pts[6];
+            ringHeight(ctx, 0.1f); // the default: this class's 1.0 reaches up to the landing, and nothing is tested
+            setBlocks(ctx, Map.of(new int[]{b[0], F, b[1]}, "minecraft:smooth_stone_slab"));
+            String on = String.format(Locale.US, "%.6f %.6f %.6f", b[0] + 0.5, F + 0.5, b[1] + 0.5);
+            n.get(0).addProperty("planTo", on);
+            n.get(0).getAsJsonArray("hops").set(5, new com.google.gson.JsonPrimitive(String.format(Locale.US,
+                    "%.6f %.6f %.6f %.6f %.6f %d %d %d %.6f %.6f %.6f", a[0] + 0.5, F + 0.05, a[1] + 0.5, relYawTo(a[0], a[1], b[0], b[1]),
+                    Math.toDegrees(Math.atan2(0.82, 6)), b[0], F, b[1], b[0] + 0.5, F + 1.05, b[1] + 0.5)));
+            n.get(1).addProperty("y", F + 0.5);
+            n.get(2).addProperty("y", F + 0.5);
+            n.get(2).addProperty("planFrom", on);
+            // An await of its own, over at once: without one the pairs chain from a prediction and never see the landing.
+            n.get(2).addProperty("awaitEnabled", true);
+            n.get(2).addProperty("await", "DELAY");
+            n.get(2).addProperty("amount", 0);
+            n.get(2).getAsJsonArray("hops").set(0, new com.google.gson.JsonPrimitive(on + String.format(Locale.US,
+                    " %.6f %.6f %d %d %d %.6f %.6f %.6f", relYawTo(b[0], b[1], pts[7][0], pts[7][1]), Math.toDegrees(Math.atan2(1.77, 6)),
+                    pts[7][0], F - 1, pts[7][1], pts[7][0] + 0.5, F + 0.05, pts[7][1] + 0.5)));
         }
         if (click) {
             n.get(0).addProperty("awaitEnabled", true);
@@ -6829,7 +6863,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             }
             String third = path ? "(path warp " : "ETHERWARP acted";
             long tpNanos = 0L;
-            if (tp || twist != null) {
+            if (tp || twist != null && !slab) {
                 check(waitFor(ctx, 200, () -> LogTap.since(m).stream().filter(l -> l.contains(third)).count() >= 3),
                         tag + ": premise: the route never sent its third warp");
                 if ("stall".equals(twist)) {
@@ -6917,6 +6951,14 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 check(corrections == 0 && reports == 0, tag + ": " + corrections + " correction line(s) - a landing read "
                         + "as a correction");
             }
+            if (slab) {
+                String begins = LogTap.since(m).stream().filter(l -> l.contains("#2 PATH begins")).findFirst().orElse("none");
+                println(tag + ": " + begins);
+                String over = String.format(Locale.US, ", %.2f, ", relFeet(ctx, pts[6][0] + 0.5, pts[6][1] + 0.5).y + 1.05);
+                check(begins.contains("begins: player (") && begins.substring(0, begins.indexOf(" node (")).contains(over),
+                        tag + ": the node on the slab did not start on the landing over it (" + over + "): " + begins);
+                check(tp || ownWarps || acted == pts.length, tag + ": " + acted + " of " + pts.length + " warps acted");
+            }
             if ("spike".equals(twist)) {
                 check(dev.testkit.harness.LagSpike.held() >= 0 && dev.testkit.harness.LagSpike.releasedAt() > 0,
                         tag + ": the lag spike never ran");
@@ -6984,6 +7026,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     dev.testkit.gametest.mod.Mod.set("invwalk.InventoryWalkConfig", "setEnabled", invWalkWas);
                 }
             });
+            if (slab) {
+                ringHeight(ctx, 1.0f);
+                setBlocks(ctx, Map.of(new int[]{pts[6][0], F, pts[6][1]}, "minecraft:air"));
+            }
             c.server().command("kill @e[tag=chainalwaysst]");
             ensureInRoom(ctx);
             ctx.waitTicks(5);

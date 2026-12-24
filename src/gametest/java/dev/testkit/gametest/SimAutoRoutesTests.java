@@ -106,6 +106,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             "96-ar-awaitskip", "96-ar-leverwp", "96-ar-complete", "96-ar-mimic",
             "96-ar-crypt", "96-ar-breaker", "96-ar-breakerwait", "96-ar-vanillabreak", "96-ar-pingpong", "96-ar-chain", "96-ar-stackorder", "96-ar-crypthold",
             "96-ar-1128-cryptnokill", "96-ar-1202-cryptlever", "96-ar-1223-crypthold", "96-ar-1223-bathold", "96-ar-1223-cryptsecond",
+            "96-ar-1223-lowblock", "96-ar-1223-usetoggle",
             // sim-crypt-prince-1129: One Try / Skip Kills act only on a Master Mode floor, never the sim's F7 clear
             "96-ar-1129-simskipkills",
             "96-ar-charges", "96-ar-museum",
@@ -479,6 +480,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "96-ar-1223-crypthold" -> caseCryptQuick(ctx, false);
                         case "96-ar-1223-bathold" -> caseCryptQuick(ctx, true);
                         case "96-ar-1223-cryptsecond" -> caseCryptSecond(ctx);
+                        case "96-ar-1223-lowblock" -> caseLowBlock(ctx);
+                        case "96-ar-1223-usetoggle" -> caseUseToggle(ctx);
                         case "96-ar-1129-simskipkills" -> caseSimSkipKills(ctx);
                         case "96-ar-1013-breakerfall" -> caseBreakerFall(ctx);
                         case "96-ar-1201-spider-burst" -> caseBreakerSpiderBurst(ctx);
@@ -5873,6 +5876,107 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         BlockState slab = Blocks.SMOOTH_STONE_SLAB.defaultBlockState();
         setBlocks(ctx, Map.of(new int[]{x, F, z}, slab, new int[]{x + 1, F, z}, slab, new int[]{x, F, z + 1}, slab,
                 new int[]{x + 1, F, z + 1}, slab));
+    }
+
+    /**
+     * 96-ar-1223-lowblock: a path's last warp onto a slab puts him a whole block and 0.05 up, 0.55 over the arrival node on the
+     * slab. The route goes on from the landing itself, the next warp aimed from where he is; with a block in the way from up
+     * there he drops onto the slab first. Both ways: one use each, and the second one lands. The second node has an await of
+     * its own (his Pipes #5 waits for a chest): without one the warps chain from a prediction and never see the landing. Run at
+     * the default ring height: this class's 1.0 reaches up to the landing, and nothing is tested.
+     */
+    private void caseLowBlock(ClientGameTestContext ctx) {
+        ringHeight(ctx, 0.1f);
+        try {
+            lowBlockRuns(ctx);
+        } finally {
+            ringHeight(ctx, 1.0f);
+        }
+    }
+
+    private static void ringHeight(ClientGameTestContext ctx, float height) {
+        ctx.runOnClient(mc -> ModUnderTest.call(ModUnderTest.config(AR_CONFIG), "setHeight", new Class<?>[]{float.class}, new Object[]{height}));
+    }
+
+    private void lowBlockRuns(ClientGameTestContext ctx) {
+        resetRoutes(ctx);
+        arena(ctx, false);
+        giveHotbar(ctx);
+        setBlocks(ctx, Map.of(new int[]{12, F, 6}, Blocks.SMOOTH_STONE_SLAB.defaultBlockState()));
+        JsonObject first = node("PATH", 6, 6, 0f, 0f);
+        first.addProperty("start", true);
+        JsonArray hops = new JsonArray();
+        hops.add(String.format(Locale.US, "6.500 %d.000 6.500 -90.000 %.6f 12 %d 6 12.500 %.3f 6.500", F,
+                Math.toDegrees(Math.atan2(0.77, 6)), F, F + 1.05));
+        first.add("hops", hops);
+        first.addProperty("planFrom", String.format(Locale.US, "6.500 %d.000 6.500", F));
+        first.addProperty("planTo", String.format(Locale.US, "12.500 %.3f 6.500", F + 0.5));
+        first.addProperty("planBreakers", 0);
+        JsonObject arrival = node("PATH", 12, 6, 0f, 0f);
+        arrival.addProperty("y", F + 0.5);
+        JsonObject second = ew(12, 6, 18, 6, false);
+        second.addProperty("y", F + 0.5);
+        second.addProperty("awaitEnabled", true);
+        second.addProperty("await", "DELAY");
+        second.addProperty("amount", 0);
+        writeRoute(ctx, List.of(first, arrival, second));
+        List<String> bad = new ArrayList<>();
+        for (boolean lid : new boolean[]{false, true}) {
+            if (lid) {
+                setBlocks(ctx, Map.of(new int[]{13, F + 2, 6}, Blocks.STONE.defaultBlockState()));
+            }
+            stopRoute(ctx);
+            tpRel(ctx, 4.5, 10.5, 0f, 0f);
+            ctx.waitTicks(10);
+            long m = LogTap.mark();
+            startSampling(ctx);
+            tpRel(ctx, 6.5, 6.5, -90f, 0f);
+            Vec3 landed = waitLanded(ctx, 18, 6, 120);
+            ctx.waitTicks(6);
+            List<Sample> uses = useTicks(stopSampling(ctx));
+            int gap = uses.size() < 2 ? -1 : uses.get(1).tick() - uses.get(0).tick();
+            String begins = LogTap.since(m).stream().filter(l -> l.contains("#2 PATH begins")).findFirst().orElse("none");
+            println("RESULT lowblock " + (lid ? "covered" : "open") + ": " + uses.size() + " use(s), the second " + gap
+                    + " tick(s) after the first, landed " + landed + " | " + begins);
+            if (landed == null || uses.size() != 2) {
+                bad.add((lid ? "covered" : "open") + ": " + uses.size() + " use(s), landed " + landed);
+            } else if (!lid && gap > 3) {
+                bad.add("the warp from the slab went " + gap + " ticks after the one onto it (3 allowed): he fell onto the node first");
+            }
+        }
+        setBlocks(ctx, Map.of(new int[]{12, F, 6}, Blocks.AIR.defaultBlockState(), new int[]{13, F + 2, 6}, Blocks.AIR.defaultBlockState()));
+        check(bad.isEmpty(), String.join("; ", bad));
+    }
+
+    /** 96-ar-1223-usetoggle: with the game's Use Item option on Toggle, Auto Clear's hold of the use key still ends, each time. */
+    private void caseUseToggle(ClientGameTestContext ctx) {
+        String clear = "com.killer560.hub.autoclear.AutoClearFeature";
+        List<String> bad = ctx.computeOnClient(mc -> {
+            List<String> out = new ArrayList<>();
+            Class<?>[] sig = {net.minecraft.client.Minecraft.class};
+            boolean was = mc.options.toggleUse().get();
+            mc.options.toggleUse().set(true);
+            try {
+                for (int round = 1; round <= 2; round++) {
+                    ModUnderTest.staticCall(clear, "holdUse", sig, new Object[]{mc});
+                    if (!mc.options.keyUse.isDown()) {
+                        out.add("round " + round + ": the hold left the key up");
+                    }
+                    ModUnderTest.staticCall(clear, "releaseUse", sig, new Object[]{mc});
+                    if (mc.options.keyUse.isDown()) {
+                        out.add("round " + round + ": the key stayed down after the hold ended");
+                    }
+                }
+            } finally {
+                if (mc.options.keyUse.isDown()) {
+                    mc.options.keyUse.setDown(true);
+                }
+                mc.options.toggleUse().set(was);
+            }
+            return out;
+        });
+        println("RESULT usetoggle " + bad);
+        check(bad.isEmpty(), String.join("; ", bad));
     }
 
     private static JsonObject cryptNode(int x, int z, float yaw, float pitch, boolean start, int await) {
