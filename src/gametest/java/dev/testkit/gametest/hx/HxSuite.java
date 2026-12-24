@@ -132,6 +132,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxConnectedTextures1213Cases.register(s); // connected-textures-1213
                     HxSpeedMeter1211Cases.register(s); // speedmeter-1211
                     HxDropGuard1211Cases.register(s); // dropguard-1211
+                    HxItemTimers1223Cases.register(s); // item-timers-1223
                     HxQolVisuals1211Cases.register(s); // qolvisuals-1211
                     // featB-1108 dungeon alerts (Rare Room, Rare Drop, Duplicate Class, Wither King), mod branch featB-1108.
                     HxFeatB1108Cases.register(s);
