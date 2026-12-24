@@ -1197,6 +1197,9 @@ public final class SimPuzzleSolveTests {
                 System.out.println("[" + name + "] " + verdict);
                 throw e;
             } finally {
+                if (caseExtra != null) {
+                    caseExtra.end();
+                }
                 BlazeMiss.disarm();
                 dev.testkit.harness.HypixelTileRegister.reset();
                 if (rotation() >= 0) {
