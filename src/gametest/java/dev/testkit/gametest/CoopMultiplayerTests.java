@@ -814,12 +814,13 @@ public class CoopMultiplayerTests implements FabricClientGameTest {
 
     private static int invitesReceived() { return (Integer) ModUnderTest.staticCall(REACH, "receivedForTest"); }
 
-    /** Focuses a box and presses Enter (its wired button runs). */
+    /** Focuses a box and presses Enter (its wired action runs). */
     private static boolean enterIn(ClientGameTestContext ctx, String label) {
         boolean focused = ctx.computeOnClient(mc -> {
             Screen s = McCompat.screen(mc);
             for (var ch : s == null ? List.<net.minecraft.client.gui.components.events.GuiEventListener>of() : s.children()) {
                 if (ch instanceof EditBox b && b.getMessage().getString().equals(label)) {
+                    s.setFocused(null); // an earlier Enter took the box's cursor but left it the screen's focus
                     s.setFocused(b);
                     return true;
                 }
@@ -1408,14 +1409,14 @@ public class CoopMultiplayerTests implements FabricClientGameTest {
                     && has(ctx, "Leave") && !has(ctx, "Close Room") && !has(ctx, "Create Room"), true);
             long mark = LogTap.mark();
             setBox(ctx, "Speed (100-500)", "250");
-            DesignerKit.click(ctx, "Set");
-            expect(f, facts, "request sent", message(ctx), "Asked the owner: Set.");
+            enterIn(ctx, "Speed (100-500)");
+            expect(f, facts, "request sent", message(ctx), "Asked the owner: Speed.");
             expect(f, facts, "owner's answer", paceUntil(ctx, () -> chatSeen(mark, "[Sim] Speed set to 250."), 10_000), true);
             CoopSync.put("mp-guest-speed1", "1");
             CoopSync.await(ctx, "mp-speed-off", 120);
             long mark2 = LogTap.mark();
             setBox(ctx, "Speed (100-500)", "300");
-            DesignerKit.click(ctx, "Set");
+            enterIn(ctx, "Speed (100-500)");
             expect(f, facts, "refused", paceUntil(ctx, () -> chatSeen(mark2, "[Sim] The owner does not let guests change speed."),
                     10_000), true);
             CoopSync.put("mp-guest-speed2", "1");
@@ -1535,8 +1536,8 @@ public class CoopMultiplayerTests implements FabricClientGameTest {
 
     // ============================================================================================ 1111-mp-startat
 
-    private static final String[] START_KEYS = {"CLEAR", "P1", "P2", "S1", "S2", "S3", "S4", "CORE", "P4", "P5"};
-    private static final List<String> START_LABELS = List.of("Clear", "P1 Maxor", "P2 Storm", "P3 Section 1", "P3 Section 2",
+    private static final String[] START_KEYS = {"CLEAR", "P1", "P2", "I4", "S1", "S2", "S3", "S4", "CORE", "P4", "P5"};
+    private static final List<String> START_LABELS = List.of("Clear", "P1 Maxor", "P2 Storm", "P2 Death (i4)", "P3 Section 1", "P3 Section 2",
             "P3 Section 3", "P3 Section 4", "P3 Core", "P4 Necron", "P5 Dragons");
 
     /**
@@ -1667,7 +1668,7 @@ public class CoopMultiplayerTests implements FabricClientGameTest {
             // /start (the short name of /simboss): a bad value gets the usage line, p2 jumps the fight to Storm, stop ends it.
             long smark = LogTap.mark();
             ctx.runOnClient(mc -> mc.player.connection.sendCommand("start nonsense"));
-            expect(f, facts, "/start bad input lists the values", paceUntil(ctx, () -> chatSeen(smark, "Use /start p1|p2|s1|s2|s3|s4|core|p4|p5|stop"), 5_000), true);
+            expect(f, facts, "/start bad input lists the values", paceUntil(ctx, () -> chatSeen(smark, "Use /start p1|p2|i4|s1|s2|s3|s4|core|p4|p5|stop"), 5_000), true);
             ctx.runOnClient(mc -> mc.player.connection.sendCommand("start p2"));
             expect(f, facts, "/start p2 starts Storm", paceUntil(ctx, () -> (Boolean) ModUnderTest.staticCall(FIGHT, "running"), 120_000), true);
             ctx.runOnClient(mc -> mc.player.connection.sendCommand("start stop"));

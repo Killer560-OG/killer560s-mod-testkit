@@ -10,7 +10,7 @@ import net.minecraft.network.chat.Component;
  * whose id steps down by one (-642, -643, -644, ...) and, between them, pings with random ids (first six of one world:
  * [-642, -643, -26967, -380, -9038, -644]), about 1.13 non-zero pings per 50 ms over a 48 s Goldor phase. goldfix-1104
  * read the random ids as "pings ahead of the wall clock" and untrusted Hypixel for the whole world, so Split Timers hid
- * their lag and every timer ran on client ticks; counting every non-zero ping (Odin's rule) would run them 13% fast.
+ * their lag and every timer ran on client ticks; counting every non-zero ping would run them 13% fast.
  *
  * <p>Every ping goes in through the mod's real entry, {@code witherdragons.ServerTickClock.onPing(id)} (what the ping
  * mixin calls), on the real wall clock. Checks: the clock is trusted from the FIRST ping after a join; over 200 ticks with

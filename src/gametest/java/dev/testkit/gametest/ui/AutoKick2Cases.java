@@ -426,8 +426,9 @@ final class AutoKick2Cases {
                     Map<String, Object> cache = (Map<String, Object>) Mod.field("partyfinder.PartyFinderStatsApi", "CACHE");
                     Object st = cache.get("oldpbguy");
                     Object old = Mod.cls("partyfinder.PartyFinderStatsApi$PlayerStats").getDeclaredConstructor(double.class,
-                            int.class, double.class, JsonObject.class, JsonObject.class, long.class).newInstance(40.0, 1000,
-                            8.0, Mod.call(st, "pbNormal"), new JsonObject(), System.currentTimeMillis() - 86_400_000L);
+                            int.class, double.class, JsonObject.class, JsonObject.class, JsonObject.class, long.class)
+                            .newInstance(40.0, 1000, 8.0, Mod.call(st, "pbNormal"), new JsonObject(), null,
+                                    System.currentTimeMillis() - 86_400_000L);
                     cache.put("oldpbguy", old);
                 } catch (ReflectiveOperationException e) {
                     throw new AssertionError(e);

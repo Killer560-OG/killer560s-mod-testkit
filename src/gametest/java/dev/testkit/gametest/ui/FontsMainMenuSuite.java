@@ -88,8 +88,8 @@ public class FontsMainMenuSuite implements FabricClientGameTest {
             }
             return;
         }
-        boolean anyTitle = any(TITLE_CASES);
-        boolean anyWorld = any(WORLD_CASES);
+        boolean anyTitle = UiCase.anySelected(TITLE_CASES);
+        boolean anyWorld = UiCase.anySelected(WORLD_CASES);
         if (!anyTitle && !anyWorld) {
             return;
         }
@@ -128,15 +128,6 @@ public class FontsMainMenuSuite implements FabricClientGameTest {
                 UiCase.run(ctx, ModsScreenCases.LINKS, ModsScreenCases::pauseLinks);
             }
         }
-    }
-
-    private static boolean any(String[] names) {
-        for (String n : names) {
-            if (UiCase.selected(n)) {
-                return true;
-            }
-        }
-        return false;
     }
 
     // =================================================================================================================

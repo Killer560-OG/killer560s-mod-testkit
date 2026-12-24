@@ -76,8 +76,9 @@ public class PerfBitsTest implements FabricClientGameTest {
         GATED.put("Teammates tick", new String[]{"teammates.TeammatesConfig", "setEnabled", "isEnabledRaw"});
         GATED.put("Blood Camp overlay render", new String[]{"bloodcamp.BloodCampConfig", "setEnabled|setShowOverlay",
                 "isEnabledRaw|isShowOverlayRaw", "and"});
-        GATED.put("F7 Spots render", new String[]{"f7spots.F7SpotsConfig", "setWalkWaypoints|setAimSpots",
-                "getWalkWaypointsRaw|getAimSpotsRaw"});
+        GATED.put("Last Breath Helper render", new String[]{"f7spots.LastBreathHelperConfig", "setEnabled", "isEnabledRaw"});
+        GATED.put("Wither Aim Spots render", new String[]{"f7spots.WitherAimSpotsConfig", "setEnabled", "isEnabledRaw"});
+        GATED.put("Standing Spots render", new String[]{"f7spots.StandingSpotsConfig", "setEnabled", "isEnabledRaw"});
         GATED.put("Maxor Crystals render", new String[]{"maxor.MaxorConfig", "setHighlight", "getHighlightRaw"});
         GATED.put("Auto Routes keybinds tick", new String[]{"autoroutes.AutoRoutesConfig", "setEnabled", "isEnabledRaw"});
         GATED.put("Auto Routes render", new String[]{"autoroutes.AutoRoutesConfig", "setEnabled", "isEnabledRaw"});
@@ -87,7 +88,7 @@ public class PerfBitsTest implements FabricClientGameTest {
         GATED.put("Trail render", new String[]{"trail.RibbonTrailConfig", "setEnabled|trail.TrailConfig#setEnabled",
                 "isEnabledRaw|trail.TrailConfig#isEnabledRaw"});
         GATED.put("Fingerprint Scramble", new String[]{"privacy.Fingerprint@CFG", "setEnabled", "isEnabledRaw"});
-        GATED.put("Storm Bow tick", new String[]{"f7spots.F7SpotsConfig", "setStormBow", "getStormBowRaw"});
+        GATED.put("Storm Bow tick", new String[]{"f7spots.WitherAimSpotsConfig", "setStormBow", "getStormBowRaw"});
         GATED.put("Maxor Aggro Sphere render", new String[]{"maxor.MaxorConfig", "setAggroSphere", "getAggroSphereRaw"});
         GATED.put("Boss Health tick", new String[]{"bosshealth.BossHealthConfig", "setEnabled", "isEnabledRaw"});
         GATED.put("Relic Look frame", new String[]{"witherdragons.RelicHelpersConfig", "setLookEnabled", "isLookEnabledRaw"});
@@ -98,6 +99,7 @@ public class PerfBitsTest implements FabricClientGameTest {
         GATED.put("Ender Nodes", new String[]{"endernodes.EnderNodes@CFG", "setEnabled", "isEnabledRaw"});
         GATED.put("Auto Superboom", new String[]{"autosuperboom.AutoSuperboomConfig", "setEnabled", "isEnabledRaw"});
         GATED.put("Auto Melody's Harp", new String[]{"islands.AutoHarpFeature@CFG", "setEnabled", "isEnabledRaw"});
+        GATED.put("Harp Repeat", new String[]{"islands.AutoHarpFeature@CFG", "setEnabled", "isEnabledRaw"});
         GATED.put("Melody's Harp Helper", new String[]{"islands.HarpHelperFeature@CFG", "setEnabled", "isEnabledRaw"});
     }
 
@@ -131,7 +133,7 @@ public class PerfBitsTest implements FabricClientGameTest {
     }
 
     /** Bits of cheat-only features: a legit jar never registers them. */
-    static final java.util.Set<String> CHEAT_ONLY = java.util.Set.of("Auto Routes keybinds tick");
+    static final java.util.Set<String> CHEAT_ONLY = java.util.Set.of("Auto Routes keybinds tick", "Auto Melody's Harp", "Harp Repeat");
 
     private static boolean cheatBuild() {
         try {

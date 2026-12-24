@@ -21,11 +21,11 @@ import java.util.UUID;
 public class SimMinibossIgnored1129Tests implements FabricClientGameTest {
 
     static final String CASE = "1129-sim-miniboss-ignored";
-    private static final Set<String> LISTED = Set.of("Layers", "Waterfall", "Wizard", "Balcony", "Pit", "Chambers", "Atlas", "Duncan", "Perch",
+    static final Set<String> LISTED = Set.of("Layers", "Waterfall", "Wizard", "Balcony", "Pit", "Chambers", "Atlas", "Duncan", "Perch",
             "Golden Oasis", "Small Waterfall", "Long Hall", "Mirror");
-    private static final Set<String> NAMES = Set.of("Lost Adventurer", "Shadow Assassin", "Angry Archaeologist",
+    static final Set<String> NAMES = Set.of("Lost Adventurer", "Shadow Assassin", "Angry Archaeologist",
             "Frozen Adventurer", "King Midas");
-    private static final String LIB = "com.killer560.hub.roomsim.RoomLibrary";
+    static final String LIB = "com.killer560.hub.roomsim.RoomLibrary";
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
@@ -213,7 +213,7 @@ public class SimMinibossIgnored1129Tests implements FabricClientGameTest {
 
     /** A standing spot of a starred mob inside {@code room} on the built floor, or null. */
     @SuppressWarnings("unchecked")
-    private static double[] spotIn(ClientGameTestContext ctx, String room) {
+    static double[] spotIn(ClientGameTestContext ctx, String room) {
         List<UUID[]> pairs = ctx.computeOnClient(mc -> (List<UUID[]>) ModUnderTest.staticCall(
                 "com.killer560.hub.roomsim.SimMobs", "starredPairs"));
         List<double[]> all = SimBloodRushTests.onServer(ctx, (level, sp) -> {

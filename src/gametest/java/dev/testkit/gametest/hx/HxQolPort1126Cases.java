@@ -4,6 +4,7 @@ import dev.testkit.compat.McCompat;
 import dev.testkit.compat.McKeys;
 import dev.testkit.gametest.LogTap;
 import dev.testkit.gametest.mod.Mod;
+import dev.testkit.harness.WireCapture;
 
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.AbstractSignEditScreen;
@@ -48,6 +49,7 @@ final class HxQolPort1126Cases {
 
     static void register(Session s) {
         s.test("1126-hx-qol-calc", HxQolPort1126Cases::calc);
+        s.test("1222-hx-calc-factorial", HxQolPort1126Cases::calcForms);
         s.test("1126-hx-qol-wiki", HxQolPort1126Cases::wiki);
         s.test("1126-hx-qol-mention", HxQolPort1126Cases::mention);
         s.test("1126-hx-qol-remind", HxQolPort1126Cases::remind);
@@ -118,14 +120,7 @@ final class HxQolPort1126Cases {
             c.check((Integer) c.onClient(mc -> (Integer) Mod.staticCall(CALC_F, "answered")) == a0 + 2, "a bad expression counted");
 
             // The sign: an expression shows its value above the sign, a plain number shows nothing.
-            c.ctx().runOnClient(mc -> {
-                var player = mc.player;
-                SignBlockEntity sign = new SignBlockEntity(player.blockPosition(), Blocks.OAK_SIGN.defaultBlockState());
-                sign.setLevel(mc.level);
-                sign.setAllowedPlayerEditor(player.getUUID());
-                McCompat.setScreen(mc, McCompat.signEditScreen(sign, true, false));
-            });
-            c.waitUntil("the sign screen", mc -> McCompat.screen(mc) instanceof AbstractSignEditScreen, 60);
+            openSign(c);
             setSign(c, 0, "2.5m*3");
             c.waitUntil("the preview '7,500,000'", mc -> "7,500,000".equals(Mod.staticCall(CALC_F, "lastPreview")), 60);
             setSign(c, 0, "12345");
@@ -136,6 +131,112 @@ final class HxQolPort1126Cases {
             c.waitUntil("no preview with Sign Preview off", mc -> Mod.staticCall(CALC_F, "lastPreview") == null, 60);
             c.ctx().runOnClient(mc -> McCompat.setScreen(mc, null));
         }
+    }
+
+    private static void openSign(Session c) {
+        c.ctx().runOnClient(mc -> {
+            var player = mc.player;
+            SignBlockEntity sign = new SignBlockEntity(player.blockPosition(), Blocks.OAK_SIGN.defaultBlockState());
+            sign.setLevel(mc.level);
+            sign.setAllowedPlayerEditor(player.getUUID());
+            McCompat.setScreen(mc, McCompat.signEditScreen(sign, true, false));
+        });
+        c.waitUntil("the sign screen", mc -> McCompat.screen(mc) instanceof AbstractSignEditScreen, 60);
+    }
+
+    /** What /calc answered before the search bar's parser and its own became one (read off that jar). */
+    private static final String[][] CALC_OLD = {
+            {"2.5m*3", "7,500,000"}, {"(1b-250m)/4", "187,500,000"}, {"64*1,250", "80,000"}, {"1 000 + 1", "1,001"}, {"1,5*2", "30"},
+            {"2^3^2", "512"}, {"-2^2", "4"}, {"2 X 3", "6"}, {"10/3", "3.33"}, {"5.*.5", "2.5"}, {"2^-1", "0.5"}, {"2^0.5", "1.41"},
+            {"(2+3)k", "5,000"}, {"1b/1m", "1,000"}, {"1t-1", "999,999,999,999"}, {"+5--3", "8"}, {"-1/8", "-0.13"}, {"1/1000", "0"},
+            {"12345", "12,345"}, {"100/8/2", "6.25"}, {"1+".repeat(31) + "11", "42"}};
+
+    private static final String[][] CALC_NEW = {
+            {"0!", "1"}, {"3!!", "720"}, {"-3!", "-6"}, {"2^3!", "64"}, {"(2+3)!", "120"}, {"10!/8!", "90"},
+            {"20!", "2,432,902,008,176,640,000"}, {"25!", "1.551121 x 10^25"}, {"100!", "9.332622 x 10^157"}, {"1000!", "4.023873 x 10^2567"},
+            {"10b*10b", "100,000,000,000,000,000,000"},
+            {"50%", "0.5"}, {"200 * 5%", "10"}, {"200/5%", "4,000"}, {"5% of 2m", "100,000"}, {"5% of 2m + 100k", "200,000"},
+            {"2m + 5%", "2,100,000"}, {"2m - 5%", "1,900,000"}, {"100 + 50 + 10%", "165"}, {"100 + 5% * 3", "100.15"},
+            {"2m - (1% + 2.5%)", "1,930,000"}, {"sqrt 16", "4"}, {"sqrt(9+16)", "5"}, {"sqrt(9)!", "6"}, {"2sqrt(9)", "6"},
+            {"2(3+4)", "14"}, {"(1+1)(2+3)", "10"}, {"(1+1)2", "4"}, {"2**10", "1,024"}, {"3s+1", "193"}, {"1e", "160"}};
+
+    private static final String[][] CALC_WHY = {
+            {"10/0", "cannot divide by zero"}, {"2.5!", "factorials need a whole number"}, {"(-3)!", "a negative number has no factorial"},
+            {"1001!", "too large, factorials stop at 1000!"}, {"9^9^9", "too large"}, {"sqrt(-4)", "a negative number has no square root"},
+            {"5% + 2m", "put the percent last, as in 2m + 5%"}, {"10%3", "% is a percentage here, as in 10% of 3"},
+            {"1 of 3", "of goes after a percent, as in 5% of 2m"}, {"(1+2", "a ) is missing"}, {"1+2)", "a ( is missing"},
+            {"2+", "a number is missing at the end"}, {"10 diamonds", "cannot read \"diamonds\""},
+            {"1+".repeat(32) + "1", "longer than 64 characters"}};
+
+    /** /calc's chat line for {@code expression} without the "[Calculator] " in front, or null. */
+    private static String calcLine(Session c, String expression) {
+        long mark = LogTap.mark();
+        type(c, "/calc " + expression);
+        List<String> lines = logLines(mark, "[CHAT]", "[Calculator] ");
+        return lines.isEmpty() ? null : lines.get(0).substring(lines.get(0).indexOf("[Calculator] ") + "[Calculator] ".length());
+    }
+
+    /** killer560 2026-12-22, "[Calculator] Cannot work out 10!": his line, then every old answer unchanged, the new forms, the
+     *  reasons, and a sign that previews 10! and sends it as typed. */
+    private static void calcForms(Session c) {
+        try (Settings set = new Settings(c).with(CALC, "Enabled", true).with(CALC, "Command", true).with(CALC, "SignPreview", true)) {
+            List<String> old = new java.util.ArrayList<>();
+            for (String[] row : CALC_OLD) {
+                String got = calcLine(c, row[0]);
+                if (!(row[0] + " = " + row[1]).equals(got)) {
+                    old.add(got + " (was " + row[1] + ")");
+                }
+            }
+            c.note(CALC_OLD.length + " expressions from before, changed: " + old);
+            c.check(old.isEmpty(), "answers that changed: " + old);
+
+            String his = calcLine(c, "10!");
+            c.note("/calc 10! -> " + his);
+            c.check("10! = 3,628,800".equals(his), "/calc 10! says: " + his);
+
+            List<String> wrong = new java.util.ArrayList<>();
+            for (String[] row : CALC_NEW) {
+                String got = calcLine(c, row[0]);
+                if (!(row[0] + " = " + row[1]).equals(got)) {
+                    wrong.add(got + " (want " + row[1] + ")");
+                }
+            }
+            for (String[] row : CALC_WHY) {
+                String got = calcLine(c, row[0]);
+                String shown = row[0].length() > 64 ? row[0].substring(0, 64) + "..." : row[0];
+                if (!("Cannot work out " + shown + ": " + row[1]).equals(got)) {
+                    wrong.add(got + " (want: " + row[1] + ")");
+                }
+            }
+            c.note(CALC_NEW.length + " new forms and " + CALC_WHY.length + " reasons, wrong: " + wrong);
+            c.check(wrong.isEmpty(), "new forms: " + wrong);
+
+            openSign(c);
+            c.ctx().getInput().typeChars("10!");
+            c.waitUntil("the preview '3,628,800'", mc -> "3,628,800".equals(Mod.staticCall(CALC_F, "lastPreview")), 60);
+            for (String plain : List.of("12345", "1,234", "5")) {
+                setSign(c, 0, plain);
+                c.waitUntil("no preview for " + plain, mc -> Mod.staticCall(CALC_F, "lastPreview") == null, 60);
+                setSign(c, 0, "10!");
+                c.waitUntil("the preview again", mc -> "3,628,800".equals(Mod.staticCall(CALC_F, "lastPreview")), 60);
+            }
+            WireCapture.start();
+            try {
+                c.ctx().runOnClient(mc -> McCompat.setScreen(mc, null));
+                c.waitUntil("the sign's packet", mc -> !signPackets().isEmpty(), 60);
+                String sent = signPackets().get(0);
+                c.check(sent.contains("\u000310!"), "line 1 was not sent as the three characters typed: " + sent);
+                c.check(!sent.contains("628"), "the answer went out with the sign: " + sent);
+            } finally {
+                WireCapture.stop();
+            }
+        }
+    }
+
+    /** The bytes of each sign_update sent, one char per byte: a line is its length, then its text. */
+    private static List<String> signPackets() {
+        return WireCapture.snapshot().stream().filter(s -> s.type().equals("minecraft:sign_update"))
+                .map(s -> new String(s.bytes(), StandardCharsets.ISO_8859_1)).toList();
     }
 
     // ---- Wiki Lookup ------------------------------------------------------------------------------------------------

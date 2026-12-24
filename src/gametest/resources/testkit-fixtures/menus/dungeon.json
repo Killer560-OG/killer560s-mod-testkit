@@ -81,7 +81,7 @@
     },
     "source": {"file": "src/main/java/com/killer560/hub/spiritleap/SpiritLeapOverlayFeature.java", "line": 97, "anchor": "private static volatile List<com.killer560.hub.livemap.LeapMapView.Head> lastHeads"},
     "verifiedBy": "regex",
-    "notes": "Exact title (:94, QUOI's equalsOneOf); teammates are player heads whose stripped name ends in the IGN (IGN :40). Names carry rank colors mid-name like Hypixel's. A click on a head closes the menu (the leap)."
+    "notes": "Exact title (:94); teammates are player heads whose stripped name ends in the IGN (IGN :40). Names carry rank colors mid-name like Hypixel's. A click on a head closes the menu (the leap)."
   },
   {
     "id": "menus.catacombs-gate-classes",

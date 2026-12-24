@@ -18,8 +18,9 @@ import java.util.concurrent.atomic.AtomicReference;
 /**
  * acyellow-1205 (killer560 12-05: "auto clear needs a separate setting to do yellow room as well"):
  * <b>1205-sim-ac-yellow</b> - a sim floor with a mob room on the blood rush and the yellow (CHAMPION) room off it, every
- * other mob room marked cleared. Blood Rush Split with Clear Yellow Room OFF clears the rush room and leaves the yellow
- * room's mob alive; turned ON, the next Blood Rush Split run goes there and kills it. Fails on a jar without the setting.
+ * other mob room marked cleared. Blood Rush Split clears the rush room and leaves the yellow room's mob alive, with Clear
+ * Yellow Room OFF and ON (killer560 2026-12-23: "for some reason it went and did yellow room during the blood rush").
+ * Turned ON, the yellow room is what is left for after the rush ({@code yellowRoomLeft}), and its own clear kills the mob.
  */
 public class SimAcYellow1205Tests implements FabricClientGameTest {
 
@@ -243,11 +244,25 @@ public class SimAcYellow1205Tests implements FabricClientGameTest {
             return;
         }
 
-        // ON: the next rush run goes to the yellow room and kills its mob.
+        // ON: a rush run still leaves it, and after the rush it is the room left to clear.
+        Object leftOff = ctx.computeOnClient(mc -> ModUnderTest.staticCall(AUTO, "yellowRoomLeft"));
         ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(AUTO_CONFIG), "setClearYellowRoom", true));
         SimAutoClearTests.setMode(ctx, "BLOOD_RUSH_SPLIT", "HYPERION");
+        SimAutoClearTests.Result rushOn = SimAutoClearTests.runCase(ctx, "yellow-on-rush", () -> ModUnderTest.staticCall(AUTO, "start"));
+        Map<UUID, String> aliveRush = SimAutoClearTests.aliveReport(ctx, yellowMobs);
+        Object leftOn = ctx.computeOnClient(mc -> ModUnderTest.staticCall(AUTO, "yellowRoomLeft"));
+        facts.add("ON, rush run: " + rushOn + ", yellow mob " + aliveRush.values() + "; left to clear OFF " + leftOff + ", ON " + leftOn);
+        if (!rushOn.finished || aliveRush.containsValue("dead")) {
+            problems.add("ON: the rush run did not leave the yellow room alone: " + aliveRush.values());
+        }
+        if (leftOff != null || !yellow.name().equals(leftOn)) {
+            problems.add("the yellow room left to clear reads " + leftOff + " with it OFF and " + leftOn + " with it ON");
+        }
         Vec3 from = ctx.computeOnClient(mc -> mc.player.position());
-        SimAutoClearTests.Result on = SimAutoClearTests.runCase(ctx, "yellow-on", () -> ModUnderTest.staticCall(AUTO, "start"));
+        String yellowName = yellow.name();
+        SimAutoClearTests.Result on = SimAutoClearTests.runCase(ctx, "yellow-on", () -> dev.testkit.gametest.mod.Mod.staticCall(
+                "autoclear.AutoClearFeature", "clearRoom", yellowName, (Runnable) () -> { },
+                (java.util.function.Consumer<String>) why -> SimAutoClearTests.println("yellow-on gave up: " + why)));
         Map<UUID, String> aliveOn = SimAutoClearTests.aliveReport(ctx, yellowMobs);
         facts.add("ON: " + on + ", yellow mob " + aliveOn.values() + ", moved from " + from);
         if (!on.finished) {

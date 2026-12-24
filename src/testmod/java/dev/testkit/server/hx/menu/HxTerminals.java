@@ -143,9 +143,9 @@ final class HxTerminals {
         long melodyPrevStepGapMs = -1;
         /** The longest wall time between two pane steps of this board (a server stall shows here; melody-1126d). */
         long melodyMaxStepGapMs = -1;
-        /** {@code keepDone}: a finished row keeps its lime pane where it was clicked and its lime terracotta, the
-         *  board shape Odin's MelodyHandler copes with by taking the LAST lime pane / lime terracotta (indexOfLast,
-         *  javap Odin 0.3.1). Off = every row is redrawn (TermismPracticeScreen / Odin's MelodySim). */
+        /** {@code keepDone}: a finished row keeps its lime pane where it was clicked and its lime terracotta, a
+         *  board that has to be read by its LAST lime pane / lime terracotta.
+         *  Off = every row is redrawn. */
         boolean melodyKeepDone;
         /** {@code freeze}: the marker stops moving on its own, so a test can put it exactly where it wants. */
         boolean melodyFrozen;
@@ -568,7 +568,7 @@ final class HxTerminals {
 
     /**
      * menu.terminal.melody {row, lime, target?, via} - moves the open Melody terminal straight to row/lime, the way a
-     * fast auto terminal (NoammAddons' skip) makes the board jump several rows between two updates the client sees.
+     * fast auto terminal makes the board jump several rows between two updates the client sees.
      * Rows passed on the way count as done in their current target column. {@code via}:
      * <ul>
      *   <li>{@code slots} - one ContainerSetSlot per changed slot, all in this one server tick (broadcastChanges);</li>

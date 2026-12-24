@@ -64,8 +64,14 @@ public class SimApFix1123Tests implements FabricClientGameTest {
     private static final String SEALED = "1205-sim-ap-goback-sealed";
     /** pitwarp-1205: a warp no look can land on (its block shut in before the run) is left after 60 held ticks, not at Route Stall. */
     private static final String GIVEUP = "1205-sim-ap-aim-giveup";
+    /**
+     * covsecrets-1205: a routed room is worth the secrets its route reaches. A route standing on every bundled secret of a
+     * room but the one farthest from the rest: the Autopilot's candidate for that room must be worth one secret less than
+     * the room holds (a jar that values it by every unfound secret reads the full count).
+     */
+    private static final String COVERAGE = "1216-sim-ap-covsecrets";
     private static final List<String> ALL = List.of(WALK, HOLD, BELOW, ABOVE, PARTIAL, SHORT, OFF, AFTER, UNKROT, WALK_NEAR,
-            SEALED, GIVEUP);
+            SEALED, GIVEUP, COVERAGE);
     /** The walk node of the last {@link #twoNodeRoute}. */
     private static BlockPos lastWalkNode;
     private static final String AS = "com.killer560.hub.autosecret.AutoSecretFeature";
@@ -179,6 +185,9 @@ public class SimApFix1123Tests implements FabricClientGameTest {
         }
         if (Scenario.named(HOLD)) {
             row(HOLD, ctx.computeOnClient(SimApFix1123Tests::holdCase));
+        }
+        if (Scenario.named(COVERAGE)) {
+            coverageCase(ctx);
         }
         if (Scenario.named(WALK)) {
             walkCase(ctx, WALK, null);
@@ -1121,6 +1130,172 @@ public class SimApFix1123Tests implements FabricClientGameTest {
         }
     }
 
+    /** The Autopilot's {@code candidates} arguments on this floor from where he stands: layout, rooms, map distances, score state, the method. */
+    @SuppressWarnings("unchecked")
+    private static Object[] planArgs() throws ReflectiveOperationException {
+        Object layout = ModUnderTest.staticCall(LAYOUT, "capture");
+        int here = (Integer) ModUnderTest.call(layout, "currentRoom", new Class<?>[]{}, new Object[]{});
+        List<Object> rooms = (List<Object>) ModUnderTest.staticCall("com.killer560.hub.livemap.RoomStatus", "rooms");
+        Map<Integer, Integer> dist = new HashMap<>();
+        for (Object r : rooms) {
+            int id = (Integer) ModUnderTest.call(r, "room", new Class<?>[]{}, new Object[]{});
+            List<?> path = id == here ? List.of(1) : (List<?>) ModUnderTest.staticCall(
+                    "com.killer560.hub.livemap.autoclear.DungeonMapPathfinder", "findPath",
+                    new Class<?>[]{layout.getClass(), int.class, int.class, boolean.class},
+                    new Object[]{layout, here, id, true});
+            if (path != null) {
+                dist.put(id, path.size() - 1);
+            }
+        }
+        Object state = ModUnderTest.staticCall(AP, "scoreState", new Class<?>[]{layout.getClass(), List.class},
+                new Object[]{layout, rooms});
+        java.lang.reflect.Method cands = null;
+        for (java.lang.reflect.Method m : Class.forName(AP).getDeclaredMethods()) {
+            if (m.getName().equals("candidates")) {
+                cands = m;
+            }
+        }
+        cands.setAccessible(true);
+        return new Object[]{layout, rooms, dist, state, cands};
+    }
+
+    private static void coverageCase(ClientGameTestContext ctx) {
+        // {room, route} for the first room whose bundled spots are its whole secret count and one lies 14+ blocks off the rest
+        Object[] pick = ctx.computeOnClient(SimApFix1123Tests::coveragePick);
+        if (pick[1] == null) {
+            row(COVERAGE, "FAIL|" + pick[0]);
+            return;
+        }
+        String room = (String) pick[0];
+        SimAutoSecretTests.writeRoutes(ctx, Map.of(room, (JsonObject) pick[1]));
+        try {
+            row(COVERAGE, ctx.computeOnClient(mc -> coverageJudge(room, (Integer) pick[2])));
+        } finally {
+            SimAutoSecretTests.writeRoutes(ctx, Map.of());
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Object[] coveragePick(Minecraft mc) {
+        try {
+            Object[] a = planArgs();
+            int here = (Integer) ModUnderTest.call(a[0], "currentRoom", new Class<?>[]{}, new Object[]{});
+            String preBlood = SimAutoSecretTests.preBloodName(mc);
+            StringBuilder seen = new StringBuilder();
+            for (Object r : (List<Object>) a[1]) {
+                String name = (String) ModUnderTest.call(r, "name", new Class<?>[]{}, new Object[]{});
+                String type = (String) ModUnderTest.call(r, "type", new Class<?>[]{}, new Object[]{});
+                int id = (Integer) ModUnderTest.call(r, "room", new Class<?>[]{}, new Object[]{});
+                int total = (Integer) ModUnderTest.call(r, "secrets", new Class<?>[]{}, new Object[]{});
+                int unfound = (Integer) ModUnderTest.call(r, "unfound", new Class<?>[]{}, new Object[]{});
+                if (total < 2 || unfound != total || id == here || !((Map<Integer, Integer>) a[2]).containsKey(id)
+                        || "Unknown".equals(name) || name.equals(preBlood)
+                        || List.of("PUZZLE", "TRAP", "BLOOD", "ENTRANCE").contains(type.toUpperCase(Locale.ROOT))) {
+                    continue;
+                }
+                Object entry = ModUnderTest.staticCall("com.killer560.hub.roomdatabase.RoomDatabase", "lookupByName",
+                        new Class<?>[]{String.class}, new Object[]{name});
+                Object sc = entry == null ? null : entry.getClass().getField("secretCoords").get(entry);
+                if (sc == null) {
+                    continue;
+                }
+                List<int[]> spots = new ArrayList<>();
+                for (String kind : List.of("chest", "wither", "item", "bat")) {
+                    List<Object> ps = (List<Object>) sc.getClass().getField(kind).get(sc);
+                    for (Object p : ps == null ? List.<Object>of() : ps) {
+                        spots.add(new int[]{p.getClass().getField("x").getInt(p), p.getClass().getField("y").getInt(p),
+                                p.getClass().getField("z").getInt(p)});
+                    }
+                }
+                seen.append(' ').append(name).append(' ').append(spots.size()).append('/').append(total);
+                if (spots.size() != total) {
+                    continue;
+                }
+                int skip = -1;
+                double best = 0;
+                for (int i = 0; i < spots.size(); i++) {
+                    double min = Double.MAX_VALUE;
+                    for (int j = 0; j < spots.size(); j++) {
+                        if (j != i) {
+                            int[] s = spots.get(i);
+                            int[] t = spots.get(j);
+                            min = Math.min(min, Math.sqrt(Math.pow(s[0] - t[0], 2) + Math.pow(s[1] - t[1], 2)
+                                    + Math.pow(s[2] - t[2], 2)));
+                        }
+                    }
+                    if (min > best) {
+                        best = min;
+                        skip = i;
+                    }
+                }
+                if (best < 14) {
+                    continue;
+                }
+                // A node standing on each other spot: within reach of every kind (a bat within 10, an item within 3).
+                JsonArray nodes = new JsonArray();
+                for (int i = 0; i < spots.size(); i++) {
+                    if (i != skip) {
+                        JsonObject node = new JsonObject();
+                        node.addProperty("type", "ROTATE");
+                        node.addProperty("x", spots.get(i)[0] + 0.5);
+                        node.addProperty("y", spots.get(i)[1] + 1.0);
+                        node.addProperty("z", spots.get(i)[2] + 0.5);
+                        node.addProperty("yaw", 0f);
+                        node.addProperty("pitch", 0f);
+                        if (nodes.isEmpty()) {
+                            node.addProperty("start", true);
+                        }
+                        nodes.add(node);
+                    }
+                }
+                JsonObject route = new JsonObject();
+                route.add("nodes", nodes);
+                int[] s = spots.get(skip);
+                System.out.println("[" + COVERAGE + "] " + name + ": " + total + " secrets, route leaves out " + s[0] + "," + s[1]
+                        + "," + s[2] + " (" + String.format(Locale.US, "%.1f", best) + " blocks from the rest)");
+                return new Object[]{name, route, total};
+            }
+            return new Object[]{"no reachable unfound room with whole bundled spots and one 14+ blocks apart:" + seen, null};
+        } catch (Throwable t) {
+            t.printStackTrace(System.out);
+            return new Object[]{"threw " + t, null};
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static String coverageJudge(String room, int total) {
+        try {
+            Object[] a = planArgs();
+            Set<String> none = new HashSet<>();
+            Object gainOf = null;
+            for (Object c : (List<Object>) ((java.lang.reflect.Method) a[4]).invoke(null, a[0], a[1], a[2], none, none, none,
+                    a[3], false)) {
+                String kind = String.valueOf(ModUnderTest.call(c, "kind", new Class<?>[]{}, new Object[]{}));
+                if (room.equals(ModUnderTest.call(c, "room", new Class<?>[]{}, new Object[]{}))
+                        && (kind.equals("SECRET") || kind.equals("EXPLORE"))) {
+                    gainOf = ModUnderTest.call(c, "gain", new Class<?>[]{}, new Object[]{});
+                }
+            }
+            if (gainOf == null) {
+                return "FAIL|no SECRET/EXPLORE candidate for " + room + " with its route saved";
+            }
+            double gain = (Double) gainOf;
+            Class<?>[] sig = {a[3].getClass(), int.class, boolean.class};
+            String score = "com.killer560.hub.autosecret.AutopilotScore";
+            double want = (Double) ModUnderTest.staticCall(score, "secretGain", sig, new Object[]{a[3], total - 1, false});
+            double all = (Double) ModUnderTest.staticCall(score, "secretGain", sig, new Object[]{a[3], total, false});
+            if (Math.abs(want - all) < 1e-9) {
+                return "FAIL|this run's score state does not tell " + (total - 1) + " secrets from " + total + " (" + want + ")";
+            }
+            boolean pass = Math.abs(gain - want) < 1e-9;
+            return (pass ? "PASS" : "FAIL") + "|" + room + " candidate worth " + gain + "; " + (total - 1) + " of " + total
+                    + " secrets = " + want + ", all " + total + " = " + all;
+        } catch (Throwable t) {
+            t.printStackTrace(System.out);
+            return "FAIL|threw " + t;
+        }
+    }
+
     /** Two candidate lists from the Autopilot on this floor: as is, and with the first one's trip failed from here. */
     @SuppressWarnings("unchecked")
     private static String holdCase(Minecraft mc) {
@@ -1131,29 +1306,12 @@ public class SimApFix1123Tests implements FabricClientGameTest {
             // Clears make every mob room a candidate from the entrance (no saved routes in the sandbox, unknown rooms
             // behind doors not yet opened): the floor needs two or more for the hold to be judged at all.
             ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autoclear.AutoClearConfig"), "setEnabled", true);
-            Object layout = ModUnderTest.staticCall(LAYOUT, "capture");
-            int here = (Integer) ModUnderTest.call(layout, "currentRoom", new Class<?>[]{}, new Object[]{});
-            List<Object> rooms = (List<Object>) ModUnderTest.staticCall("com.killer560.hub.livemap.RoomStatus", "rooms");
-            Map<Integer, Integer> dist = new HashMap<>();
-            for (Object r : rooms) {
-                int id = (Integer) ModUnderTest.call(r, "room", new Class<?>[]{}, new Object[]{});
-                List<?> path = id == here ? List.of(1) : (List<?>) ModUnderTest.staticCall(
-                        "com.killer560.hub.livemap.autoclear.DungeonMapPathfinder", "findPath",
-                        new Class<?>[]{layout.getClass(), int.class, int.class, boolean.class},
-                        new Object[]{layout, here, id, true});
-                if (path != null) {
-                    dist.put(id, path.size() - 1);
-                }
-            }
-            Object state = ModUnderTest.staticCall(AP, "scoreState", new Class<?>[]{layout.getClass(), List.class},
-                    new Object[]{layout, rooms});
-            java.lang.reflect.Method cands = null;
-            for (java.lang.reflect.Method m : Class.forName(AP).getDeclaredMethods()) {
-                if (m.getName().equals("candidates")) {
-                    cands = m;
-                }
-            }
-            cands.setAccessible(true);
+            Object[] a = planArgs();
+            Object layout = a[0];
+            List<Object> rooms = (List<Object>) a[1];
+            Map<Integer, Integer> dist = (Map<Integer, Integer>) a[2];
+            Object state = a[3];
+            java.lang.reflect.Method cands = (java.lang.reflect.Method) a[4];
             Set<String> none = new HashSet<>();
             setStatic(AS, "noPathFrom", null);
             ((Set<String>) getStatic(AS, "noPathTargets")).clear();

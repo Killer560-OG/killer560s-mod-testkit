@@ -20,8 +20,8 @@ import java.util.Properties;
 
 /**
  * 407-ui-stat-bars-layout: Health and Mana Bars' Layout setting, Predefined / Custom (mod branch bars-anchors; killer560,
- * 2026-10-07: "a setting that is predefined spots or fully custom. Then for predefined look at how Skyblocker has their
- * snap-to-area kind of set up and use that").
+ * 2026-10-07: "a setting that is predefined spots or fully custom"; predefined
+ * spots snap to an area).
  *
  * <ul>
  *   <li>SETTING: PlayerStatsConfig has the Layout; a fresh config, and an old file with no readout on, load Predefined;

@@ -20,7 +20,7 @@ import java.util.concurrent.atomic.AtomicReference;
  * 99-sim-arrowtrap: the Interactive Map works while he stands in Arrow Trap.
  *
  * <p>killer560 (2026-10-13): "for some reason interactive map does not work if i am in arrow trap". Arrow Trap is a
- * NORMAL room in the room database, but {@code AutoClearUtils.canPath} still carried QUOI's by-name rule ("Trap" in
+ * NORMAL room in the room database, but {@code AutoClearUtils.canPath} still carried an old by-name rule ("Trap" in
  * the name and his relative z >= 0 refuses), so every map press from that half of the room did nothing at all.
  *
  * <p>A floor with Arrow Trap on tile (2,2), Temple on (3,2) and Entrance on (3,3), the run begun, an AOTV in hand. He

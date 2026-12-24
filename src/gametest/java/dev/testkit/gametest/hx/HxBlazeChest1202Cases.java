@@ -57,6 +57,9 @@ final class HxBlazeChest1202Cases {
     private static volatile int tickNo;
     private static boolean hooked;
     private static volatile BlockPos chestPos;
+    /** 1216-same-blazechest-hotbarattack: his hotbar key and left click queued in 3 of every 4 ticks while the click waits. */
+    private static volatile boolean hotbarAtk;
+    private static int hotbarAtkTick;
     private static final java.util.List<int[]> WIRE = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
 
     private HxBlazeChest1202Cases() {
@@ -69,6 +72,7 @@ final class HxBlazeChest1202Cases {
         s.test("1202-same-blazechest-attack", c -> same(c, SameTick.Act.ATTACK, false));
         s.test("1202-same-blazechest-tp", c -> same(c, SameTick.Act.TP, false));
         s.test("1202-same-blazechest-twice", c -> same(c, null, true));
+        s.test("1216-same-blazechest-hotbarattack", HxBlazeChest1202Cases::hotbarAttack);
         s.test("1202-blazechest-his-window", HxBlazeChest1202Cases::hisWindow);
         s.test("1202-blazechest-his-same", c -> hisChest(c, 0, false));
         s.test("1202-blazechest-his-after1", c -> hisChest(c, 1, false));
@@ -109,6 +113,11 @@ final class HxBlazeChest1202Cases {
                 if (pendingClick && hisAfter == 0) {
                     hisAfter = -2;
                     hisClick(mc); // his right click is queued before the autos run, as his key press is: the gate holds the mod's click back
+                }
+                if (pendingClick && hotbarAtk && hotbarAtkTick++ % 4 != 3) {
+                    int to = mc.player.getInventory().getSelectedSlot() == 4 ? 5 : 4;
+                    net.minecraft.client.KeyMapping.click(mc.options.keyHotbarSlots[to].getDefaultKey());
+                    net.minecraft.client.KeyMapping.click(mc.options.keyAttack.getDefaultKey());
                 }
                 if (pendingClick && Boolean.TRUE.equals(Mod.staticCall(BLAZE, "secretClickForTest", chestPos))) {
                     pendingClick = false;
@@ -410,7 +419,16 @@ final class HxBlazeChest1202Cases {
             boolean open = c.onClient(HxBlazeChest1202Cases::windowOpen);
             int closes;
             synchronized (WIRE) {
-                closes = (int) WIRE.stream().filter(a -> a[0] == 1).count();
+                // Only a close sent after his click counts: when the mod's own window came first, closing it is the feature.
+                int useons = 0;
+                closes = 0;
+                for (int[] w : WIRE) {
+                    if (w[0] == 2) {
+                        useons++;
+                    } else if (w[0] == 1 && (useons >= 2 || locked)) {
+                        closes++;
+                    }
+                }
             }
             c.note("after " + after + " tick(s), locked " + locked + ": window open " + open + ", close packets " + closes);
             c.check(open, "no chest window is on screen: the mod closed the one he opened (or none ever opened)");
@@ -432,6 +450,69 @@ final class HxBlazeChest1202Cases {
             for (BlockPos b : new BlockPos[]{chestPos, chestPos.above(), hisPos}) {
                 c.server().command(String.format(Locale.ROOT, "setblock %d %d %d minecraft:air", b.getX(), b.getY(), b.getZ()));
             }
+            HxStray1125Cases.cleanup(c);
+        }
+    }
+
+    /**
+     * audit-boss2-1216 #3 (mod ab2-puzzlegate-1216): his hotbar key and left click queued in the tick of the mod's chest
+     * click. Vanilla's handleKeybinds then sends the slot change ahead of his attack, after our use_item_on: GrimAC
+     * PacketOrderE (experimental). The click must wait for a tick without them: no slot change may follow a use or click
+     * inside one server tick, the window must still open and his keys must still act.
+     */
+    private static void hotbarAttack(Session c) {
+        if (!Mod.isCheat()) {
+            c.skipLegit("legit jar: the auto puzzles are cheat-only");
+            return;
+        }
+        hook();
+        dev.testkit.gametest.OrderEWatch[] w = new dev.testkit.gametest.OrderEWatch[1];
+        try {
+            setup(c, true);
+            c.server().command(String.format(Locale.ROOT, "summon minecraft:interaction %.2f %.2f %.2f "
+                    + "{width:6f,height:6f,response:true,Tags:[\"sametick\"]}", HxStray1125Cases.XA, HxStray1125Cases.Y - 2,
+                    HxStray1125Cases.ZA));
+            c.onClient(mc -> {
+                mc.player.getInventory().setSelectedSlot(4);
+                return null;
+            });
+            c.ctx().waitTicks(3);
+            int flags0 = c.scenario().flags().size();
+            tap(c);
+            c.onClient(mc -> {
+                w[0] = dev.testkit.gametest.OrderEWatch.start();
+                hotbarAtkTick = 0;
+                hotbarAtk = true;
+                return null;
+            });
+            boolean[] opened = {false};
+            boolean closed = clickAndClose(c, opened);
+            List<String> hits = c.onClient(mc -> {
+                hotbarAtk = false;
+                return w[0].stop();
+            });
+            w[0] = null;
+            c.note("hotbar + attack: " + hotbarAtkTick + " tick(s) with his keys, " + hits.size()
+                    + " slot change(s) after a click in one server tick " + hits);
+            c.check(opened[0], "the chest window never opened (the click never went)");
+            c.check(hotbarAtkTick > 0, "his keys never went in (nothing tested)");
+            c.check(hits.isEmpty(), "his hotbar change followed the chest click inside one server tick (PacketOrderE): " + hits);
+            c.check(c.scenario().flags().size() == flags0, "GrimAC flagged the chest click with his hotbar key and attack");
+        } finally {
+            hotbarAtk = false;
+            driving = false;
+            pendingClick = false;
+            c.onClient(mc -> {
+                if (w[0] != null) w[0].stop();
+                dev.testkit.harness.PacketTrace.tap = prevTap;
+                if (mc.player != null && windowOpen(mc)) {
+                    mc.player.closeContainer();
+                }
+                return null;
+            });
+            c.server().command("kill @e[type=minecraft:interaction,tag=sametick]");
+            c.server().command(String.format(Locale.ROOT, "setblock %d %d %d minecraft:air",
+                    chestPos.getX(), chestPos.getY(), chestPos.getZ()));
             HxStray1125Cases.cleanup(c);
         }
     }

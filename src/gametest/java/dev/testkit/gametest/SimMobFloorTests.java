@@ -20,8 +20,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * <b>1101-sim-mobfloor</b> (mod doc-adm-sim-1101; killer560's Doc item "SIM MOB SPAWNS", and "BLOOD RUSH SPLIT" from the
- * reference mod adm): a generated sim F7 built WITH MOBS ({@code SimMobFloor.setEnabled(true)}, the Map Designer's Mobs
+ * <b>1101-sim-mobfloor</b> (2026-11-01; killer560's Doc items "SIM MOB SPAWNS" and "BLOOD RUSH
+ * SPLIT"): a generated sim F7 built WITH MOBS ({@code SimMobFloor.setEnabled(true)}, the Map Designer's Mobs
  * button), then Auto Clear (Any Mob Room, Spirit Sceptre + AOTV) on it, then the Blood door. Every step is asserted from
  * what the sim and the mod DID (log lines, server state, the client's world), never from a setting:
  * <ol>
@@ -727,8 +727,12 @@ public class SimMobFloorTests implements FabricClientGameTest {
 
     /** AOTV in slot 0, the Spirit Sceptre in slot 1, slot 8 left empty for the door clicks. */
     static void giveLoadout(ClientGameTestContext ctx) {
+        giveItems(ctx, "ASPECT_OF_THE_VOID", "BAT_WAND");
+    }
+
+    /** His inventory emptied and {@code ids} in the hotbar from its first slot on, the first one held. */
+    static void giveItems(ClientGameTestContext ctx, String... ids) {
         AtomicReference<Boolean> given = new AtomicReference<>();
-        String[] ids = {"ASPECT_OF_THE_VOID", "BAT_WAND"};
         ctx.runOnClient(mc -> {
             var server = mc.getSingleplayerServer();
             UUID uuid = mc.player.getUUID();

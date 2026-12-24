@@ -185,6 +185,7 @@ public class MenuSuite implements FabricClientGameTest {
                     TermBurst1111Cases.register(s); // 1111-menu-term-burst-*: Auto Terminals Burst Finish (termburst-1111)
                     TermPlus1112Cases.register(s); // 1112-term-*: loaded gate, stall net, Burst Size sweep (termplus-1112)
                     TermBurstMode1116Cases.register(s); // 1116-term-bmode-*: Auto Terminals Mode: Burst (termburstonly-1116)
+                    TermCameraDrift1218Cases.register(s); // 1218-menu-term-drift-*, 1218-same-termdrift-*: Auto Terminals Camera Drift (autoterms-cone-1218)
                     ClickOrder1116Cases.register(s); // 1116-term-invsync-*: window-0 packets between board updates (clickorder-1116)
                     Doc1101TermCases.register(s); // 1101-menu-term-*: doc-terms-1101
                     TermHumanCases.register(s); // 1027-menu-term-*: Stream Safe human cursor, Rubix repeats (autoterms-human-1027)
@@ -271,10 +272,13 @@ public class MenuSuite implements FabricClientGameTest {
                     AhBids1215MenuCases.register(s);
                     // ---- 1216 ahclaim-1216: Manage Bids / Your Bids Claim All as recorded, claimed flips are listed ----
                     AhClaim1216MenuCases.register(s);
+                    // ---- 1222 cookie-commands-1222: no Cookie Buff command without the buff, his own menus left alone ----
+                    AhCookie1222MenuCases.register(s);
                     // ---- 1216 flipaudit-1216: AH Flipper prices per item (stacks) ----
                     FlipAudit1216Cases.register(s);
                     // ---- 1216 items-fix-1216: Listing Helper exact item, scroll key, pack-disabler icons ----
                     ItemsAudit1216Cases.register(s);
+                    ItemsAudit1216bCases.register(s);
                     BzRuns1215Cases.register(s);
                     // ---- 1216 fliphub-1216: one Flipper card and menu, the coordinator, Hold Time Scoring ----
                     FlipHub1216Cases.register(s);
@@ -346,6 +350,7 @@ public class MenuSuite implements FabricClientGameTest {
                     SolverPattern1209Cases.register(s);   // 1209-menu-solverpat-* (solverpattern-1209)
                     // ---- 1103-menu-tooltip-over-bar tooltipbar-1103: tooltips draw above the search bar ----
                     TooltipBar1103Cases.register(s);
+                    ClosedScreens1223Cases.register(s);
                     // ---- 1104-menu-friends-* friendsfilter-1104: area drop-down and /pv on the friends list ----
                     Friends1104Cases.register(s);
                     BfScroll1130Cases.register(s);
