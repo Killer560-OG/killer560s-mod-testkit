@@ -1130,6 +1130,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 s.test("62-argrim-1129-same-walkout-second", c -> caseWalkOut(c, null, true));
                 s.test("62-argrim-1201-pocket-breaker", c -> casePocket(c, true, null));
                 s.test("62-argrim-1201-pocket-boom", c -> casePocket(c, false, null));
+                s.test("62-argrim-1224-pocket-boomcool", c -> boomsRefused(c, () -> casePocket(c, false, null)));
                 s.test("62-argrim-1201-same-pocket-use", c -> casePocket(c, true, dev.testkit.gametest.SameTick.Act.USE_CLICK));
                 s.test("62-argrim-1201-same-pocket-attack", c -> casePocket(c, true, dev.testkit.gametest.SameTick.Act.ATTACK));
                 s.test("62-argrim-1201-same-pocket-swap", c -> casePocket(c, true, dev.testkit.gametest.SameTick.Act.SWAP));
@@ -1240,6 +1241,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             }
             // midas-1020: pastes King Midas over the session's room, so it goes last.
             s.test("62-argrim-1020-midas", GrimAutoRoutesTests::caseMidas);
+            s.test("62-argrim-1224-midas-boomcool", c -> boomsRefused(c, () -> caseMidas(c)));
             teardown(ctx);
         });
     }
@@ -3553,9 +3555,33 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     }
 
     /**
+     * boomrefused-1224: {@code run} (a step that gives up after three Superbooms) on a server that takes the first one with
+     * nothing blown and refuses every one within 11 ticks of it. The refused ones may not count: the step taps until one is
+     * taken and the block goes.
+     */
+    private static void boomsRefused(Session c, Runnable run) {
+        c.hx().call("dungeon.reset");
+        JsonObject gap = new JsonObject();
+        gap.addProperty("ticks", 11);
+        gap.addProperty("sound", true);
+        gap.addProperty("duds", 1);
+        c.hx().call("dungeon.boomGap", gap);
+        long m = LogTap.mark();
+        try {
+            run.run();
+            int refused = stats().get("boomDrops").getAsInt();
+            c.note("the server refused " + refused + " Superboom(s)");
+            check(refused >= 2 && logHas(m, "was refused as too close behind the last one"), "the server refused " + refused
+                    + " Superboom(s), so the case proves nothing");
+        } finally {
+            c.hx().call("dungeon.boomGap", new JsonObject());
+        }
+    }
+
+    /**
      * {@code cool} (boomanswer-1223): the server answers as Hypixel does, an explosion for every boom it takes and a bare ack
-     * for one within its cooldown (10 ticks here, so the boom that goes 8 ticks behind the first is refused). The refused
-     * boom must go again at that answer, his own action in the ticks of the wait and of both taps.
+     * for one within its cooldown (11 ticks here, so the booms that go 8, 9 and 10 ticks behind the first are refused). A
+     * refused boom must go again at that answer, however often, his own action in the ticks of the wait and of the taps.
      */
     private static void caseBoomRetry(Session c, dev.testkit.gametest.SameTick.Act act, boolean cool) {
         ClientGameTestContext ctx = c.ctx();
@@ -3569,7 +3595,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 node("BOOM", 10, 14, relYawTo(10, 14, 10, 11), 0f)));
         c.hx().call("dungeon.reset");
         JsonObject gap = new JsonObject();
-        gap.addProperty("ticks", cool ? 10 : 12);
+        gap.addProperty("ticks", cool ? 11 : 12);
         gap.addProperty("sound", cool);
         c.hx().call("dungeon.boomGap", gap);
         dev.testkit.gametest.SameTick st = null;

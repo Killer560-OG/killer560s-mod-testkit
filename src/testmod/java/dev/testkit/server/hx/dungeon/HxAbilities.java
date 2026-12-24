@@ -68,6 +68,8 @@ public final class HxAbilities {
     private static int boomGap;
     /** Hypixel's answer to a Superboom it takes: an explosion in the middle of the block in front of the face it hit. */
     private static boolean boomSound;
+    /** This many of the next booms it takes explode and blow nothing. */
+    private static int boomDuds;
     private static long lastBoomTick = Long.MIN_VALUE / 2;
     private static int boomBlocks;
     private static int dungeonBreaks;
@@ -532,9 +534,10 @@ public final class HxAbilities {
     private static int witherImpacts;
     private static int witherHits;
 
-    static void setBoomGap(int ticks, boolean sound) {
+    static void setBoomGap(int ticks, boolean sound, int duds) {
         boomGap = ticks;
         boomSound = sound;
+        boomDuds = duds;
     }
 
     /** twoautos-1202: the etherwarp this many uses on is answered by a one-block push along +x, not by its landing; 0 = off. */
@@ -562,6 +565,10 @@ public final class HxAbilities {
             Vec3 at = Vec3.atCenterOf(target.relative(face));
             level.playSound(null, at.x, at.y, at.z, net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE.value(),
                     net.minecraft.sounds.SoundSource.BLOCKS, 1f, 0.9f);
+        }
+        if (boomDuds > 0) {
+            boomDuds--;
+            return;
         }
         if (level.getBlockState(target).is(Blocks.SMOOTH_STONE_SLAB)) {
             // A crypt lid (the mod's sim and CryptScanner: a run of smooth stone slabs) - King Midas' altar is one, 35
