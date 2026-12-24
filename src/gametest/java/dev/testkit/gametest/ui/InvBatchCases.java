@@ -1030,9 +1030,17 @@ final class InvBatchCases {
         c.check(tree.containsKey("Cosmetics"), "no Cosmetics category");
         // Alphabetical since mod 12ac4d84 (MenuCategories.cheatLast); Held Item Transform became its own card in ba67f9bd
         // and Mod User Tag arrived in 8186accc.
-        c.check(tree.get("Cosmetics").equals(List.of("Custom Items", "Held Item Outline", "Held Item Transform",
-                        "Hide Armor", "Mod User Tag", "Nickhider", "Pack Disabler", "Player Cosmetics", "Trail")),
-                "Cosmetics holds " + tree.get("Cosmetics"));
+        // Connected Textures and Rune Disabler came with their own modules (2026-12).
+        List<String> want = new ArrayList<>(List.of("Custom Items", "Held Item Outline", "Held Item Transform",
+                "Hide Armor", "Mod User Tag", "Nickhider", "Pack Disabler", "Player Cosmetics", "Trail"));
+        if (Mod.has("connectedtextures.ConnectedTexturesModule")) {
+            want.add("Connected Textures");
+        }
+        if (Mod.has("runedisabler.RuneDisabler")) {
+            want.add("Rune Disabler");
+        }
+        want.sort(null);
+        c.check(tree.get("Cosmetics").equals(want), "Cosmetics holds " + tree.get("Cosmetics") + ", not " + want);
         for (Map.Entry<String, List<String>> e : tree.entrySet()) {
             if (e.getKey().equals("Cosmetics")) {
                 continue;

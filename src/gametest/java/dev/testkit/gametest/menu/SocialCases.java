@@ -768,8 +768,8 @@ final class SocialCases {
     static void statusLayout(Session c) {
         try (Env env = new Env(c)) {
             seedFriends(c, 30);
-            Predicate<String> isStatus = t -> t.contains("real friend(s), last synced") || t.startsWith("Already just synced")
-                    || t.startsWith("Never synced") || t.startsWith("Hypixel's /fl may show more");
+            java.util.Map<String, Predicate<String>> says = java.util.Map.of("synced", t -> t.contains("real friend(s), last synced"),
+                    "message", t -> t.startsWith("Already just synced"), "never", t -> t.startsWith("Never synced"));
             int frames = 0;
             for (int pass = 0; pass < SIZES.length + 1; pass++) {
                 boolean uni = pass == SIZES.length;
@@ -795,8 +795,9 @@ final class SocialCases {
                             default -> HxKit.setInstanceField(s, "statusMessage", "");
                         }
                     });
+                    c.ctx().waitTicks(2); // the window takes its status line up in its tick
                     frames++;
-                    checkStatus(c, s, tag + " " + state, isStatus, true);
+                    checkStatus(c, s, tag + " " + state, says.get(state), true);
                     if (sz[3] == 1 && state.equals("synced")) {
                         shot(c, "fl-list-" + tag);
                     }
@@ -809,6 +810,7 @@ final class SocialCases {
                 Screen d = current(c);
                 c.check(c.onClient(mc -> Mod.field(d, "selected")) != null, tag + ": a press on a row did not open it");
                 c.ctx().runOnClient(mc -> HxKit.setInstanceField(d, "statusMessage", "Sent /party invite HxPal01"));
+                c.ctx().waitTicks(2);
                 frames++;
                 checkStatus(c, d, tag + " detail", t -> t.startsWith("Sent /party invite"), true);
                 if (sz[3] == 1) {

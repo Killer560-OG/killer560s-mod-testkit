@@ -45,7 +45,7 @@ final class ThemeMatchCases {
 
     /** The default (Amber) theme's oranges, RGB: MenuStyle's ORs, the old fixed widget amber and its browns, gold. */
     static final Set<Integer> ORANGES = Set.of(0xCC6600, 0xFF8A1F, 0xFFA040, 0x553311, 0x663D1A, 0xFF8C1A, 0xC76A14,
-            0xC06010, 0xFFB060, 0x7A4A18, 0x4A3420, 0xC45F0A, 0xFFA500, 0xFF8C00, 0xFF8800, 0xFFAA00,
+            0xC06010, 0xFFB060, 0x7A4A18, 0x4A3420, 0x553415, 0xC45F0A, 0xFFA500, 0xFF8C00, 0xFF8800, 0xFFAA00,
             // the amber button and selected-fill browns (1216: the AH price buttons kept them on every theme)
             0x2A1A0A, 0x3D2A14, 0x4A2A08);
 
@@ -130,7 +130,7 @@ final class ThemeMatchCases {
             int greenAccent = c.onClient(mc -> (Integer) Mod.call(Mod.staticCall("gui.OverlayThemes", "menu"), "accent"));
             c.note("green theme accent " + MenuACases.hex(greenAccent));
             String[] what = {"Crystal Hollows Map border", "Edit Held Item frame ring", "Interactive Map frame ring"};
-            int[] amberWant = {0xCC6600, 0x4A3420, -1};
+            int[] amberWant = {0xCC6600, 0x553415, -1}; // a window's ring: a quarter of the accent on the panel's color
             for (int i = 0; i < what.length; i++) {
                 c.note(what[i] + ": Amber " + MenuACases.hex(amber[i]) + ", Green " + MenuACases.hex(green[i]));
                 if (amber[i] == Integer.MIN_VALUE || green[i] == Integer.MIN_VALUE) {

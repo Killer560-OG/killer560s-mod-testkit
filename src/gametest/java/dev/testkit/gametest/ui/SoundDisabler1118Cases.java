@@ -95,8 +95,21 @@ final class SoundDisabler1118Cases {
 
     static void tabCase(UiCase c) {
         try {
+            // Switched off, the card keeps only its own switch and what works without it, whatever Volume Sliders is set to.
             c.onClient(mc -> {
                 Object cfg = Mod.cfg(CFG);
+                Mod.call(cfg, "setEnabled", false);
+                Mod.call(cfg, "setVolumeSliders", true);
+                return null;
+            });
+            List<String> closed = c.onClient(mc -> labels());
+            c.note("rows with Sound Disabler OFF: " + closed);
+            c.check(closed.contains("Custom Sounds"), "no Custom Sounds button while Sound Disabler is off: " + closed);
+            c.check(closed.stream().noneMatch(l -> l.startsWith("Volume Sliders")) && volumeRows(closed) == 0,
+                    "Sound Disabler OFF still shows Volume Sliders or a slider: " + closed);
+            c.onClient(mc -> {
+                Object cfg = Mod.cfg(CFG);
+                Mod.call(cfg, "setEnabled", true);
                 Mod.call(cfg, "setVolumeSliders", false);
                 Mod.call(cfg, "save");
                 return null;

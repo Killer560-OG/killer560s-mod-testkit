@@ -183,17 +183,23 @@ final class DocMenuCases {
             int h = (Integer) Mod.call(block, "height", w);
             int oldCw = Math.min(90, (w - 20 - (n + 1) * 6) / (n + 2));
             int[] last = null;
+            int themeBottom = 0;
             for (int i = 0; i < n; i++) {
                 int[] b = (int[]) Mod.call(block, "chip", i, 0, 0, w);
                 if (b[2] < oldCw) {
                     return "at width " + w + " theme chip " + i + " is " + b[2] + " wide, narrower than the old " + oldCw;
                 }
-                if (last != null && b[0] < last[0] + last[2]) {
+                // In one row side by side, or, where a name would not fit so, the rest in a second row under the first.
+                if (last != null && (b[1] == last[1] ? b[0] < last[0] + last[2] : b[1] < last[1] + last[3])) {
                     return "at width " + w + " theme chips " + (i - 1) + " and " + i + " overlap";
                 }
+                String theme = (String) Mod.field(Mod.cls("gui.MenuTheme").getEnumConstants()[i], "label");
+                if (w >= 160 && mc.font.width(theme) > b[2] - 6) {
+                    return "at width " + w + " '" + theme + "' is cut in a " + b[2] + "-wide theme chip";
+                }
+                themeBottom = Math.max(themeBottom, b[1] + b[3]);
                 last = b;
             }
-            int themeBottom = last[1] + last[3];
             if ((Boolean) Mod.call(block, "stacked", w)) {
                 widestStacked = w;
             } else if (narrowestWide < 0) {

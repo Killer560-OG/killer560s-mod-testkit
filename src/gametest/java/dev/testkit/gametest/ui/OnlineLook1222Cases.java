@@ -102,7 +102,7 @@ final class OnlineLook1222Cases {
     private record Icon(Box box, Object model) {
     }
 
-    private record Button(String label, Box box) {
+    private record Button(String label, Box box, boolean primary) {
     }
 
     /** A row as drawn: which row of the reply it is, its name, its count and its symbol (null: none on its line). */
@@ -114,7 +114,8 @@ final class OnlineLook1222Cases {
      * screen), the palette it drew with, and for each place of the reply its expected item and that item's model.
      */
     private record Look(int width, int height, List<Button> buttons, List<Text> texts, List<Icon> icons, Box panel, int ring,
-                        int buttonTop, int buttonBottom, int panelTop, int panelBottom, Map<String, String> items,
+                        int buttonTop, int buttonBottom, int primaryTop, int primaryBottom, int panelTop, int panelBottom,
+                        Map<String, String> items,
                         Map<String, Object> models) {
     }
 
@@ -523,7 +524,7 @@ final class OnlineLook1222Cases {
         Look look = look(c, s, FIVE);
         Button refresh = button(look, "Refresh");
         c.check(refresh != null, theme + ": no Refresh on the screen: " + look.buttons);
-        int[] face = face(pic, look, refresh.box);
+        int[] face = face(pic, look, refresh);
         if (!near(face[0], face[1], 14)) {
             c.problem(theme + ": Refresh is not drawn as the theme's button: " + hex(face[0]) + " where the palette has "
                     + hex(face[1]));
@@ -626,7 +627,7 @@ final class OnlineLook1222Cases {
                 c.problem(tag + "no \"" + spec[i] + "\" button: " + look.buttons);
                 continue;
             }
-            int[] face = face(pic, look, b.box);
+            int[] face = face(pic, look, b);
             if (!near(face[0], face[1], 14)) {
                 c.problem(tag + "\"" + spec[i] + "\" is not drawn as the theme's button: " + hex(face[0])
                         + " where the palette has " + hex(face[1]));
@@ -749,7 +750,8 @@ final class OnlineLook1222Cases {
             for (AbstractWidget w : Frames.widgets(s)) {
                 if (w.visible) {
                     buttons.add(new Button(net.minecraft.ChatFormatting.stripFormatting(w.getMessage().getString()),
-                            new Box(w.getX(), w.getY(), w.getX() + w.getWidth(), w.getY() + w.getHeight())));
+                            new Box(w.getX(), w.getY(), w.getX() + w.getWidth(), w.getY() + w.getHeight()),
+                            Mod.cls("gui.SettingsButtonWidget").isInstance(w) && (Boolean) Mod.field(w, "primary")));
                 }
             }
             Box panel = null;
@@ -773,7 +775,8 @@ final class OnlineLook1222Cases {
             // The palette of the screen that is up, as its own draw left it.
             Mod.staticCall("gui.MenuStyle", "use");
             return new Look(s.width, s.height, buttons, texts, icons, panel, color("FRAME_RING"), color("BTN_TOP"),
-                    color("BTN_BOTTOM"), color("PANEL_TOP"), color("PANEL_BOTTOM"), items, models);
+                    color("BTN_BOTTOM"), color("BTN_PRESSED_TOP"), color("BTN_PRESSED_BOTTOM"), color("PANEL_TOP"),
+                    color("PANEL_BOTTOM"), items, models);
         });
     }
 
@@ -830,13 +833,16 @@ final class OnlineLook1222Cases {
 
     /**
      * {sampled, expected} on a raised themed button: 4 units in from its left end (clear of a centered label) at half its
-     * height, against the palette's button gradient there (it runs from 2 under the top to 2 above the bottom).
+     * height, against the palette's button gradient there (it runs from 2 under the top to 2 above the bottom; a screen's
+     * main button has the pressed look's).
      */
-    private static int[] face(Picture pic, Look look, Box b) {
+    private static int[] face(Picture pic, Look look, Button button) {
+        Box b = button.box;
         double y = (b.y0 + b.y1) / 2 + 0.5;
         double row = ((int) (y * pic.scale) + 0.5) / pic.scale;
         double t = (row - (b.y0 + 2)) / Math.max(1, b.y1 - b.y0 - 4);
-        return new int[]{pic.at(b.x0 + 4.5, y), mix(look.buttonTop, look.buttonBottom, t)};
+        return new int[]{pic.at(b.x0 + 4.5, y), button.primary ? mix(look.primaryTop, look.primaryBottom, t)
+                : mix(look.buttonTop, look.buttonBottom, t)};
     }
 
     /** {sampled, expected} just inside the panel's bottom-left bevel, where every screen leaves the panel bare. */

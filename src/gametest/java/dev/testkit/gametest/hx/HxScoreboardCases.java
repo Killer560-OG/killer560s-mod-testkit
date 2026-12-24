@@ -592,8 +592,7 @@ final class HxScoreboardCases {
                     if (child instanceof net.minecraft.client.gui.components.AbstractWidget w
                             && !(w instanceof net.minecraft.client.gui.components.EditBox)
                             && !(w instanceof net.minecraft.client.gui.components.StringWidget)) {
-                        String tip = (String) Mod.staticCall("gui.SettingTooltips", "describe", "Custom Scoreboard",
-                                w.getMessage().getString());
+                        String tip = tip(w, "Custom Scoreboard");
                         if (tip == null || tip.isBlank()) {
                             out.add(w.getMessage().getString());
                         }

@@ -763,40 +763,37 @@ final class Doc1018MenuHudCases {
                 return out;
             });
             c.check(ws.size() >= 8, "the Termism menu has only " + ws.size() + " buttons");
-            AbstractWidget random = ws.get(0);
-            AbstractWidget firstTerm = ws.get(1);
-            AbstractWidget done = ws.get(ws.size() - 1);
-            AbstractWidget lastTerm = ws.get(ws.size() - 2);
+            // The way out is the header's Back; under it Random, then the terminals to the window's end.
+            AbstractWidget back = ws.get(0);
+            AbstractWidget random = ws.get(1);
+            AbstractWidget firstTerm = ws.get(2);
+            AbstractWidget lastTerm = ws.get(ws.size() - 1);
+            int gapBack = random.getY() - (back.getY() + back.getHeight());
             int gapTop = firstTerm.getY() - (random.getY() + random.getHeight());
-            int gapDone = done.getY() - (lastTerm.getY() + lastTerm.getHeight());
-            c.note("Random '" + ModScreenDriver.label(random) + "', Done '" + ModScreenDriver.label(done) + "'; gap Random to the first terminal "
-                    + gapTop + ", last terminal to Done " + gapDone);
+            int[] panel = c.onClient(mc -> (int[]) Mod.call(s, "themedPanelBounds"));
+            int gapEnd = panel[1] + panel[3] - (lastTerm.getY() + lastTerm.getHeight());
+            c.note("top '" + ModScreenDriver.label(back) + "', then '" + ModScreenDriver.label(random) + "' " + gapBack
+                    + " below it; Random to the first terminal " + gapTop + ", last terminal to the window's end " + gapEnd);
+            c.check(ModScreenDriver.label(back).equals("Back") && ModScreenDriver.label(random).equals("Random"),
+                    "the first two buttons are '" + ModScreenDriver.label(back) + "' and '" + ModScreenDriver.label(random) + "'");
+            c.check(gapBack >= 6, "Random is only " + gapBack + " units below the header");
             c.check(gapTop >= 12, "Random is only " + gapTop + " units above the terminal buttons (was 6)");
-            c.check(gapDone >= 16, "Done is only " + gapDone + " units below the last terminal (was 10)");
-            // The explanatory line sat across the panel at 126 above the center; a row of pixels across it there must now be flat.
-            BufferedImage img = shot(c, "menu");
-            double f = c.onClient(mc -> ((Number) Mod.staticCall("hud.AutoScale", "appliedFactor", s)).doubleValue());
-            double k = img.getWidth() / (double) c.onClient(mc -> mc.getWindow().getGuiScaledWidth());
-            int cx = s.width / 2;
-            int cy = s.height / 2;
-            int busy = 0;
-            for (int gy = cy - 126; gy < cy - 117; gy++) {
-                int ya = (int) Math.round(gy * f * k);
-                int lo = 255;
-                int hi = 0;
-                for (int gx = cx - 124; gx < cx - 113; gx++) {
-                    for (int dx = 0; dx < Math.max(1, (int) Math.round(f * k)); dx++) {
-                        int v = lum(img, (int) Math.round(gx * f * k) + dx, ya);
-                        lo = Math.min(lo, v);
-                        hi = Math.max(hi, v);
-                    }
-                }
-                if (hi - lo > 40) {
-                    busy++;
-                }
-            }
-            c.note("rows with something drawn in the strip where the line was: " + busy);
-            c.check(busy == 0, busy + " pixel rows of the old explanatory line's strip are not blank");
+            c.check(gapEnd >= 8 && gapEnd <= 12, "the window ends " + gapEnd + " units below the last terminal, not 8 to 12");
+            shot(c, "menu");
+            // The explanatory line is gone: nothing is written but the title and the buttons' own labels.
+            List<String> texts = c.onClient(mc -> {
+                var state = new net.minecraft.client.renderer.state.gui.GuiRenderState();
+                s.extractRenderState(new net.minecraft.client.gui.GuiGraphicsExtractor(mc, state, -1, -1), -1, -1, 0f);
+                List<String> out = new ArrayList<>();
+                state.forEachText(t -> out.add(dev.testkit.gametest.TextRuns.string(t).trim()));
+                return out;
+            });
+            c.check(texts.contains(s.getTitle().getString()), "the title '" + s.getTitle().getString() + "' is not drawn: " + texts);
+            List<String> known = new ArrayList<>(ws.stream().map(ModScreenDriver::label).toList());
+            known.add(s.getTitle().getString());
+            known.add("\u2039"); // Back's chevron
+            List<String> more = texts.stream().filter(t -> !t.isEmpty() && known.stream().noneMatch(k -> k.contains(t))).toList();
+            c.check(more.isEmpty(), "the menu writes more than its title and its buttons: " + more);
         } finally {
             closeScreen(c);
         }

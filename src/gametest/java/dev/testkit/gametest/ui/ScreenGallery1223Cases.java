@@ -56,8 +56,8 @@ final class ScreenGallery1223Cases {
     private static final List<String> AP3_NODES = List.of("ALIGN", "LEAP", "TERMINAL", "BOOM", "CRYSTAL");
     private static final List<String> ROUTE_NODES = List.of("ETHERWARP", "USE_ITEM", "DUNGEON_BREAKER", "ALIGN");
     private static final String ROUTE_EDITOR = "autoroutes.AutoRoutesEditScreen";
-    /** Window width, height and GUI scale: the owner's 854x480 canvas, then 480x270 and 427x240. */
-    private static final int[][] CANVASES = {{1708, 960, 2}, {1920, 1080, 4}, {854, 480, 2}};
+    /** Window width, height and GUI scale: the owner's 854x480 canvas, then 480x270, 427x240 and vanilla's smallest, 320x240. */
+    private static final int[][] CANVASES = {{1708, 960, 2}, {1920, 1080, 4}, {854, 480, 2}, {640, 480, 2}};
 
     private ScreenGallery1223Cases() {
     }
@@ -177,7 +177,9 @@ final class ScreenGallery1223Cases {
             }
         });
         String title = Mod.has(WINDOW) ? ChatFormatting.stripFormatting((String) Mod.field(s, "heading")) : s.getTitle().getString();
-        Run drawn = runs.stream().filter(r -> r.box[1] < p[1] + 26 && r.text.equals(title)).findFirst().orElse(null);
+        // The leftmost: a title with a shadow is two texts, the shadow a unit to the right.
+        Run drawn = runs.stream().filter(r -> r.box[1] < p[1] + 26 && r.text.equals(title))
+                .min(java.util.Comparator.comparingDouble(r -> r.box[0])).orElse(null);
         out.put("The title's place in the panel", drawn == null ? "not drawn"
                 : (int) drawn.box[0] - p[0] + "," + ((int) drawn.box[1] - p[1]));
         List<AbstractWidget> all = new ArrayList<>();

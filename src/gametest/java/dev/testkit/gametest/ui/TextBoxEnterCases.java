@@ -75,19 +75,7 @@ final class TextBoxEnterCases {
             menu(c, deny, root, stats);
             screens(c, root, stats);
         } finally {
-            c.onClient((Minecraft mc) -> {
-                McCompat.setScreen(mc, null);
-                return null;
-            });
-            restore(root, before);
-            c.onClient(mc -> {
-                try {
-                    Mod.staticCall("profiles.ProfileManager", "reloadAllConfigs");
-                } catch (Throwable t) {
-                    c.note("reloadAllConfigs after the walk: " + UiCase.describe(t));
-                }
-                return null;
-            });
+            putBack(c, root, before);
         }
         c.check(streamer(c) == streamerBefore, "the walk left Streamer Mode " + (streamerBefore ? "off" : "on"));
         c.note("text boxes seen " + stats[0] + ", typed + Enter + saved on disk " + stats[1] + ", search boxes left alone "
@@ -176,6 +164,11 @@ final class TextBoxEnterCases {
         List<String> bare = new ArrayList<>();
         int[] seen = {0};
         List<String> audit = new ArrayList<>();
+        // The walk presses every master switch; one left on (Dark Mode) dims the pictures of every later case.
+        Path root = c.onClient(mc -> (Path) Mod.staticCall("util.ModPaths", "root"));
+        Map<Path, byte[]> before = snapshot(root);
+        boolean streamerBefore = streamer(c);
+        boolean darkBefore = dark(c);
         try (AutoCloseable all = MenuLayoutCases.allTested(c)) {
             ModScreenDriver d = c.onClient(mc -> unchecked(() -> {
                 R.setStatic(R.cls(ModScreenDriver.MOD_SCREEN), "tabs", null);
@@ -215,11 +208,9 @@ final class TextBoxEnterCases {
                 }
             }
         } finally {
-            c.onClient((Minecraft mc) -> {
-                McCompat.setScreen(mc, null);
-                return null;
-            });
+            putBack(c, root, before);
         }
+        c.check(streamer(c) == streamerBefore && dark(c) == darkBefore, "the walk left Streamer Mode or Dark Mode switched");
         c.note("audited boxes: " + audit);
         c.note("settings boxes checked " + seen[0] + ", without a label " + bare.size());
         c.check(seen[0] >= 20, "only " + seen[0] + " text boxes were reached (expected 20+)");
@@ -543,15 +534,7 @@ final class TextBoxEnterCases {
             c.check("almost".equals(saved), "the pause did not apply the message: '" + saved + "'");
             c.check(containing(root, snapshot(root), "almost") != null, "the message is not on disk");
         } finally {
-            c.onClient(mc -> {
-                McCompat.setScreen(mc, null);
-                return null;
-            });
-            restore(root, before);
-            c.onClient(mc -> {
-                Mod.staticCall("profiles.ProfileManager", "reloadAllConfigs");
-                return null;
-            });
+            putBack(c, root, before);
         }
     }
 
@@ -621,6 +604,27 @@ final class TextBoxEnterCases {
             c.problem(line);
         }
         return ok;
+    }
+
+    /** Closes the open screen and puts every settings file back, and what the mod had read from them. */
+    private static void putBack(UiCase c, Path root, Map<Path, byte[]> before) throws IOException {
+        c.onClient((Minecraft mc) -> {
+            McCompat.setScreen(mc, null);
+            return null;
+        });
+        restore(root, before);
+        c.onClient(mc -> {
+            try {
+                Mod.staticCall("profiles.ProfileManager", "reloadAllConfigs");
+            } catch (Throwable t) {
+                c.note("reloadAllConfigs after the walk: " + UiCase.describe(t));
+            }
+            return null;
+        });
+    }
+
+    private static boolean dark(UiCase c) {
+        return c.onClient(mc -> Mod.has("darkmode.DarkModeConfig") && (Boolean) Mod.call(Mod.cfg("darkmode.DarkModeConfig"), "isEnabled"));
     }
 
     private static boolean streamer(UiCase c) {
