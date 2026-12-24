@@ -30,7 +30,10 @@ measure a layout, the bookkeeping) are in .claude/rules/cases-ui.md.
 - **Which waits are worth it:** every run prints its longest fixed waits after the verdict (`[waits]` lines), and
   `python -I tools/fixed-waits.py <run logs>` adds them up over many logs.
 - **Timing under load**: an exact count that assumes no ping gap or stall fails on a busy PC. Read the mod's stall
-  counter and retry or widen only when it moved.
+  counter and retry or widen only when it moved. On a busy PC every try of the same work takes two to three times as
+  long, the quickest one too, and fixed work timed beside it does not slow down alike. Judge work, not time: the bytes a
+  thread allocates stay within about 5% under any load and double with the work (1102-ui-search-queries). A 99th
+  percentile of fewer than 100 samples is just the worst one.
 
 ## Prove that the feature acted
 
@@ -320,6 +323,9 @@ measure a layout, the bookkeeping) are in .claude/rules/cases-ui.md.
 
 ## Failures that are not regressions, and passes that prove nothing
 
+- `SimAutoRoutesTests`, `GrimAutoRoutesTests` and eleven more classes run Auto Routes with a node height of 1.0; the default, and what he plays, is 0.1.
+  A case about WHERE a node starts (a landing over a slab or hopper, a jump, a fall) passes there whatever the mod does: set 0.1 for the case
+  (`ringHeight`) and put 1.0 back. (`96-ar-1223-lowblock` passed on origin three times before this was seen.)
 - Upstream scenarios 40, 41, 42 ("built 0 block(s)") and 34 ("naked 0, diamond-armored 0") go green proving nothing.
 - **`35-combat-hopping-target` fails on its own, and always has.** The upstream hopping bot rises about 0.79 blocks
   where a vanilla jump is 1.25, so the scenario's "it is not hopping" assertion is correct and the bot is the thing that

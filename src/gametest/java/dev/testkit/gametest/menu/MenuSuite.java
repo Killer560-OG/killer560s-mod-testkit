@@ -350,6 +350,7 @@ public class MenuSuite implements FabricClientGameTest {
                     SolverPattern1209Cases.register(s);   // 1209-menu-solverpat-* (solverpattern-1209)
                     // ---- 1103-menu-tooltip-over-bar tooltipbar-1103: tooltips draw above the search bar ----
                     TooltipBar1103Cases.register(s);
+                    ClosedScreens1223Cases.register(s);
                     // ---- 1104-menu-friends-* friendsfilter-1104: area drop-down and /pv on the friends list ----
                     Friends1104Cases.register(s);
                     BfScroll1130Cases.register(s);

@@ -43,7 +43,8 @@ import java.util.stream.Stream;
  *                                  version-less asset names are all refused without downloading a jar
  * 784-logic-autoupdate-helper      the real installer process, against a dummy parent: nothing moves while the parent
  *                                  runs; afterwards mods/ holds exactly one mod jar, the new one
- * 785-logic-autoupdate-helper-refuse a name collision leaves mods/ untouched; this test client itself never updates
+ * 785-logic-autoupdate-helper-refuse a name collision, a missing staged jar or one with another checksum leaves mods/
+ *                                  untouched; this test client itself never updates
  * 787-logic-autoupdate-signature  SHA256SUMS.txt.sig missing, made with another key, over a changed SHA256SUMS.txt or
  *                                  over another commit: refused with BAD_SIGNATURE and no jar fetched; a good one stages
  * 786-logic-autoupdate-stall       a slow download that keeps moving stages; one that stops sending gives up after the
@@ -828,10 +829,19 @@ final class AutoUpdateCases {
         return out;
     }
 
-    static long spawn(long parent, Path oldJar, Path newJar, Path staging) {
-        return (Long) ModUnderTest.staticCall(FEAT, "spawnHelper",
-                new Class<?>[]{long.class, String.class, String.class, String.class},
-                new Object[]{parent, oldJar.toString(), newJar.toString(), staging.toString()});
+    /** Starts the installer; an older build's takes no checksum. */
+    static long spawn(long parent, Path oldJar, Path newJar, Path staging, String sha256) {
+        List<Object> args = new ArrayList<>(List.of(parent, oldJar.toString(), newJar.toString(), staging.toString()));
+        List<Class<?>> types = new ArrayList<>(List.of(long.class, String.class, String.class, String.class));
+        try {
+            Class.forName(FEAT).getDeclaredMethod("spawnHelper", long.class, String.class, String.class, String.class,
+                    String.class);
+            args.add(sha256);
+            types.add(String.class);
+        } catch (ReflectiveOperationException older) {
+            // four arguments
+        }
+        return (Long) ModUnderTest.staticCall(FEAT, "spawnHelper", types.toArray(new Class<?>[0]), args.toArray());
     }
 
     /** Waits (ticking the client) for the helper to exit, then returns swap.log. On a timeout it reports what the
@@ -873,7 +883,7 @@ final class AutoUpdateCases {
             Files.writeString(staging.resolve("staged.json"), "{\"commit\":\"" + REMOTE + "\"}");
 
             parent = dummyParent(root, 60);
-            long helperPid = spawn(parent.pid(), oldJar, newJar, staging);
+            long helperPid = spawn(parent.pid(), oldJar, newJar, staging, sha(newBytes));
             c.check("helper started", helperPid > 0, "pid " + helperPid);
 
             // While the parent runs, nothing in mods/ may change.
@@ -914,7 +924,7 @@ final class AutoUpdateCases {
             Files.write(renamed, oldBytes);
             Process parent2 = dummyParent(root, 1);
             try {
-                String log2 = waitHelper(spawn(parent2.pid(), oldJar, renamed, staging2), staging2);
+                String log2 = waitHelper(spawn(parent2.pid(), oldJar, renamed, staging2, sha(oldBytes)), staging2);
                 c.check("renamed swap exit 0", log2.contains("exit 0"), log2);
                 c.eq("renamed swap: exactly one mod jar", List.of("killer560smod-1.2.0-26.1.2-cheat.jar"),
                         modJars(mods));
@@ -942,11 +952,12 @@ final class AutoUpdateCases {
             // Someone already put a jar with the new name in mods/ - installing would leave two copies.
             Files.write(mods.resolve("killer560smod-1.2.0-26.2-legit.jar"), collider);
             Path newJar = staging.resolve("killer560smod-1.2.0-26.2-legit.jar");
-            Files.write(newJar, Release.bytes(rnd));
+            byte[] newBytes = Release.bytes(rnd);
+            Files.write(newJar, newBytes);
             Process parent = dummyParent(root, 1);
             String log;
             try {
-                log = waitHelper(spawn(parent.pid(), oldJar, newJar, staging), staging);
+                log = waitHelper(spawn(parent.pid(), oldJar, newJar, staging, sha(newBytes)), staging);
             } finally {
                 parent.destroyForcibly();
             }
@@ -963,13 +974,37 @@ final class AutoUpdateCases {
             Path staging2 = Files.createDirectories(root.resolve("staging2"));
             Process parent2 = dummyParent(root, 1);
             try {
-                String log2 = waitHelper(spawn(parent2.pid(), oldJar, staging2.resolve("missing.jar"), staging2),
-                        staging2);
+                String log2 = waitHelper(spawn(parent2.pid(), oldJar, staging2.resolve("missing.jar"), staging2,
+                        sha(oldBytes)), staging2);
                 c.check("missing staged jar refused", log2.contains("exit 3"), log2);
             } finally {
                 parent2.destroyForcibly();
             }
             c.check("old jar still untouched", sha(Files.readAllBytes(oldJar)).equals(sha(oldBytes)));
+
+            // The staged jar changes while the installer waits for the game to close.
+            Path staging3 = Files.createDirectories(root.resolve("staging3"));
+            Path newJar3 = staging3.resolve("killer560smod-1.3.0-26.2-legit.jar");
+            byte[] checked = Release.bytes(rnd);
+            Files.write(newJar3, checked);
+            Files.writeString(staging3.resolve("staged.json"), "{\"commit\":\"" + REMOTE + "\"}");
+            Process parent3 = dummyParent(root, 6);
+            try {
+                long pid3 = spawn(parent3.pid(), oldJar, newJar3, staging3, sha(checked));
+                c.check("the installer waits first", waitUntil(() -> read(staging3.resolve("swap.log"))
+                        .contains("waiting for parent"), 20) && parent3.isAlive());
+                Files.write(newJar3, Release.bytes(rnd));
+                String log3 = waitHelper(pid3, staging3);
+                c.check("a staged jar changed since the check is refused (exit 6)", log3.contains("exit 6"), log3);
+                c.eq("mods/ is as it was, no .part", List.of("killer560smod-1.1.0-26.2-legit.jar",
+                        "killer560smod-1.2.0-26.2-legit.jar"), list(mods));
+                c.check("old jar untouched again", Files.exists(oldJar)
+                        && sha(Files.readAllBytes(oldJar)).equals(sha(oldBytes)));
+                c.check("the refused jar and its staged.json are deleted", !Files.exists(newJar3)
+                        && !Files.exists(staging3.resolve("staged.json")), String.valueOf(list(staging3)));
+            } finally {
+                parent3.destroyForcibly();
+            }
         } finally {
             deleteTree(root);
         }

@@ -27,7 +27,8 @@ import static dev.testkit.gametest.SimKit.direction;
  *   <li><b>click rounds</b> (reward chest, Tic Tac Toe's board, Blaze's secret chest): he lands sneaking; in the landing
  *   tick sneak is let go and the body turns onto a lever; the next tick the lever is clicked and, after it in the same
  *   tick, the body turns to a warp's look with sneak down (Tic Tac Toe's grab-secret warp); the next tick the warp's use.
- *   Before, the landing waited 2 ticks for the sneak, the click took a turn tick, the warp a 2-tick sneak wait.</li>
+ *   Before, the landing waited 2 ticks for the sneak, the click took a turn tick, the warp a 2-tick sneak wait. The autos leave
+ *   three ticks between the click and the use since water-refusedwarps-1223; the closer order here is the harder one.</li>
  *   <li><b>bow rounds</b> (Blaze, Creeper Beams, Ice Path): sneak held throughout; in the landing tick the bow goes back
  *   in hand; the next tick the shot (its look in the use packet); the next tick the AOTV back in hand and the next warp's
  *   use in that same tick (sneak already heard). Before, the gate's 6-tick teleport settle held the shot.</li>

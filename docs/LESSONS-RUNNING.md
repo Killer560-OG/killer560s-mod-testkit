@@ -419,6 +419,9 @@ a later one replaced says "Superseded", or "Since <job>" with what holds now.
   the Spotify app open (it plays, pauses, seeks and skips it through tools/spotify-real/truth.ps1, ~45 s). Both are SKIP
   in a normal gate; run them after it on the ship's jar (killer560s-mod-logs/spotreal/run-real.sh). FakeRelay calls
   `RelayClient.handle` directly and so cannot see a socket-ordering bug: 2870 caught the lost hello the fake hid.
+- `TESTKIT_RELAYS=<url>[,<url>]` runs 1222-hx-partyroom-relay-live against each local relay named (started as above, so the
+  other cases of the run stay offline). For the mod's own connect (its headers, a refusal, a close code) without a relay, use
+  `FakeWebSocketServer`.
 
 ## The direct client start (KM_NODAEMON)
 
