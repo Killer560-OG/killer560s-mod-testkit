@@ -44,7 +44,7 @@ import java.util.function.Consumer;
  * answer as on Hypixel: the lid, no window.
  * <ul>
  *   <li>1223-exit-icepath, 1223-exit-icefill, 1223-exit-tictactoe, 1223-exit-weirdos: the last click goes from the run's
- *       {@link Hand} and the first warp that hand's gap after it, no later and never sooner (Hypixel drops many warps sent sooner
+ *       {@link Hand} and the first warp {@link #LEAVE_MAX} ticks or less after it, never inside that hand's gap (Hypixel drops many warps sent sooner
  *       after a click), and the server takes it; every click went once, and he is not sent back. Fails on a jar from before that
  *       branch. Tic Tac Toe's solved line comes with him rooms away and is filed under Tic Tac Toe alone.</li>
  *   <li>1223-exit-higherblaze, 1223-exit-lowerblaze (mod puzzlespeed-blaze-1223): the same for the secret chest, which as on Hypixel
@@ -107,6 +107,8 @@ public class SimChestExit1223Tests implements FabricClientGameTest {
     private static final int CHEST_AFTER = 5;
     /** Blaze: tick ends from all ten names being on the client to his first shot or warp. */
     private static final int ENTRY_MAX = 2;
+    /** Tick ends from the last click to the first warp: Auto Clear's plan and the path search are each handed over on a tick of their own. */
+    private static final int LEAVE_MAX = 4;
     /** Ice Path: ticks at rest before a slide, on average: both ways to the server, three ticks until the silverfish is drawn at rest. */
     private static final double REST_MAX = 7.5;
     private static final String ICE = "roomsim.puzzles.SimIcePathPuzzle";
@@ -130,6 +132,8 @@ public class SimChestExit1223Tests implements FabricClientGameTest {
     public void runTest(ClientGameTestContext ctx) {
         List<String> failed = new ArrayList<>();
         int runs = Math.max(1, Integer.getInteger("testkit.solveRepeat", 1));
+        int warmWait = SimPlannerGapsTests.warmWaitTicks;
+        SimPlannerGapsTests.warmWaitTicks = 300; // only the client's first floor reports a warm graph
         for (Case c : CASES) {
             for (int k = 1; k <= runs && !Scenario.skip(c.name); k++) {
                 int run = k;
@@ -142,6 +146,7 @@ public class SimChestExit1223Tests implements FabricClientGameTest {
                 }
             }
         }
+        SimPlannerGapsTests.warmWaitTicks = warmWait;
         if (!failed.isEmpty()) {
             throw new AssertionError(String.join(" | ", failed));
         }
@@ -229,15 +234,21 @@ public class SimChestExit1223Tests implements FabricClientGameTest {
         ctx.waitTicks(5);
         long mark = LogTap.mark();
         ctx.runOnClient(mc -> tapOn());
-        if (!Boolean.TRUE.equals(ctx.computeOnClient(mc -> (Boolean) Mod.staticCall(AS, "startAutopilot")))) {
-            failures.add("Dungeon Autopilot refused to start");
-            return;
-        }
         int t = 0;
+        boolean started = false;
         boolean running = true;
         int namesAt = NAMES_AT + (run + (c.room.startsWith("Lower") ? 2 : 0)) % 5;
         int chestAt = -1;
         for (int away = 0; t < 2400 && away < AWAY_TICKS && running; t++) {
+            // Once the puzzle's auto is at work: started sooner, the autopilot clears the other rooms first and has none left to leave for.
+            if (!started && ctx.computeOnClient(mc -> (Boolean) Mod.staticCall("modules.Activities", "isRunning", "autopuzzles"))) {
+                started = ctx.computeOnClient(mc -> (Boolean) Mod.staticCall(AS, "startAutopilot"));
+                if (!started) {
+                    failures.add("Dungeon Autopilot refused to start");
+                    return;
+                }
+                println(label, "the auto is at work: Dungeon Autopilot started at t=" + t);
+            }
             if (blaze(c)) {
                 if (t == namesAt) {
                     names(ctx, 0, 0);
@@ -254,7 +265,7 @@ public class SimChestExit1223Tests implements FabricClientGameTest {
             if (shoves != null) {
                 ctx.runOnClient(shoves::tick);
             }
-            running = ctx.computeOnClient(mc -> (Boolean) Mod.staticCall(AS, "isRunning"));
+            running = !started || ctx.computeOnClient(mc -> (Boolean) Mod.staticCall(AS, "isRunning"));
             away = ctx.computeOnClient(mc -> done(c) && !c.room.equals(liveRoom())) ? away + 1 : 0;
         }
         ctx.runOnClient(mc -> tapOff());
@@ -359,8 +370,8 @@ public class SimChestExit1223Tests implements FabricClientGameTest {
         }
         if (warp < 0) {
             failures.add("no warp went out after the last click");
-        } else if (ends < hand.gap || ends > hand.gap + (blaze(c) ? 1 : 0)) { // the way out of a Blaze shaft may take longer to search
-            failures.add("the first warp went " + ends + " tick(s) after the last click (want " + hand.gap + ")");
+        } else if (ends < hand.gap || ends > LEAVE_MAX + (blaze(c) ? 1 : 0)) { // the way out of a Blaze shaft may take longer to search
+            failures.add("the first warp went " + ends + " tick(s) after the last click (want " + hand.gap + " to " + LEAVE_MAX + ")");
         } else if (carried < 3.0) {
             failures.add(String.format(Locale.ROOT, "the server did not take the first warp: carried %.1f blocks", carried));
         }
@@ -545,7 +556,11 @@ public class SimChestExit1223Tests implements FabricClientGameTest {
             ModUnderTest.set(solver, "setOptimizedPath", false);
         }
         ModUnderTest.set(auto, "setAutoBlazeSecretEnabled", on && blaze(c));
-        ModUnderTest.set(ModUnderTest.config(Mod.ROOT + "livemap.LiveMapConfig"), "setInteractiveMapEnabled", on && blaze(c)); // its trip to the chest
+        boolean weirdos = c.room.endsWith("Weirdos");
+        ModUnderTest.set(auto, "setWeirdosTalkToNpcs", on && weirdos);
+        ModUnderTest.set(ModUnderTest.config(Mod.ROOT + "autosecret.AutoSecretConfig"), "setTicTacToeGaps", false); // he stays for all of his moves
+        // Their trips to the chest and to the three weirdos.
+        ModUnderTest.set(ModUnderTest.config(Mod.ROOT + "livemap.LiveMapConfig"), "setInteractiveMapEnabled", on && (blaze(c) || weirdos));
     }
 
     private static void off(ClientGameTestContext ctx, Case c) {

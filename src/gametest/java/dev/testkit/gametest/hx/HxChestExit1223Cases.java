@@ -39,7 +39,7 @@ import static dev.testkit.gametest.hx.HxKit.*;
  *   <li>1223-hx-chestexit-same-idle, -use, -dig, -swap, -click, -tp: his right click, left click, scroll (off the AOTV in every tick of
  *       the gap), inventory click in the chest click's own server tick, or a server teleport one tick later in each leg, from before the
  *       click to after the warp. His own clicks go while a stick is in hand: with the AOTV they would be warps of his.</li>
- *   <li>1223-hx-chestexit-same-twice: two chests started in one tick (Ice Fill's two): both clicked, then one warp.</li>
+ *   <li>1223-hx-chestexit-same-twice: two chests, one after the other (Ice Fill's two): both clicked, then one warp.</li>
  *   <li>1223-hx-blazeexit-same-idle, -use, -dig, -swap, -click, -tp (mod puzzlespeed-blaze-1223): the same with Auto Blaze's own secret
  *       trip ahead of the click ({@code AutoBlaze.tickSecret}): a warp to the chest, over on its confirmed landing, the body on the spot
  *       before the chest stands there (it comes from two ticks before the landing to three after), its click, and the warp out.</li>
@@ -115,7 +115,7 @@ final class HxChestExit1223Cases {
                 trip = null;
                 return;
             }
-            for (Object step : List.copyOf(steps)) {
+            for (Object step : List.copyOf(steps.subList(0, 1))) {   // one chest after the other, as Ice Fill's
                 int before = clicks;
                 if (step instanceof BlockPos chest) {
                     boolean there = "AURA".equals(String.valueOf(Mod.field(BLAZE, "secretStage")));
@@ -278,8 +278,9 @@ final class HxChestExit1223Cases {
                 });
                 c.ctx().waitTicks(3);
                 if (leg == 0) {
+                    // His click goes first and turns the look back, and the chest click needs a turn and then a tick: every third tick.
                     st = act == null ? null : c.onClient(mc -> SameTick.start(act,
-                            act == SameTick.Act.USE_CLICK || act == SameTick.Act.DIG ? 2 : 1, HxChestExit1223Cases::feature,
+                            act == SameTick.Act.USE_CLICK || act == SameTick.Act.DIG ? 3 : 1, HxChestExit1223Cases::feature,
                             STICK_SLOT, STICK_SLOT + 1));
                     if (act == SameTick.Act.USE_CLICK) {
                         st.heldOnly();

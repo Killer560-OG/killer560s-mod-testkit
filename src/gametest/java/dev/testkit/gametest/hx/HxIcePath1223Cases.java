@@ -102,7 +102,8 @@ final class HxIcePath1223Cases {
         HxChestExit1223Cases.invoke(Mod.field(ICE, "CAMERA"), "keep", new Class<?>[]{LocalPlayer.class}, mc.player);
         switch (stage) {
             case WARP -> {
-                if ((Boolean) Mod.staticCall(ICE, "warp", mc, cell, true)) {
+                // Opening his inventory lets go of the sneak: that act stands for a click a tick or more after it, so no sneak is kept.
+                if ((Boolean) Mod.staticCall(ICE, "warp", mc, cell, act != SameTick.Act.OPEN_CLICK)) {
                     stage = Stage.LAND;
                 }
             }
@@ -132,7 +133,7 @@ final class HxIcePath1223Cases {
                 }
                 Silverfish fish = fish(mc);
                 red |= fish != null && fish.hurtTime > 0;
-                if (tickNo >= hitTick + SLIDE_SEEN && (Boolean) Mod.staticCall(ICE, "warp", mc, next, true)) {
+                if (tickNo >= hitTick + SLIDE_SEEN && (Boolean) Mod.staticCall(ICE, "warp", mc, next, act != SameTick.Act.OPEN_CLICK)) {
                     stage = Stage.LAND_NEXT;
                 }
             }
@@ -240,8 +241,9 @@ final class HxIcePath1223Cases {
                         && mc.player.position().distanceTo(start) < 0.05 && mc.player.getDeltaMovement().horizontalDistanceSqr() < 1e-6
                         && fish(mc) != null && Math.abs(fish(mc).getX() - (x + 0.5 + 0.4 * STEPS)) < 0.02, 200);
                 if (leg == 0) {
+                    // His click goes first and turns the look back, and the hit needs a turn and then a tick: every third tick.
                     st = own == null ? null : c.onClient(mc -> SameTick.start(own,
-                            own == SameTick.Act.USE_CLICK || own == SameTick.Act.DIG || own == SameTick.Act.ATTACK ? 2 : 1,
+                            own == SameTick.Act.USE_CLICK || own == SameTick.Act.DIG || own == SameTick.Act.ATTACK ? 3 : 1,
                             p -> mine && HxAttack.is(p), STICK_SLOT, STICK_SLOT + 1));
                     if (own == SameTick.Act.USE_CLICK) {
                         st.heldOnly();
