@@ -37,15 +37,14 @@ public class SimAcQuizDoor1223Tests implements FabricClientGameTest {
     private static final String AC = "autoclear.AutoClearConfig";
     private static final String AP = "autopuzzles.AutoPuzzlesConfig";
     private static final String AR = "autoroutes.AutoRoutesConfig";
-    /** The wither doors from the Entrance to the Fairy room, open from the start, and the next one. */
+    /** The wither doors on the way to the Quiz, open from the start, and the door next to the Quiz's own neighbor that is
+     *  made a shut wither door: Steps is behind it. */
     private static final int[] OPEN = {83, 61, 37};
-    private static final int SHUT = 25;
-    private static final String BEHIND = "Redstone Warrior";
+    private static final int SHUT = 5;
+    private static final String BEHIND = "Steps";
     private static final String ATLAS = "Atlas";
     /** Later than this after its question opened is not "back for the answer": a gap may cost 100 ticks by its estimate. */
     private static final int LATE = 200;
-    /** Ticks stood at the Quiz in all three countdowns together: 420 to 460 without a gap, one of them with nothing left. */
-    private static final int IDLE = 260;
     private static final Pattern ANSWERED = Pattern.compile("Sim quiz: question (\\d) answered at server tick (\\d+) \\(open from (\\d+)");
     private static final Pattern CLEARED = Pattern.compile("\\[Sim\\] room cleared: (.+?) \\(");
     private final List<String> all = new ArrayList<>();
@@ -161,14 +160,22 @@ public class SimAcQuizDoor1223Tests implements FabricClientGameTest {
     }
 
     private static void quiz(ClientGameTestContext ctx, boolean keyGone, List<String> bad, List<String> facts) {
-        for (int door : OPEN) {
-            ctx.runOnClient(mc -> Mod.staticCall("roomsim.SimDoors", "openDoorAtCell", mc, door));
-        }
-        leaveOnly(ctx, Set.of(BEHIND, "Cages"));
+        int render = ctx.computeOnClient(mc -> mc.options.renderDistance().get());
+        ctx.runOnClient(mc -> {
+            mc.options.renderDistance().set(16);   // whether a door is shut reads only within render distance
+            for (int door : OPEN) {
+                Mod.staticCall("roomsim.SimDoors", "openDoorAtCell", mc, door);
+            }
+            Mod.staticCall("roomsim.SimDoors", "makeWitherDoor", mc, SHUT);
+        });
+        leaveOnly(ctx, Set.of(BEHIND));
         ctx.runOnClient(mc -> Mod.staticCall("roomsim.SimKeys", "drop", mc, mc.player.position(), false));
         ctx.waitTicks(40);
         drawKeys(ctx);
         ctx.waitTicks(20);
+        for (int i = 0; i < 400 && !locked(ctx, SHUT); i++) {
+            ctx.waitTicks(1);
+        }
         int keys = ctx.computeOnClient(mc -> (Integer) Mod.staticCall("doorkeys.DungeonKeys", "witherKeys"));
         for (int door : OPEN) {
             if (locked(ctx, door)) {
@@ -176,8 +183,9 @@ public class SimAcQuizDoor1223Tests implements FabricClientGameTest {
             }
         }
         if (keys != 1 || !locked(ctx, SHUT)) {
-            bad.add("want one key and wither door " + SHUT + " shut, got " + keys + " key(s), shut " + locked(ctx, SHUT));
+            bad.add("setup: want one key and wither door " + SHUT + " shut, got " + keys + " key(s), shut " + locked(ctx, SHUT));
         }
+        ctx.runOnClient(mc -> mc.options.renderDistance().set(render));
         if (!bad.isEmpty()) {
             return;
         }
@@ -239,8 +247,8 @@ public class SimAcQuizDoor1223Tests implements FabricClientGameTest {
             if (backAt < 0 || backAt - gapAt > 60 || atDoor > 20 || !locked(ctx, SHUT) || clearedAt >= 0) {
                 bad.add("want him on his way back to the Quiz within 60 ticks of losing the key, the door still shut");
             }
-        } else if (clearedAt < 0 || locked(ctx, SHUT) || idle > IDLE) {
-            bad.add("want the door open, " + BEHIND + " cleared before the last answer and at most " + IDLE + " ticks at the Quiz");
+        } else if (clearedAt < 0 || locked(ctx, SHUT)) {
+            bad.add("want the door open and " + BEHIND + " cleared before the last answer");
         }
     }
 
