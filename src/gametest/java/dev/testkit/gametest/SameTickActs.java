@@ -109,8 +109,9 @@ public final class SameTickActs {
         }
         // Held for his tick, a turned body may be given back to his hit first: a turn and a tick later the feature acts.
         // Teleports come every few ticks, so the last one before it may be a little older.
+        // Anything that does not hold the feature back proves nothing unless one server tick carried both.
         int gap = gap(st);
-        return gap >= 0 && gap <= (tp ? 5 : apart ? 3 : 1) ? null
+        return gap >= 0 && (apart ? gap <= (tp ? 5 : 3) : st.both() > 0) ? null
                 : what + ": his action and the feature's packet never met (nothing tested; gap " + gap + ", " + st.report() + ")";
     }
 
@@ -187,7 +188,7 @@ public final class SameTickActs {
         /**
          * The verdict for a feature that acts in the world. An attack and a teleport hold it for their tick
          * ({@code holdsForUse}: his right click too), so the two never share one and the feature follows within three; anything
-         * else shares a server tick with it or goes in the one right before.
+         * else shares a server tick with it.
          */
         public void judgeWorld(String what, boolean holdsForUse) {
             close();
