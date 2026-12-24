@@ -5876,20 +5876,29 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
     }
 
     /**
-     * 96-ar-1223-lowblock: a warp onto a slab puts him a whole block and 0.05 up, 0.55 over the node on the slab. The etherwarp
-     * node there goes on the landing itself, aimed from where he is; with a block in the way from up there he drops onto the node
-     * first. Both ways: one use each, and the second one lands.
+     * 96-ar-1223-lowblock: a path's last warp onto a slab puts him a whole block and 0.05 up, 0.55 over the arrival node on the
+     * slab. The route goes on from the landing itself, the next warp aimed from where he is; with a block in the way from up
+     * there he drops onto the slab first. Both ways: one use each, and the second one lands.
      */
     private void caseLowBlock(ClientGameTestContext ctx) {
         resetRoutes(ctx);
         arena(ctx, false);
         giveHotbar(ctx);
         setBlocks(ctx, Map.of(new int[]{12, F, 6}, Blocks.SMOOTH_STONE_SLAB.defaultBlockState()));
-        JsonObject first = ew(6, 6, 12, 6, true);
-        first.addProperty("landing", String.format(Locale.US, "12.500 %.3f 6.500", F + 1.05));
+        JsonObject first = node("PATH", 6, 6, 0f, 0f);
+        first.addProperty("start", true);
+        JsonArray hops = new JsonArray();
+        hops.add(String.format(Locale.US, "6.500 %d.000 6.500 -90.000 %.6f 12 %d 6 12.500 %.3f 6.500", F,
+                Math.toDegrees(Math.atan2(0.77, 6)), F, F + 1.05));
+        first.add("hops", hops);
+        first.addProperty("planFrom", String.format(Locale.US, "6.500 %d.000 6.500", F));
+        first.addProperty("planTo", String.format(Locale.US, "12.500 %.3f 6.500", F + 0.5));
+        first.addProperty("planBreakers", 0);
+        JsonObject arrival = node("PATH", 12, 6, 0f, 0f);
+        arrival.addProperty("y", F + 0.5);
         JsonObject second = ew(12, 6, 18, 6, false);
         second.addProperty("y", F + 0.5);
-        writeRoute(ctx, List.of(first, second));
+        writeRoute(ctx, List.of(first, arrival, second));
         List<String> bad = new ArrayList<>();
         for (boolean lid : new boolean[]{false, true}) {
             if (lid) {
@@ -5905,7 +5914,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             ctx.waitTicks(6);
             List<Sample> uses = useTicks(stopSampling(ctx));
             int gap = uses.size() < 2 ? -1 : uses.get(1).tick() - uses.get(0).tick();
-            String begins = LogTap.since(m).stream().filter(l -> l.contains("#2 ETHERWARP begins")).findFirst().orElse("none");
+            String begins = LogTap.since(m).stream().filter(l -> l.contains("#2 PATH begins")).findFirst().orElse("none");
             println("RESULT lowblock " + (lid ? "covered" : "open") + ": " + uses.size() + " use(s), the second " + gap
                     + " tick(s) after the first, landed " + landed + " | " + begins);
             if (landed == null || uses.size() != 2) {

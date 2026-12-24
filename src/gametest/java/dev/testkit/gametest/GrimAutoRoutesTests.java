@@ -478,13 +478,13 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 s.test("62-argrim-1127-chainalways-path-ping400", c -> caseChainAlways(c, true, 400, null, null));
                 s.test("62-argrim-1127-chainalways-path-spike", c -> caseChainAlways(c, true, 150, null, "spike"));
                 s.test("62-argrim-1127-chainalways-path-correction", c -> caseChainAlways(c, true, 150, null, "correction"));
-                // The fourth node stands on a slab: its warp goes from the landing 0.55 over it.
-                s.test("62-argrim-1223-lowblock", c -> caseChainAlways(c, false, 150, null, "slab"));
+                // The first pair ends on a slab: the second one flies from the landing 0.55 over it.
+                s.test("62-argrim-1223-lowblock", c -> caseChainAlways(c, true, 150, null, "slab"));
                 for (dev.testkit.gametest.SameTick.Act a : List.of(dev.testkit.gametest.SameTick.Act.USE,
                         dev.testkit.gametest.SameTick.Act.ATTACK, dev.testkit.gametest.SameTick.Act.SWAP,
                         dev.testkit.gametest.SameTick.Act.TP)) {
                     s.test("62-argrim-1223-lowblock-same-" + a.name().toLowerCase(Locale.ROOT),
-                            c -> caseChainAlways(c, false, 150, a, "slab"));
+                            c -> caseChainAlways(c, true, 150, a, "slab"));
                 }
                 // 62-argrim-1127-chainalways-path-same-use, 62-argrim-1127-chainalways-path-same-openclick,
                 // 62-argrim-1127-chainalways-path-same-attack, 62-argrim-1127-chainalways-path-same-swap,
@@ -6430,9 +6430,20 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         }
         boolean slab = "slab".equals(twist);
         if (slab) {
-            setBlocks(ctx, Map.of(new int[]{pts[3][0], F, pts[3][1]}, "minecraft:smooth_stone_slab"));
-            n.get(2).addProperty("landing", String.format(Locale.US, "%.3f %.3f %.3f", pts[3][0] + 0.5, F + 1.05, pts[3][1] + 0.5));
-            n.get(3).addProperty("y", F + 0.5);
+            int[] a = pts[5];
+            int[] b = pts[6];
+            setBlocks(ctx, Map.of(new int[]{b[0], F, b[1]}, "minecraft:smooth_stone_slab"));
+            String on = String.format(Locale.US, "%.6f %.6f %.6f", b[0] + 0.5, F + 0.5, b[1] + 0.5);
+            n.get(0).addProperty("planTo", on);
+            n.get(0).getAsJsonArray("hops").set(5, new com.google.gson.JsonPrimitive(String.format(Locale.US,
+                    "%.6f %.6f %.6f %.6f %.6f %d %d %d %.6f %.6f %.6f", a[0] + 0.5, F + 0.05, a[1] + 0.5, relYawTo(a[0], a[1], b[0], b[1]),
+                    Math.toDegrees(Math.atan2(0.82, 6)), b[0], F, b[1], b[0] + 0.5, F + 1.05, b[1] + 0.5)));
+            n.get(1).addProperty("y", F + 0.5);
+            n.get(2).addProperty("y", F + 0.5);
+            n.get(2).addProperty("planFrom", on);
+            n.get(2).getAsJsonArray("hops").set(0, new com.google.gson.JsonPrimitive(on + String.format(Locale.US,
+                    " %.6f %.6f %d %d %d %.6f %.6f %.6f", relYawTo(b[0], b[1], pts[7][0], pts[7][1]), Math.toDegrees(Math.atan2(1.77, 6)),
+                    pts[7][0], F - 1, pts[7][1], pts[7][0] + 0.5, F + 0.05, pts[7][1] + 0.5)));
         }
         if (click) {
             n.get(0).addProperty("awaitEnabled", true);
@@ -6610,7 +6621,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                         + "as a correction");
             }
             if (slab) {
-                String begins = LogTap.since(m).stream().filter(l -> l.contains("#4 ETHERWARP begins")).findFirst().orElse("none");
+                String begins = LogTap.since(m).stream().filter(l -> l.contains("#2 PATH begins")).findFirst().orElse("none");
                 println(tag + ": " + begins);
                 check(begins.matches(".*begins: player \\([-0-9.]+, \\d+\\.05, .*"), tag + ": the node on the slab did not start on the "
                         + "landing over it: " + begins);
@@ -6684,7 +6695,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 }
             });
             if (slab) {
-                setBlocks(ctx, Map.of(new int[]{pts[3][0], F, pts[3][1]}, "minecraft:air"));
+                setBlocks(ctx, Map.of(new int[]{pts[6][0], F, pts[6][1]}, "minecraft:air"));
             }
             c.server().command("kill @e[tag=chainalwaysst]");
             ensureInRoom(ctx);
