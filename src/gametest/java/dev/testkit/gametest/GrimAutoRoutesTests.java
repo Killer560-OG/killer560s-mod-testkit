@@ -9531,7 +9531,6 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     + " {NoAI:1b,Invulnerable:1b,Silent:1b,Tags:[\"sametick\"]}");
         }
         final float yaw = lookYaw;
-        final int[] seenBegin = {0};
         dev.testkit.gametest.SameTick st = null;
         try {
             ctx.runOnClient(mc -> {
@@ -9560,10 +9559,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                                     || p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket
                                     || p instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket,
                                     stick ? 7 : 0, 8)
-                            // By a warp the node begins (and the aura turns) in the tick after the accept; his action goes at the
-                            // END of the click's tick, the one after, so it is in that tick with the click
+                            // By a warp the node begins (and the aura turns) in the tick after the accept; his action goes in at
+                            // that tick's END, so it is on the wire in the next one with the click
                             .armedBy(() -> awaitWarped ? logHas(m, "Node #2 ETHERWARP begins")
-                                    && (act != dev.testkit.gametest.SameTick.Act.SWAP || seenBegin[0]++ >= 1)
                                     : Math.abs(net.minecraft.util.Mth.wrapDegrees(mc.player.getYRot() - yaw)) > 1f
                                     || Math.abs(mc.player.getXRot() - 55f) > 1f);
                     if (act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK) {
