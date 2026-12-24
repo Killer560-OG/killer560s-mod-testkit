@@ -36,10 +36,11 @@ final class HxPuzzleClose1202Cases {
     private static final String TTT = "autopuzzles.AutoTicTacToe";
     private static final String PUZZLES_CONFIG = "com.killer560.hub.autopuzzles.AutoPuzzlesConfig";
     private static volatile String puzzle = "autopuzzles.AutoTeleportMaze";
-    /** Tic Tac Toe: the chest windows counted at its click (-1: no click yet), its warp back started, its tick running, and twice. */
+    /** Tic Tac Toe: the chest windows counted at its click (-1: no click yet), its warp back started, its tick called, past its switches, and twice. */
     private static volatile int tttMark = -1;
     private static volatile boolean tttWarping;
     private static volatile boolean tttTicking;
+    private static volatile boolean tttRan;
     private static volatile boolean tttTwice;
     private static final String CLOSE_CONFIG = "com.killer560.hub.autoclosechest.AutoCloseChestConfig";
     private static volatile boolean driving;
@@ -233,6 +234,7 @@ final class HxPuzzleClose1202Cases {
         for (int i = 0; i < (tttTwice ? 2 : 1); i++) {
             Mod.staticCall(TTT, "tick", mc, "Tic Tac Toe");
         }
+        tttRan |= Boolean.TRUE.equals(Mod.field(TTT, "wasInRoom"));
         Mod.setField(TTT, "wasInRoom", false); // he is in no room here: the puzzles' own tick would reset the auto
         return open && !windowOpen(mc);
     }
@@ -241,6 +243,7 @@ final class HxPuzzleClose1202Cases {
         tttMark = -1;
         tttWarping = false;
         tttTicking = false;
+        tttRan = false;
         Mod.staticCall(TTT, "reset");
     }
 
@@ -505,6 +508,7 @@ final class HxPuzzleClose1202Cases {
         Vec3 spot = Vec3.atBottomCenterOf(tttSpot().above());
         try {
             c.onClient(mc -> {
+                ModUnderTest.set(ModUnderTest.config(PUZZLES_CONFIG), "setAutoPuzzlesMasterEnabled", true);
                 ModUnderTest.set(ModUnderTest.config(PUZZLES_CONFIG), "setAutoTicTacToeEnabled", true);
                 return null;
             });
@@ -535,6 +539,7 @@ final class HxPuzzleClose1202Cases {
                 boolean[] opened = {false};
                 boolean closed = clickAndClose(c, opened);
                 c.check(opened[0] && tttWarping, "trial " + trial + ": the window opened " + opened[0] + ", the warp back started " + tttWarping + " (nothing tested)");
+                c.check(tttRan, "trial " + trial + ": the auto's own tick stopped at its switches (nothing tested)");
                 c.check(closed, "trial " + trial + ": the secret chest's window is still open, and the warp back waits behind it");
                 int t = 0;
                 for (; lands && t < 60 && c.onClient(mc -> mc.player.position().distanceTo(spot)) > 0.3; t++) {
@@ -570,6 +575,7 @@ final class HxPuzzleClose1202Cases {
                 }
                 tttStop();
                 ModUnderTest.set(ModUnderTest.config(PUZZLES_CONFIG), "setAutoTicTacToeEnabled", false);
+                ModUnderTest.set(ModUnderTest.config(PUZZLES_CONFIG), "setAutoPuzzlesMasterEnabled", false);
                 if (mc.player != null && windowOpen(mc)) {
                     mc.player.closeContainer();
                 }
