@@ -7,6 +7,7 @@ import net.minecraft.client.Minecraft;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Pattern;
 
 /**
  * 1223-sim-trap-wayout: his own New Trap route (1205's fixture), whose exit pair #7 -> #8 ends on a node inside the room with
@@ -19,6 +20,8 @@ public class SimTrapWayOut1223Tests implements FabricClientGameTest {
 
     private static final String NAME = "1223-sim-trap-wayout";
     private static final String PAIR = "Path #7 -> #8 in New Trap";
+    /** An align, a search (live or ahead) or a re-plan of the pair. "pre-planned walk" and "where it was planned" are none of them. */
+    private static final Pattern WAITED = Pattern.compile("aligning|aligned in|ran out|re-planning|planning it|planned (ahead )?\\d+ ticks");
     /** {speed, most ticks from the landing to out of the room}: the bundled walk's own ticks and 3. */
     private static final int[][] RUNS = {{274, 35}, {303, 33}, {317, 31}, {346, 30}};
 
@@ -64,8 +67,7 @@ public class SimTrapWayOut1223Tests implements FabricClientGameTest {
                     });
                     List<String> pair = SimTrapRoutes1121Tests.grep(mark, PAIR);
                     boolean bundled = pair.stream().anyMatch(l -> l.contains("pre-planned walk out of the room"));
-                    List<String> bad = pair.stream().filter(l -> l.contains("align") || l.contains("ran out")
-                            || l.contains("re-planning") || l.contains("planned ")).map(l -> l.substring(l.indexOf(PAIR))).toList();
+                    List<String> bad = pair.stream().filter(l -> WAITED.matcher(l).find()).map(l -> l.substring(l.indexOf(PAIR))).toList();
                     String res = tag + " speed " + speed + ": " + ticks + " ticks from the pit's floor to out of the room (at most "
                             + most + "), bundled walk out " + bundled + ", " + (bad.isEmpty() ? "no align or search" : String.join(" | ", bad));
                     System.out.println("[" + NAME + "] " + res);
