@@ -435,6 +435,7 @@
 			"dev.testkit.gametest.WaterBoards1223LogicTests",
 			"dev.testkit.gametest.SimNoWaitTimingTests$IcePathTiming",
 			"dev.testkit.gametest.SimNoWaitTimingTests$IceFillTiming",
+			"dev.testkit.gametest.SimNoWaitTimingTests$IceFillChests",
 			"dev.testkit.gametest.SimNoWaitTimingTests$HigherBlazeTiming",
 			"dev.testkit.gametest.SimNoWaitTimingTests$HigherBlazeShotCd",
 			"dev.testkit.gametest.SimNoWaitTimingTests$LowerBlazeTiming",
