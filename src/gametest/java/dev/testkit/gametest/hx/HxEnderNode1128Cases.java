@@ -1,5 +1,6 @@
 package dev.testkit.gametest.hx;
 
+import dev.testkit.harness.AmbientParticles;
 import dev.testkit.gametest.mod.Mod;
 import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.core.BlockPos;
@@ -501,6 +502,7 @@ final class HxEnderNode1128Cases {
                 return;
             }
         }
+        AmbientParticles.off = true;
         try (Settings set = on(c)) {
             set(c, "hideParticles", false);
             for (BlockPos q : new BlockPos[]{a, b, plain}) {
@@ -532,6 +534,7 @@ final class HxEnderNode1128Cases {
             mark(c, b, UP, 5, 5);
             c.check(has(nodes(c), b), "with Hide Node Particles on a new node was not found");
         } finally {
+            AmbientParticles.off = false;
             for (BlockPos q : new BlockPos[]{a, b, plain}) {
                 block(c, q, "air");
             }
