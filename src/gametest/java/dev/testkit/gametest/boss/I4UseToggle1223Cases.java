@@ -106,7 +106,15 @@ final class I4UseToggle1223Cases {
             if (stun) {
                 int shots = c.onClient(mc -> (Integer) Mod.staticCall(STUN, "shots")) - shots0;
                 c.check(shots == 1, "Auto Stun Goldor shot " + shots + " times, want 1");
-                c.check(releases.size() == 1, "Auto Stun Goldor's draw was released " + releases.size() + " times on the wire, want 1");
+                c.check(!uses.isEmpty(), "the Last Breath was never drawn - nothing tested");
+                // Auto i4's own shots start two ticks behind the stun: only what comes before the next item use is the stun's.
+                int drawn = uses.getFirst();
+                int next = uses.size() > 1 ? uses.get(1) : tick[0];
+                List<Integer> let = releases.stream().filter(r -> r > drawn && r < next).toList();
+                c.check(let.size() == 1, "Auto Stun Goldor's draw of tick " + drawn + " was let go at " + let
+                        + " before the next item use at " + next + ", want once");
+                c.check(keyDown.stream().noneMatch(k -> k >= let.getFirst() && k < next),
+                        "the use key was still down after the stun's release at " + let + ": " + keyDown);
             } else {
                 int shots = c.hx().events(since, "shortbow.shot").size();
                 c.check(shots > 0 && !uses.isEmpty(), "Auto i4 never shot (server " + shots + ", uses " + uses.size() + ") - nothing tested");
@@ -118,8 +126,8 @@ final class I4UseToggle1223Cases {
                 c.note(let + " of " + uses.size() + " shots released on the next tick, the use key down at the end of ticks " + keyDown);
                 c.check(let * 2 > uses.size(), "only " + let + " of Auto i4's " + uses.size() + " shots were let go on the next tick");
                 c.check(held.isEmpty(), "Auto i4 did not let go of the bow within " + RELEASE_MAX + " ticks of its shots at " + held);
+                c.check(!down, "the use key is still down after the last shot");
             }
-            c.check(!down, "the use key is still down after the shot");
             List<String> flags = c.scenario().flags();
             List<String> mine = List.copyOf(flags.subList(flags0, flags.size()));
             c.check(mine.isEmpty(), "GrimAC flagged the " + (stun ? "stun" : "shots") + " with Use Item on Toggle: " + mine);
