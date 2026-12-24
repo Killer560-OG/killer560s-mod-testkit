@@ -75,6 +75,10 @@ public class MixinServerGamePacketListener {
         if (HxEvents.wire && HxBridge.onServerThread()) {
             HxEvents.wire(player, "cmd", String.valueOf(packet.getAction()));
         }
+        if (HxBridge.onServerThread()
+                && packet.getAction() == net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket.Action.START_SPRINTING) {
+            dev.testkit.server.SprintEcho.starting(player);
+        }
     }
 
     @Inject(method = "handleSetCarriedItem", at = @At("HEAD"))

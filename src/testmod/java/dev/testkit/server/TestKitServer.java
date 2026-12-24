@@ -182,6 +182,16 @@ public class TestKitServer implements DedicatedServerModInitializer {
                                     grimTrigPin = false;
                                     return say(context, "grimtrig auto");
                                 })))
+                        .then(Commands.literal("sprintecho")
+                                .then(Commands.literal("on").executes(context -> {
+                                    SprintEcho.sent = 0;
+                                    SprintEcho.on = true;
+                                    return say(context, "sprintecho on");
+                                }))
+                                .then(Commands.literal("off").executes(context -> {
+                                    SprintEcho.on = false;
+                                    return say(context, "sprintecho off, sent " + SprintEcho.sent);
+                                })))
                         .then(Commands.literal("keepfed")
                                 .then(Commands.argument("value", com.mojang.brigadier.arguments.BoolArgumentType.bool())
                                         .executes(context -> {
