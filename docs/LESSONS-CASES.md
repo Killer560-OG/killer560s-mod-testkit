@@ -333,6 +333,10 @@ measure a layout, the bookkeeping) are in .claude/rules/cases-ui.md.
   A case about WHERE a node starts (a landing over a slab or hopper, a jump, a fall) passes there whatever the mod does: set 0.1 for the case
   (`ringHeight`) and put 1.0 back. (`96-ar-1223-lowblock` passed on origin three times before this was seen.)
 - Upstream scenarios 40, 41, 42 ("built 0 block(s)") and 34 ("naked 0, diamond-armored 0") go green proving nothing.
+- A sprint that is on in the first tick after a death is flagged (`Simulation`, .029 rising to .062) on any client once the server
+  takes more than about three ticks to answer: GrimAC's respawn clears the sprint speed but not `lastSprinting`, so it sees no new
+  sprint until the server's own attribute is back. The first three ticks are in the air and hide it on a quick server. Let him walk
+  into the new life and sprint once he moves (1026-blink-death).
 - **`35-combat-hopping-target` fails on its own, and always has.** The upstream hopping bot rises about 0.79 blocks
   where a vanilla jump is 1.25, so the scenario's "it is not hopping" assertion is correct and the bot is the thing that
   is broken. Measured 2026-09-30 against two different mod jars minutes apart - 0.7661 and 0.7909 - so it is not flaky
