@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-23T19:56:56",
- "modSource": "batchb",
- "modGitSha": "d69d17309074bcf6d4b1275c2723ccd63fbed627",
+ "generatedAt": "2026-12-23T20:10:43",
+ "modSource": "batch",
+ "modGitSha": "c778e331a428786c04a12584c02babba61a07331",
  "modSourceDirty": false,
  "count": 1111,
  "byKind": {
@@ -727,7 +727,7 @@
    "field": "TAG_HEALTH",
    "index": null,
    "file": "src/main/java/com/killer560/hub/autoclear/WeaponReach.java",
-   "line": 365,
+   "line": 367,
    "regex": "(\\d{1,4}(?:,\\d{3}){0,3}(?:\\.\\d{1,3})?)([kMB]?)(?:/\\d{1,4}(?:,\\d{3}){0,3}(?:\\.\\d{1,3})?[kMB]?)?❤\\s{0,2}$",
    "flags": null,
    "kind": "field",
