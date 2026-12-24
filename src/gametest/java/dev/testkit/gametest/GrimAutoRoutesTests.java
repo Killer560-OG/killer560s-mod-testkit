@@ -609,7 +609,18 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             // chain's tick and in the tick Auto Charge starts and ends; card off + Auto Charge off charges nothing; his Charge
             // key's refusal sticks and the key is not read with the card off.
             if (dev.testkit.gametest.mod.Mod.isCheat()) {
-                s.test("62-argrim-1224-burst-offstart", c -> noBlinkMw(c, () -> caseBurstOffStart(c)));
+                s.test("62-argrim-1224-burst-offstart", c -> noBlinkMw(c, false, () -> caseBurstOffStart(c)));   // stopped off its first spot: no chain
+                // mod aclt-capsneak-1224: a trip of more warps than one tick carries (24; No Blink's cap is 10, Blink's 20) keeps the
+                // sneak down while a burst's landings come, so the next burst does not wait for the server to hear it again.
+                s.testExpectingFlags("62-argrim-1224-capsneak", c -> noBlinkMw(c, () -> caseCapSneak(c, null)));
+                s.test("62-argrim-1224-capsneak-blink", c -> caseCapSneak(c, null));
+                for (dev.testkit.gametest.SameTick.Act a : List.of(dev.testkit.gametest.SameTick.Act.USE_CLICK,
+                        dev.testkit.gametest.SameTick.Act.SWAP, dev.testkit.gametest.SameTick.Act.KEY_OPEN_CLICK,
+                        dev.testkit.gametest.SameTick.Act.TP)) {
+                    String an = a.name().toLowerCase(Locale.ROOT);
+                    s.testExpectingFlags("62-argrim-1224-capsneak-same-" + an, c -> noBlinkMw(c, () -> caseCapSneak(c, a)));
+                    s.test("62-argrim-1224-capsneak-blink-same-" + an, c -> caseCapSneak(c, a));
+                }
                 s.test("62-argrim-1129-noblink-map", c -> noBlink(c, 100, true, () -> caseMapChain(c, true, null)));
                 s.test("62-argrim-1129-noblink-map-split", c -> noBlink(c, 100, true, () -> caseMapChain(c, true, null, true)));
                 s.test("62-argrim-1129-noblink-route", c -> noBlink(c, 100, true, () -> caseChargedChain(c, false)));
@@ -8882,6 +8893,136 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         } finally {
             ctx.runOnClient(mc -> ModUnderTest.staticCall(CLEAR, "cancel"));
             chainSettings(ctx, null);
+        }
+    }
+
+    /**
+     * 62-argrim-1224-capsneak* (mod aclt-capsneak-1224): the ring of {@link ArChainMeasure} flown twice as one map path, 24
+     * warps, more than one tick may carry in either Multi Warp mode. Between its first and last use the server must never hear
+     * the sneak go up, and the warps left over go within a tick of the landings that let them (on origin the sneak went up
+     * while they came and the next burst waited 3 ticks for it). With {@code act} his own action goes in while the first
+     * burst's landings are on their way and in the next burst's tick.
+     */
+    private static void caseCapSneak(Session c, dev.testkit.gametest.SameTick.Act act) {
+        ClientGameTestContext ctx = c.ctx();
+        resetRoutes(ctx);
+        arena(ctx, false);
+        int[][] ring = ArChainMeasure.CHAIN;
+        int[][] pts = java.util.stream.Stream.concat(java.util.Arrays.stream(ring), java.util.Arrays.stream(ring)).toArray(int[][]::new);
+        String tag = "capsneak " + (noBlinkMw ? "No Blink" : "Blink") + (act == null ? "" : " same-" + act);
+        dev.testkit.gametest.SameTick[] st = {null};
+        try {
+            chainSettings(ctx, true);
+            ctx.runOnClient(mc -> dev.testkit.harness.Latency.install(150));
+            ctx.waitTicks(40);
+            tpRel(ctx, pts[0][0] + 0.5, pts[0][1] + 0.5, relYawTo(pts[0][0], pts[0][1], pts[1][0], pts[1][1]), 0f);
+            ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(0));
+            ctx.waitTicks(10);
+            if (!noBlinkMw) {
+                check(chargeFull(ctx) >= 20, tag + ": the bank did not fill");
+                waitFor(ctx, 60, () -> Boolean.TRUE.equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall(CHARGE, "shotCovered"))));
+            }
+            JsonObject before = stats();
+            int cap = noBlinkMw ? 10 : 20;
+            ctx.runOnClient(mc -> {
+                try {
+                    List<Object> nodes = mapChainNodes(mc, pts, ArChainMeasure.END);
+                    dev.testkit.harness.WireCapture.start();
+                    if (act != null) {
+                        long uses0 = ((Number) ModUnderTest.staticCall("com.killer560.hub.util.RightClick", "itemUsesSent")).longValue();
+                        st[0] = dev.testkit.gametest.SameTick.start(act, 1, p -> p instanceof net.minecraft.network.protocol.game
+                                .ServerboundUseItemPacket, 0, 4).armedBy(() -> ((Number) ModUnderTest.staticCall(
+                                "com.killer560.hub.util.RightClick", "itemUsesSent")).longValue() - uses0 >= cap);
+                        st[0].allow(3);
+                    }
+                    ModUnderTest.staticCall(CLEAR, "clearPath", new Class<?>[]{List.class, Runnable.class}, new Object[]{nodes, null});
+                } catch (Exception e) {
+                    throw new RuntimeException(e);
+                }
+            });
+            if (act == dev.testkit.gametest.SameTick.Act.TP) {
+                ctx.waitTicks(4);
+                c.server().command("execute as " + mcName(ctx) + " at @s run tp @s ~ ~ ~"); // answered among the later landings
+            }
+            Vec3 landed = null;
+            for (int i = 0; i < 200 && landed == null; i++) {
+                ctx.waitTicks(1);
+                landed = Boolean.TRUE.equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall(CLEAR, "isBusy"))) ? null : relPos(ctx);
+            }
+            ctx.waitTicks(20);
+            if (st[0] != null) {
+                ctx.runOnClient(mc -> st[0].close());
+            }
+            ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.stop());
+            // One walk over the wire: bursts (uses with no client tick between two of them), the sneak and the accepts between them.
+            StringBuilder flight = new StringBuilder();
+            int uses = 0;
+            int ups = 0;
+            int ticksSinceFree = -1;
+            int accepts = 0;
+            int worstWait = 0;
+            boolean down = false;
+            int upsNow = 0;
+            for (dev.testkit.harness.WireCapture.Sent s : dev.testkit.harness.WireCapture.snapshot()) {
+                switch (s.type()) {
+                    case "minecraft:use_item" -> {
+                        if (ticksSinceFree > 0) {
+                            worstWait = Math.max(worstWait, ticksSinceFree);
+                            flight.append(" | use ").append(uses + 1).append(" went ").append(ticksSinceFree)
+                                    .append(" tick(s) after its landings");
+                        }
+                        ups += upsNow;
+                        upsNow = 0;
+                        ticksSinceFree = -1;
+                        uses++;
+                    }
+                    case "minecraft:accept_teleportation" -> {
+                        // MAX_LEAD 6: the next warp may go once five or fewer are unanswered.
+                        if (uses - ++accepts < 6 && ticksSinceFree < 0 && uses >= cap && uses < pts.length) {
+                            ticksSinceFree = 0;
+                        }
+                    }
+                    case "minecraft:client_tick_end" -> ticksSinceFree += ticksSinceFree >= 0 ? 1 : 0;
+                    case "minecraft:player_input" -> {
+                        boolean now = s.text().contains("shift=true");
+                        upsNow += down && !now && uses > 0 ? 1 : 0;
+                        down = now;
+                    }
+                    default -> {
+                    }
+                }
+            }
+            int warps = delta(before, "etherwarps");
+            String line = String.format(Locale.ROOT, "%s: %d use(s), the sneak went up %d time(s) between two of them, longest wait after "
+                    + "the landings %d tick(s)%s; server etherwarps %d, transmissions %d; ended at %s%s", tag, uses, ups, worstWait,
+                    flight, warps, delta(before, "transmissions"), landed, st[0] == null ? "" : "; same-tick " + st[0].report());
+            println(line);
+            c.note(line);
+            boolean menu = act == dev.testkit.gametest.SameTick.Act.KEY_OPEN_CLICK;
+            check(uses > cap, line + ": no warp was left for a second burst (nothing tested)");
+            if (act == null || act == dev.testkit.gametest.SameTick.Act.SWAP) {
+                check(ups == 0, line + ": the sneak was let go in the middle of the trip");
+                check(!noBlinkMw || worstWait <= 1, line + ": the next burst waited behind its landings");
+                check(uses == pts.length && warps == pts.length, line + ": want " + pts.length + " warps");
+            }
+            if (st[0] != null) {
+                check(st[0].done() > 0 && st[0].playerWindows() > 0, line + ": his action never went in (nothing tested)");
+                check(menu || act == dev.testkit.gametest.SameTick.Act.TP || st[0].playerWithinTwoAfterFeature() > 0 || st[0].both() > 0,
+                        line + ": his action met none of the trip's ticks (nothing tested)");
+            }
+        } finally {
+            ctx.runOnClient(mc -> {
+                if (st[0] != null) {
+                    st[0].close();
+                }
+                ModUnderTest.staticCall(CLEAR, "cancel");
+                McCompat.setScreen(mc, null);
+                dev.testkit.harness.WireCapture.stop();
+                dev.testkit.harness.Latency.remove();
+                mc.player.getInventory().setSelectedSlot(3);
+            });
+            chainSettings(ctx, null);
+            ctx.waitTicks(5);
         }
     }
 
