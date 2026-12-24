@@ -1,0 +1,113 @@
+package dev.testkit.gametest.ui;
+
+import dev.testkit.compat.McCompat;
+import dev.testkit.gametest.mod.Mod;
+
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.screens.Screen;
+
+import java.awt.image.BufferedImage;
+
+/**
+ * 1224-ui-light-gold-text: the "§6" written into a label is amber's accent, so under the Light theme no menu text is
+ * drawn gold: a button's value (Breaker Aura's config, cheat jar), a text line (a Position Message's name) and a button on
+ * a themed screen (Croesus Tracker's All Profit). Amber keeps the gold, which also proves the pixels are found.
+ */
+final class LightGold1224Cases {
+
+    private static final int GOLD = 0xFFAA00;
+
+    private LightGold1224Cases() {
+    }
+
+    static void run(UiCase c) throws Exception {
+        String old = MenuACases.themeName();
+        try {
+            for (String theme : new String[]{"AMBER", "LIGHT"}) {
+                c.onClient(mc -> {
+                    Mod.call(Mod.cfg("gui.MenuConfig"), "setTheme", Mod.enumValue("gui.MenuTheme", theme));
+                    return null;
+                });
+                if (Mod.isCheat()) {
+                    check(c, theme, "Breaker Aura config value", tab(c, "BreakerAuraTab"), "Choose Breaker Aura Config");
+                }
+                check(c, theme, "Position Messages name", tab(c, "PosmsgTab"), " - ");
+                Screen croesus = c.onClient(mc -> {
+                    try {
+                        Screen s = (Screen) Mod.cls("croesus.CroesusTrackerScreen").getConstructor(Screen.class)
+                                .newInstance((Object) null);
+                        McCompat.setScreen(mc, s);
+                        return s;
+                    } catch (ReflectiveOperationException e) {
+                        throw new AssertionError(e);
+                    }
+                });
+                check(c, theme, "Croesus All Profit button", croesus, "All Profit");
+            }
+        } finally {
+            c.onClient(mc -> {
+                McCompat.setScreen(mc, null);
+                Mod.call(Mod.cfg("gui.MenuConfig"), "setTheme", Mod.enumValue("gui.MenuTheme", old));
+                return null;
+            });
+        }
+    }
+
+    private static Screen tab(UiCase c, String id) {
+        return c.onClient(mc -> {
+            try {
+                Screen s = MenuACases.open(mc);
+                Mod.call(s, "openFeature", MenuACases.leaf(id));
+                return s;
+            } catch (Exception e) {
+                throw new AssertionError(e);
+            }
+        });
+    }
+
+    /** Gold pixels inside the first widget whose text holds {@code part}: some under Amber, none under Light. */
+    private static void check(UiCase c, String theme, String what, Screen s, String part) {
+        c.ticks(5);
+        BufferedImage img = InvBatchCases.shot(c, theme.toLowerCase() + "-" + what.replace(' ', '-').toLowerCase());
+        int[] box = c.onClient(mc -> {
+            for (AbstractWidget w : s.children().stream().filter(x -> x instanceof AbstractWidget)
+                    .map(x -> (AbstractWidget) x).toList()) {
+                if (ModScreenDriver.label(w).contains(part)) {
+                    return new int[]{w.getX(), w.getY(), w.getWidth(), w.getHeight(), s.width};
+                }
+            }
+            for (AbstractWidget w : s.getClass().getSimpleName().equals("ModScreen") ? MenuACases.paneRows(s)
+                    : java.util.List.<AbstractWidget>of()) {
+                if (ModScreenDriver.label(w).contains(part)) {
+                    return new int[]{w.getX(), w.getY(), w.getWidth(), w.getHeight(), s.width};
+                }
+            }
+            return null;
+        });
+        if (box == null) {
+            c.problem(theme + " " + what + ": no widget says '" + part + "'");
+            return;
+        }
+        double f = img.getWidth() / (double) box[4];
+        int gold = 0;
+        for (int y = (int) (box[1] * f); y < Math.min(img.getHeight(), (box[1] + box[3]) * f); y++) {
+            for (int x = (int) (box[0] * f); x < Math.min(img.getWidth(), (box[0] + box[2]) * f); x++) {
+                int p = img.getRGB(x, y);
+                if (Math.abs((p >> 16 & 255) - (GOLD >> 16)) <= 3 && Math.abs((p >> 8 & 255) - (GOLD >> 8 & 255)) <= 3
+                        && (p & 255) <= 3) {
+                    gold++;
+                }
+            }
+        }
+        c.note(theme + " " + what + ": " + gold + " gold pixels");
+        if (theme.equals("AMBER")) {
+            c.check(gold > 0, "Amber " + what + " draws no gold: the check finds nothing there");
+        } else {
+            c.check(gold == 0, theme + " " + what + " is still drawn gold (" + gold + " pixels)");
+        }
+        c.onClient(mc -> {
+            McCompat.setScreen(mc, null);
+            return null;
+        });
+    }
+}
