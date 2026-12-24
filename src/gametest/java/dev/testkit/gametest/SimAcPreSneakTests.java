@@ -104,6 +104,9 @@ public class SimAcPreSneakTests implements FabricClientGameTest {
     private static int gateTick;
     private static int waitedWarps;
     private static int waitedTicks;
+    /** The kept-sneak row's round trip: with the server's answers in the same tick no trip is ever waited for. */
+    private static final int GATE_PING_MS = 60;
+    private static Object lagged;
     /** Hop counts the landing changed, at least (settlehop). */
     private static final int MIN_SETTLEHOP = 1;
     /** Last-death leaves only the tiles seen earlier in the visit allowed, at least (sightleave). */
@@ -438,6 +441,10 @@ public class SimAcPreSneakTests implements FabricClientGameTest {
 
     @SuppressWarnings("unchecked")
     private static void readGate(Minecraft mc) {
+        if (lagged != mc.getConnection()) {
+            lagged = mc.getConnection();
+            dev.testkit.harness.Latency.install(GATE_PING_MS);
+        }
         try {
             int lingered = (Integer) ModUnderTest.staticCall(EXEC, "lingeredTicks");
             int uses = (Integer) ModUnderTest.staticCall("com.killer560.hub.util.RightClick", "itemUsesSent");

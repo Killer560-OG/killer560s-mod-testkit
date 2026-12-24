@@ -12179,8 +12179,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     /**
      * Starred mobs an earlier case left alive (achype4-1117: run after 62-argrim-1020-acbat, 62-argrim-1117-achype's plan saw 6
      * mobs, not its 3, and etherwarped): their zombies and their invisible marker name stands go before a case places its own.
+     * So does the Spirit Sceptre such a case left in slot 5: its bat won over every trip of 62-argrim-1126-walk-*, and with no
+     * bat on this server the mob never died.
      */
     private static void clearStarred(Session c) {
+        c.server().command("item replace entity @a hotbar.5 with air");
         c.server().command("kill @e[type=minecraft:zombie]");
         c.server().command("kill @e[type=minecraft:armor_stand,nbt={Marker:1b,Invisible:1b}]");
         c.ctx().waitTicks(3);
