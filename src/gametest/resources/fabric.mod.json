@@ -5,6 +5,9 @@
 	"name": "Anticheat Test Kit — scenarios",
 	"environment": "client",
 	"entrypoints": {
+		"preLaunch": [
+			"dev.testkit.gametest.TestServer::startEarly"
+		],
 		"fabric-client-gametest": [
 			"dev.testkit.gametest.ui.IntroSuite",
 			"dev.testkit.gametest.SmokeTest",
@@ -232,6 +235,7 @@
 			"dev.testkit.gametest.SimAutoClearTests",
 			"dev.testkit.gametest.SimAutoClearSpeedTests",
 			"dev.testkit.gametest.SimAcKillPlanTests",
+			"dev.testkit.gametest.SimAcTickCost1223Tests",
 			"dev.testkit.gametest.SimAcSpawnTrip1202Tests",
 			"dev.testkit.gametest.SimDoorPredict1202Tests",
 			"dev.testkit.gametest.SimAcSpawnFar1202Tests",

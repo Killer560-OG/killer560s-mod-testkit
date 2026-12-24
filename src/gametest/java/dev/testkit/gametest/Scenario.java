@@ -495,11 +495,14 @@ public final class Scenario {
                 + "\"" + reason) + ", connection " + (mc.getConnection() == null ? "none" : "open");
     }
 
+    private static final int JOIN_RETRY_TICKS = 5;
+    /** At least 30 s of trying. */
+    private static final int JOIN_TRIES = 120;
+
     private void connect() {
         // A join can fail before any packet listener exists ("Failed to connect to the server", a DisconnectedScreen
-        // with no connection), which Disconnects never hears. On 26.2 the second join of a run did exactly that
-        // every time, the moment the restarted server said Done (2026-10-04), and then sat out the whole minute.
-        // That one is retried; anything the server SAYS is still a refusal and fails at once.
+        // with no connection), which Disconnects never hears. That one is retried; anything the server SAYS is a
+        // refusal and fails at once.
         for (int attempt = 1; ; attempt++) {
             Disconnects.clear();
             ctx.runOnClient(mc -> {
@@ -519,12 +522,15 @@ public final class Scenario {
                 break;
             }
             String why = ctx.computeOnClient(Scenario::describeScreen);
-            if (attempt >= 15) {
+            if (attempt >= JOIN_TRIES) {
                 throw new AssertionError("[" + name + "] could not reach " + TestServer.address() + " in " + attempt
                         + " tries: " + why);
             }
-            System.out.println("[" + name + "] join " + attempt + " failed (" + why + ") - retrying in 2 s");
-            ctx.waitTicks(40);
+            // TestServer.start returns once the server takes logins, so this line in a log is worth a look.
+            if (attempt == 1) {
+                System.out.println("[" + name + "] join 1 failed (" + why + ") - trying again every " + JOIN_RETRY_TICKS + " ticks");
+            }
+            ctx.waitTicks(JOIN_RETRY_TICKS);
         }
         String refused = Disconnects.last();
         if (refused != null) {
@@ -536,9 +542,57 @@ public final class Scenario {
         // volume happens to be.
         ctx.runOnClient(mc -> mc.options.getSoundSourceOptionInstance(
                 net.minecraft.sounds.SoundSource.MASTER).set(0.0));
-        ctx.waitTicks(40);
+        awaitWorld();
         System.out.println("[" + name + "] connected as "
                 + ctx.computeOnClient(mc -> mc.player.getGameProfile().name()));
+    }
+
+    /** Ticks a join may wait for the last chunks. */
+    private static final int CHUNK_TICKS = 40;
+    /** Ticks of standing in the finished world before a join counts as over. */
+    private static final int SETTLE_TICKS = 5;
+
+    /**
+     * From the login to a player who is in the world on both sides: the client has built the section around him, told the
+     * server so (it ignores his moves, clicks and attacks before that) and closed the loading screen, the chunks in view are
+     * here, and the server has answered a line written after all of it.
+     */
+    private void awaitWorld() {
+        int[] ticks = {0};
+        try {
+            ctx.waitFor(mc -> Disconnects.last() != null
+                    || playing(mc) && (ticks[0]++ >= CHUNK_TICKS || missingChunks(mc) == 0), 1200);
+        } catch (AssertionError timedOut) {
+            throw new AssertionError("[" + name + "] logged in, but the world did not load in 60 s: "
+                    + ctx.computeOnClient(Scenario::describeScreen), timedOut);
+        }
+        server.sync(30, ctx::waitTick);
+        ctx.waitTicks(SETTLE_TICKS);
+        if (Disconnects.last() != null) {
+            throw new AssertionError("[" + name + "] the test server ended the connection during the join: \""
+                    + Disconnects.last() + "\"");
+        }
+    }
+
+    private static boolean playing(net.minecraft.client.Minecraft mc) {
+        return mc.getConnection() != null && mc.getConnection().hasClientLoaded()
+                && !(dev.testkit.compat.McCompat.screen(mc) instanceof net.minecraft.client.gui.screens.LevelLoadingScreen);
+    }
+
+    /** Chunks the server sends at this distance that have not arrived. */
+    private static int missingChunks(net.minecraft.client.Minecraft mc) {
+        int distance = mc.options.getEffectiveRenderDistance();
+        var center = mc.player.chunkPosition();
+        int missing = 0;
+        for (int x = center.x() - distance - 1; x <= center.x() + distance + 1; x++) {
+            for (int z = center.z() - distance - 1; z <= center.z() + distance + 1; z++) {
+                if (net.minecraft.server.level.ChunkTrackingView.isInViewDistance(center.x(), center.z(), distance, x, z)
+                        && !mc.level.getChunkSource().hasChunk(x, z)) {
+                    missing++;
+                }
+            }
+        }
+        return missing;
     }
 
     private void disconnect() {
@@ -550,10 +604,10 @@ public final class Scenario {
                 mc.disconnectWithProgressScreen();
             }
         });
-        ctx.waitFor(mc -> mc.level == null, 600);
-        ctx.waitTicks(20);
+        ctx.waitFor(mc -> mc.level == null && mc.getConnection() == null, 600);
+        ctx.waitTicks(5);
         ctx.setScreen(TitleScreen::new);
-        ctx.waitTicks(10);
+        ctx.waitTicks(5);
     }
 
     /**
@@ -671,11 +725,18 @@ public final class Scenario {
         server.mark();
     }
 
-    /** Cheat once and report whether the anticheat noticed. */
+    /** Cheat once and report whether the anticheat noticed: within 60 ticks, and past its last line about it (20 ticks with no more). */
     private boolean detectorSeesCheat() {
         ctx.runOnClient(mc -> mc.player.setPos(mc.player.getX() + 6.0, mc.player.getY(), mc.player.getZ()));
-        ctx.waitTicks(60);
-        return !flags().isEmpty();
+        int seen = 0;
+        int quiet = 0;
+        for (int t = 0; t < 60 && (seen == 0 || quiet < 20); t++) {
+            ctx.waitTick();
+            int now = flags().size();
+            quiet = now == seen ? quiet + 1 : 0;
+            seen = now;
+        }
+        return seen > 0;
     }
 
     /**
