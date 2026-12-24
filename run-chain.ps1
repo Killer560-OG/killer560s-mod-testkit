@@ -5,7 +5,7 @@
 #
 # KM_REUSE_CLIENT=1 (off by default) puts the runs into one client, with the settings, files and harness state of a fresh client put
 # back between them (docs/client-reuse.md). A client that fails a case, dies or cannot be shown clean is replaced, and a run that
-# failed in a used client is repeated once in a fresh one, whose result counts.
+# failed in a shared client is repeated once in a client of its own, whose result counts.
 #
 # There is never more than one client and none is ever idle, so one ticket for one client and the summed minutes covers the chain.
 param(
@@ -42,11 +42,13 @@ function Write-Line([string]$text) {
 $next = 0
 $clients = 0
 $bad = 0
+$repeat = $false
 while ($next -lt $filters.Count) {
     $last = $next
-    if ($reuse -and $filters[$next] -notmatch $alone) {
+    if ($reuse -and -not $repeat -and $filters[$next] -notmatch $alone) {
         while ($last + 1 -lt $filters.Count -and $filters[$last + 1] -notmatch $alone) { $last++ }
     }
+    $repeat = $false
     $clients++
     $list = Join-Path $chain "client-$clients.txt"
     [IO.File]::WriteAllLines($list, [string[]]@($next..$last | ForEach-Object { "$($_ + 1)`t$($filters[$_])" }))
@@ -77,9 +79,10 @@ while ($next -lt $filters.Count) {
         $failed = -not $r -or $r.failed
         $where = if ($next -gt $first) { "used" } else { "fresh" }
         $line = "{0} {1} {2}s client {3} {4} [{5}] {6}" -f $n, $(if ($failed) { "FAIL" } else { "PASS" }), $(if ($r) { $r.seconds } else { "?" }), $clients, $where, $filters[$next], $note
-        if ($failed -and $next -gt $first) {
-            Write-Line "$line -> repeated in a fresh client"
-            Move-Item $dir "$dir-used"
+        if ($failed -and $last -gt $first) {
+            Write-Line "$line -> repeated in a client of its own"
+            Move-Item $dir "$dir-shared"
+            $repeat = $true
             break
         }
         Write-Line $line.Trim()

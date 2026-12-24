@@ -94,6 +94,9 @@ public final class ClientChain {
         try {
             freshFiles = files(SETTINGS, RECORDS);
             freshProperties = properties();
+            // What a load does only once (add a default file, mark a setting as carried over) is behind every run, the first too.
+            settings();
+            reload();
             freshSettings = settings();
             put(freshFiles, SETTINGS, RECORDS);
             freshThreads = Thread.getAllStackTraces().size();
@@ -155,7 +158,7 @@ public final class ClientChain {
             List<String> kept = differences(only(freshFiles, RECORDS), records);
             // Every setting file, not only the few a fresh client has: a load() without a file may leave memory as it is.
             put(freshSettings, SETTINGS);
-            onClient(() -> mod("profiles.ProfileManager", "reloadAllConfigs").invoke(null));
+            reload();
             List<String> left = differences(freshSettings, settings());
             put(freshFiles, SETTINGS, RECORDS);
             leaked.addAll(kept);
@@ -196,6 +199,11 @@ public final class ClientChain {
             }
         });
         return files(SETTINGS);
+    }
+
+    /** Has the mod load every setting file, as a profile switch does. */
+    private static void reload() throws Exception {
+        onClient(() -> mod("profiles.ProfileManager", "reloadAllConfigs").invoke(null));
     }
 
     private interface Step {

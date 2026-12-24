@@ -46,8 +46,10 @@ Where that adds up:
 1. Settings. The first time a test class is about to run, the client has every config class of the mod
    (`BlankProfile.configClassNames`) save itself and keeps those bytes. After a run it writes them back and has the mod load them
    (`ProfileManager.reloadAllConfigs`), the way a profile switch does. All of the files are written, not only the few a fresh client
-   has, because a config class whose file is missing may leave memory as it is. When the mod renames one of the two methods,
-   every run gets a client of its own and `summary.txt` says `no fresh state was kept: ...`.
+   has, because a config class whose file is missing may leave memory as it is. One such load comes before the first run, because
+   some classes do something on their first one only (built-in AP3 routes, the cringe lines file, a mark on a setting that was
+   carried over). When the mod renames one of the two methods, every run gets a client of its own and `summary.txt` says
+   `no fresh state was kept: ...`.
 2. Files. `config/` and `killer560smod-shared/` are put back to what a fresh client has, extra files deleted.
 3. System properties that start with `killer560` or `testkit.`: the mod's test hooks and the harness's switches.
 4. The harness: verdict, report rows, coverage, mod gate, and through `ClientChain.onReset` what a class outside the harness
@@ -67,8 +69,8 @@ The client ends, and the script starts the next filter in a new one, when
 - it has done 10 runs or is an hour old,
 - the reset itself threw.
 
-A run that FAILS in a used client says nothing about the mod yet: it is repeated once in a fresh client, and only that result
-counts. Filters that need JVM flags of their own or a client nothing has run in (`95-perf`, `95-mixin`, `00-smoke`,
+A run that FAILS in a client it shares says nothing about the mod yet: it is repeated once in a client of its own, a plain fresh
+one, and only that result counts (the first try stays in `<n>-shared/`). Filters that need JVM flags of their own or a client nothing has run in (`95-perf`, `95-mixin`, `00-smoke`,
 `65-smoke`, boot) always get their own.
 
 What this cannot see is a run that PASSES because of something an earlier run left in memory outside the settings, the records and
