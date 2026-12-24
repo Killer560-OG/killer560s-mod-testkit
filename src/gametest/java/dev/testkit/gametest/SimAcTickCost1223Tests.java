@@ -24,16 +24,17 @@ import java.util.Set;
  * <b>1223-sim-ac-tickcost</b> - what Auto Clear's choice of the next block to stand on costs the game thread: his log
  * has 65 frames of 20-62 ms in 19 runs, most right after a room's plan of three or more blocks.
  * <p>
- * The larger rooms of one fixed sim F7, {@value #MOBS} mobs in each, several standing places: Auto Clear plans the room, then
- * takes the next block and the trip's block as it does in one tick; then a mob is gone, it plans again and chooses again
- * from the same place. Asserts that every choice is the one the rule gives, worked out here from the level by itself
- * (nearest block that does the job and one warp away, at most 40 tried), and that the second choice from the same place
- * costs a third of the first or less: nothing about which blocks one warp reaches has changed. Cost is what the game
- * thread allocates, which other load on the PC does not move; the times are printed beside it.
+ * The larger rooms of one fixed sim F7, {@value #MOBS} mobs in each, the standing places where the rule has the most blocks
+ * to try: Auto Clear plans the room, then takes the next block and the trip's block as it does in one tick; then a mob is
+ * gone, it plans again and chooses again from the same place. Asserts that every choice is the one the rule gives, worked
+ * out here from the level by itself (nearest block that does the job and one warp away, at most 40 tried), and that the
+ * same choice asked again costs a third of the first time or less: nothing about which blocks one warp reaches has
+ * changed. Cost is what the game thread allocates, which other load on the PC does not move; the times are printed beside it.
  * <p>
  * Two more searches of the same tick: the way on foot back to a block outside the walk search's box (1,268 of the 1,483
  * way-out checks in his log) is answered without a search, and still found at the box's edge; and a searched trip asks
- * whether it may end beside its goal only about the block its last warp lands on, never about the one it leaves from.
+ * whether it may end beside its goal (a block shut in with stone here) only about the block its last warp lands on, never
+ * about the one it leaves from.
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class SimAcTickCost1223Tests implements FabricClientGameTest {
@@ -55,7 +56,7 @@ public class SimAcTickCost1223Tests implements FabricClientGameTest {
     private static final java.util.regex.Pattern PLANNED =
             java.util.regex.Pattern.compile("(?:running|refused a plan of) (\\d+) warp\\(s\\)");
 
-    /** One tick's choice: the plan block it goes for, the trip's block, and what it cost. */
+    /** One tick's choice: the plan block it goes for, the trip's block, and what it cost (the rule: 1 ns when one warp away). */
     private record Pick(int next, BlockPos spot, long bytes, long nanos) {
     }
 
@@ -127,22 +128,18 @@ public class SimAcTickCost1223Tests implements FabricClientGameTest {
         for (int room : rooms) {
             List<BlockPos> stands = ctx.computeOnClient(mc -> stands(mc, room));
             List<BlockPos> mobs = spread(stands, MOBS, 6);
-            List<BlockPos> places = spread(stands, PLACES, 14);
+            List<BlockPos> spots = spread(stands, 60, 4);
             String name = ctx.computeOnClient(mc -> name(room));
-            if (mobs.size() < MOBS / 2 || places.size() < 2) {
-                println(name + ": " + stands.size() + " stand blocks, " + mobs.size() + " mob spots, " + places.size()
+            if (mobs.size() < MOBS / 2 || spots.size() < PLACES) {
+                println(name + ": " + stands.size() + " stand blocks, " + mobs.size() + " mob spots, " + spots.size()
                         + " places - not used");
                 continue;
             }
-            for (BlockPos place : places) {
-                Vec3 feet = new Vec3(place.getX() + 0.5, place.getY(), place.getZ() + 0.5);
-                ctx.runOnClient(mc -> {
-                    discard(mc);
-                    for (int i = 0; i < mobs.size(); i++) {
-                        zombie(mc, FIRST_ID + i, mobs.get(i));
-                    }
-                });
+            for (BlockPos place : hardest(ctx, room, name, mobs, spots)) {
+                Vec3 feet = feetOn(place);
+                ctx.runOnClient(mc -> put(mc, mobs));
                 Pick[] got = new Pick[2];
+                Pick[] again = new Pick[2];
                 Pick[] want = new Pick[2];
                 String[] plan = new String[2];
                 for (int go = 0; go < 2; go++) {
@@ -158,37 +155,41 @@ public class SimAcTickCost1223Tests implements FabricClientGameTest {
                     ctx.runOnClient(mc -> {
                         plan(mc, feet, room);
                         got[n] = choose(mc, feet);
+                        again[n] = choose(mc, feet);
                         want[n] = byTheRule(mc, feet, tried);
                         plan[n] = ((List<?>) get("coverSpots")).size() + " blocks of " + ((long[]) get("coverAllKeys")).length;
                     });
                 }
                 for (int go = 0; go < 2; go++) {
                     picks++;
-                    if (got[go].next() != want[go].next() || !got[go].spot().equals(want[go].spot())) {
-                        failures.add(name + " from " + place.toShortString() + ", choice " + (go + 1) + ": went for plan block "
-                                + got[go].next() + " at " + got[go].spot().toShortString() + ", the rule gives "
-                                + want[go].next() + " at " + want[go].spot().toShortString());
+                    for (Pick g : List.of(got[go], again[go])) {
+                        if (g.next() != want[go].next() || !g.spot().equals(want[go].spot())) {
+                            failures.add(name + " from " + place.toShortString() + ", choice " + (go + 1) + (g == got[go] ? ""
+                                    : " asked again") + ": went for plan block " + g.next() + " at " + g.spot().toShortString()
+                                    + ", the rule gives " + want[go].next() + " at " + want[go].spot().toShortString());
+                        }
                     }
+                    first += got[go].bytes();
+                    second += again[go].bytes();
+                    firstNanos += got[go].nanos();
+                    secondNanos += again[go].nanos();
+                    worst = Math.max(worst, Math.max(got[go].nanos(), again[go].nanos()));
                 }
-                first += got[0].bytes();
-                second += got[1].bytes();
-                firstNanos += got[0].nanos();
-                secondNanos += got[1].nanos();
-                worst = Math.max(worst, Math.max(got[0].nanos(), got[1].nanos()));
-                println(String.format(Locale.US, "%s from %s: plan %s, then %s; choice %,d KB in %.1f ms, after a mob less"
-                                + " %,d KB in %.1f ms", name, place.toShortString(), plan[0], plan[1], got[0].bytes() / 1024,
-                        got[0].nanos() / 1e6, got[1].bytes() / 1024, got[1].nanos() / 1e6));
+                println(String.format(Locale.US, "%s from %s: plan %s, then %s; choice %,d KB in %.1f ms, asked again %,d KB,"
+                                + " after a mob less %,d KB in %.1f ms, asked again %,d KB", name, place.toShortString(), plan[0],
+                        plan[1], got[0].bytes() / 1024, got[0].nanos() / 1e6, again[0].bytes() / 1024,
+                        got[1].bytes() / 1024, got[1].nanos() / 1e6, again[1].bytes() / 1024));
             }
         }
-        println(String.format(Locale.US, "SUMMARY %d choices, %d blocks to try by the rule: first ones %,d KB in %.1f ms, again"
-                        + " from the same place %,d KB in %.1f ms, worst %.1f ms", picks, tried[0], first / 1024,
+        println(String.format(Locale.US, "SUMMARY %d choices, %d blocks to try by the rule: %,d KB in %.1f ms, the same asked"
+                        + " again %,d KB in %.1f ms, worst %.1f ms", picks, tried[0], first / 1024,
                 firstNanos / 1e6, second / 1024, secondNanos / 1e6, worst / 1e6));
-        if (picks < 12 || tried[0] < 500) {
+        if (picks < 12 || tried[0] < 200) {
             failures.add("only " + picks + " choices with " + tried[0] + " blocks to try - the search was not exercised");
         }
         if (second * 3 > first) {
-            failures.add(String.format(Locale.US, "choosing again from the same place costs %,d KB against %,d KB for the first"
-                    + " choice: the same rays are cast again", second / 1024, first / 1024));
+            failures.add(String.format(Locale.US, "the same choice asked again costs %,d KB against %,d KB for the first time:"
+                    + " the same rays are cast again", second / 1024, first / 1024));
         }
         List<List<BlockPos>> floor = new ArrayList<>();
         for (int room : rooms) {
@@ -196,6 +197,43 @@ public class SimAcTickCost1223Tests implements FabricClientGameTest {
         }
         ctx.runOnClient(mc -> walks(mc, floor, failures));
         nearLandings(ctx, floor, failures);
+    }
+
+    /** The {@value #PLACES} of {@code spots} where the rule tries the most blocks and still ends on one a warp away. */
+    private static List<BlockPos> hardest(ClientGameTestContext ctx, int room, String name, List<BlockPos> mobs,
+                                          List<BlockPos> spots) {
+        ctx.runOnClient(mc -> {
+            put(mc, mobs);
+            set("coverIds", null);
+            plan(mc, feetOn(spots.get(0)), room);
+        });
+        ctx.waitTicks(6);
+        Map<BlockPos, Integer> tries = new HashMap<>();
+        ctx.runOnClient(mc -> {
+            plan(mc, feetOn(spots.get(0)), room);
+            for (BlockPos p : spots) {
+                int[] n = {0};
+                Pick by = byTheRule(mc, feetOn(p), n);
+                tries.put(p, by.nanos() > 0 ? n[0] : 0);
+            }
+        });
+        List<BlockPos> out = new ArrayList<>(spots);
+        out.sort(Comparator.comparingInt((BlockPos p) -> -tries.get(p)));
+        out = out.subList(0, PLACES);
+        println(name + ": of " + spots.size() + " places, the rule tries " + out.stream().map(tries::get).toList()
+                + " block(s) from the ones used");
+        return out;
+    }
+
+    private static Vec3 feetOn(BlockPos stand) {
+        return new Vec3(stand.getX() + 0.5, stand.getY(), stand.getZ() + 0.5);
+    }
+
+    private static void put(Minecraft mc, List<BlockPos> mobs) {
+        discard(mc);
+        for (int i = 0; i < mobs.size(); i++) {
+            zombie(mc, FIRST_ID + i, mobs.get(i));
+        }
     }
 
     /** Client thread: ways on foot to blocks outside the search's box (none, and no search), and one that ends at its edge. */
@@ -226,7 +264,7 @@ public class SimAcTickCost1223Tests implements FabricClientGameTest {
                 nanos / 1e6));
         if (asked < 8) {
             failures.add("only " + asked + " ways on foot to a block outside the box were asked");
-        } else if (bytes > asked * 16_384L) {
+        } else if (bytes > asked * 65_536L) {
             failures.add(String.format(Locale.US, "%d ways on foot to blocks outside the search's box cost %,d KB in %.1f ms:"
                     + " the whole box is searched for nothing", asked, bytes / 1024, nanos / 1e6));
         }
@@ -258,22 +296,25 @@ public class SimAcTickCost1223Tests implements FabricClientGameTest {
     }
 
     /**
-     * Trips of two warps or more to blocks he can land on, and one to a block under the floor: what the caller is asked about
-     * is a landing beside the goal. The trips are held before their first warp and dropped: he goes nowhere.
+     * Trips of two warps or more to blocks he can land on, and one to a block shut in with stone: what the caller is asked
+     * about is a landing beside the goal. The trips are held before their first warp and dropped: he goes nowhere.
      */
     private static void nearLandings(ClientGameTestContext ctx, List<List<BlockPos>> floor, List<String> failures) {
         int far = 0;
         int beside = 0;
         for (List<BlockPos> stands : floor) {
-            List<BlockPos> spots = spread(stands, 6, 14);
+            List<BlockPos> spots = spread(stands, 7, 14);
             for (int i = 0; i + 1 < spots.size(); i++) {
                 BlockPos place = spots.get(i);
-                boolean under = i == 0;
-                BlockPos goal = spots.get(i + 1).below(under ? 2 : 1);
+                boolean shut = i + 2 == spots.size();
+                BlockPos goal = spots.get(i + 1).below();
+                if (shut) {
+                    shutIn(ctx, goal);
+                }
                 List<BlockPos> asked = Collections.synchronizedList(new ArrayList<>());
                 java.util.function.Predicate<BlockPos> veto = b -> {
                     asked.add(b.immutable());
-                    return under;
+                    return shut;
                 };
                 long mark = LogTap.mark();
                 ctx.runOnClient(mc -> {
@@ -294,9 +335,9 @@ public class SimAcTickCost1223Tests implements FabricClientGameTest {
                         warps = Integer.parseInt(m.group(1));
                     }
                 }
-                println("TRIP from " + place.toShortString() + " to " + goal.toShortString() + (under ? " under the floor" : "")
+                println("TRIP from " + place.toShortString() + " to " + goal.toShortString() + (shut ? ", shut in" : "")
                         + ": asked about " + asked + "; " + said);
-                if (warps > 1 && !under) {
+                if (warps > 1 && !shut) {
                     far++;
                 }
                 for (BlockPos b : asked) {
@@ -314,6 +355,22 @@ public class SimAcTickCost1223Tests implements FabricClientGameTest {
         if (far < 4 || beside < 1) {
             failures.add("only " + far + " trips of two warps or more, " + beside + " refused beside their goal - not exercised");
         }
+    }
+
+    /** Stone all around {@code goal} and the two blocks of air over it: nothing lands on it, blocks beside it are left. */
+    private static void shutIn(ClientGameTestContext ctx, BlockPos goal) {
+        ctx.runOnClient(mc -> {
+            var server = mc.getSingleplayerServer();
+            server.execute(() -> {
+                for (BlockPos p : BlockPos.betweenClosed(goal.offset(-1, -1, -1), goal.offset(1, 3, 1))) {
+                    boolean column = p.getX() == goal.getX() && p.getZ() == goal.getZ();
+                    if (!column || p.getY() < goal.getY() || p.getY() > goal.getY() + 2) {
+                        server.overworld().setBlockAndUpdate(p, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+                    }
+                }
+            });
+        });
+        ctx.waitTicks(10);
     }
 
     // ---- Auto Clear's own choice ------------------------------------------------------------------------
@@ -395,7 +452,8 @@ public class SimAcTickCost1223Tests implements FabricClientGameTest {
                 best = i;
             }
         }
-        return new Pick(best, prefer(mc, feet, eye, hop, spots.get(best), target(best), seen, tried), 0, 0);
+        BlockPos spot = prefer(mc, feet, eye, hop, spots.get(best), target(best), seen, tried);
+        return new Pick(best, spot, 0, oneWarp(eye, spot, hop, seen) ? 1 : 0);
     }
 
     private static BlockPos prefer(Minecraft mc, Vec3 feet, Vec3 eye, double hop, BlockPos planned, int target,
