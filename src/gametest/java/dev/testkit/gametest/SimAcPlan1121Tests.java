@@ -87,7 +87,9 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
     private static final String CRYPT_COVER = "1128-sim-autocrypt-routescover";
     private static final String CRYPT_MET = "1128-sim-autocrypt-scoremet";
     private static final String CRYPT_OFF = "1128-sim-autocrypt-off";
-    private static final List<String> CRYPT_CASES = List.of(CRYPT_KILL, CRYPT_COVER, CRYPT_MET, CRYPT_OFF);
+    /** From 300 on, Auto Crypt goes on until the tab counts five crypts or no known one is left. */
+    private static final String CRYPT_FIVE = "1223-sim-autocrypt-tofive";
+    private static final List<String> CRYPT_CASES = List.of(CRYPT_KILL, CRYPT_COVER, CRYPT_MET, CRYPT_OFF, CRYPT_FIVE);
     private static final String CRYPT_LOGIC = "1128-logic-autocrypt";
     private static final Pattern CRYPT_GO = Pattern.compile("\\[Autopilot\\] Auto Crypt: going for a tomb in (.+?) \\(");
     private static final Pattern CRYPT_END = Pattern.compile("\\[Autopilot\\] Auto Crypt: tomb trip in .+? (done|not reached) - tab crypts (-?\\d+) -> (-?\\d+)");
@@ -303,7 +305,7 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         }
         for (String n : new String[]{SOLO, PARTY_ON, PARTY_OFF, CLEAR_THEN, SKIP_BLOOD, INSTA, INSTA_AP, COST_ALL, COST_BIG, BADROOMS,
                 COST_QUIZ, COST_ICE, COST_BLOOD, ICE_SOLVER, MAPWAIT, QUIZ_TOMBS, MID300, NEED, CHESTBLOOD, MW_FLOORS, SOLO_BLOOD,
-                TRIP_WAIT, ICE_LAST, CRYPT_KILL, CRYPT_COVER, CRYPT_MET, CRYPT_OFF}) {
+                TRIP_WAIT, ICE_LAST, CRYPT_KILL, CRYPT_COVER, CRYPT_MET, CRYPT_OFF, CRYPT_FIVE}) {
             if (!System.getProperty("testkit.scenario", "").isBlank() && !Scenario.skip(n)) {
                 sims.add(n);
             }
@@ -1087,9 +1089,19 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                     && !simCleared.contains(picks.get(picks.size() - 1)[1])) {
                 pushTick = tick;
                 pushRoom = picks.get(picks.size() - 1)[1];
-                ctx.runOnClient(mc -> push300());
+                ctx.runOnClient(mc -> push300(true));
                 score300Forced = 0;
                 System.out.println("[" + name + "] score pushed past 300 at tick " + tick + " in " + pushRoom + "'s clear");
+            }
+            if (name.equals(CRYPT_FIVE)) {
+                if (pushTick < 0) {
+                    pushTick = tick;
+                    ctx.runOnClient(mc -> push300(false));
+                    score300Forced = 0;
+                }
+                if (Boolean.TRUE.equals(ctx.computeOnClient(mc -> force300()))) {
+                    score300Forced++;
+                }
             }
             if (name.equals(NEED) && pushTick < 0 && !picks.isEmpty() && picks.get(picks.size() - 1)[0].equals("SECRET")
                     && "ROUTE".equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall(AS, "phaseName")))) {
@@ -1183,7 +1195,7 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         lastPicks = picks;
         lastTick = tick;
         switch (name) {
-            case CRYPT_KILL, CRYPT_COVER, CRYPT_MET, CRYPT_OFF -> {
+            case CRYPT_KILL, CRYPT_COVER, CRYPT_MET, CRYPT_OFF, CRYPT_FIVE -> {
                 int blown = ctx.computeOnClient(mc -> (int) ModUnderTest.staticCall(SIM_SCORE, "cryptsBlown")) - blownBefore;
                 String what = cryptTrips.size() + " crypt trip(s) " + cryptTrips + ", ended " + cryptEnds + ", Auto Clear opened "
                         + tombsOpened + " tomb(s) on them, sim superboom line(s) after the first trip " + cryptBooms
@@ -1197,6 +1209,13 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                             + tripsWhileCovered + ", routes run " + routesDone.size() + "; " + what);
                     case CRYPT_MET -> row(name, cryptTrips.isEmpty() && cryptSaid.stream().anyMatch(
                             x -> x.contains("the score needs no more points")) && picks.size() >= 3, what);
+                    // Every trip here began at 300 or more; the run ended by itself with nothing more to take.
+                    case CRYPT_FIVE -> {
+                        String end = cryptSaid.isEmpty() ? "" : cryptSaid.get(cryptSaid.size() - 1);
+                        row(name, score300Forced > 100 && !cryptTrips.isEmpty() && tombsOpened >= 1 && blown >= 1
+                                && (end.contains("the tab counts five") || end.contains("no crypt position is known")),
+                                "300 held for " + score300Forced + " ticks; " + what);
+                    }
                     default -> row(name, cryptTrips.isEmpty() && cryptSaid.isEmpty() && acted, what);
                 }
             }
@@ -2234,7 +2253,7 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         }
     }
 
-    private static void push300() {
+    private static void push300(boolean crypts) {
         int rooms = (Integer) ModUnderTest.staticCall(SIM_SCORE, "roomsTotal");
         int secrets = (Integer) ModUnderTest.staticCall(SIM_SCORE, "secretsTotal");
         for (int i = (Integer) ModUnderTest.staticCall(SIM_SCORE, "roomsCleared"); i < rooms; i++) {
@@ -2242,7 +2261,7 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         }
         ModUnderTest.staticCall(SIM_SCORE, "creditRoomSecrets", new Class<?>[]{String.class, int.class},
                 new Object[]{"test-300", secrets});
-        for (int i = 0; i < 5; i++) {
+        for (int i = 0; crypts && i < 5; i++) {
             ModUnderTest.staticCall(SIM_SCORE, "cryptBlown");
         }
         ModUnderTest.staticCall(SIM_SCORE, "setPaulEzpz", new Class<?>[]{boolean.class}, new Object[]{true});
