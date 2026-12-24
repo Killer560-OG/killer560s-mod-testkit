@@ -174,7 +174,7 @@ tasks.register("timewarpJar", Jar) {
 	from sourceSets.timewarp.output
 	archiveBaseName = "testkit-timewarp"
 	destinationDirectory = layout.buildDirectory.dir("timewarp")
-	manifest.attributes("Premain-Class": "dev.testkit.warp.WarpAgent")
+	manifest.attributes("Premain-Class": "dev.testkit.warp.WarpAgent", "Boot-Class-Path": archiveFileName.get())
 }
 
 tasks.register("testmodJar", Jar) {

@@ -13,7 +13,6 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.jar.JarFile;
 import java.util.stream.Collectors;
 
 /**
@@ -45,8 +44,8 @@ public final class WarpAgent {
     private WarpAgent() {
     }
 
-    public static void premain(String jar, Instrumentation jvm) throws IOException {
-        jvm.appendToBootstrapClassLoaderSearch(new JarFile(jar));
+    /** The jar names itself as Boot-Class-Path, so the game, the mod and the cases find this one TimeWarp from every loader. */
+    public static void premain(String none, Instrumentation jvm) {
         jvm.addTransformer(new ClassFileTransformer() {
             @Override
             public byte[] transform(ClassLoader loader, String name, Class<?> old, ProtectionDomain domain, byte[] code) {
