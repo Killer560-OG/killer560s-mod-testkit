@@ -3885,8 +3885,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
      * ar-unsneak-node-1223: a warp, an UNSNEAK node on its landing, a warp from there and an UNSNEAK on the last landing. The
      * server must hear the shift go up between the two warps and down again before the second's use, and up within a tick of the
      * last landing with nothing sneaking after it, GrimAC silent. {@code act}: his own action in the same server tick as a
-     * shift-up (his use goes in once, at the last node or, {@code midway}, at the first). {@code second}: he is put back on the
-     * start node in the tick the last UNSNEAK acts, so a second run begins right behind it.
+     * shift-up (his use goes in once, at the last node or, {@code midway}, at the first; his attack goes out the tick after, as
+     * the route takes a left click made while it warps him for its skip click). {@code second}: he is put back on the start
+     * node in the tick the last UNSNEAK acts, so a second run begins right behind it.
      */
     private static void caseUnsneak(Session c, dev.testkit.gametest.SameTick.Act act, boolean midway, boolean second) {
         ClientGameTestContext ctx = c.ctx();
@@ -3954,7 +3955,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 st = null;
                 // Inventory Walk sends his click right behind the shift-up's own tick end: read in the samples below
                 dev.testkit.gametest.SameTick.judge(c, his, "unsneak " + act, click
-                        ? dev.testkit.gametest.SameTick.Expect.ACTED : dev.testkit.gametest.SameTick.Expect.SHARE);
+                        ? dev.testkit.gametest.SameTick.Expect.ACTED : attack ? dev.testkit.gametest.SameTick.Expect.APART
+                        : dev.testkit.gametest.SameTick.Expect.SHARE);
             }
             StringBuilder sneak = new StringBuilder();
             s.forEach(x -> sneak.append(x.shift() ? 'S' : '.'));

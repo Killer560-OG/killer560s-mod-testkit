@@ -24,12 +24,14 @@ import java.util.Map;
  * <p>His exact Chains route ({@link SimAutoRoutesTests.ArUnsneakCases#CHAINS_ROUTE}, its last node the UNSNEAK) with a second
  * routed room through the east door, his Secret Aura settings (4.5 blocks, paused while sneaking), Auto Secret started on the
  * route's first node. After the last landing the server must hear the sneak go up within a tick, Secret Aura must open the end
- * chest, and only then may the trip to the next room warp - which it must.
+ * chest, and only then may the trip to the next room warp - which it must. {@link EndChest}: the same with the route as it was
+ * then, without the UNSNEAK: he stands up at its end for that chest alone.
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class SimAsUnsneakEnd1223Tests implements FabricClientGameTest {
 
     static final String NAME = "1223-sim-as-unsneak-end";
+    static final String CHEST_NAME = "1224-sim-as-end-chest";
     private static final int GRID = 11;
     private static final String ROOM = "Chains";
     private static final String OUT_ROOM = "Long Hall";
@@ -44,13 +46,31 @@ public class SimAsUnsneakEnd1223Tests implements FabricClientGameTest {
     /** The chest at the route's end, as the room was captured. */
     private static final int[] END_CHEST = {17, 86, 14};
 
+    /** The case running: its name, and whether the route ends with the UNSNEAK node. */
+    private static String name = NAME;
+    private static boolean withNode = true;
+
     @Override
     public void runTest(ClientGameTestContext ctx) {
-        if (Scenario.skip(NAME)) {
+        run(ctx, NAME, true);
+    }
+
+    @dev.testkit.harness.RequiresMod("killer560smod")
+    public static final class EndChest implements FabricClientGameTest {
+        @Override
+        public void runTest(ClientGameTestContext ctx) {
+            run(ctx, CHEST_NAME, false);
+        }
+    }
+
+    private static void run(ClientGameTestContext ctx, String caseName, boolean unsneak) {
+        if (Scenario.skip(caseName)) {
             return;
         }
+        name = caseName;
+        withNode = unsneak;
         if (!dev.testkit.gametest.mod.Mod.isCheat()) {
-            Scenario.skipped(NAME, "Auto Secret is cheat build only");
+            Scenario.skipped(name, "Auto Secret is cheat build only");
             return;
         }
         ModUnderTest.require("killer560smod");
@@ -58,7 +78,7 @@ public class SimAsUnsneakEnd1223Tests implements FabricClientGameTest {
         ctx.waitTicks(40);
         ctx.runOnClient(mc -> ModUnderTest.turnOff("com.killer560.hub.auction.AuctionConfig", "setAhEnabled"));
         if (SimMapTests.copyRoomsForOthers() < 20) {
-            Scenario.skipped(NAME, "needs real room captures and room database");
+            Scenario.skipped(name, "needs real room captures and room database");
             return;
         }
         Scenario.ensureRoomDatabase(ctx);
@@ -86,7 +106,7 @@ public class SimAsUnsneakEnd1223Tests implements FabricClientGameTest {
         List<String> failures = new ArrayList<>();
         try {
             String code = ctx.computeOnClient(mc -> floorCode());
-            SimPlannerGapsTests.buildFloor(ctx, NAME, code, "F4");   // no mimic: the route's own chest could be it
+            SimPlannerGapsTests.buildFloor(ctx, name, code, "F4");   // no mimic: the route's own chest could be it
             body(ctx, failures);
         } catch (Throwable t) {
             failures.add("scenario threw: " + t);
@@ -119,9 +139,9 @@ public class SimAsUnsneakEnd1223Tests implements FabricClientGameTest {
             ctx.waitFor(mc -> McCompat.screen(mc) instanceof net.minecraft.client.gui.screens.TitleScreen);
         }
         if (failures.isEmpty()) {
-            System.out.println("[" + NAME + "] PASS");
+            System.out.println("[" + name + "] PASS");
         } else {
-            System.out.println("[" + NAME + "] FAIL - " + String.join("; ", failures));
+            System.out.println("[" + name + "] FAIL - " + String.join("; ", failures));
             throw new AssertionError(failures.size() + " problem(s): " + String.join("; ", failures));
         }
     }
@@ -205,7 +225,9 @@ public class SimAsUnsneakEnd1223Tests implements FabricClientGameTest {
         JsonObject route = new JsonObject();
         JsonArray copy = new JsonArray();
         for (JsonElement e : nodes) {
-            copy.add(e);
+            if (withNode || e != lastNode) {
+                copy.add(e);
+            }
         }
         route.add("nodes", copy);
         Map<String, JsonObject> routes = new LinkedHashMap<>();
@@ -297,7 +319,7 @@ public class SimAsUnsneakEnd1223Tests implements FabricClientGameTest {
             failures.add("the route never brought him to its last spot - not a reproduction");
             return;
         }
-        if (up < 0 || up - land > 1) {
+        if (withNode && (up < 0 || up - land > 1)) {
             failures.add("the server heard the sneak go up " + after(up, land) + " after the last landing (" + sneak + ")");
         }
         if (clicked < 0) {
@@ -333,6 +355,6 @@ public class SimAsUnsneakEnd1223Tests implements FabricClientGameTest {
     }
 
     private static void println(String s) {
-        System.out.println("[" + NAME + "] " + s);
+        System.out.println("[" + name + "] " + s);
     }
 }

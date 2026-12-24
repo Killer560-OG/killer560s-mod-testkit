@@ -228,7 +228,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             // ap-roomtimes-1223: a secret bat out of the range an await counts holds none
             "1224-ar-await-batfar",
             // ar-unsneak-node-1223: /ar add unsneak; a node in the middle of a route; his Chains and Pit routes with one at the end
-            "1223-ar-unsneak-add", "1223-ar-unsneak-mid", "1223-ar-unsneak-chains", "1223-ar-unsneak-pit"};
+            "1223-ar-unsneak-add", "1223-ar-unsneak-mid", "1224-ar-unsneak-slab", "1223-ar-unsneak-chains", "1223-ar-unsneak-pit"};
 
     /** Relative feet height of the arena floor's top (the room's own spawn height). */
     private static int F;
@@ -477,6 +477,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "1224-ar-await-batfar" -> ArMainServerCases.awaitBatFar(ctx);
                         case "1223-ar-unsneak-add" -> ArUnsneakCases.add(ctx);
                         case "1223-ar-unsneak-mid" -> ArUnsneakCases.mid(ctx);
+                        case "1224-ar-unsneak-slab" -> ArUnsneakCases.slab(ctx);
                         case "1223-ar-unsneak-chains" -> ArUnsneakCases.route(ctx, "Chains", ArUnsneakCases.CHAINS_ROUTE, new int[]{17, 86, 14});
                         case "1223-ar-unsneak-pit" -> ArUnsneakCases.route(ctx, "Pit", ArUnsneakCases.PIT_ROUTE, new int[]{113, 92, 28});
                         case "96-ar-1017-mimicaim" -> caseMimicAim(ctx);
@@ -5929,10 +5930,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         ctx.runOnClient(mc -> ModUnderTest.call(ModUnderTest.config(AR_CONFIG), "setHeight", new Class<?>[]{float.class}, new Object[]{height}));
     }
 
-    private void lowBlockRuns(ClientGameTestContext ctx) {
-        resetRoutes(ctx);
-        arena(ctx, false);
-        giveHotbar(ctx);
+    /** A slab in the arena at (12, F, 6), and a path of one warp from (6, F, 6) onto it, as its two nodes. */
+    private static List<JsonObject> pathOntoSlab(ClientGameTestContext ctx) {
         setBlocks(ctx, Map.of(new int[]{12, F, 6}, Blocks.SMOOTH_STONE_SLAB.defaultBlockState()));
         JsonObject first = node("PATH", 6, 6, 0f, 0f);
         first.addProperty("start", true);
@@ -5945,12 +5944,21 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         first.addProperty("planBreakers", 0);
         JsonObject arrival = node("PATH", 12, 6, 0f, 0f);
         arrival.addProperty("y", F + 0.5);
+        return new ArrayList<>(List.of(first, arrival));
+    }
+
+    private void lowBlockRuns(ClientGameTestContext ctx) {
+        resetRoutes(ctx);
+        arena(ctx, false);
+        giveHotbar(ctx);
+        List<JsonObject> nodes = pathOntoSlab(ctx);
         JsonObject second = ew(12, 6, 18, 6, false);
         second.addProperty("y", F + 0.5);
         second.addProperty("awaitEnabled", true);
         second.addProperty("await", "DELAY");
         second.addProperty("amount", 0);
-        writeRoute(ctx, List.of(first, arrival, second));
+        nodes.add(second);
+        writeRoute(ctx, nodes);
         List<String> bad = new ArrayList<>();
         for (boolean lid : new boolean[]{false, true}) {
             if (lid) {
@@ -14168,6 +14176,47 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             check(fresh >= 0 && again >= 0 && again <= fresh + 1, "the warp behind the unsneak went " + again + " ticks after its node"
                     + " fired, the route's first one " + fresh + ": want one tick more at most");
             resetRoutes(ctx);
+        }
+
+        /**
+         * {@code 1224-ar-unsneak-slab}: the UNSNEAK on the slab a path's last warp goes to acts from the landing, 0.55 over it, and
+         * not once he has fallen onto it. At the default ring height, as {@code 96-ar-1223-lowblock}.
+         */
+        static void slab(ClientGameTestContext ctx) {
+            if (!dev.testkit.gametest.mod.Mod.isCheat()) {
+                caseSkip = "Auto Routes fires nodes only in a cheat build";
+                return;
+            }
+            resetRoutes(ctx);
+            arena(ctx, false);
+            giveHotbar(ctx);
+            ringHeight(ctx, 0.1f);
+            try {
+                List<JsonObject> nodes = pathOntoSlab(ctx);
+                JsonObject end = node("UNSNEAK", 12, 6, 0f, 0f);
+                end.addProperty("y", F + 0.5);
+                nodes.add(end);
+                writeRoute(ctx, nodes);
+                tpRel(ctx, 4.5, 10.5, 0f, 0f);
+                ctx.waitTicks(10);
+                Vec3 spot = Vec3.atBottomCenterOf(realNow(ctx, 12, F, 6)).add(0, 0.5, 0);
+                long m = LogTap.mark();
+                startSampling(ctx);
+                tpRel(ctx, 6.5, 6.5, -90f, 0f);
+                boolean acts = waitFor(ctx, 120, () -> logHas(m, "Node #3 UNSNEAK acted"));
+                double over = ctx.computeOnClient(mc -> mc.player.getY()) - spot.y;
+                ctx.waitTicks(25);
+                List<Sample> s = stopSampling(ctx);
+                println("RESULT unsneak slab: acted " + acts + " with him " + String.format(Locale.ROOT, "%.2f", over)
+                        + " over the slab, sneak heard from the landing on " + sneaks(s, firstAt(s, spot, 0)) + ", " + acted(m));
+                check(acts, "the unsneak on the slab never acted");
+                check(over > 0.2, String.format(Locale.ROOT, "the unsneak waited for the fall onto the slab: he was %.2f over it", over));
+                standsAtTheEnd(s, spot, "slab");
+            } finally {
+                ringHeight(ctx, 1.0f);
+                setBlocks(ctx, Map.of(new int[]{12, F, 6}, Blocks.AIR.defaultBlockState()));
+                resetRoutes(ctx);
+            }
         }
 
         /** The ticks from {@code node}'s firing to its act in the log since {@code mark}, or -1. */
