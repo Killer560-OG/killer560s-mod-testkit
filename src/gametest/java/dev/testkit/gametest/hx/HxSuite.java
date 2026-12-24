@@ -331,6 +331,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxMapCycler1118Cases.register(s);
                     HxMapScan1129Cases.register(s); // 1129-hx-mapscan-* (mod mapscan-trap-1129)
                     HxMapScan1203Cases.register(s); // 1203-hx-mapscan-icefill-variant (mod icefillid-1203)
+                    HxMapScan1223Cases.register(s); // 1223-hx-mapscan-corner-late (mod aclt-corner-1223)
                     HxMapGridTransfer1202Cases.register(s); // 1202-hx-mapgrid-transfer-*
                     HxMapStale1203Cases.register(s); // 1203-hx-mapstale-held-transfer (mod mapstale-1203)
                     // mod qol-port-1126: Calculator, Wiki Lookup, Chat Mention Alert, Reminders, Item Pickup Log (1126-hx-qol-*).

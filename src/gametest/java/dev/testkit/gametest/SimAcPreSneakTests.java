@@ -89,6 +89,21 @@ public class SimAcPreSneakTests implements FabricClientGameTest {
     private static final String SIGHT = "1126-sim-ac-sightleave";
     private static final String PREHOP = "1126-sim-ac-prehop";
     private static final String SETTLEHOP = "1126-sim-ac-settlehop";
+    /** The sneak in a room being cleared: kept between two trips with a mob alive, up for every cast that is not straight down. */
+    private static final String GATE = "1224-sim-ac-killsneak";
+    private static int lastLingered = -1;
+    private static int lastGateUses = -1;
+    private static boolean lastShift;
+    private static int keptWithMobs;
+    private static int liveMobTicks;
+    private static int standingCasts;
+    private static int crouchedCasts;
+    /** Tick the sneak was let go with a mob alive and nothing sent standing since, and the tick it went down again. */
+    private static int letGoAt = -1;
+    private static int pressedAt = -1;
+    private static int gateTick;
+    private static int waitedWarps;
+    private static int waitedTicks;
     /** Hop counts the landing changed, at least (settlehop). */
     private static final int MIN_SETTLEHOP = 1;
     /** Last-death leaves only the tiles seen earlier in the visit allowed, at least (sightleave). */
@@ -156,7 +171,7 @@ public class SimAcPreSneakTests implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
-        for (String name : new String[]{PRESNEAK, SEARCHTICK, WARMYIELD, NEARPRIME, SETTLE, PRETURN, SIGHT, PREHOP, SETTLEHOP}) {
+        for (String name : new String[]{PRESNEAK, SEARCHTICK, WARMYIELD, NEARPRIME, SETTLE, PRETURN, SIGHT, PREHOP, SETTLEHOP, GATE}) {
             if (!System.getProperty("testkit.scenario", "").isBlank() && !Scenario.skip(name)) {
                 NAME = name;
                 if ((name.equals(SETTLE) || name.equals(PRETURN) || name.equals(SIGHT) || name.equals(PREHOP)
@@ -212,6 +227,17 @@ public class SimAcPreSneakTests implements FabricClientGameTest {
         int sameLeaveBefore = counter(ctx, "sameTickLeaves");
         int hopPrimeBefore = counter(ctx, "primedHopTicks");
         ctx.runOnClient(mc -> {
+            lastLingered = -1;
+            lastGateUses = -1;
+            lastShift = false;
+            keptWithMobs = 0;
+            liveMobTicks = 0;
+            standingCasts = 0;
+            crouchedCasts = 0;
+            letGoAt = -1;
+            pressedAt = -1;
+            waitedWarps = 0;
+            waitedTicks = 0;
             java.util.Arrays.fill(GAPS, 0);
             java.util.Arrays.fill(CAST_GAPS, 0);
             java.util.Arrays.fill(SETTLE_GAPS, 0);
@@ -344,6 +370,22 @@ public class SimAcPreSneakTests implements FabricClientGameTest {
             if (hopPrimeBefore < 0 || hopPrimeAfter <= hopPrimeBefore) {
                 problems.add("no flying hop held the sneak for the trip after it (" + hopPrimeBefore + " -> " + hopPrimeAfter + ")");
             }
+        } else if (NAME.equals(GATE)) {
+            println("RESULT kept-sneak ticks with a starred mob alive in the room " + keptWithMobs + " of " + liveMobTicks
+                    + "; warps that waited for a sneak let go there " + waitedWarps + " (" + waitedTicks + " tick(s)); casts not straight down: "
+                    + standingCasts + " standing, " + crouchedCasts + " crouched");
+            if (liveMobTicks < 50) {
+                problems.add("only " + liveMobTicks + " tick(s) with a live starred mob in the room: nothing was tried");
+            }
+            if (keptWithMobs < 1) {
+                problems.add("the sneak was never kept with a starred mob alive in the room");
+            }
+            if (standingCasts < 1) {
+                problems.add("no cast but straight down went out: the stand-up before one was not tried");
+            }
+            if (crouchedCasts > 0) {
+                problems.add(crouchedCasts + " cast(s) not straight down went from the crouched eye");
+            }
         } else if (warmYield) {
             if (queuedLines < MIN_QUEUED_LINES) {
                 problems.add(queuedLines + " searched trip(s) ran, want at least " + MIN_QUEUED_LINES);
@@ -394,6 +436,72 @@ public class SimAcPreSneakTests implements FabricClientGameTest {
         ClientTickEvents.END_CLIENT_TICK.register(SimAcPreSneakTests::probe);
     }
 
+    @SuppressWarnings("unchecked")
+    private static void readGate(Minecraft mc) {
+        try {
+            int lingered = (Integer) ModUnderTest.staticCall(EXEC, "lingeredTicks");
+            int uses = (Integer) ModUnderTest.staticCall("com.killer560.hub.util.RightClick", "itemUsesSent");
+            Object here = ModUnderTest.staticCall("com.killer560.hub.dungeon.DungeonModel", "currentRoomEntry");
+            boolean live = false;
+            if (here != null) {
+                String name = (String) here.getClass().getField("name").get(here);
+                java.util.Set<java.util.UUID> starred = new java.util.HashSet<>();
+                for (java.util.UUID[] p : (List<java.util.UUID[]>) ModUnderTest.staticCall(
+                        "com.killer560.hub.roomsim.SimMobs", "starredPairs")) {
+                    starred.add(p[0]);
+                }
+                for (net.minecraft.world.entity.Entity e : mc.level.entitiesForRendering()) {
+                    if (e.isAlive() && starred.contains(e.getUUID()) && name.equals(ModUnderTest.staticCall(
+                            "com.killer560.hub.dungeon.DungeonModel", "roomNameAt",
+                            new Class<?>[]{double.class, double.class}, new Object[]{e.getX(), e.getZ()}))) {
+                        live = true;
+                        break;
+                    }
+                }
+            }
+            gateTick++;
+            boolean shift = mc.player.getLastSentInput().shift();
+            if (live) {
+                liveMobTicks++;
+                if (lastLingered >= 0 && lingered > lastLingered) {
+                    keptWithMobs++;
+                }
+            }
+            if (lastGateUses >= 0 && uses > lastGateUses) {
+                // The use went before this tick's input: the server judged it by the input of the tick before.
+                Object id = ModUnderTest.staticCall("com.killer560.hub.autoroutes.ItemIdentity", "skyblockId",
+                        new Class<?>[]{net.minecraft.world.item.ItemStack.class}, new Object[]{mc.player.getMainHandItem()});
+                if ("ASPECT_OF_THE_VOID".equals(id)) {
+                    if (pressedAt >= 0 && gateTick - pressedAt <= 4) {
+                        waitedWarps++;
+                        waitedTicks += gateTick - pressedAt;
+                    }
+                } else if (mc.player.getXRot() < 89f) {
+                    if (lastShift) {
+                        crouchedCasts++;
+                        println("a crouched cast: " + id + " pitch " + mc.player.getXRot() + ", " + ModUnderTest.staticCall(
+                                "com.killer560.hub.autoclear.AutoClearFeature", "status"));
+                    } else {
+                        standingCasts++;
+                    }
+                    letGoAt = -1;
+                }
+                pressedAt = -1;
+            }
+            if (lastShift && !shift && live) {
+                letGoAt = gateTick;
+            } else if (!lastShift && shift) {
+                pressedAt = letGoAt >= 0 && gateTick - letGoAt <= 8 ? gateTick : -1;
+                letGoAt = -1;
+            }
+            lastShift = shift;
+            lastLingered = lingered;
+            lastGateUses = uses;
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(NAME + ": " + e);
+        }
+    }
+
     /**
      * END of each tick: a kill Auto Clear counted this tick opens a gap; the first warp after it closes it at its send
      * tick; any other use first (a cast, a bat) closes it as not a trip.
@@ -407,6 +515,9 @@ public class SimAcPreSneakTests implements FabricClientGameTest {
             readQueued();
         }
         readDeaths(mc);
+        if (NAME.equals(GATE)) {
+            readGate(mc);
+        }
         int kills;
         long tick;
         int uses;
