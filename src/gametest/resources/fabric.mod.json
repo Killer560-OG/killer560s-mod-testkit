@@ -5,6 +5,9 @@
 	"name": "Anticheat Test Kit — scenarios",
 	"environment": "client",
 	"entrypoints": {
+		"preLaunch": [
+			"dev.testkit.gametest.TestServer::startEarly"
+		],
 		"fabric-client-gametest": [
 			"dev.testkit.gametest.ui.IntroSuite",
 			"dev.testkit.gametest.SmokeTest",

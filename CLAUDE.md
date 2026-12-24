@@ -89,6 +89,9 @@ machine-config block, scenarios ask `dev.testkit.gametest.Machine`.
   case name, then the case parts: `200-menu-session:,226-menu`, `100-hx-session:,1102-hx-goldor-tick`,
   `500-boss-session:,1102-boss-maxorcrys`. Without it 0 cases run and the run "passes"; the bare session name runs the
   WHOLE session.
+- Several short runs on one jar (a case repeated, finding which case breaks): `run-chain.ps1 -Scenario 'a;b;c'`, one gate
+  ticket for all. `KM_REUSE_CLIENT=1` (off by default) keeps one client for them, put back to a fresh state in between
+  (docs/client-reuse.md). The run that proves a change stays a normal run.
 - Deadlines: run-scenario.ps1 stops at 240 s by default, run-suite.ps1 at 1200 s. Pass `-TimeoutSeconds`: 5400 for a
   full `-ui-` run, 9000 for the ZPEW campaign (`1027-zpew`) or split it in two.
 - Watchdogs end a client that stops responding (~16 s; on a loaded PC set `TESTKIT_HUNG_SECONDS=120` rather than loosen
@@ -96,8 +99,8 @@ machine-config block, scenarios ask `dev.testkit.gametest.Machine`.
   `-ProgressMinutes` (20). For a hang they miss, `jstack` the client, kill only its PID and rerun; PASS lines in the log
   and `build/testkit-report/cases/*.log` are the evidence for what already ran.
 - "exited with code 0 before it was ready" (FAILED TO BIND TO PORT): something still holds the port, mostly a server
-  left by a killed run. run-scenario.ps1 ends its own checkout's leftovers at its start, after a freeze and at the end;
-  after a killed queue script, end that checkout's `runTestServer` java yourself when no such run follows.
+  left by a killed run. run-scenario.ps1 ends its own checkout's leftovers at its start, after a freeze and at the end, and
+  a server ends by itself when its client is gone: after a killed queue script, end the client and the server follows.
 - After a power loss check that `run/testserver/banned-ips.json`, `banned-players.json` and `ops.json` parse, and write
   `[]` into any that do not. Before a 26.2 run in a checkout that ran 26.3, move `run/testserver/world` aside. The next
   run rebuilds `build/run/clientGameTest`: copy `crash-reports/` out first.
@@ -145,7 +148,7 @@ asserts the anticheat said nothing; `Scenario.runExpectingFlags` records what it
 a sweep wants. `TestMap` builds the arena. `TestServer` launches the dedicated server. `ModUnderTest`
 reaches into the mod by reflection. `src/client/java/dev/testkit/harness/PacketWatch` counts outbound
 packets per tick, fed by mixins on `ClientCommonPacketListenerImpl#send` and `Minecraft#tick`. `hx/Session`
-runs many cases on one server start (a start takes about 7 s).
+runs many cases on one server start (a start takes 10-20 s: `docs/LESSONS-RUNNING.md` "What a server start costs").
 
 ## Writing a case (full wording: `docs/LESSONS-CASES.md`)
 
