@@ -21,13 +21,26 @@ import java.util.Locale;
  * and goes out once the screen settles; a click container action is not tested: the close is sent in the tick the window
  * arrives, so no screen is open for his click to land on), and the window he opens himself is never closed:
  * 1202-{maze,boulder}close-his-window / -his-same / -his-after1 / -after3 / -after5 / -his-locked. Cheat jar only.
+ *
+ * <p>tttwindow-1224, Auto Tic Tac Toe: its warp back starts as the secret's window arrives, a tick before it is on screen, and
+ * an open window refuses every use, so the window must be closed ahead of the running warp (1224-tttclose-warpback: closed, then
+ * the warp goes out and lands). 1224-same-tttclose-use / -swap / -attack / -tp / -openclick: his action in the close's tick;
+ * -twice: the auto's own tick runs twice in it.
  */
 final class HxPuzzleClose1202Cases {
 
     /** The puzzle class under test (set by each case): AutoTeleportMaze or AutoBoulder, both with ownClickForTest / closeTickForTest. */
     private static final String MAZE = "autopuzzles.AutoTeleportMaze";
     private static final String BOULDER = "autopuzzles.AutoBoulder";
+    /** Has no test hook: {@link #ownClick} makes the click and {@link #tttTick} runs its real tick. */
+    private static final String TTT = "autopuzzles.AutoTicTacToe";
+    private static final String PUZZLES_CONFIG = "com.killer560.hub.autopuzzles.AutoPuzzlesConfig";
     private static volatile String puzzle = "autopuzzles.AutoTeleportMaze";
+    /** Tic Tac Toe: the chest windows counted at its click (-1: no click yet), its warp back started, its tick running, and twice. */
+    private static volatile int tttMark = -1;
+    private static volatile boolean tttWarping;
+    private static volatile boolean tttTicking;
+    private static volatile boolean tttTwice;
     private static final String CLOSE_CONFIG = "com.killer560.hub.autoclosechest.AutoCloseChestConfig";
     private static volatile boolean driving;
     private static volatile boolean again;
@@ -86,6 +99,13 @@ final class HxPuzzleClose1202Cases {
         s.test("1202-boulderclose-his-after3", c -> hisChest(c, BOULDER, 3, false));
         s.test("1202-boulderclose-his-after5", c -> hisChest(c, BOULDER, 5, false));
         s.test("1202-boulderclose-his-locked", c -> hisChest(c, BOULDER, 2, true));
+        s.test("1224-tttclose-warpback", c -> ttt(c, null, false));
+        s.test("1224-same-tttclose-use", c -> ttt(c, SameTick.Act.USE, false));
+        s.test("1224-same-tttclose-swap", c -> ttt(c, SameTick.Act.SWAP, false));
+        s.test("1224-same-tttclose-attack", c -> ttt(c, SameTick.Act.ATTACK, false));
+        s.test("1224-same-tttclose-tp", c -> ttt(c, SameTick.Act.TP, false));
+        s.test("1224-same-tttclose-openclick", c -> ttt(c, SameTick.Act.OPEN_CLICK, false));
+        s.test("1224-same-tttclose-twice", c -> ttt(c, null, true));
     }
 
     private static void hook() {
@@ -110,7 +130,7 @@ final class HxPuzzleClose1202Cases {
         ClientTickEvents.START_CLIENT_TICK.register(mc -> {
             tickNo++;
             if (driving && mc.player != null) {
-                if (pendingClick && (hisAfter != 0 || sameStep == 2) && Boolean.TRUE.equals(Mod.staticCall(puzzle, "ownClickForTest", chestPos))) {
+                if (pendingClick && (hisAfter != 0 || sameStep == 2) && ownClick(mc)) {
                     pendingClick = false;
                     clickSent = true;
                     clickTick = tickNo;
@@ -149,7 +169,7 @@ final class HxPuzzleClose1202Cases {
                         closeNow = false;
                     }
                 }
-                if (closeNow && Boolean.TRUE.equals(Mod.staticCall(puzzle, "closeTickForTest"))) {
+                if (closeNow && (puzzle == TTT ? tttTick(mc) : Boolean.TRUE.equals(Mod.staticCall(puzzle, "closeTickForTest")))) {
                     modCloses++;
                 }
                 if (hisDelay == 1) {
@@ -165,11 +185,63 @@ final class HxPuzzleClose1202Cases {
                     again = false; // the second chest click is tried from the tick the close just went out
                     secondPending = true;
                 }
-                if (secondPending && Boolean.TRUE.equals(Mod.staticCall(puzzle, "ownClickForTest", chestPos))) {
+                if (secondPending && ownClick(mc)) {
                     secondPending = false; // ActionGate holds it past the close's tick; it goes out once the screen settles
                 }
             }
         });
+    }
+
+    /** The puzzle's own click on its secret chest; true once it went out. */
+    private static boolean ownClick(net.minecraft.client.Minecraft mc) {
+        if (puzzle != TTT) {
+            return Boolean.TRUE.equals(Mod.staticCall(puzzle, "ownClickForTest", chestPos));
+        }
+        int mark = (int) Mod.staticCall("util.ChestWindows", "count");
+        if (!Boolean.TRUE.equals(Mod.staticCall("autopuzzles.AutoPuzzleUtil", "gateWorldClick", mc, chestPos))
+                || !Boolean.TRUE.equals(Mod.staticCall("autopuzzles.AutoPuzzleUtil", "interactBlock", mc, chestPos))) {
+            return false;
+        }
+        tttMark = mark;
+        return true;
+    }
+
+    /** The block Tic Tac Toe's warp back goes to. */
+    private static BlockPos tttSpot() {
+        return HxStray1125Cases.floor(HxStray1125Cases.XA + 8, HxStray1125Cases.ZA);
+    }
+
+    /**
+     * One START of Auto Tic Tac Toe behind its secret click: the warp back starts as the window arrives, as in the room, and the
+     * auto's own tick runs from the tick the window is on screen (sooner, the warp could go out ahead of it: nothing tested).
+     * True when that tick closed the window.
+     */
+    private static boolean tttTick(net.minecraft.client.Minecraft mc) {
+        if (tttMark < 0 || !Boolean.TRUE.equals(Mod.staticCall("util.ChestWindows", "since", tttMark))) {
+            return false;
+        }
+        if (!tttWarping) {
+            Mod.setField(TTT, "chestStage", Mod.enumValue(TTT + "$ChestStage", "WALK_BACK"));
+            Mod.setField(TTT, "chestLegStartMs", System.currentTimeMillis());
+            tttWarping = Boolean.TRUE.equals(Mod.call(Mod.field(TTT, "WARP"), "start", mc, tttSpot(), false, false, false));
+        }
+        boolean open = windowOpen(mc);
+        if (!tttTicking && !open) {
+            return false;
+        }
+        tttTicking = true;
+        for (int i = 0; i < (tttTwice ? 2 : 1); i++) {
+            Mod.staticCall(TTT, "tick", mc, "Tic Tac Toe");
+        }
+        Mod.setField(TTT, "wasInRoom", false); // he is in no room here: the puzzles' own tick would reset the auto
+        return open && !windowOpen(mc);
+    }
+
+    private static void tttStop() {
+        tttMark = -1;
+        tttWarping = false;
+        tttTicking = false;
+        Mod.staticCall(TTT, "reset");
     }
 
     /** His own right click on his own chest, as the player makes it. */
@@ -406,6 +478,99 @@ final class HxPuzzleClose1202Cases {
                 if (s2 != null) {
                     s2.close();
                 }
+                if (mc.player != null && windowOpen(mc)) {
+                    mc.player.closeContainer();
+                }
+                return null;
+            });
+            c.server().command(String.format(Locale.ROOT, "setblock %d %d %d minecraft:air",
+                    chestPos.getX(), chestPos.getY(), chestPos.getZ()));
+            HxStray1125Cases.cleanup(c);
+        }
+    }
+
+    /** See the class note. His action goes in right behind the close, in its tick (attack: from the click on, as in {@link #same}). */
+    private static void ttt(Session c, SameTick.Act act, boolean twice) {
+        puzzle = TTT;
+        if (!Mod.isCheat()) {
+            c.skipLegit("legit jar: the auto puzzles are cheat-only");
+            return;
+        }
+        hook();
+        SameTick st = null;
+        tpAct = act == SameTick.Act.TP;
+        tttTwice = twice;
+        // His use or attack in that tick may move or hold him, and his swap takes the warp's item away: the close alone is judged.
+        boolean lands = act == null || act == SameTick.Act.TP || act == SameTick.Act.OPEN_CLICK;
+        Vec3 spot = Vec3.atBottomCenterOf(tttSpot().above());
+        try {
+            c.onClient(mc -> {
+                ModUnderTest.set(ModUnderTest.config(PUZZLES_CONFIG), "setAutoTicTacToeEnabled", true);
+                return null;
+            });
+            for (int trial = 0; trial < 3; trial++) {
+                setup(c, true);
+                if (act == SameTick.Act.ATTACK) {
+                    c.server().command(String.format(Locale.ROOT, "summon minecraft:interaction %.2f %.2f %.2f "
+                            + "{width:6f,height:6f,response:true,Tags:[\"sametick\"]}", HxStray1125Cases.XA, HxStray1125Cases.Y - 2,
+                            HxStray1125Cases.ZA));
+                }
+                clickSent = false;
+                boolean first = trial == 0;
+                c.onClient(mc -> {
+                    tttStop();
+                    mc.player.getInventory().setSelectedSlot(4);
+                    return null;
+                });
+                c.ctx().waitTicks(3);
+                if (first) {
+                    tap(c);
+                    if (act != null) {
+                        st = c.onClient(mc -> {
+                            SameTick t = SameTick.start(act, 1, p -> p instanceof ServerboundContainerClosePacket cc && cc.getContainerId() != 0, 4, 5);
+                            return act == SameTick.Act.ATTACK ? t.armedBy(() -> clickSent) : act == SameTick.Act.TP ? t : t.behindFeature();
+                        });
+                    }
+                }
+                int warps0 = HxStray1125Cases.warps(c);
+                boolean[] opened = {false};
+                boolean closed = clickAndClose(c, opened);
+                c.check(opened[0] && tttWarping, "trial " + trial + ": the window opened " + opened[0] + ", the warp back started " + tttWarping + " (nothing tested)");
+                c.check(closed, "trial " + trial + ": the secret chest's window is still open, and the warp back waits behind it");
+                int t = 0;
+                for (; lands && t < 60 && c.onClient(mc -> mc.player.position().distanceTo(spot)) > 0.3; t++) {
+                    c.ctx().waitTick();
+                }
+                if (lands) {
+                    c.check(t < 60, "trial " + trial + ": the warp back did not land on its spot in 60 ticks after the close");
+                    c.check(HxStray1125Cases.warps(c) > warps0, "trial " + trial + ": the server made no etherwarp (nothing tested)");
+                    c.note("trial " + trial + ": back on its spot within " + (t + 3) + " tick(s) of the close");
+                }
+                c.ctx().waitTicks(5);
+                driving = false;
+            }
+            if (st != null) {
+                synchronized (TRACE) {
+                    c.note("wire by client tick: " + String.join(" ", TRACE.subList(0, Math.min(60, TRACE.size()))));
+                }
+                SameTick.judge(c, st, "Tic Tac Toe secret close", act == SameTick.Act.ATTACK ? SameTick.Expect.ACTED : SameTick.Expect.SHARE);
+            }
+        } finally {
+            driving = false;
+            pendingClick = false;
+            tpAct = false;
+            tpGate = false;
+            tttTwice = false;
+            clickSent = false;
+            SameTick s2 = st;
+            c.onClient(mc -> {
+                dev.testkit.harness.AnswerGate.remove();
+                dev.testkit.harness.PacketTrace.tap = prevTap;
+                if (s2 != null) {
+                    s2.close();
+                }
+                tttStop();
+                ModUnderTest.set(ModUnderTest.config(PUZZLES_CONFIG), "setAutoTicTacToeEnabled", false);
                 if (mc.player != null && windowOpen(mc)) {
                     mc.player.closeContainer();
                 }
