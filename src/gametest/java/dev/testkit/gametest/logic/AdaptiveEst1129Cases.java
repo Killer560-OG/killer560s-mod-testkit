@@ -15,13 +15,15 @@ import java.util.zip.CRC32;
 /**
  * ap-adaptive-estimates-1129 (killer560 11-29: "if i change my auto routes it should auto know that a rooms time will
  * change and be able to guess how long it now takes ... in case someone isnt using my designated routes"). Dungeons
- * Autopilot prices a route by its own nodes (autoroutes.RouteTimes: each node kind's cost learned from every timed route),
- * and a route's correction factor is tagged with the route's content, so an edit starts over. Pure estimator, no world:
+ * Autopilot prices a route by its own whole runs and, until it has one, by its nodes (autoroutes.RouteTimes: each node
+ * kind's cost learned from every timed route). Pure estimator, no world:
  * <ul>
- *   <li>1129-logic-apestimate-routeedit: a route learns a factor from three slow runs; the same route edited in place (a
- *       node removed, a path re-planned with more warps, as he did to Cages at 21:54) is priced at once by its new nodes
- *       with no factor, and the same content read back from its saved form is still the old route's. On an origin jar
- *       (one room factor for every version of the route) the edited route keeps the old factor and this fails.</li>
+ *   <li>1129-logic-apestimate-routeedit: three slow whole runs raise a route's price; the same route edited in place (a node
+ *       removed, a path re-planned with more warps, as he did to Cages at 21:54) is priced at once by its new nodes, and the
+ *       same content read back from its saved form is still the old route's.</li>
+ *   <li>1223-logic-ap-roomtimes (his 12-23 runs): nine whole runs of a room's route, each decided while the room's clear is
+ *       weighed too, price it at the time they took. An origin jar learns them under the clear's tag and factor and stays
+ *       over half a second off. A route left early teaches nothing; origin took its short time for the whole route's.</li>
  *   <li>1129-logic-apestimate-untimed: his 159 whole Autopilot route runs of 11-29 (testkit-logic/adaptest1129-routes.tsv,
  *       made by killer560s-mod-logs/adaptest-1129/fixture.py). The rooms are split in two by name; one half's runs are fed
  *       through the Auto Routes hooks (began / completed, as RouteExecutor calls them) and the other half, never timed, is
@@ -39,9 +41,10 @@ final class AdaptiveEst1129Cases {
     private AdaptiveEst1129Cases() {
     }
 
-    private static boolean has(String cls, String method) {
-        for (Method m : Mod.cls(cls).getDeclaredMethods()) {
-            if (m.getName().equals(method)) {
+    /** A jar that times whole runs of a route; an older one keeps a factor per room on the whole action. */
+    private static boolean timesRuns() {
+        for (Method m : Mod.cls(TIMES).getDeclaredMethods()) {
+            if (m.getName().equals("ranWhole")) {
                 return true;
             }
         }
@@ -75,23 +78,81 @@ final class AdaptiveEst1129Cases {
         return Mod.cls("autoroutes.Route").getConstructor(String.class).newInstance(room);
     }
 
-    private static Object cand(String room, double seconds) throws Exception {
+    private static Object cand(String kind, String room, double seconds) throws Exception {
         return Mod.cls(P + "$Candidate").getConstructor(Mod.cls(P + "$Kind"), String.class, double.class, double.class,
-                boolean.class, int.class).newInstance(Mod.enumValue(P + "$Kind", "SECRET"), room, 1.0, seconds, false, -1);
+                boolean.class, int.class).newInstance(Mod.enumValue(P + "$Kind", kind), room, 1.0, seconds, false, -1);
     }
 
-    /** Autopilot's estimate of {@code route} for {@code room} as candidates() makes it, in the room off its start node. */
-    private static double estimate(String room, Object route) throws Exception {
-        double work = (Double) Mod.staticCall(EST, "routeWork", room, route, 2.0);
-        return (Double) Mod.call(Mod.staticCall(EST, "corrected", cand(room, work), 0.0), "seconds");
+    private static double seconds(Object route) {
+        return (Double) Mod.staticCall(TIMES, "seconds", route);
     }
 
-    /** One run of {@code route} taken and ended after {@code took} seconds, as begin() and closeCurrent() do it. */
-    private static void ran(String room, Object route, double took) throws Exception {
-        double work = (Double) Mod.staticCall(EST, "routeWork", room, route, 2.0);
-        Object c = Mod.staticCall(EST, "corrected", cand(room, work), 0.0);
-        Mod.staticCall(EST, "began", c);
-        Mod.staticCall(EST, "learnStarted", "SECRET:" + room, took, (Double) Mod.call(c, "seconds"), 0.0);
+    /** {@code room}'s SECRET candidate as a decision prices it from the room's door, its clear weighed right after it. */
+    private static Object decided(String room, Object route) throws Exception {
+        double work = timesRuns() ? (Double) Mod.staticCall(EST, "routeWork", route, -1.0)
+                : (Double) Mod.staticCall(EST, "routeWork", room, route, -1.0);
+        Object secret = Mod.staticCall(EST, "corrected", cand("SECRET", room, work), 0.0);
+        Mod.staticCall(EST, "corrected", cand("CLEAR", room, 1.0), 0.0);
+        return secret;
+    }
+
+    private static double price(String room, Object route) throws Exception {
+        return (Double) Mod.call(decided(room, route), "seconds");
+    }
+
+    /** One action, decided, begun and closed as Autopilot does it: its route run whole in {@code ticks}, or left at that tick. */
+    private static void act(String room, Object route, long ticks, boolean whole) throws Exception {
+        Object c = decided(room, route);
+        if (!timesRuns()) {
+            Mod.staticCall(EST, "began", c);
+        }
+        List<Object> n = nodes(route);
+        for (int i = 0; i < (whole ? n.size() : 1); i++) {
+            Mod.staticCall(TIMES, "began", route, n.get(i), ticks * i / n.size());
+        }
+        if (whole) {
+            Mod.staticCall(TIMES, "completed", route, ticks);
+        }
+        if (whole && timesRuns()) {
+            Mod.staticCall(TIMES, "ranWhole", route, ticks);
+        }
+        if (!timesRuns()) {
+            Mod.staticCall(EST, "learnStarted", "SECRET:" + room, ticks / 20.0, (Double) Mod.call(c, "seconds"), 0.0);
+        }
+    }
+
+    static void roomTimes(LogicCase c) throws Exception {
+        Mod.staticCall(EST, "resetForTest");
+        Mod.staticCall(TIMES, "resetForTest");
+        String room = "ZzRoomTimes" + System.nanoTime();
+        Object r = cages(room);
+        double nodes = price(room, r);
+        c.check("its nodes price it well under what it takes", nodes > 0.5 && nodes < 3.5, "nodes " + nodes);
+        for (int i = 0; i < 9; i++) {
+            act(room, r, 100, true);
+        }
+        double whole = price(room, r);
+        c.check("nine whole runs of 5.0 s price the room at 5.0 s", Math.abs(whole - 5.0) <= 0.5,
+                String.format(Locale.US, "priced %.2f s (its nodes said %.2f s)", whole, nodes));
+        for (int i = 0; i < 9; i++) {
+            act(room, r, 10, false);
+        }
+        c.near("nine runs left after half a second change nothing", whole, price(room, r), 1e-9);
+        c.near("a go-back for every node costs the whole run", seconds(r), (Double) Mod.staticCall(TIMES, "seconds", r, nodes(r)), 1e-9);
+        if (timesRuns()) {
+            double one = (Double) Mod.staticCall(TIMES, "seconds", r, List.of(nodes(r).get(3)));
+            c.check("a go-back for one node costs that node", one < 2.0, "one node " + one);
+            Object trap = cages("New Trap");
+            double before = (Double) Mod.staticCall(EST, "trapRouteWork", "New Trap", true, trap, -1.0);
+            c.near("New Trap's Just Cleared route starts at its measured time", 8.2, before, 1e-9);
+            for (int i = 0; i < 9; i++) {
+                Mod.staticCall(TIMES, "ranWhole", trap, 120L);
+            }
+            double after = (Double) Mod.staticCall(EST, "trapRouteWork", "New Trap", true, trap, -1.0);
+            c.check("and is priced by its own runs once it has them", Math.abs(after - 6.0) <= 0.5, "nine runs of 6.0 s: " + after);
+        }
+        Mod.staticCall(EST, "resetForTest");
+        Mod.staticCall(TIMES, "resetForTest");
     }
 
     /** Cages before his 21:54 edit: path (waits a secret, 3 warps) > arrival, path (waits, 3 warps) > breaker > arrival. */
@@ -104,39 +165,24 @@ final class AdaptiveEst1129Cases {
 
     static void routeEdit(LogicCase c) throws Exception {
         String room = "ZzAdaptiveCages" + System.nanoTime();
-        if (!has(EST, "routeWork")) {
-            // An origin jar: a route is 1 s + its seconds a node, corrected by one factor for the room and kind.
-            double perNode = ((Number) Mod.field(EST, "ROUTE_SECONDS_PER_NODE_START")).doubleValue();
-            String key = "SECRET:" + room;
-            for (int i = 0; i < 3; i++) {
-                double est = (Double) Mod.staticCall(EST, "corrected", key, 1.0 + perNode * 5, 0.0);
-                Mod.staticCall(EST, "learn", key, 3.0 * (1.0 + perNode * 5), est, 0.0);
-            }
-            double edited = 1.0 + perNode * 4;
-            double priced = (Double) Mod.staticCall(EST, "corrected", key, edited, 0.0);
-            c.check("the edited route is priced by its own nodes, not the old route's factor",
-                    Math.abs(priced - edited) < 1e-6, String.format(Locale.US,
-                            "its nodes say %.2f s, the estimate carries the old route's factor: %.2f s", edited, priced));
-            return;
-        }
-        Mod.staticCall(EST, "resetForTest");
+        Mod.staticCall(TIMES, "resetForTest");
         Object r = cages(room);
-        double fresh = estimate(room, r);
-        double own = (Double) Mod.staticCall(TIMES, "seconds", r);
-        c.near("an untimed route is its nodes plus the warp onto its start node", own + 0.3, fresh, 1e-9);
+        double own = seconds(r);
+        c.near("an untimed route is its nodes plus the warp onto its start node", own + 0.3,
+                (Double) Mod.staticCall(EST, "routeWork", r, 2.0), 1e-9);
         c.check("its nodes cost something", own > 0.5 && own < 5.0, "nodes " + own);
         for (int i = 0; i < 3; i++) {
-            ran(room, r, fresh * 3);
+            Mod.staticCall(TIMES, "ranWhole", r, Math.round(own * 60));
         }
-        double learned = estimate(room, r);
-        c.check("three runs at 3x the estimate raise it (the factor acted)", learned > fresh * 2.0,
-                String.format(Locale.US, "fresh %.2f s, after three slow runs %.2f s", fresh, learned));
+        double learned = seconds(r);
+        c.check("three runs at 3x its nodes' price raise it", learned > own * 2.0,
+                String.format(Locale.US, "nodes %.2f s, after three slow runs %.2f s", own, learned));
         String before = (String) Mod.staticCall(TIMES, "hash", r);
         Object back = Mod.staticCall("autoroutes.RouteStore", "routeFromJson", room,
                 Mod.staticCall("autoroutes.RouteStore", "routeToJson", r));
         c.eq("the route read back from its saved form has the same content tag", before,
                 Mod.staticCall(TIMES, "hash", back));
-        c.near("and still carries its factor", learned, estimate(room, back), 1e-9);
+        c.near("and still carries its time", learned, seconds(back), 1e-9);
 
         // His edit, on the same route object: the breaker and its arrival go, the second path re-planned to 5 warps.
         List<Object> n = nodes(r);
@@ -148,23 +194,21 @@ final class AdaptiveEst1129Cases {
         hops.add(hops.get(0));
         hops.add(hops.get(1));
         c.check("the edit gives a new content tag", !before.equals(Mod.staticCall(TIMES, "hash", r)), before);
-        double edited = estimate(room, r);
-        double editedNodes = (Double) Mod.staticCall(TIMES, "seconds", r) + 0.3;
-        c.near("the edited route is priced at once by its new nodes, with no factor", editedNodes, edited, 1e-9);
-        c.check("and not with the old route's factor", edited < learned / 1.5,
+        double edited = (Double) Mod.staticCall(TIMES, "nodeSeconds", r, n);
+        c.near("the edited route is priced at once by its new nodes", edited, seconds(r), 1e-9);
+        c.check("and not at the old route's time", edited < learned / 1.5,
                 String.format(Locale.US, "old route %.2f s, edited %.2f s", learned, edited));
 
-        // The store keeps the tag over a reload (what a restart does): the edited route stays unfactored, the old content keeps its factor.
-        Mod.staticCall(EST, "resetForTest");
-        c.near("after a reload the edited route is still its nodes", editedNodes, estimate(room, r), 1e-9);
-        c.near("after a reload the old content still has its factor", learned, estimate(room, cages(room)), 1e-6);
+        // The store keeps the tag over a reload (what a restart does): the edited route stays at its nodes, the old content keeps its time.
+        Mod.call(Mod.field(TIMES, "RUNS"), "reloadForTest");
+        c.near("after a reload the edited route is still its nodes", edited, seconds(r), 1e-9);
+        c.near("after a reload the old content still has its time", learned, seconds(cages(room)), 0.01);
 
-        // One run of the edited route at its estimate: its own factor starts (toward 1, by one sample).
-        ran(room, r, edited);
-        c.near("a run of the edited route at its estimate leaves it there", edited, estimate(room, r), 1e-6);
-        c.check("the old content's factor is gone once the edited route is timed",
-                Math.abs(estimate(room, cages(room)) - ((Double) Mod.staticCall(TIMES, "seconds", cages(room)) + 0.3)) < 1e-6,
-                "old content now " + estimate(room, cages(room)));
+        // One run of the edited route: its own time starts, and the old content's is gone.
+        Mod.staticCall(TIMES, "ranWhole", r, 200L);
+        c.near("a run of the edited route counts as much as its nodes", (10.0 + edited) / 2, seconds(r), 1e-9);
+        c.near("the old content is back at its nodes", own, seconds(cages(room)), 1e-9);
+        Mod.staticCall(TIMES, "resetForTest");
     }
 
     private record Act(String room, double took, double travel, double logged, long ticks, List<String[]> nodes) {
@@ -195,10 +239,6 @@ final class AdaptiveEst1129Cases {
     }
 
     static void untimed(LogicCase c) throws Exception {
-        if (!Mod.has(TIMES)) {
-            c.check("a route is priced by its own nodes (autoroutes.RouteTimes)", false, "not in this jar");
-            return;
-        }
         List<Act> acts = fixture();
         c.check("the fixture holds his 11-29 route runs", acts.size() >= 150, acts.size() + " runs");
         Mod.staticCall(EST, "resetForTest");
@@ -230,7 +270,7 @@ final class AdaptiveEst1129Cases {
                     continue;
                 }
                 Object r = build(a);
-                double work = (Double) Mod.staticCall(EST, "routeWork", "Zz" + a.room, r, a.travel == 0 ? 2.0 : -1.0);
+                double work = (Double) Mod.staticCall(EST, "routeWork", r, a.travel == 0 ? 2.0 : -1.0);
                 double est = a.travel + work;
                 pairs.add(new double[]{est, a.took, a.logged});
                 sumEst += est;

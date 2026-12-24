@@ -25,7 +25,7 @@ public abstract class MixinServerGamePacketListenerUse {
     @Inject(method = "handleUseItemOn", at = @At("HEAD"))
     private void testkit$recordClick(ServerboundUseItemOnPacket packet, CallbackInfo ci) {
         ServerGamePacketListenerImpl self = (ServerGamePacketListenerImpl) (Object) this;
-        if (HypixelUseAfterClick.enabled && self.player != null && self.player.level().getServer().isSameThread()) {
+        if (HypixelUseAfterClick.on() && self.player != null && self.player.level().getServer().isSameThread()) {
             HypixelUseAfterClick.onUseItemOn(self.player, packet);
         }
         if (FreshSneakEye.enabled && self.player != null && self.player.level().getServer().isSameThread()) {
@@ -46,27 +46,38 @@ public abstract class MixinServerGamePacketListenerUse {
     @Inject(method = "handleClientTickEnd", at = @At("HEAD"))
     private void testkit$tickEnd(ServerboundClientTickEndPacket packet, CallbackInfo ci) {
         ServerGamePacketListenerImpl self = (ServerGamePacketListenerImpl) (Object) this;
-        if (HypixelUseAfterClick.enabled && self.player != null && self.player.level().getServer().isSameThread()) {
+        if (HypixelUseAfterClick.on() && self.player != null && self.player.level().getServer().isSameThread()) {
             HypixelUseAfterClick.onMove();
         }
         if (FreshSneakEye.enabled && self.player != null && self.player.level().getServer().isSameThread()) {
             FreshSneakEye.onTickEnd(self.player);
         }
-        if (dev.testkit.harness.WarpDrop.onePerTick && self.player != null && self.player.level().getServer().isSameThread()) {
-            dev.testkit.harness.WarpDrop.tickEnd();
+        if (dev.testkit.harness.WarpDrop.oneLook && self.player != null && self.player.level().getServer().isSameThread()) {
+            dev.testkit.harness.WarpDrop.nextLook();
+        }
+    }
+
+    @Inject(method = "handleMovePlayer", at = @At("HEAD"))
+    private void testkit$moved(net.minecraft.network.protocol.game.ServerboundMovePlayerPacket packet, CallbackInfo ci) {
+        ServerGamePacketListenerImpl self = (ServerGamePacketListenerImpl) (Object) this;
+        if (dev.testkit.harness.WarpDrop.oneLook && self.player != null && self.player.level().getServer().isSameThread()) {
+            dev.testkit.harness.WarpDrop.nextLook();
         }
     }
 
     @Inject(method = "handleUseItem", at = @At("HEAD"), cancellable = true)
     private void testkit$dropUse(ServerboundUseItemPacket packet, CallbackInfo ci) {
         ServerGamePacketListenerImpl self = (ServerGamePacketListenerImpl) (Object) this;
-        if ((dev.testkit.harness.WarpDrop.dropAt >= 0 || dev.testkit.harness.WarpDrop.onePerTick) && self.player != null && self.player.level().getServer().isSameThread()
-                && dev.testkit.harness.WarpDrop.drop(self.player)) {
-            self.ackBlockChangesUpTo(dev.testkit.compat.McPackets.useItemSequence(packet));
+        if ((dev.testkit.harness.WarpDrop.dropAt >= 0 || dev.testkit.harness.WarpDrop.oneLook) && self.player != null && self.player.level().getServer().isSameThread()
+                && dev.testkit.harness.WarpDrop.drop(self.player, dev.testkit.compat.McPackets.useItemYRot(packet),
+                        dev.testkit.compat.McPackets.useItemXRot(packet))) {
+            if (!dev.testkit.harness.WarpDrop.oneLook && !dev.testkit.harness.WarpDrop.unanswered) { // Hypixel main never acks a use its one-look rule drops
+                self.ackBlockChangesUpTo(dev.testkit.compat.McPackets.useItemSequence(packet));
+            }
             ci.cancel();
             return;
         }
-        if (HypixelUseAfterClick.enabled && self.player != null && self.player.level().getServer().isSameThread()
+        if (HypixelUseAfterClick.on() && self.player != null && self.player.level().getServer().isSameThread()
                 && HypixelUseAfterClick.dropUse(self.player, packet)) {
             self.ackBlockChangesUpTo(dev.testkit.compat.McPackets.useItemSequence(packet));
             ci.cancel();

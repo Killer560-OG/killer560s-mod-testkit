@@ -523,6 +523,14 @@ baseline per Minecraft version first, see docs/scenario-lessons.md).
   832 since aura-cps (2026-10-12) also times the Aura CPS setting on a frame under the crosshair needing 7 clicks (Hx
   `frame` with `rotation` 2): 20.0 at 20, 5.2 at 5. A console `kill` of old frames right before Hx spawned new ones
   killed the NEW ones (console commands and Hx calls are not ordered) - remove Hx frames with `removeStands` only.
+- 835 / 1223-boss-thorn-* / 1105-same-thorn-* / 1223-same-thorn-* (`ThornAim1223Cases`, mod thorn-trigger-aim-1223): a throw is
+  judged by the look inside its own `use_item` packet, not by the camera read around it: a key set at the END of a tick is read
+  by vanilla in the NEXT one, after the mouse has moved. `between` moves the look and clicks keys after the mod's END
+  handlers, where his own mouse and keys move between two ticks. The client needs a tick after `setblock` shows before a
+  held key is judged as let go. A held use key fires every fourth tick, so an attack or a teleport every second tick (what
+  `SameTickCases.start` does for ATTACK) can miss every one of them and share no tick: put it in every third, want SHARE.
+  He arrives through `SimonSaysCases.arriveAt`: `SameTickGapCases.onPlatform` can still draw GroundSpoof at its first
+  landing, before the client has the chunk (2 of 29 fights, both in the slower start of one run).
 - Hotbar swaps (mod hotbar-select-rest-1016, every slot change through `util/HotbarSelect`): 63-breaker-aura-autoswap,
   836-boss-grim-autoi4-swap, 837-boss-grim-autodebuff-swap, 1887-menu-automask-rod (Phoenix's rod route) and
   60-secret-triggerbot-swap each prove the swap reached the server (`held` events or `set_carried_item`), the feature
@@ -1660,3 +1668,12 @@ The 15 / 9 / 9 rechecks of 1027-ap3-section-s1, 1026-blink-items-b and 1026-blin
 - 1027-ap3-section-s1 (real fail, then pass on recheck): the case sends a teammate's S1 lines while the player stands in the lane. Lanes 7..17 lie inside the S3 box, so in the full 1027-ap3- group P3SectionTracker.lineSection read "Tester"'s 7/7 as S3's and S1 never finished; alone (recheck) it got lane 1, outside the box. Position-dependent, not random. Fixed in the mod by d8454d0d7 (12-02 12:33: a teammate's S1 lines count for S1 wherever you stand); lanes cut before that commit still failed it.
 - 1026-blink-items-b / 1026-blink-lag: they PASSED their first run. items-b was reported FLAGGED ("flags expected": it used runExpectingFlags) and lag likewise before it judged its own flags; train.py read a FLAGGED row as no verdict, so `dead_parts` called the single-case run's only part dead and queued a recheck that passed. Testkit e8f23afbb (12-02) made both PASS rows; train.py's `dead_parts` now also counts a FLAGGED row as a case that ran.
 - Rule: a case that is the only part of a run must end in a PASS row (runJudgingOwnFlags / assertClean), never a FLAGGED row; and a case whose result depends on its lane must be run inside its real group, not alone, to reproduce.
+
+## Warp mana and warp timing cases (mw-latch-1223)
+
+- The sim rewrites the item lore every 20 server ticks and a level change empties its live map: a case that needs Hypixel's own lore line (a cost with the mana icon right after the number) puts it back at END_SERVER_TICK, and publishes the floor again after a world change.
+- `useTicks(s)` has one entry per TICK with a use, not one per use: count uses per tick from the wire.
+- A case that counts log lines counts them before it prints facts that quote those lines.
+- `hx.give` can reach the client seconds later on a slow server: wait until the slot holds the item before the trip starts (1202-hx-mana-hold ran without its warp item).
+- The retry after a lost warp may take 2 x the slowest recent landing + 6 ticks: the mod waits that landing + 3 from the landing BEFORE the lost warp, which itself can come a full landing after the lost use. A fixed limit fails on a loaded PC.
+- A next node that WAITS for the landing before it, instead of firing from the prediction, needs a block click left unpaired (a floor lever clicked with the AOTV held) and a target within 4.5 blocks of that landing (96-ar-1223-refused-next). `WarpDrop.unanswered` drops a use with no ack, as Hypixel does with one it takes in the tick of a block click it handled late.

@@ -198,6 +198,13 @@ experimental-checks config. 62-argrim: docs/argrim.md. 63-ap3: docs/ap3.md.
   GrimAC MultiActionsD on a legit jar (queueleap-1119-rm, 2026-11-19).
 - Close a `SameTick` before `stopSampling`: left open, the next start crashes the test client with a StackOverflowError
   (rlfc-noway-b, run rlfc-nowayb-t1, 2026-11-28).
+- A clean same-tick case proves nothing until the note shows SHARED (or his input) in the feature's own packet's tick
+  (autoi4stun-sametick-1223: three cases passed for ten days 58 ticks apart). Arm on a value taken in this case, never on
+  a boss-line clock alone (`ticksSinceStormDeath` still counts the case before's); count the feature's one packet, not its
+  class (Auto i4's own shots end in releases and go out as right clicks too); assert `inputMet() > 0` beside SHARE.
+- Vanilla drops his attack and use clicks in the tick a drawn bow is released, so no wire carries both: judge
+  `Expect.INPUT` and `playerRightAfterFeature()`. A scroll set at END is overwritten by a feature that picks a slot at
+  START: use `Act.HOTBAR_USE`.
 - Server teleport vs a feature's click (waterchest-tp-1116, 1115-same-waterchest-tp): a use_item_on that reaches the
   server after its own teleport and before his accept is discarded; no packet for the teleport has reached the client
   yet, so nothing client-side can avoid it. A case that teleports every N ticks while a feature clicks every N ticks
@@ -224,6 +231,10 @@ experimental-checks config. 62-argrim: docs/argrim.md. 63-ap3: docs/ap3.md.
 - `dungeon.blockClicks` (zpew-chest-click-1222, `1222-zpew-chestclick-`): with it on, hx gives a right click on a chest,
   hopper, lever or button to the block and the use behind it (same or next server tick) fires no ability, as Hypixel
   does sneaking or not (stats `clicksTaken`, `usesTaken`). Off unless a case asks; it ends with
-  `dungeon.abilities enabled=false`, which every zpew `tearDown` sends. hx still fires abilities from the USE half;
-  Hypixel fires them from the BLOCK half (the teleport precedes its resend of the clicked block, 191 of 191 in his
-  logs), so a check built on that order cannot be proven on hx until `HxAbilities` fires from `UseBlockCallback`.
+  `dungeon.abilities enabled=false`, which every zpew `tearDown` sends. hx fires abilities from the USE half; Hypixel fires
+  them from the BLOCK half (teleport, resent blocks, ack), which `dungeon.answers blockHalf` turns on.
+- `dungeon.answers` (`1222-zpew-ack-`): how hx answers the next etherwarps. `refuse` "1,3": these warps, counted from the call,
+  make no teleport but are acked; `lose` n: the next n uses are never heard (no warp, no ack); `blockHalf`; `ackLeadMs`: the ack
+  goes out that long before its teleport (never on Hypixel; -1 off). Each call sets all four; `abilities enabled=false` ends
+  them. `dungeon.abilities enabled=false` alone is a REFUSED use, since vanilla still acks it: to test a wait that only Give
+  Up After ends, `lose` it.

@@ -1060,19 +1060,28 @@ public class ZpewCampaignTests implements FabricClientGameTest {
                 ctx.getInput().holdKey(o -> o.keyShift);
                 latency(ctx, lat);
                 for (int rep = 0; rep < 3; rep++) {
-                    // 1. the server does nothing with the use: the camera waits out Give Up After (1000 ms), then he
-                    {
+                    // 1. the server answers the use and makes no warp: the camera is back on him a tick or two after the
+                    //    answer. A use the server never answers waits out Give Up After (1000 ms).
+                    for (boolean lost : new boolean[]{false, true}) {
                         int z = Z0;
+                        String what = lost ? "lost" : "ignored";
                         tpTo(ctx, server, who, X0 + 0.5, Y, z + 0.5, true);
-                        hx.call("dungeon.abilities", "enabled", false);
+                        if (lost) {
+                            hx.call("dungeon.answers", "lose", 1);
+                        } else {
+                            hx.call("dungeon.abilities", "enabled", false);
+                        }
                         long t0 = System.nanoTime();
-                        Shot sh = shot(ctx, hx, "ignored", pressAt(ctx, new Vec3(X0 + 12.5, Y + 1, z + 0.5)), lat);
+                        long r0 = numOr(ctx, "refused");
+                        Shot sh = shot(ctx, hx, what, pressAt(ctx, new Vec3(X0 + 12.5, Y + 1, z + 0.5)), lat);
+                        long refusedN = numOr(ctx, "refused") - r0;
                         hx.call("dungeon.abilities", "enabled", true);
-                        scenario.log("refused rep " + rep + " " + sh.line() + String.format(Locale.ROOT, " (%.0f ms)",
-                                (System.nanoTime() - t0) / 1e6));
-                        if (sh.preds != 1 || sh.timeouts != 1 || sh.endCam > 0.05 || sh.camFrames == 0
-                                || sh.pendingTicks < 17 || sh.pendingTicks > 24) {
-                            problems.add("ignored rep " + rep + ": " + sh.line());
+                        scenario.log("refused rep " + rep + " " + sh.line() + String.format(Locale.ROOT, " refused %d (%.0f ms)",
+                                refusedN, (System.nanoTime() - t0) / 1e6));
+                        if (sh.preds != 1 || sh.timeouts != (lost ? 1 : 0) || refusedN != (lost ? 0 : 1) || sh.endCam > 0.05
+                                || sh.camFrames == 0 || sh.pendingTicks < (lost ? 17 : 1)
+                                || sh.pendingTicks > (lost ? 24 : lat / 50 + 8)) {
+                            problems.add(what + " rep " + rep + ": " + sh.line() + " refused " + refusedN);
                         }
                     }
                     // 2. a correction while it is pending: the server moves him 3 blocks back; the camera is on him on the
@@ -1080,14 +1089,13 @@ public class ZpewCampaignTests implements FabricClientGameTest {
                     {
                         int z = Z0 + 10;
                         tpTo(ctx, server, who, X0 + 0.5, Y, z + 0.5, true);
-                        hx.call("dungeon.abilities", "enabled", false);
+                        hx.call("dungeon.answers", "lose", 1); // never answered: still pending when the correction comes
                         TestServer srv = server;
                         Shot sh = shot(ctx, hx, "corrected", () -> {
                             pressAt(ctx, new Vec3(X0 + 12.5, Y + 1, z + 0.5)).run();
                             ctx.waitTicks(2);
                             srv.command(String.format(Locale.ROOT, "tp %s %.4f %d %.4f", who, X0 - 1.5, Y, z + 0.5));
                         }, lat);
-                        hx.call("dungeon.abilities", "enabled", true);
                         scenario.log("refused rep " + rep + " " + sh.line());
                         if (sh.preds != 1 || sh.misses != 1 || sh.timeouts != 0 || sh.endCam > 0.05
                                 || sh.pendingTicks > 2 + lat / 50 + 3) {
