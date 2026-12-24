@@ -225,8 +225,9 @@ final class FlipperInline1223Cases {
                 "Min Listings", "AH Advisor Toggle Keybind"));
         if (cheat) {
             out.addAll(List.of("Bazaar Flipper", "Bazaar Flipper", "Start Key", "Max New Orders", "Stop At Max Orders",
-                    "Target Purse", "Target Purse", "Menu Speed", "Bazaar Flipper Toggle Keybind",
-                    "AH Flipper", "AH Flipper", "Start", "Start Key", "Max Buys Per Session", "Auto Relist",
+                    "Target Purse", "Target Purse", "Menu Speed", "Claim My Sell Offers", "Bazaar Flipper Toggle Keybind",
+                    "AH Flipper", "AH Flipper", "Start", "Start Key", "Max Buys Per Session",
+                    "Max Unsold Copies Per Item", "Forget Unsold Copies", "Auto Relist",
                     "Relist at My Last Price", "Relist Now", "Relist Duration", "AH Flipper Toggle Keybind",
                     "Both Flippers", "Coin Split", "Priority", "Start Both", "Start Both Key"));
         }
@@ -294,6 +295,7 @@ final class FlipperInline1223Cases {
         for (List<String> pair : List.of(List.of("Min Profit Per Day", "Max Hold Time"), List.of("Buy With", "Sell To"),
                 List.of("Min Profit", "Min Profit %"), List.of("Min Sell Price", "Max Buy Price"),
                 List.of("Undercut", "Min Listings"), List.of("Max New Orders", "Stop At Max Orders"), List.of("Start", "Start Key"),
+                List.of("Max Buys Per Session", "Max Unsold Copies Per Item"),
                 List.of("Relist at My Last Price", "Relist Now"), List.of("Start Both", "Start Both Key"))) {
             if (want.containsAll(pair) && flat.containsAll(pair) && !got.contains(pair)) {
                 c.problem(pair + " do not share a line");

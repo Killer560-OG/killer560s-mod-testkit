@@ -37,7 +37,9 @@ import java.util.List;
  * player's inventory and a {@code sell.sold} event names it - the way an NPC shop takes items. A PICKUP on a player slot
  * does nothing, like Hypixel. With {@code sellPrice} the shop also sends Hypixel's "You sold X xN for C Coins!"; with
  * {@code sellLimit} a sale that would take its total past that many coins is refused ({@code sell.refused}, the stack
- * stays) and {@code limitChat} is sent - the daily NPC sell limit. {@code ghostSells: N} makes the first N sales ghost
+ * stays) and {@code limitChat} is sent - the daily NPC sell limit. With {@code limitClose: true} that also goes as on
+ * Hypixel (his 12-15 logger file): the shop closes in the same tick and the client gets the refused stack back only 4
+ * ticks later. {@code ghostSells: N} makes the first N sales ghost
  * sells: nothing sold, the menu re-sent so the stack is back where it was ({@code sell.ghost}).
  *
  * <p>Two more actions (2026-10-16, Bazaar Custom Amount): {@code {sign: {...}}} closes the menu and opens a sign prompt
@@ -231,6 +233,18 @@ final class HxMenuSpec {
                             String line = spec.get("limitChat").getAsString();
                             HxMenus.later(() -> player.connection.send(
                                     new ClientboundSystemChatPacket(Component.literal(line), false)));
+                        }
+                        if (spec.has("limitClose") && spec.get("limitClose").getAsBoolean()) {
+                            int id = menu.containerId;
+                            int at = s.getContainerSlot();
+                            ItemStack back = stack.copy();
+                            player.getInventory().setItem(at, ItemStack.EMPTY);
+                            HxMenus.later(() -> {
+                                if (player.containerMenu.containerId == id) {
+                                    player.closeContainer();
+                                }
+                            });
+                            HxMenus.laterBy(4, () -> player.getInventory().setItem(at, back));
                         }
                         menu.broadcastChanges();
                         return;
