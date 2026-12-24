@@ -141,7 +141,7 @@ public class SimAutoSecretBloodFirstTests implements FabricClientGameTest {
             ModUnderTest.set(ar, "setEnabled", true);
             ModUnderTest.set(ar, "setLegitMode", false);
             ModUnderTest.set(ar, "setStartFromStartNodeOnly", true);
-            ModUnderTest.call(ar, "setHeight", new Class<?>[]{float.class}, new Object[]{1.0f});
+            ModUnderTest.call(ar, "setHeight", new Class<?>[]{float.class}, new Object[]{0.1f});
             Object as = ModUnderTest.config(AS_CONFIG);
             modeBefore[0] = ModUnderTest.call(as, "getBloodRush", new Class<?>[]{}, new Object[]{});
             ModUnderTest.set(as, "setChatFeedback", true);

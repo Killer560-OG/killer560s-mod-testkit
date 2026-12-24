@@ -123,7 +123,7 @@ public class SimAutopilot2Tests implements FabricClientGameTest {
             ModUnderTest.set(ar, "setEnabled", true);
             ModUnderTest.set(ar, "setLegitMode", false);
             ModUnderTest.set(ar, "setStartFromStartNodeOnly", true);
-            ModUnderTest.call(ar, "setHeight", new Class<?>[]{float.class}, new Object[]{1.0f});
+            ModUnderTest.call(ar, "setHeight", new Class<?>[]{float.class}, new Object[]{0.1f});
             scoreWasOn = ModUnderTest.getBoolean(ModUnderTest.config(SCORE_CONFIG), "isEnabled");
             ModUnderTest.set(ModUnderTest.config(SCORE_CONFIG), "setEnabled", true);
             ModUnderTest.set(ModUnderTest.config(AUTO_CLEAR_CONFIG), "setEnabled", false);

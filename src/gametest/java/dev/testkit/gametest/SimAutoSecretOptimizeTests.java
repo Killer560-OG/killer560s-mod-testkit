@@ -1692,7 +1692,7 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
             ModUnderTest.set(ar, "setLegitMode", false);
             ModUnderTest.set(ar, "setStartFromStartNodeOnly", true);
             ModUnderTest.set(ar, "setChatFeedback", true);
-            ModUnderTest.call(ar, "setHeight", new Class<?>[]{float.class}, new Object[]{1.0f});
+            ModUnderTest.call(ar, "setHeight", new Class<?>[]{float.class}, new Object[]{0.1f});
             Object as = ModUnderTest.config(AS_CONFIG);
             ModUnderTest.set(as, "setChatFeedback", true);
             ModUnderTest.set(as, "setPuzzleWaitSeconds", 0);

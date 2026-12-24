@@ -1203,7 +1203,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             ModUnderTest.set(ar, "setStartFromStartNodeOnly", true);
             ModUnderTest.set(ar, "setInteractDelayTicks", 2);
             ModUnderTest.set(ar, "setChatFeedback", true);
-            ModUnderTest.call(ar, "setHeight", new Class<?>[]{float.class}, new Object[]{1.0f});
+            ModUnderTest.call(ar, "setHeight", new Class<?>[]{float.class}, new Object[]{0.1f});
             ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autopuzzles.AutoPuzzlesConfig"),
                     "setAutoPuzzlesMasterEnabled", false);
             ModUnderTest.set(ModUnderTest.config("com.killer560.hub.cheatutils.CheatUtilsConfig"),
@@ -6810,10 +6810,6 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         caseChainAlways(c, path, ms, act, twist, false);
     }
 
-    private static void ringHeight(ClientGameTestContext ctx, float height) {
-        ctx.runOnClient(mc -> ModUnderTest.call(ModUnderTest.config(AR_CONFIG), "setHeight", new Class<?>[]{float.class}, new Object[]{height}));
-    }
-
     /**
      * {@code click} (62-argrim-1202-unpaired-*, mod arwarp20-1202): the start node awaits a secret, and the lever two blocks
      * west (no window to close mid-chain) is clicked with the AOTV in hand, so a block click is unpaired for the whole chain. It must still chain; only
@@ -6842,7 +6838,6 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         if (slab) {
             int[] a = pts[5];
             int[] b = pts[6];
-            ringHeight(ctx, 0.1f); // the default: this class's 1.0 reaches up to the landing, and nothing is tested
             setBlocks(ctx, Map.of(new int[]{b[0], F, b[1]}, "minecraft:smooth_stone_slab"));
             String on = String.format(Locale.US, "%.6f %.6f %.6f", b[0] + 0.5, F + 0.5, b[1] + 0.5);
             n.get(0).addProperty("planTo", on);
@@ -7111,7 +7106,6 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 }
             });
             if (slab) {
-                ringHeight(ctx, 1.0f);
                 setBlocks(ctx, Map.of(new int[]{pts[6][0], F, pts[6][1]}, "minecraft:air"));
             }
             c.server().command("kill @e[tag=chainalwaysst]");
