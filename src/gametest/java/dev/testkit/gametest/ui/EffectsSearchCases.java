@@ -564,10 +564,10 @@ final class EffectsSearchCases {
     };
 
     /**
-     * Bytes a keystroke after the first may allocate at its leanest, under twice what the hungriest one does. A search that does its
-     * work twice or reads the tabs again needs more, however busy the PC is; its time doubles from other clients alone.
+     * Bytes a keystroke after the first may allocate at its leanest: half as much again as the hungriest one does. A search that does
+     * its work twice or reads the tabs again needs more, however busy the PC is; its time doubles from other clients alone.
      */
-    private static final long KEY_BYTES = 700_000;
+    private static final long KEY_BYTES = 600_000;
     /** Nanoseconds such a key may take at its quickest: for a search that got far slower without allocating more. */
     private static final long KEY_NANOS = 200_000_000;
 
@@ -675,13 +675,13 @@ final class EffectsSearchCases {
             c.note(String.format(Locale.ROOT, "keystroke timing: first key %.1f ms, worst later key %.1f ms%s",
                     firstKey[0] / 1e6, worstKey[0] / 1e6, engine));
             c.note(String.format(Locale.ROOT, "%d later keys: median %.1f ms, 99th percentile %.1f ms; '%s' takes %.1f ms at its quickest, "
-                            + "'%s' allocates %.2f MB at its leanest", keys.size(), keys.get(keys.size() / 2) / 1e6,
+                            + "'%s' allocates %d KB at its leanest", keys.size(), keys.get(keys.size() / 2) / 1e6,
                     keys.get(keys.size() * 99 / 100) / 1e6, slowest.getKey(), slowest.getValue() / 1e6, hungriest.getKey(),
-                    hungriest.getValue() / 1e6));
+                    hungriest.getValue() / 1000));
             // 0 or less: this Java does not count them.
             c.check(hungriest.getValue() > 0 && hungriest.getValue() < KEY_BYTES, String.format(Locale.ROOT,
-                    "keystrokes after the first: '%s' allocates %.2f MB (bound %.2f): the search does more work per key, or the menu grew",
-                    hungriest.getKey(), hungriest.getValue() / 1e6, KEY_BYTES / 1e6));
+                    "keystrokes after the first: '%s' allocates %d KB (bound %d): the search does more work per key, or the menu grew",
+                    hungriest.getKey(), hungriest.getValue() / 1000, KEY_BYTES / 1000));
             c.check(slowest.getValue() < KEY_NANOS && worstKey[0] < 500_000_000L, String.format(Locale.ROOT,
                     "keystrokes after the first: '%s' takes %.1f ms at its quickest (bound %d ms), worst key %.1f ms (bound 500 ms)",
                     slowest.getKey(), slowest.getValue() / 1e6, KEY_NANOS / 1_000_000, worstKey[0] / 1e6));

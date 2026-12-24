@@ -26,7 +26,7 @@ measure a layout, the bookkeeping) are in .claude/rules/cases-ui.md.
 - **Timing under load**: an exact count that assumes no ping gap or stall fails on a busy PC. Read the mod's stall
   counter and retry or widen only when it moved. On a busy PC every try of the same work takes two to three times as
   long, the quickest one too, and fixed work timed beside it does not slow down alike. Judge work, not time: the bytes a
-  thread allocates come out the same to 1% under any load and double with the work (1102-ui-search-queries). A 99th
+  thread allocates stay within about 5% under any load and double with the work (1102-ui-search-queries). A 99th
   percentile of fewer than 100 samples is just the worst one.
 
 ## Prove that the feature acted
