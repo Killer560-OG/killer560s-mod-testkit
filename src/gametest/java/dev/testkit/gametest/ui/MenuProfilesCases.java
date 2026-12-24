@@ -569,7 +569,7 @@ final class MenuProfilesCases {
             c.check(Files.isDirectory(dir(b)), "a refused rename lost the folder");
             c.onClient(mc -> Mod.staticCall(PM, "applyProfile", b));
             c.check(b.equals(marker()), "control: loading " + b + " did not make it active (marker '" + marker() + "')");
-            Object moved = Mod.staticCall(PM, "renameProfile", b, "tk-1553-c");
+            Object moved = c.onClient(mc -> Mod.staticCall(PM, "renameProfile", b, "tk-1553-c"));
             made.remove(b);
             made.add("tk-1553-c");
             c.check((Boolean) Mod.call(moved, "success"), "renaming the active profile failed: " + Mod.call(moved, "message"));
