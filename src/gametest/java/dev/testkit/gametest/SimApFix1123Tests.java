@@ -1140,7 +1140,7 @@ public class SimApFix1123Tests implements FabricClientGameTest {
     }
 
     /** The calculator's last result held at 305 (it recalculates about once a second); false while it has none. */
-    private static boolean force305() {
+    static boolean force305() {
         try {
             Class<?> f = Class.forName("com.killer560.hub.scorecalc.ScoreCalculatorFeature");
             java.lang.reflect.Field last = f.getDeclaredField("lastResult");
