@@ -102,3 +102,30 @@ Before merging a branch, compile it on both: `./gradlew compileGametestJava comp
 
 The room-capture instance default is now `26.3 Mod Only Test` (`roomsInstance`), the instance that takes over everything
 in `26.1.2 (Mod Only Test)`. A machine's `testkit.local.properties` that names the old instance keeps it until changed.
+
+## Rules for scenario code (moved from CLAUDE.md, 2026-12-22, testkit-claudemd-condense-1222)
+
+- 26.3 is the default (killer560, 2026-11-01: 26.3 main, 26.2 second, 26.1.2 dropped). `-Pminecraft_version=26.2`
+  switches the whole build (`versionsByMinecraft` in build.gradle supplies Fabric API `0.160.0+26.2`, loader `0.19.5`);
+  scripts take `-Minecraft 26.2` and pick the snapshot's `killer560smod-*-26.2-cheat.jar`. GrimAC is the same pin on
+  both. Version-specific API goes in `dev.testkit.compat` (client: `src/client/mc26_3/java` vs `mc26_2/java`) and
+  `dev.testkit.server.compat.McServer` (companion mod: `src/testmod/mc26_3/java` vs `mc26_2/java`), identical public
+  signatures. Nothing in `src/*/java` may use `mc.screen`, `mc.setScreen`, color-variant `Items.RED_...`,
+  `EntityType.<CONSTANT>`, `BlockPos.getCenter()`, the use packets' getters, `ServerboundSwingPacket` or a `"swing"`
+  trace id, `org.lwjgl.glfw`, a bare mouse-button number (`McKeys.mouse`), or a bare key-code number (use
+  `InputConstants.KEY_*`: GLFW codes on 26.2, SDL scancodes on 26.3; GLFW numbers in mod settings, `McKeys.nat` for a
+  press), or a bare modifier number in a `KeyEvent`/`MouseButtonInfo` (use `InputConstants.MOD_CONTROL` etc.: 26.3's SDL
+  bits are Shift 3, Ctrl 0xC0, Alt 0x300, so GLFW's Ctrl `2` reads as right Shift there and Ctrl+F/V/A silently did
+  nothing in 944/948/955/989, 2026-11-01; GLFW's Shift `1` happens to be SDL left Shift). Build every KeyEvent with
+  `McKeys.keyEvent(nativeKey, mods)`, never `new KeyEvent(...)`: 26.3's record is (scancode, SDL keycode, mods) and
+  EditBox's Backspace/Delete/Home/End and Ctrl+A/C/V switch on the keycode, so a 0 there is a key no text box acts on
+  (944/989, 2026-11-01).
+- Compile both versions before merging a branch.
+- On 26.3 a bare key number pressed is a different key: input is SDL3 and `InputConstants.KEY_*` are SDL scancodes
+  (ESCAPE 41), so `pressKey(256)` silently presses something else. Mod settings keep GLFW numbers on both versions (the
+  mod's own rule), so write GLFW numbers into settings and press with `McKeys.nat(glfw)`; a native
+  `InputConstants.KEY_*` goes to a press as is, never through nat. Same for arm swings: 26.3 has no
+  `ServerboundSwingPacket` (left click sends `ServerboundPunchPacket`), so count swings with `McPackets.isSwing`, and by
+  trace id with `McPackets.swingId()` ("punch" on 26.3), never `"swing"`. Mouse buttons too: 26.3 left is 1 (SDL), so
+  `MouseButtonInfo(0, ..)`/`pressMouse(0)` click nothing while a screen's mouseClicked still returns true; build every
+  button with `McKeys.mouse(glfw)` (ar263-1101).

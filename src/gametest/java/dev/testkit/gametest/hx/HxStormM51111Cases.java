@@ -37,7 +37,7 @@ import static dev.testkit.gametest.hx.HxKit.*;
  */
 final class HxStormM51111Cases {
 
-    private static final String F7 = "f7spots.F7SpotsConfig";
+    private static final String F7 = "f7spots.WitherAimSpotsConfig";
     private static final String STORM = "f7spots.StormBowFeature";
     private static final String M5 = "boss.AutoM5Feature";
     private static final String LB = "minecraft:bow[custom_data={id:\"LAST_BREATH\"},item_name=\"Last Breath\"]";

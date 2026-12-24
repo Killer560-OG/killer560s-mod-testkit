@@ -180,6 +180,11 @@ final class SimKit {
     }
 
     static int princeBlocks(ClientGameTestContext ctx) {
+        return tombBlocks(ctx, "PRINCE");
+    }
+
+    /** Blocks of every tomb of {@code type} (PRINCE or CRYPT) the mod's own CryptScanner reads within 40 blocks of him. */
+    static int tombBlocks(ClientGameTestContext ctx, String type) {
         return ctx.computeOnClient(mc -> {
             int x = mc.player.getBlockX();
             int z = mc.player.getBlockZ();
@@ -188,7 +193,7 @@ final class SimKit {
                     new Object[]{mc.level, new int[]{x - 40, z - 40, x + 40, z + 40}});
             int n = 0;
             for (Object f : found) {
-                if ("PRINCE".equals(String.valueOf(ModUnderTest.call(f, "type", new Class<?>[]{}, new Object[]{})))) {
+                if (type.equals(String.valueOf(ModUnderTest.call(f, "type", new Class<?>[]{}, new Object[]{})))) {
                     n += ((List<?>) ModUnderTest.call(f, "blocks", new Class<?>[]{}, new Object[]{})).size();
                 }
             }

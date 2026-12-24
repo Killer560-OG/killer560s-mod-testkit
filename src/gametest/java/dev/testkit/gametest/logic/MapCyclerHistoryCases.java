@@ -2,12 +2,15 @@ package dev.testkit.gametest.logic;
 
 import dev.testkit.gametest.mod.Mod;
 
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+
 import java.io.BufferedReader;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 
@@ -20,26 +23,31 @@ import java.util.Set;
  *       for limits 2-8 not one PROVEN keep is longer and not one PROVEN re-roll is within the limit, on every floor.</li>
  *   <li>It proves more maps within the limit than the plain proof the shipped cycler used (the 10-argument
  *       {@code bounds}).</li>
- *   <li>Keep Chance at its default ({@code RushOdds.percent} >= MapCyclerConfig.DEFAULT_KEEP_CHANCE) for limits 4-6:
- *       unproven maps kept and how many of them were longer, against the shipped cycler, which kept none. At limit 5 it
- *       must keep some, with at most 1 in 8 longer.</li>
+ *   <li>Keep Chance at its default (cheat, mod map-predictor-1222): each map is put in the live scan grid with no map
+ *       item, as it is before the start, and the cycler's own calls read it: {@code RushBounds.of} and
+ *       {@code PredictedLayout.planning().roomsBeforeBlood}. Every map gets a chance, and of the unproven maps kept for
+ *       limits 4-6 few turn out longer. A Master Mode floor gets the same chance.</li>
  * </ul>
- * The odds table was counted from these same floors, so the wrong-keep numbers here are a little better than on new maps
- * (leave-one-out on his history: limit 5 at 90% kept 103 with 9 longer).
+ * These floors are part of the runs the guess's rules were counted from, so its numbers are a little better here than on
+ * new maps.
  */
 public final class MapCyclerHistoryCases {
 
     private static final Set<String> OFF_PATH = Set.of("Boulder", "Creeper Beams", "Higher Blaze", "Ice Fill", "Ice Path",
             "Lower Blaze", "New Trap", "Old Trap", "Quiz", "Teleport Maze", "Three Weirdos", "Tic Tac Toe", "Water Board");
+    private static final Set<String> CHAMPION = Set.of("Default", "Dragon", "King Midas", "Shadow Assassin");
+    private static final Set<String> RARE = Set.of("Lava Pit", "Rail Track", "Rare Carpets", "Rare Overgrown", "Rare Pillars",
+            "Stone Window", "Three Floors", "Tombstone", "Trinity", "Vinny 8 Ball");
 
     private MapCyclerHistoryCases() {
     }
 
     private record Map(int truth, int across, int down, int entrance, int blood, int fairy, int[] slots, byte[] gaps,
-                       String[] names, String[] shapes, boolean[] complete, boolean[] offPath, int keyDoors) {
+                       String[] names, String[] shapes, boolean[] complete, boolean[] offPath) {
     }
 
-    static void history(LogicCase c) throws Exception {
+    /** On the test thread: the live part hops to the client once per map, so the window never freezes. */
+    static void history(ClientGameTestContext ctx, LogicCase c) throws Exception {
         List<Map> maps = load();
         c.check("454 floors in the fixture", maps.size() == 454, "got " + maps.size());
         Class<?> rb = Mod.cls("mapcycler.RushBounds");
@@ -47,8 +55,6 @@ public final class MapCyclerHistoryCases {
                 boolean[].class, boolean[].class, int.class, int.class, int.class);
         Method plain = rb.getMethod("bounds", int.class, int.class, int[].class, byte[].class, String[].class, String[].class,
                 boolean[].class, int.class, int.class, int.class);
-        Method odds = Mod.cls("mapcycler.RushOdds").getMethod("percent", String.class, int.class, int.class, int.class, int.class);
-        int def = Mod.cls("mapcycler.MapCyclerConfig").getField("DEFAULT_KEEP_CHANCE").getInt(null);
         int[][] now = new int[maps.size()][];
         int[][] old = new int[maps.size()][];
         for (int i = 0; i < maps.size(); i++) {
@@ -72,37 +78,144 @@ public final class MapCyclerHistoryCases {
         for (int n = 4; n <= 6; n++) {
             int provenNow = 0;
             int provenOld = 0;
-            int unsure = 0;
-            int unsureOk = 0;
-            int kept = 0;
-            int keptWrong = 0;
             for (int i = 0; i < maps.size(); i++) {
-                Map m = maps.get(i);
                 provenNow += now[i][1] <= n ? 1 : 0;
                 provenOld += old[i][1] <= n ? 1 : 0;
-                if (now[i][1] > n && now[i][0] <= n) {
-                    unsure++;
-                    unsureOk += m.truth <= n ? 1 : 0;
-                    int pct = (int) odds.invoke(null, "F7", now[i][0], now[i][1], m.keyDoors, n);
-                    if (pct >= def) {
-                        kept++;
-                        keptWrong += m.truth > n ? 1 : 0;
-                    }
-                }
             }
-            c.note("limit " + n + ": proven keeps " + provenNow + " (shipped proof " + provenOld + "), unsure " + unsure + " ("
-                    + unsureOk + " really within), Keep Chance " + def + "% keeps " + kept + " of them, " + keptWrong
-                    + " longer; the shipped cycler kept none");
             c.check("limit " + n + ": the real-floor proof proves at least as many keeps", provenNow >= provenOld,
                     provenNow + " vs " + provenOld);
             if (n == 5) {
                 c.check("limit 5: proves more keeps than the shipped proof", provenNow > provenOld, provenNow + " vs " + provenOld);
-                c.check("limit 5: Keep Chance keeps unproven maps", kept > 0, "kept " + kept);
-                c.check("limit 5: at most 1 in 8 of those kept is longer", keptWrong * 8 <= kept, keptWrong + " of " + kept);
             }
         }
-        int other = (int) odds.invoke(null, "M7", 0, 20, 4, 5);
-        c.check("no estimate off F7 (unproven maps re-roll as before)", other == -1, "M7 gave " + other);
+        if (Mod.isCheat()) {
+            keepChance(ctx, c, maps, now);
+        } else {
+            c.skip("Keep Chance on the live grid", "Map Cycler is cheat only");
+        }
+    }
+
+    private static void keepChance(ClientGameTestContext ctx, LogicCase c, List<Map> maps, int[][] proof) throws Exception {
+        int def = Mod.cls("mapcycler.MapCyclerConfig").getField("DEFAULT_KEEP_CHANCE").getInt(null);
+        int none = 0;
+        int outside = 0;
+        int same = 0;
+        int sure = 0;
+        int sureOk = 0;
+        int[][] tally = new int[7][4]; // per limit: unsure, really within, kept, kept but longer
+        ctx.runOnClient(mc -> Mod.staticCall("livemap.PredictedLayout", "testInline", "F7"));
+        long start = System.nanoTime();
+        try {
+            for (int i = 0; i < maps.size(); i++) {
+                Map m = maps.get(i);
+                int[] r = ctx.computeOnClient(mc -> live(m, "F7"));
+                same += r[0] == proof[i][0] && r[1] == proof[i][1] ? 1 : 0;
+                outside += r[0] <= m.truth && m.truth <= r[1] ? 0 : 1;
+                none += r[2] < 0 ? 1 : 0;
+                for (int n = 4; n <= 6; n++) {
+                    if (r[1] <= n || r[0] > n) {
+                        continue;
+                    }
+                    boolean within = m.truth <= n;
+                    int[] t = tally[n];
+                    t[0]++;
+                    t[1] += within ? 1 : 0;
+                    if (r[n - 2] >= def) {
+                        t[2]++;
+                        t[3] += within ? 0 : 1;
+                        sure++;
+                        sureOk += within ? 1 : 0;
+                    }
+                }
+                if (i % 25 == 24) {
+                    ctx.waitTick();
+                }
+            }
+            c.note(maps.size() + " real maps through the live grid in " + (System.nanoTime() - start) / 1_000_000 + " ms, the"
+                    + " same bounds as the fixture's own on " + same);
+            Map first = maps.get(0);
+            int[] normal = ctx.computeOnClient(mc -> live(first, "F7"));
+            ctx.runOnClient(mc -> Mod.staticCall("livemap.PredictedLayout", "testInline", "M7"));
+            int[] master = ctx.computeOnClient(mc -> live(first, "M7"));
+            c.eq("Master Mode Floor 7 gets the same chance", Arrays.toString(normal), Arrays.toString(master));
+        } finally {
+            ctx.runOnClient(mc -> {
+                LayoutGuess1222Cases.reset();
+                Mod.staticCall("livemap.PredictedLayout", "testInline", (Object) null);
+                Mod.staticCall("livemap.PredictedLayout", "testPoll", true);
+            });
+        }
+        c.eq("live: least <= truth <= most on every map", 0, outside);
+        c.eq("live: every map gets a chance (some whole floor fits what it shows)", 0, none);
+        for (int n = 4; n <= 6; n++) {
+            int[] t = tally[n];
+            c.note("limit " + n + ": " + t[0] + " unproven maps (" + t[1] + " really within), Keep Chance " + def + "% keeps "
+                    + t[2] + " of them, " + t[3] + " longer");
+            c.check("limit " + n + ": Keep Chance keeps at least a quarter of the unproven maps", t[2] * 4 >= t[0] && t[2] > 0,
+                    t[2] + " of " + t[0]);
+            c.check("limit " + n + ": at most 1 in 15 of those kept is longer", t[3] * 15 <= t[2], t[3] + " of " + t[2]);
+        }
+        c.check("a chance of " + def + "% or more is right at least 94% of the time", sureOk * 100 >= sure * 94,
+                sureOk + " of " + sure);
+    }
+
+    /** The map in the live scan grid as the block scan left it before the start (no map item), and what the cycler's own
+     *  calls say of it: {least, most, chance in percent for at most 4, 5, 6 rooms; -1 none}. */
+    private static int[] live(Map m, String floor) {
+        char[][] g = new char[11][11];
+        for (char[] row : g) {
+            Arrays.fill(row, ' ');
+        }
+        List<String> rooms = new ArrayList<>();
+        char[] letter = new char[m.names.length];
+        for (int i = 0; i < letter.length; i++) {
+            letter[i] = '='; // a room the scan has not named
+            if (m.names[i] != null) {
+                letter[i] = (char) ('a' + rooms.size());
+                rooms.add(m.names[i] + "|" + m.shapes[i] + "|" + type(m, i));
+            }
+        }
+        for (int s = 0; s < 36; s++) {
+            int x = 2 * (s % 6);
+            int z = 2 * (s / 6);
+            int id = m.slots[s];
+            g[z][x] = id >= 0 ? letter[id] : id == -2 ? 'x' : ' ';
+            if (x < 10) {
+                g[z][x + 1] = gap(m, id, m.slots[s + 1], m.gaps[2 * s]);
+            }
+            if (z < 10) {
+                g[z + 1][x] = gap(m, id, m.slots[s + 6], m.gaps[2 * s + 1]);
+            }
+        }
+        String[] rows = new String[11];
+        for (int z = 0; z < 11; z++) {
+            rows[z] = new String(g[z]);
+        }
+        Mod.staticCall("livemap.LiveMapFeature", "testLoadFloor", rows, rooms.toArray(new String[0]));
+        int[] b = (int[]) Mod.staticCall("mapcycler.RushBounds", "of", Mod.staticCall("livemap.DungeonLayout", "current"), floor);
+        Object plan = Mod.staticCall("livemap.PredictedLayout", "testPoll", true);
+        int[] out = {b[0], b[1], 0, 0, 0};
+        for (int n = 4; n <= 6; n++) {
+            out[n - 2] = (Integer) Mod.call(plan, "roomsBeforeBlood", b[0], b[1], n);
+        }
+        return out;
+    }
+
+    private static char gap(Map m, int a, int b, byte gap) {
+        boolean blood = m.blood >= 0 && (a == m.blood || b == m.blood);
+        return switch (gap) {
+            case 0 -> ' ';
+            case 1 -> '=';
+            case 3 -> '#';
+            default -> m.entrance >= 0 && (a == m.entrance || b == m.entrance) ? 'E' : gap == 2 ? 'D' : blood ? 'B' : 'W';
+        };
+    }
+
+    private static String type(Map m, int i) {
+        String name = m.names[i];
+        return i == m.entrance ? "ENTRANCE" : i == m.blood ? "BLOOD" : i == m.fairy ? "FAIRY"
+                : name.endsWith(" Trap") && m.offPath[i] ? "TRAP" : m.offPath[i] ? "PUZZLE"
+                : CHAMPION.contains(name) ? "CHAMPION" : RARE.contains(name) ? "RARE" : "NORMAL";
     }
 
     private static List<Map> load() throws Exception {
@@ -119,10 +232,8 @@ public final class MapCyclerHistoryCases {
                 int[] slots = java.util.Arrays.stream(p[1].split(",")).mapToInt(Integer::parseInt).toArray();
                 String[] gs = p[2].split(",");
                 byte[] gaps = new byte[gs.length];
-                int keyDoors = 0;
                 for (int i = 0; i < gs.length; i++) {
                     gaps[i] = Byte.parseByte(gs[i]);
-                    keyDoors += gaps[i] == 4 ? 1 : 0;
                 }
                 String[] names = p[3].split(";", -1);
                 String[] shapes = p[4].split(";", -1);
@@ -136,7 +247,7 @@ public final class MapCyclerHistoryCases {
                     offPath[i] = names[i] != null && OFF_PATH.contains(names[i]);
                 }
                 out.add(new Map(Integer.parseInt(tp[0]), Integer.parseInt(h[0]), Integer.parseInt(h[1]), Integer.parseInt(h[2]),
-                        Integer.parseInt(h[3]), Integer.parseInt(h[4]), slots, gaps, names, shapes, complete, offPath, keyDoors));
+                        Integer.parseInt(h[3]), Integer.parseInt(h[4]), slots, gaps, names, shapes, complete, offPath));
             }
         }
         return out;
