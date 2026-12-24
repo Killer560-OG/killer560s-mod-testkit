@@ -35,6 +35,8 @@ import java.util.List;
  *   <li>1101-menu-customitems-picker: the Customize Custom Item page shows the applied item again on reopen, and Clear
  *       takes it off the item.</li>
  *   <li>1101-menu-colorpicker-dyes: the color picker's Hypixel Dyes button sets the item's color, Clear Dye resets it.</li>
+ *   <li>1222-menu-dyes-twilight-brass: Twilight Dye is in the Dyes list and both of its colors land on the item, Copper
+ *       Dye reads Brass Dye, the list is in name order.</li>
  *   <li>1101-menu-name-color-shadow: your name in exactly the picked color (a non-chat color is no longer snapped), the
  *       preview following a pick, Text Shadow giving every letter a shadow.</li>
  *   <li>1101-menu-objecthider-witherborn: the Witherborn wither (Invul 800) hidden and its client particles dropped; a
@@ -57,6 +59,7 @@ final class DocItems1101Cases {
         MenuSuite.test(s, "1101-menu-customitems-skins", loud(DocItems1101Cases::skins));
         MenuSuite.test(s, "1101-menu-customitems-picker", loud(DocItems1101Cases::picker));
         MenuSuite.test(s, "1101-menu-colorpicker-dyes", loud(DocItems1101Cases::dyes));
+        MenuSuite.test(s, "1222-menu-dyes-twilight-brass", loud(DocItems1101Cases::dyesTwilight));
         MenuSuite.test(s, "1101-menu-name-color-shadow", loud(DocItems1101Cases::nameColour));
         MenuSuite.test(s, "1101-menu-objecthider-witherborn", loud(DocItems1101Cases::witherborn));
         MenuSuite.test(s, "1101-menu-modtag-styles", loud(DocItems1101Cases::modTag));
@@ -609,6 +612,101 @@ final class DocItems1101Cases {
             press(c, c.onClient(mc -> button(dyeList2, "Clear Dye")));
             int cleared = c.onClient(mc -> DyedItemColor.getOrDefault(mc.player.getInventory().getItem(9), 0xFF123456));
             c.check(cleared == 0xFF123456, "Clear Dye left " + Integer.toHexString(cleared));
+        } finally {
+            close(c);
+            Mod.call(Mod.cfg(ADC), "clear");
+            Mod.call(Mod.cfg(ADC), "save");
+        }
+    }
+
+    // ---- 1222-menu-dyes-twilight-brass ----------------------------------------------------------------------------
+
+    /**
+     * The Dyes list after Hypixel's 2026-12 patch (mod customitems-dyes-1222): Twilight Dye is a row, animated, and each
+     * of its two colors lands on the item (left click the first, right click the second); the dye Hypixel renamed reads
+     * Brass Dye, under its old id and color, and nothing reads Copper Dye; the rows are in name order.
+     */
+    static void dyesTwilight(Session c) throws Exception {
+        try (AutoCloseable on = Mod.with(ADC, "Enabled", true); AutoCloseable gate = gateOff()) {
+            Mod.call(Mod.cfg(ADC), "clear");
+            List<?> all = (List<?>) Mod.staticCall("armourdye.HypixelDyes", "all");
+            List<String> names = new ArrayList<>();
+            for (Object d : all) {
+                names.add((String) Mod.call(d, "name"));
+            }
+            int twilight = names.indexOf("Twilight Dye");
+            int brass = names.indexOf("Brass Dye");
+            c.note(all.size() + " dyes, Twilight Dye at row " + twilight + ", Brass Dye at row " + brass);
+            c.check(twilight >= 0, "no Twilight Dye in the Dyes list: " + names);
+            Object tw = all.get(twilight);
+            c.check("DYE_TWILIGHT".equals(Mod.call(tw, "id")) && (Integer) Mod.call(tw, "from") == 0x1B1F6C
+                    && (Integer) Mod.call(tw, "to") == 0x1D216F && (Boolean) Mod.call(tw, "animated"), "Twilight Dye row " + tw);
+            c.check(brass >= 0 && "DYE_COPPER".equals(Mod.call(all.get(brass), "id"))
+                    && (Integer) Mod.call(all.get(brass), "from") == 0xB87333
+                    && !(Boolean) Mod.call(all.get(brass), "animated"), "Brass Dye row " + (brass < 0 ? "missing" : all.get(brass)));
+            c.check(!names.contains("Copper Dye"), "the list still names Copper Dye");
+            List<String> sorted = new ArrayList<>(names);
+            java.util.Collections.sort(sorted);
+            c.check(names.equals(sorted) && new java.util.HashSet<>(names).size() == names.size(),
+                    "the Dyes list is not in name order, or names a dye twice: " + names);
+
+            c.onClient(mc -> {
+                mc.player.getInventory().setItem(9, sbItem(Items.LEATHER_CHESTPLATE, "TK_PLATE5", "1222-dyes", "Storm's Chestplate"));
+                return null;
+            });
+            Screen main = openOn(c, 9);
+            press(c, c.onClient(mc -> button(main, "Customize Custom Color")));
+            Screen page = screen(c);
+            press(c, c.onClient(mc -> button(page, "Color:")));
+            Screen picker = screen(c);
+            c.check(picker != null && picker.getClass().getSimpleName().equals("ColorPickerScreen"), "picker did not open");
+
+            // Each pick: open the list, wheel down to the row, read what it draws, click it with that button.
+            Object[][] picks = {
+                    {twilight, 0, 0xFF1B1F6C, "Twilight Dye (animated)"},
+                    {twilight, 1, 0xFF1D216F, "Twilight Dye (animated)"},
+                    {brass, 0, 0xFFB87333, "Brass Dye"}};
+            for (Object[] p : picks) {
+                int row = (Integer) p[0];
+                int mouse = (Integer) p[1];
+                int want = (Integer) p[2];
+                press(c, c.onClient(mc -> button(picker, "Hypixel Dyes")));
+                Screen dyeList = screen(c);
+                c.check(dyeList != null && dyeList.getClass().getSimpleName().equals("DyePickerScreen"), "dye list did not open");
+                List<String> drawn = c.onClient(mc -> {
+                    int px = (Integer) Mod.field(dyeList, "panelX");
+                    int listY = (Integer) Mod.field(dyeList, "listY");
+                    for (int i = 0; i < all.size()
+                            && (Integer) Mod.field(dyeList, "scroll") + (Integer) Mod.field(dyeList, "rows") <= row; i++) {
+                        dyeList.mouseScrolled(px + 40, listY + 9, 0, -1);
+                    }
+                    List<String> out = new ArrayList<>();
+                    for (Object[] run : ScreenSweepCases.runs(mc, dyeList)) {
+                        out.add((String) run[0]);
+                    }
+                    return out;
+                });
+                c.check(drawn.contains((String) p[3]) && !drawn.contains("Copper Dye"),
+                        "the list does not draw '" + p[3] + "' with its row in view: " + drawn);
+                c.onClient(mc -> {
+                    int px = (Integer) Mod.field(dyeList, "panelX");
+                    int listY = (Integer) Mod.field(dyeList, "listY");
+                    int at = row - (Integer) Mod.field(dyeList, "scroll");
+                    dyeList.mouseClicked(new net.minecraft.client.input.MouseButtonEvent(px + 40, listY + at * 18 + 9,
+                            new net.minecraft.client.input.MouseButtonInfo(dev.testkit.compat.McKeys.mouse(mouse), 0)), false);
+                    return null;
+                });
+                c.ctx().waitTicks(3);
+                Screen backTo = screen(c);
+                int pickerArgb = c.onClient(mc -> (Integer) Mod.call(picker, "currentArgb"));
+                int itemColour = c.onClient(mc -> DyedItemColor.getOrDefault(mc.player.getInventory().getItem(9), 0xFF123456));
+                c.note(p[3] + " with mouse button " + mouse + ": picker " + Integer.toHexString(pickerArgb) + ", item "
+                        + Integer.toHexString(itemColour) + ", want " + Integer.toHexString(want));
+                c.check(backTo == picker && pickerArgb == want && itemColour == want,
+                        p[3] + " (mouse button " + mouse + ") gave picker " + Integer.toHexString(pickerArgb) + " and item "
+                                + Integer.toHexString(itemColour) + ", not " + Integer.toHexString(want));
+            }
+            shot(c, "twilight");
         } finally {
             close(c);
             Mod.call(Mod.cfg(ADC), "clear");
