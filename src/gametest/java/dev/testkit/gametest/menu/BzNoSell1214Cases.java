@@ -16,7 +16,7 @@ import net.minecraft.world.item.ItemStack;
  *       the bought units are sold.</li>
  *   <li>1214-menu-bzflip-npc-pace-fast / -slow: the NPC sale goes at Auto Sell's tick pace (1/1 and 10/10), never faster,
  *       without waiting on each sale line.</li>
- *   <li>1214-menu-bzflip-order-slider: Max New Orders Per Session is 1-10, then Infinite, and survives a reload.</li>
+ *   <li>1214-menu-bzflip-order-slider: Max New Orders is 1-10, then Infinite, and survives a reload.</li>
  * </ul>
  */
 final class BzNoSell1214Cases {
