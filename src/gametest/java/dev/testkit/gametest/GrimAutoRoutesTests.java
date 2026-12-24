@@ -12875,12 +12875,15 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         check(s0 < 0 || swaps > 0, "no hop waited for mana with the Hyperion in hand (the swap was not tested)");
     }
 
-    /** 62-argrim-1223-ar-*manahand*: Auto Routes' twelve-warp chain on the same bar; its held warps wait with the Hyperion too. */
+    /**
+     * 62-argrim-1223-ar-*manahand*: Auto Routes' twelve-warp chain; the bar runs out as the route starts (twelve ticks of warps fit
+     * into the bar's full part otherwise), and the held warp waits with the Hyperion too.
+     */
     private static void caseArManaHand(Session c, dev.testkit.gametest.SameTick.Act act) {
         String hand = "com.killer560.hub.playerstats.ManaHand";
         ClientGameTestContext ctx = c.ctx();
         int s0 = acCount(ctx, hand, "swaps");
-        ctx.runOnClient(mc -> dev.testkit.gametest.hx.HxManaBar.run(true));
+        ctx.runOnClient(mc -> dev.testkit.gametest.hx.HxManaBar.runFrom(() -> (Boolean) ModUnderTest.staticCall(EXECUTOR, "isRunning")));
         try {
             caseChainSame(c, act);
         } finally {
