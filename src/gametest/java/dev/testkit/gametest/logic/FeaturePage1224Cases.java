@@ -166,7 +166,7 @@ final class FeaturePage1224Cases {
             ctx.runOnClient(mc -> press(apply));
             String status = PickedJarCases.waitStatus(ctx, page);
             c.check("a download that fails says so", status.startsWith("Could not"), status);
-            c.check("and stages nothing", PickedJarCases.stagedJar(staging) == null);
+            c.check("and stages nothing", staged(staging) == null);
             c.eq("Apply can be tried again", true, Mod.call(page, "canApplyForTest"));
             Path full = PickedJarCases.buildDir().resolve("k560-full-source.jar");
             c.check("the full jar to serve as the release is there", Files.isRegularFile(full), String.valueOf(full));
@@ -185,7 +185,7 @@ final class FeaturePage1224Cases {
             c.eq("with the release there it is ready", "Ready: restart the game to get your features.", status);
             c.eq("and Apply has nothing left to do", false, Mod.call(page, "canApplyForTest"));
         }
-        Path staged = PickedJarCases.stagedJar(staging);
+        Path staged = staged(staging);
         c.check("a jar is staged", staged != null);
         if (staged == null) {
             return;
@@ -196,6 +196,10 @@ final class FeaturePage1224Cases {
         c.check("and still not the rest", !now.contains("sim"), now.toString());
         Files.copy(staged, PickedJarCases.out().resolve("page-" + PickedJarCases.variant() + ".jar"), StandardCopyOption.REPLACE_EXISTING);
         ctx.runOnClient(mc -> McCompat.setScreen(mc, null));
+    }
+
+    private static Path staged(Path staging) throws Exception {
+        return Files.isDirectory(staging) ? PickedJarCases.stagedJar(staging) : null;
     }
 
     private static boolean cheatOnly(JsonObject m) {
@@ -271,6 +275,7 @@ final class FeaturePage1224Cases {
         Object oldTheme = ctx.computeOnClient(mc -> Mod.call(Mod.cfg("gui.MenuConfig"), "getTheme"));
         try {
             ctx.getInput().resizeWindow(1920, 1080);
+            ctx.getInput().setCursorPos(2, 2);
             ctx.waitTicks(10);
             Screen page = ctx.computeOnClient(mc -> {
                 Screen s = (Screen) Mod.staticCall("autoupdate.ChangeFeaturesScreen", "open", (Object) null);
@@ -280,12 +285,25 @@ final class FeaturePage1224Cases {
             ctx.waitTicks(10);
             shot(ctx, c, page, "amber-1920-gui2", "AMBER", 1920, 1080, 2);
             shot(ctx, c, page, "amber-1920-gui4", "AMBER", 1920, 1080, 4);
-            shot(ctx, c, page, "amber-1920-gui3", "AMBER", 1920, 1080, 3);
             shot(ctx, c, page, "amber-1920-gui1", "AMBER", 1920, 1080, 1);
             shot(ctx, c, page, "amber-small-gui2", "AMBER", 854, 480, 2);
+            shot(ctx, c, page, "amber-tiny", "AMBER", 480, 300, 2);
+            shot(ctx, c, page, "amber-1920-gui3", "AMBER", 1920, 1080, 3);
             side(ctx, page, 3);
             shot(ctx, c, page, "amber-dungeons", "AMBER", 1920, 1080, 3);
-            ctx.runOnClient(mc -> Mod.call(page, "rowForTest", "zpew"));
+            List<?> dungeons = (List<?>) Mod.call(page, "shownForTest");
+            c.check("a click on Dungeons lists only that category", dungeons.size() > 20 && dungeons.size() < 100 && !dungeons.contains("zoom"),
+                    dungeons.toString());
+            String firstCheat = null;
+            for (JsonElement e : PickedJarCases.json(PickedJarCases.ownJar(), "killer560smod/module-catalog.json").getAsJsonArray("modules")) {
+                String id = e.getAsJsonObject().get("id").getAsString();
+                if (cheatOnly(e.getAsJsonObject()) && dungeons.contains(id)
+                        && (firstCheat == null || dungeons.indexOf(id) < dungeons.indexOf(firstCheat))) {
+                    firstCheat = id;
+                }
+            }
+            String shown = firstCheat;
+            ctx.runOnClient(mc -> Mod.call(page, "rowForTest", shown));
             shot(ctx, c, page, "amber-cheat-block", "AMBER", 1920, 1080, 3);
             type(ctx, page, "etherwarp");
             shot(ctx, c, page, "amber-search", "AMBER", 1920, 1080, 3);
