@@ -57,7 +57,7 @@ final class HxWaterChest1115Cases {
         });
     }
 
-    private static void forceUnlock(Boolean v) {
+    static void forceUnlock(Boolean v) {
         dev.testkit.gametest.ModUnderTest.staticCall(Mod.ROOT + WATER, "setUnlockForTest",
                 new Class<?>[]{Boolean.class}, new Object[]{v});
     }
