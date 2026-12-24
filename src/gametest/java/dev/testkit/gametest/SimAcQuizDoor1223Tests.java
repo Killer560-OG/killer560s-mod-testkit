@@ -6,9 +6,12 @@ import dev.testkit.harness.SuiteVerdict;
 
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Deque;
 import java.util.List;
 import java.util.Map;
@@ -131,6 +134,13 @@ public class SimAcQuizDoor1223Tests implements FabricClientGameTest {
     }
 
     private static void settings(boolean quiz, Deque<AutoCloseable> back) {
+        if (quiz) {
+            // Before the world opens, the login tells the server: a door reads as shut only from a chunk the client has.
+            var render = Minecraft.getInstance().options.renderDistance();
+            int was = render.get();
+            render.set(16);
+            back.push(() -> render.set(was));
+        }
         back.push(Mod.with("autosecret.AutoSecretConfig", "AutoEnable", false));
         back.push(Mod.with("autosecret.AutoSecretConfig", "QuizFirst", quiz));
         back.push(Mod.with(AC, "Enabled", true));
@@ -159,10 +169,22 @@ public class SimAcQuizDoor1223Tests implements FabricClientGameTest {
         return ctx.computeOnClient(mc -> (Boolean) Mod.call(Mod.staticCall("livemap.DungeonLayout", "capture"), "isLocked", door));
     }
 
+    /** Doors that do not stand as the two Quiz rows want them: one of {@link #OPEN} still shut, {@link #SHUT} not shut. */
+    private static List<Integer> wrongDoors(ClientGameTestContext ctx) {
+        List<Integer> out = new ArrayList<>();
+        for (int door : OPEN) {
+            if (locked(ctx, door)) {
+                out.add(door);
+            }
+        }
+        if (!locked(ctx, SHUT)) {
+            out.add(SHUT);
+        }
+        return out;
+    }
+
     private static void quiz(ClientGameTestContext ctx, boolean keyGone, List<String> bad, List<String> facts) {
-        int render = ctx.computeOnClient(mc -> mc.options.renderDistance().get());
         ctx.runOnClient(mc -> {
-            mc.options.renderDistance().set(16);   // whether a door is shut reads only within render distance
             for (int door : OPEN) {
                 Mod.staticCall("roomsim.SimDoors", "openDoorAtCell", mc, door);
             }
@@ -173,20 +195,18 @@ public class SimAcQuizDoor1223Tests implements FabricClientGameTest {
         ctx.waitTicks(40);
         drawKeys(ctx);
         ctx.waitTicks(20);
-        for (int i = 0; i < 400 && !locked(ctx, SHUT); i++) {
+        for (int i = 0; i < 400 && !wrongDoors(ctx).isEmpty(); i++) {
             ctx.waitTicks(1);
         }
         int keys = ctx.computeOnClient(mc -> (Integer) Mod.staticCall("doorkeys.DungeonKeys", "witherKeys"));
-        for (int door : OPEN) {
-            if (locked(ctx, door)) {
-                bad.add("wither door " + door + " is still shut");
-            }
-        }
-        if (keys != 1 || !locked(ctx, SHUT)) {
-            bad.add("setup: want one key and wither door " + SHUT + " shut, got " + keys + " key(s), shut " + locked(ctx, SHUT));
-        }
-        ctx.runOnClient(mc -> mc.options.renderDistance().set(render));
-        if (!bad.isEmpty()) {
+        List<Integer> wrong = wrongDoors(ctx);
+        if (keys != 1 || !wrong.isEmpty()) {
+            String there = ctx.computeOnClient(mc -> {
+                BlockPos at = SimKeyDoorTests.doorBlock(SHUT);
+                return mc.level.getBlockState(at) + (mc.level.isLoaded(at) ? "" : ", its chunk not loaded");
+            });
+            bad.add("setup: want one key, wither door " + SHUT + " shut and " + Arrays.toString(OPEN) + " open, got " + keys
+                    + " key(s), wrong door(s) " + wrong + " (at " + SHUT + ": " + there + ")");
             return;
         }
         List<String> late = new ArrayList<>();
@@ -194,6 +214,7 @@ public class SimAcQuizDoor1223Tests implements FabricClientGameTest {
         List<String> cleared = new ArrayList<>();
         int worst = 0;
         int gapAt = -1;
+        int goneAt = -1;
         int backAt = -1;
         int clearedAt = -1;
         int atDoor = 0;
@@ -214,12 +235,12 @@ public class SimAcQuizDoor1223Tests implements FabricClientGameTest {
                     gaps.add(l.replaceAll("^.*\\[AutoClear\\] Quiz countdown ", "") + " at " + t);
                     if (gapAt < 0 && l.contains("clearing " + BEHIND + " meanwhile (through wither door " + SHUT + ",")) {
                         gapAt = t;
-                        if (keyGone) {
-                            ctx.runOnClient(mc -> Mod.setField("roomsim.SimKeys", "witherKeys", 0));
-                            drawKeys(ctx);
-                        }
                     }
-                } else if (gapAt >= 0 && backAt < 0 && l.contains("[AutoClear] trip to the Quiz's answer spot")) {
+                } else if (keyGone && goneAt < 0 && l.contains("[AutoClear] trip to wither door " + SHUT + " ")) {
+                    goneAt = t;   // under way: before it he would not leave the Quiz, at the door a click may be out
+                    ctx.runOnClient(mc -> Mod.setField("roomsim.SimKeys", "witherKeys", 0));
+                    drawKeys(ctx);
+                } else if (goneAt >= 0 && backAt < 0 && l.contains("[AutoClear] trip to the Quiz's answer spot")) {
                     backAt = t;
                 } else if (a.find()) {
                     int by = Integer.parseInt(a.group(2)) - Integer.parseInt(a.group(3));
@@ -243,8 +264,8 @@ public class SimAcQuizDoor1223Tests implements FabricClientGameTest {
         if (gapAt < 0) {
             bad.add("no countdown was used for the room behind wither door " + SHUT + " with its key in hand");
         } else if (keyGone) {
-            facts.add("key gone at " + gapAt + ", back to the Quiz from " + backAt + ", " + atDoor + " ticks at the door without one");
-            if (backAt < 0 || backAt - gapAt > 60 || atDoor > 20 || !locked(ctx, SHUT) || clearedAt >= 0) {
+            facts.add("key gone at " + goneAt + ", back to the Quiz from " + backAt + ", " + atDoor + " ticks at the door without one");
+            if (backAt < 0 || backAt - goneAt > 60 || atDoor > 20 || !locked(ctx, SHUT) || clearedAt >= 0) {
                 bad.add("want him on his way back to the Quiz within 60 ticks of losing the key, the door still shut");
             }
         } else if (clearedAt < 0 || locked(ctx, SHUT)) {
