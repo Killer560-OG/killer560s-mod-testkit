@@ -65,6 +65,11 @@ public final class TestServer implements AutoCloseable {
     /** No {@link #sync} gives up sooner: on a busy PC the server needs 15 s for the chunks of a first far arena. */
     private static final int MIN_SYNC_SECONDS = 60;
 
+    /** Filter parts whose cases join a server: smoke, sessions, and the blink and breaker cases on GrimAC. */
+    private static final java.util.regex.Pattern NEEDS_SERVER = java.util.regex.Pattern.compile(
+            "(^|,)(00-)?smoke(,|$)|00-smoke|-session(?![a-z])"
+                    + "|(^|,)\\d*-?(same-(burst|breaker)|blink(?!-(legit|release|tab|ui))|breaker-(aura(?!-modscreen)|walkpast|floor))");
+
     /** Started while the client boots, see {@link #startEarly}. */
     private static TestServer early;
 
@@ -162,7 +167,7 @@ public final class TestServer implements AutoCloseable {
     public static void startEarly() {
         String filter = System.getProperty("testkit.scenario", "");
         if (System.getProperty("testkit.testserver.launch") == null || dev.testkit.harness.ScenarioList.active()
-                || !(filter.isBlank() || filter.matches(".*(00-smoke|-session(?![a-z])).*"))) {
+                || !(filter.isBlank() || NEEDS_SERVER.matcher(filter).find())) {
             return;
         }
         try {
