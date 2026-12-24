@@ -81,6 +81,8 @@ public class SimBoomWall1203Tests implements FabricClientGameTest {
             ModUnderTest.set(as, "setRouteStallSeconds", 10);
             ModUnderTest.set(as, "setInstaClear", false);
             ModUnderTest.set(as, "setIceFillFirst", false);
+            // Left on by an earlier case, Auto Clear works the floor's rooms between the routes and says the same words about tombs.
+            ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autoclear.AutoClearConfig"), "setEnabled", false);
             ModUnderTest.staticCall(SIM_STATE, "enter", new Class<?>[]{String.class}, new Object[]{"gametest"});
         });
         List<String> failures = new ArrayList<>();
@@ -299,8 +301,7 @@ public class SimBoomWall1203Tests implements FabricClientGameTest {
         println(label + ": RESULT wall open at tick " + opened + ", route started at tick " + routeStart + ", ended at tick "
                 + tick + " at " + at);
         boolean boomed = has(mark, "shut in by a cracked-brick wall: Superboom on", "");
-        // Auto Secret's own line only: Auto Clear says the same words about the princes' tombs it leaves.
-        boolean said = has(mark, "[AutoSecret]", "no Superboom in the hotbar");
+        boolean said = has(mark, "no Superboom in the hotbar", "");
         if (boom) {
             if (!boomed) {
                 failures.add("Auto Secret never blew the wall");
@@ -318,7 +319,7 @@ public class SimBoomWall1203Tests implements FabricClientGameTest {
             if (!said) {
                 failures.add("no word that the wall needs a Superboom");
             }
-            long times = LogTap.since(mark).stream().filter(l -> l.contains("[AutoSecret]") && l.contains("no Superboom in the hotbar")).count();
+            long times = LogTap.since(mark).stream().filter(l -> l.contains("no Superboom in the hotbar")).count();
             if (times != 1) {
                 failures.add("the missing Superboom was said " + times + " times, not once");
             }
