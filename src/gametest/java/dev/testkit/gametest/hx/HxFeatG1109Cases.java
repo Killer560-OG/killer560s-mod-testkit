@@ -8,6 +8,7 @@ final class HxFeatG1109Cases {
 
     static void register(Session s) {
         HxCarry1213Cases.register(s);
+        HxCarryPaid1223Cases.register(s);
         HxBloodRushHud1210Cases.register(s);
         HxBeaconHud1125Cases.register(s);
     }

@@ -64,10 +64,13 @@ public class Ap3RuntimeTests implements FabricClientGameTest {
     static final int LANE_X0 = 0;
     private static final int LANE_LEN = 48;
     private static final int LANE_DZ = 8;
-    /** Lanes built up front; lane() builds more past it, since it must never wrap. With 32 the 33rd lane (1018-ap3-run-centre) went
+    /** Lanes built up front and each time lane() comes within {@link #LANES_AHEAD} of the end: all 240 a full group uses took 15 to
+     *  35 s of every run, however few cases it had. It must never wrap: with 32 lanes the 33rd (1018-ap3-run-centre) went
      *  back to lane 0, a 248-block teleport into chunks the client no longer had - it fell into them, the server put
      *  it back, and about one run in four Grim set back the case's own hand walk (Simulation .150944, before AP3 ran). */
-    private static final int LANES = 240;
+    private static final int LANES = 24;
+    /** Cases reach past their own lane (a release node 40 blocks on, a leap 12). */
+    private static final int LANES_AHEAD = 8;
     private static final String WAND = "AP3_TEST_WAND";
 
     private static int nextLane;
@@ -469,9 +472,9 @@ public class Ap3RuntimeTests implements FabricClientGameTest {
 
     /** A fresh lane: z of its center line. A group that outgrows the floor gets more of it, never a reused lane. */
     static double lane() {
-        if (nextLane >= builtLanes) {
+        if (nextLane + LANES_AHEAD >= builtLanes) {
             int from = builtLanes * LANE_DZ + 5;
-            builtLanes += 24;
+            builtLanes += LANES;
             floor(session, TestMap.on(session.server()), from, builtLanes * LANE_DZ + 4).build();
         }
         return nextLane++ * LANE_DZ + 0.5;
