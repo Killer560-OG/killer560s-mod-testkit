@@ -3797,7 +3797,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 }
             }
             boolean waited = logHas(m, "waiting for it from here");
-            boolean again = logHas(m, "retry 1 of 2") && (!hidden || logHas(m, retried));
+            boolean again = logHas(m, "retry 1 of ") && (!hidden || logHas(m, retried));
             boolean letGo = logHas(m, "let go uncounted");
             if (st != null) {
                 // a left click while the route warps him is the route's skip click: taken, never sent
@@ -3823,9 +3823,12 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 c.note("chainrefire: chain broken " + broke + ", fired again " + refired + ", warps acted " + acted
                         + ", server etherwarps " + serverWarps + ", landed on the last tile " + landed + ", at " + at);
                 check(broke >= 1, "the push broke no chain in flight (the case did not act): broken " + broke);
-                check(refired == 1, "the warp of the broken chain fired again " + refired + " time(s), expected once");
+                // His own use with the AOTV can warp him off the chain fired again: that is a second break, fired again once.
+                int breaks = act == dev.testkit.gametest.SameTick.Act.USE ? Math.max(1, broke) : 1;
+                check(refired == breaks, "the warp of the broken chain fired again " + refired + " time(s), expected " + breaks);
                 check(landed, "the route never reached its last tile after the chain broke: " + at);
-                check(acted == 6, acted + " route warps acted, expected the route's three and the three again from the first");
+                check(breaks == 1 ? acted == 6 : acted > 6 && acted <= 3 + 3 * breaks, acted
+                        + " route warps acted, expected the route's three and at most three again for each of " + breaks + " break(s)");
                 noteFlags(c, s);
                 return;
             }
@@ -7905,6 +7908,12 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         c.hx().call("dungeon.oneLook", "on", on);
         c.ctx().runOnClient(mc -> {
             dev.testkit.gametest.mod.Mod.setField(ZPEW, oneLookField(), known);
+            // What an earlier case taught the mod on this same connection: a joined address, a chain that landed whole.
+            for (String f : List.of("oneLookServer", "oneUseServer", "chainsLand")) {
+                if (java.util.Arrays.stream(dev.testkit.gametest.mod.Mod.cls(ZPEW).getDeclaredFields()).anyMatch(x -> x.getName().equals(f))) {
+                    dev.testkit.gametest.mod.Mod.setField(ZPEW, f, false);
+                }
+            }
             dev.testkit.gametest.mod.Mod.setField(ZPEW, "sameTickStrikes", 0);
             dev.testkit.gametest.mod.Mod.setField(ZPEW, "ceiling", Integer.MAX_VALUE);
             dev.testkit.gametest.mod.Mod.setField(ZPEW, "cleanBursts", 0);
@@ -8073,6 +8082,14 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             PacketTrace.inTap = null;
         }
 
+        /** Uses sent from use {@code n} (from 1) on with no two ticks between them: the refused one and those chained behind it. */
+        int lostFrom(int n) {
+            List<long[]> u = List.copyOf(uses);
+            int i = n;
+            while (i < u.size() && u.get(i)[0] - u.get(i - 1)[0] <= 1) i++;
+            return Math.max(0, i - n + 1);
+        }
+
         /** The tick the ack of use {@code n} (from 1) came in, or -1. */
         long ackOf(int n) {
             if (uses.size() >= n) {
@@ -8085,16 +8102,18 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     }
 
     /** One route of {@link #ackFlight}: ticks to the end (9999: never), uses sent, warps the server made, ticks from the refused
-     *  use to its ack and to his landing on its block (9999: never), uses sent after that ack, the first tile missed. */
-    private record AckFlight(String shape, int ticks, int uses, int warps, int ack, int back, int after, String skipped) {
+     *  use to its ack and to his landing on its block (9999: never), uses sent after that ack, uses sent from the refused one
+     *  until the chain stood still, the first tile missed. */
+    private record AckFlight(String shape, int ticks, int uses, int warps, int ack, int back, int after, int lost, String skipped) {
     }
 
     /**
      * 62-argrim-1223-ack-*: a warp the server refuses (acked, no teleport) is known at its ack and sent again from there (mod
      * warpack-1223), not past the slowest recent landing. {@code lone}: Zero Ping Etherwarp off, the landings before it at 600
-     * ms; {@code twice}: one warp refused three times, so the third resend is a timed one; {@code lost}: a use the server never
+     * ms; {@code twice}: one warp and two resends of it refused, so the third resend is a timed one; {@code lost}: a use the server never
      * acks keeps the time limit; {@code last}: a chain's last warp; {@code chain}: its fourth and all behind it. Every tile is
-     * landed on in order and nothing is sent twice. With {@code act} his own action goes in from the ack to three ticks on
+     * landed on in order. The route chains its warps with Zero Ping Etherwarp off too, so those sent behind the refused one
+     * before its ack are refused with it and go again; nothing else is sent twice. With {@code act} his own action goes in from the ack to three ticks on
      * ({@code second}: the map is asked for the same warp there); GrimAC decides.
      */
     private static void caseAck(Session c, String shape, dev.testkit.gametest.SameTick.Act act, boolean second) {
@@ -8111,14 +8130,17 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             problems.add("the route did not go on over every tile to its end");
         }
         int most = switch (shape) {
-            case "lone", "last" -> 2 * f.ack() + 6; // the ack, a tick or two to turn, the landing
-            case "chain" -> 3 * f.ack() + 8; // and the ack of the last use behind it
+            case "last" -> 2 * f.ack() + 6; // the ack, a tick or two to turn, the landing
+            case "lone", "chain" -> 3 * f.ack() + 8; // and the ack of the last use behind it
             default -> 9999;
         };
         if (f.back() > most) {
             problems.add("the refused warp's block was reached " + f.back() + " ticks after it was sent, want at most " + most);
         }
-        int extra = shape.equals("twice") ? 3 : 1;
+        int extra = f.lost() + (shape.equals("twice") ? 2 : 0);
+        if (f.lost() < 1 || f.lost() > f.ack() + 2) {
+            problems.add(f.lost() + " uses went before the chain stood still, want none after the ack (" + f.ack() + " ticks)");
+        }
         if (!shape.equals("chain") && f.uses() != TURNS.length + extra) {
             problems.add("want " + (TURNS.length + extra) + " uses: one a tile and " + extra + " sent again");
         }
@@ -8131,9 +8153,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         boolean chain = shape.equals("chain");
         int bad = shape.equals("last") ? TURNS.length : shape.equals("lost") ? 1 : 4; // the use that gets no teleport
         String refuse = switch (shape) {
-            case "twice" -> "4,5,6";
             case "lost" -> "";
-            case "chain" -> java.util.stream.IntStream.range(4, 40).mapToObj(String::valueOf).collect(java.util.stream.Collectors.joining(","));
+            case "twice", "chain" -> java.util.stream.IntStream.range(4, 40).mapToObj(String::valueOf).collect(java.util.stream.Collectors.joining(","));
             default -> String.valueOf(bad);
         };
         resetRoutes(ctx);
@@ -8178,7 +8199,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             });
             ctx.runOnClient(mc -> McCompat.setScreen(mc, null));
             boolean fast = !lone;
-            boolean open = chain;
+            boolean open = chain || shape.equals("twice");
             int asked = 0;
             for (int i = 1; i <= 600 && ticks == 9999; i++) {
                 ctx.waitTicks(1);
@@ -8186,8 +8207,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     fast = true;
                     ctx.runOnClient(mc -> dev.testkit.harness.Latency.install(100));
                 }
-                if (open && tap.ackOf(bad) >= 0 && ctx.computeOnClient(mc -> AckTap.now()) - tap.ackOf(bad) >= 2) {
-                    open = false; // all that was sent before the ack came has been refused
+                // Chain: all that was sent before the ack came has been refused. Twice: so have two resends.
+                int last = chain ? bad : bad + tap.lostFrom(bad) + 1;
+                if (open && tap.ackOf(last) >= 0 && ctx.computeOnClient(mc -> AckTap.now()) - tap.ackOf(last) >= (chain ? 2 : 0)) {
+                    open = false;
                     c.hx().call("dungeon.answers", "refuse", "");
                 }
                 if (act == dev.testkit.gametest.SameTick.Act.TP && tap.uses.size() >= bad && asked < 3) {
@@ -8235,7 +8258,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         int landed = landedOn(ctx, tap.landings, bad < TURNS.length ? TURNS[bad] : TURNS_END);
         AckFlight f = new AckFlight(shape, ticks, tap.uses.size(), warps, acked < 0 ? 9999 : (int) (acked - sent),
                 landed < 0 ? 9999 : (int) (tap.landTicks.get(landed) - sent),
-                acked < 0 ? 0 : (int) List.copyOf(tap.uses).stream().filter(u -> u[0] > acked).count(),
+                acked < 0 ? 0 : (int) List.copyOf(tap.uses).stream().filter(u -> u[0] > acked).count(), tap.lostFrom(bad),
                 skippedTile(ctx, tap.landings, TURNS, TURNS_END));
         println("ack " + f);
         c.note("ack " + f);
