@@ -198,8 +198,8 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.runOffClient(ctx, "1214-logic-denick-ownskin", Denick1213Cases::ownSkin);
         ManaResetCases.ctx = ctx;
         LogicCase.runOffClient(ctx, "2776-logic-mana-world-reset", ManaResetCases::worldReset);
-        LogicCase.run(ctx, "1202-logic-mana-lore-cost", ManaResetCases::loreCost);
-        LogicCase.run(ctx, "1223-logic-mana-count", ManaResetCases::count);
+        LogicCase.runOffClient(ctx, "1202-logic-mana-lore-cost", ManaResetCases::loreCost);
+        LogicCase.runOffClient(ctx, "1223-logic-mana-count", ManaResetCases::count);
         // ---- static scan fixes (mod scanbugs-1104): \s escapes, Revert Master Stars null name
         ScanBugsCases.ctx = ctx;
         LogicCase.runOffClient(ctx, "1104-logic-scanbugs", ScanBugsCases::scan);
