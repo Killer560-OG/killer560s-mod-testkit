@@ -43,9 +43,8 @@ a later one replaced says "Superseded", or "Since <job>" with what holds now.
   visible), `Get-Process .MainWindowHandle` is 0, no taskbar button, and smoke + 511/513 + 1104-menu-pvstyle (same edge
   pixels as shown, so real pixels) + 1104-ui-themematch-audit + 63-ap3-session Grim cases pass identically on 26.3
   cheat, smoke on 26.2; frame counts per run match shown (no uncapped rendering), 95-perf-gate went OVER the same two
-  totals shown and hidden (PC under load that day). The slot gate still counts a hidden client: clientslot.sh greps
-  `tasklist /V` java.exe rows for a title starting `"Minecraft`, and a hidden window keeps its title
-  (`Minecraft* 26.3`). Place-test-window still runs (harmless).
+  totals shown and hidden (PC under load that day). The slot gate counts a hidden client by its command line.
+  A hidden client gets no screen tile and nothing looks for its window (`-PtestWindow=off`).
 
 ## The mod jar, versions and gradle properties
 
@@ -441,3 +440,20 @@ a later one replaced says "Superseded", or "Since <job>" with what holds now.
   (`internalEnvironmentVars`) and the classpath (empty when `useArgFile`, the classpath being in Loom's
   `@build/loom-cache/argFiles/runClientGameTest`); the spec action reads those directly. Adding `-cp` next to the
   @argfile made a 29k-char command line.
+
+## Prepared runs (TESTKIT_PREPARE)
+
+- A run waits hours for its client slot and then spent 16 s (median; one in ten over 35 s) of it in Gradle before the client
+  started. With `TESTKIT_PREPARE=1` run-scenario.ps1 does only that part (compile, server staging, run dir, launch spec),
+  starts no client and leaves `build/prepared-run.json`. The next run in the checkout uses that file up: when nothing the
+  run stands on has changed, its client starts at once; else it prints "Prepared run not used, changed since then:
+  <what>" and goes through Gradle as always. run-chain.ps1 can have its first client prepared.
+- What is compared (`Get-RunStamp`): arguments, configuration and JAVA_HOME, the mod jars' SHA-256, files and folders named
+  in `-Extra`, commit, changed and untracked files, compiled classes, every jar of both class paths, the launch files, the run dir, the
+  staged server and whether its ports are free. A new input of Gradle's part, or a new place it writes to, goes in there.
+- `slotrun.sh` (beside clientslot.sh) does both halves: `( slotrun <clients> <minutes> powershell ... -File
+  ./run-scenario.ps1 ... )` takes the ticket, prepares the run while it waits and starts it in the slot. The preparation
+  wipes `build/testkit-report` and the run dir like any run, so judge or copy the last report before that call.
+- Asking Windows for the command lines of all java processes costs about half a second of CPU. Each run did it once or
+  twice a second (watch loop, window tiles, place-test-window.ps1 looking for a window that is hidden), and six runs kept four to five
+  cores busy with it (WmiPrvSE). A client the script started itself is known by its pid: keep such a query out of loops.
