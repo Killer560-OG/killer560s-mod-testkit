@@ -87,6 +87,7 @@ final class AutoTrap1121MenuCases {
             Files.deleteIfExists(file);
             Files.deleteIfExists(routes);
             if (!routes.equals(file)) {
+                Files.createDirectories(routes.getParent()); // a fresh client has no dungeons/autotrap folder yet
                 Files.writeString(routes, "{\"routes\": {}}"); // no fold of the client's own profiles' captures
             }
             load(c);

@@ -208,6 +208,8 @@ final class AuditData1216Cases {
         try (FileInputStream lock = new FileInputStream(held.toFile()); FileInputStream lock2 = new FileInputStream(leap.toFile())) {
             made = c.onClient(mc -> HudMenuProfilesCases.resultText(Mod.staticCall(PM, "createBlankProfile", blank)));
             c.note("blank profile with the files held: " + made);
+            c.check(Files.isRegularFile(ProfileDataCases.profilesDir().resolve(blank).resolve("killer560smod-teammelody.json")),
+                    "the blank profile has no Team Melody file: its config could not be switched off");
             c.check(java.util.Arrays.equals(Files.readAllBytes(leap), leapOn), "the Leap Menu's file, held open, kept the blank values");
             c.ticks(80); // two auto-save polls while the file is still held
             List<String> profileChanged = new ArrayList<>();
