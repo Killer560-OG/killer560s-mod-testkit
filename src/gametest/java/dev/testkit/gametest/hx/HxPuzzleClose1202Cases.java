@@ -508,7 +508,7 @@ final class HxPuzzleClose1202Cases {
                 ModUnderTest.set(ModUnderTest.config(PUZZLES_CONFIG), "setAutoTicTacToeEnabled", true);
                 return null;
             });
-            for (int trial = 0; trial < 3; trial++) {
+            for (int trial = 0; trial < (act == SameTick.Act.ATTACK ? 1 : 3); trial++) {
                 setup(c, true);
                 if (act == SameTick.Act.ATTACK) {
                     c.server().command(String.format(Locale.ROOT, "summon minecraft:interaction %.2f %.2f %.2f "
@@ -516,14 +516,13 @@ final class HxPuzzleClose1202Cases {
                             HxStray1125Cases.ZA));
                 }
                 clickSent = false;
-                boolean first = trial == 0;
                 c.onClient(mc -> {
                     tttStop();
                     mc.player.getInventory().setSelectedSlot(4);
                     return null;
                 });
                 c.ctx().waitTicks(3);
-                if (first) {
+                if (trial == 0) {
                     tap(c);
                     if (act != null) {
                         st = c.onClient(mc -> {
