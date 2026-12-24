@@ -523,6 +523,14 @@ baseline per Minecraft version first, see docs/scenario-lessons.md).
   832 since aura-cps (2026-10-12) also times the Aura CPS setting on a frame under the crosshair needing 7 clicks (Hx
   `frame` with `rotation` 2): 20.0 at 20, 5.2 at 5. A console `kill` of old frames right before Hx spawned new ones
   killed the NEW ones (console commands and Hx calls are not ordered) - remove Hx frames with `removeStands` only.
+- 835 / 1223-boss-thorn-* / 1105-same-thorn-* / 1223-same-thorn-* (`ThornAim1223Cases`, mod thorn-trigger-aim-1223): a throw is
+  judged by the look inside its own `use_item` packet, not by the camera read around it: a key set at the END of a tick is read
+  by vanilla in the NEXT one, after the mouse has moved. `between` moves the look and clicks keys after the mod's END
+  handlers, where his own mouse and keys move between two ticks. The client needs a tick after `setblock` shows before a
+  held key is judged as let go. A held use key fires every fourth tick, so an attack or a teleport every second tick (what
+  `SameTickCases.start` does for ATTACK) can miss every one of them and share no tick: put it in every third, want SHARE.
+  He arrives through `SimonSaysCases.arriveAt`: `SameTickGapCases.onPlatform` can still draw GroundSpoof at its first
+  landing, before the client has the chunk (2 of 29 fights, both in the slower start of one run).
 - Hotbar swaps (mod hotbar-select-rest-1016, every slot change through `util/HotbarSelect`): 63-breaker-aura-autoswap,
   836-boss-grim-autoi4-swap, 837-boss-grim-autodebuff-swap, 1887-menu-automask-rod (Phoenix's rod route) and
   60-secret-triggerbot-swap each prove the swap reached the server (`held` events or `set_carried_item`), the feature
@@ -592,9 +600,14 @@ baseline per Minecraft version first, see docs/scenario-lessons.md).
   the client's too (jump 3: 7 take-offs for 6 presses). Auto Routes fires nothing in a legit jar, so the case skips there.
 - 1410-sim-water-static (SimStaticWaterTests, mod sim-water-static, 2026-10-14): builds Museum then Water Board as single rooms
   and, on the server at an open floor spot beside him, writes a lone level-4 flowing water block (40 ticks) and then a source
-  (60 ticks), counting water in a 17x5x17 box. Museum must keep both still with `SimStaticWater.frozenTicks` rising; Water
-  Board must drain the lone block and spread the source with `allowedTicks` rising - the same writes flowing there is the
-  control for the Museum half. First runs, 26.1.2 and 26.2 alike: Museum 9 -> 9 (frozen +2), Water Board 1 -> 7 (allowed +24).
+  (60 ticks), counting water in a 17x5x17 box. Both rooms must keep both still with `SimStaticWater.frozenTicks` rising. The Water
+  Board's own water is run by the sim since water-slowdown-1223 (2026-12-23): after its lever it has to come down the wall all the same.
+- 1223-logic-water-boards (WaterBoards1223LogicTests, water-slowdown-1223): no client world. `water-1223-stays.txt` holds 16 boards as he
+  watched them on Hypixel (every change of the water plane by server tick, his clicks, and the server's random ticks the fit found): the mod's
+  water model has to give 98 percent of the changes within 2 ticks. Today's vanilla water rules, which the jar before ran, give 36 percent; vanilla 1.8.9's give 99.
+  The same case runs every bundled solution at every step in the four room rotations with its clicks off by up to the step.
+- 93-solve-waterboard-real0..3-1223: `water-1223-boards.txt` (Hypixel's four mazes, read from his logs) is written over the captured room's
+  board, so boards 1 to 3 can be played in the sim; the marker blocks come with them (each is the face of a retracted gate).
 - 96-ar-1015-landpickup / -earlyskip / -mimicskip (ar-mainserver, 2026-10-15). landpickup: #1 warps onto #2 (await 1) where
   an item lies; `harness/HypixelOrder` (mixin at RETURN of `ServerPlayer.teleportTo`) takes it in the teleport's own step, as
   Hypixel does - a vanilla integrated server picks it up a tick later, after the client has seen the landing, so without the

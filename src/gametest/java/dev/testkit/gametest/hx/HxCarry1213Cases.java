@@ -43,34 +43,34 @@ final class HxCarry1213Cases {
 
     // ---- the mod ----
 
-    private static void drain(Session c) {
+    static void drain(Session c) {
         run(c, () -> Mod.staticCall(CT, "drainForTest"));
         c.ctx().waitTicks(3);
     }
 
-    private static Object carry(Session c, String name) {
+    static Object carry(Session c, String name) {
         return c.onClient(mc -> ((List<?>) Mod.staticCall(CT, "carries")).stream()
                 .filter(x -> name.equalsIgnoreCase((String) Mod.call(x, "name"))).findFirst().orElse(null));
     }
 
-    private static long num(Object carry, String field) {
+    static long num(Object carry, String field) {
         return ((Number) Mod.call(carry, field)).longValue();
     }
 
-    private static void record(Session c, String floor, String... party) {
+    static void record(Session c, String floor, String... party) {
         run(c, () -> Mod.staticCall(CT, "recordForTest", floor, 302_000L, 301, List.of(party), true));
         drain(c);
     }
 
-    private static String lastAlert(Session c) {
+    static String lastAlert(Session c) {
         return c.onClient(mc -> (String) Mod.staticCall(CT, "lastAlertForTest"));
     }
 
-    private static int alerts(Session c) {
+    static int alerts(Session c) {
         return ((Number) c.onClient(mc -> Mod.staticCall(CT, "alertsForTest"))).intValue();
     }
 
-    private static void clear(Session c) {
+    static void clear(Session c) {
         run(c, () -> {
             McCompat.setScreen(net.minecraft.client.Minecraft.getInstance(), null);
             for (Object x : (List<?>) Mod.staticCall(CT, "carries")) {
@@ -82,7 +82,7 @@ final class HxCarry1213Cases {
 
     // ---- the menu ----
 
-    private static void openMenu(Session c) {
+    static void openMenu(Session c) {
         run(c, () -> net.minecraft.client.Minecraft.getInstance().player.connection.sendCommand("carry"));
         c.waitUntil("the /carry menu is open", mc -> McCompat.screen(mc) != null
                 && McCompat.screen(mc).getClass().getName().endsWith(SCREEN), 100);
@@ -103,7 +103,7 @@ final class HxCarry1213Cases {
         run(c, () -> ((EditBox) widget(McCompat.screen(net.minecraft.client.Minecraft.getInstance()), label)).setValue(value));
     }
 
-    private static void clickAt(Session c, double x, double y) {
+    static void clickAt(Session c, double x, double y) {
         run(c, () -> McCompat.screen(net.minecraft.client.Minecraft.getInstance())
                 .mouseClicked(new MouseButtonEvent(x, y, new MouseButtonInfo(McKeys.mouse(0), 0)), false));
         c.ctx().waitTicks(2);
@@ -119,22 +119,22 @@ final class HxCarry1213Cases {
         clickAt(c, at[0], at[1]);
     }
 
-    private static void openRow(Session c, int row) {
+    static void openRow(Session c, int row) {
         int[] at = c.onClient(mc -> (int[]) Mod.call(McCompat.screen(mc), "rowPointForTest", row));
         clickAt(c, at[0], at[1]);
     }
 
-    private static String status(Session c) {
+    static String status(Session c) {
         return c.onClient(mc -> (String) Mod.call(McCompat.screen(mc), "statusForTest"));
     }
 
-    private static String page(Session c) {
+    static String page(Session c) {
         return c.onClient(mc -> String.join("\n", ((List<?>) Mod.call(McCompat.screen(mc), "pageForTest")).stream()
                 .map(String::valueOf).toList()).replaceAll("§.", ""));
     }
 
     /** Types the fields and presses Add. */
-    private static void addInMenu(Session c, String name, String runs, String every, String amount) {
+    static void addInMenu(Session c, String name, String runs, String every, String amount) {
         fill(c, "Player Name", name);
         fill(c, "Runs", runs);
         fill(c, "Pay Every", every);
@@ -142,7 +142,7 @@ final class HxCarry1213Cases {
         press(c, "Add");
     }
 
-    private static void shot(Session c, String tag) {
+    static void shot(Session c, String tag) {
         c.ctx().waitTicks(5);
         Path p = c.ctx().takeScreenshot(dev.testkit.harness.Report.fileName(c.name() + "-" + tag));
         c.note("screenshot " + p);
@@ -318,7 +318,8 @@ final class HxCarry1213Cases {
 
     /** A real finished run, Run Summary OFF: it counts for the carry on this floor only, and only while tracking is on. */
     private static void realRun(Session c) {
-        try (Settings set = new Settings(c).with(CFG, "Enabled", true).with("runsummary.RunSummaryConfig", "Enabled", false)) {
+        try (Settings set = new Settings(c).with(CFG, "Enabled", true).with(CFG, "Hud", true).with(CFG, "FinishedAlert", true)
+                .with("runsummary.RunSummaryConfig", "Enabled", false)) {
             clear(c);
             dungeon(c);
             run(c, () -> {
@@ -338,8 +339,8 @@ final class HxCarry1213Cases {
             c.check(num(carry(c, "HxMateA"), "done") == 1, "tracking OFF still counted: " + carry(c, "HxMateA"));
             run(c, () -> Mod.set(CFG, "setEnabled", true));
             playRun(c);
-            c.waitUntil("the HUD row", mc -> ((List<?>) Mod.staticCall(HUD, "lastLinesForTest")).contains("HxMateA F7  2/2 runs"), 100);
-            c.check(lastAlert(c).equals("Stop carrying HxMateA: 2/2 runs done"), "stop alert: " + lastAlert(c));
+            c.waitUntil("the HUD row", mc -> ((List<?>) Mod.staticCall(HUD, "lastLinesForTest")).contains("HxMateA F7  2/2 done"), 100);
+            c.check(lastAlert(c).equals("HxMateA is finished: 2/2 runs done."), "finished alert: " + lastAlert(c));
             c.note("real runs counted HxMateA 2/2, HxMateB (M7) 0; " + lastAlert(c));
             clear(c);
             run(c, () -> Mod.staticCall("runsummary.RunSummaryFeature", "resetRun"));
@@ -417,13 +418,13 @@ final class HxCarry1213Cases {
             record(c, "F7", "HxDetail");
             openRow(c, 0);
             String text = page(c);
-            c.check(text.contains("HxDetail") && text.contains("2/5 runs done") && text.contains("score 301")
+            c.check(text.contains("HxDetail") && text.contains("2/5 runs") && text.contains("score 301")
                     && text.contains("average score 301"), "run page: " + text);
             c.check(text.lines().filter(l -> l.startsWith("Deaths: team")).count() == 2, "two runs expected: " + text);
             shot(c, "page");
             fill(c, "Runs", "8");
             press(c, "Save");
-            c.check(num(carry(c, "HxDetail"), "runs") == 8 && num(carry(c, "HxDetail"), "done") == 2 && page(c).contains("2/8 runs done"),
+            c.check(num(carry(c, "HxDetail"), "runs") == 8 && num(carry(c, "HxDetail"), "done") == 2 && page(c).contains("2/8 runs"),
                     "edit kept the runs: " + carry(c, "HxDetail") + " " + status(c));
             press(c, "Remove");
             c.check(carry(c, "HxDetail") == null, "Remove left the carry");
@@ -444,7 +445,7 @@ final class HxCarry1213Cases {
             run(c, () -> Mod.staticCall(CT, "reloadForTest"));
             c.ctx().waitTicks(3);
             Object k = carry(c, "HxKeep");
-            c.check(k != null && num(k, "runs") == 6 && num(k, "done") == 2 && num(k, "paid") == 1 && num(k, "amount") == 500_000L,
+            c.check(k != null && num(k, "runs") == 6 && num(k, "done") == 2 && num(k, "paid") == 500_000L && num(k, "amount") == 500_000L,
                     "after a restart: " + k);
             int history = ((List<?>) c.onClient(mc -> Mod.staticCall(CT, "history", k))).size();
             c.check(history == 2, "history after a restart: " + history);
@@ -453,17 +454,27 @@ final class HxCarry1213Cases {
             run(c, () -> Mod.staticCall(CT, "add", "HxKeep", 3, "F7", 270, 0, 0L, null));
             drain(c);
             Object again = carry(c, "HxKeep");
-            c.check(num(again, "done") == 0 && ((List<?>) c.onClient(mc -> Mod.staticCall(CT, "history", again))).isEmpty(),
-                    "a re-added carry kept old runs: " + again);
+            c.check(num(again, "done") == 0 && num(again, "paid") == 0 && ((List<?>) c.onClient(mc -> Mod.staticCall(CT, "history", again))).isEmpty(),
+                    "a re-added carry kept old runs or coins: " + again);
             c.note("restart kept " + k + " and 2 runs; re-add started empty");
             clear(c);
         }
     }
 
-    /** A client list saved by the older tracker moves into the records once, as Any Floor. */
+    /**
+     * A client list saved by the older tracker moves into the records once, as Any Floor; payments it only counted become coins;
+     * its HUD and alert, which came with the tracker, stay on.
+     */
     private static void migrate(Session c) {
-        try (Settings set = new Settings(c).with(CFG, "Enabled", true)) {
+        try (Settings set = new Settings(c).with(CFG, "Enabled", true).with(CFG, "Hud", false).with(CFG, "FinishedAlert", false)) {
             clear(c);
+            run(c, () -> {
+                Mod.staticCall(CT, "add", "HxMarks", 4, "F7", 270, 1, 2_000_000L, null);
+                Mod.staticCall(CT, "drainForTest");
+                com.google.gson.JsonObject marks = new com.google.gson.JsonObject();
+                marks.addProperty("hxmarks", 3);
+                ((com.google.gson.JsonObject) Mod.field(CT, "root")).add("paid", marks);
+            });
             run(c, () -> {
                 Path p = (Path) Mod.staticCall("util.ModPaths", "config", "killer560smod-carrytracker.json");
                 try {
@@ -488,7 +499,18 @@ final class HxCarry1213Cases {
                 }
             });
             c.check(!file.contains("HxOld"), "the old list is still in the settings file: " + file);
-            c.note("HxOld moved to the records as Any Floor, 7 runs");
+            c.check((Boolean) c.onClient(mc -> Mod.get(CFG, "isHud")) && (Boolean) c.onClient(mc -> Mod.get(CFG, "isFinishedAlert")),
+                    "an older settings file with the tracker on lost its HUD or its finished alert");
+            run(c, () -> Mod.staticCall(CT, "reloadForTest"));
+            c.check(num(carry(c, "HxMarks"), "paid") == 6_000_000L, "three payments of 2.00M marked paid before: " + carry(c, "HxMarks"));
+            c.note("HxOld moved to the records as Any Floor, 7 runs; HxMarks 6.00M paid; HUD and alert stayed on");
+            // load() made a new config object, so the settings above restore the old one only.
+            run(c, () -> {
+                for (String s : List.of("setEnabled", "setHud", "setFinishedAlert")) {
+                    Mod.set(CFG, s, false);
+                }
+                Mod.call(Mod.cfg(CFG), "save");
+            });
             clear(c);
         }
     }

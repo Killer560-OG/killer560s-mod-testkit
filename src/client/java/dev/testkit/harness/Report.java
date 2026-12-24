@@ -48,6 +48,13 @@ public final class Report {
     private Report() {
     }
 
+    static synchronized void reset() {
+        ROWS.clear();
+        STARTED.clear();
+        NOTES.clear();
+        SHOTS.clear();
+    }
+
     public static Path dir() {
         return Path.of(System.getProperty("testkit.reportDir", "testkit-report"));
     }
