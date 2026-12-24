@@ -163,6 +163,18 @@ final class CardResetCases {
         m.invoke(Modifier.isStatic(m.getModifiers()) ? null : cfg);
     }
 
+    /** Writes every config's file, so each settings file is there before a card is reset. The case counts what it reset. */
+    @SuppressWarnings("unchecked")
+    private static void saveAll() {
+        for (String name : (List<String>) Mod.staticCall("profiles.BlankProfile", "configClassNames")) {
+            try {
+                save(instance(name));
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                System.out.println("[1223-ui-cardreset-others] not saved first: " + name + " " + e);
+            }
+        }
+    }
+
     private static void load(Object cfg) throws ReflectiveOperationException {
         Method m = method(cfg.getClass(), "load");
         m.invoke(Modifier.isStatic(m.getModifiers()) ? null : cfg);
@@ -559,8 +571,8 @@ final class CardResetCases {
         int[] n = new int[4]; // 0 resettable, 1 cards naming another card's file, 2 values read back, 3 own files replaced
         try {
             Map<String, List<Path>> paths = c.onClient(mc -> {
-                Mod.staticCall("profiles.BlankProfile", "saveEverything");
                 try {
+                    saveAll();
                     return settingPaths();
                 } catch (ReflectiveOperationException e) {
                     throw new IllegalStateException(e);
