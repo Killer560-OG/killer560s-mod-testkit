@@ -59,18 +59,26 @@ final class SizeChecks1223Cases {
         });
         server.start();
         System.setProperty(VOSK, "http://127.0.0.1:" + server.getAddress().getPort());
-        String said = "taken";
+        String[] said = {"no answer in 60 s"};
         try {
-            // The address is read once, when the class loads, so a second copy of the mod does the download.
-            PickedLoader.whole().call("voicetotext.VoiceToTextFeature", "downloadAndExtractModel", dir.resolve(MODEL));
-        } catch (Throwable t) {
-            said = t.toString();
+            // On a thread of its own, as in the game: its progress line asks for the client, which throws on the test thread.
+            Thread download = new Thread(() -> {
+                try {
+                    // The address is read once, when the class loads, so a second copy of the mod does the download.
+                    PickedLoader.whole().call("voicetotext.VoiceToTextFeature", "downloadAndExtractModel", dir.resolve(MODEL));
+                    said[0] = "taken";
+                } catch (Throwable t) {
+                    said[0] = t.toString();
+                }
+            }, "testkit-speech-model");
+            download.start();
+            download.join(60_000);
         } finally {
             System.clearProperty(VOSK);
             server.stop(0);
         }
         try (Stream<Path> in = Files.list(dir)) {
-            return new String[]{said, in.map(p -> p.getFileName().toString()).sorted().toList().toString()};
+            return new String[]{said[0], in.map(p -> p.getFileName().toString()).sorted().toList().toString()};
         } finally {
             AutoUpdateCases.deleteTree(dir);
         }
