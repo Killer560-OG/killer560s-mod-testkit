@@ -114,8 +114,9 @@ machine-config block, scenarios ask `dev.testkit.gametest.Machine`.
   SKIP rows is a vacuous pass. RAN is not PASS: read the case's `[name] PASS` line. Screenshots are in `screens/` beside
   it, scenario output in build/run/clientGameTest/logs/latest.log as [STDOUT], the server's in
   build/testserver-console.log.
-- The client-slot gate: call clientslot.sh from each run's OWN subshell, `( clientslot.sh ...; run )`, never from the
-  lane's. Staging gates never use KM_SHIP; KM_CLIENT_CAP=1 only on a single-client timing case, with honest minutes.
+- The client-slot gate: source slotrun.sh (beside clientslot.sh) and start each run from its OWN subshell, `( slotrun
+  <clients> <minutes> <run command> )`, never from the lane's. It does Gradle's part while the ticket waits; judge or copy
+  the checkout's last report first (docs/LESSONS-RUNNING.md, Prepared runs). Staging gates never use KM_SHIP; KM_CLIENT_CAP=1 only on a single-client timing case, with honest minutes.
 - Cut a testkit worktree from a freshly fetched `origin/master` and build the jar from `origin/26.3`, never from a local
   branch of that name. Never `git checkout --detach` the checkout a branch lives in.
 - The real relay and real Spotify cases (2867, 2870, 2871) are SKIP in a normal gate; run them after it on the ship's
