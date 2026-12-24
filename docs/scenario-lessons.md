@@ -523,6 +523,14 @@ baseline per Minecraft version first, see docs/scenario-lessons.md).
   832 since aura-cps (2026-10-12) also times the Aura CPS setting on a frame under the crosshair needing 7 clicks (Hx
   `frame` with `rotation` 2): 20.0 at 20, 5.2 at 5. A console `kill` of old frames right before Hx spawned new ones
   killed the NEW ones (console commands and Hx calls are not ordered) - remove Hx frames with `removeStands` only.
+- 835 / 1223-boss-thorn-* / 1105-same-thorn-* / 1223-same-thorn-* (`ThornAim1223Cases`, mod thorn-trigger-aim-1223): a throw is
+  judged by the look inside its own `use_item` packet, not by the camera read around it: a key set at the END of a tick is read
+  by vanilla in the NEXT one, after the mouse has moved. `between` moves the look and clicks keys after the mod's END
+  handlers, where his own mouse and keys move between two ticks. The client needs a tick after `setblock` shows before a
+  held key is judged as let go. A held use key fires every fourth tick, so an attack or a teleport every second tick (what
+  `SameTickCases.start` does for ATTACK) can miss every one of them and share no tick: put it in every third, want SHARE.
+  He arrives through `SimonSaysCases.arriveAt`: `SameTickGapCases.onPlatform` can still draw GroundSpoof at its first
+  landing, before the client has the chunk (2 of 29 fights, both in the slower start of one run).
 - Hotbar swaps (mod hotbar-select-rest-1016, every slot change through `util/HotbarSelect`): 63-breaker-aura-autoswap,
   836-boss-grim-autoi4-swap, 837-boss-grim-autodebuff-swap, 1887-menu-automask-rod (Phoenix's rod route) and
   60-secret-triggerbot-swap each prove the swap reached the server (`held` events or `set_carried_item`), the feature
