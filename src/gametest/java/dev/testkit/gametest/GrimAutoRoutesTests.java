@@ -335,6 +335,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             s.test("62-argrim-1126-boomretry-same-use", c -> caseBoomRetry(c, dev.testkit.gametest.SameTick.Act.USE_CLICK));
             s.test("62-argrim-1126-boomretry-same-attack", c -> caseBoomRetry(c, dev.testkit.gametest.SameTick.Act.ATTACK));
             s.test("62-argrim-1126-boomretry-same-swap", c -> caseBoomRetry(c, dev.testkit.gametest.SameTick.Act.SWAP));
+            s.test("62-argrim-1223-boomcool", c -> caseBoomRetry(c, null, true)); // boomanswer-1223
+            s.test("62-argrim-1223-boomcool-same-use", c -> caseBoomRetry(c, dev.testkit.gametest.SameTick.Act.USE_CLICK, true));
+            s.test("62-argrim-1223-boomcool-same-attack", c -> caseBoomRetry(c, dev.testkit.gametest.SameTick.Act.ATTACK, true));
+            s.test("62-argrim-1223-boomcool-same-swap", c -> caseBoomRetry(c, dev.testkit.gametest.SameTick.Act.SWAP, true));
+            s.test("62-argrim-1223-boomcool-same-tp", c -> caseBoomRetry(c, dev.testkit.gametest.SameTick.Act.TP, true));
             s.test("62-argrim-1202-boomlid", c -> caseBoomLid(c, "", null));
             s.test("62-argrim-1202-boomlid-once", c -> caseBoomLid(c, "once", null));
             s.test("62-argrim-1202-boomlid-same-use", c -> caseBoomLid(c, "", dev.testkit.gametest.SameTick.Act.USE_CLICK));
@@ -3295,6 +3300,15 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
      * blow wall 2, GrimAC saying nothing, with his own action (act) in the same ticks as the boom's dig.
      */
     private static void caseBoomRetry(Session c, dev.testkit.gametest.SameTick.Act act) {
+        caseBoomRetry(c, act, false);
+    }
+
+    /**
+     * {@code cool} (boomanswer-1223): the server answers as Hypixel does, an explosion for every boom it takes and a bare ack
+     * for one within its cooldown (10 ticks here, so the boom that goes 8 ticks behind the first is refused). The refused
+     * boom must go again at that answer, his own action in the ticks of the wait and of both taps.
+     */
+    private static void caseBoomRetry(Session c, dev.testkit.gametest.SameTick.Act act, boolean cool) {
         ClientGameTestContext ctx = c.ctx();
         resetRoutes(ctx);
         arena(ctx, false);
@@ -3306,7 +3320,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 node("BOOM", 10, 14, relYawTo(10, 14, 10, 11), 0f)));
         c.hx().call("dungeon.reset");
         JsonObject gap = new JsonObject();
-        gap.addProperty("ticks", 12);
+        gap.addProperty("ticks", cool ? 10 : 12);
+        gap.addProperty("sound", cool);
         c.hx().call("dungeon.boomGap", gap);
         dev.testkit.gametest.SameTick st = null;
         long m = LogTap.mark();
@@ -3319,7 +3334,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                             p -> p instanceof net.minecraft.network.protocol.game.ServerboundPlayerActionPacket ap
                                     && ap.getAction() == net.minecraft.network.protocol.game.ServerboundPlayerActionPacket
                                     .Action.START_DESTROY_BLOCK, 0, 1)
-                            .armedBy(() -> LogTap.since(m).stream().anyMatch(l -> l.contains("sending it again")));
+                            .armedBy(() -> LogTap.since(m).stream().anyMatch(l -> l.contains("sending it again")
+                                    || cool && l.contains("too close behind the last Superboom")));
                     t.allow(6);
                     return t;
                 });
@@ -3334,8 +3350,15 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     c.server().command("execute as @p at @p run summon zombie " + d + " {NoAI:1b,Invulnerable:1b,Silent:1b}");
                 }
             }
-            boolean gone = waitFor(ctx, 160, () -> blockAir(ctx, 10, F + 1, 17) && blockAir(ctx, 10, F + 1, 11)
-                    && blockAir(ctx, 10, F, 17) && blockAir(ctx, 10, F, 11));
+            int[] tps = {0};
+            boolean gone = waitFor(ctx, 160, () -> {
+                if (act == dev.testkit.gametest.SameTick.Act.TP && tps[0] < 12 && logHas(m, "too close behind the last Superboom")
+                        && tps[0]++ % 2 == 0) {
+                    c.server().command("execute as @a at @s run tp @s ~ ~ ~");
+                }
+                return blockAir(ctx, 10, F + 1, 17) && blockAir(ctx, 10, F + 1, 11)
+                        && blockAir(ctx, 10, F, 17) && blockAir(ctx, 10, F, 11);
+            });
             ctx.waitTicks(10);
             cmd(ctx, "/ar stop");
             ctx.waitTicks(5);
@@ -3353,6 +3376,17 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             check(again >= 1, "boom #2 was dropped but never sent again");
             check(gone, "the dropped boom's wall still stands (east " + blockAir(ctx, 10, F + 1, 17) + ", other "
                     + blockAir(ctx, 10, F + 1, 11) + ")");
+            if (cool) {
+                List<Long> sent = new ArrayList<>();
+                for (String l : LogTap.since(m)) {
+                    if (l.contains("BOOM: START+ABORT dig sent")) {
+                        sent.add(Long.parseLong(l.replaceAll("^.* at tick (\\d+) - .*$", "$1").trim()));
+                    }
+                }
+                c.note("boomcool: booms sent at ticks " + sent);
+                check(logHas(m, "the server refused it as too close"), "the refusal was not read from the server's answer");
+                check(act != null || sent.get(sent.size() - 1) - sent.get(0) <= 16, "the refused boom waited to go again: " + sent);
+            }
             noteFlags(c, s);
         } finally {
             c.server().command("kill @e[type=minecraft:zombie]"); // a left one takes the next case's right click
@@ -7656,7 +7690,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 ModUnderTest.set(z, "setWarpsPerTick", 1);
                 arChain(false, false);
             });
-            autoChargeSet(ctx, false, true);
+            autoChargeSet(ctx, false, false); // left on, no later case could leave the dungeon
             ctx.runOnClient(mc -> ModUnderTest.staticCall(CHARGE, "reset", new Class<?>[]{String.class}, new Object[]{"test teardown"}));
             c.server().command("kill @e[type=minecraft:zombie]");
             c.server().command("kill @e[tag=mwproofbat]");
