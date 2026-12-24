@@ -236,6 +236,7 @@ public class SimAutoClearMidasTests implements FabricClientGameTest {
         for (int i = 0; i < 100 && !room(ctx).cleared(); i++) {
             ctx.waitTicks(1);
         }
+        parkingLoaded(ctx, false);
         ctx.waitTicks(10);
         List<String> log = LogTap.since(mark);
         int boomAt = -1;
@@ -315,15 +316,28 @@ public class SimAutoClearMidasTests implements FabricClientGameTest {
         if (pair == null) {
             return null;
         }
-        BlockPos at = here.offset(100, 0, 0);
-        ctx.runOnClient(mc -> {
-            var server = mc.getSingleplayerServer();
-            server.execute(() -> server.overworld().setBlockAndUpdate(at.below(),
-                    net.minecraft.world.level.block.Blocks.STONE.defaultBlockState()));
-        });
-        SimAutoClear1020Tests.moveMob(ctx, pair, net.minecraft.world.phys.Vec3.atBottomCenterOf(at));
+        parkedAt = here.offset(100, 0, 0);
+        parkingLoaded(ctx, true);
+        ctx.waitTicks(20);
+        SimAutoClear1020Tests.moveMob(ctx, pair, net.minecraft.world.phys.Vec3.atBottomCenterOf(parkedAt));
         ctx.waitTicks(20);
         return pair;
+    }
+
+    private static BlockPos parkedAt;
+
+    /** The parked mob's chunk kept loaded (with a block to stand on) or let go: unloaded with it, the mob cannot be killed. */
+    private static void parkingLoaded(ClientGameTestContext ctx, boolean on) {
+        BlockPos at = parkedAt;
+        ctx.runOnClient(mc -> {
+            var server = mc.getSingleplayerServer();
+            server.execute(() -> {
+                server.overworld().setChunkForced(at.getX() >> 4, at.getZ() >> 4, on);
+                if (on) {
+                    server.overworld().setBlockAndUpdate(at.below(), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+                }
+            });
+        });
     }
 
     private static SimAutoClearTests.Room room(ClientGameTestContext ctx) {
