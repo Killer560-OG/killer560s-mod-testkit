@@ -152,7 +152,7 @@ final class RebootCases {
                     AutoUpdateCases.read(helperLog));
             c.check("dummy game still running (the wait is real)", game.isAlive());
             c.check("relauncher still waiting", alive(helperPid));
-            c.check("launcher not started while the game runs", !AutoUpdateCases.read(helperLog).contains("running ["),
+            c.check("relauncher has not seen the game exit yet", !AutoUpdateCases.read(helperLog).contains(" has exited"),
                     AutoUpdateCases.read(helperLog));
             c.eq("launcher not run while the game runs", List.of(), lines(out));
 
@@ -161,9 +161,10 @@ final class RebootCases {
             c.check("dummy game exits", AutoUpdateCases.waitUntil(() -> !g.isAlive(), 30));
             c.check("relauncher waits for the installer", AutoUpdateCases.saysAndHolds(helperLog, "waiting for the Auto Update installer (pid "
                     + installer.pid() + ")"), AutoUpdateCases.read(helperLog));
+            // It always pauses 3 s before the launcher, so a wait it skipped only shows after that.
+            c.check("launcher not started while the installer runs",
+                    !AutoUpdateCases.waitUntil(() -> AutoUpdateCases.read(helperLog).contains("running ["), 4), AutoUpdateCases.read(helperLog));
             c.check("installer still running after the game exited", installer.isAlive());
-            c.check("launcher not started while the installer runs", !AutoUpdateCases.read(helperLog).contains("running ["),
-                    AutoUpdateCases.read(helperLog));
             c.eq("launcher not run while the installer runs", List.of(), lines(out));
             Process inst = installer;
             AutoUpdateCases.end(installer);

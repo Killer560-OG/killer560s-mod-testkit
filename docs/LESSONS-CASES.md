@@ -27,6 +27,9 @@ measure a layout, the bookkeeping) are in .claude/rules/cases-ui.md.
   of the case stay two seconds and check the exact total (`ModBoardsCases.noneLate`: 38 s of fixed waits in every base run
   became 10). The lag and server-tick classes read `PerTickServerClock.wallMs()`: step that clock with `wallForTest` and
   `tickForTest` instead of sleeping. A stand-in process ends when the case says so (`AutoUpdateCases.end`).
+- **A shortened wait is proven on a jar broken on purpose.** Break what the case guards in a scratch jar and see the case
+  fail on it. `992-logic-reboot-helper` passed with a relauncher that waits for nobody: that one pauses 3 s before it starts
+  the launcher anyway, longer than the shortened look. Look past such a pause, or read what the helper's log says it saw.
 - **Which waits are worth it:** every run prints its longest fixed waits after the verdict (`[waits]` lines), and
   `python -I tools/fixed-waits.py <run logs>` adds them up over many logs.
 - **A "nothing happened during X" check reads its count before X.** `1026-blink-disconnect` read the number of holds after
