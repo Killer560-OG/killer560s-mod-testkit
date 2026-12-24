@@ -10175,7 +10175,17 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                         st.allow(2);
                     }
                 }
-                warpOnto(ctx, 6.5, 6.5, 14, 6);
+                // Not warpOnto: it holds his sneak until it sees the route running, and this route is over before it looks.
+                tpRel(ctx, 6.5, 6.5, relYawTo(6, 6, 14, 6), pitchTo(6, 6, 14, 6));
+                ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(0));
+                ctx.getInput().holdKey(o -> o.keyShift);
+                try {
+                    ctx.waitTicks(4);
+                    ctx.getInput().pressKey(o -> o.keyUse);
+                    ctx.waitTicks(1);
+                } finally {
+                    ctx.getInput().releaseKey(o -> o.keyShift);
+                }
                 check(waitFor(ctx, 80, () -> logHas(m, "complete")), l + ": the route never completed");
                 List<Boolean> sneak = new ArrayList<>();
                 boolean done = false;

@@ -98,6 +98,7 @@ public class SimAcPreSneakTests implements FabricClientGameTest {
     private static int keptWithMobs;
     private static int usesWhileKept;
     private static int liveMobTicks;
+    private static int sinceLive;
     /** Hop counts the landing changed, at least (settlehop). */
     private static final int MIN_SETTLEHOP = 1;
     /** Last-death leaves only the tiles seen earlier in the visit allowed, at least (sightleave). */
@@ -228,6 +229,7 @@ public class SimAcPreSneakTests implements FabricClientGameTest {
             keptWithMobs = 0;
             usesWhileKept = 0;
             liveMobTicks = 0;
+            sinceLive = 100;
             java.util.Arrays.fill(GAPS, 0);
             java.util.Arrays.fill(CAST_GAPS, 0);
             java.util.Arrays.fill(SETTLE_GAPS, 0);
@@ -451,6 +453,12 @@ public class SimAcPreSneakTests implements FabricClientGameTest {
             }
             boolean kept = lastLingered >= 0 && lingered > lastLingered;
             liveRun = live ? liveRun + 1 : 0;
+            // A sneak "just sent" while a mob lives and over the last death: the gate alone decides whether it is kept
+            // (this floor's own trips leave no gap to keep one over).
+            sinceLive = live ? 0 : sinceLive + 1;
+            if (sinceLive <= 2) {
+                ModUnderTest.staticCall(EXEC, "noteSneak");
+            }
             if (live) {
                 liveMobTicks++;
             }
