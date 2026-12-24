@@ -18,6 +18,8 @@ import java.util.Map;
  *   <li>No card called Predictive Rooms exists in the menu and the class {@code gui.tab.PredictiveRoomsTab} is gone.</li>
  *   <li>The setting is still on by default (a fresh config), the row's own press flips it and writes the file, the
  *       old config key still reads, and a reload from disk gives the saved value back.</li>
+ *   <li>Predict Unseen Rooms, where the jar has it, is a row of the same drawer: off by default, with its tooltip, and
+ *       its press survives a reload from disk.</li>
  * </ul>
  * On the parent commit (mod deffba6f) the row is not in the Dungeon Map drawer and the card exists.
  */
@@ -134,11 +136,9 @@ final class PredictInMapCases {
             c.check(pr >= 0 && rows.get(pr).contains("ON"), "the Predictive Rooms row does not read ON: " + rows);
             c.check(indexOf(rows, "Special Room Guess") >= 0, "no Special Room Guess row in the Dungeon Map drawer");
 
-            // its tooltip moved with it
-            @SuppressWarnings("unchecked")
-            Map<String, String> tips = (Map<String, String>) R.getStatic(R.cls(TIPS), "DESCRIPTIONS");
-            c.check(tips.containsKey("dungeon map/predictive rooms"), "no tooltip 'dungeon map/predictive rooms'");
-            c.check(!tips.containsKey("predictive rooms/predictive rooms"), "the old 'predictive rooms/' tooltip key is still there");
+            // its tooltip moved with it; asked for the way the menu does, as a module's tooltips are not in the core table
+            c.check(Mod.staticCall(TIPS, "desc", "dungeon map/predictive rooms") != null, "no tooltip 'dungeon map/predictive rooms'");
+            c.check(Mod.staticCall(TIPS, "desc", "predictive rooms/predictive rooms") == null, "the old 'predictive rooms/' tooltip key is still there");
 
             // pressing the row flips the setting and writes the file; a reload from disk keeps it
             c.check(pressRow(c, "Predictive Rooms"), "the Predictive Rooms row could not be pressed");
@@ -158,6 +158,19 @@ final class PredictInMapCases {
             // the saved file still uses the old key name
             c.check(text.contains("\"enabled\": false") && text.contains("\"specialGuess\""),
                     "the saved file does not use the old keys: " + text);
+
+            // Predict Unseen Rooms: off on a fresh config, and the row's own press is still there after a reload from disk
+            if (Mod.has("livemap.PredictedLayout")) {
+                int unseen = indexOf(off, "Predict Unseen Rooms");
+                c.check(unseen >= 0 && off.get(unseen).contains("OFF"), "no Predict Unseen Rooms row reading OFF: " + off);
+                c.check(Mod.staticCall(TIPS, "desc", "dungeon map/predict unseen rooms") != null, "no tooltip 'dungeon map/predict unseen rooms'");
+                c.check(pressRow(c, "Predict Unseen Rooms"), "the Predict Unseen Rooms row could not be pressed");
+                boolean guessing = c.onClient(mc -> {
+                    Mod.staticCall(PCFG, "load");
+                    return (Boolean) Mod.call(Mod.cfg(PCFG), "isLayoutGuessRaw");
+                });
+                c.check(guessing, "Predict Unseen Rooms did not stay ON after its press and a reload from disk");
+            }
         } finally {
             c.onClient(mc -> {
                 dev.testkit.compat.McCompat.setScreen(mc, null);
