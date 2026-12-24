@@ -45,6 +45,8 @@ final class HxCarryPaid1223Cases {
 
     /** Tracking on, with the two switches as given (a build before they existed draws the HUD and alerts with the tracker). */
     private static Settings tracker(Session c, boolean hud, boolean alert) {
+        run(c, () -> Mod.staticCall(CT, "refresh", (Object) null)); // as opening /carry does: an add before the first read is refused
+        drain(c);
         Settings set = new Settings(c).with(CFG, "Enabled", true);
         boolean has = c.onClient(mc -> java.util.Arrays.stream(Mod.cls(CFG).getMethods()).anyMatch(m -> m.getName().equals("setHud")));
         return has ? set.with(CFG, "Hud", hud).with(CFG, "FinishedAlert", alert) : set;

@@ -375,7 +375,7 @@ final class UntestBugs1109MoreCases {
 
     private static Object invokeRect(Screen s) {
         try {
-            Method m = Mod.cls("chattabs.ChatTabsFeature").getDeclaredMethod("suggestionRect", Screen.class);
+            Method m = Mod.cls("util.ChatSuggestions").getDeclaredMethod("rect", Screen.class);
             m.setAccessible(true);
             return m.invoke(null, s);
         } catch (ReflectiveOperationException e) {
@@ -385,7 +385,7 @@ final class UntestBugs1109MoreCases {
 
     private static Object invokeAt(Screen s, double x, double y) {
         try {
-            Method m = Mod.cls("chattabs.ChatTabsFeature").getDeclaredMethod("suggestionsAt", Screen.class, double.class, double.class);
+            Method m = Mod.cls("util.ChatSuggestions").getDeclaredMethod("at", Screen.class, double.class, double.class);
             m.setAccessible(true);
             return m.invoke(null, s, x, y);
         } catch (ReflectiveOperationException e) {

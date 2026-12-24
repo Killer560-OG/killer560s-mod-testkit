@@ -37,6 +37,7 @@ import java.util.function.Function;
 final class ScreenGallery1223Cases {
 
     static final String NAME = "1223-ui-gallery";
+    private static final String[] CASES = {NAME + "-amber", NAME + "-light"};
     /** Not drawn: a screen kept only for after 2.0. */
     private static final List<String> SKIP = List.of("mining.chmap.CrystalHollowsMapScreen", "gui.profit.MiningProfitScreen");
 
@@ -266,8 +267,9 @@ final class ScreenGallery1223Cases {
 
     // ---- 1223-ui-gallery --------------------------------------------------------------------------------------------
 
+    /** Named in the filter: an empty one asks for every other case, never for these. */
     static boolean wanted() {
-        return System.getProperty("testkit.scenario", "").contains(NAME);
+        return UiCase.anySelected(CASES) && System.getProperty("testkit.scenario", "").contains(NAME);
     }
 
     /** Runs {@code body} in {@code theme} with the sample data, on this canvas ({@link #CANVASES}) with Auto Scale off, and puts

@@ -1472,7 +1472,7 @@ public class SimAutoClearTests implements FabricClientGameTest {
      * correction, and the zombie must still die with onDone.
      */
     /** The server sets hotbar slot {@code slot} to the sim item {@code id}, or empties it for null. */
-    private static void setSlot(ClientGameTestContext ctx, int slot, String id) {
+    static void setSlot(ClientGameTestContext ctx, int slot, String id) {
         AtomicReference<Boolean> set = new AtomicReference<>();
         ctx.runOnClient(mc -> {
             var server = mc.getSingleplayerServer();
