@@ -43,6 +43,9 @@ import java.util.function.Predicate;
  *       click as vanilla does (on a block use_item_on then use_item), after {@code gameMode.tick} has sent a pending hotbar
  *       change, and a feature sees it queued at START as it sees his real clicks. His packets are the uses and interacts
  *       sent while slotA or slotB is held (grimgapA/B-1105; one act since ship8, was KEYUSE and USE_KEY).</li>
+ *   <li>{@link Act#HOTBAR_USE}: slotA's hotbar key and a right click, both pressed at END, so the next
+ *       {@code handleKeybinds} changes the slot and uses it: the held-item change goes out with the use. For a feature that
+ *       picks a slot itself at START, where a scroll ({@link Act#SWAP}) is overwritten before vanilla sends it. slotB = slotA.</li>
  *   <li>{@link Act#USE_CLICK} (argrim-planuse-exp-1125): his right click pressed at END (START actors see it queued), sent
  *       at the next START LATE as vanilla's {@code startUseItem} on that tick's own pick, so its packets are his. Use it,
  *       not USE, where his crosshair may be on a block: USE's bare use_item before a block click is PacketOrderN.</li>
@@ -52,7 +55,7 @@ import java.util.function.Predicate;
  */
 public final class SameTick implements AutoCloseable {
 
-    public enum Act { USE, ATTACK, DIG, SWAP, CLICK, SCREEN_CLICK, TP, DIG_HELD, USE_KEY, OPEN_CLICK, CLOSE, USE_CLICK, KEY_OPEN_CLICK, MOVE }
+    public enum Act { USE, ATTACK, DIG, SWAP, CLICK, SCREEN_CLICK, TP, DIG_HELD, USE_KEY, OPEN_CLICK, CLOSE, USE_CLICK, KEY_OPEN_CLICK, MOVE, HOTBAR_USE }
 
     private static final Identifier LATE = Identifier.parse("testkit:sametick_late");
     private static boolean hooked;
@@ -164,7 +167,10 @@ public final class SameTick implements AutoCloseable {
             }
         }
         if (!armed && armedBy != null) {
-            if (!armedBy.getAsBoolean()) return;
+            boolean go = armedBy.getAsBoolean();
+            armedAtOnce |= go && !armAsked;
+            armAsked = true;
+            if (!go) return;
             armed = true;
         }
         int k = tick++;
@@ -173,6 +179,7 @@ public final class SameTick implements AutoCloseable {
         if (!byForce && (every == Integer.MAX_VALUE || k % every != 0 || freeEvery > 0 && (k / every) % freeEvery == freeEvery - 1 && !(keepWhen != null && keepWhen.getAsBoolean()))) return;
         if (left == 0 || (heldOnly && heldSlot() != slotA && heldSlot() != slotB)) return;
         if (left > 0) left--;
+        int before = done;
         injecting = true;
         try {
             switch (act) {
@@ -205,6 +212,11 @@ public final class SameTick implements AutoCloseable {
                     // His right click as he makes it: a press queued for the next tick's handleKeybinds (vanilla
                     // startUseItem: on a block use_item_on then use_item, into the air use_item), so a feature can see it
                     // coming at START_CLIENT_TICK the way it sees his real clicks.
+                    net.minecraft.client.KeyMapping.click(mc.options.keyUse.getDefaultKey());
+                    done++;
+                }
+                case HOTBAR_USE -> {
+                    net.minecraft.client.KeyMapping.click(mc.options.keyHotbarSlots[slotA].getDefaultKey());
                     net.minecraft.client.KeyMapping.click(mc.options.keyUse.getDefaultKey());
                     done++;
                 }
@@ -265,6 +277,25 @@ public final class SameTick implements AutoCloseable {
         } finally {
             injecting = false;
         }
+        if (done > before) noteInput();
+    }
+
+    /** His action went in for the server tick open now: next tick's when put in at END (client_tick_end is out), this one's at START. */
+    private void noteInput() {
+        synchronized (window) {
+            inputWindow = windowNo + 1;
+        }
+    }
+
+    private int inputWindow;
+    private int inputMet;
+    private String inputMetWindow = "";
+
+    /** Feature server ticks his action went in for, on the wire or not (vanilla drops a click made while he draws a bow). */
+    public int inputMet() {
+        synchronized (window) {
+            return inputMet;
+        }
     }
 
     /**
@@ -297,6 +328,7 @@ public final class SameTick implements AutoCloseable {
                 Thread.sleep(gapMs - gapMs / 2);
             }
             done++;
+            noteInput();
         } catch (ReflectiveOperationException | InterruptedException e) {
             throw new AssertionError("USE_CLICK: " + e, e);
         } finally {
@@ -385,7 +417,7 @@ public final class SameTick implements AutoCloseable {
             boolean walk = act == Act.MOVE && p instanceof ServerboundMovePlayerPacket && !echo;
             if (walk) done++;
             boolean mine = walk || (injecting && !accept && !carried) || (accept && act == Act.TP)
-                    || (act == Act.SWAP && p instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket h
+                    || ((act == Act.SWAP || act == Act.HOTBAR_USE) && p instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket h
                     && (h.getSlot() == slotA || h.getSlot() == slotB))
                     || (act == Act.ATTACK && "attack".equals(name) && !feature.test(p))
                     // a click in the air (digAnywhereWhen) is a bare swing: punch on 26.3, swing on 26.2
@@ -393,7 +425,7 @@ public final class SameTick implements AutoCloseable {
                     && (p.getClass().getSimpleName().contains("Punch") || p.getClass().getSimpleName().contains("Swing") && !useSwing))
                     // His click can leave late: a route's held answers queue it, and the queue flushes it outside the inject.
                     || ((act == Act.OPEN_CLICK || act == Act.KEY_OPEN_CLICK) && p instanceof net.minecraft.network.protocol.game.ServerboundContainerClickPacket)
-                    || (act == Act.USE_KEY && (p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket
+                    || ((act == Act.USE_KEY || act == Act.HOTBAR_USE) && (p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket
                     || p instanceof net.minecraft.network.protocol.game.ServerboundUseItemOnPacket
                     || p instanceof net.minecraft.network.protocol.game.ServerboundInteractPacket)
                     && (heldSlot() == slotA || heldSlot() == slotB))
@@ -467,6 +499,7 @@ public final class SameTick implements AutoCloseable {
 
     private void closeWindow() {
         windowNo++;
+        if (winFeature && inputWindow == windowNo && inputMet++ == 0) inputMetWindow = "#" + windowNo + " " + String.join(" ", window);
         if (winFeature && firstFeature == 0) {
             firstFeature = winPlayer ? 1 : prevPlayer ? 2 : 3;
             firstFeatureWindow = "#" + windowNo + " " + String.join(" ", window);
@@ -642,6 +675,9 @@ public final class SameTick implements AutoCloseable {
     private volatile boolean heldOnly;
     private volatile java.util.function.BooleanSupplier armedBy;
     private boolean armed;
+    private boolean armAsked;
+    /** {@link #armedBy}'s condition held the first time it was asked: a signal left by the case before, unless it is meant to. */
+    private boolean armedAtOnce;
     private boolean closed;
 
     /**
@@ -662,8 +698,9 @@ public final class SameTick implements AutoCloseable {
     /** One line for the case's note: counts and the first few shared ticks. */
     public String report() {
         synchronized (window) {
-            return act + ": his action x" + done + ", feature ticks " + featureWindows + ", his ticks " + playerWindows
-                    + ", his after the feature's " + playerAfterFeature + ", SHARED " + both.size() + (both.isEmpty() ? " (the feature's first tick: " + firstFeature() + ", his first tick [" + firstPlayerWindow + "]; his ticks e.g. " + hisOnly + ")" : " e.g. [" + String.join("] [",
+            return act + ": his action x" + done + (armedAtOnce ? " (its start signal held from the first tick)" : "")
+                    + ", feature ticks " + featureWindows + ", his ticks " + playerWindows + ", his input in a feature tick x" + inputMet
+                    + (inputMet > 0 ? " [" + inputMetWindow + "]" : "") + ", his after the feature's " + playerAfterFeature + ", SHARED " + both.size() + (both.isEmpty() ? " (the feature's first tick: " + firstFeature() + ", his first tick [" + firstPlayerWindow + "]; his ticks e.g. " + hisOnly + ")" : " e.g. [" + String.join("] [",
                     both.subList(0, Math.min(3, both.size()))) + "]");
         }
     }
@@ -677,7 +714,9 @@ public final class SameTick implements AutoCloseable {
         /** Both went out on the wire (in one server tick or apart); GrimAC's flags decide the rest (the harness fails a flagged case). */
         ACTED,
         /** The feature acted and none of his action reached the wire (the feature holds it). */
-        HELD
+        HELD,
+        /** His action went in for one of the feature's own server ticks, where vanilla may drop it; GrimAC's flags decide the rest. */
+        INPUT
     }
 
     private static volatile int lastBoth;
@@ -703,6 +742,7 @@ public final class SameTick implements AutoCloseable {
                     + r + ")");
             case ACTED -> c.check(st.playerWindows() > 0, what + ": his action never reached the wire (" + r + ")");
             case APART -> c.check(st.playerWindows() > 0 && st.both() == 0, what + ": want both apart (" + r + ")");
+            case INPUT -> c.check(st.inputMet() > 0, what + ": his action never went in for a server tick of the feature's (" + r + ")");
             case HELD -> c.check(st.playerWindows() == 0, what + ": his action reached the wire (" + r + ")");
         }
     }

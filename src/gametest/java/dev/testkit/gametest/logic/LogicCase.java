@@ -50,6 +50,25 @@ final class LogicCase {
         return failures;
     }
 
+    private static boolean asking;
+
+    /** Ends {@link #anyAsked}'s walk. */
+    private static final class Asked extends RuntimeException {
+    }
+
+    /** Whether the filter asks for a case {@code cases} runs. Walks the block without running any, so no second list of names. */
+    static boolean anyAsked(Runnable cases) {
+        asking = true;
+        try {
+            cases.run();
+            return false;
+        } catch (Asked found) {
+            return true;
+        } finally {
+            asking = false;
+        }
+    }
+
     /**
      * Run one case on the client thread (mod classes and config singletons belong to it). Returns true when it ran
      * and passed, false when it failed, null when the filter left it out.
@@ -70,6 +89,9 @@ final class LogicCase {
     private static Boolean run(ClientGameTestContext ctx, String name, Body body, boolean offClient) {
         if (Scenario.skip(name)) {
             return null;
+        }
+        if (asking) {
+            throw new Asked();
         }
         SuiteVerdict.expect(name);
         Report.caseStarted(name);
