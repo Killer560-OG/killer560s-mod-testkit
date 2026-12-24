@@ -212,6 +212,12 @@ public class LogicSuite implements FabricClientGameTest {
         ManaResetCases.ctx = ctx;
         LogicCase.runOffClient(ctx, "2776-logic-mana-world-reset", ManaResetCases::worldReset);
         LogicCase.run(ctx, "1202-logic-mana-lore-cost", ManaResetCases::loreCost);
+        IdleSpeed1223Cases.ctx = ctx;
+        LogicCase.runOffClient(ctx, "1223-logic-idle-speed", IdleSpeed1223Cases::shortCase);
+        // Thirteen minutes of waiting: only when its own name is asked for.
+        if (System.getProperty("testkit.scenario", "").contains("1223-idle-tenminutes")) {
+            LogicCase.runOffClient(ctx, "1223-idle-tenminutes", IdleSpeed1223Cases::tenMinutes);
+        }
         // ---- static scan fixes (mod scanbugs-1104): \s escapes, Revert Master Stars null name
         ScanBugsCases.ctx = ctx;
         LogicCase.runOffClient(ctx, "1104-logic-scanbugs", ScanBugsCases::scan);

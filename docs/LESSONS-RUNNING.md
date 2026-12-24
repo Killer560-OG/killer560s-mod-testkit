@@ -258,6 +258,11 @@ a later one replaced says "Superseded", or "Since <job>" with what holds now.
 
 ## Freezes, hangs and the watchdogs
 
+- A RUN THAT GOES AT HALF SPEED AFTER TEN MINUTES (afk10fps-flake-1223, 2026-12-23): the game draws 30 frames a second after
+  a minute without input, 10 after ten minutes and 10 in a minimized window, and Fabric's gametest runs at most one tick a
+  frame, so a client got 10 ticks a second ("Can't keep up ... 301 ticks behind" every 30 s from the integrated server).
+  `MixinFramerateLimitTracker` lifts these limits for test clients; `IdleLimit.on` brings them back for a case that is
+  about them. `1223-logic-idle-speed` guards it, `1223-idle-tenminutes` (13 min, only when named) shows it on real time.
 - A hung client blocked run-scenario.ps1's whole watch loop (no deadline, no freeze kill): `Sync-SlotWindow`'s plain
   `SetWindowPos` WAITS for the window's own thread, so the first tile move after the client hung never returned
   (goldfix-1104: a suspended client sat 22 min past a 2 min watchdog until the backstop; the likely cause of
