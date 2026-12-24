@@ -14784,7 +14784,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                         p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket
                                 || p instanceof net.minecraft.network.protocol.game.ServerboundUseItemOnPacket
                                 || p instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket, 7, 8)
-                        .armedBy(() -> logHas(m, "[SecretAura] click sent")));
+                        // Armed the tick before the click (the body turn): a click of his queued then leaves in the click's
+                        // own server tick. "click sent" is written inside that tick, so his would leave one tick late.
+                        .armedBy(() -> logHas(m, "[SecretAura] click held: body turning first")));
                 st.allow(6);
                 st.digAnywhereWhen(() -> true);   // DIG: a pick in the air is still his click
             }
@@ -14813,7 +14815,13 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             List<Sample> s = stopSampling(ctx);
             printTrace("leaveclick", s);
             if (st != null) {   // after the trace: a red judge still shows which tick each packet left in
-                dev.testkit.gametest.SameTick.judge(c, st, "leaveclick " + act, dev.testkit.gametest.SameTick.Expect.SHARE);
+                // His attack and our click never share a tick: ActionGate denies every world actor while his attack is
+                // queued (vanilla sends it after us, GrimAC PacketOrderI), so ours waits for his.
+                boolean dig = act == dev.testkit.gametest.SameTick.Act.DIG;
+                dev.testkit.gametest.SameTick.judge(c, st, "leaveclick " + act,
+                        dig ? dev.testkit.gametest.SameTick.Expect.APART : dev.testkit.gametest.SameTick.Expect.SHARE);
+                check(!dig || logHas(m, "ActionGate refused SECRET_AURA"), "the click was not held for his attack");
+                c.note("feature ticks" + st.featureTickList() + " | his ticks" + st.playerTickList());
             }
             for (String l : LogTap.since(m)) {
                 if (l.contains("[AutoSecret]") || l.contains("click sent")) {
