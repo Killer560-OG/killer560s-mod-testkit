@@ -7,7 +7,8 @@ import java.util.Map;
 
 import static dev.testkit.gametest.hx.HxKit.*;
 
-/** ragaxe-auto-cooldown-1214: the Mage cooldown reduction comes from the class level and the team, with no setting. */
+/** ragaxe-auto-cooldown-1214: the Mage cooldown reduction comes from the class level and the team, with no setting. The cooldown
+ *  runs from the click, three seconds before the sound these cases play. */
 final class HxRagCooldown1214Cases {
 
     private static final String CFG = "ragaxe.RagAxeConfig";
@@ -18,9 +19,9 @@ final class HxRagCooldown1214Cases {
     }
 
     static void register(Session s) {
-        s.test("1214-ragcd-solo-mage", c -> run(c, "Mage", "Berserk", null, 6_000));
-        s.test("1214-ragcd-two-mages", c -> run(c, "Mage", "Mage", null, 11_000));
-        s.test("1214-ragcd-hypixel-line", c -> run(c, "Mage", "Berserk", "\u00a7a[Mage] \u00a77Cooldown Reduction \u00a7c41% \u00a77-> \u00a7a66%", 6_800));
+        s.test("1214-ragcd-solo-mage", c -> run(c, "Mage", "Berserk", null, 3_000));
+        s.test("1214-ragcd-two-mages", c -> run(c, "Mage", "Mage", null, 8_000));
+        s.test("1214-ragcd-hypixel-line", c -> run(c, "Mage", "Berserk", "\u00a7a[Mage] \u00a77Cooldown Reduction \u00a7c41% \u00a77-> \u00a7a66%", 3_800));
         s.test("1214-ragcd-non-mage", HxRagCooldown1214Cases::nonMage);
     }
 
@@ -79,7 +80,9 @@ final class HxRagCooldown1214Cases {
                 .with(ABILITY, "ActionBarDetection", true)) {
             team(c, "Archer", "Berserk");
             cast(c);
-            expect(c, "Archer", 20_000);
+            expect(c, "Archer", 17_000);
+            c.ctx().getInput().pressKey(o -> o.keyUse); // the line answers a click with the axe
+            c.ctx().waitTicks(2);
             c.hx().chat("\u00a7cThis ability is on cooldown for 9s.");
             c.ctx().waitTicks(5);
             expect(c, "after Hypixel said 9s", 9_000);

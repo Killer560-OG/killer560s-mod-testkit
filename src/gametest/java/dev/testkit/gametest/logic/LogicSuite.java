@@ -34,6 +34,7 @@ import net.minecraft.world.level.block.Blocks;
  * 776..786-logic-autoupdate-*  Auto Update against a fake GitHub (asset choice, checksum, same hash, gates, installer):
  *                              AutoUpdateCases; they run on the TEST thread (the installer cases wait seconds)
  * 991..993-logic-reboot-*     /reboot's launcher detection and its relauncher process (RebootCases), TEST thread
+ * 1224-ui-feature-page, -shots  Home's Modules card and Add More Modules of a picked jar (FeaturePage1224Cases), TEST thread
  * 1222-logic-picked-no-mainmenu a jar picked without Main Menu draws the mod's buttons (PickedDraw1222Cases), TEST thread
  * 1222-logic-picked-links      every class links with only what its module requires (PickedLinks1222Cases), TEST thread
  * 1222-logic-picked-calls      features on a jar picked without a module they used to call (PickedCalls1222Cases), TEST
@@ -53,6 +54,7 @@ public class LogicSuite implements FabricClientGameTest {
         long t0 = System.nanoTime();
         CoreOnlyBootCases.run(ctx);
         PickedJarCases.run(ctx);
+        FeaturePage1224Cases.run(ctx);
         PickedDraw1222Cases.run(ctx);
         PickedLinks1222Cases.run(ctx);
         PickedCalls1222Cases.run(ctx);
@@ -138,6 +140,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.runOffClient(ctx, "1105-discordlink-offline", DiscordLinkCases::offline);
         // Share Extra Data (mod shareextra-mod-1211): off the client thread, against a stub relay and a test key.
         ShareExtra1211Cases.register(ctx);
+        ChainSelfCases.register(ctx);
         // Share To Website (mod sharesite-1119): off the client thread, the cases wait on the stub relay.
         ShareSiteCases.ctx = ctx;
         LogicCase.runOffClient(ctx, "1119-logic-sharesite-default", ShareSiteCases::defaults);
@@ -212,6 +215,12 @@ public class LogicSuite implements FabricClientGameTest {
         ManaResetCases.ctx = ctx;
         LogicCase.runOffClient(ctx, "2776-logic-mana-world-reset", ManaResetCases::worldReset);
         LogicCase.run(ctx, "1202-logic-mana-lore-cost", ManaResetCases::loreCost);
+        IdleSpeed1223Cases.ctx = ctx;
+        LogicCase.runOffClient(ctx, "1223-logic-idle-speed", IdleSpeed1223Cases::shortCase);
+        // Thirteen minutes of waiting: only when its own name is asked for.
+        if (System.getProperty("testkit.scenario", "").contains("1223-idle-tenminutes")) {
+            LogicCase.runOffClient(ctx, "1223-idle-tenminutes", IdleSpeed1223Cases::tenMinutes);
+        }
         // ---- static scan fixes (mod scanbugs-1104): \s escapes, Revert Master Stars null name
         ScanBugsCases.ctx = ctx;
         LogicCase.runOffClient(ctx, "1104-logic-scanbugs", ScanBugsCases::scan);

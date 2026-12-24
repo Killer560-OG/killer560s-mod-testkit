@@ -5,6 +5,9 @@
 	"name": "Anticheat Test Kit — scenarios",
 	"environment": "client",
 	"entrypoints": {
+		"preLaunch": [
+			"dev.testkit.gametest.TestServer::startEarly"
+		],
 		"fabric-client-gametest": [
 			"dev.testkit.gametest.ui.IntroSuite",
 			"dev.testkit.gametest.SmokeTest",
@@ -177,6 +180,7 @@
 			"dev.testkit.gametest.SimTrapOwnRoute1129Tests",
 			"dev.testkit.gametest.SimTrapRoutesOff1214Tests",
 			"dev.testkit.gametest.SimTrapExit1202Tests",
+			"dev.testkit.gametest.SimTrapStepOver1223Tests",
 			"dev.testkit.gametest.SimTrapExitDoor1215Tests",
 			"dev.testkit.gametest.SimTrapNoBoom1202Tests",
 			"dev.testkit.gametest.SimTrapExitWall1203Tests",
@@ -233,6 +237,7 @@
 			"dev.testkit.gametest.SimAutoClearTests",
 			"dev.testkit.gametest.SimAutoClearSpeedTests",
 			"dev.testkit.gametest.SimAcKillPlanTests",
+			"dev.testkit.gametest.SimAcTickCost1223Tests",
 			"dev.testkit.gametest.SimAcSpawnTrip1202Tests",
 			"dev.testkit.gametest.SimDoorPredict1202Tests",
 			"dev.testkit.gametest.SimAcSpawnFar1202Tests",
@@ -432,6 +437,7 @@
 			"dev.testkit.gametest.WaterBoards1223LogicTests",
 			"dev.testkit.gametest.SimNoWaitTimingTests$IcePathTiming",
 			"dev.testkit.gametest.SimNoWaitTimingTests$IceFillTiming",
+			"dev.testkit.gametest.SimNoWaitTimingTests$IceFillChests",
 			"dev.testkit.gametest.SimNoWaitTimingTests$HigherBlazeTiming",
 			"dev.testkit.gametest.SimNoWaitTimingTests$HigherBlazeShotCd",
 			"dev.testkit.gametest.SimNoWaitTimingTests$LowerBlazeTiming",
