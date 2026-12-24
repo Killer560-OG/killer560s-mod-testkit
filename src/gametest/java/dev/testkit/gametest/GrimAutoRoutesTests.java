@@ -5853,6 +5853,13 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         boom.addProperty("await", "SECRET");
         boom.addProperty("amount", 1);
         writeRoute(ctx, List.of(warp, boom));
+        String cheat = "com.killer560.hub.cheatutils.CheatUtilsConfig";
+        ctx.runOnClient(mc -> {
+            Object cfg = ModUnderTest.config(cheat);
+            ModUnderTest.set(cfg, "setAuraLevers", true);
+            ModUnderTest.set(cfg, "setAuraPauseWhileSneaking", true); // his setting
+            ModUnderTest.set(cfg, "setSecretAuraEnabled", true);
+        });
         dev.testkit.gametest.SameTick st = null;
         try {
             ringHeight(ctx, 0.1f); // the default: this class's 1.0 reaches up to the landing, and nothing is tested
@@ -5908,6 +5915,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             ctx.runOnClient(mc -> dev.testkit.harness.Latency.remove());
             c.server().command("kill @e[tag=boomlandingst]");
             ringHeight(ctx, 1.0f);
+            ctx.runOnClient(mc -> ModUnderTest.turnOff(cheat, "setSecretAuraEnabled"));
         }
     }
 
