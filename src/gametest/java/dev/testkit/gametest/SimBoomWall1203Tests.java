@@ -81,6 +81,8 @@ public class SimBoomWall1203Tests implements FabricClientGameTest {
             ModUnderTest.set(as, "setRouteStallSeconds", 10);
             ModUnderTest.set(as, "setInstaClear", false);
             ModUnderTest.set(as, "setIceFillFirst", false);
+            // Left on by an earlier case, Auto Clear works the floor's rooms between the routes and says the same words about tombs.
+            ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autoclear.AutoClearConfig"), "setEnabled", false);
             ModUnderTest.staticCall(SIM_STATE, "enter", new Class<?>[]{String.class}, new Object[]{"gametest"});
         });
         List<String> failures = new ArrayList<>();

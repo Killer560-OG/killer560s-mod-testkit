@@ -19,6 +19,9 @@ import java.util.Map;
  *   Ice Fill, then shown. Auto Ice Fill must finish the section it is on and stop there (the "section N done ... opening
  *   the Quiz first" line), the Quiz is opened next, and Ice Fill is finished after the Quiz is open; both get solved. Two
  *   floors: Quiz First off (the Autopilot's own pick) and on (Quiz First's).</li>
+ *   <li>1223-sim-ap-icefill-hold (mod icefill-hold-ended-1223): the same with his settings, Ice Fill First off and Quiz
+ *   First on, so Ice Fill is an ordinary puzzle pick. The stop between two sections read as the puzzle's end and the rest of
+ *   Ice Fill was never done. It must also be left in the tick Auto Ice Fill stops.</li>
  *   <li>1126-sim-ap-tracker-alldoors: Ice Fill sits behind a shut wither door, no key held: the published plan the
  *   Progress HUD draws lists it anyway, the header has the time left, and a plan longer than the shown rows ends in
  *   "+N more".</li>
@@ -29,6 +32,7 @@ import java.util.Map;
 public class SimAp1126Tests implements FabricClientGameTest {
 
     private static final String MID = "1126-sim-ap-quiz-mid-icefill";
+    private static final String HOLD = "1223-sim-ap-icefill-hold";
     private static final String TRACK = "1126-sim-ap-tracker-alldoors";
     private static final String DOOR = "1126-sim-ap-witherdoor-puzzle";
     private static final String AS = "com.killer560.hub.autosecret.AutoSecretFeature";
@@ -43,6 +47,9 @@ public class SimAp1126Tests implements FabricClientGameTest {
     /** {Entrance cell, Ice Fill cell, Quiz cell, Room Order, Quiz First}, as 1126-sim-acquiz-before-icefill. */
     private static final String[][] MID_FLOORS = {{"0", "1", "35", "LEAST_ETHERWARPS", "false"},
             {"5", "4", "30", "EDGES_IN", "true"}};
+    /** His Room Order and Quiz First (config of 12-23). */
+    private static final String[][] HOLD_FLOORS = {{"0", "1", "35", "LEAST_ETHERWARPS", "true"},
+            {"5", "4", "30", "LEAST_ETHERWARPS", "true"}};
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
@@ -50,13 +57,14 @@ public class SimAp1126Tests implements FabricClientGameTest {
             return;
         }
         boolean mid = !Scenario.skip(MID);
+        boolean hold = !Scenario.skip(HOLD);
         boolean track = !Scenario.skip(TRACK);
         boolean door = !Scenario.skip(DOOR);
-        if (!mid && !track && !door) {
+        if (!mid && !hold && !track && !door) {
             return;
         }
         if (!dev.testkit.gametest.mod.Mod.isCheat()) {
-            for (String n : List.of(MID, TRACK, DOOR)) {
+            for (String n : List.of(MID, HOLD, TRACK, DOOR)) {
                 if (!Scenario.skip(n)) Scenario.skipped(n, "the Autopilot is cheat build only");
             }
             return;
@@ -66,7 +74,7 @@ public class SimAp1126Tests implements FabricClientGameTest {
         ctx.waitTicks(40);
         ctx.runOnClient(mc -> ModUnderTest.turnOff("com.killer560.hub.auction.AuctionConfig", "setAhEnabled"));
         if (SimMapTests.copyRoomsForOthers() < 20) {
-            for (String n : List.of(MID, TRACK, DOOR)) {
+            for (String n : List.of(MID, HOLD, TRACK, DOOR)) {
                 if (!Scenario.skip(n)) Scenario.skipped(n, "needs real room captures and room database");
             }
             return;
@@ -79,7 +87,10 @@ public class SimAp1126Tests implements FabricClientGameTest {
         List<String> failures = new ArrayList<>();
         try {
             if (mid) {
-                mid(ctx, failures);
+                mid(ctx, MID, MID_FLOORS, failures);
+            }
+            if (hold) {
+                mid(ctx, HOLD, HOLD_FLOORS, failures);
             }
             if (track || door) {
                 doorCases(ctx, track, door, failures);
@@ -95,45 +106,58 @@ public class SimAp1126Tests implements FabricClientGameTest {
 
     // ---- 1126-sim-ap-quiz-mid-icefill ----------------------------------------------------------------------------------
 
-    private static void mid(ClientGameTestContext ctx, List<String> allFailures) {
+    private static void mid(ClientGameTestContext ctx, String name, String[][] floors, List<String> allFailures) {
+        boolean iceFillFirst = !name.equals(HOLD);
         List<String> failures = new ArrayList<>();
         int judged = 0;
-        for (String[] v : MID_FLOORS) {
+        for (String[] v : floors) {
             for (int attempt = 0; attempt < 3; attempt++) {
                 String tag = "floor E" + v[0] + " I" + v[1] + " Q" + v[2] + " " + v[3] + " quizFirst=" + v[4];
                 Map<Integer, String> pins = new HashMap<>();
                 pins.put(Integer.parseInt(v[0]), "Entrance");
                 pins.put(Integer.parseInt(v[1]), "Ice Fill");
                 pins.put(Integer.parseInt(v[2]), "Quiz");
-                if (!build(ctx, MID, pins, tag, failures)) {
+                if (!build(ctx, name, pins, tag, failures)) {
                     break;
                 }
                 try {
                     hide("Quiz");
                     configure(ctx, Boolean.parseBoolean(v[4]), true, v[3]);
+                    ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autosecret.AutoSecretConfig"),
+                            "setIceFillFirst", iceFillFirst));
                     long mark = LogTap.mark();
                     if (!start(ctx)) {
                         failures.add(tag + ": the Autopilot refused to start");
                         break;
                     }
                     int revealAt = -1;
+                    int heldAt = -1;
                     int yieldAt = -1;
+                    boolean leftAsDone = false;
                     int quizAt = -1;
                     int iceDoneAt = -1;
                     boolean quizDone = false;
                     String yieldLine = "";
                     int t = 0;
-                    for (; t < 7 * 1200 && !(quizDone && iceDoneAt >= 0); t += 2) {
-                        ctx.waitTicks(2);
+                    int limit = (iceFillFirst ? 7 : 5) * 1200;
+                    while (t < limit && !(quizDone && iceDoneAt >= 0) && !leftAsDone) {
+                        int step = revealAt >= 0 && yieldAt < 0 ? 1 : 2;   // every tick while the stop is watched for
+                        ctx.waitTicks(step);
+                        t += step;
                         if (ctx.computeOnClient(mc -> mc.level == null || mc.player == null)) {
                             break;
                         }
                         if (revealAt < 0 && "Ice Fill".equals(ctx.computeOnClient(SimAp1126Tests::roomHere))) {
                             revealAt = t;
                             hide(null);   // the Quiz shows on the map while Ice Fill is under way
-                            println(MID, tag + ": in Ice Fill at " + t / 20.0 + " s - the Quiz shown on the map");
+                            println(name, tag + ": in Ice Fill at " + t / 20.0 + " s - the Quiz shown on the map");
                         }
                         List<String> log = LogTap.since(mark);
+                        if (heldAt < 0 && log.stream().anyMatch(l -> l.contains("holding here, asked to stop between sections"))) {
+                            heldAt = t;
+                        }
+                        leftAsDone = yieldAt < 0 && heldAt >= 0 && log.stream().anyMatch(l -> l.contains("puzzle Ice Fill: its auto"
+                                + " ended its last step"));
                         if (yieldAt < 0) {
                             for (String l : log) {
                                 if (l.contains("Ice Fill: section") && l.contains("opening the Quiz first")) {
@@ -154,14 +178,26 @@ public class SimAp1126Tests implements FabricClientGameTest {
                     String result = String.format(Locale.US, "%s: Quiz shown at %.1f s, Ice Fill stopped at %.1f s (%s), Quiz"
                             + " opened at %.1f s, Ice Fill solved at %.1f s, Quiz %s, %.1f s", tag, revealAt / 20.0,
                             yieldAt / 20.0, yieldLine, quizAt / 20.0, iceDoneAt / 20.0, quizDone ? "done" : "NOT done", t / 20.0);
-                    println(MID, result);
+                    println(name, result);
+                    if (leftAsDone) {
+                        judged++;
+                        failures.add(tag + ": Ice Fill stopped between sections at " + heldAt / 20.0 + " s and was left as done");
+                        break;
+                    }
+                    if (revealAt < 0 && !iceFillFirst) {
+                        println(name, tag + ": Ice Fill was not picked in " + limit / 1200 + " min - floor not judged, building another");
+                        continue;
+                    }
                     if (quizAt >= 0 && (revealAt < 0 || quizAt < revealAt)) {
                         // The run found the hidden Quiz itself (an unexplored room it went to) before Ice Fill: not the
                         // case under test, so this floor is not judged and a new one is built (floors are random past the pins).
-                        println(MID, tag + ": the Quiz was opened before Ice Fill showed it - floor not judged, building another");
+                        println(name, tag + ": the Quiz was opened before Ice Fill showed it - floor not judged, building another");
                         continue;
                     }
                     judged++;
+                    if (heldAt >= 0 && yieldAt > heldAt) {
+                        failures.add(tag + ": left " + (yieldAt - heldAt) + " tick(s) after Auto Ice Fill stopped");
+                    }
                     if (revealAt < 0 || yieldAt <= revealAt || quizAt <= yieldAt || iceDoneAt <= quizAt || !quizDone) {
                         failures.add(result);
                     }
@@ -177,7 +213,7 @@ public class SimAp1126Tests implements FabricClientGameTest {
         if (judged < 2) {
             failures.add("only " + judged + " of 2 floors ran (the case needs both)");
         }
-        verdict(MID, failures, allFailures);
+        verdict(name, failures, allFailures);
     }
 
     // ---- 1126-sim-ap-tracker-alldoors and 1126-sim-ap-witherdoor-puzzle ------------------------------------------------

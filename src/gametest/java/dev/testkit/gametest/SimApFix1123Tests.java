@@ -70,8 +70,10 @@ public class SimApFix1123Tests implements FabricClientGameTest {
      * the room holds (a jar that values it by every unfound secret reads the full count).
      */
     private static final String COVERAGE = "1216-sim-ap-covsecrets";
+    /** ap-roomtimes-1223: a whole run teaches its room the ticks it took, a run cut short and a go-back nothing. */
+    private static final String ROOMTIME = "1223-sim-ap-roomtime";
     private static final List<String> ALL = List.of(WALK, HOLD, BELOW, ABOVE, PARTIAL, SHORT, OFF, AFTER, UNKROT, WALK_NEAR,
-            SEALED, GIVEUP, COVERAGE);
+            SEALED, GIVEUP, COVERAGE, ROOMTIME);
     /** The walk node of the last {@link #twoNodeRoute}. */
     private static BlockPos lastWalkNode;
     private static final String AS = "com.killer560.hub.autosecret.AutoSecretFeature";
@@ -227,6 +229,9 @@ public class SimApFix1123Tests implements FabricClientGameTest {
         }
         if (Scenario.named(OFF)) {
             startNodeCase(ctx, OFF, used);
+        }
+        if (Scenario.named(ROOMTIME)) {
+            roomTimeCase(ctx, used);
         }
         if (Scenario.named(AFTER)) {
             afterBloodCase(ctx, used);
@@ -582,6 +587,7 @@ public class SimApFix1123Tests implements FabricClientGameTest {
         }
         used.add(room);
         SimAutoSecretTests.writeRoutes(ctx, Map.of(room, route));
+        ctx.runOnClient(mc -> dev.testkit.gametest.mod.Mod.staticCall(TIMES, "resetForTest"));   // an earlier case's times for this room
         long mark = LogTap.mark();
         Boolean started = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS, "start"));
         String target = room;
@@ -620,11 +626,14 @@ public class SimApFix1123Tests implements FabricClientGameTest {
         }
         boolean firstAll = first[0] >= 1 && first[1] >= 1 && first[2] >= 1 && first[3] >= 1;
         boolean onlyMissed = again[2] >= 1 && again[0] == 0 && again[1] == 0 && again[3] == 0;
-        boolean pass = Boolean.TRUE.equals(started) && firstAll && goBack >= 0 && named && onlyMissed && finishes >= 2;
+        double[] timed = timedRuns(target);   // every leg of this route starts mid-way or is a go-back: none is a whole run
+        boolean pass = Boolean.TRUE.equals(started) && firstAll && goBack >= 0 && named && onlyMissed && finishes >= 2
+                && timed != null && timed[0] == 0;
         row(PARTIAL, (pass ? "PASS" : "FAIL") + "|route in " + room + " (4 nodes, #3 waits for a secret that never comes):"
                 + " started " + started + ", first run fired " + java.util.Arrays.toString(first) + ", went back "
                 + (goBack >= 0) + ", named only #3 " + named + ", go-back fired " + java.util.Arrays.toString(again)
-                + " (want only #3), route finished " + finishes + " time(s)");
+                + " (want only #3), route finished " + finishes + " time(s), {runs timed, ticks} "
+                + java.util.Arrays.toString(timed) + " (want none)");
     }
 
     private static final java.util.regex.Pattern BEGINS = java.util.regex.Pattern.compile(
@@ -734,6 +743,11 @@ public class SimApFix1123Tests implements FabricClientGameTest {
 
     /** A room that fits {@link #sealedRoute} and its route (marked used), or null. */
     private static Map.Entry<String, JsonObject> sealedPick(ClientGameTestContext ctx, Set<String> used) {
+        return pick(ctx, used, SimApFix1123Tests::sealedRoute);
+    }
+
+    private static Map.Entry<String, JsonObject> pick(ClientGameTestContext ctx, Set<String> used,
+                                                      java.util.function.Function<SimAutoSecretTests.Room, JsonObject> maker) {
         String preBlood = ctx.computeOnClient(SimAutoSecretTests::preBloodName);
         int here = ctx.computeOnClient(mc -> (Integer) ModUnderTest.call(ModUnderTest.staticCall(LAYOUT, "capture"),
                 "currentRoom", new Class<?>[]{}, new Object[]{}));
@@ -745,13 +759,119 @@ public class SimApFix1123Tests implements FabricClientGameTest {
                     || List.of("PUZZLE", "TRAP", "BLOOD", "ENTRANCE").contains(r.type())) {
                 continue;
             }
-            JsonObject route = ctx.computeOnClient(mc -> sealedRoute(r));
+            JsonObject route = ctx.computeOnClient(mc -> maker.apply(r));
             if (route != null) {
                 used.add(r.name());
                 return Map.entry(r.name(), route);
             }
         }
         return null;
+    }
+
+    /** The room's {whole runs timed, median ticks}, null on a jar that times none. */
+    static double[] timedRuns(String room) {
+        try {
+            Object runs = getStatic(TIMES, "RUNS");
+            double[] m = (double[]) ModUnderTest.call(runs, "median", new Class<?>[]{String.class}, new Object[]{room});
+            return m == null ? new double[]{0, 0} : new double[]{m[1], m[0] * 20};
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    /**
+     * Three ROTATE nodes on one block, the second waiting half a second: Auto Secret runs the route from its start node to its end, so the room
+     * must hold one run of the ticks it took (its last node's run tick is in the log) and be priced at that time and its nodes' averaged. The same
+     * route started again and stopped at its wait must leave both as they are.
+     */
+    private static void roomTimeCase(ClientGameTestContext ctx, Set<String> used) {
+        Map.Entry<String, JsonObject> pick = pick(ctx, used, r -> spreadRoute(r, ROOMTIME, 1, 0, -1));
+        if (pick == null) {
+            row(ROOMTIME, "FAIL|no reachable room on this floor has a standable block in its main tile");
+            return;
+        }
+        String room = pick.getKey();
+        JsonArray nodes = pick.getValue().getAsJsonArray("nodes");
+        for (int i = 0; i < 2; i++) {
+            JsonObject n = nodes.get(0).deepCopy().getAsJsonObject();
+            n.remove("start");
+            if (i == 0) {
+                n.addProperty("awaitEnabled", true);
+                n.addProperty("await", "DELAY");
+                n.addProperty("amount", 500);
+            }
+            nodes.add(n);
+        }
+        SimAutoSecretTests.writeRoutes(ctx, Map.of(room, pick.getValue()));
+        ctx.runOnClient(mc -> dev.testkit.gametest.mod.Mod.staticCall(TIMES, "resetForTest"));
+        freshRun(ctx);
+        long mark = LogTap.mark();
+        Boolean started = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS, "start"));
+        boolean finished = false;
+        for (int t = 0; t < 20 * 120 && !finished && Boolean.TRUE.equals(started); t++) {
+            ctx.waitTicks(1);
+            finished = LogTap.since(mark).stream().anyMatch(l -> l.contains("[AutoSecret] route " + room + " finished"));
+        }
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(AS, "stop", new Class<?>[]{String.class, boolean.class},
+                new Object[]{"test over", true}));
+        int last = -1;
+        for (String l : LogTap.since(mark)) {
+            java.util.regex.Matcher m = LAST_TICK.matcher(l);
+            last = m.find() ? Integer.parseInt(m.group(1)) : last;
+        }
+        double[] once = timedRuns(room);
+        double[] price = ctx.computeOnClient(mc -> prices(room));
+        String again = ctx.computeOnClient(mc -> startAgain(room));
+        ctx.waitTicks(4);
+        boolean running = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(EXEC, "isRunning"));
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(EXEC, "stop", new Class<?>[]{String.class}, new Object[]{"300 score reached"}));
+        ctx.waitTicks(2);
+        double[] twice = timedRuns(room);
+        boolean timed = once != null && once[0] == 1 && last >= 10 && once[1] >= last && once[1] <= last + 5;
+        boolean priced = timed && price != null && Math.abs(price[0] - (once[1] / 20 + price[1]) / 2) < 0.03;
+        boolean cut = running && twice != null && java.util.Arrays.equals(once, twice);
+        row(ROOMTIME, (finished && timed && priced && cut ? "PASS" : "FAIL") + "|route in " + room + " finished " + finished
+                + ", its last node began at run tick " + last + " (want 10+), {runs timed, ticks} " + java.util.Arrays.toString(once)
+                + " (want one of that many ticks), {price, its nodes'} " + java.util.Arrays.toString(price) + " (want the time and"
+                + " the nodes averaged); started again (" + again + ", running " + running + ") and stopped at its wait: "
+                + java.util.Arrays.toString(twice) + " (want the same)");
+    }
+
+    private static final String TIMES = "com.killer560.hub.autoroutes.RouteTimes";
+    private static final String EXEC = "com.killer560.hub.autoroutes.RouteExecutor";
+    private static final java.util.regex.Pattern LAST_TICK = java.util.regex.Pattern.compile("Node #3 ROTATE begins: .*run tick (\\d+)");
+
+    private static Object routeOf(String room) {
+        return ModUnderTest.call(ModUnderTest.staticCall("com.killer560.hub.autoroutes.RouteStore", "getInstance"), "forRoom",
+                new Class<?>[]{String.class}, new Object[]{room});
+    }
+
+    /** {the room's route as it is priced, its nodes' price alone}. */
+    private static double[] prices(String room) {
+        try {
+            Object route = routeOf(room);
+            List<?> nodes = (List<?>) ModUnderTest.call(route, "nodes", new Class<?>[]{}, new Object[]{});
+            return new double[]{(Double) dev.testkit.gametest.mod.Mod.staticCall(TIMES, "seconds", route),
+                    (Double) dev.testkit.gametest.mod.Mod.staticCall(TIMES, "nodeSeconds", route, nodes)};
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    /** Starts the room's route from its start node where he stands. */
+    private static String startAgain(String room) {
+        try {
+            Object layout = ModUnderTest.staticCall(LAYOUT, "capture");
+            int here = (Integer) ModUnderTest.call(layout, "currentRoom", new Class<?>[]{}, new Object[]{});
+            int[] cr = (int[]) ModUnderTest.call(layout, "clayRotation", new Class<?>[]{int.class}, new Object[]{here});
+            Object frame = Class.forName(FRAME).getConstructor(String.class, int.class, int.class, int.class)
+                    .newInstance(room, cr[0], cr[1], cr[2]);
+            Object route = routeOf(room);
+            return "started " + dev.testkit.gametest.mod.Mod.staticCall(EXEC, "start", route, frame,
+                    ((List<?>) ModUnderTest.call(route, "nodes", new Class<?>[]{}, new Object[]{})).get(0));
+        } catch (Throwable t) {
+            return "threw " + t;
+        }
     }
 
     /**
@@ -1020,7 +1140,7 @@ public class SimApFix1123Tests implements FabricClientGameTest {
     }
 
     /** The calculator's last result held at 305 (it recalculates about once a second); false while it has none. */
-    private static boolean force305() {
+    static boolean force305() {
         try {
             Class<?> f = Class.forName("com.killer560.hub.scorecalc.ScoreCalculatorFeature");
             java.lang.reflect.Field last = f.getDeclaredField("lastResult");

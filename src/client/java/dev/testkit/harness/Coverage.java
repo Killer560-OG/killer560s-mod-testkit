@@ -38,6 +38,12 @@ public final class Coverage {
     private Coverage() {
     }
 
+    static void reset() {
+        MARKS.clear();
+        BY_CASE.clear();
+        currentCase = "";
+    }
+
     /** The case marks from here on are attributed to (Session/Scenario set it). */
     public static void currentCase(String name) {
         currentCase = name == null ? "" : name;
