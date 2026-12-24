@@ -554,6 +554,9 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                     } else if (allArm(c) || COST_TRIPS.contains(c)) {
                         instaCost(ctx, c);
                     } else {
+                        if (c.equals(HERE)) {
+                            forgetCoverage(ctx);   // rooms remembered as 0 secrets are worth nothing: no order to judge
+                        }
                         one(ctx, c);
                     }
                 } catch (Throwable t) {
@@ -842,7 +845,7 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         boolean clearing = false;                         // an Auto Clear is running (its started line, not yet ended)
         List<String> armsInClear = new ArrayList<>();     // route nodes armed while it ran
         for (String l : LogTap.between(-1, mark)) {
-            if (l.contains("[Sim] floor with mobs:")) {
+            if (l.contains("[Sim] floor with mobs: path ")) {
                 floorNeedsKey = l.contains("needs the Blood Key");
             }
         }
