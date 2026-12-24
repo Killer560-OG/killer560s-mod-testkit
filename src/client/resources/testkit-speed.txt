@@ -1,0 +1,1 @@
+# Test classes that run on the faster clock when speed= is above 1 (docs/speed.md): one simple class name a line.
