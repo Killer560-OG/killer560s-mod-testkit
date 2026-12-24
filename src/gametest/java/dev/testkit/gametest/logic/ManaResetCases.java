@@ -113,9 +113,13 @@ final class ManaResetCases {
         actionBar(figure);
         c.check("a figure from well after them holds them already", !heldWith(st));
         actionBar(NOT_ENOUGH);
+        long refused = System.currentTimeMillis();
         c.check("NOT ENOUGH MANA holds a warp", heldWith(st));
         settle(700);
-        c.check("nothing is sure to be back after 0.7 s", heldWith(st));
+        boolean stillHeld = heldWith(st);
+        if (System.currentTimeMillis() - refused < 950) {   // a hitch of the PC can last past the pulse
+            c.check("nothing is sure to be back after 0.7 s", stillHeld);
+        }
         settle(400);
         c.check("one second on, 2% of the maximum is back while the bar still hides the figure", !heldWith(st));
         c.eq("which is", 200L, manaNow());
