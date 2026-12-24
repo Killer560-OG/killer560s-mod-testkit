@@ -1459,11 +1459,13 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         String offSeq = String.join(">", off.stream().map(p -> p[0].charAt(0) + ":" + p[1]).toList());
         String onSeq = String.join(">", on.stream().map(p -> p[0].charAt(0) + ":" + p[1]).toList());
         List<String> onDone = instaDone(instaLines);
-        // instaroute-1202: an armed room whose secrets the run takes starts with its route, and flips without a CLEAR pick.
+        // instaroute-1202: an armed room whose secrets the run takes starts with its route, and flips without a CLEAR pick. The
+        // mod's own line is asked for: a room that a passing warp flipped before its pick would look the same without it.
         List<String> viaRoute = new ArrayList<>();
         for (String r : onDone) {
             String[] first = on.stream().filter(p -> p[1].equals(r)).findFirst().orElse(null);
-            if (first != null && first[0].equals("SECRET") && instaAt.getOrDefault(r, -1) >= Integer.parseInt(first[2])
+            if (first != null && first[0].equals("SECRET")
+                    && instaLines.stream().anyMatch(l -> l.contains("insta clear: " + r + " starts with its route"))
                     && routesDone.contains(r) && on.stream().noneMatch(p -> p[0].equals("CLEAR") && p[1].equals(r))) {
                 viaRoute.add(r);
             }
