@@ -132,6 +132,7 @@ public class SimAcQuizDoor1223Tests implements FabricClientGameTest {
     }
 
     private static void settings(boolean quiz, Deque<AutoCloseable> back) {
+        back.push(Mod.with("autosecret.AutoSecretConfig", "AutoEnable", false));
         back.push(Mod.with("autosecret.AutoSecretConfig", "QuizFirst", quiz));
         back.push(Mod.with(AC, "Enabled", true));
         back.push(Mod.with(AC, "PickUpKeys", true));
@@ -259,7 +260,8 @@ public class SimAcQuizDoor1223Tests implements FabricClientGameTest {
         }
         List<String> log = LogTap.since(mark);
         boolean opened = log.stream().anyMatch(l -> l.contains("[AutoClear] Prince: tomb at ") && l.contains(" opened ("));
-        boolean killed = log.stream().anyMatch(l -> l.contains("[AutoClear] Prince: killed or gone"));
+        boolean killed = log.stream().anyMatch(l -> l.contains("[AutoClear] Prince: killed or gone"))
+                && ctx.computeOnClient(mc -> ((List<?>) Mod.staticCall("autoroutes.CryptMobs", "cryptNear", mc, mc.player, 64.0)).isEmpty());
         String end = log.stream().filter(l -> l.contains("[AutoClear] done: ") || l.contains("[AutoClear] stopped: "))
                 .map(l -> l.replaceAll("^.*\\[AutoClear\\] ", "")).findFirst().orElse("never ended");
         facts.add("crypt opened " + opened + ", its mob killed " + killed + ", over at " + t + ": " + end);
