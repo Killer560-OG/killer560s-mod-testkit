@@ -6,6 +6,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
@@ -331,6 +332,11 @@ public final class SimBoulderStep1223Tests {
             return runNo <= SPEEDS.length;
         }
 
+        /** The board to play, as the sim's 42-cell key; null plays the random one it laid. */
+        String board() {
+            return null;
+        }
+
         /** Where he starts from, once the solver has read the board: the doorway. @return a note for the summary. */
         String place(ClientGameTestContext ctx) {
             return "";
@@ -361,7 +367,10 @@ public final class SimBoulderStep1223Tests {
                 @Override
                 void beforeAutoOn(ClientGameTestContext ctx) {
                     wear(ctx, talisman);
-                    inner.beforeAutoOn(ctx);
+                    if (board() != null) {
+                        lay(ctx, board());
+                    }
+                    inner.beforeAutoOn(ctx); // makes the solver read the board anew
                     placed = place(ctx);
                 }
 
@@ -422,11 +431,28 @@ public final class SimBoulderStep1223Tests {
         }
     }
 
+    private static void lay(ClientGameTestContext ctx, String board) {
+        var laid = ctx.computeOnClient(mc -> {
+            var server = mc.getSingleplayerServer();
+            return server.submit(() -> ModUnderTest.staticCall("com.killer560.hub.roomsim.puzzles.SimBoulderPuzzle", "generate",
+                    new Class<?>[]{ServerLevel.class, String.class}, new Object[]{server.overworld(), board}));
+        });
+        ctx.waitFor(mc -> laid.isDone(), 100);
+        laid.join(); // an error in it fails the case, not the server
+        ctx.waitTicks(5);
+    }
+
     /** No talisman, and he starts where the first button's block is in reach but the button, on the block's far face, is past
      *  the crosshair's: the auto has to walk nearer (it turned on such a spot for 60 ticks and gave the room up). */
     public static final class FarButton extends Buttons {
         public FarButton() {
             super("boulder-stepoff-1223-farbutton");
+        }
+
+        /** Two open rows in front of the first button. On half of the boards a wall or a box leaves no such spot. */
+        @Override
+        String board() {
+            return "110001110111011010001100111111100011000001";
         }
 
         @Override
