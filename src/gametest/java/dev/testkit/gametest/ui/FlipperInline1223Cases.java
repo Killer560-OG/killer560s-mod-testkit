@@ -227,7 +227,7 @@ final class FlipperInline1223Cases {
             out.addAll(List.of("Bazaar Flipper", "Bazaar Flipper", "Start Key", "Max New Orders", "Stop At Max Orders",
                     "Target Purse", "Target Purse", "Menu Speed", "Claim My Sell Offers", "Bazaar Flipper Toggle Keybind",
                     "AH Flipper", "AH Flipper", "Start", "Start Key", "Max Buys Per Session",
-                    "Max Unsold Copies Per Item", "Forget Unsold Copies", "Auto Relist",
+                    "Max Unsold Per Item", "Forget Unsold Copies", "Auto Relist",
                     "Relist at My Last Price", "Relist Now", "Relist Duration", "AH Flipper Toggle Keybind",
                     "Both Flippers", "Coin Split", "Priority", "Start Both", "Start Both Key"));
         }
@@ -272,7 +272,8 @@ final class FlipperInline1223Cases {
                 for (AbstractWidget w : l.widgets()) {
                     String text = ModScreenDriver.label(w);
                     int cut = text.indexOf(": ");
-                    int need = w.getHeight() <= 20 || cut < 0 ? mc.font.width(text)
+                    boolean oneLine = w.getHeight() <= 20 || cut < 0 || Mod.cls("gui.ThemedSliderButton").isInstance(w);
+                    int need = oneLine ? mc.font.width(text)
                             : Math.max(mc.font.width(text.substring(0, cut)), mc.font.width(text.substring(cut + 2)));
                     if (!(w instanceof EditBox) && need > w.getWidth() - 8) {
                         bad.add("\"" + text + "\" is " + need + " wide in a row of " + w.getWidth());
@@ -295,7 +296,7 @@ final class FlipperInline1223Cases {
         for (List<String> pair : List.of(List.of("Min Profit Per Day", "Max Hold Time"), List.of("Buy With", "Sell To"),
                 List.of("Min Profit", "Min Profit %"), List.of("Min Sell Price", "Max Buy Price"),
                 List.of("Undercut", "Min Listings"), List.of("Max New Orders", "Stop At Max Orders"), List.of("Start", "Start Key"),
-                List.of("Max Buys Per Session", "Max Unsold Copies Per Item"),
+                List.of("Max Buys Per Session", "Max Unsold Per Item"),
                 List.of("Relist at My Last Price", "Relist Now"), List.of("Start Both", "Start Both Key"))) {
             if (want.containsAll(pair) && flat.containsAll(pair) && !got.contains(pair)) {
                 c.problem(pair + " do not share a line");

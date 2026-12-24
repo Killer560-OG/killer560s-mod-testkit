@@ -24,7 +24,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * flipsettings-1223: the AH Flipper's Max Unsold Copies Per Item. In his log of 12-15 seven Lantern Helmets listed in one
+ * flipsettings-1223: the AH Flipper's Max Unsold Per Item. In his log of 12-15 seven Lantern Helmets listed in one
  * scan were all bought, 1.5 to 3 s apart, and six of them never sold.
  * <ul>
  *   <li>1223-menu-ah-flipper-max-unsold: the real macro on a fake /viewauction. No Limit (the default) buys all three
@@ -46,7 +46,7 @@ final class AhUnsold1223MenuCases {
     private static final String UNSOLD = "ahflip.AhUnsold";
     private static final String SPEED = "fliphub.FlipSpeed";
     private static final String TAB = "gui.tab.AhFlipperTab";
-    private static final String LIMIT_ROW = "Max Unsold Copies Per Item";
+    private static final String LIMIT_ROW = "Max Unsold Per Item";
     private static final String FORGET_ROW = "Forget Unsold Copies";
     /** Long enough for the macro to buy the next copy, checked against the gap between two buys without a limit. */
     private static final long IDLE_MS = 5_000;
