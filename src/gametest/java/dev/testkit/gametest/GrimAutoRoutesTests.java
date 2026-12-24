@@ -24,6 +24,8 @@ import net.minecraft.world.phys.Vec3;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.regex.Pattern;
+import java.util.regex.Matcher;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -494,6 +496,15 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 s.test("62-argrim-1127-chainalways-path-correction", c -> caseChainAlways(c, true, 150, null, "correction"));
                 // The first pair ends on a slab: the second one flies from the landing 0.55 over it.
                 s.test("62-argrim-1223-lowblock", c -> caseChainAlways(c, true, 150, null, "slab"));
+                // Named at runtime; written out for a ready line's preflight: 62-argrim-1224-boomlanding,
+                // 62-argrim-1224-boomlanding-same-use, 62-argrim-1224-boomlanding-same-attack,
+                // 62-argrim-1224-boomlanding-same-swap, 62-argrim-1224-boomlanding-same-tp.
+                for (dev.testkit.gametest.SameTick.Act a : new dev.testkit.gametest.SameTick.Act[]{null,
+                        dev.testkit.gametest.SameTick.Act.USE, dev.testkit.gametest.SameTick.Act.ATTACK,
+                        dev.testkit.gametest.SameTick.Act.SWAP, dev.testkit.gametest.SameTick.Act.TP}) {
+                    s.test("62-argrim-1224-boomlanding" + (a == null ? "" : "-same-" + a.name().toLowerCase(Locale.ROOT)),
+                            c -> caseBoomLanding(c, a));
+                }
                 for (dev.testkit.gametest.SameTick.Act a : List.of(dev.testkit.gametest.SameTick.Act.USE,
                         dev.testkit.gametest.SameTick.Act.ATTACK, dev.testkit.gametest.SameTick.Act.SWAP,
                         dev.testkit.gametest.SameTick.Act.TP)) {
@@ -5821,6 +5832,85 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
      * warp must each land on (14,6) with a server warp (the standing eye alone lands past it), with his own action in the
      * same ticks when {@code act} is set (GrimAC silent, his packet and the warp both on the wire).
      */
+    /**
+     * 62-argrim-1224-boomlanding (mod buttons-landing-1224): a warp onto a slab puts him 0.55 over a boom node that waits for a
+     * lever. The wait (and Secret Aura's click) begins at that landing; the Superboom still goes from the node's own height.
+     */
+    private static void caseBoomLanding(Session c, dev.testkit.gametest.SameTick.Act act) {
+        ClientGameTestContext ctx = c.ctx();
+        resetRoutes(ctx);
+        arena(ctx, false);
+        ensureInRoom(ctx);
+        setBlocks(ctx, Map.of(new int[]{12, F, 6}, "minecraft:smooth_stone_slab",
+                new int[]{12, F, 8}, "minecraft:lever[face=floor,facing=east,powered=false]",
+                new int[]{15, F + 1, 6}, "minecraft:cracked_stone_bricks"));
+        JsonObject warp = ew(6, 6, 12, 6, true);
+        warp.addProperty("pitch", (float) Math.toDegrees(Math.atan2(0.77, 6)));
+        warp.addProperty("landing", String.format(Locale.US, "12.500 %.3f 6.500", F + 1.05));
+        JsonObject boom = node("BOOM", 12, 6, relYawTo(12, 6, 15, 6), (float) Math.toDegrees(Math.atan2(0.62, 3)));
+        boom.addProperty("y", F + 0.5);
+        boom.addProperty("awaitEnabled", true);
+        boom.addProperty("await", "SECRET");
+        boom.addProperty("amount", 1);
+        writeRoute(ctx, List.of(warp, boom));
+        dev.testkit.gametest.SameTick st = null;
+        try {
+            ringHeight(ctx, 0.1f); // the default: this class's 1.0 reaches up to the landing, and nothing is tested
+            ctx.runOnClient(mc -> dev.testkit.harness.Latency.install(150));
+            ctx.waitTicks(40);
+            ctx.runOnClient(mc -> ModUnderTest.staticCall(EXECUTOR, "stop", new Class<?>[]{String.class}, new Object[]{"test"}));
+            if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
+                Vec3 p = relFeet(ctx, 6.5, 4.0);
+                c.server().command(String.format(Locale.ROOT, "summon armor_stand %.2f %.2f %.2f {NoGravity:1b,"
+                        + "Invulnerable:1b,Tags:[\"boomlandingst\"]}", p.x, p.y, p.z));
+            }
+            JsonObject before = stats();
+            long m = LogTap.mark();
+            warpOnto(ctx, 6.5, 10.5, 6, 6);
+            if (act != null) {
+                st = ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act, 1,
+                        p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemOnPacket, 0, 4));
+            }
+            waitFor(ctx, 100, () -> delta(before, "superbooms") > 0);
+            ctx.waitTicks(10);
+            if (st != null) {
+                dev.testkit.gametest.SameTick s2 = st;
+                ctx.runOnClient(mc -> s2.close());
+                c.note("same-tick " + act + ": " + st.report());
+                check(st.done() > 0, act + ": his action never went in (nothing tested)");
+                st = null;
+            }
+            String begins = "none";
+            String look = "none";
+            for (String l : LogTap.since(m)) {
+                begins = l.contains("BOOM begins: player (") ? l.substring(l.indexOf("begins: player (")) : begins;
+                look = l.contains("recorded look from the node's standing eye") ? l : look;
+            }
+            int booms = delta(before, "superbooms");
+            boolean lever = (Boolean) blockState(ctx, 12, F, 8).getValue(net.minecraft.world.level.block.LeverBlock.POWERED);
+            boolean wall = blockState(ctx, 15, F + 1, 6).isAir();
+            Matcher y = Pattern.compile("player \\([-0-9.]+, ([-0-9.]+),").matcher(begins);
+            double at = y.find() ? Double.parseDouble(y.group(1)) : Double.NaN;
+            String told = booms + " superboom(s), lever " + (lever ? "pulled" : "not pulled") + ", wall " + (wall ? "blown" : "standing")
+                    + " | " + begins + " | " + look;
+            c.note("boom on landing: " + told);
+            // His use can warp him off the node and his swap changes the item in hand, so only the order is judged then.
+            check(booms == 1 && lever && wall, "the boom node did not act once: " + told);
+            if (act == null) {
+                check(at % 1.0 > 0.9 || at % 1.0 < 0.2, "the secret wait did not begin at the landing over the slab: " + told);
+                check(look.contains("is 0.00 above") || look.contains("is -0.00 above"), "the Superboom was not sent from the node's height: " + told);
+            }
+        } finally {
+            if (st != null) {
+                dev.testkit.gametest.SameTick s2 = st;
+                ctx.runOnClient(mc -> s2.close());
+            }
+            ctx.runOnClient(mc -> dev.testkit.harness.Latency.remove());
+            c.server().command("kill @e[tag=boomlandingst]");
+            ringHeight(ctx, 1.0f);
+        }
+    }
+
     private static void caseStandEye(Session c, dev.testkit.gametest.SameTick.Act act) {
         ClientGameTestContext ctx = c.ctx();
         resetRoutes(ctx);
