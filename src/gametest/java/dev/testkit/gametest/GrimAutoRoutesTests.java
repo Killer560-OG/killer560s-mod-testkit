@@ -6133,6 +6133,13 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         private final List<Integer> gaps = java.util.Collections.synchronizedList(new ArrayList<>());
         private int ends;
         private int clickAt = -1;
+        /**
+         * Of each lever's clicks, those with a teleport answered behind them before their own warp went out: a teleport the server sent of itself, maybe
+         * already on its way when the click was made. GrimAC (shouldBlockMovement) and vanilla (awaitingPositionFromClient) both drop such a click
+         * without a word, whichever sees it first.
+         */
+        private final int[] crossed = new int[2];
+        private int clickLever;
         /** This tick turned the body to the lever, so the next one clicks it. */
         private boolean turned;
 
@@ -6199,6 +6206,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 ends++;
             } else if (p instanceof net.minecraft.network.protocol.game.ServerboundUseItemOnPacket) {
                 clickAt = ends;
+                clickLever = at;
+            } else if (p instanceof net.minecraft.network.protocol.game.ServerboundAcceptTeleportationPacket && clickAt >= 0) {
+                crossed[clickLever]++;
             } else if (p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket && clickAt >= 0) {
                 gaps.add(ends - clickAt);
                 clickAt = -1;
@@ -6295,7 +6305,16 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 resent += l.contains("sending the use again") ? 1 : 0;
             }
             int clicked = chain.clicks[0] + chain.clicks[1];
-            String told = clicked + " lever click(s) (" + chain.clicks[0] + " and " + chain.clicks[1] + "), " + warps + " server warp(s), "
+            int[] taken = new int[2];
+            for (JsonObject e : c.events("use_block")) {
+                JsonArray at = e.getAsJsonArray("pos");
+                BlockPos pos = new BlockPos(at.get(0).getAsInt(), at.get(1).getAsInt(), at.get(2).getAsInt());
+                for (int i = 0; i < 2; i++) {
+                    taken[i] += levers[i].equals(pos) ? 1 : 0;
+                }
+            }
+            String told = clicked + " lever click(s) (" + chain.clicks[0] + " and " + chain.clicks[1] + "), the server took " + taken[0] + " and " + taken[1]
+                    + ", " + (chain.crossed[0] + chain.crossed[1]) + " crossed a teleport the server sent of itself, " + warps + " server warp(s), "
                     + resent + " sent again, tick ends from click to use " + chain.gaps + (ended ? "" : ", not finished in 400 ticks at " + relPos(ctx))
                     + (st == null ? "" : "; " + act + ": " + st.report());
             c.note("lever and warp chain: " + told);
@@ -6303,8 +6322,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             boolean his = act == dev.testkit.gametest.SameTick.Act.USE || act == dev.testkit.gametest.SameTick.Act.SWAP;
             check(clicked >= (his ? legs / 2 : legs) && warps >= (his ? legs / 2 : legs), "the chain did not do its clicks and warps: " + told);
             check(his || ended, "the chain did not finish: " + told);
+            check(taken[0] + taken[1] >= legs / 2, "the server took too few clicks to judge anything: " + told);
             for (int i = 0; i < 2; i++) {
-                check(on[i] == (chain.clicks[i] % 2 == 1), "lever " + i + " is " + (on[i] ? "on" : "off") + " at the end, so the server missed a click: " + told);
+                int lost = chain.clicks[i] - taken[i];
+                check(lost >= 0 && lost <= chain.crossed[i], "the server missed a click on lever " + i + " with no teleport to blame: " + told);
+                check(on[i] == (taken[i] % 2 == 1), "lever " + i + " is " + (on[i] ? "on" : "off") + " at the end, so a click the server took did not pull it: " + told);
             }
             if (act == null) {
                 check(resent == 0, "a warp was sent again: " + told);
