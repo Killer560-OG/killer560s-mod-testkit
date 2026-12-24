@@ -46,6 +46,8 @@ final class ModuleCheatCardsCases {
                 {"croesus", "croesus.CroesusModule", "Dungeons", "Croesus", "!Auto Croesus"},
                 {"experiments", "experiments.ExperimentsModule", "Misc", "Experiments", "!Auto Experimentation Table"},
                 {"pathfinding", "pathfinding.PathfindingModule", "Misc", "Fairy Souls", "!Auto Fairy Souls"},
+                {"interactivemap", "livemap.InteractiveMapModule", "Dungeons", "!Interactive Map"},
+                {"streamsafe", "streamer.StreamSafeModule", "Misc"},
                 {"streamer", "streamer.StreamerModule", "Misc"}};
         if (java.util.Arrays.stream(rows).noneMatch(r -> Mod.has(r[1]))) {
             c.note("SKIP: needs a jar from ms1210-cheatcards on (no such modules)");

@@ -46,12 +46,14 @@ import java.util.regex.Pattern;
  *   (default 5; the base branch did 4) are really insta cleared (the sim's own "insta cleared" line, fired at the room's first entry, before any
  *   mob in it can die); ticks and the count printed for the base-vs-branch comparison.</li>
  *   <li>1127-sim-instapick-big (instaclear-pick-1127): the same run; no "insta clear X first" swap gives up a bigger armed room.</li>
- *   <li>1126-sim-instacost-quiz / -icefill / -bloodfirst (killer560 2026-11-26: "it should insta-clear that room before it
- *   and then go into quiz"): with Quiz First, Ice Fill First or Blood First, the mob rooms the trip there would show (on
- *   its door path or next to it; Blood First: next to the rush path, never a rush room) are armed. Run OFF then ON: ON
- *   insta clears at least one of them, picked by that trip's own decide ("insta clear X first: the way to ..."), before
- *   the trip's goal (the Quiz started, the Ice Fill trip decided, the blood door
- *   open), and ON reaches that goal no later than OFF plus one measured kill clear (the room's own clear it saved).</li>
+ *   <li>1126-sim-instacost-quiz / -icefill (killer560 2026-11-26: "it should insta-clear that room before it and then go
+ *   into quiz"): with Quiz First or Ice Fill First, the mob rooms the trip there would show (on its door path or next to
+ *   it) are armed. Run OFF then ON: ON insta clears at least one of them, picked by that trip's own decide ("insta clear X
+ *   first: the way to ..."), before the trip's goal (the Quiz started, the Ice Fill trip decided), and ON reaches that
+ *   goal no later than OFF plus one measured kill clear (the room's own clear it saved).</li>
+ *   <li>1126-sim-instacost-bloodfirst (killer560 2026-12-23: "It should do the full Blood Rush before it does any of the
+ *   other things"): with Blood First, the mob rooms next to the rush path (never a rush room) are armed. ON picks and
+ *   insta clears none of them before the Blood door is open, and opens it no later than OFF plus one kill clear.</li>
  *   <li>1121-sim-acplan-clearfirst: skipped since autopilot-menu-1126 (Clear First was removed; Clear Then Secret is the
  *   clear-everything-first order, 1121-sim-acplan-clearthensecret).</li>
  *   <li>1121-sim-acplan-party-clearfirst: the same floor in Party with Clear Room Before Secreting on: every secret pick in
@@ -1618,6 +1620,15 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                     : first != null && armList.contains(first) ? " (armed, not insta cleared)" : " (not an armed room: decided"
                     + " before the map read the armed rooms as unshown)") + "; insta cleared " + instaAt + "; goal ON " + goalTick
                     + "; picks " + seq);
+            return;
+        }
+        if (name.equals(COST_BLOOD)) {
+            List<String> early = instaAt.entrySet().stream().filter(e -> goalTick < 0 || e.getValue() < goalTick)
+                    .map(Map.Entry::getKey).toList();
+            row(name, goalTick >= 0 && offGoal[0] >= 0 && !armList.isEmpty() && early.isEmpty() && onTheWay.isEmpty()
+                            && goalTick <= offGoal[0] + oneClear,
+                    "armed " + armList + ", insta cleared before the Blood door " + early + " (picked first " + onTheWay
+                            + "), the door open OFF " + offGoal[0] + " ON " + goalTick + " (allowed " + (offGoal[0] + oneClear) + ")");
             return;
         }
         row(name, goalTick >= 0 && offGoal[0] >= 0 && !before.isEmpty() && goalTick <= offGoal[0] + oneClear,
