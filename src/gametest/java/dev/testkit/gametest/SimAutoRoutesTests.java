@@ -8045,10 +8045,13 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
      * each of {@code ticks} ticks (so {@code ticks == 0} is a single look at where he is now - it used to check nothing and
      * always answered null, which made every "has not landed yet" assertion through it vacuous, 2026-10-15).
      */
+    /** How far above the floor {@link #waitLanded} looks for him (a case with a raised landing sets it). */
+    private static int landUp;
+
     private static Vec3 waitLanded(ClientGameTestContext ctx, int x, int z, int ticks) {
         for (int i = 0; i <= ticks; i++) {
             Vec3 p = relPos(ctx);
-            if (Math.floor(p.x) == x && Math.floor(p.z) == z && Math.abs(p.y - F) < 0.2) {
+            if (Math.floor(p.x) == x && Math.floor(p.z) == z && Math.abs(p.y - F - landUp) < 0.2) {
                 return p;
             }
             if (i < ticks) {
@@ -9917,11 +9920,13 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 ctx.waitTicks(30);
                 long m5 = LogTap.mark();
                 check(arm(ctx, 12, 12, 0f, 80f), "run 5 did not start");
+                // Read as the run starts: the lever is out of the server's reach, and a click it never answers is forgotten after 3 s.
+                boolean kept = memory(ctx).contains("block ");
                 ctx.waitTicks(40);
                 boolean met5 = logHas(m5, "secrets met");
                 stopRoute(ctx);
-                println("awaitmem run 5 (lever 10 blocks away clicked earlier): met " + met5 + "; memory " + memory(ctx));
-                check(memory(ctx).contains("block "), "the far lever click was never remembered - run 5 proves nothing");
+                println("awaitmem run 5 (lever 10 blocks away clicked earlier): met " + met5 + ", in the memory at its start " + kept);
+                check(kept, "the far lever click was never remembered - run 5 proves nothing");
                 check(!met5, "a secret 10 blocks from the node met its await");
             } finally {
                 keepRunMemory = false;
@@ -11259,13 +11264,19 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             arena(ctx, false);
             giveHotbar(ctx);
             setBlocks(ctx, Map.of(new int[]{8, F, 7}, floorLever()));
+            // Two ticks after the click the server may not have the sneak yet, so the warp needs a look that lands from the
+            // standing and the crouched eye alike: the front of a stone on the floor gives one, the flat floor 8 blocks away none.
+            setBlocks(ctx, Map.of(new int[]{14, F, 6}, Blocks.STONE.defaultBlockState()));
             JsonObject w = ew(6, 6, 14, 6, true);
+            w.addProperty("pitch", 7f);
+            w.addProperty("landing", String.format(Locale.US, "%.3f %.3f %.3f", 14.5, F + 1.05, 6.5));
             w.addProperty("awaitEnabled", true);
             w.addProperty("await", "SECRET");
             w.addProperty("amount", 1);
             long wl = LogTap.mark();
             writeRoute(ctx, List.of(w));
             check(waitFor(ctx, 100, () -> logHas(wl, "Loaded 1 route")), "the route never loaded");
+            landUp = 1;
             ctx.runOnClient(mc -> {
                 ModUnderTest.staticCall("com.killer560.hub.cheatutils.SecretAuraFeature", "reset",
                         new Class<?>[]{String.class}, new Object[]{"testkit clickitem"});
@@ -11304,6 +11315,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         "the lever was not clicked with the Dungeon Breaker: " + sent);
                 check(use - click == 2, "the warp went " + (use - click) + " ticks after the click (2 with another item in the hand)");
             } finally {
+                landUp = 0;
+                setBlocks(ctx, Map.of(new int[]{14, F, 6}, Blocks.AIR.defaultBlockState()));
                 ArAuraAwaitCases.auraOff(ctx);
                 ctx.runOnClient(mc -> dev.testkit.harness.HypixelUseAfterClick.reset());
                 stopRoute(ctx);
