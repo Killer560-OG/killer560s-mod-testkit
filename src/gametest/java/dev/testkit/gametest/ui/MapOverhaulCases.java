@@ -35,7 +35,7 @@ import java.util.Set;
  *       off, and others) stopped halfway with nothing to its right.</li>
  *   <li><b>1015-ui-map-tab</b> - the Dungeon Map drawer: no Room Size; Player Heads only under Show Teammates when that
  *       is on; Player Marker Size, Custom Checkmark Sprite and New Custom Scheme present; no room color row unless the
- *       theme is Custom (then only a scheme pill and Edit Scheme); Funny Map only on the cheat jar, at the bottom under a
+ *       theme is Custom (then a scheme pill, the scheme's own rows and Edit Scheme); Funny Map only on the cheat jar, at the bottom under a
  *       red header, Show Mimic Room and Mimic Room Color only with it on; a fresh config has Mark Reported Rooms and
  *       Color Rooms by Type ON and Funny Map OFF.</li>
  *   <li><b>1015-ui-map-themes</b> - the Map Theme choices are exactly Real Map, NoammAddons, Odin, Devonian, Custom, in
@@ -275,7 +275,7 @@ final class MapOverhaulCases {
             List<String> custom = drawerLabels(c, "Dungeon Map");
             c.note("Dungeon Map drawer with the Custom theme: " + custom);
             c.check(contains(custom, "Scheme") && contains(custom, "Edit Scheme"), "Custom shows no scheme pill / Edit Scheme");
-            c.check(!containsExact(custom, "Normal"), "room colors are rows of the tab under Custom - they belong in the editor");
+            c.check(containsExact(custom, "Normal") && contains(custom, "Reset to Real Map"), "Custom shows no color rows on the card");
         } finally {
             c.onClient(mc -> {
                 McCompat.setScreen(mc, null);

@@ -800,6 +800,12 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "1223-ui-flipper-inline-keys", FlipperInline1223Cases::keys);
                     UiCase.run(ctx, "1223-ui-flipper-inline-find", FlipperInline1223Cases::find);
                     UiCase.run(ctx, "1223-ui-flipper-inline-reset", FlipperInline1223Cases::reset);
+                    UiCase.run(ctx, "1224-ui-inline-inventorytheme", SettingsInline1224Cases::inventoryTheme);
+                    UiCase.run(ctx, "1224-ui-inline-scoreboard", SettingsInline1224Cases::scoreboard);
+                    UiCase.run(ctx, "1224-ui-inline-dungeonmap", SettingsInline1224Cases::dungeonMap);
+                    UiCase.run(ctx, "1224-ui-inline-storagesearch", SettingsInline1224Cases::storageSearch);
+                    UiCase.run(ctx, "1224-ui-inline-find", SettingsInline1224Cases::find);
+                    UiCase.run(ctx, "1224-ui-inline-reset", SettingsInline1224Cases::reset);
                     UiCase.run(ctx, "1216-ui-audit-npc-others", FlipAudit1216UiCases::npcOthers);
                     UiCase.run(ctx, "1216-ui-audit-flipspeed-preload", FlipAudit1216UiCases::flipSpeedPreload);
                     UiCase.run(ctx, "1216-ui-audit-hub-priority", FlipAudit1216UiCases::hubPriority);
