@@ -6941,6 +6941,14 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 }))) {
                     failures.add("the secret bat never stood in the world - nothing measured");
                 }
+                // The sim's own blast must not kill it: this bat is taken away alive.
+                serverRun(ctx, (server, sp) -> {
+                    for (var e : server.overworld().getAllEntities()) {
+                        if (e instanceof net.minecraft.world.entity.ambient.Bat) {
+                            dev.testkit.compat.McEntities.setInvulnerable(e, true);
+                        }
+                    }
+                });
             } else {
                 BlockPos at = realNow(ctx, x, F + 2, 13);
                 ctx.runOnClient(mc -> ModUnderTest.staticCall(ArRouteMemoryCases.MEMORY, "gotSecret",
@@ -7700,7 +7708,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
      * points of the tab list's second: at most {@code MAX} ticks from the node's start to the warp.
      */
     private void caseCryptQuick(ClientGameTestContext ctx, boolean bat) {
-        final int MAX = 5;
+        final int MAX = bat ? 3 : 5;
         String kind = bat ? "BAT" : "CRYPT";
         resetRoutes(ctx);
         clearSecretBats(ctx);
