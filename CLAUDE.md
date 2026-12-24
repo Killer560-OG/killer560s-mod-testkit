@@ -168,7 +168,8 @@ Rows, SKIPs and cleanup:
 - **Any mod, or none.** A class that drives killer560s-mod carries `@RequiresMod("killer560smod")` (without that mod:
   SKIP rows, never failures). A class without it is generic and must pass with `-NoMod` and with someone else's mod.
 - Register a new class in `src/gametest/resources/fabric.mod.json`, or it runs NOTHING and the run still passes. A new
-  UiSuite case also needs its name in one of UiSuite's case arrays, or named alone it runs nothing.
+  UiSuite case also needs its name in one of UiSuite's case arrays (`UiCase.run` fails it otherwise). A LogicSuite case that
+  needs a world is one line in the `inWorld` block, no list.
 - Machine data is never assumed: ask `Machine` (`Machine.shotsDir(name)`, `Machine.logs(sub)`), and when it is missing
   call `Scenario.skipped(name, why)` and return.
 - A cheat-only case is a SKIP row on a legit jar, never PASS and never a note + return: a Session case calls

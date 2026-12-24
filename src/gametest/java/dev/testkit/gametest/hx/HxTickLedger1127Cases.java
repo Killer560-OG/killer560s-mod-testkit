@@ -52,9 +52,9 @@ final class HxTickLedger1127Cases {
                      .with(CU, "AuraRange", 4.5).with(CU, "AuraChests", true)) {
             // He goes there first: run from far away, the fill and setblocks met unloaded chunks and placed nothing.
             c.hx().call("dungeon.tp", "x", -419.5, "y", 151.0, "z", -419.5, "yaw", 180f, "pitch", 0f);
-            c.waitUntil("the client to have the platform's chunks", mc -> mc.level.hasChunk(-432 >> 4, -425 >> 4)
-                    && mc.level.hasChunk(-394 >> 4, -425 >> 4) && mc.level.hasChunk(-432 >> 4, -395 >> 4)
-                    && mc.level.hasChunk(-394 >> 4, -395 >> 4), 100);
+            c.waitUntil("the client to have the platform's chunks", mc -> mc.level.getChunkSource().hasChunk(-432 >> 4, -425 >> 4)
+                    && mc.level.getChunkSource().hasChunk(-394 >> 4, -425 >> 4) && mc.level.getChunkSource().hasChunk(-432 >> 4, -395 >> 4)
+                    && mc.level.getChunkSource().hasChunk(-394 >> 4, -395 >> 4), 100);
             c.server().command("item replace entity @a hotbar.4 with stick");
             c.server().command("item replace entity @a hotbar.5 with stick");
             // The server can still answer "That position is not loaded" after the client has the chunks: place again until seen.
