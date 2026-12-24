@@ -109,11 +109,20 @@ final class PuzzleTimingExtra extends SolveExtra {
     /**
      * One extra tick between a sneak and the warp use (and so click -> use when the sneak rides the click's tick) is
      * allowed: AutoReposition waits one tick for the sneak to age when no look lands on the spot from both the standing
-     * and the crouched eye (mod fd183aef1, Hypixel casts a use the tick after the sneak from the standing eye). Tic Tac
-     * Toe's board spots have no such look (the mod's own DIAG both=false at every warp), so its warps go 2 ticks after.
+     * and the crouched eye (mod fd183aef1, Hypixel casts a use the tick after the sneak from the standing eye).
      */
     PuzzleTimingExtra sneakAgeWait() {
         this.sneakBound = 2;
+        return this;
+    }
+
+    /**
+     * Three ticks from a click to the warp use after it, and as many from the sneak that rides the click's tick: Hypixel
+     * ignores many of the warps used sooner after a click with the same item (mod water-refusedwarps-1223). That no warp
+     * goes sooner is what the -warpgap1223 cases ask.
+     */
+    PuzzleTimingExtra clickWarpWait() {
+        this.sneakBound = 3;
         return this;
     }
 

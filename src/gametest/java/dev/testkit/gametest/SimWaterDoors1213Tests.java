@@ -12,9 +12,8 @@ import java.util.List;
  * <ul>
  *   <li>93-solve-waterboard-doorsrule1213: the back lever alone, on, off and on again (auto off): every outlet the water
  *       enters flips its door, stopping the water moves none, and entering again flips it back.</li>
- *   <li>93-solve-waterboard-doorsplan1213a/b/c: the three bundled entries that leave a door shut on the sim's board
- *       (124 standard, 024 and 014 optimized): the solver must show other clicks, and Auto Water Board must end with
- *       all five doors open and still open 10 s later.</li>
+ *   <li>93-solve-waterboard-doorsplan1213a/b/c: the three wools whose bundled clicks once left a door shut on the sim's board
+ *       (124 standard, 024 and 014 optimized): Auto Water Board must end with all five doors open and still open 10 s later.</li>
  * </ul>
  */
 public final class SimWaterDoors1213Tests {
@@ -88,7 +87,8 @@ public final class SimWaterDoors1213Tests {
         @Override
         SolveExtra extra() {
             return new Doors("012", false) {
-                private static final int SETTLE = 200;
+                /** The first outlet gets wet 164 ticks after the lever, and is dry again up to 185 after the water is shut. */
+                private static final int SETTLE = 230;
                 private int step;
                 private int stepAt;
                 private boolean done;

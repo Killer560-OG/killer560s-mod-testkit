@@ -194,7 +194,7 @@ final class ItemUiCases {
         }
     }
 
-    private static Object entry(String id, String name, String material, String tier) {
+    static Object entry(String id, String name, String material, String tier) {
         try {
             Class<?> cls = Mod.cls("itembrowser.SkyblockItemEntry");
             // By record component NAME (as menu/FlipMarket.itemEntry does), not position: mod 92cc8e87 ("Leather armor in

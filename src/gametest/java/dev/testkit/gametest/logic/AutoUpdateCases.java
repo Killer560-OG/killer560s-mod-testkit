@@ -782,13 +782,14 @@ final class AutoUpdateCases {
         return true;
     }
 
-    /** A parent that lives about {@code seconds} and then exits on its own: this JVM's own java running a one-line
-     *  sleeper (source-file mode), so nothing depends on what PATH holds. */
+    /** A parent that lives until {@link #end}, at most {@code seconds}, and then exits on its own: this JVM's own java
+     *  running a one-line sleeper (source-file mode), so nothing depends on what PATH holds. */
     static Process dummyParent(Path dir, int seconds) throws IOException {
         Path src = dir.resolve("Sleeper.java");
         if (!Files.exists(src)) {
             Files.writeString(src, "public class Sleeper { public static void main(String[] a) throws Exception {"
-                    + " Thread.sleep(Long.parseLong(a[0])); } }\n");
+                    + " long end = System.nanoTime() + Long.parseLong(a[0]) * 1000000L;"
+                    + " while (System.nanoTime() < end && System.in.available() == 0) Thread.sleep(50); } }\n");
         }
         String java = ProcessHandle.current().info().command().orElse("java");
         Path javaw = Path.of(java).resolveSibling("javaw.exe");   // no console window (cmdwindows-1119)
@@ -799,6 +800,22 @@ final class AutoUpdateCases {
         pb.redirectErrorStream(true);
         pb.redirectOutput(ProcessBuilder.Redirect.DISCARD);
         return pb.start();
+    }
+
+    /** Lets a {@link #dummyParent} finish now. */
+    static void end(Process dummy) throws IOException {
+        dummy.getOutputStream().write(1);
+        dummy.getOutputStream().flush();
+    }
+
+    /** Waits for {@code line} in a helper's log, then a second more: whatever it does wrongly meanwhile has begun by then. */
+    static boolean saysAndHolds(Path log, String line) {
+        if (!waitUntil(() -> read(log).contains(line), 30)) {
+            return false;
+        }
+        long t0 = System.nanoTime();
+        waitUntil(() -> System.nanoTime() - t0 > 1_000_000_000L, 10);
+        return true;
     }
 
     static List<String> modJars(Path mods) throws IOException {
@@ -865,21 +882,23 @@ final class AutoUpdateCases {
             Files.write(newJar, newBytes);
             Files.writeString(staging.resolve("staged.json"), "{\"commit\":\"" + REMOTE + "\"}");
 
-            parent = dummyParent(root, 8);
+            parent = dummyParent(root, 60);
             long helperPid = spawn(parent.pid(), oldJar, newJar, staging, sha(newBytes));
             c.check("helper started", helperPid > 0, "pid " + helperPid);
 
             // While the parent runs, nothing in mods/ may change.
-            long t0 = System.nanoTime();
-            waitUntil(() -> System.nanoTime() - t0 > 3_000_000_000L, 10);
-            c.check("parent still running at +3 s (the wait is real)", parent.isAlive());
-            c.check("helper still waiting at +3 s", ProcessHandle.of(helperPid).map(ProcessHandle::isAlive)
+            c.check("helper waits for the parent", saysAndHolds(staging.resolve("swap.log"), "waiting for parent " + parent.pid()),
+                    read(staging.resolve("swap.log")));
+            c.check("parent still running (the wait is real)", parent.isAlive());
+            c.check("helper still waiting", ProcessHandle.of(helperPid).map(ProcessHandle::isAlive)
                     .orElse(false));
+            c.check("no swap in its log yet", !read(staging.resolve("swap.log")).contains("swapped:"), read(staging.resolve("swap.log")));
             c.check("old jar untouched while the parent runs", Files.exists(oldJar)
                     && sha(Files.readAllBytes(oldJar)).equals(sha(oldBytes)));
             c.eq("no .part yet", false, Files.exists(mods.resolve(oldJar.getFileName() + ".part")));
 
             Process p1 = parent;
+            end(parent);
             c.check("parent exits", waitUntil(() -> !p1.isAlive(), 30));
             String log = waitHelper(helperPid, staging);
             c.note("swap.log:\n" + log);

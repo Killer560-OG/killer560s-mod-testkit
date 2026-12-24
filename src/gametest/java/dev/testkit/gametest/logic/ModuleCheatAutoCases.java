@@ -41,7 +41,7 @@ final class ModuleCheatAutoCases {
         c.eq("Dungeons Autopilot card iff the module is in a cheat jar", clear && cheat, dungeons.contains("Dungeons Autopilot"));
         c.eq("Auto Puzzles card iff the module is in a cheat jar", puzzles && cheat, dungeons.contains("Auto Puzzles"));
         for (String f : List.of("clearBusy", "secretRunning", "status", "autopilotOn", "holdsSecretClicks", "hisUseClicksQueued",
-                "noteStand", "onServerPosition", "heldUsePick", "gapAway", "partyLoopOn", "partyLoopOffer", "lateRegister")) {
+                "noteStand", "onServerPosition", "heldUsePick", "gapAway", "leaveForChest", "partyLoopOn", "partyLoopOffer", "lateRegister")) {
             c.eq("ClearHooks." + f + " set by the module iff it is in the jar", clear, owner("autoclear.ClearHooks", f).startsWith("com.killer560.hub.autoclear.AutoClearModule"));
         }
         for (String f : List.of("working", "workingOn", "what", "note", "boulderPosition", "beamsSound")) {

@@ -1,6 +1,7 @@
 package dev.testkit.gametest;
 
 import com.google.gson.JsonObject;
+import dev.testkit.gametest.mod.Mod;
 import dev.testkit.harness.Report;
 import dev.testkit.harness.SuiteVerdict;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -86,7 +87,9 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
     private static final String CRYPT_COVER = "1128-sim-autocrypt-routescover";
     private static final String CRYPT_MET = "1128-sim-autocrypt-scoremet";
     private static final String CRYPT_OFF = "1128-sim-autocrypt-off";
-    private static final List<String> CRYPT_CASES = List.of(CRYPT_KILL, CRYPT_COVER, CRYPT_MET, CRYPT_OFF);
+    /** From 300 on, Auto Crypt goes on until the tab counts five crypts or no known one is left. */
+    private static final String CRYPT_FIVE = "1223-sim-autocrypt-tofive";
+    private static final List<String> CRYPT_CASES = List.of(CRYPT_KILL, CRYPT_COVER, CRYPT_MET, CRYPT_OFF, CRYPT_FIVE);
     private static final String CRYPT_LOGIC = "1128-logic-autocrypt";
     private static final Pattern CRYPT_GO = Pattern.compile("\\[Autopilot\\] Auto Crypt: going for a tomb in (.+?) \\(");
     private static final Pattern CRYPT_END = Pattern.compile("\\[Autopilot\\] Auto Crypt: tomb trip in .+? (done|not reached) - tab crypts (-?\\d+) -> (-?\\d+)");
@@ -114,6 +117,15 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
      * armed room that is insta cleared (origin's first pick, made before the map, was a kill clear of another room).
      */
     private static final String MAPWAIT = "1129-sim-instacost-quiz-mapwait";
+    /**
+     * 1223-sim-quizfirst-tombs: COST_QUIZ's trip with Allow Insta Clearing on and a Superboom and a Hyperion in the hotbar. A
+     * prince's tomb or a crypt is Auto Clear's last step, so on the way to the Quiz the hold is on in every tick an Auto Clear
+     * runs and no tomb is opened. Origin set the hold only in the decision a Quiz First trip never makes, and opened every tomb
+     * it passed (8 and 9 seconds in his two such runs of 12-23). His runs went to the Quiz with their first decision; here a
+     * plain one comes first, so the hold is put back to a run's start whenever Quiz First sets out for its next door, and at
+     * least one clear must be picked by Quiz First itself.
+     */
+    private static final String QUIZ_TOMBS = "1223-sim-quizfirst-tombs";
     /**
      * 1129-sim-autopilot-300-midstep (killer560 2026-11-29: "it keeps finishing rooms when it has 300 score instead of
      * stopping mid auto route to clear rooms to finish the run"): Solo 300; at the start of the first Auto Clear after 2 s
@@ -194,11 +206,16 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
     private boolean iceWait;
     private int iceTours;
     private final List<String> iceBad = new ArrayList<>();
-    private static final List<String> COST_TRIPS = List.of(COST_QUIZ, COST_ICE, COST_BLOOD, MAPWAIT);
+    private static final List<String> COST_TRIPS = List.of(COST_QUIZ, COST_ICE, COST_BLOOD, MAPWAIT, QUIZ_TOMBS);
 
     private static boolean quizCase(String n) {
-        return n.equals(COST_QUIZ) || n.equals(MAPWAIT);
+        return n.equals(COST_QUIZ) || n.equals(MAPWAIT) || n.equals(QUIZ_TOMBS);
     }
+    /** QUIZ_TOMBS: the tomb step's lines before the Quiz, and the Auto Clear ticks with its hold on and off. */
+    private final List<String> tombLines = new ArrayList<>();
+    private int heldTicks;
+    private int quizClears;
+    private int openTicks;
     /** Priority cases: the tick the trip's goal was reached (-1 none) and when each room was cleared (sim line). */
     private int goalTick = -1;
     private final Map<String, Integer> clearedAt = new HashMap<>();
@@ -231,6 +248,11 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
     private static final Pattern SKIPPED = Pattern.compile("\\[AutoSecret\\] (.+?) is the room in front of the blood door - its"
             + " secrets are skipped");
     private static final String PLANNER = "com.killer560.hub.autosecret.AutopilotPlanner";
+    /** Skip Unnecessary Secrets on with the crypts and the mimic in hand, so the floor has secrets to spare (ap-order-1223). */
+    private static final String HERE = "1223-sim-ap-secretshere";
+    /** That run's clears behind shut wither doors: how many were weighed, and the first one weighed off its own work. */
+    private int priced;
+    private String priceBad;
     private static final String AS = "com.killer560.hub.autosecret.AutoSecretFeature";
     private static final String AS_CONFIG = "com.killer560.hub.autosecret.AutoSecretConfig";
     private static final String AC_CONFIG = "com.killer560.hub.autoclear.AutoClearConfig";
@@ -282,11 +304,14 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                     + " clear-everything-first order (1121-sim-acplan-clearthensecret)");
         }
         for (String n : new String[]{SOLO, PARTY_ON, PARTY_OFF, CLEAR_THEN, SKIP_BLOOD, INSTA, INSTA_AP, COST_ALL, COST_BIG, BADROOMS,
-                COST_QUIZ, COST_ICE, COST_BLOOD, ICE_SOLVER, MAPWAIT, MID300, NEED, CHESTBLOOD, MW_FLOORS, SOLO_BLOOD,
-                TRIP_WAIT, ICE_LAST, CRYPT_KILL, CRYPT_COVER, CRYPT_MET, CRYPT_OFF}) {
+                COST_QUIZ, COST_ICE, COST_BLOOD, ICE_SOLVER, MAPWAIT, QUIZ_TOMBS, MID300, NEED, CHESTBLOOD, MW_FLOORS, SOLO_BLOOD,
+                TRIP_WAIT, ICE_LAST, CRYPT_KILL, CRYPT_COVER, CRYPT_MET, CRYPT_OFF, CRYPT_FIVE}) {
             if (!System.getProperty("testkit.scenario", "").isBlank() && !Scenario.skip(n)) {
                 sims.add(n);
             }
+        }
+        if (!System.getProperty("testkit.scenario", "").isBlank() && !Scenario.skip(HERE)) {
+            sims.add(HERE);
         }
         if (!sims.isEmpty()) {
             if (!dev.testkit.gametest.mod.Mod.isCheat()) {
@@ -545,6 +570,9 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                     } else if (allArm(c) || COST_TRIPS.contains(c)) {
                         instaCost(ctx, c);
                     } else {
+                        if (c.equals(HERE)) {
+                            forgetCoverage(ctx);   // rooms remembered as 0 secrets are worth nothing: no order to judge
+                        }
                         one(ctx, c);
                     }
                 } catch (Throwable t) {
@@ -564,8 +592,10 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                     ModUnderTest.set(ModUnderTest.config(AC_CONFIG), "setEnabled", false);
                     Object as = ModUnderTest.config(AS_CONFIG);
                     ModUnderTest.set(as, "setClearBeforeSecret", false);
+                    ModUnderTest.set(as, "setSkipUnneededSecrets", false);
                     setEnum(as, "setMode", "Mode", "SOLO_300");
                     setEnum(as, "setRoomBeforeBlood", "RoomBeforeBlood", "SAVE_FOR_LAST");
+                    paulMode("AUTO");
                 } catch (Throwable ignored) {
                     // cleanup must not replace the verdict
                 }
@@ -626,7 +656,7 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
             }
         }
         boolean cryptCase = CRYPT_CASES.contains(name);
-        if (cryptCase) {
+        if (cryptCase || name.equals(QUIZ_TOMBS)) {
             // A Superboom in the first free hotbar slot (the last one when none is free).
             java.util.concurrent.atomic.AtomicReference<Boolean> given = new java.util.concurrent.atomic.AtomicReference<>();
             ctx.runOnClient(mc -> {
@@ -680,6 +710,9 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                 throw new IllegalStateException("this jar has no Dungeons Autopilot Mode / Clear First / Room Before Blood");
             }
             ModUnderTest.set(as, "setBloodFirst", name.equals(COST_BLOOD));
+            ModUnderTest.set(as, "setSkipUnneededSecrets", name.equals(HERE));
+            // Ten bonus points: the S+ then needs about 31 of the floor's 48 secrets, so the plan has rooms to leave out.
+            paulMode(name.equals(HERE) ? "FORCE_ON" : "AUTO");
             if (java.util.Arrays.stream(as.getClass().getMethods()).anyMatch(m -> m.getName().equals("setAutoCrypt"))) {
                 ModUnderTest.set(as, "setAutoCrypt", cryptCase && !name.equals(CRYPT_OFF));
             } else if (cryptCase) {
@@ -737,6 +770,10 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         instaAt.clear();
         instaSeq.clear();
         onTheWay.clear();
+        tombLines.clear();
+        heldTicks = 0;
+        quizClears = 0;
+        openTicks = 0;
         boolean held = name.equals(MAPWAIT) && Boolean.TRUE.equals(ctx.computeOnClient(mc -> holdMap(true)));
         if (!name.equals(MAPWAIT) && (name.equals(INSTA_AP) || allArm(name) || COST_TRIPS.contains(name))) {
             String why = ctx.computeOnClient(mc -> name.equals(INSTA_AP) ? armInsta() : armCost(name));
@@ -807,6 +844,16 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
             });
             ctx.waitTicks(40);   // the tab line the score reads
         }
+        priced = 0;
+        priceBad = null;
+        if (name.equals(HERE)) {
+            ctx.runOnClient(mc -> {
+                for (int i = 0; i < 5; i++) {
+                    ModUnderTest.staticCall(SIM_SCORE, "cryptBlown");
+                }
+                ModUnderTest.staticCall(SIM_SCORE, "mimicKilled");
+            });
+        }
         int blownBefore = cryptCase ? ctx.computeOnClient(mc -> (int) ModUnderTest.staticCall(SIM_SCORE, "cryptsBlown")) : 0;
         List<String> cryptTrips = new ArrayList<>();      // the room of each trip begun
         List<String> cryptEnds = new ArrayList<>();       // "done 0 -> 1" per trip ended
@@ -820,8 +867,9 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         int routesBeforeTrip = -1;
         boolean clearing = false;                         // an Auto Clear is running (its started line, not yet ended)
         List<String> armsInClear = new ArrayList<>();     // route nodes armed while it ran
+        boolean tombsAsAtStart = false;
         for (String l : LogTap.between(-1, mark)) {
-            if (l.contains("[Sim] floor with mobs:")) {
+            if (l.contains("[Sim] floor with mobs: path ")) {
                 floorNeedsKey = l.contains("needs the Blood Key");
             }
         }
@@ -840,6 +888,9 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
             for (String l : LogTap.between(mark, upTo)) {
                 Matcher sm = SCORE.matcher(l);
                 if (sm.find()) {
+                    if (name.equals(HERE)) {
+                        ctx.runOnClient(mc -> doorPrices());
+                    }
                     score = Integer.parseInt(sm.group(1));
                     if (score > finalScore) {
                         finalScore = score;
@@ -944,6 +995,13 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                 } else if (clearing && l.contains("[AutoRoutes] Node #") && l.contains(" armed ")) {
                     armsInClear.add("t" + tick + " " + l.replaceAll("^.*?\\[AutoRoutes\\] ", ""));
                 }
+                if (name.equals(QUIZ_TOMBS) && goalTick < 0) {
+                    tombsAsAtStart |= l.contains("[Autopilot] Opening the way to the Quiz first");
+                    quizClears += l.contains("[Autopilot] decide (Quiz first)") && l.contains("| pick CLEAR ") ? 1 : 0;
+                }
+                if (name.equals(QUIZ_TOMBS) && goalTick < 0 && l.contains("[AutoClear] Prince:")) {
+                    tombLines.add("t" + tick + " " + l.replaceAll("^.*?\\[AutoClear\\] ", ""));
+                }
                 if (cryptCase) {
                     Matcher cs = CRYPT_SAY.matcher(l);
                     Matcher cg = CRYPT_GO.matcher(l);
@@ -1004,6 +1062,16 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                 }
             }
             mark = upTo;
+            if (tombsAsAtStart) {
+                tombsAsAtStart = false;
+                ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.autoclear.AutoClearFeature", "princeLast",
+                        new Class<?>[]{boolean.class}, new Object[]{false}));
+            }
+            if (name.equals(QUIZ_TOMBS) && clearing && goalTick < 0) {
+                boolean on = ctx.computeOnClient(mc -> tombsHeld());
+                heldTicks += on ? 1 : 0;
+                openTicks += on ? 0 : 1;
+            }
             if (name.equals(ICE_LAST) && quizAt < 0 && Boolean.TRUE.equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall(
                     "com.killer560.hub.puzzlesolvers.QuizState", "started")))) {
                 quizAt = tick;
@@ -1021,9 +1089,19 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                     && !simCleared.contains(picks.get(picks.size() - 1)[1])) {
                 pushTick = tick;
                 pushRoom = picks.get(picks.size() - 1)[1];
-                ctx.runOnClient(mc -> push300());
+                ctx.runOnClient(mc -> push300(true));
                 score300Forced = 0;
                 System.out.println("[" + name + "] score pushed past 300 at tick " + tick + " in " + pushRoom + "'s clear");
+            }
+            if (name.equals(CRYPT_FIVE)) {
+                if (pushTick < 0) {
+                    pushTick = tick;
+                    ctx.runOnClient(mc -> push300(false));
+                    score300Forced = 0;
+                }
+                if (Boolean.TRUE.equals(ctx.computeOnClient(mc -> force300()))) {
+                    score300Forced++;
+                }
             }
             if (name.equals(NEED) && pushTick < 0 && !picks.isEmpty() && picks.get(picks.size() - 1)[0].equals("SECRET")
                     && "ROUTE".equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall(AS, "phaseName")))) {
@@ -1076,6 +1154,9 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
             if (name.equals(CRYPT_KILL) && cryptEndTick >= 0 && tick >= cryptEndTick + 60) {
                 break;   // a tomb was opened and its trip ended: the rest of the run is not this case
             }
+            if (name.equals(HERE) && planEnd >= 0) {
+                break;   // the sweep after the plan is not this case
+            }
             if (name.equals(CRYPT_COVER) && coverTick >= 0 && !routesDone.isEmpty() && tick >= coverTick + 100) {
                 break;   // the planner left the crypts to the routes, and a route went: enough
             }
@@ -1114,7 +1195,7 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         lastPicks = picks;
         lastTick = tick;
         switch (name) {
-            case CRYPT_KILL, CRYPT_COVER, CRYPT_MET, CRYPT_OFF -> {
+            case CRYPT_KILL, CRYPT_COVER, CRYPT_MET, CRYPT_OFF, CRYPT_FIVE -> {
                 int blown = ctx.computeOnClient(mc -> (int) ModUnderTest.staticCall(SIM_SCORE, "cryptsBlown")) - blownBefore;
                 String what = cryptTrips.size() + " crypt trip(s) " + cryptTrips + ", ended " + cryptEnds + ", Auto Clear opened "
                         + tombsOpened + " tomb(s) on them, sim superboom line(s) after the first trip " + cryptBooms
@@ -1128,6 +1209,13 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                             + tripsWhileCovered + ", routes run " + routesDone.size() + "; " + what);
                     case CRYPT_MET -> row(name, cryptTrips.isEmpty() && cryptSaid.stream().anyMatch(
                             x -> x.contains("the score needs no more points")) && picks.size() >= 3, what);
+                    // Every trip here began at 300 or more; the run ended by itself with nothing more to take.
+                    case CRYPT_FIVE -> {
+                        String end = cryptSaid.isEmpty() ? "" : cryptSaid.get(cryptSaid.size() - 1);
+                        row(name, score300Forced > 100 && !cryptTrips.isEmpty() && tombsOpened >= 1 && blown >= 1
+                                && (end.contains("the tab counts five") || end.contains("no crypt position is known")),
+                                "300 held for " + score300Forced + " ticks; " + what);
+                    }
                     default -> row(name, cryptTrips.isEmpty() && cryptSaid.isEmpty() && acted, what);
                 }
             }
@@ -1135,7 +1223,7 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                     : "Ice Fill never waited for the Quiz (the case could not act)") + "; " + iceTours + " tour line(s) with Ice"
                     + " Fill while it waited, Ice Fill before the Quiz in " + iceBad.size() + (iceBad.isEmpty() ? ""
                     : ": " + iceBad.get(0)) + "; Quiz began at " + (quizAt < 0 ? "never" : quizAt) + "; " + did);
-            case INSTA_AP, COST_ALL, COST_BIG, BADROOMS, COST_QUIZ, COST_ICE, COST_BLOOD, ICE_SOLVER, MAPWAIT, MW_FLOORS -> {
+            case INSTA_AP, COST_ALL, COST_BIG, BADROOMS, COST_QUIZ, COST_ICE, COST_BLOOD, ICE_SOLVER, MAPWAIT, QUIZ_TOMBS, MW_FLOORS -> {
                 // judged by instaAp / instaCost
             }
             case CHESTBLOOD -> {
@@ -1160,7 +1248,7 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                             + (needStop < 0 ? "never" : needStop + " (" + (needStop - pushTick) + " ticks after, 60 allowed)")
                             + "; the route " + (pushRoomDone ? "ran to its end first" : "did not finish") + "; last score read "
                             + score + " (must be under 300: the 300 finish is not what stopped it); " + needLine);
-            case SOLO -> {
+            case SOLO, HERE -> {
                 // Per room (killer560 2026-11-26): a room's clear, then its secrets, then the next room's clear.
                 List<String[]> plan = planEnd < 0 ? picks : picks.subList(0, planEnd);
                 List<String> planTwice = new ArrayList<>();
@@ -1203,7 +1291,10 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                     }
                 }
                 row(name, acted && simCleared.size() >= 6 && routesDone.size() >= 3 && perRoom >= 3 && broken.isEmpty()
-                        && planTwice.isEmpty() && planResumed == null && armsInClear.isEmpty(), "route nodes armed during a clear "
+                        && planTwice.isEmpty() && planResumed == null && armsInClear.isEmpty()
+                        && (name.equals(SOLO) || priced >= 3 && priceBad == null && !unfound.isEmpty()), (name.equals(SOLO) ? ""
+                        : priced + " clear(s) behind shut wither doors weighed, " + (priceBad == null ? "each at its own work" : priceBad)
+                        + "; routes left out " + unfound.keySet() + "; ") + "route nodes armed during a clear "
                         + armsInClear + "; " + (planResumed == null ? "" : "the plan was called used up"
                         + " short of 300 after " + plan.size() + " pick(s) with " + planResumed + " still to clear; ")
                         + perRoom + " room(s) cleared then secreted, out of order " + broken
@@ -1275,6 +1366,31 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                 }
                 row(name, acted && firstClear > lastSecret, (firstClear > lastSecret ? "no clear" : "a clear")
                         + " before the last route (key room clears allowed: " + keyRooms + ", key-wanted clears " + keyClears.size() + "); " + did);
+            }
+        }
+    }
+
+    /**
+     * The last decision's clears behind shut wither doors: a clear's seconds less the trip there must be the clear's own work. The planner takes the
+     * trip off to weigh the rooms, so one counted with the door and one without made every room behind a door look 1.5 s quicker than it is.
+     */
+    private void doorPrices() {
+        Map<Object, Object> rooms = new HashMap<>();
+        for (Object r : (List<?>) ModUnderTest.staticCall("com.killer560.hub.livemap.RoomStatus", "rooms")) {
+            rooms.put(Mod.call(r, "name"), r);
+        }
+        Object trips = Mod.staticCall("autosecret.Autopilot", "tourTravel");
+        for (Object c : (List<?>) Mod.field("autosecret.Autopilot", "laterWork")) {
+            Object room = rooms.get(Mod.call(c, "room"));
+            if (room == null || !"CLEAR".equals(String.valueOf(Mod.call(c, "kind")))) {
+                continue;
+            }
+            double work = (double) Mod.call(c, "seconds") - (double) Mod.call(trips, "fromHere", Mod.call(c, "room"));
+            double own = (double) Mod.staticCall("autosecret.Autopilot", "clearEstimate", room) * (double) Mod.staticCall(
+                    "autosecret.AutopilotEstimates", "factor", Mod.staticCall("autosecret.AutopilotEstimates", "key", c));
+            priced++;
+            if (Math.abs(work - own) > 0.05 && priceBad == null) {
+                priceBad = String.format(Locale.US, "%s weighed as %.2f s of work, its clear is %.2f s", Mod.call(c, "room"), work, own);
             }
         }
     }
@@ -1368,11 +1484,22 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         return tick < 0 ? "-" : String.format(Locale.US, "%.1f", tick / 20.0);
     }
 
+    /**
+     * Forgets what earlier runs learned a route covers: these one-node routes end before their secret counts, so a room learns
+     * "0 secrets" and the next run clears it by hand instead of starting with its route.
+     */
+    private static void forgetCoverage(ClientGameTestContext ctx) {
+        String cov = "autoroutes.SecretCoverage";
+        dev.testkit.gametest.mod.Mod.call(dev.testkit.gametest.mod.Mod.field(cov, "LEARNED"), "clearForTest");
+        ctx.runOnClient(mc -> ((Map<?, ?>) dev.testkit.gametest.mod.Mod.field(cov, "CACHE")).clear());
+    }
+
     /** 1126-sim-autopilot-instaclear: the fixed floor with Allow Insta Clearing OFF, then ON, the same rooms armed. */
     private void instaAp(ClientGameTestContext ctx) {
         armList = new ArrayList<>();
         armRush = null;
         instaFor = false;
+        forgetCoverage(ctx);
         one(ctx, INSTA_AP);
         if (lastPicks == null) {
             return;
@@ -1383,6 +1510,7 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         stop(ctx);
         SimMobFloorTests.leave(ctx);
         instaFor = true;
+        forgetCoverage(ctx);
         one(ctx, INSTA_AP);
         if (lastPicks == null) {
             return;
@@ -1392,11 +1520,13 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         String offSeq = String.join(">", off.stream().map(p -> p[0].charAt(0) + ":" + p[1]).toList());
         String onSeq = String.join(">", on.stream().map(p -> p[0].charAt(0) + ":" + p[1]).toList());
         List<String> onDone = instaDone(instaLines);
-        // instaroute-1202: an armed room whose secrets the run takes starts with its route, and flips without a CLEAR pick.
+        // instaroute-1202: an armed room whose secrets the run takes starts with its route, and flips without a CLEAR pick. The
+        // mod's own line is asked for: a room that a passing warp flipped before its pick would look the same without it.
         List<String> viaRoute = new ArrayList<>();
         for (String r : onDone) {
             String[] first = on.stream().filter(p -> p[1].equals(r)).findFirst().orElse(null);
-            if (first != null && first[0].equals("SECRET") && instaAt.getOrDefault(r, -1) >= Integer.parseInt(first[2])
+            if (first != null && first[0].equals("SECRET")
+                    && instaLines.stream().anyMatch(l -> l.contains("insta clear: " + r + " starts with its route"))
                     && routesDone.contains(r) && on.stream().noneMatch(p -> p[0].equals("CLEAR") && p[1].equals(r))) {
                 viaRoute.add(r);
             }
@@ -1514,7 +1644,7 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
             }
             return;
         }
-        if (COST_TRIPS.contains(name)) {
+        if (COST_TRIPS.contains(name) && !name.equals(QUIZ_TOMBS)) {
             instaFor = false;
             one(ctx, name);
             if (lastPicks == null) {
@@ -1534,6 +1664,14 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         String seq = String.join(">", lastPicks.stream().map(p -> p[0].charAt(0) + ":" + p[1]).toList());
         if (name.equals(COST_BIG)) {
             instaBig(name, seq);
+            return;
+        }
+        if (name.equals(QUIZ_TOMBS)) {
+            List<String> opening = tombLines.stream().filter(l -> l.contains("opening it") || l.contains("Superboom ")).toList();
+            row(name, goalTick >= 0 && quizClears > 0 && heldTicks > 0 && openTicks == 0 && opening.isEmpty(), "Quiz begun at tick "
+                    + goalTick + ", " + quizClears + " clear(s) picked on its way, Auto Clear ticks before it with tombs held back "
+                    + heldTicks + ", not held back " + openTicks
+                    + ", tombs being opened " + opening + ", every tomb line " + tombLines + "; picks " + seq);
             return;
         }
         if (name.equals(COST_ALL)) {
@@ -1994,6 +2132,12 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         return p == null ? -1 : p.size() - 1;
     }
 
+    /** Client thread: whether the Score Calculator counts Paul's ten bonus points ({@code AUTO}: whoever the real mayor is). */
+    private static void paulMode(String mode) {
+        Object v = ModUnderTest.enumValue(SCORE_CONFIG + "$PaulMode", mode);
+        ModUnderTest.call(ModUnderTest.config(SCORE_CONFIG), "setPaulMode", new Class<?>[]{v.getClass()}, new Object[]{v});
+    }
+
     private static void setEnum(Object cfg, String setter, String type, String value) {
         Object v = ModUnderTest.enumValue(AS_CONFIG + "$" + type, value);
         ModUnderTest.call(cfg, setter, new Class<?>[]{v.getClass()}, new Object[]{v});
@@ -2016,6 +2160,17 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
             }
         } catch (Exception ignored) {
             // the sandbox is emptied next start anyway
+        }
+    }
+
+    /** Client thread: whether Auto Clear holds tombs back for the run's last phase. */
+    private static boolean tombsHeld() {
+        try {
+            java.lang.reflect.Field f = Class.forName("com.killer560.hub.autoclear.AutoClearFeature").getDeclaredField("princeLast");
+            f.setAccessible(true);
+            return f.getBoolean(null);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
         }
     }
 
@@ -2098,7 +2253,7 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         }
     }
 
-    private static void push300() {
+    private static void push300(boolean crypts) {
         int rooms = (Integer) ModUnderTest.staticCall(SIM_SCORE, "roomsTotal");
         int secrets = (Integer) ModUnderTest.staticCall(SIM_SCORE, "secretsTotal");
         for (int i = (Integer) ModUnderTest.staticCall(SIM_SCORE, "roomsCleared"); i < rooms; i++) {
@@ -2106,7 +2261,7 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         }
         ModUnderTest.staticCall(SIM_SCORE, "creditRoomSecrets", new Class<?>[]{String.class, int.class},
                 new Object[]{"test-300", secrets});
-        for (int i = 0; i < 5; i++) {
+        for (int i = 0; crypts && i < 5; i++) {
             ModUnderTest.staticCall(SIM_SCORE, "cryptBlown");
         }
         ModUnderTest.staticCall(SIM_SCORE, "setPaulEzpz", new Class<?>[]{boolean.class}, new Object[]{true});
