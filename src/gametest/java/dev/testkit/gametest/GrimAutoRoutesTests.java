@@ -840,6 +840,15 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 }
                 s.test("62-argrim-1116-ar-same-ordere-second", GrimAutoRoutesTests::caseAuraHandBackSecond); // arsneak-1116
                 s.test("62-argrim-1202-awaitbat", GrimAutoRoutesTests::caseAwaitBatRace); // awaitbat-1202
+                // ac-sneak-churn-1223: between two of Auto Secret's actions the sneak stays down and the aura clicks crouched.
+                s.test("62-argrim-1223-crouch-lever", c -> caseCrouchKeep(c, false, null));
+                s.test("62-argrim-1223-crouch-chest", c -> caseCrouchKeep(c, true, null));
+                for (dev.testkit.gametest.SameTick.Act a : List.of(dev.testkit.gametest.SameTick.Act.SWAP,
+                        dev.testkit.gametest.SameTick.Act.ATTACK, dev.testkit.gametest.SameTick.Act.OPEN_CLICK,
+                        dev.testkit.gametest.SameTick.Act.TP)) {
+                    s.test("62-argrim-1223-same-crouch-" + a.name().toLowerCase(Locale.ROOT).replace("_", ""),
+                            c -> caseCrouchKeep(c, false, a));
+                }
             }
             // grimgapB-1105: his use / attack / hotbar swap in the same server tick as Secret Aura's lever clicks.
             for (dev.testkit.gametest.SameTick.Act a : new dev.testkit.gametest.SameTick.Act[]{
@@ -10054,6 +10063,136 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 ModUnderTest.turnOff(cheat, "setSecretAuraEnabled");
             });
             c.server().command("kill @e[type=bat]");
+            resetRoutes(ctx);
+        }
+    }
+
+    private static void secretRunningHook(java.util.function.BooleanSupplier s, java.util.concurrent.atomic.AtomicReference<Object> old) {
+        try {
+            java.lang.reflect.Field f = Class.forName("com.killer560.hub.autoclear.ClearHooks").getField("secretRunning");
+            if (old != null) {
+                old.set(f.get(null));
+            }
+            f.set(null, s);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    /**
+     * ac-sneak-churn-1223: a route ends while Auto Secret drives (its hook answers true). The sneak stays down for the gap,
+     * Secret Aura clicks the lever or chest beside the landing through it (Pause While Sneaking ON, the AOTV in hand), no
+     * second warp goes out, and the sneak is let go on its own afterwards. Run twice; with {@code act}, his own swap,
+     * attack, container click or teleport answer goes into the click's ticks.
+     */
+    private static void caseCrouchKeep(Session c, boolean chest, dev.testkit.gametest.SameTick.Act act) {
+        ClientGameTestContext ctx = c.ctx();
+        String label = "crouch keep " + (chest ? "chest" : "lever") + (act == null ? "" : " " + act);
+        String cheat = "com.killer560.hub.cheatutils.CheatUtilsConfig";
+        String close = "com.killer560.hub.autoclosechest.AutoCloseChestConfig";
+        java.util.concurrent.atomic.AtomicReference<Object> oldHook = new java.util.concurrent.atomic.AtomicReference<>();
+        resetRoutes(ctx);
+        arena(ctx, false);
+        secretRunningHook(() -> true, oldHook);
+        dev.testkit.gametest.SameTick st = null;
+        try {
+            for (int run = 1; run <= (act == null ? 2 : 1); run++) {
+                String l = label + " run " + run;
+                resetRoutes(ctx);
+                ctx.runOnClient(mc -> {
+                    ModUnderTest.turnOff(cheat, "setSecretAuraEnabled");
+                    ModUnderTest.staticCall("com.killer560.hub.cheatutils.SecretAuraFeature", "reset",
+                            new Class<?>[]{String.class}, new Object[]{"testkit crouch"});
+                });
+                Map<int[], String> blocks = new java.util.LinkedHashMap<>();
+                if (!chest) {
+                    blocks.put(new int[]{14, F, 8}, "minecraft:stone");
+                }
+                blocks.put(new int[]{14, F + 1, 8}, "minecraft:air");
+                setBlocks(ctx, blocks);
+                ctx.waitTicks(2);
+                setBlocks(ctx, Map.of(new int[]{14, F + 1, 8}, chest ? "minecraft:chest[facing=north]"
+                        : "minecraft:lever[face=floor,facing=north,powered=false]"));
+                tpRel(ctx, 6.5, 6.5, -90f, 0f);
+                writeRoute(ctx, List.of(ew(6, 6, 14, 6, true)));
+                ctx.runOnClient(mc -> {
+                    Object cfg = ModUnderTest.config(cheat);
+                    ModUnderTest.set(cfg, "setAuraLevers", true);
+                    ModUnderTest.set(cfg, "setAuraChests", true);
+                    ModUnderTest.set(cfg, "setAuraPauseWhileSneaking", true);
+                    ModUnderTest.call(cfg, "setAuraPauseHolding", new Class<?>[]{String.class}, new Object[]{""});
+                    ModUnderTest.set(cfg, "setSecretAuraEnabled", true);
+                    if (chest) {
+                        Object cc = ModUnderTest.config(close);
+                        ModUnderTest.set(cc, "setEnabled", true);
+                        ModUnderTest.set(cc, "setAuto", true);
+                    }
+                });
+                if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
+                    double[] z = ctx.computeOnClient(mc -> {
+                        Object frame = ModUnderTest.staticCall(FRAME, "current");
+                        Vec3 v = (Vec3) ModUnderTest.staticCall(COORDS, "toReal", new Class<?>[]{frame.getClass(), double.class,
+                                double.class, double.class}, new Object[]{frame, 15.5, (double) F + 1, 6.5});
+                        return new double[]{v.x, v.y, v.z};
+                    });
+                    c.server().command("summon husk " + z[0] + " " + z[1] + " " + z[2]
+                            + " {NoAI:1b,Invulnerable:1b,Silent:1b,Tags:[\"sametick\"]}");
+                }
+                long m = LogTap.mark();
+                startSampling(ctx);
+                ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.start());
+                if (act != null && act != dev.testkit.gametest.SameTick.Act.TP) {
+                    st = ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act, 1,
+                            p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemOnPacket, 0, 8)
+                            .armedBy(() -> logHas(m, "Route \"") && logHas(m, "complete")));
+                    if (act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK) {
+                        st.allow(2);
+                    }
+                }
+                warpOnto(ctx, 6.5, 6.5, 14, 6);
+                check(waitFor(ctx, 80, () -> logHas(m, "complete")), l + ": the route never completed");
+                List<Boolean> sneak = new ArrayList<>();
+                boolean done = false;
+                int doneAt = -1;
+                for (int i = 0; i < 30; i++) {
+                    sneak.add(ctx.computeOnClient(mc -> mc.player.getLastSentInput().shift()));
+                    if (act == dev.testkit.gametest.SameTick.Act.TP && i == 0) {
+                        c.server().command("execute as @a at @s run tp @s ~ ~ ~");
+                    }
+                    String state = String.valueOf(blockState(ctx, 14, F + 1, 8));
+                    if (!done && (chest ? logHas(m, "why=chest") : state.contains("powered=true"))) {
+                        done = true;
+                        doneAt = i;
+                    }
+                    ctx.waitTicks(1);
+                }
+                List<Sample> s = stopSampling(ctx);
+                printTrace(l, s);
+                long clicks = s.stream().flatMap(x -> x.out().stream()).filter("use_item_on"::equals).count();
+                long uses = s.stream().flatMap(x -> x.out().stream()).filter("use_item"::equals).count();
+                String line = l + ": secret taken " + done + " after " + doneAt + " tick(s), sneak per tick " + sneak
+                        + ", use_item_on " + clicks + ", use_item " + uses;
+                c.note(line);
+                check(done, l + ": Secret Aura never took the secret - " + line);
+                check(sneak.size() > 4 && !sneak.subList(0, 4).contains(false),
+                        l + ": the sneak was let go between the route's end and the next warp - " + line);
+                check(!sneak.get(sneak.size() - 1), l + ": the kept sneak was never let go - " + line);
+                check(waitLanded(ctx, 14, 6, 0) != null, l + ": the crouched click moved him (at " + relPos(ctx) + ")");
+                noteFlags(c, s);
+            }
+        } finally {
+            if (st != null) {
+                st.close();
+            }
+            secretRunningHook((java.util.function.BooleanSupplier) oldHook.get(), null);
+            ctx.runOnClient(mc -> {
+                dev.testkit.harness.WireCapture.stop();
+                ModUnderTest.turnOff(cheat, "setSecretAuraEnabled");
+                if (chest) {
+                    ModUnderTest.set(ModUnderTest.config(close), "setEnabled", false);
+                }
+            });
+            c.server().command("kill @e[tag=sametick]");
             resetRoutes(ctx);
         }
     }
