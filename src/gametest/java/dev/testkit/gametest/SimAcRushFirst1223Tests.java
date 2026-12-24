@@ -289,7 +289,8 @@ public class SimAcRushFirst1223Tests implements FabricClientGameTest {
                 pilotAt = t;
                 doorsByRun = doors;
             }
-            if (name.equals(HELD) && keyAt < 0 && stuckAt >= 0 && !cleared.isEmpty()) {
+            // (put down during the other work: from the room after it a key in Red Green is out of his view)
+            if (name.equals(HELD) && keyAt < 0 && stuckAt >= 0 && visits.keySet().stream().anyMatch(r -> !WAY.contains(r))) {
                 keyAt = t;
                 ctx.runOnClient(mc -> Mod.staticCall("roomsim.SimKeys", "drop", mc, spot(mc), false));
             }
@@ -339,6 +340,9 @@ public class SimAcRushFirst1223Tests implements FabricClientGameTest {
             }
             case HELD -> {
                 facts.add("at the door from " + sec(waitAt) + ", other work from " + sec(stuckAt) + ", a key down at " + sec(keyAt));
+                if (cleared.isEmpty()) {
+                    bad.add("no other room was cleared before the rush went on");
+                }
                 if (waitAt < 0 || stuckAt < waitAt || stuckAt - waitAt > 140 || stuckLines != 1 || !goesOn) {
                     bad.add("want one line within 7 s saying why the rush cannot go on (got " + stuckLines
                             + "), and the rush going on with a key on the ground (" + goesOn + ")");
