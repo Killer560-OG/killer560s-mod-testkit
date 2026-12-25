@@ -9,8 +9,12 @@ import dev.testkit.gametest.mod.Quiet;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.Screen;
 
+import com.sun.nio.file.ExtendedOpenOption;
+
+import java.nio.channels.FileChannel;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.util.List;
 import java.util.Map;
 
@@ -124,6 +128,19 @@ final class SettingsWrite1223Cases {
             }
             c.check(is(text, "enabled", true) && is(text, "showPercent", true), "the newest values never reached the file: " + text);
 
+            // Open elsewhere and shared with nobody that writes, as a scanner does, or the profile's own copy for a moment.
+            try (FileChannel reader = FileChannel.open(file, StandardOpenOption.READ, ExtendedOpenOption.NOSHARE_WRITE,
+                    ExtendedOpenOption.NOSHARE_DELETE)) {
+                press(c, s[0], "Show Max Health");
+                c.ticks(4);
+                c.check(is(Files.readString(file), "showMax", true), "control: the file was replaced while it was open elsewhere");
+            }
+            for (int i = 0; i < 500 && !is(text, "showMax", false); i++) {
+                Thread.sleep(20);
+                text = Files.readString(file);
+            }
+            c.check(is(text, "showMax", false), "a change made while the file was open elsewhere never reached it: " + text);
+
             // Longer than the 5 s an auto-save waits for a write.
             try (HeldFile held = HeldFile.hold(file, 6500)) {
                 press(c, s[0], "Boss Health");
@@ -146,7 +163,7 @@ final class SettingsWrite1223Cases {
             MenuProfilesCases.waitLoaded(c, s[0], other);
             Mod.staticCall("shared.SharedWriter", "drain", 20_000L);
             String kept = Files.readString(MenuProfilesCases.dir(own).resolve(file.getFileName()));
-            c.check(is(kept, "enabled", false) && is(kept, "showPercent", true),
+            c.check(is(kept, "enabled", false) && is(kept, "showPercent", true) && is(kept, "showMax", false),
                     "the click right before Load is not in the profile it was made in: " + kept);
             text = Files.readString(file);
             c.check(is(text, "enabled", true) && is(text, "showMinions", false) && is(text, "showPercent", false),
