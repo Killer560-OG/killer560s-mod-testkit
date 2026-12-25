@@ -265,9 +265,9 @@ final class TerminalCases {
      * jump as one ContainerSetContent, a full resend, and a reopen under a new container id - and after each one
      * requires the moving square to be DRAWN on the lime marker's slot: read off a screenshot (the moving color is
      * swapped for cyan and the cell is located through the solver's own layout), plus the solver's own record of the
-     * slot it drew when the jar has one. Run twice: once with every row redrawn (TermismPracticeScreen / Odin's
-     * MelodySim), once with finished rows keeping their lime pane and lime terracotta (the board Odin's MelodyHandler
-     * reads with indexOfLast). Every step is reported before the verdict, so a failing jar shows which steps lost it.
+     * slot it drew when the jar has one. Run twice: once with every row redrawn,
+     * once with finished rows keeping their lime pane and lime terracotta (a board read by its LAST
+     * lime pane). Every step is reported before the verdict, so a failing jar shows which steps lost it.
      */
     static void melodyJump(Session c, int bandRows) throws Exception {
         final int MELODY_STEPS = melodySteps(bandRows);

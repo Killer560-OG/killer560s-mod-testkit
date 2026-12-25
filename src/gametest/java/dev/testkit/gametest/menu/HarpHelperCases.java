@@ -233,7 +233,7 @@ final class HarpHelperCases {
         return new double[]{((Number) Mod.field(s, "leftPos")).intValue() + sl.x + 8, ((Number) Mod.field(s, "topPos")).intValue() + sl.y + 8};
     }
 
-    private static void cursorTo(Session c, int slot) {
+    static void cursorTo(Session c, int slot) {
         double[] at = c.onClient(mc -> slotAt(mc, slot));
         double gui = c.onClient(mc -> (double) mc.getWindow().getGuiScale());
         c.ctx().getInput().setCursorPos(at[0] * gui, at[1] * gui);
@@ -333,7 +333,7 @@ final class HarpHelperCases {
 
     private static void quick(Session c) throws Exception {
         MenuKit.reset(c);
-        JsonObject list = MenuKit.obj("{\"title\":\"Melody\",\"rows\":6,\"fill\":true,\"slots\":{"
+        JsonObject list = MenuKit.obj("{\"title\":\"Melody ♫\",\"rows\":6,\"fill\":true,\"slots\":{"
                 + "\"40\":{\"item\":\"minecraft:barrier\",\"name\":\"§cClose\"},"
                 + "\"22\":{\"item\":\"minecraft:quartz_block\",\"name\":\"§aSong A\",\"lore\":[\"§aSong is selected!\"]},"
                 + "\"23\":{\"item\":\"minecraft:quartz_block\",\"name\":\"§aSong B\",\"lore\":[\"§7Click to select\"]}}}");
@@ -341,7 +341,7 @@ final class HarpHelperCases {
             set(c, "enabled", true);
             set(c, "quick", true);
             MenuKit.show(c, list);
-            MenuKit.awaitScreen(c, "Melody", 100);
+            MenuKit.awaitScreen(c, "Melody ♫", 100);
             cursorTo(c, 40);
             int before = c.events("menu.click").size();
             c.ctx().getInput().pressMouse(McKeys.mouse(0));
@@ -353,7 +353,7 @@ final class HarpHelperCases {
             // After the 2 seconds the close button is a plain close click.
             MenuKit.reset(c);
             MenuKit.show(c, list);
-            MenuKit.awaitScreen(c, "Melody", 100);
+            MenuKit.awaitScreen(c, "Melody ♫", 100);
             c.ctx().waitTicks(50);
             cursorTo(c, 40);
             int b0 = c.events("menu.click").size();
@@ -365,7 +365,7 @@ final class HarpHelperCases {
             MenuKit.reset(c);
             set(c, "quick", false);
             MenuKit.show(c, list);
-            MenuKit.awaitScreen(c, "Melody", 100);
+            MenuKit.awaitScreen(c, "Melody ♫", 100);
             cursorTo(c, 40);
             int d0 = c.events("menu.click").size();
             c.ctx().getInput().pressMouse(McKeys.mouse(0));

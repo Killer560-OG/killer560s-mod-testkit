@@ -15,7 +15,7 @@ import java.util.Locale;
 import static dev.testkit.gametest.SimKit.cheat;
 
 /**
- * Two things killer560 took from QUOI's Secret Aura (mod aura-quoi, 2026-10-12), on a real GrimAC. Cheat jar; a legit
+ * Two Secret Aura rules killer560 asked for (2026-10-12), on a real GrimAC. Cheat jar; a legit
  * jar has no Secret Aura and is judged by nothing going out. Both run with {@link Scenario#run}, so any GrimAC line fails.
  * <ul>
  *   <li>841-aura-world-change: after a WORLD change (nether and back) Secret Aura sends nothing for 20 ticks, then
@@ -28,7 +28,7 @@ import static dev.testkit.gametest.SimKit.cheat;
  * </ul>
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
-public class AuraQuoiTests implements FabricClientGameTest {
+public class SecretAuraRulesTests implements FabricClientGameTest {
 
     private static final String MOD_ID = "killer560smod";
     private static final String CHEAT_CFG = "com.killer560.hub.cheatutils.CheatUtilsConfig";

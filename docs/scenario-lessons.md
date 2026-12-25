@@ -523,6 +523,14 @@ baseline per Minecraft version first, see docs/scenario-lessons.md).
   832 since aura-cps (2026-10-12) also times the Aura CPS setting on a frame under the crosshair needing 7 clicks (Hx
   `frame` with `rotation` 2): 20.0 at 20, 5.2 at 5. A console `kill` of old frames right before Hx spawned new ones
   killed the NEW ones (console commands and Hx calls are not ordered) - remove Hx frames with `removeStands` only.
+- 835 / 1223-boss-thorn-* / 1105-same-thorn-* / 1223-same-thorn-* (`ThornAim1223Cases`, mod thorn-trigger-aim-1223): a throw is
+  judged by the look inside its own `use_item` packet, not by the camera read around it: a key set at the END of a tick is read
+  by vanilla in the NEXT one, after the mouse has moved. `between` moves the look and clicks keys after the mod's END
+  handlers, where his own mouse and keys move between two ticks. The client needs a tick after `setblock` shows before a
+  held key is judged as let go. A held use key fires every fourth tick, so an attack or a teleport every second tick (what
+  `SameTickCases.start` does for ATTACK) can miss every one of them and share no tick: put it in every third, want SHARE.
+  He arrives through `SimonSaysCases.arriveAt`: `SameTickGapCases.onPlatform` can still draw GroundSpoof at its first
+  landing, before the client has the chunk (2 of 29 fights, both in the slower start of one run).
 - Hotbar swaps (mod hotbar-select-rest-1016, every slot change through `util/HotbarSelect`): 63-breaker-aura-autoswap,
   836-boss-grim-autoi4-swap, 837-boss-grim-autodebuff-swap, 1887-menu-automask-rod (Phoenix's rod route) and
   60-secret-triggerbot-swap each prove the swap reached the server (`held` events or `set_carried_item`), the feature
@@ -535,19 +543,19 @@ baseline per Minecraft version first, see docs/scenario-lessons.md).
 - A pixel compare of a screen drawn over the WORLD is only as still as the world behind it: 824's legit run counted
   2474 changed pixels at the cursor with no carried item anywhere, because the camera view moved between frames
   (2026-10-12). Look straight up at the sky first and take two clean frames to prove the noise floor is 0.
-- 841-843 (AuraQuoiTests, SimAuraSkipTests, nt-aura-quoi, 2026-10-12): Secret Aura's QUOI items. 841 changes world with
+- 841-843 (SecretAuraRulesTests, SimAuraSkipTests, 2026-10-12): Secret Aura's rules. 841 changes world with
   `execute in minecraft:the_nether run tp` and back (the nether pad needs `forceload add` first) and times the first use from
   the tick the client's level object is replaced: 21 ticks, against 4-5 beside a lever and 7 after a same-world tp. 842 places
   Hypixel's essence skull with `player_head{profile:{id:[I;...],name:...}}` and stands at 4.8 / 4.6 eye-to-center (0 / 2 uses).
   843 puts a server chest in the sim's Water Board (none mid-solve, clicked once `SimRoomState.markCleared`). The three ran
   past run-scenario's default 240 s deadline together with 81-83/419/420/99-sim-*: pass `-TimeoutSeconds`.
-- 846-847 (LeverAuraCpsCases in the boss session, AuraQuoiTests; nt-aura-2, 2026-10-12). 846 builds the six S2 Lights
+- 846-847 (LeverAuraCpsCases in the boss session, SecretAuraRulesTests; nt-aura-2, 2026-10-12). 846 builds the six S2 Lights
   levers at z 142 and reads the rate off each use packet's client tick over 3 rounds (Goldor's line + unpowered levers
   start a round): 5 -> 5.17, 10 -> 10.00, 20 -> 10.00 - six different levers each need a body-turn tick, so 20 cannot be
   reached there. On the mod before aura-2's fix the turn tick was added to every gap (4.48 and 7.89). 847: the testmod
   now removes a Redstone Key head (profile fed95410-...) on a right click, as Hypixel does (`RedstoneKeyPickup`), and
   logs "redstone key at x,y,z picked up"; a decorative head is left alone. 421 sets Lever Aura `Cps` (Min/Max Delay are gone).
-- 848 (AuraQuoiTests, nt-key-place, 2026-10-12): the testmod's `RedstoneKeyPickup` sets the key's head ON TOP of the
+- 848 (SecretAuraRulesTests, nt-key-place, 2026-10-12): the testmod's `RedstoneKeyPickup` sets the key's head ON TOP of the
   redstone block it is placed on - which is itself a redstone key skull, so the aura's first version picked it straight
   back up (2 uses, nothing on the block). Count uses per phase, and check the head is still there afterwards.
   Since nt-key-place-2: the node only takes the key on an AIR-facing face and logs every use with its face; 848 covers
@@ -592,9 +600,14 @@ baseline per Minecraft version first, see docs/scenario-lessons.md).
   the client's too (jump 3: 7 take-offs for 6 presses). Auto Routes fires nothing in a legit jar, so the case skips there.
 - 1410-sim-water-static (SimStaticWaterTests, mod sim-water-static, 2026-10-14): builds Museum then Water Board as single rooms
   and, on the server at an open floor spot beside him, writes a lone level-4 flowing water block (40 ticks) and then a source
-  (60 ticks), counting water in a 17x5x17 box. Museum must keep both still with `SimStaticWater.frozenTicks` rising; Water
-  Board must drain the lone block and spread the source with `allowedTicks` rising - the same writes flowing there is the
-  control for the Museum half. First runs, 26.1.2 and 26.2 alike: Museum 9 -> 9 (frozen +2), Water Board 1 -> 7 (allowed +24).
+  (60 ticks), counting water in a 17x5x17 box. Both rooms must keep both still with `SimStaticWater.frozenTicks` rising. The Water
+  Board's own water is run by the sim since water-slowdown-1223 (2026-12-23): after its lever it has to come down the wall all the same.
+- 1223-logic-water-boards (WaterBoards1223LogicTests, water-slowdown-1223): no client world. `water-1223-stays.txt` holds 16 boards as he
+  watched them on Hypixel (every change of the water plane by server tick, his clicks, and the server's random ticks the fit found): the mod's
+  water model has to give 98 percent of the changes within 2 ticks. Today's vanilla water rules, which the jar before ran, give 36 percent; vanilla 1.8.9's give 99.
+  The same case runs every bundled solution at every step in the four room rotations with its clicks off by up to the step.
+- 93-solve-waterboard-real0..3-1223: `water-1223-boards.txt` (Hypixel's four mazes, read from his logs) is written over the captured room's
+  board, so boards 1 to 3 can be played in the sim; the marker blocks come with them (each is the face of a retracted gate).
 - 96-ar-1015-landpickup / -earlyskip / -mimicskip (ar-mainserver, 2026-10-15). landpickup: #1 warps onto #2 (await 1) where
   an item lies; `harness/HypixelOrder` (mixin at RETURN of `ServerPlayer.teleportTo`) takes it in the teleport's own step, as
   Hypixel does - a vanilla integrated server picks it up a tick later, after the client has seen the landing, so without the
@@ -810,7 +823,7 @@ baseline per Minecraft version first, see docs/scenario-lessons.md).
 - 131-sim-auto-clear case 9 (fewest repositions) counts `[Path] running` lines (trips really run), not `[AutoClear]
   etherwarp toward`: before mod ac-optimize-1015 that line was logged again when the body had to be given back first
   (Phase.RELEASE) and a 3-trip clear logged 5. Case 8 leaves a live zombie in the room he stands in; case 9 avoids it.
-- 1015-noamm-map (SimNoammMapTests, mod noamm-map-compare-1015) reuses SimMapItemTests' floor and painted map: the gray
+- 1015-noamm-map (SimNoammMapTests) reuses SimMapItemTests' floor and painted map: the gray
   (85) door's drawn color, four fake dungeon tab entries (`PlayerInfo`s put straight into the connection's
   `playerInfoMap`/`listedPlayers`, sorted by their `!B-x` profile names) against four PLAYER decorations, a marker moved
   three rooms and sampled per tick, then a map with a stray green run at (16,5). Empty slot 9 before a sim REBUILD: the
@@ -1201,18 +1214,17 @@ baseline per Minecraft version first, see docs/scenario-lessons.md).
   frame count is now only a floor of 3; "3 nodes drawn active" with 0 mismatches is what proves the highlight follows.
 - 96-ar-1017-bridges failed in batch1026-c-ar-1 too (the batch report missed it): a MOD bug, the path arrival #16 stacked on
   #3's tile fired after #3's etherwarp moved him and stopped "not at path #16". Fixed in mod 1e34b9a7 (pre1026-ar).
-- **blinkmerge-1027: kept-bank costs leak into the next case.** A case that keeps Blink's bank through a server teleport
-  (1026-ap3-blink-leap) leaves GrimAC a BadPacketsN that fires on the NEXT case's lane teleport, a second later: in the 63
-  session it failed 1027-ap3-shot-turn. Such a case runs last before an expecting-flags case (63-ap3-corrections). Also,
-  `BlinkCharge.maxAnswerWaitMs` is a session-long maximum: 1026-blink-lag's spike (3.5 s) failed 1026-blink-long-charge
+- **blinkmerge-1027: a late flag shows in the next case.** Then a kept bank left GrimAC a BadPacketsN that fired on the
+  next case's lane teleport (1026-ap3-blink-leap failed 1027-ap3-shot-turn). Gone since mod blinktp-1111: a kept teleport
+  draws no line, so one there is a mod bug (.claude/rules/cases-grim.md). Also, `BlinkCharge.maxAnswerWaitMs` is a session-long maximum: 1026-blink-lag's spike (3.5 s) failed 1026-blink-long-charge
   run after it, so long-charge counts only a maximum set during the case.
-- **final-1027 (the 2.0 pre-ship check).** A kept bank's BadPacketsN fires on the next TELEPORT, not after a wait:
-  62-argrim-1025-chargechain's 12 kept chain teleports left 24 on 62-argrim-path even after 60 ticks; a `tp @s ~ ~ ~` at
-  the case's end takes them. Each kept chain teleport also draws 2 AimDuplicateLook, which is not on the mod's documented
-  kept-bank list, so that case still fails on it until the owner rules.
+- **final-1027 (the 2.0 pre-ship check).** A BadPacketsN fires on the next TELEPORT, not after a wait: a case that wants to
+  see its own ends with a `tp @s ~ ~ ~` and judges that too (1027-blink-c-keep-delay's "the teleport after it" rows).
 - 1026-ap3-lava-inside's cleanup cleared fire resistance while he still burned (~15 s after lava): every case after it
   took fire damage once a second, which slowed 1027-ap3-shot-turn's plain run every 20 ticks and drew Simulation x7 +
   AntiKB on its charge, only in the full session. After lava, keep fire resistance until the burn is over.
+- A case that counts particles sets `AmbientParticles.off`: the hx server's world has a new seed every start, and near trees
+  the leaves add a particle every few ticks (12-23: 1214-endernode-particles and four rune cases read one or two too many).
 - The test servers run NORMAL worlds with a new seed per checkout: 63-ap3's lanes were cleared only to FLOOR + 4, and on
   one 26.2 seed terrain at y 125 turned the upward USE of 63-ap3-use-walk/-swap into a block click. Clear above anything
   a case looks at.
@@ -1268,7 +1280,7 @@ baseline per Minecraft version first, see docs/scenario-lessons.md).
   1027-ap3-blink-leap-* release through `BlinkCharge.shootFor` where the leap lands; a second lane walk-in would teleport him
   again. Another agent's `gradle --stop` ends every running client of every checkout at once ("build daemon has been stopped:
   stop command received", 11:14:31 2026-10-27): rerun, it is not a result.
-- 1027-zpewlk-* (ZpewLooksTests, 2026-10-27): etherwarps at DIFFERENT looks in one client tick. Harness shapes (RSA's n uses
+- 1027-zpewlk-* (ZpewLooksTests, 2026-10-27): etherwarps at DIFFERENT looks in one client tick. Harness shapes (n uses
   at n looks; a look packet before each use; a look-only packet after each) flag by design and are recorded per shot on
   their own `server.mark()`; the mod's Aimed Warps (Blink Charge bank, one spent tick per extra look) must be clean with
   every landing where planned. Pitfalls found: (1) the vanilla server re-sends a teleport whose confirm is more than 20 ticks
@@ -1420,7 +1432,7 @@ baseline per Minecraft version first, see docs/scenario-lessons.md).
   later pages after a click. New Hx menu keys: `listSlot` (an inventory click moves the stack into that menu slot, event
   `menu.list`), `keepListed` (the next page keeps it there), a sign's `then` (a menu reopened with `{line}`/`{price}`
   replaced by what was typed) and `splitTicks` on a delivery (half now, the rest T ticks later).
-- **62-argrim-1102-acfel / -acfelwalk / -ackey / -ackeywalk** (simmobs2-1101, mod doc-adm-sim-1101): Auto Clear's Fel and key
+- **62-argrim-1102-acfel / -acfelwalk / -ackey / -ackeywalk** (simmobs2-1101): Auto Clear's Fel and key
   changes on GrimAC. Hx `dungeon.fel` is Hypixel's sleeping Fel (Dinnerbone enderman, invisible and untouchable, star tag,
   wakes within 9; `testmod/<mc>/compat/FelMob` because the class is `Enderman` on 26.3 and `EnderMan` on 26.2) and
   `dungeon.witherKey` a "Wither Key" stand taken within 6 with "has obtained Wither Key!". The walk variants force the

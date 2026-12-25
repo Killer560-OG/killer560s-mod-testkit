@@ -20,7 +20,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import static dev.testkit.gametest.SimKit.copyDir;
 
 /**
- * 843-sim-aura-skip-waterboard: Secret Aura's QUOI puzzle skip (mod aura-quoi, 2026-10-12). In Water Board nothing is
+ * 843-sim-aura-skip-waterboard: Secret Aura's puzzle skip (2026-10-12). In Water Board nothing is
  * clicked while the board is being solved - its reward chest spawns on the solve. The sim's Water Board is built as a
  * single room, a chest is put on the SERVER two blocks from him (the old jar clicked any chest there), and Secret Aura
  * goes on with chests only: no click may reach the server for 60 ticks. Then the room is marked cleared, the sim's own

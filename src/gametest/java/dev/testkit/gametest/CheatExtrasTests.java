@@ -37,7 +37,7 @@ import java.util.function.Consumer;
  * quoting Grim; the packet order is read from every serverbound packet (PacketTrace.tap). A control shows that with the
  * feature off the same left click digs and swings and nothing warps.
  *
- * <p><b>Full Block</b> (the mod's existing secret hitbox feature, Secrets folder, cheat build; OdinClient calls it Secret
+ * <p><b>Full Block</b> (the mod's existing secret hitbox feature, Secrets folder, cheat build; also called Secret
  * Hitboxes): a vanilla right click aimed where only the widened shape is - the crosshair misses the real lever/chest with
  * Full Block off and hits it with it on (both checked) - must flip the lever / open the chest on the server with Grim
  * clean, the hit point outside the real shape measured and logged. 62-full-block-reach records the same through Secret

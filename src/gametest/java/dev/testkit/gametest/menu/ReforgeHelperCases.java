@@ -12,7 +12,7 @@ import java.util.Map;
 
 /**
  * 2851-menu-reforge-helper: Reforge Helper ({@code reforge.ReforgeHelperFeature}, mod reforge-1104) in a fake Blacksmith
- * "Reforge Item" chest (item in slot 13, the Reforge button in 22, SkyHanni's layout). With a Legendary Dungeon Sword
+ * "Reforge Item" chest (item in slot 13, the Reforge button in 22). With a Legendary Dungeon Sword
  * carrying the Sharp reforge, the panel left of the menu lists exactly the nine NEU sword reforges and Sharp's Legendary
  * stats; a Reforge press with nothing wanted reaches the server; a real mouse click on the Sharp row saves "Sharp" as
  * wanted (on disk too) and the next Reforge press never reaches the server (the block counter goes up); a second click on

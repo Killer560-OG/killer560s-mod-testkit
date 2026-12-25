@@ -30,6 +30,7 @@ final class CraftCost1126Cases {
 
     private static final String CFG = "craftcost.CraftCostConfig";
     private static final String CC = "craftcost.CraftCost";
+    private static final String COOKIE = "auction.BoosterCookie";
 
     private CraftCost1126Cases() {
     }
@@ -157,8 +158,16 @@ final class CraftCost1126Cases {
             c.check(!click(c, rs.get(0)[2] - 40, rs.get(2)[1]), "a click left of the panel was taken");
             c.ticks(4);
             c.check(sent.isEmpty(), "a click outside the rows sent " + sent);
+            // cookie-commands-1222: /bz and /ahs need the Cookie Buff. After Hypixel's refusal a click sends nothing.
+            c.onClient(mc -> Mod.staticCall(COOKIE, "off", true));
+            c.onClient(mc -> Mod.staticCall(COOKIE, "onChat", "You need the Cookie Buff to use this feature!"));
+            c.check(click(c, rs.get(2)[2] + 2, rs.get(2)[1]) && click(c, rs.get(1)[2] + 2, rs.get(1)[1]),
+                    "a row click without the Cookie Buff was not taken");
+            c.ticks(4);
+            c.check(sent.isEmpty(), "without the Cookie Buff the rows sent " + sent);
         } finally {
             dev.testkit.harness.PacketTrace.tap = before;
+            c.onClient(mc -> Mod.staticCall(COOKIE, "forgetForTest"));
         }
         try {
             java.nio.file.Path shot = c.ctx().takeScreenshot("craftcost-layout-1126");

@@ -7,7 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * <b>1101-rush-splits</b> (mod doc-adm-sim-1101, the Doc's "blood rush split stuff" from the reference mod adm): Blood Rush
+ * <b>1101-rush-splits</b> (mod, 2026-11-01, the Doc's "blood rush split stuff"): Blood Rush
  * Splits driven through its test hooks with exact times - no world, so every number is checked to the millisecond:
  * <pre>
  *   0      [NPC] Mort: ...                       room 1 starts

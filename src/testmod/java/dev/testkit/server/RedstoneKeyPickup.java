@@ -15,12 +15,12 @@ import java.util.UUID;
  * Hypixel's dungeon Redstone Key, as its server does it, for scenarios 847/848.
  * <ul>
  *   <li>Pickup: a right click on a player head wearing the redstone key skin (profile id
- *       fed95410-aba1-39df-9b95-1d4f361eb66e, the id killer560s-mod, QUOI, Odin and RSM identify it by) takes it away and
- *       says "You found a Secret Redstone Key!" (the line QUOI's chat filter lists). Any other head is left alone.</li>
+ *       fed95410-aba1-39df-9b95-1d4f361eb66e, the id killer560s-mod identifies it by) takes it away and
+ *       says "You found a Secret Redstone Key!". Any other head is left alone.</li>
  *   <li>Placement: since SkyBlock 0.18.4 the key is no longer an item - once found, any player may put it on the room's
- *       redstone node (hypixelskyblock.minecraft.wiki, Redstone Key). The node is a REDSTONE_BLOCK (QUOI and RSA
- *       click one once the key skull has gone); placing it opens a redstone door, which RSM detects by the piston sound;
- *       the key then sits on TOP of the block (killer560, 2026-10-12; Skyblocker files the key's secret at the redstone
+ *       redstone node (hypixelskyblock.minecraft.wiki, Redstone Key). The node is a REDSTONE_BLOCK, clicked
+ *       once the key skull has gone; placing it opens a redstone door, heard by its piston sound;
+ *       the key then sits on TOP of the block (killer560, 2026-10-12; its secret is at the redstone
  *       block's pos.above()). So: a right click on a redstone block, on a face whose neighbor is AIR, while a key is
  *       found, sets the key's head on top, plays a piston extend there and uses the key up. A covered face does
  *       nothing. Every use on a redstone block is logged with its face. Any placement chat line is not known.</li>

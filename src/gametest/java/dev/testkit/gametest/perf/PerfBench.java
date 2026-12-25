@@ -79,6 +79,7 @@ final class PerfBench {
             {"mobesp.MobEspConfig", "setWithers", "isWithersEnabled"},
             // Etherwarp Waypoints' master toggle is its highlight (its setEnabled is the old, removed HUD list's).
             {"etherwarp.EtherwarpWaypointsConfig", "setHighlightBlocks", "isHighlightBlocks"},
+            {"livemap.predict.PredictiveRoomsConfig", "setLayoutGuess", "isLayoutGuessRaw"},
     };
 
     private PerfBench() {
@@ -261,7 +262,6 @@ final class PerfBench {
             Scenario.skipped(name, "needs the room database (killer560smod-roomdata) to build a floor");
             return false;
         }
-        ctx.getInput().resizeWindow(854, 480);
         ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_STATE, "enter",
                 new Class<?>[]{String.class}, new Object[]{"gametest"}));
         report.add("sim RNGs seeded with " + SEED + ": " + ctx.computeOnClient(mc -> seedSimRandoms(SEED)));
@@ -281,7 +281,14 @@ final class PerfBench {
         if (!inDungeon) {
             throw new AssertionError("[" + name + "] the mod does not think the sim floor is a dungeon");
         }
-        String scene = ctx.computeOnClient(mc -> {
+        report.add("scene: sim F7, " + view(ctx) + ", camera 360 deg / " + PERIOD + " ticks at pitch 10");
+        return true;
+    }
+
+    /** The window and options every bench draws with; answers them and where he stands. */
+    static String view(ClientGameTestContext ctx) {
+        ctx.getInput().resizeWindow(854, 480);
+        return ctx.computeOnClient(mc -> {
             mc.options.enableVsync().set(false);
             mc.options.framerateLimit().set(260);
             mc.options.renderDistance().set(8);
@@ -292,8 +299,6 @@ final class PerfBench {
                     mc.getWindow().getWidth(), mc.getWindow().getHeight(), mc.options.guiScale().get(),
                     mc.options.renderDistance().get(), mc.player.getX(), mc.player.getY(), mc.player.getZ());
         });
-        report.add("scene: sim F7, " + scene + ", camera 360 deg / " + PERIOD + " ticks at pitch 10");
-        return true;
     }
 
     static void close(ClientGameTestContext ctx) {

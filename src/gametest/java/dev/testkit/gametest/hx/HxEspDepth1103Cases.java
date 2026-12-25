@@ -41,6 +41,139 @@ final class HxEspDepth1103Cases {
         for (String fam : new String[]{"thru-fill", "thru-outline", "thru-line", "waypoint-fill"}) {
             s.test("1212-esp-thru-wallwater-" + fam, c -> run(c, fam, true));
         }
+        // diorite-glass-cutoff-1222 (killer560, 2026-12-22: "Why is this cutting off the glass too"): stained glass behind a
+        // through-walls fill stays drawn under it.
+        for (String fam : new String[]{"thru-fill", "waypoint-fill"}) {
+            s.test("1222-esp-glass-" + fam, c -> glass(c, fam));
+        }
+    }
+
+    /** Looks at the box's center. */
+    private static void aim(Session c, AABB box) {
+        c.ctx().runOnClient(mc -> {
+            Vec3 eye = mc.player.getEyePosition();
+            Vec3 d = box.getCenter().subtract(eye);
+            // The nearest equal yaw to the current one: a raw atan2 value after another case left the yaw unwrapped is an
+            // AimModulo360 flag (1103-esp-depth-thru-fill, 2026-11-03).
+            float want = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
+            float cur = mc.player.getYRot();
+            mc.player.setYRot(cur + net.minecraft.util.Mth.wrapDegrees(want - cur));
+            mc.player.setXRot((float) Math.toDegrees(Math.atan2(-d.y, Math.hypot(d.x, d.z))));
+        });
+        c.ctx().waitTicks(5);
+    }
+
+    /** The box's window rectangle {minX, minY, maxX, maxY}, the window's width and its height; null with a corner behind the camera. */
+    private static Object[] rect(Session c, AABB box) {
+        return c.onClient(mc -> {
+            int minX = Integer.MAX_VALUE, minY = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE, maxY = Integer.MIN_VALUE;
+            for (int i = 0; i < 8; i++) {
+                Vec3 p = new Vec3((i & 1) == 0 ? box.minX : box.maxX, (i & 2) == 0 ? box.minY : box.maxY,
+                        (i & 4) == 0 ? box.minZ : box.maxZ);
+                int[] s = project(mc, p);
+                if (s == null) {
+                    return null;
+                }
+                minX = Math.min(minX, s[0]);
+                maxX = Math.max(maxX, s[0]);
+                minY = Math.min(minY, s[1]);
+                maxY = Math.max(maxY, s[1]);
+            }
+            return new Object[]{new int[]{minX, minY, maxX, maxY}, mc.getWindow().getWidth(), mc.getWindow().getHeight()};
+        });
+    }
+
+    private static int channelGap(int a, int b) {
+        return Math.max(Math.abs(((a >> 16) & 255) - ((b >> 16) & 255)),
+                Math.max(Math.abs(((a >> 8) & 255) - ((b >> 8) & 255)), Math.abs((a & 255) - (b & 255))));
+    }
+
+    /**
+     * 1222-esp-glass-<family>: a white wall, without and with a sheet of purple stained glass in front of it, behind a
+     * through-walls fill; Improved Transparency off. With the fill on, the sheet must still change the picture inside the
+     * fill, by a share of what it changes with the fill off: the glass is drawn under the fill. Before the fix the fill's
+     * depth draw ran before translucent terrain, the glass inside the fill was gone and the two pictures were the same.
+     */
+    private static void glass(Session c, String family) throws Exception {
+        BlockPos f = c.onClient(mc -> mc.player.blockPosition());
+        boolean hideGui = c.onClient(mc -> dev.testkit.compat.McCompat.hudHidden(mc));
+        Boolean itBefore = c.onClient(mc -> improvedTransparency(mc));
+        final AABB box = new AABB(f.getX() - 0.75, f.getY() + 1.25, f.getZ() - 6.25, f.getX() + 0.75, f.getY() + 2.75, f.getZ() - 4.75);
+        try {
+            fill(c, f, -6, -1, -14, 6, -1, 2, "minecraft:stone");
+            c.ctx().runOnClient(mc -> {
+                dev.testkit.compat.McCompat.setHudHidden(mc, true);
+                dev.testkit.compat.McCompat.clearChatAndToasts(mc);
+                Mod.staticCall(HOOK, "setForced", (Object) null, (Object) null);
+            });
+            if (Boolean.TRUE.equals(itBefore)) {
+                c.ctx().runOnClient(mc -> setImprovedTransparency(mc, false));
+                c.ctx().waitTicks(80);
+            }
+            // plain base, plain with the fill, glass base, glass with the fill
+            BufferedImage[] shot = new BufferedImage[4];
+            Object[] info = null;
+            for (int scene = 0; scene < 2; scene++) {
+                fill(c, f, -6, 0, -14, 6, 9, 2, "minecraft:air");
+                fill(c, f, -5, 0, -12, 5, 9, -12, "minecraft:white_concrete");
+                if (scene == 1) {
+                    fill(c, f, -5, 0, -10, 5, 9, -10, "minecraft:purple_stained_glass");
+                }
+                c.ctx().waitTicks(30);
+                aim(c, box);
+                info = rect(c, box);
+                c.check(info != null, "box corner behind the camera");
+                for (int on = 0; on < 2; on++) {
+                    boolean draw = on == 1;
+                    c.ctx().runOnClient(mc -> Mod.staticCall(HOOK, "setForced", (Object) (draw ? family : null), (Object) (draw ? box : null)));
+                    c.ctx().waitTicks(4);
+                    java.nio.file.Path p = c.ctx().takeScreenshot(dev.testkit.harness.Report.fileName(
+                            c.name() + (scene == 1 ? "-glass" : "-plain") + (draw ? "-fill" : "-base")));
+                    shot[scene * 2 + on] = javax.imageio.ImageIO.read(p.toFile());
+                }
+            }
+            int[] r = (int[]) info[0];
+            double sx = shot[0].getWidth() / (double) (int) info[1], sy = shot[0].getHeight() / (double) (int) info[2];
+            int x0 = Math.max(0, (int) ((r[0] + (r[2] - r[0]) * 0.2) * sx)), x1 = Math.min(shot[0].getWidth() - 1, (int) ((r[2] - (r[2] - r[0]) * 0.2) * sx));
+            int y0 = Math.max(0, (int) ((r[1] + (r[3] - r[1]) * 0.2) * sy)), y1 = Math.min(shot[0].getHeight() - 1, (int) ((r[3] - (r[3] - r[1]) * 0.2) * sy));
+            int total = 0, tinted = 0, sheet = 0, under = 0;
+            long baseGap = 0, fillGap = 0;
+            for (int y = y0; y <= y1; y += 2) {
+                for (int x = x0; x <= x1; x++) {
+                    total++;
+                    if (greenness(shot[3].getRGB(x, y)) - greenness(shot[2].getRGB(x, y)) >= 25) {
+                        tinted++;
+                    }
+                    int base = channelGap(shot[0].getRGB(x, y), shot[2].getRGB(x, y));
+                    int with = channelGap(shot[1].getRGB(x, y), shot[3].getRGB(x, y));
+                    if (base >= 20) {
+                        sheet++;
+                        baseGap += base;
+                        fillGap += with;
+                        if (with >= Math.max(3, base * 0.1)) {
+                            under++;
+                        }
+                    }
+                }
+            }
+            c.note(String.format(Locale.ROOT, "%s: %d pixels inside the fill, %d tinted, the glass sheet shows in %d with the fill off "
+                            + "(mean change %d) and in %d of those with it on (mean change %d)", family, total, tinted, sheet,
+                    sheet == 0 ? 0 : baseGap / sheet, under, sheet == 0 ? 0 : fillGap / sheet));
+            c.check(total > 200 && tinted >= total * 0.6, "the fill tinted only " + tinted + " of " + total + " pixels: the scene or the shape is wrong");
+            c.check(sheet >= total * 0.8, "the glass sheet changes only " + sheet + " of " + total + " pixels with the fill off: the scene is wrong");
+            c.check(under >= sheet * 0.85, "the stained glass behind the " + family + " is cut off: with the fill on it shows in only "
+                    + under + " of " + sheet + " pixels");
+        } finally {
+            c.ctx().runOnClient(mc -> {
+                Mod.staticCall(HOOK, "setForced", (Object) null, (Object) null);
+                dev.testkit.compat.McCompat.setHudHidden(mc, hideGui);
+                if (itBefore != null) {
+                    setImprovedTransparency(mc, itBefore);
+                }
+            });
+            fill(c, f, -6, 0, -14, 6, 9, 2, "minecraft:air");
+            hub(c);
+        }
     }
 
     private static int[] project(net.minecraft.client.Minecraft mc, Vec3 p) {
@@ -148,33 +281,8 @@ final class HxEspDepth1103Cases {
                         fill(c, f, -6, 0, -2, 6, 9, -2, "minecraft:stone");
                     }
                     c.ctx().waitTicks(30);
-                    c.ctx().runOnClient(mc -> {
-                        Vec3 eye = mc.player.getEyePosition();
-                        Vec3 d = box.getCenter().subtract(eye);
-                        // The nearest equal yaw to the current one: a raw atan2 value after another case left the yaw unwrapped is an
-                        // AimModulo360 flag (1103-esp-depth-thru-fill, 2026-11-03).
-                        float want = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
-                        float cur = mc.player.getYRot();
-                        mc.player.setYRot(cur + net.minecraft.util.Mth.wrapDegrees(want - cur));
-                        mc.player.setXRot((float) Math.toDegrees(Math.atan2(-d.y, Math.hypot(d.x, d.z))));
-                    });
-                    c.ctx().waitTicks(5);
-                    Object[] info = c.onClient(mc -> {
-                        int minX = Integer.MAX_VALUE, minY = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE, maxY = Integer.MIN_VALUE;
-                        for (int i = 0; i < 8; i++) {
-                            Vec3 p = new Vec3((i & 1) == 0 ? box.minX : box.maxX, (i & 2) == 0 ? box.minY : box.maxY,
-                                    (i & 4) == 0 ? box.minZ : box.maxZ);
-                            int[] s = project(mc, p);
-                            if (s == null) {
-                                return null;
-                            }
-                            minX = Math.min(minX, s[0]);
-                            maxX = Math.max(maxX, s[0]);
-                            minY = Math.min(minY, s[1]);
-                            maxY = Math.max(maxY, s[1]);
-                        }
-                        return new Object[]{new int[]{minX, minY, maxX, maxY}, mc.getWindow().getWidth(), mc.getWindow().getHeight()};
-                    });
+                    aim(c, box);
+                    Object[] info = rect(c, box);
                     c.check(info != null, "box corner behind the camera");
                     int[] r = (int[]) info[0];
                     c.ctx().runOnClient(mc -> Mod.staticCall(HOOK, "setForced", (Object) null, (Object) null));

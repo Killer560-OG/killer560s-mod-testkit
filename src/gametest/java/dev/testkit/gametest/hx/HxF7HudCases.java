@@ -109,7 +109,7 @@ final class HxF7HudCases {
                 c.server().command("effect give " + self + " minecraft:instant_health 1 4 true");
                 c.ctx().waitTicks(20);
 
-                // (a) Hits on Goldor's cycle as his real runs show it (masktimer-1105, Odin's rule): the first hit a period
+                // (a) Hits on Goldor's cycle as his real runs show it (masktimer-1105): the first hit a period
                 // after the line, then every 60: the Tick reads 0 at the FIRST hit too. Line at 5, hits at 65, 125, 185, 245.
                 run(c, () -> Mod.staticCall(TT, "resetAll"));
                 List<JsonObject> steps = new ArrayList<>();

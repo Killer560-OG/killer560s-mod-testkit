@@ -335,6 +335,96 @@ public final class SimPuzzleSolveTests {
         }
     }
 
+    /**
+     * 93-solve-blazechest-drop (mod ab2-puzzlegate-1216, audit-boss2-1216 #5): Higher Blaze with the secret chest locked
+     * (stone over it) when Auto Blaze clicks it, so the click opens nothing, then unlocked 5 ticks later. The auto must
+     * click again and the window must come; it marked the secret done on its first click, answered or not.
+     */
+    public static final class BlazeChestDrop extends Base {
+        public BlazeChestDrop() {
+            super(new Spec("blazechest-drop", "Higher Blaze", "setAutoBlazeEnabled", "isAutoBlazeEnabled",
+                    "BlazeSolverConfig", "SimBlazePuzzle", TERM_SLOT, false, 60, Approach.NONE,
+                    "BlazeSolverFeature.getOrderedBlazes"));
+        }
+
+        @Override
+        SolveExtra extra() {
+            return new SolveExtra() {
+                private int windowsBefore;
+                private net.minecraft.core.BlockPos locked;
+                private long mark;
+                private volatile int unlockAt = -1;
+
+                @Override
+                void beforeAutoOn(ClientGameTestContext ctx) {
+                    mark = LogTap.mark();
+                    ctx.runOnClient(mc -> windowsBefore = (Integer) ModUnderTest.staticCall("com.killer560.hub.util.ChestWindows", "count"));
+                }
+
+                private void put(net.minecraft.client.Minecraft mc, net.minecraft.core.BlockPos p, boolean stone) {
+                    var server = mc.getSingleplayerServer();
+                    var key = mc.level.dimension();
+                    server.execute(() -> server.getLevel(key).setBlockAndUpdate(p, stone
+                            ? net.minecraft.world.level.block.Blocks.STONE.defaultBlockState()
+                            : net.minecraft.world.level.block.Blocks.AIR.defaultBlockState()));
+                }
+
+                @Override
+                void tick(ClientGameTestContext ctx, int t, int solvedAt, boolean container) {
+                    if (locked == null) {
+                        Object real = ctx.computeOnClient(mc -> {
+                            try {
+                                var f = Class.forName("com.killer560.hub.autopuzzles.AutoBlaze").getDeclaredField("secretReal");
+                                f.setAccessible(true);
+                                return f.get(null);
+                            } catch (ReflectiveOperationException e) {
+                                throw new AssertionError(e);
+                            }
+                        });
+                        if (real instanceof net.minecraft.core.BlockPos p) {
+                            locked = p.above();
+                            ctx.runOnClient(mc -> put(mc, locked, true));
+                            println(name, "secret at " + p.toShortString() + ": locked with stone above it");
+                            // Neither tick() nor verdict() runs in time (tick ends at the first click, the 3 tries take ~1.3 s):
+                            // a watcher unlocks it 250 ms after the first click, before the 600 ms reclick.
+                            net.minecraft.client.Minecraft mc0 = ctx.computeOnClient(mc -> mc);
+                            Thread w = new Thread(() -> {
+                                for (int i = 0; i < 600 && unlockAt < 0; i++) {
+                                    if (LogTap.since(mark).stream().anyMatch(l -> l.contains("Blaze: aura'd the secret"))) {
+                                        try { Thread.sleep(250); } catch (InterruptedException e) { return; }
+                                        unlockAt = i;
+                                        mc0.execute(() -> put(mc0, locked, false));
+                                        return;
+                                    }
+                                    try { Thread.sleep(25); } catch (InterruptedException e) { return; }
+                                }
+                            }, "blazechest-drop-unlock");
+                            w.setDaemon(true);
+                            w.start();
+                        }
+                    }
+                }
+
+                @Override
+                String verdict(ClientGameTestContext ctx, int solvedAt) {
+                    ctx.waitTicks(40);
+                    long clicks = LogTap.since(mark).stream().filter(l -> l.contains("Blaze: aura'd the secret")).count();
+                    int windows = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(
+                            "com.killer560.hub.util.ChestWindows", "count")) - windowsBefore;
+                    println(name, clicks + " chest click(s), " + windows + " window(s)");
+                    if (locked == null || unlockAt < 0) return "the chest was never locked and clicked (nothing tested)";
+                    return windows >= 1 && clicks >= 2 ? null : "the dropped chest click was not tried again ("
+                            + clicks + " click(s), " + windows + " window(s))";
+                }
+
+                @Override
+                String summary() {
+                    return "the dropped secret chest click went again and opened the chest";
+                }
+            };
+        }
+    }
+
     /** {@link BlazeMissHigher} in Lower Blaze. */
     public static final class BlazeMissLower extends Base {
         public BlazeMissLower() {
@@ -1107,6 +1197,9 @@ public final class SimPuzzleSolveTests {
                 System.out.println("[" + name + "] " + verdict);
                 throw e;
             } finally {
+                if (caseExtra != null) {
+                    caseExtra.end();
+                }
                 BlazeMiss.disarm();
                 dev.testkit.harness.HypixelTileRegister.reset();
                 if (rotation() >= 0) {
@@ -2142,6 +2235,16 @@ public final class SimPuzzleSolveTests {
     private static final String WATER = PUZZLES + "SimWaterPuzzle";
     /** The walkway cells a color layer fills when out: x 14..16 at y 56, and x 14 and 16 at y 57. */
     private static final int[][] LAYER_CELLS = {{14, 56}, {15, 56}, {16, 56}, {14, 57}, {16, 57}};
+
+    /** Every middle cell of the walkway is out of the way on the client: what a server's unlocked chest looks like to him. */
+    static boolean walkwayClear(Minecraft mc) {
+        for (int z = 15; z <= 19; z++) {
+            if (!mc.level.getBlockState(rel(mc, 15, 56, z)).isAir()) {
+                return false;
+            }
+        }
+        return true;
+    }
 
     /** Per color layer z 15..19, how many of its five walkway cells hold wool, e.g. "0,5,5,0,5". */
     static String waterLayers(Minecraft mc) {

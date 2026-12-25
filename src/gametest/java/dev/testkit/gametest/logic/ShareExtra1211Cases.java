@@ -184,7 +184,7 @@ public final class ShareExtra1211Cases {
         return (String) Mod.staticCall(FEATURE, "countsForTest");
     }
 
-    static int count(String name) {
+    public static int count(String name) {
         for (String p : counts().split(" ")) {
             if (p.startsWith(name + "=")) {
                 return Integer.parseInt(p.substring(name.length() + 1));
@@ -216,11 +216,14 @@ public final class ShareExtra1211Cases {
             c.check("a fresh config is OFF (only the tour or its skip turns it on)", !enabled());
             c.check("with no skip notice waiting", !(Boolean) Mod.call(cfg(), "isSkipNotice"));
             c.check("and no account name shared", !(Boolean) Mod.call(cfg(), "isShareIdent"));
+            c.check("and no player names", !(Boolean) Mod.call(cfg(), "isShareNames"));
             c.check("loading defaults wrote no file", !Files.exists(f));
             c.check("the gate is false", !(Boolean) Mod.staticCall(FEATURE, "gateForTest"));
             Object locked = Mod.field("profiles.ProfileManager", "IMPORT_LOCKED_FIELDS");
             c.check("someone else's profile can never switch it", String.valueOf(locked).contains("killer560smod-shareextra.json"),
                     String.valueOf(locked));
+            Object keys = ((Map<?, ?>) locked).get("killer560smod-shareextra.json");
+            c.check("nor its player names", ((java.util.Collection<?>) keys).containsAll(List.of("shareNames", "namesKnown")), String.valueOf(keys));
             Object excluded = Mod.field("profiles.ProfileData", "EXCLUDED_NAMES");
             c.check("the install id never rides in a profile", String.valueOf(excluded).contains("shareextra-id.txt"),
                     String.valueOf(excluded));
@@ -455,6 +458,14 @@ public final class ShareExtra1211Cases {
             double each = ns / 200_000.0;
             c.note(String.format("offer with no active wish: %.1f ns each", each));
             c.check("each offer costs under 200 ns (one boolean read)", each < 200, String.format("%.1f ns", each));
+            // A dungeon map's pixels are 21,848 characters with no @ in them: the email search took 1 to 5 s of CPU on one.
+            String pixels = Base64.getEncoder().encodeToString(new byte[128 * 128]);
+            long t0 = System.nanoTime();
+            c.eq("a dungeon map holds nothing blocked", null, Mod.staticCall("shareextra.ShareBlocklist", "value", pixels, null));
+            double ms = (System.nanoTime() - t0) / 1e6;
+            c.check("and is checked in under 100 ms", ms < 100, String.format("%.1f ms", ms));
+            c.eq("an email inside a long text is still found", "an email",
+                    Mod.staticCall("shareextra.ShareBlocklist", "value", pixels.substring(0, 2_000) + " a@b.com " + pixels.substring(0, 2_000), null));
         }
     }
 

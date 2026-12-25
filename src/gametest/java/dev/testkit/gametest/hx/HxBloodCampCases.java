@@ -2607,7 +2607,7 @@ final class HxBloodCampCases {
      * bar that is how many mobs are left. i dont want it to say 1 if one mob is on the ground unless that 1 mob is the
      * very last in the camp." A real server boss bar named "The Watcher" is driven through a whole F7 camp (16 mobs, the
      * wiki's 9 + tier) one mob at a time, and the HUD must read exactly the mobs left at every step, never "1" while more
-     * than one is left; a part-drained step reads the higher count; with Odin's 15-mob size the bar's own steps calibrate
+     * than one is left; a part-drained step reads the higher count; with a 15-mob size the bar's own steps calibrate
      * the size; with no bar it says "?" rather than a low guess.
      */
     private static void watcherBar(Session c) {
@@ -2659,7 +2659,7 @@ final class HxBloodCampCases {
                     + ", 2.5 -> " + p25 + ", 1.1 -> " + p11);
             c.check("1".equals(p10), "exactly one mob left read " + p10);
 
-            // A camp of 15 (Odin's and Noamm's 8 + floor): the first step calibrates the size from the bar.
+            // A camp of 15 (8 + floor): the first step calibrates the size from the bar.
             greet(c);
             String full15 = barAt(c, 15, 15);
             String at14 = barAt(c, 14, 15);
@@ -3529,7 +3529,7 @@ final class HxBloodCampCases {
      * Owner's camp, 2026-11-02 run 3 ("it missed a mob being spawned box"). (a) The Watcher left the client's world for six
      * seconds ("Watcher removed by the server") while the first wave's skull flew; every move was dropped and the trip was
      * picked up mid-flight from a position sync, its box 7 blocks off. Here the Watcher's entity is removed, then a skull
-     * leaves its case: its trip must be tracked. (b) 8 case stands in his room had skins Noamm's list lacks, and two mobs
+     * leaves its case: its trip must be tracked. (b) 8 case stands in his room had skins the known list lacks, and two mobs
      * landed with no trip. A skull with an unknown skin leaving a case spot (y N+0.75) must be tracked; the same skin moving
      * off the case grid (a pet, y N+0.0) must not; a known skin is tracked (control).
      */

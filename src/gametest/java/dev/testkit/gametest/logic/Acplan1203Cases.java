@@ -55,11 +55,7 @@ public final class Acplan1203Cases {
         cands.add(cand("SECRET", "A", 1.0, 1 + 0.5));
         cands.add(cand("SECRET", "B", 5.0, 2 + 3));
         cands.add(cand("SECRET", "C", 4.0, 3 + 3));
-        List<String> plan = new ArrayList<>();
-        for (Object o : (List<?>) Mod.staticCall(P, "skipPlan", cands, tr, 5.0)) {
-            plan.add(String.valueOf(o));
-        }
-        c.eq("plan for 5 secret score", "B", String.join(",", plan));
+        c.eq("plan for 5 secret score", "B", String.join(",", ApOrder1223Cases.plan(cands, tr, 5.0, Map.of())));
         // Need 4.5: two 2.5-point rooms for 1 s each beat one 5-point room for 2.1 s.
         List<Object> two = new ArrayList<>();
         for (String r : List.of("A", "B", "C")) {
@@ -68,18 +64,9 @@ public final class Acplan1203Cases {
         two.add(cand("SECRET", "A", 2.5, 1 + 1));
         two.add(cand("SECRET", "B", 2.5, 2 + 1));
         two.add(cand("SECRET", "C", 5.0, 3 + 2.1));
-        List<String> plan2 = new ArrayList<>();
-        for (Object o : (List<?>) Mod.staticCall(P, "skipPlan", two, tr, 4.5)) {
-            plan2.add(String.valueOf(o));
-        }
-        plan2.sort(String::compareTo);
-        c.eq("plan for 4.5 secret score", "A,B", String.join(",", plan2));
+        c.eq("plan for 4.5 secret score", "A,B", String.join(",", ApOrder1223Cases.plan(two, tr, 4.5, Map.of())));
         // Short of the need: every secret room.
-        List<String> plan3 = new ArrayList<>();
-        for (Object o : (List<?>) Mod.staticCall(P, "skipPlan", cands, tr, 20.0)) {
-            plan3.add(String.valueOf(o));
-        }
-        c.eq("rooms taken when they cannot cover the need", "3", String.valueOf(plan3.size()));
+        c.eq("rooms taken when they cannot cover the need", "3", String.valueOf(ApOrder1223Cases.plan(cands, tr, 20.0, Map.of()).size()));
     }
 
     static void bloodWay(LogicCase c) throws Exception {
