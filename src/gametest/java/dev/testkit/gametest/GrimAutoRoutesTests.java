@@ -15751,9 +15751,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                         p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket
                                 || p instanceof net.minecraft.network.protocol.game.ServerboundUseItemOnPacket
                                 || p instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket, 7, 8)
-                        // Armed the tick before the click (the body turn): a click of his queued then leaves in the click's
-                        // own server tick. "click sent" is written inside that tick, so his would leave one tick late.
-                        .armedBy(() -> logHas(m, "[SecretAura] click held: body turning first")));
+                        // Armed the tick before the click (the warp's landing, where the body turns ahead): a click of his
+                        // queued then leaves in the click's own server tick. "click sent" is written inside that tick.
+                        .armedBy(() -> logHas(m, "[AutoRoutes] Etherwarp: landed at")));
                 st.allow(6);
                 st.digAnywhereWhen(() -> true);   // DIG: a pick in the air is still his click
             }
