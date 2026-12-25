@@ -170,6 +170,8 @@ public final class SimTrapLeave1225Tests {
                 WireCapture.stop();
                 ModUnderTest.call(ModUnderTest.staticCall("com.killer560.hub.autoroutes.RouteStore", "getInstance"), "remove",
                         new Class<?>[]{String.class}, new Object[]{"New Trap"});
+                ModUnderTest.call(ModUnderTest.staticCall("com.killer560.hub.autoroutes.RouteStore", "getInstance"), "remove",
+                        new Class<?>[]{String.class}, new Object[]{"Old Trap"});
             });
             SimTrapRoutes1121Tests.tearDown(ctx, renderBefore);
         }
@@ -234,7 +236,7 @@ public final class SimTrapLeave1225Tests {
             this(trap, trap.equals("New Trap") ? 6 : 4, trap.equals("New Trap") ? "Path #7 -> #8" : "Path #4 -> #5");
         }
 
-        /** {@code awaitNode} waits for the secret; {@code exit} names the walk out in the log. */
+        /** {@code awaitNode} waits for the secret; {@code exit} names the walk out in the log, null: it starts with the secret. */
         Watch(String trap, int awaitNode, String exit) {
             this.trap = trap;
             this.awaitNode = "Node #" + awaitNode + " ";
@@ -243,6 +245,16 @@ public final class SimTrapLeave1225Tests {
 
         boolean outside(Vec3 p) {
             return p.x < x0 || p.x > x0 + 30 || p.z < z0 || p.z > z0 + 30;
+        }
+
+        /** Where he was on the first tick outside, or null. */
+        Vec3 outAt() {
+            return out < 0 ? null : at.get(out);
+        }
+
+        /** Out over the edge with the smaller coordinate, a block farther from the room's middle than the other two. */
+        boolean lowSide(Vec3 p) {
+            return p.x < x0 || p.z < z0;
         }
 
         private double step(int t) {
@@ -341,6 +353,9 @@ public final class SimTrapLeave1225Tests {
                         new Class<?>[]{BlockPos.class}, new Object[]{lever});
                 mc.level.setBlock(lever, Blocks.AIR.defaultBlockState(), 3);
                 secretAt = tick;
+                if (exit == null) {
+                    walkAt = tick;
+                }
             }
             if (walkAt >= 0 && out < 0 && outside(at.get(tick))) {
                 out = tick;
