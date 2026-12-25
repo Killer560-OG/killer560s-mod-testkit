@@ -71,7 +71,7 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
     private static final String BATCH = "1203-sim-ac-wayout-batch";
     private static final int BATCH_MAX_REFUSALS = 4;
     /**
-     * The pocket again, with a floor button in his feet block: the block under him is then no landing, so a way-out
+     * The pocket again, with a skull in his feet block: the block under him is then no landing, so a way-out
      * search back to it cannot end and every stand counted as having a way out (his 12-23 Basement run).
      */
     private static final String ANCHOR = "1224-sim-ac-wayout-anchor";
@@ -1234,14 +1234,12 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
         ctx.waitTicks(40);
         if (name.equals(ANCHOR)) {
             net.minecraft.core.BlockPos feet = ctx.computeOnClient(mc -> mc.player.blockPosition());
-            SimAutoSecretTests.setBlock(ctx, feet, net.minecraft.world.level.block.Blocks.STONE_BUTTON.defaultBlockState()
-                    .setValue(net.minecraft.world.level.block.ButtonBlock.FACE,
-                            net.minecraft.world.level.block.state.properties.AttachFace.FLOOR));
+            SimAutoSecretTests.setBlock(ctx, feet, net.minecraft.world.level.block.Blocks.SKELETON_SKULL.defaultBlockState());
             ctx.waitTicks(10);
             boolean landing = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(
                     "com.killer560.hub.livemap.autoclear.TeleportUtils", "etherwarpable",
                     new Class<?>[]{net.minecraft.core.BlockPos.class}, new Object[]{feet.below()}));
-            println(name, "button at " + feet.toShortString() + ", block under him a landing: " + landing);
+            println(name, "skull at " + feet.toShortString() + ", block under him a landing: " + landing);
             if (landing || !ctx.computeOnClient(mc -> mc.player.blockPosition().equals(feet))) {
                 failures.add("he is not standing on a block that is no landing (the case proves nothing)");
                 return;
