@@ -193,7 +193,6 @@ final class HxWarp1224Cases {
             });
             c.ctx().waitTicks(20);
             int corr0 = count(c, "serverCorrections");
-            int sends0 = c.onClient(mc -> ((List<?>) Mod.staticCall(CE, "hopSendTicks")).size());
             int foreign0 = count(c, "foreignLandings");
             boolean started = c.onClient(mc -> {
                 mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
@@ -201,7 +200,7 @@ final class HxWarp1224Cases {
             });
             c.ctx().waitTicks(80);
             Vec3 end = c.onClient(mc -> mc.player.position());
-            int sends = c.onClient(mc -> ((List<?>) Mod.staticCall(CE, "hopSendTicks")).size()) - sends0;
+            int sends = c.onClient(mc -> ((List<?>) Mod.staticCall(CE, "hopSendTicks")).size());   // the list restarts with each path
             int corr = count(c, "serverCorrections") - corr0;
             int foreign = count(c, "foreignLandings") - foreign0;
             c.note(String.format(Locale.ROOT, "direct path started %b; %d warp use(s); %d correction(s), %d teleport(s) read as "
