@@ -254,7 +254,7 @@ public final class HxKit {
             Object cfg = c.onClient(mc -> Mod.cfg(configClass));
             Object old = c.onClient(mc -> Mod.field(cfg, field));
             c.ctx().runOnClient(mc -> setInstanceField(cfg, field, value));
-            undo.push(() -> c.ctx().runOnClient(mc -> setInstanceField(cfg, field, old)));
+            undo.push(() -> c.ctx().runOnClient(mc -> setInstanceField(Mod.cfg(configClass), field, old)));
             return this;
         }
 
