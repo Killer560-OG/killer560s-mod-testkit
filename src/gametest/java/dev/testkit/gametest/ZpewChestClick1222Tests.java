@@ -40,6 +40,9 @@ import static dev.testkit.gametest.ZpewCampaignTests.*;
  *   <li><b>airuse</b>: only the click's own second half is left alone. Nothing is sent: the mod's two send taps are fed a
  *       lone block click on the chest (an aura's) and a use, in both tap orders. With the heard look in the air the use is
  *       a right click in the air and stays predicted; with it on the chest the use is left alone.</li>
+ *   <li><b>1222-zpew-flick</b>: he turns and right clicks before a movement packet reports the new look. The server warps
+ *       a click on a block along the look it heard ({@code dungeon.blockCasts}) and one in the air along the use's own;
+ *       the prediction must be the server's landing both times.</li>
  * </ul>
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
@@ -57,7 +60,8 @@ public class ZpewChestClick1222Tests implements FabricClientGameTest {
             return;
         }
         AssertionError first = null;
-        for (Runnable r : new Runnable[]{() -> taken(ctx), () -> control(ctx), () -> sameTick(ctx), () -> airUse(ctx)}) {
+        for (Runnable r : new Runnable[]{() -> taken(ctx), () -> control(ctx), () -> sameTick(ctx), () -> airUse(ctx),
+                () -> flick(ctx)}) {
             try {
                 r.run();
             } catch (AssertionError e) {
@@ -161,6 +165,73 @@ public class ZpewChestClick1222Tests implements FabricClientGameTest {
         float[] a = ctx.computeOnClient(mc -> aim(mc.player.position().add(0, 1.27, 0), AIM));
         look(ctx, a[0], a[1]);
         ctx.waitTicks(3);
+    }
+
+    private static void flick(ClientGameTestContext ctx) {
+        // A stone 12 east (out of reach) and one 3 east, a block south, within reach: nothing stands in either ray.
+        Vec3 far = new Vec3(X0 + 12.5, Y + 0.5, Z0 + 0.5);
+        Vec3 near = new Vec3(BX + 0.5, Y + 0.3, Z0 + 1.5);
+        Scenario.run(ctx, "1222-zpew-flick", (server, scenario) -> buildStations(server,
+                lane(sb(X0 + 12, Y, Z0, "stone"), sb(BX, Y, Z0 + 1, "stone"))), (server, scenario) -> {
+            Hx hx = null;
+            List<String> problems = new ArrayList<>();
+            try {
+                hx = setUp(ctx, 4);
+                hx.call("dungeon.blockCasts", "on", true);
+                for (boolean onBlock : new boolean[]{true, false}) {
+                    String what = onBlock ? "onto a block in reach" : "into the air";
+                    arm(ctx, server, hx, 0);
+                    Vec3 heardAt = onBlock ? far : near;
+                    Vec3 clickAt = onBlock ? near : far;
+                    float[] h = ctx.computeOnClient(mc -> aim(mc.player.position().add(0, 1.27, 0), heardAt));
+                    look(ctx, h[0], h[1]);
+                    ctx.waitTicks(3);
+                    long p0 = num(ctx, "predictions");
+                    long h0 = num(ctx, "hits");
+                    long m0 = num(ctx, "misses");
+                    JsonObject s0 = stats(hx);
+                    // One client task and no tick between: the click leaves before a movement packet tells this look.
+                    boolean heardFirst = ctx.computeOnClient(mc -> {
+                        float[] was = (float[]) Mod.staticCall(RC, "heardLook");
+                        WireCapture.start();
+                        float[] a = aim(mc.player.position().add(0, 1.27, 0), clickAt);
+                        mc.player.setYRot(mc.player.getYRot() + net.minecraft.util.Mth.wrapDegrees(a[0] - mc.player.getYRot()));
+                        mc.player.setXRot(a[1]);
+                        return was != null && Math.abs(net.minecraft.util.Mth.wrapDegrees(was[0] - h[0])) < 0.01f
+                                && Math.abs(was[1] - h[1]) < 0.01f;
+                    });
+                    ctx.getInput().pressKey(o -> o.keyUse);
+                    ctx.waitTicks(20);
+                    ctx.runOnClient(mc -> WireCapture.stop());
+                    StringBuilder wire = new StringBuilder();
+                    List<int[]> ticks = wireTicks(wire);
+                    JsonObject s1 = stats(hx);
+                    long preds = num(ctx, "predictions") - p0;
+                    long hits = num(ctx, "hits") - h0;
+                    long misses = num(ctx, "misses") - m0;
+                    int warps = s1.get("etherwarps").getAsInt() - s0.get("etherwarps").getAsInt();
+                    int fromBlock = s1.get("warpsFromBlock").getAsInt() - s0.get("warpsFromBlock").getAsInt();
+                    Vec3 landed = ctx.computeOnClient(mc -> mc.player.position());
+                    boolean atFar = Math.hypot(landed.x - far.x, landed.z - far.z) < 0.6;
+                    scenario.log("flick " + what + ": wire" + wire + "; server warps " + warps + " (" + fromBlock
+                            + " from the block half), he stands at " + fmt(landed) + "; zpew predictions " + preds + " hits " + hits
+                            + " misses " + misses);
+                    check(heardFirst, "nothing tested: the server had not heard the first look before the flick");
+                    check(ticks.size() == 1 && ticks.get(0)[1] == 1 && ticks.get(0)[0] >= 1 == onBlock,
+                            "nothing tested: the right click " + what + " was not that on the wire:" + wire);
+                    // Both flicks end on the far stone: the look heard before the block click, the look of the use in the air.
+                    check(warps == 1 && fromBlock == (onBlock ? 1 : 0) && atFar, "nothing tested: the server made " + warps
+                            + " warp(s), " + fromBlock + " from the block half, and he stands at " + fmt(landed));
+                    if (preds != 1 || hits != 1 || misses != 0) {
+                        problems.add("flick " + what + ": predictions " + preds + " hits " + hits + " misses " + misses
+                                + ", expected one prediction and one hit");
+                    }
+                }
+            } finally {
+                stop(ctx, hx);
+            }
+            check(problems.isEmpty(), problems.toString());
+        });
     }
 
     /** The teardown ends the ability emulation, and the block clicks with it. */
