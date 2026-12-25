@@ -16,6 +16,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -42,6 +44,11 @@ public final class TestServer implements AutoCloseable {
     /** The server's whole console, mirrored here: a failed startup explains itself hundreds of lines
      * above wherever a tail happens to begin. */
     private static Path consoleLog = Path.of("testserver-console.log");
+
+    /** Writes {@link #consoleLog}. Not the reader: an append can wait seconds for a busy disk, and the lines behind it
+     * (the answer a case is waiting for) then reached {@link #log} after the case had given up. */
+    private static final ExecutorService CONSOLE_FILE = Executors.newSingleThreadExecutor(
+            Thread.ofPlatform().daemon().name("anticheat-server-log-file").factory());
 
     /** Whether this client JVM has started a server yet, so the console log starts fresh once per run. */
     private static boolean startedOnce;
@@ -583,12 +590,15 @@ public final class TestServer implements AutoCloseable {
                 }
                 // Mirrored to a file as well: the useful part of a failed startup is usually hundreds
                 // of lines above wherever the tail happens to start.
-                try {
-                    Files.writeString(consoleLog, line + System.lineSeparator(),
-                            StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
-                } catch (IOException ignored) {
-                    // logging must never be the reason a test fails
-                }
+                String text = line + System.lineSeparator();
+                CONSOLE_FILE.execute(() -> {
+                    try {
+                        Files.writeString(consoleLog, text,
+                                StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+                    } catch (IOException ignored) {
+                        // logging must never be the reason a test fails
+                    }
+                });
                 // The companion mod prints this in its first tick; a login at vanilla's "Done" is still turned away.
                 if (line.contains("[testkit] taking players")) {
                     ready.countDown();

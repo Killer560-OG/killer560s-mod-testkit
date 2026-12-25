@@ -296,8 +296,10 @@ Split out of [CLAUDE.md](../CLAUDE.md) on 2026-10-06 to keep it under its size l
 - 95's press line used to quote the LAST plan of a press, so a 21-warp trip refused at its last hop and re-planned twice
   read as "1 warp for 175 blocks" (2026-10-06). It now lists every plan, fails on any "[Sim] no etherwarp target there"
   (a planned hop the server refused - knife-edge aims, fixed in mod im-quickgraph) and on N warps covering more than
-  N x 61 + 30 blocks, and asserts a tile press uses exactly the warps of the mod's own [check] plan without the
-  center preference (build.gradle sets `killer560.test.checkFewest`), printing landing depth before vs after.
+  N x 61 + 30 blocks, and asserts a tile press uses no more warps than the mod's own [check] plan without the
+  center preference (build.gradle sets `killer560.test.checkFewest`), printing landing depth before vs after. A plan with a hop
+  that holds only at its exact aim is no yardstick (the lines say so on either side); about 1 press in 45 failed on the planner
+  settling that tie before its exact re-aims, until mod flake-95-mapwarp-1225 (1225-logic-pathfind-prefer holds it).
   Floors are random per run and the refusals depend on the floor: judge 95 over 8+ runs, not one.
 
 ## Moved from CLAUDE.md (2026-10-07, when it became a guide for any machine)
