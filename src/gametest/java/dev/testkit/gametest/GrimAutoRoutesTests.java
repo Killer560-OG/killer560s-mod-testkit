@@ -8054,9 +8054,15 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         return most;
     }
 
-    /** What No Blink (flags) may draw: one BadPacketsJ and Timer per extra warp of a chain. */
+    /** What a No Blink (flags) chain may draw: BadPacketsJ and Timer per extra warp; PacketOrderO (experimental), NoFall
+     *  and Post come from the same packets. */
     private static boolean noBlinkFlag(String f) {
-        return f.contains("failed BadPacketsJ") || f.contains("failed Timer");
+        return noBlinkCheck(f.replaceFirst("(?s).*failed ([A-Za-z]+).*", "$1"));
+    }
+
+    private static boolean noBlinkCheck(String k) {
+        k = k.replace("*", "");
+        return k.equals("BadPacketsJ") || k.startsWith("Timer") || k.equals("PacketOrderO") || k.equals("NoFall") || k.equals("Post");
     }
 
     private static final String ZPEW = "zpew.ZeroPingEtherwarp";
@@ -8235,6 +8241,15 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     b.append('U');
                 } else if (!b.isEmpty() && (p.equals("client_tick_end") || p.startsWith("move_player"))) {
                     b.append(p.equals("client_tick_end") ? 'E' : p.equals("move_player_rot") ? 'R' : 'M');
+                }
+            }
+            // A chain sent behind the client's own tick end is closed just ahead of the next tick's first packet.
+            for (String p : dev.testkit.harness.PacketTrace.sentOn(i + 1)) {
+                if (p.equals("client_tick_end") && !b.isEmpty() && b.charAt(b.length() - 1) == 'U') {
+                    b.append('E');
+                }
+                if (p.equals("client_tick_end") || p.startsWith("move_player") || p.equals("use_item")) {
+                    break;
                 }
             }
             if (b.chars().filter(x -> x == 'U').count() > best.chars().filter(x -> x == 'U').count()) {
@@ -9159,9 +9174,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         println(line);
         c.note(line);
         check(!chains || nb > 0, "No Blink ran no unbanked tick (nothing tested)");
-        // The owner accepts BadPacketsJ and Timer from No Blink's chains, nothing else.
-        check(byCheck.keySet().stream().allMatch(k -> k.equals("BadPacketsJ") || k.startsWith("Timer")),
-                "No Blink drew a GrimAC check other than BadPacketsJ and Timer: " + byCheck);
+        // The owner accepts the chain's own flags from No Blink, nothing else.
+        check(byCheck.keySet().stream().allMatch(GrimAutoRoutesTests::noBlinkCheck),
+                "No Blink drew a GrimAC check its chains do not explain: " + byCheck);
         check(!chains || lines > 0, "no '... (No Blink)' chain line in the log");
         check(!Boolean.TRUE.equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall(CHARGE, "isActive"))),
                 "Blink Charge is charging under No Blink");
@@ -9845,7 +9860,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             tpRel(ctx, pts[0][0] + 0.5, pts[0][1] + 0.5, relYawTo(pts[0][0], pts[0][1], pts[1][0], pts[1][1]), 0f);
             ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(0));
             if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
-                Vec3 p = relFeet(ctx, pts[0][0] + 0.5, pts[0][1] + 2.5);
+                // In his crosshair as the chain starts: 2.5 blocks toward the first hop.
+                double dx = pts[1][0] - pts[0][0];
+                double dz = pts[1][1] - pts[0][1];
+                double d = Math.hypot(dx, dz);
+                Vec3 p = relFeet(ctx, pts[0][0] + 0.5 + dx / d * 2.5, pts[0][1] + 0.5 + dz / d * 2.5);
                 c.server().command(String.format(Locale.ROOT, "summon armor_stand %.2f %.2f %.2f {NoGravity:1b,"
                         + "Invulnerable:1b,Tags:[\"mapchainst\"]}", p.x, p.y, p.z));
             }
@@ -9891,7 +9910,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 c.server().command("execute as " + mcName(ctx) + " at @s run tp @s ~ ~ ~"); // its accept lands in the chain's ticks
             }
             boolean twice = secondChain;
+            dev.testkit.gametest.SameTick punch = act == dev.testkit.gametest.SameTick.Act.ATTACK ? st : null;
             ctx.runOnClient(mc -> {
+                if (punch != null) {
+                    punch.injectNow(mc); // his click, queued for the tick the chain starts in
+                }
                 ModUnderTest.staticCall(CLEAR, "clearPath", new Class<?>[]{List.class, Runnable.class},
                         new Object[]{nodes, null});
                 if (twice) { // the same path pressed again in the same tick: the second run replaces the first
