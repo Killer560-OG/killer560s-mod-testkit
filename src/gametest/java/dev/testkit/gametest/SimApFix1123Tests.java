@@ -331,7 +331,9 @@ public class SimApFix1123Tests implements FabricClientGameTest {
         for (String l : LogTap.since(mark)) {
             went |= l.contains("[AutoSecret] endgame: " + target + " ended its route short");
             named |= went && l.contains("going back for 2 node(s) of its route");
-            warped |= went && l.contains("[AutoRoutes] walk gap in " + target + ": warping onto #4 ");
+            // The go-back enters at whichever redo node is nearer and is led to the other.
+            warped |= went && (l.contains("[AutoRoutes] walk gap in " + target + ": warping onto #2 ")
+                    || l.contains("[AutoRoutes] walk gap in " + target + ": warping onto #4 "));
             for (int k = 0; k < count; k++) {
                 String type = back && k == 1 ? "UNSNEAK" : "ROTATE";
                 if (l.contains("[AutoRoutes] Node #" + (k + 1) + " " + type + " finished")) {
@@ -344,7 +346,7 @@ public class SimApFix1123Tests implements FabricClientGameTest {
                 && (!back || went && named && warped && again[1] >= 1 && again[count - 1] >= 1 && again[0] == 0 && again[2] == 0);
         row(name, (pass ? "PASS" : "FAIL") + "|route in " + room + " (" + count + " nodes a walk apart): started " + started
                 + ", first run fired " + java.util.Arrays.toString(first) + (back ? ", went back " + went + ", named #2 and #4 "
-                + named + ", warped on to #4 " + warped + ", go-back fired " + java.util.Arrays.toString(again)
+                + named + ", warped on to the other " + warped + ", go-back fired " + java.util.Arrays.toString(again)
                 + " (want #2 and #4)" : "") + ", route given up " + gaveUp + ", route finished " + finishes + " time(s)");
     }
 
@@ -1324,12 +1326,19 @@ public class SimApFix1123Tests implements FabricClientGameTest {
         double eye = (Double) ModUnderTest.staticCall(TELEPORT_UTILS, "eyeHeight", new Class<?>[]{boolean.class},
                 new Object[]{true});
         List<BlockPos> others = new ArrayList<>();
-        for (int[] d : new int[][]{{10, 10}, {-10, -10}, {10, -10}, {-10, 10}, {8, 0}, {-8, 0}, {0, 8}, {0, -8},
-                {12, 0}, {-12, 0}, {0, 12}, {0, -12}, {6, 12}, {-6, -12}, {12, -6}, {-12, 6}, {4, 4}, {-4, -4}}) {
+        // More than four nodes rarely fit six blocks apart: they may stand three apart, on more candidates.
+        int apartSqr = count > 4 ? 9 : 36;
+        List<int[]> spots = new ArrayList<>(List.of(new int[][]{{10, 10}, {-10, -10}, {10, -10}, {-10, 10}, {8, 0}, {-8, 0},
+                {0, 8}, {0, -8}}));
+        if (count > 4) {
+            spots.addAll(List.of(new int[][]{{4, 4}, {-4, -4}, {4, -4}, {-4, 4}, {12, 0}, {-12, 0}, {0, 12}, {0, -12},
+                    {4, 0}, {-4, 0}, {0, 4}, {0, -4}}));
+        }
+        for (int[] d : spots) {
             BlockPos c = inTile(centre, Vec3.atCenterOf(centre).add(d[0], 0, d[1]));
-            boolean apart = c != null && c.distSqr(a) >= 36;
+            boolean apart = c != null && c.distSqr(a) >= apartSqr;
             for (BlockPos o : others) {
-                apart &= c != null && c.distSqr(o) >= 36;
+                apart &= c != null && c.distSqr(o) >= apartSqr;
             }
             if (apart && others.size() < count - 1 && ModUnderTest.staticCall(TELEPORT_UTILS, "getEtherwarpDirection",
                     new Class<?>[]{Vec3.class, BlockPos.class, double.class},
