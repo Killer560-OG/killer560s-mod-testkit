@@ -173,7 +173,7 @@ final class PartyFinder1018Cases {
         try {
             Class<?> rec = Mod.cls("partyfinder.PartyFinderStatsApi$PlayerStats");
             Object st = rec.getDeclaredConstructor(double.class, int.class, double.class, JsonObject.class,
-                    JsonObject.class, long.class).newInstance(cata, secrets, 8.0, new JsonObject(), new JsonObject(),
+                    JsonObject.class, JsonObject.class, long.class).newInstance(cata, secrets, 8.0, new JsonObject(), new JsonObject(), null,
                     System.currentTimeMillis());
             @SuppressWarnings("unchecked")
             Map<String, Object> cache = (Map<String, Object>) Mod.field("partyfinder.PartyFinderStatsApi", "CACHE");

@@ -3,6 +3,7 @@ package dev.testkit.mixin;
 import dev.testkit.harness.BenchCamera;
 import dev.testkit.harness.FrameClock;
 import dev.testkit.harness.KeybindHook;
+import dev.testkit.harness.Speed;
 
 import net.minecraft.client.Minecraft;
 
@@ -14,13 +15,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /**
  * Times {@code Minecraft.tick()} for {@link FrameClock}. {@code public void tick()} on both 26.1.2 and 26.2 (javap,
  * 2026-10-05). Read-only; inert unless a bench is recording.
- * Also drives {@link BenchCamera}, the perf benches' fixed camera path (inert unless started).
+ * Also drives {@link Speed} and {@link BenchCamera}, the perf benches' fixed camera path (inert unless started).
  */
 @Mixin(Minecraft.class)
 public abstract class MixinFrameClockMinecraft {
 
     @Inject(method = "tick", at = @At("HEAD"))
     private void testkit$tickHead(CallbackInfo ci) {
+        Speed.tick();
         FrameClock.tickHead();
         BenchCamera.tickHead((Minecraft) (Object) this);
     }

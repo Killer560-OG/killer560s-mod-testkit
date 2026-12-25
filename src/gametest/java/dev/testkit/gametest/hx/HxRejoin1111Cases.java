@@ -5,6 +5,9 @@ import com.google.gson.JsonObject;
 import dev.testkit.gametest.mod.Mod;
 
 import java.lang.reflect.Field;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 
 import static dev.testkit.gametest.hx.HxKit.*;
 
@@ -47,6 +50,7 @@ final class HxRejoin1111Cases {
         s.test("1111-hx-rejoin-camp", HxRejoin1111Cases::camp);
         s.test("1121-hx-rejoin-runstarted", HxRejoin1111Cases::runStarted);
         s.test("1122-hx-runstart-heldmap", HxRejoin1111Cases::heldMap);
+        s.test("1223-hx-score-stale-run", HxRejoin1111Cases::staleScore);
     }
 
     private static final String PILOT = "autosecret.DungeonsAutopilot";
@@ -367,6 +371,83 @@ final class HxRejoin1111Cases {
         } finally {
             cleanup(c);
         }
+    }
+
+    private static final String CYCLER = "mapcycler.MapCyclerFeature";
+    private static final String CYCLER_CFG = "mapcycler.MapCyclerConfig";
+
+    /** What the readers of Score Calculator's run state get. */
+    private static String scoreState() {
+        return "clock " + Mod.field(SCORE, "secondsElapsed") + ", score " + (Mod.staticCall(SCORE, "currentResult") != null)
+                + ", prince " + Mod.staticCall(SCORE, "isPrinceKilled") + ", mimic " + Mod.staticCall(SCORE, "isMimicKilled")
+                + ", quiz " + (int) (Character) Mod.staticCall(SCORE, "puzzleState", "Quiz");
+    }
+
+    /**
+     * scorecalc-stale-elapsed-1223: with nothing wanting the estimate Score Calculator never saw the next run, so its clock,
+     * score, prince, mimic and puzzle rows stayed the last run's for every feature that reads them, and Map Cycler took each
+     * fresh run for one in progress (a start by hand re-rolled it, Auto Enable never came on). A run tracked with the
+     * estimate on, the estimate off, then another server's dungeon through a real world change: once after the run's end,
+     * once left half way (held for a rejoin first).
+     */
+    private static void staleScore(Session c) {
+        List<String> bad = new ArrayList<>();
+        for (boolean ended : new boolean[]{true, false}) {
+            String how = ended ? "after its end: " : "left half way: ";
+            // Off around the tracked run, whatever an earlier case of this client left on.
+            try (Settings off = new Settings(c).with(SPLIT_CFG, "Enabled", false).with(SCORE_CFG, "Enabled", false)) {
+                pad(c);
+                try (Settings on = settings(c)) {
+                    armRun(c);
+                    tab(c, "template", "dungeon", "players", List.of(player(self(c), "Archer", null)),
+                            "puzzles", List.of(Map.of("name", "Quiz", "state", "\u00a7r\u00a7a\u2714")));
+                    c.hx().chat("A Prince falls. +1 Bonus Score");
+                    c.waitUntil("Score Calculator read the first run", mc ->
+                            "clock 83, score true, prince true, mimic true, quiz 10004".equals(scoreState()), 60);
+                }
+                c.check(!c.onClient(mc -> (Boolean) Mod.staticCall(SCORE, "estimateWanted")),
+                        "something still wants the estimate: the case proves nothing");
+                if (ended) {
+                    c.hx().chat("                             > EXTRA STATS <");
+                    c.ctx().waitTicks(2);
+                }
+                awayAndBack(c, -59.5, 100, -59.5);
+                try (Settings cycler = new Settings(c)) {
+                    if (Mod.isCheat()) {
+                        cycler.with(CYCLER_CFG, "MaxRooms", 5).with(CYCLER_CFG, "AutoEnable", !ended).custom(() -> {
+                            Mod.setField(CYCLER, "boundsForTest", new int[]{4, 4});
+                            Mod.setField(CYCLER, "entranceForTest", true);
+                            Mod.setField(CYCLER, "lastSaid", null);
+                        }, () -> {
+                            Mod.staticCall(CYCLER, "setRunning", false);
+                            Mod.setField(CYCLER, "boundsForTest", null);
+                            Mod.setField(CYCLER, "entranceForTest", null);
+                        });
+                    }
+                    board(c, "\u00a7710/04/26 \u00a78m99ZZ", "00m 00s");
+                    c.waitUntil("DungeonRun has the next run", mc ->
+                            ((String) Mod.staticCall(RUN, "describe")).contains("server=m99ZZ"), 100);
+                    c.ctx().waitTicks(5);
+                    if (Mod.isCheat() && ended) {
+                        run(c, () -> Mod.staticCall(CYCLER, "setRunning", true));
+                    }
+                    c.ctx().waitTicks(60);
+                    String next = c.onClient(mc -> scoreState());
+                    if (!"clock -1, score false, prince false, mimic false, quiz 0".equals(next)) {
+                        bad.add(how + "the next run reads the last one's " + next);
+                    }
+                    String said = Mod.isCheat() ? c.onClient(mc -> String.valueOf(Mod.field(CYCLER, "lastSaid"))) : "legit";
+                    int sent = commandsStarting(c, "joininstance").size();
+                    if (Mod.isCheat() && (sent != 0 || !said.contains("Found a map: 4"))) {
+                        bad.add(how + "Map Cycler did not judge the fresh map: said '" + said + "', re-rolls sent " + sent);
+                    }
+                    c.note(how + next + "; Map Cycler '" + said + "', re-rolls sent " + sent + "; " + describe(c));
+                }
+            } finally {
+                cleanup(c);
+            }
+        }
+        c.check(bad.isEmpty(), String.join("; ", bad));
     }
 
     /** The F7 dungeon sidebar with no server id line and no Time Elapsed (a dungeon lobby before the run starts). */

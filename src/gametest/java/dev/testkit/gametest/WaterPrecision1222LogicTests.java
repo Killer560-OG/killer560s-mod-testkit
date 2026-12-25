@@ -6,6 +6,9 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.function.BooleanSupplier;
 
 /**
@@ -110,20 +113,40 @@ public class WaterPrecision1222LogicTests implements FabricClientGameTest {
         return out;
     }
 
-    /** Plans for the board reads of his run and the sim's, each at one of the steps 0, 2, 4 and 6. */
+    private record Read(String where, int tolerance, int shut, long lead, int[][] gap, WaterBoards1223LogicTests.Water water,
+            Object planner) {
+    }
+
+    /**
+     * Plans for the board reads of his run and the sim's, each at one of the steps 0, 2, 4 and 6. A plan ends after a fixed
+     * number of looks at the clock, not after a time, and has its own planner and model: they are made side by side.
+     */
     private static void running(List<String> problems) throws Exception {
         int planned = 0;
         int full = 0;
-        int n = 0;
+        List<Read> reads = new ArrayList<>();
         for (String file : new String[]{"hisboard3", "simboard0"}) {
             int[][] gates = new int[7][];
             for (WaterOneFlow1222LogicTests.Dump d : WaterOneFlow1222LogicTests.read("water-" + file + "-1222.txt", gates)) {
-                int t = n++ % 4 * 2;
+                int t = reads.size() % 4 * 2;
                 WaterBoards1223LogicTests.Water m = new WaterBoards1223LogicTests.Water(WaterOneFlow1222LogicTests.model(d, gates));
-                long lead = m.busy() ? LEAD : 10;
-                int[][] gap = WaterBoards1223LogicTests.gaps(t);
-                Object p = WaterOneFlow1222LogicTests.inv(planner(t, gap, 40_000), "plan", m.model, d.shut(), lead, List.of());
-                String where = file + " plan " + d.plan() + " at " + t + " ticks";
+                reads.add(new Read(file + " plan " + d.plan() + " at " + t + " ticks", t, d.shut(), m.busy() ? LEAD : 10,
+                        WaterBoards1223LogicTests.gaps(t), m, planner(t, WaterBoards1223LogicTests.gaps(t), 40_000)));
+            }
+        }
+        int n = reads.size();
+        ExecutorService pool = Executors.newFixedThreadPool(Math.clamp(Runtime.getRuntime().availableProcessors() / 4, 1, 8));
+        try {
+            List<Future<Object>> plans = new ArrayList<>();
+            for (Read r : reads) {
+                plans.add(pool.submit(() -> WaterOneFlow1222LogicTests.inv(r.planner(), "plan", r.water().model, r.shut(), r.lead(), List.of())));
+            }
+            for (int i = 0; i < n; i++) {
+                Read r = reads.get(i);
+                Object p = plans.get(i).get();
+                String where = r.where();
+                int t = r.tolerance();
+                long lead = r.lead();
                 List<?> clicks = (List<?>) WaterOneFlow1222LogicTests.inv(p, "clicks");
                 if (!(Boolean) WaterOneFlow1222LogicTests.inv(p, "ok")) {
                     problems.add(where + ": no whole plan");
@@ -133,17 +156,19 @@ public class WaterPrecision1222LogicTests implements FabricClientGameTest {
                 planned++;
                 WaterBoards1223LogicTests.Clicks made = WaterBoards1223LogicTests.Clicks.of(clicks);
                 if (made.at()[0] < lead) problems.add(where + ": the first click is " + made.at()[0] + " ticks after the read (want " + lead + ")");
-                for (String w : made.shortWalks(gap)) problems.add(where + ": " + w);
-                if (WaterBoards1223LogicTests.done(m, d.shut(), made) < 0) problems.add(where + ": its clicks do not open the doors: " + clicks);
+                for (String w : made.shortWalks(r.gap())) problems.add(where + ": " + w);
+                if (WaterBoards1223LogicTests.done(r.water(), r.shut(), made) < 0) problems.add(where + ": its clicks do not open the doors: " + clicks);
                 int margin = (Integer) WaterOneFlow1222LogicTests.inv(p, "margin");
                 if (margin < t) continue; // found no clicks with that much room in the time: it says so in chat
                 full++;
                 int from = (Integer) WaterOneFlow1222LogicTests.inv(p, "timedFrom");
                 for (int by = 1; by <= t; by++) {
-                    List<String> broken = broken(m, d.shut(), made, from, by);
+                    List<String> broken = broken(r.water(), r.shut(), made, from, by);
                     if (!broken.isEmpty()) problems.add(where + ": not solved with " + broken + ": " + clicks);
                 }
             }
+        } finally {
+            pool.shutdownNow();
         }
         System.out.println("[" + NAME + "] running water: " + n + " board reads, " + planned + " plans, " + full + " with the full room of their step");
         if (n != 65 || planned < 50) problems.add(n + " board reads, " + planned + " plans (want 65 and 50 or more)");
