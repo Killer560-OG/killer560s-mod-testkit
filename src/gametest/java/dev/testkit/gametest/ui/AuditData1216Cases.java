@@ -21,9 +21,8 @@ import java.util.stream.Stream;
  *   <li>1216-ui-audit-autotrap-shared: an Auto Trap capture made after a profile was saved survives applying that profile
  *       (in memory and on disk); captures in the old per-profile file and in every profile's copy fold into the shared
  *       routes file once, newest per room and mode, and not before the old file can be read.</li>
- *   <li>1216-ui-audit-blank-locked: New Blank Profile with two live files held open by another program, one of them the
- *       Leap Menu's, which the blank values are saved over: every live file comes back unchanged, the held ones while they
- *       are still held, and the active profile is not overwritten with the all-OFF state.</li>
+ *   <li>1216-ui-audit-blank-locked: New Blank Profile with two live files held open by another program: every live file stays
+ *       as it was, the held ones too, and the active profile is not overwritten with the all-OFF state.</li>
  *   <li>1216-ui-audit-other-retired: a stale, newer copy of a setting in config/killer560/other/ is retired when a profile
  *       is applied, so the next start cannot adopt it over the applied file.</li>
  * </ul>
@@ -208,7 +207,7 @@ final class AuditData1216Cases {
         String made;
         // A FileInputStream is opened without delete sharing on Windows: neither file can be replaced, only written in place.
         try (FileInputStream lock = new FileInputStream(held.toFile()); FileInputStream lock2 = new FileInputStream(leap.toFile())) {
-            made = c.onClient(mc -> HudMenuProfilesCases.resultText(Mod.staticCall(PM, "createBlankProfile", blank)));
+            made = c.onClient(mc -> HudMenuProfilesCases.resultText(Mod.staticCall(PM, "blankProfile", blank)));
             c.note("blank profile with the files held: " + made);
             c.check(Files.isRegularFile(ProfileDataCases.profilesDir().resolve(blank).resolve("killer560smod-teammelody.json")),
                     "the blank profile has no Team Melody file: its config could not be switched off");
