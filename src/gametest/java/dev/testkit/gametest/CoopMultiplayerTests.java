@@ -653,6 +653,21 @@ public class CoopMultiplayerTests implements FabricClientGameTest {
             GuestPlayer.onServer(ctx, s, () -> ModUnderTest.staticCall(HOSTC, "acked", new Class<?>[]{ServerPlayer.class, String.class},
                     new Object[]{b.entity(), n2}));
             expect(f, facts, "admitted guest served", request(ctx, s, b, "SPEED", "300"), "Speed set to 300.");
+
+            // The host's log names a request and a join, never the text the guest sent with them (mod modsec3-1223).
+            expect(f, facts, "an unknown item is refused", request(ctx, s, b, "ITEM", "typed words"), "typed words is not a sim item.");
+            Object ack = Class.forName(R + "SimCoop$Ack").getConstructors()[0].newInstance(0, "typed words", "1.2", "abc", "legit", "");
+            GuestPlayer.onServer(ctx, s, () -> {
+                b.entity().connection.handleCustomPayload(new net.minecraft.network.protocol.common.ServerboundCustomPayloadPacket(
+                        (net.minecraft.network.protocol.common.custom.CustomPacketPayload) ack));
+                return null;
+            });
+            ctx.waitTicks(2);
+            @SuppressWarnings("unchecked")
+            List<String> log = (List<String>) ModUnderTest.staticCall("com.killer560.hub.util.SessionLogTap", "snapshot");
+            expect(f, facts, "the log names the request", log.stream().anyMatch(l -> l.contains("request TkTicket ITEM")), true);
+            expect(f, facts, "the log names the join", log.stream().anyMatch(l -> l.contains("TkTicket joined with protocol 0")), true);
+            expect(f, facts, "what a guest sent is not in the log", log.stream().filter(l -> l.contains("typed words")).toList(), List.of());
         } finally {
             for (java.net.Socket c : open) c.close();
             ctx.runOnClient(mc -> ModUnderTest.staticCall(HOSTC, "close", new Class<?>[]{Minecraft.class}, new Object[]{mc}));

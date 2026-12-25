@@ -70,6 +70,11 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
      */
     private static final String BATCH = "1203-sim-ac-wayout-batch";
     private static final int BATCH_MAX_REFUSALS = 4;
+    /**
+     * The pocket again, with a skull in his feet block: the block under him is then no landing, so a way-out
+     * search back to it cannot end and every stand counted as having a way out (his 12-23 Basement run).
+     */
+    private static final String ANCHOR = "1224-sim-ac-wayout-anchor";
     /** autopilot-menu-1126 (killer560 2026-11-26: "it should always open quiz before icefill if both are on"): two F7s with
      *  Ice Fill pinned next to the Entrance and the Quiz in the far corner (Quiz First off with Fastest Time, then on with
      *  Edges In; Ice Fill First on in both): Oruo's first question opened before he first stood in Ice Fill, and both
@@ -131,10 +136,11 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
         boolean early = !Scenario.skip(EARLY);
         boolean noWait = !Scenario.skip(NOWAIT);
         boolean batch = !Scenario.skip(BATCH);
+        boolean anchor = !Scenario.skip(ANCHOR);
         boolean quizIce = !Scenario.skip(QUIZ_ICE);
         boolean offSpot = !Scenario.skip(OFFSPOT);
         if (!gap && !wait && !secret && !routes && !ret && !retParty && !pinParty && !pinRet && !pocket && !early && !noWait && !batch && !quizIce
-                && !offSpot && !mate) {
+                && !offSpot && !mate && !anchor) {
             return;
         }
         if (!dev.testkit.gametest.mod.Mod.isCheat()) {
@@ -152,6 +158,7 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
 
             if (noWait) Scenario.skipped(NOWAIT, "Auto Clear is cheat build only");
             if (batch) Scenario.skipped(BATCH, "Auto Clear is cheat build only");
+            if (anchor) Scenario.skipped(ANCHOR, "Auto Clear is cheat build only");
             if (quizIce) Scenario.skipped(QUIZ_ICE, "Auto Clear is cheat build only");
             if (offSpot) Scenario.skipped(OFFSPOT, "Auto Clear is cheat build only");
             return;
@@ -175,6 +182,7 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
 
             if (noWait) Scenario.skipped(NOWAIT, "needs real room captures and room database");
             if (batch) Scenario.skipped(BATCH, "needs real room captures and room database");
+            if (anchor) Scenario.skipped(ANCHOR, "needs real room captures and room database");
             if (quizIce) Scenario.skipped(QUIZ_ICE, "needs real room captures and room database");
             if (offSpot) Scenario.skipped(OFFSPOT, "needs real room captures and room database");
             return;
@@ -221,6 +229,9 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
             if (batch) {
                 one(ctx, BATCH, true);
             }
+            if (anchor) {
+                one(ctx, ANCHOR, true);
+            }
             if (quizIce) {
                 quizIce(ctx);
             }
@@ -238,7 +249,7 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
     private static void one(ClientGameTestContext ctx, String name, boolean withMobs) {
         List<String> failures = new ArrayList<>();
         String before = System.getProperty("testkit.mobfloorCode", "");
-        String pin = name.equals(EARLY) ? EARLY_PIN : PINS.get(name.equals(POCKET) || name.equals(NOWAIT) || name.equals(BATCH) ? PIN_PARTY : name);
+        String pin = name.equals(EARLY) ? EARLY_PIN : PINS.get(name.equals(POCKET) || name.equals(NOWAIT) || name.equals(BATCH) || name.equals(ANCHOR) ? PIN_PARTY : name);
         boolean pinned = pin != null && before.isBlank();
         if (pinned) {
             System.setProperty("testkit.mobfloorCode", pin);
@@ -496,7 +507,7 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
             mate(ctx, failures);
             return;
         }
-        if (name.equals(POCKET) || name.equals(NOWAIT) || name.equals(BATCH)) {
+        if (name.equals(POCKET) || name.equals(NOWAIT) || name.equals(BATCH) || name.equals(ANCHOR)) {
             pocket(ctx, name, failures);
             return;
         }
@@ -1221,6 +1232,19 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
         boolean noWait = name.equals(NOWAIT) || name.equals(BATCH);
         SimMobFloorTests.teleport(ctx, -69.5, -23, -180.5);
         ctx.waitTicks(40);
+        if (name.equals(ANCHOR)) {
+            net.minecraft.core.BlockPos feet = ctx.computeOnClient(mc -> mc.player.blockPosition());
+            SimAutoSecretTests.setBlock(ctx, feet, net.minecraft.world.level.block.Blocks.SKELETON_SKULL.defaultBlockState());
+            ctx.waitTicks(10);
+            boolean landing = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(
+                    "com.killer560.hub.livemap.autoclear.TeleportUtils", "etherwarpable",
+                    new Class<?>[]{net.minecraft.core.BlockPos.class}, new Object[]{feet.below()}));
+            println(name, "skull at " + feet.toShortString() + ", block under him a landing: " + landing);
+            if (landing || !ctx.computeOnClient(mc -> mc.player.blockPosition().equals(feet))) {
+                failures.add("he is not standing on a block that is no landing (the case proves nothing)");
+                return;
+            }
+        }
         // The Hyperion alone (sim bats blast through walls, and whether one lands near enough is chance) with hops off: the
         // only way to a mob is an etherwarp onto a block within the blast. A second starred zombie in the cavity at
         // -62,-22,-173 (the pocket's north side) is more than a blast from every block outside the pocket system, so only its blocks reach it: the
