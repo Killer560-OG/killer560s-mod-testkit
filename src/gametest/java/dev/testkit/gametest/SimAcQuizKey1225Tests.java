@@ -26,7 +26,8 @@ import java.util.regex.Pattern;
  * wither door 29, and their keys are in Overgrown and in Well, next to the Entrance. No key is held at the start.
  * <ul>
  *   <li>{@code 1225-sim-quizkey-chain}: his settings (Solo 300, Quiz First, no Blood Rush). Well for its key is the first
- *   room gone to, each door opens right after its key, no room off that way is stood in and the Quiz begins.</li>
+ *   room gone to, each door opens right after its key, no room off that way is stood in and the Quiz begins. The tracker
+ *   lists what is left from the start.</li>
  *   <li>{@code 1225-sim-quizkey-far}: the same from Steps, three rooms away, no chunk of Well or its door on the client.</li>
  *   <li>{@code 1225-sim-quizkey-icefill}: the same for Ice Fill First, Ice Fill in place of the Quiz.</li>
  *   <li>{@code 1225-sim-quizkey-autoclear}: the same for Auto Clear alone.</li>
@@ -350,6 +351,7 @@ public class SimAcQuizKey1225Tests implements FabricClientGameTest {
         Seen seen = new Seen();
         int goalAt = -1;
         int givenAt = -1;
+        int planAt = -1;
         ctx.runOnClient(mc -> {
             if (name.equals(CLEAR)) {
                 Mod.staticCall(AUTO, "start");
@@ -364,6 +366,9 @@ public class SimAcQuizKey1225Tests implements FabricClientGameTest {
                 ctx.runOnClient(mc -> SimAcBloodFirst1118Tests.drawKeys(mc.getSingleplayerServer()));
             }
             seen.read(t);
+            if (planAt < 0 && ctx.computeOnClient(mc -> Mod.staticCall("autoroutes.RunPlan", "active")) != null) {
+                planAt = t;
+            }
             String in = room(ctx);
             if (in != null) {
                 visits.putIfAbsent(in, t);
@@ -387,6 +392,10 @@ public class SimAcQuizKey1225Tests implements FabricClientGameTest {
         facts.add("rooms " + String.join(", ", visits.entrySet().stream().map(e -> e.getKey() + " " + sec(e.getValue())).toList()));
         if (chain) {
             chain(name, visits, seen, goalAt, bad, facts);
+            facts.add("the tracker's plan is up from " + sec(planAt));
+            if (!name.equals(CLEAR) && (planAt < 0 || planAt > 20)) {
+                bad.add("the tracker had no plan in the run's first second");
+            }
         } else {
             later(name, seen, givenAt, bad, facts);
         }
