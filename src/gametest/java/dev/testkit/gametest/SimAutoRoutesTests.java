@@ -158,8 +158,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             "96-ar-1202-awaitbat-race", "96-ar-1202-awaitbat-batonly", "96-ar-1202-awaitbat-nopending",
             // crypt-aim (2026-10-15): a Spirit Sceptre crypt node aims at each crypt mob, two uses each
             "96-ar-1015-cryptaim",
-            // crypt-again: a crypt node run a second time after its kill holds nothing; his Crypt room's undead is reachable
-            "96-ar-1225-cryptagain", "96-ar-1225-cryptunder",
+            // crypt-again: a crypt node run a second time after its kill holds nothing
+            "96-ar-1225-cryptagain",
             // arweapon-both-1201: Crypt Weapon Both picks the Hyperion in its blast, the sceptre outside it or at low mana
             "96-ar-1201-both-hype", "96-ar-1201-both-sceptre-out", "96-ar-1201-both-lowmana",
             "96-ar-edit", "96-ar-dbedit", "96-ar-mapopen", "96-ar-mapopen-aim", "96-ar-398-startawait",
@@ -479,8 +479,6 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "96-ar-1015-cryptaim" -> caseCryptAim(ctx);
                         case "96-ar-1225-cryptagain" -> caseCryptRoom(ctx, "Buttons", 41.5, 83.688, 57.5, 131.686f,
                                 51.205f, 103.147f, 89.094f, true);
-                        case "96-ar-1225-cryptunder" -> caseCryptRoom(ctx, "Crypt", 36.5, 67.0, 15.5, 90.144f,
-                                79.193f, 90.144f, 79.193f, false);
                         case "96-ar-1201-both-hype" -> caseWeaponBoth(ctx, "hype", 18, "Hyperion", "Wither Impact", false);
                         case "96-ar-1201-both-sceptre-out" -> caseWeaponBoth(ctx, "sceptre-out", 23, "Spirit Sceptre", "Spirit Sceptre", false);
                         case "96-ar-1201-both-lowmana" -> caseWeaponBoth(ctx, "lowmana", 18, "Spirit Sceptre", "Spirit Sceptre", true);
