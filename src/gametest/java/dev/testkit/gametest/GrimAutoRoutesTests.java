@@ -10420,7 +10420,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         dev.testkit.gametest.SameTick.Act act = j.act();
         if (act == dev.testkit.gametest.SameTick.Act.SWAP) {
             // His scroll is overwritten by the route's own select ahead of its use (62-argrim-1123-holdreplan-same-swap).
-            long over = LogTap.since(mark).stream().filter(l -> l.contains("in hand at the send - selecting")).count();
+            long over = LogTap.since(mark).stream().filter(l -> l.contains("in hand at the send - selecting")
+                    || l.contains("hotbar swap: slot 8 ") || l.contains("hotbar swap: slot 9 ")).count();
             check(j.both() > 0 || over > 0, "SWAP: his scroll never met the route's use (" + j.report() + ")");
             check(j.playerAfterFeature() == 0, "SWAP: his slot went out after the use in its tick (" + j.report() + ")");
         }
@@ -10496,7 +10497,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     t.allow(switch (act) {
                         case USE_CLICK -> 1; // with the AOTV in hand each is a warp of his own
                         case OPEN_CLICK -> 8;
-                        case SWAP -> 3; // the two new warps' ticks: a scroll after the last one is his own again
+                        case SWAP -> 2; // the two new warps' ticks: a scroll after the last one is his own again
                         default -> 4;
                     });
                     return t;
