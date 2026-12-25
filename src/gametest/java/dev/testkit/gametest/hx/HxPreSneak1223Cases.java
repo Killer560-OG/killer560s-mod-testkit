@@ -106,7 +106,8 @@ final class HxPreSneak1223Cases {
         String label = rerun ? "rerun" : act == null ? "idle" : act.name().toLowerCase(java.util.Locale.ROOT);
         BlockPos door = null;
         SameTick st = null;
-        try {
+        // An earlier case's Secret Aura would click the chest too, give up on it and mark it done for the later cycles.
+        try (HxKit.Settings off = new HxKit.Settings(c).with("cheatutils.CheatUtilsConfig", "SecretAuraEnabled", false)) {
             c.server().command("gamemode survival @p");   // creative's inventory is another menu, and stays his open one
             door = HxAcDoorOnly1115Cases.stage(c, act == SameTick.Act.ATTACK);
             BlockPos chest = door.above();
