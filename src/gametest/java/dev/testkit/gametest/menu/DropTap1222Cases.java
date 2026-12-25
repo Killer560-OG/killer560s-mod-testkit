@@ -3,6 +3,7 @@ package dev.testkit.gametest.menu;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 
+import dev.testkit.harness.Latency;
 import dev.testkit.compat.McCompat;
 import dev.testkit.gametest.LogTap;
 import dev.testkit.gametest.SameTick;
@@ -72,6 +73,7 @@ final class DropTap1222Cases {
         MenuSuite.test(s, "1222-same-invsort-doubletap-use", c -> sameTickSorter(c, SameTick.Act.USE));
         MenuSuite.test(s, "1222-menu-autosell-no-sell-slot", DropTap1222Cases::noSellSlot);
         MenuSuite.test(s, "1222-menu-autosell-visit-report", DropTap1222Cases::visitReport);
+        MenuSuite.test(s, "1224-menu-autosell-slow-answers", DropTap1222Cases::slowAnswers);
     }
 
     // ---- helpers ------------------------------------------------------------------------------------------------------
@@ -564,6 +566,59 @@ final class DropTap1222Cases {
     }
 
     /** His 12-22 log: two stacks clicked, the visit ended before the server's answer; three listed stacks never reached. */
+    /**
+     * 100 ms of round trip and a click every other tick: the answer to one click arrives after the next one went out. Every
+     * visit must still wait for its own last answer, so no sold stack is reported as refused.
+     */
+    static void slowAnswers(Session c) throws Exception {
+        MenuKit.reset(c);
+        InventoryCases.clearInv(c);
+        if (skip(c)) {
+            return;
+        }
+        Object cfgObj = c.onClient(mc -> Mod.cfg(CFG));
+        try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
+            cfg.set(CFG, "Enabled", true).set(CFG, "MinTicks", 1).set(CFG, "MaxTicks", 1);
+            c.ctx().runOnClient(mc -> {
+                Mod.call(cfgObj, "addSellIdentity", "ENCHANTED_DIAMOND");
+                Mod.call(cfgObj, "setScreenTitlePattern", Mod.field(CFG, "DEFAULT_SCREEN_TITLE_PATTERN"));
+            });
+            list(c, cfgObj, true);
+            c.ctx().runOnClient(mc -> Latency.install(100));
+            c.ctx().waitTicks(100); // a ping a second: the mod's median follows the new round trip
+            int visits = 10;
+            int sold = c.events("sell.sold").size();
+            List<String> results = new ArrayList<>();
+            List<String> refused = new ArrayList<>();
+            for (int v = 0; v < visits; v++) {
+                give(c, DIAMOND, IRON, DIAMOND);
+                long mark = LogTap.mark();
+                MenuKit.show(c, MenuKit.menu("menus.sell"));
+                MenuKit.awaitScreen(c, "Sell", 100);
+                c.waitUntil("the visit's result", mc -> !HxKit.logLines(mark, "visit result:").isEmpty(), 200);
+                results.addAll(HxKit.logLines(mark, "visit result:"));
+                refused.addAll(HxKit.logLines(mark, "refused - clicked"));
+                c.ctx().waitTicks(10);
+                MenuKit.closeClient(c);
+                c.ctx().waitTicks(10);
+            }
+            int server = c.events("sell.sold").size() - sold;
+            int ping = c.onClient(mc -> (Integer) Mod.staticCall("util.PingTracker", "automationMs"));
+            c.note(visits + " visits at ping " + ping + " ms: the server sold " + server + " stacks, refused lines " + refused.size());
+            c.check(server == visits * 3, "the server sold " + server + " stacks, want " + visits * 3 + " (nothing tested)");
+            c.check(results.size() == visits && results.stream().allMatch(l -> l.contains("3 click(s) on 3 stack(s), 3 sold")),
+                    "a visit did not report all three sold: " + results);
+            c.check(refused.isEmpty(), "sold stacks reported as refused: " + refused);
+        } finally {
+            c.ctx().runOnClient(mc -> Latency.remove());
+            c.ctx().waitTicks(20);
+            c.ctx().runOnClient(mc -> Mod.call(cfgObj, "removeSellIdentity", "ENCHANTED_DIAMOND"));
+            list(c, cfgObj, false);
+            MenuKit.reset(c);
+            InventoryCases.clearInv(c);
+        }
+    }
+
     static void visitReport(Session c) throws Exception {
         MenuKit.reset(c);
         InventoryCases.clearInv(c);
