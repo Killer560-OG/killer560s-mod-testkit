@@ -7,8 +7,8 @@ import java.util.List;
 
 /**
  * killer560, 2026-10-08: "All terminal solvers and auto terminal is broken, probably because they changed all boss
- * dialogue." The six titles and the item rules are unchanged in every reference mod's current source (Odin, NoammAddons,
- * Skyblocker, Devonian, jcnlk's quoi), so what Hypixel changed was not found offline. The mod now reads every terminal
+ * dialogue." The six titles and the item rules were unchanged everywhere they could be checked
+ * offline, so what Hypixel changed was not found that way. The mod now reads every terminal
  * title through {@code TerminalType.normalizeTitle} (color codes and resource-pack glyphs out). These cases open every
  * type with the title wrapped the way a resource-pack GUI title is - private-use glyphs and color codes round the text -
  * and require the same results as {@link TerminalCases}' plain titles:

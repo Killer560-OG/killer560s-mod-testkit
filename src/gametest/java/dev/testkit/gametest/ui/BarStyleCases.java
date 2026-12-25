@@ -19,8 +19,8 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * 891-896: Health and Mana Bars' styles (mod branch bars-style, killer560 2026-10-12: "work on the custom bars more. Look
- * at how skyblocker does theirs ... make your own type of style of it"): Sleek and Bold, drawn by
+ * 891-896: Health and Mana Bars' styles (mod branch bars-style, killer560 2026-10-12: "work on the custom bars
+ * more ... make your own type of style of it"): Sleek and Bold, drawn by
  * {@code playerstats.BarPainter}. Classic was removed in mod bars-2 (killer560: "Please remove the classic option have the
  * default of it be bold"), which also outlined the number, added Text Size, a deeper overflow mana default and one Beside
  * width per column. The painter records what each draw measured ({@code BarPainter.lastTrack/lastFill/lastOverflow/

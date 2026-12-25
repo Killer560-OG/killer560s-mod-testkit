@@ -81,7 +81,7 @@ final class BzOrders1215Cases {
         return (List<?>) Mod.staticCall("auction.BazaarApi", "parseResponse", root.toString());
     }
 
-    private static Object lookups() {
+    static Object lookups() {
         Class<?> itf = Mod.cls("bazaarflip.autopilot.FlipPricing$Lookups");
         return Proxy.newProxyInstance(itf.getClassLoader(), new Class<?>[]{itf}, (proxy, m, args) -> switch (m.getName()) {
             case "npcPrice" -> A.equals(args[0]) ? (Double) NPC_A : B.equals(args[0]) ? (Double) NPC_B : null;

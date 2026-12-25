@@ -156,7 +156,7 @@ public class SimAcGiveUp1127Tests implements FabricClientGameTest {
         Scenario.awaitSimBuild(ctx, before);
         ctx.waitFor(mc -> McCompat.screen(mc) == null, 1200);
         ctx.waitTicks(80);
-        SimAutoClearTests.awaitFloorChunks(ctx);
+        FloorChunks.await(ctx);
         // The sim places its live mobs at a run's GO. The build starts a run of its own; a second begin on top of it
         // would place every mob twice, so the run is only begun here when the build's never went.
         boolean went = placedSince(ctx, go, 300);

@@ -29,12 +29,12 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * 1015-noamm-map (mod noamm-map-compare-1015): the legit Dungeon Map against NoammAddons' legit map, read from what the
+ * 1015-noamm-map (2026-10-15): the legit Dungeon Map, read from what the
  * HUD map draws and what it places, on a sim floor holding a Hypixel-style map item (the same five-room floor and map as
  * {@link SimMapItemTests}).
  * <ul>
  *   <li><b>unopened door</b>: the door the map item paints gray (85), New Trap - Andesite, is drawn in the unopened
- *       color (darkened by Darken Unexplored like the room), as Hypixel and NoammAddons draw it; main drew New Trap's
+ *       color (darkened by Darken Unexplored like the room), as Hypixel draws it; main drew New Trap's
  *       orange darkened;</li>
  *   <li><b>marker names</b>: four teammates in the tab list (Hypixel's "[n] Name (Class)" lines, ordered by their tab
  *       profile names) and four player markers on the map item in that order: each name lands on its own marker. Main
@@ -187,7 +187,7 @@ public class SimNoammMapTests implements FabricClientGameTest {
             ctx.waitTicks(10);
             int[] cal = SimMapItemTests.hook(ctx, PAINTER, "mapCalibration");
             // A fill lying wholly inside another is not a room: his own Player Head marker (on by default) is 12 map
-            // units with a 1-unit black frame since 2026-10-19 (NoammAddons' size), room-sized to roomFills' size
+            // units with a 1-unit black frame since 2026-10-19, room-sized to roomFills' size
             // window, and he stands in the Entrance, so it was counted as a 4th room (hsA4f 2026-11-04).
             List<int[]> drawn = new ArrayList<>();
             List<int[]> fillsNow = SimMapItemTests.roomFills(ctx);

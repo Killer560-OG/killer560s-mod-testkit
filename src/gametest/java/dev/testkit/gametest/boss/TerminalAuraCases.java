@@ -13,8 +13,8 @@ import java.util.List;
 /**
  * 409: the mod's Terminal Aura ({@code terminalaura/TerminalAuraFeature}, cheat build) against {@code boss.term.*}
  * (hx/boss/HxTerminalStand), which opens "Click in order!" only when the clicking eye is at or above the stand's feet.
- * Replaced the Terminal Open Logger's case on 2026-10-07, when the logger went and the aura took QUOI's rule (jcnlk's
- * fork, 077adbe/44eac98): skip any terminal whose stand feet are above your eyes.
+ * Replaced the Terminal Open Logger's case on 2026-10-07, when the logger went and the aura took
+ * this rule: skip any terminal whose stand feet are above your eyes.
  *
  * <p>Judged, with the F7 sidebar, Goldor's P3 line and the arena in the boss's x/z, every click proven by the server's
  * own {@code term.interact}:
@@ -23,7 +23,7 @@ import java.util.List;
  *   <li>below it (eye 1.38 under the stand's feet, still 2.2 blocks from its box): no click in 40 ticks;</li>
  *   <li>level, facing AWAY, Aura FOV 90: no click.</li>
  * </ol>
- * 414 (cheat jar only): level, facing away, Aura FOV Any (the default, and QUOI's), Turn To Terminal on (the default):
+ * 414 (cheat jar only): level, facing away, Aura FOV Any (the default), Turn To Terminal on (the default):
  * it clicks, the terminal opens, GrimAC stays clean, and afterwards the player's rotation is back where it was - the
  * body was turned for the click, never the camera.
  * 415 (cheat jar only): the same with Turn To Terminal off - the aim rides one movement packet (util/PacketLook) and the

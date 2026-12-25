@@ -64,8 +64,25 @@ public class SimApFix1123Tests implements FabricClientGameTest {
     private static final String SEALED = "1205-sim-ap-goback-sealed";
     /** pitwarp-1205: a warp no look can land on (its block shut in before the run) is left after 60 held ticks, not at Route Stall. */
     private static final String GIVEUP = "1205-sim-ap-aim-giveup";
+    /**
+     * covsecrets-1205: a routed room is worth the secrets its route reaches. A route standing on every bundled secret of a
+     * room but the one farthest from the rest: the Autopilot's candidate for that room must be worth one secret less than
+     * the room holds (a jar that values it by every unfound secret reads the full count).
+     */
+    private static final String COVERAGE = "1216-sim-ap-covsecrets";
+    /**
+     * aclt-settle-1223 (his ten newest runs: ~25 ticks each stood out in 10-tick settles after steps that had already ended):
+     * {@link #UNKROT} and {@link #GIVEUP} again, timed. EXPLORE: once the room he went to see reads, at most
+     * {@link #SETTLE_LEFT} ticks of settle are left (an origin jar: the rest of the 10). LEFT: a route left because its
+     * warp can land nowhere is followed by the next decision in that tick (an origin jar: 10 ticks of settle first).
+     */
+    private static final String EXPLORE = "1223-sim-ap-stepover-explore";
+    private static final String LEFT = "1223-sim-ap-stepover-giveup";
+    private static final int SETTLE_LEFT = 1;
+    /** ap-roomtimes-1223: a whole run teaches its room the ticks it took, a run cut short and a go-back nothing. */
+    private static final String ROOMTIME = "1223-sim-ap-roomtime";
     private static final List<String> ALL = List.of(WALK, HOLD, BELOW, ABOVE, PARTIAL, SHORT, OFF, AFTER, UNKROT, WALK_NEAR,
-            SEALED, GIVEUP);
+            SEALED, GIVEUP, COVERAGE, EXPLORE, LEFT, ROOMTIME);
     /** The walk node of the last {@link #twoNodeRoute}. */
     private static BlockPos lastWalkNode;
     private static final String AS = "com.killer560.hub.autosecret.AutoSecretFeature";
@@ -164,7 +181,7 @@ public class SimApFix1123Tests implements FabricClientGameTest {
         ctx.waitFor(mc -> mc.level != null);
         Scenario.awaitSimBuild(ctx, before);
         ctx.waitTicks(80);
-        SimAutoSecretTests.awaitFloorChunks(ctx);
+        FloorChunks.await(ctx);
         SimAutoSecretTests.giveAotv(ctx);
         ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.SimRun", "begin",
                 new Class<?>[]{Minecraft.class, BlockPos.class},
@@ -179,6 +196,9 @@ public class SimApFix1123Tests implements FabricClientGameTest {
         }
         if (Scenario.named(HOLD)) {
             row(HOLD, ctx.computeOnClient(SimApFix1123Tests::holdCase));
+        }
+        if (Scenario.named(COVERAGE)) {
+            coverageCase(ctx);
         }
         if (Scenario.named(WALK)) {
             walkCase(ctx, WALK, null);
@@ -207,17 +227,24 @@ public class SimApFix1123Tests implements FabricClientGameTest {
         if (Scenario.named(SEALED)) {
             sealedCase(ctx, used, 0);
         }
-        if (Scenario.named(GIVEUP)) {
-            giveUpCase(ctx, used);
+        for (String name : List.of(GIVEUP, LEFT)) {
+            if (Scenario.named(name)) {
+                giveUpCase(ctx, name, used);
+            }
         }
-        if (Scenario.named(UNKROT)) {
-            unknownRotationCase(ctx, used);
+        for (String name : List.of(UNKROT, EXPLORE)) {
+            if (Scenario.named(name)) {
+                unknownRotationCase(ctx, name, used);
+            }
         }
         if (Scenario.named(SHORT)) {
             startNodeCase(ctx, SHORT, used);
         }
         if (Scenario.named(OFF)) {
             startNodeCase(ctx, OFF, used);
+        }
+        if (Scenario.named(ROOMTIME)) {
+            roomTimeCase(ctx, used);
         }
         if (Scenario.named(AFTER)) {
             afterBloodCase(ctx, used);
@@ -339,7 +366,7 @@ public class SimApFix1123Tests implements FabricClientGameTest {
      * unknown until he stands in it (DungeonLayout.rotationHiddenForTest): the Autopilot must go to the room (the
      * "exploring" line), never skip it, and once there run its route (node 1 fires).
      */
-    private static void unknownRotationCase(ClientGameTestContext ctx, Set<String> used) {
+    private static void unknownRotationCase(ClientGameTestContext ctx, String name, Set<String> used) {
         String preBlood = ctx.computeOnClient(SimAutoSecretTests::preBloodName);
         int here = ctx.computeOnClient(mc -> (Integer) ModUnderTest.call(ModUnderTest.staticCall(LAYOUT, "capture"),
                 "currentRoom", new Class<?>[]{}, new Object[]{}));
@@ -361,7 +388,7 @@ public class SimApFix1123Tests implements FabricClientGameTest {
             }
         }
         if (room == null) {
-            row(UNKROT, "FAIL|no reachable room on this floor has 2 standable blocks 6+ apart in its main tile");
+            row(name, "FAIL|no reachable room on this floor has 2 standable blocks 6+ apart in its main tile");
             return;
         }
         used.add(room);
@@ -381,9 +408,11 @@ public class SimApFix1123Tests implements FabricClientGameTest {
         boolean explored = false;
         boolean fired = false;
         boolean revealed = false;
+        int settled = 0;
         int tick = 0;
         for (; tick < 20 * 120 && Boolean.TRUE.equals(started) && !skipped && !fired; tick++) {
             ctx.waitTicks(1);
+            settled += revealed && settling(ctx) ? 1 : 0;
             if (!revealed && target.equals(ctx.computeOnClient(SimApFix1123Tests::roomHere))) {
                 revealed = true;
                 setHidden(null);   // its last tile has loaded now that he is in it
@@ -397,11 +426,17 @@ public class SimApFix1123Tests implements FabricClientGameTest {
         setHidden(null);
         ctx.runOnClient(mc -> ModUnderTest.staticCall(AS, "stop", new Class<?>[]{String.class, boolean.class},
                 new Object[]{"test over", true}));
-        boolean pass = Boolean.TRUE.equals(started) && explored && revealed && fired && !skipped;
-        row(UNKROT, (pass ? "PASS" : "FAIL") + "|route in " + target + " (rotation unknown until he stands in it): started "
+        boolean pass = Boolean.TRUE.equals(started) && explored && revealed && fired && !skipped
+                && (!name.equals(EXPLORE) || settled <= SETTLE_LEFT);
+        row(name, (pass ? "PASS" : "FAIL") + "|route in " + target + " (rotation unknown until he stands in it): started "
                 + started + ", went to the room (exploring line) " + explored + ", in the room " + revealed
-                + ", route node 1 fired " + fired + ", skipped for no start-node warp " + skipped + " after " + tick
-                + " tick(s)");
+                + ", settle ticks once it read " + settled + ", route node 1 fired " + fired
+                + ", skipped for no start-node warp " + skipped + " after " + tick + " tick(s)");
+    }
+
+    /** Auto Secret stands in its settle wait now. */
+    private static boolean settling(ClientGameTestContext ctx) {
+        return "SETTLE".equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall(AS, "phaseName")));
     }
 
     private static void setHidden(String name) {
@@ -573,6 +608,7 @@ public class SimApFix1123Tests implements FabricClientGameTest {
         }
         used.add(room);
         SimAutoSecretTests.writeRoutes(ctx, Map.of(room, route));
+        ctx.runOnClient(mc -> dev.testkit.gametest.mod.Mod.staticCall(TIMES, "resetForTest"));   // an earlier case's times for this room
         long mark = LogTap.mark();
         Boolean started = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS, "start"));
         String target = room;
@@ -611,11 +647,14 @@ public class SimApFix1123Tests implements FabricClientGameTest {
         }
         boolean firstAll = first[0] >= 1 && first[1] >= 1 && first[2] >= 1 && first[3] >= 1;
         boolean onlyMissed = again[2] >= 1 && again[0] == 0 && again[1] == 0 && again[3] == 0;
-        boolean pass = Boolean.TRUE.equals(started) && firstAll && goBack >= 0 && named && onlyMissed && finishes >= 2;
+        double[] timed = timedRuns(target);   // every leg of this route starts mid-way or is a go-back: none is a whole run
+        boolean pass = Boolean.TRUE.equals(started) && firstAll && goBack >= 0 && named && onlyMissed && finishes >= 2
+                && timed != null && timed[0] == 0;
         row(PARTIAL, (pass ? "PASS" : "FAIL") + "|route in " + room + " (4 nodes, #3 waits for a secret that never comes):"
                 + " started " + started + ", first run fired " + java.util.Arrays.toString(first) + ", went back "
                 + (goBack >= 0) + ", named only #3 " + named + ", go-back fired " + java.util.Arrays.toString(again)
-                + " (want only #3), route finished " + finishes + " time(s)");
+                + " (want only #3), route finished " + finishes + " time(s), {runs timed, ticks} "
+                + java.util.Arrays.toString(timed) + " (want none)");
     }
 
     private static final java.util.regex.Pattern BEGINS = java.util.regex.Pattern.compile(
@@ -725,6 +764,11 @@ public class SimApFix1123Tests implements FabricClientGameTest {
 
     /** A room that fits {@link #sealedRoute} and its route (marked used), or null. */
     private static Map.Entry<String, JsonObject> sealedPick(ClientGameTestContext ctx, Set<String> used) {
+        return pick(ctx, used, SimApFix1123Tests::sealedRoute);
+    }
+
+    private static Map.Entry<String, JsonObject> pick(ClientGameTestContext ctx, Set<String> used,
+                                                      java.util.function.Function<SimAutoSecretTests.Room, JsonObject> maker) {
         String preBlood = ctx.computeOnClient(SimAutoSecretTests::preBloodName);
         int here = ctx.computeOnClient(mc -> (Integer) ModUnderTest.call(ModUnderTest.staticCall(LAYOUT, "capture"),
                 "currentRoom", new Class<?>[]{}, new Object[]{}));
@@ -736,7 +780,7 @@ public class SimApFix1123Tests implements FabricClientGameTest {
                     || List.of("PUZZLE", "TRAP", "BLOOD", "ENTRANCE").contains(r.type())) {
                 continue;
             }
-            JsonObject route = ctx.computeOnClient(mc -> sealedRoute(r));
+            JsonObject route = ctx.computeOnClient(mc -> maker.apply(r));
             if (route != null) {
                 used.add(r.name());
                 return Map.entry(r.name(), route);
@@ -745,15 +789,121 @@ public class SimApFix1123Tests implements FabricClientGameTest {
         return null;
     }
 
+    /** The room's {whole runs timed, median ticks}, null on a jar that times none. */
+    static double[] timedRuns(String room) {
+        try {
+            Object runs = getStatic(TIMES, "RUNS");
+            double[] m = (double[]) ModUnderTest.call(runs, "median", new Class<?>[]{String.class}, new Object[]{room});
+            return m == null ? new double[]{0, 0} : new double[]{m[1], m[0] * 20};
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    /**
+     * Three ROTATE nodes on one block, the second waiting half a second: Auto Secret runs the route from its start node to its end, so the room
+     * must hold one run of the ticks it took (its last node's run tick is in the log) and be priced at that time and its nodes' averaged. The same
+     * route started again and stopped at its wait must leave both as they are.
+     */
+    private static void roomTimeCase(ClientGameTestContext ctx, Set<String> used) {
+        Map.Entry<String, JsonObject> pick = pick(ctx, used, r -> spreadRoute(r, ROOMTIME, 1, 0, -1));
+        if (pick == null) {
+            row(ROOMTIME, "FAIL|no reachable room on this floor has a standable block in its main tile");
+            return;
+        }
+        String room = pick.getKey();
+        JsonArray nodes = pick.getValue().getAsJsonArray("nodes");
+        for (int i = 0; i < 2; i++) {
+            JsonObject n = nodes.get(0).deepCopy().getAsJsonObject();
+            n.remove("start");
+            if (i == 0) {
+                n.addProperty("awaitEnabled", true);
+                n.addProperty("await", "DELAY");
+                n.addProperty("amount", 500);
+            }
+            nodes.add(n);
+        }
+        SimAutoSecretTests.writeRoutes(ctx, Map.of(room, pick.getValue()));
+        ctx.runOnClient(mc -> dev.testkit.gametest.mod.Mod.staticCall(TIMES, "resetForTest"));
+        freshRun(ctx);
+        long mark = LogTap.mark();
+        Boolean started = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS, "start"));
+        boolean finished = false;
+        for (int t = 0; t < 20 * 120 && !finished && Boolean.TRUE.equals(started); t++) {
+            ctx.waitTicks(1);
+            finished = LogTap.since(mark).stream().anyMatch(l -> l.contains("[AutoSecret] route " + room + " finished"));
+        }
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(AS, "stop", new Class<?>[]{String.class, boolean.class},
+                new Object[]{"test over", true}));
+        int last = -1;
+        for (String l : LogTap.since(mark)) {
+            java.util.regex.Matcher m = LAST_TICK.matcher(l);
+            last = m.find() ? Integer.parseInt(m.group(1)) : last;
+        }
+        double[] once = timedRuns(room);
+        double[] price = ctx.computeOnClient(mc -> prices(room));
+        String again = ctx.computeOnClient(mc -> startAgain(room));
+        ctx.waitTicks(4);
+        boolean running = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(EXEC, "isRunning"));
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(EXEC, "stop", new Class<?>[]{String.class}, new Object[]{"300 score reached"}));
+        ctx.waitTicks(2);
+        double[] twice = timedRuns(room);
+        boolean timed = once != null && once[0] == 1 && last >= 10 && once[1] >= last && once[1] <= last + 5;
+        boolean priced = timed && price != null && Math.abs(price[0] - (once[1] / 20 + price[1]) / 2) < 0.03;
+        boolean cut = running && twice != null && java.util.Arrays.equals(once, twice);
+        row(ROOMTIME, (finished && timed && priced && cut ? "PASS" : "FAIL") + "|route in " + room + " finished " + finished
+                + ", its last node began at run tick " + last + " (want 10+), {runs timed, ticks} " + java.util.Arrays.toString(once)
+                + " (want one of that many ticks), {price, its nodes'} " + java.util.Arrays.toString(price) + " (want the time and"
+                + " the nodes averaged); started again (" + again + ", running " + running + ") and stopped at its wait: "
+                + java.util.Arrays.toString(twice) + " (want the same)");
+    }
+
+    private static final String TIMES = "com.killer560.hub.autoroutes.RouteTimes";
+    private static final String EXEC = "com.killer560.hub.autoroutes.RouteExecutor";
+    private static final java.util.regex.Pattern LAST_TICK = java.util.regex.Pattern.compile("Node #3 ROTATE begins: .*run tick (\\d+)");
+
+    private static Object routeOf(String room) {
+        return ModUnderTest.call(ModUnderTest.staticCall("com.killer560.hub.autoroutes.RouteStore", "getInstance"), "forRoom",
+                new Class<?>[]{String.class}, new Object[]{room});
+    }
+
+    /** {the room's route as it is priced, its nodes' price alone}. */
+    private static double[] prices(String room) {
+        try {
+            Object route = routeOf(room);
+            List<?> nodes = (List<?>) ModUnderTest.call(route, "nodes", new Class<?>[]{}, new Object[]{});
+            return new double[]{(Double) dev.testkit.gametest.mod.Mod.staticCall(TIMES, "seconds", route),
+                    (Double) dev.testkit.gametest.mod.Mod.staticCall(TIMES, "nodeSeconds", route, nodes)};
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    /** Starts the room's route from its start node where he stands. */
+    private static String startAgain(String room) {
+        try {
+            Object layout = ModUnderTest.staticCall(LAYOUT, "capture");
+            int here = (Integer) ModUnderTest.call(layout, "currentRoom", new Class<?>[]{}, new Object[]{});
+            int[] cr = (int[]) ModUnderTest.call(layout, "clayRotation", new Class<?>[]{int.class}, new Object[]{here});
+            Object frame = Class.forName(FRAME).getConstructor(String.class, int.class, int.class, int.class)
+                    .newInstance(room, cr[0], cr[1], cr[2]);
+            Object route = routeOf(room);
+            return "started " + dev.testkit.gametest.mod.Mod.staticCall(EXEC, "start", route, frame,
+                    ((List<?>) ModUnderTest.call(route, "nodes", new Class<?>[]{}, new Object[]{})).get(0));
+        } catch (Throwable t) {
+            return "threw " + t;
+        }
+    }
+
     /**
      * {@link #sealedRoute} with #4's block shut in its shell before the run, so #3's warp has no landing look from #2/#3's
      * block. Passes when the route is left with "cannot aim its warp" 55-90 ticks after the hold began and #4 never fired;
      * origin held until Route Stall (10 s here) or his click.
      */
-    private static void giveUpCase(ClientGameTestContext ctx, Set<String> used) {
+    private static void giveUpCase(ClientGameTestContext ctx, String name, Set<String> used) {
         Map.Entry<String, JsonObject> pick = sealedPick(ctx, used);
         if (pick == null) {
-            row(GIVEUP, "FAIL|no reachable room on this floor fits the six-node route");
+            row(name, "FAIL|no reachable room on this floor fits the six-node route");
             return;
         }
         String room = pick.getKey();
@@ -785,14 +935,22 @@ public class SimApFix1123Tests implements FabricClientGameTest {
                 fourFired |= l.contains("[AutoRoutes] Node #4 ROTATE finished");
             }
         }
+        int settled = 0;
+        // Up to the next trip: a later step's own settle is not the give-up's.
+        for (int t = 0; t < 20 && left >= 0 && !"TRAVEL".equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall(AS, "phaseName"))); t++) {
+            settled += settling(ctx) ? 1 : 0;
+            ctx.waitTicks(1);
+        }
         ctx.runOnClient(mc -> ModUnderTest.staticCall(AS, "stop", new Class<?>[]{String.class, boolean.class},
                 new Object[]{"test over", true}));
         shell(ctx, c, false);
         int after = held >= 0 && left >= 0 ? left - held : -1;
-        boolean pass = Boolean.TRUE.equals(started) && held >= 0 && after >= 55 && after <= 90 && !fourFired && !stalled;
-        row(GIVEUP, (pass ? "PASS" : "FAIL") + "|route in " + room + ", #4 shut in on " + c.toShortString() + ": started "
+        boolean pass = Boolean.TRUE.equals(started) && held >= 0 && after >= 55 && after <= 90 && !fourFired && !stalled
+                && (!name.equals(LEFT) || settled <= SETTLE_LEFT);
+        row(name, (pass ? "PASS" : "FAIL") + "|route in " + room + ", #4 shut in on " + c.toShortString() + ": started "
                 + started + ", #3's warp held at tick " + held + ", route left for no landing look at tick " + left + " ("
-                + after + " ticks after the hold, want 55-90), stalled instead " + stalled + ", #4 fired " + fourFired);
+                + after + " ticks after the hold, want 55-90), settle ticks after that " + settled + ", stalled instead "
+                + stalled + ", #4 fired " + fourFired);
     }
 
     /** {@link #sealedCase}'s route; null when the room's main tile does not fit it. Client thread. */
@@ -1011,7 +1169,7 @@ public class SimApFix1123Tests implements FabricClientGameTest {
     }
 
     /** The calculator's last result held at 305 (it recalculates about once a second); false while it has none. */
-    private static boolean force305() {
+    static boolean force305() {
         try {
             Class<?> f = Class.forName("com.killer560.hub.scorecalc.ScoreCalculatorFeature");
             java.lang.reflect.Field last = f.getDeclaredField("lastResult");
@@ -1053,7 +1211,7 @@ public class SimApFix1123Tests implements FabricClientGameTest {
     }
 
     /** {@code count} ROTATE nodes on standable blocks 6+ apart in the room's main tile, start flag on {@code startIdx}. */
-    private static JsonObject spreadRoute(SimAutoSecretTests.Room r, String name, int count, int startIdx,
+    static JsonObject spreadRoute(SimAutoSecretTests.Room r, String name, int count, int startIdx,
                                           int awaitIdx) {
         Object layout = ModUnderTest.staticCall(LAYOUT, "capture");
         int[] cr = (int[]) ModUnderTest.call(layout, "clayRotation", new Class<?>[]{int.class}, new Object[]{r.id()});
@@ -1121,6 +1279,172 @@ public class SimApFix1123Tests implements FabricClientGameTest {
         }
     }
 
+    /** The Autopilot's {@code candidates} arguments on this floor from where he stands: layout, rooms, map distances, score state, the method. */
+    @SuppressWarnings("unchecked")
+    private static Object[] planArgs() throws ReflectiveOperationException {
+        Object layout = ModUnderTest.staticCall(LAYOUT, "capture");
+        int here = (Integer) ModUnderTest.call(layout, "currentRoom", new Class<?>[]{}, new Object[]{});
+        List<Object> rooms = (List<Object>) ModUnderTest.staticCall("com.killer560.hub.livemap.RoomStatus", "rooms");
+        Map<Integer, Integer> dist = new HashMap<>();
+        for (Object r : rooms) {
+            int id = (Integer) ModUnderTest.call(r, "room", new Class<?>[]{}, new Object[]{});
+            List<?> path = id == here ? List.of(1) : (List<?>) ModUnderTest.staticCall(
+                    "com.killer560.hub.livemap.autoclear.DungeonMapPathfinder", "findPath",
+                    new Class<?>[]{layout.getClass(), int.class, int.class, boolean.class},
+                    new Object[]{layout, here, id, true});
+            if (path != null) {
+                dist.put(id, path.size() - 1);
+            }
+        }
+        Object state = ModUnderTest.staticCall(AP, "scoreState", new Class<?>[]{layout.getClass(), List.class},
+                new Object[]{layout, rooms});
+        java.lang.reflect.Method cands = null;
+        for (java.lang.reflect.Method m : Class.forName(AP).getDeclaredMethods()) {
+            if (m.getName().equals("candidates")) {
+                cands = m;
+            }
+        }
+        cands.setAccessible(true);
+        return new Object[]{layout, rooms, dist, state, cands};
+    }
+
+    private static void coverageCase(ClientGameTestContext ctx) {
+        // {room, route} for the first room whose bundled spots are its whole secret count and one lies 14+ blocks off the rest
+        Object[] pick = ctx.computeOnClient(SimApFix1123Tests::coveragePick);
+        if (pick[1] == null) {
+            row(COVERAGE, "FAIL|" + pick[0]);
+            return;
+        }
+        String room = (String) pick[0];
+        SimAutoSecretTests.writeRoutes(ctx, Map.of(room, (JsonObject) pick[1]));
+        try {
+            row(COVERAGE, ctx.computeOnClient(mc -> coverageJudge(room, (Integer) pick[2])));
+        } finally {
+            SimAutoSecretTests.writeRoutes(ctx, Map.of());
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Object[] coveragePick(Minecraft mc) {
+        try {
+            Object[] a = planArgs();
+            int here = (Integer) ModUnderTest.call(a[0], "currentRoom", new Class<?>[]{}, new Object[]{});
+            String preBlood = SimAutoSecretTests.preBloodName(mc);
+            StringBuilder seen = new StringBuilder();
+            for (Object r : (List<Object>) a[1]) {
+                String name = (String) ModUnderTest.call(r, "name", new Class<?>[]{}, new Object[]{});
+                String type = (String) ModUnderTest.call(r, "type", new Class<?>[]{}, new Object[]{});
+                int id = (Integer) ModUnderTest.call(r, "room", new Class<?>[]{}, new Object[]{});
+                int total = (Integer) ModUnderTest.call(r, "secrets", new Class<?>[]{}, new Object[]{});
+                int unfound = (Integer) ModUnderTest.call(r, "unfound", new Class<?>[]{}, new Object[]{});
+                if (total < 2 || unfound != total || id == here || !((Map<Integer, Integer>) a[2]).containsKey(id)
+                        || "Unknown".equals(name) || name.equals(preBlood)
+                        || List.of("PUZZLE", "TRAP", "BLOOD", "ENTRANCE").contains(type.toUpperCase(Locale.ROOT))) {
+                    continue;
+                }
+                Object entry = ModUnderTest.staticCall("com.killer560.hub.roomdatabase.RoomDatabase", "lookupByName",
+                        new Class<?>[]{String.class}, new Object[]{name});
+                Object sc = entry == null ? null : entry.getClass().getField("secretCoords").get(entry);
+                if (sc == null) {
+                    continue;
+                }
+                List<int[]> spots = new ArrayList<>();
+                for (String kind : List.of("chest", "wither", "item", "bat")) {
+                    List<Object> ps = (List<Object>) sc.getClass().getField(kind).get(sc);
+                    for (Object p : ps == null ? List.<Object>of() : ps) {
+                        spots.add(new int[]{p.getClass().getField("x").getInt(p), p.getClass().getField("y").getInt(p),
+                                p.getClass().getField("z").getInt(p)});
+                    }
+                }
+                seen.append(' ').append(name).append(' ').append(spots.size()).append('/').append(total);
+                if (spots.size() != total) {
+                    continue;
+                }
+                int skip = -1;
+                double best = 0;
+                for (int i = 0; i < spots.size(); i++) {
+                    double min = Double.MAX_VALUE;
+                    for (int j = 0; j < spots.size(); j++) {
+                        if (j != i) {
+                            int[] s = spots.get(i);
+                            int[] t = spots.get(j);
+                            min = Math.min(min, Math.sqrt(Math.pow(s[0] - t[0], 2) + Math.pow(s[1] - t[1], 2)
+                                    + Math.pow(s[2] - t[2], 2)));
+                        }
+                    }
+                    if (min > best) {
+                        best = min;
+                        skip = i;
+                    }
+                }
+                if (best < 14) {
+                    continue;
+                }
+                // A node standing on each other spot: within reach of every kind (a bat within 10, an item within 3).
+                JsonArray nodes = new JsonArray();
+                for (int i = 0; i < spots.size(); i++) {
+                    if (i != skip) {
+                        JsonObject node = new JsonObject();
+                        node.addProperty("type", "ROTATE");
+                        node.addProperty("x", spots.get(i)[0] + 0.5);
+                        node.addProperty("y", spots.get(i)[1] + 1.0);
+                        node.addProperty("z", spots.get(i)[2] + 0.5);
+                        node.addProperty("yaw", 0f);
+                        node.addProperty("pitch", 0f);
+                        if (nodes.isEmpty()) {
+                            node.addProperty("start", true);
+                        }
+                        nodes.add(node);
+                    }
+                }
+                JsonObject route = new JsonObject();
+                route.add("nodes", nodes);
+                int[] s = spots.get(skip);
+                System.out.println("[" + COVERAGE + "] " + name + ": " + total + " secrets, route leaves out " + s[0] + "," + s[1]
+                        + "," + s[2] + " (" + String.format(Locale.US, "%.1f", best) + " blocks from the rest)");
+                return new Object[]{name, route, total};
+            }
+            return new Object[]{"no reachable unfound room with whole bundled spots and one 14+ blocks apart:" + seen, null};
+        } catch (Throwable t) {
+            t.printStackTrace(System.out);
+            return new Object[]{"threw " + t, null};
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static String coverageJudge(String room, int total) {
+        try {
+            Object[] a = planArgs();
+            Set<String> none = new HashSet<>();
+            Object gainOf = null;
+            for (Object c : (List<Object>) ((java.lang.reflect.Method) a[4]).invoke(null, a[0], a[1], a[2], none, none, none,
+                    a[3], false)) {
+                String kind = String.valueOf(ModUnderTest.call(c, "kind", new Class<?>[]{}, new Object[]{}));
+                if (room.equals(ModUnderTest.call(c, "room", new Class<?>[]{}, new Object[]{}))
+                        && (kind.equals("SECRET") || kind.equals("EXPLORE"))) {
+                    gainOf = ModUnderTest.call(c, "gain", new Class<?>[]{}, new Object[]{});
+                }
+            }
+            if (gainOf == null) {
+                return "FAIL|no SECRET/EXPLORE candidate for " + room + " with its route saved";
+            }
+            double gain = (Double) gainOf;
+            Class<?>[] sig = {a[3].getClass(), int.class, boolean.class};
+            String score = "com.killer560.hub.autosecret.AutopilotScore";
+            double want = (Double) ModUnderTest.staticCall(score, "secretGain", sig, new Object[]{a[3], total - 1, false});
+            double all = (Double) ModUnderTest.staticCall(score, "secretGain", sig, new Object[]{a[3], total, false});
+            if (Math.abs(want - all) < 1e-9) {
+                return "FAIL|this run's score state does not tell " + (total - 1) + " secrets from " + total + " (" + want + ")";
+            }
+            boolean pass = Math.abs(gain - want) < 1e-9;
+            return (pass ? "PASS" : "FAIL") + "|" + room + " candidate worth " + gain + "; " + (total - 1) + " of " + total
+                    + " secrets = " + want + ", all " + total + " = " + all;
+        } catch (Throwable t) {
+            t.printStackTrace(System.out);
+            return "FAIL|threw " + t;
+        }
+    }
+
     /** Two candidate lists from the Autopilot on this floor: as is, and with the first one's trip failed from here. */
     @SuppressWarnings("unchecked")
     private static String holdCase(Minecraft mc) {
@@ -1131,29 +1455,12 @@ public class SimApFix1123Tests implements FabricClientGameTest {
             // Clears make every mob room a candidate from the entrance (no saved routes in the sandbox, unknown rooms
             // behind doors not yet opened): the floor needs two or more for the hold to be judged at all.
             ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autoclear.AutoClearConfig"), "setEnabled", true);
-            Object layout = ModUnderTest.staticCall(LAYOUT, "capture");
-            int here = (Integer) ModUnderTest.call(layout, "currentRoom", new Class<?>[]{}, new Object[]{});
-            List<Object> rooms = (List<Object>) ModUnderTest.staticCall("com.killer560.hub.livemap.RoomStatus", "rooms");
-            Map<Integer, Integer> dist = new HashMap<>();
-            for (Object r : rooms) {
-                int id = (Integer) ModUnderTest.call(r, "room", new Class<?>[]{}, new Object[]{});
-                List<?> path = id == here ? List.of(1) : (List<?>) ModUnderTest.staticCall(
-                        "com.killer560.hub.livemap.autoclear.DungeonMapPathfinder", "findPath",
-                        new Class<?>[]{layout.getClass(), int.class, int.class, boolean.class},
-                        new Object[]{layout, here, id, true});
-                if (path != null) {
-                    dist.put(id, path.size() - 1);
-                }
-            }
-            Object state = ModUnderTest.staticCall(AP, "scoreState", new Class<?>[]{layout.getClass(), List.class},
-                    new Object[]{layout, rooms});
-            java.lang.reflect.Method cands = null;
-            for (java.lang.reflect.Method m : Class.forName(AP).getDeclaredMethods()) {
-                if (m.getName().equals("candidates")) {
-                    cands = m;
-                }
-            }
-            cands.setAccessible(true);
+            Object[] a = planArgs();
+            Object layout = a[0];
+            List<Object> rooms = (List<Object>) a[1];
+            Map<Integer, Integer> dist = (Map<Integer, Integer>) a[2];
+            Object state = a[3];
+            java.lang.reflect.Method cands = (java.lang.reflect.Method) a[4];
             Set<String> none = new HashSet<>();
             setStatic(AS, "noPathFrom", null);
             ((Set<String>) getStatic(AS, "noPathTargets")).clear();

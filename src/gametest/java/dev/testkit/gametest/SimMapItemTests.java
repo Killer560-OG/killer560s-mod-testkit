@@ -32,7 +32,7 @@ import java.util.concurrent.atomic.AtomicReference;
  *
  * <p>A six-room sim floor - Entrance (1,1), New Trap (2,1), Andesite (3,1), Cell (1,2), Banners (2,2), Blood (3,2) - all of it built
  * and loaded in the world, and published to the map. Then the player is given a Hypixel-style dungeon map in hotbar slot
- * 9 (a filled map whose pixels the case paints itself, the way NoammAddons and the mod read Hypixel's: room squares of
+ * 9 (a filled map whose pixels the case paints itself, the way the mod reads Hypixel's: room squares of
  * 16 at a 20-pixel pitch, the entrance's 16-pixel run of color 30 for calibration) showing the Entrance opened, New Trap
  * opened and cleared (a white check, color 34, through its center) and Andesite as an unopened gray room (85) with a
  * black "?" (119). Cell and Blood are not on it.
@@ -64,7 +64,7 @@ public class SimMapItemTests implements FabricClientGameTest {
     private static final float S = 2f;
     private static final int X0 = 20;
     private static final int Y0 = 20;
-    private static final int MAP_ID = 31337;
+    static final int MAP_ID = 31337;
 
     private static final int BLOOD = 0xFFFF0000;
     private static final int NORMAL = 0xFF794600;
@@ -312,7 +312,7 @@ public class SimMapItemTests implements FabricClientGameTest {
 
     // ---- the painted dungeon map ---------------------------------------------------------------------------------
 
-    /** Hypixel's map bytes: rooms of 16 at a pitch of 20 from corner (5, 5); the colors NoammAddons decodes. */
+    /** Hypixel's map bytes: rooms of 16 at a pitch of 20 from corner (5, 5); the colors the mod decodes. */
     static byte[] paintMap() {
         byte[] px = new byte[128 * 128];
         room(px, 1, 1, 30);          // Entrance, opened

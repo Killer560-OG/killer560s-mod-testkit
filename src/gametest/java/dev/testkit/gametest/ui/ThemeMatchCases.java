@@ -76,7 +76,7 @@ final class ThemeMatchCases {
         // HeldOutlineConfig: 2 field defaults + 2 compares in getOutlineColor/getFillColor, which map an unchanged default onto the theme (d66751221).
         allow("player-picked defaults", "ap3.Ap3Config", 4, "arrowalign.ArrowAlignConfig", 2, "gui.tab.SolverEspRows", 1, "autoroutes.AutoRoutesConfig", 2,
                 "croesus.CroesusConfig", 1, "dungeonalerts.DungeonAlertsConfig", 2, "dungeonalerts.RoomAlerts", 1,
-                "dungeonextras.DungeonExtrasConfig", 1, "enchantcolors.EnchantColorsConfig", 2, "f7spots.F7SpotsConfig", 2,
+                "dungeonextras.DungeonExtrasConfig", 1, "enchantcolors.EnchantColorsConfig", 2, "f7spots.StandingSpotsConfig", 2, "f7spots.WitherAimSpotsConfig", 2,
                 "heldoutline.HeldOutlineConfig", 4, "itemprotect.ItemProtectConfig", 2, "lagdisplay.LagDisplayConfig", 1,
                 "livemap.LiveMapConfig", 4, "miningqol.MiningQolConfig", 2, "mobesp.MobEspConfig", 4, "p3nav.P3NavConfig", 4,
                 "pathfinding.PathfindingConfig", 5, "playerstats.PlayerStatsConfig", 1,
@@ -86,7 +86,7 @@ final class ThemeMatchCases {
                 "spotify.SongShareConfig", 2, "terminals.TerminalSolverConfig", 9, "thorn.ThornConfig", 4,
                 "trail.RibbonTrailConfig", 1, "gui.CapeDesignerScreen", 1, "gui.tab.Ap3Tab", 1, "gui.tab.ArrowAlignTab", 1,
                 "gui.tab.CroesusTab", 1, "gui.tab.CustomMageBeamTab", 1, "gui.tab.DungeonAlertsTab", 2,
-                "gui.tab.EnchantColorsTab", 1, "gui.tab.F7SpotsTab", 1, "gui.tab.HealthAndManaBarsTab", 1,
+                "gui.tab.EnchantColorsTab", 1, "gui.tab.StandingSpotsTab", 1, "gui.tab.WitherAimSpotsTab", 1, "gui.tab.HealthAndManaBarsTab", 1,
                 "gui.tab.HeldOutlineTab", 2, "gui.tab.ItemProtectTab", 1, "gui.tab.LagDisplayTab", 1, "gui.tab.LiveMapTab", 1,
                 "gui.tab.MiningRaffleTab", 1, "gui.tab.MobEspTab", 1, "gui.tab.P3NavTab", 2, "gui.tab.PathfindingTab", 2,
                 "gui.tab.PosmsgTab", 1, "gui.tab.RealTimeTab", 1, "gui.tab.RibbonTrailTab", 1, "gui.tab.ScoreCalculatorTab", 2,

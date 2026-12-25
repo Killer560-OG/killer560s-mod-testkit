@@ -192,7 +192,7 @@ public class SimMapHudTests implements FabricClientGameTest {
             }
             int[] g = union(rects);
             int mapPx = (box[2] - box[0]) / (int) S;
-            // The background between the rooms and the edge: 6 units a side since mod 146ef2e1 (2026-10-19, NoammAddons'
+            // The background between the rooms and the edge: 6 units a side since mod 146ef2e1 (2026-10-19, a
             // 116-unit grid in a 128-unit box), 2 before. Read from the mod, so the case holds on either.
             int margin = mapMargin();
             float inner = (mapPx - 2 * margin) * S;
@@ -329,7 +329,7 @@ public class SimMapHudTests implements FabricClientGameTest {
         boolean secrets = false;
         boolean crypts = false;
         for (String t : frame.texts()) {
-            // Two rows, several labels each (since mod map-info-bat; NoammAddons' order since map-overhaul-1015).
+            // Two rows, several labels each (since mod map-info-bat; reordered in map-overhaul-1015).
             score |= t.contains("Score");
             secrets |= t.contains("Secrets");
             crypts |= t.contains("Crypts");

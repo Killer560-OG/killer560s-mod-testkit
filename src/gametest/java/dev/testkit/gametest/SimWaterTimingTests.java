@@ -27,10 +27,14 @@ import java.util.Locale;
  *   time*20)}. The auto ticks before the solver's counter moves, so a click in the tick right after the countdown turns
  *   "CLICK ME!" reads 1 - which is also exactly {@code time*20} ticks after the water lever's own click. Must be
  *   &lt;= 1.</li>
- *   <li>a lever click followed by a warp (an item use before the next lever click): the use must go on the very next
- *   tick (gap 1).</li>
+ *   <li>a lever click followed by a warp (an item use before the next lever click): the use must go on exactly the third
+ *   tick after the click ({@link SimWarpGap1223Tests});</li>
+ *   <li>a lever that is due before he lands is clicked the tick after the landing: that tick's movement packet turned him and its
+ *   input packet let the sneak go;</li>
+ *   <li>on the wire: no lever click while sneaking and no tick with two input packets (GrimAC experimental BadPacketsZ).</li>
  * </ul>
- * Not vacuous: needs the room solved (the base verdict), 2+ timed clicks and 2+ click-then-warp pairs measured.
+ * Not vacuous: needs the room solved (the base verdict), 2+ timed clicks, 2+ click-then-warp pairs and 2+ landings measured. Played with wool 023,
+ * whose clicks start with two levers on opposite sides and then the water: two landings with a lever due already.
  */
 public final class SimWaterTimingTests {
 
@@ -38,6 +42,7 @@ public final class SimWaterTimingTests {
     }
 
     private static final String SOLVER = "com.killer560.hub.puzzlesolvers.WaterSolverFeature";
+    private static final String SIM = "com.killer560.hub.roomsim.puzzles.SimWaterPuzzle";
 
     public static final class WaterBoardTiming extends SimPuzzleSolveTests.Base {
         public WaterBoardTiming() {
@@ -219,31 +224,23 @@ public final class SimWaterTimingTests {
         prevNext = next;
     }
 
-    // Wire order of a lever click made with the sneak held: unshift, click, reshift, all in one tick (mod wb-sneakage-tick-1130).
     private static boolean shiftNow;
-    private static long blipTick = -1;
-    private static int sneakingClicks;
-    private static final List<Long> sneakTicks = new ArrayList<>();
-    private static int sandwiches;
-    private static int reshifts;
+    private static final List<Long> SNEAK_CLICKS = new ArrayList<>();
+    private static long inputTick;
+    private static int doubleInputs;
+    /** Ticks he landed before: his answer to the server's teleport goes out ahead of the tick that sees the new spot. */
+    private static final List<Long> LANDINGS = new ArrayList<>();
 
     private static void onWire(Packet<?> p) {
         long tick = ended + 1;
         if (p instanceof net.minecraft.network.protocol.game.ServerboundPlayerInputPacket in) {
-            boolean shift = in.input().shift();
-            if (shiftNow && !shift) {
-                blipTick = tick;
-            } else if (!shiftNow && shift && blipTick == tick) {
-                reshifts++;
-            }
-            shiftNow = shift;
-        } else if (p instanceof net.minecraft.network.protocol.game.ServerboundUseItemOnPacket) {
-            if (shiftNow) {
-                sneakingClicks++;
-                sneakTicks.add(tick);
-            } else if (blipTick == tick) {
-                sandwiches++;
-            }
+            doubleInputs += inputTick == tick ? 1 : 0;
+            inputTick = tick;
+            shiftNow = in.input().shift();
+        } else if (p instanceof net.minecraft.network.protocol.game.ServerboundUseItemOnPacket && shiftNow) {
+            SNEAK_CLICKS.add(tick);
+        } else if (p instanceof net.minecraft.network.protocol.game.ServerboundAcceptTeleportationPacket) {
+            LANDINGS.add(tick);
         }
     }
 
@@ -264,6 +261,17 @@ public final class SimWaterTimingTests {
         private boolean installed;
 
         @Override
+        void begin(String name, long mark) {
+            super.begin(name, mark);
+            ModUnderTest.staticCall(SIM, "forceBoardForTest", new Class<?>[]{int.class, String.class}, new Object[]{-1, "023"});
+        }
+
+        @Override
+        void end() {
+            ModUnderTest.staticCall(SIM, "clearForTest");
+        }
+
+        @Override
         void configure(Object auto, Object cheat) {
             // The base calls configure for the solver alone, again with the auto on, and once more after the verdict.
             if (installed) {
@@ -282,11 +290,10 @@ public final class SimWaterTimingTests {
             }
             ended = 0;
             shiftNow = false;
-            blipTick = -1;
-            sneakingClicks = 0;
-            sneakTicks.clear();
-            sandwiches = 0;
-            reshifts = 0;
+            SNEAK_CLICKS.clear();
+            inputTick = -1;
+            doubleInputs = 0;
+            LANDINGS.clear();
             prevCount = 0;
             prevNext = null;
             oldTap = PacketTrace.tap;
@@ -347,6 +354,7 @@ public final class SimWaterTimingTests {
             List<String> bad = new ArrayList<>();
             int timed = 0;
             int pairs = 0;
+            int landed = 0;
             long worstLate = Long.MIN_VALUE;
             long worstGap = Long.MIN_VALUE;
             for (int i = 0; i < clicks.size(); i++) {
@@ -366,6 +374,15 @@ public final class SimWaterTimingTests {
                         bad.add("click " + c.index() + " at " + c.pos() + " " + (-late) + " ticks EARLY");
                     }
                 }
+                long before = i == 0 ? Long.MAX_VALUE : clicks.get(i - 1).tick();
+                long landing = LANDINGS.stream().mapToLong(l -> l).filter(l -> l > before && l <= c.tick()).max().orElse(-1);
+                if (landing >= 0 && !c.timed()) { // an untimed lever is due all along; a timed one may wait for its moment
+                    landed++;
+                    line += "; " + (c.tick() - landing) + " tick(s) after the landing";
+                    if (c.tick() - landing > 1) {
+                        bad.add("click " + c.index() + " went " + (c.tick() - landing) + " ticks after the landing, not 1");
+                    }
+                }
                 long nextClick = i + 1 < clicks.size() ? clicks.get(i + 1).tick() : Long.MAX_VALUE;
                 Long use = null;
                 for (long u : uses) {
@@ -379,23 +396,22 @@ public final class SimWaterTimingTests {
                     long gap = use - c.tick();
                     worstGap = Math.max(worstGap, gap);
                     line += "; next warp's use " + gap + " tick(s) after the click";
-                    // two ticks after the click (puzzle-audit-1130: Hypixel dropped 83-87% of warps used the tick after
-                    // a lever click, every one two ticks after landed)
-                    if (gap != 2) {
+                    if (gap != SimWarpGap1223Tests.GAP) {
                         bad.add("click " + c.index() + "'s warp went " + gap + " tick(s) after it");
                     }
                 }
                 SimPuzzleRoundTests.say(name, line);
             }
-            // the wire: a click made with the sneak held went between an unshift and a reshift of its own tick
-            // (a sneaking use_item_on on a later tick is the warp itself, which sneaks by design)
-            sneakingClicks = (int) sneakTicks.stream().filter(t -> clicks.stream().anyMatch(c -> c.tick() == t)).count();
-            if (sneakingClicks > 0 || sandwiches < 3 || reshifts != sandwiches) {
-                bad.add("lever clicks on the wire: " + sneakingClicks + " while sneaking, " + sandwiches
-                        + " between unshift and reshift (" + reshifts + " reshifts); wanted 0, 3+, equal");
+            // A sneaking use_item_on on another tick is the warp itself, which sneaks by design.
+            long sneaking = SNEAK_CLICKS.stream().filter(t -> clicks.stream().anyMatch(c -> c.tick() == t)).count();
+            String wire = "on the wire: " + sneaking + " lever click(s) while sneaking, " + doubleInputs + " tick(s) with two input packets";
+            if (sneaking > 0 || doubleInputs > 0) {
+                bad.add(wire + "; wanted none");
             }
-            SimPuzzleRoundTests.say(name, "wire: " + sandwiches + " lever click(s) between an unshift and a reshift, "
-                    + sneakingClicks + " while sneaking");
+            SimPuzzleRoundTests.say(name, wire);
+            if (landed < 2) {
+                bad.add("only " + landed + " untimed click(s) after a landing measured - nothing to judge");
+            }
             if (timed < 2) {
                 bad.add("only " + timed + " timed click(s) measured - nothing to judge");
             }

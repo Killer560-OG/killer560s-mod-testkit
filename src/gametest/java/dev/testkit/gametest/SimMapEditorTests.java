@@ -16,7 +16,7 @@ import java.util.Map;
 /**
  * Does the map editor build the floor he actually drew?
  *
- * <p>killer560 (2026-09-29) asked for Ashfall's Dungeon Maker: pick rooms, place them on a grid, press play.
+ * <p>killer560 (2026-09-29) asked for a dungeon maker: pick rooms, place them on a grid, press play.
  * The editor is a screen, which a gametest cannot click, but the screen does no layout of its own - it hands a
  * placement per cell to {@code SimFloorGen.planExplicit}. That is the part that can be wrong, so that is the
  * part this drives directly, with placements a person could have drawn.

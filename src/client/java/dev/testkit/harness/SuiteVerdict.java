@@ -40,6 +40,16 @@ public final class SuiteVerdict {
     private SuiteVerdict() {
     }
 
+    /** For another run in the same client (see {@link ClientChain}). */
+    static void reset() {
+        failures.clear();
+        failedNames.clear();
+        expected.clear();
+        finished.clear();
+        startedNames.clear();
+        current = null;
+    }
+
     /** Where the failed names go. Set by Gradle to a file in {@code build/}; relative to the run dir otherwise. */
     public static Path failedFile() {
         return Path.of(System.getProperty("testkit.failedFile", "gametest-failed.txt"));

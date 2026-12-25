@@ -7,10 +7,13 @@ import dev.testkit.gametest.hx.Session;
 import dev.testkit.gametest.mod.Mod;
 import dev.testkit.harness.PacketTrace;
 
+import net.minecraft.client.multiplayer.chat.GuiMessage;
 import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
 import net.minecraft.util.Util;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Auto Melody's Harp (cheat; autoharp-1120) against {@code HxHarp}, a fake "Harp - Test" whose rows advance like
@@ -36,6 +39,13 @@ import java.util.List;
  *       ping tracker reads 200 ms for steps 6-15: 17 of 17 (the shipped jar clicked early off the ping); -same adds his
  *       clicks. -spike-own adds two clicks whose own trip is 400 ms: those two notes are lost late, nothing else, and no
  *       click is handled before its note.</li>
+ *   <li>1222-autoharp-split / 1222-same-autoharp-split (his click in the same tick): the first slot of a step comes alone
+ *       and the rest one to three server ticks later, as in his four 97% runs of 12-22 (harp-not-100-1222: the shipped jar
+ *       took the old quartz in the half-updated menu for a new note and clicked it again): 17 of 17, none wrong.</li>
+ *   <li>1222-autoharp-rush: a server freeze is caught up in one server tick, so one note comes and goes in it: nobody can
+ *       play that one, and no click goes out for it (the shipped jar's was a wrong click, a second miss).</li>
+ *   <li>1222-autoharp-no-chat: a whole song, then the menu closes with the feature still on: nothing about the harp is
+ *       in the chat window (harp-no-chat-1222: the jar before wrote "[Auto Harp] Started." and "Stopped.").</li>
  * </ul>
  */
 final class AutoHarpCases {
@@ -46,6 +56,11 @@ final class AutoHarpCases {
     /** Server freezes of 250-350 ms ([step, ticks into it, ticks frozen]), each paid back in a burst: before the first note
      *  reaches the click row, on the last tick before a note does, and twice while a note sits in it. */
     private static final String BURSTS = "F[[3,3,5],[6,4,6],[9,1,7],[12,2,5]]";
+    /** The steps that come in two parts ([step, server ticks between them]): the note before is still quartz in the menu. */
+    private static final String SPLITS = "S[[5,2],[6,3],[8,2],[9,1],[12,3],[13,2],[14,1],[16,3],[17,2]]";
+    /** Frozen for 7 ticks from tick 2 of step 7, all caught up in one server tick, up to the start of step 9: step 8's note
+     *  comes and goes in it. */
+    private static final String RUSH = "F[[7,2,7,8]]";
 
     private AutoHarpCases() {
     }
@@ -66,6 +81,10 @@ final class AutoHarpCases {
         MenuSuite.test(s, "1124-autoharp-spike-same", c -> play(c, 100, "[]", true, true, 0, SameTick.Act.SCREEN_CLICK, "[]", PONG_HIGH));
         MenuSuite.test(s, "1124-autoharp-spike-own", c -> play(c, 100, "[]", true, true, 0, null, OWN_SPIKE, PONG_HIGH));
         MenuSuite.test(s, "1125-autoharp-campfire", c -> play(c, 100, "[]", true, true, 0, null, "[]", null, CAMPFIRE, CAMPFIRE_NOTES));
+        MenuSuite.test(s, "1222-autoharp-split", c -> play(c, 0, SPLITS, true, true, 0, null));
+        MenuSuite.test(s, "1222-same-autoharp-split", c -> play(c, 0, SPLITS, true, true, 0, SameTick.Act.SCREEN_CLICK));
+        MenuSuite.test(s, "1222-autoharp-rush", c -> play(c, 0, RUSH, true, true, 0, null));
+        MenuSuite.test(s, "1222-autoharp-no-chat", AutoHarpCases::noChat);
     }
 
     /** His Pachelbel run on Hypixel (autoharp-misses-1124): his clicks were answered in about 100 ms while the ping read
@@ -105,8 +124,8 @@ final class AutoHarpCases {
         JsonObject o = MenuKit.obj("{}");
         o.add("pingSteps", MenuKit.obj("{\"s\":" + pingSteps + "}").getAsJsonArray("s"));
         o.add("steps", MenuKit.obj("{\"s\":" + steps + "}").getAsJsonArray("s"));
-        boolean freeze = stalls.startsWith("F");
-        o.add(freeze ? "freezes" : "stalls", MenuKit.obj("{\"s\":" + (freeze ? stalls.substring(1) : stalls) + "}").getAsJsonArray("s"));
+        String kind = stalls.startsWith("F") ? "freezes" : stalls.startsWith("S") ? "splits" : "stalls";
+        o.add(kind, MenuKit.obj("{\"s\":" + stalls.substring(stalls.indexOf('[')) + "}").getAsJsonArray("s"));
         o.addProperty("stepTicks", 5);
         o.addProperty("pingMs", pingMs);
         return o;
@@ -151,6 +170,7 @@ final class AutoHarpCases {
     private static void play(Session c, int pingMs, String stalls, boolean lag, boolean ping, int offset, SameTick.Act his,
             String pingSteps, int[] pong, String steps, int notes) throws Exception {
         int allowMissed = "[]".equals(pingSteps) ? 0 : OWN_LOST;
+        int gone = RUSH.equals(stalls) ? 1 : 0; // a note that came and went in one server tick: missed, and never clicked
         MenuKit.reset(c);
         if (!MenuKit.cheat()) {
             c.skipLegit("legit jar: Auto Melody's Harp does not exist");
@@ -235,11 +255,14 @@ final class AutoHarpCases {
                 c.note("plings read " + plings + ", lead " + leadMin + "-" + leadMax + " ms while the ping read " + pong[2]
                         + ", longest pling wait network to render thread " + modInt(c, "plingWaitMax") + " ms");
             }
-            c.check(done.get("ok").getAsInt() >= notes - allowMissed, "right clicks " + done.get("ok") + " of " + notes);
+            int splits = c.events("harp.split").size();
+            c.check(!SPLITS.equals(stalls) || splits == 9, "only " + splits + " of 9 steps came in two parts");
+            c.check(done.get("ok").getAsInt() >= notes - allowMissed - gone, "right clicks " + done.get("ok") + " of " + notes);
             c.check(done.get("wrong").getAsInt() <= allowMissed, done.get("wrong") + " wrong click(s)");
-            c.check(done.get("missed").getAsInt() <= allowMissed, done.get("missed") + " missed note(s)");
-            c.check(mine == notes, "the mod counted " + mine + " clicks, not " + notes);
-            c.check(clicks.size() == notes, "the server got " + clicks.size() + " harp clicks, not " + notes);
+            c.check(gone == 0 || done.get("missed").getAsInt() == gone, "the rush took " + done.get("missed") + " note(s), not " + gone);
+            c.check(done.get("missed").getAsInt() <= allowMissed + gone, done.get("missed") + " missed note(s)");
+            c.check(mine == notes - gone, "the mod counted " + mine + " clicks, not " + (notes - gone));
+            c.check(clicks.size() == notes - gone, "the server got " + clicks.size() + " harp clicks, not " + (notes - gone));
             if (pong != null) {
                 c.check(plings > 0 || plingsBefore < 0, "the feature read no pling (answer) to its clicks"); // < 0: a jar without it
                 c.check(pongHits > 0, "the ping tracker was never fed " + pong[2] + " ms");
@@ -273,6 +296,56 @@ final class AutoHarpCases {
             set(c, cfg, "detectLag", true);
             set(c, cfg, "detectPing", true);
             set(c, cfg, "offset", 0);
+            MenuKit.reset(c);
+        }
+    }
+
+    /** Auto Melody's Harp writes nothing in the chat window: it plays a whole song and the menu closes with the feature
+     *  still on, so it went through its start and its stop. */
+    @SuppressWarnings("unchecked")
+    private static void noChat(Session c) throws Exception {
+        MenuKit.reset(c);
+        if (!MenuKit.cheat()) {
+            c.skipLegit("legit jar: Auto Melody's Harp does not exist");
+            return;
+        }
+        Object cfg = c.onClient(mc -> Mod.field(FEATURE, "CFG"));
+        int before = (Integer) c.onClient(mc -> Mod.staticCall(FEATURE, "clickCount"));
+        try {
+            set(c, cfg, "enabled", true);
+            c.ctx().waitTicks(2); // a stop left over from the case before is said (or logged) before the window is emptied
+            // The chat window keeps 100 lines: emptied, so every line in it afterwards was written during this song.
+            c.ctx().runOnClient(mc -> dev.testkit.compat.McCompat.chat(mc).clearMessages(false));
+            c.hx().call("menu.harp", spec(0, "[]"));
+            MenuKit.awaitScreen(c, "Harp - Test", 100);
+            boolean playing = false;
+            for (int t = 0; t < 1400 && c.events("harp.done").isEmpty(); t++) {
+                playing |= (Boolean) c.onClient(mc -> Mod.field(FEATURE, "active"));
+                c.ctx().waitTicks(1);
+            }
+            c.check(!c.events("harp.done").isEmpty(), "the song never finished");
+            JsonObject done = c.events("harp.done").get(0);
+            int mine = (Integer) c.onClient(mc -> Mod.staticCall(FEATURE, "clickCount")) - before;
+            MenuKit.reset(c); // the menu closes with the feature still on: its stop
+            c.ctx().waitTicks(10);
+            boolean stillPlaying = (Boolean) c.onClient(mc -> Mod.field(FEATURE, "active"));
+            List<String> said = c.onClient(mc -> {
+                List<String> out = new ArrayList<>();
+                for (GuiMessage g : (List<GuiMessage>) Mod.field(dev.testkit.compat.McCompat.chat(mc), "allMessages")) {
+                    out.add(g.content().getString());
+                }
+                return out;
+            });
+            c.note("done " + done + ", mod clicks " + mine + ", playing " + playing + " then " + stillPlaying
+                    + " after the menu closed, chat lines since the song opened: " + said);
+            c.check(done.get("ok").getAsInt() == NOTES && mine == NOTES,
+                    "the song was not played: right clicks " + done.get("ok") + ", mod clicks " + mine + " of " + NOTES);
+            c.check(playing && !stillPlaying,
+                    "the feature did not start with the song and stop with the menu: playing " + playing + " then " + stillPlaying);
+            c.check(said.stream().noneMatch(l -> l.toLowerCase(Locale.ROOT).contains("harp")),
+                    "Auto Melody's Harp wrote in chat: " + said);
+        } finally {
+            set(c, cfg, "enabled", false);
             MenuKit.reset(c);
         }
     }

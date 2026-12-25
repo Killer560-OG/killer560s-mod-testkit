@@ -56,6 +56,12 @@ import java.util.concurrent.atomic.AtomicReference;
  *       Blood door opens, then the door part runs, the door opens and the card switches itself off.</li>
  *   <li><b>1121-sim-apmenu-rush-none</b>: None: no rush at all (Auto Clear never started for one), the secrets start at
  *       once and both routes run; the Blood door stays shut.</li>
+ *   <li><b>1223-sim-apmenu-rush-doorgo</b> and <b>1223-sim-ap-blooddoor-go</b> (aclt-blooddoor-1223: his ten newest runs
+ *       each stood out the blood door's 14 opening ticks, though nothing of the plan lies behind it): Blood Rush Door
+ *       with the secrets after it, and Blood Rush None with the Blood Key held and the calculator at 305, so Auto Secret
+ *       itself opens the door on its way. The next step must be decided within {@link #CARRY_ON_TICKS} ticks of the lock
+ *       turning to barriers (an origin jar: when they are gone, 14 later) and its first warp must follow; the door must
+ *       then really open and a route must play to its end.</li>
  * </ul>
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
@@ -72,6 +78,8 @@ public class SimAutoSecretBloodFirstTests implements FabricClientGameTest {
         ROWS.put("DOOR", "1121-sim-apmenu-rush-door");
         ROWS.put("CLEAR", "1121-sim-apmenu-rush-clear");
         ROWS.put("NONE", "1121-sim-apmenu-rush-none");
+        ROWS.put("DOORGO", "1223-sim-apmenu-rush-doorgo");
+        ROWS.put("BLOODGO", "1223-sim-ap-blooddoor-go");
     }
     private static final List<String> rowFailures = new ArrayList<>();
     private static final String LOGIC = "366-logic-secret-bloodfirst";
@@ -89,6 +97,19 @@ public class SimAutoSecretBloodFirstTests implements FabricClientGameTest {
     private static final String AUTO_CLEAR = "com.killer560.hub.autoclear.AutoClearFeature";
     private static final String AUTO_CLEAR_CONFIG = "com.killer560.hub.autoclear.AutoClearConfig";
     private static final int CASE_TICKS = 20 * 240;
+    /** Most ticks from the blood door's lock turning to barriers to the next step (Door Only ends, the Autopilot starts). */
+    private static final int CARRY_ON_TICKS = 4;
+    /** Most ticks from that step to its first warp: the trip's planning, which the random floor decides. */
+    private static final int FIRST_WARP_TICKS = 20;
+
+    /** The {@link BloodRush} value a row runs with. */
+    private static String rushOf(String mode) {
+        return switch (mode) {
+            case "KEYSTOP", "DOORGO" -> "DOOR";
+            case "BLOODGO" -> "NONE";
+            default -> mode;
+        };
+    }
 
     private static boolean cheatBuild() {
         try {
@@ -234,7 +255,7 @@ public class SimAutoSecretBloodFirstTests implements FabricClientGameTest {
             ctx.waitFor(mc -> mc.level != null);
             Scenario.awaitSimBuild(ctx, before);
             ctx.waitTicks(80);
-            SimAutopilotTests.awaitFloorChunks(ctx);
+            FloorChunks.await(ctx);
             rooms = SimAutopilotTests.floor(ctx);
             rush = null;
             List<String> onRush = new ArrayList<>();
@@ -343,11 +364,10 @@ public class SimAutoSecretBloodFirstTests implements FabricClientGameTest {
             Object w = ModUnderTest.enumValue(AUTO_CLEAR_CONFIG + "$Weapon", "HYPERION");
             ModUnderTest.call(cfg, "setWeapon", new Class<?>[]{w.getClass()}, new Object[]{w});
             Object as = ModUnderTest.config(AS_CONFIG);
-            setMode(as, ModUnderTest.enumValue(MODE, "KEYSTOP".equals(mode) ? "DOOR" : mode));
+            setMode(as, ModUnderTest.enumValue(MODE, rushOf(mode)));
             Object solo = ModUnderTest.enumValue(AS_CONFIG + "$Mode", "SOLO_300");
             ModUnderTest.call(as, "setMode", new Class<?>[]{solo.getClass()}, new Object[]{solo});
             ModUnderTest.set(as, "setDisableAfterBloodRush", "DOOR".equals(mode) || "CLEAR".equals(mode));
-            ModUnderTest.set(as, "setBloodFirst", false);
             ModUnderTest.staticCall(KEYBINDS, "set", new Class<?>[]{String.class, int.class}, new Object[]{"AutoClearTab", RUSH_KEY});
         });
         int bloodCell = ctx.computeOnClient(mc -> (Integer) ModUnderTest.call(ModUnderTest.staticCall(LAYOUT, "capture"),
@@ -368,6 +388,17 @@ public class SimAutoSecretBloodFirstTests implements FabricClientGameTest {
         SimAutopilotTests.ground(ctx);
 
         // ---- the run: started through the card ------------------------------------------------------------------
+        boolean bloodGo = "BLOODGO".equals(mode);
+        boolean go = bloodGo || "DOORGO".equals(mode);
+        if (bloodGo) {
+            ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.doorkeys.DungeonKeys", "onChat",
+                    new Class<?>[]{String.class}, new Object[]{"Tester has obtained Blood Key!"}));
+        }
+        int barrier = -1;
+        int carried = -1;
+        int warp = -1;
+        int air = -1;
+        int usesAtCarry = 0;
         long mark = LogTap.mark();
         boolean keystop = "KEYSTOP".equals(mode);
         if (keystop) {
@@ -382,13 +413,39 @@ public class SimAutoSecretBloodFirstTests implements FabricClientGameTest {
         boolean pressedOff = false;
         boolean openWhenPressed = false;
         int doorSeen = -1;
-        for (; ticks < CASE_TICKS; ticks += 5) {
-            ctx.waitTicks(5);
+        int step = go ? 1 : 5;
+        for (; ticks < CASE_TICKS; ticks += step) {
+            ctx.waitTicks(step);
             Vec3 now = ctx.computeOnClient(mc -> mc.player.position());
             travelled += now.distanceTo(last);
             last = now;
             List<String> log = LogTap.since(mark);
             boolean on = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(PILOT, "isOn"));
+            if (go) {
+                int[] at = ctx.computeOnClient(mc -> {
+                    if (bloodGo) {
+                        SimApFix1123Tests.force305();
+                    }
+                    var lock = mc.level.getBlockState(bloodLock);
+                    return new int[]{lock.is(net.minecraft.world.level.block.Blocks.BARRIER) ? 1 : lock.isAir() ? 2 : 0,
+                            (Integer) ModUnderTest.staticCall("com.killer560.hub.util.RightClick", "itemUsesSent")};
+                });
+                barrier = barrier < 0 && at[0] == 1 ? ticks : barrier;
+                air = air < 0 && at[0] == 2 ? ticks : air;
+                if (carried < 0 && log.stream().anyMatch(l -> bloodGo ? l.contains("the blood door at cell ")
+                        && l.contains("carrying on") : l.contains("[AutoSecret] started"))) {
+                    carried = ticks;
+                    usesAtCarry = at[1];
+                } else if (carried >= 0 && warp < 0 && at[1] > usesAtCarry) {
+                    warp = ticks;
+                }
+                if (!on && ticks > 40 || air >= 0 && warp >= 0 && routes.keySet().stream().anyMatch(n -> log.stream()
+                        .anyMatch(l -> l.contains("[AutoSecret] route " + n + " finished")))) {
+                    ended = true;
+                    break;
+                }
+                continue;
+            }
             if (keystop) {
                 // mid-rush: within 5 ticks of Door Only starting (its warps take ~11 ticks, the door opens ~30 in), the Blood door still shut
                 if (doorSeen < 0 && indexOf(log, "[AutoClear] started: Door Only") >= 0) {
@@ -429,6 +486,10 @@ public class SimAutoSecretBloodFirstTests implements FabricClientGameTest {
         ctx.runOnClient(mc -> ModUnderTest.staticCall(PILOT, "setOn", new Class<?>[]{boolean.class}, new Object[]{false}));
         stopAll(ctx);
         ctx.waitTicks(5);
+        for (int i = 0; i < 40 && ctx.computeOnClient(mc -> mc.level.getBlockState(bloodLock)
+                .is(net.minecraft.world.level.block.Blocks.BARRIER)); i++) {
+            ctx.waitTicks(1);   // an opened door's blocks stand as barriers for ~14 ticks before they go
+        }
         List<String> log = LogTap.since(mark);
         for (String l : log) {
             if (l.contains("[AutoSecret]") || l.contains("[AutoClear]") || l.contains("[Autopilot]")
@@ -444,7 +505,7 @@ public class SimAutoSecretBloodFirstTests implements FabricClientGameTest {
         }
         boolean bloodOpen = ctx.computeOnClient(mc -> mc.level.getBlockState(bloodLock).isAir());
         boolean rCleared = Boolean.TRUE.equals(SimAutopilotTests.cleared(ctx).get(roomR.name()));
-        int onLine = indexOf(log, "[DungeonsAutopilot] on: mode SOLO_300, blood rush " + ("KEYSTOP".equals(mode) ? "DOOR" : mode));
+        int onLine = indexOf(log, "[DungeonsAutopilot] on: mode SOLO_300, blood rush " + rushOf(mode));
         int doorRun = indexOf(log, "[AutoClear] started: Door Only");
         int clearRun = indexOf(log, "[AutoClear] started: Blood Rush");
         int anyClearRun = indexOf(log, "[AutoClear] started: ");
@@ -463,6 +524,22 @@ public class SimAutoSecretBloodFirstTests implements FabricClientGameTest {
             failures.add(tag + ": the card never switched on with this Blood Rush");
         }
         switch (mode) {
+            case "DOORGO", "BLOODGO" -> {
+                String res = "lock barriers at tick " + barrier + ", carried on at " + carried + " (" + (carried - barrier)
+                        + " after, at most " + CARRY_ON_TICKS + "), next warp at " + warp + ", lock air at " + air;
+                println(tag + ": " + res);
+                if (barrier < 0 || !bloodOpen || !bloodGo && doorRun < 0) {
+                    failures.add(tag + ": the Blood door was never opened by the run (door run " + doorRun + ", lock air "
+                            + bloodOpen + "; " + res + ")");
+                } else if (carried < 0 || carried - barrier > CARRY_ON_TICKS) {
+                    failures.add(tag + ": the run stood at the opening Blood door (" + res + ")");
+                } else if (warp < 0 || warp - carried > FIRST_WARP_TICKS) {
+                    failures.add(tag + ": no warp followed the Blood door within " + FIRST_WARP_TICKS + " ticks (" + res + ")");
+                }
+                if (routes.keySet().stream().noneMatch(n -> indexOf(log, "[AutoSecret] route " + n + " finished") >= 0)) {
+                    failures.add(tag + ": no route finished after the Blood door");
+                }
+            }
             case "KEYSTOP" -> {
                 if (!pressedOff || doorRun < 0) {
                     failures.add(tag + ": the Door rush never got going (door run line " + doorRun + "), nothing to stop");

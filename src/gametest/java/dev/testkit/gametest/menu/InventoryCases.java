@@ -68,6 +68,8 @@ final class InventoryCases {
         SellDrop1204Cases.register(s); // 1204-invsort-selldrop-*, 1204-same-invsort-selldrop-click (invsort-selldrop-1204)
         ProtectFix1210Cases.register(s); // 1210-menu-protect-* (protectfix-1210)
         QuickDrop1130Cases.register(s); // 1130-menu-quickdrop-*, 1130-same-quickdrop-click (quickdrop-1130)
+        DropTap1222Cases.register(s); // 1222-menu-quickdrop-*, 1222-menu-invsort-drop-doubletap, 1222-same-*-doubletap-*, 1222-menu-autosell-*
+        PickedMenu1222Cases.register(s); // 1222-menu-picked-autosell
         Flaghunt1110MenuCases.register(s); // 1110-c-*-moving-* (flaghunt-1110 group C)
         ItemUiMenuCases.register(s);
         // ---- 1361-1364 Loadout Keybinds per-key mode (loadout-modes, 2026-10-13) ----

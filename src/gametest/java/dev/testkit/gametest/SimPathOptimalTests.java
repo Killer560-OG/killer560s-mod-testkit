@@ -95,13 +95,17 @@ public class SimPathOptimalTests implements FabricClientGameTest {
     static final String FIRSTHOP = "1127-sim-pathopt-firsthop-clip";
     // acstall-1201n: a held hop's replan inside the room he stands in is the room's own exact search, not the floor graph first
     static final String HOLDROOM = "1201-sim-pathopt-holdsameroom";
+    // a long map trip's next warps are searched again while it is flown, and the shorter way is swapped in
+    static final String INFLIGHT = "1126-sim-pathopt-inflight";
+    // trip-arrive-short-1202: a block comes into the last warp's line between the search and the send
+    static final String LASTBLOCK = "1202-sim-pathopt-lastblock";
     // The map trip (636) goes after every path-pair flight: after a map warp only a START node may arm until he has
     // been through one (the map-arrival interlock), and these pairs have none.
     private static final String[] CASES = {LIP, SLAB, SLAB_NODE, CHEST, BREAKER, RW, REFIRE,
             ALTAR,
             UNREACHABLE,
             HIGH,
-            MAP_SLAB, REPLAN, FIRSTHOP, HOLDROOM, SWEEP};
+            MAP_SLAB, INFLIGHT, REPLAN, FIRSTHOP, HOLDROOM, LASTBLOCK, SWEEP};
 
     private static final String SIM_STATE = "com.killer560.hub.roomsim.SimState";
     private static final String ROOM_LIBRARY = "com.killer560.hub.roomsim.RoomLibrary";
@@ -188,6 +192,7 @@ public class SimPathOptimalTests implements FabricClientGameTest {
                         case SLAB -> caseSlab(ctx, f);
                         case SLAB_NODE -> caseSlabNode(ctx, f);
                         case MAP_SLAB -> caseMapSlab(ctx, f);
+                        case INFLIGHT -> caseInflight(ctx, f);
                         case CHEST -> caseChest(ctx, f);
                         case BREAKER -> caseBreaker(ctx, f);
                         case RW -> caseRedstoneWarrior(ctx, f);
@@ -198,6 +203,7 @@ public class SimPathOptimalTests implements FabricClientGameTest {
                         case REPLAN -> caseReplan(ctx, f);
                         case FIRSTHOP -> caseFirstHopClip(ctx, f);
                         case HOLDROOM -> caseHoldSameRoom(ctx, f);
+                        case LASTBLOCK -> caseLastBlock(ctx, f);
                         case SWEEP -> caseSweep(ctx, f);
                         default -> { }
                     }
@@ -476,6 +482,151 @@ public class SimPathOptimalTests implements FabricClientGameTest {
         }
     }
 
+    // ============================================================================================ 1126 in flight
+
+    /**
+     * An Interactive Map trip (ClearExecutor.etherPathExact) planned ahead as 21 warps: 18 winding over an open lane, then
+     * round two walls to a goal no stand of the lane sees. Eight lane warps are one warp, which the mod finds and swaps in
+     * before he gets there (ExactWarpSearch.inFlight). The whole rest is a search over every hidden landing, so a build
+     * that has only that flies the plan.
+     */
+    private static void caseInflight(ClientGameTestContext ctx, List<String> f) {
+        clearArena(ctx, 8);
+        Map<int[], BlockState> walls = new LinkedHashMap<>();
+        for (int y = F; y < F + 8; y++) {
+            // nothing lands on a cobblestone wall, so no warp goes over
+            BlockState wall = (y == F + 7 ? Blocks.COBBLESTONE_WALL : Blocks.STONE).defaultBlockState();
+            for (int x = 4; x <= 26; x++) {
+                if (x < 25) {
+                    walls.put(new int[]{x, y, 15}, wall);
+                }
+                if (x > 5) {
+                    walls.put(new int[]{x, y, 20}, wall);
+                }
+            }
+        }
+        setBlocks(ctx, walls);
+        settle(ctx);
+        int[][] at = new int[21][];
+        for (int i = 0; i < 18; i++) {
+            int c = i / 6 == 1 ? 5 - i % 6 : i % 6;
+            at[i] = new int[]{5 + 4 * c, 5 + 4 * (i / 6)};
+        }
+        at[18] = new int[]{25, 17};
+        at[19] = new int[]{5, 18};
+        at[20] = new int[]{5, 22};
+        List<Vec3> stands = new ArrayList<>();
+        for (int[] a : at) {
+            stands.add(rel(ctx, a[0] + 0.5, F + 0.05, a[1] + 0.5));   // where a warp onto that block lands him
+        }
+        BlockPos goal = relBlock(ctx, 25, F - 1, 24);
+        Vec3 g = rel(ctx, 25.5, F, 24.5);
+        // A searched trip onto the first stand: the floor graph the window reads its landing rule from is made by a
+        // search, and he starts the plan exactly where a warp leaves him.
+        if (!place(ctx, rel(ctx, 21.5, F, 11.5))) {
+            f.add("could not stand in the arena");
+            return;
+        }
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(CLEAR, "etherPathExact", new Class<?>[]{BlockPos.class,
+                Runnable.class}, new Object[]{BlockPos.containing(stands.get(0)).below(), (Runnable) () -> { }}));
+        for (int i = 0; i < 200; i++) {
+            ctx.waitTicks(1);
+            if (i > 5 && !ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(CLEAR, "isBusy"))) {
+                break;
+            }
+        }
+        ctx.waitTicks(20);
+        Vec3 s0 = ctx.computeOnClient(mc -> mc.player.position());
+        if (s0.distanceTo(stands.get(0)) > 0.3) {
+            f.add("the searched trip onto the first stand ended " + fmt(s0) + ", not on it");
+            return;
+        }
+        stands.set(0, s0);
+        List<Object> path = ctx.computeOnClient(mc -> {
+            try {
+                Class<?> node = Class.forName(PATHFINDER + "$Node");
+                java.lang.reflect.Constructor<?> k = node.getDeclaredConstructor(double.class, double.class, double.class,
+                        BlockPos.class, float.class, float.class);
+                k.setAccessible(true);
+                double eyeH = (double) ModUnderTest.staticCall(TELEPORT_UTILS, "eyeHeight", new Class<?>[]{boolean.class},
+                        new Object[]{true});
+                List<Object> out = new ArrayList<>();
+                for (int i = 0; i < stands.size(); i++) {
+                    Vec3 st = stands.get(i);
+                    BlockPos land = i + 1 < stands.size() ? BlockPos.containing(stands.get(i + 1)).below() : goal;
+                    Object rot = ModUnderTest.staticCall(TELEPORT_UTILS, "getEtherwarpDirection", new Class<?>[]{Vec3.class,
+                            BlockPos.class, double.class}, new Object[]{new Vec3(st.x, st.y + eyeH, st.z), land, 61.0});
+                    if (rot == null) {
+                        return null;
+                    }
+                    float yaw = (float) rot.getClass().getMethod("yaw").invoke(rot);
+                    float pitch = (float) rot.getClass().getMethod("pitch").invoke(rot);
+                    out.add(k.newInstance(st.x, st.y, st.z, BlockPos.containing(st).below(), yaw, pitch));
+                }
+                ModUnderTest.staticCall(CLEAR, "offerPreplan", new Class<?>[]{Vec3.class, BlockPos.class, int.class,
+                        boolean.class, List.class}, new Object[]{s0, goal, -1, true, out});
+                return out;
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError("could not build the plan: " + e, e);
+            }
+        });
+        if (path == null || path.size() != at.length) {
+            f.add("could not aim the " + at.length + "-warp plan");
+            return;
+        }
+        long mark = LogTap.mark();
+        List<Vec3> seen = new ArrayList<>();
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(CLEAR, "etherPathExact", new Class<?>[]{BlockPos.class,
+                Runnable.class}, new Object[]{goal, (Runnable) () -> { }}));
+        boolean busySeen = false;
+        for (int i = 0; i < 400; i++) {
+            ctx.waitTicks(1);
+            seen.add(ctx.computeOnClient(mc -> mc.player.position()));
+            boolean busy = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(CLEAR, "isBusy"));
+            busySeen |= busy;
+            if (busySeen && !busy) {
+                break;
+            }
+        }
+        ctx.waitTicks(10);
+        Vec3 end = ctx.computeOnClient(mc -> mc.player.position());
+        java.util.regex.Pattern swapLine = java.util.regex.Pattern.compile("\\[Path\\] improved the rest of the trip in"
+                + " flight: from warp (\\d+), (\\d+) warp\\(s\\) instead of (\\d+) ");
+        boolean planned = false;
+        int saved = 0;
+        for (String l : LogTap.since(mark)) {
+            if (l.contains("[Path]")) {
+                println(INFLIGHT, "  " + l.replaceAll("^.*?\\[Path\\]", "[Path]"));
+            }
+            planned |= l.contains("[Path] running " + at.length + " warp(s)");
+            java.util.regex.Matcher m = swapLine.matcher(l);
+            if (m.find()) {
+                saved += Integer.parseInt(m.group(3)) - Integer.parseInt(m.group(2));
+            }
+        }
+        int stood = 0;
+        for (int i = 1; i < stands.size(); i++) {
+            Vec3 st = stands.get(i);
+            if (seen.stream().anyMatch(v -> v.distanceTo(st) < 0.3)) {
+                stood++;
+            }
+        }
+        println(INFLIGHT, "in flight: planned " + at.length + " " + planned + ", warps saved " + saved
+                + ", later stands stood on " + stood + " of " + (at.length - 1) + ", ended " + fmt(end));
+        if (!planned) {
+            f.add("the " + at.length + "-warp plan was not the one flown (no 'running " + at.length + " warp(s)' line)");
+        }
+        if (saved < 6) {
+            f.add("the trip was shortened by " + saved + " warp(s) while it was flown, not by the seven its next eight allow");
+        }
+        if (stood > at.length - 1 - 6) {
+            f.add("he stood on " + stood + " of the plan's " + (at.length - 1) + " later stands: the swap did not act");
+        }
+        if (!busySeen || end.distanceTo(g) > 0.7) {
+            f.add("the map trip did not arrive on the goal (ended " + fmt(end) + ")");
+        }
+    }
+
     // ============================================================================================ 1127 first hop clip
 
     private static void caseHoldSameRoom(ClientGameTestContext ctx, List<String> f) {
@@ -619,6 +770,81 @@ public class SimPathOptimalTests implements FabricClientGameTest {
         }
         if (arrivedTick < 0 || arrivedTick > max) {
             f.add("the goal was reached on tick " + arrivedTick + " (max " + max + ")");
+        }
+    }
+
+    /**
+     * trip-arrive-short-1202: the one warp onto a floor block 18 ahead is searched, and before the plan is taken
+     * ({@code testLateSearch}) a stone appears in its line, 9 short of the goal, with standing room on it. The warp went
+     * anyway, landed on the stone and the trip read "arrived". The trip must plan again and end on its goal, never on the
+     * stone.
+     */
+    private static void caseLastBlock(ClientGameTestContext ctx, List<String> f) {
+        clearArena(ctx, 12);
+        settle(ctx);
+        Vec3 s = rel(ctx, 6.5, F, 15.5);
+        BlockPos goal = relBlock(ctx, 24, F - 1, 15);
+        BlockPos stone = relBlock(ctx, 15, F, 15);
+        Vec3 g = rel(ctx, 24.5, F, 15.5);
+        Vec3 onStone = rel(ctx, 15.5, F + 1, 15.5);
+        if (!place(ctx, s)) {
+            f.add("he could not be put on the start");
+            return;
+        }
+        long mark = LogTap.mark();
+        boolean searched = ctx.computeOnClient(mc -> {
+            ModUnderTest.staticCall(CLEAR, "testLateSearch", new Class<?>[]{boolean.class}, new Object[]{true});
+            ModUnderTest.staticCall(CLEAR, "etherPathExact", new Class<?>[]{BlockPos.class, Runnable.class},
+                    new Object[]{goal, (Runnable) () -> { }});
+            // The planner logs its answer before its 60 ms sleep; the hand-back needs this thread.
+            long end = System.nanoTime() + 3_000_000_000L;
+            boolean done = false;
+            while (!done && System.nanoTime() < end) {
+                done = LogTap.since(mark).stream().anyMatch(l -> l.contains("[Path] 1 warp(s) ("));
+                Thread.onSpinWait();
+            }
+            BlockState block = Blocks.STONE.defaultBlockState();
+            mc.level.setBlock(stone, block, 3);
+            // As the server's block packet does: the planner hears of the block when the world gets it.
+            ModUnderTest.staticCall("com.killer560.hub.livemap.autoclear.LevelEtherGrid", "invalidate",
+                    new Class<?>[]{BlockPos.class, BlockState.class}, new Object[]{stone, block});
+            var server = mc.getSingleplayerServer();
+            server.execute(() -> server.overworld().setBlockAndUpdate(stone, block));
+            return done;
+        });
+        boolean busySeen = false;
+        int onStoneTick = -1;
+        for (int i = 1; i <= 200; i++) {
+            ctx.waitTicks(1);
+            if (onStoneTick < 0 && ctx.computeOnClient(mc -> mc.player.position()).distanceTo(onStone) < 0.7) {
+                onStoneTick = i;
+            }
+            boolean busy = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(CLEAR, "isBusy"));
+            busySeen |= busy;
+            if (busySeen && !busy) {
+                break;
+            }
+        }
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(CLEAR, "testLateSearch", new Class<?>[]{boolean.class},
+                new Object[]{false}));
+        ctx.waitTicks(10);
+        Vec3 end = ctx.computeOnClient(mc -> mc.player.position());
+        for (String l : LogTap.since(mark)) {
+            if (l.contains("[Path]")) {
+                println(LASTBLOCK, "  " + l.substring(l.indexOf("[Path]")));
+            }
+        }
+        println(LASTBLOCK, "RESULT: searched as one warp before the stone " + searched + ", stood on the stone on tick "
+                + onStoneTick + ", ended " + fmt(end) + " (goal " + fmt(g) + ")");
+        if (!searched || !busySeen) {
+            f.add("the trip was not searched as one warp before the stone came (searched " + searched + ", busy " + busySeen
+                    + ")");
+        }
+        if (onStoneTick >= 0) {
+            f.add("the warp went onto the stone that came into its line (tick " + onStoneTick + ")");
+        }
+        if (end.distanceTo(g) > 0.7) {
+            f.add("the trip ended " + fmt(end) + ", not on its goal " + fmt(g));
         }
     }
 

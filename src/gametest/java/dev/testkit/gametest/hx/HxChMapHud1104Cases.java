@@ -10,8 +10,8 @@ import java.util.Locale;
 import static dev.testkit.gametest.hx.HxKit.*;
 
 /**
- * Mod chhud-1104 (killer560, 2026-11-04: "the crystal hollows map should function more like skyhanni and skyblockers do.
- * it should be a hud element like theirs"). 1104-chmap-hud: in the Crystal Hollows the Map HUD is drawn (HudSeen), and a
+ * Mod chhud-1104 (killer560, 2026-11-04: the Crystal Hollows map "should be a hud
+ * element"). 1104-chmap-hud: in the Crystal Hollows the Map HUD is drawn (HudSeen), and a
  * screenshot with it on against one with its switch off shows, inside its editor box, the dark panel over most of the box,
  * the orange frame, a found structure's border in its color and the green player arrow where the player stands; in the Hub
  * with the switch on, nothing in the box changes and it is not drawn.
