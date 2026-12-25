@@ -177,11 +177,16 @@ public class SimAcRushFirst1223Tests implements FabricClientGameTest {
     private static void settings(String name, Deque<AutoCloseable> back) {
         boolean puzzles = name.equals(CLEAR);
         if (name.equals(FAR)) {
-            // Mod.with would put back what the getter says, which is false while the Interactive Map is off.
-            Object map = Mod.cfg("livemap.LiveMapConfig");
-            boolean kept = (Boolean) Mod.call(map, "isKeepChunksLoadedRaw");
+            // Either one keeps every chunk he has had. Mod.with would put back what the getters say, which is false while the
+            // Interactive Map is off.
+            Object map = Mod.cfg("livemap.LiveMapConfig"), cache = Mod.cfg("chunkcache.ChunkCacheConfig");
+            boolean kept = (Boolean) Mod.call(map, "isKeepChunksLoadedRaw"), cached = (Boolean) Mod.call(cache, "isEnabledRaw");
             Mod.call(map, "setKeepChunksLoaded", false);
-            back.push(() -> Mod.call(map, "setKeepChunksLoaded", kept));
+            Mod.call(cache, "setEnabled", false);
+            back.push(() -> {
+                Mod.call(map, "setKeepChunksLoaded", kept);
+                Mod.call(cache, "setEnabled", cached);
+            });
         }
         String mode = name.equals(PARTY) ? "PARTY_SECRETS" : name.equals(HELD) || behind(name) ? "CLEAR_THEN_SECRET"
                 : "SECRET_THEN_CLEAR";
