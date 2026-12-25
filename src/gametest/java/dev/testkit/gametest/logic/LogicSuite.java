@@ -123,6 +123,8 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.run(ctx, "1202-logic-evlog-ring", EventLog1202Cases::ring);
         LogicCase.run(ctx, "1202-logic-evlog-report", EventLog1202Cases::report);
         LogicCase.run(ctx, "1202-logic-evlog-perf", EventLog1202Cases::perf);
+        LogicCase.run(ctx, "1223-logic-import-path", ImportPath1223Cases::importPath);
+        LogicCase.run(ctx, "1223-logic-import-names", ImportPath1223Cases::importNames);
         // ---- end Auto Report Bans
         // ---- Auto Crash Reports (mod crashrep-1104) - own block
         LogicCase.run(ctx, "1104-logic-crashreport-live", CrashReportCases::live);
@@ -232,6 +234,8 @@ public class LogicSuite implements FabricClientGameTest {
         ScanBugsCases.ctx = ctx;
         LogicCase.runOffClient(ctx, "1104-logic-scanbugs", ScanBugsCases::scan);
         LogicCase.runOffClient(ctx, "1214-logic-box-style-check", BoxStyleCheckCases::check); // mod outline-sweep-1214
+        LogicCase.runOffClient(ctx, "1223-logic-speech-model", SizeChecks1223Cases::speechModel); // mod modsec3-1223
+        LogicCase.runOffClient(ctx, "1223-logic-gif-size", SizeChecks1223Cases::gifSize);
         // ---- theme assets on demand (mod themedl-1104): a local release, TEST thread
         ThemeAssetsCases.ctx = ctx;
         LogicCase.runOffClient(ctx, "1104-logic-themedl-offline", ThemeAssetsCases::offline);
