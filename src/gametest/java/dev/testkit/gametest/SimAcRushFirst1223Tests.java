@@ -39,7 +39,7 @@ import java.util.regex.Pattern;
  *   <li>{@code 1223-sim-rushfirst-party}: Party Secrets. The yellow room is the first pick after the door.</li>
  *   <li>{@code 1224-sim-rushfirst-sealed}: the planner fetches the key and the first stand it picks cannot be warped to. It
  *   goes to another stand; the rush never stands aside.</li>
- *   <li>{@code 1224-sim-rushfirst-near}: he stands out of the key's pickup range but within the planner's "near" of the
+ *   <li>{@code 1224-sim-rushfirst-near}: the key drops just out of pickup range of where he waits, but within the planner's "near" of the
  *   stand it picks. He is warped onto the stand, not told he is already there.</li>
  *   <li>{@code 1224-sim-rushfirst-behind}: the only key was seen lying and is now far out of view. The rush goes for it.</li>
  * </ul>
@@ -124,11 +124,11 @@ public class SimAcRushFirst1223Tests implements FabricClientGameTest {
             }
             ctx.waitFor(mc -> (Boolean) Mod.staticCall("roomsim.SimRun", "hasStarted"), 600);
             ctx.runOnClient(mc -> {
-                if (name.equals(DOOR) || name.equals(SEALED) || name.equals(NEAR)) {
+                if (name.equals(DOOR) || name.equals(SEALED)) {
                     Mod.staticCall("roomsim.SimKeyRoom", "dropWithoutMobs", "Red Green", spot(mc));
                     // no room left to clear: a clear beside the key would pick it up and hide a trip that gave up
-                    if (name.equals(SEALED) || name.equals(NEAR)) Mod.staticCall("roomsim.SimRoomState", "markCleared", "Red Green");
-                } else if (name.equals(HELD) || name.equals(BEHIND)) {
+                    if (name.equals(SEALED)) Mod.staticCall("roomsim.SimRoomState", "markCleared", "Red Green");
+                } else if (name.equals(HELD) || name.equals(BEHIND) || name.equals(NEAR)) {
                     Mod.staticCall("roomsim.SimKeyRoom", "disarm");
                     Mod.staticCall("roomsim.SimRoomState", "markCleared", "Red Green");
                 }
@@ -247,22 +247,6 @@ public class SimAcRushFirst1223Tests implements FabricClientGameTest {
     }
 
     /** Walls and a lid round the stand a key trip from here would pick, so no warp lands on it. */
-    /** Puts him on a block about 8.5 from the lying key, clear of the pickup range and a few blocks from any stand in it. */
-    private static void stepNear(ClientGameTestContext ctx) {
-        BlockPos floor = ctx.computeOnClient(mc -> BlockPos.containing(lyingKey(mc)).offset(-6, -1, -6));
-        ctx.runOnClient(mc -> {
-            var server = mc.getSingleplayerServer();
-            server.execute(() -> {
-                server.overworld().setBlockAndUpdate(floor, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
-                for (int y = 1; y <= 3; y++) {
-                    server.overworld().setBlockAndUpdate(floor.above(y), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
-                }
-                server.getPlayerList().getPlayers().getFirst().teleportTo(floor.getX() + 0.5, floor.getY() + 1.0, floor.getZ() + 0.5);
-            });
-        });
-        ctx.waitTicks(5);
-    }
-
     private static BlockPos sealStand(ClientGameTestContext ctx) {
         BlockPos stand = ctx.computeOnClient(mc -> {
             Object cfg = Mod.staticCall(AS, "getInstance");
@@ -398,7 +382,8 @@ public class SimAcRushFirst1223Tests implements FabricClientGameTest {
             }
             if (name.equals(NEAR) && !stepped && waitAt >= 0) {
                 stepped = true;
-                stepNear(ctx);
+                // Down the room from where he waits at the door: past the pickup range, a few blocks from a stand in it.
+                ctx.runOnClient(mc -> Mod.staticCall("roomsim.SimKeys", "drop", mc, mc.player.position().add(0, 0, 8.5), false));
             }
             if (name.equals(HELD) && keyAt < 0 && stuckAt >= 0 && !cleared.isEmpty()) {
                 keyAt = t;
