@@ -40,7 +40,32 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
      * the air (a jump, inside the tick the last hit is logged) before the autopilot decides. Same bound.
      */
     static final String NAME_FAR = "1129-sim-beams-exit-far";
+    /**
+     * beamsair-1225 (killer560 12-25 10:39 AM: "it just fell down instead of instantly ether warping out of the room"): his
+     * four lit pairs, so the last hit goes from an AOTV landing 12 blocks up. What comes next is a room whose mobs the
+     * client already sees (his run fell to the floor first, 19 ticks), a route, another puzzle, a route start in a chunk the
+     * client has not loaded, and (-airmiss) that same room with the last hit ignored once. Bound {@link #BOUND_AIR}. Not
+     * vacuous: he is {@link #MIN_DROP} blocks up at the last hit, the pick is the kind the case is about, and it was planned
+     * before that hit.
+     */
+    static final String AIR_CLEAR = "1225-sim-beams-exit-clear";
+    static final String AIR_SECRET = "1225-sim-beams-exit-secret";
+    static final String AIR_PUZZLE = "1225-sim-beams-exit-puzzle";
+    static final String AIR_UNLOADED = "1225-sim-beams-exit-unloaded";
+    static final String AIR_MISS = "1225-sim-beams-exit-airmiss";
+    private static final int BOUND_AIR = 2;
+    private static final double MIN_DROP = 6;
+    /** The pairs lit in his run, as the solver's list has them (room coordinates). */
+    private static final int[][] HIS_PAIRS = {{15, 74, 15, 15, 84, 13}, {26, 78, 12, 3, 76, 18}, {27, 78, 14, 2, 75, 16},
+            {25, 79, 21, 4, 75, 9}};
     private static volatile int airLifts;
+
+    /** What the client saw as the last hit went, before the autopilot decided: the fall under him, the mobs, the goal's chunk. */
+    private record AtHit(double drop, List<Vec3> mobs, boolean goalLoaded) {
+    }
+
+    private static volatile AtHit atHit;
+    private static volatile BlockPos goal;
     private static final String SIM_STATE = "com.killer560.hub.roomsim.SimState";
     private static final String ROOM_LIBRARY = "com.killer560.hub.roomsim.RoomLibrary";
     private static final String LAYOUT = "com.killer560.hub.livemap.DungeonLayout";
@@ -49,7 +74,11 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
     private static final String AS_CONFIG = "com.killer560.hub.autosecret.AutoSecretConfig";
     private static final String PUZZLES = "com.killer560.hub.autopuzzles.AutoPuzzlesConfig";
     private static final String CREEPER = "com.killer560.hub.roomsim.puzzles.SimCreeperPuzzle";
+    private static final String AC_CONFIG = "com.killer560.hub.autoclear.AutoClearConfig";
+    private static final String AR_CONFIG = "com.killer560.hub.autoroutes.AutoRoutesConfig";
+    private static final String ROUTE_STORE = "com.killer560.hub.autoroutes.RouteStore";
     private static final String ROOM = "Creeper Beams";
+    private static final String WEIRDOS = "Three Weirdos";
     private static final int GRID = 11;
     private static final int BOUND = 4;
     /** The lifted run also waits for the server to read the jump: measured 5 on the fixed build, 6 on origin. */
@@ -58,10 +87,10 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext ctx) {
         List<String> failed = new ArrayList<>();
-        for (String name : new String[]{NAME, NAME_MISS, NAME_FAR}) {
+        for (String name : new String[]{NAME, NAME_MISS, NAME_FAR, AIR_CLEAR, AIR_SECRET, AIR_PUZZLE, AIR_UNLOADED, AIR_MISS}) {
             if (!Scenario.skip(name)) {
                 try {
-                    one(ctx, name, NAME_MISS.equals(name));
+                    one(ctx, name, NAME_MISS.equals(name) || AIR_MISS.equals(name));
                 } catch (AssertionError e) {
                     failed.add(name + ": " + e.getMessage());
                 }
@@ -89,13 +118,32 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
         ctx.runOnClient(mc -> ModUnderTest.staticCall(ROOM_LIBRARY, "forceReload"));
         ctx.waitFor(mc -> (Boolean) ModUnderTest.staticCall(ROOM_LIBRARY, "isReady"));
         int renderBefore = ctx.computeOnClient(mc -> mc.options.renderDistance().get());
+        boolean air = name.startsWith("1225-");
+        boolean routes = AIR_SECRET.equals(name) || AIR_UNLOADED.equals(name);
+        boolean clears = !routes && !AIR_PUZZLE.equals(name);
+        Object ac = ModUnderTest.config(AC_CONFIG);
+        Object ar = ModUnderTest.config(AR_CONFIG);
+        Object[] before = ctx.computeOnClient(mc -> new Object[]{ModUnderTest.call(ac, "getMode", new Class<?>[]{}, new Object[]{}),
+                ModUnderTest.call(ac, "getWeapon", new Class<?>[]{}, new Object[]{}),
+                ModUnderTest.call(ar, "isEnabledRaw", new Class<?>[]{}, new Object[]{})});
+        goal = null;
+        java.nio.file.Path routesFile = ctx.computeOnClient(mc -> (java.nio.file.Path) ModUnderTest.staticCall(ROUTE_STORE, "routesFile"));
+        String routesBefore = null;
+        try {
+            routesBefore = routes && java.nio.file.Files.exists(routesFile) ? java.nio.file.Files.readString(routesFile) : null;
+        } catch (java.io.IOException e) {
+            throw new AssertionError(e);
+        }
         ctx.runOnClient(mc -> {
             mc.options.renderDistance().set(16);
             puzzles(false);
             Object map = ModUnderTest.config(LIVE_MAP_CONFIG);
             ModUnderTest.set(map, "setEnabled", true);
             ModUnderTest.set(map, "setInteractiveMapEnabled", false);
-            ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autoclear.AutoClearConfig"), "setEnabled", true); // the exit trip: a room clear (no routes here)
+            ModUnderTest.set(ac, "setEnabled", clears); // the exit trip: a room clear, but where the case is about what else comes next
+            if (air) {
+                ModUnderTest.set(ar, "setEnabled", routes);
+            }
             Object as = ModUnderTest.config(AS_CONFIG);
             ModUnderTest.set(as, "setChatFeedback", true);
             ModUnderTest.set(as, "setInstaClear", false);
@@ -107,7 +155,7 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
         });
         List<String> failures = new ArrayList<>();
         try {
-            String code = ctx.computeOnClient(mc -> floorCode(NAME_FAR.equals(name)));
+            String code = ctx.computeOnClient(mc -> floorCode(NAME_FAR.equals(name), AIR_PUZZLE.equals(name)));
             println(name, "floor code " + code);
             try {
                 SimPlannerGapsTests.buildFloor(ctx, name, code);
@@ -117,11 +165,19 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
                 }
                 println(name, "NOTE " + e.getMessage() + " - going on (a second floor in one client, or a loaded PC)");
             }
+            if (air && clears) {
+                SimAcGhostMob1223Tests.give(ctx, "ASPECT_OF_THE_VOID", "HYPERION");
+                SimAutoClearTests.setMode(ctx, "ANY_MOB_ROOM", "HYPERION");
+            }
+            if (routes) {
+                route(ctx, name, AIR_SECRET.equals(name) ? "Long Hall" : "Pirate");
+            }
             body(ctx, name, miss, failures);
         } catch (Throwable t) {
             failures.add("scenario threw: " + t);
             t.printStackTrace(System.out);
         } finally {
+            String routesWas = routesBefore;
             tapOff();
             LogTap.onModLine = null;
             ctx.runOnClient(mc -> {
@@ -131,7 +187,22 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
                 }
                 setDropLast(0);
                 puzzles(false);
-                ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autoclear.AutoClearConfig"), "setEnabled", false);
+                ModUnderTest.set(ac, "setEnabled", false);
+                ModUnderTest.set(ar, "setEnabled", (Boolean) before[2]);
+                ModUnderTest.call(ac, "setMode", new Class<?>[]{before[0].getClass()}, new Object[]{before[0]});
+                ModUnderTest.call(ac, "setWeapon", new Class<?>[]{before[1].getClass()}, new Object[]{before[1]});
+                if (routes) {
+                    try {
+                        if (routesWas == null) {
+                            java.nio.file.Files.deleteIfExists(routesFile);
+                        } else {
+                            java.nio.file.Files.writeString(routesFile, routesWas);
+                        }
+                    } catch (java.io.IOException ignored) {
+                        // cleanup must not replace the verdict
+                    }
+                    ModUnderTest.staticCall(ROUTE_STORE, "reload");
+                }
                 mc.options.renderDistance().set(renderBefore);
                 ModUnderTest.staticCall(SIM_STATE, "leave");
             });
@@ -157,13 +228,16 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
 
     /** 1128-sim-ac-dome-lever's floor (big enough for the floor graph to warm), Creeper Beams where the Dome was. */
     static String floorCode() {
-        return floorCode(false);
+        return floorCode(false, false);
     }
 
-    /** {@code far}: Fairy and Long Hall change places, so the room next door has no mobs to clear. */
-    static String floorCode(boolean far) {
+    /**
+     * {@code far}: Fairy and Long Hall change places, so the room next door has no mobs to clear. {@code puzzle}: Three
+     * Weirdos where Fairy was, a second puzzle for the autopilot to go to.
+     */
+    static String floorCode(boolean far, boolean puzzle) {
         String[] names = far ? new String[]{"Entrance", "Pirate", "Beams", "Dueces", "Long Hall", "Fairy", ROOM}
-                : new String[]{"Entrance", "Pirate", "Beams", "Dueces", "Fairy", "Long Hall", ROOM};
+                : new String[]{"Entrance", "Pirate", "Beams", "Dueces", puzzle ? WEIRDOS : "Fairy", "Long Hall", ROOM};
         int cells = GRID * GRID;
         int[] room = new int[cells];
         int[] door = new int[cells];
@@ -179,6 +253,9 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
             rot[r[1] * GRID + r[0]] = r[2] == 1 ? pirateRot : 0;
         }
         rot[8 * GRID + 6] = eastDoorRotation(ROOM); // its one doorway onto Long Hall, or the room has no way out
+        if (puzzle) {
+            rot[6 * GRID + 4] = eastDoorRotation(WEIRDOS);
+        }
         door[7 * GRID + 10] = 4;
         door[6 * GRID + 9] = 1;
         door[6 * GRID + 7] = 1;
@@ -248,13 +325,38 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
             failures.add("the puzzle was solved before the autopilot started - nothing to measure");
             return;
         }
+        boolean air = name.startsWith("1225-");
+        if (air) {
+            lightHisPairs(ctx);
+        }
         ctx.runOnClient(mc -> {
             puzzles(true);
+            if (AIR_PUZZLE.equals(name)) {
+                ModUnderTest.set(ModUnderTest.config(PUZZLES), "setAutoWeirdosEnabled", true);
+            }
             setDropLast(miss ? 1 : 0);
+            if (AIR_UNLOADED.equals(name)) {
+                mc.options.renderDistance().set(2);
+            }
         });
         ctx.waitTicks(10);
+        if (AIR_UNLOADED.equals(name)) {
+            BlockPos g = goal;
+            for (int i = 0; i < 200 && ctx.computeOnClient(mc -> loaded(mc, g)); i++) {
+                ctx.waitTicks(1);
+            }
+        }
         boolean far = NAME_FAR.equals(name);
         airLifts = 0;
+        atHit = null;
+        if (air) {
+            LogTap.onModLine = msg -> {
+                net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+                if (msg.contains("Beams: last hit sent") && mc.player != null && mc.isSameThread() && atHit == null) {
+                    atHit = new AtHit(drop(mc), mobs(mc), goal != null && loaded(mc, goal));
+                }
+            };
+        }
         if (far) {
             LogTap.onModLine = msg -> {
                 net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
@@ -294,8 +396,9 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
         }
         List<String> log = LogTap.since(mark);
         for (String l : log) {
-            if (l.contains("[AutoSecret]") || l.contains("Beams: last hit") || l.contains("[AutoPuzzles] Activity")) {
-                String p = l.replaceAll("^.*?\\[(AutoSecret|AutoPuzzles)\\]", "[$1]");
+            if (l.contains("[AutoSecret]") || l.contains("Beams: last hit") || l.contains("[AutoPuzzles] Activity")
+                    || air && l.contains("[AutoClear]")) {
+                String p = l.replaceAll("^.*?\\[(AutoSecret|AutoPuzzles|AutoClear)\\]", "[$1]");
                 println(name, "  log: " + (p.length() > 260 ? p.substring(0, 260) + "..." : p));
             }
         }
@@ -323,10 +426,11 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
         println(name, "wire: " + sent.size() + " packet(s) " + kinds);
         long digs = sent.stream().filter(SimBeamsExit1129Tests::isHit).count();
         String endRoom = ctx.computeOnClient(mc -> liveRoom());
+        int bound = air ? BOUND_AIR : far ? BOUND_FAR : BOUND;
         boolean back = log.stream().anyMatch(l -> l.contains("got no answer - going back to it"));
         println(name, String.format(Locale.ROOT, "RESULT solved %s (t=%d), %d lantern dig(s), last dig to first use: %s"
                         + " tick(s) (bound %d)%s; went back after a missed hit %s; ended in %s", solvedAt >= 0, solvedAt,
-                digs, use < 0 ? "no use" : String.valueOf(ends), far ? BOUND_FAR : BOUND,
+                digs, use < 0 ? "no use" : String.valueOf(ends), bound,
                 use < 0 ? "" : " [" + sent.get(lastDig) + " -> " + sent.get(use) + "]", back, endRoom));
         if (solvedAt < 0) {
             failures.add("the sim never called " + ROOM + " solved (" + digs + " dig(s))");
@@ -338,8 +442,11 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
         }
         if (use < 0) {
             failures.add("no use went out after the last dig - the autopilot never warped out");
-        } else if (!miss && ends > (far ? BOUND_FAR : BOUND)) {
-            failures.add("the exit warp went " + ends + " tick(s) after the last hit (bound " + (far ? BOUND_FAR : BOUND) + ")");
+        } else if (!miss && ends > bound) {
+            failures.add("the exit warp went " + ends + " tick(s) after the last hit (bound " + bound + ")");
+        }
+        if (air) {
+            checkNext(ctx, name, log, failures);
         }
         if (!miss && lastDig >= 0 && use >= 0) {
             // The server must accept the warp: he is carried far away at once (the lifted run puts him in the air after the hit packet).
@@ -387,6 +494,117 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
         if (ROOM.equals(endRoom)) {
             failures.add("he was still in " + ROOM + " 80 ticks after the solve");
         }
+    }
+
+    /** The setup of a {@link #AIR_CLEAR} row: how high he was, what the autopilot picked, and that it was planned before. */
+    private static void checkNext(ClientGameTestContext ctx, String name, List<String> log, List<String> failures) {
+        AtHit seen = atHit;
+        String want = AIR_PUZZLE.equals(name) ? "PUZZLE" : AIR_SECRET.equals(name) || AIR_UNLOADED.equals(name) ? "SECRET" : "CLEAR";
+        int hit = -1;
+        int ahead = -1;
+        String pick = null;
+        java.util.regex.Pattern picked = java.util.regex.Pattern.compile("\\| pick ([A-Z]+) (.+?) -?[\\d.]+/");
+        for (int i = 0; i < log.size() && pick == null; i++) {
+            String l = log.get(i);
+            if (hit < 0 && (l.contains("planning its clear ahead from") || l.contains("planning ahead from " + ROOM + "'s last step"))) {
+                ahead = i;
+            }
+            if (l.contains("Beams: last hit sent")) {
+                hit = i;
+            }
+            java.util.regex.Matcher m = picked.matcher(l);
+            if (hit >= 0 && l.contains("[Autopilot] decide") && m.find()) {
+                pick = m.group(1) + " " + m.group(2);
+            }
+        }
+        String to = pick == null ? "" : pick.substring(pick.indexOf(' ') + 1);
+        long inSight = seen == null ? 0 : ctx.computeOnClient(mc -> {
+            Object layout = ModUnderTest.staticCall(LAYOUT, "capture");
+            int r = SimAcDomeLever1128Tests.roomNamed(layout, to);
+            return seen.mobs().stream().filter(v -> r >= 0 && r == (Integer) ModUnderTest.call(layout, "roomAtWorld",
+                    new Class<?>[]{double.class, double.class}, new Object[]{v.x, v.z})).count();
+        });
+        println(name, String.format(Locale.ROOT, "NEXT picked %s; planned ahead %s; at the last hit %.1f blocks up, %d mob(s)"
+                        + " of that room in sight, the goal %s", pick, ahead >= 0, seen == null ? -1 : seen.drop(), inSight,
+                goal == null ? "is a room" : "at " + goal.toShortString() + (seen != null && seen.goalLoaded() ? " loaded" : " not loaded")));
+        if (seen == null || seen.drop() < MIN_DROP) {
+            failures.add("the last hit did not go from the air (" + (seen == null ? "none seen" : seen.drop() + " blocks up")
+                    + ") - nothing measured");
+        }
+        if (pick == null || !pick.startsWith(want + " ")) {
+            failures.add("the autopilot picked " + pick + " after the last hit, not a " + want + " - nothing measured");
+        }
+        if (want.equals("CLEAR") && inSight == 0) {
+            failures.add("no mob of " + to + " was in sight at the last hit - nothing measured");
+        }
+        if (AIR_UNLOADED.equals(name) && (seen == null || seen.goalLoaded())) {
+            failures.add("the goal's chunk was loaded - nothing measured");
+        }
+        if (ahead < 0) {
+            failures.add("what comes next was not planned before the last hit");
+        }
+    }
+
+    /** Only {@link #HIS_PAIRS} left lit, as in his room. */
+    private static void lightHisPairs(ClientGameTestContext ctx) {
+        java.util.Set<BlockPos> dark = ctx.computeOnClient(mc -> {
+            Object layout = ModUnderTest.staticCall(LAYOUT, "capture");
+            int[] cr = (int[]) ModUnderTest.call(layout, "clayRotation", new Class<?>[]{int.class},
+                    new Object[]{SimAcDomeLever1128Tests.roomNamed(layout, ROOM)});
+            java.util.Set<BlockPos> his = new java.util.HashSet<>();
+            for (int[] p : HIS_PAIRS) {
+                for (int e = 0; e < 6; e += 3) {
+                    his.add((BlockPos) ModUnderTest.staticCall("com.killer560.hub.puzzlesolvers.PuzzleCoords", "real",
+                            new Class<?>[]{int.class, int.class, int.class, int[].class}, new Object[]{p[e], p[e + 1], p[e + 2], cr}));
+                }
+            }
+            java.util.Set<BlockPos> all = new java.util.HashSet<>(((java.util.Map<BlockPos, ?>) dev.testkit.gametest.mod.Mod
+                    .staticField("roomsim.puzzles.SimCreeperPuzzle", "lanternToPairIndex")).keySet());
+            if (!all.containsAll(his)) {
+                throw new AssertionError("his lanterns are not this room's: " + his + " in " + all);
+            }
+            all.removeAll(his);
+            var server = mc.getSingleplayerServer();
+            server.execute(() -> all.forEach(p -> server.overworld().setBlockAndUpdate(p,
+                    net.minecraft.world.level.block.Blocks.PRISMARINE.defaultBlockState())));
+            return all;
+        });
+        ctx.waitFor(mc -> dark.stream().noneMatch(p -> mc.level.getBlockState(p).is(net.minecraft.world.level.block.Blocks.SEA_LANTERN)));
+    }
+
+    /** One route, in {@code room}: its start node is the only thing for Dungeon Autopilot to go to. */
+    private static void route(ClientGameTestContext ctx, String name, String room) {
+        SimAutopilotTests.Status s = ctx.computeOnClient(mc -> SimAutopilotTests.readStatus(mc)).stream()
+                .filter(r -> room.equals(r.name())).findFirst().orElseThrow(() -> new AssertionError(room + " is not on the map"));
+        com.google.gson.JsonObject r = SimAutopilotTests.routeFor(ctx, s);
+        goal = SimAutopilotTests.standOf(ctx, s);
+        if (r == null || goal == null) {
+            throw new AssertionError("no spot for a route's start in " + room);
+        }
+        SimAutopilotTests.writeRoutes(ctx, java.util.Map.of(room, r));
+        println(name, "a route in " + room + ", started on " + goal.toShortString());
+    }
+
+    private static boolean loaded(net.minecraft.client.Minecraft mc, BlockPos p) {
+        return mc.level.hasChunk(p.getX() >> 4, p.getZ() >> 4);
+    }
+
+    /** Blocks between his feet and what is under them (24 at most). */
+    private static double drop(net.minecraft.client.Minecraft mc) {
+        Vec3 feet = mc.player.position();
+        return feet.y - mc.level.clip(new net.minecraft.world.level.ClipContext(feet, feet.subtract(0, 24, 0),
+                net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, mc.player))
+                .getLocation().y;
+    }
+
+    private static List<Vec3> mobs(net.minecraft.client.Minecraft mc) {
+        List<Vec3> out = new ArrayList<>();
+        for (net.minecraft.world.entity.Entity e : mc.level.entitiesForRendering()) {
+            if (e instanceof net.minecraft.world.entity.monster.Monster m && m.isAlive()) {
+                out.add(m.position());
+            }
+        }
+        return out;
     }
 
     private static String liveRoom() {
