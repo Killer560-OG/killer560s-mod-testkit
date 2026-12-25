@@ -3949,6 +3949,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                             .armedBy(() -> LogTap.since(m).stream().anyMatch(l -> l.contains(
                                     act == dev.testkit.gametest.SameTick.Act.USE_CLICK && !chain ? retried : armed)));
                     t.allow(act == dev.testkit.gametest.SameTick.Act.USE_CLICK ? 1 : 12);
+                    t.digAnywhereWhen(() -> true); // the resend goes a tick after the push: his click need not find a zombie
                     return t;
                 });
                 ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.start());
@@ -3998,6 +3999,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             boolean letGo = logHas(m, "let go uncounted");
             if (st != null) {
                 // a left click while the route warps him is the route's skip click: taken, never sent
+                check(act != dev.testkit.gametest.SameTick.Act.ATTACK || logHas(m, "your left click taken from vanilla"),
+                        "pushwarp ATTACK: the route never took his click (" + st.report() + ")");
                 dev.testkit.gametest.SameTick.judge(c, st, "pushwarp " + act, act == dev.testkit.gametest.SameTick.Act.ATTACK
                         ? dev.testkit.gametest.SameTick.Expect.HELD : dev.testkit.gametest.SameTick.Expect.ACTED);
                 st = null;
@@ -8466,7 +8469,14 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         println("ack " + f);
         c.note("ack " + f);
         if (st != null) {
-            dev.testkit.gametest.SameTick.judge(c, st, "resend at the ack", dev.testkit.gametest.SameTick.Expect.ACTED);
+            // The route takes his left click as its skip click, and its own select in the use's tick overwrites his scroll.
+            boolean attack = act == dev.testkit.gametest.SameTick.Act.ATTACK;
+            boolean swap = act == dev.testkit.gametest.SameTick.Act.SWAP;
+            long held = LogTap.since(m).stream().filter(l -> attack ? l.contains("your left click taken from vanilla")
+                    : l.contains("hotbar swap: slot 5 ")).count();
+            check(!attack && !swap || held > 0, "resend at the ack: the route never met his " + act + " (" + st.report() + ")");
+            dev.testkit.gametest.SameTick.judge(c, st, "resend at the ack", attack || swap
+                    ? dev.testkit.gametest.SameTick.Expect.HELD : dev.testkit.gametest.SameTick.Expect.ACTED);
         }
         return f;
     }
