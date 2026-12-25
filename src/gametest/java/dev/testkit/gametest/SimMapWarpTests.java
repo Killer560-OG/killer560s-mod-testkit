@@ -55,7 +55,7 @@ public class SimMapWarpTests implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
-        if (Scenario.skip(NAME)) {
+        if (Scenario.skip(name())) {
             return;
         }
         ModUnderTest.require("killer560smod");
@@ -107,7 +107,7 @@ public class SimMapWarpTests implements FabricClientGameTest {
         // inside its 600 ms and, on a loaded machine, fell to room by room. Now the map stays off until every chunk
         // of the floor is on the client and the gate is open, is switched on until the quick graph reports warm on
         // the floor, and is switched off again (pausing the full graph) until the early press resumes it.
-        awaitFloorChunks(ctx);
+        FloorChunks.await(ctx);
 
         List<String> failures = new ArrayList<>();
         try {
@@ -132,39 +132,20 @@ public class SimMapWarpTests implements FabricClientGameTest {
         if (!failures.isEmpty()) {
             throw new AssertionError(failures.size() + " problem(s): " + String.join("; ", failures));
         }
-        System.out.println("[" + NAME + "] PASS");
+        System.out.println("[" + name() + "] PASS");
     }
 
-    private static void body(ClientGameTestContext ctx, long mark0, List<String> failures) {
+    /** The case's name (95-sim-map-warming shares this floor setup). */
+    String name() {
+        return NAME;
+    }
+
+    /** Run inside the client task that presses, just before the press. */
+    static Runnable inPressTask;
+
+    void body(ClientGameTestContext ctx, long mark0, List<String> failures) {
         DEPTHS.clear();
-        // ---- the Aspect of the Void in hand -------------------------------------------------------------
-        AtomicReference<Boolean> given = new AtomicReference<>();
-        ctx.runOnClient(mc -> {
-            var server = mc.getSingleplayerServer();
-            var uuid = mc.player.getUUID();
-            server.execute(() -> {
-                var sp = server.getPlayerList().getPlayer(uuid);
-                if (sp == null) {
-                    given.set(false);
-                    return;
-                }
-                var inv = sp.getInventory();
-                for (int i = 0; i < 36; i++) {
-                    inv.setItem(i, ItemStack.EMPTY);
-                }
-                inv.setItem(0, (ItemStack) ModUnderTest.staticCall(SIM_ITEMS, "build", new Class<?>[]{String.class},
-                        new Object[]{"ASPECT_OF_THE_VOID"}));
-                given.set(true);
-            });
-        });
-        ctx.waitFor(mc -> given.get() != null, 200);
-        ctx.waitTicks(10);
-        ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(0));
-        ctx.waitTicks(10);
-        String held = ctx.computeOnClient(mc -> mc.player.getMainHandItem().getHoverName().getString());
-        println("in hand: " + held);
-        if (!held.contains("Aspect of the Void")) {
-            failures.add("the Aspect of the Void never reached his hand (" + held + ")");
+        if (!takeVoid(ctx, failures)) {
             return;
         }
 
@@ -177,14 +158,7 @@ public class SimMapWarpTests implements FabricClientGameTest {
         // ---- the run starts: the entrance gate opens (a block change, like every door on Hypixel) ---------
         // Until then the entrance is sealed and nothing outside it can be reached by anyone.
         long markGo = LogTap.mark();
-        ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.SimRun", "begin",
-                new Class<?>[]{Minecraft.class, BlockPos.class},
-                new Object[]{mc, ModUnderTest.staticCall("com.killer560.hub.roomsim.SimBuilder", "entranceDoor")}));
-        for (int i = 0; i < 400 && !ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(
-                "com.killer560.hub.roomsim.SimRun", "isRunning")); i++) {
-            ctx.waitTicks(1);
-        }
-        ctx.waitTicks(3);   // the gate's block updates reach the client
+        openGate(ctx);
         warmQuickOnly(ctx);
 
         // ---- a press during the floor's FIRST warm-up (the gate just opened the whole floor) -------------
@@ -321,8 +295,53 @@ public class SimMapWarpTests implements FabricClientGameTest {
         }
     }
 
+    /** An Aspect of the Void in his hand, on the server; false (and a failure) when it never got there. */
+    static boolean takeVoid(ClientGameTestContext ctx, List<String> failures) {
+        AtomicReference<Boolean> given = new AtomicReference<>();
+        ctx.runOnClient(mc -> {
+            var server = mc.getSingleplayerServer();
+            var uuid = mc.player.getUUID();
+            server.execute(() -> {
+                var sp = server.getPlayerList().getPlayer(uuid);
+                if (sp == null) {
+                    given.set(false);
+                    return;
+                }
+                var inv = sp.getInventory();
+                for (int i = 0; i < 36; i++) {
+                    inv.setItem(i, ItemStack.EMPTY);
+                }
+                inv.setItem(0, (ItemStack) ModUnderTest.staticCall(SIM_ITEMS, "build", new Class<?>[]{String.class},
+                        new Object[]{"ASPECT_OF_THE_VOID"}));
+                given.set(true);
+            });
+        });
+        ctx.waitFor(mc -> given.get() != null, 200);
+        ctx.waitTicks(10);
+        ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(0));
+        ctx.waitTicks(10);
+        String held = ctx.computeOnClient(mc -> mc.player.getMainHandItem().getHoverName().getString());
+        println("in hand: " + held);
+        if (!held.contains("Aspect of the Void")) {
+            failures.add("the Aspect of the Void never reached his hand (" + held + ")");
+            return false;
+        }
+        return true;
+    }
+
+    static void openGate(ClientGameTestContext ctx) {
+        ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.SimRun", "begin",
+                new Class<?>[]{Minecraft.class, BlockPos.class},
+                new Object[]{mc, ModUnderTest.staticCall("com.killer560.hub.roomsim.SimBuilder", "entranceDoor")}));
+        for (int i = 0; i < 400 && !ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(
+                "com.killer560.hub.roomsim.SimRun", "isRunning")); i++) {
+            ctx.waitTicks(1);
+        }
+        ctx.waitTicks(3);   // the gate's block updates reach the client
+    }
+
     /** One map press; returns a summary, or null if he did not get there. */
-    private static String press(ClientGameTestContext ctx, int tileIdx, int room, String label, List<String> failures,
+    static String press(ClientGameTestContext ctx, int tileIdx, int room, String label, List<String> failures,
                                 boolean mapOnFirst) {
         for (int i = 0; i < 100 && !ctx.computeOnClient(mc -> mc.player.onGround()); i++) {
             ctx.waitTicks(1);
@@ -338,6 +357,9 @@ public class SimMapWarpTests implements FabricClientGameTest {
             }
             Object layout = ModUnderTest.staticCall(LAYOUT, "capture");
             Class<?> layoutClass = layout.getClass();
+            if (inPressTask != null) {
+                inPressTask.run();
+            }
             return (Boolean) ModUnderTest.staticCall(CLEAR_UTILS, "pathToRoom",
                     new Class<?>[]{layoutClass, int.class, int.class, int.class},
                     new Object[]{layout, room, tileIdx, 0});
@@ -503,36 +525,6 @@ public class SimMapWarpTests implements FabricClientGameTest {
         return summary;
     }
 
-    /** Waits (at most 90 s) for every chunk under the floor's tiles to be on the client. */
-    private static void awaitFloorChunks(ClientGameTestContext ctx) {
-        // Every chunk under the floor's 6 x 6 tiles on the client (render distance 16 covers a floor from any tile).
-        int missing = -1;
-        int waited = 0;
-        for (; waited < 1800; waited += 10) {
-            missing = ctx.computeOnClient(mc -> {
-                BlockPos first = (BlockPos) ModUnderTest.staticCall(LAYOUT, "cellCenter", new Class<?>[]{int.class},
-                        new Object[]{0});
-                BlockPos last = (BlockPos) ModUnderTest.staticCall(LAYOUT, "cellCenter", new Class<?>[]{int.class},
-                        new Object[]{GRID * GRID - 1});
-                int n = 0;
-                for (int cx = (first.getX() - 16) >> 4; cx <= (last.getX() + 16) >> 4; cx++) {
-                    for (int cz = (first.getZ() - 16) >> 4; cz <= (last.getZ() + 16) >> 4; cz++) {
-                        if (!mc.level.getChunkSource().hasChunk(cx, cz)) {
-                            n++;
-                        }
-                    }
-                }
-                return n;
-            });
-            if (missing == 0) {
-                break;
-            }
-            ctx.waitTicks(10);
-        }
-        println("floor chunks on the client: " + (missing == 0 ? "all, after " + waited / 20.0 + " s"
-                : missing + " still missing after 90 s"));
-    }
-
     /**
      * Turns the Interactive Map on (the floor's chunks are on the client and the gate is open), waits (at most
      * 60 s) for the quick graph to report warm on 3,000+ nodes, then turns the map off again, which stops the
@@ -589,7 +581,7 @@ public class SimMapWarpTests implements FabricClientGameTest {
     private static final Pattern WARM_NODES = Pattern.compile("\\[Path\\] floor graph warm: (\\d+) node");
 
     /** Rooms across the floor to press (spread out), and the tile/room he stands in. Client thread. */
-    private static void chooseTargets(List<int[]> targets, int[] entrance) {
+    static void chooseTargets(List<int[]> targets, int[] entrance) {
         Object layout = ModUnderTest.staticCall(LAYOUT, "capture");
         int here = (Integer) ModUnderTest.staticCall(LIVE_MAP, "currentRoomIndex");
         int hereRoom = here >= 0 ? (Integer) ModUnderTest.call(layout, "roomOfCell", new Class<?>[]{int.class},
@@ -622,7 +614,7 @@ public class SimMapWarpTests implements FabricClientGameTest {
     }
 
     /** The target whose tile center is farthest from where he stands. */
-    private static int[] farthest(ClientGameTestContext ctx, List<int[]> targets) {
+    static int[] farthest(ClientGameTestContext ctx, List<int[]> targets) {
         Vec3 at = ctx.computeOnClient(mc -> mc.player.position());
         int[] best = null;
         double bd = -1;

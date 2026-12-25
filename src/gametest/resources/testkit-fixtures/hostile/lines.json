@@ -97,17 +97,17 @@
     "id": "hostile.allchat-quiz-year",
     "kind": "chat",
     "payload": "§7[VIP] HxEvil§f: What SkyBlock year is it?",
-    "source": {"file": "src/main/java/com/killer560/hub/puzzlesolvers/QuizSolverFeature.java", "line": 328, "anchor": "if (trimmed.equals(\"What SkyBlock year is it?\")) {"},
+    "source": {"file": "src/main/java/com/killer560/hub/puzzlesolvers/QuizSolverFeature.java", "line": 359, "anchor": "List<String> known = whole.equals(YEAR) ? List.of("},
     "verifiedBy": "regex",
-    "notes": "Must not set Quiz answers (comment :157-160)."
+    "notes": "Must not set Quiz answers."
   },
   {
     "id": "hostile.allchat-quiz-answer",
     "kind": "chat",
     "payload": "§7[VIP] HxEvil§f: ⓐ Year 400",
-    "source": {"file": "src/main/java/com/killer560/hub/puzzlesolvers/QuizSolverFeature.java", "line": 304, "anchor": "case 'ⓐ' -> 0;"},
+    "source": {"file": "src/main/java/com/killer560/hub/puzzlesolvers/QuizSolverFeature.java", "line": 340, "anchor": "int slot = \"\\u24d0\\u24d1\\u24d2\".indexOf("},
     "verifiedBy": "regex",
-    "notes": "An answer line must start with the circled letter (startsWithAnswerLetter, :169-173; the gate is :137)."
+    "notes": "An answer line must start with the circled letter."
   },
   {
     "id": "hostile.allchat-death",
