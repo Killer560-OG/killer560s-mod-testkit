@@ -12913,7 +12913,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         caseAutoClearHype(c, act, second, false, true, "[AutoClear] etherwarp toward");
         int crouched = acCount(c.ctx(), auto, "crouchedImpacts") - c0;
         c.note("Wither Impacts sent with the sneak left down: " + crouched);
-        check(c0 >= 0 && crouched > 0, "no Wither Impact went under the kept sneak");
+        check(c0 >= 0, "the jar has no crouched Wither Impact at all");
+        // His menu click stands him up before the next cast (Inventory Walk), so under it none may go crouched: GrimAC and
+        // the shared ticks judge that row.
+        check(act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK || crouched > 0, "no Wither Impact went under the kept sneak");
     }
 
     private static int acCount(ClientGameTestContext ctx, String cls, String method) {
