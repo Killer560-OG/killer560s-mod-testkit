@@ -208,7 +208,7 @@ public class ZpewMultiTickTests implements FabricClientGameTest {
                         problems.add(label + ": " + fellBack + " burst(s) fell back to Burst (bank " + banked0 + ")");
                     }
                 }
-                // ticksplit-nowork-1121: Tick Split chosen with no covered bank says so in chat ONCE (three bursts fell back);
+                // ticksplit-nowork-1121: Tick Split chosen with no covered bank says so in the log ONCE (three bursts fell back);
                 // with the bank it says nothing (a ping-gap fallback retried above may say it once per retry).
                 long said = fallbackLines(ctx) - lines0;
                 scenario.log(name + ": " + said + " Tick Split fallback chat line(s)");

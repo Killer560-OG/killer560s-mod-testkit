@@ -341,6 +341,9 @@ public final class SimWaterReplan1209Tests {
         private final int real;
         private long finish = -1;
         private long lastDoor = -1;
+        /** Auto Charge banks his still ticks through the board; what it had banked before the auto went on. */
+        private boolean charge;
+        private long banked0;
         private String doorsNow = "";
         /** Ticks from the board being read to a click being shown. */
         private int waited;
@@ -398,6 +401,11 @@ public final class SimWaterReplan1209Tests {
         /** As the recovery cases: cycle the solver once the client has the forced board, so it reads what the room shows. */
         @Override
         void beforeAutoOn(ClientGameTestContext ctx) {
+            if (charge) {
+                SimAcPlanMw1203Tests.setMode(ctx, "blink");
+                ctx.waitTicks(30);
+                banked0 = SimAcPlanMw1203Tests.charged(ctx);
+            }
             Object cfg = ModUnderTest.config("com.killer560.hub.puzzlesolvers.WaterSolverConfig");
             ctx.runOnClient(mc -> {
                 ModUnderTest.set(cfg, "setEnabled", false);
@@ -883,6 +891,11 @@ public final class SimWaterReplan1209Tests {
 
         @Override
         String verdict(ClientGameTestContext ctx, int solvedAt) {
+            if (charge) {
+                long banked = SimAcPlanMw1203Tests.charged(ctx);
+                SimAcPlanMw1203Tests.setMode(ctx, "off");
+                if (banked0 <= 0 || banked <= banked0) return "Auto Charge banked nothing during the board (" + banked0 + " -> " + banked + ")";
+            }
             int resets = resets() - resets0;
             int plans = (Integer) ModUnderTest.staticCall(SOLVER, "planSerial") - plans0;
             String plan = (String) ModUnderTest.staticCall(SOLVER, "lastPlanForTest");
@@ -1186,6 +1199,18 @@ public final class SimWaterReplan1209Tests {
     /** "93-solve-waterboard-real0-1223" */
     public static final class Real0 extends Real {
         public Real0() { super(0, "124", 0); }
+    }
+
+    /** 93-solve-waterboard-charge: board 0 with Auto Charge banking between the timed levers: each still goes on its tick. */
+    public static final class RealCharge extends Case {
+        public RealCharge() { super("waterboard-charge", -1, 0, "124", Mistake.NONE, 60, false, false, -1, -1); }
+
+        @Override
+        SolveExtra extra() {
+            Live live = (Live) super.extra();
+            live.charge = true;
+            return live;
+        }
     }
 
     /** "93-solve-waterboard-real1-1223" */

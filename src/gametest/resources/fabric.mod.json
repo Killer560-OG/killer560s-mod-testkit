@@ -441,6 +441,7 @@
 			"dev.testkit.gametest.SimWaterReplan1209Tests$PrecisionUsual",
 			"dev.testkit.gametest.SimWaterReplan1209Tests$PrecisionSpoil",
 			"dev.testkit.gametest.SimWaterReplan1209Tests$Real0",
+			"dev.testkit.gametest.SimWaterReplan1209Tests$RealCharge",
 			"dev.testkit.gametest.SimWaterReplan1209Tests$Real1",
 			"dev.testkit.gametest.SimWaterReplan1209Tests$Real2",
 			"dev.testkit.gametest.SimWaterReplan1209Tests$Real3",
