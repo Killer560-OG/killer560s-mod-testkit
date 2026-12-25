@@ -81,8 +81,14 @@ public class SimApFix1123Tests implements FabricClientGameTest {
     private static final int SETTLE_LEFT = 1;
     /** ap-roomtimes-1223: a whole run teaches its room the ticks it took, a run cut short and a go-back nothing. */
     private static final String ROOMTIME = "1223-sim-ap-roomtime";
+    /**
+     * autopilot-sweep-leftover-1225: a plain Auto Secret run after a pilot run that reached the sweep (and gave up a trap
+     * room) must count only the secrets an S+ needs. An origin jar kept both until the next pilot start.
+     */
+    private static final String LEFTOVER = "1225-sim-ap-sweep-leftover";
     private static final List<String> ALL = List.of(WALK, HOLD, BELOW, ABOVE, PARTIAL, SHORT, OFF, AFTER, UNKROT, WALK_NEAR,
-            SEALED, GIVEUP, COVERAGE, EXPLORE, LEFT, ROOMTIME);
+            SEALED, GIVEUP, COVERAGE, EXPLORE, LEFT, ROOMTIME,
+            LEFTOVER);
     /** The walk node of the last {@link #twoNodeRoute}. */
     private static BlockPos lastWalkNode;
     private static final String AS = "com.killer560.hub.autosecret.AutoSecretFeature";
@@ -196,6 +202,9 @@ public class SimApFix1123Tests implements FabricClientGameTest {
         }
         if (Scenario.named(HOLD)) {
             row(HOLD, ctx.computeOnClient(SimApFix1123Tests::holdCase));
+        }
+        if (Scenario.named(LEFTOVER)) {
+            row(LEFTOVER, ctx.computeOnClient(mc -> leftoverCase()));
         }
         if (Scenario.named(COVERAGE)) {
             coverageCase(ctx);
@@ -1737,6 +1746,41 @@ public class SimApFix1123Tests implements FabricClientGameTest {
     }
 
     /** {@code result} is "PASS|detail" or "FAIL|detail". */
+    /** Secrets still worth score in his 11-29 F7 state: 6 on a fresh run, all 18 left while sweeping. */
+    private static int usefulNow() {
+        Class<?>[] sig = new Class<?>[11];
+        java.util.Arrays.fill(sig, int.class);
+        sig[0] = String.class;
+        try {
+            Object state = dev.testkit.gametest.mod.Mod.cls("autosecret.AutopilotScore$State").getConstructor(sig)
+                    .newInstance("F7", 33, 30, 58, 40, 9, 0, 0, 100, 274, 5);
+            return (Integer) dev.testkit.gametest.mod.Mod.staticCall("autosecret.AutopilotScore", "usefulSecrets", state);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    private static String leftoverCase() {
+        String score = "com.killer560.hub.autosecret.AutopilotScore";
+        int fresh = usefulNow();
+        // What a pilot run at 300 with a trap room left out leaves behind.
+        ModUnderTest.staticCall(score, "setSweep", new Class<?>[]{boolean.class}, new Object[]{true});
+        ModUnderTest.staticCall(score, "setUndone", new Class<?>[]{int.class}, new Object[]{5});
+        int left = usefulNow();
+        if (fresh != 6 || left <= fresh) {
+            return "FAIL|premise: useful secrets " + fresh + " fresh, " + left + " with a pilot run's leftovers";
+        }
+        if (!(Boolean) ModUnderTest.staticCall(AS, "start")) {
+            return "FAIL|plain Auto Secret did not start";
+        }
+        boolean sweeping = (Boolean) ModUnderTest.staticCall(score, "sweeping");
+        int after = usefulNow();
+        ModUnderTest.staticCall(AS, "stop", new Class<?>[]{String.class, boolean.class}, new Object[]{"leftover case", true});
+        String says = "useful secrets " + after + " after a plain start (fresh " + fresh + ", leftover " + left
+                + "), sweeping=" + sweeping;
+        return (!sweeping && after == fresh ? "PASS|" : "FAIL|") + says;
+    }
+
     private static void row(String name, String result) {
         if (!Scenario.named(name)) {
             return;
