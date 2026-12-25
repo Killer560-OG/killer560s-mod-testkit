@@ -11344,8 +11344,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         /**
          * routeaim-1223: the server refuses an etherwarp node's warp and all four resends (two at its answers, two on the clock) ({@link #refusedWarp}'s column). It
          * waited out the landing timeout and then held until his left click. Now a way onto (14,20) that does not start with
-         * the refused warp is planned from where he stands and flown. The column goes after the fifth refusal: it stands in
-         * the lines to the blocks round (14,20) too.
+         * the refused warp is planned from where he stands and flown. The column goes once that way is planned: it stands in
+         * the lines to the blocks round (14,20) too, and gone sooner the refused warp itself may be planned again.
          */
         static void refusedForGood(ClientGameTestContext ctx) {
             ctx.runOnClient(mc -> ModUnderTest.turnOff(CHEAT_CFG, "setSecretAuraEnabled"));
@@ -11362,6 +11362,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 tpRel(ctx, 6.5, 20.5, relYawTo(6, 20, 14, 20), pitchTo(6, 20, 14, 20));
                 check(waitFor(ctx, 120, () -> LogTap.since(m).stream().filter(l -> l.contains("etherwarp refused")).count() >= 5),
                         "premise: the server did not refuse the warp and its four resends");
+                check(waitFor(ctx, 40, () -> logHas(m, "new warp(s) from here instead")),
+                        "the refused node's way was not planned again");
                 ghostColumn(ctx, ghost, false);
                 long t0 = serverTime(ctx);
                 Vec3 landed = waitLanded(ctx, 14, 20, 120);
