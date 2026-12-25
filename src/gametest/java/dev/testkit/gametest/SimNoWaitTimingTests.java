@@ -153,6 +153,7 @@ public final class SimNoWaitTimingTests {
                 void beforeAutoOn(net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext ctx) {
                     if (charge) {
                         SimAcPlanMw1203Tests.setMode(ctx, "blink");
+                        SimAcPlanMw1203Tests.drain(ctx, true);
                         ctx.waitTicks(30);
                         banked0 = SimAcPlanMw1203Tests.charged(ctx);
                     }
@@ -200,6 +201,7 @@ public final class SimNoWaitTimingTests {
                 String verdict(net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext ctx, int solvedAt) {
                     if (charge) {
                         long banked = SimAcPlanMw1203Tests.charged(ctx);
+                        SimAcPlanMw1203Tests.drain(ctx, false);
                         SimAcPlanMw1203Tests.setMode(ctx, "off");
                         if (banked0 <= 0 || banked <= banked0) {
                             return "Auto Charge banked nothing while the auto played (" + banked0 + " -> " + banked + ")";

@@ -61,13 +61,13 @@ public class BlinkTurnClick1225Tests implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
-        run(ctx, "1225-blink-turnclick", null, false, -9200);
-        run(ctx, "1225-blink-turnclick-same-second", null, true, -9300);
-        int z = -9400;
+        run(ctx, "1225-blink-turnclick", null, false, -9192);
+        run(ctx, "1225-blink-turnclick-same-second", null, true, -9288);
+        int z = -9384; // mid-chunk: across a chunk border a lever's setblock found its place not loaded
         for (SameTick.Act act : new SameTick.Act[]{SameTick.Act.USE, SameTick.Act.SWAP, SameTick.Act.OPEN_CLICK,
                 SameTick.Act.ATTACK, SameTick.Act.TP}) {
             run(ctx, "1225-blink-turnclick-same-" + act.name().toLowerCase(Locale.ROOT).replace('_', '-'), act, false, z);
-            z -= 100;
+            z -= 96;
         }
     }
 
@@ -106,7 +106,6 @@ public class BlinkTurnClick1225Tests implements FabricClientGameTest {
                 }
                 ctx.waitTicks(5);
                 ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(4));
-                BlinkTests.chargeOn(ctx);
                 if (act != null) {
                     st[0] = ctx.computeOnClient(mc -> SameTick.start(act, 1, p -> p instanceof ServerboundUseItemOnPacket
                             || next < todo.length && p instanceof ServerboundMovePlayerPacket m && m.hasRotation(), 4, 5));
@@ -116,12 +115,15 @@ public class BlinkTurnClick1225Tests implements FabricClientGameTest {
                 worst = 0;
                 int late = 0;
                 for (int r = 0; r < rounds; r++) {
+                    // A full bank sends every tick anyway: the turn must come while the bank is still filling.
+                    BlinkTests.chargeOff(ctx);
                     ctx.waitTicks(12);
-                    for (int i = 0; i < 60 && cnum(ctx, "banked") < 5; i++) {
+                    BlinkTests.chargeOn(ctx);
+                    for (int i = 0; i < 60 && cnum(ctx, "banked") < 3; i++) {
                         ctx.waitTicks(1);
                     }
                     long bank = cnum(ctx, "banked");
-                    check(bank >= 5, "round " + (r + 1) + ": Charge banked " + bank + " tick(s) standing still - nothing tested");
+                    check(bank >= 3 && bank <= 12, "round " + (r + 1) + ": Charge banked " + bank + " tick(s) standing still, want 3 to 12 - nothing tested");
                     BlockPos a = r % 2 == 0 ? north : south;
                     BlockPos b = r % 2 == 0 ? south : north;
                     if (act == SameTick.Act.TP) {
