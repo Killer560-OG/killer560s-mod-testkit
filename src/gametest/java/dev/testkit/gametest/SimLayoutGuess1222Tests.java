@@ -36,7 +36,6 @@ public class SimLayoutGuess1222Tests implements FabricClientGameTest {
     private static final String PL = "livemap.PredictedLayout";
     private static final String MAP = "livemap.LiveMapConfig";
     private static final String PCFG = "livemap.predict.PredictiveRoomsConfig";
-    private static final String SRG = "livemap.SpecialRoomGuess";
     private static final String CACHE = "livemap.MapDrawCache";
     private static final String GEN = "roomsim.SimFloorGen";
     private static final int CORNER = 120;
@@ -70,11 +69,7 @@ public class SimLayoutGuess1222Tests implements FabricClientGameTest {
                 restore.add(0, Mod.with(PCFG, "Enabled", false)); // the rooms built here are not all the picture's
                 restore.add(0, Mod.with(PCFG, "SpecialGuess", true));
                 restore.add(0, Mod.with(PCFG, "LayoutGuess", false));
-                // "Puzzles: (2)" on the tab list, as if read this second
-                Mod.setField(SRG, "puzzleCount", 2);
-                Mod.setField(SRG, "puzzleRows", "");
-                Mod.setField(SRG, "puzzleReadMs", Long.MAX_VALUE / 2);
-                restore.add(0, () -> Mod.setField(SRG, "puzzleReadMs", 0L));
+                restore.add(0, LayoutGuess1222Cases.puzzles(2)::run);
             });
             body(ctx, failures);
         } catch (Throwable t) {
