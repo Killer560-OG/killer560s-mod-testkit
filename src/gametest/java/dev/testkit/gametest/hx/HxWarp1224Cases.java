@@ -207,9 +207,9 @@ final class HxWarp1224Cases {
             c.note(String.format(Locale.ROOT, "direct path started %b; %d warp use(s); %d correction(s), %d teleport(s) read as "
                     + "another's; ended %.2f,%.2f,%.2f", started, sends, corr, foreign, end.x, end.y, end.z));
             c.check(started && sends >= 1, "the one-warp path never sent its warp");
-            c.check(end.x > XA + 5, "the Wither Impact never moved him: " + end);
             c.check(corr == 0 && foreign >= 1, "the Wither Impact's teleport was taken for the path's warp: " + corr
                     + " correction(s), " + foreign + " read as another's");
+            c.check(on(end, block), "planned again after the Wither Impact, the path did not arrive: " + end);
         } finally {
             c.onClient(mc -> {
                 Latency.remove();
