@@ -180,11 +180,7 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
             rowCase(ctx, FALLWAIT, SimAutoSecretOptimizeTests::fallWaitBody);
         }
         if (lastClick) {
-            try {
-                runCase(ctx, LASTCLICK, SimAutoSecretOptimizeTests::lastClickBody);
-            } catch (AssertionError e) {
-                failed.add(e.getMessage());
-            }
+            rowCase(ctx, LASTCLICK, SimAutoSecretOptimizeTests::lastClickBody);
         }
         if (preblood) {
             // Under each of the two Room Order settings: the room before blood is last either way.
