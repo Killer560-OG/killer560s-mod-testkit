@@ -1563,7 +1563,7 @@ public class ZpewCampaignTests implements FabricClientGameTest {
                 ctx.getInput().holdKey(o -> o.keyShift);
                 tpTo(ctx, server, who, X0 + 0.5, Y, Z0 + 0.5, true);
                 String idle = ctx.computeOnClient(mc -> bench(mc));
-                hx.call("dungeon.abilities", "enabled", false);
+                hx.call("dungeon.answers", "lose", 1); // never answered: pending until Give Up After
                 ctx.runOnClient(mc -> Mod.set(ZP_CFG, "setTimeoutMs", 3000));
                 float[] a = aim(new Vec3(X0 + 0.5, Y + 1.27, Z0 + 0.5), new Vec3(X0 + 12.5, Y, Z0 + 0.5));
                 look(ctx, a[0], a[1]);
@@ -1573,7 +1573,6 @@ public class ZpewCampaignTests implements FabricClientGameTest {
                 int pending = ctx.computeOnClient(mc -> pendingRecords().size());
                 String busy = ctx.computeOnClient(mc -> bench(mc));
                 ctx.waitTicks(70);
-                hx.call("dungeon.abilities", "enabled", true);
                 String ray = ctx.computeOnClient(mc -> {
                     try {
                         Class<?> tu = Mod.cls("livemap.autoclear.TeleportUtils");
