@@ -145,7 +145,7 @@ public class SimFairyPass1202Tests implements FabricClientGameTest {
         ctx.waitFor(mc -> mc.level != null, 2400);
         Scenario.awaitSimBuild(ctx, before);
         ctx.waitTicks(80);
-        SimAutoClearTests.awaitFloorChunks(ctx);
+        FloorChunks.await(ctx);
         ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.SimRun", "begin",
                 new Class<?>[]{Minecraft.class, BlockPos.class},
                 new Object[]{mc, ModUnderTest.staticCall("com.killer560.hub.roomsim.SimBuilder", "entranceDoor")}));
