@@ -27,7 +27,6 @@ public class SimPocketTwo1224Tests implements FabricClientGameTest {
     static final String NOTOOL = "1224-sim-pocket-two-notool";
     private static final String SIM_STATE = "com.killer560.hub.roomsim.SimState";
     private static final String EXECUTOR = "com.killer560.hub.livemap.autoclear.ClearExecutor";
-    private static final String TELEPORT = "com.killer560.hub.livemap.autoclear.TeleportUtils";
     private static final String CLEAR = "com.killer560.hub.autoclear.AutoClearFeature";
     private static final String AS = "com.killer560.hub.autosecret.AutoSecretFeature";
     private static final String BREAK_OUT = "com.killer560.hub.autosecret.PocketBreakOut";
@@ -184,13 +183,21 @@ public class SimPocketTwo1224Tests implements FabricClientGameTest {
         });
         ctx.waitFor(mc -> built.get() != null, 200);
         ctx.waitTicks(10);
+        // Each block must reach the other by warp and neither anything outside: the server's own walk says both.
+        BlockPos outside = at.offset(-3, -1, 0);
         for (BlockPos end : new BlockPos[]{far, at}) {
             Vec3 feet = new Vec3(end.getX() + 0.5, end.getY(), end.getZ() + 0.5);
-            boolean wayOut = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(TELEPORT, "hasWayOut",
-                    new Class<?>[]{BlockPos.class}, new Object[]{end.below()}));
-            if (wayOut || !SimPlannerGapsTests.place(ctx, feet)) {
-                failures.add(end.toShortString() + " is not a closed pocket he can stand in (way out " + wayOut
-                        + ") - not a reproduction");
+            if (!SimPlannerGapsTests.place(ctx, feet)) {
+                failures.add("could not stand him on " + end.toShortString() + " - not a reproduction");
+                return;
+            }
+            ctx.waitTicks(10);
+            String out = SimPlannerGapsTests.bfsOracle(ctx, feet, outside);
+            String across = SimPlannerGapsTests.bfsOracle(ctx, feet, (end.equals(at) ? far : at).below());
+            System.out.println("[" + name + "] from " + end.toShortString() + ": outside " + out + "; other block " + across);
+            if (!out.startsWith("sealed") || !across.startsWith("REACHABLE")) {
+                failures.add(end.toShortString() + " is not one end of a sealed two-block pocket (outside " + out
+                        + ", other block " + across + ") - not a reproduction");
                 return;
             }
         }
