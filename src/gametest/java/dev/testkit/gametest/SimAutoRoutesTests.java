@@ -9070,8 +9070,10 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                                 + logHas(mk, "your attack goes out this tick"));
                         check(logHas(mk, "Left click on node #1 ETHERWARP: released its wait"), "pass " + pass
                                 + ": his left click did not release the held warp (the chat line says it sends it)");
-                        check(countOut(s, "use_item") == 1, "pass " + pass + ": " + countOut(s, "use_item")
-                                + " use_item after his left click on the held warp, expected 1");
+                        // Pass 3: his warp stops on the stone in its line, and the server's answer sends it on from there.
+                        long resent = pass < 3 ? 0 : LogTap.since(mk).stream().filter(l -> l.contains("sending it once more")).count();
+                        check(resent <= 1 && countOut(s, "use_item") == 1 + resent, "pass " + pass + ": " + countOut(s, "use_item")
+                                + " use_item after his left click on the held warp, expected 1 and " + resent + " sent on from the stone");
                         check(countOut(s, "player_action") == 0 && !logHas(mk, "your attack goes out this tick"), "pass "
                                 + pass + ": his left click went to vanilla as an attack instead of sending the held warp");
                         stopRoute(ctx);
