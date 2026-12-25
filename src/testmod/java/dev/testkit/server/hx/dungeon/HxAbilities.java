@@ -256,6 +256,7 @@ public final class HxAbilities {
         sneakLagMisses = 0;
         standingEyeCast = 0;
         standingEyeWarps = 0;
+        manaRefuse = 0;
         clicksTaken = 0;
         usesTaken = 0;
         superbooms = 0;
@@ -405,6 +406,11 @@ public final class HxAbilities {
         ServerLevel level = (ServerLevel) sp.level();
         if (REFUSE.contains(++warpUses)) {
             warpsRefused++;
+            return;
+        }
+        if (manaRefuse > 0 && --manaRefuse == 0) {
+            sp.connection.send(new net.minecraft.network.protocol.game.ClientboundSystemChatPacket(
+                    net.minecraft.network.chat.Component.literal("NOT ENOUGH MANA"), true));
             return;
         }
         if (warpPush > 0 && --warpPush == 0) {
@@ -607,6 +613,13 @@ public final class HxAbilities {
 
     /** rcrypt-1203: where the push puts him instead (null = one block along +x). */
     private static Vec3 warpPushTo;
+
+    /** warp-corrections-1224: the nth etherwarp from now is refused for mana (no teleport, the action bar says so); 0 = off. */
+    private static int manaRefuse;
+
+    static void setManaRefuse(int nth) {
+        manaRefuse = nth;
+    }
 
     static void setWarpPush(int nth, Vec3 to) {
         warpPush = nth;
