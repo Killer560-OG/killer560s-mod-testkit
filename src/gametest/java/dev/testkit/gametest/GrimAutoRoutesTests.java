@@ -11289,7 +11289,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             }
             if (st != null) {
                 c.note(label + " " + st.report());
-                if (act == dev.testkit.gametest.SameTick.Act.USE) {
+                if (act == dev.testkit.gametest.SameTick.Act.USE || act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK) {
                     String why = st.verdict(label);
                     check(why == null, why);
                 } else if (act == dev.testkit.gametest.SameTick.Act.SWAP) {
@@ -11298,6 +11298,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 }
             }
             check(act != dev.testkit.gametest.SameTick.Act.TP || tped, label + ": no teleport was sent");
+            checkClicksOnLook(label, m, awaits);
             noteFlags(c, s);
         } finally {
             if (st != null) {
@@ -11310,6 +11311,29 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             c.server().command("kill @e[tag=sametick]");
             resetRoutes(ctx);
         }
+    }
+
+    /**
+     * Every block click that left since {@code mark} went while the look the server had pointed at its block (within 5
+     * degrees of yaw). A click queued behind his menu packets left under the warp's look (GrimAC RotationPlace, but only the
+     * experimental config said so).
+     */
+    private static void checkClicksOnLook(String label, long mark, int want) {
+        java.util.regex.Pattern line = java.util.regex.Pattern.compile("block click seq \\d+ at (-?\\d+), (-?\\d+), (-?\\d+) .*"
+                + "server look (-?[\\d.]+)/(-?[\\d.]+) from \\((-?[\\d.]+), (-?[\\d.]+), (-?[\\d.]+)\\)");
+        int seen = 0;
+        for (String l : LogTap.since(mark)) {
+            java.util.regex.Matcher x = line.matcher(l);
+            if (!x.find()) {
+                continue;
+            }
+            seen++;
+            double dx = Integer.parseInt(x.group(1)) + 0.5 - Double.parseDouble(x.group(6));
+            double dz = Integer.parseInt(x.group(3)) + 0.5 - Double.parseDouble(x.group(8));
+            double off = Math.abs(net.minecraft.util.Mth.wrapDegrees(Math.toDegrees(Math.atan2(-dx, dz)) - Double.parseDouble(x.group(4))));
+            check(off <= 5, label + ": the click left under a look " + Math.round(off) + " degrees off its block - " + l);
+        }
+        check(seen >= want, label + ": only " + seen + " block click line(s) in the log, want " + want);
     }
 
     private static String wireLine(String label, List<Integer> clicks, List<Integer> uses, List<Integer> inputs, List<Integer> standing) {
