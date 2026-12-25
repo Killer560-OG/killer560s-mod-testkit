@@ -81,7 +81,12 @@ final class HxAlphaPaul1224Cases {
             c.check(unknown.equals("[]"), "alpha board Mayor line with no alpha mayor seen: " + unknown);
 
             hub(c);
-            run(c, () -> tabPlayer(Minecraft.getInstance(), tabId, "Mayor: Paul"));
+            run(c, () -> {
+                Minecraft mc = Minecraft.getInstance();
+                tabPlayer(mc, tabId, "!A-a");
+                // tabPlayer sends no display name, and Hypixel's tab lines are display names.
+                mc.getConnection().getPlayerInfo(tabId).setTabListDisplayName(Component.literal("Mayor: Paul"));
+            });
             c.waitUntil("alpha mayor read from the tab line", mc -> "Paul".equals(Mod.staticCall("util.AlphaServer", "mayor")), 120);
             run(c, () -> tabGone(Minecraft.getInstance(), List.of(tabId)));
             dungeon(c, "crypts", 2, "rooms", 10);
