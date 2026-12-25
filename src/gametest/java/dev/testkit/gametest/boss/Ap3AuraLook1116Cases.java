@@ -589,7 +589,7 @@ final class Ap3AuraLook1116Cases {
                 });
                 if (aura) {
                     onLines = dev.testkit.gametest.LogTap.since(mark);
-                    held = onLines.stream().filter(l -> l.contains("[TerminalAura] held: AP3 route runs: no turn")
+                    held = onLines.stream().filter(l -> l.contains("[TerminalAura] held:") && l.contains("no turn") // either wording of the line
                             || l.contains("[TerminalAura] held: keys held") || l.contains("[TerminalAura] click sent")).count();
                 }
                 if (r >= 0) {
