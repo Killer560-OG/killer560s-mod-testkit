@@ -6,6 +6,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import dev.testkit.harness.ClientChain;
 import dev.testkit.harness.FixedWaits;
 import dev.testkit.harness.ModGate;
+import dev.testkit.harness.Speed;
 import dev.testkit.harness.SuiteVerdict;
 
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -47,6 +48,7 @@ public class MixinClientGameTestRunner {
         SuiteVerdict.beginTest();
         // A @RequiresMod class whose mod is absent runs with the gate shut: its scenarios become SKIP rows.
         ModGate.begin(test.getClass());
+        Speed.begin(test.getClass().getSimpleName());
         try {
             original.call(test, context);
         } catch (Throwable failure) {
@@ -69,6 +71,7 @@ public class MixinClientGameTestRunner {
             context.setScreen(TitleScreen::new);
             context.waitTicks(10);
         } finally {
+            Speed.end();
             ModGate.end();
         }
     }

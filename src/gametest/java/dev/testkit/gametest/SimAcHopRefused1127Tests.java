@@ -151,7 +151,7 @@ public class SimAcHopRefused1127Tests implements FabricClientGameTest {
         ctx.waitFor(mc -> mc.level != null, 2400);
         Scenario.awaitSimBuild(ctx, before);
         ctx.waitTicks(80);
-        SimAutoClearTests.awaitFloorChunks(ctx);
+        FloorChunks.await(ctx);
         System.out.println("[" + REFUSED + "] shut doors opened: " + SimAutoClearTests.openShutDoors(ctx));
         AtomicReference<Boolean> given = new AtomicReference<>();
         ctx.runOnClient(mc -> {
