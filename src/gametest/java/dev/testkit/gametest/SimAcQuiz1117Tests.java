@@ -88,6 +88,14 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
      * inside the room: Oruo must begin within 160 ticks (the fix warps onto the spot after 20 ticks there). Origin waits.
      */
     private static final String OFFSPOT = "1129-sim-acquiz-offspot";
+    /**
+     * aclt-presneak-1223: PIN_RETURN's floor, judged on how it leaves the Quiz: the next trip's sneak goes down in the tick of
+     * an answer's click (origin: two ticks later, and a burst of warps waits until the server has heard it for some ticks),
+     * so the first warp follows the click sooner. Read off the wire.
+     */
+    private static final String GO = "1223-sim-acquiz-go";
+    /** Ticks from an answer's click to the first warp away, allowed for the exits of {@link #GO} (origin: 3 for one or two warps, 6 for more). */
+    private static final int GO_BOUND = 4;
     private static final int OFFSPOT_BOUND = 160;
     private static final java.util.Map<String, String> PINS = java.util.Map.of(
             PIN_PARTY, "MC2:CxcEUXVpeghFbnRyYW5jZQlTdXBlcnRhbGwFRmxhZ3MJTG9uZyBIYWxsDlJlZHN0b25lIENyeXB0BUZhaXJ5C0JsdWUgU2t1bGxzBUNyeXB0BUJsb29kBldpemFyZA1DcmVlcGVyIEJlYW1zBk11c2V1bQlPdmVyZ3Jvd24ITmV3IFRyYXAMR29sZGVuIE9hc2lzB1RvbWlva2EMUHVycGxlIEZsYWdzA0RpcA9TbWFsbCBXYXRlcmZhbGwGS25pZ2h0BkRyYWdvbg5SYXJlIE92ZXJncm93bgASAgAAAAACAAQAAAADAgADAgADAgAAAAAWAAEAAAAUAQASAgAAAAAAAAAAAAADAgADAgADAgAAAAAAAAAAAAEAAAASAgAAAAARAQAAAAADAgADAgADAgEAAAAEAQAEAQAEAQEAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAEAQAEAQAEAQAQAgEAAAAOAAAAAAABAwAAAAALAwEAAAAEAQAEAQAEAQAAAAAAAAEAAAAAAAEAAAAAAAALAwAAAAEAAAAAAAAAAAAPAQEAAAANAAANAAANAAEAAAALAwAAAAAFAAEAAAAGAgAAAAAAAAANAAANAAANAAAAAAALAwAAAAAAAAAAAAEAAAAXAQAAAAANAAANAAANAAAAAAALAwEAAAAMAwAAAAAHAAEAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAAVAAEAAAATAwAAAAAKAgMAAAAJAAAJAAAJAAEAAAAIAQ",
@@ -100,7 +108,7 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
     private static final String EARLY_PIN = "MC2:CxUEUXVpeghFbnRyYW5jZQZDaGFpbnMFRmFpcnkFTW9zc3kLU2NhZmZvbGRpbmcGTXVzZXVtCUxvbmcgSGFsbANEaXAFQmxvb2QFRmxhZ3MDUGl0C1ByaXNvbiBDZWxsBEhhbGwITmV3IFRyYXAPU21hbGwgV2F0ZXJmYWxsB0J1dHRvbnMMSGlnaGVyIEJsYXplCU92ZXJncm93bgpSYWlsIFRyYWNrBFpvZGQAEgMAAAAADAAADAAADAAADAAADAAADAAADAABAAAADQEBAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAABAAAAEQEAEQEAEQEBAAAADgIBAAAACwIACwIACwIAAAAAEAMAEQEAEQEAEQEAAAAAAAAAAAAACwIACwIACwIAAAAAAAAAEQEAEQEAEQEAAAAAAQIBAAAACwIACwIACwIBAAAADwMBAAAAAAABAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAEwIAAAAAFQEAAAAABQAABQAABQAABQAABQAABQAABQABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAABAAAAFAEAAAAACAEBAAAABwEABwEABwEBAAAABgMAAAAABAAAAAAAAAABAAAAAAAABwEABwEABwEAAAAAAAAAAAABAAAACgIDAAAACQMAAAAABwEABwEABwEAAAAAAgAEAAAAAwA";
 
     private static boolean isReturn(String name) {
-        return name.equals(RETURN) || name.equals(RETURN_PARTY) || PINS.containsKey(name);
+        return name.equals(RETURN) || name.equals(RETURN_PARTY) || name.equals(GO) || PINS.containsKey(name);
     }
     private static final Pattern GAP_START = Pattern.compile("\\[AutoSecret\\] Quiz: (-?\\d+) tick\\(s\\) until question \\d opens; clearing");
     private static final Pattern GAP_ROOM = Pattern.compile("clearing (.+?) meanwhile \\(");
@@ -139,12 +147,14 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
         boolean anchor = !Scenario.skip(ANCHOR);
         boolean quizIce = !Scenario.skip(QUIZ_ICE);
         boolean offSpot = !Scenario.skip(OFFSPOT);
+        boolean go = !Scenario.skip(GO);
         if (!gap && !wait && !secret && !routes && !ret && !retParty && !pinParty && !pinRet && !pocket && !early && !noWait && !batch && !quizIce
-                && !offSpot && !mate && !anchor) {
+                && !offSpot && !mate && !anchor && !go) {
             return;
         }
         if (!dev.testkit.gametest.mod.Mod.isCheat()) {
             if (gap) Scenario.skipped(GAP, "Auto Clear is cheat build only");
+            if (go) Scenario.skipped(GO, "Auto Secret is cheat build only");
             if (mate) Scenario.skipped(MATE, "Auto Clear is cheat build only");
             if (wait) Scenario.skipped(WAIT, "Auto Clear is cheat build only");
             if (secret) Scenario.skipped(SECRET, "Auto Clear is cheat build only");
@@ -169,6 +179,7 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
         ctx.runOnClient(mc -> ModUnderTest.turnOff("com.killer560.hub.auction.AuctionConfig", "setAhEnabled"));
         if (SimMapTests.copyRoomsForOthers() < 20) {
             if (gap) Scenario.skipped(GAP, "needs real room captures and room database");
+            if (go) Scenario.skipped(GO, "needs real room captures and room database");
             if (mate) Scenario.skipped(MATE, "needs real room captures and room database");
             if (wait) Scenario.skipped(WAIT, "needs real room captures and room database");
             if (secret) Scenario.skipped(SECRET, "needs real room captures and room database");
@@ -241,6 +252,9 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
             if (mate) {
                 one(ctx, MATE, true);
             }
+            if (go) {
+                one(ctx, GO, true);
+            }
         } finally {
             ctx.runOnClient(mc -> mc.options.renderDistance().set(renderBefore));
         }
@@ -249,7 +263,8 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
     private static void one(ClientGameTestContext ctx, String name, boolean withMobs) {
         List<String> failures = new ArrayList<>();
         String before = System.getProperty("testkit.mobfloorCode", "");
-        String pin = name.equals(EARLY) ? EARLY_PIN : PINS.get(name.equals(POCKET) || name.equals(NOWAIT) || name.equals(BATCH) || name.equals(ANCHOR) ? PIN_PARTY : name);
+        String pin = name.equals(EARLY) ? EARLY_PIN : PINS.get(name.equals(POCKET) || name.equals(NOWAIT) || name.equals(BATCH) || name.equals(ANCHOR) ? PIN_PARTY
+                : name.equals(GO) ? PIN_RETURN : name);
         boolean pinned = pin != null && before.isBlank();
         if (pinned) {
             System.setProperty("testkit.mobfloorCode", pin);
@@ -722,6 +737,9 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
         boolean secret = name.equals(SECRET) || name.equals(ROUTES) || isReturn(name) || name.equals(EARLY);
         int routedGaps = 0;
         String driver = secret ? AS : AUTO;
+        if (name.equals(GO)) {
+            ctx.runOnClient(mc -> tapOn());
+        }
         if (secret) {
             if (!Boolean.TRUE.equals(ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS, "startAutopilot")))) {
                 failures.add("Auto Secret refused to start");
@@ -775,6 +793,10 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
                 println(name, String.format(Locale.US, "t=%ds: %s", (ticks + 5) / 20,
                         ctx.computeOnClient(mc -> String.valueOf(ModUnderTest.staticCall(AUTO, "status")))));
             }
+        }
+        if (name.equals(GO)) {
+            ctx.waitTicks(20);   // the exit after the last answer
+            ctx.runOnClient(mc -> tapOff());
         }
         boolean stillBusy = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(driver, secret ? "isRunning" : "isBusy"));
         int idle = secret ? ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(AS, "quizIdleTicks"))
@@ -870,6 +892,10 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
             early(name, log, failures);
             return;
         }
+        if (name.equals(GO)) {
+            go(name, failures);
+            return;
+        }
         if (isReturn(name)) {
             // acquizlate-1123 (killer560: "a second late rather than a second early ... no time limit"): a Quiz-gap task
             // that was started is finished: no cut (a), no gap task started once the countdown is over (b), and an answer
@@ -943,6 +969,92 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
             if (idle < 100) {
                 failures.add("it waited only " + idle + " tick(s) at the Quiz with nothing else to do (want the locks, 100+)");
             }
+        }
+    }
+
+    /** {@link #GO}'s wire, in the order the packets left: answer (a use on a button), use, shift, up, end (the client tick's end). */
+    private static final List<String> WIRE = new ArrayList<>();
+    private static java.util.function.Consumer<net.minecraft.network.protocol.Packet<?>> prevTap;
+    private static boolean tapped;
+
+    private static void tapOn() {
+        WIRE.clear();
+        prevTap = dev.testkit.harness.PacketTrace.tap;
+        java.util.function.Consumer<net.minecraft.network.protocol.Packet<?>> chain = prevTap;
+        dev.testkit.harness.PacketTrace.tap = p -> {
+            if (chain != null) {
+                chain.accept(p);
+            }
+            String what = p instanceof net.minecraft.network.protocol.game.ServerboundClientTickEndPacket ? "end"
+                    : p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket ? "use"
+                    : p instanceof net.minecraft.network.protocol.game.ServerboundPlayerInputPacket in ? in.input().shift() ? "shift" : "up"
+                    : p instanceof net.minecraft.network.protocol.game.ServerboundUseItemOnPacket u && Minecraft.getInstance().level != null
+                    && Minecraft.getInstance().level.getBlockState(dev.testkit.compat.McPackets.useItemOnHitResult(u).getBlockPos())
+                    .getBlock() instanceof net.minecraft.world.level.block.ButtonBlock ? "answer" : null;
+            if (what != null) {
+                synchronized (WIRE) {
+                    WIRE.add(what);
+                }
+            }
+        };
+        tapped = true;
+    }
+
+    private static void tapOff() {
+        if (tapped) {
+            dev.testkit.harness.PacketTrace.tap = prevTap;
+            tapped = false;
+        }
+    }
+
+    /** {@link #GO}'s verdict: from each answer's click, the ticks to the sneak and to the first warp away. */
+    private static void go(String name, List<String> failures) {
+        List<String> wire;
+        synchronized (WIRE) {
+            wire = new ArrayList<>(WIRE);
+        }
+        int answers = 0;
+        int withClick = 0;
+        int inBound = 0;
+        StringBuilder per = new StringBuilder();
+        for (int i = 0; i < wire.size(); i++) {
+            if (!wire.get(i).equals("answer")) {
+                continue;
+            }
+            answers++;
+            int ends = 0;
+            int sneak = -1;
+            int first = -1;
+            int burst = 0;
+            for (int j = i + 1; j < wire.size() && ends < 60; j++) {
+                String w = wire.get(j);
+                if (w.equals("end")) {
+                    ends++;
+                    if (first >= 0) {
+                        break;
+                    }
+                } else if (w.equals("shift") && sneak < 0) {
+                    sneak = ends;
+                } else if (w.equals("use")) {
+                    first = first < 0 ? ends : first;
+                    burst++;
+                }
+            }
+            withClick += sneak == 0 ? 1 : 0;
+            inBound += first >= 0 && first <= GO_BOUND ? 1 : 0;
+            per.append(" [answer ").append(answers).append(": sneak +").append(sneak).append(", first warp +").append(first)
+                    .append(", ").append(burst).append(" in that tick]");
+        }
+        println(name, "RESULT left the Quiz after " + answers + " answer(s):" + per);
+        if (answers < 3) {
+            failures.add("only " + answers + " answer click(s) on the wire: nothing measured");
+            return;
+        }
+        if (withClick < answers) {
+            failures.add("the next trip's sneak went down with the answer's click only " + withClick + " of " + answers + " times:" + per);
+        }
+        if (inBound < 2) {
+            failures.add("only " + inBound + " exit(s) had their first warp within " + GO_BOUND + " ticks of the answer's click:" + per);
         }
     }
 

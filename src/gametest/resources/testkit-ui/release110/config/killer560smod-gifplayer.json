@@ -1,0 +1,12 @@
+{
+  "enabled": false,
+  "audioEnabled": false,
+  "speedMultiplier": 1.5,
+  "volume": 0.4,
+  "gifFileEnabled": {
+    "dance.gif": false
+  },
+  "audioFileEnabled": {
+    "song.mp3": false
+  }
+}
