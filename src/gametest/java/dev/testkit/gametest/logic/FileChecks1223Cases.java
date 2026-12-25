@@ -37,19 +37,38 @@ final class FileChecks1223Cases {
                 {"http://example.com/a?b=c&d=e#f", "http://example.com/a?b=c&d=e#f"},
                 {"HTTPS://Example.com", "HTTPS://Example.com"}, {"example.com:8443/x", "https://example.com:8443/x"},
                 {"https://example.com/%22x%22", "https://example.com/%22x%22"},
-                {"https://example.com/caf\u00e9", "https://example.com/caf%C3%A9"}};
+                {"https://example.com/caf\u00e9", "https://example.com/caf%C3%A9"},
+                {"example.com/\ud83d\ude00", "https://example.com/%F0%9F%98%80"}};
         for (String[] k : kept) {
-            c.eq("address kept: " + k[0], k[1], address(k[0]));
+            c.eq("address kept: " + shown(k[0]), k[1], address(k[0]));
         }
         for (String s : new String[]{"", "   ", "example.com/a b", "https://example.com/\"x\"", "https://example.com/a\\b",
                 "https://example.com/\nx", "https://", "https:///x", "--x", "https://name:word@example.com/",
-                "file:///C:/x.html", "javascript://x/%0ay", "other-program://x", "x".repeat(2049)}) {
-            c.eq("no web address: " + (s.length() > 60 ? s.length() + " letters" : s.replace("\n", "\\n")), null, address(s));
+                "file:///C:/x.html", "javascript://x/%0ay", "other-program://x", "x".repeat(2049),
+                "https://example.com/\ud83d", "example.com/?q=\ude00x", "example.com/\ude00\ud83d"}) {
+            c.eq("no web address: " + shown(s), null, address(s));
         }
     }
 
+    /** What the address becomes, or the error it ends in. */
     private static Object address(String text) {
-        return Mod.staticCall("shorts.BrowserLauncher", "normalizeUrl", text);
+        try {
+            return Mod.staticCall("shorts.BrowserLauncher", "normalizeUrl", text);
+        } catch (RuntimeException | Error e) {
+            return "an error: " + e;
+        }
+    }
+
+    /** The text in plain letters: a report file cannot hold half of a letter pair. */
+    private static String shown(String s) {
+        if (s.length() > 60) {
+            return s.length() + " letters";
+        }
+        StringBuilder out = new StringBuilder();
+        for (char ch : s.toCharArray()) {
+            out.append(ch >= ' ' && ch < 0x7f ? String.valueOf(ch) : String.format("\\u%04x", (int) ch));
+        }
+        return out.toString();
     }
 
     static void picks(LogicCase c) throws Exception {
@@ -89,8 +108,7 @@ final class FileChecks1223Cases {
     }
 
     static void profiles(LogicCase c) throws Exception {
-        for (String n : new String[]{"killer560smod-cringe", "killer560smod-crosshair-presets",
-                "killer560smod-customscoreboard"}) {
+        for (String n : new String[]{"killer560smod-crosshair-presets", "killer560smod-customscoreboard"}) {
             c.eq("carried data folder: " + n, true, Mod.staticCall(PD, "isDataName", n, true));
             c.eq("but not as a flat file: " + n, false, Mod.staticCall(PD, "isDataName", n, false));
         }
@@ -98,18 +116,18 @@ final class FileChecks1223Cases {
                 "killer560smod-Autoupdate-Staging", "killer560smod-autoupdate-staging.",
                 "killer560smod-autoupdate-staging ", "killer560smod-voice-model", "killer560smod-VOICE-MODEL",
                 "killer560smod-shorts-profile", "killer560smod-Shorts-Profile", "killer560smod-reboot",
-                "killer560smod-REBOOT", "killer560smod-rooms", "killer560smod-roomdata", "killer560smod-Cringe",
+                "killer560smod-REBOOT", "killer560smod-rooms", "killer560smod-roomdata", "killer560smod-Cringe", "killer560smod-cringe",
                 "killer560smod-crosshair-presets.", "killer560smod-unknown-future-feature",
                 "killer560smod-carry-records"}) {
             c.eq("not carried as data: " + n, false, Mod.staticCall(PD, "isDataName", n, true));
         }
         for (String rel : new String[]{"killer560smod-crosshair-presets/My Preset.json",
-                "killer560smod-customscoreboard/background.png", "killer560smod-cringe/cringe-lines.txt"}) {
+                "killer560smod-customscoreboard/background.png"}) {
             c.eq("carried file: " + rel, true, Mod.staticCall(PD, "isCarriedRelative", rel));
         }
         for (String rel : new String[]{"killer560smod-customscoreboard/data.json",
                 "killer560smod-crosshair-presets/../../x/y.json", "killer560smod-crosshair-presets/sub/a.json",
-                "killer560smod-crosshair-presets/tk.txt", "killer560smod-cringe/other.txt",
+                "killer560smod-crosshair-presets/tk.txt", "killer560smod-cringe/cringe-lines.txt",
                 "killer560smod-customscoreboard/background.png:extra", "killer560smod-crosshair-presets/a\\b.json",
                 "killer560smod-customscoreboard/background.PNG"}) {
             c.eq("not a carried file: " + rel, false, Mod.staticCall(PD, "isCarriedRelative", rel));

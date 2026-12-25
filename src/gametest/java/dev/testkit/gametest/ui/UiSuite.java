@@ -110,12 +110,12 @@ public class UiSuite implements FabricClientGameTest {
             "425-ui-bazaar-icons", "427-ui-pack-disabler-models",
             "428-ui-pack-disabler-pack-push", "430-ui-pack-disabler-screens",
             "431-ui-pack-disabler-user-pack", "432-ui-pack-disabler-bazaar", "1105-ui-goblin-egg-look", "1105-ui-boss-chooser",
-            "1222-ui-online-look", "1222-ui-themed-frames",
+            "1222-ui-online-look", "1222-ui-themed-frames", "1223-ui-screens-onelook",
             "433-ui-pack-disabler-refresh", "434-ui-pack-disabler-menu-maps", "1213-ui-pack-disabler-028", "1214-ui-pack-disabler-accessory-heads", "1216-ui-pack-disabler-flatart-heads",
             "451-ui-hotbar-theme", "1213-ui-hover-pulse", "452-ui-inventory-theme-settings", "453-ui-storage-overlay-centre",
             "454-ui-storage-overlay-themes",
             "441-ui-bars-under-screens", "1104-ui-barsedit-panel", "1209-ui-drillfuel-mining", "1110-ui-skillxp-text", "1104-ui-maniac-mana", "1117-ui-maniac-replay", "442-ui-bars-absorption", "443-ui-bars-predefined-scale", "444-ui-bars-padding",
-            "445-ui-map-info", "446-ui-split-format", "447-ui-scoreboard-solo", "1216-ui-audit-npc-others", "1216-ui-audit-flipspeed-preload", "1216-ui-audit-hub-priority", "1216-ui-audit-tradelog-clear", "1216-ui-autosell-title-words", "1223-ui-lowball-soulbound"};
+            "445-ui-map-info", "446-ui-split-format", "447-ui-scoreboard-solo", "1223-ui-flipper-inline", "1223-ui-flipper-inline-keys", "1223-ui-flipper-inline-find", "1223-ui-flipper-inline-reset", "1216-ui-audit-npc-others", "1216-ui-audit-flipspeed-preload", "1216-ui-audit-hub-priority", "1216-ui-audit-tradelog-clear", "1216-ui-autosell-title-words", "1223-ui-lowball-soulbound", "1223-ui-lowball-realsales", "1223-ui-tradetotal-lowballrate"};
     /** killer560's 2026-10-07 22:08 polish report ({@link PolishCases}); 472 is in the menu suite. Own block for merges. */
     static final String[] POLISH_CASES = {"471-ui-held-item-name", "473-ui-inventory-line-pixels",
             "474-ui-inventory-shared-lines", "475-ui-inventory-armour-model", "476-ui-bars-text-centred"};
@@ -144,7 +144,9 @@ public class UiSuite implements FabricClientGameTest {
     /** killer560's 2026-10-08 HUD / menu / profiles list ({@link HudMenuProfilesCases}). Own block for merges. */
     static final String[] HUD_MENU_PROFILES_CASES = {"611-ui-hud-key-screens", "612-ui-hud-editor-clean",
             "613-ui-hud-editor-settings", "614-ui-bars-editor", "615-ui-menu-hud-scale", "616-ui-menu-factor-math",
-            "617-ui-profile-blank", "1223-ui-profile-blank-live-kept", "618-ui-profile-share", "1215-ui-config-module-folder"};
+            "617-ui-profile-blank", "1223-ui-profile-blank-live-kept", "618-ui-profile-share", "1215-ui-config-module-folder",
+            "1216-ui-audit-autotrap-shared", "1216-ui-audit-blank-locked", "1216-ui-audit-other-retired",
+            "1216-ui-audit-content-shared"};
     /** killer560's 2026-10-08 Chat Keybinds + Command Shortcuts merge ({@link ChatKeybindsMergeCases}); 623-625 are in the
      *  Hx session. Own block for merges. */
     static final String[] CHAT_KEYBINDS_MERGE_CASES = {"621-ui-chat-keybinds-merged-tab", "622-ui-chat-keybinds-migration"};
@@ -312,7 +314,7 @@ public class UiSuite implements FabricClientGameTest {
             "527-ui-thorn-triggerbot-fold", "528-ui-split-counting-legit", "529-ui-sidebar-scroll-spy",
             "530-ui-menu-real-switch", "1215-ui-tab-name-header", "539-ui-chat-history-switch", "540-ui-cape-switch", "1209-ui-off-banner", "1215-ui-off-banner-live",
             "1210-ui-profit-no-off-banner", "1210-ui-profile-keeps-marks",
-            "1223-ui-reinv-delay-row", "1223-ui-reinv-delay-carry"};
+            "1223-ui-reinv-delay-row", "1223-ui-reinv-delay-carry", "1223-ui-always-hides"};
     /** Predictive Rooms inside the Dungeon Map tab (mod todo-predict-ui-1018, {@link PredictInMapCases}). Own block for merges. */
     static final String[] PREDICT_IN_MAP_CASES = {"1018-predict-in-map"};
     /** Lever Aura merged into Secret Aura + Menu Theme on overlays (mod aura-themes-1015, {@link AuraThemeCases}). Own block for merges. */
@@ -368,7 +370,7 @@ public class UiSuite implements FabricClientGameTest {
             return;
         }
         boolean anyTitle = UiCase.anySelected(TITLE_CASES);
-        boolean anyWorld = UiCase.anySelected(WORLD_LISTS);
+        boolean anyWorld = UiCase.anySelected(WORLD_LISTS) || ScreenGallery1223Cases.wanted();
         boolean deny370 = UiCase.selected(DENY_CASE);
         if (!anyTitle && !anyWorld && !deny370) {
             return;
@@ -494,6 +496,12 @@ public class UiSuite implements FabricClientGameTest {
                     // three sim screens that drew flat buttons
                     UiCase.run(ctx, "1222-ui-online-look", OnlineLook1222Cases::online);
                     UiCase.run(ctx, "1222-ui-themed-frames", OnlineLook1222Cases::frames);
+                    UiCase.run(ctx, "1223-ui-screens-onelook", c -> ScreenGallery1223Cases.oneLook(c, deny));
+                    if (ScreenGallery1223Cases.wanted()) {
+                        // a picture of every screen, only when asked for by name: in no list, so no lane or nightly runs it
+                        UiCase.run(ctx, "1223-ui-gallery-amber", c -> ScreenGallery1223Cases.gallery(c, deny, "AMBER"));
+                        UiCase.run(ctx, "1223-ui-gallery-light", c -> ScreenGallery1223Cases.gallery(c, deny, "LIGHT"));
+                    }
                     UiCase.run(ctx, "433-ui-pack-disabler-refresh", PackDisablerCases::refresh);
                     UiCase.run(ctx, "434-ui-pack-disabler-menu-maps", PackDisablerCases::menuMaps);
                     UiCase.run(ctx, "1117-ui-pack-disabler-owner-looks", PackDisablerOwnerCases::ownerLooks);
@@ -571,6 +579,10 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "1223-ui-profile-blank-live-kept", HudMenuProfilesCases::blankKeepsLive);
                     UiCase.run(ctx, "618-ui-profile-share", HudMenuProfilesCases::shareProfile);
                     UiCase.run(ctx, "1215-ui-config-module-folder", HudMenuProfilesCases::configFolders);
+                    UiCase.run(ctx, "1216-ui-audit-autotrap-shared", AuditData1216Cases::autotrapShared);
+                    UiCase.run(ctx, "1216-ui-audit-blank-locked", AuditData1216Cases::blankLocked);
+                    UiCase.run(ctx, "1216-ui-audit-other-retired", AuditData1216Cases::otherRetired);
+                    UiCase.run(ctx, "1216-ui-audit-content-shared", AuditData1216Cases::contentShared);
                     // ---- chat keybinds merge (621-622) ----
                     UiCase.run(ctx, "621-ui-chat-keybinds-merged-tab", ChatKeybindsMergeCases::mergedTab);
                     UiCase.run(ctx, "622-ui-chat-keybinds-migration", ChatKeybindsMergeCases::migration);
@@ -755,12 +767,18 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "1216-ui-lowball-calc", Lowball1216Cases::calc);
                     UiCase.run(ctx, "1216-ui-tradelog", Lowball1216Cases::tradeLog);
                     UiCase.run(ctx, "1222-ui-tradelog-flip", TradeFlip1222Cases::flip);
+                    UiCase.run(ctx, "1223-ui-flipper-inline", FlipperInline1223Cases::rows);
+                    UiCase.run(ctx, "1223-ui-flipper-inline-keys", FlipperInline1223Cases::keys);
+                    UiCase.run(ctx, "1223-ui-flipper-inline-find", FlipperInline1223Cases::find);
+                    UiCase.run(ctx, "1223-ui-flipper-inline-reset", FlipperInline1223Cases::reset);
                     UiCase.run(ctx, "1216-ui-audit-npc-others", FlipAudit1216UiCases::npcOthers);
                     UiCase.run(ctx, "1216-ui-audit-flipspeed-preload", FlipAudit1216UiCases::flipSpeedPreload);
                     UiCase.run(ctx, "1216-ui-audit-hub-priority", FlipAudit1216UiCases::hubPriority);
                     UiCase.run(ctx, "1216-ui-audit-tradelog-clear", FlipAudit1216UiCases::tradeLogClear);
                     UiCase.run(ctx, "1216-ui-lowball-partner", Lowball1216Cases::partner);
                     UiCase.run(ctx, "1223-ui-lowball-soulbound", LowballSoulbound1223Cases::soulbound);
+                    UiCase.run(ctx, "1223-ui-lowball-realsales", RealSales1223Cases::realSales);
+                    UiCase.run(ctx, "1223-ui-tradetotal-lowballrate", RealSales1223Cases::dealRating);
                     UiCase.run(ctx, "1119-ui-chestvalue", ChestValue1119Cases::chestValue);
                     UiCase.run(ctx, "1125-ui-chestvalue-scroll", ChestValue1119Cases::scroll);
                     UiCase.run(ctx, "1125-ui-chestvalue-minion", ChestValue1119Cases::minion);
@@ -1005,6 +1023,7 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "540-ui-cape-switch", RealSwitchCases::capeSwitch);
                     UiCase.run(ctx, "1209-ui-off-banner", OffBannerCases::offBanner);
                     UiCase.run(ctx, "1215-ui-off-banner-live", OffBannerCases::liveWhileOff);
+                    UiCase.run(ctx, "1223-ui-always-hides", AlwaysHides1223Cases::run);
                     UiCase.run(ctx, "1210-ui-profit-no-off-banner", AuditSmallFix1210Cases::profitCard);
                     UiCase.run(ctx, "1210-ui-profile-keeps-marks", AuditSmallFix1210Cases::profileKeepsMarks);
                     // ---- Lever Aura in Secret Aura + overlay Menu Themes (1420-1421) ----
