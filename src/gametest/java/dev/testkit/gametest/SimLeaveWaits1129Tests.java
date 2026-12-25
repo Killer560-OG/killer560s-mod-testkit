@@ -14,9 +14,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Dungeons Autopilot's Leave Puzzle Waits (ac-puzzle-interleave-1129, killer560 11-29: "you can look into things like leaving
- * mid puzzles to do other things"). While Water Board waits for its next lever (the water open) or the Tic Tac Toe computer
- * thinks, the run does a near room whose visit and trip back fit in the wait and is back before the puzzle's next step.
+ * Leave Rooms Early's Water Board toggle (ac-puzzle-interleave-1129, killer560 11-29: "you can look into things like leaving
+ * mid puzzles to do other things"). While Water Board waits for its next lever (the water open) the run does a near room
+ * whose visit and trip back fit in the wait and is back before the puzzle's next step.
  * A sim F7 with live mobs and the puzzle pinned, run by the Autopilot (Solo, Do Puzzles, no Blood First) until the puzzle
  * is done (Water Board: its last lever, the chest is 1223-sim-waterchest's):
  * <ul>
@@ -26,9 +26,7 @@ import java.util.regex.Pattern;
  *   the run is back before the lever is due ("back to the board"), the board is KEPT through the trip (the solver's keep
  *   line, the clicks counted on), every lever goes in the first tick of the auto that reads its due tick ({@link SolverClock}), at
  *   the same times after the water opened as in the off run, and starred mobs die inside it. FAILS on the
- *   origin jar (no Leave Puzzle Waits setting; the solver also dropped the board on leaving).</li>
- *   <li>1129-sim-leavewaits-ttt (switch on, Tic Tac Toe Gaps off): every gap fits its reply (visit + back + 20 &lt;= the
- *   ticks left), is back before the reply, and the game is still played to its end.</li>
+ *   origin jar (it never left; the solver also dropped the board on leaving).</li>
  *   <li>1223-sim-waterchest (switch on; killer560 12-23: "as it's waiting for the final flow to go ... then it comes back once it's
  *   done and grabs the chest"): at the last lever the run goes on with other work, comes back and opens the chest with no lever
  *   clicked again and no new plan. FAILS on a jar that waits at the chest.</li>
@@ -37,8 +35,8 @@ import java.util.regex.Pattern;
 public class SimLeaveWaits1129Tests implements FabricClientGameTest {
     private static final String OFF = "1129-sim-leavewaits-water-off";
     private static final String ON = "1129-sim-leavewaits-water";
-    private static final String TTT = "1129-sim-leavewaits-ttt";
     private static final String CHEST = "1223-sim-waterchest";
+    private static final String PUZZLE = "Water Board";
     /** The F7 of the first run (Water Board pinned, Quad Lava and other mob rooms near it); one floor for every jar and
      *  both switch settings. -Dtestkit.leavewaitsFloor=CODE plays another, blank plans one per class run. */
     static final String WATER_FLOOR = "MC2:CxYLV2F0ZXIgQm9hcmQIRW50cmFuY2UFTWluZXMFRmFpcnkFU3RlcHMEQ2FnZQlPdmVyZ3Jvd24GTXVzZXVtBU11cmFsBUJsb29kCE9sZC"
@@ -59,7 +57,7 @@ public class SimLeaveWaits1129Tests implements FabricClientGameTest {
     private static final String FLOOR_GEN = "com.killer560.hub.roomsim.SimFloorGen";
     private static final String SIM_FLOOR = "com.killer560.hub.roomsim.SimMobFloor";
     private static final Pattern MEANWHILE = Pattern.compile(
-            "(Water Board|Tic Tac Toe) gap: (-?\\d+) tick\\(s\\) to .+? - (.+?) meanwhile \\(visit ~(\\d+), back ~(\\d+), spares ~(\\d+)");
+            "(Water Board) gap: (-?\\d+) tick\\(s\\) to .+? - (.+?) meanwhile \\(visit ~(\\d+), back ~(\\d+), spares ~(\\d+)");
     private static final Pattern ON_TO = Pattern.compile("Water: last lever clicked - on to (.+) while the water runs, its chest due in (\\d+) tick");
     /** A walk to the start area: the block it goes onto, then the block his feet were in. */
     private static final Pattern WALK = Pattern.compile("Water: start-area walk queued to \\S+ (-?\\d+), \\S+ from \\S+ (-?\\d+), \\S+ tick=\\d+");
@@ -72,7 +70,7 @@ public class SimLeaveWaits1129Tests implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
-        for (String name : new String[]{OFF, ON, CHEST, TTT}) {
+        for (String name : new String[]{OFF, ON, CHEST}) {
             if (System.getProperty("testkit.scenario", "").isBlank() || Scenario.skip(name)) {
                 continue;
             }
@@ -85,8 +83,6 @@ public class SimLeaveWaits1129Tests implements FabricClientGameTest {
     }
 
     private static void one(ClientGameTestContext ctx, String name) {
-        boolean water = !name.equals(TTT);
-        String puzzle = water ? "Water Board" : "Tic Tac Toe";
         ModUnderTest.require("killer560smod");
         LogTap.install();
         ctx.waitTicks(40);
@@ -104,16 +100,14 @@ public class SimLeaveWaits1129Tests implements FabricClientGameTest {
         Report.caseStarted(name);
         String before = System.getProperty("testkit.mobfloorCode", "");
         try {
-            String code = water ? waterFloor(ctx, name) : SimTttGaps1129Tests.FIXED_FLOOR;
+            String code = waterFloor(ctx, name);
             if (code == null) {
                 failures.add("no F7 with Water Board could be planned");
                 return;
             }
             System.setProperty("testkit.mobfloorCode", code);
-            if (water) {
-                ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_WATER, "forceBoardForTest",
-                        new Class<?>[]{int.class, String.class}, new Object[]{WATER_BOARD, WATER_WOOLS}));
-            }
+            ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_WATER, "forceBoardForTest",
+                    new Class<?>[]{int.class, String.class}, new Object[]{WATER_BOARD, WATER_WOOLS}));
             List<String> problems = new ArrayList<>();
             List<String> facts = new ArrayList<>();
             SimMobFloorTests.buildMobFloor(ctx, problems, facts);
@@ -121,7 +115,7 @@ public class SimLeaveWaits1129Tests implements FabricClientGameTest {
                 failures.add("the floor did not load: " + problems);
                 return;
             }
-            body(ctx, name, puzzle, !name.equals(OFF), failures);
+            body(ctx, name, !name.equals(OFF), failures);
         } catch (Throwable t) {
             failures.add("threw: " + t);
             t.printStackTrace(System.out);
@@ -144,11 +138,10 @@ public class SimLeaveWaits1129Tests implements FabricClientGameTest {
                 }
                 try {
                     Object auto = ModUnderTest.config(PUZ_CONFIG);
-                    ModUnderTest.set(auto, "setAutoTicTacToeEnabled", false);
                     ModUnderTest.set(auto, "setAutoWaterEnabled", false);
                     ModUnderTest.set(auto, "setAutoPuzzlesMasterEnabled", false);
                     ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autoclear.AutoClearConfig"), "setEnabled", false);
-                    ModUnderTest.set(ModUnderTest.config(AS_CONFIG), "setLeavePuzzleWaits", false);
+                    ModUnderTest.set(ModUnderTest.config(AS_CONFIG), "setLeaveWaterBoard", false);
                 } catch (Throwable ignored) {
                     // cleanup must not replace the verdict
                 }
@@ -185,8 +178,7 @@ public class SimLeaveWaits1129Tests implements FabricClientGameTest {
         return plannedWater;
     }
 
-    private static void body(ClientGameTestContext ctx, String name, String puzzle, boolean leave, List<String> failures) {
-        boolean water = puzzle.equals("Water Board");
+    private static void body(ClientGameTestContext ctx, String name, boolean leave, List<String> failures) {
         ctx.runOnClient(mc -> {
             Object auto = ModUnderTest.config(PUZ_CONFIG);
             for (String s : new String[]{"setAutoQuizEnabled", "setAutoWeirdosEnabled", "setAutoBlazeEnabled",
@@ -197,14 +189,8 @@ public class SimLeaveWaits1129Tests implements FabricClientGameTest {
             ModUnderTest.set(auto, "setAutoPuzzlesMasterEnabled", true);
             ModUnderTest.set(auto, "setEtherwarpReposition", true);
             ModUnderTest.set(auto, "setAutoPuzzlePathingEnabled", true);
-            if (water) {
-                ModUnderTest.set(auto, "setAutoWaterEnabled", true);
-                ModUnderTest.set(ModUnderTest.config("com.killer560.hub.puzzlesolvers.WaterSolverConfig"), "setEnabled", true);
-            } else {
-                ModUnderTest.set(auto, "setAutoTicTacToeEnabled", true);
-                ModUnderTest.set(auto, "setTicTacToeAuraChestEnabled", false);
-                ModUnderTest.set(ModUnderTest.config("com.killer560.hub.puzzlesolvers.TicTacToeSolverConfig"), "setEnabled", true);
-            }
+            ModUnderTest.set(auto, "setAutoWaterEnabled", true);
+            ModUnderTest.set(ModUnderTest.config("com.killer560.hub.puzzlesolvers.WaterSolverConfig"), "setEnabled", true);
             Object as = ModUnderTest.config(AS_CONFIG);
             Object solo = ModUnderTest.enumValue(AS_CONFIG + "$RunMode", "SOLO");
             ModUnderTest.call(as, "setRunMode", new Class<?>[]{solo.getClass()}, new Object[]{solo});
@@ -213,8 +199,7 @@ public class SimLeaveWaits1129Tests implements FabricClientGameTest {
             ModUnderTest.set(as, "setQuizFirst", false);
             ModUnderTest.set(as, "setIceFillFirst", false);
             ModUnderTest.set(as, "setChatFeedback", true);
-            ModUnderTest.set(as, "setTicTacToeGaps", false);
-            ModUnderTest.set(as, "setLeavePuzzleWaits", leave);
+            ModUnderTest.set(as, "setLeaveWaterBoard", leave);
             ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autoclear.AutoClearConfig"), "setEnabled", true);
             // Said here, not left as an earlier case had it: with it on Auto Water walks to its start area on every entry.
             Object map = ModUnderTest.config("com.killer560.hub.livemap.LiveMapConfig");
@@ -232,7 +217,7 @@ public class SimLeaveWaits1129Tests implements FabricClientGameTest {
             return;
         }
         boolean chest = name.equals(CHEST);
-        String doneLine = chest ? "Water Board: reward chest step over" : water ? "Water: last lever clicked" : "TicTacToe: game over";
+        String doneLine = chest ? "Water Board: reward chest step over" : "Water: last lever clicked";
         FirstWarp wire = chest ? new FirstWarp() : null;
         List<String> log = new ArrayList<>();
         int ticks = 0;
@@ -258,7 +243,7 @@ public class SimLeaveWaits1129Tests implements FabricClientGameTest {
             mark = upTo;
             if (start < 0) {
                 for (int i = 0; i < log.size(); i++) {
-                    if (log.get(i).contains("pick PUZZLE " + puzzle)) {
+                    if (log.get(i).contains("pick PUZZLE " + PUZZLE)) {
                         start = ticks;
                         pickAt = i;
                         step = 1;
@@ -283,9 +268,9 @@ public class SimLeaveWaits1129Tests implements FabricClientGameTest {
         if (chest) {
             ctx.runOnClient(mc -> wire.close());
         }
-        println(name, puzzle + " first picked at tick " + start + ", done at " + done + " (run tick " + ticks + ")");
+        println(name, PUZZLE + " first picked at tick " + start + ", done at " + done + " (run tick " + ticks + ")");
         if (done < 0 || start < 0) {
-            failures.add(puzzle + " was never done (first picked at tick " + start + ")");
+            failures.add(PUZZLE + " was never done (first picked at tick " + start + ")");
             return;
         }
         if (chest) {
@@ -299,8 +284,8 @@ public class SimLeaveWaits1129Tests implements FabricClientGameTest {
             if (w.find() && Integer.parseInt(w.group(2)) == Integer.parseInt(w.group(1)) + 1) {
                 failures.add("he stood on the lever floor and still walked to the start area: " + strip(l));
             }
-            if (water && (w.find(0) || l.contains("start-area walk not needed") || l.contains("Water: entered the room")
-                    || l.contains("Water: click detail"))) {
+            if (w.find(0) || l.contains("start-area walk not needed") || l.contains("Water: entered the room")
+                    || l.contains("Water: click detail")) {
                 println(name, "  " + strip(l));
             }
         }
@@ -332,14 +317,12 @@ public class SimLeaveWaits1129Tests implements FabricClientGameTest {
             }
         }
         String run = "span " + span + " tick(s), rooms cleared inside it " + cleared + ", lever clicks " + clicks;
-        println(name, run + (water ? "; the server's clock jumped past a due tick " + SolverClock.jumps : ""));
+        println(name, run + "; the server's clock jumped past a due tick " + SolverClock.jumps);
         if (!leave) {
             log.stream().filter(l -> l.contains(" gap:")).findFirst()
                     .ifPresent(l -> failures.add("a gap with the switch off: " + strip(l)));
-            if (water) {
-                offDues = dues;
-                offRun = run;
-            }
+            offDues = dues;
+            offRun = run;
             return;
         }
         int left = 0;
@@ -350,7 +333,7 @@ public class SimLeaveWaits1129Tests implements FabricClientGameTest {
         for (int i = 0; i < log.size(); i++) {
             String l = log.get(i);
             Matcher m = MEANWHILE.matcher(l);
-            if (!m.find() || !m.group(1).equals(puzzle)) {
+            if (!m.find() || !m.group(1).equals(PUZZLE)) {
                 continue;
             }
             left++;
@@ -365,18 +348,18 @@ public class SimLeaveWaits1129Tests implements FabricClientGameTest {
             boolean clearedIt = false;
             boolean cut = false;
             boolean home = false;
-            boolean kept = !water;
+            boolean kept = false;
             for (int j = i + 1; j < log.size() && !home; j++) {
                 String n = log.get(j);
-                pausedAny |= n.contains("left mid-way: PUZZLE " + puzzle);
+                pausedAny |= n.contains("left mid-way: PUZZLE " + PUZZLE);
                 kept |= n.contains("keeping board");
-                if (water && n.contains("dropping board")) {
+                if (n.contains("dropping board")) {
                     failures.add("the Water solver dropped the board during the gap: " + strip(n));
                 }
                 clearedIt |= n.contains("[AutoClear] done: " + room + " cleared");
                 kills += n.contains("starred kill(s) this run") && !cut ? 1 : 0;
-                cut |= n.contains(puzzle + " gap: " + room + " cut short");
-                home = n.contains(puzzle + " gap: " + room + " done - back to the board");
+                cut |= n.contains(PUZZLE + " gap: " + room + " cut short");
+                home = n.contains(PUZZLE + " gap: " + room + " done - back to the board");
             }
             if (!home) {
                 failures.add("the gap for " + room + " never came back to the board");
@@ -391,25 +374,16 @@ public class SimLeaveWaits1129Tests implements FabricClientGameTest {
         }
         println(name, left + " gap(s) left for a room " + gaps + ", " + finished + " cleared whole, " + kills
                 + " starred kill(s) in them");
-        // Tic Tac Toe's reply is ~58 ticks: an honestly priced clear (trip in, the room's own clear cost x1.3, back, 20)
-        // almost never fits, and then the gap stays put. The case then proves it weighed every reply and left none late.
-        long weighed = log.stream().filter(l -> l.contains(puzzle + " gap: ") && l.contains(" tick(s) to ")).count();
-        long stayed = log.stream().filter(l -> l.contains(puzzle + " gap: ") && l.contains("no room near enough")).count();
-        if (left == 0 && !water) {
-            println(name, "replies weighed " + weighed + ", stayed put " + stayed);
-            if (weighed == 0 || stayed != weighed) {
-                failures.add("Tic Tac Toe's replies were not weighed (" + weighed + " weighed, " + stayed + " stayed put)");
-            }
-        } else if (left == 0) {
-            failures.add("no gap left " + puzzle + " for a room (the feature never acted)");
+        if (left == 0) {
+            failures.add("no gap left " + PUZZLE + " for a room (the feature never acted)");
         } else if (kills == 0) {
             // A cut-short gap still wins: its kills stay dead (ac-partial-rooms keeps a partly cleared room), and it spends
             // only the puzzle's idle wait (the span and lever checks below). A gap that killed nothing was a wasted trip.
             failures.add("no starred mob was killed during any gap");
         } else if (!pausedAny) {
-            failures.add("the Autopilot never noted " + puzzle + " as left mid-way");
+            failures.add("the Autopilot never noted " + PUZZLE + " as left mid-way");
         }
-        if (water && offDues != null) {
+        if (offDues != null) {
             println(name, "off run: " + offRun);
             if (!dues.equals(offDues)) {
                 failures.add("the levers moved: on " + dues + " s vs off " + offDues + " s after the water opened");

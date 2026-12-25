@@ -44,12 +44,10 @@ public class SimAp1126Tests implements FabricClientGameTest {
     private static final String LAYOUT = "com.killer560.hub.livemap.DungeonLayout";
     private static final String ROOM_STATUS = "com.killer560.hub.livemap.RoomStatus";
     private static final String FILLED = "Sim ice fill: fill crossed";
-    /** {Entrance cell, Ice Fill cell, Quiz cell, Room Order, Quiz First}, as 1126-sim-acquiz-before-icefill. */
-    private static final String[][] MID_FLOORS = {{"0", "1", "35", "LEAST_ETHERWARPS", "false"},
-            {"5", "4", "30", "EDGES_IN", "true"}};
-    /** His Room Order and Quiz First (config of 12-23). */
-    private static final String[][] HOLD_FLOORS = {{"0", "1", "35", "LEAST_ETHERWARPS", "true"},
-            {"5", "4", "30", "LEAST_ETHERWARPS", "true"}};
+    /** {Entrance cell, Ice Fill cell, Quiz cell, Quiz First}, as 1126-sim-acquiz-before-icefill. */
+    private static final String[][] MID_FLOORS = {{"0", "1", "35", "false"}, {"5", "4", "30", "true"}};
+    /** His Quiz First (config of 12-23). */
+    private static final String[][] HOLD_FLOORS = {{"0", "1", "35", "true"}, {"5", "4", "30", "true"}};
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
@@ -112,7 +110,7 @@ public class SimAp1126Tests implements FabricClientGameTest {
         int judged = 0;
         for (String[] v : floors) {
             for (int attempt = 0; attempt < 3; attempt++) {
-                String tag = "floor E" + v[0] + " I" + v[1] + " Q" + v[2] + " " + v[3] + " quizFirst=" + v[4];
+                String tag = "floor E" + v[0] + " I" + v[1] + " Q" + v[2] + " quizFirst=" + v[3];
                 Map<Integer, String> pins = new HashMap<>();
                 pins.put(Integer.parseInt(v[0]), "Entrance");
                 pins.put(Integer.parseInt(v[1]), "Ice Fill");
@@ -122,7 +120,7 @@ public class SimAp1126Tests implements FabricClientGameTest {
                 }
                 try {
                     hide("Quiz");
-                    configure(ctx, Boolean.parseBoolean(v[4]), true, v[3]);
+                    configure(ctx, Boolean.parseBoolean(v[3]), true);
                     ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autosecret.AutoSecretConfig"),
                             "setIceFillFirst", iceFillFirst));
                     long mark = LogTap.mark();
@@ -258,7 +256,7 @@ public class SimAp1126Tests implements FabricClientGameTest {
                 ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_DOORS, "makeWitherDoor",
                         new Class<?>[]{Minecraft.class, int.class}, new Object[]{mc, witherDoor}));
                 ctx.waitFor(mc -> locked(witherDoor), 200);
-                configure(ctx, false, false, "LEAST_ETHERWARPS");
+                configure(ctx, false, false);
                 long mark = LogTap.mark();
                 if (!start(ctx)) {
                     trackFails.add(tag + ": the Autopilot refused to start");
@@ -380,7 +378,7 @@ public class SimAp1126Tests implements FabricClientGameTest {
         return (String) ModUnderTest.call(planned, "code", new Class<?>[0], new Object[0]);
     }
 
-    static void configure(ClientGameTestContext ctx, boolean quizFirst, boolean autoQuiz, String order) {
+    static void configure(ClientGameTestContext ctx, boolean quizFirst, boolean autoQuiz) {
         ctx.runOnClient(mc -> {
             Object auto = ModUnderTest.config("com.killer560.hub.autopuzzles.AutoPuzzlesConfig");
             ModUnderTest.set(auto, "setAutoPuzzlesMasterEnabled", true);
@@ -401,8 +399,6 @@ public class SimAp1126Tests implements FabricClientGameTest {
             ModUnderTest.set(as, "setBloodFirst", false);
             Object mode = ModUnderTest.enumValue("com.killer560.hub.autosecret.AutoSecretConfig$Mode", "SOLO_300");
             ModUnderTest.call(as, "setMode", new Class<?>[]{mode.getClass()}, new Object[]{mode});
-            Object o = ModUnderTest.enumValue("com.killer560.hub.autosecret.AutoSecretConfig$SecretOrder", order);
-            ModUnderTest.call(as, "setSecretOrder", new Class<?>[]{o.getClass()}, new Object[]{o});
             ModUnderTest.set(ModUnderTest.config(AUTO_CONFIG), "setEnabled", true);
         });
         SimAutoClearTests.setMode(ctx, "ANY_MOB_ROOM", "SPIRIT_SCEPTRE");

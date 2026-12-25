@@ -13,7 +13,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Dungeons Autopilot's Tic Tac Toe Gaps (ac-partial-rooms-1129, killer560 11-29: "did you look into things like leaving mid
+ * Leave Rooms Early's Tic Tac Toe toggle (ac-partial-rooms-1129, killer560 11-29: "did you look into things like leaving mid
  * puzzle and coming back for puzzles"). On Hypixel the computer answers about 62 ticks after each square and the board
  * keeps its state while he is out of the room, so with the switch on the run leaves during the reply for a room that is
  * still to do and comes back for the next square. A sim F7 with live mobs and Tic Tac Toe pinned, run by the Autopilot
@@ -22,7 +22,7 @@ import java.util.regex.Pattern;
  *   <li>1129-sim-tttgaps (switch on): every reply wait is weighed; at least one gap leaves for a room ("ROOM meanwhile",
  *   each sparing 10+ ticks), the Autopilot says it left the puzzle mid-way (the first leave: later visits are the gap's
  *   own trips, not Autopilot actions), Auto Clear clears the gap room before "back to the board", and the game is still
- *   played to its end. FAILS on the origin jar (no Tic Tac Toe Gaps setting).</li>
+ *   played to its end. FAILS on a jar that never leaves the board.</li>
  *   <li>1129-sim-tttgaps-off (switch off): no gap line at all, Tic Tac Toe finished.</li>
  * </ul>
  * 1223-sim-tttgaps-last (his 12-23 2:45 PM run stood all three waits, 8.7 s, with Layers next door uncleared and New Trap still
@@ -147,7 +147,7 @@ public class SimTttGaps1129Tests implements FabricClientGameTest {
                     ModUnderTest.set(auto, "setAutoTicTacToeEnabled", false);
                     ModUnderTest.set(auto, "setAutoPuzzlesMasterEnabled", false);
                     Object as = ModUnderTest.config(AS_CONFIG);
-                    ModUnderTest.set(as, "setTicTacToeGaps", false);
+                    ModUnderTest.set(as, "setLeaveTicTacToe", false);
                     ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autoclear.AutoClearConfig"), "setEnabled", false);
                 } catch (Throwable ignored) {
                     // cleanup must not replace the verdict
@@ -191,7 +191,7 @@ public class SimTttGaps1129Tests implements FabricClientGameTest {
         ModUnderTest.set(as, "setQuizFirst", false);
         ModUnderTest.set(as, "setIceFillFirst", false);
         ModUnderTest.set(as, "setChatFeedback", true);
-        ModUnderTest.set(as, "setTicTacToeGaps", gaps);
+        ModUnderTest.set(as, "setLeaveTicTacToe", gaps);
         ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autoclear.AutoClearConfig"), "setEnabled", true);
     }
 
@@ -391,7 +391,7 @@ public class SimTttGaps1129Tests implements FabricClientGameTest {
                 Object auto = ModUnderTest.config(PUZ_CONFIG);
                 ModUnderTest.set(auto, "setAutoTicTacToeEnabled", false);
                 ModUnderTest.set(auto, "setAutoPuzzlesMasterEnabled", false);
-                ModUnderTest.set(ModUnderTest.config(AS_CONFIG), "setTicTacToeGaps", false);
+                ModUnderTest.set(ModUnderTest.config(AS_CONFIG), "setLeaveTicTacToe", false);
             });
             SimMobFloorTests.leave(ctx);
         }

@@ -38,12 +38,12 @@ import static dev.testkit.gametest.SimKit.paceUntil;
  * <li>{@code 1109-coopfloor-two}: two real clients ({@code run-coop.sh -s 1109-coopfloor-two}). The guest joins the
  * host's floor; a rebuild lands it at the entrance with the host; its tab shows the run's clock moving and the party;
  * its own Dungeon Map calibrates from the map item; and it steps into Blood's portal and both reach the boss.</li>
- * <li>{@code 1129-coopfloor-partyloop}: two real clients, Party Inner Loop on in both. Each sends its live loop state
+ * <li>{@code 1129-coopfloor-partyloop}: two real clients, the Autopilot on in both. Each sends its live loop state
  * (the real {@code dg.v1.loop} payload, carried by CoopSync in place of the relay) and the other reads it into its loop
  * table. The guest is put in a puzzle room first; the host's own map sees it there, and when the host walks in after
  * it, the host's puzzle dispatcher holds that puzzle as the guest's ("was in it first") while the guest's does not.</li>
  * <li>{@code 1129-coopfloor-twopilots}: the feature's point. Both clients run their Dungeons Autopilot on the co-op
- * floor with Party Inner Loop on and swap their live loop state; the second pilot starts after the first has picked
+ * floor and swap their live loop state; the second pilot starts after the first has picked
  * and published its task, and the two must pick different rooms.</li>
  * </ul>
  */
@@ -564,9 +564,12 @@ public class CoopFloorTests implements FabricClientGameTest {
     private static final List<String> HOLDABLE = List.of("Water Board", "Boulder", "Tic Tac Toe", "Ice Path",
             "Creeper Beams", "Teleport Maze", "Three Weirdos", "Quiz");
 
-    /** Party Inner Loop on, with this client's own Autopilot settings left as they are. */
+    /** The Autopilot on with nothing to do: its party loop runs, its settings stay as they are. */
     private static void loopOn(ClientGameTestContext ctx) {
-        ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(AS + "AutoSecretConfig"), "setPartyInnerLoop", true));
+        ctx.runOnClient(mc -> {
+            dev.testkit.gametest.mod.Mod.setField("autosecret.DungeonsAutopilot", "level", mc.level);
+            dev.testkit.gametest.mod.Mod.setField("autosecret.DungeonsAutopilot", "on", true);
+        });
     }
 
     /** This client's live loop state as the wire carries it: name, a newline, the dg.v1.loop JSON. */
@@ -808,7 +811,6 @@ public class CoopFloorTests implements FabricClientGameTest {
         }
         rebuild(ctx, met[0]);
         expect(f, facts, "run started after the rebuild", until(ctx, mc -> (Boolean) call("SimRun", "hasStarted"), 400), true);
-        loopOn(ctx);
         ctx.waitTicks(20);
         CoopSync.put("host-loop", loopWire(ctx));
         expect(f, facts, "host read the guest's dg.v1.loop", loopHear(ctx, CoopSync.await(ctx, "guest-loop", 300)) != null, true);
@@ -840,7 +842,6 @@ public class CoopFloorTests implements FabricClientGameTest {
         if (hostName == null) {
             return;
         }
-        loopOn(ctx);
         expect(f, facts, "guest read the host's dg.v1.loop", loopHear(ctx, CoopSync.await(ctx, "host-loop", 900)) != null, true);
         CoopSync.put("guest-loop", loopWire(ctx));
         expect(f, facts, "guest's dungeon map calibrated from the host's map item", paceUntil(ctx, () -> ctx.computeOnClient(mc ->
