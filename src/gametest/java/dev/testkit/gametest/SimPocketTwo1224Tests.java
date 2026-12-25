@@ -211,7 +211,7 @@ public class SimPocketTwo1224Tests implements FabricClientGameTest {
             ctx.waitTicks(10);
         }
         long mark = LogTap.mark();
-        int digsBefore = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(BREAK_OUT, "started"));
+        int digsBefore = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(BREAK_OUT, "started", new Class<?>[0], new Object[0]));
         // The far block is noted as a trip origin in the same tick: the warp that led him in.
         boolean started = ctx.computeOnClient(mc -> {
             boolean on = (Boolean) ModUnderTest.staticCall(AS, "startAutopilot");
@@ -236,7 +236,7 @@ public class SimPocketTwo1224Tests implements FabricClientGameTest {
         long failed = log.stream().filter(l -> l.contains("trip to ") && l.contains("(no etherwarp path)")).count();
         long counted = log.stream().filter(l -> l.contains("trip to ") && (l.contains("leaving it out")
                 || l.contains("kept for later"))).count();
-        int digs = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(BREAK_OUT, "started")) - digsBefore;
+        int digs = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(BREAK_OUT, "started", new Class<?>[0], new Object[0])) - digsBefore;
         System.out.println("[" + name + "] went back " + back + ", no-path trips " + failed + ", counted out " + counted
                 + ", break-outs " + digs + ", out of the pocket " + out);
         if (failed == 0 && back == 0) {
