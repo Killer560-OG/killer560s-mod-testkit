@@ -1227,6 +1227,14 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             // map-arrival interlock (only a START node arms afterwards) and Go To leaves edit mode on.
             // Auto Secret (mod auto-secret): drives the same map warp and route; before imwarp, after the AR cases.
             if (dev.testkit.gametest.mod.Mod.isCheat()) s.test("62-argrim-autosecret", c -> caseAutoSecret(c, false));
+            // trip-sneakwait-menu-1225: a menu of his open while Auto Secret works (his /loadouts ended a door trip as "no etherwarp
+            // path"): the trip, the start node and the route wait until he closes it, his click in it every tick.
+            if (dev.testkit.gametest.mod.Mod.isCheat()) {
+                s.test("62-argrim-1225-trip-menu", c -> caseTripMenu(c, "trip"));
+                s.test("62-argrim-1225-trip-menu-inv", c -> caseTripMenu(c, "inv"));
+                s.test("62-argrim-1225-trip-menu-arm", c -> caseTripMenu(c, "arm"));
+                s.test("62-argrim-1225-trip-menu-route", c -> caseTripMenu(c, "route"));
+            }
             // Dungeon Autopilot (mod dungeon-autopilot): the same room through the planner - Solo, nothing but the route.
             s.test("62-argrim-autopilot", c -> caseAutoSecret(c, true));
             // grim-post-autopilot-1016: started by his key (END_CLIENT_TICK) with a non-AOTV slot held and the first trip
@@ -9240,8 +9248,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 check(missed == 0 && tm == 0, line + ": a chain use went out before the server had heard the sneak");
             }
             // On the wire: the sneak went out in its own input packet ticks before the first use (his own USE row's first
-            // use may be his, his CLICK row sends none).
-            if (act != dev.testkit.gametest.SameTick.Act.USE && act != dev.testkit.gametest.SameTick.Act.CLICK) {
+            // use may be his).
+            if (act != dev.testkit.gametest.SameTick.Act.USE) {
                 List<dev.testkit.harness.WireCapture.Sent> wire = dev.testkit.harness.WireCapture.snapshot();
                 dev.testkit.harness.WireCapture.Sent input = null;
                 dev.testkit.harness.WireCapture.Sent use = null;
@@ -9261,10 +9269,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 check(use != null && input != null && input.text().contains("shift=true") && leadMs >= 90,
                         wl + ": the sneak did not go out ticks before the first use");
             }
-            // His CLICK opens his inventory and the path stops there by design; his USE with the AOTV in hand is his own warp
-            // that moves him off the path (as mapchain-same-use, which checks no landing either); every other row lands the
-            // whole chain.
-            if (act != dev.testkit.gametest.SameTick.Act.CLICK && act != dev.testkit.gametest.SameTick.Act.USE) {
+            // His USE with the AOTV in hand is his own warp that moves him off the path (as mapchain-same-use, which checks no
+            // landing either); every other row lands the whole chain, CLICK once he has closed his inventory.
+            if (act != dev.testkit.gametest.SameTick.Act.USE) {
                 check(warps == ArChainMeasure.CHAIN.length, line + ": expected " + ArChainMeasure.CHAIN.length + " etherwarps");
             }
         } finally {
@@ -9351,14 +9358,14 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             });
             if (act == dev.testkit.gametest.SameTick.Act.CLICK) {
                 // His inventory is open and he clicks in it every tick: a hop on such a tick is GrimAC MultiActionsC (the mod's
-                // sneak, his click), so the path waits and then stops (no use goes out).
+                // sneak, his click), so the path waits, longer than a stalled one would, and goes once he closes it.
                 ctx.waitTicks(40);
                 long held = dev.testkit.harness.WireCapture.snapshot().stream().filter(x -> x.type().equals("minecraft:use_item"))
                         .count();
                 check(held == 0, tag + ": " + held + " warp(s) went out with his inventory open");
                 ctx.runOnClient(mc -> McCompat.setScreen(mc, null));
             }
-            Vec3 landed = act == dev.testkit.gametest.SameTick.Act.CLICK ? null : waitLanded(ctx, end[0], end[1], 300);
+            Vec3 landed = waitLanded(ctx, end[0], end[1], 300);
             ctx.waitTicks(20);
             if (st != null) {
                 dev.testkit.gametest.SameTick s2 = st;
@@ -9402,23 +9409,22 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             println(line);
             c.note(line);
             check(letGo == 0, tag + ": a teleport hold was let go (" + letGo + "); no confirm is held since blinktp-1111");
-            // While his inventory is open the path waits and then stops (the MultiActionsC gate), so CLICK has no chain to count.
+            // While his inventory is open the path waits (the MultiActionsC gate): CLICK's chain goes after his close, whatever the
+            // bank is then, and is judged by its landings below.
             boolean clickAct = act == dev.testkit.gametest.SameTick.Act.CLICK;
             check(clickAct || noCharge || noBlinkMw || chainTp > 0, tag + ": no confirm went at once for the chain (nothing tested)");
-            if (clickAct) {
-                check(uses[1] == 0, tag + ": " + uses[1] + " use(s) went out while his inventory was open");
-            } else if (noBlinkMw) {
+            if (!clickAct && noBlinkMw) {
                 // No Blink: the whole path in one real tick, no banked tick spent (his own USE / TP rows: the server owns them).
                 if (act != dev.testkit.gametest.SameTick.Act.USE && act != dev.testkit.gametest.SameTick.Act.TP) {
                     check(uses[0] >= Math.min(pts.length - 1, 10), tag + ": only " + uses[0] + " of the chain's uses went in one 50 ms window");
                 }
                 check(spent == 0, tag + ": No Blink spent " + spent + " banked tick(s)");
-            } else if (noCharge) {
+            } else if (!clickAct && noCharge) {
                 check(burst == 0 && spent == 0, tag + ": nothing charges but a bank was spent (burst " + burst + ")");
                 check(uses[0] <= 2, tag + ": " + uses[0] + " uses in 50 ms with nothing charging");
             } else if (charged && act == dev.testkit.gametest.SameTick.Act.TP) {
                 // His teleport's confirm uncovers the bank for about a second: the chain may wait or go one warp a tick.
-            } else if (charged && act != dev.testkit.gametest.SameTick.Act.USE) {
+            } else if (charged && !clickAct && act != dev.testkit.gametest.SameTick.Act.USE) {
                 check(uses[0] >= pts.length - 1, tag + ": only " + uses[0] + " of the chain's uses went in one 50 ms window");
                 check(burst >= pts.length - 1 && bankFrom - bankTo >= pts.length - 1 && spent >= pts.length - 1,
                         tag + ": the bank was not spent on the chain (burst " + burst + ", bank " + bankFrom + " -> " + bankTo
@@ -9430,7 +9436,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             // His own uses (Act USE) are use_items too: the strict one-warp-a-tick wire count is for the chain alone.
             check(!split || clickAct || act == dev.testkit.gametest.SameTick.Act.USE || wireProblems.isEmpty(),
                     tag + ": " + wireProblems);
-            if (act == null || act == dev.testkit.gametest.SameTick.Act.SWAP) {
+            if (act == null || act == dev.testkit.gametest.SameTick.Act.SWAP || clickAct) {
                 check(landed != null, tag + ": the path did not reach its end (at " + relPos(ctx) + ")");
                 check(serverWarps == pts.length && uses[1] == pts.length, tag + ": " + uses[1] + " use(s) on the wire, the "
                         + "server made " + serverWarps + " etherwarp(s), expected " + pts.length);
@@ -13483,6 +13489,145 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             }
         }
         return -1;
+    }
+
+    /** Ticks his menu stays open in {@link #caseTripMenu}: past a path's stall three times over, the start node's 40 and Route Stall's least (5 s). */
+    private static final int MENU_TICKS = 130;
+
+    /**
+     * 62-argrim-1225-trip-menu* (mod trip-sneakwait-menu-1225): a menu of his is open {@link #MENU_TICKS} ticks while Auto Secret
+     * works, with his click in it every tick, and he closes it. No warp may go under it and nothing may be given up for it (no
+     * trip planned again or failed, no start node skipped, no route called stalled); once it is shut the trip and the route end
+     * as without it. {@code when}: "trip" = a server menu open before the trip is planned, "inv" = his own inventory the same
+     * way, "arm" = the server menu opened behind the trip's last warp, so he lands on the start node under it, "route" = behind
+     * the route's first warp.
+     */
+    private static void caseTripMenu(Session c, String when) {
+        ClientGameTestContext ctx = c.ctx();
+        String as = "com.killer560.hub.autosecret.AutoSecretFeature";
+        boolean inv = when.equals("inv");
+        boolean first = inv || when.equals("trip");
+        ctx.runOnClient(mc -> runStartedForTest(true));
+        resetRoutes(ctx);
+        arena(ctx, true);
+        writeRoute(ctx, List.of(ew(24, 10, 24, 22, true), ew(24, 22, 18, 14, false)));
+        int stall = ctx.computeOnClient(mc -> ((Number) ModUnderTest.call(ModUnderTest.config(AS_CFG), "getRouteStallSeconds",
+                new Class<?>[]{}, new Object[]{})).intValue());
+        List<Sample> s = List.of();
+        dev.testkit.gametest.SameTick st = null;
+        // As on Hypixel, a landing comes back ticks after its warp: the menu opens before it.
+        ZpewCampaignTests.latency(ctx, 150);
+        try {
+            ctx.runOnClient(mc -> {
+                arChain(false, false);
+                ModUnderTest.set(ModUnderTest.config(AS_CFG), "setRouteStallSeconds", 5);
+            });
+            tpRel(ctx, 6.5, 20.5, 0f, 0f);
+            ctx.waitTicks(10);
+            JsonObject before = stats();
+            long m = LogTap.mark();
+            startSampling(ctx);
+            int uses0 = dev.testkit.harness.PacketWatch.itemUses();
+            if (first) {
+                openHisMenu(ctx, inv);
+            }
+            Boolean started = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(as, "start"));
+            check(Boolean.TRUE.equals(started), "Auto Secret refused to start");
+            if (!first) {
+                int more = when.equals("route") ? 1 : 0;
+                check(waitFor(ctx, 300, () -> firstPlannedWarps(m) > 0
+                                && dev.testkit.harness.PacketWatch.itemUses() - uses0 >= firstPlannedWarps(m) + more),
+                        "the trip's" + (more > 0 ? " and the route's first" : " last") + " warp never went out - nothing to test; at "
+                                + relPos(ctx));
+                openHisMenu(ctx, false);
+            }
+            int usesOpen = dev.testkit.harness.PacketWatch.itemUses();
+            st = ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(dev.testkit.gametest.SameTick.Act.CLICK, 1,
+                    p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 0, 4));
+            ctx.waitTicks(MENU_TICKS);
+            int under = dev.testkit.harness.PacketWatch.itemUses() - usesOpen;
+            Vec3 at = relPos(ctx);
+            boolean planned = logHas(m, "[Path] running ");
+            boolean open = ctx.computeOnClient(mc -> McCompat.screen(mc)
+                    instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>);
+            // His Escape.
+            ctx.runOnClient(mc -> mc.player.closeContainer());
+            int wait = 0;
+            while (wait < 60 && dev.testkit.harness.PacketWatch.itemUses() == usesOpen) {
+                ctx.waitTicks(1);
+                wait++;
+            }
+            Vec3 atEnd = waitLanded(ctx, 18, 14, 300);
+            boolean stopped = waitFor(ctx, 200, () -> !ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(as, "isRunning")));
+            ctx.waitTicks(10);
+            dev.testkit.gametest.SameTick his = st;
+            ctx.runOnClient(mc -> his.close()); // before the sampling stops, see caseNoWay
+            s = stopSampling(ctx);
+            printTrace("tripmenu", s);
+            List<String> gaveUp = new ArrayList<>();
+            for (String l : LogTap.since(m)) {
+                if (l.contains("[AutoSecret]") || l.contains("[Path] ")) {
+                    println("  " + l.replaceAll("^.*?\\[(AutoSecret|Path)\\]", "[$1]"));
+                }
+                if (l.contains("[Path] off the plan") || l.contains("[AutoSecret] trip to ") && l.contains(" failed (")
+                        || l.contains("[AutoSecret]") && (l.endsWith(" - skipped") || l.contains(" stalled (no node begun)"))) {
+                    gaveUp.add(l.replaceAll("^.*?\\[(AutoSecret|Path)\\]", "[$1]"));
+                }
+            }
+            int uses = useTicks(s).size();
+            String line = String.format(Locale.ROOT, "trip-menu %s: open %d ticks (still open %s), %d warp(s) under it, at %s as he "
+                            + "closed it; the next warp %d tick(s) after his close; %d use(s), server etherwarps %d; given up: %s",
+                    when, MENU_TICKS, open, under, at, wait, uses, delta(before, "etherwarps"), gaveUp);
+            println(line);
+            c.note(line);
+            check(open, "his menu was not open to the end - nothing tested");
+            check(planned, "no trip was running under his menu - nothing tested");
+            check(when.equals("arm") ? Math.floor(at.x) == 24 && Math.floor(at.z) == 10
+                    : !when.equals("route") || Math.floor(at.x) == 24 && Math.floor(at.z) == 22,
+                    "he had not landed under his menu (at " + at + ") - nothing tested");
+            check(under == 0, under + " warp(s) went out under his open menu");
+            check(gaveUp.isEmpty(), "given up for his open menu: " + gaveUp);
+            check(atEnd != null, "the route did not end on (18,14) after he closed his menu - at " + relPos(ctx));
+            check(wait <= 8, "the next warp went only " + wait + " tick(s) after he closed his menu");
+            check(logHas(m, "[AutoSecret] route " + room + " finished"), "Auto Secret never saw the route finish");
+            check(stopped, "Auto Secret was still running with nothing left to do");
+            check(uses == firstPlannedWarps(m) + 2 && delta(before, "etherwarps") == uses, uses + " use(s) and "
+                    + delta(before, "etherwarps") + " server etherwarp(s) for " + firstPlannedWarps(m) + " trip warp(s) and 2 of the route");
+            for (Sample x : useTicks(s)) {
+                check(x.shift(), "a warp's use went out on tick " + x.tick() + " without the server having the sneak");
+            }
+            dev.testkit.gametest.SameTick.judge(c, st, "trip-menu " + when, dev.testkit.gametest.SameTick.Expect.APART);
+        } finally {
+            ZpewCampaignTests.latency(ctx, 0);
+            dev.testkit.gametest.SameTick his = st;
+            ctx.runOnClient(mc -> {
+                if (his != null) {
+                    his.close();
+                }
+                if ((Boolean) ModUnderTest.staticCall(as, "isRunning")) {
+                    ModUnderTest.staticCall(as, "stop", new Class<?>[]{String.class, boolean.class}, new Object[]{"test over", true});
+                }
+                if (McCompat.screen(mc) != null) {
+                    mc.player.closeContainer();
+                }
+                ModUnderTest.set(ModUnderTest.config(AS_CFG), "setRouteStallSeconds", stall);
+                runStartedForTest(false);
+            });
+            writeRoute(ctx, null);
+            ctx.waitTicks(3);
+        }
+        noteFlags(c, s);
+    }
+
+    /** His own inventory, or a menu the server opens for his command, on screen. */
+    private static void openHisMenu(ClientGameTestContext ctx, boolean inventory) {
+        if (inventory) {
+            ctx.runOnClient(mc -> McCompat.setScreen(mc, new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player)));
+        } else {
+            session.hx().call("menu.show", "title", "(1/3) Loadouts", "rows", 6);
+        }
+        check(waitFor(ctx, 20, () -> ctx.computeOnClient(mc -> McCompat.screen(mc)
+                instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>)), "his menu never opened");
     }
 
     /** Ticks from the cell's opening in which his action goes in (62-argrim-1128-same-noway-*). */
