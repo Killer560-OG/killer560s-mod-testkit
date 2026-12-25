@@ -181,7 +181,7 @@ public class SimBoulderReread1206Tests implements FabricClientGameTest {
     }
 
     /** The solver's remaining buttons, in order. */
-    private static List<BlockPos> clicks() {
+    static List<BlockPos> clicks() {
         try {
             Field f = Class.forName(SOLVER).getDeclaredField("currentPositions");
             f.setAccessible(true);

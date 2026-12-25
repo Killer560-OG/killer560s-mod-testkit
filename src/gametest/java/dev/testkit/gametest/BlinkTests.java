@@ -104,8 +104,14 @@ public class BlinkTests implements FabricClientGameTest {
                 .build();
     }
 
-    /** Blink ON, Charge in Toggle at 20, the given Hold Ticks; Skyblock Only off for the run. Returns what to restore. */
+    /**
+     * Blink ON, Charge in Toggle at 20, the given Hold Ticks; Skyblock Only off for the run. Returns what to restore. The
+     * wire is recorded from here ({@link #tearDown} prints its shots), unless the case records it itself.
+     */
     static boolean setUp(ClientGameTestContext ctx, int holdTicks) {
+        if (!dev.testkit.harness.WireCapture.armed()) {
+            dev.testkit.harness.WireCapture.start();
+        }
         return ctx.computeOnClient(mc -> {
             Mod.staticCall(FEATURE, "end", "test setup");
             Mod.staticCall(CHARGE, "reset", "test setup");
@@ -136,6 +142,116 @@ public class BlinkTests implements FabricClientGameTest {
         });
         releaseKeys(ctx);
         ctx.waitTicks(5);
+        dev.testkit.harness.WireCapture.stop();
+        List<dev.testkit.harness.WireCapture.Sent> wire = dev.testkit.harness.WireCapture.snapshot();
+        System.out.println("[blink-wire] " + wireShots(wire) + ", ping answers right before each teleport confirm "
+                + heldAtTeleports(wire));
+    }
+
+    /**
+     * The ping answers that went out back to back right before each teleport confirm in {@code wire}. A Charge that kept a full
+     * bank held a second of them (10 to 12: GrimAC pings about every other tick), without a charge there are 0 to 2.
+     */
+    static List<Integer> heldAtTeleports(List<dev.testkit.harness.WireCapture.Sent> wire) {
+        List<Integer> out = new ArrayList<>();
+        int pongs = 0;
+        long last = 0;
+        for (dev.testkit.harness.WireCapture.Sent w : wire) {
+            if (w.type().equals("minecraft:pong")) {
+                pongs = w.nanos() - last < 10_000_000L ? pongs + 1 : 1;
+                last = w.nanos();
+            } else if (w.type().equals("minecraft:accept_teleportation")) {
+                out.add(w.nanos() - last < 10_000_000L ? pongs : 0);
+                pongs = 0;
+            }
+        }
+        return out;
+    }
+
+    /** The teleports in {@code wire} whose confirm went out behind {@code answers} or more held ping answers. */
+    static long keptTeleports(List<dev.testkit.harness.WireCapture.Sent> wire, int answers) {
+        return heldAtTeleports(wire).stream().filter(n -> n >= answers).count();
+    }
+
+    /** Until Charge holds a second of ping answers (3 s at most), so the next teleport is one it keeps a full bank through. */
+    static void waitHeld(ClientGameTestContext ctx) {
+        for (int i = 0; i < 60 && cnum(ctx, "oldestAnswerAgeMs") < 960; i++) {
+            ctx.waitTicks(1);
+        }
+    }
+
+    /**
+     * A run of ticks sent at once, as the encoder wrote it (a Charge shot, or a Hold let go): its tick ends, the blocks from its
+     * first position to its last, the ms since the last teleport confirm (-1: none) and the ping answers right before that
+     * confirm. A shot of n ticks less than n * 50 ms after a confirm spent ticks banked before the teleport.
+     */
+    record WireShot(int ticks, double blocks, long msAfterConfirm, int answers) {
+        @Override
+        public String toString() {
+            return String.format(Locale.ROOT, "%d ticks %.2f blocks%s", ticks, blocks, msAfterConfirm < 0 ? ""
+                    : ", " + msAfterConfirm + " ms after a confirm behind " + answers + " answer(s)");
+        }
+    }
+
+    /** How many of {@code shots} ran a whole bank of 20. */
+    static long fullShots(List<WireShot> shots) {
+        return shots.stream().filter(s -> s.ticks() >= 20).count();
+    }
+
+    /**
+     * The shots in {@code wire}: 4 or more tick ends in a row under 25 ms apart (his own go out every 50 ms) whose moves cover
+     * ground. The firing tick's own end follows at once, so a full bank of 20 reads 21; a client catching up after a stall
+     * sends 10 at most.
+     */
+    static List<WireShot> wireShots(List<dev.testkit.harness.WireCapture.Sent> wire) {
+        List<WireShot> out = new ArrayList<>();
+        int pongs = 0; // the ping answers in a row so far
+        long pongAt = 0;
+        int behind = 0; // the last confirm, and the answers right before it
+        long confirm = 0;
+        double[] pos = null; // sent in the tick still open
+        long end = 0;
+        int ticks = 0; // the run so far: its tick ends and positions, and what was before it
+        double[] from = null;
+        double[] to = null;
+        long after = -1;
+        int answers = 0;
+        for (int i = 0; i <= wire.size(); i++) {
+            dev.testkit.harness.WireCapture.Sent w = i < wire.size() ? wire.get(i) : null;
+            boolean tickEnd = w != null && w.type().equals("minecraft:client_tick_end");
+            if (w == null || tickEnd && w.nanos() - end >= 25_000_000L) {
+                if (ticks >= 4 && from != null && flat(from, to) > 0.3) {
+                    out.add(new WireShot(ticks, flat(from, to), after, answers));
+                }
+                if (w == null) {
+                    break;
+                }
+                ticks = 0;
+                from = null;
+                after = confirm == 0 ? -1 : (w.nanos() - confirm) / 1_000_000L;
+                answers = behind;
+            }
+            if (tickEnd) {
+                ticks++;
+                end = w.nanos();
+                from = from == null ? pos : from;
+                to = pos == null ? to : pos;
+                pos = null;
+            } else if (w.type().equals("minecraft:pong")) {
+                pongs = w.nanos() - pongAt < 10_000_000L ? pongs + 1 : 1;
+                pongAt = w.nanos();
+            } else if (w.type().equals("minecraft:accept_teleportation")) {
+                behind = w.nanos() - pongAt < 10_000_000L ? pongs : 0;
+                confirm = w.nanos();
+            } else if (w.type().startsWith("minecraft:move_player_pos")) {
+                java.nio.ByteBuffer b = java.nio.ByteBuffer.wrap(w.bytes());
+                while (b.get() < 0) {
+                    // the packet id is a VarInt: skip to its last byte
+                }
+                pos = new double[]{b.getDouble(), b.getDouble(), b.getDouble()};
+            }
+        }
+        return out;
     }
 
     static void releaseKeys(ClientGameTestContext ctx) {
@@ -2636,8 +2752,8 @@ public class BlinkTests implements FabricClientGameTest {
      * 1025-blink-charge-inplace (killer560, 2026-10-25: Hypixel re-syncs a charging player about once a second and each
      * re-sync emptied the bank): while charged the server teleports him to exactly where he stands - once by relative
      * {@code tp @s ~ ~ ~}, once to his absolute coordinates - and the bank must be kept; a shot 5 ticks after the second
-     * one must be all 20 ticks and clean. Then a teleport that moves him 3 blocks must restart the bank (and the next full
-     * shot is clean too). Grim silent throughout.
+     * one must be all 20 ticks. A teleport that moves him 3 blocks keeps the bank too, and the next full shot runs. Both shots
+     * on the wire, the server agreeing, Grim silent throughout.
      */
     private static void chargeInPlace(ClientGameTestContext ctx) {
         int x = -5000;
@@ -2649,7 +2765,7 @@ public class BlinkTests implements FabricClientGameTest {
                 ctx.runOnClient(mc -> PacketTrace.start());
                 chargeOn(ctx);
                 ctx.waitTicks(35);
-                server.mark();
+                waitHeld(ctx);
                 long bank0 = cnum(ctx, "banked");
                 long in0 = cnum(ctx, "inPlaceTeleports");
                 long mv0 = cnum(ctx, "movingTeleports");
@@ -2661,6 +2777,7 @@ public class BlinkTests implements FabricClientGameTest {
                 // Absolute, to where the server has him.
                 ctx.waitTicks(20);
                 double[] sp = serverPos(server, ctx, name);
+                waitHeld(ctx);
                 server.command(String.format(Locale.ROOT, "tp %s %s %s %s", name, Double.toString(sp[0]), Double.toString(sp[1]),
                         Double.toString(sp[2])));
                 ctx.waitTicks(5);
@@ -2671,11 +2788,11 @@ public class BlinkTests implements FabricClientGameTest {
                 ctx.waitTicks(20);
                 double[] c1 = scenario.playerPosition();
                 double[] s1 = serverPos(server, ctx, name);
-                List<String> flags1 = scenario.flags();
-                server.mark();
-                // A teleport that moves him: the bank starts again.
+                int flags1 = scenario.flags().size();
+                // A teleport that moves him.
                 ctx.runOnClient(mc -> mc.player.setYRot(mc.player.getYRot() + 180f));
                 ctx.waitTicks(35);
+                waitHeld(ctx);
                 long bankBeforeMove = cnum(ctx, "banked");
                 server.command("execute as " + name + " at @s run tp @s ~ ~ ~3");
                 ctx.waitTicks(3);
@@ -2692,40 +2809,30 @@ public class BlinkTests implements FabricClientGameTest {
                 double[] c2 = scenario.playerPosition();
                 double[] s2 = serverPos(server, ctx, name);
                 int positions = PacketTrace.received("player_position");
-                List<String> flags2 = scenario.flags();
-                for (String f : flags1) {
-                    scenario.log("  FLAG (in place, then the shot) " + f);
-                }
-                for (String f : flags2) {
-                    scenario.log("  FLAG (moving teleport, then the shot) " + f);
-                }
+                List<dev.testkit.harness.WireCapture.Sent> sent = dev.testkit.harness.WireCapture.snapshot();
+                List<WireShot> wire = wireShots(sent);
+                List<Integer> held = heldAtTeleports(sent);
                 scenario.log(String.format(Locale.ROOT, "charge-inplace: bank %d; relative in-place tp: bank %d, %d in-place "
                                 + "counted; absolute in-place tp: bank %d, %d in-place in all, %d answer(s) waiting; shot 5 ticks "
                                 + "later %d tick(s) %.2f blocks, client %s server %s, %d flag(s) so far. Moving tp (3 blocks): bank "
                                 + "%d -> %d, %d moving counted, refilled to %d; shot %d tick(s) %.2f blocks; client %s server %s; "
-                                + "%d position packet(s)", bank0, bankRel, inRel, bankAbs, inAbs, answersWaiting, (long) shot[2],
-                        shot[0], fmt(c1), fmt(s1), flags1.size(), bankBeforeMove, bankAfterMove, moved, bankRefilled,
-                        (long) shot2[2], shot2[0], fmt(c2), fmt(s2), positions));
+                                + "%d position packet(s), %d flag(s) in all; wire %s, answers behind each confirm %s", bank0, bankRel, inRel, bankAbs, inAbs,
+                        answersWaiting, (long) shot[2], shot[0], fmt(c1), fmt(s1), flags1, bankBeforeMove, bankAfterMove, moved,
+                        bankRefilled, (long) shot2[2], shot2[0], fmt(c2), fmt(s2), positions, scenario.flags().size(), wire, held));
                 check(bank0 == 20, "the bank did not fill: " + bank0);
                 check(inRel == 1 && bankRel == 20, "the relative in-place teleport did not keep the bank");
                 check(inAbs == 2 && bankAbs == 20, "the absolute in-place teleport did not keep the bank");
                 check(shot[1] == 1 && shot[2] == 20 && shot[0] > 4.5, "no full shot after the in-place teleports");
-                // The bank kept through an in-place teleport is the owner's design (2026-10-25). On GrimAC the teleport's
-                // confirm then arrives before the answer to the ping GrimAC sent with it (the answers wait 990 ms), which
-                // GrimAC reads as a confirm and a move with no teleport pending; recorded here, see the report.
-                scenario.log(String.format(Locale.ROOT, "IN-PLACE VERDICT: shot after the in-place teleports %s with %d flag(s); "
-                        + "shot after the moving teleport %s with %d flag(s)", flat(c1, s1) < 0.5 ? "landed" : "was REFUSED",
-                        flags1.size(), flat(c2, s2) < 0.5 ? "landed" : "was REFUSED", flags2.size()));
-                // The moving-teleport half runs after GrimAC has been upset by the in-place half (it set him back once
-                // more, counted as a second moving teleport), so it is only recorded here; 1025-blink-charge-warp and
-                // -rapid prove a moving teleport restarts the bank cleanly.
+                check(flat(c1, s1) < 0.5, "client and server disagree after the first shot");
                 check(bankRefilled == 20 && shot2[1] == 1 && shot2[2] == 20, "the bank did not refill and fire after the move");
+                check(flat(c2, s2) < 0.5, "client and server disagree after the second shot");
+                check(fullShots(wire) == 2, "not two full shots on the wire: " + wire);
+                check(keptTeleports(sent, 6) >= 3, "not three teleports behind their held answers on the wire: " + held);
             } finally {
                 chargeOff(ctx);
                 tearDown(ctx, gate);
             }
-            ctx.waitTicks(60);
-            server.mark();
+            ctx.waitTicks(40);
         });
     }
 

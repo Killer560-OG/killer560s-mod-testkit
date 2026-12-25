@@ -34,6 +34,7 @@ import net.minecraft.world.level.block.Blocks;
  * 776..786-logic-autoupdate-*  Auto Update against a fake GitHub (asset choice, checksum, same hash, gates, installer):
  *                              AutoUpdateCases; they run on the TEST thread (the installer cases wait seconds)
  * 991..993-logic-reboot-*     /reboot's launcher detection and its relauncher process (RebootCases), TEST thread
+ * 1224-ui-feature-page, -shots  Home's Modules card and Add More Modules of a picked jar (FeaturePage1224Cases), TEST thread
  * 1222-logic-picked-no-mainmenu a jar picked without Main Menu draws the mod's buttons (PickedDraw1222Cases), TEST thread
  * 1222-logic-picked-links      every class links with only what its module requires (PickedLinks1222Cases), TEST thread
  * 1222-logic-picked-calls      features on a jar picked without a module they used to call (PickedCalls1222Cases), TEST
@@ -53,6 +54,7 @@ public class LogicSuite implements FabricClientGameTest {
         long t0 = System.nanoTime();
         CoreOnlyBootCases.run(ctx);
         PickedJarCases.run(ctx);
+        FeaturePage1224Cases.run(ctx);
         PickedDraw1222Cases.run(ctx);
         PickedLinks1222Cases.run(ctx);
         PickedCalls1222Cases.run(ctx);
@@ -138,6 +140,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.runOffClient(ctx, "1105-discordlink-offline", DiscordLinkCases::offline);
         // Share Extra Data (mod shareextra-mod-1211): off the client thread, against a stub relay and a test key.
         ShareExtra1211Cases.register(ctx);
+        ChainSelfCases.register(ctx);
         // Share To Website (mod sharesite-1119): off the client thread, the cases wait on the stub relay.
         ShareSiteCases.ctx = ctx;
         LogicCase.runOffClient(ctx, "1119-logic-sharesite-default", ShareSiteCases::defaults);
@@ -201,6 +204,8 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.run(ctx, "1210-logic-actripreset", Audit1210Cases::tripReset);
         LogicCase.run(ctx, "1210-logic-apgiveup", Audit1210Cases::giveUp);
         LogicCase.run(ctx, "1216-logic-relay-ping", RelayPing1216Cases::ping);
+        LogicCase.runOffClient(ctx, "1223-logic-net-limits", NetLimits1223Cases::limits);
+        LogicCase.run(ctx, "1223-logic-lyrics-https", NetLimits1223Cases::lyrics);
         // ---- long-trip pathfinding (mod pathfind-bench-1126): exact-aim shortcut, exact Fairy Soul route order
         LogicCase.run(ctx, "1126-logic-pathfind-shortcut", PathfindBenchCases::shortcut);
         LogicCase.run(ctx, "1126-logic-pathfind-tour", PathfindBenchCases::tour);
@@ -212,6 +217,12 @@ public class LogicSuite implements FabricClientGameTest {
         ManaResetCases.ctx = ctx;
         LogicCase.runOffClient(ctx, "2776-logic-mana-world-reset", ManaResetCases::worldReset);
         LogicCase.run(ctx, "1202-logic-mana-lore-cost", ManaResetCases::loreCost);
+        IdleSpeed1223Cases.ctx = ctx;
+        LogicCase.runOffClient(ctx, "1223-logic-idle-speed", IdleSpeed1223Cases::shortCase);
+        // Thirteen minutes of waiting: only when its own name is asked for.
+        if (System.getProperty("testkit.scenario", "").contains("1223-idle-tenminutes")) {
+            LogicCase.runOffClient(ctx, "1223-idle-tenminutes", IdleSpeed1223Cases::tenMinutes);
+        }
         // ---- static scan fixes (mod scanbugs-1104): \s escapes, Revert Master Stars null name
         ScanBugsCases.ctx = ctx;
         LogicCase.runOffClient(ctx, "1104-logic-scanbugs", ScanBugsCases::scan);
@@ -252,6 +263,10 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.runOffClient(ctx, "1129-logic-apestimate-untimed", AdaptiveEst1129Cases::untimed);
         LogicCase.runOffClient(ctx, "1223-logic-ap-roomtimes", AdaptiveEst1129Cases::roomTimes);
         LogicCase.runOffClient(ctx, "1216-logic-costsamples-coalesce", CostSamplesCoalesce1216Cases::coalesce);
+        LogicCase.runOffClient(ctx, "1222-logic-costsamples-early", SharedLoss1222Cases::costSamplesEarly);
+        LogicCase.runOffClient(ctx, "1222-logic-practice-early", SharedLoss1222Cases::practiceEarly);
+        LogicCase.runOffClient(ctx, "1222-logic-sharedfile-holes", SharedLoss1222Cases::sharedFileHoles);
+        LogicCase.run(ctx, "1222-logic-chocolate-exit", SharedLoss1222Cases::chocolateExit);
         LogicCase.runOffClient(ctx, "1216-logic-kpdecimal", CostSamplesCoalesce1216Cases::kpDecimal);
         LogicCase.runOffClient(ctx, "1211-logic-mw-backoff", MwBackoff1211Cases::backoff);
         LogicCase.runOffClient(ctx, "1129-logic-trap-room-needed", TrapRoom1129Cases::needed);
@@ -266,6 +281,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.runOffClient(ctx, "1223-logic-ap-trap", ApOrder1223Cases::trap);
         LogicCase.runOffClient(ctx, "1223-logic-ap-waterorder", ApOrder1223Cases::water);
         LogicCase.runOffClient(ctx, "1223-logic-ap-here", ApOrder1223Cases::here);
+        LogicCase.runOffClient(ctx, "1223-logic-ap-oneoff", ApOrder1223Cases::oneOff);
         LogicCase.runOffClient(ctx, "1208-logic-icepath-hitbox-config", IcePathHitbox1208Cases::config);
         LogicCase.runOffClient(ctx, "1209-logic-icepath-hitbox-style", IcePathHitbox1208Cases::style);
         LogicCase.runOffClient(ctx, "1208-logic-icepath-clip", IcePathClip1208Cases::clip);
@@ -274,6 +290,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.runOffClient(ctx, "1201-logic-acplay-insta", AcPlay1201Cases::insta);
         LogicCase.run(ctx, "1204-logic-key-chat-rank", KeyChat1204Cases::rank);
         LogicCase.run(ctx, "1209-logic-milestone-read", Milestone1209Cases::read);
+        LogicCase.runOffClient(ctx, "1223-logic-itemlist-oldcache", ItemListCache1223Cases::oldCache);
         LogicCase.runOffClient(ctx, "1204-logic-acsecrets-landing", AcRunSecrets1204Cases::landing);
         LogicCase.runOffClient(ctx, "1204-logic-acsecrets-rotation", AcRunSecrets1204Cases::rotation);
         LogicCase.runOffClient(ctx, "1204-logic-acsecrets-trap", AcRunSecrets1204Cases::trap);

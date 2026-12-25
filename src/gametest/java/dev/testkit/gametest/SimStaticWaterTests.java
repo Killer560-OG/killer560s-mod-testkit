@@ -19,21 +19,16 @@ import java.util.concurrent.atomic.AtomicReference;
 import static dev.testkit.gametest.SimKit.copyDir;
 
 /**
- * 1410-sim-water-static: sim water stands still everywhere except the Water Board (mod sim-water-static, 2026-10-13:
- * "make it so if there is water it will not update its flow path outside of water board in sim").
+ * 1410-sim-water-static: the game's own water stands still everywhere in the sim (mod sim-water-static, 2026-10-13: "make it so if there is
+ * water it will not update its flow path outside of water board in sim"); the Water Board's is run by the sim itself (water-slowdown-1223).
  *
  * <p>Two rooms, each built his way ({@code SimBuilder.buildSingleRoom}). In each, on the SERVER, at a free floor spot
  * beside him: first a lone FLOWING water block (level 4, no source) - vanilla drains it within a few ticks - then a
  * water SOURCE with open floor round it - vanilla spreads it. Both written with update flags, so a fluid tick is
- * scheduled either way. Water in a box round the spot is counted before and after 60 ticks.
+ * scheduled either way. Water in a box round the spot is counted before and after 60 ticks: the flowing block is still there, the count is
+ * unchanged, and the mod's own {@code SimStaticWater.frozenTicks} went up - proof the hook canceled ticks rather than none being scheduled.
  *
- * <ul>
- *   <li>Museum (not the Water Board): the flowing block is still there, the count is unchanged, and the mod's own
- *       {@code SimStaticWater.frozenTicks} went up - proof the hook canceled ticks rather than none being scheduled.</li>
- *   <li>Water Board: the flowing block drained, the source spread (several new water blocks), and
- *       {@code SimStaticWater.allowedTicks} went up - the same placement does flow in there, which is also the
- *       positive control showing the Museum half would have spread without the hook.</li>
- * </ul>
+ * <p>In the Water Board the water lever is then used: the board's own water has to run down its wall all the same.
  * Sim only, so no GrimAC.
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
@@ -42,6 +37,8 @@ public class SimStaticWaterTests implements FabricClientGameTest {
     private static final String NAME = "1410-sim-water-static";
     private static final String STILL_ROOM = "Museum";
     private static final String FLOW_ROOM = "Water Board";
+    private static final String BOARD = "com.killer560.hub.roomsim.puzzles.SimWaterPuzzle";
+    private static final String LEVER = "com.killer560.hub.puzzlesolvers.WaterBoards$LeverBlock";
     private static final String ROOM_LIBRARY = "com.killer560.hub.roomsim.RoomLibrary";
     private static final String BUILDER = "com.killer560.hub.roomsim.SimBuilder";
     private static final String SIM_STATE = "com.killer560.hub.roomsim.SimState";
@@ -82,11 +79,11 @@ public class SimStaticWaterTests implements FabricClientGameTest {
         if (!still.startsWith("PASS") || !flow.startsWith("PASS")) {
             throw new AssertionError(still + " | " + flow);
         }
-        println("PASS - water held still in " + STILL_ROOM + " and flowed in " + FLOW_ROOM);
+        println("PASS - loose water held still in " + STILL_ROOM + " and " + FLOW_ROOM + ", and the board's own ran");
     }
 
-    /** One room: build it, find a spot, run the drain and spread checks. */
-    private String measure(ClientGameTestContext ctx, String roomName, boolean shouldFlow) {
+    /** One room: build it, find a spot, run the drain and spread checks, and in the Water Board ({@code board}) its own water. */
+    private String measure(ClientGameTestContext ctx, String roomName, boolean board) {
         String tag = roomName + ": ";
         long before = Scenario.simBuildCount(ctx);
         ctx.runOnClient(mc -> mc.execute(() -> ModUnderTest.staticCall(BUILDER, "buildSingleRoom",
@@ -111,13 +108,9 @@ public class SimStaticWaterTests implements FabricClientGameTest {
             }
         });
         boolean simActive = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(SIM_STATE, "isActive"));
-        String boxes = ctx.computeOnClient(mc -> String.valueOf(ModUnderTest.staticCall(STATIC_WATER, "describe")));
-        println(tag + "standing in room '" + room + "', sim active " + simActive + ", Water Board box(es) " + boxes);
+        println(tag + "standing in room '" + room + "', sim active " + simActive);
         if (!roomName.equals(room) || !simActive) {
             return "FAIL premise - " + tag + "the live map says he stands in '" + room + "' (sim active " + simActive + ")";
-        }
-        if (shouldFlow == "none".equals(boxes)) {
-            return "FAIL premise - " + tag + "the mod's Water Board box is '" + boxes + "'";
         }
 
         // A free spot: air with a solid floor, and the same for its four neighbors, so a source has room to spread.
@@ -147,7 +140,6 @@ public class SimStaticWaterTests implements FabricClientGameTest {
 
         // 1. A lone flowing block: drains in vanilla.
         long frozen0 = counter(ctx, "frozenTicks");
-        long allowed0 = counter(ctx, "allowedTicks");
         onServer(ctx, (level, sp) -> {
             level.setBlock(spot, Blocks.WATER.defaultBlockState().setValue(LiquidBlock.LEVEL, 4), 3);
             return spot;
@@ -163,7 +155,6 @@ public class SimStaticWaterTests implements FabricClientGameTest {
         ctx.waitTicks(60);
         int countAfter = onServer(ctx, (level, sp) -> countWater(level, spot));
         long frozen = counter(ctx, "frozenTicks") - frozen0;
-        long allowed = counter(ctx, "allowedTicks") - allowed0;
         // Leave the room as it was, so a rebuild or the next scenario does not inherit a flood.
         onServer(ctx, (level, sp) -> {
             level.setBlock(spot, Blocks.AIR.defaultBlockState(), 2 | 16);
@@ -171,29 +162,46 @@ public class SimStaticWaterTests implements FabricClientGameTest {
         });
 
         String facts = "flowing block still there after 40 ticks " + stillThere + "; water in box " + countBefore
-                + " -> " + countAfter + " after 60 ticks; hook: frozen +" + frozen + ", allowed +" + allowed;
-        if (shouldFlow) {
-            if (stillThere) {
-                return "FAIL - " + tag + "the lone flowing block did not drain in the Water Board - " + facts;
-            }
-            if (countAfter < countBefore + 4) {
-                return "FAIL - " + tag + "the source did not spread in the Water Board - " + facts;
-            }
-            if (allowed <= 0) {
-                return "FAIL - " + tag + "the hook never saw a Water Board water tick - " + facts;
-            }
-        } else {
-            if (!stillThere) {
-                return "FAIL - " + tag + "the lone flowing block drained outside the Water Board - " + facts;
-            }
-            if (countAfter != countBefore) {
-                return "FAIL - " + tag + "water spread outside the Water Board - " + facts;
-            }
-            if (frozen <= 0) {
-                return "FAIL - " + tag + "the hook never canceled a tick (nothing proves it ran) - " + facts;
+                + " -> " + countAfter + " after 60 ticks; hook: frozen +" + frozen;
+        if (!stillThere) {
+            return "FAIL - " + tag + "the lone flowing block drained - " + facts;
+        }
+        if (countAfter != countBefore) {
+            return "FAIL - " + tag + "the source spread - " + facts;
+        }
+        if (frozen <= 0) {
+            return "FAIL - " + tag + "the hook never canceled a tick (nothing proves it ran) - " + facts;
+        }
+        if (board) {
+            int shut = onServer(ctx, (level, sp) -> boardWater(level));
+            ctx.runOnClient(mc -> ModUnderTest.staticCall(BOARD, "toggleGate", new Class<?>[]{net.minecraft.server.MinecraftServer.class, waterLever().getDeclaringClass()},
+                    new Object[]{mc.getSingleplayerServer(), waterLever()}));
+            ctx.waitTicks(80);
+            int running = onServer(ctx, (level, sp) -> boardWater(level));
+            facts += "; the board's own water " + shut + " -> " + running + " blocks 80 ticks after its lever";
+            if (running < shut + 10) {
+                return "FAIL - " + tag + "the board's own water did not run - " + facts;
             }
         }
         return "PASS - " + tag + facts;
+    }
+
+    private static Enum<?> waterLever() {
+        return (Enum<?>) ModUnderTest.enumValue(LEVER, "WATER");
+    }
+
+    /** Water blocks on the board's wall. */
+    private static int boardWater(ServerLevel level) {
+        int n = 0;
+        for (int x = 4; x <= 28; x++) {
+            for (int y = 58; y <= 83; y++) {
+                BlockPos cell = (BlockPos) ModUnderTest.staticCall(BOARD, "at", new Class<?>[]{int.class, int.class, int.class}, new Object[]{x, y, 26});
+                if (!level.getFluidState(cell).isEmpty()) {
+                    n++;
+                }
+            }
+        }
+        return n;
     }
 
     private static boolean open(ServerLevel level, BlockPos p) {
