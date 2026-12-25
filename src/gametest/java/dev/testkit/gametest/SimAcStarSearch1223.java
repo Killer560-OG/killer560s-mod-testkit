@@ -29,7 +29,8 @@ import java.util.regex.Pattern;
  * <li><b>1223-sim-ac-warpedoff</b>: during the clear a warp takes him from 16 blocks off a starred mob to the room's other
  * end, out of its range. It is gone back to and dies; a jar that takes every mob gone from nearby for killed hands the room
  * back with it alive, or looks for it elsewhere. A second mob dies in the server tick of that warp: it counts as dead, not as
- * out of view.</li>
+ * out of view. His chat is open until he is there, so no trip to the mob is on its way: one would plan itself again from the
+ * new place and be back at the mob before the clear asked what became of it.</li>
  * </ul>
  * Cheat build only (Auto Clear); a legit jar prints its own skipped rows.
  */
@@ -322,17 +323,24 @@ public class SimAcStarSearch1223 {
                     && SimAcLooking1127.aliveOnClient(mc, k[1]));
             boolean[] gone = {false};
             boolean[] seenDying = {false};
+            int[] away = {0};
             AtomicReference<String> done = new AtomicReference<>();
             AtomicReference<String> gaveUp = new AtomicReference<>();
             long mark = LogTap.mark();
             SimAutoClearTests.Result res = SimAutoClear1020Tests.runCaseWith(ctx, "warpedoff",
-                    () -> SimAcLooking1127.startClear(r.room, done, gaveUp), t -> {
-                        if (t == 1) {   // the clear has seen them once; no use of his can reach the server before this
+                    () -> {
+                        setScreen(new net.minecraft.client.gui.screens.ChatScreen("", false));
+                        SimAcLooking1127.startClear(r.room, done, gaveUp);
+                    }, t -> {
+                        if (t == 3) {   // the clear has seen them
                             killAndTeleport(ctx, k[0], r.near);
                         }
-                        seenDying[0] |= ctx.computeOnClient(mc -> onClientDead(mc, k[0]));
+                        seenDying[0] |= !gone[0] && ctx.computeOnClient(mc -> onClientDead(mc, k[0]));
                         gone[0] = gone[0] || !ctx.computeOnClient(mc -> SimAcLooking1127.aliveOnClient(mc, z[0]))
                                 && alive(ctx, r.room, z, r.far);
+                        if (gone[0] && ++away[0] == 2 || t == 60) {
+                            ctx.runOnClient(mc -> setScreen(null));
+                        }
                     });
             String roam = firstRoam(mark);
             boolean dead = !alive(ctx, r.room, z, r.far);
@@ -347,6 +355,9 @@ public class SimAcStarSearch1223 {
             if (!saw || !gone[0]) {
                 failures.add("premise: the mob was not seen near him, or never out of view alive: " + line);
             }
+            if (seenDying[0]) {
+                failures.add("premise: the second mob's death reached him before the warp did: " + line);
+            }
             if (!dead) {
                 failures.add("the mob he was warped away from is still alive: " + line);
             }
@@ -357,8 +368,15 @@ public class SimAcStarSearch1223 {
                 failures.add("the mob that died in the tick of the warp was not taken for dead: " + line);
             }
         } finally {
-            ctx.runOnClient(mc -> mc.options.renderDistance().set(renderBefore));
+            ctx.runOnClient(mc -> {
+                setScreen(null);
+                mc.options.renderDistance().set(renderBefore);
+            });
         }
+    }
+
+    private static void setScreen(net.minecraft.client.gui.screens.Screen s) {
+        dev.testkit.compat.McCompat.setScreen(Minecraft.getInstance(), s);
     }
 
     private static volatile Runnable atTickStart;

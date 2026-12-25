@@ -38,7 +38,8 @@ import static dev.testkit.gametest.hx.HxKit.*;
  * <p>1223-hx-roam-same-&lt;the same seven&gt; (starsearch-1223): room B is three tiles long with a spawn spot in the first and
  * one in the last, 64 blocks on. He lands at the first and stands there until the room's mobs would exist and have been sent;
  * then the trip to the other goes, and only the packets of that trip count as the feature's. Each wants 3 or more; use and
- * attack want its uses beside his clicks, never one in the tick of a click. Names:
+ * attack want its uses beside his clicks, never one in the tick of a click. His uses go while that trip runs only: with the
+ * Void in hand and no sneak down each is a dash of 12 blocks, which would take him to the last tile first. Names:
  * 1223-hx-roam-same-idle, 1223-hx-roam-same-use, 1223-hx-roam-same-attack, 1223-hx-roam-same-swap,
  * 1223-hx-roam-same-click, 1223-hx-roam-same-tp, 1223-hx-roam-same-rerun.
  *
@@ -522,8 +523,11 @@ final class HxAcSpawnTrip1202Cases {
             int trips0 = trips(c);
             if (act != null) {
                 // His inventory click goes every tick the menu is up: only the last one before it closes can meet the trip.
-                st = c.onClient(mc -> SameTick.start(act, act == SameTick.Act.SCREEN_CLICK ? 1 : 2,
-                        p -> feature(p) && !(apart && p instanceof ServerboundPlayerInputPacket), 4, 5));
+                boolean inTrip = far && act == SameTick.Act.USE_CLICK;
+                int[] beat = {0};
+                st = c.onClient(mc -> SameTick.start(act, inTrip ? Integer.MAX_VALUE : act == SameTick.Act.SCREEN_CLICK ? 1 : 2,
+                        p -> feature(p) && !(apart && p instanceof ServerboundPlayerInputPacket), 4, 5)
+                        .forceWhen(inTrip ? () -> roaming() && beat[0]++ % 2 == 0 : null));
             }
             FEATURE_USES.set(0);
             int dashes0 = dashes(c);
