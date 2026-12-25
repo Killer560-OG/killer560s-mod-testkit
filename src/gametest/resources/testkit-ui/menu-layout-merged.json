@@ -898,7 +898,7 @@
       "key": "mod enabled",
       "to": "Spotify Lyrics",
       "renamed": "send lyrics to chat",
-      "text": "Posts the song you are playing on Spotify, or its lyrics, to the chat you pick.",
+      "text": "Posts the song you are playing on Spotify, or its lyrics, to the chat you pick. The lyrics are looked up on lrclib.net by artist, title, album and length.",
       "why": "39a02560 (2026-10-20): Spotify Lyrics, \"Mod Enabled\" is now Send Lyrics To Chat"
     },
     {
