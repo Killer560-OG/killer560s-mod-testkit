@@ -94,19 +94,10 @@ final class SimBossDebuff1222 {
         SimClasses1116.pick(ctx, cls, 50);
         try {
             SimBossTests.start(ctx, "P5", true);
-            SimBossTests.command(ctx, "attribute @p minecraft:movement_speed base set 0.40");
-            SimBossTests.command(ctx, "clear @p");
-            SimBossTests.command(ctx, "item replace entity @p hotbar.1 with bow[custom_data={id:\"LAST_BREATH\"}]");
-            SimBossTests.command(ctx, "item replace entity @p hotbar.2 with blaze_rod[custom_data={id:\"ICE_SPRAY_WAND\"}]");
-            SimBossTests.command(ctx, "item replace entity @p hotbar.3 with iron_sword[custom_data={id:\"" + (healer ? "FLAMING_FLAY" : "HYPERION") + "\"}]");
-            SimBossTests.command(ctx, "item replace entity @p inventory.0 with arrow 64");
-            ctx.waitTicks(5);
+            gear(ctx, healer);
             ctx.runOnClient(mc -> {
                 counts(count);
-                for (String on : new String[]{"setOnMage", "setOnHealer", "setOnTank", "setMeleeAfter", "setWalk", "setEnabled"}) {
-                    ModUnderTest.set(cfg, on, true);
-                }
-                if (human) ModUnderTest.set(cfg, "setHuman", true);
+                on(cfg, human);
                 if (ping > 0) Latency.install(ping);
             });
             int[] lag = {ping};
@@ -146,8 +137,7 @@ final class SimBossDebuff1222 {
             want(f, bad[1] == 0, bad[1] + " tick(s) dead");
         } finally {
             ctx.runOnClient(mc -> {
-                ModUnderTest.set(cfg, "setEnabled", false);
-                if (human) ModUnderTest.set(cfg, "setHuman", false);
+                off(cfg, human);
                 if (ping > 0) Latency.remove();
             });
             if (ping > 0) ctx.waitTicks(10);
@@ -161,8 +151,31 @@ final class SimBossDebuff1222 {
         if (!ok) f.add(message);
     }
 
-    private static void order(int[] order) {
+    static void order(int[] order) {
         ModUnderTest.staticCall(FIGHT, "dragonOrderForTest", new Class<?>[]{int[].class}, new Object[]{order});
+    }
+
+    /** Speed 400, the bow, the wand, his class's weapon and arrows. */
+    static void gear(ClientGameTestContext ctx, boolean healer) {
+        SimBossTests.command(ctx, "attribute @p minecraft:movement_speed base set 0.40");
+        SimBossTests.command(ctx, "clear @p");
+        SimBossTests.command(ctx, "item replace entity @p hotbar.1 with bow[custom_data={id:\"LAST_BREATH\"}]");
+        SimBossTests.command(ctx, "item replace entity @p hotbar.2 with blaze_rod[custom_data={id:\"ICE_SPRAY_WAND\"}]");
+        SimBossTests.command(ctx, "item replace entity @p hotbar.3 with iron_sword[custom_data={id:\"" + (healer ? "FLAMING_FLAY" : "HYPERION") + "\"}]");
+        SimBossTests.command(ctx, "item replace entity @p inventory.0 with arrow 64");
+        ctx.waitTicks(5);
+    }
+
+    static void on(Object cfg, boolean human) {
+        for (String on : new String[]{"setOnMage", "setOnHealer", "setOnTank", "setMeleeAfter", "setWalk", "setEnabled"}) {
+            ModUnderTest.set(cfg, on, true);
+        }
+        if (human) ModUnderTest.set(cfg, "setHuman", true);
+    }
+
+    static void off(Object cfg, boolean human) {
+        ModUnderTest.set(cfg, "setEnabled", false);
+        if (human) ModUnderTest.set(cfg, "setHuman", false);
     }
 
     /** Shots, sprays, swings, uses: the feature's own totals. */
