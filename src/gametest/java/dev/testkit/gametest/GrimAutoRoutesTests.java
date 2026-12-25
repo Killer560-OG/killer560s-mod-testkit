@@ -12838,8 +12838,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
      * 62-argrim-1122-same-plan-use: his click is armed by the plan's own line. Auto Clear asks for a plan once per state and
      * never waits for it (KillPlanner), so when the planner thread answers after the first cheap Hyperion hop (6-core second
      * PC, floor graph warming beside it: hop1202-f11x3-def "kill plan: the old choice (~11 ticks) kept", a pass shows
-     * "5 step(s) ~23 vs ~27") the room is cleared by hops with no plan and nothing of his click is tested. Such a row is
-     * staged again (up to 4 tries); a row whose plan came is judged as before, a fourth miss still fails.
+     * "5 step(s) ~23 vs ~27") the room is cleared by hops with no plan and nothing of his click is tested. A plan that comes
+     * only then (a session's first row, its planner cold: 43 to 90 ms) can be left with walks alone: his clicks kill the mobs
+     * of its casts. Such a row is staged again (up to 4 tries), a fourth miss still fails; any other failure is judged at once.
      */
     private static void planUseRow(Session c) {
         for (int attempt = 1; ; attempt++) {
@@ -12848,10 +12849,13 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 caseAutoClearHype(c, dev.testkit.gametest.SameTick.Act.USE_CLICK, false, false, true);
                 return;
             } catch (AssertionError e) {
-                if (planTaken || attempt >= 4 || !String.valueOf(e.getMessage()).contains("his action never went in")) {
+                String why = String.valueOf(e.getMessage());
+                boolean late = why.contains("the room kill plan did not act");
+                if (attempt >= 4 || !late && (planTaken || !why.contains("his action never went in"))) {
                     throw e;
                 }
-                c.note("try " + attempt + ": Auto Clear took no kill plan (hops cleared the room first), staged again");
+                c.note("try " + attempt + ": " + (late ? "the kill plan came after the first hop, no cast of it was left"
+                        : "Auto Clear took no kill plan (hops cleared the room first)") + ", staged again");
             }
         }
     }
