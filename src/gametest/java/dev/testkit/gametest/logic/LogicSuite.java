@@ -330,6 +330,11 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.run(ctx, "1223-logic-quiz-minions", QuizLearn1223Cases::minions);
         LogicCase.run(ctx, "1223-logic-quiz-file", QuizLearn1223Cases::file);
         LogicCase.run(ctx, "1223-logic-quiz-clock", QuizLearn1223Cases::clock);
+        LogicCase.run(ctx, "1224-logic-quiz-guess-press", QuizGuess1224Cases::press);
+        LogicCase.run(ctx, "1224-logic-quiz-guess-wrong", QuizGuess1224Cases::wrong);
+        LogicCase.run(ctx, "1224-logic-quiz-guess-right", QuizGuess1224Cases::right);
+        LogicCase.run(ctx, "1224-logic-quiz-guess-last", QuizGuess1224Cases::last);
+        LogicCase.run(ctx, "1224-logic-quiz-guess-servers", QuizGuess1224Cases::servers);
         LogicCase.runOffClient(ctx, "1201-logic-acplay2-samevisit", AcPlay1201Part2Cases::sameVisit);
         LogicCase.runOffClient(ctx, "1201-logic-acplay2-instatrip", AcPlay1201Part2Cases::instaTrip);
         LogicCase.runOffClient(ctx, "1201-logic-acplay2-gatebudget", AcPlay1201Part2Cases::gateBudget);

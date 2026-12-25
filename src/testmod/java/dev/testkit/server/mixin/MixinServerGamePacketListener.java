@@ -54,6 +54,14 @@ public class MixinServerGamePacketListener {
         }
     }
 
+    /** The look his last movement packet gave the server, read before vanilla snaps him to the use's own (dungeon.npcLook). */
+    @Inject(method = "handleUseItem", at = @At("HEAD"))
+    private void testkit$heardLook(net.minecraft.network.protocol.game.ServerboundUseItemPacket packet, CallbackInfo ci) {
+        if (HxBridge.onServerThread()) {
+            dev.testkit.server.hx.dungeon.HxAbilities.heardLook(player.getYRot(), player.getXRot());
+        }
+    }
+
     @Inject(method = "handleContainerClose", at = @At("HEAD"))
     private void testkit$recordClose(ServerboundContainerClosePacket packet, CallbackInfo ci) {
         if (HxBridge.onServerThread()) {

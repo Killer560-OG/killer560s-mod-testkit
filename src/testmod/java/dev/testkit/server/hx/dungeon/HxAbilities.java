@@ -126,6 +126,16 @@ public final class HxAbilities {
     private static boolean blockHalf;
     private static int ackLeadMs = -1;
 
+    /**
+     * Hypixel's NPC rule (weirdos-npcaim-1224): a warp is ignored while the look the server last heard in a movement packet
+     * points at an NPC (a stand named CLICK) within 4.5 blocks, whatever look the use carries. His recorder logs, 11-29 to
+     * 12-24: 0 of 28 such warps landed, 128 of 144 with the heard look elsewhere. Off unless a case asks.
+     */
+    private static volatile boolean npcLook;
+    private static int npcDropped;
+    private static float heardYaw;
+    private static float heardPitch;
+
     private static final double ETHERWARP_RANGE = 57.0;
     private static final double ETHERWARP_LANDING_OFFSET = 0.05;
     private static final double TRANSMISSION_BASE = 8.0;
@@ -144,6 +154,7 @@ public final class HxAbilities {
             blockClicks = false; // a case's teardown ends the emulation: the next case starts without the block clicks
             CLICK_TAKEN.clear();
             setAnswers("", 0, false, -1);
+            npcLook = false;
         }
         System.out.println("[testkit] hypixel ability emulation " + (on ? "ON" : "off"));
     }
@@ -246,6 +257,7 @@ public final class HxAbilities {
         o.addProperty("usesTaken", usesTaken);
         o.addProperty("warpsRefused", warpsRefused);
         o.addProperty("usesLost", usesLost);
+        o.addProperty("npcDropped", npcDropped);
         o.addProperty("superbooms", superbooms);
         o.addProperty("boomDrops", boomDrops);
         o.addProperty("boomBlocks", boomBlocks);
@@ -273,6 +285,7 @@ public final class HxAbilities {
         manaRefuse = 0;
         clicksTaken = 0;
         usesTaken = 0;
+        npcDropped = 0;
         superbooms = 0;
         boomDrops = 0;
         lastBoomTick = Long.MIN_VALUE / 2;
@@ -293,6 +306,37 @@ public final class HxAbilities {
     /** True while {@code dungeon.blockClicks} answers the clicks on chests and levers itself. */
     public static boolean blockClicks() {
         return blockClicks;
+    }
+
+    static void setNpcLook(boolean on) {
+        npcLook = on;
+        System.out.println("[testkit] hypixel NPC look rule " + (on ? "ON" : "off"));
+    }
+
+    /** From the use packet's handler, before the player is turned to the use's own look. */
+    public static void heardLook(float yaw, float pitch) {
+        heardYaw = yaw;
+        heardPitch = pitch;
+    }
+
+    private static boolean onNpc(ServerPlayer sp) {
+        Vec3 eye = new Vec3(sp.getX(), sp.getY() + (sp.isShiftKeyDown() ? 1.27 : 1.62), sp.getZ());
+        Vec3 dir = look(heardYaw, heardPitch);
+        for (var npc : sp.level().getEntitiesOfClass(net.minecraft.world.entity.decoration.ArmorStand.class,
+                sp.getBoundingBox().inflate(4.5),
+                e -> e.getCustomName() != null && "CLICK".equals(e.getCustomName().getString()))) {
+            if (Math.hypot(npc.getX() - eye.x, npc.getZ() - eye.z) > 4.5) {
+                continue;
+            }
+            for (double t = 0; t <= 5.0; t += 0.05) {
+                Vec3 at = eye.add(dir.scale(t));
+                double y = Math.max(npc.getY(), Math.min(npc.getY() + 2.0, at.y));
+                if (at.distanceTo(new Vec3(npc.getX(), y, npc.getZ())) <= 0.6) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     static void setBlockClicks(boolean on) {
@@ -377,6 +421,11 @@ public final class HxAbilities {
         if (taken != null && sp.level().getGameTime() - taken <= 1) {
             usesTaken++;
             return InteractionResult.PASS; // the second half of a click the block took: no ability
+        }
+        if (npcLook && onNpc(sp)) {
+            npcDropped++;
+            System.out.println("[testkit] use ignored - the heard look is on an NPC: yaw " + heardYaw + " pitch " + heardPitch);
+            return InteractionResult.PASS;
         }
         // Only the use packet: a use-on-block with these items does nothing (shovel on stone), and a vanilla client
         // follows an unconsumed use-on-block with a use, so one click is one ability.

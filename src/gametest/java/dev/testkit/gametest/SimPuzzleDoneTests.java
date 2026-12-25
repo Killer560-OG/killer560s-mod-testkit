@@ -377,6 +377,116 @@ public final class SimPuzzleDoneTests {
         }
     }
 
+    /**
+     * sim300-faults-1225: Etherwarp Reposition off (his choice) and a room whose auto needs it. Auto Secret, in Dungeon
+     * Autopilot's PUZZLE_WAIT, leaves within 5 s of being switched on; it used to stand until the puzzle timeout (45 s+).
+     * Cases 93-solve-higherblaze-noreposition and 93-solve-creeperbeams-noreposition.
+     */
+    static final class LeaveNoReposition extends SolveExtra {
+        private final String room;
+        private String armWhy = "not armed";
+        private long seen;
+        private int left = -1;
+        private String leftLine = "";
+        private String waited = "";
+
+        LeaveNoReposition(String room) {
+            this.room = room;
+        }
+
+        @Override
+        void begin(String name, long mark) {
+            super.begin(name, mark);
+            seen = mark;
+        }
+
+        @Override
+        void configure(Object auto, Object cheat) {
+            ModUnderTest.set(auto, "setEtherwarpReposition", false);
+        }
+
+        @Override
+        void beforeAutoOn(ClientGameTestContext ctx) {
+            armWhy = ctx.computeOnClient(mc -> LeaveTimed.armPuzzleWait(mc, room));
+        }
+
+        @Override
+        void tick(ClientGameTestContext ctx, int t, int solvedAt, boolean container) {
+            long now = LogTap.mark();
+            for (String l : LogTap.since(seen)) {
+                if (waited.isEmpty() && l.contains("Etherwarp Reposition is off")) {
+                    waited = l.substring(l.indexOf("[AutoPuzzles]") < 0 ? 0 : l.indexOf("[AutoPuzzles]"));
+                }
+                if (left < 0 && l.contains("[AutoSecret] puzzle " + room + ":")) {
+                    left = t;
+                    leftLine = l.substring(l.indexOf("[AutoSecret]"));
+                }
+            }
+            seen = now;
+        }
+
+        @Override
+        boolean endsWhenSatisfied() {
+            return true;
+        }
+
+        @Override
+        boolean satisfied() {
+            return left >= 0;
+        }
+
+        @Override
+        String verdict(ClientGameTestContext ctx, int solvedAt) {
+            ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.autosecret.AutoSecretFeature", "stop",
+                    new Class<?>[]{String.class, boolean.class}, new Object[]{"test over", true}));
+            if (!armWhy.isEmpty()) {
+                return "could not put Auto Secret in PUZZLE_WAIT: " + armWhy;
+            }
+            if (waited.isEmpty()) {
+                return "the auto never waited for Etherwarp Reposition, so nothing was tested";
+            }
+            if (left < 0 || left > 100 || !leftLine.contains("without Etherwarp Reposition")) {
+                return "Auto Secret did not leave the puzzle within 5 s (left t=" + left + ") " + leftLine;
+            }
+            return null;
+        }
+
+        @Override
+        String summary() {
+            String line = "NOREPOSITION " + room + ": left t=" + left + " [" + leftLine + "] after [" + waited + "]";
+            SimPuzzleSpeedTests.say(name, line);
+            return line;
+        }
+    }
+
+    /** Higher Blaze with Etherwarp Reposition off (see {@link LeaveNoReposition}). */
+    public static final class HigherBlazeNoReposition extends SimPuzzleSolveTests.Base {
+        public HigherBlazeNoReposition() {
+            super(new SimPuzzleSolveTests.Spec("higherblaze-noreposition", "Higher Blaze", "setAutoBlazeEnabled",
+                    "isAutoBlazeEnabled", "BlazeSolverConfig", "SimBlazePuzzle", SimPuzzleSolveTests.TERM_SLOT, false, 60,
+                    SimPuzzleSolveTests.Approach.NONE, "BlazeSolverFeature.getOrderedBlazes"));
+        }
+
+        @Override
+        SolveExtra extra() {
+            return new LeaveNoReposition("Higher Blaze");
+        }
+    }
+
+    /** Creeper Beams with Etherwarp Reposition off (see {@link LeaveNoReposition}). */
+    public static final class CreeperBeamsNoReposition extends SimPuzzleSolveTests.Base {
+        public CreeperBeamsNoReposition() {
+            super(new SimPuzzleSolveTests.Spec("creeperbeams-noreposition", "Creeper Beams", "setAutoBeamsEnabled",
+                    "isAutoBeamsEnabled", "BeamsSolverConfig", "SimCreeperPuzzle", SimPuzzleSolveTests.TERM_SLOT, false, 60,
+                    SimPuzzleSolveTests.Approach.NONE, "BeamsSolverFeature.getActivePairs"));
+        }
+
+        @Override
+        SolveExtra extra() {
+            return new LeaveNoReposition("Creeper Beams");
+        }
+    }
+
     static final List<String> ROOMS = List.of("Creeper Beams", "Three Weirdos", "Quiz", "Tic Tac Toe", "Ice Path", "Ice Fill",
             "Water Board", "Teleport Maze");
 }

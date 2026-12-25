@@ -76,6 +76,10 @@ public final class HxDungeonModule implements HxModule {
                     args != null && args.has("ackLeadMs") ? args.get("ackLeadMs").getAsInt() : -1);
             return null;
         });
+        HxBridge.register("dungeon.npcLook", (server, args) -> {
+            HxAbilities.setNpcLook(args != null && args.has("on") && args.get("on").getAsBoolean());
+            return null;
+        });
         HxBridge.register("dungeon.standingEye", (server, args) -> {
             HxAbilities.setStandingEyeWarps(args != null && args.has("warps") ? args.get("warps").getAsInt() : 0);
             HxAbilities.setStandingFresh(args != null && args.has("fresh") && args.get("fresh").getAsBoolean(),
