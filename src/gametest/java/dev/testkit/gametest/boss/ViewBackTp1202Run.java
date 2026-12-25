@@ -255,6 +255,9 @@ final class ViewBackTp1202Run {
             c.onClient(mc -> {
                 active = null;
                 r.st.close();
+                // The abandoned turn is ended for the mod too: while one is out no other aura turns the body, in no later case.
+                Mod.call(r.turnFirst, "drop");
+                Mod.call(r.turnFirst, "tick", mc.player);
                 return null;
             });
         }
