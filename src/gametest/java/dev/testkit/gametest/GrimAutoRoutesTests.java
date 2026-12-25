@@ -5867,6 +5867,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             }
             JsonObject before = stats();
             long m = LogTap.mark();
+            tpRel(ctx, 6.5, 10.5, 180f, 0f); // out of the lever's reach, so nothing pulls it before the wait
+            ctx.waitTicks(10);
             // On only now, or it pulls the lever while he stands about. The route holds sneak, so no sneak pause.
             ctx.runOnClient(mc -> {
                 Object cfg = ModUnderTest.config(cheat);
@@ -5893,10 +5895,12 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             }
             String begins = "none";
             String look = "none";
+            boolean acted = false;
             for (String l : LogTap.since(m)) {
                 begins = l.contains("BOOM begins: player (") ? l.substring(l.indexOf("begins: player (")) : begins;
                 look = l.contains("dig sent at") ? l.substring(l.indexOf("dig sent at")) : look;
             }
+            acted = LogTap.since(m).stream().anyMatch(l -> l.contains("Node #2 BOOM acted"));
             int booms = delta(before, "superbooms");
             boolean lever = (Boolean) blockState(ctx, 12, F, 8).getValue(net.minecraft.world.level.block.LeverBlock.POWERED);
             boolean wall = blockState(ctx, 15, F + 1, 6).isAir();
@@ -5905,9 +5909,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             String told = booms + " superboom(s), lever " + (lever ? "pulled" : "not pulled") + ", wall " + (wall ? "blown" : "standing")
                     + " | " + begins + " | " + look;
             c.note("boom on landing: " + told);
-            // His use can warp him off the node and his swap changes the item in hand, so only the order is judged then.
-            check(booms == 1 && lever && wall, "the boom node did not act once: " + told);
+            // His use can warp him or toggle the lever back, his left click skips the wait and his swap changes the item
+            // in hand, so beside his own action only the node acting once is judged.
+            check(acted && booms <= 1, "the boom node did not act once: " + told);
             if (act == null) {
+                check(booms == 1 && lever && wall, "the boom did not blow the wall behind the lever: " + told);
                 check(at % 1.0 > 0.9 || at % 1.0 < 0.2, "the secret wait did not begin at the landing over the slab: " + told);
                 check(look.contains(String.format(Locale.ROOT, ", %.2f, ", F + 0.5 + 1.27)), // his sneaking eye on the slab
                         "the Superboom was not sent from the node's height: " + told);
