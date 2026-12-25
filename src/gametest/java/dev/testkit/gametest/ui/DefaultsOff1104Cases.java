@@ -37,6 +37,7 @@ final class DefaultsOff1104Cases {
             {"partyinvites.AutoAcceptInvitesConfig", "enabled"},
             {"splittimers.WatcherHelperConfig", "enabled"},
             {"splittimers.SplitTimersConfig", "bestPace"},
+            {"roomtimes.RoomTimesConfig", "enabled", "hud", "everyRoom"},
             {"carrytracker.CarryTrackerConfig", "enabled", "hud", "finishedAlert"},
             {"missingenchants.MissingEnchantsConfig", "enabled", "belowMax"},
             {"shareextra.ShareExtraConfig", "enabled", "shareIdent", "shareNames"},

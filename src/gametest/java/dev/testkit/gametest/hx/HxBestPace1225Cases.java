@@ -146,7 +146,7 @@ final class HxBestPace1225Cases {
         c.note(stage + ": ok");
     }
 
-    private static void drain() {
+    static void drain() {
         Mod.staticCall("shared.SharedWriter", "drain", 10_000L);
     }
 
@@ -170,7 +170,12 @@ final class HxBestPace1225Cases {
     }
 
     private static JsonObject bestOnDisk(Session c, String floor) {
-        Path p = c.onClient(mc -> path("BEST_SPLITS"));
+        return onDisk(c, "BEST_SPLITS", floor);
+    }
+
+    /** This key of a record's file, null without the file or the key. */
+    static JsonObject onDisk(Session c, String kind, String floor) {
+        Path p = c.onClient(mc -> path(kind));
         try {
             return Files.exists(p) ? JsonParser.parseString(Files.readString(p)).getAsJsonObject().getAsJsonObject(floor) : null;
         } catch (IOException e) {
@@ -179,7 +184,7 @@ final class HxBestPace1225Cases {
     }
 
     /** Starts with no best run and this Run History, as the account's stores read them from disk; puts both files back. */
-    private static final class Records implements AutoCloseable {
+    static final class Records implements AutoCloseable {
         private final Session c;
         private final Map<Path, byte[]> before = new LinkedHashMap<>();
 
@@ -190,6 +195,14 @@ final class HxBestPace1225Cases {
             history.add("runs", runs);
             write(c.onClient(mc -> path("BEST_SPLITS")), null, true);
             write(c.onClient(mc -> path("RUN_HISTORY")), history.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8), true);
+            reread(c);
+        }
+
+        /** One record with this content, null for none yet. */
+        Records(Session c, String kind, JsonObject content) {
+            this.c = c;
+            write(c.onClient(mc -> path(kind)), content == null ? null
+                    : content.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8), true);
             reread(c);
         }
 
@@ -228,7 +241,7 @@ final class HxBestPace1225Cases {
                 .with(CFG, "WatcherMoveSplit", false).with(CFG, "P5DragonLines", false).with(CFG, "P5RelicLines", false);
     }
 
-    private static List<Component> chatSince(Minecraft mc, int before) {
+    static List<Component> chatSince(Minecraft mc, int before) {
         List<GuiMessage> all = HxSplitChat1102Cases.allMessages(mc);
         List<Component> out = new ArrayList<>();
         for (int i = all.size() - before - 1; i >= 0; i--) {
@@ -502,7 +515,7 @@ final class HxBestPace1225Cases {
         }
     }
 
-    private static void editor(Session c) {
+    static void editor(Session c) {
         c.onClient(mc -> {
             try {
                 McCompat.setScreen(mc, (Screen) Mod.cls("hud.HudEditorScreen").getConstructor(Screen.class).newInstance((Object) null));
@@ -514,7 +527,7 @@ final class HxBestPace1225Cases {
         c.ctx().waitTicks(3);
     }
 
-    private static void shot(Session c, String tag) {
+    static void shot(Session c, String tag) {
         Path p = c.ctx().takeScreenshot(dev.testkit.harness.Report.fileName(c.name() + "-" + tag));
         c.note("screenshot " + p);
     }

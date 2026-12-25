@@ -36,6 +36,7 @@ final class HxStackAlert1225Cases {
     private static final int PUZZLE = 6;
     /** A tile the map knows as a room without knowing which: no name, no type. */
     private static final int UNNAMED = 7;
+    private static final String STATES = "rrcrrrrr";
 
     private HxStackAlert1225Cases() {
     }
@@ -49,7 +50,7 @@ final class HxStackAlert1225Cases {
 
     // ---- the floor -------------------------------------------------------------------------------------------------
 
-    /** Rooms sit two to a row at the grid's top-left, so all of them are inside the client's loaded chunks. */
+    /** Eight rooms, four to a row at the grid's top-left, so all of them are inside the client's loaded chunks. */
     private static int gx(int room) {
         return room % 4 * 2;
     }
@@ -66,29 +67,42 @@ final class HxStackAlert1225Cases {
         return -185 + 16 * gz(room) + 0.5;
     }
 
-    private static void loadFloor(Session c) {
-        char[][] floor = new char[11][11];
-        char[][] map = new char[11][11];
-        for (int i = 0; i < 11; i++) {
-            java.util.Arrays.fill(floor[i], 'D');
-            java.util.Arrays.fill(map[i], '.');
+    /** A grid of {@code fill} with one letter for each room. */
+    private static String[] grid(char fill, String letters) {
+        char[][] cells = new char[11][11];
+        for (char[] row : cells) {
+            java.util.Arrays.fill(row, fill);
         }
-        for (int r = 0; r <= UNNAMED; r++) {
-            floor[gz(r)][gx(r)] = r == UNNAMED ? '=' : (char) ('a' + r);
-            map[gz(r)][gx(r)] = r == CLEARED ? 'c' : 'r';
+        for (int r = 0; r < letters.length(); r++) {
+            cells[gz(r)][gx(r)] = letters.charAt(r);
         }
-        String[] rows = java.util.Arrays.stream(floor).map(String::new).toArray(String[]::new);
-        String[] states = java.util.Arrays.stream(map).map(String::new).toArray(String[]::new);
+        return java.util.Arrays.stream(cells).map(String::new).toArray(String[]::new);
+    }
+
+    /** These rooms with the map item's state of each (r open, c cleared); a state too many is a tile of no known room. */
+    static void loadFloor(Session c, String[] rooms, String states) {
+        String letters = "abcdefgh".substring(0, rooms.length) + "=".repeat(states.length() - rooms.length);
         run(c, () -> {
-            Mod.staticCall(LIVEMAP, "testLoadFloor", rows, ROOMS);
-            Mod.staticCall(LIVEMAP, "testLoadMap", (Object) states);
+            Mod.staticCall(LIVEMAP, "testLoadFloor", grid('D', letters), rooms);
+            Mod.staticCall(LIVEMAP, "testLoadMap", (Object) grid('.', states));
         });
     }
 
+    /** New states on the map item, the floor as it was. */
+    static void loadMap(Session c, String states) {
+        run(c, () -> Mod.staticCall(LIVEMAP, "testLoadMap", (Object) grid('.', states)));
+    }
+
     private static void stage(Session c) {
+        stage(c, ROOMS, STATES);
+        run(c, () -> Mod.staticCall("dungeonalerts.StackAlert", "onWorldChange"));
+    }
+
+    /** The client in the first room, HxMateA in the second and HxMateB in the third. */
+    static void stage(Session c, String[] rooms, String states) {
         dungeon(c);
         c.server().command("forceload add -200 -200 -80 -140");
-        for (int r = 0; r <= UNNAMED; r++) {
+        for (int r = 0; r < states.length(); r++) {
             int bx = (int) Math.floor(x(r));
             int bz = (int) Math.floor(z(r));
             c.server().command(String.format("fill %d 69 %d %d 69 %d stone", bx - 2, bz - 2, bx + 2, bz + 2));
@@ -101,11 +115,10 @@ final class HxStackAlert1225Cases {
             mate(mc, 1, "HxMateB", CLEARED);
             return null;
         });
-        loadFloor(c);
-        run(c, () -> Mod.staticCall("dungeonalerts.StackAlert", "onWorldChange"));
+        loadFloor(c, rooms, states);
     }
 
-    private static void clean(Session c) {
+    static void clean(Session c) {
         c.onClient(mc -> {
             for (int i = 0; i < 2; i++) {
                 if (mc.level != null && mc.level.getEntity(MATE_ID_BASE + i) != null) {
@@ -122,7 +135,7 @@ final class HxStackAlert1225Cases {
         dungeon(c);
     }
 
-    private static void me(Session c, int room) {
+    static void me(Session c, int room) {
         c.hx().call("dungeon.tp", "x", x(room), "y", 70.0, "z", z(room), "yaw", 0f, "pitch", 0f);
         c.waitUntil("the client stands in room " + room, mc -> mc.player != null && Math.abs(mc.player.getX() - x(room)) < 1
                 && Math.abs(mc.player.getZ() - z(room)) < 1, 100);
@@ -140,7 +153,7 @@ final class HxStackAlert1225Cases {
         }
     }
 
-    private static void moveMate(Session c, int i, int room) {
+    static void moveMate(Session c, int i, int room) {
         c.onClient(mc -> {
             mate(mc, i, i == 0 ? "HxMateA" : "HxMateB", room);
             return null;
