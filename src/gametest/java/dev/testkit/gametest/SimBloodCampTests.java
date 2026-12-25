@@ -24,9 +24,9 @@ import java.util.UUID;
  * simblood-1110 (killer560, 2026-11-10: "would it be possible for you to fully recreate the blood camp and the mobs in each
  * room ... as an option to have them spawn or not spawn"; "for regular mobs i only want starred to spawn").
  * <ul>
- *   <li><b>1110-sim-reallooks</b> - Spawn Starred Mobs and Real Mob Looks on, spots seeded for every mob room, a recorded look
- *       (a skeleton in a blue leather chestplate, room yaw 0) put for half of them: on the server every starred mob of a
- *       look room is that skeleton in that chestplate, turned by a whole quarter per room rotation (the same turn for one
+ *   <li><b>1110-sim-reallooks</b> - Spawn Starred Mobs and Real Mob Looks on, a recorded look (a skeleton in a blue leather
+ *       chestplate, room yaw 0) put on the spawn boxes of up to two mob rooms per rotation: on the server every starred mob
+ *       of a look room is that skeleton in that chestplate, turned by a whole quarter per room rotation (the same turn for one
  *       rotation, different ones across rotations), and every starred mob of the other rooms is a dummy without it. Then
  *       Real Mob Looks off, the same looks in memory, a new floor: no starred mob wears the chestplate.</li>
  *   <li><b>1110-sim-bloodcamp</b> - Watcher Blood Camp on, Blood Camp helper on: standing in Blood, the Watcher greets the
@@ -304,8 +304,8 @@ public class SimBloodCampTests implements FabricClientGameTest {
     }
 
     /**
-     * A new F7 floor with Spawn Starred Mobs on, spots seeded for every mob room before GO and a look put for every other
-     * one; returns each placed room's server starred mobs as {type, wears the chestplate, yaw}, or null on a failure.
+     * A new F7 floor with Spawn Starred Mobs on and, before GO, a look put on every spawn box of up to two mob rooms per
+     * rotation; returns each placed room's server starred mobs as {type, wears the chestplate, yaw}, or null on a failure.
      */
     private static Map<String, List<Object[]>> floorWithLooks(ClientGameTestContext ctx, boolean realMobs,
             Map<String, Integer> rotation, Map<String, List<int[]>> rel, Set<String> lookRooms, List<String> facts,
@@ -314,18 +314,12 @@ public class SimBloodCampTests implements FabricClientGameTest {
             ModUnderTest.staticCall(BR_DATA, "resetForTest");
             ModUnderTest.staticCall(LOOKS, "resetForTest", new Class<?>[]{boolean.class}, new Object[]{false});
             prefs(true, realMobs, false);
-            @SuppressWarnings("unchecked")
-            Map<String, Integer> shipped = (Map<String, Integer>) ModUnderTest.staticCall(BR_DATA, "countsForTest");
-            for (String room : new ArrayList<>(shipped.keySet())) {
-                SimBloodRushTests.putSpots(room, new ArrayList<int[]>());
-            }
         });
         long mark = LogTap.mark();
         SimBloodRushTests.startFloor(ctx);
-        Map<String, List<BlockPos>> expected = new HashMap<>();
-        for (int i = 0; i < 40 && expected.isEmpty(); i++) {
+        for (int i = 0; i < 40 && rel.isEmpty(); i++) {
             ctx.waitTicks(2);
-            ctx.runOnClient(mc -> SimBloodRushTests.seed(expected, rotation, rel));
+            ctx.runOnClient(mc -> SimBloodRushTests.seedBoxes(rotation, rel));
         }
         ctx.runOnClient(mc -> {
             List<String> rooms = new ArrayList<>(rel.keySet());
@@ -355,7 +349,7 @@ public class SimBloodCampTests implements FabricClientGameTest {
             placedLine = LogTap.since(mark).stream().filter(l -> l.contains("[Sim] live mobs placed:")).findFirst().orElse(null);
         }
         String looksLine = LogTap.since(mark).stream().filter(l -> l.contains("[Sim] real mob looks:")).findFirst().orElse("(none)");
-        facts.add("Real Mob Looks " + realMobs + ": seeded " + expected.size() + " room(s), looks for " + lookRooms.size()
+        facts.add("Real Mob Looks " + realMobs + ": " + rel.size() + " room(s) with spawn boxes, looks for " + lookRooms.size()
                 + "; " + looksLine.replaceAll("^.*\\[Sim\\] ", ""));
         if (placedLine == null) {
             problems.add("no mobs were placed at GO");

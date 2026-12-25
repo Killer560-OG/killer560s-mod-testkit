@@ -895,6 +895,22 @@ public class SimBloodRushTests implements FabricClientGameTest {
         return out;
     }
 
+    /** Client thread: puts a small box at the middle of each spawn box of the floor's mob rooms, blocks a mob can nearly
+     *  always walk to; {@code rel} gets those middles, room-relative, {@code rotation} the room's rotation. */
+    static void seedBoxes(Map<String, Integer> rotation, Map<String, List<int[]>> rel) {
+        Object layout = layoutNow();
+        for (int r = 0; r < roomCount(layout); r++) {
+            String name = roomName(layout, r);
+            int[] cr = (int[]) ModUnderTest.call(layout, "clayRotation", new Class<?>[]{int.class}, new Object[]{r});
+            List<int[]> middles = name == null || cr == null ? List.of() : boxCenters(name);
+            if (!middles.isEmpty()) {
+                putSpots(name, middles);
+                rel.put(name, middles);
+                rotation.put(name, cr[2]);
+            }
+        }
+    }
+
     /** A spot's box exactly as the feature draws it. */
     private static AABB boxOf(ClientGameTestContext ctx, Spot s) {
         return s.box();
