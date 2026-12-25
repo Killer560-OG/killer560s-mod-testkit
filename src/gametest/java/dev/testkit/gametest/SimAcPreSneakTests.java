@@ -76,6 +76,10 @@ import java.util.List;
  * so origin chose a hop, waited 3 ticks to land, and the trip went then anyway (1-3 times a floor, 4 a run). Asserts the
  * floor cleared and {@code AutoClearFeature.settledHopCounts} (counts from the landing that differ from the count from the
  * air) went up by at least {@link #MIN_SETTLEHOP}. All three new cases give their own PASS row on a legit jar.
+ * <p>
+ * Auto Clear leaves the mobs a cast surely kills to it and goes on at once (mod castleave-1223), so it turns ahead of an
+ * awaited death only when it does not know what a cast does. 1126-sim-ac-preturn and -prehop keep it from learning that
+ * ({@link #unsure}).
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class SimAcPreSneakTests implements FabricClientGameTest {
@@ -169,6 +173,8 @@ public class SimAcPreSneakTests implements FabricClientGameTest {
     private static final int MIN_ASKED_AHEAD = 5;
 
     private static boolean registered;
+    /** Auto Clear's count of what one cast does is forgotten at the start of every tick. */
+    private static boolean unsure;
     private static Field killsF;
     private static int lastKills = -1;
     private static long killTick = -1;
@@ -251,6 +257,7 @@ public class SimAcPreSneakTests implements FabricClientGameTest {
             java.util.Arrays.fill(CAST_GAPS, 0);
             java.util.Arrays.fill(SETTLE_GAPS, 0);
             java.util.Arrays.fill(PLAN_GAPS, 0);
+            unsure = NAME.equals(PRETURN) || NAME.equals(PREHOP);
             lineMark = LogTap.mark();
             backInLines = 0;
             deadTick = -1;
@@ -268,6 +275,7 @@ public class SimAcPreSneakTests implements FabricClientGameTest {
             println("SUMMARY " + SimAutoClearSpeedTests.oneFloor(ctx, 1, CODE, rooms, problems));
         } finally {
             SimAutoClearSpeedTests.leave(ctx);
+            unsure = false;
             ctx.runOnClient(mc -> mc.options.renderDistance().set(renderBefore));
             for (int i = 0; i < props.length; i++) {
                 if (old[i] == null) {
@@ -447,6 +455,20 @@ public class SimAcPreSneakTests implements FabricClientGameTest {
         heldWhyF = optField(AUTO, "lastDeathHeldWhy");
         registered = true;
         ClientTickEvents.END_CLIENT_TICK.register(SimAcPreSneakTests::probe);
+        Field trustedF = optField("com.killer560.hub.autoclear.ImpactAnswer", "trusted");
+        if (trustedF != null) {
+            net.minecraft.resources.Identifier early = net.minecraft.resources.Identifier.parse("testkit:acpresneak-early");
+            ClientTickEvents.START_CLIENT_TICK.addPhaseOrdering(early, net.fabricmc.fabric.api.event.Event.DEFAULT_PHASE);
+            ClientTickEvents.START_CLIENT_TICK.register(early, mc -> {
+                if (unsure) {
+                    try {
+                        trustedF.setDouble(null, -1);
+                    } catch (ReflectiveOperationException e) {
+                        throw new AssertionError(NAME + ": " + e);
+                    }
+                }
+            });
+        }
     }
 
     @SuppressWarnings("unchecked")
