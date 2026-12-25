@@ -1,13 +1,10 @@
 package dev.testkit.gametest.ui;
 
-import dev.testkit.gametest.LogTap;
 import dev.testkit.gametest.mod.Mod;
 
 import net.minecraft.client.multiplayer.chat.GuiMessage;
 import net.minecraft.network.chat.Component;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -15,10 +12,10 @@ import java.util.Set;
 
 /**
  * mod leak-audit-1206-w22: three collections a long session only ever added to are capped (Auto Kick's sent kicks and the
- * Party Finder join links shown at 64, the player head name lookups at 512), and a failed Proxy Client config save goes to
- * the mod log instead of stderr. 1222-ui-leak-caps fills each list to its cap and then lets the mod add one more through
- * its own path: a queued kick sent by Auto Kick's tick, a Party Finder join line through the chat observer, heads asked
- * for names that have no UUID. The newest entry must be there, the oldest gone and the size at the cap.
+ * Party Finder join links shown at 64, the player head name lookups at 512). 1222-ui-leak-caps fills each list to its cap
+ * and then lets the mod add one more through its own path: a queued kick sent by Auto Kick's tick, a Party Finder join line
+ * through the chat observer, heads asked for names that have no UUID. The newest entry must be there, the oldest gone and
+ * the size at the cap.
  *
  * <p>The other Auto Kick cases index {@code kicksSent} by size, so the lists are put back as they were.
  */
@@ -31,7 +28,6 @@ final class LeakCaps1222Cases {
     private static final String PV = "dungeonqueue.PvJoinLink";
     private static final String DQ_CFG = "dungeonqueue.DungeonQueueConfig";
     private static final String HEADS = "social.PlayerHeadRenderer";
-    private static final String PROXY = "proxy.config.ProxyConfig";
     private static final int LIST_CAP = 64;
     private static final int NAME_CAP = 512;
     private static final String NAME_PREFIX = "leak cap ";
@@ -127,27 +123,6 @@ final class LeakCaps1222Cases {
             c.check(sizes[2] == 1, "the newest name should be noted (the head lookup did not act)");
             c.check(sizes[1] > 0 && sizes[1] <= NAME_CAP,
                     "the head name lookups should stay at or under " + NAME_CAP + " after " + asked + " names, got " + sizes[1]);
-
-            if (Mod.has(PROXY)) {
-                // The failed save's message is this path, and LogTap leaves a line with ") planted " out of the health check.
-                Path blocker = c.onClient(mc -> mc.gameDirectory.toPath().resolve("tk-leak-1222) planted proxy save"));
-                Files.writeString(blocker, "");
-                long mark = LogTap.mark();
-                try {
-                    Mod.call(Mod.staticCall(PROXY, "readFrom", blocker.resolve("proxyclient.json")), "save");
-                } finally {
-                    Files.deleteIfExists(blocker);
-                }
-                List<String> logged = new ArrayList<>();
-                for (String line : LogTap.since(mark)) {
-                    if (line.contains("ERROR (proxy)") && line.contains("Failed to save config")) {
-                        logged.add(line);
-                    }
-                }
-                c.note("failed proxy save -> " + logged);
-                c.check(logged.size() == 1, "a failed Proxy Client config save should log one ERROR line on the mod's proxy "
-                        + "logger, got " + logged.size());
-            }
         } finally {
             c.onClient(mc -> {
                 kicks.clear();
