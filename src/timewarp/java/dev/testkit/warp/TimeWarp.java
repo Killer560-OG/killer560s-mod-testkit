@@ -138,7 +138,7 @@ public final class TimeWarp {
         return next;
     }
 
-    /** The name of a thread that is not waiting, null when all are. */
+    /** The name of a thread that is not waiting, or has a task to begin, null when there is none. */
     private static String busy() {
         int count = ALL.enumerate(threads, true);
         while (count == threads.length) {
@@ -146,8 +146,9 @@ public final class TimeWarp {
             count = ALL.enumerate(threads, true);
         }
         for (int i = 0; i < count; i++) {
-            if (threads[i] != CLOCK && threads[i].getState() == Thread.State.RUNNABLE && !OUTSIDE.contains(threads[i].getName())) {
-                return threads[i].getName().replaceAll("[-#]?\\d+", "");
+            boolean runs = threads[i].getState() == Thread.State.RUNNABLE;
+            if (threads[i] != CLOCK && (runs ? !OUTSIDE.contains(threads[i].getName()) : Handed.over(threads[i]))) {
+                return threads[i].getName().replaceAll("[-#]?\\d+", runs ? "" : " (handed over)");
             }
         }
         for (Wait wait : WAITS) {

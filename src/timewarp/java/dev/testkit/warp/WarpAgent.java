@@ -47,6 +47,8 @@ public final class WarpAgent {
 
     /** The jar names itself as Boot-Class-Path, so the game, the mod and the cases find this one TimeWarp from every loader. */
     public static void premain(String none, Instrumentation jvm) {
+        Set<Module> own = Set.of(TimeWarp.class.getModule());
+        jvm.redefineModule(Object.class.getModule(), Set.of(), Map.of(), Map.of("java.lang", own, "java.util.concurrent", own), Set.of(), Map.of());
         jvm.addTransformer(new ClassFileTransformer() {
             @Override
             public byte[] transform(ClassLoader loader, String name, Class<?> old, ProtectionDomain domain, byte[] code) {
