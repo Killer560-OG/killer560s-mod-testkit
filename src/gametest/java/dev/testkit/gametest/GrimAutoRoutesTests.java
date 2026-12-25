@@ -8117,23 +8117,34 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     /** Most uses of one client tick. A No Blink chain's own tick end does not end it: a look and a use, or (a hop at the look
      *  of the one before sends none) the use alone, follow it at once. */
     private static int mostUsesInTick(List<dev.testkit.harness.WireCapture.Sent> wire) {
+        return usesPerTick(wire).stream().mapToInt(x -> x).max().orElse(0);
+    }
+
+    /** The uses of each client tick that has any, counted as {@link #mostUsesInTick} does. */
+    private static List<Integer> usesPerTick(List<dev.testkit.harness.WireCapture.Sent> wire) {
         List<dev.testkit.harness.WireCapture.Sent> own = wire.stream().filter(x -> x.type().matches(
                 "minecraft:(use_item|client_tick_end|move_player.*)")).toList();
-        int most = 0;
+        List<Integer> out = new ArrayList<>();
         int inTick = 0;
         for (int i = 0; i < own.size(); i++) {
             String t = own.get(i).type();
             if (t.equals("minecraft:use_item")) {
-                most = Math.max(most, ++inTick);
+                inTick++;
             } else if (t.equals("minecraft:client_tick_end")) {
                 int use = i + 1 < own.size() && own.get(i + 1).type().equals("minecraft:move_player_rot") ? i + 2 : i + 1;
                 if (use >= own.size() || !own.get(use).type().equals("minecraft:use_item")
                         || own.get(use).nanos() - own.get(i).nanos() > 10_000_000L) {
+                    if (inTick > 0) {
+                        out.add(inTick);
+                    }
                     inTick = 0;
                 }
             }
         }
-        return most;
+        if (inTick > 0) {
+            out.add(inTick);
+        }
+        return out;
     }
 
     /** What a No Blink (flags) chain may draw: BadPacketsJ and Timer per extra warp; PacketOrderO (experimental), NoFall
@@ -8296,7 +8307,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 int landed = 9999;
                 for (int i = 1; i <= 200 && landed == 9999; i++) {
                     ctx.waitTicks(1);
-                    if (act != null && usesFrom(from).length >= TURNS.length) {
+                    if (act != null && usesPerTick(wireFrom(from)).stream().mapToInt(x -> x).sum() >= TURNS.length) {
                         String did = actWhileRepaying(c, act);
                         println("toofast flight " + flight + " " + did);
                         c.note(did);
@@ -8310,7 +8321,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     }
                 }
                 ticks.add(landed);
-                List<Integer> bursts = burstsFrom(from);
+                List<Integer> bursts = usesPerTick(wireFrom(from));
                 int warps = delta(before, "etherwarps");
                 // His actions take the quiet ticks a chain is paid back from, so the next one may leave in two parts; a teleport of
                 // the server's inside a chain has it sent again.
@@ -8343,33 +8354,18 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             problems.add("only " + seconds + " s of chains");
         }
         problems.addAll(dev.testkit.harness.PacketPace.over(wire));
+        int swaps = swapsBehindLastHop();
+        byCheck.entrySet().removeIf(e -> e.getKey().startsWith("PacketOrderE") && e.getValue() <= swaps); // as in noBlinkMw
         if (!byCheck.keySet().stream().allMatch(GrimAutoRoutesTests::noBlinkCheck)) {
             problems.add("GrimAC checks the chains do not explain: " + byCheck);
         }
         check(problems.isEmpty(), "toofast: " + problems);
     }
 
-    /** When each use from packet {@code from} on was sent. */
-    private static long[] usesFrom(int from) {
+    /** What went out from packet {@code from} on. */
+    private static List<dev.testkit.harness.WireCapture.Sent> wireFrom(int from) {
         List<dev.testkit.harness.WireCapture.Sent> wire = dev.testkit.harness.WireCapture.snapshot();
-        return wire.subList(from, wire.size()).stream().filter(p -> p.type().equals("minecraft:use_item"))
-                .mapToLong(dev.testkit.harness.WireCapture.Sent::nanos).toArray();
-    }
-
-    /** The uses of each client tick with more than one, from packet {@code from} on: a chain's go out within a few ms. */
-    private static List<Integer> burstsFrom(int from) {
-        long[] at = usesFrom(from);
-        List<Integer> out = new ArrayList<>();
-        for (int i = 0, n = 0; i < at.length; i++) {
-            n++;
-            if (i + 1 == at.length || at[i + 1] - at[i] > 25_000_000L) {
-                if (n > 1) {
-                    out.add(n);
-                }
-                n = 0;
-            }
-        }
-        return out;
+        return wire.subList(from, wire.size());
     }
 
     /** His {@code act} every third tick right behind a chain: made, with tick ends held back between, and a tick end on the
@@ -8411,8 +8407,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         int out = 0;
         int together = 0;
         boolean open = false;
-        List<dev.testkit.harness.WireCapture.Sent> wire = dev.testkit.harness.WireCapture.snapshot();
-        for (dev.testkit.harness.WireCapture.Sent p : wire.subList(from, wire.size())) {
+        for (dev.testkit.harness.WireCapture.Sent p : wireFrom(from)) {
             String t = p.type().replace("minecraft:", "");
             if (t.equals("client_tick_end")) {
                 open = false;
