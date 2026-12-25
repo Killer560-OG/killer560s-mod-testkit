@@ -261,6 +261,8 @@ final class HxLuckCases {
 
         // 2. Thrown with a real Q press, then picked back up: NOT a drop.
         int ex0 = c.onClient(mc -> (Integer) Mod.field(LD, "excludedPickups"));
+        // Items left lying in the server's world would be picked up too and push the dye into a slot given below.
+        c.server().command("kill @e[type=item]");
         c.ctx().getInput().pressKey(o -> o.keyDrop);
         c.waitUntil("the dye left the inventory", mc -> mc.player.getInventory().getItem(5).isEmpty(), 40);
         c.ctx().waitTicks(10);
