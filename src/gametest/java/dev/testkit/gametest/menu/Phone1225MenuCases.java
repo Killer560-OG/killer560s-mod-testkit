@@ -70,8 +70,9 @@ final class Phone1225MenuCases {
             c.hx().call("menu.terminal", "type", "NUMBERS", "seed", 13);
             c.waitUntil("the terminal", mc -> McCompat.screen(mc) != null, 100);
             String code = confirmed(c, p, "skyblock");
-            c.check(code.equals("refused") && sent(c, "skyblock") == 0 && c.onClient(mc -> McCompat.screen(mc) != null),
-                    "with a terminal open /skyblock answered " + code + ", commands " + c.commands());
+            // Judged at the end, so a jar that fails here still runs the Stop part.
+            boolean kept = code.equals("refused") && sent(c, "skyblock") == 0 && c.onClient(mc -> McCompat.screen(mc) != null);
+            String terminal = "with a terminal open /skyblock answered " + code + ", commands " + c.commands();
 
             boolean cheat = Mod.isCheat();
             if (cheat) {
@@ -111,6 +112,7 @@ final class Phone1225MenuCases {
             c.check(held(c), "the Emergency Cancel Key set no hold");
             toNetherAndBack(c);
             c.check(!held(c), "the Emergency Cancel Key's hold outlived a world change");
+            c.check(kept, terminal);
             c.note("commands " + c.commands());
         } finally {
             PhoneKit.clean(c.ctx());
