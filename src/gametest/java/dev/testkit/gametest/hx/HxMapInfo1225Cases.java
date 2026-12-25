@@ -495,8 +495,18 @@ final class HxMapInfo1225Cases {
             GhostMobKit.sound(mc, "entity.bat.death", IN_HERE, 1f);
         });
 
-        // Wither Essence: the click alone is nothing yet, the server's harp note at the skull is.
+        // The undead's name tag still stands there: a starred mob that dies inside it is no crypt, and neither was the bat.
         Shown was = c.onClient(mc -> hypixel());
+        on(c, mc -> {
+            int id = nextId += 2;
+            GhostMobKit.mob(mc, "zombie", id - 1, IN_HERE, 1, "\u272f Skeleton Master 1.2M\u2764");
+            GhostMobKit.sound(mc, "entity.zombie.death", IN_HERE, 1f);
+            c.check(!(Boolean) Mod.staticCall("autoroutes.CryptMobs", "heardDead", id - 1), "a starred mob was heard as a crypt's");
+        });
+        steady(c, "a starred mob that died in the crypt undead's name tag", was);
+
+        // Wither Essence: the click alone is nothing yet, the server's harp note at the skull is.
+        was = c.onClient(mc -> hypixel());
         click(c, SKULL);
         steady(c, "Wither Essence clicked, not answered", was);
         counted(c, "Wither Essence", 1, 0, mc -> GhostMobKit.sound(mc, "block.note_block.harp", Vec3.atCenterOf(SKULL), 1f));
