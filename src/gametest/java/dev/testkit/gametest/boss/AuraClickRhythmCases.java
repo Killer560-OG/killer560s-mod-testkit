@@ -156,6 +156,8 @@ final class AuraClickRhythmCases {
                 case SWAP -> "set_carried_item";
                 case OPEN_CLICK -> "container_click";
                 case TP -> "accept_teleportation";
+                // His right click lands on the stand under his crosshair: an entity click, no use_item.
+                case USE_KEY -> "interact";
                 default -> "use_item";
             };
             int hits = 0;
@@ -186,9 +188,7 @@ final class AuraClickRhythmCases {
             c.check(!stand || hits >= went * 0.8, "only " + hits + " of his " + went + " clicks hit the stand (nothing tested)");
             c.check(flips >= (also == null ? ROUNDS - 2 : ROUNDS / 2), "the Lever Aura flipped the lever in only " + flips + " of "
                     + ROUNDS + " rounds while he left-clicked \"" + ticks + "\"");
-            if (also == SameTick.Act.USE_KEY) {
-                c.check(wire.stream().anyMatch(w -> w.contains(hisAct)), "his right click never reached the wire (nothing tested)");
-            } else if (also != null) {
+            if (also != null) {
                 c.check(met > 0, "his " + also + " never shared a server tick with the aura's look or click (nothing tested)");
             }
             c.check(c.scenario().flags().size() == flags0, "GrimAC flagged: " + c.scenario().flags().stream().distinct().limit(6).toList());
