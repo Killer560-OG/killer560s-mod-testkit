@@ -105,6 +105,8 @@ public final class HxDungeonModule implements HxModule {
         // {on}: Hypixel main's rule for several uses in one client tick (HxOneLook). Answers the uses dropped so far; no args only reads.
         HxBridge.register("dungeon.oneLook", (server, args) -> new JsonPrimitive(args != null && args.has("on")
                 ? HxOneLook.set(args.get("on").getAsBoolean()) : HxOneLook.dropped()));
+        // {on}: GrimAC flags as always but lets every packet through and sets nobody back (MixinGrimPass).
+        HxBridge.register("dungeon.grimPass", (server, args) -> new JsonPrimitive(HxOneLook.grimPass = args.get("on").getAsBoolean()));
         HxBridge.register("dungeon.reset", (server, args) -> {
             HxAbilities.resetStats();
             return null;

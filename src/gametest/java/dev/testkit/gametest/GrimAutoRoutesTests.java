@@ -8082,14 +8082,15 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     }
 
     /**
-     * 62-argrim-1224-split-{2,5,10}: an {@code n}-warp No Blink chain lands whole in one client tick, as the first use and
-     * then a tick end, a look and a use per further warp, one tick end behind the last; the same packets on a server that
-     * runs every use and on one that runs only the uses at a tick's first look (Hypixel main), and no slower than Multi Warps
-     * off. GrimAC: nothing but BadPacketsJ and Timer, counted by check. The 10-warp row also flies it with a bank held.
+     * 62-argrim-1224-split-{2,5,10}: an {@code n}-warp No Blink chain lands whole in one client tick, as the first use, his
+     * own move, and then a tick end, a look and a use per further warp, one tick end behind the last; the same packets on a
+     * server that runs every use and on one that runs only the uses at a tick's first look (Hypixel main; GrimAC flags there
+     * but cancels nothing), and no slower than Multi Warps off. GrimAC's flags are counted by check. The 10-warp row also
+     * flies it with a bank held.
      */
     private static void caseSplit(Session c, int n) {
         List<String> problems = new ArrayList<>();
-        String want = "U" + "ERU".repeat(n - 1) + "E";
+        String want = "U[MR]?(ERU){" + (n - 1) + "}E";
         List<Flight> flights = new ArrayList<>();
         try {
             splitServer(c, false);
@@ -8111,7 +8112,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 }
                 println("split " + n + " " + f.tag() + " GrimAC by check " + byCheck);
                 c.note("split " + n + " " + f.tag() + " GrimAC by check " + byCheck);
-                if (f.wire() != n || f.burst() < n - 1 || !f.shape().startsWith(want)) {
+                if (f.wire() != n || f.burst() < n - 1 || !f.shape().matches(want)) {
                     problems.add("not one client tick of the split shape " + want + ": " + f);
                 }
                 if (f.dropped() != 0 || f.warps() != n || f.skipped() != null || f.ticks() > off.ticks() + 2) {
@@ -8130,6 +8131,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     /** Hypixel main's use rule on the server or not, and the mod rid of anything an earlier chain taught it. */
     private static void splitServer(Session c, boolean oneLook) {
         c.hx().call("dungeon.oneLook", "on", oneLook);
+        c.hx().call("dungeon.grimPass", "on", oneLook);
         c.ctx().runOnClient(mc -> {
             for (String f : List.of("oneWarpATick", "chainsLand", "oneLookServer", "oneLookPerTick")) {
                 if (java.util.Arrays.stream(dev.testkit.gametest.mod.Mod.cls(ZPEW).getDeclaredFields()).anyMatch(x -> x.getName().equals(f))) {
@@ -8225,35 +8227,27 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         c.server().command("execute as @p at @s run tp @s ~ ~ ~"); // a kept bank's flag fires on the next teleport
         ctx.waitTicks(40);
         List<String> flags = c.scenario().flags();
-        Flight f = new Flight(tag, ticks, dropped, wire, burst, warps, skippedTile(ctx, landings, pts, end), chainShape(), List.copyOf(flags.subList(Math.min(flags0, flags.size()), flags.size())));
+        Flight f = new Flight(tag, ticks, dropped, wire, burst, warps, skippedTile(ctx, landings, pts, end),
+                chainShape(dev.testkit.harness.WireCapture.snapshot()), List.copyOf(flags.subList(Math.min(flags0, flags.size()), flags.size())));
         println("split " + f);
         c.note("split " + f);
         return f;
     }
 
-    /** The client tick with the most uses, from its first use: U use, E tick end, R look, M another move. */
-    private static String chainShape() {
+    /** The chain with the most uses as the encoder wrote it: U use, E tick end, R look, M another move. A look between a
+     *  tick end and a use is only ever a chain's (his own move goes ahead of his tick end). */
+    private static String chainShape(List<dev.testkit.harness.WireCapture.Sent> wire) {
+        StringBuilder all = new StringBuilder();
+        for (dev.testkit.harness.WireCapture.Sent x : wire) {
+            String t = x.type().replace("minecraft:", "");
+            all.append(t.equals("use_item") ? "U" : t.equals("client_tick_end") ? "E" : t.equals("move_player_rot") ? "R"
+                    : t.startsWith("move_player") ? "M" : "");
+        }
         String best = "";
-        for (int i = 0; i < dev.testkit.harness.PacketTrace.tickCount(); i++) {
-            StringBuilder b = new StringBuilder();
-            for (String p : dev.testkit.harness.PacketTrace.sentOn(i)) {
-                if (p.equals("use_item")) {
-                    b.append('U');
-                } else if (!b.isEmpty() && (p.equals("client_tick_end") || p.startsWith("move_player"))) {
-                    b.append(p.equals("client_tick_end") ? 'E' : p.equals("move_player_rot") ? 'R' : 'M');
-                }
-            }
-            // A chain sent behind the client's own tick end is closed just ahead of the next tick's first packet.
-            for (String p : dev.testkit.harness.PacketTrace.sentOn(i + 1)) {
-                if (p.equals("client_tick_end") && !b.isEmpty() && b.charAt(b.length() - 1) == 'U') {
-                    b.append('E');
-                }
-                if (p.equals("client_tick_end") || p.startsWith("move_player") || p.equals("use_item")) {
-                    break;
-                }
-            }
-            if (b.chars().filter(x -> x == 'U').count() > best.chars().filter(x -> x == 'U').count()) {
-                best = b.toString();
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("U(?:[MR]?ERU|U)*[MR]?E?").matcher(all);
+        while (m.find()) {
+            if (m.group().chars().filter(x -> x == 'U').count() > best.chars().filter(x -> x == 'U').count()) {
+                best = m.group();
             }
         }
         return best;
@@ -9904,6 +9898,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 if (act == dev.testkit.gametest.SameTick.Act.USE) {
                     // His use with the AOTV in hand is his own Instant Transmission: four, then the server owns the rest.
                     st.allow(4);
+                }
+                if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
+                    st.freeEvery(2); // ten punches a second: a hop waits out each tick with one, so one every tick stops the path
                 }
             }
             if (act == dev.testkit.gametest.SameTick.Act.TP) {

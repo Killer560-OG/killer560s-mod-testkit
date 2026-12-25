@@ -13,6 +13,8 @@ public final class HxOneLook {
     private static float yaw;
     private static float pitch;
     private static int dropped;
+    /** {@code dungeon.grimPass}: GrimAC flags but cancels and sets back nothing (read by its mixin on the netty thread). */
+    public static volatile boolean grimPass;
 
     private HxOneLook() {
     }
