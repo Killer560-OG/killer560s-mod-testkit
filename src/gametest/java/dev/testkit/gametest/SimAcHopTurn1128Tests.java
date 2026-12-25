@@ -185,7 +185,8 @@ public class SimAcHopTurn1128Tests implements FabricClientGameTest {
         SimAutoClearTests.setMode(ctx, "ANY_MOB_ROOM", "HYPERION");
         for (SimAutoClearTests.Room room : mobRooms) {
             double[] c = ctx.computeOnClient(mc -> center(room.name()));
-            if (c == null) {
+            // King Midas never leaves at its last death (its altar rule): no arena for a leave-on-cast case
+            if (c == null || room.name().equals("King Midas")) {
                 continue;
             }
             AtomicReference<BlockPos[]> spot = new AtomicReference<>();
