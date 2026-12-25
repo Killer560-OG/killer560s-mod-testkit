@@ -10172,19 +10172,16 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         JsonObject chest = node("USE_ITEM", 10, 18, -90f, 20f);
         chest.addProperty("start", true);
         writeRoute(ctx, List.of(chest));
+        int windows = chestWindows(ctx);
         startSampling(ctx);
         walkOnto(ctx, 7.5, 18.5, 10, 18);
-        boolean opened = waitFor(ctx, 40, () -> ctx.computeOnClient(mc -> McCompat.screen(mc) != null));
-        ctx.runOnClient(mc -> {
-            if (mc.player.containerMenu != mc.player.inventoryMenu) {
-                mc.player.closeContainer();
-            }
-        });
+        boolean opened = waitFor(ctx, 40, () -> chestWindows(ctx) != windows);
         ctx.waitTicks(5);
         List<Sample> s2 = stopSampling(ctx);
         printTrace("hand chest", s2);
         check(opened, "the empty-hand node did not open the chest");
-        c.note("hand: lever flipped and chest opened by empty-hand use nodes, one use_item_on each, no use_item");
+        checkClosed(ctx, s2, "chest");
+        c.note("hand: lever flipped and chest opened (and closed again) by empty-hand use nodes, one use_item_on each, no use_item");
         noteFlags(c, s2);
     }
 
@@ -12498,19 +12495,16 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             chest.addProperty("start", true);
             writeRoute(ctx, List.of(chest));
             long m = LogTap.mark();
+            int windows = chestWindows(ctx);
             startSampling(ctx);
             walkOnto(ctx, 7.5, 22.5, 10, 22);
-            boolean opened = waitFor(ctx, 40, () -> ctx.computeOnClient(mc -> McCompat.screen(mc) != null));
-            ctx.runOnClient(mc -> {
-                if (mc.player.containerMenu != mc.player.inventoryMenu) {
-                    mc.player.closeContainer();
-                }
-            });
+            boolean opened = waitFor(ctx, 40, () -> chestWindows(ctx) != windows);
             boolean killed = waitFor(ctx, 120, () -> logHas(m, "Kill Mimic done"));
             ctx.waitTicks(5);
             List<Sample> s = stopSampling(ctx);
             printTrace("mimic", s);
             check(opened, "the empty-hand node did not open the trapped chest");
+            checkClosed(ctx, s, "trapped chest");
             check(logHas(m, "used straight down"), "Kill Mimic never used the Hyperion");
             check(killed, "Kill Mimic did not finish");
             c.note("mimic: trapped chest clicked by an empty-hand node, Hyperion used straight down ("
@@ -17238,6 +17232,18 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         ctx.waitTicks(2);
     }
 
+    /** Chest windows the server has opened; counted as the packet arrives, so one closed in the same tick is seen. */
+    private static int chestWindows(ClientGameTestContext ctx) {
+        return ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall("com.killer560.hub.util.ChestWindows", "count"));
+    }
+
+    /** While Auto Routes runs the mod closes the window its own chest click opened, even with Auto Close Chest off. */
+    private static void checkClosed(ClientGameTestContext ctx, List<Sample> s, String what) {
+        check(count(s, "container_close") == 1, what + ": " + count(s, "container_close") + " container_close, expected 1");
+        check(ctx.computeOnClient(mc -> McCompat.screen(mc) == null && mc.player.containerMenu == mc.player.inventoryMenu),
+                what + ": the route left the chest window open");
+    }
+
     private static void resetRoutes(ClientGameTestContext ctx) {
         ensureInRoom(ctx);
         ctx.runOnClient(mc -> {
@@ -17253,7 +17259,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
      * Every case starts a fresh run, as the sim cases do: Auto Routes remembers for the run (RouteRunMemory) the secrets,
      * bats and routes already done, and with the session's earlier cases all in the same room, 62-argrim-autosecret and
      * -autopilot found "Andesite: its route already ran to the end this run" and stopped at once (2026-10-15) - so they
-     * tested nothing. A jar from before the class existed has nothing to forget.
+     * tested nothing. SecretCoverage keeps what a route counted, so one that ended with none made its room worth no
+     * trip. A jar from before either class existed has nothing to forget.
      */
     private static void forgetRunMemory(ClientGameTestContext ctx) {
         ctx.runOnClient(mc -> {
@@ -17264,6 +17271,14 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             }
             ModUnderTest.staticCall("com.killer560.hub.autoroutes.RouteRunMemory", "reset", new Class<?>[]{},
                     new Object[]{});
+            try {
+                Class.forName("com.killer560.hub.autoroutes.SecretCoverage");
+            } catch (ClassNotFoundException e) {
+                return;
+            }
+            dev.testkit.gametest.mod.Mod.call(dev.testkit.gametest.mod.Mod.field("autoroutes.SecretCoverage", "LEARNED"),
+                    "clearForTest");
+            ((Map<?, ?>) dev.testkit.gametest.mod.Mod.field("autoroutes.SecretCoverage", "CACHE")).clear();
         });
     }
 
