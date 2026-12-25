@@ -255,7 +255,7 @@ public class SimAutoSecretBloodFirstTests implements FabricClientGameTest {
             ctx.waitFor(mc -> mc.level != null);
             Scenario.awaitSimBuild(ctx, before);
             ctx.waitTicks(80);
-            SimAutopilotTests.awaitFloorChunks(ctx);
+            FloorChunks.await(ctx);
             rooms = SimAutopilotTests.floor(ctx);
             rush = null;
             List<String> onRush = new ArrayList<>();

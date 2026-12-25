@@ -68,7 +68,13 @@ public final class HxAbilities {
     private static int boomGap;
     /** Hypixel's answer to a Superboom it takes: an explosion in the middle of the block in front of the face it hit. */
     private static boolean boomSound;
+    /** This many of the next booms it takes explode and blow nothing. */
+    private static int boomDuds;
     private static long lastBoomTick = Long.MIN_VALUE / 2;
+    /** Hypixel's kill: heard in its tick, while the body stands this many ticks more; 0 = both at once. */
+    private static int bodyTicks;
+    /** Mobs a Wither Impact has killed whose body still stands, with the game tick each goes. */
+    private static final java.util.Map<net.minecraft.world.entity.LivingEntity, Long> BODIES = new java.util.HashMap<>();
     private static int boomBlocks;
     private static int dungeonBreaks;
     private static Vec3 lastLanding;
@@ -133,6 +139,14 @@ public final class HxAbilities {
         registered = true;
         HxLaunchItems.register();
         ServerTickEvents.END_SERVER_TICK.register(server -> {
+            BODIES.entrySet().removeIf(b -> {
+                ServerLevel level = (ServerLevel) b.getKey().level();
+                boolean goes = level.getGameTime() >= b.getValue();
+                if (goes) {
+                    b.getKey().kill(level);
+                }
+                return goes;
+            });
             SNEAK_HEARD.clear();
             // The pose crouches on the second server tick that sees the sneak, so a use one tick after it still casts standing.
             CROUCHED.clear();
@@ -234,6 +248,7 @@ public final class HxAbilities {
         sneakLagMisses = 0;
         standingEyeCast = 0;
         standingEyeWarps = 0;
+        manaRefuse = 0;
         clicksTaken = 0;
         usesTaken = 0;
         superbooms = 0;
@@ -342,6 +357,11 @@ public final class HxAbilities {
 
     private static void etherwarp(ServerPlayer sp, double range) {
         ServerLevel level = (ServerLevel) sp.level();
+        if (manaRefuse > 0 && --manaRefuse == 0) {
+            sp.connection.send(new net.minecraft.network.protocol.game.ClientboundSystemChatPacket(
+                    net.minecraft.network.chat.Component.literal("NOT ENOUGH MANA"), true));
+            return;
+        }
         if (warpPush > 0 && --warpPush == 0) {
             Vec3 to = warpPushTo != null ? warpPushTo : new Vec3(sp.getX() + 1.0, sp.getY(), sp.getZ());
             System.out.println("[testkit] etherwarp answered by a one-block push to " + to);
@@ -474,7 +494,12 @@ public final class HxAbilities {
             if (target.getBoundingBox().distanceToSqr(centre) > r * r) {
                 continue;
             }
-            target.hurtServer(level, level.damageSources().playerAttack(sp), 10_000f);
+            if (bodyTicks == 0) {
+                target.hurtServer(level, level.damageSources().playerAttack(sp), 10_000f);
+            } else if (BODIES.putIfAbsent(target, level.getGameTime() + bodyTicks) == null) {
+                level.playSound(null, target.getX(), target.getY(), target.getZ(), net.minecraft.sounds.SoundEvents.ZOMBIE_DEATH,
+                        net.minecraft.sounds.SoundSource.HOSTILE, 1f, 1f);
+            }
             hit++;
         }
         witherImpacts++;
@@ -532,9 +557,14 @@ public final class HxAbilities {
     private static int witherImpacts;
     private static int witherHits;
 
-    static void setBoomGap(int ticks, boolean sound) {
+    static void setBodyTicks(int ticks) {
+        bodyTicks = ticks;
+    }
+
+    static void setBoomGap(int ticks, boolean sound, int duds) {
         boomGap = ticks;
         boomSound = sound;
+        boomDuds = duds;
     }
 
     /** twoautos-1202: the etherwarp this many uses on is answered by a one-block push along +x, not by its landing; 0 = off. */
@@ -542,6 +572,13 @@ public final class HxAbilities {
 
     /** rcrypt-1203: where the push puts him instead (null = one block along +x). */
     private static Vec3 warpPushTo;
+
+    /** warp-corrections-1224: the nth etherwarp from now is refused for mana (no teleport, the action bar says so); 0 = off. */
+    private static int manaRefuse;
+
+    static void setManaRefuse(int nth) {
+        manaRefuse = nth;
+    }
 
     static void setWarpPush(int nth, Vec3 to) {
         warpPush = nth;
@@ -562,6 +599,10 @@ public final class HxAbilities {
             Vec3 at = Vec3.atCenterOf(target.relative(face));
             level.playSound(null, at.x, at.y, at.z, net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE.value(),
                     net.minecraft.sounds.SoundSource.BLOCKS, 1f, 0.9f);
+        }
+        if (boomDuds > 0) {
+            boomDuds--;
+            return;
         }
         if (level.getBlockState(target).is(Blocks.SMOOTH_STONE_SLAB)) {
             // A crypt lid (the mod's sim and CryptScanner: a run of smooth stone slabs) - King Midas' altar is one, 35

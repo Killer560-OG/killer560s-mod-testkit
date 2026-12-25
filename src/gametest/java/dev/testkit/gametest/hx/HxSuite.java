@@ -42,6 +42,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxBloodDoor1223Cases.register(s);
                     HxStandEye1123Cases.register(s);
                     HxStray1125Cases.register(s);
+                    HxWarp1224Cases.register(s);
                     HxAuraClose1203Cases.register(s);
                     HxPuzzleClose1202Cases.register(s);
                     HxMazeWalk1202Cases.register(s);
@@ -53,6 +54,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxHopHisClick1202Cases.register(s);
                     HxQuizWarp1129Cases.register(s);
                     HxQuizMinions1129Cases.register(s);
+                    HxQuizLearn1223Cases.register(s);
                     HxLeaveWaits1129Cases.register(s); // Leave Puzzle Waits same-tick warps (ac-puzzle-interleave-1129)
                     HxWaterLeave1223Cases.register(s); // off at Water Board's last lever, back for its chest (ap-water-gap-1223)
                     HxHideLow1129Cases.register(s);   // 1129-hx-hidelow-same-* (ac-hide-low-1129)

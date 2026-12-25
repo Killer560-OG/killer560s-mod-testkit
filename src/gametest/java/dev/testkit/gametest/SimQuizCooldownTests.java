@@ -598,6 +598,23 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
         ids.forEach(id -> mc.level.removeEntity(id, Entity.RemovalReason.DISCARDED));
     }
 
+    /** Everything the Quiz Solver learned or holds as proved, for both servers; null on a jar that keeps no such facts. */
+    private static String taught() {
+        String facts = "puzzlesolvers.QuizFacts";
+        if (!dev.testkit.gametest.mod.Mod.has(facts)) {
+            return null;
+        }
+        StringBuilder s = new StringBuilder();
+        for (String map : List.of("LEARNED", "LEARNED_ALPHA")) {
+            s.append(dev.testkit.gametest.mod.Mod.field("puzzlesolvers.QuizSolverFeature", map));
+        }
+        for (String server : List.of("MAIN", "ALPHA")) {
+            Object held = dev.testkit.gametest.mod.Mod.field(facts, server);
+            s.append(dev.testkit.gametest.mod.Mod.field(held, "left")).append(dev.testkit.gametest.mod.Mod.field(held, "wrong"));
+        }
+        return s.toString();
+    }
+
     private static void timing(ClientGameTestContext ctx, List<String> failures) {
         if (!dev.testkit.gametest.mod.Mod.isCheat()) {
             Scenario.skipped(TIMING, "Auto Quiz is cheat-only: nothing answers on a legit jar");
@@ -608,6 +625,7 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
             return;
         }
         ctx.runOnClient(mc -> configure(false, false));
+        String taughtBefore = ctx.computeOnClient(mc -> taught());
         long mark = LogTap.mark();
         long before = Scenario.simBuildCount(ctx);
         ctx.runOnClient(mc -> mc.execute(() -> ModUnderTest.staticCall(BUILDER, "buildSingleRoom",
@@ -772,6 +790,12 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
         if (acc.size() != 3) {
             failures.add("Auto Quiz answered " + acc.size() + " of 3 questions");
         }
+        // The sim asks from the mod's own table: its rounds prove no answer (quiz-learn-1223).
+        String taughtAfter = ctx.computeOnClient(mc -> taught());
+        println(TIMING, "the solver learned from the sim: " + (java.util.Objects.equals(taughtBefore, taughtAfter) ? "nothing" : taughtBefore + " -> " + taughtAfter));
+        if (!java.util.Objects.equals(taughtBefore, taughtAfter)) {
+            failures.add("the sim's rounds were taken as proof: " + taughtBefore + " -> " + taughtAfter);
+        }
         // Oruo's pace between questions, from the sim's own log.
         Map<Integer, long[]> announced = new HashMap<>();
         Map<Integer, Long> asked = new HashMap<>();
@@ -900,7 +924,7 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
         ctx.waitFor(mc -> mc.level != null, 2400);
         Scenario.awaitSimBuild(ctx, before);
         ctx.waitTicks(80);
-        SimAutoSecretTests.awaitFloorChunks(ctx);
+        FloorChunks.await(ctx);
         SimAutoSecretTests.giveAotv(ctx);
         ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_RUN, "begin", new Class<?>[]{Minecraft.class, BlockPos.class},
                 new Object[]{mc, ModUnderTest.staticCall(BUILDER, "entranceDoor")}));
@@ -1103,7 +1127,9 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
             if (giveTick < 0 && firstWith(log, 0, "no known answer for this question - left to the player") != null) {
                 giveTick = t;
             }
-            if (giveTick >= 0 && t >= giveTick + 80 || noTick >= 0 && t >= noTick + 200) {
+            // On to the first planner decision after it gave the Quiz up (the one that used to pick it again).
+            if (giveTick >= 0 && t >= giveTick + 80 && (t >= giveTick + 1200 || decidedAfterGiveUp(log))
+                    || giveTick < 0 && noTick >= 0 && t >= noTick + 200) {
                 break;
             }
             if (!ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS, "isRunning"))) {
@@ -1143,6 +1169,32 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
         if (idle > 60) {
             failures.add("stood " + idle + " tick(s) at the Quiz");
         }
+        if (giveIdx >= 0 && !decidedAfterGiveUp(log)) {
+            failures.add("no planner decision after the Quiz was given up (nothing tested)");
+        }
+        for (int i = Math.max(0, giveIdx); giveIdx >= 0 && i < log.size(); i++) {
+            String l = log.get(i);
+            if (l.contains("PUZZLE Quiz") || l.contains("puzzle Quiz")) {
+                failures.add("the planner still picks or ranks the Quiz it has no answer for: " + l);
+                break;
+            }
+        }
+        // He answers it (the solver drops the question): the Quiz counts again.
+        ctx.runOnClient(mc -> dev.testkit.gametest.mod.Mod.staticCall("puzzlesolvers.QuizSolverFeature", "clearForNewQuestion"));
+        if ((Boolean) ctx.computeOnClient(mc -> dev.testkit.gametest.mod.Mod.staticCall("autosecret.QuizPlan", "gaveUp"))) {
+            failures.add("the Quiz stays given up after its question was answered");
+        }
+    }
+
+    private static boolean decidedAfterGiveUp(List<String> log) {
+        boolean gave = false;
+        for (String l : log) {
+            gave |= l.contains("left to the player");
+            if (gave && l.contains("[AutoSecret] endgame:")) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
