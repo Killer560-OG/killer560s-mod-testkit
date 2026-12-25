@@ -1,14 +1,14 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-24T22:20:04",
- "modSource": "batchb",
- "modGitSha": "21e5acdfb50f66393fdea89ab6e76e8a99bf0cd4",
+ "generatedAt": "2026-12-24T23:02:14",
+ "modSource": "batch",
+ "modGitSha": "033a1cf227a702ce277e4f5cddabaf04988990b9",
  "modSourceDirty": false,
- "count": 1111,
+ "count": 1113,
  "byKind": {
   "dynamic": 14,
   "element": 63,
-  "field": 987,
+  "field": 989,
   "local": 47
  },
  "unresolved": 180,
@@ -2042,12 +2042,24 @@
    "expr": "\"(?i)\" + Pattern.quote(uuid) + \"|\" + Pattern.quote(uuid.replace(\"-\", \"\"))"
   },
   {
+   "id": "bugreport.BugReportFeature#QUOTED_CHAT",
+   "cls": "bugreport.BugReportFeature",
+   "field": "QUOTED_CHAT",
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/bugreport/BugReportFeature.java",
+   "line": 498,
+   "regex": "(\\[ChatObserver] \\w+ threw on \").*",
+   "flags": null,
+   "kind": "field",
+   "expr": "\"(\\\\[ChatObserver] \\\\w+ threw on \\\").*\""
+  },
+  {
    "id": "bugreport.BugReportFeature#LOG_LINE_START",
    "cls": "bugreport.BugReportFeature",
    "field": "LOG_LINE_START",
    "index": null,
    "file": "src/main/java/com/killer560/hub/bugreport/BugReportFeature.java",
-   "line": 497,
+   "line": 500,
    "regex": "^\\[(?:\\d{2}\\w{3}\\d{4} )?\\d{2}:\\d{2}:\\d{2}",
    "flags": null,
    "kind": "field",
@@ -2059,7 +2071,7 @@
    "field": "TEAM_ROW",
    "index": null,
    "file": "src/main/java/com/killer560/hub/bugreport/ReportPrivacy.java",
-   "line": 60,
+   "line": 64,
    "regex": "(\\[(?:\\\\u00a7.)*[ABHMT](?:\\\\u00a7.)*\\] (?:\\\\u00a7.)*)[A-Za-z0-9_]{2,16}",
    "flags": null,
    "kind": "field",
@@ -13164,6 +13176,18 @@
    "flags": null,
    "kind": "field",
    "expr": "paged(\"Equipment Sets\")"
+  },
+  {
+   "id": "util.OutgoingChat#UNSENDABLE",
+   "cls": "util.OutgoingChat",
+   "field": "UNSENDABLE",
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/util/OutgoingChat.java",
+   "line": 49,
+   "regex": "[§\\p{Cntrl}]",
+   "flags": null,
+   "kind": "field",
+   "expr": "\"[§\\\\p{Cntrl}]\""
   },
   {
    "id": "util.SackCommands#UNKNOWN_COMMAND",
