@@ -299,7 +299,8 @@ public class SimApFix1123Tests implements FabricClientGameTest {
             JsonArray nodes = route.getAsJsonArray("nodes");
             JsonObject early = nodes.get(1).getAsJsonObject();
             JsonObject last = nodes.get(count - 1).getAsJsonObject();
-            last.addProperty("type", "UNSNEAK");
+            // The first redo node ends on a sneak let-go: that shape used to hide the walk to the node after it.
+            early.addProperty("type", "UNSNEAK");
             for (String k : new String[]{"awaitEnabled", "await", "amount"}) {
                 last.add(k, early.get(k));
             }
@@ -330,9 +331,9 @@ public class SimApFix1123Tests implements FabricClientGameTest {
         for (String l : LogTap.since(mark)) {
             went |= l.contains("[AutoSecret] endgame: " + target + " ended its route short");
             named |= went && l.contains("going back for 2 node(s) of its route");
-            warped |= went && l.contains("[AutoRoutes] walk gap in " + target + ": warping onto #2 ");
+            warped |= went && l.contains("[AutoRoutes] walk gap in " + target + ": warping onto #4 ");
             for (int k = 0; k < count; k++) {
-                String type = back && k == count - 1 ? "UNSNEAK" : "ROTATE";
+                String type = back && k == 1 ? "UNSNEAK" : "ROTATE";
                 if (l.contains("[AutoRoutes] Node #" + (k + 1) + " " + type + " finished")) {
                     (went ? again : first)[k]++;
                 }
@@ -343,7 +344,7 @@ public class SimApFix1123Tests implements FabricClientGameTest {
                 && (!back || went && named && warped && again[1] >= 1 && again[count - 1] >= 1 && again[0] == 0 && again[2] == 0);
         row(name, (pass ? "PASS" : "FAIL") + "|route in " + room + " (" + count + " nodes a walk apart): started " + started
                 + ", first run fired " + java.util.Arrays.toString(first) + (back ? ", went back " + went + ", named #2 and #4 "
-                + named + ", warped on to #2 " + warped + ", go-back fired " + java.util.Arrays.toString(again)
+                + named + ", warped on to #4 " + warped + ", go-back fired " + java.util.Arrays.toString(again)
                 + " (want #2 and #4)" : "") + ", route given up " + gaveUp + ", route finished " + finishes + " time(s)");
     }
 
@@ -1323,7 +1324,8 @@ public class SimApFix1123Tests implements FabricClientGameTest {
         double eye = (Double) ModUnderTest.staticCall(TELEPORT_UTILS, "eyeHeight", new Class<?>[]{boolean.class},
                 new Object[]{true});
         List<BlockPos> others = new ArrayList<>();
-        for (int[] d : new int[][]{{10, 10}, {-10, -10}, {10, -10}, {-10, 10}, {8, 0}, {-8, 0}, {0, 8}, {0, -8}}) {
+        for (int[] d : new int[][]{{10, 10}, {-10, -10}, {10, -10}, {-10, 10}, {8, 0}, {-8, 0}, {0, 8}, {0, -8},
+                {12, 0}, {-12, 0}, {0, 12}, {0, -12}, {6, 12}, {-6, -12}, {12, -6}, {-12, 6}, {4, 4}, {-4, -4}}) {
             BlockPos c = inTile(centre, Vec3.atCenterOf(centre).add(d[0], 0, d[1]));
             boolean apart = c != null && c.distSqr(a) >= 36;
             for (BlockPos o : others) {
