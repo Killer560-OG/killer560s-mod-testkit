@@ -31,20 +31,20 @@ import java.util.Locale;
 public class GrimBoulderStep1223Tests implements FabricClientGameTest {
 
     private static final String NAME = "1223-grim-boulder-step";
-    private static final String BOULDER = "com.killer560.hub.autopuzzles.AutoBoulder";
+    static final String BOULDER = "com.killer560.hub.autopuzzles.AutoBoulder";
     private static final String CHEAT = "com.killer560.hub.cheatutils.CheatUtilsConfig";
     private static final String AUTO = "com.killer560.hub.autopuzzles.AutoPuzzlesConfig";
-    private static final String DUNGEON_LABEL = "localhost.p3sim.net:25565";
+    static final String DUNGEON_LABEL = "localhost.p3sim.net:25565";
     private static final int PING_MS = 40;
-    private static final int ROOF = 69;
+    static final int ROOF = 69;
     /** {clay x, clay z, degrees}: PuzzleCoords keeps y, so the rooms stand at Boulder's own height. */
-    private static final int[][] ROOMS = {{-900, -900, 0}, {-800, -900, 90}, {-900, -800, 180}, {-800, -800, 270}};
+    static final int[][] ROOMS = {{-900, -900, 0}, {-800, -900, 90}, {-900, -800, 180}, {-800, -800, 270}};
     private static final int[] SPEEDS = {600, 500, 400, 315, 200, 100};
 
     private final List<String> rows = new ArrayList<>();
     private final List<String> bad = new ArrayList<>();
 
-    private static BlockPos at(int[] room, int x, int y, int z) {
+    static BlockPos at(int[] room, int x, int y, int z) {
         return (BlockPos) ModUnderTest.staticCall("com.killer560.hub.puzzlesolvers.PuzzleCoords", "real",
                 new Class<?>[]{int.class, int.class, int.class, int[].class}, new Object[]{x, y, z, room});
     }
@@ -57,7 +57,7 @@ public class GrimBoulderStep1223Tests implements FabricClientGameTest {
     }
 
     /** New chunks each: the client goes on ticking meanwhile, or experimental GrimAC flags NegativeTimer and sets him back for good. */
-    private static void room(ClientGameTestContext ctx, TestServer server, int[] r) {
+    static void room(ClientGameTestContext ctx, TestServer server, int[] r) {
         BlockPos chest = at(r, 15, 66, 29);
         server.command("testkit fill " + box(r, 8, 64, -8, 22, 76, 32) + " minecraft:air");
         server.command("testkit fill " + box(r, 9, 68, -8, 21, 68, 27) + " minecraft:barrier");
@@ -69,18 +69,18 @@ public class GrimBoulderStep1223Tests implements FabricClientGameTest {
     }
 
     /** Relative z of his feet (27.0 is the log's near face), from the room's own axis. */
-    private static double relZ(int[] room, Minecraft mc) {
+    static double relZ(int[] room, Minecraft mc) {
         BlockPos log = at(room, 15, ROOF, 27);
         BlockPos dir = log.subtract(at(room, 15, ROOF, 26));
         return 27.5 - (log.getX() + 0.5 - mc.player.getX()) * dir.getX() - (log.getZ() + 0.5 - mc.player.getZ()) * dir.getZ();
     }
 
     /** The run's own packets: its movement keys and sprint. */
-    private static boolean runKeys(Packet<?> p) {
+    static boolean runKeys(Packet<?> p) {
         return p instanceof ServerboundPlayerInputPacket || p instanceof ServerboundPlayerCommandPacket;
     }
 
-    private static void auto(boolean on, int[] room, int cooldownMs) {
+    static void auto(boolean on, int[] room, int cooldownMs) {
         try {
             Class.forName(BOULDER).getField("testRoom").set(null, on ? room : null);
         } catch (ReflectiveOperationException e) {
