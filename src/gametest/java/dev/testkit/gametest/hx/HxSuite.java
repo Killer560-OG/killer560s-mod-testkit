@@ -42,6 +42,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxBloodDoor1223Cases.register(s);
                     HxStandEye1123Cases.register(s);
                     HxStray1125Cases.register(s);
+                    HxWarp1224Cases.register(s);
                     HxAuraClose1203Cases.register(s);
                     HxPuzzleClose1202Cases.register(s);
                     HxMazeWalk1202Cases.register(s);
@@ -236,6 +237,8 @@ public class HxSuite implements FabricClientGameTest {
                     s.register20(HxChestBot1104Cases::register);
                     // Water Board reward chest click with his use / scroll / dig / teleport in its ticks (1115-same-waterchest-*, mod acslow3-1115).
                     HxWaterChest1115Cases.register(s);
+                    // The next trip's sneak goes down with a puzzle's last click (1223-hx-presneak-same-*, mod aclt-presneak-1223).
+                    HxPreSneak1223Cases.register(s);
                     HxQuizPress1129Cases.register(s);
                     // Auto Water Board lever clicks (the board recovery sends many) with his use / swap / attack in their ticks (1129-same-waterlever-*, mod waterboard-fail-1129).
                     HxWaterLever1129Cases.register(s);
