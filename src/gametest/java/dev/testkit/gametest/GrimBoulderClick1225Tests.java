@@ -49,9 +49,12 @@ public class GrimBoulderClick1225Tests implements FabricClientGameTest {
         return new AABB(chest).distanceToSqr(Minecraft.getInstance().player.getEyePosition()) <= REACH * REACH;
     }
 
-    private static SameTick join(SameTick.Act act, At at, BlockPos chest, BoulderTape tape) {
+    private static SameTick join(SameTick.Act act, At at, BlockPos chest, BoulderTape tape, long mark) {
         SameTick st = SameTick.start(act, 1, p -> at != At.WAY_OUT && chestClick(p) || at != At.CLICK && GrimBoulderStep1223Tests.runKeys(p), 0, 1);
-        if (at == At.WAY_OUT) {
+        if (at == At.WAY_OUT && (act == SameTick.Act.ATTACK || act == SameTick.Act.SWAP)) {
+            // Put in at the end of the click's own tick, so it leaves in the next: read from the log, the tape may sample after this.
+            st.armedBy(() -> LogTap.since(mark).stream().anyMatch(l -> l.contains("[SecretAura] click sent: kind=chest"))).allow(2);
+        } else if (at == At.WAY_OUT) {
             st.armedBy(() -> tape.click >= 0).allow(2);
         } else if (act == SameTick.Act.USE) {
             st.behindFeature().allow(1);
@@ -87,7 +90,7 @@ public class GrimBoulderClick1225Tests implements FabricClientGameTest {
             ModUnderTest.set(close, "setAuto", autoClose);
             return BoulderTape.start(chest, dir, REACH);
         });
-        SameTick st = act == null ? null : ctx.computeOnClient(mc -> join(act, at, chest, tape));
+        SameTick st = act == null ? null : ctx.computeOnClient(mc -> join(act, at, chest, tape, mark));
         int tps = 0;
         double top = -9;
         String gaveUp = null;
