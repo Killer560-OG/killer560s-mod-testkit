@@ -75,6 +75,9 @@ final class HxMaze1223Cases {
     private static volatile int clicks;
     private static volatile int clickAt;
     private static volatile int closes;
+    /** The server's own close of the window: it does that once he is out of the chest's reach, and the mod then drops a close it held. */
+    private static volatile int serverCloses;
+    private static final java.util.Queue<String> TRACE = new java.util.concurrent.ConcurrentLinkedQueue<>();
 
     private final int[] cr;
 
@@ -109,6 +112,12 @@ final class HxMaze1223Cases {
             if (mc.player == null || !watching) {
                 return;
             }
+            var o = mc.options;
+            var v = mc.player.getDeltaMovement();
+            TRACE.add(String.format(Locale.ROOT, "t%d pos %.3f %.3f %.3f v %.3f %.3f %.3f yaw %.1f keys %s%s%s%s%s%s", tickNo,
+                    mc.player.getX(), mc.player.getY(), mc.player.getZ(), v.x, v.y, v.z, mc.player.getYRot(),
+                    o.keyUp.isDown() ? "W" : "", o.keyDown.isDown() ? "S" : "", o.keyLeft.isDown() ? "A" : "",
+                    o.keyRight.isDown() ? "D" : "", o.keySprint.isDown() ? "+sprintkey" : "", mc.player.isSprinting() ? "+sprint" : ""));
             if (twice) {
                 Object e = Mod.staticCall(MAP, "currentRoomEntry");
                 ModUnderTest.staticCall(Mod.ROOT + MAZE, "tick", new Class<?>[]{Minecraft.class, String.class},
@@ -250,6 +259,7 @@ final class HxMaze1223Cases {
         hook();
         SameTick st = null;
         Consumer<Packet<?>> prevTap = null;
+        Consumer<Packet<?>> prevIn = null;
         boolean tapped = false;
         BlockPos chest = at(CHEST[0], CHEST[1], CHEST[2]);
         BlockPos out = at(41, 69, 15);
@@ -284,6 +294,14 @@ final class HxMaze1223Cases {
                 if (chain != null) {
                     chain.accept(p);
                 }
+                if (watching && !p.getClass().getSimpleName().contains("Pong") && !p.getClass().getSimpleName().contains("TickEnd")) {
+                    TRACE.add("t" + tickNo + " > " + (p instanceof ServerboundMovePlayerPacket m ? String.format(Locale.ROOT,
+                            "move %.3f %.3f %.3f yaw %.1f ground %b", m.getX(0), m.getY(0), m.getZ(0), m.getYRot(0), m.isOnGround())
+                            : p instanceof net.minecraft.network.protocol.game.ServerboundPlayerInputPacket
+                            || p instanceof net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket
+                            || p instanceof net.minecraft.network.protocol.game.ServerboundAcceptTeleportationPacket
+                            || p instanceof ServerboundContainerClosePacket ? p.toString() : p.getClass().getSimpleName()));
+                }
                 if (p instanceof ServerboundUseItemOnPacket u && McPackets.useItemOnHitResult(u).getBlockPos().equals(chest)) {
                     clicks++;
                     clickAt = tickNo + 1; // the auto clicks at START, before this tick is counted
@@ -292,6 +310,20 @@ final class HxMaze1223Cases {
                 }
             };
             tapped = true;
+            prevIn = PacketTrace.inTap;
+            Consumer<Packet<?>> inChain = prevIn;
+            PacketTrace.inTap = p -> {
+                if (inChain != null) {
+                    inChain.accept(p);
+                }
+                if (p instanceof net.minecraft.network.protocol.game.ClientboundContainerClosePacket) {
+                    serverCloses++;
+                }
+                if (watching && (p instanceof net.minecraft.network.protocol.game.ClientboundContainerClosePacket
+                        || p instanceof net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket)) {
+                    TRACE.add("t" + tickNo + " < " + p);
+                }
+            };
             twice = "twice".equals(a);
             List<String> bad = new ArrayList<>();
             for (int round = 0; round < ROUNDS.length; round++) {
@@ -312,6 +344,7 @@ final class HxMaze1223Cases {
             watching = false;
             hisKey = false;
             if (tapped) {
+                PacketTrace.inTap = prevIn;
                 PacketTrace.tap = prevTap;
             }
             SameTick open = st;
@@ -355,6 +388,8 @@ final class HxMaze1223Cases {
             clicks = 0;
             clickAt = -1;
             closes = 0;
+            serverCloses = 0;
+            TRACE.clear();
             landedAt = -1;
             watching = true;
             return null;
@@ -424,19 +459,20 @@ final class HxMaze1223Cases {
                     || mc.options.keyRight.isDown();
             return Mod.field(MAZE, "finishStage") + (key ? " with a movement key down" : "");
         });
-        for (int w = 0; w < 40 && clicks > 0 && closes == 0; w++) {
+        for (int w = 0; w < 40 && clicks > 0 && closes == 0 && serverCloses == 0; w++) {
             c.ctx().waitTick(); // the close leaves once he stands still (StillHold)
         }
         int opened = c.onClient(mc -> windows()) - windows0;
+        TRACE.forEach(l -> System.out.println("[maze-trace " + speed + "] " + l));
         c.note(String.format(Locale.ROOT, "speed %.1f step %.1f: %d landing(s), %d without a key in their own tick, chest clicked %d "
-                        + "tick(s) after the last one, sent out after %d, %d chest click(s), %d window(s), %d close(s), %s after %d tick(s), "
+                        + "tick(s) after the last one, sent out after %d, %d chest click(s), %d window(s), %d close(s), %d by the server, %s after %d tick(s), "
                         + "off the start pad %d of the 4 ticks after he got on it",
-                speed, step, landings, keyless, clickAt - endAt, outAt - endAt, clicks, opened, closes, stage, t, startOff));
+                speed, step, landings, keyless, clickAt - endAt, outAt - endAt, clicks, opened, closes, serverCloses, stage, t, startOff));
         if (landings < 3 || endAt < 0) {
             return "the auto never got to the last cell (" + landings + " landing(s), hop " + hop + ")";
         }
-        if (clicks == 0 || opened == 0 || closes == 0) {
-            return "the chest was not opened and closed: " + clicks + " click(s), " + opened + " window(s), " + closes + " close(s)";
+        if (clicks == 0 || opened == 0 || closes == 0 && serverCloses == 0) {
+            return "the chest was not opened and closed: " + clicks + " click(s), " + opened + " window(s), " + closes + " close(s), " + serverCloses + " by the server";
         }
         if (act == SameTick.Act.MOVE) {
             return "DONE".equals(stage) ? null : "his key did not end the auto: " + stage;
