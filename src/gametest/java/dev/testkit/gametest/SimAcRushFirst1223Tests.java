@@ -39,8 +39,8 @@ import java.util.regex.Pattern;
  *   <li>{@code 1223-sim-rushfirst-party}: Party Secrets. The yellow room is the first pick after the door.</li>
  *   <li>{@code 1224-sim-rushfirst-sealed}: the planner fetches the key and the first stand it picks cannot be warped to. It
  *   goes to another stand; the rush never stands aside.</li>
- *   <li>{@code 1224-sim-rushfirst-near}: the key drops just out of pickup range of where he waits, but within the planner's "near" of the
- *   stand it picks. He is warped onto the stand, not told he is already there.</li>
+ *   <li>{@code 1224-sim-rushfirst-near}: the key drops just out of pickup range of where he waits, and the stand picked for it, within the planner's
+ *   "near" of him, cannot be landed on. A stand further off is tried instead of being told he is already there.</li>
  *   <li>{@code 1224-sim-rushfirst-behind}: the only key was seen lying and is now far out of view. The rush goes for it.</li>
  * </ul>
  */
@@ -384,6 +384,10 @@ public class SimAcRushFirst1223Tests implements FabricClientGameTest {
                 stepped = true;
                 // Down the room from where he waits at the door: past the pickup range, a few blocks from a stand in it.
                 ctx.runOnClient(mc -> Mod.staticCall("roomsim.SimKeys", "drop", mc, mc.player.position().add(0, 0, 8.5), false));
+                // The stand picked for it walled in: the planner answers "already there" for one that close that it cannot
+                // land on, so only a stand further from him moves him.
+                ctx.waitTicks(5);
+                sealed = sealStand(ctx);
             }
             if (name.equals(HELD) && keyAt < 0 && stuckAt >= 0 && !cleared.isEmpty()) {
                 keyAt = t;
