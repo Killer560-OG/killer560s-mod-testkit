@@ -63,6 +63,8 @@ public class SimAcHopLine1223Tests implements FabricClientGameTest {
     private static int[] hop(ClientGameTestContext ctx, String room, BlockPos pad, String label, List<String> failures) {
         SimAcLooking1127.teleport(ctx, pad);
         ctx.waitTicks(20);
+        // The late landings of the round before are no reason to price this one's hop over an etherwarp.
+        ctx.runOnClient(mc -> dev.testkit.gametest.mod.Mod.setField("autoclear.AutoClearFeature", "linkMean", 3.0));
         List<SimAutoClearTests.Placed> two = SimAcImpactAnswer1223Tests.place(ctx, room, null, failures,
                 pad.offset(-2, 0, 0), pad.offset(13, 0, 0));
         int hops0 = hops(ctx);
