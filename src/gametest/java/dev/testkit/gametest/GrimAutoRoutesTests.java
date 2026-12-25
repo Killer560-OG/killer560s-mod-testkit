@@ -391,6 +391,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             s.test("62-argrim-1020-boomsneak", GrimAutoRoutesTests::caseBoomSneak);
             // sarcophagus-boom-nochange-1126: a boom the server dropped (too close behind another) while its cracked wall
             // stands is sent again; his own use / attack / hotbar swap in the ticks around the resend.
+            s.test("62-argrim-1225-boomswap", GrimAutoRoutesTests::caseBoomSwap);
             s.test("62-argrim-1126-boomretry", c -> caseBoomRetry(c, null));
             s.test("62-argrim-1126-boomretry-same-use", c -> caseBoomRetry(c, dev.testkit.gametest.SameTick.Act.USE_CLICK));
             s.test("62-argrim-1126-boomretry-same-attack", c -> caseBoomRetry(c, dev.testkit.gametest.SameTick.Act.ATTACK));
@@ -4210,6 +4211,56 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         c.note("boomsneak: " + booms + " superboom(s) on the server, " + count(s, "player_action") + " player_action; both "
                 + "recorded bricks gone " + gone);
         noteFlags(c, s);
+    }
+
+    /**
+     * boom-itemswap-1225: he keeps changing hotbar slots from the tick a BOOM node turns to its wall; the tap goes a tick
+     * later, on a look the server has heard. It must go with the Superboom in hand (read on the wire): one tap, the wall
+     * gone, nothing sent again.
+     */
+    private static void caseBoomSwap(Session c) {
+        ClientGameTestContext ctx = c.ctx();
+        resetRoutes(ctx);
+        arena(ctx, false);
+        setBlocks(ctx, Map.of(new int[]{22, F, 20}, "minecraft:cracked_stone_bricks",
+                new int[]{22, F + 1, 20}, "minecraft:cracked_stone_bricks"));
+        JsonObject boom = node("BOOM", 20, 20, -90f, 0f);
+        boom.addProperty("start", true);
+        writeRoute(ctx, List.of(boom));
+        tpRel(ctx, 16.5, 20.5, 90f, 0f);
+        ctx.waitTicks(5);
+        JsonObject before = stats();
+        long m = LogTap.mark();
+        dev.testkit.gametest.SameTick st = ctx.computeOnClient(mc -> {
+            dev.testkit.gametest.SameTick t = dev.testkit.gametest.SameTick.start(dev.testkit.gametest.SameTick.Act.SWAP, 1,
+                    p -> p instanceof net.minecraft.network.protocol.game.ServerboundPlayerActionPacket ap
+                            && ap.getAction() == net.minecraft.network.protocol.game.ServerboundPlayerActionPacket
+                            .Action.START_DESTROY_BLOCK, 5, 6).armedBy(() -> logHas(m, "BOOM PREP"));
+            t.allow(8);
+            return t;
+        });
+        try {
+            ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.start());
+            startSampling(ctx);
+            tpRel(ctx, 20.5, 20.5, 90f, 0f);
+            boolean gone = waitFor(ctx, 80, () -> blockAir(ctx, 22, F + 1, 20) && blockAir(ctx, 22, F, 20));
+            ctx.waitTicks(10);
+            List<Sample> s = stopSampling(ctx);
+            printTrace("boomswap", s);
+            long taps = LogTap.since(m).stream().filter(l -> l.contains("BOOM: START+ABORT dig sent")).count();
+            long blown = delta(before, "superbooms");
+            boolean turned = logHas(m, "it goes next tick") || logHas(m, "turning to the tap's look");
+            c.note("boomswap: " + taps + " tap(s) sent, " + blown + " superboom(s) on the server, his swaps " + st.done()
+                    + ", wall gone " + gone + ", turned a tick first " + turned);
+            check(st.done() >= 1, "premise: he changed no slot while the boom ran");
+            check(logHas(m, "BOOM acted"), "premise: the boom node never acted");
+            check(taps == 1 && blown == 1 && gone, "the tap did not go out with the Superboom in hand: " + taps
+                    + " tap(s) sent, " + blown + " superboom(s) went off, wall gone " + gone);
+            dev.testkit.gametest.SameTick.judge(c, st, "boomswap", dev.testkit.gametest.SameTick.Expect.ACTED);
+            noteFlags(c, s);
+        } finally {
+            ctx.runOnClient(mc -> st.close());
+        }
     }
 
     /**
