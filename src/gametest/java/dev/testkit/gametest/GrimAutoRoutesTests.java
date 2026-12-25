@@ -11289,9 +11289,12 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             }
             if (st != null) {
                 c.note(label + " " + st.report());
-                if (act == dev.testkit.gametest.SameTick.Act.USE || act == dev.testkit.gametest.SameTick.Act.SWAP) {
+                if (act == dev.testkit.gametest.SameTick.Act.USE) {
                     String why = st.verdict(label);
                     check(why == null, why);
+                } else if (act == dev.testkit.gametest.SameTick.Act.SWAP) {
+                    // The aura's own slot swap overrides his in the click's tick, so only his input can meet it.
+                    check(st.inputMet() > 0, label + ": his swap never went in for a server tick of the click's - " + st.report());
                 }
             }
             check(act != dev.testkit.gametest.SameTick.Act.TP || tped, label + ": no teleport was sent");
