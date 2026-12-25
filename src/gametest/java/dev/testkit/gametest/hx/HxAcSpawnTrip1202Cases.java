@@ -46,16 +46,17 @@ import static dev.testkit.gametest.hx.HxKit.*;
  */
 final class HxAcSpawnTrip1202Cases {
 
-    private static final String AC = "autoclear.AutoClearFeature";
-    private static final String CFG = "autoclear.AutoClearConfig";
-    private static final String EXEC = "livemap.autoclear.ClearExecutor";
+    static final String AC = "autoclear.AutoClearFeature";
+    static final String CFG = "autoclear.AutoClearConfig";
+    static final String EXEC = "livemap.autoclear.ClearExecutor";
     private static final String AS = "autosecret.AutoSecretFeature";
-    private static final String AURA_CFG = "cheatutils.CheatUtilsConfig";
+    static final String AURA_CFG = "cheatutils.CheatUtilsConfig";
     private static final String MAP = "livemap.LiveMapFeature";
     private static final String BRD = "bloodrush.BloodRushData";
-    private static final String[] ROOMS = {"Testkit Trip A", "Testkit Trip B"};
-    /** Cells of the 11x11 grid: the two tiles (cell 1 is the door gap between them). */
-    private static final int[] TILES = {0, 2};
+    static final String[] ROOMS = {"Testkit Trip A", "Testkit Trip B"};
+    /** Room B is three tiles from A, two warps, instead of next to it, and every way-out search is held back {@link #EXIT_MS}. */
+    private static boolean far;
+    private static final long EXIT_MS = 300L;
     private static final String AOTV = "minecraft:diamond_shovel[custom_data={id:\"ASPECT_OF_THE_VOID\",ethermerge:1,"
             + "tuned_transmission:4},unbreakable={}]";
     private static final String HYPE = "minecraft:iron_sword[custom_data={id:\"HYPERION\"},unbreakable={}]";
@@ -74,6 +75,18 @@ final class HxAcSpawnTrip1202Cases {
                 } finally {
                     hand = false;
                     again = null;
+                }
+            });
+            // Mod aclt-spawnexit-1223: the trip goes before its way-out check is in, its warp into the room waits for it.
+            s.test("1223-hx-spawnexit-same-" + a, c -> {
+                far = true;
+                int view = c.onClient(mc -> mc.options.renderDistance().get());
+                try {
+                    farSettings(c, 10, EXIT_MS);
+                    same(c, a, false);
+                } finally {
+                    far = false;
+                    farSettings(c, view, 0L);
                 }
             });
         }
@@ -202,6 +215,8 @@ final class HxAcSpawnTrip1202Cases {
         }
     }
 
+    /** Each trip begins in a fall ({@link HxAirStart1223Cases}). */
+    static boolean air;
     /** The case hands its clears over through Auto Secret ({@link #handOver}). */
     private static boolean hand;
     /** rerun: the room to hand over once more in the START that hands it over, after the mod's own handlers. */
@@ -247,11 +262,27 @@ final class HxAcSpawnTrip1202Cases {
         });
     }
 
-    private static BlockPos center(int i) {
-        return ((BlockPos) Mod.staticCall("livemap.DungeonLayout", "doorBlock", TILES[i])).atY(69);
+    private static void farSettings(Session c, int chunks, long exitMs) {
+        c.onClient(mc -> {
+            mc.options.renderDistance().set(chunks);
+            mc.options.broadcastOptions();
+            if (Mod.isCheat()) {
+                Mod.staticCall(AC, "exitDelayMsForTest", exitMs);
+            }
+            return null;
+        });
     }
 
-    private static void stage(Session c, boolean target) {
+    /** Cell of the 11x11 grid of room A (0) or B (1); every even cell between them is a room, every odd one a door. */
+    private static int tile(int i) {
+        return i == 0 ? 0 : far ? 6 : 2;
+    }
+
+    static BlockPos center(int i) {
+        return ((BlockPos) Mod.staticCall("livemap.DungeonLayout", "doorBlock", tile(i))).atY(69);
+    }
+
+    static void stage(Session c, boolean target) {
         dungeon(c);
         BlockPos a = center(0);
         BlockPos b = center(1);
@@ -262,8 +293,9 @@ final class HxAcSpawnTrip1202Cases {
         c.server().command(String.format("fill %d 67 %d %d 68 %d stone", x0, z - 7, x1, z + 7));
         // The world's terrain differs per run (empty seed): cleared up to y 129 (a fill takes 32768 blocks), so no gravel
         // falls into the lane afterwards and stops a warp short (trip-arrive-short-1202).
-        for (int y = 129; y >= 69; y -= 31) {
-            c.server().command(String.format("fill %d %d %d %d %d %d air", x0, Math.max(69, y - 30), z - 7, x1, y, z + 7));
+        int high = far ? 16 : 31;
+        for (int y = 129; y >= 69; y -= high) {
+            c.server().command(String.format("fill %d %d %d %d %d %d air", x0, Math.max(69, y - high + 1), z - 7, x1, y, z + 7));
         }
         // Room B's east wall: his own use in a kept sneak is an etherwarp along his level look, and past the lane that ended on
         // whatever tree this run's world has there. No room to stand on a wall this high, so it goes nowhere in every world.
@@ -282,7 +314,7 @@ final class HxAcSpawnTrip1202Cases {
         if (target) {
             for (BlockPos p : new BlockPos[]{a, b}) {
                 c.server().command(String.format(java.util.Locale.ROOT, "summon minecraft:interaction %.2f 66 %.2f "
-                        + "{width:24f,height:8f,response:true,Tags:[\"sametick\"]}", p.getX() + 0.5, p.getZ() + 0.5));
+                        + "{width:24f,height:%df,response:true,Tags:[\"sametick\"]}", p.getX() + 0.5, p.getZ() + 0.5, air ? 20 : 8));
             }
         }
         c.waitUntil("the floor on the client", mc -> !mc.level.getBlockState(a.below()).isAir()
@@ -303,7 +335,7 @@ final class HxAcSpawnTrip1202Cases {
         Object[] grid = (Object[]) Mod.field(MAP, "grid");
         Object[] entries = (Object[]) Mod.field(MAP, "roomEntryGrid");
         for (int i = 0; i < 2; i++) {
-            int t = TILES[i];
+            int t = tile(i);
             BlockPos at = center(i);
             int cx = at.getX() - 15;
             int cz = at.getZ() - 15;
@@ -331,18 +363,20 @@ final class HxAcSpawnTrip1202Cases {
             }
             Mod.staticCall(BRD, "putForTest", ROOMS[i], boxes);
         }
-        grid[1] = Mod.enumValue(MAP + "$Tile", "DOOR_NORMAL");
+        for (int t = 1; t < tile(1); t++) {
+            grid[t] = Mod.enumValue(MAP + "$Tile", t % 2 == 1 ? "DOOR_NORMAL" : "ROOM");
+        }
         Mod.setField(MAP, "rotationVersion", (Integer) Mod.field(MAP, "rotationVersion") + 1);
         Mod.setField(MAP, "groupsDirty", true);
     }
 
-    private static String here() {
+    static String here() {
         Object l = Mod.staticCall("livemap.DungeonLayout", "capture");
         int r = (Integer) Mod.call(l, "currentRoom");
         return r < 0 ? null : String.valueOf(Mod.call(l, "name", r));
     }
 
-    private static void clean(Session c) {
+    static void clean(Session c) {
         c.onClient(mc -> {
             if (hand) {
                 Mod.staticCall(AS, "stop", "test over", true);
@@ -438,7 +472,7 @@ final class HxAcSpawnTrip1202Cases {
         return p instanceof ServerboundUseItemPacket || p instanceof ServerboundPlayerInputPacket in && in.input().shift();
     }
 
-    private static void same(Session c, String a, boolean look) {
+    static void same(Session c, String a, boolean look) {
         if (!Mod.isCheat()) {
             c.skipLegit("legit jar: Auto Clear is cheat-only");
             return;
@@ -461,9 +495,16 @@ final class HxAcSpawnTrip1202Cases {
             }
             int handed = 0;
             int sneakNow = 0;
+            int aloft = 0;
             stage(c, act == SameTick.Act.ATTACK);
+            if (air) {
+                HxAirStart1223Cases.watch(c);
+            }
             int warps0 = warps(c);
             int trips0 = trips(c);
+            int waits0 = c.onClient(mc -> (Integer) Mod.staticCall(AC, "lastWarpWaitTrips"));
+            long heldAt = -1;
+            int held = 0;
             if (act != null) {
                 // His inventory click goes every tick the menu is up: only the last one before it closes can meet the trip.
                 st = c.onClient(mc -> SameTick.start(act, act == SameTick.Act.SCREEN_CLICK ? 1 : 2,
@@ -508,6 +549,17 @@ final class HxAcSpawnTrip1202Cases {
                 }
                 if (want == null && now != null && (rerun || c.onClient(mc -> stoodUp()))) {
                     String next = now.equals(ROOMS[0]) ? ROOMS[1] : ROOMS[0];
+                    if (air) {
+                        aloft += c.onClient(mc -> {
+                            Mod.staticCall(AC, "cancel");
+                            return HxAirStart1223Cases.firstInAir();
+                        }) ? 1 : 0;
+                        HxAirStart1223Cases.lift(c, now.equals(ROOMS[0]) ? 0 : 1, 10, 0.3);
+                        c.onClient(mc -> {
+                            HxAirStart1223Cases.begin();
+                            return null;
+                        });
+                    }
                     boolean busy = c.onClient(mc -> {
                         boolean b = (Boolean) Mod.staticCall(look ? EXEC : AC, "isBusy");
                         Mod.staticCall(look ? EXEC : AC, "cancel");
@@ -533,7 +585,7 @@ final class HxAcSpawnTrip1202Cases {
                     legs++;
                     legTicks = 0;
                     pause = 0;
-                } else if (rerun && want != null && !there && legTicks == 3) {
+                } else if (rerun && want != null && !there && legTicks == (air ? 1 : 3)) {   // begun in the air it is there in 3
                     // ... and once more in the middle of the trip.
                     String w = want;
                     c.onClient(mc -> {
@@ -552,11 +604,21 @@ final class HxAcSpawnTrip1202Cases {
                     handed++;
                     sneakNow += c.onClient(mc -> mc.player.getLastSentInput().shift()) ? 1 : 0;
                 }
+                if (far) {
+                    long at = c.onClient(mc -> ((Number) Mod.field(AC, "hopWaitTick")).longValue());
+                    held += at != heldAt && i > 0 ? 1 : 0;
+                    heldAt = at;
+                }
             }
             int landed = warps(c) - warps0;
             int went = trips(c) - trips0;
             c.note((look ? "door look " : "spawn trip ") + a + ": " + legs + " leg(s), " + arrived + " arrived, " + went + " spawn spot trip(s), "
                     + landed + " warp(s) landed on the server, " + restarts + " restart(s) of a running clear");
+            if (air) {
+                aloft += c.onClient(mc -> HxAirStart1223Cases.firstInAir()) ? 1 : 0;
+                c.note("legs whose first warp went in the air: " + aloft);
+                c.check(aloft >= 3, "only " + aloft + " of " + legs + " leg(s) sent their first warp in the air (nothing tested)");
+            }
             if (hand) {
                 c.note("hand-overs " + handed + ", the trip's sneak in the first tick of " + sneakNow);
                 if (act == null) {
@@ -574,12 +636,22 @@ final class HxAcSpawnTrip1202Cases {
             c.check(look ? arrived >= 3 : went >= 3, "only " + (look ? arrived + " arrival(s)" : went + " spawn spot trip(s)")
                     + " (nothing tested)");
             c.check(landed >= 3, "only " + landed + " warp(s) landed (nothing tested)");
-            c.check(legs >= 8, "only " + legs + " leg(s) in the whole run (20 to 50 are usual): something held the next one back");
+            c.check(legs >= (far ? 4 : 8), "only " + legs + " leg(s) in the whole run (20 to 50 are usual): something held the next one back");
+            if (far) {
+                int waited = c.onClient(mc -> (Integer) Mod.staticCall(AC, "lastWarpWaitTrips")) - waits0;
+                c.note("trips gone before their way-out check " + waited + ", ticks a warp into the room was held for it " + held);
+                c.check(waited >= 3 && held >= 3, "only " + waited + " trip(s) went before their way-out check, " + held
+                        + " tick(s) held (nothing tested)");
+            }
             if (rerun) {
                 c.check(restarts >= 3, "only " + restarts + " second run(s) (nothing tested)");
             }
             if (st != null) {
-                SameTick.judge(c, st, look ? "door look" : "spawn spot trip", SameTick.Expect.SHARE);
+                // His queued right click holds the trip out of its tick (ActionGate): only a sneak can meet it there, by luck here.
+                boolean beside = act == SameTick.Act.USE_CLICK && (air || far);
+                int near = st.playerWithinTwoAfterFeature() + st.both();
+                SameTick.judge(c, st, look ? "door look" : "spawn spot trip", beside ? SameTick.Expect.ACTED : SameTick.Expect.SHARE);
+                c.check(!beside || near >= 5, "only " + near + " tick(s) of his came in or right behind one of the trip's (nothing tested)");
                 st = null;
                 if (act == SameTick.Act.SCREEN_CLICK) {
                     c.check(SameTick.lastBoth() >= 5, "only " + SameTick.lastBoth() + " server tick(s) carried his click and the trip (want 5)");
@@ -600,6 +672,9 @@ final class HxAcSpawnTrip1202Cases {
                 }
                 return null;
             });
+            if (air) {
+                HxAirStart1223Cases.unwatch(c);
+            }
             clean(c);
         }
     }
@@ -765,6 +840,10 @@ final class HxAcSpawnTrip1202Cases {
             handOver(room);
             return;
         }
+        clear(room);
+    }
+
+    static void clear(String room) {
         Runnable done = () -> { };
         java.util.function.Consumer<String> gaveUp = why -> { };
         Mod.staticCall(AC, "clearRoom", room, done, gaveUp);
