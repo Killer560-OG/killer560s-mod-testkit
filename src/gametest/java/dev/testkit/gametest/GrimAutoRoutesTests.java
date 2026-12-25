@@ -4030,7 +4030,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                         + ", server etherwarps " + serverWarps + ", landed on the last tile " + landed + ", at " + at);
                 check(broke >= 1, "the push broke no chain in flight (the case did not act): broken " + broke);
                 // His own use with the AOTV can warp him off the chain fired again: that is a second break, fired again once.
-                int breaks = act == dev.testkit.gametest.SameTick.Act.USE ? Math.max(1, broke) : 1;
+                int breaks = act != dev.testkit.gametest.SameTick.Act.USE_CLICK ? 1 : (int) LogTap.since(m).stream()
+                        .filter(l -> l.contains("Zero Ping Chain cleared (server put him off")).count();
                 check(refired == breaks, "the warp of the broken chain fired again " + refired + " time(s), expected " + breaks);
                 check(landed, "the route never reached its last tile after the chain broke: " + at);
                 check(breaks == 1 ? acted == 6 : acted > 6 && acted <= 3 + 3 * breaks, acted
@@ -8318,8 +8319,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
      * warpack-1223), not past the slowest recent landing. {@code lone}: Zero Ping Etherwarp off, the landings before it at 600
      * ms; {@code twice}: one warp and two resends of it refused, so the third resend is a timed one; {@code lost}: a use the server never
      * acks keeps the time limit; {@code last}: a chain's last warp; {@code chain}: its fourth and all behind it. Every tile is
-     * landed on in order. The route chains its warps with Zero Ping Etherwarp off too, so those sent behind the refused one
-     * before its ack are refused with it and go again; nothing else is sent twice. With {@code act} his own action goes in from the ack to three ticks on
+     * landed on in order. With his action or the map in it, every use behind the refused one is refused too, so he stands on the
+     * refused warp's own spot when the last of them is acked and the resend goes. The route chains its warps with Zero Ping Etherwarp off too, so those sent behind the refused one
+     * before its ack are refused with it and go again; nothing else is sent twice. With {@code act} his own action goes in from that ack to three ticks on
      * ({@code second}: the map is asked for the same warp there); GrimAC decides.
      */
     private static void caseAck(Session c, String shape, dev.testkit.gametest.SameTick.Act act, boolean second) {
@@ -8357,11 +8359,13 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         ClientGameTestContext ctx = c.ctx();
         boolean lone = shape.equals("lone");
         boolean chain = shape.equals("chain");
+        boolean met = act != null || second;
         int bad = shape.equals("last") ? TURNS.length : shape.equals("lost") ? 1 : 4; // the use that gets no teleport
         String refuse = switch (shape) {
             case "lost" -> "";
             case "twice", "chain" -> java.util.stream.IntStream.range(4, 40).mapToObj(String::valueOf).collect(java.util.stream.Collectors.joining(","));
-            default -> String.valueOf(bad);
+            default -> met ? java.util.stream.IntStream.range(bad, 40).mapToObj(String::valueOf).collect(java.util.stream.Collectors.joining(","))
+                    : String.valueOf(bad);
         };
         resetRoutes(ctx);
         arena(ctx, false);
@@ -8401,11 +8405,12 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 }
                 return dev.testkit.gametest.SameTick.start(act, Integer.MAX_VALUE,
                         p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 0, 4)
-                        .digAnywhereWhen(() -> true).forceWhen(() -> tap.ackOf(bad) >= 0 && AckTap.now() - tap.ackOf(bad) <= 3);
+                        .digAnywhereWhen(() -> true).forceWhen(() -> tap.ackOf(bad + tap.lostFrom(bad) - 1) >= 0
+                                && AckTap.now() - tap.ackOf(bad + tap.lostFrom(bad) - 1) <= 3);
             });
             ctx.runOnClient(mc -> McCompat.setScreen(mc, null));
             boolean fast = !lone;
-            boolean open = chain || shape.equals("twice");
+            boolean open = chain || met || shape.equals("twice");
             int asked = 0;
             for (int i = 1; i <= 600 && ticks == 9999; i++) {
                 ctx.waitTicks(1);
@@ -8414,16 +8419,17 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     ctx.runOnClient(mc -> dev.testkit.harness.Latency.install(100));
                 }
                 // Chain: all that was sent before the ack came has been refused. Twice: so have two resends.
-                int last = chain ? bad : bad + tap.lostFrom(bad) + 1;
+                // His action or the map: the last chained use's ack is a tick away, so the resend is not refused.
+                int last = chain ? bad : met ? Math.max(bad, bad + tap.lostFrom(bad) - 2) : bad + tap.lostFrom(bad) + 1;
                 if (open && tap.ackOf(last) >= 0 && ctx.computeOnClient(mc -> AckTap.now()) - tap.ackOf(last) >= (chain ? 2 : 0)) {
                     open = false;
                     c.hx().call("dungeon.answers", "refuse", "");
                 }
-                if (act == dev.testkit.gametest.SameTick.Act.TP && tap.uses.size() >= bad && asked < 3) {
-                    asked++; // its packet comes right behind the refused use's ack
+                if (act == dev.testkit.gametest.SameTick.Act.TP && tap.uses.size() >= TURNS.length && asked < 3) {
+                    asked++; // its packet comes right behind the last chained use's ack
                     c.server().command("execute as @p at @s run tp @s ~ ~ ~");
                 }
-                if (second && asked == 0 && tap.ackOf(bad) >= 0) {
+                if (second && asked == 0 && tap.ackOf(bad + tap.lostFrom(bad) - 1) >= 0) {
                     asked++;
                     ctx.runOnClient(mc -> {
                         try {
