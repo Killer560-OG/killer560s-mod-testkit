@@ -112,6 +112,7 @@ experimental-checks config. 62-argrim: docs/argrim.md. 63-ap3: docs/ap3.md.
   1026-ap3-blink-* skip the running-step checks of THAT release only, and only when Charge counted a server stall (asked
   ticks and bank still checked). 1027-ap3-blink-combo-crn failed the same way once and passed alone. An exception read from
   a log line dies silently when the line is reworded (flake-1026-ap3-blink-split): read the state.
+  1225-ap3-blink-split-stall makes the stall itself (`LagSpike`, 500 ms) and must see him held.
 - A teleport Blink Charge keeps its bank through may draw no GrimAC line, default or experimental (blinkkept-1222; killer560
   2026-11-11: "if it is flagging i would rather you fix it"): never `runExpectingFlags`, `server.mark()` or a filter around one,
   and judge the next teleport too (a late answer shows as BadPacketsN there). `BadPacketsV*` (a still position packet within 19

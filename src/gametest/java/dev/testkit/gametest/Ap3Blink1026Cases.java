@@ -32,6 +32,7 @@ import static dev.testkit.gametest.SimKit.logSince;
  *   <li>1026-ap3-blink-max: charge with no number banks the Charge Ticks setting (20); release with no number fires all 20.</li>
  *   <li>1026-ap3-blink-split: charge 10, release 4, release 6: two shots, 4 then 6 ticks, the bank 6 between them and the
  *       charge over after; a third release with nothing banked fires nothing and says why.</li>
+ *   <li>1225-ap3-blink-split-stall: the same with a silent server just before the first release: he waits on its node.</li>
  *   <li>1026-ap3-blink-off: Blink switched off: see Ap3BlinkOff1109Cases (the nodes are invisible).</li>
  * </ul>
  */
@@ -52,6 +53,9 @@ final class Ap3Blink1026Cases {
         s.test("1205-ap3-blink-hypcap-20", c -> hypCap(c, 20));
         s.test("1205-ap3-blink-hypcap-max", c -> hypCap(c, 0));
         s.test("1026-ap3-blink-split", c -> chargeRelease(c, 10, new int[]{4, 6}, true));
+        // The connection goes silent for half a second just before the first release: AP3 must hold him on its node until the
+        // bank is covered again. Longer than any gap Charge takes for jitter (400 ms); with the bank's 300 ms under Grim's 1000.
+        s.test("1225-ap3-blink-split-stall", c -> chargeRelease(c, 6, new int[]{2, 4}, true, 500L));
         // 1026-ap3-blink-off: Blink off now makes the node invisible (killer560 2026-11-09), see Ap3BlinkOff1109Cases.
         s.test("1026-ap3-blink-off", c -> Ap3BlinkOff1109Cases.run(c));
         // killer560, 2026-10-27: "the blink should always be saved through leaps and teleports and stuff like that"; the
@@ -380,6 +384,11 @@ final class Ap3Blink1026Cases {
     }
 
     private static void chargeRelease(Session c, int chargeTicks, int[] releases, boolean keyBound) {
+        chargeRelease(c, chargeTicks, releases, keyBound, 0L);
+    }
+
+    /** {@code stallMs}: the connection holds everything that long, 3 blocks before the first release (0: no stall). */
+    private static void chargeRelease(Session c, int chargeTicks, int[] releases, boolean keyBound, long stallMs) {
         ClientGameTestContext ctx = c.ctx();
         double z = Ap3RuntimeTests.lane();
         c.server().command("attribute @p minecraft:movement_speed base set 0.10");
@@ -436,10 +445,15 @@ final class Ap3Blink1026Cases {
                 chargeTarget = Math.min(chargeTarget, hypLimit);
             }
             boolean done = false;
+            boolean stallDue = stallMs > 0;
             for (; t < 400 && !done; t++) {
                 ctx.waitTick();
                 Sample s = sample(ctx, t);
                 samples.add(s);
+                if (stallDue && s.banked() == chargeTarget && s.x() > cx + 5) {
+                    stallDue = false;
+                    ctx.runOnClient(mc -> dev.testkit.harness.LagSpike.start(stallMs));
+                }
                 done = "STOP".equals(s.active()) || (!(Boolean) onClient(ctx, mc -> (Boolean) dev.testkit.gametest.ModUnderTest
                         .staticCall(Ap3RuntimeTests.EXEC, "isRunning")) && t > 20);
             }
@@ -497,7 +511,7 @@ final class Ap3Blink1026Cases {
                 }
             }
             c.note("oldest waiting ping answer while running charged: " + oldest + " ms (delay " + delay + " ms)");
-            c.check(oldest <= delay + 300, "a ping answer waited " + oldest + " ms while he ran charged (delay " + delay + ")");
+            c.check(oldest <= delay + 300 + stallMs, "a ping answer waited " + oldest + " ms while he ran charged (delay " + delay + ")");
 
             // ---- the releases: one shot each, of exactly the asked ticks, 1 tick's step times that
             List<Integer> shotIdx = new ArrayList<>();
@@ -528,6 +542,8 @@ final class Ap3Blink1026Cases {
                     c.check(stalls > 0, "AP3 held him on release " + (r + 1) + "'s node for " + heldTicks
                             + " tick(s) and the server never stalled");
                 }
+                c.check(stallMs == 0 || r > 0 || heldForCover, "the server was silent for " + stallMs + " ms right before release 1 "
+                        + "and AP3 did not hold him on its node (" + stalls + " stall(s) seen)");
                 Sample a = samples.get(i - 2);
                 Sample b = samples.get(i - 1);
                 Sample s = samples.get(i);
