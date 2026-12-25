@@ -7,6 +7,8 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.Blocks;
 
+import java.util.Map;
+
 /**
  * WP5: pure logic, fixture integrity and pattern coverage, at the title screen (the inWorld block in a throwaway singleplayer world: ItemStacks need bound item components) - no server, no anticheat.
  * Scenario names start {@code 35N-logic-}; {@code -Psuite=logic} selects them. Whole suite budget: 60 s.
@@ -56,6 +58,9 @@ public class LogicSuite implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext ctx) {
         long t0 = System.nanoTime();
+        LogicCase.ahead(Map.of("784-logic-autoupdate-helper", AutoUpdateCases::helper, "785-logic-autoupdate-helper-refuse", AutoUpdateCases::helperRefuse));
+        LogicCase.ahead(Map.of("992-logic-reboot-helper", RebootCases::helper, "993-logic-reboot-helper-timeout", RebootCases::timeout));
+        LogicCase.ahead(Map.of("1214-logic-box-style-check", BoxStyleCheckCases::check));
         CoreOnlyBootCases.run(ctx);
         PickedJarCases.run(ctx);
         FeaturePage1224Cases.run(ctx);
