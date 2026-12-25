@@ -92,7 +92,8 @@ machine-config block, scenarios ask `dev.testkit.gametest.Machine`.
 - Several short runs on one jar (a case repeated, finding which case breaks): `run-chain.ps1 -Scenario 'a;b;c'`, one gate
   ticket for all. `KM_REUSE_CLIENT=1` (off by default) keeps one client for them, put back to a fresh state in between
   (docs/client-reuse.md). The run that proves a change stays a normal run.
-- Deadlines: run-scenario.ps1 stops at 240 s by default, run-suite.ps1 at 1200 s. Pass `-TimeoutSeconds`: 5400 for a
+- Deadlines: without `-TimeoutSeconds`, run-scenario.ps1 takes twice the listed cases' known time plus 180 s (at least
+  240 s; tools/deadline.ps1, times from `caseSecs`); run-suite.ps1 stops at 1200 s. Pass `-TimeoutSeconds`: 5400 for a
   full `-ui-` run, 9000 for the ZPEW campaign (`1027-zpew`) or split it in two.
 - Watchdogs end a client that stops responding (~16 s; on a loaded PC set `TESTKIT_HUNG_SECONDS=120` rather than loosen
   the watcher), one with no first test line in `TESTKIT_START_MINUTES` (4; relaunched once) and one with no progress for
