@@ -216,6 +216,7 @@ public class MenuSuite implements FabricClientGameTest {
                     PvCoop1214Cases.register(s); // 1214-menu-pv-coop-socials
                     PvList1202Cases.register(s); // 1202-menu-pvlist-*: Bank row shapes, no stripe flicker (pvlist-1202)
                     PvPanorama1124Cases.register(s); // 1124-menu-pvexact-neupano: NEU Classic's panorama (pv-styles-exact-1124k)
+                    MenuSuite.test(s, "1225-menu-lag-cost", c -> IslandCard1225.check(c, "gui.tab.LagCostTab", "Lag Cost", "Dungeons", "lagcost.LagCost"));
                     HotmTree1118Cases.register(s); // 1118-menu-hotmtree: the HOTM perk tree (hotmtree-1118)
                     AnvilCases.register(s);
                     s.register20(InvisibugTracer1125Cases::register); // 1125-menu-invisibug-tracer (invibug-tracer-1125)
