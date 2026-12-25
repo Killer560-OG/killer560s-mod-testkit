@@ -97,7 +97,7 @@ public class SimInstaPassthroughTests implements FabricClientGameTest {
         ctx.waitFor(mc -> mc.level != null);
         Scenario.awaitSimBuild(ctx, before);
         ctx.waitTicks(80);
-        SimAutoClearTests.awaitFloorChunks(ctx);
+        FloorChunks.await(ctx);
         List<SimAutoClearTests.Room> rooms = SimAutoClearTests.floor(ctx);
         SimAutoClearTests.Room x = rooms.stream().filter(SimAutoClearTests.Room::mob).findFirst().orElse(null);
         SimAutoClearTests.Room away = x == null ? null : rooms.stream()

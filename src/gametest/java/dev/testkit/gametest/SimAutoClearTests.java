@@ -179,7 +179,7 @@ public class SimAutoClearTests implements FabricClientGameTest {
             ctx.waitFor(mc -> mc.level != null);
             Scenario.awaitSimBuild(ctx, before);
             ctx.waitTicks(80);
-            awaitFloorChunks(ctx);
+            FloorChunks.await(ctx);
             rooms = floor(ctx);
             off.clear();
             Vec3 me = ctx.computeOnClient(mc -> mc.player.position());
@@ -2331,34 +2331,6 @@ public class SimAutoClearTests implements FabricClientGameTest {
         });
         ctx.waitTicks(80);
         return opened;
-    }
-
-    static void awaitFloorChunks(ClientGameTestContext ctx) {
-        int missing = -1;
-        int waited = 0;
-        for (; waited < 1800; waited += 10) {
-            missing = ctx.computeOnClient(mc -> {
-                BlockPos first = (BlockPos) ModUnderTest.staticCall(LAYOUT, "cellCenter", new Class<?>[]{int.class},
-                        new Object[]{0});
-                BlockPos last = (BlockPos) ModUnderTest.staticCall(LAYOUT, "cellCenter", new Class<?>[]{int.class},
-                        new Object[]{GRID * GRID - 1});
-                int n = 0;
-                for (int cx = (first.getX() - 16) >> 4; cx <= (last.getX() + 16) >> 4; cx++) {
-                    for (int cz = (first.getZ() - 16) >> 4; cz <= (last.getZ() + 16) >> 4; cz++) {
-                        if (!mc.level.getChunkSource().hasChunk(cx, cz)) {
-                            n++;
-                        }
-                    }
-                }
-                return n;
-            });
-            if (missing == 0) {
-                break;
-            }
-            ctx.waitTicks(10);
-        }
-        println("floor chunks on the client: " + (missing == 0 ? "all, after " + waited / 20.0 + " s"
-                : missing + " still missing after 90 s"));
     }
 
     static void println(String s) {

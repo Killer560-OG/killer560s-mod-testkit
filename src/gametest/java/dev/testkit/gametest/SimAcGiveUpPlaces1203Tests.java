@@ -101,7 +101,7 @@ public class SimAcGiveUpPlaces1203Tests implements FabricClientGameTest {
         Scenario.awaitSimBuild(ctx, before);
         ctx.waitFor(mc -> McCompat.screen(mc) == null, 1200);
         ctx.waitTicks(80);
-        SimAutoClearTests.awaitFloorChunks(ctx);
+        FloorChunks.await(ctx);
         boolean went = placedSince(ctx, go, 300);
         if (!went) {
             ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.SimRun", "begin",
