@@ -24,7 +24,7 @@ import java.util.regex.Pattern;
  *   kept for the next case.</li>
  *   <li>1129-sim-leavewaits-water (switch on): a lever wait leaves for a room ("ROOM meanwhile"), Auto Clear clears it,
  *   the run is back before the lever is due ("back to the board"), the board is KEPT through the trip (the solver's keep
- *   line, the clicks counted on), every lever goes in the first client tick that sees its due tick ({@link SolverClock}), at
+ *   line, the clicks counted on), every lever goes in the first tick of the auto that reads its due tick ({@link SolverClock}), at
  *   the same times after the water opened as in the off run, and starred mobs die inside it. FAILS on the
  *   origin jar (no Leave Puzzle Waits setting; the solver also dropped the board on leaving).</li>
  *   <li>1129-sim-leavewaits-ttt (switch on, Tic Tac Toe Gaps off): every gap fits its reply (visit + back + 20 &lt;= the
@@ -406,7 +406,8 @@ public class SimLeaveWaits1129Tests implements FabricClientGameTest {
     /**
      * The Water Board solver's clock at the end of every client tick of a run. It counts the SERVER's ticks: a server that
      * stalls and catches up holds it and then moves it by several in one client tick, and the lever goes then, two or three
-     * ticks "late" with nothing holding it. Held back is a lever that did not go in the first client tick that saw its due tick.
+     * ticks "late" with nothing holding it. The auto's tick runs before the solver moves the clock, so it reads a due tick one
+     * client tick after the one that ended on it. Held back is a lever that did not go by then.
      */
     private static final class SolverClock {
         private static final String SOLVER = "com.killer560.hub.puzzlesolvers.WaterSolverFeature";
@@ -451,11 +452,11 @@ public class SimLeaveWaits1129Tests implements FabricClientGameTest {
             while (first > 0 && TICKS.get(first - 1)[0] >= due) {
                 first--;
             }
-            if (first < at) {
-                return "a lever was held back " + (at - first) + " client tick(s) after the first one that saw its due tick";
+            if (at - first > 1) {
+                return "a lever was held back " + (at - first - 1) + " client tick(s) after the auto could read its due tick";
             }
-            if (TICKS.get(at)[0] > due) {
-                jumps.add(seconds + "s: " + (TICKS.get(at - 1)[0] - due) + " to +" + (TICKS.get(at)[0] - due));
+            if (first > 0 && TICKS.get(first)[0] > due) {
+                jumps.add(seconds + "s: " + (TICKS.get(first - 1)[0] - due) + " to +" + (TICKS.get(first)[0] - due));
             }
             return null;
         }
