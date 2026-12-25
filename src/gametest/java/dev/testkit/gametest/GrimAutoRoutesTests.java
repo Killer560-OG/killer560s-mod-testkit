@@ -1293,17 +1293,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         for (String name : candidates.subList(0, Math.min(8, candidates.size()))) {
             JsonObject result = paste(ctx, hx, name);
             println("pasted \"" + name + "\": " + result);
-            // A 3x3 pad beside the center column (never on it: that column IS the room's identity) to stand on.
-            List<String> pad = new ArrayList<>();
-            for (int dx = -1; dx <= 1; dx++) {
-                for (int dz = 2; dz <= 4; dz++) {
-                    pad.add((CENTRE + dx) + " " + (F - 1) + " " + (CENTRE + dz) + " minecraft:stone");
-                    pad.add((CENTRE + dx) + " " + F + " " + (CENTRE + dz) + " minecraft:air");
-                    pad.add((CENTRE + dx) + " " + (F + 1) + " " + (CENTRE + dz) + " minecraft:air");
-                }
-            }
-            hx.call("dungeon.blocks", "blocks", pad);
-            hx.call("dungeon.tp", "x", CENTRE + 0.5, "y", (double) F, "z", CENTRE + 3.5, "yaw", 0f, "pitch", 0f);
+            standInRoom(hx);
             if (!ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall("com.killer560.hub.secrets.DungeonState",
                     "isInDungeon"))) {
                 // The Catacombs sidebar only once he stands in the room: the world spawn (about 0,68,0) is inside F7's
@@ -1314,10 +1304,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 ctx.waitFor(mc -> (Boolean) ModUnderTest.staticCall("com.killer560.hub.secrets.DungeonState",
                         "isInDungeon"), 400);
             }
-            boolean known = waitFor(ctx, 300, () -> name.equals(ctx.computeOnClient(mc -> {
-                Object f = ModUnderTest.staticCall(FRAME, "current");
-                return f == null ? null : (String) ModUnderTest.call(f, "roomName", new Class<?>[]{}, new Object[]{});
-            })));
+            boolean known = waitFor(ctx, 300, () -> frameIs(ctx, name));
             println("live map on \"" + name + "\": " + (known ? "identified, frame " + frameString(ctx)
                     : "NOT identified (frame " + frameString(ctx) + ")"));
             if (known) {
@@ -1376,9 +1363,13 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         return out;
     }
 
+    /** The room {@link #paste} last put in the session's cell. */
+    private static String pasted;
+
     /** Ships one captured room to the server's {@code dungeon.paste}. */
     @SuppressWarnings("unchecked")
     private static JsonObject paste(ClientGameTestContext ctx, Hx hx, String name) {
+        pasted = name;
         JsonObject args = ctx.computeOnClient(mc -> {
             Object r = ModUnderTest.staticCall(ROOM_LIBRARY, "get", new Class<?>[]{String.class}, new Object[]{name});
             try {
@@ -13112,7 +13103,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
      * 1x1x2 cavity of a block with snow walls one block thick and stone over it (so no look lands on the ceiling or on a
      * wall's top): no warp leaves and the warp back finds nothing. Auto Secret must open ONE wall block with the Dungeon
      * Breaker ({@code breaker}) or, with none in the hotbar, a Superboom, then warp on to the route's start node and fly
-     * the route. {@code act}: his action goes into every tick from the first trip, so the dig / tap meets it.
+     * the route. For the Superboom the walls are bedrock with a single cracked block at his feet, so a step that gives that
+     * block up stays shut in. {@code act}: his action goes into every tick from the first trip, so the dig / tap meets it.
      */
     private static void casePocket(Session c, boolean breaker, dev.testkit.gametest.SameTick.Act act) {
         casePocket(c, breaker, act, false);
@@ -13145,7 +13137,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     boolean cavity = x >= 6 && x <= (hall ? 13 : 6) && z == 20 && y <= F + 1;
                     boolean end = x == 14 && z == 20 && y <= F + 1;
                     box.put(new int[]{x, y, z}, cavity ? "minecraft:air" : hall && !end ? "minecraft:bedrock" : y >= F + 2 ? "minecraft:stone"
-                            : breaker ? "minecraft:snow_block" : "minecraft:cracked_stone_bricks");
+                            : breaker ? "minecraft:snow_block" : x == 6 && z == 21 && y == F ? "minecraft:cracked_stone_bricks"
+                            : "minecraft:bedrock");
                     gone.put(new int[]{x, y, z}, "minecraft:air");
                 }
             }
@@ -14454,24 +14447,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         resetRoutes(ctx);
         Hx hx = c.hx();
         String midas = "King Midas";
-        JsonObject pasted = paste(ctx, hx, midas);
-        println("midas: pasted: " + pasted);
+        println("midas: pasted: " + paste(ctx, hx, midas));
         // On the red carpet in front of the altar (capture x 16, z 20 - the paste puts capture x/z 16 on the cell center).
         hx.call("dungeon.tp", "x", CENTRE + 0.5, "y", 67.0625, "z", CENTRE + 4.5, "yaw", 180f, "pitch", 0f);
-        ctx.waitTicks(10);
-        // The live map keeps the cell's identification for the run: leave the dungeon (sidebar) and enter it again, so
-        // its "Dungeon entered" grid reset makes it scan the cell afresh.
-        hx.sidebar("SKYBLOCK", "§7Hub");
-        boolean left = waitFor(ctx, 200, () -> !ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(
-                "com.killer560.hub.secrets.DungeonState", "isInDungeon")));
-        hx.sidebar("SKYBLOCK", "The Catac§combs §7(F7)");
-        boolean back = waitFor(ctx, 400, () -> ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(
-                "com.killer560.hub.secrets.DungeonState", "isInDungeon")));
-        println("midas: left the dungeon " + left + ", back in " + back);
-        boolean known = waitFor(ctx, 300, () -> midas.equals(ctx.computeOnClient(mc -> {
-            Object f = ModUnderTest.staticCall(FRAME, "current");
-            return f == null ? null : (String) ModUnderTest.call(f, "roomName", new Class<?>[]{}, new Object[]{});
-        })));
+        scanAfresh(ctx, hx);
+        boolean known = waitFor(ctx, 300, () -> frameIs(ctx, midas));
         println("midas: live map " + (known ? "identified King Midas, frame " : "did NOT identify King Midas, frame ")
                 + frameString(ctx));
         check(known, "the pasted King Midas was not identified by the live map - Auto Clear cannot find the room");
@@ -14674,6 +14654,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         c.hx().call("dungeon.felKeyReset");
         clearLeftoverMobs(c);
         autoClearHyperion(ctx);
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(AC, "princeReset"));   // a tomb gets one try a run, and the lids stand where the last case's did
         int lids = again ? 2 : 1;
         Map<int[], String> blocks = new java.util.LinkedHashMap<>();
         for (int i = 0; i < lids; i++) {
@@ -17064,22 +17045,62 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
      * Puts him back in the pasted room if an earlier case left him elsewhere. The Dungeon Autopilot case walks him on
      * to explore the arena's other (unidentified) map cells and stops there, where {@code RouteCoords.Frame.current()}
      * is null (no room under his feet), so every later case that needs the frame threw "frame is null". A real player
-     * standing in an unidentified room has no frame either, so this is the harness's state, not the mod's.
+     * standing in an unidentified room has no frame either, so this is the harness's state, not the mod's. A case that
+     * pasted another room over the cell (King Midas) gets the session's room pasted back.
      */
     private static void ensureInRoom(ClientGameTestContext ctx) {
         if (frameIsRoom(ctx)) {
             return;
         }
         println("a case before this one left him outside " + room + " (frame " + frameString(ctx) + "): placing him back");
-        session.hx().call("dungeon.tp", "x", CENTRE + 0.5, "y", (double) F, "z", CENTRE + 3.5, "yaw", 0f, "pitch", 0f);
+        if (room.equals(pasted)) {
+            session.hx().call("dungeon.tp", "x", CENTRE + 0.5, "y", (double) F, "z", CENTRE + 3.5, "yaw", 0f, "pitch", 0f);
+        } else {
+            paste(ctx, session.hx(), room);
+            standInRoom(session.hx());
+            scanAfresh(ctx, session.hx());
+        }
         if (!waitFor(ctx, 300, () -> frameIsRoom(ctx))) {
             throw new AssertionError("could not put him back in " + room + ": frame " + frameString(ctx));
         }
         ctx.waitTicks(5);
     }
 
+    /** Stands him on a 3x3 pad beside the pasted room's center column (never on it: that column IS the room's identity). */
+    private static void standInRoom(Hx hx) {
+        List<String> pad = new ArrayList<>();
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = 2; dz <= 4; dz++) {
+                pad.add((CENTRE + dx) + " " + (F - 1) + " " + (CENTRE + dz) + " minecraft:stone");
+                pad.add((CENTRE + dx) + " " + F + " " + (CENTRE + dz) + " minecraft:air");
+                pad.add((CENTRE + dx) + " " + (F + 1) + " " + (CENTRE + dz) + " minecraft:air");
+            }
+        }
+        hx.call("dungeon.blocks", "blocks", pad);
+        hx.call("dungeon.tp", "x", CENTRE + 0.5, "y", (double) F, "z", CENTRE + 3.5, "yaw", 0f, "pitch", 0f);
+    }
+
+    /**
+     * The live map keeps the cell's identification for the run: leave the dungeon (sidebar) and enter it again, so its
+     * "Dungeon entered" grid reset makes it scan the cell afresh.
+     */
+    private static void scanAfresh(ClientGameTestContext ctx, Hx hx) {
+        ctx.waitTicks(10);
+        hx.sidebar("SKYBLOCK", "§7Hub");
+        boolean left = waitFor(ctx, 200, () -> !ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(
+                "com.killer560.hub.secrets.DungeonState", "isInDungeon")));
+        hx.sidebar("SKYBLOCK", "The Catac§combs §7(F7)");
+        boolean back = waitFor(ctx, 400, () -> ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(
+                "com.killer560.hub.secrets.DungeonState", "isInDungeon")));
+        println("scan afresh: left the dungeon " + left + ", back in " + back);
+    }
+
     private static boolean frameIsRoom(ClientGameTestContext ctx) {
-        return room.equals(ctx.computeOnClient(mc -> {
+        return frameIs(ctx, room);
+    }
+
+    private static boolean frameIs(ClientGameTestContext ctx, String name) {
+        return name.equals(ctx.computeOnClient(mc -> {
             Object f = ModUnderTest.staticCall(FRAME, "current");
             return f == null ? null : (String) ModUnderTest.call(f, "roomName", new Class<?>[]{}, new Object[]{});
         }));
