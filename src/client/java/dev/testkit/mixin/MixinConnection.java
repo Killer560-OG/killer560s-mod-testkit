@@ -17,7 +17,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * Feeds {@link PacketTrace}.
  *
  * <p>{@code send(Packet, ChannelFutureListener, boolean)} is the one overload the other two call (26.1.2 bytecode),
- * so every packet the client sends passes it once, on the thread that sent it. {@code channelRead0(ctx, Packet)}
+ * and it calls {@code sendPacket} for one that really goes, on the thread that sent it. Tapped at that call, not at
+ * the head of {@code send}: the mod under test holds packets at that head, and the loader shuffles mods in development, so
+ * a head tap saw a held packet twice in half the launches. {@code channelRead0(ctx, Packet)}
  * is the connection's own inbound handler, which receives each decoded packet once, before it is dispatched —
  * unlike a packet listener's {@code handle…} methods, which run twice for anything bounced onto the main thread.
  */
@@ -25,7 +27,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class MixinConnection {
 
     @Inject(method = "send(Lnet/minecraft/network/protocol/Packet;Lio/netty/channel/ChannelFutureListener;Z)V",
-            at = @At("HEAD"))
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/network/Connection;sendPacket("
+                    + "Lnet/minecraft/network/protocol/Packet;Lio/netty/channel/ChannelFutureListener;Z)V"))
     private void testkit$sent(Packet<?> packet, ChannelFutureListener listener, boolean flush, CallbackInfo ci) {
         PacketTrace.onSent(packet);
         dev.testkit.harness.DigFlushProbe.onQueued(packet);

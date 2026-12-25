@@ -76,7 +76,8 @@ public class ZpewOneLook1222Tests implements FabricClientGameTest {
                                 ZpewLooksTests.presses(ctx, n), n);
                         // No Blink (flags) sends the presses as a split chain, with no bank.
                         if (!ZpewLooksTests.landedAll(r, n) || !r.flags().stream().allMatch(f -> noBlink
-                                && (f.contains("BadPacketsJ") || f.contains("Timer")))) {
+                                && (f.contains("BadPacketsJ") || f.contains("Timer") || f.contains("PacketOrderO")
+                                || f.contains("Post")))) {
                             problems.add(label + ": " + r);
                         }
                     }

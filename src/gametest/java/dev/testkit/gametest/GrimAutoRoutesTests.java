@@ -724,6 +724,16 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 // 10 of 24 warps, Blink's burst never passes 20.
                 s.testExpectingFlags("62-argrim-1204-nbcap", c -> noBlinkMw(c, () -> loopRun(c)));
                 s.test("62-argrim-1204-blinkcap", c -> loopRun(c));
+                // The same 24 warps, two bursts answered while the client hangs: a lap's spots repeat, so where he stands after
+                // the hang is the landing of an old warp too, and the chain must not call the ones between lost.
+                s.testExpectingFlags("62-argrim-1225-nbcap-hang", c -> noBlinkMw(c, () -> {
+                    hang = true;
+                    try {
+                        loopRun(c);
+                    } finally {
+                        hang = false;
+                    }
+                }));
                 s.test("62-argrim-1204-capcfg", GrimAutoRoutesTests::caseCapCfg);
                 for (dev.testkit.gametest.SameTick.Act a : List.of(dev.testkit.gametest.SameTick.Act.USE,
                         dev.testkit.gametest.SameTick.Act.SWAP, dev.testkit.gametest.SameTick.Act.CLICK,
@@ -3189,6 +3199,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 session.hx().call("dungeon.tp", "x", (double) ctx.computeOnClient(mc -> mc.player.getX()), "y",
                         (double) ctx.computeOnClient(mc -> mc.player.getY()), "z", (double) ctx.computeOnClient(mc -> mc.player.getZ()),
                         "yaw", lookYaw, "pitch", lookPitch);
+            }
+            // The column stands until the server has run the first use: on a loaded PC the use is still on its way here.
+            for (int i = 0; i < 10 && delta(before, "etherwarpMisses") < 1; i++) {
+                ctx.waitTicks(1);
             }
             session.hx().call("dungeon.blocks", "blocks", clear);
             Vec3 landed = null;
@@ -7520,6 +7534,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         return n;
     }
 
+    /** 62-argrim-1225-nbcap-hang: the client stands still once two bursts are out, until they are answered. */
+    private static boolean hang;
+
     private static void loopRun(Session c) {
         loop2 = true;
         try {
@@ -7706,6 +7723,27 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             });
             if (act == dev.testkit.gametest.SameTick.Act.TP) {
                 c.server().command("execute as " + mcName(ctx) + " at @s run tp @s ~ ~ ~");
+            }
+            if (hang) {
+                int out = 0;
+                for (int i = 0; i < 40 && out < 14; i++) {
+                    ctx.waitTick();
+                    out = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(EXECUTOR, "zeroPingChained")) - chained0;
+                }
+                int early = ctx.computeOnClient(mc -> {
+                    int seen = (Integer) ModUnderTest.staticCall(EXECUTOR, "zeroPingConfirmed");
+                    try {
+                        Thread.sleep(600);
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    }
+                    return seen;
+                }) - confirmed0;
+                ctx.waitTicks(1);
+                int after = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(EXECUTOR, "zeroPingConfirmed")) - confirmed0;
+                c.note("hang: " + out + " warps chained, " + early + " confirmed before it, " + after + " a tick after it");
+                check(out >= 14 && early == 0, "the hang did not catch two unanswered bursts: " + out + " out, " + early + " confirmed");
+                check(after >= 14, "the answers of one tick were not all counted: " + after + " of " + out);
             }
             Vec3 landed = null;
             if (hits) {
@@ -8172,16 +8210,19 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     private static void splitServer(Session c, boolean oneLook) {
         c.hx().call("dungeon.oneLook", "on", oneLook);
         c.hx().call("dungeon.grimPass", "on", oneLook);
-        c.ctx().runOnClient(mc -> {
-            for (String f : List.of("oneWarpATick", "chainsLand", "oneLookServer", "oneLookPerTick")) {
-                if (java.util.Arrays.stream(dev.testkit.gametest.mod.Mod.cls(ZPEW).getDeclaredFields()).anyMatch(x -> x.getName().equals(f))) {
-                    dev.testkit.gametest.mod.Mod.setField(ZPEW, f, false);
-                }
+        c.ctx().runOnClient(mc -> forgetBursts());
+    }
+
+    /** Client thread: what the mod learned about this server's bursts is forgotten. */
+    private static void forgetBursts() {
+        for (String f : List.of("oneWarpATick", "chainsLand", "oneLookServer", "oneLookPerTick")) {
+            if (java.util.Arrays.stream(dev.testkit.gametest.mod.Mod.cls(ZPEW).getDeclaredFields()).anyMatch(x -> x.getName().equals(f))) {
+                dev.testkit.gametest.mod.Mod.setField(ZPEW, f, false);
             }
-            dev.testkit.gametest.mod.Mod.setField(ZPEW, "sameTickStrikes", 0);
-            dev.testkit.gametest.mod.Mod.setField(ZPEW, "ceiling", Integer.MAX_VALUE);
-            dev.testkit.gametest.mod.Mod.setField(ZPEW, "cleanBursts", 0);
-        });
+        }
+        dev.testkit.gametest.mod.Mod.setField(ZPEW, "sameTickStrikes", 0);
+        dev.testkit.gametest.mod.Mod.setField(ZPEW, "ceiling", Integer.MAX_VALUE);
+        dev.testkit.gametest.mod.Mod.setField(ZPEW, "cleanBursts", 0);
     }
 
     private static Flight splitFlight(Session c, int count, String mode) {
@@ -9181,6 +9222,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 Object z = ModUnderTest.config("com.killer560.hub.zpew.ZeroPingEtherwarpConfig");
                 ModUnderTest.set(z, "setNoBlink", true);
                 ModUnderTest.set(z, "setAutoCharge", false);
+                // What an earlier case taught the mod about this server's bursts is not this case's.
+                forgetBursts();
             });
             cardOffOnly(() -> {
                 ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config("com.killer560.hub.zpew.ZeroPingEtherwarpConfig"),
