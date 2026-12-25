@@ -91,6 +91,15 @@ public class SimAcPreSneakTests implements FabricClientGameTest {
     private static final String SETTLEHOP = "1126-sim-ac-settlehop";
     /** The sneak in a room being cleared: kept between two trips with a mob alive, up for every cast that is not straight down. */
     private static final String GATE = "1224-sim-ac-killsneak";
+    /** The same floor: Hyperion casts go under the kept sneak, so fewer stand-up and crouch-again pairs. */
+    private static final String HYPE = "1225-sim-ac-hypecrouch";
+    private static final int MIN_CROUCHED_HYPE = 3;
+    /** Sneak let go and down again within 10 ticks, and those with a Hyperion use between. */
+    private static int pairs;
+    private static int hypePairs;
+    private static int crouchedHype;
+    private static int upAt = -1;
+    private static boolean hypeSinceUp;
     private static int lastLingered = -1;
     private static int lastGateUses = -1;
     private static boolean lastShift;
@@ -178,7 +187,7 @@ public class SimAcPreSneakTests implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
-        for (String name : new String[]{PRESNEAK, SEARCHTICK, WARMYIELD, NEARPRIME, SETTLE, PRETURN, SIGHT, PREHOP, SETTLEHOP, GATE}) {
+        for (String name : new String[]{PRESNEAK, SEARCHTICK, WARMYIELD, NEARPRIME, SETTLE, PRETURN, SIGHT, PREHOP, SETTLEHOP, GATE, HYPE}) {
             if (!System.getProperty("testkit.scenario", "").isBlank() && !Scenario.skip(name)) {
                 NAME = name;
                 if ((name.equals(SETTLE) || name.equals(PRETURN) || name.equals(SIGHT) || name.equals(PREHOP)
@@ -238,6 +247,10 @@ public class SimAcPreSneakTests implements FabricClientGameTest {
             lastGateUses = -1;
             lastShift = false;
             keptWithMobs = 0;
+            pairs = 0;
+            hypePairs = 0;
+            crouchedHype = 0;
+            upAt = -1;
             liveMobTicks = 0;
             standingCasts = 0;
             crouchedCasts = 0;
@@ -379,6 +392,13 @@ public class SimAcPreSneakTests implements FabricClientGameTest {
             if (hopPrimeBefore < 0 || hopPrimeAfter <= hopPrimeBefore) {
                 problems.add("no flying hop held the sneak for the trip after it (" + hopPrimeBefore + " -> " + hopPrimeAfter + ")");
             }
+        } else if (NAME.equals(HYPE)) {
+            println("RESULT sneak release+press pairs within 10 ticks " + pairs + ", with a Hyperion use between " + hypePairs
+                    + "; Hyperion casts not straight down: " + crouchedHype + " crouched, " + standingCasts + " standing");
+            if (crouchedHype < MIN_CROUCHED_HYPE) {
+                problems.add(crouchedHype + " Hyperion cast(s) not straight down under the kept sneak, want at least "
+                        + MIN_CROUCHED_HYPE);
+            }
         } else if (NAME.equals(GATE)) {
             println("RESULT kept-sneak ticks with a starred mob alive in the room " + keptWithMobs + " of " + liveMobTicks
                     + "; warps that waited for a sneak let go there " + waitedWarps + " (" + waitedTicks + " tick(s)); casts not straight down: "
@@ -393,7 +413,7 @@ public class SimAcPreSneakTests implements FabricClientGameTest {
                 problems.add(waitedWarps + " warp(s) waited " + waitedTicks + " tick(s) for a sneak let go with the mob alive, want at most "
                         + MAX_WAITED_WARPS);
             }
-            if (standingCasts < 1) {
+            if (standingCasts + crouchedHype < 1) {
                 problems.add("no cast but straight down went out: the stand-up before one was not tried");
             }
             if (crouchedCasts > 0) {
@@ -407,7 +427,7 @@ public class SimAcPreSneakTests implements FabricClientGameTest {
                 problems.add(slowQueued + " searched trip(s) queued " + SLOW_QUEUE_MS + " ms or more on the planner thread"
                         + " (worst " + worstQueued + " ms), want at most " + MAX_SLOW_QUEUED);
             }
-        } else if (gaps[0] < want) {
+        } else if (!NAME.equals(HYPE) && gaps[0] < want) {
             problems.add(gaps[0] + " trip(s) left on the kill's own tick, want at least " + want
                     + " (gaps 1:" + gaps[1] + " 2:" + gaps[2] + " 3+:" + (gaps[3] + gaps[4] + gaps[5]) + ")");
         }
@@ -419,7 +439,7 @@ public class SimAcPreSneakTests implements FabricClientGameTest {
             problems.add("searched trips taken in the tick " + searchedBefore + " -> " + searchedAfter + ", want at least "
                     + MIN_SEARCHED + " more");
         }
-        if (!searchTick && !NAME.equals(SETTLE) && !NAME.equals(PRETURN) && !NAME.equals(SIGHT) && !NAME.equals(PREHOP)
+        if (!searchTick && !NAME.equals(HYPE) && !NAME.equals(SETTLE) && !NAME.equals(PRETURN) && !NAME.equals(SIGHT) && !NAME.equals(PREHOP)
                 && !NAME.equals(SETTLEHOP)
                 && (primedBefore < 0 || primedAfter <= primedBefore)) {
             problems.add("the sneak was never primed after a cast (primed ticks " + primedBefore + " -> " + primedAfter + ")");
@@ -496,6 +516,8 @@ public class SimAcPreSneakTests implements FabricClientGameTest {
                 } else if (mc.player.getXRot() < 89f) {
                     if (lastShift && !lastKept) {
                         primedCasts++;
+                    } else if (lastShift && "HYPERION".equals(id)) {
+                        crouchedHype++;   // allowed: the mod keeps the sneak only where the dash lands the same
                     } else if (lastShift) {
                         crouchedCasts++;
                         println("a crouched cast: " + id + " pitch " + mc.player.getXRot() + ", " + ModUnderTest.staticCall(
@@ -506,6 +528,15 @@ public class SimAcPreSneakTests implements FabricClientGameTest {
                     letGoAt = -1;
                 }
                 pressedAt = -1;
+                hypeSinceUp |= "HYPERION".equals(id);
+            }
+            if (lastShift && !shift) {
+                upAt = gateTick;
+                hypeSinceUp = false;
+            } else if (!lastShift && shift && upAt >= 0 && gateTick - upAt <= 10) {
+                pairs++;
+                hypePairs += hypeSinceUp ? 1 : 0;
+                upAt = -1;
             }
             if (lastShift && !shift && live) {
                 letGoAt = gateTick;
@@ -535,7 +566,7 @@ public class SimAcPreSneakTests implements FabricClientGameTest {
             readQueued();
         }
         readDeaths(mc);
-        if (NAME.equals(GATE)) {
+        if (NAME.equals(GATE) || NAME.equals(HYPE)) {
             readGate(mc);
         }
         int kills;

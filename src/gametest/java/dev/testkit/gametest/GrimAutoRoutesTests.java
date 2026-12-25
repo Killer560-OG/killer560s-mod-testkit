@@ -1051,6 +1051,14 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 }
                 s.test("62-argrim-1117-same-acland-second", c -> caseAutoClear(c, null, true));
                 s.test("62-argrim-1117-achype", c -> caseAutoClearHype(c, null, false));
+                // sneakchurn-1225: the trip row, whose casts in place go with the warp's sneak left down.
+                s.test("62-argrim-1225-hypecrouch", c -> caseHypeCrouch(c, null, false));
+                s.test("62-argrim-1225-same-hypecrouch-use", c -> caseHypeCrouch(c, dev.testkit.gametest.SameTick.Act.USE, false));
+                s.test("62-argrim-1225-same-hypecrouch-openclick", c -> caseHypeCrouch(c, dev.testkit.gametest.SameTick.Act.OPEN_CLICK, false));
+                s.test("62-argrim-1225-same-hypecrouch-attack", c -> caseHypeCrouch(c, dev.testkit.gametest.SameTick.Act.ATTACK, false));
+                s.test("62-argrim-1225-same-hypecrouch-swap", c -> caseHypeCrouch(c, dev.testkit.gametest.SameTick.Act.SWAP, false));
+                s.test("62-argrim-1225-same-hypecrouch-tp", c -> caseHypeCrouch(c, dev.testkit.gametest.SameTick.Act.TP, false));
+                s.test("62-argrim-1225-same-hypecrouch-second", c -> caseHypeCrouch(c, null, true));
                 // Names written out whole: the train's preflight looks each listed case up by its literal name.
                 s.test("62-argrim-1117-same-achype-use", c -> caseAutoClearHype(c, dev.testkit.gametest.SameTick.Act.USE, false));
                 s.test("62-argrim-1117-same-achype-openclick", c -> caseAutoClearHype(c, dev.testkit.gametest.SameTick.Act.OPEN_CLICK, false));
@@ -12897,6 +12905,15 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             return;
         }
         check(primed > 0, "the room's last cast in place never held the sneak (the prime was not tested)");
+    }
+
+    private static void caseHypeCrouch(Session c, dev.testkit.gametest.SameTick.Act act, boolean second) {
+        String auto = "com.killer560.hub.autoclear.AutoClearFeature";
+        int c0 = acCount(c.ctx(), auto, "crouchedImpacts");
+        caseAutoClearHype(c, act, second, false, true, "[AutoClear] etherwarp toward");
+        int crouched = acCount(c.ctx(), auto, "crouchedImpacts") - c0;
+        c.note("Wither Impacts sent with the sneak left down: " + crouched);
+        check(c0 >= 0 && crouched > 0, "no Wither Impact went under the kept sneak");
     }
 
     private static int acCount(ClientGameTestContext ctx, String cls, String method) {
