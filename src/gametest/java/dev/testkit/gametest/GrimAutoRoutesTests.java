@@ -8094,7 +8094,6 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
      */
     private static void caseSplit(Session c, int n) {
         List<String> problems = new ArrayList<>();
-        String want = "U[MR]?(ERU){" + (n - 1) + "}E";
         List<Flight> flights = new ArrayList<>();
         try {
             splitServer(c, false);
@@ -8109,6 +8108,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 flights.add(splitFlight(c, n, "noblink-bank"));
             }
             for (Flight f : flights) {
+                // With a bank held the route's first warp goes a tick ahead of the chain (AutoRoutesFeature: never two in one tick then).
+                int uses = f.tag().endsWith("-bank") ? n - 1 : n;
+                String want = "U[MR]?(ERU){" + (uses - 1) + "}E";
                 java.util.Map<String, Integer> byCheck = new java.util.TreeMap<>();
                 for (String line : f.flags()) {
                     java.util.regex.Matcher m = java.util.regex.Pattern.compile("failed ([A-Za-z]+\\*?)").matcher(line);
@@ -8116,7 +8118,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 }
                 println("split " + n + " " + f.tag() + " GrimAC by check " + byCheck);
                 c.note("split " + n + " " + f.tag() + " GrimAC by check " + byCheck);
-                if (f.wire() != n || f.burst() < n - 1 || !f.shape().matches(want)) {
+                if (f.wire() != uses || f.burst() < n - 1 || !f.shape().matches(want)) {
                     problems.add("not one client tick of the split shape " + want + ": " + f);
                 }
                 if (f.dropped() != 0 || f.warps() != n || f.skipped() != null || f.ticks() > off.ticks() + 2) {
