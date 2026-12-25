@@ -23,7 +23,8 @@ import java.util.List;
  * <li>a zombie no blast hurts: handed back as fast, then taken back by Auto Secret's own call because the map does not show
  * the room cleared. The second clear leaves it to no cast again, holds its repeat for the answer, and kills it;</li>
  * <li>a zombie with a totem (hit, not killed) and one no blast reaches with it: the second use goes out before the first
- * cast is answered, he comes back for the first, and the clear ends with both dead;</li>
+ * cast is answered, he comes back for the first, and the clear ends with both dead. {@value #TOTEMS} times: whether the
+ * second one's death shows a tick before the first cast is judged is the ticks' phase, and the room must not end then;</li>
  * <li>a Lost Adventurer (a miniboss) beside a zombie: the zombie alone is left, the miniboss is cast at every
  * {@value SimAcImpactAnswer1223Tests#REPEAT} ticks until it dies.</li>
  * </ol>
@@ -34,6 +35,7 @@ public class SimAcCastLeave1223Tests implements FabricClientGameTest {
 
     private static final String NAME = "1223-sim-ac-cast-leave";
     private static final int MAX_GO_ON = 2;
+    private static final int TOTEMS = 4;
     /** Ticks within which a room left with a mob alive must be handed back again (the mod waits 60 for the map's clear). */
     private static final int MAX_BACK_TICKS = 90;
     private static final String AUTO = "com.killer560.hub.autoclear.AutoClearFeature";
@@ -71,15 +73,19 @@ public class SimAcCastLeave1223Tests implements FabricClientGameTest {
                     failures.add("the mob that had lived was not cast at, waited for and cast at again: " + again);
                 }
 
-                List<SimAutoClearTests.Placed> two = place(ctx, room, null, failures, pad.offset(-2, 0, 0), pad.offset(13, 0, 0));
-                SimAcImpactAnswer1223Tests.onServer(ctx, two.get(0), e ->
-                        ((LivingEntity) e).setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.TOTEM_OF_UNDYING)));
-                Round both = clear(ctx, room, "totem", two, 0);
-                both.dead(failures);
-                if (both.survivors != 1 || both.uses.size() < 3 || both.survivorAt <= both.uses.get(1)) {
-                    failures.add("he did not go on to the far mob and come back for the one that lived: " + both);
+                for (int i = 1; i <= TOTEMS; i++) {
+                    toPad(ctx, pad);
+                    List<SimAutoClearTests.Placed> two = place(ctx, room, null, failures, pad.offset(-2, 0, 0), pad.offset(13, 0, 0));
+                    SimAcImpactAnswer1223Tests.onServer(ctx, two.get(0), e ->
+                            ((LivingEntity) e).setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.TOTEM_OF_UNDYING)));
+                    Round both = clear(ctx, room, "totem " + i, two, 0);
+                    both.dead(failures);
+                    if (both.survivors != 1 || both.uses.size() < 3 || both.survivorAt <= both.uses.get(1)) {
+                        failures.add("he did not go on to the far mob and come back for the one that lived: " + both);
+                    }
                 }
 
+                toPad(ctx, pad);
                 Round boss = clear(ctx, room, "beside a miniboss", place(ctx, room, "Lost Adventurer", failures,
                         pad.offset(2, 0, 0), pad.offset(0, 0, 2)), 3);
                 boss.dead(failures);
@@ -91,6 +97,11 @@ public class SimAcCastLeave1223Tests implements FabricClientGameTest {
                 ctx.runOnClient(mc -> Latency.remove());
             }
         });
+    }
+
+    private static void toPad(ClientGameTestContext ctx, BlockPos pad) {
+        SimAcLooking1127.teleport(ctx, pad);
+        ctx.waitTicks(20);
     }
 
     /** One cast took {@code mobs}, and the clear ended without waiting for its answer. */

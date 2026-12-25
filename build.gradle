@@ -1000,6 +1000,9 @@ tasks.matching { it.name == "runClientGameTest" }.configureEach {
 		systemProperty "killer560.test.noExternalOpen", "true"
 	}
 	systemProperty "testkit.quiet", noQuiet ? "false" : "true"
+	// A settings save lets the game go on after 50 ms and finishes on another thread. Cases read the file right after a save, so
+	// here the save waits as long as it takes; 1223-ui-settings-slow-disk sets the real 50 ms itself.
+	systemProperty "killer560.test.settingsWaitMs", "10000"
 	// The mod's unreleased main menu pictures (Green's TARGET scene, gradient C) show only in killer560's Title Screen GUI
 	// instance or with this property (mod MainMenuScenes.previewScenes, 2026-10-16); 1651-1653 check those pictures.
 	systemProperty "killer560smod.previewScenes", "true"
