@@ -20,6 +20,8 @@ that goes on at once to the next tick or frame while the whole client only waits
   held the clock at the PC's pace longest. For Java a thread inside a native call runs, also when it only waits there: the
   JDK calls that wait for the network or another process are listed in `TimeWarp.AWAY`, the JVM's own threads in `OUTSIDE`.
   One of those missing holds the clock for good (`x1.00`): the first client run had `VirtualThread-unblocker` on top.
+  `ForkJoinPool-worker` on top is a virtual thread in such a call, whose own stack cannot be seen: it needs a real thread, as
+  `WarpAgent` asks the JDK for its HttpClient. 1225-logic-idle-clock prints what runs when the clock does not skip.
 
 ## Switch
 
