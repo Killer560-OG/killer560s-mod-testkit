@@ -5854,12 +5854,6 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         boom.addProperty("amount", 1);
         writeRoute(ctx, List.of(warp, boom));
         String cheat = "com.killer560.hub.cheatutils.CheatUtilsConfig";
-        ctx.runOnClient(mc -> {
-            Object cfg = ModUnderTest.config(cheat);
-            ModUnderTest.set(cfg, "setAuraLevers", true);
-            ModUnderTest.set(cfg, "setAuraPauseWhileSneaking", true); // his setting
-            ModUnderTest.set(cfg, "setSecretAuraEnabled", true);
-        });
         dev.testkit.gametest.SameTick st = null;
         try {
             ringHeight(ctx, 0.1f); // the default: this class's 1.0 reaches up to the landing, and nothing is tested
@@ -5873,6 +5867,13 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             }
             JsonObject before = stats();
             long m = LogTap.mark();
+            // On only now, or it pulls the lever while he stands about. The route holds sneak, so no sneak pause.
+            ctx.runOnClient(mc -> {
+                Object cfg = ModUnderTest.config(cheat);
+                ModUnderTest.set(cfg, "setAuraLevers", true);
+                ModUnderTest.set(cfg, "setAuraPauseWhileSneaking", false);
+                ModUnderTest.set(cfg, "setSecretAuraEnabled", true);
+            });
             warpOnto(ctx, 6.5, 10.5, 6, 6);
             if (act != null) {
                 st = ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act, 1,
