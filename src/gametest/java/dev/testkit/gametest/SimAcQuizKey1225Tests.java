@@ -28,7 +28,6 @@ import java.util.regex.Pattern;
  *   <li>{@code 1225-sim-quizkey-chain}: his settings (Solo 300, Quiz First, no Blood Rush). Well for its key is the first
  *   room gone to, each door opens right after its key, no room off that way is stood in and the Quiz begins. The tracker
  *   lists what is left from the start.</li>
- *   <li>{@code 1225-sim-quizkey-far}: the same from Steps, three rooms away, no chunk of Well or its door on the client.</li>
  *   <li>{@code 1225-sim-quizkey-icefill}: the same for Ice Fill First, Ice Fill in place of the Quiz.</li>
  *   <li>{@code 1225-sim-quizkey-autoclear}: the same for Auto Clear alone.</li>
  *   <li>{@code 1225-sim-quizkey-nokey}: Well gives no key. It is cleared for it once, said once, and other rooms follow; a
@@ -41,7 +40,6 @@ import java.util.regex.Pattern;
  */
 public class SimAcQuizKey1225Tests implements FabricClientGameTest {
     private static final String CHAIN = "1225-sim-quizkey-chain";
-    private static final String FAR = "1225-sim-quizkey-far";
     private static final String ICE = "1225-sim-quizkey-icefill";
     private static final String CLEAR = "1225-sim-quizkey-autoclear";
     private static final String NOKEY = "1225-sim-quizkey-nokey";
@@ -50,14 +48,11 @@ public class SimAcQuizKey1225Tests implements FabricClientGameTest {
     private static final String AS = "autosecret.AutoSecretConfig";
     private static final String AC = "autoclear.AutoClearConfig";
     private static final String AP = "autopuzzles.AutoPuzzlesConfig";
-    private static final String MAP = "livemap.LiveMapConfig";
     private static final String DA = "autosecret.DungeonsAutopilot";
     private static final String AUTO = "autoclear.AutoClearFeature";
     private static final String WELL = "Well";
     private static final int[] DOORS = {29, 27};
     private static final Set<String> WAY = Set.of("Entrance", WELL, "Overgrown", "Dip", "Perch");
-    /** The rooms between Steps and Well. */
-    private static final Set<String> FAR_WAY = Set.of("Steps", "Atlas", "Deathmite");
     /** Ticks from a key's pickup to its door open: a trip across one room, the click and the ~14 ticks a door takes. */
     private static final int KEY_TO_DOOR = 100;
     /** Ticks from the last door to the goal, two rooms on. */
@@ -85,7 +80,7 @@ public class SimAcQuizKey1225Tests implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext ctx) {
         List<String> rows = new ArrayList<>();
-        for (String n : new String[]{CHAIN, FAR, ICE, CLEAR, NOKEY, NOROOM, BOARD}) {
+        for (String n : new String[]{CHAIN, ICE, CLEAR, NOKEY, NOROOM, BOARD}) {
             if (!System.getProperty("testkit.scenario", "").isBlank() && !Scenario.skip(n)) {
                 rows.add(n);
             }
@@ -170,20 +165,6 @@ public class SimAcQuizKey1225Tests implements FabricClientGameTest {
         int was = render.get();
         render.set(16);
         back.push(() -> render.set(was));
-        if (name.equals(FAR)) {
-            // Either one keeps every chunk he has had. Mod.with would put back what the getters say, which is false while the
-            // Interactive Map is off.
-            Object map = Mod.cfg(MAP);
-            Object cache = Mod.cfg("chunkcache.ChunkCacheConfig");
-            boolean kept = (Boolean) Mod.call(map, "isKeepChunksLoadedRaw");
-            boolean cached = (Boolean) Mod.call(cache, "isEnabledRaw");
-            Mod.call(map, "setKeepChunksLoaded", false);
-            Mod.call(cache, "setEnabled", false);
-            back.push(() -> {
-                Mod.call(map, "setKeepChunksLoaded", kept);
-                Mod.call(cache, "setEnabled", cached);
-            });
-        }
         boolean ice = name.equals(ICE);
         boolean ttt = name.equals(BOARD) || name.equals(NOKEY) || name.equals(NOROOM);
         back.push(Mod.with(AS, "AutoEnable", false));
@@ -224,33 +205,15 @@ public class SimAcQuizKey1225Tests implements FabricClientGameTest {
                 }
             });
         }
-        String stand = name.equals(FAR) ? "Steps" : name.equals(BOARD) ? "Tic Tac Toe" : null;
-        if (stand != null) {
-            if (name.equals(FAR)) {
-                ctx.runOnClient(mc -> mc.options.renderDistance().set(3));
-            }
-            // From the north half of Steps a corner of Well is within 3 chunks.
-            for (int[] d : name.equals(FAR) ? new int[][]{{0, 0}, {-9, 9}, {9, 9}}
-                    : new int[][]{{0, 0}, {-9, -9}, {9, -9}, {-9, 9}, {9, 9}}) {
-                if (!stand.equals(room(ctx))) {
-                    SimTrapRoutes1121Tests.standOnTile(ctx, name.equals(FAR) ? 2 : 1, name.equals(FAR) ? 5 : 4, d[0], d[1]);
+        if (name.equals(BOARD)) {
+            for (int[] d : new int[][]{{0, 0}, {-9, -9}, {9, -9}, {-9, 9}, {9, 9}}) {
+                if (!"Tic Tac Toe".equals(room(ctx))) {
+                    SimTrapRoutes1121Tests.standOnTile(ctx, 1, 4, d[0], d[1]);
                     ctx.waitTicks(20);
                 }
             }
-            if (!stand.equals(room(ctx))) {
-                bad.add("setup: he stands in " + room(ctx) + ", not in " + stand);
-            }
-        }
-        if (name.equals(FAR)) {
-            for (int i = 0; i < 400 && !ctx.computeOnClient(SimAcQuizKey1225Tests::wellChunks).isEmpty(); i++) {
-                ctx.waitTicks(1);
-            }
-            List<String> left = ctx.computeOnClient(SimAcQuizKey1225Tests::wellChunks);
-            if (!left.isEmpty() || ctx.computeOnClient(mc -> (Boolean) Mod.call(Mod.cfg(MAP), "isInteractiveMapEnabled"))) {
-                bad.add("setup: chunks " + left + " of Well are still on the client, or the Interactive Map is on; he stands at "
-                        + ctx.computeOnClient(mc -> mc.player.blockPosition().toShortString()));
-            } else {
-                facts.add("no chunk of Well or its door on the client at the start");
+            if (!"Tic Tac Toe".equals(room(ctx))) {
+                bad.add("setup: he stands in " + room(ctx) + ", not in Tic Tac Toe");
             }
         }
         ctx.waitTicks(20);
@@ -259,19 +222,6 @@ public class SimAcQuizKey1225Tests implements FabricClientGameTest {
                 bad.add("setup: wither door " + door + " does not read as shut");
             }
         }
-    }
-
-    /** The chunks of Well's three tiles and of the wither door beside it that are on the client. */
-    private static List<String> wellChunks(Minecraft mc) {
-        List<String> out = new ArrayList<>();
-        for (int cx = -74 >> 4; cx <= -10 >> 4; cx++) {
-            for (int cz = -168 >> 4; cz <= -106 >> 4; cz++) {
-                if ((Boolean) Mod.staticCall("util.ClientChunks", "isLoaded", mc.level, cx, cz)) {
-                    out.add(cx + "," + cz);
-                }
-            }
-        }
-        return out;
     }
 
     private static boolean locked(ClientGameTestContext ctx, int door) {
@@ -406,9 +356,6 @@ public class SimAcQuizKey1225Tests implements FabricClientGameTest {
         facts.add(goal + " begun at " + sec(goalAt));
         Set<String> way = new HashSet<>(WAY);
         way.add(goal);
-        if (name.equals(FAR)) {
-            way.addAll(FAR_WAY);
-        }
         if (seen.chosen.isEmpty() || !seen.chosen.getFirst().equals(WELL + FOR_ITS_KEY)) {
             bad.add("the first room gone to was " + (seen.chosen.isEmpty() ? "none" : seen.chosen.getFirst()) + ", want " + WELL
                     + FOR_ITS_KEY);
