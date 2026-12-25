@@ -435,6 +435,7 @@ public class LogicSuite implements FabricClientGameTest {
                 LogicCase.run(ctx, "1104-logic-stall-burst", TickFix2Cases::stallBurst);
                 LogicCase.run(ctx, "1105-logic-split-jitter", LagLag1105Cases::jitter);
                 LogicCase.run(ctx, "1105-logic-split-slow", LagLag1105Cases::slow);
+                LogicCase.run(ctx, "1225-logic-lag-held", LagLag1105Cases::heldAnswers);
                 LogicCase.run(ctx, "1105-logic-bcstall-jitter", LagLag1105Cases::bcJitter);
                 LogicCase.run(ctx, "1105-logic-bcstall-stall", LagLag1105Cases::bcStall);
                 LogicCase.run(ctx, "1116-logic-splitlag-server-stall", LagLag1105Cases::splitServerStall);

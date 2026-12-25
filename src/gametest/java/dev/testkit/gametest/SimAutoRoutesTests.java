@@ -164,6 +164,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             "96-ar-1202-awaitbat-race", "96-ar-1202-awaitbat-batonly", "96-ar-1202-awaitbat-nopending",
             // crypt-aim (2026-10-15): a Spirit Sceptre crypt node aims at each crypt mob, two uses each
             "96-ar-1015-cryptaim",
+            // crypt-again: a crypt node run a second time after its kill holds nothing; his Crypt room's undead is reachable
+            "96-ar-1225-cryptagain", "96-ar-1225-cryptunder",
             // arweapon-both-1201: Crypt Weapon Both picks the Hyperion in its blast, the sceptre outside it or at low mana
             "96-ar-1201-both-hype", "96-ar-1201-both-sceptre-out", "96-ar-1201-both-lowmana",
             "96-ar-edit", "96-ar-dbedit", "96-ar-mapopen", "96-ar-mapopen-aim", "96-ar-398-startawait",
@@ -490,6 +492,10 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "1224-ar-await-batfar" -> ArMainServerCases.awaitBatFar(ctx);
                         case "96-ar-1017-mimicaim" -> caseMimicAim(ctx);
                         case "96-ar-1015-cryptaim" -> caseCryptAim(ctx);
+                        case "96-ar-1225-cryptagain" -> caseCryptRoom(ctx, "Buttons", 41.5, 83.688, 57.5, 131.686f,
+                                51.205f, 103.147f, 89.094f, true);
+                        case "96-ar-1225-cryptunder" -> caseCryptRoom(ctx, "Crypt", 36.5, 67.0, 15.5, 90.144f,
+                                79.193f, 90.144f, 79.193f, false);
                         case "96-ar-1201-both-hype" -> caseWeaponBoth(ctx, "hype", 18, "Hyperion", "Wither Impact", false);
                         case "96-ar-1201-both-sceptre-out" -> caseWeaponBoth(ctx, "sceptre-out", 23, "Spirit Sceptre", "Spirit Sceptre", false);
                         case "96-ar-1201-both-lowmana" -> caseWeaponBoth(ctx, "lowmana", 18, "Spirit Sceptre", "Spirit Sceptre", true);
@@ -6789,6 +6795,83 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
      * dead (except the tough ones), nothing aimed elsewhere, and the route complete within a tick of the last mob's death (the last bat's landing for the tough
      * ones). Then a Hyperion control: every use stays at 90.0.
      */
+    private void caseCryptRoom(ClientGameTestContext ctx, String name, double x, double y, double z, float boomYaw,
+                               float boomPitch, float yaw, float pitch, boolean again) {
+        String saved = room;
+        resetRoutes(ctx);
+        clearCryptMobs(ctx);
+        room = name;
+        try {
+            long before = Scenario.simBuildCount(ctx);
+            ctx.runOnClient(mc -> mc.execute(() -> ModUnderTest.staticCall(BUILDER, "buildSingleRoom",
+                    new Class<?>[]{Minecraft.class, String.class}, new Object[]{mc, name})));
+            Scenario.awaitSimBuild(ctx, before);
+            ctx.waitFor(mc -> McCompat.screen(mc) == null, 1200);
+            ctx.waitFor(mc -> {
+                Object f = ModUnderTest.staticCall(FRAME, "current");
+                return f != null && String.valueOf(f).contains(name) && mc.player.onGround();
+            }, 1200);
+            clearCryptMobs(ctx);
+            giveHotbar(ctx);
+            giveSlot(ctx, 5, "BAT_WAND");
+            setArEnum(ctx, "setCryptWeapon", "CryptWeapon", "SPIRIT_SCEPTRE");
+            JsonObject boom = node("BOOM", 0, 0, boomYaw, boomPitch);
+            boom.addProperty("start", true);
+            JsonObject crypt = node("CRYPT", 0, 0, yaw, pitch);
+            for (JsonObject n : List.of(boom, crypt)) {
+                n.addProperty("x", x);
+                n.addProperty("y", y);
+                n.addProperty("z", z);
+            }
+            ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(AR_CONFIG), "setStartFromStartNodeOnly", false));
+            writeRoute(ctx, List.of(boom, crypt));
+
+            long first = LogTap.mark();
+            tpRelY(ctx, x, y, z, boomYaw, boomPitch);
+            int end = waitLog(ctx, first, 300, "Node #2 CRYPT: every crypt mob", "Node #2 CRYPT: 1 kill", "up, moving on",
+                    "nothing to kill", "Stopped");
+            ctx.waitTicks(3);
+            List<String> where = ctx.computeOnClient(mc -> {
+                List<String> out = new ArrayList<>();
+                for (var e : mc.level.entitiesForRendering()) {
+                    if (e.isAlive() && e.hasCustomName() && isCryptTag(e.getCustomName().getString())) {
+                        out.add(String.format(Locale.US, "(%.1f %.1f %.1f) from him at (%.1f %.1f %.1f)", e.getX(), e.getY(),
+                                e.getZ(), mc.player.getX(), mc.player.getY(), mc.player.getZ()));
+                    }
+                }
+                return out;
+            });
+            println(name + " run 1: end " + end + ", crypt mobs still standing " + where);
+            check(logHas(first, "crypts opened=1"), "premise: the boom opened no crypt");
+            check((end == 0 || end == 1) && where.isEmpty(), name + ": the crypt node did not kill the crypt's undead (end " + end
+                    + ", still standing " + where + ")");
+            if (!again) {
+                return;
+            }
+            stopRoute(ctx);
+            tpRelY(ctx, x + 4, y, z, boomYaw, boomPitch);
+            ctx.waitTicks(10);
+            stopRoute(ctx);
+            long second = LogTap.mark();
+            tpRelY(ctx, x, y, z, boomYaw, boomPitch);
+            int skipped = waitLog(ctx, second, 100, "it blew its wall earlier this run");
+            int done = waitLog(ctx, second, 200, "Node #2 CRYPT: already done", "up, moving on", "nothing to kill",
+                    "Node #2 CRYPT: every crypt mob", "Stopped");
+            ctx.waitTicks(10);
+            println(name + " run 2: boom skipped " + (skipped == 0) + ", crypt end " + done + ", gave up "
+                    + logHas(second, "gave up on") + ", use held " + logHas(second, "CRYPT: use key held down"));
+            check(skipped == 0, "premise: run 2 did not skip the blown boom");
+            check(done == 0 && !logHas(second, "gave up on") && !logHas(second, "CRYPT: use key held down"),
+                    name + " run 2: the crypt node did not count its crypt as done (end " + done + ")");
+        } finally {
+            stopRoute(ctx);
+            ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(AR_CONFIG), "setStartFromStartNodeOnly", true));
+            clearCryptMobs(ctx);
+            resetRoutes(ctx);
+            room = saved;
+        }
+    }
+
     private void caseCryptAim(ClientGameTestContext ctx) {
         resetRoutes(ctx);
         clearSecretBats(ctx);
