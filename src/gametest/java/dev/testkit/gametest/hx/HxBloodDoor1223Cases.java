@@ -24,6 +24,8 @@ import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
  *       server tick with the feature's packets.</li>
  *   <li>1223-hx-blooddoor-same-rerun: the door phase begun twice in one tick and again in the tick of its click, with his
  *       right click.</li>
+ *   <li>1225-hx-witherdoor-same-&lt;the same seven&gt; (doorwait-1225): the Autopilot at a wither door (coal). It picks its
+ *       next work in the tick the barriers come; with no rooms on this server it holds at the door, the next warp ready.</li>
  * </ul>
  */
 final class HxBloodDoor1223Cases {
@@ -46,6 +48,13 @@ final class HxBloodDoor1223Cases {
         s.test("1223-hx-blooddoor-same-swap", c -> same(c, "swap"));
         s.test("1223-hx-blooddoor-same-tp", c -> same(c, "tp"));
         s.test("1223-hx-blooddoor-same-rerun", c -> same(c, "rerun"));
+        s.test("1225-hx-witherdoor-same-idle", c -> same(c, "idle", false));
+        s.test("1225-hx-witherdoor-same-use", c -> same(c, "use", false));
+        s.test("1225-hx-witherdoor-same-click", c -> same(c, "click", false));
+        s.test("1225-hx-witherdoor-same-attack", c -> same(c, "attack", false));
+        s.test("1225-hx-witherdoor-same-swap", c -> same(c, "swap", false));
+        s.test("1225-hx-witherdoor-same-tp", c -> same(c, "tp", false));
+        s.test("1225-hx-witherdoor-same-rerun", c -> same(c, "rerun", false));
     }
 
     /** The left click's dig START, the prime's sneak going down, or its hotbar change to the AOTV's slot. */
@@ -57,6 +66,12 @@ final class HxBloodDoor1223Cases {
     }
 
     private static void same(Session c, String a) {
+        same(c, a, true);
+    }
+
+    private static void same(Session c, String a, boolean blood) {
+        String kind = blood ? "blood" : "wither";
+        String shut = blood ? "red_terracotta" : "coal_block";
         if (!Mod.isCheat()) {
             c.skipLegit("legit jar: Auto Secret is cheat-only");
             return;
@@ -75,7 +90,7 @@ final class HxBloodDoor1223Cases {
         try {
             lock = HxAcDoorOnly1115Cases.stage(c, act == SameTick.Act.ATTACK);
             c.hx().give(AOTV_SLOT, AOTV);
-            door(c, lock, "red_terracotta");
+            door(c, lock, shut);
             c.ctx().waitTicks(10);
             BlockPos at = lock;
             c.onClient(mc -> {
@@ -93,9 +108,9 @@ final class HxBloodDoor1223Cases {
                 long mark = LogTap.mark();
                 c.onClient(mc -> {
                     mc.player.getInventory().setSelectedSlot(4);
-                    begin(at);
+                    begin(at, blood);
                     if (rerun) {
-                        begin(at);
+                        begin(at, blood);
                     }
                     return null;
                 });
@@ -107,18 +122,18 @@ final class HxBloodDoor1223Cases {
                     if (act == SameTick.Act.TP && t % 2 == 0) {
                         c.server().command("execute as @a at @s run tp @s ~ ~ ~");
                     }
-                    if (clicked < 0 && logged(mark, "left-clicked the blood door")) {
+                    if (clicked < 0 && logged(mark, "-clicked the " + kind + " door")) {
                         clicked = t;
                         if (rerun) {
                             c.onClient(mc -> {
-                                begin(at);
+                                begin(at, blood);
                                 return null;
                             });
                         }
                     }
                     int since = clicked < 0 ? -1 : t - clicked;
                     if (since == 2 || since == 16 || since == 19) {
-                        door(c, lock, since == 2 ? "barrier" : since == 16 ? "air" : "red_terracotta");
+                        door(c, lock, since == 2 ? "barrier" : since == 16 ? "air" : shut);
                     }
                     if (act == SameTick.Act.CLICK && (since == 1 || since == 9)) {
                         boolean open = since == 1;
@@ -132,7 +147,7 @@ final class HxBloodDoor1223Cases {
                         boolean ready = c.onClient(mc -> mc.player.getLastSentInput().shift()
                                 && mc.player.getInventory().getSelectedSlot() == AOTV_SLOT);
                         primedAt = primedAt < 0 && ready ? since : primedAt;
-                        carriedAt = logged(mark, "the blood door at cell " + DOOR + " is opening (") ? since : -1;
+                        carriedAt = logged(mark, "the " + kind + " door at cell " + DOOR + " is opening (") ? since : -1;
                     }
                     c.ctx().waitTick();
                 }
@@ -142,14 +157,14 @@ final class HxBloodDoor1223Cases {
                 per.append(" [click t").append(clicked).append(", ready +").append(primedAt).append(", on +").append(carriedAt)
                         .append(']');
             }
-            c.note("blood door " + a + ": " + clicks + " click(s) in " + CYCLES + " cycles, carried on at the barriers " + carried
+            c.note(kind + " door " + a + ": " + clicks + " click(s) in " + CYCLES + " cycles, carried on at the barriers " + carried
                     + ", next warp ready before that " + primed + ":" + per);
-            c.check(clicks >= CYCLES - 1, "only " + clicks + " blood door click(s) went in " + CYCLES + " cycles:" + per);
+            c.check(clicks >= CYCLES - 1, "only " + clicks + " " + kind + " door click(s) went in " + CYCLES + " cycles:" + per);
             c.check(carried >= CYCLES - 1, "Auto Secret went on at the barriers in only " + carried + " cycle(s):" + per);
             // Under his open inventory the prime yields, so there it need not be ready.
             c.check(primed > 0 || act == SameTick.Act.CLICK, "the next warp was never ready before the barriers:" + per);
             if (st != null) {
-                SameTick.judge(c, st, "Blood door", act == SameTick.Act.CLICK ? SameTick.Expect.APART : SameTick.Expect.ACTED);
+                SameTick.judge(c, st, blood ? "Blood door" : "Wither door", act == SameTick.Act.CLICK ? SameTick.Expect.APART : SameTick.Expect.ACTED);
                 c.note("server ticks shared: " + SameTick.lastBoth());
                 st = null;
             }
@@ -160,6 +175,7 @@ final class HxBloodDoor1223Cases {
                     open.close();
                 }
                 Mod.staticCall(AS, "stop", "test over", true);
+                Mod.setField(AS, "pilot", false);
                 Mod.staticCall("secrets.DungeonState", "testSidebarBloodKey", -2);
                 return null;
             });
@@ -169,11 +185,12 @@ final class HxBloodDoor1223Cases {
     }
 
     /** Auto Secret stands at the blood door now, as after its trip there. Client thread. */
-    private static void begin(BlockPos lock) {
+    private static void begin(BlockPos lock, boolean blood) {
         Mod.setField(AS, "level", net.minecraft.client.Minecraft.getInstance().level);
         Mod.staticCall(AS, "resetDoor");
         Mod.setField(AS, "doorCell", DOOR);
-        Mod.setField(AS, "doorBlood", true);
+        Mod.setField(AS, "doorBlood", blood);
+        Mod.setField(AS, "pilot", !blood);
         Mod.setField(AS, "doorLock", lock);
         Mod.setField(AS, "target", "the door at cell " + DOOR);
         Mod.staticCall(AS, "beginDoor");
