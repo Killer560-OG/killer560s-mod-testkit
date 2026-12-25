@@ -47,19 +47,29 @@ public class SimAcHopTurn1128Tests implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
-        if (System.getProperty("testkit.scenario", "").isBlank() || Scenario.skip(REFUSED)) {
+        inArena(ctx, REFUSED, (room, pad, mob, refused) -> one(ctx, room, mob, refused));
+    }
+
+    /** What a case does once he stands on {@code pad} in the arena, 8 blocks from {@code mob}. */
+    interface ArenaCase {
+        void run(SimAutoClearTests.Room room, BlockPos pad, BlockPos mob, List<String> refused);
+    }
+
+    /** One case on the flat arena: a sim F7, every mob room cleared but the arena's, the Hyperion and the AOTV in hand. */
+    static void inArena(ClientGameTestContext ctx, String name, ArenaCase arena) {
+        if (System.getProperty("testkit.scenario", "").isBlank() || Scenario.skip(name)) {
             return;
         }
         ModUnderTest.require("killer560smod");
         if (!dev.testkit.gametest.mod.Mod.isCheat()) { // Auto Clear is cheat build only
-            skipBoth("Auto Clear is cheat build only");
+            Scenario.skipped(name, "Auto Clear is cheat build only");
             return;
         }
         LogTap.install();
         ctx.waitTicks(40);
         ctx.runOnClient(mc -> ModUnderTest.turnOff("com.killer560.hub.auction.AuctionConfig", "setAhEnabled"));
         if (SimMapTests.copyRoomsForOthers() < 20) {
-            skipBoth("needs real room captures and room database");
+            Scenario.skipped(name, "needs real room captures and room database");
             return;
         }
         Scenario.ensureRoomDatabase(ctx);
@@ -80,7 +90,7 @@ public class SimAcHopTurn1128Tests implements FabricClientGameTest {
                 new Object[]{false}));
         List<String> refused = new ArrayList<>();
         try {
-            body(ctx, refused);
+            body(ctx, arena, refused);
         } catch (Throwable t) {
             refused.add("scenario threw: " + t);
             t.printStackTrace(System.out);
@@ -104,17 +114,13 @@ public class SimAcHopTurn1128Tests implements FabricClientGameTest {
             ctx.waitFor(mc -> McCompat.screen(mc) instanceof net.minecraft.client.gui.screens.TitleScreen);
         }
         if (!refused.isEmpty()) {
-            System.out.println("[" + REFUSED + "] FAIL " + String.join("; ", refused));
-            throw new AssertionError(REFUSED + ": " + String.join("; ", refused));
+            System.out.println("[" + name + "] FAIL " + String.join("; ", refused));
+            throw new AssertionError(name + ": " + String.join("; ", refused));
         }
-        System.out.println("[" + REFUSED + "] PASS");
+        System.out.println("[" + name + "] PASS");
     }
 
-    private static void skipBoth(String why) {
-        Scenario.skipped(REFUSED, why);
-    }
-
-    private static void body(ClientGameTestContext ctx, List<String> refused) {
+    private static void body(ClientGameTestContext ctx, ArenaCase arena, List<String> refused) {
         long before = Scenario.simBuildCount(ctx);
         ctx.runOnClient(mc -> mc.execute(() -> {
             Object floor = ModUnderTest.enumValue(FLOOR_GEN + "$Floor", "F7");
@@ -228,7 +234,7 @@ public class SimAcHopTurn1128Tests implements FabricClientGameTest {
                 refused.add("setup: he does not stand on the pad at " + pad.toShortString());
                 return;
             }
-            one(ctx, room, mob, refused);
+            arena.run(room, pad, mob, refused);
             return;
         }
         refused.add("setup: no mob room whose first tile holds the arena");
@@ -341,13 +347,34 @@ public class SimAcHopTurn1128Tests implements FabricClientGameTest {
     }
 
     /** A counter of the mod's, or 0 on a jar that does not have it. */
-    private static int counter(ClientGameTestContext ctx, String name) {
+    static int counter(ClientGameTestContext ctx, String name) {
         return ctx.computeOnClient(mc -> {
             try {
                 return (Integer) ModUnderTest.staticCall(AUTO, name);
             } catch (RuntimeException | Error e) {
                 return 0;
             }
+        });
+    }
+
+    /**
+     * Nothing but its mobs ends a clear of {@code room}: call it before the clear and after each of its ticks. A known spawn
+     * spot holds the end until it has been empty 8 ticks, a tile out of sight until the map says cleared, and the sim says
+     * that up to 10 ticks after the last death without the round trip (Hypixel's map takes about a second).
+     */
+    @SuppressWarnings("unchecked")
+    static void onlyMobsEndIt(ClientGameTestContext ctx, String room) {
+        String auto = "autoclear.AutoClearFeature";
+        ctx.runOnClient(mc -> {
+            ((Map<String, Integer>) dev.testkit.gametest.mod.Mod.field("roomsim.SimRoomState", "STATES")).put(room, -1);
+            ((java.util.Set<Object>) dev.testkit.gametest.mod.Mod.field(auto, "spotsSeen")).addAll(
+                    (List<Object>) dev.testkit.gametest.mod.Mod.field(auto, "roomSpots"));
+            try {
+                ((Map<?, ?>) dev.testkit.gametest.mod.Mod.field(auto, "spotEmptySince")).clear();
+            } catch (AssertionError e) {
+                // a jar that counts them anew every tick has no such clock
+            }
+            dev.testkit.gametest.mod.Mod.setField(auto, "roomSightMask", -1);
         });
     }
 

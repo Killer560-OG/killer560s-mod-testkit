@@ -1718,7 +1718,7 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
      * Waits (at most 120 s) for the Interactive Map's floor graph to be warm, as it is a while into a real run: on a cold
      * graph one search takes a second, and a one-node route ends long before it.
      */
-    private static void awaitWarmGraph(ClientGameTestContext ctx, String name) {
+    static void awaitWarmGraph(ClientGameTestContext ctx, String name) {
         int waited = 0;
         boolean warm = false;
         for (; waited < 2400 && !warm; waited += 10) {
