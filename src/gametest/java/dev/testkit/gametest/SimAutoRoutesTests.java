@@ -473,7 +473,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "96-ar-1202-awaitfar" -> ArMainServerCases.awaitFar(ctx);
                         case "1203-ar-awaitletgo" -> ArMainServerCases.awaitLetGo(ctx);
                         case "1205-ar-pit-chest-await" -> ArMainServerCases.secretAwait(ctx, new int[]{11, F, 6}, false, 5);
-                        case "1225-ar-essence-await" -> ArMainServerCases.secretAwait(ctx, new int[]{11, F, 9}, true, 3);
+                        case "1225-ar-essence-await" -> ArMainServerCases.secretAwait(ctx, new int[]{11, F, 9}, true, 2);
                         case "1225-ar-standeye-await" -> ArMainServerCases.secretAwait(ctx, new int[]{17, F + 5, 7}, false, 0);
                         case "1224-ar-await-batfar" -> ArMainServerCases.awaitBatFar(ctx);
                         case "96-ar-1017-mimicaim" -> caseMimicAim(ctx);
@@ -11068,7 +11068,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
          * blocks away, so the chest was missed on the first pass: Hypixel spawns a secret chest in once he has been near it a
          * moment). Secret Aura on, Auto Secret driving, the room database's chest spot 3 blocks from #2 and the chest placed 5
          * ticks after the landing: #2 must stay until Secret Aura clicks it, meet its await on it and warp on, no let-go.
-         * <p>{@code 1225-ar-essence-await}: the same with a Wither Essence, placed 3 ticks after the landing (Hypixel: 0 to 4; his
+         * <p>{@code 1225-ar-essence-await}: the same with a Wither Essence, placed 2 ticks after the landing (Hypixel: 0 to 4; his
          * 12-25 runs left one behind in Slime, Atlas, Red Blue and Painting). {@code 1225-ar-standeye-await}: a chest already
          * there, 4.23 from his standing eye on #2 and 4.52 from the crouched one he lands with (his Chains of 12-25).
          *

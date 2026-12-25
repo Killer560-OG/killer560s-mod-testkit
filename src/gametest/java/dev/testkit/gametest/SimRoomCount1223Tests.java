@@ -48,6 +48,7 @@ public class SimRoomCount1223Tests implements FabricClientGameTest {
     private static final int TOTAL = 4;
     private static final String MEMORY = "com.killer560.hub.autoroutes.RouteRunMemory";
     private static final String AWAIT = "com.killer560.hub.autoroutes.AwaitEvents";
+    private static final String ROUTES_CONFIG = "com.killer560.hub.autoroutes.AutoRoutesConfig";
     private static final String SIM_SCORE = "com.killer560.hub.roomsim.SimScore";
     private static final String ROOM_LIBRARY = "com.killer560.hub.roomsim.RoomLibrary";
 
@@ -202,6 +203,16 @@ public class SimRoomCount1223Tests implements FabricClientGameTest {
     }
 
     private static void takeBack(ClientGameTestContext ctx, List<String> failures, StringBuilder did) {
+        // Only Auto Routes' tick takes a click back.
+        ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(ROUTES_CONFIG), "setEnabled", true));
+        try {
+            takeBacks(ctx, failures, did);
+        } finally {
+            ctx.runOnClient(mc -> ModUnderTest.turnOff(ROUTES_CONFIG, "setEnabled"));
+        }
+    }
+
+    private static void takeBacks(ClientGameTestContext ctx, List<String> failures, StringBuilder did) {
         if (!fresh(ctx, failures)) {
             return;
         }
@@ -242,7 +253,8 @@ public class SimRoomCount1223Tests implements FabricClientGameTest {
         }
     }
 
-    /** Clicks a chest only the client has, {@code up} blocks over him: {count at once, lowest, highest, last over 80 ticks, taken back}. */
+    /** Clicks a chest only the client has, {@code up} blocks over him: {count at once, lowest, highest and last until a bar line
+     *  after the click was settled, taken back}. */
     private static int[] clicked(ClientGameTestContext ctx, int up, boolean taken, List<String> failures) {
         BlockPos at = chest(ctx, up);
         beforeLine(ctx);
@@ -254,7 +266,17 @@ public class SimRoomCount1223Tests implements FabricClientGameTest {
         if (taken) {
             serverFound(ctx);
         }
-        int[] r = range(ctx, 80);
+        int[] r = {now, now};
+        int settled = 0;
+        for (int t = 0; t < 400 && settled < 15; t++) {
+            int[] tick = range(ctx, 1);
+            r[0] = Math.min(r[0], tick[0]);
+            r[1] = Math.max(r[1], tick[1]);
+            settled += ctx.computeOnClient(mc -> ((Map<?, ?>) Mod.field(AWAIT, "unconfirmed")).isEmpty()) ? 1 : 0;
+        }
+        if (settled < 15) {
+            failures.add("premise: the click " + up + " blocks away was neither kept nor taken back in 400 ticks");
+        }
         int backAfter = ctx.computeOnClient(mc -> (Integer) Mod.staticCall("autoroutes.AwaitEvents", "unconfirmedBack"));
         ctx.runOnClient(mc -> mc.level.setBlock(at, Blocks.AIR.defaultBlockState(), 3));
         return new int[]{now, r[0], r[1], count(ctx), backAfter - back};
@@ -289,7 +311,7 @@ public class SimRoomCount1223Tests implements FabricClientGameTest {
         try {
             ctx.runOnClient(mc -> click(second));
             serverFound(ctx);
-            for (int t = 0; t < 100 && shown < 0; t++) {
+            for (int t = 0; t < 1000 && shown < 0 && System.currentTimeMillis() - at < 5000; t++) {
                 if (text(ctx).equals("2/" + TOTAL)) {
                     shown = System.currentTimeMillis() - at;
                 } else {

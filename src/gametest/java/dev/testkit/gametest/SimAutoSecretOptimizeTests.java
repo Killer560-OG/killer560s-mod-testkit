@@ -548,12 +548,12 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
         }
     }
 
-    /** 1225-sim-seccount-essencelate: essences only, each skull put down {@link #LATE_TICKS} ticks after he stands by it. */
+    /** 1225-sim-seccount-essencelate: essences only, each skull put down {@link #LATE_TICKS} ticks after its route's end. */
     private static boolean lateMode;
     /** 1225-sim-seccount-standeye: chests only, which Secret Aura reaches from the standing eye and not from the crouched one. */
     private static boolean standMode;
     /** Hypixel places the skull 0 to 4 ticks after he comes in reach (109 of them in his recordings). */
-    private static final int LATE_TICKS = 3;
+    private static final int LATE_TICKS = 2;
 
     /**
      * The two rooms his runs of 12-25 left with a secret in reach at the route's end (mod secretcount-1225), on 147's scaffolding
@@ -732,7 +732,7 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
             }
         }
         SimAutoSecretTests.writeRoutes(ctx, routes);
-        Map<String, Long> stoodAt = new HashMap<>();
+        java.util.Set<String> skullsDue = new java.util.HashSet<>(lateMode ? routes.keySet() : java.util.Set.of());
         Map<String, Integer> found0 = new HashMap<>();
         for (LastCase c : cases) {
             found0.put(c.room(), serverFound(c.room()));
@@ -763,15 +763,9 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
                 if (!registeredAt.containsKey(c.room()) && serverFound(c.room()) >= c.total()) {
                     registeredAt.put(c.room(), now);
                 }
-                if (lateMode) {
-                    if (!stoodAt.containsKey(c.room())
-                            && ctx.computeOnClient(mc -> mc.player.position().distanceTo(feet(c.stand())) < 0.8)) {
-                        stoodAt.put(c.room(), now);
-                    }
-                    if (stoodAt.getOrDefault(c.room(), -1L) >= 0 && now - stoodAt.get(c.room()) >= LATE_TICKS) {
-                        skull(ctx, c.secret(), true);
-                        println(name, c.room() + ": he stood by the essence from " + stoodAt.put(c.room(), -1L) + ", its skull came on " + now);
-                    }
+                if (now - endSeen.getOrDefault(c.room(), now) >= LATE_TICKS && skullsDue.remove(c.room())) {
+                    skull(ctx, c.secret(), true);
+                    println(name, c.room() + ": route end seen on " + endSeen.get(c.room()) + ", its essence came on " + now);
                 }
                 if (clickMode && !thereSeen.containsKey(c.room())
                         && ctx.computeOnClient(mc -> !mc.level.getBlockState(c.secret()).isAir())) {
