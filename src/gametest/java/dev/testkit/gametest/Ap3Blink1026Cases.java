@@ -321,7 +321,7 @@ final class Ap3Blink1026Cases {
 
     /** One tick's reading, taken between client ticks. */
     private record Sample(int t, double x, double y, double z, String active, int banked, long shots, long shotTicks,
-                          boolean charging, String owner, long oldestAnswerMs) {
+                          boolean charging, String owner, long oldestAnswerMs, boolean releaseWaiting) {
     }
 
     private static Sample sample(ClientGameTestContext ctx, int t) {
@@ -334,7 +334,8 @@ final class Ap3Blink1026Cases {
                     ((Number) Mod.staticCall(CHARGE, "shotTicks")).longValue(),
                     (Boolean) Mod.staticCall(CHARGE, "isActive"),
                     (String) Mod.staticCall(CHARGE, "owner"),
-                    ((Number) Mod.staticCall(CHARGE, "oldestAnswerAgeMs")).longValue());
+                    ((Number) Mod.staticCall(CHARGE, "oldestAnswerAgeMs")).longValue(),
+                    (Boolean) Mod.field(EXEC_SHORT, "releaseWaiting"));
         });
     }
 
@@ -425,6 +426,7 @@ final class Ap3Blink1026Cases {
         long mark = LogTap.mark();
         long shots0 = onClient(ctx, mc -> ((Number) Mod.staticCall(CHARGE, "shots")).longValue());
         long setback0 = onClient(ctx, mc -> ((Number) Mod.staticCall(CHARGE, "shotsSetBack")).longValue());
+        long stalls0 = onClient(ctx, mc -> ((Number) Mod.staticCall(CHARGE, "stallsSeen")).longValue());
         List<Sample> samples = new ArrayList<>();
         try {
             Ap3RuntimeTests.walkIntoRun(c, z, run, chain.toArray());
@@ -509,14 +511,23 @@ final class Ap3Blink1026Cases {
             c.check(shots == releases.length, "expected " + releases.length + " shot(s), saw " + shots);
             // ap3grp2-1110: under server lag Charge sends its held answers early and the bank is no longer covered; AP3
             // then holds him on the node until it is, so the shot fires from a standstill (k2, 26.3: "no server ping for
-            // 172 ms"). That release cannot show a running step; it must still run exactly the asked ticks.
-            boolean heldForCover = !logSince(mark, "holds on the node until it is").isEmpty();
-            if (heldForCover) {
-                c.note("server lag: AP3 held him on the node until the kept bank was covered - step checks skipped");
-            }
+            // 172 ms"). That release cannot show a running step; it must still run exactly the asked ticks. Read from AP3's
+            // own state, not its log text: the line was reworded and the exception never applied again.
+            long stalls = onClient(ctx, mc -> ((Number) Mod.staticCall(CHARGE, "stallsSeen")).longValue()) - stalls0;
             int bankLeft = chargeTarget;
             for (int r = 0; r < releases.length && r < shotIdx.size(); r++) {
                 int i = shotIdx.get(r);
+                int heldTicks = 0;
+                for (Sample w : samples.subList(r == 0 ? 0 : shotIdx.get(r - 1), i)) {
+                    heldTicks += w.releaseWaiting() ? 1 : 0;
+                }
+                boolean heldForCover = heldTicks > 0;
+                if (heldForCover) {
+                    c.note("release " + (r + 1) + ": AP3 held him on the node " + heldTicks + " tick(s) until the kept bank was "
+                            + "covered (" + stalls + " server stall(s) seen) - its running step is not judged");
+                    c.check(stalls > 0, "AP3 held him on release " + (r + 1) + "'s node for " + heldTicks
+                            + " tick(s) and the server never stalled");
+                }
                 Sample a = samples.get(i - 2);
                 Sample b = samples.get(i - 1);
                 Sample s = samples.get(i);
