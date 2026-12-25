@@ -208,7 +208,8 @@ public class SimNoway1224Tests implements FabricClientGameTest {
                 + ", " + count(second, "Prince: etherwarp to ") + " trip(s)");
     }
 
-    /** A tomb within 4 blocks of an outer edge of the room built, with an empty tile beyond; a prince's first. */
+    /** A tomb near an outer edge of the room built, with an empty tile beyond; a prince's first. The shut box around it
+     *  (6 blocks off its blocks) stays inside the tile: a spot in the doorway reads as the platform's room, not the tomb's. */
     private Tomb edgeTomb(ClientGameTestContext ctx, String room) {
         return ctx.computeOnClient(mc -> {
             Object layout = ModUnderTest.staticCall(LAYOUT, "capture");
@@ -230,11 +231,15 @@ public class SimNoway1224Tests implements FabricClientGameTest {
                     BlockPos anchor = (BlockPos) invoke(f, "anchor", new Class<?>[0]);
                     @SuppressWarnings("unchecked")
                     List<BlockPos> blocks = (List<BlockPos>) invoke(f, "blocks", new Class<?>[0]);
+                    if (blocks.stream().anyMatch(p -> p.getX() - 6 < b[0] || p.getX() + 6 > b[2]
+                            || p.getZ() - 6 < b[1] || p.getZ() + 6 > b[3])) {
+                        continue;
+                    }
                     int[][] dirs = {{-1, 0, anchor.getX() - b[0]}, {1, 0, b[2] - anchor.getX()},
                             {0, -1, anchor.getZ() - b[1]}, {0, 1, b[3] - anchor.getZ()}};
                     for (int[] d : dirs) {
                         int gx = tile % GRID + d[0] * 2, gz = tile / GRID + d[1] * 2;
-                        if (d[2] < 0 || d[2] > 4 || gx < 0 || gz < 0 || gx >= GRID || gz >= GRID
+                        if (d[2] < 0 || gx < 0 || gz < 0 || gx >= GRID || gz >= GRID
                                 || own.contains(gz * GRID + gx)) {
                             continue;
                         }
@@ -379,6 +384,8 @@ public class SimNoway1224Tests implements FabricClientGameTest {
                 }
             }
         }
+        // a skull in his feet block: the block under him is then no landing either, so the first warp reaches nothing
+        b.put(s.above(), Blocks.SKELETON_SKULL.defaultBlockState());
         place(ctx, b);
         ctx.waitTicks(200);
         List<String> log = plan(ctx, g);
