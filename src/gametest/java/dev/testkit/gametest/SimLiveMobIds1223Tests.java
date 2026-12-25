@@ -121,7 +121,7 @@ public class SimLiveMobIds1223Tests implements FabricClientGameTest {
         int all = ctx.computeOnClient(mc -> pairs().size());
         Map<UUID, Mob> placed = mobs(ctx);
         ctx.waitTicks(100);
-        SimAutoClearTests.awaitFloorChunks(ctx);
+        FloorChunks.await(ctx);
         check(ctx, "once the floor was on the client", all, placed, problems, said);
         int held = onServer(ctx, level -> level.getForceLoadedChunks().size());
         int left = onServer(ctx, SimLiveMobIds1223Tests::bloodCampHeldAndLetGo);
@@ -145,7 +145,7 @@ public class SimLiveMobIds1223Tests implements FabricClientGameTest {
                 return 0;
             });
             ctx.waitTicks(20);
-            SimAutoClearTests.awaitFloorChunks(ctx);
+            FloorChunks.await(ctx);
             ctx.waitTicks(40);
             seen.addAll(ctx.computeOnClient(SimLiveMobIds1223Tests::targets));
             println("looked round from " + ctx.computeOnClient(mc -> mc.player.blockPosition().toShortString()) + ": "

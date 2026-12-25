@@ -1156,6 +1156,7 @@ public class InvWalkCampaignTests implements FabricClientGameTest {
                             Mod.setField(BlinkTests.CHARGE, "keyHeldForTest", null);
                             Mod.set(BlinkTests.CFG, "setEnabled", false);
                         });
+                        dev.testkit.harness.WireCapture.stop(); // BlinkTests.setUp started it
                         ctx.waitTicks(5);
                     }
                     // Knockback mid walk.

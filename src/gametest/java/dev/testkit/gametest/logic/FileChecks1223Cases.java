@@ -37,19 +37,38 @@ final class FileChecks1223Cases {
                 {"http://example.com/a?b=c&d=e#f", "http://example.com/a?b=c&d=e#f"},
                 {"HTTPS://Example.com", "HTTPS://Example.com"}, {"example.com:8443/x", "https://example.com:8443/x"},
                 {"https://example.com/%22x%22", "https://example.com/%22x%22"},
-                {"https://example.com/caf\u00e9", "https://example.com/caf%C3%A9"}};
+                {"https://example.com/caf\u00e9", "https://example.com/caf%C3%A9"},
+                {"example.com/\ud83d\ude00", "https://example.com/%F0%9F%98%80"}};
         for (String[] k : kept) {
-            c.eq("address kept: " + k[0], k[1], address(k[0]));
+            c.eq("address kept: " + shown(k[0]), k[1], address(k[0]));
         }
         for (String s : new String[]{"", "   ", "example.com/a b", "https://example.com/\"x\"", "https://example.com/a\\b",
                 "https://example.com/\nx", "https://", "https:///x", "--x", "https://name:word@example.com/",
-                "file:///C:/x.html", "javascript://x/%0ay", "other-program://x", "x".repeat(2049)}) {
-            c.eq("no web address: " + (s.length() > 60 ? s.length() + " letters" : s.replace("\n", "\\n")), null, address(s));
+                "file:///C:/x.html", "javascript://x/%0ay", "other-program://x", "x".repeat(2049),
+                "https://example.com/\ud83d", "example.com/?q=\ude00x", "example.com/\ude00\ud83d"}) {
+            c.eq("no web address: " + shown(s), null, address(s));
         }
     }
 
+    /** What the address becomes, or the error it ends in. */
     private static Object address(String text) {
-        return Mod.staticCall("shorts.BrowserLauncher", "normalizeUrl", text);
+        try {
+            return Mod.staticCall("shorts.BrowserLauncher", "normalizeUrl", text);
+        } catch (RuntimeException | Error e) {
+            return "an error: " + e;
+        }
+    }
+
+    /** The text in plain letters: a report file cannot hold half of a letter pair. */
+    private static String shown(String s) {
+        if (s.length() > 60) {
+            return s.length() + " letters";
+        }
+        StringBuilder out = new StringBuilder();
+        for (char ch : s.toCharArray()) {
+            out.append(ch >= ' ' && ch < 0x7f ? String.valueOf(ch) : String.format("\\u%04x", (int) ch));
+        }
+        return out.toString();
     }
 
     static void picks(LogicCase c) throws Exception {
