@@ -174,6 +174,7 @@ final class HxMapInfo1225Cases {
             });
             c.waitUntil("Hypixel's figures read", mc -> Mod.staticCall(SCF, "currentInputs") != null
                     && pair().equals(rooms + "/" + cleared(rooms)) && hypixel().secrets() == secrets && shown().equals(hypixel()), 200);
+            pass(c, 200); // what comes right behind a refresh counts as in it, and the first read is one
             body.accept(c);
         } finally {
             run(c, () -> {
