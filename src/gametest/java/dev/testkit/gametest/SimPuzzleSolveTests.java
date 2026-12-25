@@ -1,6 +1,7 @@
 package dev.testkit.gametest;
 
 import dev.testkit.compat.McCompat;
+import dev.testkit.gametest.mod.Mod;
 
 import dev.testkit.harness.Report;
 import dev.testkit.harness.SuiteVerdict;
@@ -11,6 +12,8 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.item.ItemStack;
 
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -67,6 +70,7 @@ public final class SimPuzzleSolveTests {
     private static final String LIVE_MAP_CONFIG = "com.killer560.hub.livemap.LiveMapConfig";
     private static final String AUTO_CONFIG = "com.killer560.hub.autopuzzles.AutoPuzzlesConfig";
     private static final String CHEAT_CONFIG = "com.killer560.hub.cheatutils.CheatUtilsConfig";
+    private static final String CLOSE_CONFIG = "com.killer560.hub.autoclosechest.AutoCloseChestConfig";
     private static final String SOLVERS = "com.killer560.hub.puzzlesolvers.";
     private static final String PUZZLES = "com.killer560.hub.roomsim.puzzles.";
 
@@ -1184,6 +1188,7 @@ public final class SimPuzzleSolveTests {
             // moment he is in the room and is never repeated, so a solver switched on later would miss it. The
             // AUTO stays off until the room is on the client and he is where a player would be.
             caseExtra = extra();
+            List<Runnable> settingsBefore = ctx.computeOnClient(mc -> settingsNow());
             ctx.runOnClient(mc -> configure(true, false));
 
             long mark = LogTap.mark();
@@ -1208,6 +1213,7 @@ public final class SimPuzzleSolveTests {
                 }
                 allAutosOff(ctx);
                 teardown(ctx);
+                ctx.runOnClient(mc -> settingsBefore.forEach(Runnable::run));
             }
             VERDICTS.put(name, verdict);
             System.out.println("[" + name + "] " + verdict);
@@ -1984,6 +1990,29 @@ public final class SimPuzzleSolveTests {
             }
         }
 
+        /**
+         * Puts every config {@link #configure} writes back as it is now. The client and its settings outlive the case: Secret Aura left on
+         * by Boulder opened the chest of a later case before the feature under test got to it.
+         */
+        private List<Runnable> settingsNow() {
+            List<Runnable> undo = new ArrayList<>();
+            for (String config : List.of(AUTO_CONFIG, CHEAT_CONFIG, LIVE_MAP_CONFIG, CLOSE_CONFIG, SOLVERS + spec.solver())) {
+                Object now = ModUnderTest.config(config);
+                for (Class<?> c = now.getClass(); c != Object.class; c = c.getSuperclass()) {
+                    for (Field f : c.getDeclaredFields()) {
+                        if ((f.getModifiers() & (Modifier.STATIC | Modifier.FINAL)) == 0) {
+                            Object was = Mod.field(now, f.getName());
+                            undo.add(() -> Mod.setField(ModUnderTest.config(config), f.getName(), was));
+                        }
+                    }
+                }
+                undo.add(() -> Mod.call(ModUnderTest.config(config), "save"));
+            }
+            // Written past the setters, which are what tells the mod's feature bits to look again.
+            undo.add(() -> Mod.staticCall("util.FeatureBits", "changed"));
+            return undo;
+        }
+
         /** This scenario's settings. Every other auto stays off. */
         private void configure(boolean solverOn, boolean on) {
             Object auto = ModUnderTest.config(AUTO_CONFIG);
@@ -2022,8 +2051,7 @@ public final class SimPuzzleSolveTests {
             }
             // Auto Close Chest hides every chest window (chest-stall-1015's cases turn it on): off unless a case asks, so
             // one case's setting never decides how the next one's chest reads.
-            ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autoclosechest.AutoCloseChestConfig"), "setEnabled",
-                    false);
+            ModUnderTest.set(ModUnderTest.config(CLOSE_CONFIG), "setEnabled", false);
             // Auto Creeper Beams' mode (mod 2026-10-18): back to Shoot, its default, unless a case asks for Melee, so a
             // Melee case never decides how the next Creeper Beams case plays. A jar without the setting has only Shoot.
             try {
