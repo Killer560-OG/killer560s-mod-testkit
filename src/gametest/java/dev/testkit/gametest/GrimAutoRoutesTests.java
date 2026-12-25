@@ -2577,6 +2577,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     label + ": the route never stood waiting for a walk to #2");
             if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
                 double[] z = ctx.computeOnClient(mc -> {
+                    if (climb) { // the climb turns him to each step: in his face on the last stretch, along the floor to #2
+                        Vec3 v = (Vec3) ModUnderTest.staticCall(COORDS, "toReal", new Class<?>[]{lastFrame.getClass(), double.class,
+                                double.class, double.class}, new Object[]{lastFrame, 5.5, (double) F + 4, 7.5});
+                        return new double[]{v.x, v.y, v.z};
+                    }
                     double yr = Math.toRadians(mc.player.getYRot());
                     return new double[]{mc.player.getX() - Math.sin(yr) * 1.6, mc.player.getY(),
                             mc.player.getZ() + Math.cos(yr) * 1.6};
@@ -13862,6 +13867,16 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         if (acTripPrice > 0) {   // a walk row: the Spirit Sceptre a Both row before left would beat the walk
             c.server().command("item replace entity @a hotbar.5 with air");
         }
+        String inSlot = ctx.computeOnClient(mc -> acId(mc.player.getInventory().getItem(4)));
+        if (!inSlot.equals("HYPERION")) {
+            // GrimAC's resync of a refused click (his uses in the row before) left another item in the client's slot. The
+            // server still holds the Hyperion there and resends a slot only on a change: empty it, then give it back.
+            c.note("the row before left " + inSlot + " in the Hyperion's slot, given back");
+            c.server().command("item replace entity @a hotbar.4 with air");
+            ctx.waitTicks(3);
+            c.hx().give(4, "minecraft:iron_sword[custom_data={id:\"HYPERION\"},unbreakable={}]");
+            ctx.waitTicks(3);
+        }
         String auto = "com.killer560.hub.autoclear.AutoClearFeature";
         String autoCfg = "com.killer560.hub.autoclear.AutoClearConfig";
         ctx.runOnClient(mc -> {
@@ -17109,12 +17124,30 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         float yaw = (float) Math.toDegrees(Math.atan2(-(tx + 0.5 - fx), tz + 0.5 - fz));
         tpRel(ctx, fx, fz, yaw, 0f);
         ctx.waitTicks(10);
+        awaitReminderSent(ctx);
         ctx.getInput().holdKey(o -> o.keyUp);
         try {
             waitFor(ctx, 40, () -> ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(EXECUTOR, "isRunning")));
         } finally {
             ctx.getInput().releaseKey(o -> o.keyUp);
         }
+    }
+
+    /**
+     * Waits out the still player's position resend (every 20 ticks) when it is due: a plain W press landing on it is GrimAC
+     * Simulation .0908 with no mod involved. A second teleport onto the same spot does not restart that count, so the 10
+     * ticks after it ended right there and flagged half the trapgap and trapclimb rows (trappearl3-1225).
+     */
+    private static void awaitReminderSent(ClientGameTestContext ctx) {
+        waitFor(ctx, 25, () -> ctx.computeOnClient(mc -> {
+            try {
+                java.lang.reflect.Field f = net.minecraft.client.player.LocalPlayer.class.getDeclaredField("positionReminder");
+                f.setAccessible(true);
+                return f.getInt(mc.player) < 17;
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError("LocalPlayer.positionReminder", e);
+            }
+        }));
     }
 
     /**
