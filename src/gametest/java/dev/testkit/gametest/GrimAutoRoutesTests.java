@@ -10490,6 +10490,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     t.allow(switch (act) {
                         case USE_CLICK -> 1; // with the AOTV in hand each is a warp of his own
                         case OPEN_CLICK -> 8;
+                        case SWAP -> 3; // the two new warps' ticks: a scroll after the last one is his own again
                         default -> 4;
                     });
                     return t;
