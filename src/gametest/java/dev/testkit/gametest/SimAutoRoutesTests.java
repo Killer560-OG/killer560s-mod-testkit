@@ -11293,6 +11293,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 long m = LogTap.mark();
                 tpRel(ctx, 6.5, 20.5, relYawTo(6, 20, 14, 20), pitchTo(6, 20, 14, 20));
                 boolean acted = waitFor(ctx, 40, () -> logHas(m, "ETHERWARP acted"));
+                waitFor(ctx, 10, () -> logHas(m, "etherwarp refused"));
                 ghostColumn(ctx, ghost, false);
                 boolean landed = waitLanded(ctx, 14, 20, 40) != null;
                 // The block its saved look meets is what a node with no landing is aimed at again (routeaim-1223).
@@ -11339,9 +11340,9 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         }
 
         /**
-         * routeaim-1223: the server refuses an etherwarp node's warp and both resends ({@link #refusedWarp}'s column). It
+         * routeaim-1223: the server refuses an etherwarp node's warp and all four resends (two at its answers, two on the clock) ({@link #refusedWarp}'s column). It
          * waited out the landing timeout and then held until his left click. Now a way onto (14,20) that does not start with
-         * the refused warp is planned from where he stands and flown. The column goes after the third refusal: it stands in
+         * the refused warp is planned from where he stands and flown. The column goes after the fifth refusal: it stands in
          * the lines to the blocks round (14,20) too.
          */
         static void refusedForGood(ClientGameTestContext ctx) {
@@ -11357,8 +11358,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 long m = LogTap.mark();
                 startSampling(ctx);
                 tpRel(ctx, 6.5, 20.5, relYawTo(6, 20, 14, 20), pitchTo(6, 20, 14, 20));
-                check(waitFor(ctx, 120, () -> LogTap.since(m).stream().filter(l -> l.contains("etherwarp refused")).count() >= 3),
-                        "premise: the server did not refuse the warp and both resends");
+                check(waitFor(ctx, 120, () -> LogTap.since(m).stream().filter(l -> l.contains("etherwarp refused")).count() >= 5),
+                        "premise: the server did not refuse the warp and its four resends");
                 ghostColumn(ctx, ghost, false);
                 long t0 = serverTime(ctx);
                 Vec3 landed = waitLanded(ctx, 14, 20, 120);
@@ -11369,12 +11370,12 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         println("  " + l);
                     }
                 }
-                println("ewplan-refused: landed " + landed + " ~" + took + " tick(s) after the third refusal, " + uses + " use(s)");
-                check(logHas(m, "refused 3 times, no landing") && logHas(m, "planning the rest of node #1's way again"),
+                println("ewplan-refused: landed " + landed + " ~" + took + " tick(s) after the fifth refusal, " + uses + " use(s)");
+                check(logHas(m, " times, no landing") && logHas(m, "planning the rest of node #1's way again"),
                         "the refused node's way was not planned again");
-                check(landed != null && took <= 40, "he did not reach (14,20) within 40 ticks of the third refusal (at "
+                check(landed != null && took <= 40, "he did not reach (14,20) within 40 ticks of the fifth refusal (at "
                         + relPos(ctx) + ", ~" + took + " ticks)");
-                check(uses == 5, uses + " uses, want 3 refused ones and a new way of 2 warps");
+                check(uses == 7, uses + " uses, want 5 refused ones and a new way of 2 warps");
             } finally {
                 ghostColumn(ctx, ghost, false);
                 stopRoute(ctx);
@@ -13850,15 +13851,19 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         }
 
         /**
-         * routeaim-1223: his Slime #14 (2026-12-23 11:43, 74 ticks until his click): a chest stands on its landing, he is 1.4
-         * blocks from it and nothing comes after it. Done where he stands; from far off the nearest landing is flown to. A
+         * routeaim-1223: his Slime #14 (2026-12-23 11:43, 74 ticks until his click): a chest stands on its landing, one block up
+         * and 1.4 across from him, so his look meets the side of the block under it, and nothing comes after it. Done where he stands; from far off the nearest landing is flown to. A
          * node that another one follows still holds for its own landing: that one fires there and nowhere else.
          */
         static void ewCovered(ClientGameTestContext ctx) {
             nodeCase(ctx, () -> {
-                setBlocks(ctx, Map.of(new int[]{OX + 1, F, OZ + 1}, Blocks.CHEST.defaultBlockState()));
+                setBlocks(ctx, Map.of(new int[]{OX + 1, F, OZ + 1}, Blocks.STONE.defaultBlockState(),
+                        new int[]{OX + 1, F + 1, OZ + 1}, Blocks.CHEST.defaultBlockState()));
+                JsonObject up = ew(OX, OZ, OX + 1, OZ + 1, true);
+                up.addProperty("landing", String.format(Locale.US, "%.3f %.3f %.3f", OX + 1.5, F + 1.05, OZ + 1.5));
+                up.addProperty("pitch", (float) Math.toDegrees(Math.atan2(0.77, Math.sqrt(2)))); // the middle of the stone's side
                 long m1 = LogTap.mark();
-                Out near = flyOut(ctx, "ewplan-covered near", 60, ew(OX, OZ, OX + 1, OZ + 1, true));
+                Out near = flyOut(ctx, "ewplan-covered near", 60, up);
                 check(near.ended && near.uses == 0 && near.on(OZ) && logHas(m1, "as near as a warp gets"),
                         "beside its covered landing the last node was not done where he stands: " + near);
                 setBlocks(ctx, Map.of(new int[]{OX, F, MZ}, Blocks.STONE.defaultBlockState()));
