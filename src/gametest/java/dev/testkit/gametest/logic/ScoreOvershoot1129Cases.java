@@ -61,7 +61,10 @@ final class ScoreOvershoot1129Cases {
                     + " end, 9 of Spider's 9 secrets taken for 6 useful, final " + finalScore(58, 49, 9, 100, 0, 1.0));
             return;
         }
-        int useful = (Integer) Mod.staticCall(S, "usefulSecrets", state("F7", 58, 40, 9, 100, 5, 0));
+        // His run was under 300 with no trap left out. Both are statics a sim Autopilot run earlier in the session leaves set.
+        Mod.staticCall(S, "setSweep", false);
+        Mod.staticCall(S, "setUndone", 0);
+        int useful =(Integer) Mod.staticCall(S, "usefulSecrets", state("F7", 58, 40, 9, 100, 5, 0));
         c.eq("his state: useful secrets (45 needed + 1 margin - 40 found)", 6, useful);
         int taken = walk("F7", 58, 40, 9, 9, 100, 5, 0, false, 0);
         int fin = finalScore(58, 40 + taken, 9, 100, 0, 1.0);

@@ -336,7 +336,9 @@ final class FixtureCases {
             for (int i = 0; i < t.length(); ) {
                 int cp = t.codePointAt(i);
                 i += Character.charCount(cp);
-                if (cp > 0x7F && cp != 0xA7 && !Character.isWhitespace(cp) && line.contains(Character.toString(cp))) {
+                // Java source may name it by its escape instead.
+                if (cp > 0x7F && cp != 0xA7 && !Character.isWhitespace(cp)
+                        && (line.contains(Character.toString(cp)) || lower.contains(String.format("\\u%04x", cp)))) {
                     return true;
                 }
             }
