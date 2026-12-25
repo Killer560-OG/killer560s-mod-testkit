@@ -7,6 +7,8 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.LivingEntity;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -18,12 +20,14 @@ import java.util.function.Consumer;
  * <b>1225-sim-ac-cast-spend</b> (mod mana-spend-1225; his runs of 12-24 and 12-25: of 227 repeats of a Wither Impact on
  * one spot 119 hit nothing, 110 of them right after a cast that had hit). Inbound held {@value #PING_MS} ms, on the flat arena:
  * <ol>
- * <li>a Lost Adventurer (a miniboss) through two casts with a full bar: a cast every {@value #REPEAT} ticks, none held;</li>
- * <li>then its small damage line, and three zombies: one cast, they are left to it or its repeat is held;</li>
+ * <li>a zombie, to teach what a cast does;</li>
+ * <li>a Lost Adventurer (a miniboss) no blast hurts, with a full bar: a cast every {@value #REPEAT} ticks, none held. One of
+ * them is answered with the small damage such a mob takes, and it dies by another hit;</li>
+ * <li>three zombies: one cast, they are left to it or its repeat is held;</li>
  * <li>three zombies whose tags show no health: one cast, the repeat held;</li>
  * <li>a Lost Adventurer through one cast with a tenth of his mana left: two casts, the second once the first is answered.</li>
  * </ol>
- * An origin jar sends two or three casts in rounds 2 and 3, and three or four in round 4.
+ * An origin jar sends two or three casts in rounds 3 and 4, and three or four in round 5.
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class SimAcCastSpend1225Tests implements FabricClientGameTest {
@@ -35,7 +39,13 @@ public class SimAcCastSpend1225Tests implements FabricClientGameTest {
     private static final int BEFORE_ANSWER = 3;
     private static final String BOSS = "Lost Adventurer";
     private static final String BLAST_LOG = "[Sim] Wither Impact at";
-    /** What Hypixel says for a cast at a miniboss that takes next to no damage: under the sim zombies' one health. */
+    /** The life of a mob no blast hurts: once it has taken this many casts, one is answered with {@link #SMALL_HIT}. */
+    private static final int TOUGH = 1000;
+    private static final int TOUGH_CASTS = 3;
+    /**
+     * What Hypixel says for a cast at a miniboss that takes next to no damage: under the sim zombies' one health. It comes
+     * before the use's ack (337 of the 338 in his 12-25 recording), so while Auto Clear still waits for the answer.
+     */
     private static final String SMALL_HIT = "Your Implosion hit 1 enemy for 1 damage.";
 
     @Override
@@ -47,14 +57,15 @@ public class SimAcCastSpend1225Tests implements FabricClientGameTest {
             try {
                 ctx.waitTicks(20);
                 bar(ctx, 9301);
-                Round boss = round(ctx, room.name(), "miniboss, full bar", one, 2, true, false, null, failures);
+                round(ctx, room.name(), "teach", one, 0, false, false, failures);
+                Round boss = round(ctx, room.name(), "miniboss, full bar", one, TOUGH, true, false, failures);
                 if (boss.uses.size() < 3 || boss.gap(1) != REPEAT || boss.gap(2) != REPEAT || boss.held != 0) {
                     failures.add("a miniboss was not cast at every " + REPEAT + " ticks with a full bar: " + boss);
                 }
-                once(round(ctx, room.name(), "three after a miniboss", three, 0, false, false, SMALL_HIT, failures), failures);
-                once(round(ctx, room.name(), "three with no health read", three, 0, false, true, null, failures), failures);
+                once(round(ctx, room.name(), "three after a miniboss", three, 0, false, false, failures), failures);
+                once(round(ctx, room.name(), "three with no health read", three, 0, false, true, failures), failures);
                 bar(ctx, 930);
-                Round low = round(ctx, room.name(), "miniboss, low bar", one, 1, true, false, null, failures);
+                Round low = round(ctx, room.name(), "miniboss, low bar", one, 1, true, false, failures);
                 if (low.uses.size() != 2 || low.gap(1) <= BEFORE_ANSWER || low.held == 0) {
                     failures.add("with little mana left the second cast did not wait for the first one's answer: " + low);
                 }
@@ -98,10 +109,10 @@ public class SimAcCastSpend1225Tests implements FabricClientGameTest {
 
     /**
      * Clears {@code room} with starred zombies at {@code spots} that live through the first {@code lives} blasts, named as a
-     * miniboss ({@code boss}) or with no health on their tags ({@code bare}); {@code line} is said as the clear starts.
+     * miniboss ({@code boss}) or with no health on their tags ({@code bare}).
      */
     private static Round round(ClientGameTestContext ctx, String room, String label, List<BlockPos> spots, int lives, boolean boss,
-                               boolean bare, String line, List<String> failures) {
+                               boolean bare, List<String> failures) {
         SimAcHopTurn1128Tests.onlyMobsEndIt(ctx, room);
         List<SimAutoClearTests.Placed> mobs = SimAutoClear1020Tests.spawnAt(ctx, room, spots);
         List<UUID> ids = mobs.stream().map(SimAutoClearTests.Placed::id).toList();
@@ -132,13 +143,9 @@ public class SimAcCastSpend1225Tests implements FabricClientGameTest {
         List<Integer> uses = new ArrayList<>();
         AtomicReference<String> done = new AtomicReference<>();
         AtomicReference<String> gaveUp = new AtomicReference<>();
-        SimAutoClearTests.Result r = SimAutoClear1020Tests.runCaseWith(ctx, NAME + " " + label, () -> {
-            Mod.staticCall("autoclear.AutoClearFeature", "clearRoom", room, (Runnable) () -> done.set("done"),
-                    (Consumer<String>) gaveUp::set);
-            if (line != null) {
-                GhostMobKit.line(net.minecraft.client.Minecraft.getInstance(), line);
-            }
-        }, t -> {
+        SimAutoClearTests.Result r = SimAutoClear1020Tests.runCaseWith(ctx, NAME + " " + label, () ->
+                Mod.staticCall("autoclear.AutoClearFeature", "clearRoom", room, (Runnable) () -> done.set("done"),
+                        (Consumer<String>) gaveUp::set), t -> {
             SimAcHopTurn1128Tests.onlyMobsEndIt(ctx, room);
             while (uses.size() < PacketWatch.itemUses()) {
                 uses.add(t);
@@ -146,6 +153,11 @@ public class SimAcCastSpend1225Tests implements FabricClientGameTest {
             if (!mortal[0] && LogTap.since(mark).stream().filter(l -> l.contains(BLAST_LOG)).count() >= lives) {
                 mortal[0] = true;
                 onServer(ctx, ids, e -> dev.testkit.compat.McEntities.setInvulnerable(e, false));
+            }
+            if (!mortal[0] && lives == TOUGH && uses.size() >= TOUGH_CASTS) {
+                mortal[0] = true;
+                ctx.runOnClient(mc -> GhostMobKit.line(mc, SMALL_HIT));
+                onServer(ctx, ids, SimAcCastSpend1225Tests::slay);
             }
         });
         // The sim says again whether the room is cleared, and mobs left to a cast have the time to die.
@@ -160,6 +172,13 @@ public class SimAcCastSpend1225Tests implements FabricClientGameTest {
             failures.add("the round did not kill its mobs: " + out);
         }
         return out;
+    }
+
+    /** Dies by his hand and not by a blast: the sim says no hit line for it. */
+    private static void slay(net.minecraft.world.entity.Entity e) {
+        ServerLevel level = (ServerLevel) e.level();
+        dev.testkit.compat.McEntities.setInvulnerable(e, false);
+        ((LivingEntity) e).hurtServer(level, level.damageSources().playerAttack(level.players().get(0)), 1000f);
     }
 
     private static void onServer(ClientGameTestContext ctx, List<UUID> ids, Consumer<net.minecraft.world.entity.Entity> change) {
