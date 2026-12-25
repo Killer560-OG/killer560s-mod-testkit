@@ -521,7 +521,7 @@ public class ZpewAck1222Tests implements FabricClientGameTest {
                     // the use gets through and its answers sit out the stall
                     stalled(problems, judge(scenario, problems, fly(ctx, server, hx, 100, "stall over the answers", spec, 1, -1, k -> {
                         if (k == 1) {
-                            LagSpike.start(300);
+                            ctx.runOnClient(mc -> LagSpike.start(300));
                         }
                     })), 1, 5);
                 }
