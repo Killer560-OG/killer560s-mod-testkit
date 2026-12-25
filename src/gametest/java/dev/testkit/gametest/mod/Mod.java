@@ -119,7 +119,8 @@ public final class Mod {
         String getter = findMethod(target.getClass(), "is" + property, 0) != null ? "is" + property : "get" + property;
         Object old = call(target, getter);
         call(target, "set" + property, value);
-        return () -> call(target, "set" + property, old);
+        // On the config object of that moment: a case that calls the config's load() has put a new one in place.
+        return () -> call(cfg(configClass), "set" + property, old);
     }
 
     // ---- members ----------------------------------------------------------------------------------------------
@@ -164,6 +165,20 @@ public final class Mod {
             f.set(null, value);
         } catch (IllegalAccessException e) {
             throw new AssertionError("[mod] cannot write " + className + "." + field, e);
+        }
+    }
+
+    /**
+     * Forgets the chests he clicked and what came out of them. The mod keeps them for the whole run, and an item beside such a
+     * chest is its loot, not a secret: an earlier case's chest at the same spot would take this case's item.
+     */
+    public static void forgetChestClicks() {
+        ((java.util.Collection<?>) field("autoroutes.AwaitEvents", "chestClicks")).clear();
+        try {
+            ((java.util.Collection<?>) field("dungeon.SecretDrops", "CLICKED_CHESTS")).clear();
+            ((java.util.Map<?, ?>) field("dungeon.SecretDrops", "LOOT")).clear();
+        } catch (AssertionError older) {
+            // this jar keeps them in chestClicks alone
         }
     }
 

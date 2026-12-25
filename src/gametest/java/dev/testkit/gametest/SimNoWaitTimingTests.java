@@ -122,6 +122,80 @@ public final class SimNoWaitTimingTests {
         }
     }
 
+    /**
+     * 93-solve-icefill-chests (aclt-chestlid-1223): Ice Fill's second reward chest is turned to in the tick the first one
+     * opened, so its click goes the tick after (it was two).
+     */
+    public static final class IceFillChests extends SimPuzzleSolveTests.Base {
+        public IceFillChests() {
+            super(new SimPuzzleSolveTests.Spec("icefill-chests", "Ice Fill", "setAutoIceFillEnabled", "isAutoIceFillEnabled",
+                    "IceFillSolverConfig", "SimIceFillPuzzle", 0, false, 60, SimPuzzleSolveTests.Approach.NONE,
+                    "IceFillSolverFeature.getCurrentPath"));
+        }
+
+        @Override
+        SolveExtra extra() {
+            return new SolveExtra() {
+                private String gap = "";
+                private int first = -1;
+                private int second = -1;
+
+                @Override
+                void configure(Object auto, Object cheat) {
+                    ModUnderTest.set(cheat, "setSecretAuraEnabled", false); // the auto claims both chests itself
+                    // The sim's chests answer with a window (Hypixel's with none): never on screen, so none is waited for.
+                    Object close = ModUnderTest.config("com.killer560.hub.autoclosechest.AutoCloseChestConfig");
+                    ModUnderTest.set(close, "setEnabled", true);
+                    ModUnderTest.set(close, "setAuto", true);
+                }
+
+                @Override
+                boolean countsWindowPackets() {
+                    return true;
+                }
+
+                @Override
+                void tick(net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext ctx, int t, int solvedAt,
+                          boolean container) {
+                    if (solvedAt < 0 || second >= 0 || t % 5 != 0) {
+                        return;
+                    }
+                    for (String l : LogTap.since(mark)) {
+                        if (!l.contains("] Ice Fill: ")) {
+                            continue;
+                        }
+                        if (first < 0 && l.contains(" opened (") && l.contains("; 1 of 2 done elapsedTicks=")) {
+                            first = Integer.parseInt(l.substring(l.lastIndexOf('=') + 1).trim());
+                        } else if (first >= 0 && second < 0 && l.contains(": clicked the reward chest at ")) {
+                            second = Integer.parseInt(l.substring(l.lastIndexOf('=') + 1).trim());
+                            gap = l;
+                        }
+                    }
+                }
+
+                @Override
+                boolean satisfied() {
+                    return second >= 0;
+                }
+
+                @Override
+                String verdict(net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext ctx, int solvedAt) {
+                    if (first < 0 || second < 0) {
+                        return "the two reward chests were not both claimed by the auto (first opened " + first
+                                + ", second clicked " + second + ")";
+                    }
+                    return second - first <= 1 ? null : "the second reward chest was clicked " + (second - first)
+                            + " ticks after the first one opened (1 is the turn): " + gap;
+                }
+
+                @Override
+                String summary() {
+                    return "second reward chest clicked " + (second - first) + " tick(s) after the first opened";
+                }
+            };
+        }
+    }
+
     public static final class HigherBlazeTiming extends SimPuzzleSolveTests.Base {
         public HigherBlazeTiming() {
             super(new SimPuzzleSolveTests.Spec("higherblaze-timing", "Higher Blaze", "setAutoBlazeEnabled", "isAutoBlazeEnabled",
@@ -263,8 +337,7 @@ public final class SimNoWaitTimingTests {
             return new PuzzleTimingExtra(List.of(Pair.CLICK_USE, Pair.SNEAK_USE, Pair.LAND_ACT, Pair.READY_CLICK), null,
                     SimPuzzleRoundTests.claim("SimWaterPuzzle"), null)
                     .judgeOnly(e -> e.info().endsWith(" chest")) // the levers' own timing is 93-solve-waterboard-timing's
-                    .gate(mc -> (Boolean) ModUnderTest.staticCall("com.killer560.hub.roomsim.puzzles.SimWaterPuzzle",
-                            "isComplete", new Class<?>[]{}, new Object[]{})) // the server unlocks the chest then
+                    .gate(SimPuzzleSolveTests::walkwayClear) // the chest is unlocked then
                     .clickWarpWait();
         }
     }

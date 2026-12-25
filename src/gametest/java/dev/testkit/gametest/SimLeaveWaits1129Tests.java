@@ -2,6 +2,7 @@ package dev.testkit.gametest;
 
 import dev.testkit.harness.Report;
 import dev.testkit.harness.SuiteVerdict;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 
@@ -17,23 +18,27 @@ import java.util.regex.Pattern;
  * mid puzzles to do other things"). While Water Board waits for its next lever (the water open) or the Tic Tac Toe computer
  * thinks, the run does a near room whose visit and trip back fit in the wait and is back before the puzzle's next step.
  * A sim F7 with live mobs and the puzzle pinned, run by the Autopilot (Solo, Do Puzzles, no Blood First) until the puzzle
- * is done:
+ * is done (Water Board: its last lever, the chest is 1223-sim-waterchest's):
  * <ul>
- *   <li>1129-sim-leavewaits-water-off (switch off, run first): no gap line; its lever click ticks and its puzzle span are
+ *   <li>1129-sim-leavewaits-water-off (switch off, run first): no gap line; its levers and its puzzle span are
  *   kept for the next case.</li>
  *   <li>1129-sim-leavewaits-water (switch on): a lever wait leaves for a room ("ROOM meanwhile"), Auto Clear clears it,
  *   the run is back before the lever is due ("back to the board"), the board is KEPT through the trip (the solver's keep
- *   line, the clicks counted on), every lever goes on its due tick (no click late, the same ticks after the water opened as
- *   the off run), the puzzle span is no longer than off's (+2 ticks) and starred mobs die inside it. FAILS on the
+ *   line, the clicks counted on), every lever goes in the first tick of the auto that reads its due tick ({@link SolverClock}), at
+ *   the same times after the water opened as in the off run, and starred mobs die inside it. FAILS on the
  *   origin jar (no Leave Puzzle Waits setting; the solver also dropped the board on leaving).</li>
  *   <li>1129-sim-leavewaits-ttt (switch on, Tic Tac Toe Gaps off): every gap fits its reply (visit + back + 20 &lt;= the
  *   ticks left), is back before the reply, and the game is still played to its end.</li>
+ *   <li>1223-sim-waterchest (switch on; killer560 12-23: "as it's waiting for the final flow to go ... then it comes back once it's
+ *   done and grabs the chest"): at the last lever the run goes on with other work, comes back and opens the chest with no lever
+ *   clicked again and no new plan. FAILS on a jar that waits at the chest.</li>
  * </ul>
  */
 public class SimLeaveWaits1129Tests implements FabricClientGameTest {
     private static final String OFF = "1129-sim-leavewaits-water-off";
     private static final String ON = "1129-sim-leavewaits-water";
     private static final String TTT = "1129-sim-leavewaits-ttt";
+    private static final String CHEST = "1223-sim-waterchest";
     /** The F7 of the first run (Water Board pinned, Quad Lava and other mob rooms near it); one floor for every jar and
      *  both switch settings. -Dtestkit.leavewaitsFloor=CODE plays another, blank plans one per class run. */
     static final String WATER_FLOOR = "MC2:CxYLV2F0ZXIgQm9hcmQIRW50cmFuY2UFTWluZXMFRmFpcnkFU3RlcHMEQ2FnZQlPdmVyZ3Jvd24GTXVzZXVtBU11cmFsBUJsb29kCE9sZC"
@@ -43,6 +48,11 @@ public class SimLeaveWaits1129Tests implements FabricClientGameTest {
             + "AQAAAAAADgIAAAAACgEAAAAAEAEADAAAAAABAAAAAAAAAAAAAAAADgIAAAAAAAAAAAAAEAEADAAAAAAABAAAAAAACwEAAAAADgIAAAAADwMBAA"
             + "AAEAEADAAAAAABAAAAAAABAAAAAAAADgIAAAAADwMAAAAAAAAADAABAAAAAwMAAwMAAwMAAAAADgIBAAAADwMAAAAAEwEAAAAAAAAAAwMAAwMA"
             + "AwMAAAAADgIAAAAADwMAAAABAAAAAgAEAAAAAwMAAwMAAwMAAAAADgIAAAAADwMBAAAAEQE";
+    /** The board and wools of both water cases: one wait of about 180 ticks between its clicks, room for a trip. Most other
+     *  boards' waits are shorter than any room's visit, and then nothing leaves. */
+    private static final int WATER_BOARD = 3;
+    private static final String WATER_WOOLS = "123";
+    private static final String SIM_WATER = "com.killer560.hub.roomsim.puzzles.SimWaterPuzzle";
     private static final String AS = "com.killer560.hub.autosecret.AutoSecretFeature";
     private static final String AS_CONFIG = "com.killer560.hub.autosecret.AutoSecretConfig";
     private static final String PUZ_CONFIG = "com.killer560.hub.autopuzzles.AutoPuzzlesConfig";
@@ -50,17 +60,19 @@ public class SimLeaveWaits1129Tests implements FabricClientGameTest {
     private static final String SIM_FLOOR = "com.killer560.hub.roomsim.SimMobFloor";
     private static final Pattern MEANWHILE = Pattern.compile(
             "(Water Board|Tic Tac Toe) gap: (-?\\d+) tick\\(s\\) to .+? - (.+?) meanwhile \\(visit ~(\\d+), back ~(\\d+), spares ~(\\d+)");
+    private static final Pattern ON_TO = Pattern.compile("Water: last lever clicked - on to (.+) while the water runs, its chest due in (\\d+) tick");
+    /** A walk to the start area: the block it goes onto, then the block his feet were in. */
+    private static final Pattern WALK = Pattern.compile("Water: start-area walk queued to \\S+ (-?\\d+), \\S+ from \\S+ (-?\\d+), \\S+ tick=\\d+");
     private static final Pattern CLICK = Pattern.compile(
             "Water: clicked .*? lever at .*? - due at ([\\d.]+) s, (\\d+) tick\\(s\\) after the water opened(?: \\((\\d+) tick\\(s\\) late\\))?");
-    /** The off run's lever clicks ("due s / ticks after the water opened") and its puzzle span, for the on run. */
-    private static List<String> offClicks;
-    private static int offSpan = -1;
-    private static int offCleared = -1;
+    /** The off run's levers (seconds after the water opened), its clicks ("due s @ ticks") and its puzzle span, for the on run. */
+    private static List<String> offDues;
+    private static String offRun = "";
     private static String plannedWater;
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
-        for (String name : new String[]{OFF, ON, TTT}) {
+        for (String name : new String[]{OFF, ON, CHEST, TTT}) {
             if (System.getProperty("testkit.scenario", "").isBlank() || Scenario.skip(name)) {
                 continue;
             }
@@ -98,6 +110,10 @@ public class SimLeaveWaits1129Tests implements FabricClientGameTest {
                 return;
             }
             System.setProperty("testkit.mobfloorCode", code);
+            if (water) {
+                ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_WATER, "forceBoardForTest",
+                        new Class<?>[]{int.class, String.class}, new Object[]{WATER_BOARD, WATER_WOOLS}));
+            }
             List<String> problems = new ArrayList<>();
             List<String> facts = new ArrayList<>();
             SimMobFloorTests.buildMobFloor(ctx, problems, facts);
@@ -118,6 +134,11 @@ public class SimLeaveWaits1129Tests implements FabricClientGameTest {
             ctx.runOnClient(mc -> {
                 try {
                     ModUnderTest.staticCall(AS, "stop", new Class<?>[]{String.class, boolean.class}, new Object[]{"test over", true});
+                } catch (Throwable ignored) {
+                    // cleanup must not replace the verdict
+                }
+                try {
+                    ModUnderTest.staticCall(SIM_WATER, "clearForTest");
                 } catch (Throwable ignored) {
                     // cleanup must not replace the verdict
                 }
@@ -195,6 +216,11 @@ public class SimLeaveWaits1129Tests implements FabricClientGameTest {
             ModUnderTest.set(as, "setTicTacToeGaps", false);
             ModUnderTest.set(as, "setLeavePuzzleWaits", leave);
             ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autoclear.AutoClearConfig"), "setEnabled", true);
+            // Said here, not left as an earlier case had it: with it on Auto Water walks to its start area on every entry.
+            Object map = ModUnderTest.config("com.killer560.hub.livemap.LiveMapConfig");
+            ModUnderTest.set(map, "setEnabled", true);
+            ModUnderTest.set(map, "setInteractiveMapEnabled", true);
+            SolverClock.start();
         });
         SimAutoClearTests.setMode(ctx, "ANY_MOB_ROOM", "SPIRIT_SCEPTRE");
         ctx.runOnClient(mc -> SimAcBloodFirst1118Tests.drawKeys(mc.getSingleplayerServer()));
@@ -205,7 +231,9 @@ public class SimLeaveWaits1129Tests implements FabricClientGameTest {
             failures.add("Dungeons Autopilot refused to start");
             return;
         }
-        String doneLine = water ? "Water: all " : "TicTacToe: game over";
+        boolean chest = name.equals(CHEST);
+        String doneLine = chest ? "Water Board: reward chest step over" : water ? "Water: last lever clicked" : "TicTacToe: game over";
+        FirstWarp wire = chest ? new FirstWarp() : null;
         List<String> log = new ArrayList<>();
         int ticks = 0;
         int start = -1;
@@ -217,6 +245,9 @@ public class SimLeaveWaits1129Tests implements FabricClientGameTest {
             ctx.waitTicks(step);
             if (ctx.computeOnClient(mc -> mc.level == null || mc.player == null)) {
                 failures.add("the world went away");
+                if (chest) {
+                    ctx.runOnClient(mc -> wire.close());
+                }
                 return;
             }
             if (ticks % 20 == 0) {
@@ -238,7 +269,7 @@ public class SimLeaveWaits1129Tests implements FabricClientGameTest {
             if (lever < 0 && log.stream().anyMatch(l -> l.contains("Water: clicked "))) {
                 lever = ticks;
             }
-            if (log.stream().anyMatch(l -> l.contains(doneLine) && (!l.contains("Water: all ") || l.contains("done at")))) {
+            if (log.stream().anyMatch(l -> l.contains(doneLine))) {
                 done = ticks;
                 break;
             }
@@ -247,16 +278,36 @@ public class SimLeaveWaits1129Tests implements FabricClientGameTest {
             }
         }
         ctx.runOnClient(mc -> ModUnderTest.staticCall(AS, "stop", new Class<?>[]{String.class, boolean.class}, new Object[]{"test over", true}));
+        SolverClock.recording = false;
         log.addAll(LogTap.since(mark));
+        if (chest) {
+            ctx.runOnClient(mc -> wire.close());
+        }
         println(name, puzzle + " first picked at tick " + start + ", done at " + done + " (run tick " + ticks + ")");
         if (done < 0 || start < 0) {
             failures.add(puzzle + " was never done (first picked at tick " + start + ")");
             return;
         }
+        if (chest) {
+            judgeChest(name, log, wire.after, failures);
+            return;
+        }
+        // The lever logic warps him wherever a lever needs him, so on the lever floor the walk only costs time: the trip back
+        // from a gap lands him at the lever that is due, and that one went late.
+        for (String l : log) {
+            Matcher w = WALK.matcher(l);
+            if (w.find() && Integer.parseInt(w.group(2)) == Integer.parseInt(w.group(1)) + 1) {
+                failures.add("he stood on the lever floor and still walked to the start area: " + strip(l));
+            }
+            if (water && (w.find(0) || l.contains("start-area walk not needed") || l.contains("Water: entered the room")
+                    || l.contains("Water: click detail"))) {
+                println(name, "  " + strip(l));
+            }
+        }
         int span = done - (lever < 0 ? start : lever);
         int cleared = 0;
         List<String> clicks = new ArrayList<>();
-        int late = 0;
+        List<String> dues = new ArrayList<>();
         for (int i = Math.max(0, pickAt); i < log.size(); i++) {
             String l = log.get(i);
             if (l.contains(doneLine)) {
@@ -269,9 +320,10 @@ public class SimLeaveWaits1129Tests implements FabricClientGameTest {
             boolean isClick = c.find();
             if (isClick) {
                 clicks.add(c.group(1) + "s@" + c.group(2));
-                if (c.group(3) != null && Integer.parseInt(c.group(3)) > 1) {
-                    late++;
-                    failures.add("a lever went " + c.group(3) + " tick(s) late: " + strip(l));
+                dues.add(c.group(1));
+                String held = ctx.computeOnClient(mc -> SolverClock.held(dues.size(), Double.parseDouble(c.group(1))));
+                if (held != null) {
+                    failures.add(held + ": " + strip(l));
                 }
             }
             if (l.contains(" gap:") || l.contains("left mid-way") || l.contains("keeping board") || l.contains("dropping board")
@@ -279,15 +331,14 @@ public class SimLeaveWaits1129Tests implements FabricClientGameTest {
                 println(name, "  " + strip(l));
             }
         }
-        println(name, "span " + span + " tick(s), rooms cleared inside it " + cleared + ", lever clicks " + clicks
-                + ", late " + late);
+        String run = "span " + span + " tick(s), rooms cleared inside it " + cleared + ", lever clicks " + clicks;
+        println(name, run + (water ? "; the server's clock jumped past a due tick " + SolverClock.jumps : ""));
         if (!leave) {
             log.stream().filter(l -> l.contains(" gap:")).findFirst()
                     .ifPresent(l -> failures.add("a gap with the switch off: " + strip(l)));
             if (water) {
-                offClicks = clicks;
-                offSpan = span;
-                offCleared = cleared;
+                offDues = dues;
+                offRun = run;
             }
             return;
         }
@@ -358,14 +409,144 @@ public class SimLeaveWaits1129Tests implements FabricClientGameTest {
         } else if (!pausedAny) {
             failures.add("the Autopilot never noted " + puzzle + " as left mid-way");
         }
-        if (water && offClicks != null) {
-            println(name, "off run: span " + offSpan + ", cleared " + offCleared + ", clicks " + offClicks);
-            if (!clicks.equals(offClicks)) {
-                failures.add("the lever clicks moved: on " + clicks + " vs off " + offClicks);
+        if (water && offDues != null) {
+            println(name, "off run: " + offRun);
+            if (!dues.equals(offDues)) {
+                failures.add("the levers moved: on " + dues + " s vs off " + offDues + " s after the water opened");
             }
-            if (span > offSpan + 2) {
-                failures.add("the puzzle took longer with the switch on: " + span + " vs " + offSpan + " tick(s)");
+        }
+    }
+
+    /**
+     * The Water Board solver's clock at the end of every client tick of a run. It counts the SERVER's ticks: a server that
+     * stalls and catches up holds it and then moves it by several in one client tick, and the lever goes then, two or three
+     * ticks "late" with nothing holding it. The auto's tick runs before the solver moves the clock, so it reads a due tick one
+     * client tick after the one that ended on it. Held back is a lever that did not go by then.
+     */
+    private static final class SolverClock {
+        private static final String SOLVER = "com.killer560.hub.puzzlesolvers.WaterSolverFeature";
+        /** {the clock, the tick the water opened at (-1 not yet), lever clicks counted}. */
+        private static final List<long[]> TICKS = new ArrayList<>();
+        static final List<String> jumps = new ArrayList<>();
+        private static boolean registered;
+        static boolean recording;
+
+        static void start() {
+            TICKS.clear();
+            jumps.clear();
+            recording = true;
+            if (!registered) {
+                registered = true;
+                ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+                    if (recording && mc.level != null) {
+                        TICKS.add(new long[]{read("getTickCounter"), read("getOpenedWaterTick"), read("getCountedClicks")});
+                    }
+                });
             }
+        }
+
+        private static long read(String getter) {
+            return ((Number) ModUnderTest.staticCall(SOLVER, getter)).longValue();
+        }
+
+        /** What is wrong with the {@code n}th click (from 1), due {@code seconds} after the water opened, or null. */
+        static String held(int n, double seconds) {
+            int at = TICKS.size() - 1;
+            while (at > 0 && !(TICKS.get(at)[2] >= n && TICKS.get(at - 1)[2] < n)) {
+                at--;
+            }
+            if (at <= 0) {
+                return "click " + n + " is in no tick of the solver's clock (" + TICKS.size() + " recorded)";
+            }
+            if (seconds == 0.0) {
+                return null; // the water lever itself: the clock of the others starts here
+            }
+            long due = TICKS.get(at)[1] + (long) Math.ceil(seconds * 20.0 - 1.0e-6);
+            int first = at;
+            while (first > 0 && TICKS.get(first - 1)[0] >= due) {
+                first--;
+            }
+            if (at - first > 1) {
+                return "a lever was held back " + (at - first - 1) + " client tick(s) after the auto could read its due tick";
+            }
+            if (first > 0 && TICKS.get(first)[0] > due) {
+                jumps.add(seconds + "s: " + (TICKS.get(first - 1)[0] - due) + " to +" + (TICKS.get(first)[0] - due));
+            }
+            return null;
+        }
+    }
+
+    /** The ticks from the last lever's click to the first item use sent after he left the board, on the wire (tick ends sent); -1 none. */
+    private static final class FirstWarp {
+        private final java.util.function.Consumer<net.minecraft.network.protocol.Packet<?>> prev = dev.testkit.harness.PacketTrace.tap;
+        private int click;
+        volatile int after = -1;
+
+        FirstWarp() {
+            boolean leaves = java.util.Arrays.stream(dev.testkit.gametest.mod.Mod.cls("autopuzzles.AutoWater").getDeclaredMethods())
+                    .anyMatch(m -> m.getName().equals("chestLeft"));
+            dev.testkit.harness.PacketTrace.tap = p -> {
+                if (prev != null) prev.accept(p);
+                if (p instanceof net.minecraft.network.protocol.game.ServerboundUseItemOnPacket && after < 0) {
+                    click = ends();
+                } else if (leaves && after < 0 && p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket
+                        && ModUnderTest.staticCall("com.killer560.hub.autopuzzles.AutoWater", "chestLeft") != null) {
+                    after = ends() - click;
+                }
+            };
+        }
+
+        private static int ends() {
+            return (Integer) ModUnderTest.staticCall("com.killer560.hub.util.ClickGap", "tickEndsSent");
+        }
+
+        void close() {
+            dev.testkit.harness.PacketTrace.tap = prev;
+        }
+    }
+
+    /** 1223-sim-waterchest: from the last lever's line to the chest. */
+    private static void judgeChest(String name, List<String> log, int firstWarp, List<String> failures) {
+        String to = null;
+        boolean back = false;
+        boolean opened = false;
+        List<String> did = new ArrayList<>();
+        for (String l : log) {
+            Matcher m = ON_TO.matcher(l);
+            if (to == null) {
+                to = m.find() ? m.group(1) : null;
+                if (to != null) println(name, "  " + strip(l));
+                continue;
+            }
+            boolean entered = l.contains("Water: entered the room") && l.contains("for the chest left");
+            boolean chest = l.contains("Water Board: reward chest at") && l.contains(" opened (");
+            boolean work = l.contains("[Autopilot] done ") && !l.contains("Water Board");
+            if (l.contains("the solver made a new plan") || l.contains("Water: clicked ") || l.contains("Water: start-area walk")
+                    || l.contains("dropping board")) {
+                failures.add("the board started over after its last lever: " + strip(l));
+            }
+            if (entered || chest || work || l.contains("the chest reads unlocked") || l.contains("pick PUZZLE Water Board")) {
+                println(name, "  " + strip(l));
+            }
+            back |= entered;
+            opened |= chest;
+            if (work && !opened) {
+                did.add(l.replaceAll("^.*\\[Autopilot\\] done (\\S+ .+?) in [\\d.]+ s.*$", "$1"));
+            }
+        }
+        println(name, "on to " + to + ", first warp " + firstWarp + " tick(s) after the last lever, then " + did + ", back " + back + ", opened " + opened);
+        if (to == null) {
+            failures.add("he stayed at Water Board for its last wait");
+            return;
+        }
+        if (firstWarp < 0) {
+            failures.add("no warp went out after the last lever");
+        }
+        if (did.isEmpty()) {
+            failures.add("nothing was done between the last lever and the chest");
+        }
+        if (!back || !opened) {
+            failures.add("the chest was not opened on the way back (back " + back + ", opened " + opened + ")");
         }
     }
 

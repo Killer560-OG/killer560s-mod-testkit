@@ -1,0 +1,8 @@
+{
+  "type": "SOCKS4",
+  "host": "127.0.0.1",
+  "port": 9,
+  "username": "fixture-user",
+  "password": "fixture-not-a-password",
+  "enabled": true
+}

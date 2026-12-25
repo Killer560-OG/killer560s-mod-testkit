@@ -1557,6 +1557,7 @@ final class EffectsSearchCases {
 
         Map<?, ?> switches = (Map<?, ?>) Mod.field("profiles.BlankProfile", "EXTRA_SWITCHES");
         c.check("enabled".equals(switches.get("killer560smod-autotrap.json")), "the blank profile's Auto Trap switch is not registered: " + switches);
+        c.check("enabled".equals(switches.get("killer560smod-termism.json")), "the blank profile's Termism switch is not registered: " + switches);
         if (Mod.isCheat()) {
             List<Object> keys = new ArrayList<>(((Map<?, ?>) Mod.field("gui.ModuleKeybinds", "EXTRAS")).keySet());
             keys.remove("StructureScannerTab");
