@@ -3936,7 +3936,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         writeRoute(ctx, List.of(ew(6, 14, 10, 14, true), ew(10, 14, 10, 8, false), ew(10, 8, 20, 8, false)));
         c.hx().call("dungeon.reset");
         String retried = hidden ? "sending it from there" : "sending it once more";
-        String armed = chain ? "during an etherwarp chain" : "waiting for it from here";
+        // Warps go one a tick: when the server answers a tick late the next is already out, and the push breaks a chain here too.
+        boolean attackAct = act == dev.testkit.gametest.SameTick.Act.ATTACK;
+        List<String> armed = attackAct && chain ? List.of("chain broke before")
+                : act == dev.testkit.gametest.SameTick.Act.USE_CLICK && !chain ? List.of(retried, "chain broke before")
+                : List.of("during an etherwarp chain", "waiting for it from here");
         if (chain) {
             ctx.runOnClient(mc -> dev.testkit.harness.Latency.install(150));
             ctx.waitTicks(40);
@@ -3955,9 +3959,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 st = ctx.computeOnClient(mc -> {
                     dev.testkit.gametest.SameTick t = dev.testkit.gametest.SameTick.start(act, 1,
                             p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 0, 1)
-                            .armedBy(() -> LogTap.since(m).stream().anyMatch(l -> l.contains(
-                                    act == dev.testkit.gametest.SameTick.Act.USE_CLICK && !chain ? retried : armed)));
-                    t.allow(act == dev.testkit.gametest.SameTick.Act.USE_CLICK ? 1 : 12);
+                            .armedBy(() -> LogTap.since(m).stream().anyMatch(l -> armed.stream().anyMatch(l::contains)));
+                    // three clicks: a click after the last warp is his own again
+                    t.allow(act == dev.testkit.gametest.SameTick.Act.USE_CLICK ? 1 : attackAct ? 3 : 12);
                     t.digAnywhereWhen(() -> true); // the resend goes a tick after the push: his click need not find a zombie
                     return t;
                 });
@@ -3986,7 +3990,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             }
             int[] tps = {0};
             boolean landed = waitFor(ctx, chain ? 200 : 100, () -> {
-                if (act == dev.testkit.gametest.SameTick.Act.TP && tps[0] < 9 && (logHas(m, armed) || logHas(m, "chain broke before"))
+                if (act == dev.testkit.gametest.SameTick.Act.TP && tps[0] < 9 && armed.stream().anyMatch(a -> logHas(m, a))
                         && tps[0]++ % 3 == 0) {
                     c.server().command("execute as @a at @s run tp @s ~ ~ ~");
                 }
@@ -4044,7 +4048,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             }
             check(!hidden || !letGo, "the node was let go after the push");
             check(act == dev.testkit.gametest.SameTick.Act.USE_CLICK || landed, "the route never went on after the push: " + at);
-            check(waited && again, "waited " + waited + ", sent again " + again);
+            boolean broke = logHas(m, "during an etherwarp chain");
+            boolean refired = LogTap.since(m).stream().anyMatch(l -> l.contains("chain broke before") && l.contains("fires again"));
+            check(broke ? refired : waited && again, "waited " + waited + ", sent again " + again + ", chain broken " + broke
+                    + ", fired again " + refired);
             noteFlags(c, s);
         } finally {
             c.server().command("kill @e[type=minecraft:zombie]");
@@ -8484,8 +8491,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             long held = LogTap.since(m).stream().filter(l -> attack ? l.contains("your left click taken from vanilla")
                     : l.contains("hotbar swap: slot 5 ")).count();
             check(!attack && !swap || held > 0, "resend at the ack: the route never met his " + act + " (" + st.report() + ")");
-            dev.testkit.gametest.SameTick.judge(c, st, "resend at the ack", attack || swap
-                    ? dev.testkit.gametest.SameTick.Expect.HELD : dev.testkit.gametest.SameTick.Expect.ACTED);
+            dev.testkit.gametest.SameTick.judge(c, st, "resend at the ack", attack ? dev.testkit.gametest.SameTick.Expect.HELD
+                    : swap ? dev.testkit.gametest.SameTick.Expect.INPUT : dev.testkit.gametest.SameTick.Expect.ACTED);
+            check(!swap || st.both() == 0, "resend at the ack: his slot went out in a use's tick (" + st.report() + ")");
         }
         return f;
     }
