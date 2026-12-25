@@ -11360,10 +11360,10 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 long m = LogTap.mark();
                 startSampling(ctx);
                 tpRel(ctx, 6.5, 20.5, relYawTo(6, 20, 14, 20), pitchTo(6, 20, 14, 20));
-                check(waitFor(ctx, 120, () -> LogTap.since(m).stream().filter(l -> l.contains("etherwarp refused")).count() >= 5),
-                        "premise: the server did not refuse the warp and its four resends");
-                check(waitFor(ctx, 40, () -> logHas(m, "new warp(s) from here instead")),
+                check(waitFor(ctx, 160, () -> logHas(m, "new warp(s) from here instead")),
                         "the refused node's way was not planned again");
+                check(LogTap.since(m).stream().filter(l -> l.contains("etherwarp refused")).count() == 5,
+                        "premise: the server did not refuse the warp and its four resends");
                 ghostColumn(ctx, ghost, false);
                 long t0 = serverTime(ctx);
                 Vec3 landed = waitLanded(ctx, 14, 20, 120);
