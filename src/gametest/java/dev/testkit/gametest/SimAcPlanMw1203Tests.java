@@ -175,6 +175,13 @@ public class SimAcPlanMw1203Tests implements FabricClientGameTest {
         });
     }
 
+    /** Ticks Auto Charge has banked so far; -1 when it is not charging. */
+    static long charged(ClientGameTestContext ctx) {
+        String charge = "com.killer560.hub.blink.BlinkCharge";
+        return ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(charge, "autoCharging")
+                ? ((Number) ModUnderTest.staticCall(charge, "bankedTotal")).longValue() : -1L);
+    }
+
     private static void println(String s) {
         System.out.println("[" + NAME + "] " + s);
     }

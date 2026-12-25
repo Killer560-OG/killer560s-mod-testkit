@@ -126,11 +126,19 @@ public final class SimNoWaitTimingTests {
      * 93-solve-icefill-chests (aclt-chestlid-1223): Ice Fill's second reward chest is turned to in the tick the first one
      * opened, so its click goes the tick after (it was two).
      */
-    public static final class IceFillChests extends SimPuzzleSolveTests.Base {
+    public static class IceFillChests extends SimPuzzleSolveTests.Base {
+        private final boolean charge;
+
         public IceFillChests() {
-            super(new SimPuzzleSolveTests.Spec("icefill-chests", "Ice Fill", "setAutoIceFillEnabled", "isAutoIceFillEnabled",
+            this("icefill-chests", false);
+        }
+
+        /** {@code charge}: Multi Warps Blink with Auto Charge banks his still ticks while the auto plays. */
+        IceFillChests(String name, boolean charge) {
+            super(new SimPuzzleSolveTests.Spec(name, "Ice Fill", "setAutoIceFillEnabled", "isAutoIceFillEnabled",
                     "IceFillSolverConfig", "SimIceFillPuzzle", 0, false, 60, SimPuzzleSolveTests.Approach.NONE,
                     "IceFillSolverFeature.getCurrentPath"));
+            this.charge = charge;
         }
 
         @Override
@@ -139,6 +147,16 @@ public final class SimNoWaitTimingTests {
                 private String gap = "";
                 private int first = -1;
                 private int second = -1;
+                private long banked0;
+
+                @Override
+                void beforeAutoOn(net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext ctx) {
+                    if (charge) {
+                        SimAcPlanMw1203Tests.setMode(ctx, "blink");
+                        ctx.waitTicks(30);
+                        banked0 = SimAcPlanMw1203Tests.charged(ctx);
+                    }
+                }
 
                 @Override
                 void configure(Object auto, Object cheat) {
@@ -180,6 +198,13 @@ public final class SimNoWaitTimingTests {
 
                 @Override
                 String verdict(net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext ctx, int solvedAt) {
+                    if (charge) {
+                        long banked = SimAcPlanMw1203Tests.charged(ctx);
+                        SimAcPlanMw1203Tests.setMode(ctx, "off");
+                        if (banked0 <= 0 || banked <= banked0) {
+                            return "Auto Charge banked nothing while the auto played (" + banked0 + " -> " + banked + ")";
+                        }
+                    }
                     if (first < 0 || second < 0) {
                         return "the two reward chests were not both claimed by the auto (first opened " + first
                                 + ", second clicked " + second + ")";
@@ -193,6 +218,13 @@ public final class SimNoWaitTimingTests {
                     return "second reward chest clicked " + (second - first) + " tick(s) after the first opened";
                 }
             };
+        }
+    }
+
+    /** 93-solve-icefill-chests-charge: the same with Auto Charge banking: the turn to a chest goes out, so its click does. */
+    public static final class IceFillChestsCharge extends IceFillChests {
+        public IceFillChestsCharge() {
+            super("icefill-chests-charge", true);
         }
     }
 
