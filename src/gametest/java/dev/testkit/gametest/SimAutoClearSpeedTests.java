@@ -216,7 +216,7 @@ public class SimAutoClearSpeedTests implements FabricClientGameTest {
         }
         Scenario.awaitSimBuild(ctx, before);
         ctx.waitTicks(80);
-        SimAutoClearTests.awaitFloorChunks(ctx);
+        FloorChunks.await(ctx);
         String mapCode = ctx.computeOnClient(mc -> String.valueOf(ModUnderTest.staticCall(SIM_STATE, "mapCode")));
         println("floor " + run + " MAP CODE: " + mapCode);
         giveLoadout(ctx, hype);

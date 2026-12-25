@@ -99,6 +99,7 @@ def machinePrismInstances = configPath("prismInstances", "")
 def machineRoomsInstance = testkitConfig("roomsInstance", "26.3 Mod Only Test")
 def machineSimInstance = testkitConfig("simInstance", "Map Logger")
 def machineWindowScreen = testkitConfig("windowScreen", "auto")
+def machineSpeed = testkitConfig("speed", "1")
 
 repositories {
 	// Cloud command framework — GrimAC's Fabric build expects it as a separate mod rather than bundling it.
@@ -160,6 +161,21 @@ if (!testmodCompatDir.directory) {
 			+ "${testmodCompatDir}. Copy the nearest src/testmod/mc*/java and fix what moved.")
 }
 sourceSets.testmod.java.srcDir testmodCompatDir
+
+// The clock of a client that runs test classes faster than 20 ticks a second (docs/speed.md): a Java agent, on the client
+// only with speed= above 1. The classes are compile-only here, so the agent's copy is the one everybody meets.
+sourceSets {
+	timewarp
+}
+dependencies {
+	clientCompileOnly sourceSets.timewarp.output
+}
+tasks.register("timewarpJar", Jar) {
+	from sourceSets.timewarp.output
+	archiveBaseName = "testkit-timewarp"
+	destinationDirectory = layout.buildDirectory.dir("timewarp")
+	manifest.attributes("Premain-Class": "dev.testkit.warp.WarpAgent", "Boot-Class-Path": archiveFileName.get())
+}
 
 tasks.register("testmodJar", Jar) {
 	from sourceSets.testmod.output
@@ -896,6 +912,11 @@ tasks.matching { it.name == "runClientGameTest" }.configureEach {
 	// 10-11.6 GB on 2026-11-21, pushed his game into the page file and froze it for up to 9.9 s. A client that needs
 	// more now ends with an OutOfMemoryError (a failed run) instead. -PclientXmx=8G overrides; clientJvmArgs comes later and wins.
 	jvmArgs("-Xmx" + (project.findProperty("clientXmx") ?: "5G"), "-XX:+ExitOnOutOfMemoryError")
+	if (machineSpeed != "1") {
+		dependsOn "timewarpJar"
+		def agent = tasks.named("timewarpJar").flatMap { it.archiveFile }.get().asFile
+		jvmArgs("-javaagent:${agent}", "-Dtestkit.speed=${machineSpeed}")
+	}
 	if (project.hasProperty("clientJvmArgs")) {
 		jvmArgs(project.property("clientJvmArgs").toString().trim().split(/\s+|@@/) as List)
 	}

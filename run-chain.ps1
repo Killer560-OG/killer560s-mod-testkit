@@ -56,6 +56,7 @@ while ($next -lt $filters.Count) {
     $env:TESTKIT_STARTUP_RETRY = $null
     & (Join-Path $here "run-scenario.ps1") -Scenario $filters[$next] -TimeoutSeconds (60 * $Minutes * ($last - $next + 1)) @pass
     $code = $LASTEXITCODE
+    if ($env:TESTKIT_PREPARE -eq "1") { exit $code }   # only the first client's start can be prepared
     Copy-Item (Join-Path $here "build/run/clientGameTest/logs/latest.log") (Join-Path $chain "client-$clients.log") -ErrorAction SilentlyContinue
 
     $first = $next

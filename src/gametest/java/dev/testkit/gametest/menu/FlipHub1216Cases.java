@@ -2,13 +2,10 @@ package dev.testkit.gametest.menu;
 
 import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
-import dev.testkit.compat.McCompat;
 import dev.testkit.gametest.LogTap;
 import dev.testkit.gametest.hx.Hx;
 import dev.testkit.gametest.hx.Session;
 import dev.testkit.gametest.mod.Mod;
-import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.gui.screens.Screen;
 
 import java.lang.reflect.Field;
 import java.util.HashMap;
@@ -18,9 +15,9 @@ import java.util.Map;
 /**
  * fliphub-1216: Bazaar and AH flipping as one Flipper card.
  * <ul>
- *   <li>1216-menu-flipper-card: one switch gates every part, Open Flipper Menu shows only while on, the menu holds the
- *       Shared, Bazaar and Auction House rows (cheat rows only in a cheat jar), Hold Time Scoring hides its two rows
- *       while off, every hub row has a hover, and the hub's settings survive a save and load.</li>
+ *   <li>1216-menu-flipper-card: one switch gates every part, the card while on holds the Shared, Bazaar and Auction House
+ *       rows (cheat rows only in a cheat jar), Hold Time Scoring hides its rows while off, every hub row has a hover, and
+ *       the hub's settings survive a save and load.</li>
  *   <li>1216-menu-flipper-coordinator: the side that does not go first waits while the other asks; Coin Split and the
  *       Reserve cap what each side may spend, counting what is already out.</li>
  *   <li>1216-menu-flipper-hold-score: a huge flip may wait days, a 100k flip that takes days is refused, a fast 100k
@@ -92,16 +89,8 @@ final class FlipHub1216Cases {
         }
     }
 
-    @SuppressWarnings("unchecked")
-    private static List<String> sections() {
-        try {
-            Object s = Mod.cls("gui.tab.FlipperTab$Sections").getDeclaredConstructor().newInstance();
-            Runnable none = () -> {
-            };
-            return BazaarFlipCustomCases.labels((List<AbstractWidget>) Mod.call(s, "build", 0, 0, 320, none));
-        } catch (ReflectiveOperationException e) {
-            throw new AssertionError(e);
-        }
+    private static List<String> rows() {
+        return BazaarFlipCustomCases.labels(BazaarFlipCustomCases.build("gui.tab.FlipperTab"));
     }
 
     private static boolean any(List<String> labels, String start) {
@@ -116,9 +105,11 @@ final class FlipHub1216Cases {
         }
         boolean cheat = Mod.isCheat();
         try (AutoCloseable hub = keepHub(c); MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
-            cfg.set("bazaaradvisor.BazaarAdvisorConfig", "Enabled", true).set("ahflip.AhFlipConfig", "AdvisorEnabled", true);
+            cfg.set("bazaaradvisor.BazaarAdvisorConfig", "Enabled", true).set("ahflip.AhFlipConfig", "AdvisorEnabled", true)
+                    .set("bazaarflip.BazaarFlipConfig", "Enabled", false).set("ahflip.AhFlipConfig", "FlipperEnabled", false)
+                    .set("ahflip.AhFlipConfig", "AutoRelist", false);
             c.ctx().runOnClient(mc -> setEnabled(Boolean.FALSE));
-            List<String> off = BazaarFlipCustomCases.labels(c.onClient(mc -> BazaarFlipCustomCases.build("gui.tab.FlipperTab")));
+            List<String> off = c.onClient(mc -> rows());
             c.check(off.size() == 1 && off.get(0).startsWith("Flipper"), "the card while off shows " + off);
             boolean[] parts = c.onClient(mc -> new boolean[]{
                     (Boolean) Mod.call(Mod.staticCall("bazaaradvisor.BazaarAdvisorConfig", "getInstance"), "isEnabled"),
@@ -129,31 +120,30 @@ final class FlipHub1216Cases {
             c.check(parts[2], "the Flipper switch changed the Bazaar Advisor's own switch");
 
             c.ctx().runOnClient(mc -> setEnabled(Boolean.TRUE));
-            List<String> on = BazaarFlipCustomCases.labels(c.onClient(mc -> BazaarFlipCustomCases.build("gui.tab.FlipperTab")));
-            c.check(on.size() == 2 && on.get(0).startsWith("Flipper") && on.get(1).equals("Open Flipper Menu"),
-                    "the card while on shows " + on);
             parts = c.onClient(mc -> new boolean[]{
                     (Boolean) Mod.call(Mod.staticCall("bazaaradvisor.BazaarAdvisorConfig", "getInstance"), "isEnabled"),
                     (Boolean) Mod.call(Mod.staticCall("ahflip.AhFlipConfig", "getInstance"), "isAdvisorEnabled")});
             c.check(parts[0] && parts[1], "with the Flipper switch on the advisors are " + parts[0] + ", " + parts[1]);
 
             c.ctx().runOnClient(mc -> Mod.call(hub(), "setHoldScoring", false));
-            List<String> rows = c.onClient(mc -> sections());
+            List<String> rows = c.onClient(mc -> rows());
             for (String want : List.of("Reserve:", "Hold Time Scoring", "Bazaar Advisor", "AH Advisor", "Min Profit Per Cycle",
                     "Max Buy Price")) {
-                c.check(any(rows, want), "the Flipper menu has no \"" + want + "\" row: " + rows);
+                c.check(any(rows, want), "the Flipper card has no \"" + want + "\" row: " + rows);
             }
             c.check(!any(rows, "Min Profit Per Day") && !any(rows, "Max Hold Time"),
                     "Hold Time Scoring is off but its rows show: " + rows);
-            for (String cheatRow : List.of("Coin Split", "Priority", "Start Both", "Bazaar Flipper", "AH Flipper")) {
-                c.check(any(rows, cheatRow) == cheat, (cheat ? "no " : "a legit jar shows ") + "\"" + cheatRow + "\" in " + rows);
-            }
+            c.check(!any(rows, "Coin Split") && !any(rows, "Start Both"), "both flippers are off but what they share shows: " + rows);
             c.ctx().runOnClient(mc -> Mod.call(hub(), "setHoldScoring", true));
-            List<String> scored = c.onClient(mc -> sections());
+            cfg.set("bazaarflip.BazaarFlipConfig", "Enabled", true).set("ahflip.AhFlipConfig", "FlipperEnabled", true);
+            List<String> scored = c.onClient(mc -> rows());
+            for (String cheatRow : List.of("Coin Split", "Priority", "Start Both", "Bazaar Flipper", "AH Flipper")) {
+                c.check(any(scored, cheatRow) == cheat, (cheat ? "no " : "a legit jar shows ") + "\"" + cheatRow + "\" in " + scored);
+            }
             c.check(any(scored, "Min Profit Per Day: Off") && any(scored, "Max Hold Time: Off"),
                     "Hold Time Scoring is on but its rows are missing: " + scored);
 
-            List<String> tips = new java.util.ArrayList<>(List.of("Flipper", "Open Flipper Menu", "Reserve", "Hold Time Scoring",
+            List<String> tips = new java.util.ArrayList<>(List.of("Flipper", "Reserve", "Hold Time Scoring",
                     "Min Profit Per Day", "Max Hold Time"));
             if (cheat) {
                 tips.addAll(List.of("Coin Split", "Priority", "Start Both", "Stop Both", "Start Both Key"));
@@ -162,22 +152,6 @@ final class FlipHub1216Cases {
                 boolean tip = c.onClient(mc -> Mod.staticCall("gui.SettingTooltips", "describeScoped", "Flipper", "Items", row) != null);
                 c.check(tip, "no hover text for the Flipper row \"" + row + "\"");
             }
-
-            // The real screen lays the same rows out and opens without a parent.
-            int shown = c.onClient(mc -> {
-                try {
-                    Screen s = (Screen) Mod.cls("gui.FlipperScreen").getConstructor(Screen.class).newInstance((Object) null);
-                    McCompat.setScreen(mc, s);
-                    return ((List<?>) Mod.call(s, "rows")).size();
-                } catch (ReflectiveOperationException e) {
-                    throw new AssertionError(e);
-                }
-            });
-            c.ctx().waitTicks(3);
-            boolean open = c.onClient(mc -> McCompat.screen(mc) != null
-                    && McCompat.screen(mc).getClass().getSimpleName().equals("FlipperScreen"));
-            c.ctx().runOnClient(mc -> McCompat.setScreen(mc, null));
-            c.check(open && shown >= scored.size(), "the Flipper menu opened: " + open + ", rows " + shown + " of " + scored.size());
 
             // Saved and read back.
             c.ctx().runOnClient(mc -> {
@@ -199,7 +173,7 @@ final class FlipHub1216Cases {
                     + Mod.call(hub(), "isAhFirst") + " " + Mod.call(hub(), "isHoldScoring") + " "
                     + Mod.call(hub(), "getMinProfitPerDay") + " " + Mod.call(hub(), "getMaxHoldHours"));
             c.check(back.equals("false 60 true true 1000000 24"), "after save and load the hub reads " + back);
-            c.note("card off " + off + ", on " + on + "; menu rows " + scored.size() + "; reloaded " + back);
+            c.note("card off " + off + ", on " + rows + "; with everything on " + scored.size() + " rows; reloaded " + back);
         }
     }
 

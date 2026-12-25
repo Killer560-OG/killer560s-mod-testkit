@@ -111,13 +111,13 @@ experimental-checks config. 62-argrim: docs/argrim.md. 63-ap3: docs/ap3.md.
   on the node until the kept bank is covered again ("he holds on the node until it is"), so the shot fires from a
   standstill; 1026-ap3-blink-* skip only the running-step checks then (never logged in clean runs; asked ticks and bank
   still checked). 1027-ap3-blink-combo-crn failed the same way once and passed alone.
-- With experimental checks on, Blink Charge draws `BadPacketsV*` (a still position packet within 19 ticks of the last,
-  no teleport in the tick before) about once per server teleport it keeps its bank through ("teleport confirmed - bank
-  kept ... answers sent back to back with the confirm", then the flag ~0.5 s later), with no ZPEW press in between:
-  1027-zpewlk-* records 1-6 a case between its shots (its aimed-shot windows are clean), and 1102-zpew-ecancel saw it
-  after the tp onto its square (zpew2-1101, 26.3 and 26.2). It is Blink's kept-teleport path (owner-accepted,
-  2026-10-27), for the Blink owner to judge; 1102-zpew-ecancel accepts only that check once Blink is on, and nothing
-  before it.
+- A teleport Blink Charge keeps its bank through may draw no GrimAC line, default or experimental (blinkkept-1222; killer560
+  2026-11-11: "if it is flagging i would rather you fix it"): never `runExpectingFlags`, `server.mark()` or a filter around one,
+  and judge the next teleport too (a late answer shows as BadPacketsN there). `BadPacketsV*` (a still position packet within 19
+  ticks of the last) was seen on 2026-11-01 and is gone since a withheld tick comes off vanilla's position reminder. Prove the
+  kept teleport from WireCapture: `BlinkTests.keptTeleports` (its confirm behind 10 to 12 held ping answers with a full bank,
+  6 to 8 with a bank of 10) and `BlinkTests.wireShots` (a bank of 20 reads 21 tick ends at once). `BlinkTests.waitHeld` first:
+  a stall of the server's pings lets the held answers go early.
 
 ## AP3 and Auto Routes
 

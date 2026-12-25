@@ -107,7 +107,7 @@ public class SimMapWarpTests implements FabricClientGameTest {
         // inside its 600 ms and, on a loaded machine, fell to room by room. Now the map stays off until every chunk
         // of the floor is on the client and the gate is open, is switched on until the quick graph reports warm on
         // the floor, and is switched off again (pausing the full graph) until the early press resumes it.
-        awaitFloorChunks(ctx);
+        FloorChunks.await(ctx);
 
         List<String> failures = new ArrayList<>();
         try {
@@ -501,36 +501,6 @@ public class SimMapWarpTests implements FabricClientGameTest {
             return null;
         }
         return summary;
-    }
-
-    /** Waits (at most 90 s) for every chunk under the floor's tiles to be on the client. */
-    private static void awaitFloorChunks(ClientGameTestContext ctx) {
-        // Every chunk under the floor's 6 x 6 tiles on the client (render distance 16 covers a floor from any tile).
-        int missing = -1;
-        int waited = 0;
-        for (; waited < 1800; waited += 10) {
-            missing = ctx.computeOnClient(mc -> {
-                BlockPos first = (BlockPos) ModUnderTest.staticCall(LAYOUT, "cellCenter", new Class<?>[]{int.class},
-                        new Object[]{0});
-                BlockPos last = (BlockPos) ModUnderTest.staticCall(LAYOUT, "cellCenter", new Class<?>[]{int.class},
-                        new Object[]{GRID * GRID - 1});
-                int n = 0;
-                for (int cx = (first.getX() - 16) >> 4; cx <= (last.getX() + 16) >> 4; cx++) {
-                    for (int cz = (first.getZ() - 16) >> 4; cz <= (last.getZ() + 16) >> 4; cz++) {
-                        if (!mc.level.getChunkSource().hasChunk(cx, cz)) {
-                            n++;
-                        }
-                    }
-                }
-                return n;
-            });
-            if (missing == 0) {
-                break;
-            }
-            ctx.waitTicks(10);
-        }
-        println("floor chunks on the client: " + (missing == 0 ? "all, after " + waited / 20.0 + " s"
-                : missing + " still missing after 90 s"));
     }
 
     /**
