@@ -151,7 +151,7 @@ public class SimChestClearTests implements FabricClientGameTest {
         ctx.waitFor(mc -> mc.level != null);
         Scenario.awaitSimBuild(ctx, before);
         ctx.waitTicks(80);
-        SimAutoClearTests.awaitFloorChunks(ctx);
+        FloorChunks.await(ctx);
         // Loadout: the AOTV for the map's trips, a Hyperion, an empty hand on slot 4 for the chest click.
         AtomicReference<Boolean> given = new AtomicReference<>();
         ctx.runOnClient(mc -> {

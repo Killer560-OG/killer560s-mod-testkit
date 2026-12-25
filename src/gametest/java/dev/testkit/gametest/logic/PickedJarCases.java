@@ -5,6 +5,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.testkit.gametest.Scenario;
+import dev.testkit.gametest.ModUnderTest;
 import dev.testkit.gametest.mod.Mod;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.loader.api.FabricLoader;
@@ -28,10 +29,10 @@ import java.util.zip.ZipFile;
  *                                 exactly the pick (never the full jar), offers only modules newer than its build, drops
  *                                 and names a module the release lacks, is not fetched twice, and adds and removes
  *                                 modules from the kept release jar and from a picked jar with no download
- * 1213-logic-picked-full-jar      FULL jar: no pick, no Change Features row, the update request carries no picks
+ * 1213-logic-picked-full-jar      FULL jar: no pick, no Add More Modules row, the update request carries no picks
  * 1213-logic-picked-boot          PICKED jar: holds exactly the closure of its picks, each picked module registered,
  *                                 an unpicked one absent
- * 1213-ui-picked-change-features  PICKED jar with Zoom: the Auto Update card shows Change Features and Tell Me About New
+ * 1213-ui-picked-change-features  PICKED jar with Zoom: the Auto Update card shows Add More Modules and Tell Me About New
  *                                 Features; the screen lists Zoom ticked; unticking it stages a jar without Zoom (no
  *                                 download); adding a feature downloads the release and stages a jar with it
  * 1213-logic-jar-has-updater      ANY jar: holds the updater and shows its card; the smallest jar it can cut (and, on a
@@ -54,6 +55,7 @@ final class PickedJarCases {
             "com/killer560/hub/autoupdate/BuildInfo.class", "com/killer560/hub/gui/tab/AutoUpdateTab.class",
             "killer560smod-build.properties");
     private static final String UPD = "autoupdate.AutoUpdater";
+    static final String FOLLOWS = "1224-logic-picked-follows-beta";
 
     private PickedJarCases() {
     }
@@ -65,6 +67,7 @@ final class PickedJarCases {
             skipped(BOOT, "needs a jar built from a pick of modules");
             skipped(SCREEN, "needs a jar built from a pick of modules with Zoom (mod build -Pmodules=zoom)");
             skipped(MARKER, "needs a jar built from a pick of modules with Zoom (mod build -Pmodules=zoom)");
+            skipped(FOLLOWS, "needs a jar built from a pick of modules");
             LogicCase.runOffClient(ctx, UPDATE, PickedJarCases::update);
             LogicCase.run(ctx, FULL, PickedJarCases::fullJar);
             return;
@@ -72,6 +75,7 @@ final class PickedJarCases {
         skipped(UPDATE, "needs the full jar");
         skipped(FULL, "needs the full jar");
         LogicCase.run(ctx, BOOT, PickedJarCases::boot);
+        LogicCase.runOffClient(ctx, FOLLOWS, PickedJarCases::follows);
         if (!pickedZoom()) {
             skipped(SCREEN, "needs a jar built from Zoom alone (mod build -Pmodules=zoom)");
             skipped(MARKER, "needs a jar built from Zoom alone (mod build -Pmodules=zoom)");
@@ -166,6 +170,88 @@ final class PickedJarCases {
             }
         }
         c.eq(what + ": every module entrypoint and mixin config it names is in it", List.of(), missing);
+    }
+
+    // ---- 1224-logic-picked-follows-beta ---------------------------------------------------------------------------
+
+    /** The launch check's own request, against releases as published; build/k560-full-source.jar is what they serve. */
+    private static void follows(LogicCase c) throws Exception {
+        Path source = buildDir().resolve("k560-full-source.jar");
+        c.check("the full jar to serve as the releases is there", Files.isRegularFile(source), String.valueOf(source));
+        if (!Files.isRegularFile(source)) {
+            return;
+        }
+        byte[] full = Files.readAllBytes(source);
+        String asset = AutoUpdateCases.jarName(mc(), variant());
+        Path staging = (Path) Mod.staticCall("autoupdate.AutoUpdateConfig", "stagingDir");
+        Path config = staging.resolveSibling("killer560smod-autoupdate.json");
+        byte[] saved = Files.exists(config) ? Files.readAllBytes(config) : null;
+        try (AutoUpdateCases.Fake f = new AutoUpdateCases.Fake()) {
+            AutoUpdateCases.Release old = new AutoUpdateCases.Release("v1.1.0", false, 21);
+            old.jars.clear();
+            old.jars.put("killer560smod-1.1.0-cheat.jar", AutoUpdateCases.Release.bytes(new java.util.Random(21)));
+            old.publish(f);
+            AutoUpdateCases.Release beta = new AutoUpdateCases.Release("dev-latest", true, 22);
+            beta.jars.put(asset, full);
+            beta.publish(f);
+
+            Object cfg = freshConfig(config);
+            AutoUpdateCases.deleteTree(staging);
+            String out = launchCheck();
+            c.check("a jar with the settings it came with finds Beta", out.startsWith("STAGED")
+                    && out.contains(AutoUpdateCases.REMOTE), out);
+            Path next = Files.isDirectory(staging) ? stagedJar(staging) : null;
+            c.check("and stages its own pick, not the full jar", next != null
+                    && !json(next, "killer560smod/installed-modules.json").get("full").getAsBoolean(), out);
+
+            Class<?> type = Class.forName(AutoUpdateCases.CFG + "$Channel");
+            ModUnderTest.call(cfg, "setChannel", new Class<?>[]{type},
+                    new Object[]{ModUnderTest.enumValue(AutoUpdateCases.CFG + "$Channel", "FULL_RELEASE")});
+            ModUnderTest.call(cfg, "save", new Class<?>[0], new Object[0]);
+            ModUnderTest.staticCall(AutoUpdateCases.CFG, "load");
+            f.reset();
+            out = launchCheck();
+            c.check("Full Release the player chose stays, also after a restart", out.startsWith("NO_ASSET"), out);
+            c.eq("and downloads nothing", 0, f.jarHits());
+
+            cfg = freshConfig(config);
+            ModUnderTest.call(cfg, "setEnabled", new Class<?>[]{boolean.class}, new Object[]{false});
+            f.reset();
+            out = launchCheck();
+            c.check("Auto Update off stays off", out.startsWith("BLOCKED") && out.contains("Off"), out);
+            c.eq("and asks nothing", 0, f.total());
+
+            AutoUpdateCases.Release numbered = new AutoUpdateCases.Release("v9.9.9", false, 23);
+            numbered.commit = "d".repeat(40);
+            numbered.jars.put(asset, full);
+            numbered.publish(f);
+            freshConfig(config);
+            AutoUpdateCases.deleteTree(staging);
+            out = launchCheck();
+            c.check("a numbered release with a jar for this version wins", out.startsWith("STAGED")
+                    && out.contains(numbered.commit), out);
+        } finally {
+            if (saved == null) {
+                Files.deleteIfExists(config);
+            } else {
+                Files.write(config, saved);
+            }
+            ModUnderTest.staticCall(AutoUpdateCases.CFG, "load");
+            AutoUpdateCases.deleteTree(staging);
+        }
+    }
+
+    private static Object freshConfig(Path config) throws Exception {
+        Files.deleteIfExists(config);
+        ModUnderTest.staticCall(AutoUpdateCases.CFG, "load");
+        return ModUnderTest.config(AutoUpdateCases.CFG);
+    }
+
+    /** What AutoUpdateFeature does on launch, past the gate that refuses a test client's mods folder. */
+    private static String launchCheck() throws Exception {
+        Object request = ModUnderTest.staticCall(AutoUpdateCases.FEAT, "currentRequest", new Class<?>[0], new Object[0]);
+        return String.valueOf(ModUnderTest.staticCall(AutoUpdateCases.UPD, "check",
+                new Class<?>[]{request.getClass()}, new Object[]{request}));
     }
 
     // ---- 1213-logic-picked-update ---------------------------------------------------------------------------------
@@ -341,7 +427,7 @@ final class PickedJarCases {
         c.eq("its update request carries no picks (the whole-jar asset, as before)", null, Mod.call(req, "picks"));
         c.eq("and asks for this jar's own variant", variant(), Mod.call(req, "variant"));
         String labels = cardText();
-        c.check("the Auto Update card has no Change Features row", !labels.contains("Change Features")
+        c.check("the Auto Update card has no Add More Modules row", !labels.contains("Add More Modules")
                 && !labels.contains("New Features"), labels);
     }
 
@@ -377,16 +463,16 @@ final class PickedJarCases {
 
     static void screen(ClientGameTestContext ctx, LogicCase c) throws Exception {
         String labels = ctx.computeOnClient(mc -> cardText());
-        c.check("the Auto Update card shows Change Features", labels.contains("Change Features"), labels);
+        c.check("the Auto Update card shows Add More Modules", labels.contains("Add More Modules"), labels);
         c.check("and Tell Me About New Features, on by default", labels.contains("Tell Me About New Features: §aON"), labels);
         Object screen = ctx.computeOnClient(mc -> Mod.staticCall("autoupdate.ChangeFeaturesScreen", "open", (Object) null));
-        String rows = (String) Mod.call(screen, "rowsForTest");
+        String rows = (String) ctx.computeOnClient(mc -> Mod.call(screen, "rowsForTest"));
         c.check("the screen lists Zoom ticked", ("," + rows + ",").contains(",+zoom,"), rows);
         c.check("and other features unticked", ("," + rows + ",").contains(",dvd,"), rows);
         c.check("but no Remove for 2.0 feature", !("," + rows + ",").contains(",mining,"), rows);
 
         Path staging = (Path) Mod.staticCall("autoupdate.AutoUpdateConfig", "stagingDir");
-        Mod.call(screen, "setForTest", "zoom", false);
+        ctx.runOnClient(mc -> Mod.call(screen, "setForTest", "zoom", false));
         ctx.runOnClient(mc -> Mod.call(screen, "applyForTest"));
         String status = waitStatus(ctx, screen);
         c.check("removing Zoom stages at once, no download", status.startsWith("Ready"), status);
@@ -412,8 +498,8 @@ final class PickedJarCases {
             rel.jars.put(AutoUpdateCases.jarName(mc(), variant()), Files.readAllBytes(full));
             rel.publish(f);
             f.reset();
-            Mod.call(screen, "setForTest", "zoom", true);
-            Mod.call(screen, "setForTest", "dvd", true);
+            ctx.runOnClient(mc -> Mod.call(screen, "setForTest", "zoom", true));
+            ctx.runOnClient(mc -> Mod.call(screen, "setForTest", "dvd", true));
             ctx.runOnClient(mc -> Mod.call(screen, "applyForTest"));
             status = waitStatus(ctx, screen);
             c.check("adding DVD downloads the release and stages", status.startsWith("Ready"), status);
@@ -462,10 +548,10 @@ final class PickedJarCases {
                 rel.publish(f);
                 f.reset();
                 Object screen = ctx.computeOnClient(mc -> Mod.staticCall("autoupdate.ChangeFeaturesScreen", "open", (Object) null));
-                String rows = (String) Mod.call(screen, "rowsForTest");
+                String rows = (String) ctx.computeOnClient(mc -> Mod.call(screen, "rowsForTest"));
                 c.check("Change Features lists Zoom ticked and DVD to add", ("," + rows + ",").contains(",+zoom,")
                         && ("," + rows + ",").contains(",dvd,"), rows);
-                Mod.call(screen, "setForTest", "dvd", true);
+                ctx.runOnClient(mc -> Mod.call(screen, "setForTest", "dvd", true));
                 ctx.runOnClient(mc -> Mod.call(screen, "applyForTest"));
                 String status = waitStatus(ctx, screen);
                 c.check("adding DVD stages with the marker there and Auto Update off", status.startsWith("Ready"), status);

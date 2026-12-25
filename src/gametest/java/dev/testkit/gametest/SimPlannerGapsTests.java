@@ -258,7 +258,7 @@ public class SimPlannerGapsTests implements FabricClientGameTest {
             }
         }
         println(name, "client floor ready: " + ready);
-        awaitFloorChunks(ctx, name);
+        FloorChunks.await(ctx);
     }
 
     /**
@@ -306,34 +306,6 @@ public class SimPlannerGapsTests implements FabricClientGameTest {
             throw new AssertionError("the floor graph never reported warm (3,000+ nodes) in 5 min; graph lines since the build:"
                     + (seen.length() == 0 ? " none" : seen));
         }
-    }
-
-    private static void awaitFloorChunks(ClientGameTestContext ctx, String name) {
-        int missing = -1;
-        int waited = 0;
-        for (; waited < 1800; waited += 10) {
-            missing = ctx.computeOnClient(mc -> {
-                BlockPos first = (BlockPos) ModUnderTest.staticCall(LAYOUT, "cellCenter", new Class<?>[]{int.class},
-                        new Object[]{0});
-                BlockPos last = (BlockPos) ModUnderTest.staticCall(LAYOUT, "cellCenter", new Class<?>[]{int.class},
-                        new Object[]{GRID * GRID - 1});
-                int n = 0;
-                for (int cx = (first.getX() - 16) >> 4; cx <= (last.getX() + 16) >> 4; cx++) {
-                    for (int cz = (first.getZ() - 16) >> 4; cz <= (last.getZ() + 16) >> 4; cz++) {
-                        if (!mc.level.getChunkSource().hasChunk(cx, cz)) {
-                            n++;
-                        }
-                    }
-                }
-                return n;
-            });
-            if (missing == 0) {
-                break;
-            }
-            ctx.waitTicks(10);
-        }
-        println(name, "floor chunks on the client: " + (missing == 0 ? "all, after " + waited / 20.0 + " s"
-                : missing + " still missing after 90 s"));
     }
 
     private static void giveAotv(ClientGameTestContext ctx, String name) {

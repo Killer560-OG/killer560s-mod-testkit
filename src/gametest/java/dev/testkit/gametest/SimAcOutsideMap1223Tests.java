@@ -7,6 +7,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 import java.lang.reflect.Method;
@@ -29,8 +30,9 @@ import java.util.concurrent.atomic.AtomicReference;
  * <ul>
  * <li><b>1223-sim-ac-outside-map</b>: his two rooms, turned and placed as on his floor, his carpet, his mob. The room is
  * cleared and he never stands outside.</li>
- * <li><b>1223-sim-ac-outside-return</b>: he already stands in that slit. Autopilot leaves nothing out and Auto Clear skips
- * nothing for it, one chat line says why nothing happens, and once the wall has a gap he is back inside and clears.</li>
+ * <li><b>1223-sim-ac-outside-return</b>: he already stands in that slit. Auto Clear skips nothing for it, one chat line says
+ * why nothing happens, and once the wall has a gap he is back inside and clears. Put back into the closed slit with Basement
+ * cleared, Autopilot plans trips to other rooms from there and leaves none of them out.</li>
  * <li><b>1223-sim-ac-outside-sweep</b>: every captured room and every kind of door: no landing outside that a warp from
  * inside can hit is taken, and none inside is lost.</li>
  * </ul>
@@ -192,37 +194,17 @@ public class SimAcOutsideMap1223Tests implements FabricClientGameTest {
             return;
         }
         long mark = LogTap.mark();
-        ctx.runOnClient(mc -> {
-            Object as = ModUnderTest.config("com.killer560.hub.autosecret.AutoSecretConfig");
-            Object solo = ModUnderTest.enumValue("com.killer560.hub.autosecret.AutoSecretConfig$RunMode", "SOLO");
-            ModUnderTest.call(as, "setRunMode", new Class<?>[]{solo.getClass()}, new Object[]{solo});
-        });
-        boolean started = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AUTO_SECRET, "startAutopilot"));
-        ctx.waitTicks(300);
-        ctx.runOnClient(mc -> ModUnderTest.staticCall(AUTO_SECRET, "stop", new Class<?>[]{String.class, boolean.class},
-                new Object[]{"test over", true}));
-        ctx.waitTicks(10);
-        long refused = count(mark, "[AutoSecret] trip to ", "failed");
-        long leftOut = count(mark, "[AutoSecret] trip to ", "leaving it out");
-        println(RETURN, "Autopilot started " + started + ": " + refused + " failed trip(s), " + leftOut + " target(s) left out");
-        if (!started || refused == 0) {
-            failures.add("Autopilot planned no trip from the slit (started " + started + "), so nothing here was tested");
-        }
-        if (leftOut > 0) {
-            failures.add("Autopilot left " + leftOut + " target(s) out for good while he stood outside the rooms");
-        }
-
         AtomicReference<String> done = new AtomicReference<>();
         AtomicReference<String> gaveUp = new AtomicReference<>();
-        long clearMark = LogTap.mark();
+        List<BlockState> taken = new ArrayList<>();
         long[] held = {-1, -1};
         int[] inside = {-1};
         SimAutoClearTests.Result r = SimAcAudit1216Kit.clear(ctx, new SimAcAudit1216Kit.Prepared("Basement", mobs), done, gaveUp,
                 null, t -> {
             if (t == HOLD_TICKS) {
-                held[0] = count(clearMark, "[AutoClear] skipped ", "");
-                held[1] = count(clearMark, "[AutoClear] trip ", " failed (");
-                gap(ctx, off);
+                held[0] = count(mark, "[AutoClear] skipped ", "");
+                held[1] = count(mark, "[AutoClear] trip ", " failed (");
+                taken.addAll(wall(ctx, off, null));
             } else if (t > HOLD_TICKS && inside[0] < 0 && ctx.computeOnClient(mc -> mc.player.position().z > -168 + 0.01)) {
                 inside[0] = t - HOLD_TICKS;
             }
@@ -242,28 +224,78 @@ public class SimAcOutsideMap1223Tests implements FabricClientGameTest {
         if (inside[0] < 0 || left > 0 || done.get() == null) {
             failures.add("he did not get back in and clear the room once the wall had a gap: " + line);
         }
+        if (!taken.isEmpty()) {
+            wall(ctx, off, taken);
+        }
+        autopilot(ctx, slit, failures);
     }
 
-    /** Opens the wall between the slit and Basement: a passage two high at his feet, then down to the room's floor. */
-    private static void gap(ClientGameTestContext ctx, int off) {
+    /** Autopilot in the closed slit with Basement cleared: every trip is its own, to another room, and none leads anywhere. */
+    private static void autopilot(ClientGameTestContext ctx, Vec3 slit, List<String> failures) {
         ctx.runOnClient(mc -> {
-            var server = mc.getSingleplayerServer();
-            server.execute(() -> {
-                for (int x = -25; x <= -24; x++) {
-                    for (int z = -168; z <= -158; z++) {
-                        for (int y = z < -161 ? 74 : 69; y <= 76; y++) {
-                            server.overworld().setBlockAndUpdate(new BlockPos(x, y + off, z), Blocks.AIR.defaultBlockState());
-                        }
-                    }
-                }
-            });
+            ModUnderTest.staticCall(SIM + "SimRoomState", "markCleared", new Class<?>[]{String.class}, new Object[]{"Basement"});
+            Object as = ModUnderTest.config("com.killer560.hub.autosecret.AutoSecretConfig");
+            Object solo = ModUnderTest.enumValue("com.killer560.hub.autosecret.AutoSecretConfig$RunMode", "SOLO");
+            ModUnderTest.call(as, "setRunMode", new Class<?>[]{solo.getClass()}, new Object[]{solo});
         });
+        if (!SimPlannerGapsTests.place(ctx, slit) || !ctx.computeOnClient(Sky::new).out(BlockPos.containing(slit))) {
+            failures.add("setup: he does not stand in the closed slit again for Autopilot");
+            return;
+        }
+        ctx.waitTicks(40);
+        long mark = LogTap.mark();
+        boolean started = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AUTO_SECRET, "startAutopilot"));
+        ctx.waitTicks(300);
+        double moved = ctx.computeOnClient(mc -> mc.player.position().distanceTo(slit));
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(AUTO_SECRET, "stop", new Class<?>[]{String.class, boolean.class},
+                new Object[]{"test over", true}));
+        ctx.waitTicks(10);
+        long refused = count(mark, "[AutoSecret] trip to ", "failed");
+        long leftOut = count(mark, "[AutoSecret] trip to ", "leaving it out");
+        long said = count(mark, "[CHAT]", "outside the rooms");
+        String line = "Autopilot started " + started + ": " + refused + " failed trip(s), " + leftOut + " target(s) left out, "
+                + said + " chat line(s) about it, " + String.format(Locale.US, "%.1f", moved) + " blocks from the slit after 300 ticks";
+        println(RETURN, "SUMMARY " + line);
+        if (!started || refused == 0) {
+            failures.add("Autopilot planned no trip of its own from the slit, so nothing here was tested: " + line);
+        }
+        if (leftOut > 0) {
+            failures.add("Autopilot left targets out for good while he stood outside the rooms: " + line);
+        }
+        if (said != 1) {
+            failures.add("Autopilot must say once that no warp leads back in: " + line);
+        }
     }
 
     /**
-     * 1127-sim-ac-hypehops' floor with Dragon and Basement where his were: Dragon turned 180 in the corner, Basement turned
-     * 90 below it, a normal door between. Auto Clear ready with the Hyperion and the Aspect of the Void. Returns the sim's
-     * y offset.
+     * The wall between the slit and Basement, two wide and three high from his feet up; the room behind it is open there.
+     * {@code back} null: opened, and what stood there is returned. Else those blocks go back in.
+     */
+    private static List<BlockState> wall(ClientGameTestContext ctx, int off, List<BlockState> back) {
+        AtomicReference<List<BlockState>> was = new AtomicReference<>();
+        ctx.runOnClient(mc -> {
+            var server = mc.getSingleplayerServer();
+            server.execute(() -> {
+                List<BlockState> old = new ArrayList<>();
+                for (int x = -25; x <= -24; x++) {
+                    for (int y = 74; y <= 76; y++) {
+                        BlockPos p = new BlockPos(x, y + off, -168);
+                        BlockState put = back == null ? Blocks.AIR.defaultBlockState() : back.get(old.size());
+                        old.add(server.overworld().getBlockState(p));
+                        server.overworld().setBlockAndUpdate(p, put);
+                    }
+                }
+                was.set(old);
+            });
+        });
+        ctx.waitFor(mc -> was.get() != null, 200);
+        return was.get();
+    }
+
+    /**
+     * 1127-sim-ac-hypehops' floor with Dragon and Basement where his were: Dragon facing 180 in the corner, Basement facing
+     * 90 below it, a normal door between. A turn is added to the way the room was captured (Dragon 90, Basement 270). Auto
+     * Clear is ready with the Hyperion and the Aspect of the Void. Returns the sim's y offset.
      */
     private static int hisFloor(ClientGameTestContext ctx, String name) {
         String code = ctx.computeOnClient(mc -> {
@@ -283,12 +315,12 @@ public class SimAcOutsideMap1223Tests implements FabricClientGameTest {
             names = Arrays.copyOf(names, names.length + 1);
             names[old] = "Dragon";
             names[names.length - 1] = "Basement";
-            turn[dragon] = 180;
+            turn[dragon] = 90;
             room[between] = -1;
             turn[between] = 0;
             door[between] = 1;
             room[basement] = names.length - 1;
-            turn[basement] = 90;
+            turn[basement] = 180;
             return encode(names, room, door, turn);
         });
         SimPlannerGapsTests.buildFloor(ctx, name, code);
