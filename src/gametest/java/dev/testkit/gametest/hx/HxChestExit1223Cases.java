@@ -257,11 +257,11 @@ final class HxChestExit1223Cases {
             List<String> bad = new ArrayList<>();
             int good = 0;
             for (int leg = 0; leg < LEGS; leg++) {
-                // His inventory click needs slot 9 empty, so its third leg has the breaker too.
-                String hand = leg % 3 == 1 ? "empty" : leg % 3 == 2 && act != SameTick.Act.OPEN_CLICK ? "shovel" : "pickaxe";
+                // An empty slot goes before the breaker, so a breaker leg has none. His inventory click needs slot 9 empty.
+                String hand = leg % 3 == 1 || act == SameTick.Act.OPEN_CLICK ? "empty" : leg % 3 == 2 ? "shovel" : "pickaxe";
                 int gapWant = "shovel".equals(hand) ? SAME_ITEM_GAP : GAP;
                 c.hx().give(BREAKER_SLOT, "pickaxe".equals(hand) ? BREAKER : "minecraft:stick");
-                c.hx().give(8, "shovel".equals(hand) ? "minecraft:stick" : "minecraft:air");
+                c.hx().give(8, "empty".equals(hand) ? "minecraft:air" : "minecraft:stick");
                 BlockPos chest = put.get(0);
                 boolean hidden = blaze && act != SameTick.Act.OPEN_CLICK; // that act shares its tick with the click after the landing
                 if (hidden) {

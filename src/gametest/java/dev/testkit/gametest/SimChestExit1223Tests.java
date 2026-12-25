@@ -131,8 +131,14 @@ public class SimChestExit1223Tests implements FabricClientGameTest {
                 String label = runs == 1 ? c.name : c.name + "#" + k;
                 try {
                     SimBeamsExit1129Tests.onFloor(ctx, label, () -> SimBeamsExit1129Tests.floorCode(false, c.room),
-                            failures -> play(ctx, c, label, run, failures), () -> off(ctx, c));
+                            failures -> {
+                                play(ctx, c, label, run, failures);
+                                if (failures.isEmpty()) {
+                                    println(label, "PASS - the last click, the warp out and the room done");
+                                }
+                            }, () -> off(ctx, c));
                 } catch (AssertionError e) {
+                    println(label, "FAIL - " + e.getMessage());
                     failed.add(label + ": " + e.getMessage());
                 }
             }
@@ -156,10 +162,12 @@ public class SimChestExit1223Tests implements FabricClientGameTest {
         hooked = true;
         Identifier first = Identifier.fromNamespaceAndPath("testkit", "chestexit_first");
         UseBlockCallback.EVENT.addPhaseOrdering(first, Event.DEFAULT_PHASE);
-        // The sim judges Tic Tac Toe's buttons on the client and every chest on the server: one count, and one loss, per click.
+        // The sim judges Tic Tac Toe's buttons and Three Weirdos' chest on the client, every other chest on the server
+        // (and changes Weirdos' blocks before a late packet lands): one count, and one loss, per click.
         UseBlockCallback.EVENT.register(first, (player, level, hand, hit) -> {
             Block b = level.getBlockState(hit.getBlockPos()).getBlock();
-            if (!(level.isClientSide() ? b instanceof ButtonBlock : b instanceof ChestBlock) || !here(hit.getBlockPos())) {
+            boolean chest = b instanceof ChestBlock && level.isClientSide() == "Three Weirdos".equals(room);
+            if (!(chest || level.isClientSide() && b instanceof ButtonBlock) || !here(hit.getBlockPos())) {
                 return InteractionResult.PASS;
             }
             return CLICKS.incrementAndGet() == lose ? InteractionResult.FAIL : InteractionResult.PASS;
@@ -235,6 +243,15 @@ public class SimChestExit1223Tests implements FabricClientGameTest {
                     return;
                 }
                 println(label, "the auto is at work: Dungeon Autopilot started at t=" + t);
+                // Its own walk here would leave him waiting at the board; started elsewhere it clears the other rooms in
+                // the computer's first turn, finds nothing left and stops before the game is over.
+                if ("Tic Tac Toe".equals(c.room)) {
+                    ctx.runOnClient(mc -> {
+                        Mod.setField(AS, "target", c.room);
+                        Mod.setField(AS, "puzzleSince", Mod.staticCall(ACTIVITY, "clock"));
+                        Mod.staticCall(AS, "setPhase", Mod.staticCall(AS + "$Phase", "valueOf", "PUZZLE_WAIT"));
+                    });
+                }
             }
             if (blaze(c)) {
                 if (t == namesAt) {

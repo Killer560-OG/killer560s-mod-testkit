@@ -229,7 +229,7 @@ public class SimTttGaps1129Tests implements FabricClientGameTest {
             if (tttStart < 0 && log.stream().anyMatch(l -> l.contains("pick PUZZLE Tic Tac Toe"))) {
                 tttStart = ticks;
             }
-            if (tttDone < 0 && log.stream().anyMatch(l -> l.contains("TicTacToe: game over"))) {
+            if (tttDone < 0 && (tttWon(ctx) || log.stream().anyMatch(l -> l.contains("TicTacToe: game over")))) {
                 tttDone = ticks;
             }
             if (tttDone >= 0 && (!name.equals(CHEST) || ticks - tttDone > 1200
@@ -475,6 +475,9 @@ public class SimTttGaps1129Tests implements FabricClientGameTest {
                 }
             }
             mark = upTo;
+            if (tttWon(ctx)) {
+                done.putIfAbsent("Tic Tac Toe", t);
+            }
             // New Trap's node #6 awaits a secret and the sim's trap has none: count one by AwaitEvents' own click path.
             if (node6 >= 0 && !secret && t >= node6 + 20) {
                 secret = true;
@@ -636,6 +639,12 @@ public class SimTttGaps1129Tests implements FabricClientGameTest {
             return null;
         }
         return (String) ModUnderTest.call(planned, "code", new Class<?>[0], new Object[0]);
+    }
+
+    /** The sim's own word: sent with the last click, he can be gone before the auto logs "game over". */
+    private static boolean tttWon(ClientGameTestContext ctx) {
+        return ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(
+                "com.killer560.hub.roomsim.puzzles.SimTicTacToePuzzle", "isComplete"));
     }
 
     private static String strip(String l) {
