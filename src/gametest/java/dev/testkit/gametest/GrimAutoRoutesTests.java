@@ -13791,7 +13791,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         boolean armed = chain || plan;
         String chainLine = plan ? "[AutoClear] Wither Impact (room plan)" : "[AutoClear] Wither Impact chain";
         boolean lag = acDeterministic(ctx, chain && (act != null || second));
-        if (plan) {
+        if (plan || chain) {
+            // A chain row's chain (~5 ticks) is taken only where it beats the warp, and the rows before teach the warp as 1-2:
+            // there every warp is priced at 8 (the origin jar in this list's order took no chain either).
+            double price = chain && acTripPrice == 0 ? 8 : acTripPrice;
             // The trip prices Auto Clear learned in the rows before (a 3-tick 2-warp trip after the plain row) price the old
             // choice under the plan's margin, so no later row took the plan (2026-11-22 run 2): every plan row starts fresh.
             // The per-distance table too: its cells, learned in the first two rows, priced the old choice at ~29 against
@@ -13801,7 +13804,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     java.util.Arrays.fill((double[]) dev.testkit.gametest.mod.Mod.field("autoclear.AutoClearFeature", f), acTripPrice);
                 }
                 for (String f : new String[]{"tripSeen", "tripSeenAt"}) {
-                    java.util.Arrays.fill((int[]) dev.testkit.gametest.mod.Mod.field("autoclear.AutoClearFeature", f), acTripPrice > 0 ? 1 : 0);
+                    java.util.Arrays.fill((int[]) dev.testkit.gametest.mod.Mod.field("autoclear.AutoClearFeature", f), price > 0 ? 1 : 0);
                 }
             });
         }
