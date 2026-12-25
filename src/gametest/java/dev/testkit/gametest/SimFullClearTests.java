@@ -137,7 +137,9 @@ public class SimFullClearTests implements FabricClientGameTest {
         SWITCHES_300.put(PUZZLES, List.of("autoPuzzlesMasterEnabled", "autoPuzzlePathingEnabled", "autoQuizEnabled",
                 "autoWeirdosEnabled", "weirdosTalkToNpcs", "autoBlazeEnabled", "autoBlazeSecretEnabled",
                 "autoBeamsEnabled", "autoIcePathEnabled", "autoIceFillEnabled", "autoBoulderEnabled", "autoWaterEnabled",
-                "autoTicTacToeEnabled", "ticTacToeAuraChestEnabled", "autoTeleportMazeEnabled"));
+                "autoTicTacToeEnabled", "ticTacToeAuraChestEnabled", "autoTeleportMazeEnabled",
+                // Without it Higher Blaze and Creeper Beams wait for the player to stand in the right place.
+                "etherwarpReposition", "iceFillAdaptive"));
         for (String solver : List.of("Beams", "Blaze", "Boulder", "IceFill", "IcePath", "Quiz", "TicTacToe", "Water",
                 "Weirdos", "TeleportMaze")) {
             SWITCHES_300.put("com.killer560.hub.puzzlesolvers." + solver + "SolverConfig", List.of("enabled"));
@@ -160,11 +162,29 @@ public class SimFullClearTests implements FabricClientGameTest {
                 }
             }
         });
+        setValue("autoBeamsMode", "MELEE");
+        for (String delay : List.of("quizDelayMs", "weirdosDelayMs", "boulderDelayMs")) {
+            setValue(delay, 0);
+        }
     }
 
-    private static void setField(java.lang.reflect.Field f, Object target, boolean value) {
+    /** An Auto Puzzles value that is not a switch; an enum is named. */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static void setValue(String name, Object value) {
+        Object target = ModUnderTest.config(PUZZLES);
         try {
-            f.setBoolean(target, value);
+            java.lang.reflect.Field f = field(target.getClass(), name);
+            Object was = f.get(target);
+            restore300.add(() -> setField(f, target, was));
+            setField(f, target, f.getType().isEnum() ? Enum.valueOf((Class) f.getType(), (String) value) : value);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError("no setting " + name, e);
+        }
+    }
+
+    private static void setField(java.lang.reflect.Field f, Object target, Object value) {
+        try {
+            f.set(target, value);
         } catch (IllegalAccessException e) {
             throw new AssertionError(e);
         }
