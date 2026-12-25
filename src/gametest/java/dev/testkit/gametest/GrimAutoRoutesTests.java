@@ -8036,19 +8036,23 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         ctx.runOnClient(mc -> ModUnderTest.staticCall(CHARGE, "reset", new Class<?>[]{String.class}, new Object[]{"test teardown"}));
     }
 
-    /** The most {@code use_item} packets of one client tick: a tick end inside a No Blink chain (a look and a use right
-     *  behind it) does not end it. */
+    /** Most uses of one client tick. A No Blink chain's own tick end does not end it: a look and a use, or (a hop at the look
+     *  of the one before sends none) the use alone, follow it at once. */
     private static int mostUsesInTick(List<dev.testkit.harness.WireCapture.Sent> wire) {
-        List<String> types = wire.stream().map(x -> x.type().replace("minecraft:", ""))
-                .filter(t -> t.equals("use_item") || t.equals("client_tick_end") || t.startsWith("move_player")).toList();
+        List<dev.testkit.harness.WireCapture.Sent> own = wire.stream().filter(x -> x.type().matches(
+                "minecraft:(use_item|client_tick_end|move_player.*)")).toList();
         int most = 0;
         int inTick = 0;
-        for (int i = 0; i < types.size(); i++) {
-            if (types.get(i).equals("use_item")) {
+        for (int i = 0; i < own.size(); i++) {
+            String t = own.get(i).type();
+            if (t.equals("minecraft:use_item")) {
                 most = Math.max(most, ++inTick);
-            } else if (types.get(i).equals("client_tick_end") && !(i + 2 < types.size()
-                    && types.get(i + 1).equals("move_player_rot") && types.get(i + 2).equals("use_item"))) {
-                inTick = 0;
+            } else if (t.equals("minecraft:client_tick_end")) {
+                int use = i + 1 < own.size() && own.get(i + 1).type().equals("minecraft:move_player_rot") ? i + 2 : i + 1;
+                if (use >= own.size() || !own.get(use).type().equals("minecraft:use_item")
+                        || use == i + 1 && own.get(use).nanos() - own.get(i).nanos() > 10_000_000L) {
+                    inTick = 0;
+                }
             }
         }
         return most;
