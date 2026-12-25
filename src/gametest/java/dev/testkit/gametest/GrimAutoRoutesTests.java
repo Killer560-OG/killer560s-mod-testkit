@@ -720,7 +720,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 s.test("62-argrim-1204-capcfg", GrimAutoRoutesTests::caseCapCfg);
                 for (dev.testkit.gametest.SameTick.Act a : List.of(dev.testkit.gametest.SameTick.Act.USE,
                         dev.testkit.gametest.SameTick.Act.SWAP, dev.testkit.gametest.SameTick.Act.CLICK,
-                        dev.testkit.gametest.SameTick.Act.TP)) {
+                        dev.testkit.gametest.SameTick.Act.TP, dev.testkit.gametest.SameTick.Act.ATTACK)) {
                     s.testExpectingFlags("62-argrim-1130-nobk-map-same-" + a.name().toLowerCase(Locale.ROOT),
                             c -> noBlinkMw(c, a != dev.testkit.gametest.SameTick.Act.USE
                                     && a != dev.testkit.gametest.SameTick.Act.CLICK, () -> caseMapChain(c, true, a)));
