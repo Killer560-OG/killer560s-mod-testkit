@@ -206,7 +206,10 @@ final class SameTickCases {
                         net.minecraft.world.phys.EntityHitResult, 100);
             }
             int before = c.events("term.interact").size();
-            st = start(c, act, p -> p instanceof ServerboundInteractPacket);
+            // Turn off, his use every tick: the one-packet look never goes (a use_item ahead of the packet carried the live
+            // look, BadPacketsJ), so the aura holds; a held right click repeats every 4 ticks, so every 4th is left free.
+            st = !turn && act == SameTick.Act.USE ? start(c, act, p -> p instanceof ServerboundInteractPacket, 4)
+                    : start(c, act, p -> p instanceof ServerboundInteractPacket);
             c.onClient(mc -> {
                 Mod.set(cfg, "setEnabled", true);
                 return null;
