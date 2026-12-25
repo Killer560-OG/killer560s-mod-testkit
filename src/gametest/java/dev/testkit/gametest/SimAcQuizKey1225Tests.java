@@ -170,11 +170,18 @@ public class SimAcQuizKey1225Tests implements FabricClientGameTest {
         render.set(16);
         back.push(() -> render.set(was));
         if (name.equals(FAR)) {
-            // Mod.with would put back what the getter says, which is false while the Interactive Map is off.
+            // Either one keeps every chunk he has had. Mod.with would put back what the getters say, which is false while the
+            // Interactive Map is off.
             Object map = Mod.cfg(MAP);
+            Object cache = Mod.cfg("chunkcache.ChunkCacheConfig");
             boolean kept = (Boolean) Mod.call(map, "isKeepChunksLoadedRaw");
+            boolean cached = (Boolean) Mod.call(cache, "isEnabledRaw");
             Mod.call(map, "setKeepChunksLoaded", false);
-            back.push(() -> Mod.call(map, "setKeepChunksLoaded", kept));
+            Mod.call(cache, "setEnabled", false);
+            back.push(() -> {
+                Mod.call(map, "setKeepChunksLoaded", kept);
+                Mod.call(cache, "setEnabled", cached);
+            });
         }
         boolean ice = name.equals(ICE);
         boolean ttt = name.equals(BOARD) || name.equals(NOKEY) || name.equals(NOROOM);
@@ -221,7 +228,9 @@ public class SimAcQuizKey1225Tests implements FabricClientGameTest {
             if (name.equals(FAR)) {
                 ctx.runOnClient(mc -> mc.options.renderDistance().set(3));
             }
-            for (int[] d : new int[][]{{0, 0}, {-9, -9}, {9, -9}, {-9, 9}, {9, 9}}) {
+            // From the north half of Steps a corner of Well is within 3 chunks.
+            for (int[] d : name.equals(FAR) ? new int[][]{{0, 0}, {-9, 9}, {9, 9}}
+                    : new int[][]{{0, 0}, {-9, -9}, {9, -9}, {-9, 9}, {9, 9}}) {
                 if (!stand.equals(room(ctx))) {
                     SimTrapRoutes1121Tests.standOnTile(ctx, name.equals(FAR) ? 2 : 1, name.equals(FAR) ? 5 : 4, d[0], d[1]);
                     ctx.waitTicks(20);
@@ -232,14 +241,16 @@ public class SimAcQuizKey1225Tests implements FabricClientGameTest {
             }
         }
         if (name.equals(FAR)) {
-            for (int i = 0; i < 400 && ctx.computeOnClient(SimAcQuizKey1225Tests::wellLoaded); i++) {
+            for (int i = 0; i < 400 && !ctx.computeOnClient(SimAcQuizKey1225Tests::wellChunks).isEmpty(); i++) {
                 ctx.waitTicks(1);
             }
-            boolean interactive = ctx.computeOnClient(mc -> (Boolean) Mod.call(Mod.cfg(MAP), "isInteractiveMapEnabled"));
-            if (ctx.computeOnClient(SimAcQuizKey1225Tests::wellLoaded) || interactive) {
-                bad.add("setup: a chunk of Well is still on the client, or the Interactive Map is on (" + interactive + ")");
+            List<String> left = ctx.computeOnClient(SimAcQuizKey1225Tests::wellChunks);
+            if (!left.isEmpty() || ctx.computeOnClient(mc -> (Boolean) Mod.call(Mod.cfg(MAP), "isInteractiveMapEnabled"))) {
+                bad.add("setup: chunks " + left + " of Well are still on the client, or the Interactive Map is on; he stands at "
+                        + ctx.computeOnClient(mc -> mc.player.blockPosition().toShortString()));
+            } else {
+                facts.add("no chunk of Well or its door on the client at the start");
             }
-            facts.add("no chunk of Well or its door on the client at the start");
         }
         ctx.waitTicks(20);
         for (int door : DOORS) {
@@ -249,16 +260,17 @@ public class SimAcQuizKey1225Tests implements FabricClientGameTest {
         }
     }
 
-    /** A chunk of Well's three tiles or of the wither door beside it is on the client. */
-    private static boolean wellLoaded(Minecraft mc) {
+    /** The chunks of Well's three tiles and of the wither door beside it that are on the client. */
+    private static List<String> wellChunks(Minecraft mc) {
+        List<String> out = new ArrayList<>();
         for (int cx = -74 >> 4; cx <= -10 >> 4; cx++) {
             for (int cz = -168 >> 4; cz <= -106 >> 4; cz++) {
                 if ((Boolean) Mod.staticCall("util.ClientChunks", "isLoaded", mc.level, cx, cz)) {
-                    return true;
+                    out.add(cx + "," + cz);
                 }
             }
         }
-        return false;
+        return out;
     }
 
     private static boolean locked(ClientGameTestContext ctx, int door) {
@@ -293,7 +305,8 @@ public class SimAcQuizKey1225Tests implements FabricClientGameTest {
                     chosenAt.add(t);
                 }
                 for (Line line : Line.values()) {
-                    if (l.contains(line.text)) {
+                    // The mod's own pickup line quotes the game's: one key, not two.
+                    if (l.contains(line.text) && !(line == Line.KEY && l.contains(" picked up ("))) {
                         lines.computeIfAbsent(line, k -> new ArrayList<>()).add(t);
                     }
                 }
