@@ -3969,7 +3969,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     dev.testkit.gametest.SameTick t = dev.testkit.gametest.SameTick.start(act, 1,
                             p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 0, 1)
                             .armedBy(() -> LogTap.since(m).stream().anyMatch(l -> l.contains(
-                                    act == dev.testkit.gametest.SameTick.Act.USE_CLICK && !chain ? retried : armed)));
+                                    // his left click is the route's only while a warp of it runs: from the chain's second firing on
+                                    act == dev.testkit.gametest.SameTick.Act.ATTACK && chain ? "chain broke before"
+                                    : act == dev.testkit.gametest.SameTick.Act.USE_CLICK && !chain ? retried : armed)));
                     t.allow(act == dev.testkit.gametest.SameTick.Act.USE_CLICK ? 1 : 12);
                     return t;
                 });
@@ -3989,9 +3991,28 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 push.addProperty("y", to[1]);
                 push.addProperty("z", to[2]);
             }
+            if (act == dev.testkit.gametest.SameTick.Act.ATTACK && chain) {
+                // Round every tile he can stand on in the second firing (where the push puts him, the first two landings), before
+                // the first warp: summoned round him in flight they stood wherever the server had him at that moment.
+                for (double[] at : new double[][]{{15.5, 8.5}, {10.5, 14.5}, {10.5, 8.5}}) {
+                    for (int k = 0; k < 8; k++) {
+                        double a = Math.PI / 4 * k;
+                        double[] z = ctx.computeOnClient(mc -> {
+                            Object frame = ModUnderTest.staticCall(FRAME, "current");
+                            Vec3 v = (Vec3) ModUnderTest.staticCall(COORDS, "toReal", new Class<?>[]{frame.getClass(), double.class,
+                                    double.class, double.class}, new Object[]{frame, at[0] + 1.2 * Math.cos(a), (double) F,
+                                    at[1] + 1.2 * Math.sin(a)});
+                            return new double[]{v.x, v.y, v.z};
+                        });
+                        c.server().command(String.format(Locale.ROOT, "summon zombie %.3f %.3f %.3f"
+                                + " {NoAI:1b,Invulnerable:1b,Silent:1b}", z[0], z[1], z[2]));
+                    }
+                }
+                ctx.waitTicks(10);
+            }
             c.hx().call("dungeon.warpPush", push);
             warpOnto(ctx, 6.5, 18.5, 6, 14);
-            if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
+            if (act == dev.testkit.gametest.SameTick.Act.ATTACK && !chain) {
                 for (String d : new String[]{"~1.2 ~ ~", "~-1.2 ~ ~", "~ ~ ~1.2", "~ ~ ~-1.2"}) {
                     c.server().command("execute as @p at @p run summon zombie " + d + " {NoAI:1b,Invulnerable:1b,Silent:1b}");
                 }
@@ -4074,7 +4095,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     /**
      * The server follows every etherwarp landing with a second position packet to the same spot, both in one client tick. The
      * second moves him 0 blocks; the landing must be counted all the same: three warps sent at 150 ms, none said never to
-     * have landed, none sent again.
+     * have landed, none sent again, and none still waited for once he stands on the last tile.
      */
     private static void caseChainEcho(Session c) {
         ClientGameTestContext ctx = c.ctx();
@@ -4099,9 +4120,13 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             List<Sample> s = stopSampling(ctx);
             printTrace("chainecho", s);
             int never = 0;
+            int finished = 0;
+            int open = 0;
             int broke = 0;
             int acted = 0;
             for (String l : LogTap.since(m)) {
+                finished += l.contains("Node #3 ETHERWARP finished") && l.contains("server-confirmed landing true") ? 1 : 0;
+                open += l.contains("Zero Ping Chain cleared") && l.contains("still in flight") ? 1 : 0;
                 never += l.contains("never landed") ? 1 : 0;
                 broke += l.contains("during an etherwarp chain") || l.contains("chain broke before") ? 1 : 0;
                 acted += l.contains("ETHERWARP acted") ? 1 : 0;
@@ -4118,6 +4143,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             check(landed && Math.floor(at.x) == 20 && Math.floor(at.z) == 8, "the route is not on its last tile: " + at);
             check(never == 0 && broke == 0, "a landing sent twice was called missing: never landed " + never
                     + ", chain broken " + broke);
+            check(finished == 1 && open == 0, "30 ticks after the last landing the route still waits for a landing it was sent twice:"
+                    + " last warp finished " + finished + ", chain dropped with warps in flight " + open);
             check(acted == 3 && warps == 4, acted + " route warps acted and the server did " + warps
                     + ", expected the route's three, with his own first one four");
             noteFlags(c, s);
