@@ -224,6 +224,18 @@ final class Phone1225Cases {
             JsonArray items = p.result(h).getAsJsonArray("items");
             c.check("the history has the actions", items.size() > 3 && items.toString().contains("Stop Everything"), items.toString());
             c.check("no key in the history", !items.toString().contains(java.util.HexFormat.of().formatHex(p.root)), "");
+            if (cheat) {
+                // A chat line's words are in no record of the PC's; removing the last phone empties the history.
+                ctx.runOnClient(mc -> Mod.set(PhoneKit.CFG, "setChat", true));
+                p.code(ctx, p.act("chat", "to", "all", "text", "plsecretwords"));
+                h = p.act("history");
+                p.code(ctx, h);
+                String said = p.result(h).getAsJsonArray("items").toString();
+                c.check("the history names the chat line's channel only", said.contains("chat all") && !said.contains("plsecretwords"), said);
+                ctx.runOnClient(mc -> Mod.staticCall(PhoneKit.APP, "unpair", p.room));
+                PhoneKit.waitFor(ctx, () -> paired() == 0, 40);
+                c.eq("no phone left: no history", 0, ((JsonArray) ctx.computeOnClient(mc -> Mod.staticCall(PhoneKit.STORE, "history"))).size());
+            }
 
             // A flood: the 31st waits, a Stop still runs. (A second phone, so the first one's minute does not count.)
             PhoneKit.clean(ctx);
