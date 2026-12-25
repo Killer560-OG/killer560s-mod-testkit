@@ -11312,7 +11312,9 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                     }
                 });
                 boolean landed = waitLanded(ctx, 14, 20, 40) != null;
-                boolean retried = logHas(m, recorded ? "refused it; aimed again" : "no recorded landing, so the same look");
+                // Without a recorded landing the node aims at the tile its look hits, or sends the same look when it has none.
+                boolean retried = logHas(m, "refused it; aimed again")
+                        || !recorded && logHas(m, "no recorded landing, so the same look");
                 boolean refused = logHas(m, "etherwarp refused");
                 boolean timedOut = logHas(m, "no landing after");
                 stopRoute(ctx);

@@ -619,13 +619,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 s.test("62-argrim-1224-burst-offstart", c -> noBlinkMw(c, false, () -> caseBurstOffStart(c)));   // stopped off its first spot: no chain
                 // mod aclt-capsneak-1224: a trip of more warps than one tick carries (24; No Blink's cap is 10, Blink's 20) keeps the
                 // sneak down while a burst's landings come, so the next burst does not wait for the server to hear it again.
-                s.testExpectingFlags("62-argrim-1224-capsneak", c -> noBlinkMw(c, () -> caseCapSneak(c, null)));
                 s.test("62-argrim-1224-capsneak-blink", c -> caseCapSneak(c, null));
                 for (dev.testkit.gametest.SameTick.Act a : List.of(dev.testkit.gametest.SameTick.Act.USE_CLICK,
                         dev.testkit.gametest.SameTick.Act.SWAP, dev.testkit.gametest.SameTick.Act.KEY_OPEN_CLICK,
                         dev.testkit.gametest.SameTick.Act.TP)) {
                     String an = a.name().toLowerCase(Locale.ROOT);
-                    s.testExpectingFlags("62-argrim-1224-capsneak-same-" + an, c -> noBlinkMw(c, () -> caseCapSneak(c, a)));
                     s.test("62-argrim-1224-capsneak-blink-same-" + an, c -> caseCapSneak(c, a));
                 }
                 s.test("62-argrim-1129-noblink-map", c -> noBlink(c, 100, true, () -> caseMapChain(c, true, null)));
@@ -655,6 +653,15 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 }
                 s.test("62-argrim-1129-noblink-off", GrimAutoRoutesTests::caseNoBlinkOff);
                 s.test("62-argrim-1129-noblink-refuse", GrimAutoRoutesTests::caseNoBlinkRefuse);
+                // Behind every case that must stay clean: a No Blink chain leaves GrimAC's Timer at its limit, and a hitch seconds
+                // later (the next case loading) then flags TimerLimit in that case.
+                s.testExpectingFlags("62-argrim-1224-capsneak", c -> noBlinkMw(c, () -> caseCapSneak(c, null)));
+                for (dev.testkit.gametest.SameTick.Act a : List.of(dev.testkit.gametest.SameTick.Act.USE_CLICK,
+                        dev.testkit.gametest.SameTick.Act.SWAP, dev.testkit.gametest.SameTick.Act.KEY_OPEN_CLICK,
+                        dev.testkit.gametest.SameTick.Act.TP)) {
+                    String an = a.name().toLowerCase(Locale.ROOT);
+                    s.testExpectingFlags("62-argrim-1224-capsneak-same-" + an, c -> noBlinkMw(c, () -> caseCapSneak(c, a)));
+                }
                 // mod multiwarp-1130 (killer560 2026-11-30: "a multiwarp that needs no charged or held packets at all"): Multi
                 // Warp Mode No Blink (flags Grim) sends the map path's and the route's warps in one real tick with no bank.
                 // It flags by design (GrimAC Timer), so these rows MEASURE: GrimAC's lines by check are printed and noted
