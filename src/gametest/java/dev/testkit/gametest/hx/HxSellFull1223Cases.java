@@ -485,8 +485,13 @@ final class HxSellFull1223Cases {
         SameTick st = null;
         var oldTap = PacketTrace.tap;
         AnswerHold hold = flight ? new AnswerHold() : null;
+        int[] pace = pace(c);
         try {
             stage(c);
+            if (flight) {
+                // 3 ticks between sales: each answer has arrived (100 ms) by the next click, which lets it go.
+                setPace(c, 2, 2);
+            }
             c.hx().give(2, AOTV);
             c.hx().give(3, BLADE);
             c.hx().give(4, OTHER);
@@ -553,7 +558,7 @@ final class HxSellFull1223Cases {
                 c.check(warps >= SALES && inFlight >= SALES / 2, "his casts and the command never met: " + warps + " warp(s), "
                         + inFlight + " command(s) with one in flight (" + wire + ")");
                 c.note("the last sell answer was held back in " + hold.held + " of " + SALES + " sales");
-                c.check(hold.held >= SALES && early >= SALES / 2, "Auto Sell was never through before its last answer: "
+                c.check(hold.held == SALES && early >= SALES / 2, "Auto Sell was never through before its last answer: "
                         + hold.held + " answer(s) held back, through early " + early + " time(s)");
             }
             if (st != null) {
@@ -574,6 +579,7 @@ final class HxSellFull1223Cases {
                 }
                 return null;
             });
+            setPace(c, pace[0], pace[1]);
             clean(c);
         }
     }
@@ -630,8 +636,9 @@ final class HxSellFull1223Cases {
         private int ticks;
         private Channel channel;
         private ChannelHandlerContext context;
-        /** Last answers held back. */
+        /** Sales whose last answer was held back. */
         volatile int held;
+        private boolean heldThis;
 
         void install() {
             channel = ((AccessorConnection) Minecraft.getInstance().getConnection().getConnection()).testkit$channel();
@@ -647,6 +654,7 @@ final class HxSellFull1223Cases {
             channel.eventLoop().execute(() -> {
                 clicked.clear();
                 ticks = 0;
+                heldThis = false;
             });
         }
 
@@ -669,7 +677,8 @@ final class HxSellFull1223Cases {
 
         @Override
         public void channelRead(ChannelHandlerContext ctx, Object msg) {
-            if (left(msg) == 0 && !clicked.isEmpty()) {
+            if (!heldThis && clicked.size() >= STACKS && left(msg) == 0) {
+                heldThis = true;
                 held++;
             }
             queue.addLast(msg);
