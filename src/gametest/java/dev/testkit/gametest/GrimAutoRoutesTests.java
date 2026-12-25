@@ -13764,7 +13764,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 dev.testkit.harness.WireCapture.describe = p ->
                         p instanceof net.minecraft.network.protocol.game.ServerboundMovePlayerPacket m && m.hasRotation()
                                 ? "move " + m.getYRot(0f)
-                                : p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket u ? "use " + u.getYRot() : "";
+                                : p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket u ? "use " + dev.testkit.compat.McPackets.useItemYRot(u) : "";
                 if (use) {
                     st[0] = dev.testkit.gametest.SameTick.start(dev.testkit.gametest.SameTick.Act.USE_CLICK, 1,
                             p -> p instanceof net.minecraft.network.protocol.game.ServerboundMovePlayerPacket m && m.hasRotation(), 7, 7);
