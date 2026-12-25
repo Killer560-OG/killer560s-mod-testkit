@@ -554,6 +554,8 @@
 			"dev.testkit.gametest.SimPuzzleDoneTests$WaterBoardDone",
 			"dev.testkit.gametest.SimPuzzleDoneTests$TeleportMazeDone",
 			"dev.testkit.gametest.SimPuzzleDoneTests$HigherBlazeLeave",
+			"dev.testkit.gametest.SimPuzzleDoneTests$HigherBlazeNoReposition",
+			"dev.testkit.gametest.SimPuzzleDoneTests$CreeperBeamsNoReposition",
 			"dev.testkit.gametest.SimBeamsMeleeTests$Solve",
 			"dev.testkit.gametest.SimBeamsMeleeTests$Rotations",
 			"dev.testkit.gametest.SimBeamsMeleeTests$Replay",
