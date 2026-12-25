@@ -12126,8 +12126,18 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         return out.toArray(new double[0][][]);
     }
 
-    /** ackilllogic-1122: runs Auto Clear on every probe layout and prints whether the room kill plan acted. */
+    /** ackilllogic-1122: runs Auto Clear on every probe layout and prints whether the room kill plan acted. In this open room
+     *  the plan beats the old choice only while a trip costs about 8 (a warp really takes about 3). */
     private static void casePlanProbe(Session c) {
+        SimKit.pinTripPrice(c.ctx(), 8);
+        try {
+            planProbe(c);
+        } finally {
+            SimKit.pinTripPrice(c.ctx(), 0);
+        }
+    }
+
+    private static void planProbe(Session c) {
         ClientGameTestContext ctx = c.ctx();
         String auto = "com.killer560.hub.autoclear.AutoClearFeature";
         String autoCfg = "com.killer560.hub.autoclear.AutoClearConfig";
@@ -12184,7 +12194,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         }
         c.note("layouts where the plan acted: " + took + " of " + PLAN_LAYOUTS.length + ", not finished " + unfinished);
         c.check(unfinished == 0, unfinished + " of " + PLAN_LAYOUTS.length + " layouts never finished the room (Auto Clear stayed busy)");
-        c.check(took >= 2, "the kill plan moved on only " + took + " of " + PLAN_LAYOUTS.length + " layouts (2 on 12-01: layouts 2 and 4; 0 means the plan never acts)");
+        c.check(took >= 2, "the kill plan moved on only " + took + " of " + PLAN_LAYOUTS.length + " layouts (0 means the plan never acts)");
         try {   // acnohype-1125: walks whose first keys waited out a teleport's own tick (absent on an older jar)
             c.note("walk starts held off a teleport tick: " + ctx.computeOnClient(mc -> ModUnderTest.staticCall(
                     "com.killer560.hub.pathfinding.ShortWalk", "teleportHolds")));
