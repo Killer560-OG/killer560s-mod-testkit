@@ -39,6 +39,8 @@ import java.util.regex.Pattern;
  *   <li>{@code 1223-sim-rushfirst-party}: Party Secrets. The yellow room is the first pick after the door.</li>
  *   <li>{@code 1224-sim-rushfirst-sealed}: the planner fetches the key and the first stand it picks cannot be warped to. It
  *   goes to another stand; the rush never stands aside.</li>
+ *   <li>{@code 1224-sim-rushfirst-near}: he stands out of the key's pickup range but within the planner's "near" of the
+ *   stand it picks. He is warped onto the stand, not told he is already there.</li>
  *   <li>{@code 1224-sim-rushfirst-behind}: the only key was seen lying and is now far out of view. The rush goes for it.</li>
  * </ul>
  */
@@ -50,6 +52,7 @@ public class SimAcRushFirst1223Tests implements FabricClientGameTest {
     private static final String PARTY = "1223-sim-rushfirst-party";
     private static final String SEALED = "1224-sim-rushfirst-sealed";
     private static final String BEHIND = "1224-sim-rushfirst-behind";
+    private static final String NEAR = "1224-sim-rushfirst-near";
     private static final String AS = "autosecret.AutoSecretConfig";
     private static final String AC = "autoclear.AutoClearConfig";
     private static final String AP = "autopuzzles.AutoPuzzlesConfig";
@@ -70,7 +73,7 @@ public class SimAcRushFirst1223Tests implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext ctx) {
         List<String> rows = new ArrayList<>();
-        for (String n : new String[]{CLEAR, DOOR, HELD, YELLOW, PARTY, SEALED, BEHIND}) {
+        for (String n : new String[]{CLEAR, DOOR, HELD, YELLOW, PARTY, SEALED, BEHIND, NEAR}) {
             if (!System.getProperty("testkit.scenario", "").isBlank() && !Scenario.skip(n)) {
                 rows.add(n);
             }
@@ -121,10 +124,10 @@ public class SimAcRushFirst1223Tests implements FabricClientGameTest {
             }
             ctx.waitFor(mc -> (Boolean) Mod.staticCall("roomsim.SimRun", "hasStarted"), 600);
             ctx.runOnClient(mc -> {
-                if (name.equals(DOOR) || name.equals(SEALED)) {
+                if (name.equals(DOOR) || name.equals(SEALED) || name.equals(NEAR)) {
                     Mod.staticCall("roomsim.SimKeyRoom", "dropWithoutMobs", "Red Green", spot(mc));
                     // no room left to clear: a clear beside the key would pick it up and hide a trip that gave up
-                    if (name.equals(SEALED)) Mod.staticCall("roomsim.SimRoomState", "markCleared", "Red Green");
+                    if (name.equals(SEALED) || name.equals(NEAR)) Mod.staticCall("roomsim.SimRoomState", "markCleared", "Red Green");
                 } else if (name.equals(HELD) || name.equals(BEHIND)) {
                     Mod.staticCall("roomsim.SimKeyRoom", "disarm");
                     Mod.staticCall("roomsim.SimRoomState", "markCleared", "Red Green");
@@ -169,7 +172,7 @@ public class SimAcRushFirst1223Tests implements FabricClientGameTest {
                 : "SECRET_THEN_CLEAR";
         back.push(Mod.with(AS, "AutoEnable", false));
         back.push(Mod.with(AS, "Mode", Mod.enumValue(AS + "$Mode", mode)));
-        back.push(Mod.with(AS, "BloodRush", Mod.enumValue(AS + "$BloodRush", name.equals(DOOR) || name.equals(SEALED) ? "DOOR" : "CLEAR")));
+        back.push(Mod.with(AS, "BloodRush", Mod.enumValue(AS + "$BloodRush", name.equals(DOOR) || name.equals(SEALED) || name.equals(NEAR) ? "DOOR" : "CLEAR")));
         back.push(Mod.with(AS, "DisableAfterBloodRush", name.equals(YELLOW)));
         back.push(Mod.with(AS, "ClearBeforeSecret", false));
         back.push(Mod.with(AS, "InstaClear", true));
@@ -179,7 +182,7 @@ public class SimAcRushFirst1223Tests implements FabricClientGameTest {
         back.push(Mod.with(AS, "IceFillFirst", puzzles));
         back.push(Mod.with(AC, "Enabled", true));
         // Sealed: Auto Clear leaves the key to Auto Secret's trip, the one under test.
-        back.push(Mod.with(AC, "PickUpKeys", !name.equals(SEALED)));
+        back.push(Mod.with(AC, "PickUpKeys", !name.equals(SEALED) && !name.equals(NEAR)));
         back.push(Mod.with(AC, "ClearYellowRoom", true));
         back.push(Mod.with(AP, "AutoPuzzlesMasterEnabled", puzzles));
         back.push(Mod.with(AP, "EtherwarpReposition", true));
@@ -244,6 +247,22 @@ public class SimAcRushFirst1223Tests implements FabricClientGameTest {
     }
 
     /** Walls and a lid round the stand a key trip from here would pick, so no warp lands on it. */
+    /** Puts him on a block about 8.5 from the lying key, clear of the pickup range and a few blocks from any stand in it. */
+    private static void stepNear(ClientGameTestContext ctx) {
+        BlockPos floor = ctx.computeOnClient(mc -> BlockPos.containing(lyingKey(mc)).offset(-6, -1, -6));
+        ctx.runOnClient(mc -> {
+            var server = mc.getSingleplayerServer();
+            server.execute(() -> {
+                server.overworld().setBlockAndUpdate(floor, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+                for (int y = 1; y <= 3; y++) {
+                    server.overworld().setBlockAndUpdate(floor.above(y), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+                }
+                server.getPlayerList().getPlayers().getFirst().teleportTo(floor.getX() + 0.5, floor.getY() + 1.0, floor.getZ() + 0.5);
+            });
+        });
+        ctx.waitTicks(5);
+    }
+
     private static BlockPos sealStand(ClientGameTestContext ctx) {
         BlockPos stand = ctx.computeOnClient(mc -> {
             Object cfg = Mod.staticCall(AS, "getInstance");
@@ -314,7 +333,8 @@ public class SimAcRushFirst1223Tests implements FabricClientGameTest {
         BlockPos sealed = null;
         boolean triedSealed = false;
         boolean obtained = false;
-        boolean own = name.equals(SEALED) || name.equals(BEHIND);
+        boolean own = name.equals(SEALED) || name.equals(BEHIND) || name.equals(NEAR);
+        boolean stepped = false;
         long seen = LogTap.mark();
         ctx.runOnClient(mc -> Mod.staticCall(DA, "setOn", true));
         int t = 0;
@@ -341,6 +361,8 @@ public class SimAcRushFirst1223Tests implements FabricClientGameTest {
                     doorAt = doorAt < 0 ? t : doorAt;
                 } else if (l.contains("its Blood Key drops at ")) {
                     bloodKeyAt = bloodKeyAt < 0 ? t : bloodKeyAt;
+                } else if (stepped && l.contains("[AutoSecret] key: going for")) {
+                    triedSealed = true;
                 } else if (sealed != null && l.contains("[AutoSecret] key: going for") && l.contains(sealed.toShortString())) {
                     triedSealed = true;
                 } else if (l.contains(" has obtained Wither Key")) {
@@ -374,6 +396,10 @@ public class SimAcRushFirst1223Tests implements FabricClientGameTest {
             if (name.equals(SEALED) && sealed == null && waitAt >= 0) {
                 sealed = sealStand(ctx);
             }
+            if (name.equals(NEAR) && !stepped && waitAt >= 0) {
+                stepped = true;
+                stepNear(ctx);
+            }
             if (name.equals(HELD) && keyAt < 0 && stuckAt >= 0 && !cleared.isEmpty()) {
                 keyAt = t;
                 ctx.runOnClient(mc -> Mod.staticCall("roomsim.SimKeys", "drop", mc, spot(mc), false));
@@ -382,7 +408,7 @@ public class SimAcRushFirst1223Tests implements FabricClientGameTest {
                 case CLEAR -> now.puzzlesDone();
                 case DOOR -> doorAt >= 0;
                 case HELD -> keyAt >= 0 && doors > 0;
-                case SEALED, BEHIND -> doors > 0;
+                case SEALED, BEHIND, NEAR -> doors > 0;
                 case YELLOW -> !now.on();
                 default -> cleared.contains(MIDAS);
             };
@@ -399,7 +425,7 @@ public class SimAcRushFirst1223Tests implements FabricClientGameTest {
         if (own) {
             facts.add((name.equals(SEALED) ? "stand " + (sealed == null ? "not sealed" : sealed.toShortString()) + " sealed, tried "
                     + triedSealed + "; " : "") + "key taken " + obtained + ", wither doors " + doors);
-            if (!obtained || name.equals(SEALED) && !triedSealed) {
+            if (!obtained || (name.equals(SEALED) || name.equals(NEAR)) && !triedSealed) {
                 bad.add("the key was not taken after a try at the sealed stand, or not taken at all: nothing was tested");
             }
             return;
