@@ -141,7 +141,7 @@ public class SimAcGhostMob1223Tests implements FabricClientGameTest {
     private static void body(ClientGameTestContext ctx, List<String> failures) {
         SimPlannerGapsTests.buildFloor(ctx, NAME, FLOOR);
         ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(LIVE_MAP_CONFIG), "setInteractiveMapEnabled", true));
-        SimAutoClearTests.awaitFloorChunks(ctx);
+        FloorChunks.await(ctx);
         give(ctx, "ASPECT_OF_THE_VOID", "HYPERION");
         ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.SimRun", "begin",
                 new Class<?>[]{Minecraft.class, BlockPos.class},

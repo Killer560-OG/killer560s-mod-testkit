@@ -28,6 +28,73 @@ final class HxTimerbugs1216Cases {
     static void register(Session s) {
         s.test("1216-hx-requeue-dt-reason", HxTimerbugs1216Cases::dtReason);
         s.test("1216-hx-pickup-log-quiet", HxTimerbugs1216Cases::pickupQuiet);
+        s.test("1216-hx-requeue-spectator-retry", HxTimerbugs1216Cases::spectatorRetry);
+        s.test("1216-hx-requeue-dt-before-load", HxTimerbugs1216Cases::dtBeforeLoad);
+    }
+
+    /**
+     * audit-party-requeue-ghost: dead at the end of a run, Hypixel answers /instancerequeue with "You are not allowed to use
+     * that command as a spectator!" and offers "Click HERE to re-queue into The Catacombs!" ~2 s later. Auto Requeue sends
+     * once more on that offer, and only once (a second refusal is not retried). Origin never retried.
+     */
+    private static void spectatorRetry(Session c) {
+        try (Settings set = new Settings(c).with(QCFG, "Enabled", true).with(QCFG, "DelaySeconds", 1)
+                .with(QCFG, "DisableOnLeave", true)) {
+            dungeon(c);
+            c.hx().stub("You are not allowed to use that command as a spectator!", "instancerequeue");
+            reset(c);
+            long before = requeues(c);
+            send(c, "chat.extra-stats");
+            awaitCommand(c, "instancerequeue", 80);
+            c.ctx().waitTicks(30);
+            long refused = requeues(c) - before;
+            c.hx().chat("      Click HERE to re-queue into The Catacombs!");
+            c.ctx().waitTicks(20);
+            long retried = requeues(c) - before;
+            c.hx().chat("      Click HERE to re-queue into The Catacombs!");
+            c.ctx().waitTicks(80);
+            long last = requeues(c) - before;
+            c.note("sends: after the refusal " + refused + ", after the offer " + retried + ", 4 s later " + last);
+            c.check(refused == 1, "premise: one send before Hypixel's offer, got " + refused);
+            c.check(retried == 2, "no retry on Hypixel's re-queue offer after the spectator refusal (sends " + retried + ")");
+            c.check(last == 2, "retried more than once (sends " + last + ")");
+        } finally {
+            c.hx().stub(null, "instancerequeue");
+            reset(c);
+            hub(c);
+        }
+    }
+
+    /**
+     * audit-party-requeue-ghost #4: a "!dt" typed before the dungeon loads used to be cleared by the world change, so the
+     * party was requeued anyway. It now skips that run's requeue, and the run after requeues again.
+     */
+    private static void dtBeforeLoad(Session c) {
+        try (Settings set = new Settings(c).with(QCFG, "Enabled", true).with(QCFG, "DelaySeconds", 1)
+                .with(QCFG, "DisableOnLeave", true)) {
+            dungeon(c);
+            c.hx().stub(null, "instancerequeue");
+            reset(c);
+            long mark = LogTap.mark();
+            run(c, () -> Mod.staticCall(Q, "skipRequeueForThisRun"));
+            // The dungeon world loads after the "!dt".
+            run(c, () -> Mod.setField(Q, "lastLevel", null));
+            c.ctx().waitTicks(3);
+            long before = requeues(c);
+            send(c, "chat.extra-stats");
+            c.ctx().waitTicks(50);
+            long skipped = requeues(c) - before;
+            run(c, () -> Mod.setField(Q, "lastLevel", null));
+            c.ctx().waitTicks(3);
+            send(c, "chat.extra-stats");
+            awaitCommand(c, "instancerequeue", 80);
+            c.note("sends after the !dt run " + skipped + "; the next run requeued");
+            c.check(skipped == 0, "requeued although downtime was requested before the dungeon loaded");
+            c.check(!logLines(mark, "Skipped - downtime was requested").isEmpty(), "no 'Skipped - downtime was requested' line");
+        } finally {
+            reset(c);
+            hub(c);
+        }
     }
 
     private static void dtReason(Session c) {

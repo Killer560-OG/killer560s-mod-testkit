@@ -461,7 +461,7 @@ function Get-RunStamp([switch]$Inputs) {
     $texts = @($launchSpec, "$here/build/testserver-launch.properties") + @(Get-ChildItem "$here/build/loom-cache/argFiles" -File | ForEach-Object { $_.FullName })
     $jars = @($texts | ForEach-Object { [regex]::Matches(([IO.File]::ReadAllText($_) -replace '\\\\', '\' -replace '\\:', ':'), '[A-Za-z]:\\[^;"\r\n]+?\.jar') } |
         ForEach-Object { $_.Value } | Sort-Object -Unique)
-    $s["compiled classes"] = Get-Listing @("classes", "resources", "libs", "testmod" | ForEach-Object { "$here/build/$_" })
+    $s["compiled classes"] = Get-Listing @("classes", "resources", "libs", "testmod", "timewarp" | ForEach-Object { "$here/build/$_" })
     $s["class path"] = Get-Listing $jars
     $s["run files"] = Get-Listing ($texts + @("$here/build/run/clientGameTest", "$here/build/testkit-fixtures", "$here/.gradle/loom-cache/launch.cfg"))
     $s["test server"] = Get-Listing @("mods", "eula.txt", "server.properties", "port-auto.txt", "port-pinned.txt", "config/GrimAC/config.yml" |
