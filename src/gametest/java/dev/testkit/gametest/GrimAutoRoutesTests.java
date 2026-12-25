@@ -11238,7 +11238,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                         x.behindFeature(); // right behind the aura's click, the breaker in hand (nothing comes of it)
                     }
                     x.armedBy(() -> logHas(m, arm));
-                    x.allow(act == dev.testkit.gametest.SameTick.Act.USE ? 1 : 2);
+                    // OPEN_CLICK: the first two go out ahead of the held aura click, the third in the tick it clicks in.
+                    x.allow(act == dev.testkit.gametest.SameTick.Act.USE ? 1 : act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK ? 3 : 2);
                     return x;
                 });
             }
