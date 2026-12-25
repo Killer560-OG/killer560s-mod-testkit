@@ -69,6 +69,10 @@ public final class HxDungeonModule implements HxModule {
             HxAbilities.setBlockClicks(args != null && args.has("on") && args.get("on").getAsBoolean());
             return null;
         });
+        HxBridge.register("dungeon.npcLook", (server, args) -> {
+            HxAbilities.setNpcLook(args != null && args.has("on") && args.get("on").getAsBoolean());
+            return null;
+        });
         HxBridge.register("dungeon.standingEye", (server, args) -> {
             HxAbilities.setStandingEyeWarps(args != null && args.has("warps") ? args.get("warps").getAsInt() : 0);
             HxAbilities.setStandingFresh(args != null && args.has("fresh") && args.get("fresh").getAsBoolean(),
@@ -79,6 +83,10 @@ public final class HxDungeonModule implements HxModule {
             HxAbilities.setWarpPush(args != null && args.has("nth") ? args.get("nth").getAsInt() : 0,
                     args != null && args.has("x") ? new net.minecraft.world.phys.Vec3(args.get("x").getAsDouble(),
                             args.get("y").getAsDouble(), args.get("z").getAsDouble()) : null);
+            return null;
+        });
+        HxBridge.register("dungeon.manaRefuse", (server, args) -> {
+            HxAbilities.setManaRefuse(args != null && args.has("nth") ? args.get("nth").getAsInt() : 0);
             return null;
         });
         HxBridge.register("dungeon.boomGap", (server, args) -> {

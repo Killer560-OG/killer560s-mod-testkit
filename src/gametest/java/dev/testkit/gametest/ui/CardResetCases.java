@@ -883,6 +883,7 @@ final class CardResetCases {
             c.onClient(mc -> {
                 try {
                     r.put("reset", Mod.staticCall(RESET, "reset", MenuACases.leaf("RagAxeTab")));
+                    Mod.staticCall(PM, "syncActiveProfile"); // the auto-save, which comes by itself every two seconds
                     r.put("liveCast", bool(live, "castAlert"));
                     r.put("backupMade", Boolean.FALSE.equals(bool(backupDir().resolve(live.getFileName()), "castAlert")));
                     List<Path> listed = (List<Path>) Mod.staticCall("util.ModPaths", "settingFiles");

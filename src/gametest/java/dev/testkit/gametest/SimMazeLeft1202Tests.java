@@ -149,7 +149,7 @@ public final class SimMazeLeft1202Tests {
             }
         }
 
-        private static void setRefuse(int n) {
+        static void setRefuse(int n) {
             try {
                 Class.forName(SIM).getField("chestRefuse").setInt(null, n);
             } catch (ReflectiveOperationException e) {
