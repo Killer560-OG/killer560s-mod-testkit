@@ -228,11 +228,7 @@ public class SimAutoClearMidasTests implements FabricClientGameTest {
             failures.add("the room was left " + (doneAt[0] - diedAt[0]) + " ticks after King Midas died (died t=" + diedAt[0]
                     + ", done t=" + doneAt[0] + "; want at most " + MAX_LEFT_AFTER_DEATH + ")");
         }
-        ctx.runOnClient(mc -> {
-            var server = mc.getSingleplayerServer();
-            server.execute(() -> server.getCommands().performPrefixedCommand(
-                    server.createCommandSourceStack().withSuppressedOutput(), "kill " + parked[0]));
-        });
+        SimAcLooking1127.kill(ctx, parked[0]);
         for (int i = 0; i < 100 && !room(ctx).cleared(); i++) {
             ctx.waitTicks(1);
         }

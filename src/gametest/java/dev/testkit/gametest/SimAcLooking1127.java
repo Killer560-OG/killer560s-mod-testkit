@@ -5,6 +5,9 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -26,7 +29,7 @@ import java.util.regex.Pattern;
  * <li>1127-sim-ac-tagless: two starred zombies, A by him and B one tile (about 32 blocks) off; once Auto Clear has seen
  * both, B's star tag is taken off (Hypixel drops tag stands nearer than the mobs: a Redstone Warrior zombie 28 blocks off
  * stood untagged while he looked 41 ticks). Asserted: after A dies the roam goes to B as a mob in view without its tag at
- * most {@link #MAX_TAGLESS} ticks after nothing was in sight (the old jar looked 40+), and both die (B's tag comes back
+ * most {@link #MAX_LOOK} ticks after nothing was in sight (the old jar looked 40+), and both die (B's tag comes back
  * once the roam to it has started).</li>
  * <li>1127-sim-ac-spotspent: one starred zombie by him in a small room whose Blood Rush spawn spots are all within his
  * loaded range and empty, and a second one of the room parked 90+ blocks off so the map does not clear the room at the
@@ -46,11 +49,13 @@ public class SimAcLooking1127 {
     static final String LIVE_MAP_CONFIG = "com.killer560.hub.livemap.LiveMapConfig";
     static final String AUTO = "com.killer560.hub.autoclear.AutoClearFeature";
     static final String AUTO_CONFIG = "com.killer560.hub.autoclear.AutoClearConfig";
-    /** B stands past the range of star tags, so its tag is not late: no look goes before the trip (3 ticks before 1223). */
-    static final int MAX_TAGLESS = 2;
+    /** A known mob whose tag cannot be late is gone to without a look, in the tick the last mob in sight died. */
+    static final int MAX_LOOK = 1;
     /** Empty spots in range since before the death hold nothing (8 ticks from the clear's start before 1223). */
     static final int MAX_DONE_AFTER_DEATH = 3;
-    static final Pattern WAITED = Pattern.compile("after (\\d+) tick\\(s\\) with nothing in sight");
+    private static final Pattern WAITED = Pattern.compile("after (\\d+) tick\\(s\\) with nothing in sight");
+    private static final Pattern GOES_TO = Pattern.compile("standing on (-?\\d+, -?\\d+, -?\\d+)");
+    private static final Pattern ANSWERED = Pattern.compile("answered (\\d+) tick\\(s\\) after it was asked");
 
     public static class Tagless implements FabricClientGameTest {
         @Override
@@ -327,6 +332,46 @@ public class SimAcLooking1127 {
         return false;
     }
 
+    /** Kills {@code mobs} as his own hit would: a sim mob shrugs off all damage without an attacker, the kill command's too. */
+    static void kill(ClientGameTestContext ctx, UUID... mobs) {
+        SimBloodRushTests.onServer(ctx, (level, sp) -> {
+            for (UUID mob : mobs) {
+                hit(level, sp, mob);
+            }
+            return null;
+        });
+    }
+
+    /** See {@link #kill}. Server thread. */
+    static void hit(ServerLevel level, ServerPlayer sp, UUID mob) {
+        if (level.getEntity(mob) instanceof LivingEntity e) {
+            e.hurtServer(level, level.damageSources().playerAttack(sp), 1_000_000f);
+        }
+    }
+
+    /**
+     * How long he looked before the trip to a known mob that {@code roam} tells of: its ticks with nothing in sight, less those
+     * it waited for the way-out check of its block (that runs beside the game, longer on a busy PC). -1 for any other trip.
+     */
+    static int looked(List<String> log, String roam) {
+        Matcher ticks = WAITED.matcher(roam);
+        Matcher to = GOES_TO.matcher(roam);
+        if (!ticks.find() || !to.find()) {
+            return -1;
+        }
+        int check = 0;
+        for (String l : log) {
+            if (l.contains(roam)) {
+                break;
+            }
+            Matcher answered = ANSWERED.matcher(l);
+            if (l.contains("way out of " + to.group(1) + " back to") && answered.find()) {
+                check = Integer.parseInt(answered.group(1));
+            }
+        }
+        return Integer.parseInt(ticks.group(1)) - check;
+    }
+
     // ---- 1127-sim-ac-tagless ----
 
     static void tagless(ClientGameTestContext ctx, String name, List<String> failures) {
@@ -386,25 +431,20 @@ public class SimAcLooking1127 {
                 });
         Map<UUID, String> alive = SimAutoClearTests.aliveReport(ctx, List.of(
                 new SimAutoClearTests.Placed(room, false, a[0], at[1]), new SimAutoClearTests.Placed(room, false, b[0], at[2])));
-        int waited = -1;
-        for (String l : LogTap.since(mark)) {
-            if (l.contains("roam to a known mob") && l.contains("without its star tag")) {
-                Matcher m = WAITED.matcher(l);
-                if (m.find()) waited = Integer.parseInt(m.group(1));
-                break;
-            }
-        }
+        List<String> log = LogTap.since(mark);
+        int waited = log.stream().filter(l -> l.contains("roam to a known mob") && l.contains("without its star tag")).findFirst()
+                .map(l -> looked(log, l)).orElse(-1);
         System.out.println(String.format(Locale.US, "[%s] %s: tag hidden at t=%d, tagless roam after %d tick(s) with nothing"
-                        + " in sight, A %s, B %s, onDone=%s onGiveUp=%s, %d tick(s), uses %d", name, room, hiddenAt.get(),
+                        + " in sight (its way-out check not counted), A %s, B %s, onDone=%s onGiveUp=%s, %d tick(s), uses %d", name, room, hiddenAt.get(),
                 waited, alive.get(a[0]), alive.get(b[0]), done.get(), gaveUp.get(), res.ticks, res.uses));
         if (tagName.get() == null) {
             failures.add("premise: B's tag was never taken off");
         }
         if (waited < 0) {
             failures.add("no roam to B as a mob in view without its star tag");
-        } else if (waited > MAX_TAGLESS) {
+        } else if (waited > MAX_LOOK) {
             failures.add("the roam to untagged B went after " + waited + " ticks with nothing in sight (want at most "
-                    + MAX_TAGLESS + ")");
+                    + MAX_LOOK + ")");
         }
         if (!"dead".equals(alive.get(a[0])) || !"dead".equals(alive.get(b[0]))) {
             failures.add("zombie A is " + alive.get(a[0]) + ", B is " + alive.get(b[0]));

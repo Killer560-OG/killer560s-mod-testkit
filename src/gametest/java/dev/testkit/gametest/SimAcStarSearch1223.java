@@ -5,7 +5,6 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
@@ -14,7 +13,6 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -44,8 +42,6 @@ public class SimAcStarSearch1223 {
     /** Ticks he stood in the tile at the first roam: Hypixel makes the mobs at a check every 10 ticks, the packets take one. */
     private static final int MIN_STOOD = 11;
     private static final int MAX_STOOD = 20;
-    /** After the last mob in sight died: the death's own decision, plus the way-out search of the block he goes to. */
-    private static final int MAX_KNOWN_LOOK = 3;
 
     @dev.testkit.harness.RequiresMod("killer560smod")
     public static class Outlived implements FabricClientGameTest {
@@ -132,8 +128,7 @@ public class SimAcStarSearch1223 {
             failures.add(p.b() + " was never handed back although the map does not clear it");
             return;
         }
-        kill(ctx, a1[0]);
-        kill(ctx, a2[0]);
+        SimAcLooking1127.kill(ctx, a1[0], a2[0]);
         SimAutoClear1020Tests.moveMob(ctx, parked, Vec3.atBottomCenterOf(p.deep()));
         ctx.waitTicks(20);
         SimAcStraySolved1129Tests.Outcome o2 = SimAcStraySolved1129Tests.clear(ctx, p.b(), t -> { });
@@ -267,15 +262,11 @@ public class SimAcStarSearch1223 {
             SimAutoClearTests.Result res = SimAutoClear1020Tests.runCaseWith(ctx, "watch",
                     () -> SimAcLooking1127.startClear(r.room, done, gaveUp), t -> { });
             String roam = firstRoam(mark);
-            int look = -1;
-            if (roam != null) {
-                Matcher m = Pattern.compile("after (\\d+) tick\\(s\\) with nothing in sight|in sight for (\\d+) ticks").matcher(roam);
-                look = m.find() ? Integer.parseInt(m.group(1) != null ? m.group(1) : m.group(2)) : -1;
-            }
+            int look = roam == null ? -1 : SimAcLooking1127.looked(LogTap.since(mark), roam);
             boolean aDead = !alive(ctx, r.room, a, by[1]);
             boolean zDead = !alive(ctx, r.room, z, r.far);
             String line = String.format(Locale.US, "%s: seen on the route %s, out of sight at the start %s, near mob dead %s, far mob"
-                            + " dead %s, first roam after %d tick(s) (%s), onDone=%s onGiveUp=%s, %d tick(s), uses %d", r.room, saw,
+                            + " dead %s, first roam after %d tick(s) of looking (%s), onDone=%s onGiveUp=%s, %d tick(s), uses %d", r.room, saw,
                     gone, aDead, zDead, look, roam, done.get(), gaveUp.get(), res.ticks, res.uses);
             println(name, line);
             if (!saw || !gone) {
@@ -286,8 +277,9 @@ public class SimAcStarSearch1223 {
             }
             if (roam == null || !roam.contains("roam to a known mob") || roam.contains("spawn spot")) {
                 failures.add("the first roam did not go to the mob seen on the route: " + line);
-            } else if (look > MAX_KNOWN_LOOK) {
-                failures.add("the roam to the known mob waited " + look + " ticks (want at most " + MAX_KNOWN_LOOK + "): " + line);
+            } else if (look > SimAcLooking1127.MAX_LOOK) {
+                failures.add("the roam to the known mob waited " + look + " ticks (want at most " + SimAcLooking1127.MAX_LOOK + "): "
+                        + line);
             }
         } finally {
             SecretHook.set(hook);
@@ -387,9 +379,9 @@ public class SimAcStarSearch1223 {
             UUID me = mc.player.getUUID();
             atTickStart = () -> {
                 var sp = server.getPlayerList().getPlayer(me);
-                if (sp == null || !(server.overworld().getEntity(mob) instanceof LivingEntity e)) return;
+                if (sp == null) return;
                 sp.connection.suspendFlushing();
-                e.kill(server.overworld());
+                SimAcLooking1127.hit(server.overworld(), sp, mob);
                 sp.teleportTo(to.getX() + 0.5, to.getY(), to.getZ() + 0.5);
             };
         });
@@ -501,14 +493,6 @@ public class SimAcStarSearch1223 {
     private static boolean alive(ClientGameTestContext ctx, String room, UUID[] pair, BlockPos at) {
         Map<UUID, String> m = SimAutoClearTests.aliveReport(ctx, List.of(new SimAutoClearTests.Placed(room, false, pair[0], at)));
         return !"dead".equals(m.get(pair[0]));
-    }
-
-    private static void kill(ClientGameTestContext ctx, UUID mob) {
-        ctx.runOnClient(mc -> {
-            var server = mc.getSingleplayerServer();
-            server.execute(() -> server.getCommands().performPrefixedCommand(
-                    server.createCommandSourceStack().withSuppressedOutput(), "kill " + mob));
-        });
     }
 
     private static void println(String name, String s) {

@@ -19,7 +19,7 @@ import static dev.testkit.gametest.hx.HxKit.*;
  * one-tile rooms 32 blocks apart are written into the live map's grid (identity, rotation, spawn boxes by putForTest) over a
  * real flat floor, and {@code AutoClearFeature.clearRoom} sends him from one to the other and back. Neither ever holds a mob,
  * so the mod may not think that anybody has stood by one long enough for its mobs to exist ({@link #unmade}): it would take
- * the empty spots in sight for spent and make no trip to them.
+ * the empty spots in sight for spent and make no trip to them. Each trip starts with him standing ({@link #stoodUp}).
  * <ul>
  *   <li>1202-hx-spawntrip-same-&lt;idle|use|attack|swap|click|tp&gt;: his right click, a hit on an interaction entity round
  *       him, a hotbar scroll, an inventory click or the server's teleport accept in the trip's ticks.</li>
@@ -37,7 +37,8 @@ import static dev.testkit.gametest.hx.HxKit.*;
  *
  * <p>1223-hx-roam-same-&lt;the same seven&gt; (starsearch-1223): room B is three tiles long with a spawn spot in the first and
  * one in the last, 64 blocks on. He lands at the first and stands there until the room's mobs would exist and have been sent;
- * then the trip to the other goes, and only the packets of that trip count as the feature's. Each wants 3 or more. Names:
+ * then the trip to the other goes, and only the packets of that trip count as the feature's. Each wants 3 or more; use and
+ * attack want its uses beside his clicks, never one in the tick of a click. Names:
  * 1223-hx-roam-same-idle, 1223-hx-roam-same-use, 1223-hx-roam-same-attack, 1223-hx-roam-same-swap,
  * 1223-hx-roam-same-click, 1223-hx-roam-same-tp, 1223-hx-roam-same-rerun.
  *
@@ -447,6 +448,19 @@ final class HxAcSpawnTrip1202Cases {
         return null;
     }
 
+    /**
+     * All of the mod's stopped, and whether the server has heard him stand up since: a sneak kept from the last trip would serve
+     * the next one too, and its use alone never meets his click (that holds the use for a tick). Client thread.
+     */
+    private static boolean stoodUp() {
+        if (hand) {
+            Mod.staticCall(AS, "stop", "leg over", true);
+        }
+        Mod.staticCall(AC, "cancel");
+        Mod.staticCall(EXEC, "cancel");
+        return !net.minecraft.client.Minecraft.getInstance().player.getLastSentInput().shift();
+    }
+
     private static boolean roaming() {
         return (Boolean) Mod.field(AC, "roamTrip");
     }
@@ -475,6 +489,11 @@ final class HxAcSpawnTrip1202Cases {
             default -> null;
         };
         boolean rerun = a.equals("rerun");
+        // A roam's sneak may be down since the landing. Then it has uses only, which his queued click holds for a tick, and a swap of
+        // his in that tick may never be sent.
+        boolean apart = far && (act == SameTick.Act.USE_CLICK || act == SameTick.Act.ATTACK);
+        SameTick.Expect meet = apart ? SameTick.Expect.APART : far && act == SameTick.Act.SWAP ? SameTick.Expect.INPUT
+                : SameTick.Expect.SHARE;
         SameTick st = null;
         try (Settings set = new Settings(c).with(CFG, "Enabled", true).with(CFG, "DoorOnly", false)
                 .with(CFG, "Weapon", Mod.enumValue(CFG + "$Weapon", "HYPERION"))
@@ -490,7 +509,7 @@ final class HxAcSpawnTrip1202Cases {
             if (act != null) {
                 // His inventory click goes every tick the menu is up: only the last one before it closes can meet the trip.
                 st = c.onClient(mc -> SameTick.start(act, act == SameTick.Act.SCREEN_CLICK ? 1 : 2,
-                        HxAcSpawnTrip1202Cases::feature, 4, 5));
+                        p -> feature(p) && !(apart && p instanceof ServerboundPlayerInputPacket), 4, 5));
             }
             FEATURE_USES.set(0);
             int dashes0 = dashes(c);
@@ -542,14 +561,15 @@ final class HxAcSpawnTrip1202Cases {
                         });
                     }
                 }
-                if (want != null && (there && ++pause > 4 || ++legTicks > (far ? 110 : 60))) {
+                // Every fourth trip starts a tick later: with all of one length his action, every other tick, would meet each or none.
+                if (want != null && (there && ++pause > (legs % 4 == 0 ? 5 : 4) || ++legTicks > (far ? 110 : 60))) {
                     arrived += there ? 1 : 0;
                     want = null;
                 }
                 if (!far || want == null) {   // (a roam needs room B's mobs made, by his standing in it)
                     c.onClient(mc -> unmade());
                 }
-                if (want == null && now != null) {
+                if (want == null && now != null && (rerun || c.onClient(mc -> stoodUp()))) {
                     String next = now.equals(ROOMS[0]) ? ROOMS[1] : ROOMS[0];
                     boolean busy = c.onClient(mc -> {
                         boolean b = (Boolean) Mod.staticCall(look ? EXEC : AC, "isBusy");
@@ -623,7 +643,7 @@ final class HxAcSpawnTrip1202Cases {
                 c.check(restarts >= 3, "only " + restarts + " second run(s) (nothing tested)");
             }
             if (st != null) {
-                SameTick.judge(c, st, look ? "door look" : far ? "roam" : "spawn spot trip", SameTick.Expect.SHARE);
+                SameTick.judge(c, st, look ? "door look" : far ? "roam" : "spawn spot trip", meet);
                 st = null;
                 if (act == SameTick.Act.SCREEN_CLICK) {
                     int least = far ? 3 : 5;
@@ -717,7 +737,7 @@ final class HxAcSpawnTrip1202Cases {
                 }
                 return;
             }
-            boolean early = armed % 2 == 1;
+            boolean early = far || armed % 2 == 1;   // (a roam's first use may go in the tick it is decided, and its second meets him)
             if (armed == 0 || start != early || mc.player == null || dev.testkit.compat.McCompat.screen(mc) != null) {
                 return;
             }
@@ -775,7 +795,9 @@ final class HxAcSpawnTrip1202Cases {
                             break;
                         }
                         before++;
-                        break;
+                        if (!far) {
+                            break;
+                        }
                     } else if (t.endsWith("set_carried_item")) {
                         line.append(" slot");
                     }
