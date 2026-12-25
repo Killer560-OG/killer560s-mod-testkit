@@ -113,21 +113,19 @@ final class TickFix2Cases {
         Mod.staticCall(STC, "onPing", grim ? -id : id);
     }
 
-    /** {@code n} client ticks 50 ms apart from {@code startMs}, each with the given pings (cycled). Returns the end. */
-    private static long paced(long startMs, int n, int[] pings, boolean grim) throws InterruptedException {
-        long t = startMs;
+    /** {@code n} client ticks from {@code startMs}, each with the given pings (cycled) and moving the test's wall clock 50 ms. Returns the end. */
+    private static long paced(long startMs, int n, int[] pings, boolean grim) {
+        Mod.staticCall(CLOCK, "wallForTest", startMs);
         for (int i = 0; i < n; i++) {
-            t += 50L;
-            LogicCase.waitUntil(t);
             for (int p = 0; p < pings[i % pings.length]; p++) {
                 ping(grim);
             }
             Mod.staticCall(CLOCK, "tickForTest");
         }
-        return t;
+        return startMs + 50L * n;
     }
 
-    static void serverLagGrim(LogicCase c) throws Exception {
+    static void serverLagGrim(LogicCase c) {
         Object wasDriven = R.get(STC, "pingDriven");
         try {
             // GrimAC: ServerTickClock's 15-a-second rule calls it ping-driven (the old ServerLag gate), but the pings
@@ -135,7 +133,7 @@ final class TickFix2Cases {
             R.set(STC, "pingDriven", Boolean.TRUE);
             Mod.staticCall(CLOCK, "hypixelForTest", Boolean.FALSE);
             Mod.staticCall(CLOCK, "untrustForTest");
-            long t = paced(System.currentTimeMillis(), 2, new int[]{1}, true);
+            long t = paced(40_000_000L, 2, new int[]{1}, true);
             long l0 = lagMs();
             t = paced(t, 80, new int[]{1, 1, 0, 2, 1, 0, 1, 1, 1, 0, 2, 1, 0, 1, 1, 1, 0, 1, 2, 1}, true);
             long grim = lagMs() - l0;

@@ -1,5 +1,6 @@
 package dev.testkit.gametest.logic;
 
+import dev.testkit.harness.Speed;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.sun.net.httpserver.HttpServer;
@@ -94,7 +95,7 @@ final class CrashReportCases {
         Object cfg = Mod.cfg(CFG);
         Mod.call(cfg, "setEnabled", on);
         Mod.call(cfg, "setShareName", shareName);
-        Mod.staticCall(FEATURE, "clearForTest", System.currentTimeMillis() - 60_000L);
+        Mod.staticCall(FEATURE, "clearForTest", Speed.fileMillis() - 60_000L);
         Mod.staticCall(FEATURE, "setTokenForTest", TOKEN);
     }
 
@@ -329,14 +330,14 @@ final class CrashReportCases {
 
             // ON now: the crash from while it was off is older than the switch, so it is never sent.
             Mod.call(Mod.cfg(CFG), "setEnabled", true);
-            Mod.staticCall(FEATURE, "clearForTest", System.currentTimeMillis() + 1000L);
+            Mod.staticCall(FEATURE, "clearForTest", Speed.fileMillis() + 1000L);
             Mod.staticCall(FEATURE, "bootScanForTest");
             c.eq("a crash from before the switch went on is not sent", 0, stub.bodies.size());
             List<String> d = decisions();
             c.check("and the mod says why", d.size() == 1 && d.get(0).startsWith("crash from before the switch"), d.toString());
 
             // Control: the same client, switch on, a new crash - it does send (so the zeros above are not a dead feature).
-            Mod.staticCall(FEATURE, "clearForTest", System.currentTimeMillis() - 60_000L);
+            Mod.staticCall(FEATURE, "clearForTest", Speed.fileMillis() - 60_000L);
             forcedCrash(self, selfUuid, made);
             c.eq("control: switched on, a forced crash does send one", 1, stub.bodies.size());
         } finally {
