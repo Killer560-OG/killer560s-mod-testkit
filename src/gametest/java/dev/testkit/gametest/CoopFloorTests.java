@@ -155,6 +155,8 @@ public class CoopFloorTests implements FabricClientGameTest {
         MinecraftServer s = ctx.computeOnClient(Minecraft::getSingleplayerServer);
         UUID host = ctx.computeOnClient(mc -> mc.player.getUUID());
         Vec3 hostAt = hostNow(ctx);
+        // Read before the guest is in: the map goes to a new guest within 10 ticks, then only when it changes.
+        int sends0 = num(call("SimCoopMap", "sendsForTest"));
         GuestPlayer g = GuestPlayer.joinBesideHost(ctx, s, host, GUEST_NAME, hostAt.add(1, 0, 0));
         UUID guest = g.entity().getUUID();
         g.run(p -> p.getAbilities().invulnerable = true); // void damage below still reaches it
@@ -164,7 +166,6 @@ public class CoopFloorTests implements FabricClientGameTest {
                 + " (Mage L)"), 200), true);
 
         // ---- the guests' dungeon map: an item in slot 9 and a picture the scanner calibrates on ----
-        int sends0 = num(call("SimCoopMap", "sendsForTest"));
         boolean sent = until(ctx, mc -> num(call("SimCoopMap", "sendsForTest")) > sends0, 60);
         expect(f, facts, "map sent to the guest", sent, true);
         facts.add("map sends before/after " + sends0 + "/" + num(call("SimCoopMap", "sendsForTest")));
