@@ -1,8 +1,8 @@
 package dev.testkit.gametest.hx;
 
 import dev.testkit.gametest.mod.Mod;
-import net.minecraft.client.GuiMessage;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.chat.GuiMessage;
 import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
