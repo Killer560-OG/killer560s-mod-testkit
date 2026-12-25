@@ -42,13 +42,13 @@ final class LowballSoulbound1223Cases {
     }
 
     /** The game's tooltip of {@code stack}, one line each, without color codes. */
-    private static String tooltip(UiCase c, ItemStack stack) {
+    static String tooltip(UiCase c, ItemStack stack) {
         return c.onClient(mc -> String.join("\n", Screen.getTooltipFromItem(mc, stack).stream()
                 .map(l -> l.getString().replaceAll("\u00a7.", "")).toList()));
     }
 
     /** The Lowball chat lines /lowball prints for the item in hotbar slot {@code slot}. */
-    private static List<String> command(UiCase c, int slot) {
+    static List<String> command(UiCase c, int slot) {
         c.onClient(mc -> {
             mc.player.getInventory().setSelectedSlot(slot);
             McCompat.clearChatAndToasts(mc);

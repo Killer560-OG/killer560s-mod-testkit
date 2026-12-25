@@ -12,7 +12,7 @@
   },
   "goneCheatLeaves": {
     "gui.tab.LeverAuraTab": "aura-themes-1015: Lever Aura became the In Boss part of the Secret Aura tab (cheat jar only)",
-    "gui.tab.BazaarFlipTab": "fliphub-1216: Bazaar Flipper is a section of the Flipper menu (Items > Flipper), killer560 2026-12-15"
+    "gui.tab.BazaarFlipTab": "fliphub-1216: Bazaar Flipper is a section of the Flipper card (Items > Flipper), killer560 2026-12-15; the rows sit on the card itself since flipper-inline-1223"
   },
   "newNotTestingLeaves": {
     "gui.tab.GardenPlotMenuTab": "Items > Garden Plot Menu"
@@ -112,6 +112,7 @@
     "gui.tab.MiningGoldenGoblinTab": "Mining > General > Golden Goblin",
     "gui.tab.MiningDeployablesTab": "Mining > General > Deployables",
     "gui.tab.EnderNodesTab": "Misc > Ender Nodes",
+    "gui.tab.RuneDisablerTab": "Cosmetics > Rune Disabler",
     "gui.tab.SecretRoutesTab": "Dungeons > Secrets > Secret Routes",
     "gui.tab.FingerprintScrambleTab": "Misc > Fingerprint Scramble",
     "gui.tab.MiningTitaniumTab": "Mining > Commissions and Mithril > Titanium Highlight",
@@ -1478,6 +1479,19 @@
       "owner": "F7 Spots",
       "key": "waypoint beam",
       "gone": "f7spots-split-1223: F7 Spots became Last Breath Helper, Wither Aim Spots and Standing Spots"
+    },
+    {
+      "owner": "Bazaar Flipper",
+      "key": "bazaar flipper",
+      "text": "Trades the Bazaar section's picks for you: buys, relists, claims and sells. Turning it on only arms it; the Start Key starts it. Needs an active Booster Cookie. /bzscan prices the market without a click.",
+      "why": "flipper-inline-1223 (killer560 2026-12-23): the note rows under the switch became its hover"
+    },
+    {
+      "owner": "(unscoped)",
+      "key": "bazaar flipper",
+      "to": "Bazaar Flipper",
+      "text": "Trades the Bazaar section's picks for you: buys, relists, claims and sells. Turning it on only arms it; the Start Key starts it. Needs an active Booster Cookie. /bzscan prices the market without a click.",
+      "why": "flipper-inline-1223 (killer560 2026-12-23): the note rows under the switch became its hover"
     }
   ]
 }
