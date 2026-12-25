@@ -40,8 +40,11 @@ public class SimBoulderPullback1224Tests implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
-        run(ctx, NAME, false);
-        run(ctx, NAME + "-done", true);
+        try {
+            run(ctx, NAME, false);
+        } finally {
+            run(ctx, NAME + "-done", true);
+        }
     }
 
     private void run(ClientGameTestContext ctx, String name, boolean done) {
@@ -302,7 +305,7 @@ public class SimBoulderPullback1224Tests implements FabricClientGameTest {
         }
         long press = LogTap.mark();
         int sent = uses();
-        ctx.runOnClient(mc -> ModUnderTest.staticCall(MAP, "pathToCurrentRoomStart"));
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(MAP, "pathToCurrentRoomStart", new Class<?>[0], new Object[0]));
         ctx.waitTicks(60);
         long said = LogTap.since(press).stream().filter(l -> l.contains("does not work in this room")).count();
         println("RESULT press inside: " + (uses() - sent) + " use(s), " + said + " line(s)");
