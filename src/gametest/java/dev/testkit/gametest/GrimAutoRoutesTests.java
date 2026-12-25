@@ -5873,6 +5873,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 ModUnderTest.set(cfg, "setAuraLevers", true);
                 ModUnderTest.set(cfg, "setAuraPauseWhileSneaking", false);
                 ModUnderTest.set(cfg, "setSecretAuraEnabled", true);
+                // The last variant's lever was at this spot: forget that it was done.
+                ModUnderTest.staticCall("com.killer560.hub.cheatutils.SecretAuraFeature", "reset",
+                        new Class<?>[]{String.class}, new Object[]{"testkit boomlanding"});
             });
             warpOnto(ctx, 6.5, 10.5, 6, 6);
             if (act != null) {
@@ -5892,7 +5895,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             String look = "none";
             for (String l : LogTap.since(m)) {
                 begins = l.contains("BOOM begins: player (") ? l.substring(l.indexOf("begins: player (")) : begins;
-                look = l.contains("recorded look from the node's standing eye") ? l : look;
+                look = l.contains("dig sent at") ? l.substring(l.indexOf("dig sent at")) : look;
             }
             int booms = delta(before, "superbooms");
             boolean lever = (Boolean) blockState(ctx, 12, F, 8).getValue(net.minecraft.world.level.block.LeverBlock.POWERED);
@@ -5906,7 +5909,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             check(booms == 1 && lever && wall, "the boom node did not act once: " + told);
             if (act == null) {
                 check(at % 1.0 > 0.9 || at % 1.0 < 0.2, "the secret wait did not begin at the landing over the slab: " + told);
-                check(look.contains("is 0.00 above") || look.contains("is -0.00 above"), "the Superboom was not sent from the node's height: " + told);
+                check(look.contains(String.format(Locale.ROOT, ", %.2f, ", F + 0.5 + 1.27)), // his sneaking eye on the slab
+                        "the Superboom was not sent from the node's height: " + told);
             }
         } finally {
             if (st != null) {
