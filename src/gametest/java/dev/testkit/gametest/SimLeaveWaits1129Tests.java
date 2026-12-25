@@ -61,6 +61,8 @@ public class SimLeaveWaits1129Tests implements FabricClientGameTest {
     private static final Pattern MEANWHILE = Pattern.compile(
             "(Water Board|Tic Tac Toe) gap: (-?\\d+) tick\\(s\\) to .+? - (.+?) meanwhile \\(visit ~(\\d+), back ~(\\d+), spares ~(\\d+)");
     private static final Pattern ON_TO = Pattern.compile("Water: last lever clicked - on to (.+) while the water runs, its chest due in (\\d+) tick");
+    /** A walk to the start area: the block it goes onto, then the block his feet were in. */
+    private static final Pattern WALK = Pattern.compile("Water: start-area walk queued to \\S+ (-?\\d+), \\S+ from \\S+ (-?\\d+), \\S+ tick=\\d+");
     private static final Pattern CLICK = Pattern.compile(
             "Water: clicked .*? lever at .*? - due at ([\\d.]+) s, (\\d+) tick\\(s\\) after the water opened(?: \\((\\d+) tick\\(s\\) late\\))?");
     /** The off run's levers (seconds after the water opened), its clicks ("due s @ ticks") and its puzzle span, for the on run. */
@@ -289,6 +291,18 @@ public class SimLeaveWaits1129Tests implements FabricClientGameTest {
         if (chest) {
             judgeChest(name, log, wire.after, failures);
             return;
+        }
+        // The lever logic warps him wherever a lever needs him, so on the lever floor the walk only costs time: the trip back
+        // from a gap lands him at the lever that is due, and that one went late.
+        for (String l : log) {
+            Matcher w = WALK.matcher(l);
+            if (w.find() && Integer.parseInt(w.group(2)) == Integer.parseInt(w.group(1)) + 1) {
+                failures.add("he stood on the lever floor and still walked to the start area: " + strip(l));
+            }
+            if (water && (w.find(0) || l.contains("start-area walk not needed") || l.contains("Water: entered the room")
+                    || l.contains("Water: click detail"))) {
+                println(name, "  " + strip(l));
+            }
         }
         int span = done - (lever < 0 ? start : lever);
         int cleared = 0;

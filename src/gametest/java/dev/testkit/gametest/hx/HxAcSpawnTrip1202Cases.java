@@ -287,7 +287,7 @@ final class HxAcSpawnTrip1202Cases {
         int z = a.getZ();
         int x0 = a.getX() - 14;
         int x1 = end().getX() + 14;
-        c.server().command("forceload add " + x0 + " " + (z - 8) + " " + x1 + " " + (z + 8));
+        c.server().command("forceload add " + x0 + " " + (z - 8) + " " + (x1 + 1) + " " + (z + 8));
         c.server().command(String.format("fill %d 67 %d %d 68 %d stone", x0, z - 7, x1, z + 7));
         // The world's terrain differs per run (empty seed): cleared up to y 129 (a fill takes 32768 blocks), so no gravel
         // falls into the lane afterwards and stops a warp short (trip-arrive-short-1202).
@@ -295,6 +295,12 @@ final class HxAcSpawnTrip1202Cases {
         for (int y = 129; y >= 69; y -= high) {
             c.server().command(String.format("fill %d %d %d %d %d %d air", x0, Math.max(69, y - high + 1), z - 7, x1, y, z + 7));
         }
+        // The last tile's east wall: his own use in a kept sneak is an etherwarp along his level look, and past the lane that ended on
+        // whatever tree this run's world has there. No room to stand on a wall this high, so it goes nowhere in every world.
+        c.server().command(String.format("fill %d 67 %d %d 129 %d stone", x1 + 1, z - 7, x1 + 1, z + 7));
+        // He goes on ticking while the server makes a fresh world's chunks (2 s on a busy PC): held still by the next call he
+        // sends no position in all that time, which is GrimAC's experimental BadPacketsR.
+        c.server().sync(60, () -> c.ctx().waitTick());
         c.ctx().waitTicks(5);
         c.hx().call("dungeon.tp", "x", a.getX() + 0.5, "y", 69.0, "z", z + 0.5, "yaw", -90f, "pitch", 0f);
         c.hx().give(2, AOTV);
@@ -449,15 +455,23 @@ final class HxAcSpawnTrip1202Cases {
     }
 
     /**
-     * All of the mod's stopped, and whether the server has heard him stand up since: a sneak kept from the last trip would serve
-     * the next one too, and its use alone never meets his click (that holds the use for a tick). Client thread.
+     * All of the mod's stopped, once a leg: a stop lets go of a waiting hop's sneak two ticks later, so one every tick held it
+     * down for good (3 legs in a whole run). Client thread.
      */
-    private static boolean stoodUp() {
+    private static Void legOver() {
         if (hand) {
             Mod.staticCall(AS, "stop", "leg over", true);
         }
         Mod.staticCall(AC, "cancel");
         Mod.staticCall(EXEC, "cancel");
+        return null;
+    }
+
+    /**
+     * Whether the server has heard him stand up since {@link #legOver}: a sneak kept from the last trip would serve the next one
+     * too, and its use alone never meets his click (that holds the use for a tick). Client thread.
+     */
+    private static boolean stoodUp() {
         return !net.minecraft.client.Minecraft.getInstance().player.getLastSentInput().shift();
     }
 
@@ -522,6 +536,7 @@ final class HxAcSpawnTrip1202Cases {
             int legTicks = 0;
             int pause = 0;
             boolean met = false;
+            boolean stopped = false;
             long log = dev.testkit.gametest.LogTap.mark();
             String want = null;
             for (int i = 0; i < (far ? 520 : 320); i++) {
@@ -569,6 +584,10 @@ final class HxAcSpawnTrip1202Cases {
                 if (!far || want == null) {   // (a roam needs room B's mobs made, by his standing in it)
                     c.onClient(mc -> unmade());
                 }
+                if (want == null && !rerun && !stopped) {
+                    stopped = true;
+                    c.onClient(mc -> legOver());
+                }
                 if (want == null && now != null && (rerun || c.onClient(mc -> stoodUp()))) {
                     String next = now.equals(ROOMS[0]) ? ROOMS[1] : ROOMS[0];
                     boolean busy = c.onClient(mc -> {
@@ -593,6 +612,7 @@ final class HxAcSpawnTrip1202Cases {
                     }
                     want = next;
                     met = false;
+                    stopped = false;
                     legs++;
                     legTicks = 0;
                     pause = 0;
@@ -639,6 +659,7 @@ final class HxAcSpawnTrip1202Cases {
             c.check(look ? arrived >= 3 : went >= 3, "only " + (look ? arrived + " arrival(s)" : went + " " + what)
                     + " (nothing tested)");
             c.check(landed >= 3, "only " + landed + " warp(s) landed (nothing tested)");
+            c.check(legs >= 8, "only " + legs + " leg(s) in the whole run (20 to 50 are usual): something held the next one back");
             if (rerun) {
                 c.check(restarts >= 3, "only " + restarts + " second run(s) (nothing tested)");
             }
