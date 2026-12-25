@@ -443,6 +443,7 @@
 			"dev.testkit.gametest.WaterOneFlow1222LogicTests",
 			"dev.testkit.gametest.WaterOneFlow1222LogicTests$Reaction",
 			"dev.testkit.gametest.WaterPrecision1222LogicTests",
+			"dev.testkit.gametest.IdleClock1225Tests",
 			"dev.testkit.gametest.StreamSafeKeepsOnly1224LogicTests",
 			"dev.testkit.gametest.WaterBoards1223LogicTests",
 			"dev.testkit.gametest.SimNoWaitTimingTests$IcePathTiming",

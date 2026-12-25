@@ -59,6 +59,15 @@ public final class Speed {
         }
     }
 
+    public static boolean fast() {
+        return running != null;
+    }
+
+    /** The PC's own clock, for what must not go by the client's. */
+    public static long pcNanos() {
+        return System.nanoTime();
+    }
+
     /** The time a file written now gets, which the client's clock may be ahead of. */
     public static long fileMillis() {
         return System.currentTimeMillis();
