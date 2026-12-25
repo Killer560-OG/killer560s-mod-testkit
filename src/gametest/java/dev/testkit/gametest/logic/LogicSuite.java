@@ -483,6 +483,7 @@ public class LogicSuite implements FabricClientGameTest {
             () -> {
                 LogicCase.run(ctx, "354-logic-terminals", SolverCases::terminals);
                 LogicCase.run(ctx, "357-logic-items-ap3-routes", DomainCases::itemsAp3Routes);
+                LogicCase.run(ctx, "1225-logic-fragged-items", FraggedItems1225Cases::fragged);
                 LogicCase.run(ctx, "1129-logic-trap-missing-item", TrapItem1129Cases::missingItem);
                 LogicCase.run(ctx, "362-logic-boss-timers", BossTimerCases::bossTimers);
                 LogicCase.run(ctx, "1201-logic-i4-solver", I4Solver1201Cases::solver);
