@@ -157,7 +157,7 @@ public class SimAutoClear1020Tests implements FabricClientGameTest {
         ctx.waitFor(mc -> mc.level != null, 2400);
         Scenario.awaitSimBuild(ctx, before);
         ctx.waitTicks(80);
-        SimAutoClearTests.awaitFloorChunks(ctx);
+        FloorChunks.await(ctx);
         String mapCode = ctx.computeOnClient(mc -> String.valueOf(ModUnderTest.staticCall(SIM_STATE, "mapCode")));
         println("MAP CODE: " + mapCode);
         SUMMARY.add("jar " + (isNew ? "NEW" : "OLD") + ", map code " + mapCode);
@@ -688,9 +688,15 @@ public class SimAutoClear1020Tests implements FabricClientGameTest {
         return placed;
     }
 
-    /** Up to {@code want} floor spots in the room's first tile, each at least {@code apart} from the others. */
+    /**
+     * Up to {@code want} floor spots in the room's first tile, each at least {@code apart} from the others. None in King
+     * Midas: a clear there ends only once a Superboom has opened the altar, and no case that asks here carries one.
+     */
     static List<BlockPos> spreadSpots(ClientGameTestContext ctx, SimAutoClearTests.Room room, int want,
                                               double apart) {
+        if (room.name().equals("King Midas")) {
+            return List.of();
+        }
         int yHint = ctx.computeOnClient(mc -> ((BlockPos) ModUnderTest.staticCall(LAYOUT, "cellCenter",
                 new Class<?>[]{int.class}, new Object[]{0})).getY());
         AtomicReference<List<BlockPos>> out = new AtomicReference<>();

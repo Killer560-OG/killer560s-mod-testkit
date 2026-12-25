@@ -39,6 +39,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxTimerbugs1216Cases.register(s);
                     HxAcDoorOnly1115Cases.register(s);
                     HxDoorPrime1122Cases.register(s);
+                    HxBloodDoor1223Cases.register(s);
                     HxStandEye1123Cases.register(s);
                     HxStray1125Cases.register(s);
                     HxAuraClose1203Cases.register(s);
@@ -53,6 +54,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxQuizWarp1129Cases.register(s);
                     HxQuizMinions1129Cases.register(s);
                     HxLeaveWaits1129Cases.register(s); // Leave Puzzle Waits same-tick warps (ac-puzzle-interleave-1129)
+                    HxWaterLeave1223Cases.register(s); // off at Water Board's last lever, back for its chest (ap-water-gap-1223)
                     HxHideLow1129Cases.register(s);   // 1129-hx-hidelow-same-* (ac-hide-low-1129)
                     HxSocialCases.register(s);
                     HxHudCases.register(s);
@@ -69,6 +71,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxChatKeybindsCases.register(s);
                     // Lowball Ads and Seller Highlight (1222-hx-lowball-ad-send, 1222-hx-seller-highlight), own block.
                     HxLowball1222Cases.register(s);
+                    HxLowballAuto1223Cases.register(s); // Lowball Ads' Auto In New Hub (lowball-autosend-1223)
                     // Profile Viewer + Nickhider changes (691-698, branch nt-pv-nick), own block.
                     HxPvNickCases.register(s);
                     // GUI/HUD items of 2026-10-11 (716-726, branch nt-gui-hud), own block.
@@ -95,6 +98,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxSpotifyDocCases.register(s);
                     HxSongTagParty1105Cases.register(s); // spotshare-1105: the party room survives a warp
                     HxModTag1213Cases.register(s); // modtag-1213: Mod Tag in the lobby room whatever Mod Chat does
+                    HxPartyRoomProof1222Cases.register(s); // partyroom-proof-1222: the relay is shown a party room's names
                     HxPartyState1118Cases.register(s); // partystate-1118: one party tracker, every line form, the tab widget
                     HxSongFix1106Cases.register(s); // songfix-1106: a non-supporter sees a supporter's song and name
                     HxYtLyrics1108Cases.register(s);
@@ -123,10 +127,12 @@ public class HxSuite implements FabricClientGameTest {
                     HxAlerts1025Cases.register(s);
                     HxRagStrength1201Cases.register(s);
                     HxRagCooldown1214Cases.register(s); // ragaxe-auto-cooldown-1214
+                    HxRagTimer1223Cases.register(s); // ragaxe-timer-1223
                     HxHideArmor1205Cases.register(s); // hidearmor-1205
                     HxConnectedTextures1213Cases.register(s); // connected-textures-1213
                     HxSpeedMeter1211Cases.register(s); // speedmeter-1211
                     HxDropGuard1211Cases.register(s); // dropguard-1211
+                    HxItemTimers1223Cases.register(s); // item-timers-1223
                     HxQolVisuals1211Cases.register(s); // qolvisuals-1211
                     // featB-1108 dungeon alerts (Rare Room, Rare Drop, Duplicate Class, Wither King), mod branch featB-1108.
                     HxFeatB1108Cases.register(s);
@@ -142,6 +148,8 @@ public class HxSuite implements FabricClientGameTest {
                     HxDocDhud1101Cases.register(s);
                     // Secret clicks counted only once the server shows them (1211-ar-secretconfirm-*, mod branch secrettracker-1211).
                     HxSecretConfirm1211Cases.register(s);
+                    // A chest's loot is no secret however late, an item secret near a chest is one (1223-ar-chestloot).
+                    HxChestLoot1223Cases.register(s);
                     // Split Timers chat colors from the HUD, Core Entry reads 0 for players already inside
                     // (1102-splitchat-*, mod branch splitchat-1102), own block.
                     HxSplitChat1102Cases.register(s);
@@ -239,6 +247,8 @@ public class HxSuite implements FabricClientGameTest {
                     HxBeamsExit1129Cases.register(s);
                     // Reward chest step closes the window it opened itself, waits on his own screen (1126-same-rewardchest-close-*, 1126-rewardchest-player-screen).
                     HxRewardChestClose1126Cases.register(s);
+                    // A reward chest that opens with no window is over the tick its lid's block event arrives (1223-hx-chestlid, mod aclt-chestlid-1223).
+                    HxChestLid1223Cases.register(s);
                     // Auto Blaze closes its secret chest's window (1202-same-blazechest-*, 1202-blazechest-his-window, mod blazechest-1202).
                     HxBlazeChest1202Cases.register(s);
                     // ShortWalk crouches the step a full key would overshoot at speed 0.6 (1216-hx-shortwalk-highspeed, 1216-same-shortwalk-crouch-*, mod blazewalk-crouch-1216).
@@ -295,6 +305,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxKickRejoin1103Cases.register(s);
                     HxAntiMacro1211Cases.register(s);
                     HxRejoin1111Cases.register(s);
+                    HxFreecamLoading1223Cases.register(s); // freecam-loading-1223: Freecam on through a world change
                     // mod m3splits-1205: the floor holds through the M3 Guardians sidebar (1205-hx-m3-guardians-floor).
                     HxM3Floor1205Cases.register(s);
                     // mod chport-1104: the Mining features pulled from staging-mining-3 (2026-11-04).
@@ -312,6 +323,7 @@ public class HxSuite implements FabricClientGameTest {
                     s.register20(HxInvisibug1122Cases::register);
                     s.register20(HxInvisibug1125Cases::register); // 1125-invisibug-* (invibug-tracer-1125)
                     HxEnderNode1128Cases.register(s); // 1128-endernode-* (mod endernode-1128: Ender Nodes)
+                    HxRuneDisabler1222Cases.register(s); // 1222-hx-rune-* (mod rune-disabler-1222: Rune Disabler)
                     // mod featC-1108: Puzzle HUD, Reparty, Watcher Helper.
                     HxFeatC1108Cases.register(s);
                     // mod featG-1109: Carry Tracker.
@@ -325,6 +337,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxMapCycler1118Cases.register(s);
                     HxMapScan1129Cases.register(s); // 1129-hx-mapscan-* (mod mapscan-trap-1129)
                     HxMapScan1203Cases.register(s); // 1203-hx-mapscan-icefill-variant (mod icefillid-1203)
+                    HxMapScan1223Cases.register(s); // 1223-hx-mapscan-corner-late (mod aclt-corner-1223)
                     HxMapGridTransfer1202Cases.register(s); // 1202-hx-mapgrid-transfer-*
                     HxMapStale1203Cases.register(s); // 1203-hx-mapstale-held-transfer (mod mapstale-1203)
                     // mod qol-port-1126: Calculator, Wiki Lookup, Chat Mention Alert, Reminders, Item Pickup Log (1126-hx-qol-*).

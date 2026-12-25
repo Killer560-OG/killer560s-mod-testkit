@@ -56,6 +56,9 @@ import static dev.testkit.gametest.SimKit.paceUntil;
  * Session page; the pause menu's quit and Close Room warn "1 player will be disconnected."; Close deletes the listing and
  * the port mapping.</li>
  * <li>{@code 1109-mp-upnp}: the no-router messages (UPnP off in a test client, no answer, the router refusing).</li>
+ * <li>{@code 1223-mp-router}: only the device that answered the search is asked for the port, and no log line names an
+ * address.</li>
+ * <li>{@code 1223-mp-knocks}: the co-op port holds few connections that say nothing, and none for longer than 8 s.</li>
  * <li>{@code 1109-mp-two}: two real clients ({@code run-coop.sh -s 1109-mp-two}): the guest finds the room on the Join page,
  * a wrong password is refused, the right one joins with a ticket; the Session page (pause menu "Sim Session"); a speed
  * request honored, then refused once the owner switched it off; owner Kick shows "Session ended: the owner kicked you";
@@ -70,6 +73,8 @@ public class CoopMultiplayerTests implements FabricClientGameTest {
     static final String UPNP = "1109-mp-upnp";
     /** coopgate-1213: the gateway opens no session without a relay ticket; a not-yet-admitted guest is refused every request. */
     static final String GATE = "1213-mp-gate";
+    static final String ROUTER = "1223-mp-router";
+    static final String KNOCKS = "1223-mp-knocks";
     static final String TWO = "1109-mp-two";
     /** Phase 3: invites through a local wrangler dev relay (run-coop.sh -w). */
     static final String INVITE = "1109-mp-invite";
@@ -107,7 +112,7 @@ public class CoopMultiplayerTests implements FabricClientGameTest {
             return;
         }
         List<String> failed = new ArrayList<>();
-        for (String name : new String[]{MENU, UPNP, HOST, GATE, TWO, INVITE, PROXY, FULL, SHARE, PERSIST, STARTAT, TWO_CLEAR, TWO_TERM}) {
+        for (String name : new String[]{MENU, UPNP, ROUTER, KNOCKS, HOST, GATE, TWO, INVITE, PROXY, FULL, SHARE, PERSIST, STARTAT, TWO_CLEAR, TWO_TERM}) {
             CoopSync.scope(name);
             if (Scenario.skip(name)) {
                 continue;
@@ -134,6 +139,8 @@ public class CoopMultiplayerTests implements FabricClientGameTest {
                 switch (name) {
                     case MENU -> menu(ctx, problems, facts);
                     case UPNP -> upnp(ctx, problems, facts);
+                    case ROUTER -> router(ctx, problems, facts);
+                    case KNOCKS -> knocks(ctx, problems, facts);
                     case HOST -> host(ctx, problems, facts);
                     case STARTAT -> startAt(ctx, problems, facts);
                     case GATE -> gate(ctx, problems, facts);
@@ -363,6 +370,91 @@ public class CoopMultiplayerTests implements FabricClientGameTest {
         paceUntil(ctx, fut::isDone, 15_000);
         Object r = fut.getNow(null);
         return r == null ? "no answer in 15 s" : (String) ModUnderTest.call(r, "message", new Class<?>[]{}, new Object[]{});
+    }
+
+    // ============================================================================================ 1223-mp-router
+
+    /** The port mapping talks to the device that answered the search and to nothing else, and logs no public address. */
+    private static void router(ClientGameTestContext ctx, List<String> f, List<String> facts) throws Exception {
+        FakeGateway gw = new FakeGateway();
+        FakeGateway other = new FakeGateway();
+        try {
+            System.setProperty(SSDP, "127.0.0.1:" + gw.ssdpPort());
+            gw.location = other.page("localhost", "/desc.xml");
+            expect(f, facts, "a description on another host", map(ctx, 25989),
+                    "Your router did not open the port (no router answered UPnP): friends on your network can still join; others need"
+                            + " port forwarding of TCP port 25989.");
+            gw.location = null;
+            gw.control = other.page("localhost", "/ctl");
+            expect(f, facts, "a control address on another host", map(ctx, 25988),
+                    "Your router did not open the port (the router offers no port mapping service): friends on your network can still"
+                            + " join; others need port forwarding of TCP port 25988.");
+            gw.control = null;
+            gw.location = gw.page("127.0.0.1", "/moved?" + other.page("127.0.0.1", "/desc.xml"));
+            String moved = map(ctx, 25987);
+            expect(f, facts, "a description that sends us on is not followed", moved.startsWith("Your router did not open the port"), true);
+            expect(f, facts, "the other host was asked for nothing", other.actions(), List.of());
+
+            gw.location = null;
+            FakeGateway.externalIp = "localhost";
+            expect(f, facts, "a public address that is a name", map(ctx, 25986),
+                    "Your router did not open the port (it would not say its public address): friends on your network can still join;"
+                            + " others need port forwarding of TCP port 25986.");
+            FakeGateway.externalIp = FakeGateway.EXTERNAL_IP;
+            long mark = LogTap.mark();
+            expect(f, facts, "the real router still maps", map(ctx, 25985), "Port 25985 is open on " + FakeGateway.EXTERNAL_IP);
+            expect(f, facts, "mapping logged", logSeen(mark, "[SimCoop] port 25985: mapped"), true);
+            expect(f, facts, "log lines with an address", addressLines(mark), List.of());
+        } finally {
+            FakeGateway.externalIp = FakeGateway.EXTERNAL_IP;
+            ModUnderTest.staticCall(R + "SimUpnp", "unmap");
+            paceUntil(ctx, () -> gw.actions().contains("DeletePortMapping 25985"), 5_000);
+            gw.stop();
+            other.stop();
+        }
+    }
+
+    // ============================================================================================ 1223-mp-knocks
+
+    /** Connections to the co-op gateway that never open a session: few are held, none for long, and the port still answers. */
+    private static void knocks(ClientGameTestContext ctx, List<String> f, List<String> facts) throws Exception {
+        int port = (Integer) ModUnderTest.staticCall(R + "SimProxy", "hostStart", new Class<?>[]{int.class}, new Object[]{1});
+        List<java.net.Socket> open = new ArrayList<>();
+        try {
+            java.net.Socket slow = new java.net.Socket(InetAddress.getLoopbackAddress(), port);
+            open.add(slow);
+            slow.setSoTimeout(5);
+            for (int i = 0; i < 200; i++) {
+                open.add(new java.net.Socket(InetAddress.getLoopbackAddress(), port));
+            }
+            ctx.waitTicks(10);
+            long held = Thread.getAllStackTraces().keySet().stream().filter(t -> t.getName().equals("k560-simproxy-accept")).count();
+            facts.add(held + " of 201 silent connections held");
+            expect(f, facts, "silent connections are held, but few", held > 0 && held <= 32, true);
+            // One byte a second: each byte must not buy another 8 s.
+            long t0 = System.currentTimeMillis(), closed = -1;
+            while (closed < 0 && System.currentTimeMillis() - t0 < 12_000) {
+                try {
+                    slow.getOutputStream().write('K');
+                    if (slow.getInputStream().read() < 0) closed = System.currentTimeMillis() - t0;
+                } catch (java.net.SocketTimeoutException e) {
+                    ctx.waitTicks(20);
+                } catch (java.io.IOException e) {
+                    closed = System.currentTimeMillis() - t0;
+                }
+            }
+            facts.add("a hello typed one byte a second was dropped after " + closed + " ms");
+            expect(f, facts, "a slow hello is dropped", closed > 0, true);
+            try (java.net.Socket probe = new java.net.Socket(InetAddress.getLoopbackAddress(), port)) {
+                probe.setSoTimeout(5_000);
+                probe.getOutputStream().write("K5PROBE1\n".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+                String key = new String(probe.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.US_ASCII);
+                expect(f, facts, "the relay's probe is answered", key.matches("K5KEY [0-9a-f]{32}\n"), true);
+            }
+        } finally {
+            for (java.net.Socket c : open) c.close();
+            ModUnderTest.staticCall(R + "SimProxy", "hostStop", new Class<?>[]{}, new Object[]{});
+        }
     }
 
     // ============================================================================================ 1109-mp-host
@@ -1551,8 +1643,8 @@ public class CoopMultiplayerTests implements FabricClientGameTest {
 
     // ============================================================================================ 1111-mp-startat
 
-    private static final String[] START_KEYS = {"CLEAR", "P1", "P2", "S1", "S2", "S3", "S4", "CORE", "P4", "P5"};
-    private static final List<String> START_LABELS = List.of("Clear", "P1 Maxor", "P2 Storm", "P3 Section 1", "P3 Section 2",
+    private static final String[] START_KEYS = {"CLEAR", "P1", "P2", "I4", "S1", "S2", "S3", "S4", "CORE", "P4", "P5"};
+    private static final List<String> START_LABELS = List.of("Clear", "P1 Maxor", "P2 Storm", "P2 Death (i4)", "P3 Section 1", "P3 Section 2",
             "P3 Section 3", "P3 Section 4", "P3 Core", "P4 Necron", "P5 Dragons");
 
     /**
@@ -1683,7 +1775,7 @@ public class CoopMultiplayerTests implements FabricClientGameTest {
             // /start (the short name of /simboss): a bad value gets the usage line, p2 jumps the fight to Storm, stop ends it.
             long smark = LogTap.mark();
             ctx.runOnClient(mc -> mc.player.connection.sendCommand("start nonsense"));
-            expect(f, facts, "/start bad input lists the values", paceUntil(ctx, () -> chatSeen(smark, "Use /start p1|p2|s1|s2|s3|s4|core|p4|p5|stop"), 5_000), true);
+            expect(f, facts, "/start bad input lists the values", paceUntil(ctx, () -> chatSeen(smark, "Use /start p1|p2|i4|s1|s2|s3|s4|core|p4|p5|stop"), 5_000), true);
             ctx.runOnClient(mc -> mc.player.connection.sendCommand("start p2"));
             expect(f, facts, "/start p2 starts Storm", paceUntil(ctx, () -> (Boolean) ModUnderTest.staticCall(FIGHT, "running"), 120_000), true);
             ctx.runOnClient(mc -> mc.player.connection.sendCommand("start stop"));

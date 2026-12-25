@@ -238,6 +238,9 @@ public class SimGreenStart1122Tests implements FabricClientGameTest {
                             new Object[]{"test over", true});
                 }
             });
+            if (mode == Mode.NOBACK || mode == Mode.TAKING) {
+                SimAutoSecretTests.writeRoutes(ctx, java.util.Map.of());   // its one-node trap route sent later cases to a node in a wall
+            }
             leave(ctx);
         }
         boolean pass = f.isEmpty();
@@ -296,7 +299,7 @@ public class SimGreenStart1122Tests implements FabricClientGameTest {
             }
             BlockPos door = ctx.computeOnClient(mc -> (BlockPos) ModUnderTest.staticCall(BUILDER, "entranceDoor"));
             if (held && door != null) {
-                SimAutopilotTests.awaitFloorChunks(ctx);
+                FloorChunks.await(ctx);
                 loadout(ctx, aotv);
                 SimAutopilotTests.ground(ctx);
                 ctx.waitTicks(40);   // the world scan reads the Entrance and its gate
