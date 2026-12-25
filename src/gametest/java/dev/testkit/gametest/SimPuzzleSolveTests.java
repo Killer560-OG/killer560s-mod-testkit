@@ -750,6 +750,20 @@ public final class SimPuzzleSolveTests {
         }
     }
 
+    /** {@link TicTacToe} brought to the board by an Interactive Map trip that is not the auto's own ({@link SimPuzzleSettle1225Extra}). */
+    public static final class TicTacToeMapLanding extends Base {
+        public TicTacToeMapLanding() {
+            super(new Spec("tictactoe-maplanding", "Tic Tac Toe", "setAutoTicTacToeEnabled", "isAutoTicTacToeEnabled",
+                    "TicTacToeSolverConfig", "SimTicTacToePuzzle", AOTV_SLOT, false, 60, Approach.NONE,
+                    "TicTacToeSolverFeature.getBestMove"));
+        }
+
+        @Override
+        SolveExtra extra() {
+            return new SimPuzzleSettle1225Extra();
+        }
+    }
+
     /**
      * 93-solve-tictactoe-restart (mod blazefail-restart-1127pm, Auto Restart Failed Puzzles): a second puzzle type through
      * the restart. Once the auto has placed its first mark the case has the sim report the room FAILED (what a lost game

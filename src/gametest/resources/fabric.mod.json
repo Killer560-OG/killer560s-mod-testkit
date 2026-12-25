@@ -392,6 +392,7 @@
 			"dev.testkit.gametest.SimLeverGateTests",
 			"dev.testkit.gametest.InventorySorterTests",
 			"dev.testkit.gametest.SimPuzzleSolveTests$TicTacToe",
+			"dev.testkit.gametest.SimPuzzleSolveTests$TicTacToeMapLanding",
 			"dev.testkit.gametest.SimPuzzleRoundTests$TicTacToeGrab",
 			"dev.testkit.gametest.SimPuzzleRoundTests$WaterBoardClaim",
 			"dev.testkit.gametest.SimWaterTimingTests$WaterBoardTiming",
