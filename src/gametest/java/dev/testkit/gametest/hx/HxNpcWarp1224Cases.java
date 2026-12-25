@@ -19,11 +19,13 @@ import static dev.testkit.gametest.hx.HxKit.*;
  * blocks in front of his start look; each leg puts him back, lets the server hear that look, and asks the shared hop
  * executor (Auto Clear's and the Interactive Map's) for one warp south.
  * <ul>
- *   <li>1224-hx-npcaim-warp: every leg's first use lands (the rule ignores none), at most one tick later than with no
- *       NPC.</li>
+ *   <li>1224-hx-npcaim-warp: every leg's first use lands (the rule ignores none), the NPC costing at most one held tick
+ *       a leg.</li>
  *   <li>1224-hx-npcaim-away: the same NPC behind him costs no tick.</li>
  *   <li>1224-hx-npcaim-same-use, -swap, -attack, -container, -tp, -again: his action (or a teleport accept, or a second
- *       request) in the turn's and the warp's ticks, NPC ahead. Default and experimental Grim.</li>
+ *       request) in the turn's and the warp's ticks, NPC ahead. Default and experimental Grim. His clicks come every
+ *       fifth tick: a click on the NPC turns the server's look back onto it, so clicking faster than every third tick
+ *       holds the warp until he pauses (Hypixel would ignore it anyway).</li>
  * </ul>
  */
 final class HxNpcWarp1224Cases {
@@ -64,7 +66,9 @@ final class HxNpcWarp1224Cases {
         try {
             Stage st = stage(c);
             npc(c, st, true);
+            int turns0 = turns(c);
             Legs with = legs(c, st, away ? -90f : 90f, null);
+            int turns = turns(c) - turns0;
             int dropped = dropped(c);
             npc(c, st, false);
             Legs without = legs(c, st, away ? -90f : 90f, null);
@@ -74,7 +78,11 @@ final class HxNpcWarp1224Cases {
             c.check(dropped == 0, dropped + " use(s) ignored: the server's last heard look was on the NPC");
             c.check(without.landed == LEGS && without.uses == LEGS, "control without an NPC: " + without + " (nothing tested)");
             c.check(with.landed == LEGS && with.uses == LEGS, "with the NPC: " + with + " for " + LEGS + " leg(s)");
-            c.check(with.min <= without.min + (away ? 0 : 1) && with.max <= without.max + (away ? 0 : 1),
+            // One held tick a leg at most (the warm-up leg counted too); behind him, none. The tick spread itself varies
+            // with the path search, so only the fastest leg is compared.
+            c.note("ticks held for the NPC: " + turns + " in " + (LEGS + 1) + " legs");
+            c.check(turns <= (away ? 0 : LEGS + 1), turns + " tick(s) held for the NPC in " + (LEGS + 1) + " legs");
+            c.check(with.min <= without.min + (away ? 0 : 1),
                     "with the NPC the use left after " + with.min + "-" + with.max + " tick(s), without after " + without.min
                             + "-" + without.max);
         } finally {
@@ -99,14 +107,21 @@ final class HxNpcWarp1224Cases {
         try {
             Stage stage = stage(c);
             npc(c, stage, true);
+            int turns0 = turns(c);
             // The turn's movement packet (it carries a rotation), the sneak and the use are the feature's.
             if (act != null) {
-                st = c.onClient(mc -> SameTick.start(act, 2, p -> p instanceof ServerboundUseItemPacket
+                // His inventory click goes right behind the use in its tick; his other actions every fifth tick.
+                int every = act == SameTick.Act.OPEN_CLICK ? 1 : act == SameTick.Act.USE_CLICK || act == SameTick.Act.ATTACK
+                        ? 5 : 2;
+                st = c.onClient(mc -> SameTick.start(act, every, p -> p instanceof ServerboundUseItemPacket
                         || p instanceof ServerboundMovePlayerPacket m && m.hasRotation()
                         || p instanceof ServerboundPlayerInputPacket in && in.input().shift(), 4, 5));
+                if (act == SameTick.Act.OPEN_CLICK) {
+                    st.behindFeature();
+                }
             }
             Legs l = legs(c, stage, 90f, a);
-            int turns = turns(c);
+            int turns = turns(c) - turns0;
             c.note(String.format(java.util.Locale.US, "npc warp with his %s: %d warp(s) of %d landed, %d use(s), %d turn(s) "
                     + "for the NPC, %d ignored by the server", a, l.landed, LEGS, l.uses, turns,
                     dropped(c)));
