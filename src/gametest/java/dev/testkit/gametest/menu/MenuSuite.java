@@ -221,6 +221,10 @@ public class MenuSuite implements FabricClientGameTest {
                     s.register20(InvisibugTracer1125Cases::register); // 1125-menu-invisibug-tracer (invibug-tracer-1125)
                     EnderNode1128Cases.register(s); // 1128-menu-endernode-switches (endernode-1128)
                     RuneDisabler1222Cases.register(s); // 1222-menu-rune-disabler (rune-disabler-1222)
+                    MenuSuite.test(s, "1225-menu-class-reminders", c -> IslandCard1225.check(c, "gui.tab.ClassRemindersTab", "Class Reminders",
+                            "Dungeons", "classreminders.ClassReminders", "Reminder Sound: ON", "Wish Ready: ON", "Wish For Maxor (F7/M7 P1): ON",
+                            "Wish For Goldor (F7/M7 P3): ON", "Wish For Livid (F5/M5): ON", "Wish For The Giants (F6/M6): ON", "Castle of Stone Ready: ON",
+                            "Castle of Stone For Maxor (F7/M7 P1): ON", "Castle of Stone For The Giants (F6/M6): ON"));
                     BoxStyle1214Cases.register(s); // 1214-menu-boxstyle-* (outline-sweep-1214)
                     BazaarReskinCases.register(s);
                     PolishMenuCases.register(s); // 472, polish
