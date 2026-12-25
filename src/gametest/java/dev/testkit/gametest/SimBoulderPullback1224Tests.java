@@ -20,6 +20,8 @@ import java.util.Map;
  * {@code 1224-sim-boulder-pullback}: Auto Secret sends its chain from Boulder's doorway spot (the puzzle over, so the map
  * permits leaving), the server teleports him inside in that tick. He must walk out, send no warp while inside, and the
  * trip must arrive; then a press of his own from inside says so and sends nothing. Origin warps from inside.
+ * {@code 1224-sim-boulder-pullback-done} is his run's exact shape: Auto Boulder plays the room and runs out, the live map
+ * files him outside, the chain goes out in one tick (Multi Warps, No Blink) and only then is he put back.
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class SimBoulderPullback1224Tests implements FabricClientGameTest {
@@ -33,13 +35,21 @@ public class SimBoulderPullback1224Tests implements FabricClientGameTest {
     /** How far in from the doorway spot the server puts him back (his log: 7.45). */
     private static final int BACK = 7;
 
+    private static final String ZPEW = "com.killer560.hub.zpew.ZeroPingEtherwarpConfig";
+    private static final String PUZZLES = "com.killer560.hub.autopuzzles.AutoPuzzlesConfig";
+
     @Override
     public void runTest(ClientGameTestContext ctx) {
-        if (Scenario.skip(NAME)) {
+        run(ctx, NAME, false);
+        run(ctx, NAME + "-done", true);
+    }
+
+    private void run(ClientGameTestContext ctx, String name, boolean done) {
+        if (Scenario.skip(name)) {
             return;
         }
         if (!dev.testkit.gametest.mod.Mod.isCheat()) {
-            Scenario.skipped(NAME, "Auto Secret is cheat build only");
+            Scenario.skipped(name, "Auto Secret is cheat build only");
             return;
         }
         ModUnderTest.require("killer560smod");
@@ -47,7 +57,7 @@ public class SimBoulderPullback1224Tests implements FabricClientGameTest {
         ctx.waitTicks(40);
         ctx.runOnClient(mc -> ModUnderTest.turnOff("com.killer560.hub.auction.AuctionConfig", "setAhEnabled"));
         if (SimMapTests.copyRoomsForOthers() < 20) {
-            Scenario.skipped(NAME, "needs real room captures and room database");
+            Scenario.skipped(name, "needs real room captures and room database");
             return;
         }
         Scenario.ensureRoomDatabase(ctx);
@@ -56,9 +66,12 @@ public class SimBoulderPullback1224Tests implements FabricClientGameTest {
         int renderBefore = ctx.computeOnClient(mc -> mc.options.renderDistance().get());
         ctx.runOnClient(mc -> {
             mc.options.renderDistance().set(16);
-            Object puz = ModUnderTest.config("com.killer560.hub.autopuzzles.AutoPuzzlesConfig");
-            ModUnderTest.set(puz, "setAutoPuzzlesMasterEnabled", false);
-            ModUnderTest.set(puz, "setAutoBoulderEnabled", false);
+            Object puz = ModUnderTest.config(PUZZLES);
+            ModUnderTest.set(puz, "setAutoPuzzlesMasterEnabled", done);
+            ModUnderTest.set(puz, "setAutoBoulderEnabled", done);
+            ModUnderTest.set(ModUnderTest.config("com.killer560.hub.puzzlesolvers.BoulderSolverConfig"), "setEnabled", done);
+            ModUnderTest.set(ModUnderTest.config("com.killer560.hub.cheatutils.CheatUtilsConfig"), "setSecretAuraEnabled", false);
+            multiWarps(done);
             Object map = ModUnderTest.config("com.killer560.hub.livemap.LiveMapConfig");
             ModUnderTest.set(map, "setEnabled", true);
             ModUnderTest.set(map, "setInteractiveMapEnabled", false);
@@ -76,13 +89,18 @@ public class SimBoulderPullback1224Tests implements FabricClientGameTest {
         List<String> failures = new ArrayList<>();
         try {
             SimPlannerGapsTests.buildFloor(ctx, NAME, SimLeaveWaits1129Tests.WATER_FLOOR);
-            body(ctx, failures);
+            body(ctx, failures, done);
         } catch (Throwable t) {
             failures.add("scenario threw: " + t);
             t.printStackTrace(System.out);
         } finally {
             WireCapture.stop();
             stopAutoSecret(ctx);
+            ctx.runOnClient(mc -> {
+                multiWarps(false);
+                ModUnderTest.set(ModUnderTest.config(PUZZLES), "setAutoBoulderEnabled", false);
+                ModUnderTest.set(ModUnderTest.config(PUZZLES), "setAutoPuzzlesMasterEnabled", false);
+            });
             ctx.runOnClient(mc -> ModUnderTest.staticCall(EXECUTOR, "cancel"));
             ctx.runOnClient(mc -> mc.options.renderDistance().set(renderBefore));
             ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.SimState", "leave"));
@@ -99,11 +117,20 @@ public class SimBoulderPullback1224Tests implements FabricClientGameTest {
             ctx.waitFor(mc -> McCompat.screen(mc) instanceof net.minecraft.client.gui.screens.TitleScreen);
         }
         if (failures.isEmpty()) {
-            System.out.println("[" + NAME + "] PASS");
+            System.out.println("[" + name + "] PASS");
         } else {
-            System.out.println("[" + NAME + "] FAIL - " + String.join("; ", failures));
+            System.out.println("[" + name + "] FAIL - " + String.join("; ", failures));
             throw new AssertionError(failures.size() + " problem(s): " + String.join("; ", failures));
         }
+    }
+
+    private static void multiWarps(boolean on) {
+        Object z = ModUnderTest.config(ZPEW);
+        ModUnderTest.set(z, "setEnabled", on);
+        ModUnderTest.set(z, "setMultiWarps", on);
+        ModUnderTest.set(z, "setNoBlink", on);
+        ModUnderTest.call(z, "setMultiWarpsForByName", new Class<?>[]{String.class, boolean.class},
+                new Object[]{"INTERACTIVE_MAP", on});
     }
 
     private static void stopAutoSecret(ClientGameTestContext ctx) {
@@ -127,7 +154,7 @@ public class SimBoulderPullback1224Tests implements FabricClientGameTest {
         return (int) WireCapture.snapshot().stream().filter(s -> s.className().endsWith("ServerboundUseItemPacket")).count();
     }
 
-    private static void body(ClientGameTestContext ctx, List<String> failures) {
+    private static void body(ClientGameTestContext ctx, List<String> failures, boolean done) {
         List<SimAutoSecretTests.Room> rooms = ctx.computeOnClient(SimAutoSecretTests::readRooms);
         SimAutoSecretTests.Room boulder = rooms.stream().filter(r -> r.name().equals("Boulder")).findFirst().orElse(null);
         if (boulder == null) {
@@ -148,7 +175,7 @@ public class SimBoulderPullback1224Tests implements FabricClientGameTest {
         });
         Vec3 door = Vec3.atBottomCenterOf(spots[0].above());
         Vec3 inside = ctx.computeOnClient(mc -> {
-            for (int dy = 3; dy >= -8; dy--) {
+            for (int dy = 0; dy >= -8; dy--) {
                 BlockPos floor = spots[1].above(dy);
                 if (!mc.level.getBlockState(floor).getCollisionShape(mc.level, floor).isEmpty()
                         && mc.level.getBlockState(floor.above()).isAir() && mc.level.getBlockState(floor.above(2)).isAir()) {
@@ -160,9 +187,23 @@ public class SimBoulderPullback1224Tests implements FabricClientGameTest {
             return null;
         });
         ctx.waitTicks(100);   // the floor graph's warm-up
-        if (inside == null || !SimPlannerGapsTests.place(ctx, door)) {
+        long auto = LogTap.mark();
+        if (inside == null || !SimPlannerGapsTests.place(ctx, door) && !done) {
             failures.add("not set up: doorway " + door + ", inside " + inside);
             return;
+        }
+        if (done) {
+            boolean finished = false;
+            for (int t = 0; t < 900 && !finished; t++) {
+                ctx.waitTicks(1);
+                finished = LogTap.since(auto).stream().anyMatch(l -> l.contains("Boulder: finished"));
+            }
+            String at = ctx.computeOnClient(SimBoulderPullback1224Tests::roomAt);
+            println("Auto Boulder finished " + finished + ", now filed under " + at);
+            if (!finished || at.equals("Boulder")) {
+                failures.add("Auto Boulder never ran out of the room (finished " + finished + ", " + at + ")");
+                return;
+            }
         }
         SimAutoSecretTests.Room out = null;
         JsonObject route = null;
