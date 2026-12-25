@@ -298,6 +298,7 @@
 			"dev.testkit.gametest.SimAcYellow1205Tests",
 			"dev.testkit.gametest.SimAcBloodFirst1118Tests",
 			"dev.testkit.gametest.SimAcRushFirst1223Tests",
+			"dev.testkit.gametest.SimAcQuizDoor1223Tests",
 			"dev.testkit.gametest.SimStairsMini1202Tests",
 			"dev.testkit.gametest.SimMapStairsMini1213Tests",
 			"dev.testkit.gametest.SimHelpTests",
