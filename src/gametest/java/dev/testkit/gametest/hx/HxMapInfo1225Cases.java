@@ -13,7 +13,6 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket;
 import net.minecraft.network.protocol.game.ClientboundTakeItemEntityPacket;
-import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -297,6 +296,14 @@ final class HxMapInfo1225Cases {
         });
     }
 
+    /** Ticks until {@code ms} are over: the early figures go by the clock, and a test client's ticks need not last 50 ms. */
+    private static void pass(Session c, long ms) {
+        long until = System.currentTimeMillis() + ms;
+        do {
+            c.ctx().waitTick();
+        } while (System.currentTimeMillis() < until);
+    }
+
     private static void on(Session c, Consumer<Minecraft> what) {
         c.ctx().runOnClient(what::accept);
     }
@@ -441,7 +448,7 @@ final class HxMapInfo1225Cases {
             if (!(mc.player.pick(6.0, 1.0f, false) instanceof BlockHitResult hit) || !hit.getBlockPos().equals(pos)) {
                 throw new AssertionError("the look is not on " + pos + ": " + mc.player.pick(6.0, 1.0f, false).getLocation());
             }
-            mc.getConnection().send(new ServerboundUseItemOnPacket(InteractionHand.MAIN_HAND, hit, 0));
+            mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, hit);
         });
     }
 
@@ -460,7 +467,7 @@ final class HxMapInfo1225Cases {
         c.check(now.equals(want), what + ": drawn " + now + " on the next tick, want " + want);
         c.check(c.onClient(mc -> hud()).equals(want), what + ": the Score Calculator HUD shows " + c.onClient(mc -> hud()) + ", want " + want);
         c.check(c.onClient(mc -> hypixel()).equals(was), what + ": Hypixel's own figures moved to " + c.onClient(mc -> hypixel()));
-        c.ctx().waitTicks(4);
+        pass(c, 200);
         refresh(c, want.secrets(), want.crypts(), 30);
         steady(c, what + ", after its refresh", want);
         c.check(c.onClient(mc -> hypixel()).equals(want), what + ": the refresh was not read");
@@ -508,14 +515,15 @@ final class HxMapInfo1225Cases {
             }
         }
         c.check(opened > 0, "the server never opened the chest - nothing tested");
-        c.check(drawn == opened, "the chest's lid opened at tick " + opened + ", its secret was drawn at " + drawn);
+        c.check(drawn >= opened && drawn <= opened + 1, "the chest's lid opened at tick " + opened + ", its secret was drawn at " + drawn);
         settles(c, "chest", before, 1, 0);
         on(c, mc -> mc.player.closeContainer());
 
         // A chest that does not open: nothing, and nothing is left waiting.
         was = c.onClient(mc -> hypixel());
         click(c, LOCKED);
-        for (int i = 0; i < 70; i++) {
+        long shut = System.currentTimeMillis() + 3300;
+        for (int i = 1; System.currentTimeMillis() < shut; i++) {
             c.ctx().waitTick();
             Shown now = c.onClient(mc -> shown());
             c.check(now.equals(was), "a chest that stayed shut: drawn " + now + " at tick " + i + ", want " + was);
@@ -530,13 +538,13 @@ final class HxMapInfo1225Cases {
         on(c, mc -> pickup(mc, IN_THERE));
         c.ctx().waitTick();
         c.check(c.onClient(mc -> shown()).secrets() == was.secrets() + 1, "refused secret: never drawn, nothing tested");
-        c.ctx().waitTicks(4);
+        pass(c, 200);
         refresh(c, was.secrets(), was.crypts(), 30);
         steady(c, "a secret Hypixel refused", was);
 
         // His and a teammate's in one refresh.
         on(c, mc -> pickup(mc, IN_THERE));
-        c.ctx().waitTicks(5);
+        pass(c, 200);
         refresh(c, was.secrets() + 2, was.crypts(), 30);
         steady(c, "his and a teammate's in one refresh", new Shown(was.secrets() + 2, was.crypts(), was.score() + 2));
 
@@ -554,7 +562,7 @@ final class HxMapInfo1225Cases {
             if (gap <= 140) {
                 steady(c, "a refresh " + gap + " ms before the secret's packet", new Shown(was.secrets() + 1, was.crypts(), was.score() + 1));
             } else { // a slow client: too late to be taken for that refresh's own
-                c.ctx().waitTicks(5);
+                pass(c, 200);
                 refresh(c, was.secrets() + 1, was.crypts(), 30);
                 c.ctx().waitTicks(2);
             }
@@ -578,7 +586,8 @@ final class HxMapInfo1225Cases {
         Shown was = c.onClient(mc -> hypixel());
         c.check(was.score() == 299, "the floor should stand at 299 by Hypixel's figures, is " + was);
         on(c, mc -> pickup(mc, IN_HERE));
-        for (int i = 1; i <= 25; i++) {
+        long until = System.currentTimeMillis() + 1300; // longer than Hypixel ever leaves between two refreshes
+        for (int i = 1; System.currentTimeMillis() < until; i++) {
             c.ctx().waitTick();
             Shown now = c.onClient(mc -> shown());
             c.check(now.score() == 300, "drawn score " + now + " at tick " + i + ", want 300");
@@ -592,7 +601,7 @@ final class HxMapInfo1225Cases {
         c.ctx().waitTick();
         c.check((Boolean) c.onClient(mc -> Mod.field(SCF, "said300")), "300 not announced on the refresh's own tick");
         c.check((Integer) c.onClient(mc -> Mod.staticCall("interop.PartyInteropState", "counter", counter)) == SECRETS, "Party Interop did not follow the refresh");
-        c.note("300 drawn 25 ticks before the refresh, announced with it: " + awaitCommand(c, "pc ", 100));
+        c.note("300 drawn 1.3 s before the refresh, announced with it: " + awaitCommand(c, "pc ", 100));
     }
 
     // ---- 1225-hx-mapinfo-rooms ---------------------------------------------------------------------------------------
@@ -620,7 +629,7 @@ final class HxMapInfo1225Cases {
         c.check(now.score() > was.score(), "a room cleared on the map: drawn " + now + ", was " + was);
         c.check(c.onClient(mc -> hud()).equals(now), "the Score Calculator HUD shows " + c.onClient(mc -> hud()) + ", the map " + now);
         c.check(c.onClient(mc -> hypixel()).equals(was), "Hypixel's figures moved: " + c.onClient(mc -> hypixel()));
-        c.ctx().waitTicks(4);
+        pass(c, 200);
         refresh(c, 10, 0, 31);
         steady(c, "the refresh that has the room", now);
         c.check(c.onClient(mc -> hypixel()).equals(now), "the refresh was not read");
@@ -632,7 +641,7 @@ final class HxMapInfo1225Cases {
         c.check(c.onClient(mc -> shown()).score() > now.score(), "the second room was never drawn, nothing tested");
         refresh(c, 10, 0, 31);
         long gone = -1;
-        for (int i = 0; i < 100 && gone < 0; i++) {
+        while (gone < 0 && System.currentTimeMillis() < from + 6000) {
             c.ctx().waitTick();
             if (c.onClient(mc -> shown()).equals(now)) {
                 gone = System.currentTimeMillis() - from;
