@@ -258,6 +258,8 @@ public class HxSuite implements FabricClientGameTest {
                     HxChestLid1223Cases.register(s);
                     // Auto Blaze closes its secret chest's window (1202-same-blazechest-*, 1202-blazechest-his-window, mod blazechest-1202).
                     HxBlazeChest1202Cases.register(s);
+                    // Auto Creeper Beams' melee solving a room, with his use / dig / scroll / forward key / teleport in its ticks (1223-hx-beamsmelee-same-*, mod puzzlespeed-beams-1223).
+                    HxBeamsMelee1223Cases.register(s);
                     // ShortWalk crouches the step a full key would overshoot at speed 0.6 (1216-hx-shortwalk-highspeed, 1216-same-shortwalk-crouch-*, mod blazewalk-crouch-1216).
                     HxShortWalkCrouch1216Cases.register(s);
                     // Powder chests he dug with no line, beside another player's, far, island lapse, section update (1113-chestmiss-*, mod chestmiss-1113).
