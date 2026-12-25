@@ -166,6 +166,7 @@
 			"dev.testkit.gametest.SimAutoClear1020Tests",
 			"dev.testkit.gametest.SimAcRoamUnseen1127",
 			"dev.testkit.gametest.SimAcHopTurn1128Tests",
+			"dev.testkit.gametest.SimAcTripCost1223Tests",
 			"dev.testkit.gametest.SimAcReaimhold1216Tests",
 			"dev.testkit.gametest.SimAcTeamkey1216Tests",
 			"dev.testkit.gametest.SimAcStalehold1216Tests",
