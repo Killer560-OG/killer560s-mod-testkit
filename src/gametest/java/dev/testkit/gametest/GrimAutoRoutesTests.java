@@ -384,6 +384,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             s.test("62-argrim-1206-chainrefire-same-attack", c -> casePushWarp(c, dev.testkit.gametest.SameTick.Act.ATTACK, false, true));
             s.test("62-argrim-1206-chainrefire-same-swap", c -> casePushWarp(c, dev.testkit.gametest.SameTick.Act.SWAP, false, true));
             s.test("62-argrim-1206-chainrefire-same-tp", c -> casePushWarp(c, dev.testkit.gametest.SameTick.Act.TP, false, true));
+            // Every landing answered twice in one tick: the chain still counts each landing.
+            s.test("62-argrim-1225-chainecho", GrimAutoRoutesTests::caseChainEcho);
             // rcrypt-1203: Secret Aura puts the Redstone Key on its block from the Dungeon Breaker, never the AOTV in hand.
             s.test("62-argrim-1203-keyplace-breaker", c -> caseKeyPlace(c, null));
             for (dev.testkit.gametest.SameTick.Act a : new dev.testkit.gametest.SameTick.Act[]{
@@ -4066,6 +4068,62 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 final dev.testkit.gametest.SameTick open = st;
                 ctx.runOnClient(mc -> open.close());
             }
+        }
+    }
+
+    /**
+     * The server follows every etherwarp landing with a second position packet to the same spot, both in one client tick. The
+     * second moves him 0 blocks; the landing must be counted all the same: three warps sent at 150 ms, none said never to
+     * have landed, none sent again.
+     */
+    private static void caseChainEcho(Session c) {
+        ClientGameTestContext ctx = c.ctx();
+        resetRoutes(ctx);
+        arena(ctx, false);
+        writeRoute(ctx, List.of(ew(6, 14, 10, 14, true), ew(10, 14, 10, 8, false), ew(10, 8, 20, 8, false)));
+        c.hx().call("dungeon.reset");
+        ctx.runOnClient(mc -> dev.testkit.harness.Latency.install(150));
+        long m = LogTap.mark();
+        try {
+            ctx.waitTicks(40);
+            JsonObject before = stats();
+            JsonObject on = new JsonObject();
+            on.addProperty("on", true);
+            c.hx().call("dungeon.warpEcho", on);
+            startSampling(ctx);
+            warpOnto(ctx, 6.5, 18.5, 6, 14);
+            boolean landed = waitFor(ctx, 100, () -> Math.floor(relPos(ctx).x) == 20 && Math.floor(relPos(ctx).z) == 8);
+            ctx.waitTicks(30);
+            Vec3 at = relPos(ctx);
+            cmd(ctx, "/ar stop");
+            List<Sample> s = stopSampling(ctx);
+            printTrace("chainecho", s);
+            int never = 0;
+            int broke = 0;
+            int acted = 0;
+            for (String l : LogTap.since(m)) {
+                never += l.contains("never landed") ? 1 : 0;
+                broke += l.contains("during an etherwarp chain") || l.contains("chain broke before") ? 1 : 0;
+                acted += l.contains("ETHERWARP acted") ? 1 : 0;
+                if (l.contains("chain") || l.contains("Chain") || l.contains("never landed")) {
+                    System.out.println("[62-argrim] chainecho log: " + l);
+                }
+            }
+            int warps = delta(before, "etherwarps");
+            int echoes = delta(before, "warpEchoes");
+            c.note("chainecho: server etherwarps " + warps + " (his own first one with them), landings sent twice " + echoes
+                    + ", route warps acted " + acted + ", never landed " + never + ", chain broken " + broke
+                    + ", landed on the last tile " + landed + ", at " + at);
+            check(echoes >= 4, "only " + echoes + " landing(s) were sent twice (the case did not act)");
+            check(landed && Math.floor(at.x) == 20 && Math.floor(at.z) == 8, "the route is not on its last tile: " + at);
+            check(never == 0 && broke == 0, "a landing sent twice was called missing: never landed " + never
+                    + ", chain broken " + broke);
+            check(acted == 3 && warps == 4, acted + " route warps acted and the server did " + warps
+                    + ", expected the route's three, with his own first one four");
+            noteFlags(c, s);
+        } finally {
+            c.hx().call("dungeon.warpEcho", new JsonObject());
+            ctx.runOnClient(mc -> dev.testkit.harness.Latency.remove());
         }
     }
 
