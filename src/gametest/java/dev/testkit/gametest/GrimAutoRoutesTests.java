@@ -874,6 +874,27 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     s.test("62-argrim-1202-same-await-warped-" + a.name().toLowerCase(Locale.ROOT).replace("_", ""),
                             c -> awaitLook(true, () -> caseAwaitClick(c, false, a, 250)));
                 }
+                // aclt-lastnode-1223: the same with Secret Aura's "pause while sneaking" on, as he plays: the warp's sneak is
+                // still the last input at the landing, and the turn waited a tick for it to go up (the click went at 3).
+                s.test("62-argrim-1223-await-look-sneak", c -> awaitSneakPause(() -> caseAwaitClick(c, false, null, 250)));
+                for (dev.testkit.gametest.SameTick.Act a : List.of(dev.testkit.gametest.SameTick.Act.SWAP,
+                        dev.testkit.gametest.SameTick.Act.OPEN_CLICK, dev.testkit.gametest.SameTick.Act.ATTACK,
+                        dev.testkit.gametest.SameTick.Act.TP)) {
+                    s.test("62-argrim-1223-same-await-sneak-" + a.name().toLowerCase(Locale.ROOT).replace("_", ""),
+                            c -> awaitSneakPause(() -> caseAwaitClick(c, false, a, 250)));
+                }
+                // The second run: the look asked for once more in every one of those ticks, behind the route's own ask.
+                s.test("62-argrim-1223-same-await-sneak-again", c -> awaitSneakPause(() -> {
+                    awaitAsks = 0;
+                    hookAwaitAgain();
+                    awaitAgain = true;
+                    try {
+                        caseAwaitClick(c, false, null, 250);
+                    } finally {
+                        awaitAgain = false;
+                    }
+                    check(awaitAsks > 0, "the look was never asked for a second time (nothing tested)");
+                }));
                 for (dev.testkit.gametest.SameTick.Act a : List.of(dev.testkit.gametest.SameTick.Act.USE,
                         dev.testkit.gametest.SameTick.Act.SWAP, dev.testkit.gametest.SameTick.Act.OPEN_CLICK,
                         dev.testkit.gametest.SameTick.Act.ATTACK, dev.testkit.gametest.SameTick.Act.TP,
@@ -10332,8 +10353,36 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         }
     }
 
+    /** {@link #awaitLook} warped, with Secret Aura's "pause while sneaking" on. */
+    private static void awaitSneakPause(Runnable body) {
+        auraSneakPause = true;
+        try {
+            awaitLook(true, body);
+        } finally {
+            auraSneakPause = false;
+        }
+    }
+
+    private static void hookAwaitAgain() {
+        if (awaitAgainHooked) {
+            return;
+        }
+        awaitAgainHooked = true;   // registered after the mod's, so it runs behind the route in the same START
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.START_CLIENT_TICK.register(mc -> {
+            if (awaitAgain && mc.player != null) {
+                awaitAsks++;
+                ModUnderTest.staticCall("com.killer560.hub.cheatutils.SecretAuraFeature", "turnAhead",
+                        new Class<?>[]{net.minecraft.client.Minecraft.class}, new Object[]{mc});
+            }
+        });
+    }
+
     private static int awaitClickMax = 3;
     private static boolean awaitWarped;
+    private static boolean auraSneakPause;
+    private static boolean awaitAgain;
+    private static boolean awaitAgainHooked;
+    private static int awaitAsks;
 
     /**
      * ar-confirm-1129 (his 16 Auto Clear runs of 2026-11-29: 330 of 436 await clicks went 3-4 ticks after the landing, 2 of
@@ -10345,7 +10394,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
      */
     private static void caseAwaitClick(Session c, boolean stick, dev.testkit.gametest.SameTick.Act act, int cooldownMs) {
         ClientGameTestContext ctx = c.ctx();
-        String label = "await-click" + (cooldownMs == 250 ? "" : " " + cooldownMs + " ms") + (stick ? " stick" : "") + (act == null ? "" : " same " + act);
+        String label = "await-click" + (cooldownMs == 250 ? "" : " " + cooldownMs + " ms") + (stick ? " stick" : "")
+                + (auraSneakPause ? " sneak" : "") + (awaitAgain ? " again" : "") + (act == null ? "" : " same " + act);
         String cheat = "com.killer560.hub.cheatutils.CheatUtilsConfig";
         resetRoutes(ctx);
         arena(ctx, false);
@@ -10384,14 +10434,13 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     + " {NoAI:1b,Invulnerable:1b,Silent:1b,Tags:[\"sametick\"]}");
         }
         final float yaw = lookYaw;
-        final int[] seenBegin = {0};
         dev.testkit.gametest.SameTick st = null;
         try {
             ctx.runOnClient(mc -> {
                 mc.player.getInventory().setSelectedSlot(stick ? 7 : 0);
                 Object cfg = ModUnderTest.config(cheat);
                 ModUnderTest.set(cfg, "setAuraLevers", true);
-                ModUnderTest.set(cfg, "setAuraPauseWhileSneaking", false);
+                ModUnderTest.set(cfg, "setAuraPauseWhileSneaking", auraSneakPause);
                 ModUnderTest.call(cfg, "setAuraPauseHolding", new Class<?>[]{String.class}, new Object[]{""});
                 ModUnderTest.call(cfg, "setAuraCooldownMs", new Class<?>[]{int.class}, new Object[]{cooldownMs});
                 ModUnderTest.set(cfg, "setSecretAuraEnabled", true);
@@ -10413,10 +10462,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                                     || p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket
                                     || p instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket,
                                     stick ? 7 : 0, act == dev.testkit.gametest.SameTick.Act.SWAP ? 8 : BREAKER_SLOT)
-                            // By a warp the node begins (and the aura turns) in the tick after the accept; his action goes at the
-                            // END of the click's tick, the one after, so it is in that tick with the click
+                            // By a warp the node begins (and the aura turns) in the tick after the accept; his action goes in at
+                            // that tick's END, right before the tick of the click
                             .armedBy(() -> awaitWarped ? logHas(m, "Node #2 ETHERWARP begins")
-                                    && (act != dev.testkit.gametest.SameTick.Act.SWAP || seenBegin[0]++ >= 1)
                                     : Math.abs(net.minecraft.util.Mth.wrapDegrees(mc.player.getYRot() - yaw)) > 1f
                                     || Math.abs(mc.player.getXRot() - 55f) > 1f);
                     if (act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK) {
@@ -10521,6 +10569,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 dev.testkit.harness.WireCapture.stop();
                 ModUnderTest.call(ModUnderTest.config(cheat), "setAuraCooldownMs", new Class<?>[]{int.class},
                         new Object[]{oldCooldown[0]});
+                ModUnderTest.set(ModUnderTest.config(cheat), "setAuraPauseWhileSneaking", false);
                 ModUnderTest.turnOff(cheat, "setSecretAuraEnabled");
             });
             if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
