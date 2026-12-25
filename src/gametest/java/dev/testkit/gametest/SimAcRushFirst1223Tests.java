@@ -353,6 +353,7 @@ public class SimAcRushFirst1223Tests implements FabricClientGameTest {
         boolean obtained = false;
         boolean own = name.equals(SEALED) || behind(name) || name.equals(NEAR);
         boolean stepped = false;
+        int farTrips = 0;
         long seen = LogTap.mark();
         ctx.runOnClient(mc -> Mod.staticCall(DA, "setOn", true));
         int t = 0;
@@ -383,6 +384,8 @@ public class SimAcRushFirst1223Tests implements FabricClientGameTest {
                     triedSealed = true;
                 } else if (sealed != null && l.contains("[AutoSecret] key: going for") && l.contains(sealed.toShortString())) {
                     triedSealed = true;
+                } else if (l.contains("[AutoSecret] key: #") && l.contains("trip toward it into")) {
+                    farTrips++;
                 } else if (l.contains(" has obtained Wither Key")) {
                     obtained = true;
                 } else if (l.contains(WITHER_OPEN)) {
@@ -450,6 +453,12 @@ public class SimAcRushFirst1223Tests implements FabricClientGameTest {
                     + triedSealed + "; " : "") + "key taken " + obtained + ", wither doors " + doors);
             if (!obtained || (name.equals(SEALED) || name.equals(NEAR)) && !triedSealed) {
                 bad.add("the key was not taken after a try at the sealed stand, or not taken at all: nothing was tested");
+            }
+            if (name.equals(FAR)) {
+                facts.add(farTrips + " trip(s) toward the key's unloaded chunk");
+                if (farTrips == 0) {
+                    bad.add("no trip toward a chunk he does not have: nothing was tested");
+                }
             }
             return;
         }
