@@ -364,12 +364,12 @@ public class ZpewMultiTickTests implements FabricClientGameTest {
      * Longest gap between two server ping packets reaching the client while a bank case ran: the proof of a lag spike (a
      * GrimAC server pings every tick, so a gap of 900 ms or more is a stall the Blink Hold sat through).
      */
-    static final class GapMeter {
+    public static final class GapMeter {
         private volatile long last = System.currentTimeMillis();
         private volatile long max;
         private final java.util.function.Consumer<net.minecraft.network.protocol.Packet<?>> prev = PacketTrace.inTap;
 
-        GapMeter() {
+        public GapMeter() {
             PacketTrace.inTap = p -> {
                 if (p instanceof net.minecraft.network.protocol.common.ClientboundPingPacket) {
                     long now = System.currentTimeMillis();
@@ -382,7 +382,7 @@ public class ZpewMultiTickTests implements FabricClientGameTest {
             };
         }
 
-        long stop() {
+        public long stop() {
             PacketTrace.inTap = prev;
             return Math.max(max, System.currentTimeMillis() - last);
         }

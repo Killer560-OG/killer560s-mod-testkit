@@ -2,6 +2,7 @@ package dev.testkit.gametest;
 
 import dev.testkit.gametest.hx.Session;
 import dev.testkit.gametest.mod.Mod;
+import dev.testkit.harness.WireCapture;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 
 import java.util.ArrayList;
@@ -209,6 +210,7 @@ final class Ap3Blink1026Cases {
             c.check(s != null && s.banked() == 20, "the charge node never banked 20: " + (s == null ? "-" : s.banked()));
             double z2 = z + 12;
             long shots0 = s.shots();
+            WireCapture.start();
             c.server().command(String.format(Locale.ROOT, "tp @p %.2f %d %.2f -90 0", LANE_X0 + 0.5, Ap3RuntimeTests.FLOOR + 1, z2));
             for (int t = 0; t < 20; t++) {
                 ctx.waitTick();
@@ -277,6 +279,7 @@ final class Ap3Blink1026Cases {
             ctx.waitTicks(4);
             ctx.getInput().releaseKey(o -> o.keyUp);
             ctx.waitTicks(60);
+            shotOnWire(c, 20, 6);
             int ticks = onClient(ctx, mc -> ((Number) Mod.staticCall(CHARGE, "lastReleaseTicks")).intValue());
             double[] client = onClient(ctx, mc -> new double[]{mc.player.getX(), mc.player.getY(), mc.player.getZ()});
             double[] srv1 = BlinkTests.serverPos(c.server(), ctx, BlinkTests.playerName(ctx));
@@ -300,6 +303,20 @@ final class Ap3Blink1026Cases {
                 return null;
             });
         }
+    }
+
+    /**
+     * Since {@code WireCapture.start()} the leap's confirm went out behind {@code answers} or more held ping answers, and its
+     * shot went out whole: {@code ticks} or more tick ends at once.
+     */
+    private static void shotOnWire(Session c, int ticks, int answers) {
+        WireCapture.stop();
+        List<WireCapture.Sent> sent = WireCapture.snapshot();
+        List<BlinkTests.WireShot> shots = BlinkTests.wireShots(sent);
+        List<Integer> held = BlinkTests.heldAtTeleports(sent);
+        c.note("wire: " + shots + ", answers behind each confirm " + held);
+        c.check(BlinkTests.keptTeleports(sent, answers) >= 1, "no teleport behind " + answers + " held answers on the wire: " + held);
+        c.check(shots.stream().anyMatch(w -> w.ticks() >= ticks), "no shot of " + ticks + " tick(s) on the wire: " + shots);
     }
 
     /** One tick's reading, taken between client ticks. */
@@ -558,11 +575,6 @@ final class Ap3Blink1026Cases {
     }
 
     /**
-     * 1026-ap3-blink-leap: Blink Charge 10 banks 10, then he leaps (a server teleport 12 blocks away and AP3 stopping
-     * "you leapt"). The charge survives with its bank (handed back to his key, cap 10); a later chain's Blink Release 10
-     * fires 10 after the leap and the server moves him. GrimAC's flags on that shot are recorded (his decision).
-     */
-    /**
      * 1201-ap3-blink-leap-end / -chain-end (blink-release-path-1201, his 26.3 2026-12-01 14:55): Blink Charge 10 banks, then
      * AP3 stops (a leap, or the chain ending) with NO later Blink Release in the chain. The charge must end and every held
      * answer go out: nothing held afterwards, not handed to his Toggle Charge key. Then a second chain's Run and Align
@@ -655,6 +667,11 @@ final class Ap3Blink1026Cases {
         }
     }
 
+    /**
+     * 1026-ap3-blink-leap: Blink Charge 10 banks 10, then he leaps (a server teleport 12 blocks away and AP3 stopping
+     * "you leapt"). The charge survives with its bank (handed back to his key, cap 10); a later chain's Blink Release 10
+     * fires 10 after the leap, whole on the wire, the server moves him and GrimAC says nothing.
+     */
     private static void chargeLeapRelease(Session c) {
         ClientGameTestContext ctx = c.ctx();
         double z = Ap3RuntimeTests.lane();
@@ -695,6 +712,7 @@ final class Ap3Blink1026Cases {
             c.note("charged: bank " + s.banked() + ", owner " + s.owner() + ", active " + s.active());
             // The leap: a server teleport 12 blocks across, and AP3 stopping as it does on "you leapt".
             double z2 = z + 12;
+            WireCapture.start();
             c.server().command(String.format(Locale.ROOT, "tp @p %.2f %d %.2f -90 0", LANE_X0 + 0.5, Ap3RuntimeTests.FLOOR + 1, z2));
             ctx.waitTicks(3);
             onClient(ctx, mc -> {
@@ -726,6 +744,7 @@ final class Ap3Blink1026Cases {
                 }
             }
             ctx.waitTicks(20);
+            shotOnWire(c, 10, 4);
             int ticks = onClient(ctx, mc -> ((Number) Mod.staticCall(CHARGE, "lastReleaseTicks")).intValue());
             double[] srv1 = BlinkTests.serverPos(c.server(), ctx, BlinkTests.playerName(ctx));
             double serverMoved = Math.hypot(srv1[0] - srv0[0], srv1[2] - srv0[2]);

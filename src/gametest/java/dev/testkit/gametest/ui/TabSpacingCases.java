@@ -374,6 +374,15 @@ final class TabSpacingCases {
             case "AutoTerminalTab" -> new String[]{"Auto Terminals", "Hover Terminals", "Queue Terms"};
             default -> new String[]{"Auto i4", "I4 Leap"};
         };
+        if (tab.equals("AutoTerminalTab") || tab.equals("AutoI4Tab")) {
+            // The first block is named like its card: the card's title is its header, so the panel does not repeat it.
+            for (int i = 0; i < seq.size(); i++) {
+                if (seq.get(i).startsWith(modes[0])) {
+                    seq.add(i, "#" + modes[0]);
+                    break;
+                }
+            }
+        }
         int last = -1;
         for (String mode : modes) {
             int h = seq.indexOf("#" + mode);
