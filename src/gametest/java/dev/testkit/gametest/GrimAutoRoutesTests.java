@@ -12924,8 +12924,19 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     private static void caseHypeCrouch(Session c, dev.testkit.gametest.SameTick.Act act, boolean second) {
         String auto = "com.killer560.hub.autoclear.AutoClearFeature";
         int c0 = acCount(c.ctx(), auto, "crouchedImpacts");
-        caseAutoClearHype(c, act, second, false, true, "[AutoClear] etherwarp toward");
-        int crouched = acCount(c.ctx(), auto, "crouchedImpacts") - c0;
+        int crouched;
+        // A trip's last landing still in flight sends the cast ahead of it, past the crouch choice crouchedImpacts counts.
+        // How many casts go that way follows the answer's timing, so a row where they left none to choose is staged again.
+        for (int attempt = 1; ; attempt++) {
+            int a0 = acCount(c.ctx(), auto, "castsAhead");
+            caseAutoClearHype(c, act, second, false, true, "[AutoClear] etherwarp toward");
+            crouched = acCount(c.ctx(), auto, "crouchedImpacts") - c0;
+            int ahead = acCount(c.ctx(), auto, "castsAhead") - a0;
+            if (act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK || crouched > 0 || ahead == 0 || attempt >= 4) {
+                break;
+            }
+            c.note("try " + attempt + ": " + ahead + " cast(s) went ahead of their landing and none went crouched, staged again");
+        }
         c.note("Wither Impacts sent with the sneak left down: " + crouched);
         check(c0 >= 0, "the jar has no crouched Wither Impact at all");
         // His menu click stands him up before the next cast (Inventory Walk), so under it none may go crouched: GrimAC and

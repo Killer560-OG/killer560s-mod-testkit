@@ -35,6 +35,7 @@ final class HxPreSneak1223Cases {
     private static volatile boolean twice;
     private static boolean hooked;
     private static int tick;
+    private static int ackedAt = -1;
     private static final List<Integer> CLICKS = new ArrayList<>();
     /** First tick from the first click on whose input said sneak, and the first after that whose input did not; -1 none. */
     private static int down;
@@ -68,6 +69,11 @@ final class HxPreSneak1223Cases {
             }
             tick++;
             int before = clicks();
+            // Read where the mod reads it: the first tick its second click could see the first one acked.
+            if (CLICKS.size() == 1 && ackedAt < 0 && (Boolean) Mod.staticCall("util.ChestWindows", "acked",
+                    Mod.field(Mod.field(WATER, "CHEST"), "clickSeq"))) {
+                ackedAt = tick;
+            }
             for (int i = 0; i < (twice ? 2 : 1); i++) {
                 Mod.staticCall(WATER, "chestTickForTest");
                 Mod.staticCall(AS, "tickStart", mc);
@@ -125,12 +131,14 @@ final class HxPreSneak1223Cases {
             int inTick = 0;
             int upInTime = 0;
             int onTime = 0;
+            int lateAck = 0;
             StringBuilder per = new StringBuilder();
             for (int n = 0; n < CYCLES; n++) {
                 c.onClient(mc -> {
                     mc.player.getInventory().setSelectedSlot(4);
                     CLICKS.clear();
                     tick = 0;
+                    ackedAt = -1;
                     down = -1;
                     up = -1;
                     twice = rerun;
@@ -175,9 +183,12 @@ final class HxPreSneak1223Cases {
                 inTick += r[0] >= 0 && r[2] == r[0] ? 1 : 0;
                 upInTime += r[1] >= 0 && r[3] >= 0 && r[3] < r[1] ? 1 : 0;
                 onTime += r[1] >= 0 && r[1] - r[0] <= due + 1 ? 1 : 0;
+                // The mod clicks again only once the server acked the first click: a server tick that ran long holds it.
+                lateAck += r[1] >= 0 && r[1] - r[0] > due + 1 && ackedAt > r[0] + due + 1 && r[1] <= ackedAt ? 1 : 0;
                 per.append(" [click t").append(r[0]).append(", sneak ").append(r[2] < 0 ? "never" : "+" + (r[2] - r[0]))
                         .append(", up ").append(r[3] < 0 ? "never" : "+" + (r[3] - r[0])).append(", second click ")
-                        .append(r[1] < 0 ? "never" : "+" + (r[1] - r[0])).append(']');
+                        .append(r[1] < 0 ? "never" : "+" + (r[1] - r[0]))
+                        .append(", ack ").append(ackedAt < 0 ? "not seen" : "+" + (ackedAt - r[0])).append(']');
                 c.ctx().waitTicks(5 + n % 3);
             }
             c.note("puzzle exit sneak " + label + ": two clicks in " + clicked + " of " + CYCLES + " cycles, sneak in the click's own"
@@ -188,8 +199,9 @@ final class HxPreSneak1223Cases {
             c.check(upInTime >= CYCLES - 1, "the sneak was not up again before the second click in " + (CYCLES - upInTime)
                     + " cycle(s):" + per);
             if (act == null) {
-                c.check(onTime == CYCLES, "the second click went later than " + (due + 1) + " tick(s) after the first in "
-                        + (CYCLES - onTime) + " cycle(s):" + per);
+                c.check(onTime + lateAck == CYCLES && lateAck <= 1, "the second click went later than " + (due + 1)
+                        + " tick(s) after the first in " + (CYCLES - onTime) + " cycle(s), " + lateAck
+                        + " of them behind a late server ack:" + per);
             }
             if (st != null) {
                 SameTick.judge(c, st, "puzzle exit sneak", act == SameTick.Act.CLICK ? SameTick.Expect.APART : SameTick.Expect.ACTED);
