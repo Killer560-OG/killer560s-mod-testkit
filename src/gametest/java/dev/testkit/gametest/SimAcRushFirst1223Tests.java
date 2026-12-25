@@ -253,9 +253,12 @@ public class SimAcRushFirst1223Tests implements FabricClientGameTest {
         ctx.runOnClient(mc -> {
             var server = mc.getSingleplayerServer();
             server.execute(() -> {
-                for (int x = -1; x <= 1; x++) {
-                    for (int z = -1; z <= 1; z++) {
-                        for (int y = x == 0 && z == 0 ? 3 : 1; y <= 3; y++) {
+                // Solid on every side, two deep, but for his head room: the stand still reads as standable, and a warp's
+                // ray meets an outer block that has stone on top of it (a lid alone is warped to from below).
+                for (int x = -2; x <= 2; x++) {
+                    for (int z = -2; z <= 2; z++) {
+                        for (int y = -3; y <= 4; y++) {
+                            if (x == 0 && z == 0 && y >= 0 && y <= 2) continue;
                             server.overworld().setBlockAndUpdate(stand.offset(x, y, z),
                                     net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
                         }
