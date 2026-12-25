@@ -9010,12 +9010,19 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 c.server().command(String.format(Locale.ROOT, "tp %s %.3f %.3f %.3f", mcName(ctx), by.x, by.y, by.z));
             }
             int hitAt = -1;
-            for (int i = 0; i < 30 && hitAt < 0; i++) {
+            int clicks = 0;
+            for (int i = 0; i < 30 && hitAt < 0; i++) { // he clicks each tick the mob is under his crosshair, till a hit goes out
                 ctx.waitTicks(1);
                 if (ctx.computeOnClient(mc -> mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult r
                         && r.getEntity() instanceof net.minecraft.world.entity.monster.zombie.Husk)) {
-                    hitAt = i;
+                    clicks++;
                     ctx.getInput().pressMouse(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT);
+                    ctx.waitTicks(1);
+                    i++;
+                    if (ctx.computeOnClient(mc -> dev.testkit.harness.WireCapture.snapshot().stream()
+                            .anyMatch(p -> p.className().contains("AttackPacket")))) {
+                        hitAt = i;
+                    }
                 }
             }
             ctx.waitTicks(3);
@@ -9025,11 +9032,12 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             boolean hit = sent.stream().anyMatch(p -> p.className().contains("AttackPacket"));
             long[] cu = catchStats(ctx);
             String line = "farmob-hit: bank " + bank + ", the mob's move showed after " + shown + " tick(s) with " + held
-                    + " answer(s) held; hit " + hitAt + " tick(s) into the " + (tp ? "teleport" : "sprint") + ", catch-ups +" + (cu[0] - cu0[0]);
+                    + " answer(s) held; hit " + hitAt + " tick(s) into the " + (tp ? "teleport" : "sprint") + " on click " + clicks + ", catch-ups +" + (cu[0] - cu0[0]);
             println(line);
             c.note(line);
             check(charging && bank > 0 && held > 5 && shown >= 0 && shown <= 9, "the mob was not shown ahead of the answers (nothing tested): " + line);
             check(hitAt >= 0 && hit, "no hit went out (nothing tested): " + line);
+            check(clicks <= 4, "the hit waited too long: " + line);
             check(tp || cu[0] > cu0[0], "the answers did not go as he came near: " + line);
         });
     }
