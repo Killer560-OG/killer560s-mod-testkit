@@ -44,46 +44,43 @@ DEFAULT_OUT = os.path.join("src", "gametest", "resources", "testkit-logic", "pat
 
 # ---- lexing ---------------------------------------------------------------------------------------------------
 
+# What starts a comment or a literal, and the rest of a string/char literal after its opening quote.
+LEX = re.compile(r'//|/\*|"""|"|\'')
+STR_REST = re.compile(r'(?:[^"\\]|\\.)*', re.S)
+CHR_REST = re.compile(r"(?:[^'\\]|\\.)*", re.S)
+NOT_NEWLINE = re.compile(r'[^\n]')
+
+
 def mask_comments(src):
     """Return src with comments replaced by spaces (newlines kept), and a parallel list of string-literal spans."""
-    out = list(src)
-    strings = []  # (start, end_exclusive) of each string literal INCLUDING quotes (text blocks too)
-    i, n = 0, len(src)
-    while i < n:
-        c = src[i]
-        if c == '/' and i + 1 < n and src[i + 1] == '/':
+    out, strings = [], []  # strings: (start, end_exclusive) of each string literal INCLUDING quotes (text blocks too)
+    done, n = 0, len(src)
+    m = LEX.search(src)
+    while m:
+        i, tok = m.start(), m.group()
+        if tok == '//':
             j = src.find('\n', i)
             j = n if j < 0 else j
-            for k in range(i, j):
-                out[k] = ' '
-            i = j
-        elif c == '/' and i + 1 < n and src[i + 1] == '*':
+            out += [src[done:i], ' ' * (j - i)]
+            done = j
+        elif tok == '/*':
             j = src.find('*/', i + 2)
             j = n if j < 0 else j + 2
-            for k in range(i, j):
-                if out[k] != '\n':
-                    out[k] = ' '
-            i = j
-        elif src.startswith('"""', i):
+            out += [src[done:i], NOT_NEWLINE.sub(' ', src[i:j])]
+            done = j
+        elif tok == '"""':
             j = src.find('"""', i + 3)
             while j > 0 and src[j - 1] == '\\':
                 j = src.find('"""', j + 1)
             j = n if j < 0 else j + 3
             strings.append((i, j))
-            i = j
-        elif c == '"':
-            j = i + 1
-            while j < n and src[j] != '"':
-                j += 2 if src[j] == '\\' else 1
-            strings.append((i, j + 1))
-            i = j + 1
-        elif c == "'":
-            j = i + 1
-            while j < n and src[j] != "'":
-                j += 2 if src[j] == '\\' else 1
-            i = j + 1
+        elif tok == '"':
+            j = STR_REST.match(src, i + 1).end() + 1
+            strings.append((i, j))
         else:
-            i += 1
+            j = CHR_REST.match(src, i + 1).end() + 1
+        m = LEX.search(src, j)
+    out.append(src[done:])
     return ''.join(out), strings
 
 
@@ -279,32 +276,27 @@ def resolve_constants(raw, cls_simple, global_consts):
 # ---- class structure ------------------------------------------------------------------------------------------
 
 TYPE_DECL = re.compile(r'\b(class|enum|record|interface)\s+([A-Z]\w*)')
+BRACES = re.compile(r'"(?:[^"\\]|\\.)*"?|[{}]', re.S)   # a string literal counts as one token
 
 
 def type_spans(masked):
     """[(start, end, name)] for every type body in the file."""
+    decls = [(masked.find('{', m.end()), m.group(2)) for m in TYPE_DECL.finditer(masked)]
     spans = []
-    for m in TYPE_DECL.finditer(masked):
-        brace = masked.find('{', m.end())
+    for brace, name in decls:
         if brace < 0:
             continue
-        depth, i = 0, brace
-        while i < len(masked):
-            c = masked[i]
-            if c == '"':
-                j = i + 1
-                while j < len(masked) and masked[j] != '"':
-                    j += 2 if masked[j] == '\\' else 1
-                i = j + 1
-                continue
+        depth, end = 0, len(masked)
+        for t in BRACES.finditer(masked, brace):
+            c = t.group()
             if c == '{':
                 depth += 1
             elif c == '}':
                 depth -= 1
                 if depth == 0:
+                    end = t.start()
                     break
-            i += 1
-        spans.append((brace, i, m.group(2)))
+        spans.append((brace, end, name))
     return spans
 
 
@@ -473,6 +465,8 @@ def main(argv):
     entries = []
     for rel, cls_rel, src, masked in files:
         simple = cls_rel.rsplit('.', 1)[-1]
+        if 'Pattern' not in masked:
+            continue
         consts = resolve_constants(per_file_raw[rel], simple, global_consts)
         spans = type_spans(masked)
         per_stmt = {}
