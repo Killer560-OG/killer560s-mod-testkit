@@ -56,6 +56,7 @@ public class BossSuite implements FabricClientGameTest {
                     SsTimerTargetCases.register(s);
                     // M7 P5 Relic Triggerbot and Relic Look (1025-boss-relic-*, branch relic-1025), own block.
                     RelicCases.register(s);
+                    RelicSwitches1225Cases.register(s); // the same two with their sub-switches off (1225-boss-relic-*)
                     // Quiz and relic wrong-click blockers (1090-1091, branch clickguards-1025), own block.
                     ClickGuardCases.register(s);
                     // AP3 run beside the Lights levers: no backwards step under the aura's turns (1026, ap3-backwards-1026).
