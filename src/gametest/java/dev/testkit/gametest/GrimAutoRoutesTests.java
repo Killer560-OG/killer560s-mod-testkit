@@ -184,7 +184,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             }
             if (!dev.testkit.gametest.mod.Mod.isCheat()) {
                 for (String n : List.of("1212-mwproof-boom", "1212-mwproof-crypt", "1212-mwproof-await", "1212-mwproof-secret",
-                        "1212-mwproof-kill", "1224-split-2", "1224-split-5", "1224-split-10")) {
+                        "1212-mwproof-kill", "1224-split-2", "1224-split-5", "1224-split-10", "1225-toofast", "1225-toofast-same")) {
                     s.test("62-argrim-" + n, c -> c.note("legit jar: Multi Warp is cheat-only, nothing to judge"));
                 }
             }
@@ -692,6 +692,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 for (int n : new int[]{2, 5, 10}) {
                     s.testExpectingFlags("62-argrim-1224-split-" + n, c -> caseSplit(c, n));
                 }
+                // mod mw-main-toofast-1225: chains kept up for longer than the server's packet limiter remembers.
+                s.testExpectingFlags("62-argrim-1225-toofast", c -> caseTooFast(c, false));
+                s.testExpectingFlags("62-argrim-1225-toofast-same", c -> caseTooFast(c, true));
                 // mod warpack-1223: a warp the server refuses is known at its ack.
                 for (String shape : List.of("lone", "twice", "lost", "last", "chain")) {
                     s.test("62-argrim-1223-ack-" + shape, c -> caseAck(c, shape, null, false));
@@ -8237,6 +8240,189 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             splitServer(c, false);
         }
         check(problems.isEmpty(), "split " + n + ": " + problems);
+    }
+
+    /** The chains of {@link #caseTooFast}'s flights, twelve warps each: the widths of the run Hypixel main kicked. */
+    private static final int[][] TOO_FAST = {{8, 4}, {2, 10}, {4, 5, 3}, {5, 7}, {2, 4, 6}, {5, 3, 4}};
+
+    /**
+     * 62-argrim-1225-toofast: No Blink chains flight after flight for over 30 s. Every chain leaves whole in one client tick
+     * and lands, and no 10, 15 or 30 s of it holds more tick ends or packets than Hypixel main is known to take
+     * ({@link dev.testkit.harness.PacketPace}). {@code acts}: his own swap, use, attack, inventory click and teleport answer
+     * in the ticks that pay a chain back; each leaves in a tick of its own.
+     */
+    private static void caseTooFast(Session c, boolean acts) {
+        ClientGameTestContext ctx = c.ctx();
+        List<String> problems = new ArrayList<>();
+        dev.testkit.gametest.SameTick.Act[] his = {dev.testkit.gametest.SameTick.Act.SWAP, dev.testkit.gametest.SameTick.Act.USE,
+                dev.testkit.gametest.SameTick.Act.ATTACK, dev.testkit.gametest.SameTick.Act.OPEN_CLICK,
+                dev.testkit.gametest.SameTick.Act.TP};
+        resetRoutes(ctx);
+        arena(ctx, false);
+        tpRel(ctx, 15.5, 15.5, 0f, 0f);
+        ctx.waitTicks(3);
+        List<Integer> ticks = new ArrayList<>();
+        List<dev.testkit.harness.WireCapture.Sent> wire;
+        int flags0 = c.scenario().flags().size();
+        try {
+            splitServer(c, true);
+            mwOnStart(ctx, false, true, TURNS);
+            ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.start());
+            for (int flight = 0; flight < 2 * TOO_FAST.length; flight++) {
+                int[] chains = acts ? new int[]{2, 10} : TOO_FAST[flight % TOO_FAST.length];
+                List<JsonObject> n = new ArrayList<>();
+                for (int i = 0; i < TURNS.length; i++) {
+                    int[] to = i + 1 < TURNS.length ? TURNS[i + 1] : TURNS_END;
+                    n.add(ew(TURNS[i][0], TURNS[i][1], to[0], to[1], i == 0));
+                }
+                for (int i = 0, at = chains[0]; i + 1 < chains.length; at += chains[++i]) {
+                    n.get(at).addProperty("awaitEnabled", true);
+                    n.get(at).addProperty("await", "DELAY");
+                    n.get(at).addProperty("amount", 200);
+                }
+                ctx.runOnClient(mc -> {
+                    ModUnderTest.staticCall(EXECUTOR, "stop", new Class<?>[]{String.class}, new Object[]{"test"});
+                    McCompat.setScreen(mc, new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
+                });
+                forgetRunMemory(ctx);
+                writeRoute(ctx, n);
+                tpRel(ctx, TURNS[0][0] + 0.5, TURNS[0][1] + 0.5, relYawTo(TURNS[0][0], TURNS[0][1], TURNS[1][0], TURNS[1][1]), 0f);
+                ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(0));
+                ctx.waitTicks(10);
+                JsonObject before = stats();
+                int from = dev.testkit.harness.WireCapture.snapshot().size();
+                ctx.runOnClient(mc -> McCompat.setScreen(mc, null));
+                dev.testkit.gametest.SameTick.Act act = acts ? his[flight % his.length] : null;
+                int landed = 9999;
+                for (int i = 1; i <= 200 && landed == 9999; i++) {
+                    ctx.waitTicks(1);
+                    if (act != null && burstsFrom(from).size() == chains.length) {
+                        String did = actWhileRepaying(c, act);
+                        println("toofast flight " + flight + " " + did);
+                        c.note(did);
+                        if (!did.endsWith("ok")) {
+                            problems.add("flight " + flight + ": " + did);
+                        }
+                        act = null;
+                    }
+                    if (waitLanded(ctx, TURNS_END[0], TURNS_END[1], 0) != null) {
+                        landed = i;
+                    }
+                }
+                ticks.add(landed);
+                List<Integer> bursts = burstsFrom(from);
+                int warps = delta(before, "etherwarps");
+                if (landed == 9999 || warps != TURNS.length
+                        || !bursts.equals(java.util.Arrays.stream(chains).boxed().toList())) {
+                    problems.add("flight " + flight + " of " + java.util.Arrays.toString(chains) + ": chains " + bursts + ", " + warps
+                            + " warps made, landed after " + landed);
+                }
+            }
+            ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.stop());
+            wire = dev.testkit.harness.WireCapture.snapshot();
+        } finally {
+            mwDone(ctx);
+            splitServer(c, false);
+        }
+        c.server().command("execute as @p at @s run tp @s ~ ~ ~"); // a kept bank's flag fires on the next teleport
+        ctx.waitTicks(40);
+        double seconds = (wire.get(wire.size() - 1).nanos() - wire.get(0).nanos()) / 1e9;
+        long ends = wire.stream().filter(p -> p.type().equals("minecraft:client_tick_end")).count();
+        java.util.Map<String, Integer> byCheck = new java.util.TreeMap<>();
+        List<String> flags = c.scenario().flags();
+        for (String f : flags.subList(Math.min(flags0, flags.size()), flags.size())) {
+            byCheck.merge(f.replaceFirst("(?s).*failed ([A-Za-z]+\\*?).*", "$1"), 1, Integer::sum);
+        }
+        String line = String.format(Locale.ROOT, "toofast: %.1f s, %d tick ends; ticks per flight %s, together %d; %s; GrimAC by check %s",
+                seconds, ends, ticks, ticks.stream().mapToInt(x -> x).sum(), dev.testkit.harness.PacketPace.worst(wire), byCheck);
+        println(line);
+        c.note(line);
+        if (seconds < 32) {
+            problems.add("only " + seconds + " s of chains");
+        }
+        problems.addAll(dev.testkit.harness.PacketPace.over(wire));
+        if (!byCheck.keySet().stream().allMatch(GrimAutoRoutesTests::noBlinkCheck)) {
+            problems.add("GrimAC checks the chains do not explain: " + byCheck);
+        }
+        check(problems.isEmpty(), "toofast: " + problems);
+    }
+
+    /** The uses of each client tick with more than one, from packet {@code from} on: a chain's go out within a few ms. */
+    private static List<Integer> burstsFrom(int from) {
+        List<dev.testkit.harness.WireCapture.Sent> wire = dev.testkit.harness.WireCapture.snapshot();
+        long[] at = wire.subList(from, wire.size()).stream().filter(p -> p.type().equals("minecraft:use_item"))
+                .mapToLong(dev.testkit.harness.WireCapture.Sent::nanos).toArray();
+        List<Integer> out = new ArrayList<>();
+        for (int i = 0, n = 0; i < at.length; i++) {
+            n++;
+            if (i + 1 == at.length || at[i + 1] - at[i] > 25_000_000L) {
+                if (n > 1) {
+                    out.add(n);
+                }
+                n = 0;
+            }
+        }
+        return out;
+    }
+
+    /** His {@code act} every third tick right behind a chain: made, with tick ends held back between, and a tick end on the
+     *  wire between any two of them. Ends with "ok". */
+    private static String actWhileRepaying(Session c, dev.testkit.gametest.SameTick.Act act) {
+        ClientGameTestContext ctx = c.ctx();
+        int from = dev.testkit.harness.WireCapture.snapshot().size();
+        long repaid0 = repaidTicks(ctx);
+        boolean hits = act == dev.testkit.gametest.SameTick.Act.ATTACK;
+        if (hits) {
+            c.server().command("execute at @a[limit=1] run summon interaction ~ ~-1.5 ~ {width:5f,height:5f,Tags:[\"chainhit\"]}");
+        }
+        ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(3));
+        dev.testkit.gametest.SameTick st = act == dev.testkit.gametest.SameTick.Act.TP ? null : ctx.computeOnClient(mc ->
+                dev.testkit.gametest.SameTick.start(act, 3, p -> false, 3, 4));
+        for (int i = 0; i < 9; i++) {
+            if (st == null && i % 3 == 0) {
+                c.server().command("execute as " + mcName(ctx) + " at @s run tp @s ~ ~ ~");
+            } else if (hits) {
+                c.server().command("execute as @e[tag=chainhit] at @a[limit=1] run tp @s ~ ~-1.5 ~");
+            }
+            ctx.waitTicks(1);
+        }
+        int done = st == null ? 3 : st.done();
+        if (st != null) {
+            ctx.runOnClient(mc -> st.close());
+        }
+        if (hits) {
+            c.server().command("kill @e[type=interaction,tag=chainhit]");
+        }
+        long repaid = repaidTicks(ctx) - repaid0;
+        String sent = switch (act) {
+            case SWAP -> "set_carried_item";
+            case USE -> "use_item";
+            case ATTACK -> "attack|interact";
+            case OPEN_CLICK -> "container_click";
+            default -> "accept_teleportation";
+        };
+        int out = 0;
+        int together = 0;
+        boolean open = false;
+        List<dev.testkit.harness.WireCapture.Sent> wire = dev.testkit.harness.WireCapture.snapshot();
+        for (dev.testkit.harness.WireCapture.Sent p : wire.subList(from, wire.size())) {
+            String t = p.type().replace("minecraft:", "");
+            if (t.equals("client_tick_end")) {
+                open = false;
+            } else if (t.matches(sent)) {
+                together += open && st != null ? 1 : 0; // the chain's own teleport answers may share a tick
+                open = true;
+                out++;
+            }
+        }
+        return "his " + act + ": " + done + " made, " + out + " on the wire, " + together + " sharing a tick, " + repaid
+                + " tick end(s) held back meanwhile" + (done > 0 && out > 0 && together == 0 && repaid > 0 ? " ok" : "");
+    }
+
+    /** Quiet ticks held back so far; -1 on a jar without the pacing. */
+    private static long repaidTicks(ClientGameTestContext ctx) {
+        return java.util.Arrays.stream(dev.testkit.gametest.mod.Mod.cls("blink.BlinkCharge").getDeclaredMethods())
+                .anyMatch(x -> x.getName().equals("repaidTicks")) ? chargeNum(ctx, "repaidTicks") : -1;
     }
 
     /** Hypixel main's use rule on the server or not, and the mod rid of anything an earlier chain taught it. */
