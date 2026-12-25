@@ -145,7 +145,10 @@ public class ZpewAck1222Tests implements FabricClientGameTest {
             };
             PacketTrace.tap = p -> {
                 if (recording && p instanceof ServerboundUseItemPacket u) {
-                    SEQS.add(dev.testkit.compat.McPackets.useItemSequence(u));
+                    int seq = dev.testkit.compat.McPackets.useItemSequence(u);
+                    if (!SEQS.contains(seq)) { // a use Blink held passes here again at its release; the server's count tells a real second one
+                        SEQS.add(seq);
+                    }
                 }
             };
         });
