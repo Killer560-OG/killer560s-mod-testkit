@@ -389,6 +389,7 @@ final class HideDependentsCases {
         "ChocolateFactoryTab|Slot Highlight Style", // follows Highlight Best Upgrade / Highlight Strays, not Hitman Slot Costs
         "AutoExperimentsTab|First Click Delay", "AutoI4Tab|Aim Shake", "AutoRoutesTab|Kill Mimic",
         "AutoRoutesTab|Breaker Block Display", "AutoRoutesTab|Breaker Block Style", "AutoRoutesTab|Breaker Style",
+        "AutoHarpTab|Count", // Repeat Song's selector, not Count Only 100% Runs'
         "AutoTerminalTab|Click Order", "AutoTerminalTab|Max Delay", "AutoTerminalTab|Min Delay",
         "BlinkTab|Charge Mode", "BlinkTab|Charge Ticks", "BloodRushHelperTab|My Spots Color",
         "WitherAimSpotsTab|Release At Tick", "FreecamTab|Speed", "GoldorTriggerbotTab|Click Type",
@@ -396,6 +397,7 @@ final class HideDependentsCases {
         "InventoryHudTab|Item Opacity", "LiveMapTab|Room Labels", "MapCyclerTab|Max Rooms Before Blood",
         "PetWheelTab|Page Name", "QuizSolverTab|Solver Answer Color", "RealTimeTab|Time Zone",
         "SecretAuraTab|Click Cooldown", "TerminalAuraTab|Delay", "TooltipScrollTab|Lines Per Scroll",
+        "TradeTotalTab|Lowball At", // Deal Rating's percent whichever value rates the deal, not Rate By Lowball Value's
         "WeirdosSolverTab|Solver Correct Chest Color"
     );
 
