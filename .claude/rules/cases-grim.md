@@ -234,3 +234,9 @@ experimental-checks config. 62-argrim: docs/argrim.md. 63-ap3: docs/ap3.md.
   `dungeon.abilities enabled=false`, which every zpew `tearDown` sends. hx still fires abilities from the USE half;
   Hypixel fires them from the BLOCK half (the teleport precedes its resend of the clicked block, 191 of 191 in his
   logs), so a check built on that order cannot be proven on hx until `HxAbilities` fires from `UseBlockCallback`.
+- A row that claims "same tick" asks for `SameTick.Expect.MET`: a shared server tick, his input pressed in the feature's own tick, or the
+  mod holding its act for him (`HeldProbe`). `ACTED` says nothing about timing. A feature that acts once: `.untilMet(n)`.
+- Vanilla sends the drop key, the offhand key and a bow's release in handleKeybinds, behind everything a feature sent at START. Acts `DROP`
+  and `BOW` (`Act.lateKey`) fail when his key followed the feature's packet in one server tick (PacketOrderG, PacketOrderI).
+- A bow draws only with an arrow in the inventory. A shot row without one shows nothing about the release.
+- In a TP row a warp the feature cast itself brings a teleport accept too: it is not the server moving him.
