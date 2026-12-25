@@ -101,7 +101,7 @@ public final class HxBlacklist1225Cases {
         }
     }
 
-    private static void write(Path file, byte[] content) {
+    static void write(Path file, byte[] content) {
         Mod.staticCall("shared.SharedWriter", "drain", 20_000L);
         try {
             if (content == null) {

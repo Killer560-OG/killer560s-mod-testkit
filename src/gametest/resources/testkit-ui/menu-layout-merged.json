@@ -1494,6 +1494,12 @@
       "to": "Bazaar Flipper",
       "text": "Trades the Bazaar section's picks for you: buys, relists, claims and sells. Turning it on only arms it; the Start Key starts it. Needs an active Booster Cookie. /bzscan prices the market without a click.",
       "why": "flipper-inline-1223 (killer560 2026-12-23): the note rows under the switch became its hover"
+    },
+    {
+      "owner": "Auto Kick",
+      "key": "auto kick",
+      "text": "While you queue in Party Finder, kicks a joiner whose time on the floor is slower than its limit or who misses another requirement you set. A lookup that fails kicks nobody.",
+      "why": "sweepfeat-reqs-1225: more requirements than the floor time, and it has had no warn-only mode since 2026-10-14"
     }
   ]
 }

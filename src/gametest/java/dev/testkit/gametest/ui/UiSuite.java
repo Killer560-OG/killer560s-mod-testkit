@@ -176,7 +176,7 @@ public class UiSuite implements FabricClientGameTest {
     /** killer560's 2026-10-11 Auto Kick Judge By + Detect Queued Floor ({@link AutoKick2Cases}). Own block for merges. */
     static final String[] AUTOKICK2_CASES = {"801-ui-autokick-judge-by", "802-ui-autokick-detect-pf",
             "803-ui-autokick-joininstance-ignored", "804-ui-autokick-forged-queue", "805-ui-autokick-floor-source",
-            "806-ui-autokick-floor-switch", "807-ui-autokick-populate"};
+            "806-ui-autokick-floor-switch", "807-ui-autokick-populate", "1225-ui-autokick-needs-tab"};
     /** killer560's 2026-10-18 to-do item 1, the Custom Party Finder ({@link PartyFinder1018Cases}). Own block for merges. */
     static final String[] PARTY_FINDER_1018_CASES = {"1018-pf-leader-accept", "1018-pf-joiner-accept", "1018-pf-dual-list",
             "1018-pf-requirements", "1018-pf-settings", "1018-pf-nokuudra", "1022-pf-dropdown", "1022-pf-no-label", "1209-pf-never-full",
@@ -695,6 +695,7 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "805-ui-autokick-floor-source", AutoKick2Cases::floorSourceSettings);
                     UiCase.run(ctx, "806-ui-autokick-floor-switch", AutoKick2Cases::floorSwitch);
                     UiCase.run(ctx, "807-ui-autokick-populate", AutoKick2Cases::populate);
+                    UiCase.run(ctx, "1225-ui-autokick-needs-tab", AutoKickTab1225Cases::tab);
                     UiCase.run(ctx, "1109-ui-autokick-joined-other-party", AutoKick2Cases::joinedOtherParty);
                     UiCase.run(ctx, "1216-ui-autokick-not-leader", AutoKick2Cases::notLeader);
                     UiCase.run(ctx, "1216-ui-autokick-refused", AutoKick2Cases::refused);

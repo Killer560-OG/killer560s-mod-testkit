@@ -23,13 +23,13 @@ final class PlayerBlacklist1225Cases {
     }
 
     @SuppressWarnings("unchecked")
-    private static List<AbstractWidget> pane(Screen s) {
+    static List<AbstractWidget> pane(Screen s) {
         AbstractWidget pane = (AbstractWidget) R.get(s, "contentPane");
         return pane == null ? List.of() : new ArrayList<>((Collection<AbstractWidget>) R.get(pane, "children"));
     }
 
     /** Scrolls the first {@code label} (a text box when {@code box}) into view and clicks its middle. */
-    private static void click(UiCase c, Screen s, String label, boolean box) {
+    static void click(UiCase c, Screen s, String label, boolean box) {
         double[] at = c.onClient(mc -> {
             try {
                 for (int attempt = 0; attempt < 3; attempt++) {
