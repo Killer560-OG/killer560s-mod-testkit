@@ -234,6 +234,8 @@ public class LogicSuite implements FabricClientGameTest {
         ScanBugsCases.ctx = ctx;
         LogicCase.runOffClient(ctx, "1104-logic-scanbugs", ScanBugsCases::scan);
         LogicCase.runOffClient(ctx, "1214-logic-box-style-check", BoxStyleCheckCases::check); // mod outline-sweep-1214
+        LogicCase.runOffClient(ctx, "1223-logic-speech-model", SizeChecks1223Cases::speechModel); // mod modsec3-1223
+        LogicCase.runOffClient(ctx, "1223-logic-gif-size", SizeChecks1223Cases::gifSize);
         // ---- theme assets on demand (mod themedl-1104): a local release, TEST thread
         ThemeAssetsCases.ctx = ctx;
         LogicCase.runOffClient(ctx, "1104-logic-themedl-offline", ThemeAssetsCases::offline);
@@ -315,6 +317,13 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.run(ctx, "1203-logic-quizlearn", QuizServer1203Cases::learnFlow);
         LogicCase.run(ctx, "1214-logic-quizremote", QuizServer1203Cases::remote);
         LogicCase.runOffClient(ctx, "1216-logic-quiz-learned-boot", QuizServer1203Cases::learnedBoot);
+        LogicCase.run(ctx, "1223-logic-quiz-nomatch", QuizLearn1223Cases::noMatch);
+        LogicCase.run(ctx, "1223-logic-quiz-wrong", QuizLearn1223Cases::wrong);
+        LogicCase.run(ctx, "1223-logic-quiz-servers", QuizLearn1223Cases::servers);
+        LogicCase.run(ctx, "1223-logic-quiz-update", QuizLearn1223Cases::update);
+        LogicCase.run(ctx, "1223-logic-quiz-minions", QuizLearn1223Cases::minions);
+        LogicCase.run(ctx, "1223-logic-quiz-file", QuizLearn1223Cases::file);
+        LogicCase.run(ctx, "1223-logic-quiz-clock", QuizLearn1223Cases::clock);
         LogicCase.runOffClient(ctx, "1201-logic-acplay2-samevisit", AcPlay1201Part2Cases::sameVisit);
         LogicCase.runOffClient(ctx, "1201-logic-acplay2-instatrip", AcPlay1201Part2Cases::instaTrip);
         LogicCase.runOffClient(ctx, "1201-logic-acplay2-gatebudget", AcPlay1201Part2Cases::gateBudget);

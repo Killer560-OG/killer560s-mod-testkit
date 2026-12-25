@@ -68,6 +68,11 @@ public final class PickedLoader extends ClassLoader {
         }
     }
 
+    /** A second copy of the whole running jar, for a class that reads a test setting once, when it loads. */
+    public static PickedLoader whole() throws IOException {
+        return new PickedLoader(read(PickedJarCases.ownJar()));
+    }
+
     /** Whether the pick holds a class or package of the mod ({@code "mainmenu/"}, {@code "gui/ModScreen.class"}). */
     public boolean holds(String prefix) {
         return files.keySet().stream().anyMatch(n -> n.startsWith(CLASSES + prefix));
