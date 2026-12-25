@@ -47,7 +47,10 @@ final class QuietLog1223Cases {
         }
     }
 
-    /** [RightClick] lines, [AwaitEvents] refused lines, and the packets sent for {@link #CLICKS} block clicks and uses. */
+    /**
+     * [RightClick] lines, [AwaitEvents] refused lines, and the packets sent for {@link #CLICKS} block clicks and uses. DEBUG
+     * lines do not count: they never reach a player's log.
+     */
     private static long[] clicks(UiCase c, String title) {
         c.onClient(mc -> {
             SafeWorld.sidebar(mc, title);
@@ -69,7 +72,7 @@ final class QuietLog1223Cases {
             c.ticks(1);
         }
         int sent = (Integer) Mod.staticCall("util.RightClick", "usesSent") - before;
-        List<String> lines = LogTap.since(mark);
+        List<String> lines = LogTap.since(mark).stream().filter(l -> !l.contains(" DEBUG ")).toList();
         return new long[]{lines.stream().filter(l -> l.contains("[RightClick] ")).count(),
                 lines.stream().filter(l -> l.contains("[AwaitEvents] block click")).count(), sent};
     }

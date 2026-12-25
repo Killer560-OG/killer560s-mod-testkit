@@ -68,12 +68,16 @@ final class HxZpewOffLog1223Cases {
             });
             c.ctx().waitTicks(5);
         }
+        c.ctx().runOnClient(mc -> mc.player.setXRot(90f)); // a click on a block he does not look at is a GrimAC RotationPlace flag
+        c.ctx().waitTicks(2);
         c.ctx().runOnClient(mc -> {
             BlockPos floor = mc.player.blockPosition().below();
             mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND,
                     new BlockHitResult(Vec3.atCenterOf(floor).add(0, 0.5, 0), Direction.UP, floor, false));
         });
         c.ctx().waitTicks(5);
+        c.ctx().runOnClient(mc -> mc.player.setXRot(0f));
+        c.ctx().waitTicks(2);
         long counted = skipped(c) - skipped;
         c.check(counted == USES, "only " + counted + " of " + USES + " uses were counted as skipped: nothing was tested");
         return LogTap.since(from).stream().filter(l -> l.contains("[ZPEW] ")).toList();
