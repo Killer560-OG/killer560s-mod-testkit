@@ -53,6 +53,35 @@ final class SameTickCases {
             s.test("1105-same-termaura-" + n, c -> termAura(c, a, true));
             s.test("1216-same-termaura-noturn-" + n, c -> termAura(c, a, false));
         }
+        // His drop key and his bow let go, which vanilla sends at the end of the tick's keys: never behind the aura's packet.
+        for (SameTick.Act a : new SameTick.Act[]{SameTick.Act.DROP, SameTick.Act.BOW}) {
+            String n = a.name().toLowerCase(java.util.Locale.ROOT);
+            s.test("1225-same-lights-" + n, c -> lights(c, a));
+            s.test("1225-same-arrowaura-" + n, c -> arrowAura(c, a));
+        }
+        s.test("1225-same-termaura-drop", c -> termAura(c, SameTick.Act.DROP, true));
+        s.test("1225-same-termaura-noturn-drop", c -> termAura(c, SameTick.Act.DROP, false));
+    }
+
+    /**
+     * What his hand holds for {@code act}: {@link #sticks}, for DROP a full stack to throw from, for BOW a bow with arrows
+     * (without one the client never draws) and his eyes up, so its first use meets no block.
+     */
+    static void hand(Session c, SameTick.Act act) {
+        sticks(c);
+        if (act == SameTick.Act.DROP) {
+            c.server().command("item replace entity @a hotbar.4 with stick 64");
+        } else if (act == SameTick.Act.BOW) {
+            c.server().command("item replace entity @a hotbar.4 with bow");
+            c.server().command("item replace entity @a hotbar.8 with arrow 64");
+            c.onClient(mc -> {
+                mc.player.setXRot(-75f);
+                return null;
+            });
+        } else {
+            return;
+        }
+        c.ctx().waitTicks(5);
     }
 
     /** Two sticks in slots 4 and 5 (his hand for USE, the swap's two ends), slot 4 held. */
@@ -78,7 +107,8 @@ final class SameTickCases {
     static SameTick start(Session c, SameTick.Act act, Predicate<Packet<?>> feature) {
         // His left click every tick would hold every world aura for good (ActionGate: his queued attack click goes
         // first), so ATTACK clicks every other tick.
-        return c.onClient(mc -> SameTick.start(act, act == SameTick.Act.ATTACK || act == SameTick.Act.USE_KEY ? 2 : 1, feature, 4, 5));
+        SameTick st = c.onClient(mc -> SameTick.start(act, act == SameTick.Act.ATTACK || act == SameTick.Act.USE_KEY ? 2 : 1, feature, 4, 5));
+        return act.lateKey() ? st.untilMet(400) : st;
     }
 
     /** Stops his action, notes the counts, and fails a case that tested nothing. */
@@ -88,6 +118,11 @@ final class SameTickCases {
             return null;
         });
         c.note(what + " " + st.report());
+        if (st.act().lateKey()) {
+            c.server().command("clear @a");
+            c.server().command("kill @e[type=item]");
+            c.server().command("kill @e[type=arrow]");
+        }
         String why = st.verdict(what);
         c.check(why == null, why);
     }
@@ -108,7 +143,7 @@ final class SameTickCases {
             c.ctx().waitTicks(10);
             TerminalAuraCases.tp(c, 60.5, 133, 139.5, 0f);
             c.ctx().waitTicks(20);
-            sticks(c);
+            hand(c, act);
             c.hx().sidebar("SKYBLOCK", "The Catac§combs §7(F7)");
             c.waitUntil("DungeonState F7", mc -> Boolean.TRUE.equals(Mod.staticCall("secrets.DungeonState", "isF7OrM7")), 100);
             undo.add(c.onClient(mc -> LightsDeviceCases.raw(cfg, "AuraEnabled", false)));
@@ -180,7 +215,7 @@ final class SameTickCases {
             c.hx().call("boss.term.build", "x", x, "z", z, "groundY", g);
             TerminalAuraCases.tp(c, x - 1.5, g + 3, z + 0.5, 90f); // facing away: the aura turns the body to the stand
             c.ctx().waitTicks(20);
-            sticks(c);
+            hand(c, act);
             JsonObject stand = c.hx().call("boss.term.spawn").getAsJsonObject();
             int standId = stand.get("standId").getAsInt();
             c.hx().call("boss.term.config", "line", true);
@@ -258,7 +293,7 @@ final class SameTickCases {
             c.hx().call("dungeon.tp", "x", -0.7, "y", 120.0, "z", 77.5, "yaw", 90f, "pitch", 0f);
             c.waitUntil("standing by the wall", mc -> mc.player.onGround() && Math.abs(mc.player.getY() - 120.0) < 0.01
                     && mc.level.getBlockState(new BlockPos(-3, 122, 77)).is(net.minecraft.world.level.block.Blocks.STONE), 200);
-            sticks(c);
+            hand(c, act);
             GrimTickCases.grid(c, -1);
             long since = c.hx().head();
             st = start(c, act, p -> p instanceof ServerboundInteractPacket);

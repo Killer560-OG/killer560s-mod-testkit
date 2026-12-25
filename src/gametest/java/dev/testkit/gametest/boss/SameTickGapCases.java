@@ -58,6 +58,46 @@ final class SameTickGapCases {
             // Wither bot: his right click as a real key press, so the bot can see it coming (USE_KEY).
             s.test("1105-same-witherbot-" + n, c -> goldor(c, a == SameTick.Act.USE ? SameTick.Act.USE_KEY : a, true));
         }
+        s.test("1225-same-autoss-drop", c -> autoSs(c, SameTick.Act.DROP, false, false));
+        s.test("1225-same-autoss-bow", c -> autoSs(c, SameTick.Act.BOW, false, false));
+        s.test("1225-same-goldor-drop", c -> goldor(c, SameTick.Act.DROP, false));
+        s.test("1225-same-witherbot-drop", c -> goldor(c, SameTick.Act.DROP, true));
+        // The Goldor bot shooting a bow with arrows (the quiver's, on Hypixel): its use draws, and the release may not ride it.
+        s.test("1225-boss-goldor-bowshot", SameTickGapCases::goldorBow);
+    }
+
+    /** Uses the bow for 60 ticks at 16 CPS: at least 15 shots, and no server tick carries a use and the release of its draw. */
+    private static void goldorBow(Session c) throws Exception {
+        java.util.concurrent.atomic.AtomicInteger releases = new java.util.concurrent.atomic.AtomicInteger();
+        java.util.concurrent.atomic.AtomicInteger together = new java.util.concurrent.atomic.AtomicInteger();
+        boolean[] used = {false};
+        java.util.function.Consumer<net.minecraft.network.protocol.Packet<?>> prev = c.onClient(mc -> dev.testkit.harness.PacketTrace.tap);
+        c.onClient(mc -> {
+            dev.testkit.harness.PacketTrace.tap = p -> {
+                if (prev != null) prev.accept(p);
+                if (p instanceof ServerboundUseItemPacket) used[0] = true;
+                if (p instanceof net.minecraft.network.protocol.game.ServerboundClientTickEndPacket) used[0] = false;
+                if (p instanceof net.minecraft.network.protocol.game.ServerboundPlayerActionPacket a
+                        && a.getAction() == net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action.RELEASE_USE_ITEM) {
+                    releases.incrementAndGet();
+                    if (used[0]) together.incrementAndGet();
+                }
+            };
+            return null;
+        });
+        try {
+            goldor(c, null, false);
+        } finally {
+            c.onClient(mc -> {
+                dev.testkit.harness.PacketTrace.tap = prev;
+                return null;
+            });
+            c.server().command("clear @a");
+            c.server().command("kill @e[type=arrow]");
+        }
+        c.note("goldor bot with a bow: " + releases.get() + " release(s), " + together.get() + " in the tick of a shot");
+        c.check(releases.get() >= 10, "the bow was never drawn and let go (" + releases.get() + " releases) - nothing tested");
+        c.check(together.get() == 0, together.get() + " shot(s) let the bow go in their own tick (GrimAC PacketOrderI)");
     }
 
     static void zombie(Session c, double x, double y, double z) {
@@ -220,13 +260,16 @@ final class SameTickGapCases {
             // Back to the device: his right click goes into the air, his attack onto a zombie in front of him.
             c.hx().call("dungeon.tp", "x", 107.5, "y", 120.4, "z", 93.5, "yaw", 90f, "pitch", 0f);
             c.waitUntil("the client facing away", mc -> Math.abs(net.minecraft.util.Mth.wrapDegrees(mc.player.getYRot() - 90f)) < 0.01f, 40);
-            SameTickCases.sticks(c);
+            SameTickCases.hand(c, act);
             if (act == SameTick.Act.ATTACK) {
                 zombie(c, 105.5, 120, 93.5);
             }
             // His attack every third tick: each button behind him needs a free tick to turn and one to click, and TurnFirst
             // gives the body back on his attack ticks (Hitboxes), so at every other tick no turned click ever goes.
             st = c.onClient(mc -> SameTick.start(act, act == SameTick.Act.ATTACK ? 3 : 1, p -> p instanceof ServerboundUseItemOnPacket, 4, 5));
+            if (act.lateKey()) {
+                st.untilMet(400);
+            }
             try {
                 c.waitUntil("ss.completed (Hx) with Auto Solve playing", mc -> {
                     boolean early = flatOutRotate && (Boolean) Mod.field(SimonSaysCases.FEATURE, "rotatePreAim");
@@ -282,7 +325,7 @@ final class SameTickGapCases {
             c.server().sync(20);
             c.server().command("fill 34 148 42 46 150 56 stone");
             onPlatform(c, 40.5, 151.0, 47.7, new BlockPos(40, 150, 47));
-            SameTickCases.sticks(c);
+            SameTickCases.hand(c, act == null ? SameTick.Act.BOW : act);
             c.hx().sidebar("SKYBLOCK", "The Catac§combs §7(F7)");
             c.waitUntil("DungeonState F7", mc -> Boolean.TRUE.equals(Mod.staticCall("secrets.DungeonState", "isF7OrM7")), 100);
             c.hx().chat(TerminalAuraCases.GOLDOR);
@@ -313,7 +356,9 @@ final class SameTickGapCases {
             }
             int[] before = c.onClient(mc -> (int[]) Mod.staticCall("goldor.GoldorTriggerbotFeature", "clickCounts"));
             long since = c.hx().head();
-            st = SameTickCases.start(c, act, attackMode
+            // No action of his (null): the bot's own shots alone, counted through an act that never goes in.
+            st = act == null ? c.onClient(mc -> SameTick.start(SameTick.Act.USE_KEY, Integer.MAX_VALUE, p -> p instanceof ServerboundUseItemPacket, 7, 7))
+                    : SameTickCases.start(c, act, attackMode
                     ? p -> p instanceof ServerboundAttackPacket a && a.entityId() == wither[0]
                     : p -> p instanceof ServerboundUseItemPacket);
             c.onClient(mc -> {
@@ -337,6 +382,9 @@ final class SameTickGapCases {
             // Against the wire (ticks the bot's packet went out in): the client counter ran one ahead of it now and then.
             c.check(server >= st.featureWindows(), what + ": the server saw " + server + " of the " + st.featureWindows()
                     + " ticks with the bot's click on the wire (client count " + mine + ")");
+            if (act == null) {
+                return;
+            }
             SameTickCases.judge(c, st, what);
             st = null;
         } finally {

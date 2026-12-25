@@ -56,7 +56,17 @@ import java.util.function.Predicate;
  */
 public final class SameTick implements AutoCloseable {
 
-    public enum Act { USE, ATTACK, DIG, SWAP, CLICK, SCREEN_CLICK, TP, DIG_HELD, USE_KEY, OPEN_CLICK, CLOSE, USE_CLICK, KEY_OPEN_CLICK, MOVE, HOTBAR_USE }
+    public enum Act { USE, ATTACK, DIG, SWAP, CLICK, SCREEN_CLICK, TP, DIG_HELD, USE_KEY, OPEN_CLICK, CLOSE, USE_CLICK, KEY_OPEN_CLICK, MOVE, HOTBAR_USE,
+        /** His drop key, a class ability in a dungeon. */
+        DROP,
+        /** His bow (slotA) drawn on one go and let go on the next; the release is his action. */
+        BOW;
+
+        /** DROP / BOW: vanilla's handleKeybinds sends it, behind every packet a feature sent at the tick's START. */
+        public boolean lateKey() {
+            return this == DROP || this == BOW;
+        }
+    }
 
     private static final Identifier LATE = Identifier.parse("testkit:sametick_late");
     private static boolean hooked;
@@ -193,6 +203,7 @@ public final class SameTick implements AutoCloseable {
             case CLICK, SCREEN_CLICK, OPEN_CLICK, KEY_OPEN_CLICK, CLOSE -> (what.equals("deny a container screen is open")
                     || what.equals("deny a headless container is open") || what.equals("deny settling after a screen transition"))
                     && inputWindow == windowNo + 1;
+            case DROP, BOW -> what.equals("key") || what.equals("deny his own key goes this tick");
             default -> false;
         };
     }
@@ -297,6 +308,19 @@ public final class SameTick implements AutoCloseable {
                     // coming at START_CLIENT_TICK the way it sees his real clicks.
                     net.minecraft.client.KeyMapping.click(mc.options.keyUse.getDefaultKey());
                     done++;
+                }
+                case DROP -> {
+                    net.minecraft.client.KeyMapping.click(mc.options.keyDrop.getDefaultKey());
+                    done++;
+                }
+                case BOW -> {
+                    boolean drawn = mc.player.isUsingItem();
+                    mc.options.keyUse.setDown(!drawn);
+                    if (drawn) {
+                        done++;
+                    } else {
+                        net.minecraft.client.KeyMapping.click(mc.options.keyUse.getDefaultKey());
+                    }
                 }
                 case HOTBAR_USE -> {
                     net.minecraft.client.KeyMapping.click(mc.options.keyHotbarSlots[slotA].getDefaultKey());
@@ -519,8 +543,11 @@ public final class SameTick implements AutoCloseable {
                     // DIG with digAnywhere: his click may find only air (a held cast's pick is a miss), then his dig is its swing.
                     || (act == Act.DIG && digAnywhere != null && dev.testkit.compat.McPackets.isSwing(p))
                     || ((act == Act.DIG || act == Act.DIG_HELD) && p instanceof net.minecraft.network.protocol.game.ServerboundPlayerActionPacket
-                    && !feature.test(p));
-            boolean feat = !mine && !accept && feature.test(p);
+                    && !feature.test(p))
+                    || lateKeyPacket(p);
+            // BOW: the use that starts his draw is neither the feature's nor the action under test.
+            boolean draw = act == Act.BOW && p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket && heldSlot() == slotA;
+            boolean feat = !mine && !accept && !draw && feature.test(p);
             afterFeatUse = feat && p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket;
             if (mine && winFeature && !winPlayerAfter) {
                 winPlayerAfter = true;
@@ -541,6 +568,15 @@ public final class SameTick implements AutoCloseable {
             if (p instanceof ServerboundClientTickEndPacket) movedSinceEnd = false;
             if (tickPacket) closeWindow();
         }
+    }
+
+    private boolean lateKeyPacket(Packet<?> p) {
+        if (!act.lateKey() || !(p instanceof net.minecraft.network.protocol.game.ServerboundPlayerActionPacket a)) return false;
+        return switch (a.getAction()) {
+            case DROP_ITEM, DROP_ALL_ITEMS -> act == Act.DROP;
+            case RELEASE_USE_ITEM -> act == Act.BOW;
+            default -> false;
+        };
     }
 
     /** The server tick before this one carried his action. */
@@ -723,6 +759,12 @@ public final class SameTick implements AutoCloseable {
     /** As {@link #verdict(String)}; {@code apart}: the feature must wait out his action (both out, never one tick). */
     public String verdict(String what, boolean apart) {
         if (done == 0) return what + ": his action never went in (nothing tested)";
+        if (act.lateKey()) {
+            // Vanilla sends neither behind a use, block click or attack in one tick (GrimAC PacketOrderG / PacketOrderI).
+            return !met() ? what + ": his key never met the feature's packet - nothing tested (" + report() + ")"
+                    : playerAfterFeature() > 0 ? what + ": his key went out behind the feature's packet in one server tick (" + report() + ")"
+                    : featureWindows() == 0 ? what + ": the feature sent nothing (" + report() + ")" : null;
+        }
         if (act == Act.KEY_OPEN_CLICK) { // see keyOpenClick: his click goes at the end of the tick after the one the screen opened in (AP3 stopped on his screen, the server heard zero input first)
             return featureWindows() > 0 && playerWithinTwoAfterFeature() > 0 ? null
                     : what + ": the feature's packets and his click did not go out within two server ticks (" + report() + ")";
@@ -865,6 +907,10 @@ public final class SameTick implements AutoCloseable {
         c.note(what + " " + r + ", want " + want);
         c.check(st.done() > 0, what + ": his action never went in (nothing tested)");
         c.check(st.featureWindows() > 0, what + ": the feature sent nothing (nothing tested; " + r + ")");
+        if (st.act.lateKey()) {
+            String why = st.verdict(what);
+            c.check(why == null, why);
+        }
         switch (want) {
             case SHARE -> c.check(st.both() > 0, what + ": no server tick carried both the feature's packet and his ("
                     + r + ")");
@@ -884,6 +930,7 @@ public final class SameTick implements AutoCloseable {
         active = null;
         dev.testkit.harness.HeldProbe.sink = null;
         if (act == Act.DIG_HELD) Minecraft.getInstance().options.keyAttack.setDown(false);
+        if (act == Act.BOW) Minecraft.getInstance().options.keyUse.setDown(false);
         PacketTrace.tap = prevTap;
         if (inTap != null && PacketTrace.inTap == inTap) PacketTrace.inTap = prevInTap;
     }
