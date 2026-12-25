@@ -894,7 +894,7 @@
       "etherwarp waypoints": "Use /ew waypoint add [name] to mark the block you stand on with a box.",
       "no waypoints saved for the room you're standing in.": "",
       "style": "How Simon Says highlights are drawn: filled, outline, or both.",
-      "through walls": "Cheat build: draws starred mob and bat boxes through blocks."
+      "through walls": "Draws your /ew waypoint boxes through blocks. Off: you see a box only where nothing is in front of it."
     },
     "Experiments": {
       "click protection": "Blocks clicks on the wrong Chronomatron or Ultrasequencer slot; hold Shift to click anyway.",
