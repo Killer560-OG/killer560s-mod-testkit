@@ -759,6 +759,13 @@ public final class TestServer implements AutoCloseable {
         staysUp = true;
     }
 
+    /** Whether {@link #close} left this server running for the next case. */
+    boolean leftUp() {
+        synchronized (TestServer.class) {
+            return spare == this;
+        }
+    }
+
     /** After {@link #leaveUp}: takes out what that case built and all that was kept of its player. False when that cannot be done. */
     private boolean emptied() {
         long end = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(LEAVE_MILLIS);
