@@ -333,7 +333,7 @@ final class ScreenSweep {
         c.check(n[0] >= allow.size() - 2, "constructed only " + n[0] + " of " + allow.size() + " allowed screens");
     }
 
-    private static List<Built> construct(UiCase c, Minecraft mc, String rel, JsonObject spec) {
+    static List<Built> construct(UiCase c, Minecraft mc, String rel, JsonObject spec) {
         List<Built> out = new ArrayList<>();
         Class<?> k = R.cls(rel);
         List<String> args = Deny.strings(spec, "args");

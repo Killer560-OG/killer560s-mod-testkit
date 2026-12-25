@@ -55,7 +55,6 @@ public class SimClickGapTests implements FabricClientGameTest {
     private static final String AUTO = "com.killer560.hub.autoclear.AutoClearFeature";
     private static final String AUTO_CONFIG = "com.killer560.hub.autoclear.AutoClearConfig";
     private static final String PUZZLES_CONFIG = "com.killer560.hub.autopuzzles.AutoPuzzlesConfig";
-    private static final int GRID = 11;
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
@@ -156,7 +155,7 @@ public class SimClickGapTests implements FabricClientGameTest {
             Scenario.awaitSimBuild(ctx, before);
             ctx.waitFor(mc -> McCompat.screen(mc) == null, 1200);
             ctx.waitFor(mc -> mc.player.onGround() && !mc.level.getBlockState(mc.player.blockPosition().below()).isAir(), 2400);
-            SimEtherTicksTests.awaitFloorChunks(ctx);
+            FloorChunks.await(ctx);
             ctx.waitTicks(40);
             rooms = SimAutoClearTests.floor(ctx);
             Vec3 me = ctx.computeOnClient(mc -> mc.player.position());

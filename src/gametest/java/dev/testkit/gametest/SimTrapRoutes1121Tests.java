@@ -278,7 +278,7 @@ public class SimTrapRoutes1121Tests implements FabricClientGameTest {
         ctx.waitFor(mc -> mc.level != null, 2400);
         Scenario.awaitSimBuild(ctx, before);
         ctx.waitTicks(60);
-        SimAutoClearTests.awaitFloorChunks(ctx);
+        FloorChunks.await(ctx);
         ctx.runOnClient(mc -> ModUnderTest.staticCall(R + "SimRun", "begin",
                 new Class<?>[]{Minecraft.class, BlockPos.class},
                 new Object[]{mc, ModUnderTest.staticCall(R + "SimBuilder", "entranceDoor")}));
