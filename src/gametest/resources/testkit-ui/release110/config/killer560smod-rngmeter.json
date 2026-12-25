@@ -1,0 +1,5 @@
+{
+  "useInstantBuyPrice": true,
+  "refreshIntervalMinutes": 25,
+  "enabled": false
+}

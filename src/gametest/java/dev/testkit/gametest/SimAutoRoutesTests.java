@@ -103,6 +103,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             "96-ar-awaitskip", "96-ar-leverwp", "96-ar-complete", "96-ar-mimic",
             "96-ar-crypt", "96-ar-breaker", "96-ar-breakerwait", "96-ar-vanillabreak", "96-ar-pingpong", "96-ar-chain", "96-ar-stackorder", "96-ar-crypthold",
             "96-ar-1128-cryptnokill", "96-ar-1202-cryptlever", "96-ar-1223-crypthold", "96-ar-1223-bathold", "96-ar-1223-cryptsecond",
+            "96-ar-1225-princecast", "96-ar-1225-princeline",
             "96-ar-1223-lowblock", "96-ar-1223-usetoggle",
             // sim-crypt-prince-1129: One Try / Skip Kills act only on a Master Mode floor, never the sim's F7 clear
             "96-ar-1129-simskipkills",
@@ -484,9 +485,11 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "96-ar-1201-both-lowmana" -> caseWeaponBoth(ctx, "lowmana", 18, "Spirit Sceptre", "Spirit Sceptre", true);
                         case "96-ar-1128-cryptnokill" -> caseCryptNoKill(ctx);
                         case "96-ar-1202-cryptlever" -> caseCryptLever(ctx);
-                        case "96-ar-1223-crypthold" -> caseCryptQuick(ctx, false);
-                        case "96-ar-1223-bathold" -> caseCryptQuick(ctx, true);
-                        case "96-ar-1223-cryptsecond" -> caseCryptSecond(ctx);
+                        case "96-ar-1223-crypthold" -> caseCryptQuick(ctx, false, false);
+                        case "96-ar-1223-bathold" -> caseCryptQuick(ctx, true, false);
+                        case "96-ar-1223-cryptsecond" -> caseCryptSecond(ctx, false);
+                        case "96-ar-1225-princecast" -> caseCryptQuick(ctx, false, true);
+                        case "96-ar-1225-princeline" -> caseCryptSecond(ctx, true);
                         case "96-ar-1223-lowblock" -> caseLowBlock(ctx);
                         case "96-ar-1223-usetoggle" -> caseUseToggle(ctx);
                         case "96-ar-1129-simskipkills" -> caseSimSkipKills(ctx);
@@ -6716,6 +6719,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
 
     // ============================================================================================ crypt-aim (2026-10-15)
 
+    private static final String PRINCE_TAG = "\u2694 Prince Alexander 60,000\u2764";
+
     /** A sim crypt mob's name: Hypixel's tag, "⚔ Crypt Undead 512.6k❤" or "⚔ Prince ..." (mod crypt-aim-2-1016),
      *  or the older bare "Crypt Undead" / "Crypt Prince" of a jar from before it. */
     private static boolean isCryptTag(String name) {
@@ -7920,7 +7925,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
      * crypt and etherwarp on one tile (or a bat node beside a living secret bat and an etherwarp), three runs at other
      * points of the tab list's second: at most {@code MAX} ticks from the node's start to the warp.
      */
-    private void caseCryptQuick(ClientGameTestContext ctx, boolean bat) {
+    private void caseCryptQuick(ClientGameTestContext ctx, boolean bat, boolean prince) {
         final int MAX = bat ? 3 : 5;
         String kind = bat ? "BAT" : "CRYPT";
         resetRoutes(ctx);
@@ -7945,6 +7950,19 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 if (bat) {
                     clearSecretBats(ctx);
                     spawnBatAt(ctx, x, F + 2, 13);
+                } else if (prince) {
+                    // A second prince as on Hypixel: the tag, no chat line at its death, and only the tab list's late count.
+                    clearCryptMobs(ctx);
+                    spawnCryptMob(ctx, x, 12);
+                    check(waitFor(ctx, 60, () -> clientCryptMobs(ctx).size() == 1), "the client never saw the undead");
+                    serverRun(ctx, (server, sp) -> {
+                        for (var e : server.overworld().getAllEntities()) {
+                            if (e instanceof net.minecraft.world.entity.monster.zombie.Zombie && e.hasCustomName()
+                                    && isCryptTag(e.getCustomName().getString())) {
+                                e.setCustomName(net.minecraft.network.chat.Component.literal(PRINCE_TAG));
+                            }
+                        }
+                    });
                 } else {
                     slabCrypt(ctx, x, 12);
                     nodes.add(node("BOOM", x, 10, 0f, p));
@@ -8035,7 +8053,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
      * Impact, the node stays until both are dead. (2) The tab list shows a heard kill up to a second later: a crypt node
      * the route has reached by then, with nothing beside it, must not take that rise for its own kill.
      */
-    private void caseCryptSecond(ClientGameTestContext ctx) {
+    /** {@code prince}: only part (2), with a prince whose kill the sim also says in chat (96-ar-1225-princeline). */
+    private void caseCryptSecond(ClientGameTestContext ctx, boolean prince) {
         resetRoutes(ctx);
         clearCryptMobs(ctx);
         arena(ctx, false);
@@ -8045,6 +8064,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         ctx.runOnClient(mc -> ModUnderTest.call(ModUnderTest.config(AR_CONFIG), "setCryptAttackTicks",
                 new Class<?>[]{int.class}, new Object[]{40}));
         try {
+            if (!prince) {
             // ---- (1) the second undead ----
             writeRoute(ctx, List.of(cryptNode(19, 16, 0f, 60f, true, 0), ew(19, 16, 19, 4, false)));
             ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(3));
@@ -8069,12 +8089,14 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             waitFor(ctx, 60, () -> !running(ctx));
             stopRoute(ctx);
 
+            }
+
             // ---- (2) the tab list's late rise ----
             clearCryptMobs(ctx);
             forgetRunMemory(ctx);
             tpRel(ctx, 13.5, 20.5, 0f, 60f);
             writeRoute(ctx, List.of(cryptNode(13, 16, 0f, 60f, true, 0), ew(13, 16, 13, 4, false), cryptNode(13, 4, 0f, 60f, false, 0)));
-            spawnCryptMob(ctx, 14, 17);
+            spawnCryptMob(ctx, 14, 17, prince);
             check(waitFor(ctx, 60, () -> clientCryptMobs(ctx).size() == 1), "the client never saw the undead");
             int c1 = cryptsBlown(ctx);
             long m2 = LogTap.mark();
@@ -8088,6 +8110,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             println("RESULT cryptsecond (2): ended " + ended + ", crypts " + c1 + " -> " + cryptsBlown(ctx));
             check(logHas(m2, "Node #1 CRYPT: 1 kill(s)"), "the first crypt node did not count its kill");
             check(ended, "the crypt node with nothing beside it never ended");
+            check(!prince || logHas(m2, "A Prince falls"), "the sim never said the prince fell: nothing was tested");
             check(cryptsBlown(ctx) == c1 + 1, "the sim counted " + (cryptsBlown(ctx) - c1) + " crypt(s), not 1");
             check(!logHas(m2, "Node #3 CRYPT: 1 kill(s)"), "the first crypt's late tab rise was counted as the second node's kill");
         } finally {
@@ -13739,17 +13762,20 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             } finally {
                 dev.testkit.gametest.mod.Mod.setField(hooks, "clearBusy", busy0);
             }
+            String price = "livemap.autoclear.TripPrice";
             int[] seen = ctx.computeOnClient(mc -> {
-                int[] t = (int[]) dev.testkit.gametest.mod.Mod.field(ac, "tripSeen");
-                java.util.Arrays.fill(t, 5);
-                dev.testkit.gametest.mod.Mod.setField(ac, "paceSeen", 5);
                 ModUnderTest.staticCall(ac, "forgetPaceIfNewRun", new Class<?>[]{}, new Object[]{});
-                int sameRun = t[1] + (Integer) dev.testkit.gametest.mod.Mod.field(ac, "paceSeen");
+                for (int i = 0; i < 5; i++) {
+                    dev.testkit.gametest.mod.Mod.staticCall(price, "learn", 2, false, 9);
+                }
+                ModUnderTest.staticCall(ac, "forgetPaceIfNewRun", new Class<?>[]{}, new Object[]{});
+                int sameRun = (Integer) dev.testkit.gametest.mod.Mod.staticCall(price, "seen");
                 dev.testkit.gametest.mod.Mod.setField(ac, "paceRun", (Integer) dev.testkit.gametest.mod.Mod.field(ac, "paceRun") - 1);
                 ModUnderTest.staticCall(ac, "forgetPaceIfNewRun", new Class<?>[]{}, new Object[]{});
-                return new int[]{sameRun, t[1] + (Integer) dev.testkit.gametest.mod.Mod.field(ac, "paceSeen")};
+                return new int[]{sameRun, (Integer) dev.testkit.gametest.mod.Mod.staticCall(price, "seen")};
             });
             println("acquiet: learned trips after a second start in the same run " + seen[0] + ", after a new run " + seen[1]);
+            check(seen[0] >= 5, "a second start in the same run forgot what its trips took (" + seen[0] + " samples)");
             check(seen[1] == 0, "the warp speed learned last run was kept into a new run (" + seen[1] + " samples)");
         }
 
