@@ -76,6 +76,7 @@
     "gui.tab.WikiLookupTab": "Items > Wiki Lookup",
     "gui.tab.MentionAlertTab": "Chat > Chat Mention Alert",
     "gui.tab.PickupLogTab": "HUD > Item Pickup Log",
+    "gui.tab.ArrowPoisonTab": "HUD > Arrow Poison",
     "gui.tab.PuzzleHudTab": "Dungeons > Puzzle HUD",
     "gui.tab.AutoAcceptInvitesTab": "Social > Auto Accept Invites",
     "gui.tab.CustomCommandsTab": "Chat > Custom Commands",
