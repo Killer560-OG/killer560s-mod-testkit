@@ -65,6 +65,7 @@ final class SimPuzzleSettle1225Extra extends SolveExtra {
         Vec3 pos = mc.player.position();
         if (prev != null && pos.distanceToSqr(prev) > 16.0) landed = tick;
         prev = pos;
+        if (tripEnd < 0) Mod.staticCall(CE, "finishArrivalEarly", mc); // as Auto Secret and the Autopilot end their trips
         boolean busy = (Boolean) Mod.staticCall(CE, "isBusy");
         if (wasBusy && !busy) tripEnd = tick;
         wasBusy = busy;
@@ -96,6 +97,7 @@ final class SimPuzzleSettle1225Extra extends SolveExtra {
         String facts = summary();
         if (startDist <= 4.0) return "the trip to the board was too short to be a teleport: " + facts;
         if (landed < 0 || clicked < 0) return "no landing or no click after it: " + facts;
+        if (tripEnd < 0 || tripEnd - landed > 3) return "the trip did not end on its landing: " + facts;
         if (clicked - landed >= 6) return "the first click waited out the teleport settle: " + facts;
         if (tripEnd >= 0 && clicked - Math.max(landed, tripEnd) > 3) return "the first click was held after the trip: " + facts;
         return null;

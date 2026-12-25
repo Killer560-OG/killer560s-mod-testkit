@@ -56,6 +56,7 @@ final class HxMapSettle1225Cases {
     private static final List<Integer> ACCEPT_TICKS = Collections.synchronizedList(new ArrayList<>());
     private static final List<Integer> AFTER_LANDING = Collections.synchronizedList(new ArrayList<>());
     private static final List<Integer> AFTER_TRIP = Collections.synchronizedList(new ArrayList<>());
+    private static final List<Integer> LAND_TO_END = Collections.synchronizedList(new ArrayList<>());
     private static Consumer<Packet<?>> prevTap;
 
     private HxMapSettle1225Cases() {
@@ -90,6 +91,7 @@ final class HxMapSettle1225Cases {
     }
 
     private static boolean arrived(Minecraft mc, BlockPos goal) {
+        Mod.staticCall(CE, "finishArrivalEarly", mc); // as Auto Secret and the Autopilot end theirs, on the landing
         if ((Boolean) Mod.staticCall(CE, "isBusy")) {
             idle = 0;
             return false;
@@ -120,6 +122,7 @@ final class HxMapSettle1225Cases {
         } else if (step == Step.BACK && arrived(mc, near)) {
             step = Step.CLICK;
             tripEnd = tickNo;
+            LAND_TO_END.add(tripEnd - landed);
         }
         if (step == Step.CLICK) {
             for (int n = twice ? 2 : 1; n > 0; n--) {
@@ -163,6 +166,7 @@ final class HxMapSettle1225Cases {
                 ACCEPT_TICKS.clear();
                 AFTER_LANDING.clear();
                 AFTER_TRIP.clear();
+                LAND_TO_END.clear();
                 twice = a.equals("again");
                 prev = null;
                 prevTap = PacketTrace.tap;
@@ -222,6 +226,10 @@ final class HxMapSettle1225Cases {
             c.check(ticks.stream().distinct().count() == ticks.size(), "two lever clicks in one client tick: " + ticks);
             c.check(Collections.disjoint(ticks, ACCEPT_TICKS), "a lever click in the tick of a teleport accept: clicks " + ticks
                     + ", accepts " + ACCEPT_TICKS);
+            if (act != SameTick.Act.TP) {
+                c.check(LAND_TO_END.stream().allMatch(d -> d <= 3), "the trip did not end on its landing, so the settle was "
+                        + "never in play: " + LAND_TO_END);
+            }
             if (act != SameTick.Act.TP && act != SameTick.Act.ATTACK) {
                 c.check(AFTER_LANDING.stream().allMatch(d -> d < 6), "the teleport settle held the click: " + AFTER_LANDING
                         + " tick(s) after the landing");
