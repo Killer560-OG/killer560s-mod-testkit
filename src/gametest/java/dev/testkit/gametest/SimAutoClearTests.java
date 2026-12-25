@@ -179,7 +179,7 @@ public class SimAutoClearTests implements FabricClientGameTest {
             ctx.waitFor(mc -> mc.level != null);
             Scenario.awaitSimBuild(ctx, before);
             ctx.waitTicks(80);
-            awaitFloorChunks(ctx);
+            FloorChunks.await(ctx);
             rooms = floor(ctx);
             off.clear();
             Vec3 me = ctx.computeOnClient(mc -> mc.player.position());
@@ -912,12 +912,21 @@ public class SimAutoClearTests implements FabricClientGameTest {
         int toward = 0;
         int trips = 0;
         String plan = null;
+        String firstPlan = null;
         for (String l : LogTap.since(mark)) {
             toward += l.contains("[AutoClear] etherwarp toward") ? 1 : 0;
             trips += l.contains("[Path] running") ? 1 : 0;
-            if (plan == null && l.contains("[AutoClear] reposition plan")) {
+            if (l.contains("[AutoClear] reposition plan") && (plan == null || plan.contains("scan cut")
+                    && l.contains("finished off-thread"))) {
                 plan = l.replaceAll("^.*?\\[AutoClear\\]", "[AutoClear]");
+                firstPlan = firstPlan == null ? plan : firstPlan;
             }
+        }
+        // The game thread's share of the first plan (candidate scan + planner) stays under 3 ms; a cut scan finishes off-thread.
+        java.util.regex.Matcher ms = java.util.regex.Pattern.compile("candidate block\\(s\\)[^,]*, ([0-9.]+) ms")
+                .matcher(firstPlan == null ? "" : firstPlan);
+        if (!ms.find() || Double.parseDouble(ms.group(1)) >= 3.0) {
+            failures.add("repositions: the first reposition plan took 3 ms or more on the game thread (" + firstPlan + ")");
         }
         println("repositions: " + r + "; etherwarp trips run " + trips + " (\"etherwarp toward\" lines " + toward + "); plan "
                 + plan + "; zombies " + after
@@ -1463,7 +1472,7 @@ public class SimAutoClearTests implements FabricClientGameTest {
      * correction, and the zombie must still die with onDone.
      */
     /** The server sets hotbar slot {@code slot} to the sim item {@code id}, or empties it for null. */
-    private static void setSlot(ClientGameTestContext ctx, int slot, String id) {
+    static void setSlot(ClientGameTestContext ctx, int slot, String id) {
         AtomicReference<Boolean> set = new AtomicReference<>();
         ctx.runOnClient(mc -> {
             var server = mc.getSingleplayerServer();
@@ -2322,34 +2331,6 @@ public class SimAutoClearTests implements FabricClientGameTest {
         });
         ctx.waitTicks(80);
         return opened;
-    }
-
-    static void awaitFloorChunks(ClientGameTestContext ctx) {
-        int missing = -1;
-        int waited = 0;
-        for (; waited < 1800; waited += 10) {
-            missing = ctx.computeOnClient(mc -> {
-                BlockPos first = (BlockPos) ModUnderTest.staticCall(LAYOUT, "cellCenter", new Class<?>[]{int.class},
-                        new Object[]{0});
-                BlockPos last = (BlockPos) ModUnderTest.staticCall(LAYOUT, "cellCenter", new Class<?>[]{int.class},
-                        new Object[]{GRID * GRID - 1});
-                int n = 0;
-                for (int cx = (first.getX() - 16) >> 4; cx <= (last.getX() + 16) >> 4; cx++) {
-                    for (int cz = (first.getZ() - 16) >> 4; cz <= (last.getZ() + 16) >> 4; cz++) {
-                        if (!mc.level.getChunkSource().hasChunk(cx, cz)) {
-                            n++;
-                        }
-                    }
-                }
-                return n;
-            });
-            if (missing == 0) {
-                break;
-            }
-            ctx.waitTicks(10);
-        }
-        println("floor chunks on the client: " + (missing == 0 ? "all, after " + waited / 20.0 + " s"
-                : missing + " still missing after 90 s"));
     }
 
     static void println(String s) {

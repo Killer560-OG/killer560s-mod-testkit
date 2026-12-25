@@ -1038,8 +1038,9 @@ final class DungeonB2Cases {
             List<String> rows = labels(c, s);
             c.note(tab + " rows, every switch off: " + rows);
             c.check(rows.stream().noneMatch(l -> l.startsWith("Color")), "a Color row is built with every switch off: " + rows);
-            c.check(rows.stream().noneMatch(l -> l.startsWith("Style:") || l.startsWith("Room Scoped") || l.startsWith("Maxor")),
-                    "Style / Room Scoped / boss rows are built with every switch off: " + rows);
+            c.check(rows.stream().noneMatch(l -> l.startsWith("Style:") || l.startsWith("Room Scoped") || l.startsWith("Maxor")
+                            || l.startsWith("Include Next Rooms")),
+                    "Style / Room Scoped / Include Next Rooms / boss rows are built with every switch off: " + rows);
             // One real click on Starred Mobs: the tab rebuilds with exactly one Color row and the Style row.
             double[] b = button(c, s, "Starred Mobs:");
             realClick(c, s, b[0] + b[2] / 2, b[1] + b[3] / 2, 0);
@@ -1067,6 +1068,8 @@ final class DungeonB2Cases {
                         sw[i] + " alone: expected exactly one Color row: " + rows);
                 c.check(sw[i].equals("setBats") == rows.stream().anyMatch(l -> l.startsWith("Room Scoped")),
                         sw[i] + " alone: Room Scoped must show only for Bats: " + rows);
+                c.check(sw[i].equals("setStarredMobs") == rows.stream().anyMatch(l -> l.startsWith("Include Next Rooms")),
+                        sw[i] + " alone: Include Next Rooms must show only for Starred Mobs: " + rows);
             }
             int kept = c.onClient(mc -> (Integer) Mod.call(Mod.cfg(ESP_CFG), "getStarredColor"));
             c.check(kept == 0xFF112233, "the saved Starred color was lost while its row was hidden: " + Integer.toHexString(kept));
@@ -1273,7 +1276,7 @@ final class DungeonB2Cases {
 
     // ---- ragaxe-auto-cooldown-1214 -------------------------------------------------------------------------------
 
-    /** No Cooldown / Mage rows on Rag Axe or Ability Cooldowns; the Rag prompts sit under an M7 and an M5 header. */
+    /** No Cooldown / Mage / Sound rows on Rag Axe or Ability Cooldowns; the Rag prompts sit under an M7 and an M5 header. */
     static void ragAxeSections(UiCase c) {
         c.onClient(mc -> {
             Object rag = Mod.cfg("ragaxe.RagAxeConfig");
@@ -1289,8 +1292,8 @@ final class DungeonB2Cases {
         Screen s = openTab(c, "Rag Axe");
         List<String> rows = labels(c, s);
         c.note("Rag Axe rows: " + rows);
-        c.check(rows.stream().noneMatch(l -> l.startsWith("Cooldown:") || l.startsWith("Mage ")),
-                "a Cooldown / Mage row is still on the card: " + rows);
+        c.check(rows.stream().noneMatch(l -> l.startsWith("Cooldown:") || l.startsWith("Mage ") || l.startsWith("Sound Is")),
+                "a Cooldown / Mage / Sound Is Buff Start row is still on the card: " + rows);
         int shared = indexOf(rows, "Also Show Title"), m7 = indexOf(rows, "M7 Prompts"), skip = indexOf(rows, "Skip Tank/Healer"),
                 m5 = indexOf(rows, "M5 Prompts"), livid = indexOf(rows, "F5/M5 Livid");
         c.check(shared >= 0 && shared < m7 && m7 < skip && skip < m5 && m5 < livid, "sections out of order: " + rows);

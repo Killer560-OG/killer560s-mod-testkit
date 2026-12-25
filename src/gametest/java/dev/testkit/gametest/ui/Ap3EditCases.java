@@ -98,6 +98,41 @@ final class Ap3EditCases {
         });
     }
 
+    /**
+     * 1216-ui-ap3-edit-typegrid (mod ap3cfix-1216, audit-ap3c-edittype): browsing the Type grid (Look -> Align -> Look) on a
+     * yaw-90 node saves it with the same width and length; origin swapped them on the way to Align and never back.
+     */
+    static void typeGridCase(UiCase c) throws Exception {
+        withChain(c, file -> {
+            c.onClient(mc -> {
+                mc.player.setYRot(90f);
+                return null;
+            });
+            c.ticks(2);
+            Screen s = open(c, 0);
+            click(c, s, button(c, s, "Type:"));
+            click(c, s, button(c, s, "Look"));
+            click(c, s, button(c, s, "Done"));
+            JsonObject look = node(file, 0);
+            c.note("saved Look: " + look);
+            c.check("LOOK".equals(look.get("type").getAsString()), "setup: the node did not save as LOOK: " + look);
+            double w = look.get("width").getAsDouble();
+            double l = look.get("length").getAsDouble();
+            c.check(w != l, "setup: a square box cannot show a swap: " + look);
+            s = open(c, 0);
+            click(c, s, button(c, s, "Type:"));
+            click(c, s, button(c, s, "Align"));
+            click(c, s, button(c, s, "Type:"));
+            click(c, s, button(c, s, "Look"));
+            click(c, s, button(c, s, "Done"));
+            JsonObject back = node(file, 0);
+            c.note("after Look -> Align -> Look: " + back);
+            c.check("LOOK".equals(back.get("type").getAsString()), "the node did not end as LOOK: " + back);
+            exact(c, "width after browsing the Type grid", back.get("width").getAsDouble(), w);
+            exact(c, "length after browsing the Type grid", back.get("length").getAsDouble(), l);
+        });
+    }
+
     private static void typeInto(UiCase c, Screen s, String name, String text) {
         boolean ok = c.onClient(mc -> {
             for (AbstractWidget w : widgets(s)) {

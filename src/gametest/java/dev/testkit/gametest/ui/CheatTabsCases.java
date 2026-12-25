@@ -34,10 +34,10 @@ import java.util.Map;
  * code is not in the class files at all, and that with its saved setting forced ON a chest-titled menu packet still
  * opens its screen (the cheat jar closes it, the positive control).
  *
- * <p>392 Blood Camp, "make the kill timer ... make a sound once it starts counting down and as you need to kill" and
- * "nearly identical to noamm's in look and function": real armor stands wearing a blood-mob skull, moved on the
+ * <p>392 Blood Camp, "make the kill timer ... make a sound once it starts counting down and as you need to kill"
+ * and its look: real armor stands wearing a blood-mob skull, moved on the
  * integrated server beside a zombie wearing a Watcher skull, so the mod tracks them from real move packets. Asserts the
- * drawn geometry against NoammAddons' numbers, the line's start against the stand's position, the predicted spot
+ * drawn geometry against the wanted numbers, the line's start against the stand's position, the predicted spot
  * against where the stand stops, and the two sounds (once each, merged across mobs, silent when switched off).
  */
 final class CheatTabsCases {
@@ -409,12 +409,12 @@ final class CheatTabsCases {
 
     // ---- 392 ------------------------------------------------------------------------------------------------
 
-    /** NoammAddons' Blood Camp helper, read from its source (BloodCamp.kt, Render3D.kt; 2026-10-07). */
-    private static final int NOAMM_BOX = 0xFF00FF;
-    private static final int NOAMM_BOX_KILL = 0x00FF00;
-    private static final int NOAMM_LINE = 0x00FFFF;
-    private static final float NOAMM_BOX_WIDTH = 2.5f;
-    private static final float NOAMM_LINE_WIDTH = 2f;
+    /** The look killer560 asked for (2026-10-07). */
+    private static final int WANT_BOX = 0xFF00FF;
+    private static final int WANT_BOX_KILL = 0x00FF00;
+    private static final int WANT_LINE = 0x00FFFF;
+    private static final float WANT_BOX_WIDTH = 2.5f;
+    private static final float WANT_LINE_WIDTH = 2f;
 
     static void bloodCamp(UiCase c) throws Exception {
         Object cfg = c.onClient(mc -> Mod.cfg(BC_CFG));
@@ -423,20 +423,20 @@ final class CheatTabsCases {
                 Mod.call(cfg, "getSoundVolume"), Mod.call(cfg, "getTriggerBotRaw"), Mod.call(cfg, "getAuraRaw")});
         Difficulty[] oldDifficulty = new Difficulty[1];
         try {
-            // Reference numbers, ours against Noamm's.
+            // The mod's numbers against the wanted ones.
             int box = ((Number) Mod.field(Mod.ROOT + BC, "BOX_COLOR")).intValue() & 0xFFFFFF;
             int boxKill = ((Number) Mod.field(Mod.ROOT + BC, "BOX_COLOR_KILLABLE")).intValue() & 0xFFFFFF;
             int line = ((Number) Mod.field(Mod.ROOT + BC, "LINE_COLOR")).intValue() & 0xFFFFFF;
             float boxW = ((Number) Mod.field(Mod.ROOT + BC, "BOX_LINE_WIDTH")).floatValue();
             float lineW = c.onClient(mc -> ((Number) Mod.call(cfg, "getSpawnLineWidth")).floatValue());
             float textScale = c.onClient(mc -> ((Number) Mod.call(cfg, "getTimerTextScale")).floatValue());
-            c.note(String.format(Locale.ROOT, "ours vs Noamm: box #%06X vs #%06X, due #%06X vs #%06X, line #%06X vs"
+            c.note(String.format(Locale.ROOT, "ours vs wanted: box #%06X vs #%06X, due #%06X vs #%06X, line #%06X vs"
                             + " #%06X, box width %.1f vs %.1f, line width %.1f vs %.1f, text %.3f vs %.3f per px",
-                    box, NOAMM_BOX, boxKill, NOAMM_BOX_KILL, line, NOAMM_LINE, boxW, NOAMM_BOX_WIDTH, lineW,
-                    NOAMM_LINE_WIDTH, textScale * 0.025f, 2 * 0.025f));
-            if (box != NOAMM_BOX || boxKill != NOAMM_BOX_KILL || line != NOAMM_LINE || boxW != NOAMM_BOX_WIDTH
-                    || lineW != NOAMM_LINE_WIDTH || Math.abs(textScale - 2f) > 1e-4) {
-                c.problem("Blood Camp's look differs from NoammAddons' (numbers above)");
+                    box, WANT_BOX, boxKill, WANT_BOX_KILL, line, WANT_LINE, boxW, WANT_BOX_WIDTH, lineW,
+                    WANT_LINE_WIDTH, textScale * 0.025f, 2 * 0.025f));
+            if (box != WANT_BOX || boxKill != WANT_BOX_KILL || line != WANT_LINE || boxW != WANT_BOX_WIDTH
+                    || lineW != WANT_LINE_WIDTH || Math.abs(textScale - 2f) > 1e-4) {
+                c.problem("Blood Camp's look differs from the wanted one (numbers above)");
             }
 
             c.onClient(mc -> {
@@ -514,7 +514,7 @@ final class CheatTabsCases {
                         a.lineFlightError));
             }
             if (a.boxError > 1e-6) {
-                c.problem("A: the box is not Noamm's 1x1x1 from +1.5 to +2.5 over the spot: " + a.boxDesc);
+                c.problem("A: the box is not 1x1x1 from +1.5 to +2.5 over the spot: " + a.boxDesc);
             }
 
             // ---- B: three mobs leaving together -> no start sound (removed, b357f6de), one kill sound ----
@@ -656,7 +656,7 @@ final class CheatTabsCases {
             double[] row = (double[]) now[1];
             if (row != null) {
                 int color = (int) row[12] & 0xFFFFFF;
-                if (t.greenAt < 0 && color == NOAMM_BOX_KILL) {
+                if (t.greenAt < 0 && color == WANT_BOX_KILL) {
                     t.greenAt = i;
                     if (now[4] != null) {
                         t.greenAfterStart = (Long) now[5] - (Long) now[4];

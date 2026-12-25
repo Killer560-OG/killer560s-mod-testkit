@@ -54,6 +54,7 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
     private static final String SMALL = "1018-autosecret-small-rooms";
     private static final String CLEARWAIT = "1125-sim-acleave-clearwait";
     private static final String FALLWAIT = "1127-sim-autosecret-fallwait";
+    private static final String LASTCLICK = "1223-sim-ap-lastnode-click";
     private static final String SIM_STATE = "com.killer560.hub.roomsim.SimState";
     private static final String ROOM_LIBRARY = "com.killer560.hub.roomsim.RoomLibrary";
     private static final String FLOOR_GEN = "com.killer560.hub.roomsim.SimFloorGen";
@@ -92,15 +93,16 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
         boolean small = !Scenario.skip(SMALL);
         boolean clearWait = !Scenario.skip(CLEARWAIT);
         boolean fallWait = !Scenario.skip(FALLWAIT);
-        if (!handoff && !order && !arrival && !last && !preblood && !small && !clearWait && !fallWait) {
+        boolean lastClick = !Scenario.skip(LASTCLICK);
+        if (!handoff && !order && !arrival && !last && !preblood && !small && !clearWait && !fallWait && !lastClick) {
             return;
         }
         ModUnderTest.require("killer560smod");
         if (!cheatJar()) {
             // Auto Secret and Secret Aura are cheat-only: a legit jar has nothing to judge, and the case gives its own PASS
             // instead of failing "Auto Secret refused to start" (lane1125-2103 quarantined 147 for that on l263).
-            boolean[] on = {handoff, order, arrival, last, preblood, small, fallWait};
-            String[] names = {HANDOFF, ORDER, ARRIVAL, LASTSECRET, PREBLOOD, SMALL, FALLWAIT};
+            boolean[] on = {handoff, order, arrival, last, preblood, small, fallWait, lastClick};
+            String[] names = {HANDOFF, ORDER, ARRIVAL, LASTSECRET, PREBLOOD, SMALL, FALLWAIT, LASTCLICK};
             for (int i = 0; i < on.length; i++) {
                 if (on[i]) {
                     println(names[i], "legit jar: Auto Secret is cheat-only, nothing to judge");
@@ -136,6 +138,9 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
             }
             if (fallWait) {
                 Scenario.skipped(FALLWAIT, "needs real room captures and room database");
+            }
+            if (lastClick) {
+                Scenario.skipped(LASTCLICK, "needs real room captures and room database");
             }
             return;
         }
@@ -194,6 +199,13 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
         if (fallWait) {
             try {
                 runCase(ctx, FALLWAIT, SimAutoSecretOptimizeTests::fallWaitBody);
+            } catch (AssertionError e) {
+                failed.add(e.getMessage());
+            }
+        }
+        if (lastClick) {
+            try {
+                runCase(ctx, LASTCLICK, SimAutoSecretOptimizeTests::lastClickBody);
             } catch (AssertionError e) {
                 failed.add(e.getMessage());
             }
@@ -454,6 +466,34 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
         });
     }
 
+    /** 1223-sim-ap-lastnode-click: 147's rooms judged on when Secret Aura's click on the last secret goes. */
+    private static boolean clickMode;
+    /** Ticks at most from the route's end to that click: the body turns in the end's own tick, the click goes the next. */
+    private static final int LAST_CLICK_MAX = 2;
+
+    /**
+     * 1223-sim-ap-lastnode-click (mod aclt-lastnode-1223). His Pirate (12-05): the route ended on 4614 by a chest in Secret
+     * Aura's reach, the search for the next trip held the sneak down until 4617 ("pause while sneaking" stopped the aura), its
+     * in-range Click Cooldown ran until 4619, turn, click on 4620. 147's scaffolding (one-node routes by one secret left) with
+     * that switch on and his 150 ms cooldown: the click goes at most {@link #LAST_CLICK_MAX} ticks after the route's end (after
+     * the secret's block came, when the sim puts it down later than that), and
+     * 147's own checks still hold (the secret registered before the warp out).
+     */
+    private static void lastClickBody(ClientGameTestContext ctx, List<String> failures) {
+        lastFloor = 1;
+        enterFloor(ctx);
+        awaitWarmGraph(ctx, LASTCLICK);
+        auraOn(ctx);
+        ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(CHEAT_CFG), "setAuraPauseWhileSneaking", true));
+        clickMode = true;
+        try {
+            lastSecretRooms(ctx, LASTCLICK, failures, LAST_ROOMS, false);
+        } finally {
+            clickMode = false;
+            ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(CHEAT_CFG), "setAuraPauseWhileSneaking", false));
+        }
+    }
+
     /**
      * 1125-sim-acleave-clearwait (mod acleave-early-1125). His 11-25 runs (Carpets 15:31:48, Slime 15:38:03, Slabs 16:55:43,
      * Small Waterfall 16:56:26): a route ends with a chest or essence still in Secret Aura's reach, the last-node wait
@@ -595,6 +635,10 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
         Map<String, Long> releasedAt = new HashMap<>();
         Map<String, String> releasedLine = new HashMap<>();
         Map<String, Long> registeredAt = new HashMap<>();
+        // The tick this loop first saw each line on: the aura's own tick= is another counter than the executor's.
+        Map<String, Long> endSeen = new HashMap<>();
+        Map<String, Long> clickSeen = new HashMap<>();
+        Map<String, Long> thereSeen = new HashMap<>();
         String[] waitRoom = {null};
         String[] clearRoom = {null};
         String[] waitEnd = {null};
@@ -606,11 +650,23 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
                 if (!registeredAt.containsKey(c.room()) && serverFound(c.room()) >= c.total()) {
                     registeredAt.put(c.room(), now);
                 }
+                if (clickMode && !thereSeen.containsKey(c.room())
+                        && ctx.computeOnClient(mc -> !mc.level.getBlockState(c.secret()).isAir())) {
+                    thereSeen.put(c.room(), now);
+                }
             }
             for (String l : LogTap.since(mark)) {
                 Matcher f = FINISHED.matcher(l);
                 if (f.find() && !finishedAt.containsKey(f.group(1))) {
                     finishedAt.put(f.group(1), Long.parseLong(f.group(2)));
+                    endSeen.put(f.group(1), now);
+                }
+                if (clickMode && l.contains("[SecretAura] click sent:")) {
+                    for (LastCase c : cases) {
+                        if (l.contains(" pos=" + c.secret().getX() + "," + c.secret().getY() + "," + c.secret().getZ() + " ")) {
+                            clickSeen.putIfAbsent(c.room(), now);
+                        }
+                    }
                 }
                 Matcher g = GOES_NOW.matcher(l);
                 if (g.find() && !releasedAt.containsKey(g.group(1))) {
@@ -751,6 +807,29 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
                 if (sent - chosen > 3) {
                     failures.add(c.room() + " (chest): Secret Aura held its click " + (sent - chosen) + " ticks after choosing it");
                 }
+            }
+        }
+        if (clickMode) {
+            int judged = 0;
+            for (LastCase c : cases) {
+                Long end = endSeen.get(c.room());
+                Long click = clickSeen.get(c.room());
+                Long there = thereSeen.get(c.room());
+                println(name, c.room() + " (" + c.kind() + "): route end seen on " + end + ", its block on " + there
+                        + ", the aura's click on " + click);
+                if (c.kind().equals("item") || end == null || click != null && click < end) {
+                    continue;   // no click of the aura's, or it went before the route ended
+                }
+                judged++;
+                long from = there == null ? end : Math.max(end, there);
+                if (click == null || click - from > LAST_CLICK_MAX) {
+                    failures.add(c.room() + " (" + c.kind() + "): Secret Aura's click on the last secret went "
+                            + (click == null ? "never" : (click - from) + " ticks") + " after the route's end or its block (at most "
+                            + LAST_CLICK_MAX + ")");
+                }
+            }
+            if (judged == 0) {
+                failures.add("no click after a route's end - nothing judged");
             }
         }
         if (fallMode) {
@@ -1716,7 +1795,7 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
         ctx.waitFor(mc -> mc.level != null);
         Scenario.awaitSimBuild(ctx, before);
         ctx.waitTicks(80);
-        SimAutoSecretTests.awaitFloorChunks(ctx);
+        FloorChunks.await(ctx);
         SimAutoSecretTests.giveAotv(ctx);
         ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.SimRun", "begin",
                 new Class<?>[]{Minecraft.class, BlockPos.class},

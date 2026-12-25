@@ -88,7 +88,7 @@ final class LeverReach1130Cases {
         s.testExpectingFlags("1130-leverreach-angle-use", c -> angle(c, SameTick.Act.USE));
         s.testExpectingFlags("1130-leverreach-angle-swap", c -> angle(c, SameTick.Act.SWAP));
         s.testExpectingFlags("1130-leverreach-angle-attack", c -> angle(c, SameTick.Act.ATTACK));
-        s.testExpectingFlags("1130-leverreach-quoi", LeverReach1130Cases::quoi);
+        s.testExpectingFlags("1130-leverreach-walkyaw", LeverReach1130Cases::walkYaw);
         s.testExpectingFlags("1130-leverreach-fine", LeverReach1130Cases::fine);
     }
 
@@ -423,7 +423,7 @@ final class LeverReach1130Cases {
         }
     }
 
-    // ------------------------------------------------------------------------------------------------------ QUOI style
+    // -------------------------------------------------------------------------------------------------- walk yaw style
 
     private static final double[] CENTERS = {4.5, 5.0, 5.3, 5.5, 5.7, 6.0};
     private static final double[] OFFS = {0, 45, 90, 135, 180};
@@ -445,12 +445,12 @@ final class LeverReach1130Cases {
     }
 
     /**
-     * Reference-mod style click (quoi-ref): no turn, the look stays on the walk yaw with the lever {@code off} degrees off
+     * A click with no turn: the look stays on the walk yaw with the lever {@code off} degrees off
      * it, one use_item_on whose hit is where the eye-to-middle ray enters the cube. Standing, or with W held three ticks
      * before the click (the start is placed so the eye is at {@code cd} from the middle when the click goes out). The row's
      * "entry" is the eye-to-middle distance at the click.
      */
-    private static Row quoiTrial(Session c, Elev e, double cd, double off, boolean run, double step, String label) {
+    private static Row walkYawTrial(Session c, Elev e, double cd, double off, boolean run, double step, String label) {
         BlockPos cell = e.cell();
         Vec3 want = eyeForCenter(e, cd);
         float yaw = Mth.wrapDegrees((float) (lookAt(want, center(cell))[0] + off));
@@ -506,7 +506,7 @@ final class LeverReach1130Cases {
         });
     }
 
-    private static void quoi(Session c) throws Exception {
+    private static void walkYaw(Session c) throws Exception {
         List<AutoCloseable> undo = new ArrayList<>();
         List<Row> rows = new ArrayList<>();
         try {
@@ -522,14 +522,14 @@ final class LeverReach1130Cases {
             double step = Math.sqrt((p1.x - p0.x) * (p1.x - p0.x) + (p1.z - p0.z) * (p1.z - p0.z));
             c.note("W held 3 ticks from rest moves the player " + step);
             c.check(step > 0.1, "W moved the player only " + step);
-            Row ctl = quoiTrial(c, LEVEL, 3.5, 0, false, step, "control c=3.50 off 0 stand");
+            Row ctl = walkYawTrial(c, LEVEL, 3.5, 0, false, step, "control c=3.50 off 0 stand");
             rows.add(ctl);
             c.check(ctl.clean() && ctl.flipped() && ctl.clicks() >= 1, "the control click did not go clean: " + ctl);
             for (Elev e : new Elev[]{LEVEL, ABOVE}) {
                 for (boolean run : new boolean[]{false, true}) {
                     for (double cd : CENTERS) {
                         for (double n : OFFS) {
-                            Row r = quoiTrial(c, e, cd, n, run, step, e.name() + (run ? " run" : " stand") + " c=" + f2(cd) + " off " + (int) n);
+                            Row r = walkYawTrial(c, e, cd, n, run, step, e.name() + (run ? " run" : " stand") + " c=" + f2(cd) + " off " + (int) n);
                             rows.add(r);
                             c.check(r.clicks() >= 1, r.label() + ": no use_item_on on the wire");
                             if (!r.clean()) {
@@ -539,9 +539,9 @@ final class LeverReach1130Cases {
                     }
                 }
             }
-            summarize(c, null, rows, "quoi (entry column = eye to the lever's middle)");
+            summarize(c, null, rows, "walkyaw (entry column = eye to the lever's middle)");
         } catch (Throwable t) {
-            partial(c, null, rows, "quoi", t);
+            partial(c, null, rows, "walkyaw", t);
             throw t;
         } finally {
             keys(c, false);

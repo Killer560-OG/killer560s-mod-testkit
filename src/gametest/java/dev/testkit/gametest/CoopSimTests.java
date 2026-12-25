@@ -627,10 +627,12 @@ public class CoopSimTests implements FabricClientGameTest {
         expect(f, facts, "the guest's left click fired its Salvation", fired, true);
         expect(f, facts, "the guest's charge used", armed(gu), false);
         // The host moves the running room to P2 (the same control as the co-op screen's Move): the fight restarts there
-        // and BOTH players are moved.
-        Object p2 = ModUnderTest.enumValue(FIGHT + "$Start", "P2");
-        ctx.runOnClient(mc -> mc.execute(() -> ModUnderTest.staticCall(R + "SimHost", "moveTo",
-                new Class<?>[]{Minecraft.class, p2.getClass()}, new Object[]{mc, p2})));
+        // and BOTH players are moved. Move also saves P2 as the next room's start, so the old one goes back.
+        Object cfg = ModUnderTest.staticCall(R + "SimCoopConfig", "get");
+        Object start0 = ModUnderTest.call(cfg, "startName", new Class<?>[]{}, new Object[]{});
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(R + "SimHost", "moveTo",
+                new Class<?>[]{Minecraft.class, String.class}, new Object[]{mc, "P2"}));
+        ctx.runOnClient(mc -> ModUnderTest.call(cfg, "setStartName", new Class<?>[]{String.class}, new Object[]{start0}));
         boolean atP2 = until(ctx, mc -> "P2".equals(String.valueOf(ModUnderTest.staticCall(FIGHT, "phase")))
                 && !(Boolean) ModUnderTest.staticCall("com.killer560.hub.bosssim.BossSim", "isBuilding")
                 && nearHost(mc.getSingleplayerServer(), hostName, guestName, new Vec3(114.5, 170, 94.5), 12), 2400);

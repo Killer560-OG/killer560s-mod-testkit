@@ -20,6 +20,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  *
  * <p>Both handlers begin by hopping to the server thread (the first call, on the netty thread, throws to reschedule
  * itself), so HEAD runs twice per packet; only the server-thread pass is recorded.
+ *
+ * <p>A click {@link dev.testkit.server.hx.HxClickRefusals} refuses is recorded and then dropped before the server handles it.
  */
 @Mixin(ServerGamePacketListenerImpl.class)
 public class MixinServerGamePacketListener {
@@ -27,7 +29,7 @@ public class MixinServerGamePacketListener {
     @Shadow
     public ServerPlayer player;
 
-    @Inject(method = "handleContainerClick", at = @At("HEAD"))
+    @Inject(method = "handleContainerClick", at = @At("HEAD"), cancellable = true)
     private void testkit$recordClick(ServerboundContainerClickPacket packet, CallbackInfo ci) {
         if (!HxBridge.onServerThread()) {
             if (HxEvents.CLICK_ARRIVALS.size() < 64) {
@@ -38,6 +40,9 @@ public class MixinServerGamePacketListener {
             HxEvents.clickArrivalMs = at == null ? -1 : at;
             HxEvents.containerClick(player, packet.containerId(), packet.slotNum(), packet.buttonNum(),
                     packet.containerInput().name());
+            if (dev.testkit.server.hx.HxClickRefusals.refuses(player, packet)) {
+                ci.cancel();
+            }
         }
     }
 

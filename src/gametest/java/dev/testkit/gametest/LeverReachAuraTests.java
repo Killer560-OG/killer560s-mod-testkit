@@ -127,6 +127,8 @@ public class LeverReachAuraTests implements FabricClientGameTest {
                                 bad.add(row);
                             } else if (box > 4.5 + 1e-9 && uses > 0) {
                                 bad.add("CLICK PAST 4.5: " + row);
+                            } else if (box > 4.481 && uses > 0) {
+                                bad.add("CLICK PAST THE 4.48 HOLD (a block this far must wait): " + row);
                             } else if (d == 4.30 && uses == 0) {
                                 bad.add("CONTROL NOT CLICKED (the feature did not act): " + row);
                             }

@@ -66,7 +66,15 @@ public final class HxAbilities {
     private static int boomDrops;
     /** Sarcophagus 2026-11-26: a Superboom within this many ticks of the last one that went off is dropped; 0 = off. */
     private static int boomGap;
+    /** Hypixel's answer to a Superboom it takes: an explosion in the middle of the block in front of the face it hit. */
+    private static boolean boomSound;
+    /** This many of the next booms it takes explode and blow nothing. */
+    private static int boomDuds;
     private static long lastBoomTick = Long.MIN_VALUE / 2;
+    /** Hypixel's kill: heard in its tick, while the body stands this many ticks more; 0 = both at once. */
+    private static int bodyTicks;
+    /** Mobs a Wither Impact has killed whose body still stands, with the game tick each goes. */
+    private static final java.util.Map<net.minecraft.world.entity.LivingEntity, Long> BODIES = new java.util.HashMap<>();
     private static int boomBlocks;
     private static int dungeonBreaks;
     private static Vec3 lastLanding;
@@ -92,6 +100,16 @@ public final class HxAbilities {
      *  took the sneak and the next tick's packets together (autopilot-warp-offaim-1125, his 15:31:09 / 15:32:40 log). */
     private static volatile int freshTicks = 1;
     private static int standingEyeCast;
+    /**
+     * Hypixel's block clicks (zpew-chest-click-1222): a right click on a block that takes it (a chest, a hopper, a lever, a
+     * button) goes to the block, sneaking or not, and the use the client sends behind it fires no ability. His logs, main
+     * and alpha: no warp from 13 of 13 sneaking Aspect of the Void clicks on them. Off unless a case asks.
+     */
+    private static volatile boolean blockClicks;
+    /** Game time of each player's last right click on such a block: the next use within a tick is its second half. */
+    private static final java.util.Map<java.util.UUID, Long> CLICK_TAKEN = new java.util.concurrent.ConcurrentHashMap<>();
+    private static int clicksTaken;
+    private static int usesTaken;
 
     private static final double ETHERWARP_RANGE = 57.0;
     private static final double ETHERWARP_LANDING_OFFSET = 0.05;
@@ -107,6 +125,10 @@ public final class HxAbilities {
 
     static void setEnabled(boolean on) {
         enabled = on;
+        if (!on) {
+            blockClicks = false; // a case's teardown ends the emulation: the next case starts without the block clicks
+            CLICK_TAKEN.clear();
+        }
         System.out.println("[testkit] hypixel ability emulation " + (on ? "ON" : "off"));
     }
 
@@ -117,6 +139,14 @@ public final class HxAbilities {
         registered = true;
         HxLaunchItems.register();
         ServerTickEvents.END_SERVER_TICK.register(server -> {
+            BODIES.entrySet().removeIf(b -> {
+                ServerLevel level = (ServerLevel) b.getKey().level();
+                boolean goes = level.getGameTime() >= b.getValue();
+                if (goes) {
+                    b.getKey().kill(level);
+                }
+                return goes;
+            });
             SNEAK_HEARD.clear();
             // The pose crouches on the second server tick that sees the sneak, so a use one tick after it still casts standing.
             CROUCHED.clear();
@@ -149,8 +179,14 @@ public final class HxAbilities {
             }
             String id = skyblockId(sp.getItemInHand(hand));
             if (isBoom(id)) {
-                superboom(sp, hit.getBlockPos().immutable());
+                superboom(sp, hit.getBlockPos().immutable(), hit.getDirection());
                 return InteractionResult.SUCCESS;
+            }
+            // The main hand only: a 1.8 server never hears the off hand's click a modern client sends after the use.
+            if (blockClicks && hand == net.minecraft.world.InteractionHand.MAIN_HAND
+                    && takesClick(level.getBlockState(hit.getBlockPos()).getBlock())) {
+                CLICK_TAKEN.put(sp.getUUID(), level.getGameTime());
+                clicksTaken++;
             }
             return InteractionResult.PASS;
         });
@@ -159,7 +195,7 @@ public final class HxAbilities {
                 return InteractionResult.PASS;
             }
             if (isBoom(skyblockId(sp.getItemInHand(hand)))) {
-                superboom(sp, pos.immutable());
+                superboom(sp, pos.immutable(), direction);
                 return InteractionResult.SUCCESS;
             }
             if ("DUNGEONBREAKER".equals(skyblockId(sp.getItemInHand(hand)))) {
@@ -186,6 +222,8 @@ public final class HxAbilities {
         o.addProperty("transmissions", transmissions);
         o.addProperty("sneakLagMisses", sneakLagMisses);
         o.addProperty("standingEyeCast", standingEyeCast);
+        o.addProperty("clicksTaken", clicksTaken);
+        o.addProperty("usesTaken", usesTaken);
         o.addProperty("superbooms", superbooms);
         o.addProperty("boomDrops", boomDrops);
         o.addProperty("boomBlocks", boomBlocks);
@@ -210,6 +248,8 @@ public final class HxAbilities {
         sneakLagMisses = 0;
         standingEyeCast = 0;
         standingEyeWarps = 0;
+        clicksTaken = 0;
+        usesTaken = 0;
         superbooms = 0;
         boomDrops = 0;
         lastBoomTick = Long.MIN_VALUE / 2;
@@ -225,6 +265,17 @@ public final class HxAbilities {
         sneakLag = on;
         SNEAK_HEARD.clear();
         System.out.println("[testkit] hypixel sneak lag " + (on ? "ON" : "off"));
+    }
+
+    static void setBlockClicks(boolean on) {
+        blockClicks = on;
+        CLICK_TAKEN.clear();
+        System.out.println("[testkit] hypixel block clicks " + (on ? "ON" : "off"));
+    }
+
+    private static boolean takesClick(net.minecraft.world.level.block.Block b) {
+        return b instanceof net.minecraft.world.level.block.ChestBlock || b instanceof net.minecraft.world.level.block.HopperBlock
+                || b instanceof net.minecraft.world.level.block.LeverBlock || b instanceof net.minecraft.world.level.block.ButtonBlock;
     }
 
     static void setStandingEyeWarps(int n) {
@@ -268,6 +319,11 @@ public final class HxAbilities {
         boolean conduit = "ETHERWARP_CONDUIT".equals(id);
         if (!aspect && !conduit) {
             return InteractionResult.PASS;
+        }
+        Long taken = blockClicks ? CLICK_TAKEN.remove(sp.getUUID()) : null;
+        if (taken != null && sp.level().getGameTime() - taken <= 1) {
+            usesTaken++;
+            return InteractionResult.PASS; // the second half of a click the block took: no ability
         }
         // Only the use packet: a use-on-block with these items does nothing (shovel on stone), and a vanilla client
         // follows an unconsumed use-on-block with a use, so one click is one ability.
@@ -432,7 +488,12 @@ public final class HxAbilities {
             if (target.getBoundingBox().distanceToSqr(centre) > r * r) {
                 continue;
             }
-            target.hurtServer(level, level.damageSources().playerAttack(sp), 10_000f);
+            if (bodyTicks == 0) {
+                target.hurtServer(level, level.damageSources().playerAttack(sp), 10_000f);
+            } else if (BODIES.putIfAbsent(target, level.getGameTime() + bodyTicks) == null) {
+                level.playSound(null, target.getX(), target.getY(), target.getZ(), net.minecraft.sounds.SoundEvents.ZOMBIE_DEATH,
+                        net.minecraft.sounds.SoundSource.HOSTILE, 1f, 1f);
+            }
             hit++;
         }
         witherImpacts++;
@@ -490,8 +551,14 @@ public final class HxAbilities {
     private static int witherImpacts;
     private static int witherHits;
 
-    static void setBoomGap(int ticks) {
+    static void setBodyTicks(int ticks) {
+        bodyTicks = ticks;
+    }
+
+    static void setBoomGap(int ticks, boolean sound, int duds) {
         boomGap = ticks;
+        boomSound = sound;
+        boomDuds = duds;
     }
 
     /** twoautos-1202: the etherwarp this many uses on is answered by a one-block push along +x, not by its landing; 0 = off. */
@@ -505,7 +572,7 @@ public final class HxAbilities {
         warpPushTo = to;
     }
 
-    private static void superboom(ServerPlayer sp, BlockPos target) {
+    private static void superboom(ServerPlayer sp, BlockPos target, Direction face) {
         ServerLevel level = (ServerLevel) sp.level();
         if (boomGap > 0) {
             long now = level.getGameTime();
@@ -514,6 +581,15 @@ public final class HxAbilities {
                 return;
             }
             lastBoomTick = now;
+        }
+        if (boomSound) {
+            Vec3 at = Vec3.atCenterOf(target.relative(face));
+            level.playSound(null, at.x, at.y, at.z, net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE.value(),
+                    net.minecraft.sounds.SoundSource.BLOCKS, 1f, 0.9f);
+        }
+        if (boomDuds > 0) {
+            boomDuds--;
+            return;
         }
         if (level.getBlockState(target).is(Blocks.SMOOTH_STONE_SLAB)) {
             // A crypt lid (the mod's sim and CryptScanner: a run of smooth stone slabs) - King Midas' altar is one, 35

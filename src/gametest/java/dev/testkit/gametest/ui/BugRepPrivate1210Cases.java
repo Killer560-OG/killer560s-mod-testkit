@@ -9,8 +9,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** 1210-ui-bugreport-private: a saved report carries no friend, cached player name, teammate or history, and still
- *  carries the settings around them. */
+/** 1210-ui-bugreport-private: a saved report carries no friend, cached player name, teammate, history or id of the
+ *  account a file was saved for, and still carries the settings around them. */
 final class BugRepPrivate1210Cases {
     private BugRepPrivate1210Cases() {
     }
@@ -23,6 +23,10 @@ final class BugRepPrivate1210Cases {
         plant.put("killer560smod-leapmenu.json", "{\"enabled\":true,\"lastRunParty\":[\"" + mate + "\"],\"lastRunClasses\":{\"" + mate
                 + "\":\"MAGE\"},\"classPicks\":[{\"ign\":\"" + mate + "\",\"class\":\"MAGE\"}]}");
         plant.put("killer560smod-profileviewer.json", "{\"probeSetting\":7,\"recentViews\":[{\"name\":\"" + viewed + "\"}]}");
+        String account = "0b5e3c1a-7d42-4f6b-9a10-5c2e8d7f4a31";
+        plant.put("killer560smod-profit-trackers.json", "{\"probeSetting\":7,\"pickedAccount\":\"" + account + "\"}");
+        plant.put("killer560smod-ahflip-relist-owed.json", "{\"uuid\":\"" + account + "\",\"unclaimed\":7,\"items\":{},\"paid\":{}}");
+        plant.put("killer560smod-bazaarflip-held.json", "{\"uuid\":\"" + account + "\",\"held\":{\"PROBE_ITEM\":7},\"orders\":{}}");
         Map<Path, byte[]> saved = new LinkedHashMap<>();
         for (var e : plant.entrySet()) {
             Path p = (Path) Mod.staticCall("util.ModPaths", "config", e.getKey());
@@ -47,7 +51,7 @@ final class BugRepPrivate1210Cases {
                 return;
             }
             Map<String, String> z = BugReportMenu1122Cases.unzip(Files.readAllBytes(zip));
-            for (String secret : List.of(friend, cached, mate, viewed, note)) {
+            for (String secret : List.of(friend, cached, mate, viewed, note, account)) {
                 var in = z.entrySet().stream().filter(e -> e.getValue().toLowerCase().contains(secret.toLowerCase()))
                         .map(Map.Entry::getKey).sorted().toList();
                 c.check(in.isEmpty(), secret + " reached the zip in " + in);
@@ -57,6 +61,11 @@ final class BugRepPrivate1210Cases {
                     "leapmenu.json did not keep its settings with the teammate as <player1>: " + leap);
             String pv = z.getOrDefault("configs/killer560smod-profileviewer.json", "");
             c.check(pv.contains("\"probeSetting\": 7"), "profileviewer.json lost its settings: " + pv);
+            for (var kept : Map.of("profit-trackers", "\"probeSetting\": 7", "ahflip-relist-owed", "\"unclaimed\": 7",
+                    "bazaarflip-held", "\"PROBE_ITEM\": 7").entrySet()) {
+                String json = z.getOrDefault("configs/killer560smod-" + kept.getKey() + ".json", "");
+                c.check(json.contains(kept.getValue()), kept.getKey() + ".json lost its settings: " + json);
+            }
             c.note("zip: " + z.size() + " entries, planted names absent");
         } finally {
             for (var e : saved.entrySet()) {

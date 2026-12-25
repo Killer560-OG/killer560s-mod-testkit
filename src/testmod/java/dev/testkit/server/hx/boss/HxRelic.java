@@ -30,7 +30,7 @@ import java.util.Map;
 
 /**
  * The M7 Phase 5 relic floor as the mod's Relic Triggerbot and Relic Look see it: the five relic cauldrons at Hypixel's
- * real positions (y 7, Odin / NoammAddons coordinates, the mod's {@code witherdragons.KingRelic}) on a stone floor at
+ * real positions (y 7, the mod's {@code witherdragons.KingRelic}) on a stone floor at
  * y 6, and relics - invisible, non-marker armor stands wearing a player head named "Corrupted &lt;Color&gt; Relic" with
  * Skyblock id {@code <COLOR>_KING_RELIC}.
  *
