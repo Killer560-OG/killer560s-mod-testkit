@@ -521,7 +521,7 @@ public class SimAcWarpLost1121Tests implements FabricClientGameTest {
     private static String mana(ClientGameTestContext ctx, List<String> failures, int[] t, Vec3 start, float yaw, long m) {
         int cap = ctx.computeOnClient(mc -> (Integer) Mod.staticCall(ZPEW, "burstCap", 20));
         Flight stale = poorFlight(ctx, t, 9000, "\u00a7c\u00a7lNOT ENOUGH MANA", new int[2]);
-        long unpaid = LogTap.since(m).stream().filter(l -> l.contains("was not paid for (mana)")).count();
+        long unpaid = LogTap.since(m).stream().filter(l -> l.contains("was not paid for (mana)") || l.contains("and mana ran short")).count();
         int capAfter = ctx.computeOnClient(mc -> (Integer) Mod.staticCall(ZPEW, "burstCap", 20));
         backTo(ctx, start, yaw);
         int[] poor = new int[2];
