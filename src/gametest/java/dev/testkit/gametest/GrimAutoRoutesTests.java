@@ -2839,6 +2839,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 walkOnto(ctx, 14.5, 5.5, 14, 8);
                 boolean ran = waitFor(ctx, 60, () -> relPos(ctx).x < 11.5);
                 check(ran, label + ": the walk out never got going - at " + relPos(ctx));
+                // As Auto Secret does while the walk's last keys take him out: item in hand and sneak a tick ahead (trapexit-1225).
+                ctx.runOnClient(mc -> dev.testkit.gametest.mod.Mod.staticCall("livemap.autoclear.ClearExecutor", "primeNextWarp"));
+                ctx.waitTicks(1);
                 boolean asked = ctx.computeOnClient(mc -> {
                     dev.testkit.gametest.mod.Mod.setField(AUTOTRAP, "testTrapRoom", null);
                     dev.testkit.gametest.mod.Mod.staticCall("modules.Activities", "stop", "autoroutes", "left the trap room");
