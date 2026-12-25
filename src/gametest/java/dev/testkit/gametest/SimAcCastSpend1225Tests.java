@@ -44,7 +44,7 @@ public class SimAcCastSpend1225Tests implements FabricClientGameTest {
     private static final int TOUGH_CASTS = 3;
     /**
      * What Hypixel says for a cast at a miniboss that takes next to no damage: under the sim zombies' one health. It comes
-     * before the use's ack (337 of the 338 in his 12-25 recording), so while Auto Clear still waits for the answer.
+     * no later than the use's ack (337 of 338 in his 12-25 recording), so while Auto Clear still waits for the answer.
      */
     private static final String SMALL_HIT = "Your Implosion hit 1 enemy for 1 damage.";
 
