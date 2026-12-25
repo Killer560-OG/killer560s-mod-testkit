@@ -8125,7 +8125,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             } else if (t.equals("minecraft:client_tick_end")) {
                 int use = i + 1 < own.size() && own.get(i + 1).type().equals("minecraft:move_player_rot") ? i + 2 : i + 1;
                 if (use >= own.size() || !own.get(use).type().equals("minecraft:use_item")
-                        || use == i + 1 && own.get(use).nanos() - own.get(i).nanos() > 10_000_000L) {
+                        || own.get(use).nanos() - own.get(i).nanos() > 10_000_000L) {
                     inTick = 0;
                 }
             }
