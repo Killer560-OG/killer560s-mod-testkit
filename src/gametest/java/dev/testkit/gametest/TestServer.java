@@ -1,5 +1,7 @@
 package dev.testkit.gametest;
 
+import dev.testkit.harness.Speed;
+
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
@@ -185,6 +187,7 @@ public final class TestServer implements AutoCloseable {
      *                        that failed to start is a mod-loading problem and the reason is in there
      */
     public static TestServer start() {
+        Speed.real();
         Path seed = seedWorld;
         int[] spawn = seedSpawn;
         seedWorld = null;
