@@ -146,10 +146,8 @@ final class CoreMenuCases {
         }
         c.eq("a Modules card only in a jar that is a pick of modules", !full, home.contains("ModulesTab"));
         if (!full) {
-            for (String id : (java.util.Set<String>) Mod.staticCall("modules.Modules", "installedIds")) {
-                c.check("the Modules card lists " + id, moduleLines.stream().anyMatch(l -> l.endsWith(" " + id)),
-                        moduleLines.toString());
-            }
+            c.check("the Modules card starts with Add More Modules (1224-ui-feature-page has the rest)",
+                    index(moduleLines, "Add More Modules") == 0, moduleLines.toString());
         }
 
         // The real screen: open it, then every Home page (with legacy only Mod & HUD: the others are other cases' job), then Profiles.

@@ -68,6 +68,7 @@ final class HxScoreChatDone1126Cases {
     private static void run(Session c) {
         boolean fresh = c.onClient(mc -> !(Boolean) Mod.call(Mod.staticCall(CFG, "getInstance"), "isChatPuzzleDone"));
         c.check(fresh, "a default config has Count Blaze And Tic Tac Toe From Chat ON");
+        boolean on = c.onClient(mc -> (Boolean) Mod.get(CFG, "isEnabled"));
 
         try (Settings set = new Settings(c).with(CFG, "Enabled", true).with(CFG, "ChatPuzzleDone", false)) {
             tab(c, OPEN, OPEN);
@@ -184,5 +185,7 @@ final class HxScoreChatDone1126Cases {
             c.note("OFF: no change; ON: Tic Tac Toe line and party Blaze line +1 each at once, All-chat/sim lines nothing, fail line and reset line take Blaze back, last-blaze kill counts, tab catch-up adds nothing,"
                     + " tab FAIL wins, new run clears, save/load keeps the switch");
         }
+        // The load() above made a new config object: left on, Score Calculator would track in every later case of this client.
+        c.check(on == c.onClient(mc -> (Boolean) Mod.get(CFG, "isEnabled")), "the case left Score Calculator switched " + (on ? "off" : "on"));
     }
 }

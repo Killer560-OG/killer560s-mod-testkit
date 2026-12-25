@@ -91,7 +91,8 @@ import java.util.List;
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class UiSuite implements FabricClientGameTest {
 
-    static final String[] TITLE_CASES = {"340-ui-mainmenu", "330-ui-migrate", "310-ui-config-file-roundtrip",
+    static final String[] TITLE_CASES = {"1222-ui-boot-release110", "340-ui-mainmenu", "330-ui-migrate", "1222-ui-release110", "1223-ui-release2612", "1223-ui-cache-badentry", "310-ui-config-file-roundtrip",
+            "1222-ui-config-badvalue", "1222-ui-config-atomic-save",
             "311-ui-config-setters", "1216-ui-config-setters-enumstr", "320-ui-profiles", "1216-ui-profile-reload-all", "1102-ui-profile-streamer", "380-ui-autoscale",
             // title-262 (2026-10-13)
             "341-ui-title-widgets", "1116-ui-vanilla-menu"};
@@ -110,12 +111,12 @@ public class UiSuite implements FabricClientGameTest {
             "425-ui-bazaar-icons", "427-ui-pack-disabler-models",
             "428-ui-pack-disabler-pack-push", "430-ui-pack-disabler-screens",
             "431-ui-pack-disabler-user-pack", "432-ui-pack-disabler-bazaar", "1105-ui-goblin-egg-look", "1105-ui-boss-chooser",
-            "1222-ui-online-look", "1222-ui-themed-frames",
+            "1222-ui-online-look", "1222-ui-themed-frames", "1223-ui-screens-onelook",
             "433-ui-pack-disabler-refresh", "434-ui-pack-disabler-menu-maps", "1213-ui-pack-disabler-028", "1214-ui-pack-disabler-accessory-heads", "1216-ui-pack-disabler-flatart-heads",
             "451-ui-hotbar-theme", "1213-ui-hover-pulse", "452-ui-inventory-theme-settings", "453-ui-storage-overlay-centre",
             "454-ui-storage-overlay-themes",
             "441-ui-bars-under-screens", "1104-ui-barsedit-panel", "1209-ui-drillfuel-mining", "1110-ui-skillxp-text", "1104-ui-maniac-mana", "1117-ui-maniac-replay", "442-ui-bars-absorption", "443-ui-bars-predefined-scale", "444-ui-bars-padding",
-            "445-ui-map-info", "446-ui-split-format", "447-ui-scoreboard-solo", "1216-ui-audit-npc-others", "1216-ui-audit-flipspeed-preload", "1216-ui-audit-hub-priority", "1216-ui-audit-tradelog-clear", "1216-ui-autosell-title-words", "1223-ui-lowball-soulbound"};
+            "445-ui-map-info", "446-ui-split-format", "447-ui-scoreboard-solo", "1223-ui-flipper-inline", "1223-ui-flipper-inline-keys", "1223-ui-flipper-inline-find", "1223-ui-flipper-inline-reset", "1216-ui-audit-npc-others", "1216-ui-audit-flipspeed-preload", "1216-ui-audit-hub-priority", "1216-ui-audit-tradelog-clear", "1216-ui-autosell-title-words", "1223-ui-lowball-soulbound", "1223-ui-lowball-realsales", "1223-ui-tradetotal-lowballrate"};
     /** killer560's 2026-10-07 22:08 polish report ({@link PolishCases}); 472 is in the menu suite. Own block for merges. */
     static final String[] POLISH_CASES = {"471-ui-held-item-name", "473-ui-inventory-line-pixels",
             "474-ui-inventory-shared-lines", "475-ui-inventory-armour-model", "476-ui-bars-text-centred"};
@@ -144,7 +145,9 @@ public class UiSuite implements FabricClientGameTest {
     /** killer560's 2026-10-08 HUD / menu / profiles list ({@link HudMenuProfilesCases}). Own block for merges. */
     static final String[] HUD_MENU_PROFILES_CASES = {"611-ui-hud-key-screens", "612-ui-hud-editor-clean",
             "613-ui-hud-editor-settings", "614-ui-bars-editor", "615-ui-menu-hud-scale", "616-ui-menu-factor-math",
-            "617-ui-profile-blank", "1223-ui-profile-blank-live-kept", "618-ui-profile-share", "1215-ui-config-module-folder"};
+            "617-ui-profile-blank", "1223-ui-profile-blank-live-kept", "618-ui-profile-share", "1215-ui-config-module-folder",
+            "1216-ui-audit-autotrap-shared", "1216-ui-audit-blank-locked", "1216-ui-audit-other-retired",
+            "1216-ui-audit-content-shared"};
     /** killer560's 2026-10-08 Chat Keybinds + Command Shortcuts merge ({@link ChatKeybindsMergeCases}); 623-625 are in the
      *  Hx session. Own block for merges. */
     static final String[] CHAT_KEYBINDS_MERGE_CASES = {"621-ui-chat-keybinds-merged-tab", "622-ui-chat-keybinds-migration"};
@@ -205,7 +208,8 @@ public class UiSuite implements FabricClientGameTest {
             "986-ui-docmenu-drawer-reopens", "987-ui-docmenu-cycle-halves", "988-ui-docmenu-calculator",
             "989-ui-docmenu-saved-themes"};
     /** The Profiles page redesign (mod menu-profiles-ctrlf, {@link MenuProfilesCases}). Own block for merges. */
-    static final String[] MENU_PROFILES_CASES = {"948-ui-menu-profiles-page"};
+    static final String[] MENU_PROFILES_CASES = {"948-ui-menu-profiles-page", "1223-ui-profile-load-no-stall",
+            "1223-ui-profile-page-no-stall"};
     /** killer560's 2026-10-15 custom names + profiles list (mod names-profiles-1015, {@link NamesProfilesCases}; 1553 is in
      *  {@link MenuProfilesCases}). Own block for merges. */
     static final String[] NAMES_PROFILES_CASES = {"1550-ui-np-command-names", "1551-ui-np-rank", "1552-ui-np-shared-names",
@@ -312,7 +316,7 @@ public class UiSuite implements FabricClientGameTest {
             "527-ui-thorn-triggerbot-fold", "528-ui-split-counting-legit", "529-ui-sidebar-scroll-spy",
             "530-ui-menu-real-switch", "1215-ui-tab-name-header", "539-ui-chat-history-switch", "540-ui-cape-switch", "1209-ui-off-banner", "1215-ui-off-banner-live",
             "1210-ui-profit-no-off-banner", "1210-ui-profile-keeps-marks",
-            "1223-ui-reinv-delay-row", "1223-ui-reinv-delay-carry"};
+            "1223-ui-reinv-delay-row", "1223-ui-reinv-delay-carry", "1223-ui-always-hides"};
     /** Predictive Rooms inside the Dungeon Map tab (mod todo-predict-ui-1018, {@link PredictInMapCases}). Own block for merges. */
     static final String[] PREDICT_IN_MAP_CASES = {"1018-predict-in-map"};
     /** Lever Aura merged into Secret Aura + Menu Theme on overlays (mod aura-themes-1015, {@link AuraThemeCases}). Own block for merges. */
@@ -328,7 +332,7 @@ public class UiSuite implements FabricClientGameTest {
             "1082-ui-traj-normal-bow-drawn-only", "1083-ui-traj-shortbows-setting", "1208-ui-traj-accuracy",
             "1208-ui-traj-entity-stop", "1209-ui-traj-thrown"};
     /** World-block cases with no array of their own. {@link UiCase#run} fails a case that is in none. */
-    static final String[] UNLISTED_1120 = {"1215-ui-salvage-accent", "1118-ui-imap-hudclick-gone", "1213-ui-itemlist-textures", "1108-ui-map-border-theme", "1108-ui-splittimers-columns", "1117-ui-pack-disabler-owner-looks", "1110-ui-leaprow", "1117-ui-reclaim-highlight", "1117-ui-reclaim-report", "1117-ui-reclaim-legit-no-cheat", "1109-ui-autokick-joined-other-party", "1216-ui-autokick-not-leader", "1109-ui-cmdprefix-names", "1109-ui-cmdprefix-alt", "1109-ui-cmdprefix-persist", "1118-ui-prefixopen", "1109-ui-autoclose-migrate", "1109-ui-ub-menumerges", "1109-ui-ub-darkchat", "1109-ui-ub-switches", "1109-ui-ub-cards", "1109-ui-ub-shortbows", "1109-ui-ub-friends", "1109-ui-ub-leapmodes", "1109-ui-ub-itemquality", "1109-ui-ub-ethershape", "1209-ui-ethoutline-line", "1109-ui-ub-chatsuggest", "1109-ui-ub-salvagebg", "1117-accbag-owned-missing", "1119-ui-search-caret", "955-ui-colour-copy-paste",
+    static final String[] UNLISTED_1120 = {"1215-ui-salvage-accent", "1118-ui-imap-hudclick-gone", "1213-ui-itemlist-textures", "1108-ui-map-border-theme", "1108-ui-splittimers-columns", "1117-ui-pack-disabler-owner-looks", "1110-ui-leaprow", "1117-ui-reclaim-highlight", "1117-ui-reclaim-report", "1117-ui-reclaim-legit-no-cheat", "1109-ui-autokick-joined-other-party", "1216-ui-autokick-not-leader", "1216-ui-autokick-refused", "1216-ui-autokick-stale-stats", "1109-ui-cmdprefix-names", "1109-ui-cmdprefix-alt", "1109-ui-cmdprefix-persist", "1118-ui-prefixopen", "1109-ui-autoclose-migrate", "1109-ui-ub-menumerges", "1109-ui-ub-darkchat", "1109-ui-ub-switches", "1109-ui-ub-cards", "1109-ui-ub-shortbows", "1109-ui-ub-friends", "1109-ui-ub-leapmodes", "1109-ui-ub-itemquality", "1109-ui-ub-ethershape", "1209-ui-ethoutline-line", "1109-ui-ub-chatsuggest", "1109-ui-ub-salvagebg", "1117-accbag-owned-missing", "1119-ui-search-caret", "955-ui-colour-copy-paste",
             "1213-ui-map-own-head", "1209-ui-maskinv-order", "1214-ui-noresetpos", "1214-ui-reset-spots",
             "1204-ui-p3leap-cycle", "1212-ui-autokick-stale-times", "1215-ui-iced-boxstyle", "1209-ui-predict-end-card",
             "1202-ui-accadv-costs", "1202-ui-accadv-options", "1202-ui-accadv-plan", "1214-ui-chat-show-price",
@@ -349,7 +353,8 @@ public class UiSuite implements FabricClientGameTest {
             MENU_ORDER_CASES, AURA_THEME_CASES, TRAIL_HUD_CASES, LIGHTS_DEVICE_CASES, NAMES_PROFILES_CASES,
             SOUND_DESC_CASES, MAP_OVERHAUL_CASES, TRAJECTORY_CASES, MOB_SKIN_CASES, PREDICT_IN_MAP_CASES,
             DocMenu1101Cases.CASES, KeybindMouseCases.CASES, EffectsSearchCases.CASES, SearchSplit1202Cases.CASES,
-            SliderCases.INF_CASES, StorageSearchCases.CASES, PvJoinCases.CASES, ProtectStarCases.CASES};
+            SliderCases.INF_CASES, StorageSearchCases.CASES, PvJoinCases.CASES, ProtectStarCases.CASES,
+            SettingsWrite1223Cases.CASES};
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
@@ -368,7 +373,7 @@ public class UiSuite implements FabricClientGameTest {
             return;
         }
         boolean anyTitle = UiCase.anySelected(TITLE_CASES);
-        boolean anyWorld = UiCase.anySelected(WORLD_LISTS);
+        boolean anyWorld = UiCase.anySelected(WORLD_LISTS) || ScreenGallery1223Cases.wanted();
         boolean deny370 = UiCase.selected(DENY_CASE);
         if (!anyTitle && !anyWorld && !deny370) {
             return;
@@ -378,6 +383,8 @@ public class UiSuite implements FabricClientGameTest {
         long suiteMark = LogTap.mark();
         Deny deny = Deny.load();
         try (ProcWatch watch = new ProcWatch()) {
+            // Before QUIET changes any setting.
+            UiCase.run(ctx, "1222-ui-boot-release110", Release110Cases::boot);
             List<String> quiet = ctx.computeOnClient(mc -> {
                 List<String> done = Quiet.enabled() ? Quiet.apply() : List.of();
                 Mod.staticCall("util.SkyblockGate", "setEnabled", false);
@@ -388,7 +395,12 @@ public class UiSuite implements FabricClientGameTest {
 
             UiCase.run(ctx, "340-ui-mainmenu", MiscCases::mainMenu);
             UiCase.run(ctx, "330-ui-migrate", MiscCases::migrate);
+            UiCase.run(ctx, "1222-ui-release110", Release110Cases::update);
+            UiCase.run(ctx, "1223-ui-release2612", Release2612Cases::update);
+            UiCase.run(ctx, "1223-ui-cache-badentry", CacheBadEntryCases::run);
             UiCase.run(ctx, "310-ui-config-file-roundtrip", ConfigSweep::fileLevel);
+            UiCase.run(ctx, "1222-ui-config-badvalue", ConfigSweep::badValue);
+            UiCase.run(ctx, "1222-ui-config-atomic-save", ConfigSweep::atomicSave);
             UiCase.run(ctx, "311-ui-config-setters", ConfigSweep::setterLevel);
             UiCase.run(ctx, "1216-ui-config-setters-enumstr", ConfigSweep::setterLevelEnumString);
             UiCase.run(ctx, "320-ui-profiles", MiscCases::profiles);
@@ -494,6 +506,12 @@ public class UiSuite implements FabricClientGameTest {
                     // three sim screens that drew flat buttons
                     UiCase.run(ctx, "1222-ui-online-look", OnlineLook1222Cases::online);
                     UiCase.run(ctx, "1222-ui-themed-frames", OnlineLook1222Cases::frames);
+                    UiCase.run(ctx, "1223-ui-screens-onelook", c -> ScreenGallery1223Cases.oneLook(c, deny));
+                    if (ScreenGallery1223Cases.wanted()) {
+                        // a picture of every screen, only when asked for by name: in no list, so no lane or nightly runs it
+                        UiCase.run(ctx, "1223-ui-gallery-amber", c -> ScreenGallery1223Cases.gallery(c, deny, "AMBER"));
+                        UiCase.run(ctx, "1223-ui-gallery-light", c -> ScreenGallery1223Cases.gallery(c, deny, "LIGHT"));
+                    }
                     UiCase.run(ctx, "433-ui-pack-disabler-refresh", PackDisablerCases::refresh);
                     UiCase.run(ctx, "434-ui-pack-disabler-menu-maps", PackDisablerCases::menuMaps);
                     UiCase.run(ctx, "1117-ui-pack-disabler-owner-looks", PackDisablerOwnerCases::ownerLooks);
@@ -571,6 +589,10 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "1223-ui-profile-blank-live-kept", HudMenuProfilesCases::blankKeepsLive);
                     UiCase.run(ctx, "618-ui-profile-share", HudMenuProfilesCases::shareProfile);
                     UiCase.run(ctx, "1215-ui-config-module-folder", HudMenuProfilesCases::configFolders);
+                    UiCase.run(ctx, "1216-ui-audit-autotrap-shared", AuditData1216Cases::autotrapShared);
+                    UiCase.run(ctx, "1216-ui-audit-blank-locked", AuditData1216Cases::blankLocked);
+                    UiCase.run(ctx, "1216-ui-audit-other-retired", AuditData1216Cases::otherRetired);
+                    UiCase.run(ctx, "1216-ui-audit-content-shared", AuditData1216Cases::contentShared);
                     // ---- chat keybinds merge (621-622) ----
                     UiCase.run(ctx, "621-ui-chat-keybinds-merged-tab", ChatKeybindsMergeCases::mergedTab);
                     UiCase.run(ctx, "622-ui-chat-keybinds-migration", ChatKeybindsMergeCases::migration);
@@ -674,6 +696,8 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "807-ui-autokick-populate", AutoKick2Cases::populate);
                     UiCase.run(ctx, "1109-ui-autokick-joined-other-party", AutoKick2Cases::joinedOtherParty);
                     UiCase.run(ctx, "1216-ui-autokick-not-leader", AutoKick2Cases::notLeader);
+                    UiCase.run(ctx, "1216-ui-autokick-refused", AutoKick2Cases::refused);
+                    UiCase.run(ctx, "1216-ui-autokick-stale-stats", AutoKick2Cases::staleStatsCached);
                     UiCase.run(ctx, "1212-ui-autokick-stale-times", AutoKick2Cases::staleStats);
                     // ---- Custom Party Finder (1018-pf-*) ----
                     UiCase.run(ctx, "1018-pf-leader-accept", PartyFinder1018Cases::leaderAccept);
@@ -755,12 +779,18 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "1216-ui-lowball-calc", Lowball1216Cases::calc);
                     UiCase.run(ctx, "1216-ui-tradelog", Lowball1216Cases::tradeLog);
                     UiCase.run(ctx, "1222-ui-tradelog-flip", TradeFlip1222Cases::flip);
+                    UiCase.run(ctx, "1223-ui-flipper-inline", FlipperInline1223Cases::rows);
+                    UiCase.run(ctx, "1223-ui-flipper-inline-keys", FlipperInline1223Cases::keys);
+                    UiCase.run(ctx, "1223-ui-flipper-inline-find", FlipperInline1223Cases::find);
+                    UiCase.run(ctx, "1223-ui-flipper-inline-reset", FlipperInline1223Cases::reset);
                     UiCase.run(ctx, "1216-ui-audit-npc-others", FlipAudit1216UiCases::npcOthers);
                     UiCase.run(ctx, "1216-ui-audit-flipspeed-preload", FlipAudit1216UiCases::flipSpeedPreload);
                     UiCase.run(ctx, "1216-ui-audit-hub-priority", FlipAudit1216UiCases::hubPriority);
                     UiCase.run(ctx, "1216-ui-audit-tradelog-clear", FlipAudit1216UiCases::tradeLogClear);
                     UiCase.run(ctx, "1216-ui-lowball-partner", Lowball1216Cases::partner);
                     UiCase.run(ctx, "1223-ui-lowball-soulbound", LowballSoulbound1223Cases::soulbound);
+                    UiCase.run(ctx, "1223-ui-lowball-realsales", RealSales1223Cases::realSales);
+                    UiCase.run(ctx, "1223-ui-tradetotal-lowballrate", RealSales1223Cases::dealRating);
                     UiCase.run(ctx, "1119-ui-chestvalue", ChestValue1119Cases::chestValue);
                     UiCase.run(ctx, "1125-ui-chestvalue-scroll", ChestValue1119Cases::scroll);
                     UiCase.run(ctx, "1125-ui-chestvalue-minion", ChestValue1119Cases::minion);
@@ -822,6 +852,10 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "947-ui-menu-a-custom-colour", MenuACases::customColour);
                     // ---- Profiles page (948) ----
                     UiCase.run(ctx, "948-ui-menu-profiles-page", MenuProfilesCases::page);
+                    UiCase.run(ctx, "1223-ui-profile-load-no-stall", MenuProfilesCases::loadNoStall);
+                    UiCase.run(ctx, "1223-ui-profile-page-no-stall", MenuProfilesCases::pageNoStall);
+                    UiCase.run(ctx, "1223-ui-settings-off-thread", SettingsWrite1223Cases::offThread);
+                    UiCase.run(ctx, "1223-ui-settings-slow-disk", SettingsWrite1223Cases::slowDisk);
                     // ---- killer560's 2026-10-13 menu list (980-989) ----
                     UiCase.run(ctx, "980-ui-docmenu-home", DocMenuCases::home);
                     UiCase.run(ctx, "981-ui-docmenu-mod-hud", DocMenuCases::modHud);
@@ -1005,6 +1039,7 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "540-ui-cape-switch", RealSwitchCases::capeSwitch);
                     UiCase.run(ctx, "1209-ui-off-banner", OffBannerCases::offBanner);
                     UiCase.run(ctx, "1215-ui-off-banner-live", OffBannerCases::liveWhileOff);
+                    UiCase.run(ctx, "1223-ui-always-hides", AlwaysHides1223Cases::run);
                     UiCase.run(ctx, "1210-ui-profit-no-off-banner", AuditSmallFix1210Cases::profitCard);
                     UiCase.run(ctx, "1210-ui-profile-keeps-marks", AuditSmallFix1210Cases::profileKeepsMarks);
                     // ---- Lever Aura in Secret Aura + overlay Menu Themes (1420-1421) ----

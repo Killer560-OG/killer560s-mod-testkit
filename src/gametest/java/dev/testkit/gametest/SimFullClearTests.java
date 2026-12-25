@@ -121,8 +121,9 @@ public class SimFullClearTests implements FabricClientGameTest {
      * sim ... treat the trap room as already cleared with all its secrets"): one or more floors (as this scenario plans
      * them, trap room allowed) run by Dungeon Autopilot in Solo ("300 score") with Auto Clear on, the sim's own live mobs
      * ({@code -PfullclearLive=N} a tile, default 2, {@code -PfullclearLiveHp}) and the sim's trap-cleared option, until
-     * Autopilot says "300 reached - finishing". Read: the score Autopilot read when it stopped, the sim's own score
-     * (skill / explore / bonus), and the trap room's state on the map. Needs his routes ({@code -PseedConfig}).
+     * nothing is left it can reach (300 does not end it). Read: whether it read 300 ("300 reached - carrying on"), the
+     * score Autopilot read when it stopped, the sim's own score (skill / explore / bonus), and the trap room's state on
+     * the map. Needs his routes ({@code -PseedConfig}).
      */
     static final String NAME_300 = "1020-sim-300";
     private static boolean mode300 = false;
@@ -473,6 +474,9 @@ public class SimFullClearTests implements FabricClientGameTest {
         applyPlan(ctx, t);
         if (mode300) {
             SimAutopilotTests.setMode(ctx, "SOLO", false);
+            // His seeded settings may have it off, and then no secret is taken at all.
+            ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autoroutes.AutoRoutesConfig"),
+                    "setEnabled", true));
         }
         long mark = LogTap.mark();
         revealAndPredict(ctx);
@@ -605,7 +609,7 @@ public class SimFullClearTests implements FabricClientGameTest {
             if (m.find()) {
                 t.lastScore = Integer.parseInt(m.group(1));
             }
-            if (l.contains("300 reached - finishing")) {
+            if (l.contains("300 reached - carrying on")) {
                 t.reached300 = true;
                 t.events.add(clip(l));
             }
