@@ -11175,7 +11175,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         ClientGameTestContext ctx = c.ctx();
         String label = "await sneak " + awaits + (aura ? "" : " aura off") + (act == null ? "" : " " + act);
         String cheat = "com.killer560.hub.cheatutils.CheatUtilsConfig";
-        int[][] levers = {{16, 8}, {16, 16}};
+        // Only as many levers as awaits: the aura would click a spare one once the route is done.
+        int[][] levers = awaits == 2 ? new int[][]{{16, 8}, {16, 16}} : new int[][]{{16, 8}};
         resetRoutes(ctx);
         arena(ctx, false);
         ctx.runOnClient(mc -> {
