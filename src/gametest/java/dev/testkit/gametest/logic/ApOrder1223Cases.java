@@ -22,6 +22,8 @@ import java.util.function.Function;
  *       moves no room, and it stays a step of the run once the secrets are covered (a jar that waits at the chest has none of it).</li>
  *   <li>1223-logic-ap-here: the room he stands in costs no visit, also when its route starts a warp away in it (1223-sim-ap-secretshere: he
  *       cleared Gold, left for Quad Lava and came back for Gold's secrets).</li>
+ *   <li>1223-logic-ap-oneoff: no room is left with a few secrets for a trip of its own when they are cheap now, and the run ends in the route
+ *       that has secrets to spare (his 21:54 floor, "it keeps leaving random 1 off areas").</li>
  * </ul>
  */
 final class ApOrder1223Cases {
@@ -64,6 +66,20 @@ final class ApOrder1223Cases {
         return false;
     }
 
+    private static boolean hasWorkPlan() {
+        return has(P, "workPlan", 7) || has(P, "workPlan", 8);
+    }
+
+    /** The jar's work plan; {@code value}, the score a secret gives, goes to a jar that asks for it. */
+    private static Object workPlan(double value, Object... args) {
+        if (!has(P, "workPlan", 8)) {
+            return Mod.staticCall(P, "workPlan", args);
+        }
+        Object[] all = java.util.Arrays.copyOf(args, 8);
+        all[7] = value;
+        return Mod.staticCall(P, "workPlan", all);
+    }
+
     private static Object cand(String kind, String room, double gain, double seconds, int crypts) throws Exception {
         return Mod.cls(P + "$Candidate").getConstructor(Mod.cls(P + "$Kind"), String.class, double.class, double.class, boolean.class, int.class,
                 boolean.class, int.class).newInstance(Mod.enumValue(P + "$Kind", kind), room, gain, seconds, false, -1, false, crypts);
@@ -76,9 +92,9 @@ final class ApOrder1223Cases {
     static List<String> plan(List<Object> cands, Object travel, double need, Map<String, Double> roomPart) {
         List<String> out = new ArrayList<>();
         Object rooms;
-        if (has(P, "workPlan", 7)) {
+        if (hasWorkPlan()) {
             Function<String, Double> want = undone -> undone == null ? need : Double.NaN;
-            rooms = Mod.call(Mod.staticCall(P, "workPlan", cands, List.of(), travel, want, roomPart, 5, null), "take");
+            rooms = Mod.call(workPlan(1.0, cands, List.of(), travel, want, roomPart, 5, null), "take");
         } else {
             rooms = has(P, "skipPlan", 4) ? Mod.staticCall(P, "skipPlan", cands, travel, need, roomPart)
                     : Mod.staticCall(P, "skipPlan", cands, travel, need);
@@ -158,7 +174,7 @@ final class ApOrder1223Cases {
 
     static void museum(LogicCase c) throws Exception {
         Object trips = trips();
-        boolean now = has(P, "workPlan", 7);
+        boolean now = hasWorkPlan();
         // 48 secrets known then, 54 on the floor: his jar needed 36 of the 48 (30.0), a plan for the whole floor needs 41 of 54.
         double value = 40.0 / (now ? 54 : 48);
         List<Object> here = work(false, value, 0);
@@ -173,11 +189,11 @@ final class ApOrder1223Cases {
                 unseen.add(cand("SECRET", "?" + i, 1.2 * value, 1.2 * (0.42 + 0.13 * i), 0));
             }
             Function<String, Double> want = undone -> undone == null ? 41 * value : Double.NaN;
-            Object plan = Mod.staticCall(P, "workPlan", all, unseen, trips, want, Map.of(), 4, "Museum");
+            Object plan = workPlan(value, all, unseen, trips, want, Map.of(), 4, "Museum");
             take = taken(plan);
             c.check("the plan takes Museum's secrets", take.contains("Museum"), plan.toString());
             // Every room known: the same floor gives a plan that still has Museum in it.
-            Object known = Mod.staticCall(P, "workPlan", all, List.of(), trips, want, Map.of(), 4, "Museum");
+            Object known = workPlan(value, all, List.of(), trips, want, Map.of(), 4, "Museum");
             c.check("so it does with nothing left to find", taken(known).contains("Museum"), known.toString());
             need = 0;
             for (Object k : all) {
@@ -235,7 +251,7 @@ final class ApOrder1223Cases {
     }
 
     static void here(LogicCase c) throws Exception {
-        if (!has(P, "workPlan", 7)) {
+        if (!hasWorkPlan()) {
             c.check("the plan knows the room he stands in (workPlan)", false, "missing on this jar");
             return;
         }
@@ -248,14 +264,14 @@ final class ApOrder1223Cases {
             all.add(cand("SECRET", room, 5 * value, 1 + 3.2, 0));
         }
         Function<String, Double> two = undone -> undone == null ? 9.5 * value : Double.NaN;
-        Object plan = Mod.staticCall(P, "workPlan", all, List.of(), trips, two, Map.of(), 4, "Gold");
+        Object plan = workPlan(value, all, List.of(), trips, two, Map.of(), 4, "Gold");
         c.check("two of three rooms: Gold's secrets are the quickest while he stands in it", taken(plan).contains("Gold"), plan.toString());
-        Object away = Mod.staticCall(P, "workPlan", all, List.of(), trips, two, Map.of(), 4, "Museum");
+        Object away = workPlan(value, all, List.of(), trips, two, Map.of(), 4, "Museum");
         c.eq("from another room they cost the way back", "[Duncan, Mines]", new java.util.TreeSet<>(taken(away)).toString());
     }
 
     static void trap(LogicCase c) throws Exception {
-        if (!has(P, "workPlan", 7)) {
+        if (!hasWorkPlan()) {
             c.check("the plan may leave the trap room undone (workPlan)", false, "missing on this jar: the trap room is always done");
             return;
         }
@@ -275,17 +291,17 @@ final class ApOrder1223Cases {
         };
         Map<String, Double> part = Map.of("New Trap", ROOM);
         Function<String, Double> enough = undone -> (undone == null ? 36 : 43) * value;
-        Object slow = Mod.staticCall(P, "workPlan", with.apply(8.07), List.of(), trips, enough, part, 4, null);
+        Object slow = workPlan(value, with.apply(8.07), List.of(), trips, enough, part, 4, null);
         c.eq("a trap of 8.1 s against 7 more secrets", "New Trap", undone(slow));
         c.check("it is in no room list then", !taken(slow).contains("New Trap"), slow.toString());
-        Object quick = Mod.staticCall(P, "workPlan", with.apply(1.5), List.of(), trips, enough, part, 4, null);
+        Object quick = workPlan(value, with.apply(1.5), List.of(), trips, enough, part, 4, null);
         c.eq("a trap of 1.5 s is done", "null", undone(quick));
         c.check("it is planned in then", taken(quick).contains("New Trap"), quick.toString());
         Function<String, Double> short7 = undone -> (undone == null ? 36 : 70) * value;
-        c.eq("too few secrets on the floor to make up for it", "null", undone(Mod.staticCall(P, "workPlan", with.apply(8.07), List.of(), trips, short7,
+        c.eq("too few secrets on the floor to make up for it", "null", undone(workPlan(value, with.apply(8.07), List.of(), trips, short7,
                 part, 4, null)));
         Function<String, Double> never = undone -> undone == null ? 36 * value : Double.NaN;
-        c.eq("a mode that does every room", "null", undone(Mod.staticCall(P, "workPlan", with.apply(8.07), List.of(), trips, never, part, 4, null)));
+        c.eq("a mode that does every room", "null", undone(workPlan(value, with.apply(8.07), List.of(), trips, never, part, 4, null)));
 
         // 1 + 2 + 5 + 4 secrets for a need of 12 (a sum that comes out a rounding error short of it), and a trap of 30 s.
         double each = 40.0 / 51;
@@ -294,7 +310,7 @@ final class ApOrder1223Cases {
             exact.add(cand("SECRET", FLOOR.get(n).name(), n * each, 1 + n, 0));
         }
         Function<String, Double> all12 = undone -> (undone == null ? 6 : 12) * each;
-        c.eq("exactly enough secrets on the floor", "New Trap", undone(Mod.staticCall(P, "workPlan", exact, List.of(), trips, all12, part, 4, null)));
+        c.eq("exactly enough secrets on the floor", "New Trap", undone(workPlan(each, exact, List.of(), trips, all12, part, 4, null)));
 
         // F7, 36 tiles, 54 secrets, bonus 11: 40 secrets make an S+ and one more is the margin.
         Object state = Mod.cls(S + "$State").getDeclaredConstructors()[0].newInstance("F7", 36, 10, 54, 0, 11, 0, 0, 100, 200, 1);
@@ -314,5 +330,91 @@ final class ApOrder1223Cases {
             Mod.staticCall(S, "setUndone", 0);
             Mod.staticCall(S, "setSweep", sweep);
         }
+    }
+
+    /** A room of his 21:54 floor as planned from Skull: the trip there, whole seconds of its clear or puzzle (0: done) and route, secrets, crypts. */
+    private record Stop(String name, double trip, boolean puzzle, double clear, double route, int secrets, int crypts) {
+    }
+
+    private static final List<Stop> HALLWAY_FLOOR = List.of(
+            new Stop("Banners", 3.33, false, 5.21, 4.33, 1, 1),
+            new Stop("Beams", 1.6, false, 2.64, 2.47, 2, 0),
+            new Stop("Boulder", 3.1, true, 9.60, 0, 0, 0),
+            new Stop("Double Diamond", 1.37, false, 2.67, 3.50, 3, 0),
+            new Stop("Hallway", 1.13, false, 1.94, 3.31, 3, 0),
+            new Stop("Higher Blaze", 3.1, true, 10.82, 0, 0, 0),
+            new Stop("Long Hall", 1.37, false, 2.40, 2.80, 3, 0),
+            new Stop("Melon", 1.37, false, 2.20, 4.62, 7, 0),
+            new Stop("Pressure Plates", 1.37, false, 3.12, 5.87, 6, 1),
+            new Stop("Quartz Knight", 3.1, false, 4.14, 7.87, 7, 1),
+            new Stop("Skull", 0, false, 0, 1.31, 2, 0),
+            new Stop("Tic Tac Toe", 1.37, true, 11.21, 0, 0, 0));
+    /** Seconds between two of them, in that order. */
+    private static final String[] HALLWAY_TRIPS = {
+            "0 1.13 1.37 1.6 1.6 1.6 1.37 1.83 1.6 1.13 1.83 1.83",
+            "2.63 0 2.87 1.6 1.37 3.33 1.13 1.6 1.6 2.87 1.6 1.6",
+            "1.37 1.37 0 1.13 1.37 1.37 1.13 1.6 1.37 1.13 1.6 1.6",
+            "3.1 1.6 2.63 0 1.13 2.63 1.37 1.37 1.13 2.87 1.37 1.37",
+            "3.1 1.37 2.87 1.13 0 2.87 1.13 1.13 1.13 2.87 1.13 1.13",
+            "1.6 1.83 1.37 1.13 1.37 0 1.6 1.37 1.13 1.37 1.6 1.37",
+            "2.87 1.13 2.63 1.37 1.13 3.1 0 1.37 1.37 2.63 1.37 1.37",
+            "3.33 1.6 3.1 1.37 1.13 2.87 1.37 0 1.13 3.1 1.37 1.13",
+            "3.1 1.6 2.87 1.13 1.13 2.63 1.37 1.13 0 2.87 1.37 1.13",
+            "1.13 1.37 1.13 1.37 1.37 1.37 1.13 1.6 1.37 0 1.6 1.6",
+            "3.33 1.6 3.1 1.37 1.13 3.1 1.37 1.37 1.37 3.1 0 1.37",
+            "3.33 1.6 3.1 1.37 1.13 2.87 1.37 1.13 1.13 3.1 1.37 0"};
+
+    /**
+     * The floor he left Hallway and Beams on. Standing in Skull, cleared, New Trap left undone, 37 of its 52 secrets still needed: Skull's
+     * two secrets are 1.3 s now and a trip back later.
+     */
+    static void oneOff(LogicCase c) throws Exception {
+        double value = 40.0 / 52;
+        List<String> names = HALLWAY_FLOOR.stream().map(Stop::name).toList();
+        Object trips = java.lang.reflect.Proxy.newProxyInstance(ApOrder1223Cases.class.getClassLoader(), new Class<?>[]{Mod.cls(P + "$Travel")},
+                (proxy, m, args) -> m.getName().equals("fromHere") ? HALLWAY_FLOOR.get(names.indexOf(args[0])).trip()
+                        : Double.parseDouble(HALLWAY_TRIPS[names.indexOf(args[0])].split(" ")[names.indexOf(args[1])]));
+        List<Object> all = new ArrayList<>();
+        for (Stop r : HALLWAY_FLOOR) {
+            if (r.clear() > 0) {
+                all.add(cand(r.puzzle() ? "PUZZLE" : "CLEAR", r.name(), r.puzzle() ? 13.889 : 3.889, r.clear(), 0));
+            }
+            if (r.secrets() > 0) {
+                all.add(cand("SECRET", r.name(), r.secrets() * value + r.crypts(), r.route(), r.crypts()));
+            }
+        }
+        List<Object> unseen = new ArrayList<>();
+        for (double seconds : new double[]{0.504, 0.66, 0.768, 0.9, 1.14}) {
+            unseen.add(cand("SECRET", "?" + unseen.size(), 1.2 * value, seconds, 0));
+        }
+        if (!hasWorkPlan()) {
+            c.check("the plan covers the whole floor (workPlan)", false, "missing on this jar");
+            return;
+        }
+        Function<String, Double> want = undone -> undone == null ? 37 * value : Double.NaN;
+        // Every decision plans anew within 2 ms, which a cold or loaded PC can run out of: a few decisions, as in a run.
+        Object plan = workPlan(value, all, unseen, trips, want, Map.of(), 4, "Skull");
+        for (int i = 0; i < 9 && !taken(plan).contains("Skull"); i++) {
+            plan = workPlan(value, all, unseen, trips, want, Map.of(), 4, "Skull");
+        }
+        c.check("Skull's secrets are taken while he stands in it", taken(plan).contains("Skull"), plan.toString());
+
+        // Two routes cover a need of 6: Far's ten secrets have four to spare, so the run ends in Far and never needs the rest of it.
+        List<Object> two = List.of(cand("CLEAR", "Near", ROOM, 2, 0), cand("CLEAR", "Far", ROOM, 2, 0), cand("CLEAR", "Side", ROOM, 2, 0),
+                cand("SECRET", "Far", 10 * value, 9, 0));
+        Object line = java.lang.reflect.Proxy.newProxyInstance(ApOrder1223Cases.class.getClassLoader(), new Class<?>[]{Mod.cls(P + "$Travel")},
+                (proxy, m, args) -> 1.0);
+        Function<String, Double> six = undone -> undone == null ? 6 * value : Double.NaN;
+        Object ends = workPlan(value, two, List.of(), line, six, Map.of(), 4, null);
+        if (!has(P, "endingIn", 2)) {
+            c.check("the plan names the room the run ends in", false, "missing on this jar: " + ends);
+            return;
+        }
+        c.eq("the room the run ends in", "Far", String.valueOf(Mod.call(ends, "last")));
+        Object tour = Mod.staticCall(P, "chooseFastest", false, two, Mod.staticCall(P, "endingIn", line, "Far"), 6 * value, true, 50_000_000L,
+                shape(taken(ends)), Map.of(), List.of(), 4);
+        List<String> stops = names((List<?>) Mod.call(tour, "tour"));
+        c.eq("its secrets come last", "SECRET Far", stops.get(stops.size() - 1));
+        c.eq("all four are in the tour", "4", String.valueOf(stops.size()));
     }
 }

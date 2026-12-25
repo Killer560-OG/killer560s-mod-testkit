@@ -67,7 +67,6 @@ public class SimTttGaps1129Tests implements FabricClientGameTest {
     private static final String SIM_SCORE = "com.killer560.hub.roomsim.SimScore";
     private static final String CHEST_RULE = "com.killer560.hub.autoclear.ChestClearRule";
     private static final String AR_CONFIG = "com.killer560.hub.autoroutes.AutoRoutesConfig";
-    private static final String TRAP_OUT = "route New Trap ended: left the trap room";
     private static final Pattern MEANWHILE = Pattern.compile(
             "Tic Tac Toe gap: (-?\\d+) tick\\(s\\) to the computer's reply - (.+?) meanwhile \\(visit ~(\\d+), back ~(\\d+), spares ~(\\d+)");
 
@@ -466,7 +465,7 @@ public class SimTttGaps1129Tests implements FabricClientGameTest {
                     done.putIfAbsent("Tic Tac Toe", t);
                 }
                 for (String room : LAST_ROOMS) {
-                    if (l.contains("[AutoClear] done: " + room + " cleared") || l.contains(TRAP_OUT) && room.equals("New Trap")) {
+                    if (l.contains("[AutoClear] done: " + room + " cleared") || trapOut(l) && room.equals("New Trap")) {
                         done.putIfAbsent(room, t);
                     }
                 }
@@ -518,6 +517,11 @@ public class SimTttGaps1129Tests implements FabricClientGameTest {
         return done.size() == LAST_ROOMS.size() + 1 ? t : -1;
     }
 
+    /** Auto Secret's line as New Trap's route ends at the way out: "ended" or "finished", by the jar. */
+    private static boolean trapOut(String l) {
+        return l.contains("route New Trap ") && l.contains(": left the trap room");
+    }
+
     /** A gap left for {@code room} and did its work (the clear, or the trap's route to its end) before it was back at the board. */
     private static void gapDid(String tag, String room, List<String> log, List<String> failures) {
         for (int i = 0; i < log.size(); i++) {
@@ -527,7 +531,7 @@ public class SimTttGaps1129Tests implements FabricClientGameTest {
             }
             boolean worked = false;
             for (int j = i + 1; j < log.size(); j++) {
-                worked |= log.get(j).contains(room.equals("New Trap") ? TRAP_OUT : "[AutoClear] done: " + room + " cleared");
+                worked |= room.equals("New Trap") ? trapOut(log.get(j)) : log.get(j).contains("[AutoClear] done: " + room + " cleared");
                 if (log.get(j).contains("Tic Tac Toe gap: " + room + " done - back to the board")) {
                     if (!worked) {
                         failures.add(tag + "the gap for " + room + " came back without its work done");

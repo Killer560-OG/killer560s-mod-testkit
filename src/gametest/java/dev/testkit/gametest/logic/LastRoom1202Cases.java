@@ -57,7 +57,10 @@ final class LastRoom1202Cases {
         locked[wither] = true;
         double shut = (Double) Mod.staticCall("autosecret.RoomTour", "estimate", from, b, layout);
         c.note("A to B round by three rooms: " + open + " ticks with the wither door open, " + shut + " with it shut");
-        c.check("with the door open the trip counts the three rooms (14 + 2 x 6 warps)", open == 26.0, String.valueOf(open));
+        double six = (Double) Mod.field("autosecret.RoomTour", "TRIP_FIXED_TICKS")
+                + 6 * (Double) Mod.field("autosecret.RoomTour", "TICKS_PER_WARP");
+        c.check("with the door open the trip counts the three rooms (6 warps, " + six + " ticks)", Math.abs(open - six) < 1e-6,
+                String.valueOf(open));
         c.check("with the wither door shut it costs the same, not the straight line through the wall", shut == open,
                 shut + " vs " + open);
         roomOf[2 * grid + 2] = -1;

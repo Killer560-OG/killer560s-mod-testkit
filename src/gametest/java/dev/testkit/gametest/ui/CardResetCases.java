@@ -194,11 +194,25 @@ final class CardResetCases {
         return out;
     }
 
-    private static List<?> parts(Object tab) {
+    /** The switches of the card's sections (mod flipper-inline-1223), then its own. */
+    private static List<Object> parts(Object tab) {
+        List<Object> out = new ArrayList<>();
+        try {
+            for (Object s : (List<?>) tab.getClass().getMethod("sections").invoke(tab)) {
+                out.addAll(parts(s));
+            }
+        } catch (NoSuchMethodException older) {
+            // a jar from before cards had sections
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
         try {
             Object m = Mod.cls("gui.FeatureCards").getMethod("masterSwitch", Mod.cls("gui.tab.BaseTab"), Runnable.class)
                     .invoke(null, tab, null);
-            return m == null ? List.of() : (List<?>) Mod.call(m, "parts");
+            if (m != null) {
+                out.addAll((List<?>) Mod.call(m, "parts"));
+            }
+            return out;
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException(e);
         }
@@ -869,6 +883,7 @@ final class CardResetCases {
             c.onClient(mc -> {
                 try {
                     r.put("reset", Mod.staticCall(RESET, "reset", MenuACases.leaf("RagAxeTab")));
+                    Mod.staticCall(PM, "syncActiveProfile"); // the auto-save, which comes by itself every two seconds
                     r.put("liveCast", bool(live, "castAlert"));
                     r.put("backupMade", Boolean.FALSE.equals(bool(backupDir().resolve(live.getFileName()), "castAlert")));
                     List<Path> listed = (List<Path>) Mod.staticCall("util.ModPaths", "settingFiles");
