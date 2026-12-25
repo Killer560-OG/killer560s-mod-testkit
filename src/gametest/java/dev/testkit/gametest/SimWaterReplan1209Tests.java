@@ -403,6 +403,7 @@ public final class SimWaterReplan1209Tests {
         void beforeAutoOn(ClientGameTestContext ctx) {
             if (charge) {
                 SimAcPlanMw1203Tests.setMode(ctx, "blink");
+                SimAcPlanMw1203Tests.drain(ctx, true);
                 ctx.waitTicks(30);
                 banked0 = SimAcPlanMw1203Tests.charged(ctx);
             }
@@ -893,6 +894,7 @@ public final class SimWaterReplan1209Tests {
         String verdict(ClientGameTestContext ctx, int solvedAt) {
             if (charge) {
                 long banked = SimAcPlanMw1203Tests.charged(ctx);
+                SimAcPlanMw1203Tests.drain(ctx, false);
                 SimAcPlanMw1203Tests.setMode(ctx, "off");
                 if (banked0 <= 0 || banked <= banked0) return "Auto Charge banked nothing during the board (" + banked0 + " -> " + banked + ")";
             }

@@ -779,7 +779,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     s.test("62-argrim-1130-autocatch-" + kind, c -> caseAutoCatch(c, kind, null));
                 }
                 s.test("62-argrim-1225-farmob", GrimAutoRoutesTests::caseFarMob);
-                s.test("62-argrim-1225-farmob-hit", GrimAutoRoutesTests::caseFarMobHit);
+                s.test("62-argrim-1225-farmob-hit", c -> caseFarMobHit(c, false));
+                s.test("62-argrim-1225-farmob-hit-tp", c -> caseFarMobHit(c, true));
                 s.test("62-argrim-1225-autorest", GrimAutoRoutesTests::caseAutoRest);
                 for (dev.testkit.gametest.SameTick.Act a : List.of(dev.testkit.gametest.SameTick.Act.USE,
                         dev.testkit.gametest.SameTick.Act.ATTACK, dev.testkit.gametest.SameTick.Act.SWAP,
@@ -8958,7 +8959,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             int seen = -1;
             for (int i = 0; i < 40 && seen < 0; i++) {
                 Vec3 h = farHusk(ctx);
-                if (h != null && h.z > at.z + 3.5) {
+                if (h != null && h.z > at.z + 2.5) { // past every earlier place; the client walks it there over 3 ticks
                     seen = i;
                 } else {
                     ctx.waitTicks(1);
@@ -8974,8 +8975,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         });
     }
 
-    /** 62-argrim-1225-farmob-hit: a mob shown ahead of GrimAC's own copy is hit after a sprint to it: the held answers go first. */
-    private static void caseFarMobHit(Session c) {
+    /** 62-argrim-1225-farmob-hit: a mob shown ahead of GrimAC's own copy is hit after a sprint to it, or (-tp) right after a
+     *  teleport beside it: the held answers went as he came near. */
+    private static void caseFarMobHit(Session c, boolean tp) {
         ClientGameTestContext ctx = c.ctx();
         withFarHusk(c, 14.0, at -> {
             c.server().command("effect give " + mcName(ctx) + " minecraft:speed 60 5 true");
@@ -8998,9 +9000,15 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             long held = chargeNum(ctx, "answersHeld");
             ctx.runOnClient(mc -> {
                 dev.testkit.harness.WireCapture.start();
-                mc.player.setSprinting(true);
-                mc.options.keyUp.setDown(true);
+                if (!tp) {
+                    mc.player.setSprinting(true);
+                    mc.options.keyUp.setDown(true);
+                }
             });
+            if (tp) {
+                Vec3 by = to.subtract(at.subtract(me).normalize().scale(2.2));
+                c.server().command(String.format(Locale.ROOT, "tp %s %.3f %.3f %.3f", mcName(ctx), by.x, by.y, by.z));
+            }
             int hitAt = -1;
             for (int i = 0; i < 30 && hitAt < 0; i++) {
                 ctx.waitTicks(1);
@@ -9014,25 +9022,15 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             ctx.runOnClient(mc -> mc.options.keyUp.setDown(false));
             ctx.waitTicks(20);
             List<dev.testkit.harness.WireCapture.Sent> sent = ctx.computeOnClient(mc -> dev.testkit.harness.WireCapture.snapshot());
-            int pongs = 0;
-            int before = -1;
-            for (dev.testkit.harness.WireCapture.Sent p : sent) {
-                String k = p.className();
-                if (k.contains("ServerboundPongPacket")) {
-                    pongs++;
-                } else if (k.contains("ClientTickEnd") && before < 0) {
-                    pongs = 0;
-                } else if (k.contains("AttackPacket") && before < 0) {
-                    before = pongs;
-                }
-            }
+            boolean hit = sent.stream().anyMatch(p -> p.className().contains("AttackPacket"));
+            long[] cu = catchStats(ctx);
             String line = "farmob-hit: bank " + bank + ", the mob's move showed after " + shown + " tick(s) with " + held
-                    + " answer(s) held; hit " + hitAt + " tick(s) into the sprint, " + before + " answer(s) sent in that tick before it";
+                    + " answer(s) held; hit " + hitAt + " tick(s) into the " + (tp ? "teleport" : "sprint") + ", catch-ups +" + (cu[0] - cu0[0]);
             println(line);
             c.note(line);
             check(charging && bank > 0 && held > 5 && shown >= 0 && shown <= 9, "the mob was not shown ahead of the answers (nothing tested): " + line);
-            check(hitAt >= 0 && before >= 0, "no hit went out (nothing tested): " + line);
-            check(before > 0, "the hit went before the held answers: " + line);
+            check(hitAt >= 0 && hit, "no hit went out (nothing tested): " + line);
+            check(tp || cu[0] > cu0[0], "the answers did not go as he came near: " + line);
         });
     }
 
