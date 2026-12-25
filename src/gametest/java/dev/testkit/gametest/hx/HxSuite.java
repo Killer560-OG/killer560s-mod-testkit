@@ -242,6 +242,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxPreSneak1223Cases.register(s);
                     HxQuizPress1129Cases.register(s);
                     // Auto Water Board lever clicks (the board recovery sends many) with his use / swap / attack in their ticks (1129-same-waterlever-*, mod waterboard-fail-1129).
+                    HxBreakerDefault1225Cases.register(s);
                     HxWaterLever1129Cases.register(s);
                     // Auto Restart Failed Puzzles: the draft swap and use with his use / dig / teleport / scroll in their ticks (1127-same-puzzlerestart-*, mod blazefail-restart-1127pm).
                     HxPuzzleRestart1127Cases.register(s);
