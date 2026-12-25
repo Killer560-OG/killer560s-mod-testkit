@@ -1,14 +1,14 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-24T23:02:14",
+ "generatedAt": "2026-12-24T23:40:18",
  "modSource": "batch",
- "modGitSha": "033a1cf227a702ce277e4f5cddabaf04988990b9",
+ "modGitSha": "7a712310319c21f9bef4a1bbb35a63d953b090b4",
  "modSourceDirty": false,
- "count": 1113,
+ "count": 1114,
  "byKind": {
   "dynamic": 14,
   "element": 63,
-  "field": 989,
+  "field": 990,
   "local": 47
  },
  "unresolved": 180,
@@ -8875,7 +8875,7 @@
    "field": "HEADER",
    "index": null,
    "file": "src/main/java/com/killer560/hub/puzzlesolvers/QuizSolverFeature.java",
-   "line": 45,
+   "line": 53,
    "regex": "(?i)(final )?question( #\\d+)?\\W*",
    "flags": null,
    "kind": "field",
@@ -9492,6 +9492,18 @@
    "flags": null,
    "kind": "field",
    "expr": "\"Charges: \\\\d+/\\\\d+\""
+  },
+  {
+   "id": "roomsim.SimCoop#PLAIN",
+   "cls": "roomsim.SimCoop",
+   "field": "PLAIN",
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/roomsim/SimCoop.java",
+   "line": 40,
+   "regex": "[0-9A-Za-z._+-]{1,40}",
+   "flags": null,
+   "kind": "field",
+   "expr": "\"[0-9A-Za-z._+-]{1,40}\""
   },
   {
    "id": "roomsim.SimPartyChat#PARTY_CHAT",
@@ -12151,7 +12163,7 @@
    "field": "KEYS_LINE",
    "index": null,
    "file": "src/main/java/com/killer560/hub/secrets/DungeonState.java",
-   "line": 282,
+   "line": 307,
    "regex": "^Keys: \\S ([✗✓]) \\S (\\d{1,2})x$",
    "flags": null,
    "kind": "field",
