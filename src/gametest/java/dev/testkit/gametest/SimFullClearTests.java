@@ -126,6 +126,68 @@ public class SimFullClearTests implements FabricClientGameTest {
      */
     static final String NAME_300 = "1020-sim-300";
     private static boolean mode300 = false;
+
+    // What a real Auto Clear 300 run has on: without them no chest or lever is taken and no puzzle picked, so 1020-sim-300
+    // could never reach 300 and hid every fault behind that.
+    private static final String PUZZLES = "com.killer560.hub.autopuzzles.AutoPuzzlesConfig";
+    private static final Map<String, List<String>> SWITCHES_300 = new LinkedHashMap<>();
+    static {
+        SWITCHES_300.put("com.killer560.hub.cheatutils.CheatUtilsConfig", List.of("secretAuraEnabled", "auraChests",
+                "auraLevers", "auraEssence", "auraRedstoneKey", "auraPlaceRedstoneKey"));
+        SWITCHES_300.put(PUZZLES, List.of("autoPuzzlesMasterEnabled", "autoPuzzlePathingEnabled", "autoQuizEnabled",
+                "autoWeirdosEnabled", "weirdosTalkToNpcs", "autoBlazeEnabled", "autoBlazeSecretEnabled",
+                "autoBeamsEnabled", "autoIcePathEnabled", "autoIceFillEnabled", "autoBoulderEnabled", "autoWaterEnabled",
+                "autoTicTacToeEnabled", "ticTacToeAuraChestEnabled", "autoTeleportMazeEnabled"));
+        for (String solver : List.of("Beams", "Blaze", "Boulder", "IceFill", "IcePath", "Quiz", "TicTacToe", "Water",
+                "Weirdos", "TeleportMaze")) {
+            SWITCHES_300.put("com.killer560.hub.puzzlesolvers." + solver + "SolverConfig", List.of("enabled"));
+        }
+    }
+    private static final List<Runnable> restore300 = new ArrayList<>();
+
+    /** Turns every switch above on, keeping what each held (the field itself: the getters are gated). */
+    private static void switchesOn() {
+        SWITCHES_300.forEach((config, names) -> {
+            Object target = ModUnderTest.config(config);
+            for (String name : names) {
+                try {
+                    java.lang.reflect.Field f = field(target.getClass(), name);
+                    boolean was = f.getBoolean(target);
+                    restore300.add(() -> setField(f, target, was));
+                    setField(f, target, true);
+                } catch (ReflectiveOperationException e) {
+                    throw new AssertionError("no switch " + config + "." + name, e);
+                }
+            }
+        });
+    }
+
+    private static void setField(java.lang.reflect.Field f, Object target, boolean value) {
+        try {
+            f.setBoolean(target, value);
+        } catch (IllegalAccessException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    private static void switchesBack() {
+        for (int i = restore300.size() - 1; i >= 0; i--) {
+            restore300.get(i).run();
+        }
+        restore300.clear();
+    }
+
+    private static java.lang.reflect.Field field(Class<?> type, String name) throws NoSuchFieldException {
+        for (Class<?> c = type; c != null; c = c.getSuperclass()) {
+            for (java.lang.reflect.Field f : c.getDeclaredFields()) {
+                if (f.getName().equals(name)) {
+                    f.setAccessible(true);
+                    return f;
+                }
+            }
+        }
+        throw new NoSuchFieldException(name);
+    }
     private static final Pattern DECIDE_SCORE = Pattern.compile("\\[Autopilot\\] decide \\(SOLO[^)]*\\): score (-?\\d+)");
 
     private static final Pattern PLACED = Pattern.compile("Sim secrets for (.+?): (\\d+) placed");
@@ -133,6 +195,8 @@ public class SimFullClearTests implements FabricClientGameTest {
     private static final Pattern COUNTED = Pattern.compile("Sim secret counted: (-?\\d+, -?\\d+, -?\\d+) in (.+?) \\(");
     private static final Pattern STARTED = Pattern.compile("\\[AutoSecret\\] route (.+?) started");
     private static final Pattern FINISHED = Pattern.compile("\\[AutoSecret\\] route (.+?) finished");
+    private static final Pattern CHEST_PLACED = Pattern.compile("Sim secret placed: chest at (-?\\d+, -?\\d+, -?\\d+)");
+    private static final Pattern SECRET_COUNTED = Pattern.compile("Sim secret counted: (-?\\d+, -?\\d+, -?\\d+) in ");
     private static final Pattern AR_STOP = Pattern.compile("\\[AutoRoutes\\] Stopped: (.*)$");
     private static final Pattern AS_STOP = Pattern.compile("\\[AutoSecret\\] stopped: (.*)$");
 
@@ -248,6 +312,7 @@ public class SimFullClearTests implements FabricClientGameTest {
             }
         } finally {
             ctx.runOnClient(mc -> {
+                switchesBack();
                 mc.options.renderDistance().set(renderBefore);
                 mc.options.entityDistanceScaling().set(entityBefore);
             });
@@ -274,6 +339,9 @@ public class SimFullClearTests implements FabricClientGameTest {
         final List<String> errors = new ArrayList<>();
         final List<String> log = new ArrayList<>();
         String asStop = "(still running)";
+        final java.util.Set<String> chests = new java.util.HashSet<>();
+        int chestsCounted;
+        int puzzlesPicked;
         double travelled;
         double seconds;
         int secretsFound;
@@ -476,6 +544,13 @@ public class SimFullClearTests implements FabricClientGameTest {
             // His seeded settings may have it off, and then no secret is taken at all.
             ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autoroutes.AutoRoutesConfig"),
                     "setEnabled", true));
+            ctx.runOnClient(mc -> switchesOn());
+            for (String l : LogTap.since(mark0)) {
+                Matcher m = CHEST_PLACED.matcher(l);
+                if (m.find()) {
+                    t.chests.add(m.group(1));
+                }
+            }
         }
         long mark = LogTap.mark();
         revealAndPredict(ctx);
@@ -623,6 +698,13 @@ public class SimFullClearTests implements FabricClientGameTest {
                 t.clearsGaveUp++;
                 t.events.add(clip(l));
             }
+            if (l.contains("[AutoSecret] autopilot: puzzle ")) {
+                t.puzzlesPicked++;
+            }
+            Matcher s = SECRET_COUNTED.matcher(l);
+            if (s.find() && t.chests.contains(s.group(1))) {
+                t.chestsCounted++;
+            }
             String[] parts = l.split(" ", 4);
             if (parts.length >= 3 && parts[1].equals("ERROR") && parts[2].startsWith("(")) {
                 t.errors.add(clip(l));
@@ -642,6 +724,15 @@ public class SimFullClearTests implements FabricClientGameTest {
                 }
             }
         }
+        // The switches above must have acted, or the floor was measured without them again.
+        if (t.chestsCounted == 0) {
+            t.problems.add("no secret chest was counted (" + t.chests.size() + " placed): Secret Aura took nothing");
+        }
+        if (t.puzzlesPicked == 0) {
+            t.problems.add("Autopilot picked no puzzle: Auto Puzzles is off");
+        }
+        println("[" + NAME_300 + "] chests counted " + t.chestsCounted + "/" + t.chests.size() + ", puzzles picked "
+                + t.puzzlesPicked);
         if (!t.reached300) {
             t.problems.add("Autopilot never read 300 (last score it read " + t.lastScore + ", stopped: " + t.asStop + ")");
         }
