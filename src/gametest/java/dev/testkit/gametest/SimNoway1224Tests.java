@@ -211,7 +211,10 @@ public class SimNoway1224Tests implements FabricClientGameTest {
         SimMobFloorTests.teleport(ctx, stand.getX() + 0.5, stand.getY(), stand.getZ() + 0.5);
         ctx.waitTicks(60);
         loadout(ctx);
-        List<String> second = clear(ctx, other, stand.offset(tomb.dz() * 2, 0, tomb.dx() * 2));
+        // the next room over is checked off by now: clear the tomb's own room, a mob just inside its open door
+        BlockPos inside = alongX ? new BlockPos(edge - tomb.dx() * 2, stand.getY(), cross)
+                : new BlockPos(cross, stand.getY(), edge - tomb.dz() * 2);
+        List<String> second = clear(ctx, tomb.room(), inside);
         boolean boomed = has(second, "Superboom 1 on the tomb");
         boolean opened = has(second, "opened (");
         row(UNLOCKED, boomed && opened, "door open again: Superboom on the tomb " + boomed + ", opened " + opened
