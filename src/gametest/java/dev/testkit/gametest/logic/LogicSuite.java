@@ -364,6 +364,7 @@ public class LogicSuite implements FabricClientGameTest {
         }
         LogicCase.runOffClient(ctx, "1202-logic-twoautos-counts", TwoAutos1202Cases::counts);
         LogicCase.run(ctx, "1104-logic-leapcore", LeapCore1104Cases::leapCore);
+        LogicCase.run(ctx, "1225-logic-ss-eta", SsEta1225Cases::eta);
         LogicCase.run(ctx, "1104-logic-leapcore-suppress", LeapCore1104Cases::suppress);
         LogicCase.run(ctx, "1125-logic-leapclassmode", LeapClassMode1125Cases::classMode);
         LogicCase.run(ctx, "1105-logic-mapinfer-pit", MapInfer1105Cases::pit);
