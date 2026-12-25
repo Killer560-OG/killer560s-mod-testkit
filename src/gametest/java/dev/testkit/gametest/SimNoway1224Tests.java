@@ -171,7 +171,9 @@ public class SimNoway1224Tests implements FabricClientGameTest {
         int z1 = tomb.blocks().stream().mapToInt(BlockPos::getZ).max().orElseThrow() + 6;
         // the wall facing the platform stands on the tile boundary: a spot in the doorway reads as the platform's room, and
         // a trip to one is refused for no way, not for the door
-        int edge = ((alongX ? mid.getX() : mid.getZ()) + (alongX ? stand.getX() : stand.getZ())) / 2;
+        BlockPos own = ctx.computeOnClient(mc -> (BlockPos) ModUnderTest.staticCall(LAYOUT, "cellCenter",
+                new Class<?>[]{int.class}, new Object[]{tomb.tile()}));
+        int edge = ((alongX ? mid.getX() : mid.getZ()) + (alongX ? own.getX() : own.getZ())) / 2;
         if (alongX) {
             if (tomb.dx() < 0) x0 = edge; else x1 = edge;
         } else {
