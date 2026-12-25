@@ -320,6 +320,11 @@ final class HxStreamSafe1214Cases {
         }
     }
 
+    /** Turns from the running yaw: an earlier case can leave it a whole turn away, which GrimAC flags (AimModulo360). */
+    private static void face(net.minecraft.client.Minecraft mc, float yaw) {
+        mc.player.setYRot(mc.player.getYRot() + net.minecraft.util.Mth.wrapDegrees(yaw - mc.player.getYRot()));
+    }
+
     /**
      * The overlay's lines must lie where the game itself draws the box while the camera is shaken (damage tilt while
      * walking with view bobbing): the box is screenshotted in the game frame, then on the overlay, with no tick between.
@@ -330,7 +335,7 @@ final class HxStreamSafe1214Cases {
             dungeon(c);
             c.onClient(mc -> {
                 mc.options.bobView().set(true);
-                mc.player.setYRot(0f);
+                face(mc, 0f);
                 mc.player.setXRot(0f);
                 mc.options.keyUp.setDown(true);
                 return null;
@@ -489,7 +494,7 @@ final class HxStreamSafe1214Cases {
             safe(c, false);
             double[] p = c.onClient(mc -> {
                 BlockPos f = mc.player.blockPosition();
-                mc.player.setYRot(0f);
+                face(mc, 0f);
                 mc.player.setXRot(0f);
                 return new double[]{f.getX() + 0.5, f.getY(), f.getZ() + 0.5};
             });
@@ -541,7 +546,7 @@ final class HxStreamSafe1214Cases {
             safe(c, false);
             double[] p = c.onClient(mc -> {
                 BlockPos f = mc.player.blockPosition();
-                mc.player.setYRot(0f);   // facing +Z
+                face(mc, 0f);   // facing +Z
                 mc.player.setXRot(0f);
                 return new double[]{f.getX() + 0.5, f.getY(), f.getZ() + 0.5};
             });
@@ -610,7 +615,7 @@ final class HxStreamSafe1214Cases {
             int fps0 = c.onClient(mc -> mc.getFps());
             for (int i = 0; i < 200; i++) {
                 float yaw = (float) (Math.sin(i / 20.0) * 35.0);
-                c.onClient(mc -> { mc.player.setYRot(yaw); mc.player.setYHeadRot(yaw); return null; });
+                c.onClient(mc -> { face(mc, yaw); mc.player.setYHeadRot(mc.player.getYRot()); return null; });
                 c.ctx().waitTicks(1);
             }
             long wall = System.nanoTime() - t0;
