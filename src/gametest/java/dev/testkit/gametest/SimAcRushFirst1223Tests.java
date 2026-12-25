@@ -268,15 +268,15 @@ public class SimAcRushFirst1223Tests implements FabricClientGameTest {
         teleport(ctx, start);
         ctx.waitFor(mc -> lyingKey(mc) == null, 200);
         if (far) {
-            ctx.waitFor(mc -> !anyChunk(mc, -200, -72, -170, -42), 400);
-            facts.add("no chunk of the key's tile left on the client");
+            ctx.waitFor(mc -> !keyTileOnClient(mc), 400);
         }
         facts.add("the key was seen, then left " + (int) start.distanceTo(key) + " blocks behind");
     }
 
-    private static boolean anyChunk(Minecraft mc, int minX, int minZ, int maxX, int maxZ) {
-        for (int cx = minX >> 4; cx <= maxX >> 4; cx++) {
-            for (int cz = minZ >> 4; cz <= maxZ >> 4; cz++) {
+    /** Whether the client has any chunk of the tile {@link #leaveKeyBehind}'s key lies in. */
+    private static boolean keyTileOnClient(Minecraft mc) {
+        for (int cx = -200 >> 4; cx <= -170 >> 4; cx++) {
+            for (int cz = -72 >> 4; cz <= -42 >> 4; cz++) {
                 if ((Boolean) Mod.staticCall("util.ClientChunks", "isLoaded", mc.level, cx, cz)) {
                     return true;
                 }
@@ -360,7 +360,21 @@ public class SimAcRushFirst1223Tests implements FabricClientGameTest {
         boolean stepped = false;
         int farTrips = 0;
         long seen = LogTap.mark();
-        ctx.runOnClient(mc -> Mod.staticCall(DA, "setOn", true));
+        // Asked in the tick it is turned on: with a chunk of the key's tile there, FAR is the ordinary key trip.
+        boolean on = ctx.computeOnClient(mc -> {
+            boolean ready = !name.equals(FAR) || !keyTileOnClient(mc);
+            if (ready) {
+                Mod.staticCall(DA, "setOn", true);
+            }
+            return ready;
+        });
+        if (!on) {
+            bad.add("premise: the client has a chunk of the key's tile as the autopilot starts");
+            return;
+        }
+        if (name.equals(FAR)) {
+            facts.add("no chunk of the key's tile on the client as the autopilot starts");
+        }
         int t = 0;
         for (; t < 5000 && !done && bad.isEmpty(); t += 2) {
             ctx.waitTicks(2);
