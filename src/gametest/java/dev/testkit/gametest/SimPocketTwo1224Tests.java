@@ -163,8 +163,8 @@ public class SimPocketTwo1224Tests implements FabricClientGameTest {
                 var air = net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
                 for (int dx = -3; dx <= 6; dx++) {
                     for (int dz = -3; dz <= 3; dz++) {
-                        for (int dy = -1; dy <= 3; dy++) {
-                            boolean shell = dx >= -1 && dx <= 4 && Math.abs(dz) <= 1 && dy <= 2;
+                        for (int dy = -1; dy <= 4; dy++) {
+                            boolean shell = dx >= -1 && dx <= 4 && Math.abs(dz) <= 1 && dy <= 3;   // two-thick roof: none of it is a landing from inside
                             boolean inside = dx >= 0 && dx <= 3 && dz == 0 && dy >= 0 && dy <= 1;
                             level.setBlockAndUpdate(at.offset(dx, dy, dz),
                                     dy == -1 || shell && !inside ? stone : air);
