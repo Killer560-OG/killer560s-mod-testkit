@@ -127,6 +127,8 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.run(ctx, "1202-logic-evlog-perf", EventLog1202Cases::perf);
         LogicCase.run(ctx, "1223-logic-import-path", ImportPath1223Cases::importPath);
         LogicCase.run(ctx, "1223-logic-import-names", ImportPath1223Cases::importNames);
+        LogicCase.run(ctx, "1225-logic-import-box", Import1225Cases::box);
+        LogicCase.run(ctx, "1225-logic-layout-filename", Import1225Cases::layoutFile);
         // ---- end Auto Report Bans
         // ---- Auto Crash Reports (mod crashrep-1104) - own block
         LogicCase.run(ctx, "1104-logic-crashreport-live", CrashReportCases::live);
