@@ -71,6 +71,10 @@ public final class HxAbilities {
     /** This many of the next booms it takes explode and blow nothing. */
     private static int boomDuds;
     private static long lastBoomTick = Long.MIN_VALUE / 2;
+    /** Hypixel's kill: heard in its tick, while the body stands this many ticks more; 0 = both at once. */
+    private static int bodyTicks;
+    /** Mobs a Wither Impact has killed whose body still stands, with the game tick each goes. */
+    private static final java.util.Map<net.minecraft.world.entity.LivingEntity, Long> BODIES = new java.util.HashMap<>();
     private static int boomBlocks;
     private static int dungeonBreaks;
     private static Vec3 lastLanding;
@@ -135,6 +139,14 @@ public final class HxAbilities {
         registered = true;
         HxLaunchItems.register();
         ServerTickEvents.END_SERVER_TICK.register(server -> {
+            BODIES.entrySet().removeIf(b -> {
+                ServerLevel level = (ServerLevel) b.getKey().level();
+                boolean goes = level.getGameTime() >= b.getValue();
+                if (goes) {
+                    b.getKey().kill(level);
+                }
+                return goes;
+            });
             SNEAK_HEARD.clear();
             // The pose crouches on the second server tick that sees the sneak, so a use one tick after it still casts standing.
             CROUCHED.clear();
@@ -476,7 +488,12 @@ public final class HxAbilities {
             if (target.getBoundingBox().distanceToSqr(centre) > r * r) {
                 continue;
             }
-            target.hurtServer(level, level.damageSources().playerAttack(sp), 10_000f);
+            if (bodyTicks == 0) {
+                target.hurtServer(level, level.damageSources().playerAttack(sp), 10_000f);
+            } else if (BODIES.putIfAbsent(target, level.getGameTime() + bodyTicks) == null) {
+                level.playSound(null, target.getX(), target.getY(), target.getZ(), net.minecraft.sounds.SoundEvents.ZOMBIE_DEATH,
+                        net.minecraft.sounds.SoundSource.HOSTILE, 1f, 1f);
+            }
             hit++;
         }
         witherImpacts++;
@@ -533,6 +550,10 @@ public final class HxAbilities {
 
     private static int witherImpacts;
     private static int witherHits;
+
+    static void setBodyTicks(int ticks) {
+        bodyTicks = ticks;
+    }
 
     static void setBoomGap(int ticks, boolean sound, int duds) {
         boomGap = ticks;

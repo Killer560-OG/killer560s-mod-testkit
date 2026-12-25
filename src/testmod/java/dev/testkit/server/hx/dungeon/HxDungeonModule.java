@@ -87,6 +87,10 @@ public final class HxDungeonModule implements HxModule {
                     args != null && args.has("duds") ? args.get("duds").getAsInt() : 0);
             return null;
         });
+        HxBridge.register("dungeon.bodyTicks", (server, args) -> {
+            HxAbilities.setBodyTicks(args.get("ticks").getAsInt());
+            return null;
+        });
         HxBridge.register("dungeon.reset", (server, args) -> {
             HxAbilities.resetStats();
             return null;

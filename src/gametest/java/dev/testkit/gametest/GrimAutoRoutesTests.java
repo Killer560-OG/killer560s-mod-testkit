@@ -1239,6 +1239,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             for (String a : new String[]{"idle", "use", "click", "attack", "swap", "tp", "again"}) {
                 s.test("62-argrim-1205-accrypt-same-" + a, c -> caseAcCrypt(c, a));
             }
+            s.test("62-argrim-1224-accrypt-heard", c -> caseAcCrypt(c, "heard"));
             // midas-1020: pastes King Midas over the session's room, so it goes last.
             s.test("62-argrim-1020-midas", GrimAutoRoutesTests::caseMidas);
             s.test("62-argrim-1224-midas-boomcool", c -> boomsRefused(c, () -> caseMidas(c)));
@@ -3546,23 +3547,23 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     }
 
     /**
-     * boomrefused-1224: {@code run} (a step that gives up after three Superbooms) on a server that takes the first one with
-     * nothing blown and refuses every one within 11 ticks of it. The refused ones may not count: the step taps until one is
-     * taken and the block goes.
+     * boomrefused-1224: {@code run} (a step that gives up after three Superbooms) on a server that takes the first two with
+     * nothing blown and refuses every one within 13 ticks of the last it took. The refused ones may not count: with a single
+     * one counted the third try is used up before the one that opens the block.
      */
     private static void boomsRefused(Session c, Runnable run) {
         c.hx().call("dungeon.reset");
         JsonObject gap = new JsonObject();
-        gap.addProperty("ticks", 11);
+        gap.addProperty("ticks", 13);
         gap.addProperty("sound", true);
-        gap.addProperty("duds", 1);
+        gap.addProperty("duds", 2);
         c.hx().call("dungeon.boomGap", gap);
         long m = LogTap.mark();
         try {
             run.run();
             int refused = stats().get("boomDrops").getAsInt();
             c.note("the server refused " + refused + " Superboom(s)");
-            check(refused >= 2 && logHas(m, "was refused as too close behind the last one"), "the server refused " + refused
+            check(refused >= 1 && logHas(m, "was refused as too close behind the last one"), "the server refused " + refused
                     + " Superboom(s), so the case proves nothing");
         } finally {
             c.hx().call("dungeon.boomGap", new JsonObject());
@@ -14632,6 +14633,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
      * teleport answer in the step's ticks, both required on the wire ({@link dev.testkit.gametest.SameTick}).
      * {@code again}: a second pick for the same room in the tick after the first one's tap, while that Superboom is still
      * unanswered; it must open the second crypt (4 blocks behind him) and both mobs must die.
+     * {@code heard}: the undead's death is heard ten ticks before its body goes, as on Hypixel. The kill counts at the sound:
+     * with no dungeon map a room without a counted kill is given up instead of cleared.
      */
     private static void caseAcCrypt(Session c, String a) {
         if (!dev.testkit.gametest.mod.Mod.isCheat()) {
@@ -14640,6 +14643,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         }
         ClientGameTestContext ctx = c.ctx();
         boolean again = a.equals("again");
+        boolean heard = a.equals("heard");
         dev.testkit.gametest.SameTick.Act act = switch (a) {
             // A press the step can see queued, as a real click is: a bare USE gives the tap nothing to yield to.
             case "use" -> dev.testkit.gametest.SameTick.Act.USE_CLICK;
@@ -14676,6 +14680,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         dev.testkit.gametest.SameTick st = null;
         List<Sample> s = List.of();
         try {
+            c.hx().call("dungeon.bodyTicks", "ticks", heard ? 10 : 0);
             ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(7));
             String score = "com.killer560.hub.scorecalc.ScoreCalculatorFeature";
             check(waitFor(ctx, 100, () -> ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(score, "tabCrypts",
@@ -14708,6 +14713,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             boolean finished = false;
             boolean sawInit = false;
             boolean sawGone = false;
+            boolean bodyStood = false;
             int booms = 0;
             boolean opened = false;
             int crypts = 0;
@@ -14739,7 +14745,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     }
                 }
                 sawInit |= logHas(m, "[AutoClear] Prince: crypt of");
-                sawGone |= logHas(m, "[AutoClear] Prince: killed or gone");
+                if (!sawGone && logHas(m, "[AutoClear] Prince: killed or gone")) {
+                    sawGone = true;
+                    bodyStood = "alive".equals(state[0]);
+                }
                 opened |= logHas(m, "[AutoClear] Prince: tomb at");
                 if (logHas(boomMark, "[AutoClear] Prince: Superboom 1 on the tomb")) {
                     booms++;
@@ -14797,6 +14806,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             }
             check(delta(before, "witherImpacts") >= 1, "no Wither Impact reached the server: the kill was not Auto Clear's");
             check(sawGone, "the step never saw its crypt's undead dead");
+            check(!heard || bodyStood, "the undead's body was gone before the step went on, so the case proves nothing");
             check(act == dev.testkit.gametest.SameTick.Act.ATTACK || interacts - hisEntity == 0, interacts - hisEntity
                     + " entity packet(s): a melee hit or an entity click (his own right clicks on the mob left out)");
             check(finished && ends.get(0).get() != null && ends.get(1).get() == null, "clearRoom ended onDone="
@@ -14815,6 +14825,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 }
                 ModUnderTest.set(ModUnderTest.config(AC_CFG), "setEnabled", false);
             });
+            c.hx().call("dungeon.bodyTicks", "ticks", 0);
             c.server().command("kill @e[tag=achypehit]");
             clearLeftoverMobs(c);
             c.hx().tabClear();
