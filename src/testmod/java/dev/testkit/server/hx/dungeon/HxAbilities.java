@@ -275,6 +275,11 @@ public final class HxAbilities {
         System.out.println("[testkit] hypixel sneak lag " + (on ? "ON" : "off"));
     }
 
+    /** True while {@code dungeon.blockClicks} answers the clicks on chests and levers itself. */
+    public static boolean blockClicks() {
+        return blockClicks;
+    }
+
     static void setBlockClicks(boolean on) {
         blockClicks = on;
         CLICK_TAKEN.clear();

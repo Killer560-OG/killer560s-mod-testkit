@@ -1464,7 +1464,7 @@ public class ZpewCampaignTests implements FabricClientGameTest {
                     String before = ctx.computeOnClient(mc -> (String) Mod.staticCall(EO, "lastOutcome"));
                     hx.call("dungeon.abilities", "enabled", false);
                     ctx.getInput().pressKey(o -> o.keyUse);
-                    ctx.waitTicks(10);
+                    ctx.waitTicks(3); // the refused use is dropped at the server's ack, about 5 ticks on
                     String during = ctx.computeOnClient(mc -> (String) Mod.staticCall(EO, "lastOutcome"));
                     int pending = ctx.computeOnClient(mc -> pendingRecords().size());
                     Vec3 pred = ctx.computeOnClient(mc -> {
@@ -1612,18 +1612,18 @@ public class ZpewCampaignTests implements FabricClientGameTest {
     static String bench(Minecraft mc) {
         try {
             Class<?> z = Mod.cls(ZP);
-            Method cam = z.getMethod("cameraPosition", net.minecraft.world.entity.Entity.class, boolean.class, Vec3.class);
+            Method cam = z.getMethod("cameraPosition", net.minecraft.world.entity.Entity.class, boolean.class, Vec3.class, float.class);
             Method noop = ZpewCampaignTests.class.getDeclaredMethod("noop", net.minecraft.world.entity.Entity.class,
                     boolean.class, Vec3.class);
             Vec3 v = playerEye(mc);
             int n = 200_000;
             for (int i = 0; i < 20_000; i++) {
-                cam.invoke(null, mc.player, false, v);
+                cam.invoke(null, mc.player, false, v, 1f);
                 noop.invoke(null, mc.player, false, v);
             }
             long t0 = System.nanoTime();
             for (int i = 0; i < n; i++) {
-                cam.invoke(null, mc.player, false, v);
+                cam.invoke(null, mc.player, false, v, 1f);
             }
             long t1 = System.nanoTime();
             for (int i = 0; i < n; i++) {
