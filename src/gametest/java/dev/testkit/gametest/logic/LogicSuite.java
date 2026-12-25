@@ -371,6 +371,11 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.run(ctx, "1105-logic-mapinfer-override", MapInfer1105Cases::override);
         LogicCase.run(ctx, "1105-logic-mapinfer-draw", MapInfer1105Cases::draw);
         LogicCase.run(ctx, "1105-logic-mapinfer-live", MapInfer1105Cases::live);
+        LogicCase.run(ctx, "1225-logic-bloodroom-drawn", BloodRoom1225Cases::drawn);
+        LogicCase.run(ctx, "1225-logic-bloodroom-unproven", BloodRoom1225Cases::unproven);
+        LogicCase.run(ctx, "1225-logic-bloodroom-preblood", BloodRoom1225Cases::preBloodRoom);
+        LogicCase.run(ctx, "1225-logic-bloodroom-rushpath", BloodRoom1225Cases::rushPath);
+        LogicCase.run(ctx, "1225-logic-bloodroom-longroom", BloodRoom1225Cases::longRoom);
         LogicCase.run(ctx, "1105-logic-mapq-infer-noquestion", MapInfer1105Cases::noQuestion);
         LogicCase.run(ctx, "1105-logic-mapq-predict-unsure", MapInfer1105Cases::predictUnsure);
         LogicCase.run(ctx, "1222-logic-layout-guess-shot", LayoutGuess1222Cases::shot);
