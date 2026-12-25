@@ -30,6 +30,8 @@ import java.util.Locale;
  *   <li>1222-rhythm-lever-air: ten a second into the air. 1222-rhythm-lever-keys: the same with movement keys held (pitch only).</li>
  *   <li>1222-rhythm-lever-&lt;act&gt;: ten a second on the stand, and every 7th tick his right click / hotbar swap / container
  *       click / a teleport to accept as well, so it lands in his click's ticks and in the aura's in turn.</li>
+ *   <li>1225-lever-useentity: no left clicks, his right click on the stand every 3rd tick. A block click and an entity click in one
+ *       server tick is experimental GrimAC MultiActionsF, so his waits one tick, and every one of them still goes.</li>
  * </ul>
  */
 final class AuraClickRhythmCases {
@@ -55,6 +57,7 @@ final class AuraClickRhythmCases {
         s.test("1222-rhythm-lever-13", c -> lever(c, "AA.", null, true, false));
         s.test("1222-rhythm-lever-air", c -> lever(c, "A.", null, false, false));
         s.test("1222-rhythm-lever-keys", c -> lever(c, "A.", null, false, true));
+        s.test("1225-lever-useentity", c -> lever(c, ".", SameTick.Act.USE_KEY, true, false));
         for (SameTick.Act a : new SameTick.Act[]{SameTick.Act.USE_KEY, SameTick.Act.SWAP, SameTick.Act.OPEN_CLICK, SameTick.Act.TP}) {
             s.test("1222-rhythm-lever-" + a.name().toLowerCase(Locale.ROOT).replace("_", ""), c -> lever(c, "A.", a, true, false));
         }
@@ -127,7 +130,7 @@ final class AuraClickRhythmCases {
             }
             int flags0 = c.scenario().flags().size();
             if (also != null) {
-                st = c.onClient(mc -> SameTick.start(also, 7, p -> p instanceof ServerboundUseItemOnPacket, 4, 5));
+                st = c.onClient(mc -> SameTick.start(also, ticks.equals(".") ? 3 : 7, p -> p instanceof ServerboundUseItemOnPacket, 4, 5));
             }
             c.onClient(mc -> {
                 WireCapture.describe = AuraClickRhythmCases::text;
@@ -165,6 +168,8 @@ final class AuraClickRhythmCases {
             int looksOnHit = 0;
             int auraClicks = 0;
             int met = 0;
+            int behind = 0;
+            int acts = 0;
             List<String> first = new ArrayList<>();
             for (int i = 0; i < wire.size(); i++) {
                 List<String> w = wire.get(i);
@@ -175,6 +180,8 @@ final class AuraClickRhythmCases {
                 looks += look ? 1 : 0;
                 looksOnHit += look && hit ? 1 : 0;
                 auraClicks += auraClick ? 1 : 0;
+                acts += hisAct != null && w.contains(hisAct) ? 1 : 0;
+                behind += w.contains("interact") && i > 0 && wire.get(i - 1).contains("use_item_on") ? 1 : 0;
                 met += hisAct != null && w.contains(hisAct) && (look || auraClick) ? 1 : 0;
                 if (first.isEmpty() && auraClick) {
                     first.addAll(wire.subList(Math.max(0, i - 3), i + 1).stream().map(Object::toString).toList());
@@ -183,13 +190,21 @@ final class AuraClickRhythmCases {
             c.note(String.format(Locale.ROOT, "his clicks \"%s\" x%d (%d hits on the wire), lever flipped in %d of %d rounds, %d use_item_on,"
                             + " looks away from his view in %d movement packets (%d in the tick of a hit of his)%s; first click %s",
                     ticks, went, hits, flips, ROUNDS, auraClicks, looks, looksOnHit,
-                    hisAct == null ? "" : ", his " + hisAct + " in a tick with the aura's look or click: " + met, first));
-            c.check(went >= ROUNDS * ROUND_TICKS / 2, "only " + went + " clicks of his went in (nothing tested)");
+                    hisAct == null ? "" : ", his " + hisAct + " x" + acts + " in a tick with the aura's look or click: " + met
+                            + ", right behind its click: " + behind, first));
+            if (ticks.equals(".")) {
+                int pressed = st.done();
+                c.check(pressed >= ROUNDS * ROUND_TICKS / 4 && acts >= pressed - 2,
+                        "only " + acts + " of his " + pressed + " right clicks reached the wire");
+            } else {
+                c.check(went >= ROUNDS * ROUND_TICKS / 2, "only " + went + " clicks of his went in (nothing tested)");
+            }
             c.check(!stand || hits >= went * 0.8, "only " + hits + " of his " + went + " clicks hit the stand (nothing tested)");
             c.check(flips >= (also == null ? ROUNDS - 2 : ROUNDS / 2), "the Lever Aura flipped the lever in only " + flips + " of "
                     + ROUNDS + " rounds while he left-clicked \"" + ticks + "\"");
             if (also != null) {
-                c.check(met > 0, "his " + also + " never shared a server tick with the aura's look or click (nothing tested)");
+                // His right click on the stand waits for the tick behind the aura's block click.
+                c.check(met + behind > 0, "his " + also + " never met the aura's look or click (nothing tested)");
             }
             c.check(c.scenario().flags().size() == flags0, "GrimAC flagged: " + c.scenario().flags().stream().distinct().limit(6).toList());
         } finally {
@@ -243,6 +258,11 @@ final class AuraClickRhythmCases {
                 || Math.abs(Float.parseFloat(f[2]) - pitch) > 1f);
     }
 
+    /** Whether a movement packet follows each teleport accept (26.2); 26.3's accept carries the position and look itself. */
+    private static final boolean ECHO = java.util.Arrays.stream(
+            net.minecraft.network.protocol.game.ServerboundAcceptTeleportationPacket.class.getDeclaredFields())
+            .filter(f -> !java.lang.reflect.Modifier.isStatic(f.getModifiers())).count() == 1;
+
     /** GrimAC's ticks: each up to its movement packet (a teleport's echo aside), or to the tick end when there was none. */
     private static List<List<String>> serverTicks(List<WireCapture.Sent> sent) {
         List<List<String>> out = new ArrayList<>();
@@ -253,7 +273,7 @@ final class AuraClickRhythmCases {
             String t = x.text();
             w.add(t);
             boolean move = t.startsWith("move") && !echo;
-            echo = t.equals("accept_teleportation") || echo && !t.startsWith("move");
+            echo = ECHO && t.equals("accept_teleportation") || echo && !t.startsWith("move");
             boolean end = t.equals("client_tick_end");
             if (move || end && !moved) {
                 out.add(w);
