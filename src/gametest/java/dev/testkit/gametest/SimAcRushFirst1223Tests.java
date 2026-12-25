@@ -123,6 +123,8 @@ public class SimAcRushFirst1223Tests implements FabricClientGameTest {
             ctx.runOnClient(mc -> {
                 if (name.equals(DOOR) || name.equals(SEALED)) {
                     Mod.staticCall("roomsim.SimKeyRoom", "dropWithoutMobs", "Red Green", spot(mc));
+                    // no room left to clear: a clear beside the key would pick it up and hide a trip that gave up
+                    if (name.equals(SEALED)) Mod.staticCall("roomsim.SimRoomState", "markCleared", "Red Green");
                 } else if (name.equals(HELD) || name.equals(BEHIND)) {
                     Mod.staticCall("roomsim.SimKeyRoom", "disarm");
                     Mod.staticCall("roomsim.SimRoomState", "markCleared", "Red Green");
