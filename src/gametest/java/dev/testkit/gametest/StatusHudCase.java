@@ -80,7 +80,7 @@ final class StatusHudCase {
             ctx.waitFor(mc -> mc.level != null);
             Scenario.awaitSimBuild(ctx, before);
             ctx.waitTicks(80);
-            SimAutopilotTests.awaitFloorChunks(ctx);
+            FloorChunks.await(ctx);
             rooms = SimAutopilotTests.floor(ctx);
             Vec3 me = ctx.computeOnClient(mc -> mc.player.position());
             mobRoom = null;

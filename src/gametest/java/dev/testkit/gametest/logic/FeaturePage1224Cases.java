@@ -29,7 +29,7 @@ import java.util.Set;
  *                        by name; the button opens the page; every feature has a one-line text; a real click adds and takes
  *                        out, keeping search and scroll; searching finds by name, text, synonym and typo over all
  *                        categories; a failed download says why and stages nothing; with build/k560-full-source.jar as the
- *                        release, Apply stages a jar of the old picks plus two more (kept for a second boot as
+ *                        Beta release and a numbered release that has no jar for this Minecraft version, Apply stages a jar of the old picks plus two more (kept for a second boot as
  *                        build/k560-picked-out/page-&lt;variant&gt;.jar). On a legit jar the cheat features ask for the Cheat
  *                        Build switch.
  * 1224-ui-feature-shots  PICKED jar: the page in three themes, at four window and GUI sizes, searching and with changes;
@@ -183,7 +183,12 @@ final class FeaturePage1224Cases {
             if (!Files.isRegularFile(full)) {
                 return;
             }
-            AutoUpdateCases.Release rel = new AutoUpdateCases.Release("v9.9.9", false, 1224);
+            // as published: the newest numbered release has no jar for this Minecraft version, only Beta does
+            AutoUpdateCases.Release old = new AutoUpdateCases.Release("v1.1.0", false, 11);
+            old.jars.clear();
+            old.jars.put("killer560smod-1.1.0-cheat.jar", AutoUpdateCases.Release.bytes(new java.util.Random(11)));
+            old.publish(f);
+            AutoUpdateCases.Release rel = new AutoUpdateCases.Release("dev-latest", true, 1224);
             rel.jars.put(AutoUpdateCases.jarName(PickedJarCases.mc(), PickedJarCases.variant()), Files.readAllBytes(full));
             rel.publish(f);
             f.reset();
