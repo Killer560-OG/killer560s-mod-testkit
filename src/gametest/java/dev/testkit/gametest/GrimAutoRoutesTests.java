@@ -184,8 +184,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             }
             if (!dev.testkit.gametest.mod.Mod.isCheat()) {
                 for (String n : List.of("1212-mwproof-boom", "1212-mwproof-crypt", "1212-mwproof-await", "1212-mwproof-secret",
-                        "1212-mwproof-kill", "1222-onelook-turns", "1222-onelook-ring", "1222-onelook-path", "1222-onelook-main",
-                        "1222-onelook-bank")) {
+                        "1212-mwproof-kill", "1224-split-2", "1224-split-5", "1224-split-10")) {
                     s.test("62-argrim-" + n, c -> c.note("legit jar: Multi Warp is cheat-only, nothing to judge"));
                 }
             }
@@ -681,12 +680,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 s.testExpectingFlags("62-argrim-1212-mwproof-await", c -> caseMwProof(c, "await"));
                 s.testExpectingFlags("62-argrim-1212-mwproof-secret", c -> caseMwProof(c, "secret"));
                 s.testExpectingFlags("62-argrim-1212-mwproof-kill", c -> caseMwProof(c, "kill"));
-                // mod mw-followup-1222: Hypixel main runs only the uses at a tick's first look (dungeon.oneLook).
-                s.testExpectingFlags("62-argrim-1222-onelook-turns", c -> caseOneLook(c, "turns"));
-                s.testExpectingFlags("62-argrim-1222-onelook-ring", c -> caseOneLook(c, "ring"));
-                s.testExpectingFlags("62-argrim-1222-onelook-path", c -> caseOneLook(c, "path"));
-                s.test("62-argrim-1222-onelook-main", GrimAutoRoutesTests::caseOneLookMain);
-                s.test("62-argrim-1222-onelook-bank", GrimAutoRoutesTests::caseOneLookBank);
+                // mod mw-main-ticksplit-1224: a No Blink chain has one shape on every server, and Hypixel main's use rule
+                // (dungeon.oneLook) drops nothing of it.
+                for (int n : new int[]{2, 5, 10}) {
+                    s.testExpectingFlags("62-argrim-1224-split-" + n, c -> caseSplit(c, n));
+                }
                 // mod warpack-1223: a warp the server refuses is known at its ack.
                 for (String shape : List.of("lone", "twice", "lost", "last", "chain")) {
                     s.test("62-argrim-1223-ack-" + shape, c -> caseAck(c, shape, null, false));
@@ -7982,7 +7980,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         List<String> flags = c.scenario().flags();
         int problems0 = problems.size();
         for (String f : flags.subList(Math.min(flags0, flags.size()), flags.size())) {
-            if (!nb || !f.contains("BadPacketsJ")) {
+            if (!nb || !noBlinkFlag(f)) {
                 problems.add(tag + " GrimAC: " + f);
             }
         }
@@ -8038,18 +8036,27 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         ctx.runOnClient(mc -> ModUnderTest.staticCall(CHARGE, "reset", new Class<?>[]{String.class}, new Object[]{"test teardown"}));
     }
 
-    /** The most {@code use_item} packets between two tick ends. */
+    /** The most {@code use_item} packets of one client tick: a tick end inside a No Blink chain (a look and a use right
+     *  behind it) does not end it. */
     private static int mostUsesInTick(List<dev.testkit.harness.WireCapture.Sent> wire) {
+        List<String> types = wire.stream().map(x -> x.type().replace("minecraft:", ""))
+                .filter(t -> t.equals("use_item") || t.equals("client_tick_end") || t.startsWith("move_player")).toList();
         int most = 0;
         int inTick = 0;
-        for (dev.testkit.harness.WireCapture.Sent x : wire) {
-            if (x.type().equals("minecraft:use_item")) {
+        for (int i = 0; i < types.size(); i++) {
+            if (types.get(i).equals("use_item")) {
                 most = Math.max(most, ++inTick);
-            } else if (x.type().equals("minecraft:client_tick_end")) {
+            } else if (types.get(i).equals("client_tick_end") && !(i + 2 < types.size()
+                    && types.get(i + 1).equals("move_player_rot") && types.get(i + 2).equals("use_item"))) {
                 inTick = 0;
             }
         }
         return most;
+    }
+
+    /** What No Blink (flags) may draw: one BadPacketsJ and Timer per extra warp of a chain. */
+    private static boolean noBlinkFlag(String f) {
+        return f.contains("failed BadPacketsJ") || f.contains("failed Timer");
     }
 
     private static final String ZPEW = "zpew.ZeroPingEtherwarp";
@@ -8060,105 +8067,65 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     /** Ticks a lost chain may cost at 150 ms each way: the wait that calls its warps lost (17), the hold after it (11), a load's jitter. */
     private static final int LOST_CHAIN = 40;
 
-    /** One flight of {@link #oneLookFlight}: ticks from the menu closing to the end (9999: never), uses the server dropped, most
-     *  uses in one wire tick, the largest burst the log names, warps the server made, the first tile he was not put on in
-     *  order (null: every one), GrimAC's lines. */
-    private record Flight(String tag, int ticks, int dropped, int wire, int burst, int warps, String skipped, List<String> flags) {
+    /** One flight of {@link #splitFlight}: ticks from the menu closing to the end (9999: never), uses the server dropped, most
+     *  uses in one client tick, the largest burst the log names, warps the server made, the first tile he was not put on in
+     *  order (null: every one), the packets of the chain's client tick from its first use (U use, E tick end, R look, M any
+     *  other move), GrimAC's lines. */
+    private record Flight(String tag, int ticks, int dropped, int wire, int burst, int warps, String skipped, String shape,
+            List<String> flags) {
     }
 
     /**
-     * 62-argrim-1222-onelook-{turns,ring,path}: a server that runs only the uses at a tick's first look, which the mod does
-     * not know yet. The first No Blink chain loses the rest: the route must call them lost by the look, warp again from the
-     * first lost one, skip no tile and end where it should; the next flight sends one look a tick and is no slower than Multi
-     * Warps off. {@code turns}: twelve etherwarp nodes that each turn. {@code ring}: the first three share a look, so three
-     * of the tick's uses are answered. {@code path}: the same turns as two PATH pairs.
+     * 62-argrim-1224-split-{2,5,10}: an {@code n}-warp No Blink chain lands whole in one client tick, as the first use and
+     * then a tick end, a look and a use per further warp, one tick end behind the last; the same packets on a server that
+     * runs every use and on one that runs only the uses at a tick's first look (Hypixel main), and no slower than Multi Warps
+     * off. GrimAC: nothing but BadPacketsJ and Timer, counted by check. The 10-warp row also flies it with a bank held.
      */
-    private static void caseOneLook(Session c, String shape) {
+    private static void caseSplit(Session c, int n) {
         List<String> problems = new ArrayList<>();
+        String want = "U" + "ERU".repeat(n - 1) + "E";
+        List<Flight> flights = new ArrayList<>();
         try {
-            oneLookServer(c, true, false);
-            Flight off = oneLookFlight(c, shape, "off");
-            Flight lost = oneLookFlight(c, shape, "noblink");
-            Flight next = oneLookFlight(c, shape, "noblink");
-            judgeFlight(off, off, problems);
-            judgeFlight(next, off, problems);
-            if (lost.wire() < 3 || lost.dropped() < 1) {
-                problems.add("the first No Blink chain lost nothing (nothing tested): " + lost);
+            splitServer(c, false);
+            Flight off = splitFlight(c, n, "off");
+            if (off.warps() != n || off.skipped() != null || !off.flags().isEmpty()) {
+                problems.add("Multi Warps off: " + off);
             }
-            if (lost.skipped() != null) {
-                problems.add("after the lost chain the route skipped a warp: " + lost);
+            flights.add(splitFlight(c, n, "noblink"));
+            splitServer(c, true);
+            flights.add(splitFlight(c, n, "noblink"));
+            if (n == 10) {
+                flights.add(splitFlight(c, n, "noblink-bank"));
             }
-            if (lost.ticks() > off.ticks() + LOST_CHAIN) {
-                problems.add("the lost chain cost " + (lost.ticks() - off.ticks()) + " ticks: " + lost);
-            }
-            if (lost.flags().stream().anyMatch(f -> !f.contains("BadPacketsJ"))) {
-                problems.add("the lost chain drew more than No Blink's BadPacketsJ: " + lost.flags());
-            }
-        } finally {
-            oneLookServer(c, false, false);
-        }
-        check(problems.isEmpty(), "onelook " + shape + ": " + problems);
-    }
-
-    /** Joined at Hypixel main's address, the first No Blink chain already goes one look a tick; alpha and other servers run them all. */
-    private static void caseOneLookMain(Session c) {
-        ClientGameTestContext ctx = c.ctx();
-        List<String> problems = new ArrayList<>();
-        try {
-            for (String at : new String[]{"mc.hypixel.net", "play.hypixel.net", "proxy.hypixel.net:25565", "alpha.hypixel.net", "localhost"}) {
-                oneLookServer(c, true, false);
-                boolean known = joinedAt(ctx, at);
-                if (known != (at.contains("hypixel") && !at.contains("alpha"))) {
-                    problems.add("joined at " + at + ": one look a tick known " + known);
+            for (Flight f : flights) {
+                java.util.Map<String, Integer> byCheck = new java.util.TreeMap<>();
+                for (String line : f.flags()) {
+                    java.util.regex.Matcher m = java.util.regex.Pattern.compile("failed ([A-Za-z]+\\*?)").matcher(line);
+                    byCheck.merge(m.find() ? m.group(1) : "other", 1, Integer::sum);
                 }
-            }
-            oneLookServer(c, true, false);
-            Flight off = oneLookFlight(c, "turns", "off");
-            joinedAt(ctx, "mc.hypixel.net");
-            judgeFlight(oneLookFlight(c, "turns", "noblink"), off, problems);
-        } finally {
-            oneLookServer(c, false, false);
-        }
-        check(problems.isEmpty(), "onelook main: " + problems);
-    }
-
-    /** A one-look server, his own Charge bank: No Blink's chain goes from the bank as Blink's does, not one warp a tick. */
-    private static void caseOneLookBank(Session c) {
-        List<String> problems = new ArrayList<>();
-        try {
-            oneLookServer(c, true, true);
-            Flight blink = oneLookFlight(c, "turns", "blink-bank");
-            Flight nb = oneLookFlight(c, "turns", "noblink-bank");
-            judgeFlight(blink, blink, problems);
-            judgeFlight(nb, blink, problems);
-            for (Flight f : List.of(blink, nb)) {
-                if (f.burst() < 5) {
-                    problems.add(f.tag() + " sent no chain from the bank: " + f);
+                println("split " + n + " " + f.tag() + " GrimAC by check " + byCheck);
+                c.note("split " + n + " " + f.tag() + " GrimAC by check " + byCheck);
+                if (f.wire() != n || f.burst() < n - 1 || !f.shape().startsWith(want)) {
+                    problems.add("not one client tick of the split shape " + want + ": " + f);
+                }
+                if (f.dropped() != 0 || f.warps() != n || f.skipped() != null || f.ticks() > off.ticks() + 2) {
+                    problems.add("not landed whole: " + f + " (off " + off.ticks() + " ticks)");
+                }
+                if (!f.flags().stream().allMatch(GrimAutoRoutesTests::noBlinkFlag)) {
+                    problems.add("more than BadPacketsJ and Timer: " + f);
                 }
             }
         } finally {
-            oneLookServer(c, false, false);
+            splitServer(c, false);
         }
-        check(problems.isEmpty(), "onelook bank: " + problems);
+        check(problems.isEmpty(), "split " + n + ": " + problems);
     }
 
-    /** Every warp made once and in order, none dropped, GrimAC silent, and on the end no later than {@code ref}. */
-    private static void judgeFlight(Flight f, Flight ref, List<String> problems) {
-        if (f.dropped() != 0 || f.warps() != TURNS.length || f.skipped() != null || !f.flags().isEmpty()) {
-            problems.add("not clean: " + f);
-        }
-        if (f.ticks() > Math.min(ref.ticks(), 600) + 2) { // a tick of arrival phase, a tick of an answer's
-            problems.add(f.tag() + " took " + f.ticks() + " ticks, " + ref.tag() + " " + ref.ticks());
-        }
-    }
-
-    /** The one-look rule on the server, and what the mod has learned about it ({@code known}; its burst ceiling is up again). */
-    private static void oneLookServer(Session c, boolean on, boolean known) {
-        c.hx().call("dungeon.oneLook", "on", on);
+    /** Hypixel main's use rule on the server or not, and the mod rid of anything an earlier chain taught it. */
+    private static void splitServer(Session c, boolean oneLook) {
+        c.hx().call("dungeon.oneLook", "on", oneLook);
         c.ctx().runOnClient(mc -> {
-            dev.testkit.gametest.mod.Mod.setField(ZPEW, oneLookField(), known);
-            // What an earlier case taught the mod on this same connection: a joined address, a chain that landed whole.
-            for (String f : List.of("oneLookServer", "oneUseServer", "chainsLand")) {
+            for (String f : List.of("oneWarpATick", "chainsLand", "oneLookServer", "oneLookPerTick")) {
                 if (java.util.Arrays.stream(dev.testkit.gametest.mod.Mod.cls(ZPEW).getDeclaredFields()).anyMatch(x -> x.getName().equals(f))) {
                     dev.testkit.gametest.mod.Mod.setField(ZPEW, f, false);
                 }
@@ -8169,43 +8136,18 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         });
     }
 
-    /** The mod's "one look a tick" flag; a jar from before mw-followup-1222 calls it one use a tick. */
-    static String oneLookField() {
-        return java.util.Arrays.stream(dev.testkit.gametest.mod.Mod.cls(ZPEW).getDeclaredFields())
-                .anyMatch(f -> f.getName().equals("oneLookPerTick")) ? "oneLookPerTick" : "oneUsePerTick";
-    }
-
-    /** Tells the mod it joined at {@code address} (a jar that learns nothing at the join is told nothing); the flag after it. */
-    private static boolean joinedAt(ClientGameTestContext ctx, String address) {
-        return ctx.computeOnClient(mc -> {
-            if (java.util.Arrays.stream(dev.testkit.gametest.mod.Mod.cls(ZPEW).getDeclaredMethods()).anyMatch(m -> m.getName().equals("joined"))) {
-                dev.testkit.gametest.mod.Mod.staticCall(ZPEW, "joined", address);
-            }
-            return (Boolean) dev.testkit.gametest.mod.Mod.field(ZPEW, oneLookField());
-        });
-    }
-
-    /** Flies {@code shape}'s twelve warps from the start node to the end in {@code mode} (off, noblink, and blink or noblink
-     *  with "-bank": his own Charge key held for a full bank first). */
-    private static Flight oneLookFlight(Session c, String shape, String mode) {
+    private static Flight splitFlight(Session c, int count, String mode) {
         ClientGameTestContext ctx = c.ctx();
-        String tag = shape + "/" + mode;
+        String tag = count + "/" + mode;
         boolean bank = mode.endsWith("-bank");
-        int[][] pts = shape.equals("ring") ? ArChainMeasure.CHAIN : TURNS;
-        int[] end = shape.equals("ring") ? ArChainMeasure.END : TURNS_END;
+        int[][] pts = java.util.Arrays.copyOf(TURNS, count);
+        int[] end = count < TURNS.length ? TURNS[count] : TURNS_END;
         resetRoutes(ctx);
         arena(ctx, false);
         List<JsonObject> n = new ArrayList<>();
-        if (shape.equals("path")) {
-            n.add(pathSource(pts, 0, pts[6], 6, true));
-            n.add(node("PATH", pts[6][0], pts[6][1], 0f, 0f));
-            n.add(pathSource(pts, 6, end, 6, false));
-            n.add(node("PATH", end[0], end[1], 0f, 0f));
-        } else {
-            for (int i = 0; i < pts.length; i++) {
-                int[] to = i + 1 < pts.length ? pts[i + 1] : end;
-                n.add(ew(pts[i][0], pts[i][1], to[0], to[1], i == 0));
-            }
+        for (int i = 0; i < pts.length; i++) {
+            int[] to = i + 1 < pts.length ? pts[i + 1] : end;
+            n.add(ew(pts[i][0], pts[i][1], to[0], to[1], i == 0));
         }
         tpRel(ctx, 15.5, 15.5, 0f, 0f);
         ctx.waitTicks(3);
@@ -8236,6 +8178,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     }
                 };
                 dev.testkit.harness.WireCapture.start();
+                dev.testkit.harness.PacketTrace.start();
                 McCompat.setScreen(mc, null);
             });
             for (int i = 1; i <= 600 && ticks == 9999; i++) {
@@ -8248,7 +8191,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             if (waitLanded(ctx, end[0], end[1], 0) == null) {
                 ticks = 9999; // passed over the end, or was taken off it again
             }
-            ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.stop());
+            ctx.runOnClient(mc -> {
+                dev.testkit.harness.WireCapture.stop();
+                dev.testkit.harness.PacketTrace.stop();
+            });
             wire = mostUsesInTick(dev.testkit.harness.WireCapture.snapshot());
             warps = delta(before, "etherwarps");
             dropped = c.hx().call("dungeon.oneLook").getAsInt() - dropped0;
@@ -8273,11 +8219,29 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         c.server().command("execute as @p at @s run tp @s ~ ~ ~"); // a kept bank's flag fires on the next teleport
         ctx.waitTicks(40);
         List<String> flags = c.scenario().flags();
-        Flight f = new Flight(tag, ticks, dropped, wire, burst, warps, skippedTile(ctx, landings, pts, end),
-                List.copyOf(flags.subList(Math.min(flags0, flags.size()), flags.size())));
-        println("onelook " + f);
-        c.note("onelook " + f);
+        Flight f = new Flight(tag, ticks, dropped, wire, burst, warps, skippedTile(ctx, landings, pts, end), chainShape(), List.copyOf(flags.subList(Math.min(flags0, flags.size()), flags.size())));
+        println("split " + f);
+        c.note("split " + f);
         return f;
+    }
+
+    /** The client tick with the most uses, from its first use: U use, E tick end, R look, M another move. */
+    private static String chainShape() {
+        String best = "";
+        for (int i = 0; i < dev.testkit.harness.PacketTrace.tickCount(); i++) {
+            StringBuilder b = new StringBuilder();
+            for (String p : dev.testkit.harness.PacketTrace.sentOn(i)) {
+                if (p.equals("use_item")) {
+                    b.append('U');
+                } else if (!b.isEmpty() && (p.equals("client_tick_end") || p.startsWith("move_player"))) {
+                    b.append(p.equals("client_tick_end") ? 'E' : p.equals("move_player_rot") ? 'R' : 'M');
+                }
+            }
+            if (b.chars().filter(x -> x == 'U').count() > best.chars().filter(x -> x == 'U').count()) {
+                best = b.toString();
+            }
+        }
+        return best;
     }
 
     /** The first of the route's tiles the server did not put him on in order, or null. */
@@ -9195,8 +9159,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         println(line);
         c.note(line);
         check(!chains || nb > 0, "No Blink ran no unbanked tick (nothing tested)");
-        // The owner accepts BadPacketsJ while No Blink is on (one per extra warp, the fewest flags measured), nothing else.
-        check(byCheck.keySet().stream().allMatch("BadPacketsJ"::equals), "No Blink drew a GrimAC check other than BadPacketsJ: " + byCheck);
+        // The owner accepts BadPacketsJ and Timer from No Blink's chains, nothing else.
+        check(byCheck.keySet().stream().allMatch(k -> k.equals("BadPacketsJ") || k.startsWith("Timer")),
+                "No Blink drew a GrimAC check other than BadPacketsJ and Timer: " + byCheck);
         check(!chains || lines > 0, "no '... (No Blink)' chain line in the log");
         check(!Boolean.TRUE.equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall(CHARGE, "isActive"))),
                 "Blink Charge is charging under No Blink");

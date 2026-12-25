@@ -292,11 +292,8 @@ public class SimAcWarpLost1121Tests implements FabricClientGameTest {
                 if (offDropped != 0 || off.most != 1) {
                     failures.add("the reference flight was not one answered use a tick: " + facts);
                 }
-                if (burstDropped < 1) {
-                    failures.add("the sim lost none of the burst's uses: " + facts);
-                }
-                if (after.most != 1 || afterDropped != 0) {
-                    failures.add("No Blink still sent uses this server does not run (same tick): " + facts);
+                if (burstDropped != 0 || afterDropped != 0 || after.most < 3) {
+                    failures.add("a No Blink chain lost uses on a one-look server, or stopped chaining: " + facts);
                 }
                 if (after.end.distanceTo(off.end) > 3 || burst.end.distanceTo(off.end) > 3) {
                     failures.add("a No Blink flight did not get where the reference did: " + facts);
