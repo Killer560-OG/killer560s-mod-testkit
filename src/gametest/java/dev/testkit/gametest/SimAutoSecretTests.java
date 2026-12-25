@@ -679,6 +679,20 @@ public class SimAutoSecretTests implements FabricClientGameTest {
         // ---- every secret found: it stops, saying so ----------------------------------------------------------
         boolean running = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS, "isRunning"));
         println("before 100%: Auto Secret " + (running ? "running (" + phaseAtEnd + ")" : "stopped"));
+        // Filled while a fake auto puzzle holds it: left to go on it can reach its own hand-back ("in X, which is left to
+        // clear") in the ticks before the tab list reads 100%, and stop for that instead.
+        if (running) {
+            ctx.runOnClient(mc -> ModUnderTest.staticCall(AS, "stop", new Class<?>[]{String.class, boolean.class},
+                    new Object[]{"test: 100% section", true}));
+        }
+        PuzzleActivityFake.start(ctx);
+        Boolean again = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS, "start"));
+        ctx.waitTicks(10);
+        if (!Boolean.TRUE.equals(again) || !ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS, "isRunning"))) {
+            failures.add("Auto Secret was not running under the puzzle hold before the secrets were filled (started "
+                    + again + ")");
+            return;
+        }
         long mark2 = LogTap.mark();
         ctx.runOnClient(mc -> {
             int total = (Integer) ModUnderTest.staticCall(SIM_SCORE, "secretsTotal");
@@ -696,10 +710,6 @@ public class SimAutoSecretTests implements FabricClientGameTest {
             failures.add("the tab list never said 100% secrets after the sim's score was filled");
             return;
         }
-        if (!running) {
-            Boolean again = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS, "start"));
-            println("started again at 100%: " + again);
-        }
         boolean stopped = false;
         for (int i = 0; i < 100 && !stopped; i++) {
             ctx.waitTicks(2);
@@ -708,8 +718,10 @@ public class SimAutoSecretTests implements FabricClientGameTest {
         boolean said = LogTap.since(mark2).stream().anyMatch(l -> l.contains("[AutoSecret] stopped: all secrets found"));
         println("at 100%: " + (stopped ? "stopped" : "STILL RUNNING") + (said ? ", said all secrets found" : ""));
         if (!stopped || !said) {
-            failures.add("with every secret found it did not stop saying so (stopped " + stopped + ", said " + said + ")");
+            failures.add("with every secret found it did not stop saying so (stopped " + stopped + ", said " + said + "): "
+                    + tail(LogTap.since(mark2).stream().filter(l -> l.contains("[AutoSecret]")).toList(), 5));
         }
+        PuzzleActivityFake.stop(ctx);
     }
 
     // ================================================================================================ helpers
