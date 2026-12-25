@@ -71,7 +71,7 @@ final class SimHostCases {
         boolean[] draft = ((Supplier<boolean[]>) Mod.field("dungeon.SimHost", "architectDraft")).get();
         int nodes = ((ToIntFunction<String>) Mod.field("dungeon.SimHost", "routeNodes")).applyAsInt("Zz No Such Room");
         double eye = ((Number) iface("ether", "Ether", "eye")).doubleValue();
-        boolean water = (Boolean) iface("solvers", "Solvers", "waterOptimizedPath");
+        int water = (Integer) iface("solvers", "Solvers", "waterTolerance");
         List<String> users = new ArrayList<>();
         ((java.util.function.Consumer<java.util.function.Consumer<String>>) Mod.field("dungeon.SimHost", "modUsers")).accept(users::add);
         c.eq("architect draft answers three switches", 3, draft.length);
@@ -86,7 +86,7 @@ final class SimHostCases {
             c.eq("the Teleport Maze spot is the Interactive Map's", Arrays.toString((int[]) Mod.staticCall(
                     "livemap.autoclear.AutoClearUtils", "roomOverride", "Teleport Maze")), Arrays.toString(spot));
             if (installed("puzzlesolvers")) {
-                c.eq("Water Board's Optimized Path is the solver's", Mod.call(Mod.cfg("puzzlesolvers.WaterSolverConfig"), "isOptimizedPath"), water);
+                c.eq("Water Board's tolerance is the solver's", Mod.staticCall("puzzlesolvers.WaterSolverFeature", "tolerance"), water);
             }
             if (installed("architect")) {
                 c.eq("the architect draft is its config's", Mod.call(Mod.cfg("architect.ArchitectDraftConfig"), "isAutoRestart"), draft[1]);

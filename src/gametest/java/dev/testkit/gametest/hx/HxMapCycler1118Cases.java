@@ -65,8 +65,12 @@ final class HxMapCycler1118Cases {
 
     /** A run not yet begun: the template's "Time Elapsed: 01m 23s" reads as a run already going. */
     private static void dungeon(Session c) {
+        // Score Calculator keeps the time of an earlier case's run while nothing wants its estimate: a run in progress here.
+        run(c, () -> Mod.setField("scorecalc.ScoreCalculatorFeature", "secondsElapsed", -1));
         HxKit.dungeon(c);
         sidebar(c, "template", "dungeon", "floor", "F7", "time", "00s");
+        // The fake hub keeps the world, so an earlier case's run in it, begun or over, would still be this one.
+        run(c, () -> Mod.staticCall("secrets.DungeonRun", "resetForTest"));
         c.ctx().waitTicks(12);
     }
 
@@ -415,18 +419,16 @@ final class HxMapCycler1118Cases {
             c.check(!said(c).contains("Found a map") && running(c) && enabledRaw(c), "it judged the run it was in: '" + said(c) + "'");
             run(c, () -> Mod.staticCall(FEAT, "setRunning", false));
 
-            // The sidebar clock reads time elapsed (no Mort line seen): the same.
+            // The sidebar clock reads time elapsed (no Mort line seen, Score Calculator off): the same.
             newRun(c);
-            run(c, () -> Mod.setField("scorecalc.ScoreCalculatorFeature", "secondsElapsed", 42));
+            sidebar(c, "template", "dungeon", "floor", "F7", "time", "42s");
+            c.ctx().waitTicks(12);
             int before = sent(c);
             clearDelay(c);
             start(c);
             c.waitUntil("a re-roll with the clock running", mc -> sent(c) > before, 60);
             c.check(!said(c).contains("Found a map"), "it judged a run with Time Elapsed 42 s: '" + said(c) + "'");
-            run(c, () -> {
-                Mod.staticCall(FEAT, "setRunning", false);
-                Mod.setField("scorecalc.ScoreCalculatorFeature", "secondsElapsed", -1);
-            });
+            run(c, () -> Mod.staticCall(FEAT, "setRunning", false));
 
             // Creation cooldown running: it waits for it, then re-rolls 1 s after, never judging the old map meanwhile.
             newRun(c);
@@ -463,7 +465,6 @@ final class HxMapCycler1118Cases {
                 Mod.staticCall(FEAT, "setRunning", false);
                 Mod.setField(FEAT, "boundsForTest", null);
                 Mod.setField(FEAT, "entranceForTest", null);
-                Mod.setField("scorecalc.ScoreCalculatorFeature", "secondsElapsed", -1);
                 Mod.setField(CC, "endsAtMs", 0L);
             });
             hub(c);

@@ -49,11 +49,13 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
     /** quiz-fast-click-1129 (his 11-29 run: 7-16 ticks in the room before the press, waiting for the answer holograms): with
      *  the answer known from chat and the answer holograms gone, Auto Quiz presses within 2 ticks of his entry. */
     private static final String FAST = "1129-sim-quiz-fast-click";
+    /** ac-sneak-churn2-1223: the same entry with a kept sneak on him; the press is no later than without one. */
+    private static final String SNEAK_ENTRY = "1223-sim-quiz-sneakentry";
+    private static boolean sneakEntry;
     /** ap-quizfill-1122 (his 11-22 F7: Ice Fill found at 20:09:01, done 83 s later): the same floor as Dungeons Autopilot with
      *  Quiz First off and Ice Fill First on - the first trip must be Ice Fill, and Auto Ice Fill must finish it. */
-    /** 1129-sim-quiz-unknown (quizminions-1129): the solver knows no answer to the sim's questions (its table is emptied), as on his
-     *  11-29 run's minions question. "No known answer" is logged, nothing answers, and Dungeons Autopilot leaves the Quiz to the
-     *  player within a few ticks and goes on to its next work instead of standing at it. */
+    /** 1129-sim-quiz-unknown: the solver knows no answer to the sim's questions (its table is emptied), as on his minions question.
+     *  quiz-guess-1224: the solver marks a guess, Auto Quiz presses it and Dungeons Autopilot does not give the Quiz up. */
     private static final String UNKNOWN = "1129-sim-quiz-unknown";
     private static final String ICE_PILOT = "1122-sim-icefill-first-pilot";
     /** reledger-fixes-d-1128 (his 11-27 11:18 PM run): the same run as {@link #ICE_PILOT}, judged on the waits around Auto Ice
@@ -117,7 +119,8 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
         boolean unknown = !Scenario.skip(UNKNOWN);
         boolean doorway = !Scenario.skip(DOORWAY);
         boolean tripFails = !Scenario.skip(TRIP_FAILS);
-        if (!timing && !plan && !fast && !icePilot && !iceHandoff && !unknown && !doorway && !tripFails) {
+        boolean sneaked = !Scenario.skip(SNEAK_ENTRY);
+        if (!timing && !plan && !fast && !sneaked && !icePilot && !iceHandoff && !unknown && !doorway && !tripFails) {
             return;
         }
         ModUnderTest.require("killer560smod");
@@ -130,6 +133,20 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
         }
         if (fast) {
             run(ctx, FAST, failures, () -> fastClick(ctx, failures));
+        }
+        if (sneaked) {
+            List<String> f9 = new ArrayList<>();
+            run(ctx, SNEAK_ENTRY, f9, () -> {
+                java.util.concurrent.atomic.AtomicReference<Object> old = new java.util.concurrent.atomic.AtomicReference<>();
+                sneakEntry = true;
+                hook(true, old);
+                try {
+                    fastClick(ctx, f9);
+                } finally {
+                    sneakEntry = false;
+                    hook(false, old);
+                }
+            });
         }
         if (doorway) {
             List<String> f6 = new ArrayList<>();
@@ -211,6 +228,32 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
 
     // ================================================================================================ timing
 
+    /** Auto Secret "running" for the mod while the case lasts. */
+    private static void hook(boolean on, java.util.concurrent.atomic.AtomicReference<Object> old) {
+        try {
+            java.lang.reflect.Field f = Class.forName("com.killer560.hub.autoclear.ClearHooks").getField("secretRunning");
+            if (on) {
+                old.set(f.get(null));
+                f.set(null, (java.util.function.BooleanSupplier) () -> true);
+            } else {
+                f.set(null, old.get());
+            }
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    /** A route's sneak has just gone in: the mod keeps it from here. A jar without the keeping has nothing to call. */
+    private static void keptSneak(net.minecraft.client.Minecraft mc) {
+        try {
+            Class.forName("com.killer560.hub.livemap.autoclear.ClearExecutor").getMethod("noteSneak").invoke(null);
+        } catch (NoSuchMethodException e) {
+            // origin
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
+    }
+
     private static void fastClick(ClientGameTestContext ctx, List<String> failures) {
         if (!dev.testkit.gametest.mod.Mod.isCheat()) {
             Scenario.skipped(FAST, "Auto Quiz is cheat-only: nothing answers on a legit jar");
@@ -276,6 +319,16 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
             ModUnderTest.set(ModUnderTest.config(AUTO_CONFIG), "setQuizDelayMs", 0);
         });
         ctx.runOnClient(SimQuizCooldownTests::dropHolograms);
+        boolean keptBefore = false;
+        if (sneakEntry) {
+            for (int t = 0; t < 4; t++) {
+                ctx.runOnClient(SimQuizCooldownTests::keptSneak);
+                ctx.waitTicks(1);
+            }
+            keptBefore = ctx.computeOnClient(mc -> mc.player.getLastSentInput().shift());
+            println(SNEAK_ENTRY, "sneak kept down outside the room before the entry: " + keptBefore);
+            ctx.runOnClient(SimQuizCooldownTests::keptSneak);
+        }
         // He comes back in by teleport: the entry is logged at once. The fix presses at about +2 (its press waives ActionGate's
         // 6-tick teleport settle, the quiet tick stays); origin's hologram wait presses at +10 or later (the holograms are held off 10 ticks).
         hover(ctx, false);
@@ -316,6 +369,9 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
                         mc.level.entitiesForRendering().spliterator(), false)
                         .anyMatch(e -> e instanceof ArmorStand && e.getName().getString().contains("ⓒ")));
             }
+        }
+        if (sneakEntry) {
+            println(SNEAK_ENTRY, "press " + (press - entry) + " tick(s) after the entry with a kept sneak");
         }
         println(FAST, "entry at server tick " + entry + ", press at " + press + ", holograms up " + holograms);
         if (holograms) {
@@ -541,6 +597,23 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
         ids.forEach(id -> mc.level.removeEntity(id, Entity.RemovalReason.DISCARDED));
     }
 
+    /** Everything the Quiz Solver learned or holds as proved, for both servers; null on a jar that keeps no such facts. */
+    private static String taught() {
+        String facts = "puzzlesolvers.QuizFacts";
+        if (!dev.testkit.gametest.mod.Mod.has(facts)) {
+            return null;
+        }
+        StringBuilder s = new StringBuilder();
+        for (String map : List.of("LEARNED", "LEARNED_ALPHA")) {
+            s.append(dev.testkit.gametest.mod.Mod.field("puzzlesolvers.QuizSolverFeature", map));
+        }
+        for (String server : List.of("MAIN", "ALPHA")) {
+            Object held = dev.testkit.gametest.mod.Mod.field(facts, server);
+            s.append(dev.testkit.gametest.mod.Mod.field(held, "left")).append(dev.testkit.gametest.mod.Mod.field(held, "wrong"));
+        }
+        return s.toString();
+    }
+
     private static void timing(ClientGameTestContext ctx, List<String> failures) {
         if (!dev.testkit.gametest.mod.Mod.isCheat()) {
             Scenario.skipped(TIMING, "Auto Quiz is cheat-only: nothing answers on a legit jar");
@@ -551,6 +624,7 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
             return;
         }
         ctx.runOnClient(mc -> configure(false, false));
+        String taughtBefore = ctx.computeOnClient(mc -> taught());
         long mark = LogTap.mark();
         long before = Scenario.simBuildCount(ctx);
         ctx.runOnClient(mc -> mc.execute(() -> ModUnderTest.staticCall(BUILDER, "buildSingleRoom",
@@ -715,6 +789,12 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
         if (acc.size() != 3) {
             failures.add("Auto Quiz answered " + acc.size() + " of 3 questions");
         }
+        // The sim asks from the mod's own table: its rounds prove no answer (quiz-learn-1223).
+        String taughtAfter = ctx.computeOnClient(mc -> taught());
+        println(TIMING, "the solver learned from the sim: " + (java.util.Objects.equals(taughtBefore, taughtAfter) ? "nothing" : taughtBefore + " -> " + taughtAfter));
+        if (!java.util.Objects.equals(taughtBefore, taughtAfter)) {
+            failures.add("the sim's rounds were taken as proof: " + taughtBefore + " -> " + taughtAfter);
+        }
         // Oruo's pace between questions, from the sim's own log.
         Map<Integer, long[]> announced = new HashMap<>();
         Map<Integer, Long> asked = new HashMap<>();
@@ -843,7 +923,7 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
         ctx.waitFor(mc -> mc.level != null, 2400);
         Scenario.awaitSimBuild(ctx, before);
         ctx.waitTicks(80);
-        SimAutoSecretTests.awaitFloorChunks(ctx);
+        FloorChunks.await(ctx);
         SimAutoSecretTests.giveAotv(ctx);
         ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_RUN, "begin", new Class<?>[]{Minecraft.class, BlockPos.class},
                 new Object[]{mc, ModUnderTest.staticCall(BUILDER, "entranceDoor")}));
@@ -1034,57 +1114,30 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
             failures.add("Auto Secret refused to start");
             return;
         }
-        int noTick = -1;
-        int giveTick = -1;
+        int pressTick = -1;
         List<String> log = List.of();
         for (int t = 0; t < 20 * 240; t += 2) {
             ctx.waitTicks(2);
             log = LogTap.since(mark);
-            if (noTick < 0 && firstWith(log, 0, "[QuizSolver] no option matches") != null) {
-                noTick = t;
+            if (pressTick < 0 && firstWith(log, 0, "[AutoPuzzles] Quiz: answered question") != null) {
+                pressTick = t;
             }
-            if (giveTick < 0 && firstWith(log, 0, "no known answer for this question - left to the player") != null) {
-                giveTick = t;
-            }
-            if (giveTick >= 0 && t >= giveTick + 80 || noTick >= 0 && t >= noTick + 200) {
+            if (pressTick >= 0 && t >= pressTick + 80) {
                 break;
             }
             if (!ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS, "isRunning"))) {
                 break;
             }
         }
-        int idle = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(AS, "quizIdleTicks"));
-        println(UNKNOWN, "no-known-answer at poll tick " + noTick + ", Autopilot gave the Quiz up at " + giveTick + ", idle at the Quiz " + idle);
-        if (noTick < 0) {
-            failures.add("the solver never logged that no option matches (nothing tested)");
+        println(UNKNOWN, "pressed the guess at poll tick " + pressTick);
+        if (firstWith(log, 0, "is a guess") == null) {
+            failures.add("the solver never marked a guess for the question it has no answer for");
         }
-        // Question 1's lock is spent on Ice Fill, so the Autopilot is away from the Quiz when "No known answer" shows: it gives the
-        // Quiz up at its next decision (after that hop run) and never stands at the Quiz meanwhile (idle bound below).
-        if (giveTick < 0) {
-            failures.add("Autopilot never gave the Quiz up after 'No known answer' (" + noTick + ")");
+        if (pressTick < 0) {
+            failures.add("Auto Quiz never pressed an option for the question with no known answer");
         }
-        int giveIdx = -1;
-        for (int i = 0; i < log.size(); i++) {
-            String l = log.get(i);
-            if (giveIdx < 0 && l.contains("left to the player")) {
-                giveIdx = i;
-            }
-            if (ANSWERED.matcher(l).find() || l.contains("[AutoPuzzles] Quiz: answered question") || l.contains("[QuizLog] press (")) {
-                failures.add("a press was sent for a question with no known answer: " + l);
-            }
-            if (giveIdx >= 0 && i > giveIdx && l.contains("[AutoSecret] Quiz:") && l.contains("back to the Quiz")) {
-                failures.add("Autopilot went back to the Quiz after giving it up: " + l);
-            }
-        }
-        boolean moved = false;
-        for (int i = Math.max(0, giveIdx); giveIdx >= 0 && i < log.size(); i++) {
-            moved |= log.get(i).contains("[AutoSecret] target ") || log.get(i).contains("Ice Fill first:") || log.get(i).contains("[AutoSecret] route ");
-        }
-        if (giveIdx >= 0 && !moved) {
-            failures.add("Autopilot gave the Quiz up but started no next target, route or puzzle in 80 ticks");
-        }
-        if (idle > 60) {
-            failures.add("stood " + idle + " tick(s) at the Quiz");
+        if (firstWith(log, 0, "left to the player") != null) {
+            failures.add("Autopilot gave the Quiz up although it can guess: " + firstWith(log, 0, "left to the player"));
         }
     }
 

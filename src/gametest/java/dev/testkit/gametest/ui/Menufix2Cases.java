@@ -17,11 +17,12 @@ import java.util.List;
 /**
  * Mod menufix2-1102 (killer560, 2026-11-02).
  * <p>527-ui-thorn-triggerbot-fold: "move thorn triggerbot under the thorn stuff already built with that cheat build
- * section". No Thorn Triggerbot card on any jar. On a cheat jar the Thorn tab's drawer has the Thorn Triggerbot switch
- * and its Triggerbot Toggle Keybind row below every legit row and below the red "Cheat Build - Thorn" header; a real click
- * on the switch turns the saved setting on and shows Only When Aimed At Thorn; a bind saved under the old card's id
- * (ThornTriggerbotTab) flips the triggerbot in game; searching "thorn triggerbot" lands on the Thorn tab. On a legit jar
- * none of those rows, no header, no search hit, and the old id's key does nothing.
+ * section". No Thorn Triggerbot card on any jar. On a cheat jar the Thorn tab's drawer has the Thorn Triggerbot switch below
+ * every legit row and below the red "Cheat Build - Thorn" header; a real click on it turns the saved setting on; searching
+ * "thorn triggerbot" lands on the Thorn tab. On a legit jar no such row, no header, no search hit.
+ * <p>Mod thorn-trigger-aim-1223 (killer560, 2026-12-23: "why is there a only when aimed at thron option ... and remove the
+ * triggerbot keybind option"): on every jar neither row is there with the switch on or off, and a key saved under the old
+ * card's id (ThornTriggerbotTab) does nothing and is dropped from the file, the other keys in it staying.
  * <p>528-ui-split-counting-legit: "this cheat portion should be legit" (mod splitcount-1102): Split Timers' Counting is
  * a normal row above the Core Entry header, with no red header in the tab, on every jar; a real click on it switches
  * Ticks on and the split times round to the 0.05 s tick.
@@ -129,32 +130,30 @@ final class Menufix2Cases {
                 List<String> labels = rowLabels(s);
                 c.note((cheat ? "cheat" : "legit") + " Thorn drawer, triggerbot off: " + labels);
                 AbstractWidget sw = row(s, "Thorn Triggerbot");
-                AbstractWidget keyRow = row(s, "Triggerbot Toggle Keybind");
                 AbstractWidget header = row(s, "Cheat Build - Thorn");
+                if (row(s, "Only When Aimed") != null || row(s, "Triggerbot Toggle Keybind") != null) {
+                    return "a removed Thorn Triggerbot row is back: " + labels;
+                }
                 if (!cheat) {
-                    if (sw != null || keyRow != null || header != null || row(s, "Only When Aimed") != null) {
+                    if (sw != null || header != null) {
                         return "a legit jar shows a cheat Thorn row: " + labels;
                     }
                     McCompat.setScreen(mc, null);
                     return null;
                 }
-                if (sw == null || keyRow == null || header == null) {
-                    return "a cheat jar is missing the Thorn Triggerbot switch, its keybind row or the cheat header: " + labels;
-                }
-                if (row(s, "Only When Aimed At Thorn") != null) {
-                    return "Only When Aimed At Thorn shows with the triggerbot off: " + labels;
+                if (sw == null || header == null) {
+                    return "a cheat jar is missing the Thorn Triggerbot switch or the cheat header: " + labels;
                 }
                 // Below every legit row: the legit rows are all above the red header.
                 AbstractWidget lastLegit = row(s, "Stun Spot Waypoints");
-                if (lastLegit == null || !(lastLegit.getY() < header.getY() && header.getY() < sw.getY()
-                        && sw.getY() < keyRow.getY())) {
+                if (lastLegit == null || !(lastLegit.getY() < header.getY() && header.getY() < sw.getY())) {
                     return "order wrong: Stun Spot Waypoints y=" + (lastLegit == null ? "?" : lastLegit.getY())
-                            + ", header y=" + header.getY() + ", switch y=" + sw.getY() + ", key row y=" + keyRow.getY();
+                            + ", header y=" + header.getY() + ", switch y=" + sw.getY();
                 }
                 // The card's own Toggle Keybind row is still the drawer's last row.
                 AbstractWidget cardKey = row(s, "Toggle Keybind");
-                if (cardKey == null || cardKey.getY() <= keyRow.getY()) {
-                    return "the card's Toggle Keybind row is not below the triggerbot's: " + labels;
+                if (cardKey == null || cardKey.getY() <= sw.getY()) {
+                    return "the card's Toggle Keybind row is not below the triggerbot switch: " + labels;
                 }
                 // The switch pressed as a click does (it sits below the drawer's fold, so a click at its spot would miss).
                 Mod.call(sw, "press");
@@ -162,8 +161,8 @@ final class Menufix2Cases {
                     return "a click on the Thorn Triggerbot switch left it off";
                 }
                 List<String> after = rowLabels(s);
-                if (row(s, "Only When Aimed At Thorn") == null) {
-                    return "Only When Aimed At Thorn did not appear with the triggerbot on: " + after;
+                if (row(s, "Only When Aimed") != null || row(s, "Triggerbot Toggle Keybind") != null) {
+                    return "a removed Thorn Triggerbot row shows with the triggerbot on: " + after;
                 }
                 c.note("after a click on the switch: " + after);
                 McCompat.setScreen(mc, null);
@@ -180,11 +179,13 @@ final class Menufix2Cases {
                 c.check(text.contains("\"triggerbot\": true"), "the saved file does not carry \"triggerbot\": true");
             }
 
-            // A key bound under the old card's id, pressed in game.
+            // A key saved for the triggerbot in an older version, pressed in game.
             int code = 75; // K
+            Files.createDirectories(keyFile.getParent());
+            Files.writeString(keyFile, "{\"binds\":{\"" + OLD_ID + "\":" + code + ",\"ThornTab\":76}}");
             c.onClient(mc -> {
                 McCompat.setScreen(mc, null);
-                Mod.staticCall(KEYS, "set", OLD_ID, code);
+                Mod.staticCall(KEYS, "load");
                 return null;
             });
             boolean before = c.onClient(mc -> (Boolean) Mod.call(Mod.cfg(THORN), "isTriggerbotRaw"));
@@ -197,13 +198,10 @@ final class Menufix2Cases {
             int pressesAfter = c.onClient(mc -> (Integer) Mod.staticCall(KEYS, "toggles"));
             c.note("key under " + OLD_ID + ": triggerbot " + before + " -> " + afterKey + ", presses "
                     + pressesBefore + " -> " + pressesAfter);
-            if (cheat) {
-                c.check(afterKey != before && pressesAfter == pressesBefore + 1,
-                        "the Triggerbot Toggle Keybind did not flip the triggerbot once");
-            } else {
-                c.check(afterKey == before && pressesAfter == pressesBefore,
-                        "a legit jar acted on the old Thorn Triggerbot key");
-            }
+            c.check(afterKey == before && pressesAfter == pressesBefore, "the old Thorn Triggerbot key still flips it");
+            String binds = Files.readString(keyFile);
+            c.check(!binds.contains(OLD_ID) && binds.contains("\"ThornTab\""), "the old key was not dropped from the file, or"
+                    + " another went with it: " + binds);
 
             // Search.
             List<String> found = c.onClient(mc -> {

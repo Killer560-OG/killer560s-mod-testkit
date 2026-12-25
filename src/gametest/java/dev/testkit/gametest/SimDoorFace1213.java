@@ -175,7 +175,7 @@ final class SimDoorFace1213 {
         synchronized (WIRE) {
             wire = List.copyOf(WIRE);
         }
-        String v = judge(wire, lock);
+        String v = judge(wire, lock, off);
         SimWitherKeyUnseenTests.println(label + ": door " + door + " lock " + lock.toShortString() + " - " + v);
         boolean pass = off ? !v.startsWith("OK") && !v.startsWith("the premise") : v.startsWith("OK");
         if (!pass) {
@@ -187,8 +187,9 @@ final class SimDoorFace1213 {
      * The trip's landing = the last teleport accept before the marker; its tick = arrival. The look the server holds at the
      * end of each tick from there on is replayed from the movement packets; the first tick whose look, from the landing's
      * eye (standing or crouched), strikes the door's 3x4 opening must be the arrival tick.
+     * With {@code turned} only a look other than the last warp's own counts: that one may point at the door by itself.
      */
-    static String judge(List<W> wire, BlockPos lock) {
+    static String judge(List<W> wire, BlockPos lock, boolean turned) {
         int m = -1;
         for (int i = 0; i < wire.size(); i++) {
             if (wire.get(i).kind() == 2) {
@@ -211,6 +212,7 @@ final class SimDoorFace1213 {
         float yaw = Float.NaN, pitch = Float.NaN;
         AABB box = new AABB(lock.getX() - 1, lock.getY(), lock.getZ() - 1, lock.getX() + 2, lock.getY() + 4, lock.getZ() + 2);
         int firstHit = -1;
+        float warpYaw = Float.NaN, warpPitch = Float.NaN;
         Vec3 landed = null;
         for (int i = 0; i < wire.size() && firstHit < 0; i++) {
             W w = wire.get(i);
@@ -228,8 +230,13 @@ final class SimDoorFace1213 {
                     landed = new Vec3(x, y, z);
                 }
             }
+            if (i == a) {
+                warpYaw = yaw;
+                warpPitch = pitch;
+            }
             boolean tickEnds = i + 1 >= wire.size() || wire.get(i + 1).tick() != w.tick();
-            if (i >= a && tickEnds && !Double.isNaN(x) && !Float.isNaN(yaw) && strikes(box, x, y, z, yaw, pitch)) {
+            if (i >= a && tickEnds && !Double.isNaN(x) && !Float.isNaN(yaw)
+                    && !(turned && yaw == warpYaw && pitch == warpPitch) && strikes(box, x, y, z, yaw, pitch)) {
                 firstHit = w.tick();
             }
         }

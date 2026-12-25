@@ -21,6 +21,10 @@ import static dev.testkit.gametest.hx.HxKit.*;
  *   mob, which was then highlighted and remembered until it died).</li>
  *   <li>1125-esp-starred-plain-tag-neighbor: a starred tag whose id - 1 is not its mob (a later stand) has a plain mob WITH
  *   its own unstarred tag closer than its own body. The plain mob must not be taken; its real body is.</li>
+ *   <li>1225-esp-starred-tag-first: a starred tag is on the client before its own mob, 2.2 blocks from another starred mob
+ *   (the sim tracks stands farther than mobs; on Hypixel after a warp). Once its mob is there both are starred (origin: the
+ *   tag kept the neighbor for good, so Auto Clear never saw its mob and gave the room up). Once with the neighbor's own tag
+ *   there from the start, once with that tag late as well.</li>
  * </ul>
  * A Mimic-free pet-style armor stand (a named stand with a player head) and a real-looking player NPC stand nearby in both.
  */
@@ -36,6 +40,7 @@ final class HxStarredMatch1125Cases {
     static void register(Session s) {
         s.test("1125-esp-starred-death-neighbor", HxStarredMatch1125Cases::deathNeighbor);
         s.test("1125-esp-starred-plain-tag-neighbor", HxStarredMatch1125Cases::plainTagNeighbor);
+        s.test("1225-esp-starred-tag-first", HxStarredMatch1125Cases::tagFirst);
     }
 
     /** Starred Mobs on (it has no plain getter for Mod.with), Hide Ghost Mobs off; both put back after. */
@@ -178,6 +183,41 @@ final class HxStarredMatch1125Cases {
                     + " starred");
         } finally {
             remove(c, body, filler, plain, plainTag, starTag);
+        }
+    }
+
+    private static void tagFirst(Session c) {
+        for (boolean neighborTagLate : new boolean[]{false, true}) {
+            int near = ID + (neighborTagLate ? 70 : 50), nearTag = near + 1, late = near + 10, lateTag = late + 1;
+            try (Settings set = settings(c)) {
+                dungeon(c);
+                double[] p = spot(c);
+                double x = p[0] + 3, y = p[1], z = p[2] - 1;
+                tag(c, lateTag, x + 1.0, y + 2.0, z + 2.0, "✯ Skeleton Soldier 1M❤");
+                zombie(c, near, x, y, z);
+                if (!neighborTagLate) {
+                    tag(c, nearTag, x, y + 2.0, z, "✯ Crypt Lurker 567k❤");
+                }
+                c.ctx().waitTicks(10);
+                boolean[] before = c.onClient(mc -> new boolean[]{mc.level.getEntity(lateTag) != null, listed(mc, near)});
+                if (neighborTagLate) {
+                    tag(c, nearTag, x, y + 2.0, z, "✯ Crypt Lurker 567k❤");
+                }
+                zombie(c, late, x + 1.0, y, z + 2.0);
+                c.ctx().waitTicks(10);
+                int color = c.onClient(mc -> (Integer) Mod.call(Mod.cfg(CFG), "getStarredColor"));
+                Object[] r = c.onClient(mc -> new Object[]{listed(mc, late), drawn().get(late), listed(mc, near), drawn().get(near)});
+                String when = neighborTagLate ? "neighbor's own tag late: " : "neighbor's own tag there: ";
+                c.note(when + "tag #" + lateTag + " there first " + before[0] + ", neighbor #" + near + " listed then " + before[1]
+                        + "; with its mob #" + late + " here: mob listed " + r[0] + " drawn " + r[1] + ", neighbor listed " + r[2]
+                        + " drawn " + r[3]);
+                c.check(before[0] && before[1], when + "the tag was not there first beside a listed neighbor: nothing was tested");
+                c.check((Boolean) r[0], when + "the mob whose tag came first is not in starredMobs() (Auto Clear's list)");
+                c.check(Integer.valueOf(color).equals(r[1]), when + "the mob whose tag came first is not highlighted");
+                c.check((Boolean) r[2] && Integer.valueOf(color).equals(r[3]), when + "the neighbor is no longer starred");
+            } finally {
+                remove(c, near, nearTag, late, lateTag);
+            }
         }
     }
 }

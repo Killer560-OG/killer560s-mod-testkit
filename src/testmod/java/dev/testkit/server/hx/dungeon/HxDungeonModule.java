@@ -69,6 +69,10 @@ public final class HxDungeonModule implements HxModule {
             HxAbilities.setBlockClicks(args != null && args.has("on") && args.get("on").getAsBoolean());
             return null;
         });
+        HxBridge.register("dungeon.npcLook", (server, args) -> {
+            HxAbilities.setNpcLook(args != null && args.has("on") && args.get("on").getAsBoolean());
+            return null;
+        });
         HxBridge.register("dungeon.standingEye", (server, args) -> {
             HxAbilities.setStandingEyeWarps(args != null && args.has("warps") ? args.get("warps").getAsInt() : 0);
             HxAbilities.setStandingFresh(args != null && args.has("fresh") && args.get("fresh").getAsBoolean(),
@@ -81,8 +85,18 @@ public final class HxDungeonModule implements HxModule {
                             args.get("y").getAsDouble(), args.get("z").getAsDouble()) : null);
             return null;
         });
+        HxBridge.register("dungeon.manaRefuse", (server, args) -> {
+            HxAbilities.setManaRefuse(args != null && args.has("nth") ? args.get("nth").getAsInt() : 0);
+            return null;
+        });
         HxBridge.register("dungeon.boomGap", (server, args) -> {
-            HxAbilities.setBoomGap(args != null && args.has("ticks") ? args.get("ticks").getAsInt() : 0);
+            HxAbilities.setBoomGap(args != null && args.has("ticks") ? args.get("ticks").getAsInt() : 0,
+                    args != null && args.has("sound") && args.get("sound").getAsBoolean(),
+                    args != null && args.has("duds") ? args.get("duds").getAsInt() : 0);
+            return null;
+        });
+        HxBridge.register("dungeon.bodyTicks", (server, args) -> {
+            HxAbilities.setBodyTicks(args.get("ticks").getAsInt());
             return null;
         });
         HxBridge.register("dungeon.reset", (server, args) -> {
