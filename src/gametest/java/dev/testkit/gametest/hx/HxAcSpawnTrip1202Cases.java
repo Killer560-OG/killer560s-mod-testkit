@@ -258,13 +258,16 @@ final class HxAcSpawnTrip1202Cases {
         int z = a.getZ();
         int x0 = a.getX() - 14;
         int x1 = b.getX() + 14;
-        c.server().command("forceload add " + x0 + " " + (z - 8) + " " + x1 + " " + (z + 8));
+        c.server().command("forceload add " + x0 + " " + (z - 8) + " " + (x1 + 1) + " " + (z + 8));
         c.server().command(String.format("fill %d 67 %d %d 68 %d stone", x0, z - 7, x1, z + 7));
         // The world's terrain differs per run (empty seed): cleared up to y 129 (a fill takes 32768 blocks), so no gravel
         // falls into the lane afterwards and stops a warp short (trip-arrive-short-1202).
         for (int y = 129; y >= 69; y -= 31) {
             c.server().command(String.format("fill %d %d %d %d %d %d air", x0, Math.max(69, y - 30), z - 7, x1, y, z + 7));
         }
+        // Room B's east wall: his own use in a kept sneak is an etherwarp along his level look, and past the lane that ended on
+        // whatever tree this run's world has there. No room to stand on a wall this high, so it goes nowhere in every world.
+        c.server().command(String.format("fill %d 67 %d %d 129 %d stone", x1 + 1, z - 7, x1 + 1, z + 7));
         c.ctx().waitTicks(5);
         c.hx().call("dungeon.tp", "x", a.getX() + 0.5, "y", 69.0, "z", z + 0.5, "yaw", -90f, "pitch", 0f);
         c.hx().give(2, AOTV);
