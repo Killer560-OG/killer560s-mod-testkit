@@ -10458,7 +10458,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         }
         dev.testkit.gametest.SameTick.judge(c, j, c.name(), switch (act) {
             case USE, TP -> dev.testkit.gametest.SameTick.Expect.SHARE;
-            case SWAP -> dev.testkit.gametest.SameTick.Expect.INPUT;
+            // checked above: overwritten, and never in a use's tick; it may go out while a landing is awaited
+            case SWAP -> j.playerWindows() == 0 ? dev.testkit.gametest.SameTick.Expect.HELD : dev.testkit.gametest.SameTick.Expect.ACTED;
             default -> dev.testkit.gametest.SameTick.Expect.ACTED;
         });
     }
@@ -10493,10 +10494,19 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             writeRoute(ctx, again ? List.of(ew(5, 6, 25, 6, true), ew(25, 6, 5, 12, false)) : List.of(ew(5, 6, 25, 6, true)));
             ctx.waitTicks(10);
             // The room's changed blocks are worked in first: the case is about the way flown, not the planner thread's queue.
-            java.util.concurrent.atomic.AtomicBoolean idle = new java.util.concurrent.atomic.AtomicBoolean();
-            ctx.runOnClient(mc -> ModUnderTest.staticCall(CLEAR, "onPlanner", new Class<?>[]{Runnable.class},
-                    new Object[]{(Runnable) () -> idle.set(true)}));
-            check(waitFor(ctx, 600, idle::get), "the planner thread never got free");
+            // Free = five jobs in a row answered within a tick, once the floor graph's warm-up is over (or 30 s are).
+            waitFor(ctx, 600, () -> ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(
+                    "com.killer560.hub.livemap.autoclear.EtherwarpPathfinder", "fullWarm")));
+            int prompt = 0;
+            for (int i = 0; i < 200 && prompt < 5; i++) {
+                java.util.concurrent.atomic.AtomicBoolean idle = new java.util.concurrent.atomic.AtomicBoolean();
+                ctx.runOnClient(mc -> ModUnderTest.staticCall(CLEAR, "onPlanner", new Class<?>[]{Runnable.class},
+                        new Object[]{(Runnable) () -> idle.set(true)}));
+                ctx.waitTicks(1);
+                prompt = idle.get() ? prompt + 1 : 0;
+                check(waitFor(ctx, 600, idle::get), "the planner thread never got free");
+            }
+            check(prompt == 5, "the planner thread never got free");
             Vec3 spot = ctx.computeOnClient(mc -> Vec3.atBottomCenterOf(real(ModUnderTest.staticCall(FRAME, "current"), 5, F, 6)));
             if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
                 // In his held view from the node (relative +z), so his left click there is an attack.
