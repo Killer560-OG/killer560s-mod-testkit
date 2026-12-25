@@ -175,7 +175,9 @@ final class MenuLayoutCases {
             // Lowball Calculator and Trade Log (mod lowball-1216): Items cards, legit in both builds, OFF.
             "gui.tab.LowballCalcTab", "gui.tab.TradeLogTab",
             // Lowball Ads and Seller Highlight (mod lowball-adhelper): Items cards, legit in both builds, OFF.
-            "gui.tab.LowballAdsTab", "gui.tab.SellerHighlightTab");
+            "gui.tab.LowballAdsTab", "gui.tab.SellerHighlightTab",
+            // Joiner Stats (mod sweepfeat-join-1225): a Dungeons card, legit in both builds, OFF.
+            "gui.tab.JoinerStatsTab");
     /** Sub-tabs renamed by this change: old scope -> new scope. */
     static final Map<String, String> RENAMED = Map.of("Crosshair", "Custom Crosshair",
             // Merged into Chat Keybinds (mod chat-keybinds-merge, killer560 2026-10-08): its rows are now built there.

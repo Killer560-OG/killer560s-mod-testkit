@@ -23,6 +23,7 @@ final class ModuleDungeonBCases {
                 {"runstats", "RunStatsModule", "Run Stats", "Run Stats"},
                 {"runsummary", "RunSummaryModule", "Run Summary", "Run Summary"},
                 {"teamledger", "TeamLedgerModule", "Teammate Ledger", "Teammate Ledger"},
+                {"joinerstats", "JoinerStatsModule", "Joiner Stats", "Joiner Stats"},
                 {"blessings", "BlessingsModule", "Blessings", "Blessings"},
                 {"puzzlehud", "PuzzleHudModule", "Puzzle HUD", "Puzzle HUD"},
                 {"puzzlesolvers", "PuzzleSolversModule", "Puzzle Solvers", "Blaze Solver"},
