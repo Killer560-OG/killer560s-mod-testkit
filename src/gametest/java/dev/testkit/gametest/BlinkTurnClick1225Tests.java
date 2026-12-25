@@ -71,6 +71,13 @@ public class BlinkTurnClick1225Tests implements FabricClientGameTest {
         }
     }
 
+    /** Uses sent just before a teleport was accepted: the server already waited for that accept and ignores them, as in vanilla. */
+    private static long crossedTeleport() {
+        var sent = WireCapture.snapshot();
+        return sent.stream().filter(u -> u.type().endsWith("use_item_on")).filter(u -> sent.stream().anyMatch(t ->
+                t.className().contains("AcceptTeleport") && t.nanos() > u.nanos() && t.nanos() - u.nanos() < 250_000_000L)).count();
+    }
+
     private static void run(ClientGameTestContext ctx, String name, SameTick.Act act, boolean second, int z) {
         if (Scenario.skip(name)) {
             return;
@@ -173,8 +180,11 @@ public class BlinkTurnClick1225Tests implements FabricClientGameTest {
                 // The turn's tick, the click's tick; his own click or a teleport's settle may hold it a little longer.
                 int most = act == null || act == SameTick.Act.USE || act == SameTick.Act.SWAP ? 2 : 12;
                 check(worst <= most, "a click took " + worst + " ticks, want at most " + most + ":" + log);
-                check(uses == (second ? 2 * rounds : rounds) && levers.equals("true/true"), uses + " block use(s), levers "
-                        + levers + ": not every click landed");
+                long crossed = act == SameTick.Act.TP ? crossedTeleport() : 0;
+                scenario.log(name + ": " + crossed + " click(s) crossed a teleport on the way");
+                check(crossed < rounds / 2, crossed + " of " + rounds + " clicks crossed the teleport - too few tested");
+                check(uses == (second ? 2 * rounds : rounds) && (crossed > 0 || levers.equals("true/true")), uses
+                        + " block use(s), levers " + levers + ": not every click landed");
             } finally {
                 todo = new BlockPos[]{};
                 if (st[0] != null) {
