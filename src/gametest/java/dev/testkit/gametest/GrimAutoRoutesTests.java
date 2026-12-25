@@ -1122,6 +1122,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 s.test("62-argrim-1127-same-decide-swap", c -> caseDecideTick(c, dev.testkit.gametest.SameTick.Act.SWAP, false));
                 s.test("62-argrim-1127-same-decide-tp", c -> caseDecideTick(c, dev.testkit.gametest.SameTick.Act.TP, false));
                 s.test("62-argrim-1127-same-decide-second", c -> caseDecideTick(c, null, true));
+                // castleave-1223: the view given back and the body turned on in one tick, and the other way round, is one turn.
+                s.test("62-argrim-1225-turnback", c -> caseTurnBack(c, false));
+                s.test("62-argrim-1225-same-turnback-use", c -> caseTurnBack(c, true));
                 // rlfc-noway-b: Auto Secret sealed in a cell (no way out), the server opens it, and the first warp out goes
                 // on that block change instead of after the settle - with his own action in those ticks.
                 s.test("62-argrim-1128-same-noway-use", c -> caseNoWay(c, dev.testkit.gametest.SameTick.Act.USE_CLICK, false));
@@ -13648,6 +13651,87 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 + c.ctx().computeOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.autoclear.AutoClearFeature", "primedLastCastTicks")
                 + "/" + ModUnderTest.staticCall("com.killer560.hub.autoclear.AutoClearFeature", "primedWaitTicks")));
         check(d > 0, "Auto Secret never decided in the END that ended its step (nothing tested)");
+    }
+
+    /**
+     * 62-argrim-1225-turnback / -same-turnback-use (mod castleave-1223): a body owner gives the view back and turns on to its
+     * next target in one tick (Auto Clear, planning again after a server correction with his view behind it), and then turns
+     * and gives the view back in one tick. Both halves go the same way round, so sent as they add up the look steps 340
+     * degrees (GrimAC AimModulo360). Every look on the wire must be within half a turn of the one before it. {@code use}: his
+     * right click goes out in each of those ticks, with the look its movement packet reports.
+     */
+    private static void caseTurnBack(Session c, boolean use) {
+        ClientGameTestContext ctx = c.ctx();
+        resetRoutes(ctx);
+        arena(ctx, false);
+        c.server().command("item replace entity @a hotbar.7 with stick");
+        tpRel(ctx, 9.5, 9.5, 0f, 0f);
+        ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(7));
+        ctx.waitTicks(10);
+        float view = ctx.computeOnClient(mc -> mc.player.getYRot());
+        // Turned to, in degrees from his view; the view given back in the same tick: before the turn (1), after it (2).
+        int[][] steps = {{168, 0}, {170, 0}, {190, 1}, {20, 0}, {22, 0}, {192, 2}};
+        int[] wanted = {168, 170, 190, 20, 22, 0};
+        Object[] body = new Object[1];
+        dev.testkit.gametest.SameTick[] st = new dev.testkit.gametest.SameTick[1];
+        List<String> looks;
+        try {
+            ctx.runOnClient(mc -> {
+                try {
+                    body[0] = Class.forName("com.killer560.hub.util.BodyAim").getConstructor(Runnable.class)
+                            .newInstance((Runnable) () -> { });
+                } catch (ReflectiveOperationException e) {
+                    throw new AssertionError(e);
+                }
+                dev.testkit.harness.WireCapture.describe = p ->
+                        p instanceof net.minecraft.network.protocol.game.ServerboundMovePlayerPacket m && m.hasRotation()
+                                ? "move " + m.getYRot(0f)
+                                : p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket u ? "use " + u.getYRot() : "";
+                if (use) {
+                    st[0] = dev.testkit.gametest.SameTick.start(dev.testkit.gametest.SameTick.Act.USE_CLICK, 1,
+                            p -> p instanceof net.minecraft.network.protocol.game.ServerboundMovePlayerPacket m && m.hasRotation(), 7, 7);
+                }
+            });
+            ctx.waitTicks(3);
+            ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.start());
+            for (int[] s : steps) {
+                ctx.runOnClient(mc -> {
+                    if (s[1] == 1) ModUnderTest.call(body[0], "giveBack", new Class<?>[]{net.minecraft.client.player.LocalPlayer.class}, new Object[]{mc.player});
+                    ModUnderTest.call(body[0], "turnTo", new Class<?>[]{net.minecraft.client.player.LocalPlayer.class, float.class, float.class},
+                            new Object[]{mc.player, view + s[0], 0f});
+                    if (s[1] == 2) ModUnderTest.call(body[0], "giveBack", new Class<?>[]{net.minecraft.client.player.LocalPlayer.class}, new Object[]{mc.player});
+                });
+                ctx.waitTicks(1);
+            }
+            ctx.waitTicks(3);
+            looks = ctx.computeOnClient(mc -> dev.testkit.harness.WireCapture.snapshot().stream()
+                    .map(dev.testkit.harness.WireCapture.Sent::text).filter(x -> !x.isEmpty()).toList());
+        } finally {
+            ctx.runOnClient(mc -> {
+                if (st[0] != null) st[0].close();
+                dev.testkit.harness.WireCapture.stop();
+                dev.testkit.harness.WireCapture.describe = null;
+                ModUnderTest.call(body[0], "giveBack", new Class<?>[]{net.minecraft.client.player.LocalPlayer.class}, new Object[]{mc.player});
+            });
+        }
+        c.note("his view " + view + ", looks on the wire: " + looks);
+        List<Integer> moved = new ArrayList<>();
+        float last = view;
+        float worst = 0;
+        int withUse = 0;
+        for (int i = 0; i < looks.size(); i++) {
+            float yaw = Float.parseFloat(looks.get(i).substring(looks.get(i).indexOf(' ') + 1));
+            worst = Math.max(worst, Math.abs(yaw - last));
+            last = yaw;
+            if (looks.get(i).startsWith("move ")) {
+                moved.add(Math.floorMod(Math.round(yaw - view), 360));
+                if (i > 0 && looks.get(i - 1).equals("use " + yaw)) withUse++;
+            }
+        }
+        check(moved.equals(java.util.Arrays.stream(wanted).boxed().toList()), "the body's looks went out as " + moved
+                + " degrees from his view, not " + java.util.Arrays.toString(wanted));
+        check(worst <= 180.5f, "a look " + worst + " degrees from the one before went out: the long way round");
+        check(!use || withUse == wanted.length, "only " + withUse + " of the " + wanted.length + " looks had his use in their tick, with the same look");
     }
 
     /**
