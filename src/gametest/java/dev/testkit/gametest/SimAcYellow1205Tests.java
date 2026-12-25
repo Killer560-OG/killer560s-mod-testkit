@@ -150,7 +150,7 @@ public class SimAcYellow1205Tests implements FabricClientGameTest {
             ctx.waitFor(mc -> mc.level != null);
             Scenario.awaitSimBuild(ctx, before);
             ctx.waitTicks(80);
-            SimAutoClearTests.awaitFloorChunks(ctx);
+            FloorChunks.await(ctx);
             rooms = SimAutoClearTests.floor(ctx);
             rush = null;
             yellow = null;
