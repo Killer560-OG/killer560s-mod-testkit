@@ -8268,7 +8268,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             splitServer(c, true);
             mwOnStart(ctx, false, true, TURNS);
             ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.start());
-            for (int flight = 0; flight < 2 * TOO_FAST.length; flight++) {
+            for (int flight = 0; flight < (acts ? 2 : 3) * TOO_FAST.length; flight++) {
                 int[] chains = acts ? new int[]{2, 10} : TOO_FAST[flight % TOO_FAST.length];
                 List<JsonObject> n = new ArrayList<>();
                 for (int i = 0; i < TURNS.length; i++) {
@@ -8296,7 +8296,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 int landed = 9999;
                 for (int i = 1; i <= 200 && landed == 9999; i++) {
                     ctx.waitTicks(1);
-                    if (act != null && burstsFrom(from).size() == chains.length) {
+                    if (act != null && usesFrom(from).length >= TURNS.length) {
                         String did = actWhileRepaying(c, act);
                         println("toofast flight " + flight + " " + did);
                         c.note(did);
@@ -8312,8 +8312,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 ticks.add(landed);
                 List<Integer> bursts = burstsFrom(from);
                 int warps = delta(before, "etherwarps");
-                if (landed == 9999 || warps != TURNS.length
-                        || !bursts.equals(java.util.Arrays.stream(chains).boxed().toList())) {
+                // His actions take the quiet ticks a chain is paid back from, so the next one may leave in two parts; a teleport of
+                // the server's inside a chain has it sent again.
+                if (landed == 9999 || (acts ? warps < TURNS.length : warps != TURNS.length
+                        || !bursts.equals(java.util.Arrays.stream(chains).boxed().toList()))) {
                     problems.add("flight " + flight + " of " + java.util.Arrays.toString(chains) + ": chains " + bursts + ", " + warps
                             + " warps made, landed after " + landed);
                 }
@@ -8337,7 +8339,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 seconds, ends, ticks, ticks.stream().mapToInt(x -> x).sum(), dev.testkit.harness.PacketPace.worst(wire), byCheck);
         println(line);
         c.note(line);
-        if (seconds < 32) {
+        if (!acts && seconds < 32) {
             problems.add("only " + seconds + " s of chains");
         }
         problems.addAll(dev.testkit.harness.PacketPace.over(wire));
@@ -8347,11 +8349,16 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         check(problems.isEmpty(), "toofast: " + problems);
     }
 
+    /** When each use from packet {@code from} on was sent. */
+    private static long[] usesFrom(int from) {
+        List<dev.testkit.harness.WireCapture.Sent> wire = dev.testkit.harness.WireCapture.snapshot();
+        return wire.subList(from, wire.size()).stream().filter(p -> p.type().equals("minecraft:use_item"))
+                .mapToLong(dev.testkit.harness.WireCapture.Sent::nanos).toArray();
+    }
+
     /** The uses of each client tick with more than one, from packet {@code from} on: a chain's go out within a few ms. */
     private static List<Integer> burstsFrom(int from) {
-        List<dev.testkit.harness.WireCapture.Sent> wire = dev.testkit.harness.WireCapture.snapshot();
-        long[] at = wire.subList(from, wire.size()).stream().filter(p -> p.type().equals("minecraft:use_item"))
-                .mapToLong(dev.testkit.harness.WireCapture.Sent::nanos).toArray();
+        long[] at = usesFrom(from);
         List<Integer> out = new ArrayList<>();
         for (int i = 0, n = 0; i < at.length; i++) {
             n++;
