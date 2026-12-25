@@ -37,7 +37,13 @@ final class HxAlphaPaul1224Cases {
         return r == null ? -1 : ((Number) Mod.call(r, "bonus")).intValue();
     }
 
+    /** The mod goes by the last sidebar that named a server; the dungeon sidebar here names none, so the address decides. */
+    private static void forgetSidebarServer(Session c) {
+        run(c, () -> Mod.setField("secrets.DungeonState", "serverSeen", new java.lang.ref.WeakReference<Object>(null)));
+    }
+
     private static void expectBonus(Session c, String what, int want) {
+        forgetSidebarServer(c);
         c.ctx().waitTicks(25);
         c.check(bonus(c) == want, what + ": bonus " + bonus(c) + ", want " + want);
     }
@@ -66,6 +72,7 @@ final class HxAlphaPaul1224Cases {
                 Mod.staticCall("scoreboard.ScoreboardExtraData", "parseElection", MAIN_PAUL);
             });
             dungeon(c, "crypts", 2, "rooms", 10);
+            forgetSidebarServer(c);
             // An earlier case's boss latch, bat or prince would carry over in the same world.
             run(c, HxBatCases::newRunNow);
             c.waitUntil("an estimate with crypts 2 and main's Paul", mc -> {
