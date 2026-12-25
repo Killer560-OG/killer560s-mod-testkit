@@ -9,23 +9,35 @@ import dev.testkit.gametest.Fixtures;
 import dev.testkit.gametest.LogTap;
 import dev.testkit.gametest.SameTick;
 import dev.testkit.gametest.mod.Mod;
+import dev.testkit.mixin.AccessorConnection;
 import dev.testkit.harness.Latency;
 import dev.testkit.harness.PacketTrace;
 
+import io.netty.channel.Channel;
+import io.netty.channel.ChannelHandlerContext;
+import io.netty.channel.ChannelInboundHandlerAdapter;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientboundContainerSetContentPacket;
+import net.minecraft.network.protocol.game.ServerboundClientTickEndPacket;
 import net.minecraft.network.protocol.game.ServerboundAcceptTeleportationPacket;
 import net.minecraft.network.protocol.game.ServerboundChatCommandPacket;
 import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
 import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
 import net.minecraft.world.entity.monster.zombie.Zombie;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.function.BooleanSupplier;
 
 import static dev.testkit.gametest.hx.HxKit.*;
@@ -43,7 +55,8 @@ import static dev.testkit.gametest.hx.HxKit.*;
  *   <li>1223-hx-sellfull-same-{idle,use,attack,swap,click,tp,warp,impact}: six sales while his own right click, attack,
  *       scroll, menu click, teleport accept, Aspect of the Void warp or Wither Impact goes out beside the command, the
  *       clicks and the close (the last two with 100 ms of latency, so the command leaves with the warp unanswered).
- *       GrimAC silent on the default and the experimental config, every stack sold.</li>
+ *       GrimAC silent on the default and the experimental config, every stack sold. The last two also hold the server's
+ *       answers back ({@link AnswerHold}), so Auto Sell is through before the last one: the close has to wait for it.</li>
  * </ul>
  */
 final class HxSellFull1223Cases {
@@ -471,6 +484,7 @@ final class HxSellFull1223Cases {
         Casts casts = new Casts();
         SameTick st = null;
         var oldTap = PacketTrace.tap;
+        AnswerHold hold = flight ? new AnswerHold() : null;
         try {
             stage(c);
             c.hx().give(2, AOTV);
@@ -486,10 +500,14 @@ final class HxSellFull1223Cases {
                 mc.player.getInventory().setSelectedSlot(a.equals("warp") ? 2 : a.equals("impact") ? 3 : 4);
                 if (flight) {
                     Latency.install(100);
+                    hold.install();   // behind the latency: it holds what has already arrived
                 }
                 PacketTrace.tap = p -> {
                     if (oldTap != null) {
                         oldTap.accept(p);
+                    }
+                    if (hold != null) {
+                        hold.sent(p);
                     }
                     if (p instanceof ServerboundUseItemPacket) {
                         wire.add("use");
@@ -518,14 +536,14 @@ final class HxSellFull1223Cases {
                         HxSellFull1223Cases::feature, 4, 5).forceWhen(when));
             }
             for (int n = 0; n < SALES; n++) {
-                sale(c, a, flight, n, casts, wire);
+                sale(c, a, flight, n, casts, wire, hold);
             }
             int sold = count(c, "sold") - soldBefore;
             int served = soldEvents(c) - servedBefore;
             warps = c.hx().call("dungeon.stats").getAsJsonObject().get("transmissions").getAsInt() - warps;
+            int early = logLines(mark, "refused - clicked", "still there").size();
             c.note("sales " + a + ": " + (asked(c) - asked) + " /trades, " + sold + " stack(s) sold (the server: " + served
-                    + "), Auto Sell through before its last answer " + logLines(mark, "refused - clicked", "still there").size()
-                    + " time(s), his warps " + warps + "; "
+                    + "), Auto Sell through before its last answer " + early + " time(s), his warps " + warps + "; "
                     + logLines(mark, "[SellWhenFull]", "sold in").stream().map(l -> l.substring(l.indexOf("[SellWhenFull]") + 15)).toList());
             c.check(asked(c) - asked == SALES && sold == 3 * SALES && served == sold, "want " + SALES
                     + " sales of three stacks, got " + (asked(c) - asked) + " /trades and " + sold + " stack(s), the server " + served);
@@ -534,6 +552,9 @@ final class HxSellFull1223Cases {
                 c.note("the command went out with his warp unanswered in " + inFlight + " of " + SALES + " sales");
                 c.check(warps >= SALES && inFlight >= SALES / 2, "his casts and the command never met: " + warps + " warp(s), "
                         + inFlight + " command(s) with one in flight (" + wire + ")");
+                c.note("the last sell answer was held back in " + hold.held + " of " + SALES + " sales");
+                c.check(hold.held >= SALES && early >= SALES / 2, "Auto Sell was never through before its last answer: "
+                        + hold.held + " answer(s) held back, through early " + early + " time(s)");
             }
             if (st != null) {
                 SameTick.judge(c, st, "Sell When Nearly Full", act == SameTick.Act.SWAP || act == SameTick.Act.SCREEN_CLICK
@@ -548,6 +569,7 @@ final class HxSellFull1223Cases {
                 }
                 PacketTrace.tap = oldTap;
                 if (flight) {
+                    hold.remove();
                     Latency.remove();
                 }
                 return null;
@@ -557,7 +579,7 @@ final class HxSellFull1223Cases {
     }
 
     /** One sale of three stacks where he stands; for a warp he looks the other way every second time, so each one has room. */
-    private static void sale(Session c, String a, boolean flight, int n, Casts casts, List<String> wire) {
+    private static void sale(Session c, String a, boolean flight, int n, Casts casts, List<String> wire, AnswerHold hold) {
         for (int i = 9; i < 12; i++) {
             c.hx().call("give", "slot", i, "stack", listed(), "count", 16);
         }
@@ -575,6 +597,9 @@ final class HxSellFull1223Cases {
             c.ctx().waitTick();   // his cast is queued at this tick's end, as a click between ticks
         }
         wire.add("|");
+        if (hold != null) {
+            hold.sale();
+        }
         int sales = count(c, "sales");
         c.check(c.onClient(mc -> (Boolean) Mod.staticCall(SELL, "testSellHere")), "sale " + (n + 1) + " did not begin");
         for (int i = 0; i < SALE_TICKS && (count(c, "sales") == sales || !"IDLE".equals(c.onClient(mc -> state()))); i++) {
@@ -586,6 +611,111 @@ final class HxSellFull1223Cases {
         c.check(count(c, "sales") == sales + 1, "sale " + (n + 1) + " did not end within " + SALE_TICKS + " ticks (state "
                 + c.onClient(mc -> state()) + ", wire " + wire + ")");
         c.ctx().waitTicks(8);
+    }
+
+    /**
+     * The Trades menu's answers (the whole window after each sell click), held back on the client so that Auto Sell is
+     * through before its last one on every run, not by the luck of a tick: the answer to a click waits for the next
+     * click, so the stack of that click is put back in his inventory before he ever saw it gone, and the answer to the
+     * third click waits {@link #LAST_TICKS} more client ticks, past the tick Auto Sell settles in. Everything behind a
+     * held packet waits with it, in order. All state is the channel's event loop's.
+     */
+    private static final class AnswerHold extends ChannelInboundHandlerAdapter {
+        private static final int STACKS = 3;
+        private static final int LAST_TICKS = 4;
+
+        private final ArrayDeque<Object> queue = new ArrayDeque<>();
+        /** Player slots of this sale already clicked: a stack clicked again is not a fourth. */
+        private final Set<Integer> clicked = new HashSet<>();
+        private int ticks;
+        private Channel channel;
+        private ChannelHandlerContext context;
+        /** Last answers held back. */
+        volatile int held;
+
+        void install() {
+            channel = ((AccessorConnection) Minecraft.getInstance().getConnection().getConnection()).testkit$channel();
+            channel.eventLoop().execute(() -> channel.pipeline().addBefore("packet_handler", "testkit_answer_hold", this));
+        }
+
+        @Override
+        public void handlerAdded(ChannelHandlerContext ctx) {
+            context = ctx;
+        }
+
+        void sale() {
+            channel.eventLoop().execute(() -> {
+                clicked.clear();
+                ticks = 0;
+            });
+        }
+
+        void sent(Packet<?> p) {
+            if (p instanceof ServerboundContainerClickPacket click) {
+                int slot = click.slotNum();
+                channel.eventLoop().execute(() -> {
+                    clicked.add(slot);
+                    flush();
+                });
+            } else if (p instanceof ServerboundClientTickEndPacket) {
+                channel.eventLoop().execute(() -> {
+                    if (clicked.size() >= STACKS) {
+                        ticks++;
+                        flush();
+                    }
+                });
+            }
+        }
+
+        @Override
+        public void channelRead(ChannelHandlerContext ctx, Object msg) {
+            if (left(msg) == 0 && !clicked.isEmpty()) {
+                held++;
+            }
+            queue.addLast(msg);
+            flush();
+        }
+
+        /** Listed stacks a menu's answer still shows in his inventory, or -1 for any other packet. */
+        private static int left(Object msg) {
+            if (!(msg instanceof ClientboundContainerSetContentPacket content) || content.containerId() == 0) {
+                return -1;
+            }
+            int n = 0;
+            for (ItemStack s : content.items()) {
+                var data = s.get(DataComponents.CUSTOM_DATA);
+                n += data != null && "ENCHANTED_DIAMOND".equals(data.copyTag().getStringOr("id", "")) ? 1 : 0;
+            }
+            return n;
+        }
+
+        private boolean due(Object msg) {
+            int left = left(msg);
+            if (left < 0 || left >= STACKS || clicked.isEmpty()) {
+                return true;
+            }
+            return left > 0 ? clicked.size() > STACKS - left : ticks >= LAST_TICKS;
+        }
+
+        private void flush() {
+            while (context != null && !queue.isEmpty() && due(queue.peekFirst())) {
+                context.fireChannelRead(queue.pollFirst());
+            }
+        }
+
+        void remove() {
+            if (channel == null) {
+                return;
+            }
+            channel.eventLoop().execute(() -> {
+                while (context != null && !queue.isEmpty()) {
+                    context.fireChannelRead(queue.pollFirst());
+                }
+                if (context != null && !context.isRemoved()) {
+                    context.pipeline().remove(this);
+                }
+            });
+        }
     }
 
     /** Sales whose command left between his use and the teleport's answer. */
