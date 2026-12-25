@@ -128,12 +128,13 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
         LogTap.install();
         ctx.waitTicks(20);
         ctx.runOnClient(mc -> ModUnderTest.turnOff("com.killer560.hub.auction.AuctionConfig", "setAhEnabled"));
-        List<String> failures = new ArrayList<>();
         if (timing) {
-            run(ctx, TIMING, failures, () -> timing(ctx, failures));
+            List<String> f0 = new ArrayList<>();
+            run(ctx, TIMING, f0, () -> timing(ctx, f0));
         }
         if (fast) {
-            run(ctx, FAST, failures, () -> fastClick(ctx, failures));
+            List<String> f1 = new ArrayList<>();
+            run(ctx, FAST, f1, () -> fastClick(ctx, f1));
         }
         if (sneaked) {
             List<String> f9 = new ArrayList<>();
@@ -158,7 +159,6 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
                     ctx.runOnClient(mc -> pinSlot(-1));
                 }
             });
-            failures.addAll(f6);
         }
         if (tripFails) {
             List<String> f7 = new ArrayList<>();
@@ -169,34 +169,28 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
                     ctx.runOnClient(mc -> pinSlot(-1));
                 }
             });
-            failures.addAll(f7);
         }
         if (plan) {
             List<String> f2 = new ArrayList<>();
             run(ctx, PLAN, f2, () -> plan(ctx, f2, PLAN));
-            failures.addAll(f2);
         }
         if (icePilot) {
             List<String> f3 = new ArrayList<>();
             run(ctx, ICE_PILOT, f3, () -> plan(ctx, f3, ICE_PILOT));
-            failures.addAll(f3);
         }
         if (iceHandoff) {
             List<String> f4 = new ArrayList<>();
             run(ctx, ICE_HANDOFF, f4, () -> plan(ctx, f4, ICE_HANDOFF));
-            failures.addAll(f4);
         }
         if (unknown) {
             List<String> f5 = new ArrayList<>();
             run(ctx, UNKNOWN, f5, () -> plan(ctx, f5, UNKNOWN));
-            failures.addAll(f5);
-        }
-        if (!failures.isEmpty()) {
-            throw new AssertionError(failures.size() + " problem(s): " + String.join("; ", failures));
         }
     }
 
+    /** Runs one case to its own row: a failure or a throw in one never costs the others their run or their name. */
     private static void run(ClientGameTestContext ctx, String name, List<String> failures, Runnable body) {
+        SimRows.begin(name);
         try {
             body.run();
         } catch (Throwable t) {
@@ -224,6 +218,7 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
         for (String f : failures) {
             println(name, "FAIL: " + f);
         }
+        SimRows.row(name, failures);
         println(name, failures.isEmpty() ? "PASS" : "FAIL (" + failures.size() + ")");
     }
 

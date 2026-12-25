@@ -56,33 +56,29 @@ public class SimAutoStartTests implements FabricClientGameTest {
         Scenario.ensureRoomDatabase(ctx);
         ctx.runOnClient(mc -> ModUnderTest.staticCall(ROOM_LIBRARY, "forceReload"));
         ctx.waitFor(mc -> (Boolean) ModUnderTest.staticCall(ROOM_LIBRARY, "isReady"), 2400);
-        String floorVerdict = null;
         if (floor) {
-            String v;
-            try {
-                v = floorCase(ctx);
-            } finally {
-                leave(ctx);
-            }
-            System.out.println("[" + FLOOR_CASE + "] " + v);
-            floorVerdict = v;
+            verdict(ctx, FLOOR_CASE, SimAutoStartTests::floorCase);
         }
         if (room) {
-            String v;
-            try {
-                v = roomCase(ctx);
-            } finally {
-                leave(ctx);
-            }
-            System.out.println("[" + ROOM_CASE + "] " + v);
-            if (!v.startsWith("PASS")) {
-                throw new AssertionError(v);
-            }
+            verdict(ctx, ROOM_CASE, SimAutoStartTests::roomCase);
         }
-        // The floor verdict is thrown last, so a floor failure never costs the room case its run.
-        if (floorVerdict != null && !floorVerdict.startsWith("PASS")) {
-            throw new AssertionError(floorVerdict);
+    }
+
+    /** Runs one case to its own row: a failure or a throw in one never costs the other its run or its name. */
+    private static void verdict(ClientGameTestContext ctx, String name,
+                                java.util.function.Function<ClientGameTestContext, String> body) {
+        SimRows.begin(name);
+        String v;
+        try {
+            v = body.apply(ctx);
+        } catch (Throwable t) {
+            v = "FAIL - threw " + t;
+            t.printStackTrace(System.out);
+        } finally {
+            leave(ctx);
         }
+        System.out.println("[" + name + "] " + v);
+        SimRows.row(name, v.startsWith("PASS"), v);
     }
 
     private static String floorCase(ClientGameTestContext ctx) {

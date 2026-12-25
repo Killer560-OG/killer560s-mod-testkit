@@ -2,8 +2,6 @@ package dev.testkit.gametest;
 
 import dev.testkit.compat.McCompat;
 import dev.testkit.harness.PacketWatch;
-import dev.testkit.harness.Report;
-import dev.testkit.harness.SuiteVerdict;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.Minecraft;
@@ -135,7 +133,7 @@ public class SimAutoClearTests implements FabricClientGameTest {
         try {
             body(ctx, failures);
         } catch (Throwable t) {
-            failures.add("scenario threw: " + t);
+            SimRows.threw(failures, t);
             t.printStackTrace(System.out);
         } finally {
             ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_MOBS, "setClearRoomsOnEntry", new Class<?>[]{boolean.class},
@@ -156,10 +154,14 @@ public class SimAutoClearTests implements FabricClientGameTest {
                     McCompat.setScreen(mc, new net.minecraft.client.gui.screens.TitleScreen())));
             ctx.waitFor(mc -> McCompat.screen(mc) instanceof net.minecraft.client.gui.screens.TitleScreen);
         }
-        if (!failures.isEmpty()) {
+        if (!main && !failures.isEmpty()) {
+            // Only inner cases were named: what is left is the shared floor's own failure, which none of them owns.
             throw new AssertionError(failures.size() + " problem(s): " + String.join("; ", failures));
         }
-        System.out.println("[" + NAME + "] PASS");
+        if (main) {
+            System.out.println("[" + NAME + "] " + (failures.isEmpty() ? "PASS" : "FAIL"));
+            SimRows.row(NAME, failures);
+        }
     }
 
     private static void body(ClientGameTestContext ctx, List<String> failures) {
@@ -690,6 +692,7 @@ public class SimAutoClearTests implements FabricClientGameTest {
         }
         repositionCase(ctx, failures, tryRooms);
         if (arrive && !Scenario.skip(ARRIVE)) {
+            SimRows.begin(ARRIVE, failures);
             arriveCase(ctx, rooms, keep);
         }
     }
@@ -769,9 +772,7 @@ public class SimAutoClearTests implements FabricClientGameTest {
                 + " arrival settle (max 2; ~9 a trip before acwait-1203), over " + trips + " trip(s) to a room with no mob"
                 + " in sight (needs 2), " + ended + " ended on the landing: " + each.toString().trim();
         println(ARRIVE + " " + (pass ? "PASS" : "FAIL") + " - " + detail);
-        Report.caseStarted(ARRIVE);
-        Report.caseFinished(ARRIVE, pass ? "PASS" : "FAIL", "n/a (singleplayer)", detail, List.of(), List.of());
-        SuiteVerdict.finished(ARRIVE);
+        SimRows.row(ARRIVE, pass, detail);
     }
 
     /**
@@ -962,8 +963,13 @@ public class SimAutoClearTests implements FabricClientGameTest {
         if (plan == null || !plan.contains("2 block(s) reach all 3") || !plan.contains("nearest mob first would take 3")) {
             failures.add("repositions: no plan of two blocks against nearest-first's three was logged (" + plan + ")");
         }
-        if (noLand && !Scenario.skip(NO_LAND) && !noLandCase(ctx, failures, roomName, found[2], startAt)) {
-            return false;
+        if (noLand && !Scenario.skip(NO_LAND)) {
+            int noLandFrom = SimRows.begin(NO_LAND, failures);
+            boolean carryOn = noLandCase(ctx, failures, roomName, found[2], startAt);
+            SimRows.inner(NO_LAND, failures, noLandFrom);
+            if (!carryOn) {
+                return false;
+            }
         }
         if (hype) {
             hypeCases(ctx, failures, roomName, found);
@@ -1074,6 +1080,7 @@ public class SimAutoClearTests implements FabricClientGameTest {
         float yaw = (float) Math.toDegrees(Math.atan2(-sx, sz));
         java.util.function.IntFunction<BlockPos> on = k -> a.offset(sx * k, 0, sz * k);
         if (!Scenario.skip(HYPE_ACROSS)) {
+            int from = SimRows.begin(HYPE_ACROSS, failures);
             standOn(ctx, a, yaw);
             List<Placed> z = zombies(ctx, roomName, List.of(on.apply(4), on.apply(11)));
             long mark = LogTap.mark();
@@ -1088,8 +1095,10 @@ public class SimAutoClearTests implements FabricClientGameTest {
                 failures.add(HYPE_ACROSS + ": want one cast across for both, got across " + across + ", hops " + r.hops
                         + ", etherwarps " + r.etherwarps);
             }
+            hypeRow(HYPE_ACROSS, failures, from);
         }
         if (!Scenario.skip(HYPE_CHAIN)) {
+            int from = SimRows.begin(HYPE_CHAIN, failures);
             // Two boxes one cast apart: a zombie beside him, and a pair 3 either side of the line at 11 (its own plan
             // group: only a landing near 11 on the line reaches both, a dash straight at one of them misses the other).
             standOn(ctx, on.apply(1), yaw);
@@ -1112,8 +1121,10 @@ public class SimAutoClearTests implements FabricClientGameTest {
                         + " chain cast(s), " + r.etherwarps + " etherwarp(s), " + trips + " trip(s) and " + swaps[0]
                         + " hotbar change(s) between casts");
             }
+            hypeRow(HYPE_CHAIN, failures, from);
         }
         if (!Scenario.skip(HYPE_FALLBACK)) {
+            int from = SimRows.begin(HYPE_FALLBACK, failures);
             List<BlockPos> wall = new ArrayList<>();
             for (int k = 2; k <= 3; k++) {
                 for (int side = -5; side <= 5; side++) {
@@ -1144,12 +1155,14 @@ public class SimAutoClearTests implements FabricClientGameTest {
             } finally {
                 setServerBlocks(ctx, wall, was);
             }
+            hypeRow(HYPE_FALLBACK, failures, from);
         }
-        for (String h : List.of(HYPE_ACROSS, HYPE_CHAIN, HYPE_FALLBACK)) {
-            if (!Scenario.skip(h)) {
-                println("[" + h + "] " + (failures.stream().anyMatch(f -> f.startsWith(h)) ? "FAIL" : "PASS"));
-            }
-        }
+    }
+
+    /** A hype case's verdict line and its own row, from the failures it added since {@code from}. */
+    private static void hypeRow(String name, List<String> failures, int from) {
+        println("[" + name + "] " + (failures.size() > from ? "FAIL" : "PASS"));
+        SimRows.inner(name, failures, from);
     }
 
     /** Sets each block on the server (stone where {@code to} is null) and returns what was there before. */

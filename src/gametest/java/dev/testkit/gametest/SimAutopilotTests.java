@@ -134,7 +134,8 @@ public class SimAutopilotTests implements FabricClientGameTest {
             etaLogicCase(ctx);
         }
         doorOut = Scenario.named(DOOR_OUT) && !Scenario.legitSkip(DOOR_OUT);
-        boolean mainCase = !Scenario.skip(NAME) || doorOut;
+        boolean named = !Scenario.skip(NAME);
+        boolean mainCase = named || doorOut;
         boolean hudCase = !Scenario.skip(HUD_CASE);
         if (System.getProperty("testkit.scenario", "").isBlank() || !mainCase && !hudCase) {
             return;
@@ -185,15 +186,22 @@ public class SimAutopilotTests implements FabricClientGameTest {
         // counts as cleared on entry" (mod main, 2026-10-14) clears any room a trip passes through and is turned off here.
         ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.SimMobs", "setClearRoomsOnEntry",
                 new Class<?>[]{boolean.class}, new Object[]{false}));
+        List<String> hudFailures = new ArrayList<>();
+        boolean inHud = false;
         try {
             if (mainCase) {
                 body(ctx, failures);
             }
             if (hudCase) {
-                StatusHudCase.run(ctx, failures);
+                inHud = true;
+                SimRows.begin(HUD_CASE);
+                StatusHudCase.run(ctx, hudFailures);
             }
         } catch (Throwable t) {
-            failures.add("scenario threw: " + t);
+            SimRows.threw(inHud ? hudFailures : failures, t);
+            if (hudCase && !inHud) {
+                hudFailures.add("never ran: the main case threw first");
+            }
             t.printStackTrace(System.out);
         } finally {
             ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.SimMobs", "setClearRoomsOnEntry",
@@ -224,13 +232,24 @@ public class SimAutopilotTests implements FabricClientGameTest {
                     McCompat.setScreen(mc, new net.minecraft.client.gui.screens.TitleScreen())));
             ctx.waitFor(mc -> McCompat.screen(mc) instanceof net.minecraft.client.gui.screens.TitleScreen);
         }
-        if (!failures.isEmpty()) {
-            for (String f : failures) {
-                println("FAIL: " + f);
-            }
+        for (String f : failures) {
+            println("FAIL: " + f);
+        }
+        for (String f : hudFailures) {
+            println("FAIL: " + HUD_CASE + ": " + f);
+        }
+        if (hudCase) {
+            SimRows.row(HUD_CASE, hudFailures);
+        }
+        if (named) {
+            SimRows.row(NAME, failures);
+        } else if (!failures.isEmpty()) {
+            // Only the inner case was named: what is left is the shared floor's own failure, which it does not own.
             throw new AssertionError(failures.size() + " problem(s): " + String.join("; ", failures));
         }
-        println("PASS");
+        if (failures.isEmpty() && hudFailures.isEmpty()) {
+            println("PASS");
+        }
     }
 
     private static void body(ClientGameTestContext ctx, List<String> failures) {
@@ -580,7 +599,9 @@ public class SimAutopilotTests implements FabricClientGameTest {
         println("blood first: by rate alone the first pick would have been " + byRate + " - Blood First changed the order: "
                 + wouldDiffer + (wouldDiffer ? "" : " (R was first by rate anyway; the push is still checked above)"));
         if (doorOut && !Scenario.skip(DOOR_OUT)) {
+            int doorOutFrom = SimRows.begin(DOOR_OUT, failures);
             doorOutCase(ctx, failures, bloodBlocks, bloodLock, bloodCell);
+            SimRows.inner(DOOR_OUT, failures, doorOutFrom);
         }
     }
 
@@ -735,10 +756,10 @@ public class SimAutopilotTests implements FabricClientGameTest {
         for (String p : problems) {
             System.out.println("[" + LOGIC + "] FAIL: " + p);
         }
-        if (!problems.isEmpty()) {
-            throw new AssertionError(problems.size() + " problem(s): " + String.join("; ", problems));
+        if (problems.isEmpty()) {
+            System.out.println("[" + LOGIC + "] PASS");
         }
-        System.out.println("[" + LOGIC + "] PASS");
+        SimRows.row(LOGIC, problems);
     }
 
     private static final String ETA_LOGIC = "1018-autopilot-eta";
@@ -775,10 +796,10 @@ public class SimAutopilotTests implements FabricClientGameTest {
         for (String p : problems) {
             System.out.println("[" + ETA_LOGIC + "] FAIL: " + p);
         }
-        if (!problems.isEmpty()) {
-            throw new AssertionError(problems.size() + " problem(s): " + String.join("; ", problems));
+        if (problems.isEmpty()) {
+            System.out.println("[" + ETA_LOGIC + "] PASS");
         }
-        System.out.println("[" + ETA_LOGIC + "] PASS");
+        SimRows.row(ETA_LOGIC, problems);
     }
 
     private static Class<?> cls(String name) {

@@ -99,19 +99,34 @@ public class SimMapHudTests implements FabricClientGameTest {
         failures.put(FIT, new ArrayList<>());
         failures.put(EXTRA, new ArrayList<>());
         failures.put(BOSS, new ArrayList<>());
+        String at = FIT;
         try {
             if (fit) {
+                SimRows.begin(FIT);
                 fitCases(ctx, failures.get(FIT));
             }
             if (extra) {
+                at = EXTRA;
+                SimRows.begin(EXTRA);
                 extraInfo(ctx, failures.get(EXTRA));
             }
             if (boss) {
+                at = BOSS;
+                SimRows.begin(BOSS);
                 secretsBoss(ctx, failures.get(BOSS));
             }
         } catch (Throwable t) {
-            String which = boss ? BOSS : extra ? EXTRA : FIT;
-            failures.get(which).add("scenario threw: " + t);
+            // The throw is the failure of the case it came from; a selected case after it never ran, and says so.
+            boolean after = false;
+            for (Map.Entry<String, List<String>> e : failures.entrySet()) {
+                if (after) {
+                    e.getValue().add("never ran: " + at + " threw first");
+                }
+                if (e.getKey().equals(at)) {
+                    e.getValue().add("scenario threw: " + t);
+                    after = true;
+                }
+            }
             t.printStackTrace(System.out);
         } finally {
             ctx.runOnClient(mc -> {
@@ -137,7 +152,6 @@ public class SimMapHudTests implements FabricClientGameTest {
                     McCompat.setScreen(mc, new net.minecraft.client.gui.screens.TitleScreen())));
             ctx.waitFor(mc -> McCompat.screen(mc) instanceof net.minecraft.client.gui.screens.TitleScreen);
         }
-        List<String> all = new ArrayList<>();
         for (Map.Entry<String, List<String>> e : failures.entrySet()) {
             boolean ran = e.getKey().equals(FIT) ? fit : e.getKey().equals(EXTRA) ? extra : boss;
             if (!ran) {
@@ -145,12 +159,7 @@ public class SimMapHudTests implements FabricClientGameTest {
             }
             System.out.println("[" + e.getKey() + "] " + (e.getValue().isEmpty() ? "PASS" : "FAIL: "
                     + String.join("; ", e.getValue())));
-            for (String f : e.getValue()) {
-                all.add(e.getKey() + ": " + f);
-            }
-        }
-        if (!all.isEmpty()) {
-            throw new AssertionError(all.size() + " problem(s): " + String.join("; ", all));
+            SimRows.row(e.getKey(), e.getValue());
         }
     }
 

@@ -64,9 +64,9 @@ public class SimThreadTests implements FabricClientGameTest {
         ctx.waitFor(mc -> (Boolean) ModUnderTest.staticCall("com.killer560.hub.roomsim.RoomLibrary", "isReady"), 1000);
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) ->
                 DISCONNECT_THREADS.add(Thread.currentThread().getName()));
-        List<String> failed = new ArrayList<>();
         if (doGoto) {
             List<String> failures = new ArrayList<>();
+            SimRows.begin(GOTO);
             try {
                 gotoLoop(ctx, failures);
             } catch (Throwable t) {
@@ -75,10 +75,11 @@ public class SimThreadTests implements FabricClientGameTest {
             } finally {
                 leave(ctx);
             }
-            verdict(GOTO, failures, failed);
+            verdict(GOTO, failures);
         }
         if (doLeave) {
             List<String> failures = new ArrayList<>();
+            SimRows.begin(LEAVE);
             try {
                 leaveDuringBuild(ctx, failures);
             } catch (Throwable t) {
@@ -87,10 +88,7 @@ public class SimThreadTests implements FabricClientGameTest {
             } finally {
                 leave(ctx);
             }
-            verdict(LEAVE, failures, failed);
-        }
-        if (!failed.isEmpty()) {
-            throw new AssertionError(String.join("; ", failed));
+            verdict(LEAVE, failures);
         }
     }
 
@@ -285,16 +283,15 @@ public class SimThreadTests implements FabricClientGameTest {
         ctx.waitFor(mc -> McCompat.screen(mc) instanceof net.minecraft.client.gui.screens.TitleScreen);
     }
 
-    /** Prints the case's verdict; a failure is thrown only once both cases have run. */
-    private static void verdict(String name, List<String> failures, List<String> failed) {
+    /** Prints the case's verdict and writes its own row, so neither case costs the other its run or its name. */
+    private static void verdict(String name, List<String> failures) {
         if (failures.isEmpty()) {
             println(name, "PASS");
-            return;
         }
         for (String f : failures) {
             println(name, "FAIL " + f);
         }
-        failed.add("[" + name + "] " + failures.size() + " failure(s): " + failures.get(0));
+        SimRows.row(name, failures);
     }
 
     private static void println(String name, String line) {
