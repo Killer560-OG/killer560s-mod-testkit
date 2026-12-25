@@ -17,7 +17,8 @@ import static dev.testkit.gametest.hx.HxKit.*;
  * SAME-TICK GRIM CASES for Auto Clear's spawn spot trip (ac-roompredict-1202, cheat jar only): with a Hyperion, a room none
  * of whose mobs is in sight is reached at the block its spawn spots are cleared from. The Hx server has no dungeon, so two
  * one-tile rooms 32 blocks apart are written into the live map's grid (identity, rotation, spawn boxes by putForTest) over a
- * real flat floor, and {@code AutoClearFeature.clearRoom} sends him from one to the other and back.
+ * real flat floor, and {@code AutoClearFeature.clearRoom} sends him from one to the other and back. Each trip starts with
+ * him standing ({@link #stoodUp}).
  * <ul>
  *   <li>1202-hx-spawntrip-same-&lt;idle|use|attack|swap|click|tp&gt;: his right click, a hit on an interaction entity round
  *       him, a hotbar scroll, an inventory click or the server's teleport accept in the trip's ticks.</li>
@@ -403,6 +404,19 @@ final class HxAcSpawnTrip1202Cases {
         });
     }
 
+    /**
+     * All of the mod's stopped, and whether the server has heard him stand up since: a sneak kept from the last trip would serve
+     * the next one too, and its use alone never meets his click (that holds the use for a tick). Client thread.
+     */
+    private static boolean stoodUp() {
+        if (hand) {
+            Mod.staticCall(AS, "stop", "leg over", true);
+        }
+        Mod.staticCall(AC, "cancel");
+        Mod.staticCall(EXEC, "cancel");
+        return !net.minecraft.client.Minecraft.getInstance().player.getLastSentInput().shift();
+    }
+
     private static boolean feature(Packet<?> p) {
         if (p instanceof ServerboundUseItemPacket) {
             FEATURE_USES.incrementAndGet();
@@ -468,11 +482,12 @@ final class HxAcSpawnTrip1202Cases {
                 }
                 String now = c.onClient(mc -> here());
                 boolean there = want != null && want.equals(now);
-                if (want != null && (there && ++pause > 4 || ++legTicks > 60)) {
+                // Every fourth trip starts a tick later: with all of one length his action, every other tick, would meet each or none.
+                if (want != null && (there && ++pause > (legs % 4 == 0 ? 5 : 4) || ++legTicks > 60)) {
                     arrived += there ? 1 : 0;
                     want = null;
                 }
-                if (want == null && now != null) {
+                if (want == null && now != null && (rerun || c.onClient(mc -> stoodUp()))) {
                     String next = now.equals(ROOMS[0]) ? ROOMS[1] : ROOMS[0];
                     boolean busy = c.onClient(mc -> {
                         boolean b = (Boolean) Mod.staticCall(look ? EXEC : AC, "isBusy");
