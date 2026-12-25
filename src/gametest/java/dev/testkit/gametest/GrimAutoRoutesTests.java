@@ -13499,18 +13499,24 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
      * works, with his click in it every tick, and he closes it. No warp may go under it and nothing may be given up for it (no
      * trip planned again or failed, no start node skipped, no route called stalled); once it is shut the trip and the route end
      * as without it. {@code when}: "trip" = a server menu open before the trip is planned, "inv" = his own inventory the same
-     * way, "arm" = the server menu opened behind the trip's last warp, so he lands on the start node under it, "route" = behind
-     * the route's first warp.
+     * way, "arm" = he stands on the start node with the server menu open, "route" = it opens while the route's second node waits
+     * out its await (a delay over long before he closes it).
      */
     private static void caseTripMenu(Session c, String when) {
         ClientGameTestContext ctx = c.ctx();
         String as = "com.killer560.hub.autosecret.AutoSecretFeature";
-        boolean inv = when.equals("inv");
-        boolean first = inv || when.equals("trip");
+        boolean arm = when.equals("arm");
+        boolean route = when.equals("route");
         ctx.runOnClient(mc -> runStartedForTest(true));
         resetRoutes(ctx);
         arena(ctx, true);
-        writeRoute(ctx, List.of(ew(24, 10, 24, 22, true), ew(24, 22, 18, 14, false)));
+        JsonObject second = ew(24, 22, 18, 14, false);
+        if (route) {
+            second.addProperty("awaitEnabled", true);
+            second.addProperty("await", "DELAY");
+            second.addProperty("amount", 2000);
+        }
+        writeRoute(ctx, List.of(ew(24, 10, 24, 22, true), second));
         int stall = ctx.computeOnClient(mc -> ((Number) ModUnderTest.call(ModUnderTest.config(AS_CFG), "getRouteStallSeconds",
                 new Class<?>[]{}, new Object[]{})).intValue());
         List<Sample> s = List.of();
@@ -13527,18 +13533,17 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             JsonObject before = stats();
             long m = LogTap.mark();
             startSampling(ctx);
-            int uses0 = dev.testkit.harness.PacketWatch.itemUses();
-            if (first) {
-                openHisMenu(ctx, inv);
+            if (!route) {
+                openHisMenu(ctx, when.equals("inv"));
+            }
+            if (arm) {
+                tpRel(ctx, 24.5, 10.5, 0f, 0f); // under the menu, which keeps the node from firing on its own
+                ctx.waitTicks(10);
             }
             Boolean started = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(as, "start"));
             check(Boolean.TRUE.equals(started), "Auto Secret refused to start");
-            if (!first) {
-                int more = when.equals("route") ? 1 : 0;
-                check(waitFor(ctx, 300, () -> firstPlannedWarps(m) > 0
-                                && dev.testkit.harness.PacketWatch.itemUses() - uses0 >= firstPlannedWarps(m) + more),
-                        "the trip's" + (more > 0 ? " and the route's first" : " last") + " warp never went out - nothing to test; at "
-                                + relPos(ctx));
+            if (route) {
+                check(waitLanded(ctx, 24, 22, 300) != null, "the route's first warp never landed - nothing to test; at " + relPos(ctx));
                 openHisMenu(ctx, false);
             }
             int usesOpen = dev.testkit.harness.PacketWatch.itemUses();
@@ -13547,7 +13552,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             ctx.waitTicks(MENU_TICKS);
             int under = dev.testkit.harness.PacketWatch.itemUses() - usesOpen;
             Vec3 at = relPos(ctx);
-            boolean planned = logHas(m, "[Path] running ");
+            int planned = Math.max(0, firstPlannedWarps(m));
             boolean open = ctx.computeOnClient(mc -> McCompat.screen(mc)
                     instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>);
             // His Escape.
@@ -13581,18 +13586,17 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             println(line);
             c.note(line);
             check(open, "his menu was not open to the end - nothing tested");
-            check(planned, "no trip was running under his menu - nothing tested");
-            check(when.equals("arm") ? Math.floor(at.x) == 24 && Math.floor(at.z) == 10
-                    : !when.equals("route") || Math.floor(at.x) == 24 && Math.floor(at.z) == 22,
-                    "he had not landed under his menu (at " + at + ") - nothing tested");
+            check(arm || planned > 0, "no trip was planned by the time he closed his menu - nothing tested");
+            check(!arm && !route || Math.floor(at.x) == 24 && Math.floor(at.z) == (arm ? 10 : 22),
+                    "he did not stand on the waiting node under his menu (at " + at + ") - nothing tested");
             check(under == 0, under + " warp(s) went out under his open menu");
             check(gaveUp.isEmpty(), "given up for his open menu: " + gaveUp);
             check(atEnd != null, "the route did not end on (18,14) after he closed his menu - at " + relPos(ctx));
             check(wait <= 8, "the next warp went only " + wait + " tick(s) after he closed his menu");
             check(logHas(m, "[AutoSecret] route " + room + " finished"), "Auto Secret never saw the route finish");
             check(stopped, "Auto Secret was still running with nothing left to do");
-            check(uses == firstPlannedWarps(m) + 2 && delta(before, "etherwarps") == uses, uses + " use(s) and "
-                    + delta(before, "etherwarps") + " server etherwarp(s) for " + firstPlannedWarps(m) + " trip warp(s) and 2 of the route");
+            check(uses == planned + 2 && delta(before, "etherwarps") == uses, uses + " use(s) and "
+                    + delta(before, "etherwarps") + " server etherwarp(s) for " + planned + " trip warp(s) and 2 of the route");
             for (Sample x : useTicks(s)) {
                 check(x.shift(), "a warp's use went out on tick " + x.tick() + " without the server having the sneak");
             }
