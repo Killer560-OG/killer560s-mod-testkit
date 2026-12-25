@@ -402,7 +402,7 @@ final class MenuLayoutCases {
     /** True for a Remove-for-2.0 tab path (Mining, Foraging, Anti Macro Check, Waypoint Routes): absent while the mod holds those. */
     static boolean removedForTesting(String path) {
         return path.startsWith("Mining") || path.startsWith("Foraging") || path.equals("Misc > Anti Macro Check")
-                || path.endsWith("> Waypoint Routes") || path.equals("Dungeons > Auto Debuff"); 
+                || path.endsWith("> Waypoint Routes");
     }
 
     // ---- 512 ------------------------------------------------------------------------------------------------------
@@ -637,7 +637,7 @@ final class MenuLayoutCases {
                     gone.add(n);
                 }
             }
-            // The four flipper cards live on as sections of the Flipper menu, which files their rows under the old names.
+            // The four flipper cards live on as sections of the Flipper card, which files their rows under the old names.
             if (Mod.has("gui.tab.FlipperTab")) {
                 gone.removeAll(List.of("bazaar flipper", "bazaar advisor", "ah flipper", "ah advisor"));
             }

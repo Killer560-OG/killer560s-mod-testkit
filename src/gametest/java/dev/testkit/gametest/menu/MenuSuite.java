@@ -220,6 +220,7 @@ public class MenuSuite implements FabricClientGameTest {
                     AnvilCases.register(s);
                     s.register20(InvisibugTracer1125Cases::register); // 1125-menu-invisibug-tracer (invibug-tracer-1125)
                     EnderNode1128Cases.register(s); // 1128-menu-endernode-switches (endernode-1128)
+                    RuneDisabler1222Cases.register(s); // 1222-menu-rune-disabler (rune-disabler-1222)
                     BoxStyle1214Cases.register(s); // 1214-menu-boxstyle-* (outline-sweep-1214)
                     BazaarReskinCases.register(s);
                     PolishMenuCases.register(s); // 472, polish
@@ -350,6 +351,7 @@ public class MenuSuite implements FabricClientGameTest {
                     SolverPattern1209Cases.register(s);   // 1209-menu-solverpat-* (solverpattern-1209)
                     // ---- 1103-menu-tooltip-over-bar tooltipbar-1103: tooltips draw above the search bar ----
                     TooltipBar1103Cases.register(s);
+                    ClosedScreens1223Cases.register(s);
                     // ---- 1104-menu-friends-* friendsfilter-1104: area drop-down and /pv on the friends list ----
                     Friends1104Cases.register(s);
                     BfScroll1130Cases.register(s);

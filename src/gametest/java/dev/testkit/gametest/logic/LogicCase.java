@@ -6,6 +6,7 @@ import dev.testkit.gametest.Scenario;
 import dev.testkit.gametest.mod.Mod;
 import dev.testkit.harness.Coverage;
 import dev.testkit.harness.Report;
+import dev.testkit.harness.Speed;
 import dev.testkit.harness.SuiteVerdict;
 
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -50,6 +51,25 @@ final class LogicCase {
         return failures;
     }
 
+    private static boolean asking;
+
+    /** Ends {@link #anyAsked}'s walk. */
+    private static final class Asked extends RuntimeException {
+    }
+
+    /** Whether the filter asks for a case {@code cases} runs. Walks the block without running any, so no second list of names. */
+    static boolean anyAsked(Runnable cases) {
+        asking = true;
+        try {
+            cases.run();
+            return false;
+        } catch (Asked found) {
+            return true;
+        } finally {
+            asking = false;
+        }
+    }
+
     /**
      * Run one case on the client thread (mod classes and config singletons belong to it). Returns true when it ran
      * and passed, false when it failed, null when the filter left it out.
@@ -71,8 +91,12 @@ final class LogicCase {
         if (Scenario.skip(name)) {
             return null;
         }
+        if (asking) {
+            throw new Asked();
+        }
         SuiteVerdict.expect(name);
         Report.caseStarted(name);
+        Speed.caseBegins(name);
         Coverage.currentCase(name);
         long logMark = LogTap.mark();
         LogicCase c = new LogicCase(name, false);
@@ -93,6 +117,8 @@ final class LogicCase {
             thrown = offClient ? work.get() : ctx.computeOnClient(mc -> work.get());
         } catch (Throwable t) {
             thrown = t;
+        } finally {
+            Speed.caseEnds();
         }
         try {
             if (thrown instanceof VirtualMachineError fatal) {

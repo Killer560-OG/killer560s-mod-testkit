@@ -83,6 +83,8 @@ public class ModScreensLogicTests implements FabricClientGameTest {
                     "McCompat.screen(client) == null ? \"standing still\"",
                     "McCompat.screen(client) == null ? \"\"")),                                          // log text
             Map.entry("terminatorclicker/TerminatorClickerFeature.java", List.of("|| McCompat.screen(client) != null || player.isDeadOrDying()")), // his held use
+            Map.entry("thorn/ThornTriggerbot.java", List.of(
+                    "McCompat.screen(client) == null && Islands.physical(client, use)")), // his own use button
             Map.entry("f7spots/StormBowFeature.java", List.of("!player.isUsingItem() || McCompat.screen(client) != null")), // his held bow
             // vanilla's own bow release (handleKeybinds) runs under no screen at all, so any screen means releasing by hand
             Map.entry("i4sensors/GoldorStun.java", List.of("McCompat.screen(client) != null) {")),

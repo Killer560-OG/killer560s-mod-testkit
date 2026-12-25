@@ -480,16 +480,15 @@ final class HxSplitChat1102Cases {
             List<String> live = c.onClient(mc -> (List<String>) Mod.staticCall(CORE, "lines"));
             c.hx().chat("[BOSS] Necron: You went further than any human before, congratulations.");
             c.waitUntil("Core Entry ended", mc -> (Boolean) Mod.field(CORE, "announced"), 60);
+            // Sent in the tick that ended Core Entry; under load the server hears it a moment after this thread reads on.
+            HxKit.awaitCommand(c, "pc Slowest into core", 100);
             @SuppressWarnings("unchecked")
             List<String> lines = c.onClient(mc -> (List<String>) Mod.staticCall(CORE, "lines"));
             String slowest = c.onClient(mc -> (String) Mod.staticCall(CORE, "slowestHudLine"));
-            List<String> pcs = new ArrayList<>();
-            for (var e : c.hx().events(head, "cmd")) {
-                String cmd = e.get("command").getAsString();
-                if (cmd.startsWith("pc ")) {
-                    pcs.add(cmd);
-                }
-            }
+            // "announced" is the client's side; the server hears the line a moment later. The extra ticks show a second one.
+            awaitCommand(c, "pc Slowest into core", 40);
+            c.ctx().waitTicks(5);
+            List<String> pcs = c.hx().commands(head).stream().filter(s -> s.startsWith("pc ")).toList();
             c.note("entries " + coreEntriesNow() + "; live rows " + live + "; final rows " + lines + "; slowest " + slowest
                     + "; party lines " + pcs);
             c.check(!coreEntriesNow().containsKey("HxMateB"), "the dead HxMateB was timed: " + coreEntriesNow());

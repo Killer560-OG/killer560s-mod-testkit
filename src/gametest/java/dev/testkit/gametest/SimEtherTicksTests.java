@@ -41,7 +41,6 @@ public class SimEtherTicksTests implements FabricClientGameTest {
     private static final String CLEAR_UTILS = "com.killer560.hub.livemap.autoclear.AutoClearUtils";
     private static final String EXECUTOR = "com.killer560.hub.livemap.autoclear.ClearExecutor";
     private static final String AUTO_CONFIG = "com.killer560.hub.autopuzzles.AutoPuzzlesConfig";
-    private static final int GRID = 11;
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
@@ -96,7 +95,7 @@ public class SimEtherTicksTests implements FabricClientGameTest {
             ctx.waitFor(mc -> McCompat.screen(mc) == null, 1200);
             ctx.waitFor(mc -> mc.player.onGround() && !mc.level.getBlockState(mc.player.blockPosition().below()).isAir(),
                     2400);
-            awaitFloorChunks(ctx);
+            FloorChunks.await(ctx);
             giveAotv(ctx, failures);
             ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.SimRun", "begin",
                     new Class<?>[]{Minecraft.class, BlockPos.class},
@@ -295,30 +294,6 @@ public class SimEtherTicksTests implements FabricClientGameTest {
         String held = ctx.computeOnClient(mc -> mc.player.getMainHandItem().getHoverName().getString());
         if (!held.contains("Aspect of the Void")) {
             failures.add("the Aspect of the Void never reached his hand (" + held + ")");
-        }
-    }
-
-    static void awaitFloorChunks(ClientGameTestContext ctx) {
-        for (int waited = 0; waited < 1800; waited += 10) {
-            int missing = ctx.computeOnClient(mc -> {
-                BlockPos first = (BlockPos) ModUnderTest.staticCall(LAYOUT, "cellCenter", new Class<?>[]{int.class},
-                        new Object[]{0});
-                BlockPos last = (BlockPos) ModUnderTest.staticCall(LAYOUT, "cellCenter", new Class<?>[]{int.class},
-                        new Object[]{GRID * GRID - 1});
-                int n = 0;
-                for (int cx = (first.getX() - 16) >> 4; cx <= (last.getX() + 16) >> 4; cx++) {
-                    for (int cz = (first.getZ() - 16) >> 4; cz <= (last.getZ() + 16) >> 4; cz++) {
-                        if (!mc.level.getChunkSource().hasChunk(cx, cz)) {
-                            n++;
-                        }
-                    }
-                }
-                return n;
-            });
-            if (missing == 0) {
-                return;
-            }
-            ctx.waitTicks(10);
         }
     }
 

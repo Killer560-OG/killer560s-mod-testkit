@@ -28,7 +28,7 @@ final class SimBossStart1116 {
     private static final String SIM = B + "BossSim";
     /** command word, Start enum name it must equal */
     private static final String[][] CASES = {
-            {"p1", "P1"}, {"maxor", "P1"}, {"p2", "P2"}, {"storm", "P2"}, {"s1", "S1"}, {"p3", "S1"}, {"goldor", "S1"},
+            {"p1", "P1"}, {"maxor", "P1"}, {"p2", "P2"}, {"storm", "P2"}, {"i4", "I4"}, {"s1", "S1"}, {"p3", "S1"}, {"goldor", "S1"},
             {"s2", "S2"}, {"s3", "S3"}, {"s4", "S4"}, {"S4", "S4"}, {"core", "CORE"}, {"p4", "P4"}, {"necron", "P4"},
             {"p5", "P5"}, {"dragons", "P5"}};
 
