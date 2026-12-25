@@ -597,41 +597,39 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
     }
 
     /**
-     * A block under a chest (set solid where the spot is air) that he can etherwarp onto and whose standing eye has the chest in
-     * Secret Aura's 4.5 while the crouched one has not, with nothing between; null when none.
+     * A stand in room {@code id} within 16 blocks of {@code near}, out of reach of every secret the sim placed, with a chest put
+     * six blocks over his feet: 4.4 from his standing eye and 4.7 from the crouched one, as in his Chains. {stand, chest}; null
+     * when there is none he can warp onto and out of.
      */
-    private static BlockPos ledgeFor(ClientGameTestContext ctx, Vec3 here, BlockPos chest, int id) {
-        List<BlockPos> spots = ctx.computeOnClient(mc -> {
-            List<BlockPos> out = new ArrayList<>();
+    private static BlockPos[] chestOverhead(ClientGameTestContext ctx, Vec3 here, BlockPos near, int id, List<Object[]> secrets) {
+        List<BlockPos> stands = ctx.computeOnClient(mc -> {
             Object layout = ModUnderTest.staticCall(LAYOUT, "capture");
-            for (BlockPos b : BlockPos.betweenClosed(chest.offset(-4, -8, -4), chest.offset(4, -5, 4))) {
-                Vec3 feet = new Vec3(b.getX() + 0.5, b.getY() + 1.0, b.getZ() + 0.5);
-                Vec3 eye = feet.add(0, 1.62, 0);
-                if (out.size() >= 4 || boxDistSq(eye, chest) > 4.47 * 4.47 || boxDistSq(feet.add(0, 1.27, 0), chest) < 4.51 * 4.51
-                        || !mc.level.getBlockState(b.above()).isAir() || !mc.level.getBlockState(b.above(2)).isAir()
-                        || (Integer) ModUnderTest.call(layout, "roomAtWorld", new Class<?>[]{double.class, double.class},
-                        new Object[]{feet.x, feet.z}) != id) {
-                    continue;
+            String teleport = "com.killer560.hub.livemap.autoclear.TeleportUtils";
+            List<BlockPos> out = new ArrayList<>();
+            for (BlockPos b : BlockPos.betweenClosed(near.offset(-16, -8, -16), near.offset(16, 8, 16))) {
+                int up = 1;
+                while (up <= 9 && mc.level.getBlockState(b.above(up)).isAir()) {
+                    up++;
                 }
-                var hit = mc.level.clip(new net.minecraft.world.level.ClipContext(eye, Vec3.atCenterOf(chest),
-                        net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, mc.player));
-                if (hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS || hit.getBlockPos().equals(chest)) {
+                if (up > 9 && secrets.stream().noneMatch(s -> ((BlockPos) s[1]).closerThan(b, 8))
+                        && (Integer) ModUnderTest.call(layout, "roomAtWorld", new Class<?>[]{double.class, double.class},
+                        new Object[]{b.getX() + 0.5, b.getZ() + 0.5}) == id
+                        && (Boolean) ModUnderTest.staticCall(teleport, "landable", new Class<?>[]{BlockPos.class}, new Object[]{b})
+                        && (Boolean) ModUnderTest.staticCall(teleport, "underCover", new Class<?>[]{BlockPos.class}, new Object[]{b})) {
                     out.add(b.immutable());
                 }
             }
-            return out;
+            java.util.Collections.shuffle(out, new java.util.Random(id));
+            return new ArrayList<>(out.subList(0, Math.min(8, out.size())));
         });
-        for (BlockPos b : spots) {
-            boolean air = ctx.computeOnClient(mc -> mc.level.getBlockState(b).isAir());
-            if (air) {
-                SimAutoSecretTests.setBlock(ctx, b, net.minecraft.world.level.block.Blocks.STONE_BRICKS.defaultBlockState());
+        for (BlockPos stand : stands) {
+            BlockPos chest = stand.above(7);
+            SimAutoSecretTests.setBlock(ctx, chest, net.minecraft.world.level.block.Blocks.CHEST.defaultBlockState());
+            if (landsOn(ctx, here, stand)
+                    && warps(ctx, feet(stand), BlockPos.containing(here.x, here.y - 0.5, here.z)) < 999) {
+                return new BlockPos[]{stand, chest};
             }
-            if (landsOn(ctx, here, b)) {
-                return b;
-            }
-            if (air) {
-                SimAutoSecretTests.setBlock(ctx, b, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
-            }
+            SimAutoSecretTests.setBlock(ctx, chest, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
         }
         return null;
     }
@@ -688,7 +686,12 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
                         || lateMode && !kind.equals("essence") || standMode && !kind.equals("chest")) {
                     continue;
                 }
-                BlockPos stand = standMode ? ledgeFor(ctx, here, pos, id) : standFor(ctx, kind, pos, id);
+                BlockPos[] over = standMode ? chestOverhead(ctx, here, pos, id, secrets) : null;
+                if (standMode && over == null) {
+                    continue;
+                }
+                BlockPos stand = standMode ? over[0] : standFor(ctx, kind, pos, id);
+                BlockPos secret = standMode ? over[1] : pos;
                 // ...and a way OUT of it: a stand in a nook no warp leaves strands the run there (2026-10-25 batch, Red
                 // Green: every later trip "no etherwarp path"), which judges the planner, not the last-node wait.
                 if (stand == null || !landsOn(ctx, here, stand)
@@ -711,7 +714,7 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
                         continue;
                     }
                 }
-                cases.add(new LastCase(r.name(), id, kind, pos, platform != null ? platform : stand, total,
+                cases.add(new LastCase(r.name(), id, kind, secret, platform != null ? platform : stand, total,
                         platform == null ? null : stand));
                 kindsTaken.add(kind);
             }

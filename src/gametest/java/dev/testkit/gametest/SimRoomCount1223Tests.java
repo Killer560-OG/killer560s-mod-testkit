@@ -302,7 +302,7 @@ public class SimRoomCount1223Tests implements FabricClientGameTest {
             failures.add("the label read " + before + ", " + sent[1] + " with a click just sent (counted " + sent[0]
                     + ") and " + line[0] + " with Hypixel's line (want 0/4, 0/4 with 1 counted, 1/4)");
         }
-        // Out of the room no line comes: the label shows the click a moment later.
+        // No line tells of the second click (the sim never hears of it): the label shows it a moment later.
         ctx.waitTicks(30);
         BlockPos second = chest(ctx, 4);
         ctx.runOnClient(mc -> Mod.setField("livemap.LiveMapFeature", "barRoomSinceMs", Long.MAX_VALUE / 2));
@@ -310,7 +310,6 @@ public class SimRoomCount1223Tests implements FabricClientGameTest {
         long shown = -1;
         try {
             ctx.runOnClient(mc -> click(second));
-            serverFound(ctx);
             for (int t = 0; t < 1000 && shown < 0 && System.currentTimeMillis() - at < 5000; t++) {
                 if (text(ctx).equals("2/" + TOTAL)) {
                     shown = System.currentTimeMillis() - at;
