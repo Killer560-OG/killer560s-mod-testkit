@@ -260,6 +260,9 @@ public class SimAcHopRefused1127Tests implements FabricClientGameTest {
             return false;
         }
         ctx.waitTicks(20);
+        // The sim marks the room cleared when it looks before the zombie is in the world.
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_ROOM_STATE, "clearRoom", new Class<?>[]{String.class},
+                new Object[]{room.name()}));
         refuseDashes(ctx, refuse ? 100000 : 0);
         int hops0 = counter(ctx, "hopCasts");
         int refused0 = counter(ctx, "hopsRefused");
