@@ -31,8 +31,8 @@ import java.util.concurrent.atomic.AtomicReference;
  * <li><b>1223-sim-ac-outside-map</b>: his two rooms, turned and placed as on his floor, his carpet, his mob. The room is
  * cleared and he never stands outside.</li>
  * <li><b>1223-sim-ac-outside-return</b>: he already stands in that slit. Auto Clear skips nothing for it, one chat line says
- * why nothing happens, and once the wall has a gap he is back inside and clears. Put back into the closed slit with Basement
- * cleared, Autopilot plans trips to other rooms from there and leaves none of them out.</li>
+ * why nothing happens, and once the wall has a gap he is back inside and clears. Then the same for Autopilot's own trips to
+ * other rooms: none is left out, one chat line, and back inside through the gap.</li>
  * <li><b>1223-sim-ac-outside-sweep</b>: every captured room and every kind of door: no landing outside that a warp from
  * inside can hit is taken, and none inside is lost.</li>
  * </ul>
@@ -49,6 +49,9 @@ public class SimAcOutsideMap1223Tests implements FabricClientGameTest {
     private static final String LAYOUT = "com.killer560.hub.livemap.DungeonLayout";
     private static final String TP = "com.killer560.hub.livemap.autoclear.TeleportUtils";
     private static final String AUTO_SECRET = "com.killer560.hub.autosecret.AutoSecretFeature";
+    private static final String AUTO_SECRET_CONFIG = "com.killer560.hub.autosecret.AutoSecretConfig";
+    private static final String KEY_ROOMS = "com.killer560.hub.autoclear.KeyRooms";
+    private static final String ROOM_PATHS = "com.killer560.hub.livemap.autoclear.DungeonMapPathfinder";
     private static final int GRID = 11;
     private static final int WITHER = 2;
     private static final String[] DOOR_KINDS = {"none", "normal", "wither", "blood", "entrance"};
@@ -227,44 +230,93 @@ public class SimAcOutsideMap1223Tests implements FabricClientGameTest {
         if (!taken.isEmpty()) {
             wall(ctx, off, taken);
         }
-        autopilot(ctx, slit, failures);
+        autopilot(ctx, off, slit, failures);
     }
 
-    /** Autopilot in the closed slit with Basement cleared: every trip is its own, to another room, and none leads anywhere. */
-    private static void autopilot(ClientGameTestContext ctx, Vec3 slit, List<String> failures) {
-        ctx.runOnClient(mc -> {
-            ModUnderTest.staticCall(SIM + "SimRoomState", "markCleared", new Class<?>[]{String.class}, new Object[]{"Basement"});
-            Object as = ModUnderTest.config("com.killer560.hub.autosecret.AutoSecretConfig");
-            Object solo = ModUnderTest.enumValue("com.killer560.hub.autosecret.AutoSecretConfig$RunMode", "SOLO");
-            ModUnderTest.call(as, "setRunMode", new Class<?>[]{solo.getClass()}, new Object[]{solo});
-        });
-        if (!SimPlannerGapsTests.place(ctx, slit) || !ctx.computeOnClient(Sky::new).out(BlockPos.containing(slit))) {
-            failures.add("setup: he does not stand in the closed slit again for Autopilot");
-            return;
+    /** Autopilot in the closed slit, with only trips of its own to make: none leads anywhere until the wall has a gap. */
+    private static void autopilot(ClientGameTestContext ctx, int off, Vec3 slit, List<String> failures) {
+        SimAutoClearTests.setMode(ctx, "ANY_MOB_ROOM", "SPIRIT_SCEPTRE");
+        Object was = ctx.computeOnClient(mc -> runMode(ModUnderTest.enumValue(AUTO_SECRET_CONFIG + "$RunMode", "SOLO")));
+        try {
+            Sky sky = ctx.computeOnClient(Sky::new);
+            if (!SimPlannerGapsTests.place(ctx, slit) || !sky.out(BlockPos.containing(slit))) {
+                failures.add("setup: he does not stand in the closed slit again for Autopilot");
+                return;
+            }
+            String left = ctx.computeOnClient(mc -> onlyOwnTrips());
+            ctx.waitTicks(40);
+            long mark = LogTap.mark();
+            boolean started = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AUTO_SECRET, "startAutopilot"));
+            ctx.waitTicks(300);
+            long refused = count(mark, "[AutoSecret] trip to ", "failed");
+            long leftOut = count(mark, "[AutoSecret] trip to ", "leaving it out");
+            List<BlockState> taken = wall(ctx, off, null);
+            int inside = -1;
+            for (int t = 1; t <= HOLD_TICKS && inside < 0; t++) {
+                ctx.waitTicks(1);
+                inside = ctx.computeOnClient(mc -> sky.out(mc.player.blockPosition())) ? -1 : t;
+            }
+            ctx.runOnClient(mc -> ModUnderTest.staticCall(AUTO_SECRET, "stop", new Class<?>[]{String.class, boolean.class},
+                    new Object[]{"test over", true}));
+            ctx.waitTicks(10);
+            wall(ctx, off, taken);
+            long said = count(mark, "[CHAT]", "outside the rooms");
+            String line = "Autopilot started " + started + " with " + left + " to go to: " + refused + " failed trip(s) in 300 ticks, "
+                    + leftOut + " target(s) left out; back inside " + inside + " tick(s) after the wall opened; chat lines about it "
+                    + said;
+            println(RETURN, "SUMMARY " + line);
+            if (!started || refused == 0) {
+                failures.add("Autopilot planned no trip of its own from the slit, so nothing here was tested: " + line);
+            }
+            if (leftOut > 0) {
+                failures.add("Autopilot left targets out for good while he stood outside the rooms: " + line);
+            }
+            if (said != 1) {
+                failures.add("Autopilot must say once that no warp leads back in: " + line);
+            }
+            if (inside < 0) {
+                failures.add("Autopilot did not go back in once the wall had a gap: " + line);
+            }
+        } finally {
+            ctx.runOnClient(mc -> runMode(was));
+            SimAutoClearTests.setMode(ctx, "ANY_MOB_ROOM", "HYPERION");
         }
-        ctx.waitTicks(40);
-        long mark = LogTap.mark();
-        boolean started = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AUTO_SECRET, "startAutopilot"));
-        ctx.waitTicks(300);
-        double moved = ctx.computeOnClient(mc -> mc.player.position().distanceTo(slit));
-        ctx.runOnClient(mc -> ModUnderTest.staticCall(AUTO_SECRET, "stop", new Class<?>[]{String.class, boolean.class},
-                new Object[]{"test over", true}));
-        ctx.waitTicks(10);
-        long refused = count(mark, "[AutoSecret] trip to ", "failed");
-        long leftOut = count(mark, "[AutoSecret] trip to ", "leaving it out");
-        long said = count(mark, "[CHAT]", "outside the rooms");
-        String line = "Autopilot started " + started + ": " + refused + " failed trip(s), " + leftOut + " target(s) left out, "
-                + said + " chat line(s) about it, " + String.format(Locale.US, "%.1f", moved) + " blocks from the slit after 300 ticks";
-        println(RETURN, "SUMMARY " + line);
-        if (!started || refused == 0) {
-            failures.add("Autopilot planned no trip of its own from the slit, so nothing here was tested: " + line);
+    }
+
+    /** Sets Autopilot's run mode and returns the one before. */
+    private static Object runMode(Object mode) {
+        Object cfg = ModUnderTest.config(AUTO_SECRET_CONFIG);
+        Object was = ModUnderTest.call(cfg, "getRunMode", new Class<?>[0], new Object[0]);
+        ModUnderTest.call(cfg, "setRunMode", new Class<?>[]{mode.getClass()}, new Object[]{mode});
+        return was;
+    }
+
+    /**
+     * Clears every room Autopilot would hand to Auto Clear from here: next door, or with a key room on the way. The rest it
+     * goes to by its own trip, as the Spirit Sceptre has no plan for a room out of sight. Returns their names.
+     */
+    private static String onlyOwnTrips() {
+        Object layout = ModUnderTest.staticCall(LAYOUT, "capture");
+        Class<?> type = layout.getClass();
+        int here = (Integer) part(layout, "currentRoom");
+        List<String> own = new ArrayList<>();
+        List<String> handed = new ArrayList<>();
+        for (int i = 0; i < (Integer) part(layout, "roomCount"); i++) {
+            List<?> way = (List<?>) ModUnderTest.staticCall(ROOM_PATHS, "findPath",
+                    new Class<?>[]{type, int.class, int.class, boolean.class}, new Object[]{layout, here, i, false});
+            if (way == null) {
+                continue;
+            }
+            boolean key = (Boolean) ModUnderTest.staticCall(KEY_ROOMS, "mustNotWarpInto", new Class<?>[]{type, int.class},
+                    new Object[]{layout, i}) || (Integer) ModUnderTest.staticCall(KEY_ROOMS, "unenteredKeyRoomOnTheWay",
+                    new Class<?>[]{type, int.class, int.class}, new Object[]{layout, here, i}) >= 0;
+            (way.size() > 2 && !key ? own : handed).add((String) ModUnderTest.call(layout, "name", new Class<?>[]{int.class},
+                    new Object[]{i}));
         }
-        if (leftOut > 0) {
-            failures.add("Autopilot left targets out for good while he stood outside the rooms: " + line);
+        for (String name : handed) {
+            ModUnderTest.staticCall(SIM + "SimRoomState", "markCleared", new Class<?>[]{String.class}, new Object[]{name});
         }
-        if (said != 1) {
-            failures.add("Autopilot must say once that no warp leads back in: " + line);
-        }
+        return own.toString();
     }
 
     /**
