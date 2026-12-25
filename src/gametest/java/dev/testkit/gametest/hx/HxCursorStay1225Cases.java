@@ -55,12 +55,13 @@ final class HxCursorStay1225Cases {
         return c.onClient(mc -> new double[]{mc.mouseHandler.xpos(), mc.mouseHandler.ypos()});
     }
 
+    /** The mouse is free and within a pixel of {@code spot}, or of the window's middle for null (a half pixel in an odd window). */
     private static void at(Session c, String what, double[] spot) {
         double[] middle = c.onClient(mc -> new double[]{mc.getWindow().getScreenWidth() / 2, mc.getWindow().getScreenHeight() / 2});
         double[] want = spot == null ? middle : spot;
         double[] got = mouse(c);
         boolean free = c.onClient(mc -> !mc.mouseHandler.isMouseGrabbed());
-        c.check(free && got[0] == want[0] && got[1] == want[1], what + ": the mouse is at " + got[0] + "," + got[1] + (free ? "" : ", still grabbed")
+        c.check(free && Math.abs(got[0] - want[0]) < 1.0 && Math.abs(got[1] - want[1]) < 1.0, what + ": the mouse is at " + got[0] + "," + got[1] + (free ? "" : ", still grabbed")
                 + ", not at " + want[0] + "," + want[1]);
     }
 
