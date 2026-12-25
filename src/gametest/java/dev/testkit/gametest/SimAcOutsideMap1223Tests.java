@@ -238,6 +238,8 @@ public class SimAcOutsideMap1223Tests implements FabricClientGameTest {
         SimAutoClearTests.setMode(ctx, "ANY_MOB_ROOM", "SPIRIT_SCEPTRE");
         Object was = ctx.computeOnClient(mc -> runMode(ModUnderTest.enumValue(AUTO_SECRET_CONFIG + "$RunMode", "SOLO")));
         try {
+            // The wall the first half opened is back on the client before the sky is read, or the gap counts as outside.
+            ctx.waitFor(mc -> !mc.level.getBlockState(new BlockPos(-25, 74 + off, -168)).isAir(), 200);
             Sky sky = ctx.computeOnClient(Sky::new);
             if (!SimPlannerGapsTests.place(ctx, slit) || !sky.out(BlockPos.containing(slit))) {
                 failures.add("setup: he does not stand in the closed slit again for Autopilot");
@@ -276,6 +278,12 @@ public class SimAcOutsideMap1223Tests implements FabricClientGameTest {
             }
             if (inside < 0) {
                 failures.add("Autopilot did not go back in once the wall had a gap: " + line);
+            }
+            long wayIn = count(mark, "[Path] back inside by ", "taking the way in alone");
+            long done = count(mark, "[Autopilot] done ", "");
+            println(RETURN, "way in alone " + wayIn + " time(s), actions called done " + done);
+            if (wayIn > 0 && done > 0) {
+                failures.add("the way back in was counted as a done action: " + line);
             }
         } finally {
             ctx.runOnClient(mc -> runMode(was));
