@@ -19,7 +19,7 @@ import java.util.function.Consumer;
  * one spot 119 hit nothing, 110 of them right after a cast that had hit). Inbound held {@value #PING_MS} ms, on the flat arena:
  * <ol>
  * <li>a Lost Adventurer (a miniboss) through two casts with a full bar: a cast every {@value #REPEAT} ticks, none held;</li>
- * <li>then its small damage line, and three zombies: one cast, the repeat held;</li>
+ * <li>then its small damage line, and three zombies: one cast, they are left to it or its repeat is held;</li>
  * <li>three zombies whose tags show no health: one cast, the repeat held;</li>
  * <li>a Lost Adventurer through one cast with a tenth of his mana left: two casts, the second once the first is answered.</li>
  * </ol>
@@ -68,7 +68,7 @@ public class SimAcCastSpend1225Tests implements FabricClientGameTest {
     }
 
     private static void once(Round r, List<String> failures) {
-        if (r.uses.size() != 1 || r.held == 0) {
+        if (r.uses.size() != 1 || r.held + r.left == 0) {
             failures.add("one cast should have been enough: " + r);
         }
     }
@@ -83,15 +83,16 @@ public class SimAcCastSpend1225Tests implements FabricClientGameTest {
         }
     }
 
-    /** One clear: the ticks its uses left on, the ticks it took, and the ticks a repeat was held. */
-    private record Round(String name, List<Integer> uses, int ticks, int held) {
+    /** One clear: the ticks its uses left on, the ticks it took, those a repeat was held, and the mobs left to a cast. */
+    private record Round(String name, List<Integer> uses, int ticks, int held, int left) {
         int gap(int i) {
             return uses.size() <= i ? Integer.MAX_VALUE : uses.get(i) - uses.get(i - 1);
         }
 
         @Override
         public String toString() {
-            return name + ": casts on ticks " + uses + ", done on tick " + ticks + ", repeats held for " + held + " tick(s)";
+            return name + ": casts on ticks " + uses + ", done on tick " + ticks + ", repeats held for " + held + " tick(s), "
+                    + left + " mob(s) left to a cast";
         }
     }
 
@@ -125,6 +126,7 @@ public class SimAcCastSpend1225Tests implements FabricClientGameTest {
         }
         ctx.waitTicks(20);
         int held0 = SimAcHopTurn1128Tests.counter(ctx, "repeatsHeld");
+        int left0 = SimAcHopTurn1128Tests.counter(ctx, "castLeaves");
         long mark = LogTap.mark();
         boolean[] mortal = {lives == 0};
         List<Integer> uses = new ArrayList<>();
@@ -146,14 +148,17 @@ public class SimAcCastSpend1225Tests implements FabricClientGameTest {
                 onServer(ctx, ids, e -> dev.testkit.compat.McEntities.setInvulnerable(e, false));
             }
         });
-        Round out = new Round(label, uses, r.ticks, SimAcHopTurn1128Tests.counter(ctx, "repeatsHeld") - held0);
+        // The sim says again whether the room is cleared, and mobs left to a cast have the time to die.
+        ctx.runOnClient(mc -> Mod.staticCall("roomsim.SimRoomState", "clearRoom", room));
+        ctx.waitTicks(20);
+        Round out = new Round(label, uses, r.ticks, SimAcHopTurn1128Tests.counter(ctx, "repeatsHeld") - held0,
+                SimAcHopTurn1128Tests.counter(ctx, "castLeaves") - left0);
         var alive = SimAutoClearTests.aliveReport(ctx, mobs);
         System.out.println("[" + NAME + "] RESULT " + out + ", mobs " + alive.values() + ", onDone=" + done.get()
                 + " onGiveUp=" + gaveUp.get());
         if (done.get() == null || alive.values().stream().anyMatch(s -> !"dead".equals(s))) {
             failures.add("the round did not kill its mobs: " + out);
         }
-        ctx.waitTicks(20);
         return out;
     }
 
