@@ -34,6 +34,8 @@ final class HxNpcWarp1224Cases {
     private static final int LEGS = 5;
     private static volatile int ticks;
     private static volatile int useTick;
+    private static volatile int sneakTick;
+    private static boolean tapped;
     private static volatile int uses;
     private static int droppedBefore;
     private static java.util.function.Consumer<Packet<?>> prevTap;
@@ -49,7 +51,8 @@ final class HxNpcWarp1224Cases {
         }
     }
 
-    /** Legs' outcome: warps landed, and the fewest and most ticks from the request to the first use on the wire. */
+    /** Legs' outcome: warps landed, and the fewest and most ticks from the sneak to the first use on the wire (the path
+     *  search before the sneak takes as long as it takes). */
     private record Legs(int landed, int uses, int min, int max) {
     }
 
@@ -68,8 +71,8 @@ final class HxNpcWarp1224Cases {
             c.note(String.format(java.util.Locale.US, "NPC %s: %d warp(s) of %d landed, %d use(s), %d ignored for the NPC, "
                             + "%d-%d tick(s) to the use; no NPC: %d landed, %d-%d tick(s)", away ? "behind him" : "ahead",
                     with.landed, LEGS, with.uses, dropped, with.min, with.max, without.landed, without.min, without.max));
-            c.check(without.landed == LEGS && without.uses == LEGS, "control without an NPC: " + without + " (nothing tested)");
             c.check(dropped == 0, dropped + " use(s) ignored: the server's last heard look was on the NPC");
+            c.check(without.landed == LEGS && without.uses == LEGS, "control without an NPC: " + without + " (nothing tested)");
             c.check(with.landed == LEGS && with.uses == LEGS, "with the NPC: " + with + " for " + LEGS + " leg(s)");
             c.check(with.min <= without.min + (away ? 0 : 1) && with.max <= without.max + (away ? 0 : 1),
                     "with the NPC the use left after " + with.min + "-" + with.max + " tick(s), without after " + without.min
@@ -143,8 +146,10 @@ final class HxNpcWarp1224Cases {
         int min = 999;
         int max = 0;
         boolean twice = "again".equals(a);
-        for (int leg = 0; leg < LEGS; leg++) {
+        // Leg -1 warms the path planner and is not counted.
+        for (int leg = -1; leg < LEGS; leg++) {
             c.onClient(mc -> {
+                Mod.staticCall("livemap.autoclear.TripCache", "clear");
                 mc.player.getInventory().setSelectedSlot(4);
                 return null;
             });
@@ -153,14 +158,14 @@ final class HxNpcWarp1224Cases {
             int warps0 = warps(c);
             int[] at = c.onClient(mc -> {
                 useTick = -1;
+                sneakTick = -1;
                 int u = uses;
-                int t = ticks;
                 Mod.staticCall(CE, "setExternalOwner", true);
                 Mod.staticCall(CE, "etherPathExact", s.goal, null);
                 if (twice) {
                     Mod.staticCall(CE, "etherPathExact", s.goal, null);
                 }
-                return new int[]{t, u};
+                return new int[]{u};
             });
             for (int i = 0; i < 40; i++) {
                 if ("tp".equals(a) && i < 4) {
@@ -172,11 +177,12 @@ final class HxNpcWarp1224Cases {
                 Mod.staticCall(CE, "cancel");
                 return null;
             });
+            if (leg < 0) continue;
             landed += warps(c) - warps0;
-            sent += uses - at[1];
-            if (useTick >= 0) {
-                min = Math.min(min, useTick - at[0]);
-                max = Math.max(max, useTick - at[0]);
+            sent += uses - at[0];
+            if (useTick >= 0 && sneakTick >= 0) {
+                min = Math.min(min, useTick - sneakTick);
+                max = Math.max(max, useTick - sneakTick);
             }
         }
         return new Legs(landed, sent, min, max);
@@ -220,10 +226,13 @@ final class HxNpcWarp1224Cases {
             Mod.staticCall("livemap.autoclear.TripCache", "clear");
             ticks = 0;
             uses = 0;
-            prevTap = PacketTrace.tap;
+            java.util.function.Consumer<Packet<?>> before = PacketTrace.tap;
+            prevTap = before;
+            tapped = true;
             PacketTrace.tap = p -> {
-                if (prevTap != null) prevTap.accept(p);
+                if (before != null) before.accept(p);
                 if (p instanceof ServerboundClientTickEndPacket) ticks++;
+                if (p instanceof ServerboundPlayerInputPacket in && in.input().shift() && sneakTick < 0) sneakTick = ticks;
                 if (p instanceof ServerboundUseItemPacket && mc.player != null
                         && mc.player.getMainHandItem().is(net.minecraft.world.item.Items.DIAMOND_SHOVEL)) {
                     uses++;
@@ -237,8 +246,8 @@ final class HxNpcWarp1224Cases {
 
     private static void clean(Session c) {
         c.onClient(mc -> {
-            if (prevTap != null) PacketTrace.tap = prevTap;
-            prevTap = null;
+            if (tapped) PacketTrace.tap = prevTap;
+            tapped = false;
             Mod.staticCall(CE, "cancel");
             Mod.staticCall(CE, "setExternalOwner", false);
             return null;
