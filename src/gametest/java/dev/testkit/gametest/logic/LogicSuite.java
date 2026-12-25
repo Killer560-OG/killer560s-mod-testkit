@@ -141,7 +141,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.runOffClient(ctx, SettingsExit1223Cases.NAME, SettingsExit1223Cases::run);
         LogicCase.runOffClient(ctx, SettingsExit1223Cases.PAGE, SettingsExit1223Cases::page);
         LogicCase.runOffClient(ctx, "1225-logic-save-whole", SaveDurable1225Cases::whole);
-        LogicCase.runOffClient(ctx, "1225-logic-save-flushed", SaveDurable1225Cases::flushed);
+        LogicCase.runOffClient(ctx, "1225-logic-save-flushed", c -> SaveDurable1225Cases.flushed(ctx, c));
         LogicCase.runOffClient(ctx, "1225-logic-data-badentry", SaveDurable1225Cases::badEntry);
         LogicCase.run(ctx, "1116-logic-autocorrect-exhaustive", AutoCorrectCases::exhaustive);
         LogicCase.run(ctx, "1121-logic-cmdtypo-short", AutoCorrectCases::shortExtraLetter);

@@ -8,7 +8,8 @@ import jdk.jfr.Recording;
 import jdk.jfr.consumer.RecordedEvent;
 import jdk.jfr.consumer.RecordingFile;
 
-import net.minecraft.client.Minecraft;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+
 
 import java.io.ByteArrayOutputStream;
 import java.nio.channels.FileChannel;
@@ -92,7 +93,7 @@ final class SaveDurable1225Cases {
         });
     }
 
-    static void flushed(LogicCase c) throws Exception {
+    static void flushed(ClientGameTestContext ctx, LogicCase c) throws Exception {
         Path dir = Files.createTempDirectory("testkit-1225-flush");
         Path events = dir.resolve("forced.jfr");
         Instant[] back = new Instant[1];
@@ -106,10 +107,10 @@ final class SaveDurable1225Cases {
                 Mod.staticCall("shared.SharedWriter", "writeFile", dir.resolve("data.json"), "{\"a\":1}");
                 Mod.staticCall("shared.SharedWriter", "drain", 15_000L);
                 Mod.staticCall("shared.SharedFile", "writeAtomically", dir.resolve("record.json"), "{\"a\":1}");
-                Minecraft.getInstance().submit(() -> {
+                ctx.runOnClient(mc -> {
                     Mod.staticCall("util.ConfigJson", "write", dir.resolve("setting.json"), "{\"a\":1}");
                     back[0] = Instant.now();
-                }).get(15, TimeUnit.SECONDS);
+                });
                 Thread.sleep(2_000);
                 jfr.stop();
                 jfr.dump(events);
