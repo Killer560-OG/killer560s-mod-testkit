@@ -453,7 +453,7 @@ final class HxPuzzleClose1202Cases {
                 // His attack cannot share the close's tick: the chest screen opening drops a click queued before it, so his
                 // attacks start the tick after the close. Both must reach the wire, the close first.
                 SameTick.judge(c, st, "puzzle chest close",
-                        act == SameTick.Act.ATTACK ? SameTick.Expect.ACTED : SameTick.Expect.SHARE);
+                        act == SameTick.Act.ATTACK ? SameTick.Expect.MET : SameTick.Expect.SHARE);
                 st.close();
                 st = null;
             }
@@ -557,7 +557,7 @@ final class HxPuzzleClose1202Cases {
                 synchronized (TRACE) {
                     c.note("wire by client tick: " + String.join(" ", TRACE.subList(0, Math.min(60, TRACE.size()))));
                 }
-                SameTick.judge(c, st, "Tic Tac Toe secret close", act == SameTick.Act.ATTACK ? SameTick.Expect.ACTED : SameTick.Expect.SHARE);
+                SameTick.judge(c, st, "Tic Tac Toe secret close", act == SameTick.Act.ATTACK ? SameTick.Expect.MET : SameTick.Expect.SHARE);
             }
         } finally {
             driving = false;

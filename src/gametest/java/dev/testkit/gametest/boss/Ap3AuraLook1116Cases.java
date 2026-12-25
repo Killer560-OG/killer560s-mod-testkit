@@ -396,7 +396,7 @@ final class Ap3AuraLook1116Cases {
         } else if (st != null) {
             SameTick.judge(c, st, "arrows on the AP3 walk with his " + act,
                     act == SameTick.Act.SWAP || act == SameTick.Act.TP || act == SameTick.Act.OPEN_CLICK || act == SameTick.Act.ATTACK
-                            ? SameTick.Expect.ACTED : SameTick.Expect.SHARE);
+                            ? SameTick.Expect.MET : SameTick.Expect.SHARE);
             sameNotes.add(act + " judged");
         }
         List<double[]> ticks = ticksFromWire(START_X, START_Z);

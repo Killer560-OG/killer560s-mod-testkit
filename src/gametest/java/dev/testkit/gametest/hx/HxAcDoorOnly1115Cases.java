@@ -141,7 +141,7 @@ final class HxAcDoorOnly1115Cases {
                 // both must go out and never share one; so for his right click seen queued (USE_CLICK, 1105-same-ac-door-use).
                 // Any other act may share.
                 SameTick.judge(c, st, "Door Only click", act == SameTick.Act.ATTACK || act == SameTick.Act.USE_CLICK
-                        ? SameTick.Expect.APART : SameTick.Expect.ACTED);
+                        ? SameTick.Expect.APART : SameTick.Expect.MET);
                 st = null;
             }
         } finally {

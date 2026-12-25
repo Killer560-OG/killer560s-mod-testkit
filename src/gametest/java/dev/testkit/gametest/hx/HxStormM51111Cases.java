@@ -245,7 +245,7 @@ final class HxStormM51111Cases {
                 if (st != null) {
                     SameTick cur = st;
                     st = null;
-                    SameTick.judge(c, cur, "auto livid mage spray", SameTick.Expect.ACTED);
+                    SameTick.judge(c, cur, "auto livid mage spray", SameTick.Expect.MET);
                 }
                 return;
             }
@@ -282,7 +282,7 @@ final class HxStormM51111Cases {
             if (st != null) {
                 SameTick cur = st;
                 st = null;
-                SameTick.judge(c, cur, "auto livid beam", SameTick.Expect.ACTED);
+                SameTick.judge(c, cur, "auto livid beam", SameTick.Expect.MET);
             }
         } finally {
             if (st != null) {
@@ -443,7 +443,7 @@ final class HxStormM51111Cases {
             int deferred = c.onClient(mc -> intOf(STORM, "deferred"));
             c.note("Storm Bow releases " + releases + ", deferred (total) " + deferred);
             c.check(releases >= 2, "Storm Bow released " + releases + " times in " + rounds * 10 + " ticks (the feature barely acted)");
-            SameTick.judge(c, cur, "storm bow", act == SameTick.Act.TP ? SameTick.Expect.ACTED : SameTick.Expect.ACTED);
+            SameTick.judge(c, cur, "storm bow", act == SameTick.Act.TP ? SameTick.Expect.MET : SameTick.Expect.MET);
             c.check(cur.playerAfterFeature() == 0, "his packet went after the release in one server tick ("
                     + cur.report() + ")");
         } finally {
@@ -767,7 +767,7 @@ final class HxStormM51111Cases {
             if (st != null) {
                 SameTick cur = st;
                 st = null;
-                SameTick.judge(c, cur, "auto m5", spray > 0 ? SameTick.Expect.SHARE : SameTick.Expect.ACTED);
+                SameTick.judge(c, cur, "auto m5", spray > 0 ? SameTick.Expect.SHARE : SameTick.Expect.MET);
             }
         } finally {
             if (st != null) {

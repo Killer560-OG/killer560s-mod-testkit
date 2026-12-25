@@ -250,7 +250,7 @@ final class HxWaterChest1115Cases {
             // it met his accept in one server tick whenever a server stall delayed the accept (26.2, pong pong pong accept
             // use_item_on). Both must reach the wire, and GrimAC (default and experimental) judges the tick they share.
             SameTick.judge(c, st, "water board chest", act == SameTick.Act.DIG ? SameTick.Expect.APART
-                    : act == SameTick.Act.TP ? SameTick.Expect.ACTED : SameTick.Expect.SHARE);
+                    : act == SameTick.Act.TP ? SameTick.Expect.MET : SameTick.Expect.SHARE);
             if (act == SameTick.Act.SWAP) {
                 c.check(st.playerAfterFeature() == 0, "his slot went out after the chest click in a server tick: " + st.report());
             }

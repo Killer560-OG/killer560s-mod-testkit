@@ -357,7 +357,7 @@ final class AutoDebuff1222Cases {
             if (st != null) {
                 SameTick t = st;
                 st = null;
-                SameTick.judge(c, t, "auto debuff", click || act == SameTick.Act.TP ? SameTick.Expect.ACTED : SameTick.Expect.APART);
+                SameTick.judge(c, t, "auto debuff", click || act == SameTick.Act.TP ? SameTick.Expect.MET : SameTick.Expect.APART);
                 c.check(!click || t.both() > 0 || t.playerWithinTwoAfterFeature() > 0,
                         "his inventory click was not next to the feature's packets (" + t.report() + ")");
             }

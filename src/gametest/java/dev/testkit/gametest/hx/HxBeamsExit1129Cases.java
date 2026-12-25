@@ -335,7 +335,7 @@ final class HxBeamsExit1129Cases {
             c.check(landedWarps >= 3 || good >= 4, "only " + landedWarps + " warp(s) landed (nothing tested)");
             if (st != null) {
                 // His action and the hit / warp: both on the wire; GrimAC judges the tick.
-                SameTick.judge(c, st, "beams exit", SameTick.Expect.ACTED);
+                SameTick.judge(c, st, "beams exit", SameTick.Expect.MET);
                 st = null;
             }
         } finally {

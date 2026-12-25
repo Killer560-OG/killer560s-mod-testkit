@@ -428,7 +428,7 @@ final class Ap3R3GrimCases {
             if (st != null) {
                 SameTick s2 = st;
                 st = null;
-                SameTick.judge(c, s2, spec.route + " route", SameTick.Expect.ACTED);
+                SameTick.judge(c, s2, spec.route + " route", SameTick.Expect.MET);
                 c.note("same-tick: " + s2.report());
             }
             List<String> stops = LogTap.since(m1).stream().filter(l -> l.contains("[AP3] Stopped:") && !l.contains("test over")).toList();

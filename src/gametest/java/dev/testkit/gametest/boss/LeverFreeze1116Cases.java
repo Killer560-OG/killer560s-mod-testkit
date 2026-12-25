@@ -209,6 +209,8 @@ final class LeverFreeze1116Cases {
                 });
                 c.check(s2.done() > 0, "his " + act + " never went in (nothing tested)");
                 c.check(s2.featureWindows() > 0, "the Aura sent nothing while his " + act + " ran");
+                c.note("same-tick " + s2.report());
+                c.check(s2.met(), "his " + act + " never met a flick (nothing tested): " + s2.report());
             }
             c.check(c.scenario().flags().size() == flags0, "GrimAC flagged with the lever turns (act " + act + ")");
         } finally {

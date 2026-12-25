@@ -221,8 +221,8 @@ public class ZpewMultiTickTests implements FabricClientGameTest {
                     st[0] = null;
                     scenario.log(name + ": " + done.report());
                     if (done.done() == 0 && act != dev.testkit.gametest.SameTick.Act.TP || done.playerWindows() == 0
-                            || done.featureWindows() == 0) {
-                        problems.add(name + ": his action or the warps never reached the wire (" + done.report() + ")");
+                            || done.featureWindows() == 0 || !done.met()) {
+                        problems.add(name + ": his action never met the warps on the wire (" + done.report() + ")");
                     }
                 }
             } finally {

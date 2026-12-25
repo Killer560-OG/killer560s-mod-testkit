@@ -149,7 +149,7 @@ final class HxBloodDoor1223Cases {
             // Under his open inventory the prime yields, so there it need not be ready.
             c.check(primed > 0 || act == SameTick.Act.CLICK, "the next warp was never ready before the barriers:" + per);
             if (st != null) {
-                SameTick.judge(c, st, "Blood door", act == SameTick.Act.CLICK ? SameTick.Expect.APART : SameTick.Expect.ACTED);
+                SameTick.judge(c, st, "Blood door", act == SameTick.Act.CLICK ? SameTick.Expect.APART : SameTick.Expect.MET);
                 c.note("server ticks shared: " + SameTick.lastBoth());
                 st = null;
             }

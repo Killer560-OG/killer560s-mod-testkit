@@ -193,7 +193,7 @@ final class HxCheatBugs1109Cases {
                 }
             }
             SameTick.judge(c, st, "auto superboom " + kind + ", his " + act,
-                    act == SameTick.Act.SWAP || act == SameTick.Act.USE_KEY ? SameTick.Expect.ACTED : SameTick.Expect.SHARE);
+                    act == SameTick.Act.SWAP || act == SameTick.Act.USE_KEY ? SameTick.Expect.MET : SameTick.Expect.SHARE);
             st = null;
             c.ctx().waitTicks(10);
             var held = c.hx().events(since, "held");

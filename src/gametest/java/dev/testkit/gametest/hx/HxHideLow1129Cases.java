@@ -18,7 +18,7 @@ import static dev.testkit.gametest.hx.HxKit.*;
  * turns the body straight down and casts Wither Impact once a second, and sends Healing Circle (Drop Stack) every 2 s. His
  * own right click, a hit on an interaction entity round him, a hotbar scroll between slots 4 and 5, an inventory click or
  * the server's teleport accept land in the same ticks. Pass: GrimAC (default and experimental checkouts) silent, both on
- * the wire in shared ticks ({@code SameTick.Expect.ACTED}), at least 3 casts and 1 Healing Circle sent.
+ * the wire in shared ticks ({@code SameTick.Expect.MET}), at least 3 casts and 1 Healing Circle sent.
  * Names: 1129-hx-hidelow-same-idle, 1129-hx-hidelow-same-use, 1129-hx-hidelow-same-attack, 1129-hx-hidelow-same-swap,
  * 1129-hx-hidelow-same-click, 1129-hx-hidelow-same-tp.
  */
@@ -146,7 +146,7 @@ final class HxHideLow1129Cases {
             c.check(casts >= 3, "only " + casts + " Wither Impact(s) in " + TICKS + " ticks (nothing tested)");
             c.check(circles >= 1, "no Healing Circle in " + TICKS + " ticks as Healer");
             if (st != null) {
-                SameTick.judge(c, st, "Hide When Low wait", SameTick.Expect.ACTED);
+                SameTick.judge(c, st, "Hide When Low wait", SameTick.Expect.MET);
                 st = null;
             }
         } finally {

@@ -239,7 +239,7 @@ final class R1RouteGrim1203Cases {
                 st = null;
                 if (act == SameTick.Act.DIG) {
                     // his dig turns the body (HandDigAim) and that look rides the same tick by design: both must reach the wire
-                    SameTick.judge(c, s2, "route 1 turns and crouch", SameTick.Expect.ACTED);
+                    SameTick.judge(c, s2, "route 1 turns and crouch", SameTick.Expect.MET);
                 } else {
                     SameTickCases.judge(c, s2, "route 1 turns and crouch");
                 }

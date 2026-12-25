@@ -115,7 +115,7 @@ final class HxLeaveWaits1129Cases {
             c.check(uses >= 3, "only " + uses + " AOTV use_item(s) went out (nothing tested)");
             c.check(landed >= 3, "only " + landed + " warp(s) landed on the server");
             if (st != null) {
-                SameTick.judge(c, st, "leave-waits warp", SameTick.Expect.ACTED);
+                SameTick.judge(c, st, "leave-waits warp", SameTick.Expect.MET);
                 st = null;
             }
         } finally {

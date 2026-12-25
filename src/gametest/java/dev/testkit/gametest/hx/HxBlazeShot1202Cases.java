@@ -257,7 +257,7 @@ final class HxBlazeShot1202Cases {
                 c.note("volley " + st.report());
                 c.check(st.done() > 0 && st.featureWindows() > 0, "nothing tested: " + st.report());
             } else {
-                SameTick.judge(c, st, "volley", act == SameTick.Act.USE ? SameTick.Expect.SHARE : SameTick.Expect.ACTED);
+                SameTick.judge(c, st, "volley", act == SameTick.Act.USE ? SameTick.Expect.SHARE : SameTick.Expect.MET);
             }
             st = null;
         } finally {
