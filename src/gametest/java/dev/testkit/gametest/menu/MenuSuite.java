@@ -202,6 +202,8 @@ public class MenuSuite implements FabricClientGameTest {
                     EnchDesc1114Cases.register(s); // 1114-enchdesc-*: Hide Enchant Descriptions (enchdesc-1114)
                     MissingEnch1118Cases.register(s); // 1118-missingench-*: Missing Enchants (missingench-1118)
                     ChatInGui1211Cases.register(s); // 1211-chatingui-logic: Chat In Menus (chatingui-1211)
+                    MenuSuite.test(s, "1225-menu-cursor-stay", c -> IslandCard1225.check(c, "gui.tab.CursorStayTab", "Keep Cursor Position", "Misc",
+                            "cursorstay.CursorStay", "Longest Gap: 1.0 s"));
                     PriceTooltipCases.register(s); // 1750-1754: Price Tooltip (price-tooltip-1015)
                     Networth1104Cases.register(s); // 1104-networth-*, 1104-menu-storage-pricetip (networth-1104)
                     Pv0273Cases.register(s); // 1117-menu-pv0273-* (pv0273-1117)

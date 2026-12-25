@@ -73,6 +73,7 @@
     "gui.tab.CalculatorTab": "Misc > Calculator",
     "gui.tab.RemindersTab": "Misc > Reminders",
     "gui.tab.ScreenshotCopyTab": "Misc > Screenshots",
+    "gui.tab.CursorStayTab": "Misc > Keep Cursor Position",
     "gui.tab.WikiLookupTab": "Items > Wiki Lookup",
     "gui.tab.MentionAlertTab": "Chat > Chat Mention Alert",
     "gui.tab.PickupLogTab": "HUD > Item Pickup Log",
