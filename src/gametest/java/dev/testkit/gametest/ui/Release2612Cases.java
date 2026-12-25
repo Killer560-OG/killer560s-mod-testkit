@@ -114,7 +114,7 @@ final class Release2612Cases {
         fixture.getAsJsonObject("files").entrySet().forEach(f -> leaves(name(Path.of(f.getKey())), "", f.getValue(), then));
         int same = 0;
         for (Map.Entry<String, JsonElement> e : then.entrySet()) {
-            String k = e.getKey();
+            String k = e.getKey().replaceFirst("^posmsg entries/", "posmsg-entries entries/"); // now in a file every profile shares
             if (e.getValue().equals(now.get(k))) {
                 same++;
             } else if (!gone.contains(k)) {

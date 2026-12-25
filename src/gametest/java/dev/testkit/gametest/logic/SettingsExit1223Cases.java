@@ -161,6 +161,9 @@ final class SettingsExit1223Cases {
             Object game = unsafe.getType().getMethod("allocateInstance", Class.class).invoke(unsafe.get(null), minecraft);
             set(minecraft, "gameThread", game, Thread.currentThread());
             set(minecraft, "instance", null, game);
+            // a game that has started: before that the mod waits for every settings file, however long the disk takes
+            set(minecraft, "gameLoadFinished", game, true);
+            Class.forName("com.mojang.blaze3d.systems.RenderSystem").getMethod("initRenderThread").invoke(null);
             if (args[0].equals("page")) {
                 page(Path.of(args[1]), Path.of(args[2]));
                 System.exit(0);
