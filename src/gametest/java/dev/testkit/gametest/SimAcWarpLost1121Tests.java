@@ -347,7 +347,7 @@ public class SimAcWarpLost1121Tests implements FabricClientGameTest {
             WarpDrop.arm(hops);
             WarpDrop.count = 1000;
             Flight more = fly(ctx, t, () -> {
-                if (LogTap.since(m).stream().filter(l -> l.contains("never landed")).count() >= 3) {
+                if (LogTap.since(m).stream().filter(l -> l.contains("off the plan") && l.contains("never landed")).count() >= 3) {
                     WarpDrop.count = 0;
                 }
             });
