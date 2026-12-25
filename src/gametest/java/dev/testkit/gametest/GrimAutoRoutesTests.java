@@ -13801,7 +13801,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             // ~32 and every later row kept it ("no sequence beats it by 3"), so his action was never armed.
             ctx.runOnClient(mc -> {
                 for (String f : new String[]{"tripMean", "tripMeanAt"}) {
-                    java.util.Arrays.fill((double[]) dev.testkit.gametest.mod.Mod.field("autoclear.AutoClearFeature", f), acTripPrice);
+                    java.util.Arrays.fill((double[]) dev.testkit.gametest.mod.Mod.field("autoclear.AutoClearFeature", f), price);
                 }
                 for (String f : new String[]{"tripSeen", "tripSeenAt"}) {
                     java.util.Arrays.fill((int[]) dev.testkit.gametest.mod.Mod.field("autoclear.AutoClearFeature", f), price > 0 ? 1 : 0);
