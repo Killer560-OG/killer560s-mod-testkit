@@ -6,6 +6,7 @@ import dev.testkit.gametest.Scenario;
 import dev.testkit.gametest.mod.Mod;
 import dev.testkit.harness.Coverage;
 import dev.testkit.harness.Report;
+import dev.testkit.harness.Speed;
 import dev.testkit.harness.SuiteVerdict;
 
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -95,6 +96,7 @@ final class LogicCase {
         }
         SuiteVerdict.expect(name);
         Report.caseStarted(name);
+        Speed.caseBegins(name);
         Coverage.currentCase(name);
         long logMark = LogTap.mark();
         LogicCase c = new LogicCase(name, false);
@@ -115,6 +117,8 @@ final class LogicCase {
             thrown = offClient ? work.get() : ctx.computeOnClient(mc -> work.get());
         } catch (Throwable t) {
             thrown = t;
+        } finally {
+            Speed.caseEnds();
         }
         try {
             if (thrown instanceof VirtualMachineError fatal) {

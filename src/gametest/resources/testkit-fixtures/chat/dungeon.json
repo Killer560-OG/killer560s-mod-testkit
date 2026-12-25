@@ -83,9 +83,9 @@
     "id": "chat.quiz-year",
     "kind": "chat",
     "payload": "                         What SkyBlock year is it?",
-    "source": {"file": "src/main/java/com/killer560/hub/puzzlesolvers/QuizSolverFeature.java", "line": 328, "anchor": "if (trimmed.equals(\"What SkyBlock year is it?\")) {"},
+    "source": {"file": "src/main/java/com/killer560/hub/puzzlesolvers/QuizSolverFeature.java", "line": 359, "anchor": "List<String> known = whole.equals(YEAR) ? List.of("},
     "verifiedBy": "regex",
-    "notes": "Compared on the trimmed line with equals(); the comment at :157-160 says Oruo's question is a server line of centering spaces and the question."
+    "notes": "Compared on the trimmed line with equals(); Oruo's question is a server line of centering spaces and the question."
   },
   {
     "id": "chat.creeper-veil",

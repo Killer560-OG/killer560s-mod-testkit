@@ -109,7 +109,7 @@ public class SimAcWarpLost1121Tests implements FabricClientGameTest {
             ctx.waitFor(mc -> McCompat.screen(mc) == null, 1200);
             ctx.waitFor(mc -> mc.player.onGround() && !mc.level.getBlockState(mc.player.blockPosition().below()).isAir(),
                     2400);
-            SimEtherTicksTests.awaitFloorChunks(ctx);
+            FloorChunks.await(ctx);
             SimEtherTicksTests.giveAotv(ctx, failures);
             ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.SimRun", "begin",
                     new Class<?>[]{Minecraft.class, BlockPos.class},
@@ -488,7 +488,7 @@ public class SimAcWarpLost1121Tests implements FabricClientGameTest {
         ctx.waitFor(mc -> mc.level != null && mc.level.dimension() == net.minecraft.world.level.Level.END, 400);
         ctx.waitTicks(5);
         backTo(ctx, start, yaw);
-        SimEtherTicksTests.awaitFloorChunks(ctx);
+        FloorChunks.await(ctx);
         // The level change emptied the live map, and the sim tells it the floor only as it builds one.
         ctx.runOnClient(mc -> Mod.staticCall("livemap.LiveMapFeature", "publishSimFloor", floor));
         ctx.waitTicks(100);

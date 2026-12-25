@@ -30,13 +30,20 @@ public final class FakeGateway {
     private final List<String> actions = new ArrayList<>();
     /** {@code permanentOnly}: AddPortMapping with a lease other than 0 fails with error 725, as some routers do. */
     public volatile boolean refuse, silent, permanentOnly;
+    /** What the search answer and the description name instead of this gateway's own pages ({@code null} = its own). */
+    public volatile String location, control;
 
     public FakeGateway() throws IOException {
         udp = new DatagramSocket(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0));
         http = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         http.createContext("/desc.xml", ex -> reply(ex, 200, "<?xml version=\"1.0\"?><root><device><serviceList><service>"
                 + "<serviceType>urn:schemas-upnp-org:service:WANIPConnection:1</serviceType>"
-                + "<controlURL>/ctl</controlURL></service></serviceList></device></root>"));
+                + "<controlURL>" + (control == null ? "/ctl" : control) + "</controlURL></service></serviceList></device></root>"));
+        // /moved?<url> sends the asker on to that url.
+        http.createContext("/moved", ex -> {
+            ex.getResponseHeaders().add("Location", ex.getRequestURI().getQuery());
+            reply(ex, 302, "");
+        });
         http.createContext("/ctl", ex -> {
             String action = String.valueOf(ex.getRequestHeaders().getFirst("SOAPAction"));
             String body = new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
@@ -65,6 +72,9 @@ public final class FakeGateway {
 
     public int ssdpPort() { return udp.getLocalPort(); }
 
+    /** One of this gateway's pages, asked for by {@code host} (127.0.0.1 is the one its search answer comes from). */
+    public String page(String host, String path) { return "http://" + host + ":" + http.getAddress().getPort() + path; }
+
     /** "Action externalPort" for every SOAP call, in order. */
     public List<String> actions() {
         synchronized (actions) {
@@ -84,8 +94,8 @@ public final class FakeGateway {
                 DatagramPacket p = new DatagramPacket(buf, buf.length);
                 udp.receive(p);
                 if (silent) continue;
-                byte[] out = ("HTTP/1.1 200 OK\r\nST: urn:schemas-upnp-org:device:InternetGatewayDevice:1\r\nLOCATION: http://127.0.0.1:"
-                        + http.getAddress().getPort() + "/desc.xml\r\n\r\n").getBytes(StandardCharsets.US_ASCII);
+                byte[] out = ("HTTP/1.1 200 OK\r\nST: urn:schemas-upnp-org:device:InternetGatewayDevice:1\r\nLOCATION: "
+                        + (location == null ? page("127.0.0.1", "/desc.xml") : location) + "\r\n\r\n").getBytes(StandardCharsets.US_ASCII);
                 udp.send(new DatagramPacket(out, out.length, p.getSocketAddress()));
             } catch (IOException e) {
                 return;
