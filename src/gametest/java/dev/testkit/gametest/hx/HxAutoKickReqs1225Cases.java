@@ -316,11 +316,10 @@ public final class HxAutoKickReqs1225Cases {
             set(c, "setTellWhy", true);
             c.hx().chat(join("HxTold", "Mage", 40));
             c.waitUntil("the reason in party chat", mc -> !commandsStarting(c, "pc").isEmpty(), 100);
-            long told = System.nanoTime();
             c.check(commandsStarting(c, "p kick").size() == 2, "the kick did not wait for the reason: " + c.commands());
             c.waitUntil("the kick of HxTold", mc -> commandsStarting(c, "p kick").size() > 2, 100);
-            long gap = (System.nanoTime() - told) / 1_000_000;
-            c.check(gap >= 900 && gap < 3_000, "the kick went " + gap + " ms after the reason");
+            long gap = c.onClient(mc -> (Long) Mod.field(AK, "lastKickAtMs") - (Long) Mod.field(AK, "lastTellAtMs"));
+            c.check(gap >= 1_000 && gap < 3_000, "the kick went " + gap + " ms after the reason");
             kicked(c, "HxStranger", "HxFriend", "HxTold");
             c.check(commandsStarting(c, "pc").equals(List.of("pc Kicking HxTold: Floor 7 S+ 5:40, limit 5:00")),
                     "party chat got " + commandsStarting(c, "pc"));
