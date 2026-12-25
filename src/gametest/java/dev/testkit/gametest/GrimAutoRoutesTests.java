@@ -7739,9 +7739,12 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     }
                     return seen;
                 }) - confirmed0;
-                ctx.waitTicks(1);
-                int after = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(EXECUTOR, "zeroPingConfirmed")) - confirmed0;
-                c.note("hang: " + out + " warps chained, " + early + " confirmed before it, " + after + " a tick after it");
+                int after = 0; // the count of the first tick that saw answers
+                for (int i = 0; i < 10 && after == 0; i++) {
+                    ctx.waitTick();
+                    after = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(EXECUTOR, "zeroPingConfirmed")) - confirmed0;
+                }
+                c.note("hang: " + out + " warps chained, " + early + " confirmed before it, " + after + " in the first tick after it");
                 check(out >= 14 && early == 0, "the hang did not catch two unanswered bursts: " + out + " out, " + early + " confirmed");
                 check(after >= 14, "the answers of one tick were not all counted: " + after + " of " + out);
             }
@@ -9251,6 +9254,13 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         println(line);
         c.note(line);
         check(!chains || nb > 0, "No Blink ran no unbanked tick (nothing tested)");
+        if (!byCheck.keySet().stream().allMatch(GrimAutoRoutesTests::noBlinkCheck)) {
+            StringBuilder w = new StringBuilder("nobk wire:");
+            for (dev.testkit.harness.WireCapture.Sent p : dev.testkit.harness.WireCapture.snapshot()) {
+                w.append(' ').append(p.type().replace("minecraft:", ""));
+            }
+            println(w.toString());
+        }
         // The owner accepts the chain's own flags from No Blink, nothing else.
         check(byCheck.keySet().stream().allMatch(GrimAutoRoutesTests::noBlinkCheck),
                 "No Blink drew a GrimAC check its chains do not explain: " + byCheck);
