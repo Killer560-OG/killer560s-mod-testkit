@@ -186,7 +186,8 @@ Rows, SKIPs and cleanup:
 - Clean up in a `finally` (sim world closed, survival restored, changed settings back): a leftover costs the scenarios
   behind it. Aim with `lookAt`, not a fixed pitch from where the last case left him.
 - **A case that fails in the group and passes alone is deterministic.** Read the group's first `[suite] FAILED` line and
-  run it after its neighbors before calling it fixed.
+  run it after its neighbors before calling it fixed. Green in the group and red alone is the same: it leans on something
+  an earlier case left in the mod (a static field such as the tab list's puzzle count). Set it in the case, put it back.
 - Set every setting and log the case depends on, and wait a tick after resetting one before starting the feature. A
   setting that may go: `ModUnderTest.setIfPresent`. A static counter carries over between cases: assert
   `> value at start`, not `> 0`.
