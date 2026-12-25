@@ -58,6 +58,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxWaterLeave1223Cases.register(s); // off at Water Board's last lever, back for its chest (ap-water-gap-1223)
                     HxHideLow1129Cases.register(s);   // 1129-hx-hidelow-same-* (ac-hide-low-1129)
                     HxSocialCases.register(s);
+                    HxCovCommands1206Cases.register(s); // covgap-commands
                     HxHudCases.register(s);
                     HxBatCases.register(s); // 521-523, the Murkbat bat bonus (own block)
                     HxScoreChatDone1126Cases.register(s);
