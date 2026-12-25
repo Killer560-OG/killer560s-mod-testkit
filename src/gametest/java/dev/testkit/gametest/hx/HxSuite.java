@@ -156,6 +156,7 @@ public class HxSuite implements FabricClientGameTest {
                     // Split Timers chat colors from the HUD, Core Entry reads 0 for players already inside
                     // (1102-splitchat-*, mod branch splitchat-1102), own block.
                     HxSplitChat1102Cases.register(s);
+                    HxBestPace1225Cases.register(s); // 1225-hx-bestpace-* and -splits-p5-column (mod bestpace-1225)
                     // ScoreboardData with Custom Scoreboard off; Auto GFS's Dungeons/Kuudra gate (1026-hx-sbdata-*, mod
                     // open-key-1026), own block.
                     HxSbData1026Cases.register(s);

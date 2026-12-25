@@ -36,6 +36,7 @@ final class DefaultsOff1104Cases {
             {"reparty.RepartyConfig", "enabled", "autoRejoin"},
             {"partyinvites.AutoAcceptInvitesConfig", "enabled"},
             {"splittimers.WatcherHelperConfig", "enabled"},
+            {"splittimers.SplitTimersConfig", "bestPace"},
             {"carrytracker.CarryTrackerConfig", "enabled", "hud", "finishedAlert"},
             {"missingenchants.MissingEnchantsConfig", "enabled", "belowMax"},
             {"shareextra.ShareExtraConfig", "enabled", "shareIdent", "shareNames"},
