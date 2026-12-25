@@ -139,6 +139,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxQolVisuals1211Cases.register(s); // qolvisuals-1211
                     // featB-1108 dungeon alerts (Rare Room, Rare Drop, Duplicate Class, Wither King), mod branch featB-1108.
                     HxFeatB1108Cases.register(s);
+                    HxStackAlert1225Cases.register(s);
                     // To-do Doc items of 2026-11-01: Creation Cooldown, Insta Clear Warning, Gyrokinetic Wand Overlay,
                     // Chat Tabs (1101-extras-*, mod branch doc-extras-1101), own block.
                     HxDocExtras1101Cases.register(s);

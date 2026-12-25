@@ -78,7 +78,7 @@ final class DefaultsOff1104Cases {
             {"hideeffects.HideEffectsConfig", "hidePotionEffects"},
             {"experiments.ExperimentsConfig", "enabled", "profitTrackerEnabled"},
             {"dungeonalerts.DungeonAlertsConfig", "rareRoomAlert", "rareDropAlert",
-                    "witherKingStatueBox", "dimensionalSlashAlert"},
+                    "witherKingStatueBox", "dimensionalSlashAlert", "stackAlert", "stackOthers"},
             {"kitcheck.KitCheckConfig", "dupeClass", "dupeParty"},
             {"dungeonqol.DungeonQolConfig", "itemQuality", "icedBoxes", "roomHud"},
             {"autoclosechest.AutoCloseChestConfig", "enabled"},
