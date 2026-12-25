@@ -7,60 +7,173 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
+import java.util.concurrent.RunnableScheduledFuture;
 import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.LockSupport;
 
 /**
- * The clock of a test client whose time runs faster than the PC's. {@link WarpAgent} points the game's, the mod's and the
- * cases' calls of the JDK's clock here, so ticks, sleeps, schedules and every elapsed-time check stay in step with each
- * other: for the code in the client it is an ordinary client on a slower PC. At rate 1 only the time won so far is added.
- *
- * <p>The clock runs ahead for one game tick at a time and then at the PC's pace until {@link #tick} says the next one
- * began. So a loaded PC gets a client that is less fast, and a stall of 200 ms is not three times as long inside.
+ * The clock of a test client that leaves out the waiting. {@link WarpAgent} points the game's, the mod's and the cases' calls of
+ * the JDK's clock here. While {@link #skip} is on and every thread of the client waits, the clock jumps to the next moment one of
+ * them waits for. While any of them computes it goes at the PC's pace, so a frame, a server tick, a search on a background
+ * thread and a stall are as long on this clock as they are on the PC's. With it off only the time won so far is added.
  */
 public final class TimeWarp {
 
-    /** How far one {@link #tick} lets the clock run ahead: a game tick, and room for one that starts a little late. */
-    private static final double WINDOW_NANOS = 60e6;
+    /** A moment a thread or a pool waits for. */
+    private static final class Wait {
+        final long at;
+        /** Between two frames or two server ticks. The clock jumps for no other wait: those may be for the network or another process. */
+        final boolean game;
+        Runnable ring;
+        /** Its thread was woken and is not running yet, so the clock may not go on. The clock's thread only. */
+        boolean rung;
 
-    private record Clock(long real, long shown, double rate, long fastNanos) {
-        long at(long now) {
-            long passed = now - real;
-            return shown + passed + (long) (Math.min(passed, fastNanos) * (rate - 1));
+        Wait(long at, boolean game) {
+            this.at = at;
+            this.game = game;
         }
     }
 
-    private static volatile Clock clock = new Clock(0, 0, 1, 0);
+    /** A timed park takes 1 to 2 ms on Windows, so after each one it looks this long without parking again. */
+    private static final long EAGER_NANOS = 100_000;
+    /** A woken thread takes about 16 us to run; what all threads wait for must hold for longer than that. */
+    private static final long SURE_NANOS = 40_000;
+    /** Always "running" for the JVM: its own threads, and those that wait inside the system for the network or a process. */
+    private static final Set<String> OUTSIDE = Set.of("Reference Handler", "Signal Dispatcher", "Attach Listener", "Notification Thread");
+
+    private static final Set<Wait> WAITS = ConcurrentHashMap.newKeySet();
+    private static final Map<String, Long> HELD = new ConcurrentHashMap<>();
+    private static final Pool LATER = new Pool(1, task -> daemon(task, "testkit-later"));
+    private static final Thread CLOCK = daemon(TimeWarp::run, "testkit-clock");
+    private static final ThreadGroup ALL = root(Thread.currentThread().getThreadGroup());
+    private static Thread[] threads = new Thread[128];
+    private static volatile boolean skipping;
+    private static volatile long ahead;
+
+    static {
+        CLOCK.setPriority(Thread.MAX_PRIORITY);
+        CLOCK.start();
+    }
 
     private TimeWarp() {
     }
 
-    public static synchronized void rate(double rate) {
-        long now = System.nanoTime();
-        clock = new Clock(now, clock.at(now), rate, (long) (WINDOW_NANOS / rate));
+    private static ThreadGroup root(ThreadGroup group) {
+        return group.getParent() == null ? group : root(group.getParent());
     }
 
-    /** A game tick begins: the clock may run ahead for the length of it. */
-    public static synchronized void tick() {
-        if (clock.rate != 1) {
-            rate(clock.rate);
+    private static Thread daemon(Runnable task, String name) {
+        Thread thread = new Thread(task, name);
+        thread.setDaemon(true);
+        return thread;
+    }
+
+    public static void skip(boolean on) {
+        skipping = on;
+        LockSupport.unpark(CLOCK);
+    }
+
+    /** What kept the clock at the PC's pace since the last call: thread names without their numbers, to nanoseconds. */
+    public static Map<String, Long> held() {
+        Map<String, Long> held = Map.copyOf(HELD);
+        HELD.clear();
+        return held;
+    }
+
+    private static void run() {
+        long last = System.nanoTime();
+        long eager = 0;
+        while (true) {
+            long next = ring();
+            String busy = !skipping ? "" : busy();
+            if (busy == null) {
+                for (long sure = System.nanoTime() + SURE_NANOS; System.nanoTime() < sure; ) {
+                    Thread.onSpinWait();
+                }
+                busy = busy();
+                if (busy == null) {
+                    busy = jump() ? "jump" : "outside";
+                }
+            }
+            long now = System.nanoTime();
+            if (skipping) {
+                HELD.merge(busy, now - last, Long::sum);
+            }
+            last = now;
+            if (busy.equals("jump")) {
+                eager = now + EAGER_NANOS;
+            } else if (!skipping) {
+                LockSupport.parkNanos(Math.min(next - nanoTime(), 1_000_000_000L));
+            } else if (now < eager) {
+                Thread.onSpinWait();
+            } else {
+                LockSupport.parkNanos(1_000_000);
+                eager = System.nanoTime() + EAGER_NANOS;
+            }
         }
     }
 
-    public static double rate() {
-        return clock.rate;
+    /** Wakes what waits for a moment that has come, which its own timer, set at the PC's pace, does too late. The next moment, or never. */
+    private static long ring() {
+        long now = nanoTime();
+        long next = Long.MAX_VALUE;
+        for (Wait wait : WAITS) {
+            if (wait.at > now) {
+                next = Math.min(next, wait.at);
+            } else if (!wait.rung) {
+                wait.rung = true;
+                wait.ring.run();
+            }
+        }
+        return next;
+    }
+
+    /** The name of a thread that is not waiting, null when all are. */
+    private static String busy() {
+        int count = ALL.enumerate(threads, true);
+        while (count == threads.length) {
+            threads = new Thread[count * 2];
+            count = ALL.enumerate(threads, true);
+        }
+        for (int i = 0; i < count; i++) {
+            if (threads[i] != CLOCK && threads[i].getState() == Thread.State.RUNNABLE && !OUTSIDE.contains(threads[i].getName())) {
+                return threads[i].getName().replaceAll("[-#]?\\d+", "");
+            }
+        }
+        for (Wait wait : WAITS) {
+            if (wait.rung) {
+                return "waking";
+            }
+        }
+        return null;
+    }
+
+    private static boolean jump() {
+        long next = Long.MAX_VALUE;
+        boolean game = false;
+        for (Wait wait : WAITS) {
+            next = Math.min(next, wait.at);
+            game |= wait.game;
+        }
+        if (game) {
+            ahead += Math.max(0, next - nanoTime());
+            ring();
+        }
+        return game;
     }
 
     public static long nanoTime() {
-        return clock.at(System.nanoTime());
+        return System.nanoTime() + ahead;
     }
 
     /** In place of GLFW's clock, which the game's ticks go by on 26.2; on 26.3 it is SDL's, for which {@link #nanoTime} stands. */
@@ -69,16 +182,41 @@ public final class TimeWarp {
     }
 
     public static long currentTimeMillis() {
-        long now = System.nanoTime();
-        return System.currentTimeMillis() + (clock.at(now) - now) / 1_000_000;
+        return System.currentTimeMillis() + ahead / 1_000_000;
     }
 
-    private static long real(long nanos) {
-        return nanos <= 0 ? nanos : Math.max(1, (long) (nanos / clock.rate));
+    /** Until {@code at}, when the next frame is due. The game's own limiter spins through the end of it, which holds the clock. */
+    public static void frame(long at) {
+        for (long left = at - nanoTime(); left > 0 && skipping; left = at - nanoTime()) {
+            Thread.interrupted();
+            park(null, left, true);
+        }
+    }
+
+    public static void parkNanos(long nanos) {
+        park(null, nanos, false);
+    }
+
+    public static void parkNanos(Object blocker, long nanos) {
+        park(blocker, nanos, Thread.currentThread().getName().equals("Server thread"));
+    }
+
+    private static void park(Object blocker, long nanos, boolean game) {
+        if (!skipping || nanos <= 0) {
+            LockSupport.parkNanos(blocker, nanos);
+            return;
+        }
+        Thread me = Thread.currentThread();
+        Wait wait = new Wait(nanoTime() + nanos, game);
+        wait.ring = () -> LockSupport.unpark(me);
+        WAITS.add(wait);
+        LockSupport.unpark(CLOCK);
+        LockSupport.parkNanos(blocker, nanos);
+        WAITS.remove(wait);
     }
 
     public static void sleep(long millis) throws InterruptedException {
-        if (clock.rate == 1 || millis <= 0) {
+        if (!skipping || millis <= 0) {
             Thread.sleep(millis);
         } else {
             sleep(Duration.ofMillis(millis));
@@ -89,59 +227,29 @@ public final class TimeWarp {
         sleep(Duration.ofNanos(TimeUnit.MILLISECONDS.toNanos(millis) + nanos));
     }
 
-    /** Never shorter than asked by this clock, which may have slowed down in the meantime. */
     public static void sleep(Duration time) throws InterruptedException {
         long until = nanoTime() + time.toNanos();
-        long left = time.toNanos();
         do {
-            Thread.sleep(Duration.ofNanos(real(left)));
-            left = until - nanoTime();
-        } while (left > 0);
-    }
-
-    /** A scheduled task that came early, because the clock slowed down after it was planned, waits for its time. */
-    private static Runnable due(long delayNanos, Runnable task) {
-        long at = nanoTime() + delayNanos;
-        return () -> {
-            awaitTime(at);
-            task.run();
-        };
-    }
-
-    private static void awaitTime(long at) {
-        long left = at - nanoTime();
-        if (left > 0) {
-            try {
-                sleep(Duration.ofNanos(left));
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
+            if (Thread.interrupted()) {
+                throw new InterruptedException();
             }
+            parkNanos(until - nanoTime());
+        } while (until > nanoTime());
+        if (Thread.interrupted()) {
+            throw new InterruptedException();
         }
     }
 
-    public static void parkNanos(long nanos) {
-        LockSupport.parkNanos(real(nanos));
-    }
-
-    public static void parkNanos(Object blocker, long nanos) {
-        LockSupport.parkNanos(blocker, real(nanos));
-    }
-
     public static Instant now() {
-        long now = System.nanoTime();
-        return Instant.now().plusNanos(clock.at(now) - now);
+        return Instant.now().plusNanos(ahead);
     }
 
     public static Executor delayedExecutor(long delay, TimeUnit unit) {
-        long nanos = unit.toNanos(delay);
-        Executor later = CompletableFuture.delayedExecutor(real(nanos), TimeUnit.NANOSECONDS);
-        return task -> later.execute(due(nanos, task));
+        return task -> LATER.schedule(() -> CompletableFuture.runAsync(task), delay, unit);
     }
 
     public static Executor delayedExecutor(long delay, TimeUnit unit, Executor executor) {
-        long nanos = unit.toNanos(delay);
-        Executor later = CompletableFuture.delayedExecutor(real(nanos), TimeUnit.NANOSECONDS, executor);
-        return task -> later.execute(due(nanos, task));
+        return task -> LATER.schedule(() -> executor.execute(task), delay, unit);
     }
 
     public static ScheduledExecutorService newSingleThreadScheduledExecutor() {
@@ -185,7 +293,7 @@ public final class TimeWarp {
         return now().atZone(zone);
     }
 
-    /** Repeating tasks keep the real pace: they outlive the case that was running at their start. */
+    /** Runs a task at its moment of this clock. Repeating ones keep the PC's pace: they outlive the case that was running at their start. */
     public static class Pool extends ScheduledThreadPoolExecutor {
 
         public Pool(int size) {
@@ -197,19 +305,34 @@ public final class TimeWarp {
         }
 
         @Override
-        public ScheduledFuture<?> schedule(Runnable task, long delay, TimeUnit unit) {
-            long nanos = unit.toNanos(delay);
-            return super.schedule(due(nanos, task), real(nanos), TimeUnit.NANOSECONDS);
+        protected <V> RunnableScheduledFuture<V> decorateTask(Runnable task, RunnableScheduledFuture<V> planned) {
+            return early(planned);
         }
 
         @Override
-        public <V> ScheduledFuture<V> schedule(Callable<V> task, long delay, TimeUnit unit) {
-            long nanos = unit.toNanos(delay);
-            long at = nanoTime() + nanos;
-            return super.schedule(() -> {
-                awaitTime(at);
-                return task.call();
-            }, real(nanos), TimeUnit.NANOSECONDS);
+        protected <V> RunnableScheduledFuture<V> decorateTask(Callable<V> task, RunnableScheduledFuture<V> planned) {
+            return early(planned);
+        }
+
+        /** The pool's own timer goes by the PC's clock, so the task is taken out of its queue and run when this one gets there first. */
+        private <V> RunnableScheduledFuture<V> early(RunnableScheduledFuture<V> planned) {
+            long left = planned.getDelay(TimeUnit.NANOSECONDS);
+            if (left > 0 && !planned.isPeriodic()) {
+                Wait wait = new Wait(nanoTime() + left, false);
+                wait.ring = () -> {
+                    if (isShutdown() || !remove(planned)) {
+                        WAITS.remove(wait);
+                        return;
+                    }
+                    execute(() -> {
+                        WAITS.remove(wait);
+                        planned.run();
+                    });
+                };
+                WAITS.add(wait);
+                LockSupport.unpark(CLOCK);
+            }
+            return planned;
         }
     }
 }

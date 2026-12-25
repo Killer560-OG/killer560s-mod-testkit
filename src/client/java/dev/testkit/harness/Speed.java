@@ -8,31 +8,35 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
- * Runs the listed test classes on a clock that goes {@code testkit.speed} times as fast (docs/speed.md). Only a client started
- * with the time warp agent can; without {@code testkit.speed} this does nothing. A class is listed in testkit-speed.txt after
- * its cases gave the same results at both speeds. Never one that measures time, frames or the network, or that joins the
+ * Runs the listed test classes on a clock that leaves out the waiting between frames and ticks (docs/speed.md). Only a client
+ * started with the time warp agent can; without {@code testkit.speed} this does nothing. A class is listed in testkit-speed.txt
+ * after its cases gave the same results on both clocks. Never one that measures time, frames or the network, or that joins the
  * anticheat server, which keeps the PC's time: {@link #real} takes such a class back to it.
  */
 public final class Speed {
 
-    private static final double RATE = Double.parseDouble(System.getProperty("testkit.speed", "1"));
+    private static final boolean ON = !System.getProperty("testkit.speed", "1").equals("1");
     private static final int MAX_FPS = Integer.getInteger("testkit.maxFps", 1000);
     private static List<String> listed;
     private static String running;
     private static long real;
     private static long shown;
+    private static long lastFrame;
 
     private Speed() {
     }
 
     public static void begin(String testClass) {
-        if (RATE != 1 && listed().stream().anyMatch(l -> l.equals(testClass) || l.equals("*"))) {
+        if (ON && listed().stream().anyMatch(l -> l.equals(testClass) || l.equals("*"))) {
             running = testClass;
             real = System.nanoTime();
             shown = TimeWarp.nanoTime();
-            TimeWarp.rate(RATE);
+            TimeWarp.held();
+            TimeWarp.skip(true);
         }
     }
 
@@ -45,13 +49,13 @@ public final class Speed {
     /** A case the list names as {@code -name} keeps the PC's time inside a class that does not. */
     public static void caseBegins(String name) {
         if (running != null && listed().contains("-" + name)) {
-            TimeWarp.rate(1);
+            TimeWarp.skip(false);
         }
     }
 
     public static void caseEnds() {
         if (running != null) {
-            TimeWarp.rate(RATE);
+            TimeWarp.skip(true);
         }
     }
 
@@ -60,24 +64,27 @@ public final class Speed {
         return System.currentTimeMillis();
     }
 
-    /** Every client tick: the clock runs ahead one tick at a time, see {@link TimeWarp#tick}. */
-    public static void tick() {
-        if (running != null) {
-            TimeWarp.tick();
-        }
-    }
-
-    /** Frames a second of the client's own clock: three a tick are enough on a fast one, where 120 would be 360 real ones. */
+    /** Frames a second of the client's own clock: three a tick are enough when each of them holds up the next tick. */
     public static int frames(int limit) {
         return Math.min(limit, running != null ? Math.min(MAX_FPS, 60) : MAX_FPS);
+    }
+
+    /** Before the game's frame limiter: the wait for the next frame, which the clock may leave out. */
+    public static void frame(int limit) {
+        if (running != null) {
+            TimeWarp.frame(lastFrame + 1_000_000_000L / limit);
+            lastFrame = TimeWarp.nanoTime();
+        }
     }
 
     /** Back to the PC's time until the next test class. */
     public static void real() {
         if (running != null) {
-            TimeWarp.rate(1);
-            System.out.println(String.format(Locale.ROOT, "[speed] %s: %.1f s of ticks in %.1f s", running,
-                    (TimeWarp.nanoTime() - shown) / 1e9, (System.nanoTime() - real) / 1e9));
+            TimeWarp.skip(false);
+            String held = TimeWarp.held().entrySet().stream().sorted(Map.Entry.<String, Long>comparingByValue().reversed()).limit(6)
+                    .map(e -> String.format(Locale.ROOT, "%s %.1f", e.getKey(), e.getValue() / 1e9)).collect(Collectors.joining(", "));
+            System.out.println(String.format(Locale.ROOT, "[speed] %s: %.1f s of ticks in %.1f s, busy: %s", running,
+                    (TimeWarp.nanoTime() - shown) / 1e9, (System.nanoTime() - real) / 1e9, held));
             running = null;
         }
     }
