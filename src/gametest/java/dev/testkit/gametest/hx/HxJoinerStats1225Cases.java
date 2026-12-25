@@ -177,7 +177,7 @@ final class HxJoinerStats1225Cases {
     }
 
     /** One left click on the last button of the newest line holding {@code marker}. */
-    private static void clickLastButton(Session c, String marker, String button) {
+    static void clickLastButton(Session c, String marker, String button) {
         ChatBatchSuite.openChat(c);
         List<ChatBatchSuite.Row> rows = ChatBatchSuite.rows(c, marker);
         ChatBatchSuite.Row last = rows.get(rows.size() - 1);

@@ -220,6 +220,7 @@ public class HxSuite implements FabricClientGameTest {
                     s.register20(HxTreeRegen1123Cases::register);
                     HxTeamLedger1124Cases.register(s);
                     HxJoinerStats1225Cases.register(s); // 1225-hx-joinerstats-* (mod sweepfeat-join-1225)
+                    HxBlacklist1225Cases.register(s); // 1225-hx-blacklist-* (mod sweepfeat-blacklist-1225)
                     HxCommandUsage1205Cases.register(s);
                     HxWarpout1222Cases.register(s); // 1222-hx-warpout-command, -suggest (mod warpout-cmd-1222, warpout-autofill-1222)
                     HxNameShare1222Cases.register(s); // 1222-hx-names-share (mod warpout-autofill-1222)
