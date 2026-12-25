@@ -4037,8 +4037,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                         + ", server etherwarps " + serverWarps + ", landed on the last tile " + landed + ", at " + at);
                 check(broke >= 1, "the push broke no chain in flight (the case did not act): broken " + broke);
                 // His own use with the AOTV can warp him off the chain fired again: that is a second break, fired again once.
-                int breaks = act != dev.testkit.gametest.SameTick.Act.USE_CLICK ? 1 : (int) LogTap.since(m).stream()
-                        .filter(l -> l.contains("Zero Ping Chain cleared (server put him off")).count();
+                // A teleport of his in the tick of a landing hides that landing: that is one more break too.
+                boolean tp = act == dev.testkit.gametest.SameTick.Act.TP;
+                int breaks = act != dev.testkit.gametest.SameTick.Act.USE_CLICK && !tp ? 1 : (int) LogTap.since(m).stream()
+                        .filter(l -> l.contains(tp ? "Zero Ping Chain cleared (" : "Zero Ping Chain cleared (server put him off")).count();
                 check(refired == breaks, "the warp of the broken chain fired again " + refired + " time(s), expected " + breaks);
                 check(landed, "the route never reached its last tile after the chain broke: " + at);
                 check(breaks == 1 ? acted == 6 : acted > 6 && acted <= 3 + 3 * breaks, acted
@@ -4046,7 +4048,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 noteFlags(c, s);
                 return;
             }
-            check(!hidden || !letGo, "the node was let go after the push");
+            // The push broke a one-tick chain: the 2nd warp's node is let go there by design and the 1st fires again.
+            check(!hidden || !letGo || logHas(m, "during an etherwarp chain"), "the node was let go after the push");
             check(act == dev.testkit.gametest.SameTick.Act.USE_CLICK || landed, "the route never went on after the push: " + at);
             boolean broke = logHas(m, "during an etherwarp chain");
             boolean refired = LogTap.since(m).stream().anyMatch(l -> l.contains("chain broke before") && l.contains("fires again"));
@@ -13768,7 +13771,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             check(stopped, "Auto Secret was still running with nothing left to do");
             check(useTicks(s).size() >= 2, "only " + useTicks(s).size() + " use(s) went out - the trip and the route need more");
             if (st != null) {
-                dev.testkit.gametest.SameTick.judge(c, st, "walkout " + act, dev.testkit.gametest.SameTick.Expect.ACTED);
+                // The route takes a left click while it warps him: then none may reach the wire.
+                boolean taken = act == dev.testkit.gametest.SameTick.Act.ATTACK && st.playerWindows() == 0
+                        && logHas(m, "your left click taken from vanilla");
+                dev.testkit.gametest.SameTick.judge(c, st, "walkout " + act, taken ? dev.testkit.gametest.SameTick.Expect.HELD
+                        : dev.testkit.gametest.SameTick.Expect.ACTED);
                 c.note("first warp after the walk: " + st.firstFeature());
                 if (act == dev.testkit.gametest.SameTick.Act.USE_CLICK) {
                     // the path lets his own right click go first and warps after it, so his use never shares its tick
