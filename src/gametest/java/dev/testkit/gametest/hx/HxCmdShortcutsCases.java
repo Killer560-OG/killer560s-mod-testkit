@@ -113,6 +113,48 @@ final class HxCmdShortcutsCases {
                 });
             }
         });
+        // A profile switch replaces the config object without a rejoin; /f7 has to follow the new one both ways.
+        s.test("1224-hx-cmd-shortcuts-profile", c -> {
+            boolean gateWas = c.onClient(mc -> (Boolean) Mod.staticCall("util.SkyblockGate", "isEnabled"));
+            boolean masterWas = c.onClient(mc -> (Boolean) Mod.call(Mod.cfg(CFG), "isEnabledRaw"));
+            try {
+                run(c, () -> Mod.staticCall("util.SkyblockGate", "setEnabled", false));
+                swapConfig(c, false, true);
+                type(c, "/f7");
+                String on = awaitCommand(c, "joininstance", 40);
+                c.check(on.equals("joininstance catacombs_floor_seven"), "/f7 after switching to a profile with it on sent /" + on);
+                c.check(commandsStarting(c, "f7").isEmpty(), "/f7 itself reached the server: " + c.commands());
+                swapConfig(c, true, false);
+                type(c, "/f7");
+                awaitCommand(c, "f7", 40);
+                c.ctx().waitTicks(10);
+                c.check(commandsStarting(c, "joininstance").size() == 1,
+                        "/f7 still expands after switching to a profile with it off: " + c.commands());
+                c.note("server saw " + c.commands());
+            } finally {
+                run(c, () -> {
+                    Object cfg = Mod.cfg(CFG);
+                    Mod.call(cfg, "setEnabled", masterWas);
+                    Mod.call(cfg, "save");
+                    Mod.staticCall("util.SkyblockGate", "setEnabled", gateWas);
+                });
+            }
+        });
+    }
+
+    /** Leaves the current config object at {@code oldOn}, reloads as a profile switch does, sets the new one to {@code newOn}. */
+    private static void swapConfig(Session c, boolean oldOn, boolean newOn) {
+        run(c, () -> {
+            Object old = Mod.cfg(CFG);
+            Mod.call(old, "setEnabled", oldOn);
+            Mod.staticCall(CFG, "load");
+            Object now = Mod.cfg(CFG);
+            if (now == old) {
+                throw new AssertionError("load() kept the same config object, so this case proves nothing");
+            }
+            Mod.call(now, "setEnabled", newOn);
+        });
+        c.ctx().waitTicks(5);
     }
 
     private static Object row(String name) {
