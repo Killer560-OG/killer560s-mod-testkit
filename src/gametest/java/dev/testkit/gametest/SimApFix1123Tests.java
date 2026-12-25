@@ -1112,7 +1112,13 @@ public class SimApFix1123Tests implements FabricClientGameTest {
         ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.doorkeys.DungeonKeys", "onChat",
                 new Class<?>[]{String.class}, new Object[]{"Tester has obtained Blood Key!"}));
         long mark = LogTap.mark();
-        ctx.runOnClient(mc -> ModUnderTest.staticCall(AS, "startAutopilot"));
+        // 305 before the first decision: one taken on the floor's real score may open the blood door on the way ("blood
+        // any time (Solo 300)"), and then no "300 reached: the blood door" step is left to see.
+        ctx.waitFor(mc -> force305(), 200);
+        ctx.runOnClient(mc -> {
+            force305();
+            ModUnderTest.staticCall(AS, "startAutopilot");
+        });
         String target = room;
         int finishes = 0;
         long blood = -1;
