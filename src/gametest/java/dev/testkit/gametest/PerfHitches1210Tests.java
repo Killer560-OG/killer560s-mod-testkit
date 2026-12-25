@@ -5,6 +5,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.Vec3;
 
 import java.io.IOException;
 import java.lang.reflect.Field;
@@ -28,6 +29,8 @@ import java.util.stream.Stream;
  *   <li>1210-sim-hitch-snapshot: AP3's world snapshot must read each block once, judged by the memory it allocates
  *       (the same under any load, unlike its time); SNAPHASH lines must match between jars.</li>
  *   <li>1210-sim-hitch-crypts: Secret Waypoints rebuilds in a room with crypts; later rebuilds must not rescan.</li>
+ *   <li>1223-sim-hitch-trapwalk: starting a saved trap walk must not read the whole region (judged by the memory it
+ *       allocates), and the world it is checked against must hold the boxes and floors a full snapshot holds.</li>
  *   <li>1212-logic-sessionrec-offthread: with the writer thread held, Session Recorder lines and their flush leave the
  *       file untouched; every line is there once the writer is free.</li>
  * </ul>
@@ -40,6 +43,7 @@ public class PerfHitches1210Tests implements FabricClientGameTest {
     private static final String SESSION = "1212-logic-sessionrec-offthread";
     private static final String SNAP = "1210-sim-hitch-snapshot";
     private static final String CRYPTS = "1210-sim-hitch-crypts";
+    private static final String WALK = "1223-sim-hitch-trapwalk";
     private static final String TRACKER = "com.killer560.hub.autosecret.InstaClearTracker";
     private static final String FEATURE = "com.killer560.hub.secretwaypoints.SecretWaypointsFeature";
     private static final String CFG = "com.killer560.hub.secretwaypoints.SecretWaypointsConfig";
@@ -57,16 +61,20 @@ public class PerfHitches1210Tests implements FabricClientGameTest {
         one(ctx, SESSION, false, PerfHitches1210Tests::sessionLog, failed);
         boolean snap = !Scenario.skip(SNAP) && !Scenario.legitSkip(SNAP);
         boolean crypts = !Scenario.skip(CRYPTS);
-        if (snap || crypts) {
+        boolean walk = !Scenario.skip(WALK) && !Scenario.legitSkip(WALK);
+        if (snap || crypts || walk) {
             ctx.waitTicks(20);
             if (SimKit.copyDir(ModUnderTest.instanceConfig(Machine.roomsConfigDir(),
                     "killer560smod-rooms"), "killer560smod-rooms", ".json") < 20 || Scenario.ensureRoomDatabase(ctx) == 0) {
-                Scenario.skipped(snap ? SNAP : CRYPTS, "needs real room captures and room database");
+                Scenario.skipped(snap ? SNAP : crypts ? CRYPTS : WALK, "needs real room captures and room database");
             } else {
                 try {
                     buildRoom(ctx);
                     if (snap) {
                         run(ctx, SNAP, PerfHitches1210Tests::snapshot, failed);
+                    }
+                    if (walk) {
+                        run(ctx, WALK, PerfHitches1210Tests::trapWalk, failed);
                     }
                     if (crypts) {
                         run(ctx, CRYPTS, PerfHitches1210Tests::crypts, failed);
@@ -333,6 +341,173 @@ public class PerfHitches1210Tests implements FabricClientGameTest {
             }
         }
         check(heavy.isEmpty(), "the snapshot reads blocks more than once: " + String.join(", ", heavy));
+    }
+
+    // ---- trap walk --------------------------------------------------------------------------------------
+
+    private static final String TRAP_WALK = "com.killer560.hub.ap3.Ap3TrapWalk";
+    /** MB the start of a saved walk may allocate; one snapshot of the region alone takes 20 or more. */
+    private static final double WALK_LIMIT_MB = 6;
+
+    /** A saved walk of eight ticks with three crossings, as New Trap's way out of the pit has, begun where he stands. */
+    private static void trapWalk(ClientGameTestContext ctx) throws Exception {
+        Class<?> snapClass = Class.forName("com.killer560.hub.ap3.Ap3RouteRunner$Snap");
+        Method snapOf = named(snapClass, "of");
+        Method floorAt = named(snapClass, "floorAt");
+        Method floorAtGate = Arrays.stream(snapClass.getDeclaredMethods()).filter(m -> m.getName().equals("floorAtGate"))
+                .findFirst().orElse(null);
+        if (floorAtGate != null) {
+            floorAtGate.setAccessible(true);
+        }
+        ctx.waitTicks(20);
+        int[] to = null;
+        int same = 0;
+        int ground = 0;
+        for (int dx = -6; dx <= 6; dx += 3) {
+            for (int dz = -6; dz <= 6; dz += 3) {
+                int gx = dx, gz = dz;
+                double[] floors = ctx.computeOnClient(mc -> {
+                    try {
+                        Object start = standing(mc);
+                        Object gate = gate(mc, gx, gz);
+                        Object snap = snapOf.invoke(null, mc.level, mc.player, List.of(gate), start);
+                        double whole = (Double) floorAt.invoke(snap, field(gate, "x"), field(gate, "z"));
+                        double alone = floorAtGate == null ? whole : (Double) floorAtGate.invoke(null, mc.level, gate, start);
+                        return new double[]{whole, alone, field(gate, "y")};
+                    } catch (Exception e) {
+                        throw new RuntimeException(e);
+                    }
+                });
+                check(Double.compare(floors[0], floors[1]) == 0, "the floor at (" + gx + ", " + gz + ") reads " + floors[1]
+                        + " alone and " + floors[0] + " in the whole snapshot");
+                same++;
+                if (!Double.isNaN(floors[0])) {
+                    ground++;
+                    if (to == null && (gx != 0 || gz != 0) && Math.abs(floors[0] - floors[2]) <= 0.5) {
+                        to = new int[]{gx, gz};
+                    }
+                }
+                ctx.waitTicks(1);
+            }
+        }
+        say(WALK, same + " gates read alone as in the whole snapshot, " + ground + " of them on a floor");
+        check(ground >= 5 && to != null, "no floor for the walk's second node near his spot (" + ground + " floors)");
+        int[] at = to;
+        double[] ms = new double[12];
+        double[] mb = new double[ms.length];
+        String diff = "";
+        for (int i = 0; i < ms.length; i++) {
+            boolean last = i == ms.length - 1;
+            Object[] out = ctx.computeOnClient(mc -> {
+                try {
+                    return beginWalk(mc, at, last ? snapOf : null);
+                } catch (Exception e) {
+                    throw new RuntimeException(e);
+                }
+            });
+            check("WALKING".equals(out[0]), "the saved walk did not start: " + out[0]);
+            ms[i] = (Double) out[1];
+            mb[i] = (Double) out[2];
+            diff += out[3];
+            ctx.waitTicks(2);
+        }
+        say(WALK, "starting a saved walk: " + stats(ms));
+        say(WALK, String.format(java.util.Locale.ROOT, "allocated: median %.2f MB (limit %.0f)", median(mb), WALK_LIMIT_MB));
+        check(diff.isEmpty(), "the walk's world is not the snapshot's: " + diff);
+        check(median(mb) <= WALK_LIMIT_MB, String.format(java.util.Locale.ROOT,
+                "starting a saved walk reads the whole region: %.1f MB allocated, %.1f ms (limit %.0f MB)", median(mb), median(ms),
+                WALK_LIMIT_MB));
+    }
+
+    /** {phase, ms, MB, difference}: begins the walk, compares its world with a snapshot when asked, and ends it. */
+    private static Object[] beginWalk(Minecraft mc, int[] to, Method snapOf) throws Exception {
+        Class<?> walk = Class.forName(TRAP_WALK);
+        Class<?> step = Class.forName("com.killer560.hub.pathfinding.TrapWalk$SavedStep");
+        Class<?> saved = Class.forName("com.killer560.hub.pathfinding.TrapWalk$SavedWalk");
+        List<Object> steps = new ArrayList<>();
+        for (int i = 0; i < 8; i++) {
+            steps.add(step.getDeclaredConstructors()[0].newInstance(1, 0, false, mc.player.getYRot(), false, false));
+        }
+        double x = mc.player.getX(), y = mc.player.getY(), z = mc.player.getZ();
+        Object plan = saved.getDeclaredConstructors()[0].newInstance(x, y, z, 0.0, mc.player.getDeltaMovement().y, 0.0, true, 0.0, steps);
+        Object gate = gate(mc, to[0], to[1]);
+        double[][] via = {{x + 8, y, z + 5, 0.5, 0.5}, {x + 14, y, z - 4, 0.5, 0.5}, {x + 5, y, z - 12, 0.5, 0.5}};
+        Method begin = Arrays.stream(walk.getDeclaredMethods()).filter(m -> m.getName().equals("begin") && m.getParameterCount() == 11)
+                .findFirst().orElseThrow();
+        Vec3 target = new Vec3(field(gate, "x"), field(gate, "y"), field(gate, "z"));
+        var threads = (com.sun.management.ThreadMXBean) java.lang.management.ManagementFactory.getThreadMXBean();
+        long a0 = threads.getCurrentThreadAllocatedBytes();
+        long t0 = System.nanoTime();
+        begin.invoke(null, mc, mc.player, target, 0.5, 0.5, WALK, plan, null, null, false, via);
+        double took = (System.nanoTime() - t0) / 1e6;
+        double made = (threads.getCurrentThreadAllocatedBytes() - a0) / 1048576.0;
+        String phase = String.valueOf(invoke(walk, "phase", new Class<?>[]{}));
+        String diff = snapOf == null || !"WALKING".equals(phase) ? "" : compare(mc, named(walk, "world").invoke(null),
+                method(snapOf.invoke(null, mc.level, mc.player, List.of(gate), standing(mc)), "shapes"));
+        invoke(walk, "cancel", new Class<?>[]{String.class}, (Object) null);
+        return new Object[]{phase, took, made, diff};
+    }
+
+    /** The first of 800 body-sized queries around him that the two worlds answer differently, or "". */
+    private static String compare(Minecraft mc, Object walkWorld, Object snapWorld) throws Exception {
+        java.util.Random rnd = new java.util.Random(1223);
+        int boxes = 0;
+        for (int i = 0; i < 800; i++) {
+            double x = mc.player.getX() + rnd.nextDouble() * 24 - 12, y = mc.player.getY() + rnd.nextDouble() * 8 - 4;
+            double z = mc.player.getZ() + rnd.nextDouble() * 24 - 12;
+            double[] q = {x, y, z, x + 0.6 + rnd.nextDouble(), y + 1.8 + rnd.nextDouble(), z + 0.6 + rnd.nextDouble()};
+            List<String> a = boxes(walkWorld, q);
+            List<String> b = boxes(snapWorld, q);
+            boxes += b.size();
+            if (!a.equals(b)) {
+                return "at " + Arrays.toString(q) + " the walk sees " + a + ", the snapshot " + b;
+            }
+        }
+        say(WALK, "800 queries answered as the snapshot answers them, " + boxes + " boxes");
+        return boxes > 500 ? "" : "only " + boxes + " boxes in 800 queries";
+    }
+
+    private static List<String> boxes(Object shapes, double[] q) throws Exception {
+        List<Object> out = new ArrayList<>();
+        named(shapes.getClass(), "collect").invoke(shapes, q[0], q[1], q[2], q[3], q[4], q[5], out);
+        List<String> keys = new ArrayList<>();
+        for (Object b : out) {
+            keys.add(field(b, "minX") + " " + field(b, "minY") + " " + field(b, "minZ") + " " + field(b, "maxX") + " "
+                    + field(b, "maxY") + " " + field(b, "maxZ"));
+        }
+        java.util.Collections.sort(keys);
+        return keys;
+    }
+
+    private static Object standing(Minecraft mc) throws Exception {
+        Object start = make(Class.forName("com.killer560.hub.ap3.Ap3RouteMath$RouteState"));
+        set(start, "x", mc.player.getX());
+        set(start, "y", mc.player.getY());
+        set(start, "z", mc.player.getZ());
+        return start;
+    }
+
+    private static Object gate(Minecraft mc, int dx, int dz) throws Exception {
+        Object gate = make(Class.forName("com.killer560.hub.ap3.Ap3RoutePlanner$Gate"));
+        set(gate, "x", Math.floor(mc.player.getX()) + dx + 0.5);
+        set(gate, "y", mc.player.getY());
+        set(gate, "z", Math.floor(mc.player.getZ()) + dz + 0.5);
+        set(gate, "halfW", 0.5);
+        set(gate, "halfL", 0.5);
+        return gate;
+    }
+
+    private static Method named(Class<?> c, String name) {
+        Method m = Arrays.stream(c.getDeclaredMethods()).filter(d -> d.getName().equals(name) && !d.isBridge())
+                .findFirst().orElseThrow(() -> new AssertionError("no " + c.getSimpleName() + "." + name));
+        m.setAccessible(true);
+        return m;
+    }
+
+    private static double field(Object o, String name) throws Exception {
+        Field f = o.getClass().getDeclaredField(name);
+        f.setAccessible(true);
+        return f.getDouble(o);
     }
 
     /** MB one snapshot may allocate, per gate; reading a block's shape again for every cell takes far more. */
