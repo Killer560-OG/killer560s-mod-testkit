@@ -549,7 +549,7 @@ public class SimAcWarpLost1121Tests implements FabricClientGameTest {
         ctx.waitFor(mc -> mc.level != null && mc.level.dimension() == net.minecraft.world.level.Level.END, 400);
         ctx.waitTicks(5);
         backTo(ctx, start, yaw);
-        SimEtherTicksTests.awaitFloorChunks(ctx);
+        FloorChunks.await(ctx);
         // The level change emptied the live map, and the sim tells it the floor only as it builds one.
         ctx.runOnClient(mc -> Mod.staticCall("livemap.LiveMapFeature", "publishSimFloor", floor));
         ctx.waitTicks(100);
