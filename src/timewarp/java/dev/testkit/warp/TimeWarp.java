@@ -9,6 +9,7 @@ import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.Map;
 import java.util.Set;
+import java.util.WeakHashMap;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
@@ -48,8 +49,19 @@ public final class TimeWarp {
     private static final long EAGER_NANOS = 100_000;
     /** A woken thread takes about 16 us to run; what all threads wait for must hold for longer than that. */
     private static final long SURE_NANOS = 40_000;
-    /** Always "running" for the JVM: its own threads, and those that wait inside the system for the network or a process. */
-    private static final Set<String> OUTSIDE = Set.of("Reference Handler", "Signal Dispatcher", "Attach Listener", "Notification Thread");
+    /** Always "running" for the JVM: its own threads. */
+    private static final Set<String> OUTSIDE = Set.of("Reference Handler", "Signal Dispatcher", "Attach Listener", "Notification Thread",
+            "VirtualThread-unblocker");
+    /** Calls of the JDK in which a thread waits for the network or another process, though its state says it runs. */
+    private static final Set<String> AWAY = Set.of("sun.nio.ch.WEPoll.wait", "sun.nio.ch.Net.poll", "sun.nio.ch.Net.pollConnect",
+            "sun.nio.ch.Net.accept", "sun.nio.ch.SocketDispatcher.read0", "sun.nio.ch.Iocp.getQueuedCompletionStatus",
+            "sun.nio.ch.WindowsSelectorImpl$SubSelector.poll0", "sun.nio.fs.WindowsNativeDispatcher.GetQueuedCompletionStatus0",
+            "java.lang.ProcessHandleImpl.waitForProcessExit0", "java.lang.ProcessImpl.waitForInterruptibly",
+            "java.lang.ProcessImpl.waitForTimeoutInterruptibly");
+    /** These two compute, or wait for the graphics card, which is as long on this clock as on the PC's. */
+    private static final Set<String> GAME = Set.of("Render thread", "Server thread");
+    /** A thread that holds the clock alone for this long has its stack looked at, and again after as long: a look takes some 50 us. */
+    private static final long LOOK_NANOS = 5_000_000;
 
     private static final Set<Wait> WAITS = ConcurrentHashMap.newKeySet();
     private static final Map<String, Long> HELD = new ConcurrentHashMap<>();
@@ -57,6 +69,10 @@ public final class TimeWarp {
     private static final Thread CLOCK = daemon(TimeWarp::run, "testkit-clock");
     private static final ThreadGroup ALL = root(Thread.currentThread().getThreadGroup());
     private static Thread[] threads = new Thread[128];
+    /** The thread that held the clock at the last look and since when, and those found in an AWAY call, to when that ends. The clock's thread only. */
+    private static Thread holder;
+    private static long since;
+    private static final Map<Thread, Long> LEFT = new WeakHashMap<>();
     private static volatile boolean skipping;
     private static volatile long ahead;
 
@@ -145,18 +161,41 @@ public final class TimeWarp {
             threads = new Thread[count * 2];
             count = ALL.enumerate(threads, true);
         }
+        long now = System.nanoTime();
         for (int i = 0; i < count; i++) {
-            boolean runs = threads[i].getState() == Thread.State.RUNNABLE;
-            if (threads[i] != CLOCK && (runs ? !OUTSIDE.contains(threads[i].getName()) : Handed.over(threads[i]))) {
-                return threads[i].getName().replaceAll("[-#]?\\d+", runs ? "" : " (handed over)");
+            Thread thread = threads[i];
+            boolean runs = thread.getState() == Thread.State.RUNNABLE;
+            if (thread != CLOCK && (runs ? !OUTSIDE.contains(thread.getName()) && !away(thread, now) : Handed.over(thread))) {
+                if (thread != holder) {
+                    holder = thread;
+                    since = now;
+                }
+                return thread.getName().replaceAll("[-#]?\\d+", runs ? "" : " (handed over)");
             }
         }
+        holder = null;
         for (Wait wait : WAITS) {
             if (wait.rung) {
                 return "waking";
             }
         }
         return null;
+    }
+
+    /** Whether a running thread only waits for something outside the client. One without a Java stack is the system's own, attached to the JVM. */
+    private static boolean away(Thread thread, long now) {
+        Long left = LEFT.get(thread);
+        if (left == null ? thread != holder || now - since < LOOK_NANOS || GAME.contains(thread.getName()) : now < left) {
+            return left != null;
+        }
+        StackTraceElement[] stack = thread.getStackTrace();
+        if (stack.length == 0 || AWAY.contains(stack[0].getClassName() + "." + stack[0].getMethodName())) {
+            LEFT.put(thread, now + LOOK_NANOS);
+            return true;
+        }
+        LEFT.remove(thread);
+        since = now;
+        return false;
     }
 
     private static boolean jump() {

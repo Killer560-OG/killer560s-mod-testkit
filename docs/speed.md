@@ -17,8 +17,9 @@ that goes on at once to the next tick or frame while the whole client only waits
 - `Speed` turns it on when a listed class begins and off when it ends, or at once when the class starts the GrimAC server,
   which keeps the PC's time.
 - The log says `[speed] <class>: 90.0 s of ticks in 33.1 s, busy: <thread> <seconds>, ...`. The names are the threads that
-  held the clock at the PC's pace longest: a thread that only waits for the network or another process belongs in
-  `TimeWarp.OUTSIDE`.
+  held the clock at the PC's pace longest. For Java a thread inside a native call runs, also when it only waits there: the
+  JDK calls that wait for the network or another process are listed in `TimeWarp.AWAY`, the JVM's own threads in `OUTSIDE`.
+  One of those missing holds the clock for good (`x1.00`): the first client run had `VirtualThread-unblocker` on top.
 
 ## Switch
 
