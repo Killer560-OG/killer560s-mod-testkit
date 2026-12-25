@@ -66,6 +66,8 @@ final class HxAlphaPaul1224Cases {
                 Mod.staticCall("scoreboard.ScoreboardExtraData", "parseElection", MAIN_PAUL);
             });
             dungeon(c, "crypts", 2, "rooms", 10);
+            // An earlier case's boss latch, bat or prince would carry over in the same world.
+            run(c, HxBatCases::newRunNow);
             c.waitUntil("an estimate with crypts 2 and main's Paul", mc -> {
                 Object r = Mod.staticCall(SCF, "currentResult");
                 return r != null && ((Number) Mod.call(r, "bonus")).intValue() == 12;
