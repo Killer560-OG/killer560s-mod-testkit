@@ -15,8 +15,8 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
 /**
- * <b>1225-sim-ac-cast-spend</b> (mod mana-spend-1225; his runs of 12-24 and 12-25: 108 of 209 repeats of a Wither Impact
- * on one spot went off among mobs the last cast had already killed). Inbound held {@value #PING_MS} ms, on the flat arena:
+ * <b>1225-sim-ac-cast-spend</b> (mod mana-spend-1225; his runs of 12-24 and 12-25: of 227 repeats of a Wither Impact on
+ * one spot 119 hit nothing, 110 of them right after a cast that had hit). Inbound held {@value #PING_MS} ms, on the flat arena:
  * <ol>
  * <li>a Lost Adventurer (a miniboss) through two casts with a full bar: a cast every {@value #REPEAT} ticks, none held;</li>
  * <li>then its small damage line, and three zombies: one cast, the repeat held;</li>
