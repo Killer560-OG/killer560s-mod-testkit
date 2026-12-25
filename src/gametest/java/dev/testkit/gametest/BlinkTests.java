@@ -1196,7 +1196,7 @@ public class BlinkTests implements FabricClientGameTest {
     private static volatile boolean reminderLanded;
     private static long reminderBank;
 
-    private static void reminderTickStart(Minecraft mc) {
+    private static void reminderTickStart(net.minecraft.client.Minecraft mc) {
         if (mc.player == null) {
             return;
         }
@@ -1206,7 +1206,7 @@ public class BlinkTests implements FabricClientGameTest {
         }
     }
 
-    private static void reminderTickEnd(Minecraft mc) {
+    private static void reminderTickEnd(net.minecraft.client.Minecraft mc) {
         if (mc.player == null || !reminderHooked) {
             return;
         }
