@@ -186,6 +186,7 @@
 			"dev.testkit.gametest.SimTrapExitWall1203Tests",
 			"dev.testkit.gametest.SimNewTrapHisRoute1205Tests",
 			"dev.testkit.gametest.SimTrapWayOut1223Tests",
+			"dev.testkit.gametest.SimBoulderPullback1224Tests",
 			"dev.testkit.gametest.SimAsDomeNoWay1128Tests",
 			"dev.testkit.gametest.SimApDomeGate1129Tests",
 			"dev.testkit.gametest.SimAcWandered1126Tests",
