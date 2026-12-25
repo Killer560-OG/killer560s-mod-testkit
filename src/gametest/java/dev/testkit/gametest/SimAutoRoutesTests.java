@@ -3613,9 +3613,9 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
      * sarcophagus-boom-nochange-1126 (his 2026-11-26 Sarcophagus: #2 BOOM went 5 ticks after #1, changed nothing, the cracked
      * wall stood and #4 waited 7 s) and boomanswer-1223: Hypixel takes no Superboom within 400 ms of the last one it took, and
      * one it takes explodes before its ack. Two booms on one tile at two walls, the sim's cooldown moved (SimItems.testBoomGap).
-     * boomcool (7 ticks): #2 goes 8 ticks behind #1 and blows its cracked wall at once. boomdrop (10 ticks): #2 is refused,
-     * goes again at that answer and blows it. boomgone: wall 2 is plain stone, so #2 is over at its answer and never sent
-     * again. boomempty: the same for a single boom.
+     * boomcool (7 ticks): #2 goes 8 ticks behind #1 and blows its cracked wall at once. boomdrop (11 ticks): #2 is refused
+     * until those are over, goes again at each answer and blows it. boomgone: wall 2 is plain stone, so #2 is over at its answer
+     * and never sent again. boomempty: the same for a single boom.
      */
     private void caseBoomDrop(ClientGameTestContext ctx, String how) {
         boolean stone = how.equals("gone") || how.equals("empty");
@@ -3629,7 +3629,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         setBlocks(ctx, Map.of(new int[]{12, F, 14}, cracked, new int[]{12, F + 1, 14}, cracked,
                 new int[]{17, F, 14}, wall2, new int[]{17, F + 1, 14}, wall2));
         ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.SimItems", "testBoomGap",
-                new Class<?>[]{int.class}, new Object[]{how.equals("drop") ? 10 : 7}));
+                new Class<?>[]{int.class}, new Object[]{how.equals("drop") ? 11 : 7}));
         try {
             JsonObject b1 = node("BOOM", 14, 14, single ? -90f : 90f, 0f);
             b1.addProperty("start", true);
