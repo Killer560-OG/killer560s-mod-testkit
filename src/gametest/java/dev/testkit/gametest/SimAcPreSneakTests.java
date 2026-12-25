@@ -143,6 +143,8 @@ public class SimAcPreSneakTests implements FabricClientGameTest {
     private static final int MIN_KILL_TRIPS = 25;
     /** Ticks from the kills to their trips' first warps allowed over the floor (96b89c911a: 59; the fix 15-20). */
     private static final int MAX_LATE_TICKS = 30;
+    /** Ticks a trip costs Auto Clear in {@link #NEARPRIME}: at its own prices (about 3) no hop flies on most floors. */
+    private static final int HOP_TRIP_PRICE = 6;
     private static boolean prevShift;
     private static boolean killUnsneaked;
     private static int killTrips;
@@ -271,10 +273,17 @@ public class SimAcPreSneakTests implements FabricClientGameTest {
         });
         List<SimAutoClearSpeedTests.RoomTime> rooms = new ArrayList<>();
         List<String> problems = new ArrayList<>();
+        boolean pinned = NAME.equals(NEARPRIME);
+        if (pinned) {
+            SimKit.pinTripPrice(ctx, HOP_TRIP_PRICE);
+        }
         try {
             println("SUMMARY " + SimAutoClearSpeedTests.oneFloor(ctx, 1, CODE, rooms, problems));
         } finally {
             SimAutoClearSpeedTests.leave(ctx);
+            if (pinned) {
+                SimKit.pinTripPrice(ctx, 0);
+            }
             unsure = false;
             ctx.runOnClient(mc -> mc.options.renderDistance().set(renderBefore));
             for (int i = 0; i < props.length; i++) {

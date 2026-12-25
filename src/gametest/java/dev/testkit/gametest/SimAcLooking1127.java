@@ -359,6 +359,8 @@ public class SimAcLooking1127 {
             failures.add("premise: could not spawn the zombies in " + room);
             return;
         }
+        // By its tag A takes more than one cast, so he stays for its death: B's tag is off before B is picked.
+        setTag(ctx, a[1], Component.literal(" ✯ Zombie 900k❤"), null);
         ctx.waitTicks(20);
         UUID[] bb = b;
         if (!(Boolean) ctx.computeOnClient(mc -> aliveOnClient(mc, bb[0]) && aliveOnClient(mc, bb[1]))) {
