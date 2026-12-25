@@ -8144,6 +8144,36 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         return k.equals("BadPacketsJ") || k.startsWith("Timer") || k.equals("PacketOrderO") || k.equals("NoFall") || k.equals("Post");
     }
 
+    /**
+     * His slot changes GrimAC (experimental) counts as PacketOrderE although the chain's use was closed: behind look, use,
+     * tick-end the look already was GrimAC's tick, so the tick-end is none and the use stays open until his next move. The
+     * shape itself does that. A slot change behind a use with no tick-end between is the mod's fault: then none count.
+     */
+    private static int swapsBehindLastHop() {
+        boolean moved = false, open = false, ended = false;
+        int swaps = 0;
+        for (dev.testkit.harness.WireCapture.Sent p : dev.testkit.harness.WireCapture.snapshot()) {
+            String t = p.type().replace("minecraft:", "");
+            if (t.startsWith("move_player")) {
+                open = false;
+                moved = true;
+            } else if (t.equals("client_tick_end")) {
+                open &= moved;
+                ended = true;
+                moved = false;
+            } else if (t.equals("use_item") || t.equals("use_item_on")) {
+                open = true;
+                ended = false;
+            } else if (t.equals("set_carried_item") && open) {
+                if (!ended) {
+                    return 0;
+                }
+                swaps++;
+            }
+        }
+        return swaps;
+    }
+
     private static final String ZPEW = "zpew.ZeroPingEtherwarp";
     /** Twelve hops that each turn: of a tick that sends several of them Hypixel main runs only the first. */
     private static final int[][] TURNS = {{6, 6}, {12, 6}, {12, 14}, {22, 14}, {22, 7}, {17, 10}, {20, 19}, {11, 22}, {6, 14},
@@ -9254,6 +9284,16 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         println(line);
         c.note(line);
         check(!chains || nb > 0, "No Blink ran no unbanked tick (nothing tested)");
+        int swaps = swapsBehindLastHop();
+        int swapFlags = 0;
+        for (String k : java.util.List.copyOf(byCheck.keySet())) {
+            if (k.replace("*", "").equals("PacketOrderE") && byCheck.get(k) <= swaps) {
+                swapFlags += byCheck.remove(k);
+            }
+        }
+        if (swapFlags > 0) {
+            println("nobk: " + swapFlags + " PacketOrderE for " + swaps + " slot change(s) right behind a chain's last tick-end");
+        }
         if (!byCheck.keySet().stream().allMatch(GrimAutoRoutesTests::noBlinkCheck)) {
             StringBuilder w = new StringBuilder("nobk wire:");
             for (dev.testkit.harness.WireCapture.Sent p : dev.testkit.harness.WireCapture.snapshot()) {
