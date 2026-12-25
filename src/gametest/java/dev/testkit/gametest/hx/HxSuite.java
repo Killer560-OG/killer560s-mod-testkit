@@ -52,6 +52,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxAcSpawnTrip1202Cases.register(s);
                     HxHopHisClick1202Cases.register(s);
                     HxQuizWarp1129Cases.register(s);
+                    HxNpcWarp1224Cases.register(s); // warps while the heard look is on an NPC (weirdos-npcaim-1224)
                     HxQuizMinions1129Cases.register(s);
                     HxLeaveWaits1129Cases.register(s); // Leave Puzzle Waits same-tick warps (ac-puzzle-interleave-1129)
                     HxWaterLeave1223Cases.register(s); // off at Water Board's last lever, back for its chest (ap-water-gap-1223)
