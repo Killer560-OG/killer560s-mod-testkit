@@ -181,7 +181,7 @@ public class SimAcRushFirst1223Tests implements FabricClientGameTest {
         back.push(Mod.with(CLOSE, "Auto", puzzles));
     }
 
-    private static void putBack(Deque<AutoCloseable> back) {
+    static void putBack(Deque<AutoCloseable> back) {
         while (!back.isEmpty()) {
             try {
                 back.pop().close();

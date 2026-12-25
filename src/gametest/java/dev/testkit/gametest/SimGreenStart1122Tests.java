@@ -299,7 +299,7 @@ public class SimGreenStart1122Tests implements FabricClientGameTest {
             }
             BlockPos door = ctx.computeOnClient(mc -> (BlockPos) ModUnderTest.staticCall(BUILDER, "entranceDoor"));
             if (held && door != null) {
-                SimAutopilotTests.awaitFloorChunks(ctx);
+                FloorChunks.await(ctx);
                 loadout(ctx, aotv);
                 SimAutopilotTests.ground(ctx);
                 ctx.waitTicks(40);   // the world scan reads the Entrance and its gate
