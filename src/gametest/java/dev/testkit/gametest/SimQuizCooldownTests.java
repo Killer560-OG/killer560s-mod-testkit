@@ -1127,7 +1127,9 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
             if (giveTick < 0 && firstWith(log, 0, "no known answer for this question - left to the player") != null) {
                 giveTick = t;
             }
-            if (giveTick >= 0 && t >= giveTick + 80 || noTick >= 0 && t >= noTick + 200) {
+            // On to the first planner decision after it gave the Quiz up (the one that used to pick it again).
+            if (giveTick >= 0 && t >= giveTick + 80 && (t >= giveTick + 1200 || decidedAfterGiveUp(log))
+                    || giveTick < 0 && noTick >= 0 && t >= noTick + 200) {
                 break;
             }
             if (!ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS, "isRunning"))) {
@@ -1167,6 +1169,32 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
         if (idle > 60) {
             failures.add("stood " + idle + " tick(s) at the Quiz");
         }
+        if (giveIdx >= 0 && !decidedAfterGiveUp(log)) {
+            failures.add("no planner decision after the Quiz was given up (nothing tested)");
+        }
+        for (int i = Math.max(0, giveIdx); giveIdx >= 0 && i < log.size(); i++) {
+            String l = log.get(i);
+            if (l.contains("PUZZLE Quiz") || l.contains("puzzle Quiz")) {
+                failures.add("the planner still picks or ranks the Quiz it has no answer for: " + l);
+                break;
+            }
+        }
+        // He answers it (the solver drops the question): the Quiz counts again.
+        ctx.runOnClient(mc -> dev.testkit.gametest.mod.Mod.staticCall("puzzlesolvers.QuizSolverFeature", "clearForNewQuestion"));
+        if ((Boolean) ctx.computeOnClient(mc -> dev.testkit.gametest.mod.Mod.staticCall("autosecret.QuizPlan", "gaveUp"))) {
+            failures.add("the Quiz stays given up after its question was answered");
+        }
+    }
+
+    private static boolean decidedAfterGiveUp(List<String> log) {
+        boolean gave = false;
+        for (String l : log) {
+            gave |= l.contains("left to the player");
+            if (gave && l.contains("[AutoSecret] endgame:")) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
