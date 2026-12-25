@@ -13,6 +13,7 @@ import net.minecraft.network.protocol.Packet;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.monster.Silverfish;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
@@ -23,24 +24,28 @@ import java.util.function.Consumer;
 import static dev.testkit.gametest.hx.HxKit.*;
 
 /**
- * SAME-TICK GRIM CASES for Auto Ice Path's hits (mod puzzlespeed-icepath-1223, cheat jar): 1223-hx-icepath-same-idle, -use, -dig, -attack,
- * -swap, -click, -tp, -twice. Six legs each with the mod's own {@code AutoIcePath}: its etherwarp onto a cell, the sneak kept; its turn
- * toward the next cell while a silverfish slides in from the side, 0.4 blocks a tick; its hit, as soon as it lets one go; and
- * {@link #SLIDE_SEEN} ticks later its warp to the next cell. From the landing to the tick after the hit he right clicks, left clicks (the
- * block under him, or whatever is there), scrolls, clicks in his inventory, or the server teleports him; -twice asks for a second hit in the
- * hit's own tick, which must not go. On the wire: one attack a leg, {@link #HIT_MAX} ticks or less after the server's last position of the
- * silverfish came in. The silverfish turns red, both warps land, and GrimAC (default and experimental checkouts) says nothing.
+ * SAME-TICK GRIM CASES for Auto Ice Path's hits (mod icepath-sword-1225, cheat jar): 1223-hx-icepath-same-idle, -use, -dig, -attack, -swap,
+ * -click, -tp, -twice. Six legs each with the mod's own {@code AutoIcePath}: its etherwarp to {@link #SPOT_BACK} blocks behind a stop, the
+ * sneak kept; its turn while a silverfish slides to that stop from the side, 0.4 blocks a tick; its hit along the board, due in the tick the
+ * server's last position comes in, the client still drawing the silverfish 1.2 blocks to the side; and {@link #SLIDE_SEEN} ticks later its
+ * warp to the next stop. From the landing to the tick after the hit he right clicks, left clicks (the block under him, or whatever is there),
+ * scrolls, clicks in his inventory, or the server teleports him; -twice asks for a second hit in the hit's own tick, which must not go. In
+ * the -idle legs he also lands with a bow in hand, which the hit must not go with. On the wire: one attack a leg, in that tick, or up to
+ * {@link #HIS_FIRST} later where his own act went first. The silverfish turns red, both warps land, and GrimAC (default and experimental
+ * checkouts) says nothing.
  */
 final class HxIcePath1223Cases {
 
     private static final String ICE = "autopuzzles.AutoIcePath";
     private static final int AOTV_SLOT = 2;
     private static final int STICK_SLOT = 4;
+    private static final int BOW_SLOT = 7;
     private static final int LEGS = 6;
+    private static final int SPOT_BACK = 2;
     /** Steps of 0.4 blocks the silverfish still has to go when he has landed. */
     private static final int STEPS = 4;
-    /** The client draws the silverfish three ticks behind the server; the hit waits for that. */
-    private static final int HIT_MAX = 3;
+    /** Ticks his own click or a server teleport may take from the hit. */
+    private static final int HIS_FIRST = 2;
     private static final int SLIDE_SEEN = 3;
     private static final Identifier PHASE = Identifier.fromNamespaceAndPath("testkit", "icepath_hit");
 
@@ -50,6 +55,13 @@ final class HxIcePath1223Cases {
     private static volatile Stage stage = Stage.OFF;
     private static BlockPos cell;
     private static BlockPos next;
+    /** Where he hits from. */
+    private static BlockPos spot;
+    /** The mod's tick in which the silverfish gets to the cell, counted from its last position as the solver counts it. */
+    private static long restsAt;
+    /** How far short of the cell it was drawn when the hit went, and whether he held the bow then. */
+    private static volatile double shortBy;
+    private static volatile boolean bowHit;
     private static SameTick.Act act;
     private static SameTick his;
     private static boolean twice;
@@ -103,7 +115,7 @@ final class HxIcePath1223Cases {
         switch (stage) {
             case WARP -> {
                 // Opening his inventory lets go of the sneak: that act stands for a click a tick or more after it, so no sneak is kept.
-                if ((Boolean) Mod.staticCall(ICE, "warp", mc, cell, act != SameTick.Act.OPEN_CLICK)) {
+                if ((Boolean) Mod.staticCall(ICE, "warp", mc, spot, act != SameTick.Act.OPEN_CLICK)) {
                     stage = Stage.LAND;
                 }
             }
@@ -113,7 +125,7 @@ final class HxIcePath1223Cases {
                     return;
                 }
                 boolean first = stage == Stage.LAND;
-                if (!mc.player.blockPosition().below().equals(first ? cell : next)) {
+                if (!mc.player.blockPosition().below().equals(first ? spot : next)) {
                     stage = Stage.FAILED;
                 } else if (!first) {
                     stage = Stage.DONE;
@@ -147,17 +159,21 @@ final class HxIcePath1223Cases {
         if (fish == null) {
             return;
         }
-        Vec3 from = Vec3.atCenterOf(cell);
-        Vec3 to = Vec3.atCenterOf(next);
         Vec3 rest = Vec3.atBottomCenterOf(cell.above());
-        if (((Vec3) Mod.staticCall("util.EntityPos", "server", fish)).distanceTo(rest) > 0.02) {
-            Mod.staticCall(ICE, "aim", mc.player, from, to); // as the auto does while it slides
-            return;
+        long now = (Long) Mod.staticCall("util.SessionRecorderSink", "tick");
+        double left = ((Vec3) Mod.staticCall("util.EntityPos", "server", fish)).distanceTo(rest);
+        if (left > 0.05) {
+            restsAt = now + (long) Math.ceil((left - 0.05) / 0.4);
+        } else if (restTick < 0) {
+            restTick = tickNo;
         }
-        restTick = restTick < 0 ? tickNo : restTick;
-        boolean sent = (Boolean) Mod.staticCall(ICE, "hit", mc, mc.player, fish, from, to);
-        if (act == SameTick.Act.OPEN_CLICK && (sent ? !clickFirst : clickFirst && fish.position().distanceTo(rest) < 0.45)) {
-            his.allow(1); // at this tick's end: drawn that near, the hit goes at the next start
+        shortBy = fish.position().distanceTo(rest);
+        boolean sent = now >= restsAt && (Boolean) Mod.staticCall(ICE, "strike", mc, mc.player, fish, cell, next);
+        if (!sent) {
+            Mod.staticCall(ICE, "prepare", mc, mc.player, fish, cell, next, restsAt, restsAt, false);
+        }
+        if (act == SameTick.Act.OPEN_CLICK && (sent ? !clickFirst : clickFirst && now + 1 >= restsAt)) {
+            his.allow(1); // at this tick's end: the hit goes at the next start
         }
         if (!sent) {
             return;
@@ -165,8 +181,7 @@ final class HxIcePath1223Cases {
         hitTick = tickNo;
         stage = Stage.LEAVE;
         if (twice) {
-            Mod.setField(ICE, "lastHit", Long.MIN_VALUE / 2);
-            again = (Boolean) Mod.staticCall(ICE, "hit", mc, mc.player, fish, from, to);
+            again = (Boolean) Mod.staticCall(ICE, "strike", mc, mc.player, fish, cell, next);
         }
     }
 
@@ -207,10 +222,11 @@ final class HxIcePath1223Cases {
         BlockPos door = (BlockPos) Mod.staticCall("livemap.DungeonLayout", "doorBlock", 1);
         int x = door.getX();
         int z = door.getZ();
-        Vec3 start = new Vec3(x + 0.5, 69.0, z - 4.5);
+        Vec3 start = new Vec3(x + 0.5, 69.0, z - 7.5);
         c.onClient(mc -> {
             cell = new BlockPos(x, 68, z);
             next = new BlockPos(x, 68, z + 7);
+            spot = new BlockPos(x, 68, z - SPOT_BACK);
             act = own;
             twice = "twice".equals(a);
             Mod.staticCall("util.RightClick", "reset"); // an earlier case's unpaired block click
@@ -229,7 +245,8 @@ final class HxIcePath1223Cases {
             c.server().command("team join ipnopush @e[tag=ipfish]");
             c.server().command("gamemode survival @p");
             for (int s = 0; s < 9; s++) {
-                c.hx().give(s, s == AOTV_SLOT ? HxChestExit1223Cases.AOTV : s == 8 ? "minecraft:air" : "minecraft:stick"); // his inventory click takes slot 9
+                c.hx().give(s, s == AOTV_SLOT ? HxChestExit1223Cases.AOTV : s == BOW_SLOT ? "minecraft:bow"
+                        : s == 8 ? "minecraft:air" : "minecraft:stick"); // his inventory click takes slot 9
             }
             c.hx().call("dungeon.abilities", "enabled", true);
             built(c);
@@ -260,12 +277,15 @@ final class HxIcePath1223Cases {
                         if (chain != null) {
                             chain.accept(p);
                         }
-                        hits += mine && HxAttack.is(p) ? 1 : 0;
+                        if (mine && HxAttack.is(p)) {
+                            hits++;
+                            bowHit |= Minecraft.getInstance().player.getMainHandItem().is(Items.BOW);
+                        }
                     };
                     tapped = true;
                 }
                 SameTick acts = st;
-                int held = own == null && leg % 2 == 1 ? AOTV_SLOT : STICK_SLOT;
+                int held = own != null ? STICK_SLOT : new int[]{STICK_SLOT, AOTV_SLOT, BOW_SLOT}[leg % 3];
                 boolean first = leg % 2 == 0;
                 c.onClient(mc -> {
                     his = acts;
@@ -276,6 +296,8 @@ final class HxIcePath1223Cases {
                     hits = 0;
                     again = false;
                     red = false;
+                    bowHit = false;
+                    restsAt = Long.MAX_VALUE;
                     stage = Stage.WARP;
                     return null;
                 });
@@ -293,12 +315,13 @@ final class HxIcePath1223Cases {
                 }
                 Stage end = stage;
                 int wait = hitTick < 0 || restTick < 0 ? -1 : hitTick - restTick;
-                c.note(String.format(Locale.ROOT, "leg %d (slot %d): ended at %s; %d hit(s), %d tick(s) after the silverfish's last position, it turned red %s",
-                        leg + 1, held, end, hits, wait, red));
-                // His own click or a server teleport may take the tick the hit wanted: his goes first.
-                int most = own == null || own == SameTick.Act.OPEN_CLICK ? HIT_MAX : HIT_MAX + 2;
+                c.note(String.format(Locale.ROOT, "leg %d (slot %d): ended at %s; %d hit(s), %d tick(s) after the silverfish's last position, drawn %.2f"
+                        + " blocks short, it turned red %s", leg + 1, held, end, hits, wait, shortBy, red));
+                int most = own == null || own == SameTick.Act.OPEN_CLICK ? 0 : HIS_FIRST;
                 String wrong = end != Stage.DONE ? "ended at " + end : hits != 1 ? hits + " hits, want 1"
                         : wait > most ? "the hit went " + wait + " tick(s) after the silverfish's last position (want " + most + " or less)"
+                        : own == null && shortBy < 0.5 ? "the silverfish was drawn only " + shortBy + " blocks short: no hit on the way in was tested"
+                        : bowHit ? "the hit went with the bow in hand"
                         : !red ? "the server did not take the hit" : again ? "a second hit went in the same tick" : null;
                 if (wrong != null) {
                     bad.add("leg " + (leg + 1) + ": " + wrong);

@@ -10,6 +10,8 @@ import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ServerboundClientTickEndPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
@@ -59,6 +61,11 @@ import java.util.function.Consumer;
  *       {@link #REST_MAX} ticks or less on average before the next slide (older jars shoot it and take longer); Auto Clear's melee does
  *       not take it for a mob. 1223-icepath-miss: the first hit does nothing and is sent again, and after the third slide no hit works:
  *       two tries, then the shortbow finishes the room.</li>
+ *   <li>1225-icepath-sword, -mixed, -bow, -refused (mod icepath-sword-1225): at {@link #HIS_SPEED} Attack Speed, 9 ticks between hits, and
+ *       with a Spirit Shortbow, 14 ticks between shots. -sword: one hit a slide, never inside the 9 ticks, no shot, in {@link #SWORD_MAX}
+ *       ticks from the first slide to the last (a jar that shoots waits for its bow after the short slides). -mixed is -miss, and in -bow no
+ *       hit ever works. -refused: a slide counts as running {@link #LATE_STOP} ticks past its end: each refused hit goes again at once and the
+ *       later ones wait, {@link #MAX_REFUSED} refusals at most, no shot.</li>
  * </ul>
  * {@code -PsolveRepeat=N} plays each N times: odd runs at step height 0.6, even ones at 1.0; the hands go round every four runs.
  */
@@ -95,6 +102,10 @@ public class SimChestExit1223Tests implements FabricClientGameTest {
             new Case("1223-exit-lowerblaze", "Lower Blaze", "setAutoBlazeEnabled", "BlazeSolverConfig", "SimBlazePuzzle", 1, 0),
             new Case("1223-icepath-speed", "Ice Path", "setAutoIcePathEnabled", "IcePathSolverConfig", "SimIcePathPuzzle", 1, 0),
             new Case("1223-icepath-miss", "Ice Path", "setAutoIcePathEnabled", "IcePathSolverConfig", "SimIcePathPuzzle", 1, 0),
+            new Case("1225-icepath-sword", "Ice Path", "setAutoIcePathEnabled", "IcePathSolverConfig", "SimIcePathPuzzle", 1, 0),
+            new Case("1225-icepath-mixed", "Ice Path", "setAutoIcePathEnabled", "IcePathSolverConfig", "SimIcePathPuzzle", 1, 0),
+            new Case("1225-icepath-bow", "Ice Path", "setAutoIcePathEnabled", "IcePathSolverConfig", "SimIcePathPuzzle", 1, 0),
+            new Case("1225-icepath-refused", "Ice Path", "setAutoIcePathEnabled", "IcePathSolverConfig", "SimIcePathPuzzle", 1, 0),
             new Case("1223-lostexit-higherblaze", "Higher Blaze", "setAutoBlazeEnabled", "BlazeSolverConfig", "SimBlazePuzzle", 1, 1),
             new Case("1223-lostexit-icepath", "Ice Path", "setAutoIcePathEnabled", "IcePathSolverConfig", "SimIcePathPuzzle", 1, 1),
             new Case("1223-lostexit-icefill", "Ice Fill", "setAutoIceFillEnabled", "IceFillSolverConfig", "SimIceFillPuzzle", 2, 1),
@@ -109,9 +120,16 @@ public class SimChestExit1223Tests implements FabricClientGameTest {
     private static final int ENTRY_MAX = 2;
     /** Tick ends from the last click to the first warp: Auto Clear's plan and the path search are each handed over on a tick of their own. */
     private static final int LEAVE_MAX = 4;
-    /** Ice Path: ticks at rest before a slide, on average: both ways to the server, three ticks until the silverfish is drawn at rest. */
+    /** Ice Path: ticks at rest before a slide, on average. */
     private static final double REST_MAX = 7.5;
+    /** The 1225 cases' Attack Speed, ticks between hits at it, and ticks for all slides by hits. */
+    private static final int HIS_SPEED = 10;
+    private static final int HIT_GAP = 9;
+    private static final int SWORD_MAX = 200;
+    private static final int LATE_STOP = 3;
+    private static final int MAX_REFUSED = 3;
     private static final String ICE = "roomsim.puzzles.SimIcePathPuzzle";
+    private static final String SPEED = "util.AttackCooldown";
     private static final String AS = "autosecret.AutoSecretFeature";
     private static final String PUZZLES = "autopuzzles.AutoPuzzlesConfig";
     private static final String ACTIVITY = "autopuzzles.AutoPuzzleActivity";
@@ -199,7 +217,11 @@ public class SimChestExit1223Tests implements FabricClientGameTest {
                     sp.getInventory().setItem(i, new ItemStack(Items.STICK));
                 }
                 sp.getInventory().setItem(0, item("ASPECT_OF_THE_VOID"));
-                sp.getInventory().setItem(1, item("TERMINATOR"));
+                ItemStack bow = item("TERMINATOR");
+                if (his(c)) {
+                    bow.set(DataComponents.CUSTOM_NAME, Component.literal("Spirit Shortbow"));
+                }
+                sp.getInventory().setItem(1, bow);
                 if (hand != Hand.WARP) {
                     sp.getInventory().setItem(7, hand == Hand.EMPTY ? ItemStack.EMPTY : item("DUNGEONBREAKER"));
                 }
@@ -225,12 +247,20 @@ public class SimChestExit1223Tests implements FabricClientGameTest {
             if (blaze(c)) {
                 mc.getSingleplayerServer().execute(() -> hideChests(mc.getSingleplayerServer().overworld(), BlockPos.containing(spot)));
             }
-            if (c.name.endsWith("-miss")) {
+            if (c.name.endsWith("-miss") || c.name.endsWith("-mixed")) {
                 Mod.setField(ICE, "ignorePunches", 1);
+            } else if (c.name.endsWith("-bow")) {
+                Mod.setField(ICE, "ignorePunches", 1000);
+            } else if (c.name.endsWith("-refused")) {
+                Mod.setField(ICE, "lateStop", LATE_STOP);
+            }
+            if (his(c)) {
+                Mod.setField(SPEED, "rememberedFor", mc.getConnection());
+                Mod.setField(SPEED, "remembered", HIS_SPEED);
             }
             Latency.install(PING_MS);
         });
-        Shoves shoves = c.name.startsWith("1223-icepath-") ? new Shoves(c.name.endsWith("-miss")) : null;
+        Shoves shoves = his(c) || c.name.startsWith("1223-icepath-") ? new Shoves(c.name) : null;
         ctx.waitTicks(5);
         long mark = LogTap.mark();
         ctx.runOnClient(mc -> tapOn());
@@ -275,8 +305,9 @@ public class SimChestExit1223Tests implements FabricClientGameTest {
         }
         List<String> log = LogTap.since(mark);
         for (String l : log) {
-            if (l.contains("[AutoSecret]") || l.contains("[AutoPuzzles]") || l.contains("mustTurn") || l.contains("[RightClick]")) {
-                String p = l.replaceAll("^.*?\\[(AutoSecret|AutoPuzzles|RightClick)\\]", "[$1]");
+            if (l.contains("[AutoSecret]") || l.contains("[AutoPuzzles]") || l.contains("mustTurn") || l.contains("[RightClick]")
+                    || shoves != null && l.contains("IcePath")) {
+                String p = l.replaceAll("^.*?\\[(AutoSecret|AutoPuzzles|RightClick|AutoIcePath|IcePathSolver)\\]", "[$1]");
                 println(label, "  log: " + (p.length() > 230 ? p.substring(0, 230) + "..." : p));
             }
         }
@@ -383,8 +414,15 @@ public class SimChestExit1223Tests implements FabricClientGameTest {
         }
     }
 
+    /** Ice Path at his own Attack Speed and with his bow. */
+    private static boolean his(Case c) {
+        return c.name.startsWith("1225-icepath-");
+    }
+
     /** Ice Path's slides, read off the sim once a tick. */
     private static final class Shoves {
+        private final String name;
+        /** Hits stop working after the third slide. */
         private final boolean miss;
         private final List<Integer> rests = new ArrayList<>();
         private int t;
@@ -395,8 +433,9 @@ public class SimChestExit1223Tests implements FabricClientGameTest {
         private boolean sliding;
         private boolean mob;
 
-        Shoves(boolean miss) {
-            this.miss = miss;
+        Shoves(String name) {
+            this.name = name;
+            this.miss = name.endsWith("-miss") || name.endsWith("-mixed");
         }
 
         void tick(Minecraft mc) {
@@ -423,19 +462,43 @@ public class SimChestExit1223Tests implements FabricClientGameTest {
             long hits = sent.stream().filter(l -> l.startsWith("hit with")).count();
             long shots = sent.stream().filter(l -> l.startsWith("use TERMINATOR")).count();
             double average = rests.stream().mapToInt(Integer::intValue).average().orElse(99);
+            long refused = log.stream().filter(l -> l.contains("the hit came before the end of the slide")).count();
+            int took = last - first + 1;
+            int gap = 99;
+            int ends = 99;
+            for (String l : sent) {
+                if (l.startsWith("end")) {
+                    ends++;
+                } else if (l.startsWith("hit with")) {
+                    gap = Math.min(gap, ends);
+                    ends = 0;
+                }
+            }
             println(label, String.format(Locale.ROOT, "RESULT silverfish: %d slides in %d tick(s), at rest before each next one %s, on average"
-                    + " %.1f; %d hit(s), %d shot(s)", slides, last - first + 1, rests, average, hits, shots));
+                    + " %.1f; %d hit(s), %d tick(s) apart or more, %d refused, %d shot(s)", slides, took, rests, average, hits, gap, refused, shots));
             if (mob) {
                 failures.add("Auto Clear's melee takes the puzzle's silverfish for a mob");
             }
-            if (miss) {
-                if (hits < 6 || shots < 1 || log.stream().noneMatch(l -> l.contains("the shortbow from now on"))) {
+            if (miss || name.endsWith("-bow")) {
+                if (hits < (miss ? 6 : 2) || shots < 1 || log.stream().noneMatch(l -> l.contains("the shortbow from now on"))) {
                     failures.add(hits + " hit(s) and " + shots + " shot(s): want the unanswered hits sent again, then the shortbow");
                 }
                 return;
             }
-            if (slides < 8 || hits != slides || shots > 0) {
+            if (slides < 8 || hits != slides + refused || shots > 0) {
                 failures.add(slides + " slides by " + hits + " hit(s) and " + shots + " shot(s), want one hit each and no shot");
+            }
+            if (name.endsWith("-refused")) {
+                if (refused < 1 || refused > MAX_REFUSED) {
+                    failures.add(refused + " hit(s) were refused, want 1 to " + MAX_REFUSED);
+                }
+                return;
+            }
+            if (name.startsWith("1225") && gap < HIT_GAP) {
+                failures.add("a hit went " + gap + " tick(s) after the one before: the silverfish is immune for " + HIT_GAP);
+            }
+            if (name.startsWith("1225") && took > SWORD_MAX) {
+                failures.add("the slides took " + took + " tick(s) (limit " + SWORD_MAX + ")");
             }
             if (average > REST_MAX) {
                 failures.add(String.format(Locale.ROOT, "the silverfish rested %.1f ticks on average before the next slide (limit %.1f)",
@@ -572,6 +635,9 @@ public class SimChestExit1223Tests implements FabricClientGameTest {
             room = null;
             HIDDEN.clear();
             puzzle(c, false);
+            if (his(c)) {
+                Mod.setField(SPEED, "remembered", -1);
+            }
             if (mc.getConnection() != null) {
                 Latency.remove();
             }
