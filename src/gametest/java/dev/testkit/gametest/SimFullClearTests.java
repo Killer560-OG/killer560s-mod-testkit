@@ -702,8 +702,9 @@ public class SimFullClearTests implements FabricClientGameTest {
             Matcher m = DECIDE_SCORE.matcher(l);
             if (m.find()) {
                 t.lastScore = Integer.parseInt(m.group(1));
+                t.reached300 |= t.lastScore >= 300;
             }
-            if (l.contains("300 reached - finishing")) {
+            if (l.contains("[Autopilot] 300 reached")) {
                 t.reached300 = true;
                 t.events.add(clip(l));
             }
