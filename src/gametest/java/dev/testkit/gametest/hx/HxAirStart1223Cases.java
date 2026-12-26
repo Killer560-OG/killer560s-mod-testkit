@@ -96,7 +96,7 @@ final class HxAirStart1223Cases {
     }
 
     private static long newestWarp() {
-        List<?> sent = (List<?>) Mod.field(EXEC, "hopSendTicks");
+        List<?> sent = (List<?>) Mod.staticCall(EXEC, "hopSendTicks");
         return sent.isEmpty() ? -1 : (Long) sent.get(sent.size() - 1);
     }
 

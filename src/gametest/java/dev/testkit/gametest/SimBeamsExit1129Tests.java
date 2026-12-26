@@ -545,7 +545,7 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
         }
     }
 
-    /** Only {@link #HIS_PAIRS} left lit, as in his room. */
+    /** Only {@link #HIS_PAIRS} left lit, as in his room. The others turn to a block no hit leaves: prismarine reads as a joined pair. */
     private static void lightHisPairs(ClientGameTestContext ctx) {
         java.util.Set<BlockPos> dark = ctx.computeOnClient(mc -> {
             Object layout = ModUnderTest.staticCall(LAYOUT, "capture");
@@ -566,7 +566,7 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
             all.removeAll(his);
             var server = mc.getSingleplayerServer();
             server.execute(() -> all.forEach(p -> server.overworld().setBlockAndUpdate(p,
-                    net.minecraft.world.level.block.Blocks.PRISMARINE.defaultBlockState())));
+                    net.minecraft.world.level.block.Blocks.STONE_BRICKS.defaultBlockState())));
             return all;
         });
         ctx.waitFor(mc -> dark.stream().noneMatch(p -> mc.level.getBlockState(p).is(net.minecraft.world.level.block.Blocks.SEA_LANTERN)));
