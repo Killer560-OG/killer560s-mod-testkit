@@ -92,31 +92,41 @@ public class ZpewMultiTickTests implements FabricClientGameTest {
     static void own(ClientGameTestContext ctx, String name, dev.testkit.gametest.SameTick.Act act) {
         Scenario.run(ctx, name, (server, scenario) -> build(server), (server, scenario) -> {
             Hx hx = null;
-            dev.testkit.gametest.SameTick[] st = {null};
             List<String> problems = new ArrayList<>();
+            boolean use = act == dev.testkit.gametest.SameTick.Act.USE;
+            boolean tp = act == dev.testkit.gametest.SameTick.Act.TP;
             try {
                 hx = ZpewCampaignTests.setUp(ctx, 4);
+                hx.give(0, ZpewCampaignTests.aotv(4));
                 hx.give(1, ZpewCampaignTests.aotv(4));
                 hookTicks(ctx);
                 String who = ZpewCampaignTests.name(ctx);
                 oldManualConfig(ctx);
                 ctx.getInput().holdKey(o -> o.keyShift);
-                if (act != null) {
-                    st[0] = ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act, 1,
-                            p -> p instanceof ServerboundUseItemPacket, 0, 1));
+                oneTick = use;
+                ownTpOk = tp;
+                int shared = 0;
+                // a teleport case presses 0, 1 or 2 ticks behind the /tp, so some accept shares the use's tick
+                for (int rep = 0; rep < (tp ? 6 : 3); rep++) {
+                    int behind = rep % 3;
+                    Runnable fire = act == null ? () -> ctx.getInput().pressKey(o -> o.keyUse)
+                            : tp ? () -> {
+                                server.command("execute as " + who + " at @s run tp @s ~ ~ ~");
+                                ctx.waitTicks(behind);
+                                ctx.getInput().pressKey(o -> o.keyUse);
+                            } : () -> ZpewCampaignTests.atTickStart = () -> withClick(act);
+                    ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.start());
+                    problems.addAll(shot(ctx, server, hx, scenario, who, 0, name + " right click " + rep, 1, fire,
+                            use ? 2 : 1, use ? 2 : 1));
+                    ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.stop());
+                    if (act != null && sharedTick(dev.testkit.harness.WireCapture.snapshot(), act)) {
+                        shared++;
+                    }
                 }
-                for (int rep = 0; rep < 3; rep++) {
-                    problems.addAll(shot(ctx, server, hx, scenario, who, 0, name + " right click " + rep, 1,
-                            () -> ctx.getInput().pressKey(o -> o.keyUse), 1, 1));
-                }
                 if (act != null) {
-                    dev.testkit.gametest.SameTick done = st[0];
-                    ctx.runOnClient(mc -> done.close());
-                    st[0] = null;
-                    scenario.log(name + ": " + done.report());
-                    String why = done.verdict("own etherwarp");
-                    if (why != null) {
-                        problems.add(why);
+                    scenario.log(name + ": " + shared + " client tick(s) carried the use and his " + act);
+                    if (shared < (tp ? 1 : 3)) {
+                        problems.add("only " + shared + " tick(s) carried the use and his " + act + " (nothing tested)");
                     }
                 } else {
                     ctx.runOnClient(mc -> Mod.set("leftclickew.LeftClickEtherwarpConfig", "setEnabled", true));
@@ -126,10 +136,8 @@ public class ZpewMultiTickTests implements FabricClientGameTest {
                     }
                 }
             } finally {
-                if (st[0] != null) {
-                    dev.testkit.gametest.SameTick open = st[0];
-                    ctx.runOnClient(mc -> open.close());
-                }
+                oneTick = false;
+                ownTpOk = false;
                 ctx.runOnClient(mc -> {
                     Mod.set("leftclickew.LeftClickEtherwarpConfig", "setEnabled", false);
                     multiWarps(false);
@@ -141,6 +149,59 @@ public class ZpewMultiTickTests implements FabricClientGameTest {
             }
         });
     }
+
+    /**
+     * At START of a tick: his other action, then the use click, both handled by this tick's handleKeybinds. A container click
+     * is on his inventory, opened and closed again in place (the use key does nothing under a screen).
+     */
+    private static void withClick(dev.testkit.gametest.SameTick.Act act) {
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        var use = mc.options.keyUse.getDefaultKey();
+        switch (act) {
+            case USE -> KeyMapping.click(use);
+            case ATTACK -> KeyMapping.click(mc.options.keyAttack.getDefaultKey());
+            case SWAP -> mc.player.getInventory().setSelectedSlot(mc.player.getInventory().getSelectedSlot() == 0 ? 1 : 0);
+            case CLICK -> {
+                dev.testkit.compat.McCompat.setScreen(mc, new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
+                var menu = mc.player.containerMenu;
+                mc.gameMode.handleContainerInput(menu.containerId, menu.slots.size() - 1, 0,
+                        net.minecraft.world.inventory.ContainerInput.PICKUP, mc.player);
+                dev.testkit.compat.McCompat.setScreen(mc, null);
+                mc.options.keyShift.setDown(true); // opening the screen released it
+            }
+            default -> throw new IllegalArgumentException(act.name());
+        }
+        KeyMapping.click(use);
+    }
+
+    /** Whether one client tick on the wire holds the use and his other action. */
+    private static boolean sharedTick(List<dev.testkit.harness.WireCapture.Sent> wire, dev.testkit.gametest.SameTick.Act act) {
+        int uses = 0;
+        boolean other = false;
+        for (dev.testkit.harness.WireCapture.Sent x : wire) {
+            String t = x.type();
+            if (t.equals("minecraft:client_tick_end")) {
+                uses = 0;
+                other = false;
+                continue;
+            }
+            uses += t.equals("minecraft:use_item") ? 1 : 0;
+            other |= switch (act) {
+                case ATTACK -> t.contains("swing") || t.contains("punch") || t.contains("attack");
+                case SWAP -> t.equals("minecraft:set_carried_item");
+                case CLICK -> t.equals("minecraft:container_click");
+                case TP -> t.equals("minecraft:accept_teleportation");
+                default -> false;
+            };
+            if (act == dev.testkit.gametest.SameTick.Act.USE ? uses > 1 : uses > 0 && other) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** {@link #shot}: every use belongs to one tick (two clicks of his own). */
+    static boolean oneTick;
 
     /** Loads a saved config that still holds the removed keys; the next save must drop them. */
     private static void oldManualConfig(ClientGameTestContext ctx) {
@@ -399,7 +460,7 @@ public class ZpewMultiTickTests implements FabricClientGameTest {
     static List<String> shot(ClientGameTestContext ctx, TestServer server, Hx hx, Scenario scenario, String who, int lat,
                              String label, int lane, Runnable fire, int expectUses, int expectWarps) {
         final int step = STEP;
-        final int expectTicks = expectUses;
+        final int expectTicks = oneTick ? 1 : expectUses;
         List<String> problems = new ArrayList<>();
         int z = Z0 + 10 * lane;
         ZpewCampaignTests.tpTo(ctx, server, who, X0 + 0.5, Y, z + 0.5, true);
