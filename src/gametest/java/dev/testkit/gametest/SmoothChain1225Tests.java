@@ -30,6 +30,7 @@ import net.minecraft.world.phys.Vec3;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
@@ -165,9 +166,11 @@ public class SmoothChain1225Tests implements FabricClientGameTest {
                 + ", " + land(20, 16, 0) + ", " + land(20, 24, 0) + ", a 21 3, u 100 4 a -90 9, u 100 5 a -90 9, "
                 + land(120, 32, 0) + ", " + land(120, 40, 0) + ", a 121 5", failures);
 
-        // Corrections: no glide, no wait, and the next warp glides again from where he then is.
-        List<double[]> f = play(ctx, sp, START_C, warp(0, 1, -90, 8, 0) + ", " + warp(50, 2, -90, 16, 0) + ", "
-                + warp(100, 3, -90, 24, 0) + ", " + land(150, 12, 0).replace('l', 'c') + ", " + warp(500, 4, -90, 20, 0));
+        // Corrections: no glide, no wait, and the next warp glides again from where he then is. At a pace of 300 ms, so
+        // that a hitch cannot end the glide before the correction.
+        setFeature(ctx, true, 300);
+        List<double[]> f = play(ctx, sp, START_C, warp(0, 1, -90, 8, 0) + ", " + warp(150, 2, -90, 16, 0) + ", "
+                + warp(300, 3, -90, 24, 0) + ", " + land(350, 12, 0).replace('l', 'c') + ", " + warp(700, 4, -90, 20, 0));
         judgeCorrection("correction mid-chain", f, START_C.add(12, 0, 0), true, failures);
         judgeGlides("warp after a correction", f, START_C.add(12, 0, 0), START_C.add(20, 0, 0), failures);
         f = play(ctx, sp, START_C, "u 0 1 a -90 9, a 40 1, " + land(400, 8, 0).replace('l', 'c'));
@@ -292,6 +295,10 @@ public class SmoothChain1225Tests implements FabricClientGameTest {
         int behind = 0;
         double longest = 0;
         double leg = 0;
+        double[] seenAt = new double[way.length];
+        double late = 0;
+        Vec3 last = start;
+        double slowest = 0;
         double frameSum = 0;
         long lastLanding = 0;
         double arrival = -1;
@@ -300,9 +307,10 @@ public class SmoothChain1225Tests implements FabricClientGameTest {
             double[] f = frames.get(i);
             double ms = (f[0] - frames.get(i - 1)[0]) / 1e6;
             frameSum += ms;
+            slowest = Math.max(slowest, ms);
             Vec3 him = new Vec3(f[4], f[5], f[6]);
             int was = landed;
-            for (int j = landed + 1; j < way.length && j <= landed + 4; j++) {
+            for (int j = landed + 1; j < way.length; j++) {
                 if (him.distanceTo(line.get(j)) < 0.3) {
                     landed = j;
                     seen++;
@@ -313,19 +321,20 @@ public class SmoothChain1225Tests implements FabricClientGameTest {
             if (landed == 0) {
                 continue;
             }
-            // The first spot of the line, not before the last frame's, that the camera is on.
+            // The spot of the line the camera is on, not before the last frame's. A later piece must fit clearly better: the line
+            // crosses itself, and turns so sharply that the piece just left still fits a little.
             Vec3 camera = new Vec3(f[1], f[2], f[3]);
             double nearest = Double.MAX_VALUE;
             double now = at;
             int on = piece;
-            for (int j = piece; j <= landed && nearest > OFF_LINE; j++) {
+            for (int j = piece; j <= landed; j++) {
                 Vec3 a = line.get(j - 1);
                 Vec3 d = line.get(j).subtract(a);
                 double len = d.length();
                 double t = Math.max(0, Math.min(1, camera.subtract(a).dot(d) / (len * len)));
                 double s = way[j - 1] + t * len;
                 double miss = camera.distanceTo(a.add(d.scale(t)));
-                if (s >= at - OFF_LINE && miss < nearest) {
+                if (s >= at - OFF_LINE && miss < nearest - 0.06) {
                     nearest = miss;
                     now = s;
                     on = j;
@@ -334,6 +343,7 @@ public class SmoothChain1225Tests implements FabricClientGameTest {
             off = Math.max(off, nearest);
             if (landed != was) {
                 leg = way[landed] - at; // the glide sets its pace here and keeps it until the next landing
+                Arrays.fill(seenAt, was + 1, landed + 1, f[0]);
             }
             double step = now - at;
             back = Math.min(back, step);
@@ -342,12 +352,16 @@ public class SmoothChain1225Tests implements FabricClientGameTest {
                 jumps++;
                 jump = Math.max(jump, step);
             }
-            if (was > 0 && way[was] - at > 0.5 && step < 0.001) {
+            if (was > 0 && way[was] - at > 0.5 && camera.distanceTo(last) < 0.001) {
                 still++;
             }
+            last = camera;
             int ahead = 0;
             for (int j = on; j <= landed; j++) {
-                ahead += way[j] > now + 0.1 ? 1 : 0;
+                if (way[j] > now + OFF_LINE) {
+                    ahead++;
+                    late = Math.max(late, (f[0] - seenAt[j]) / 1e6);
+                }
             }
             behind = Math.max(behind, ahead);
             longest = Math.max(longest, way[landed] - now);
@@ -359,10 +373,11 @@ public class SmoothChain1225Tests implements FabricClientGameTest {
             before = ms;
         }
         double frame = frameSum / Math.max(1, frames.size() - 1);
-        println(String.format(Locale.ROOT, "%s: %d landings (%d seen), %.0f blocks, %d frames of %.1f ms; off the line %.2f, "
-                + "back %.2f, jumps %d (largest %.1f blocks in a frame), frames standing still on the way %d, at most %d "
-                + "landings / %.1f blocks behind, there %.0f ms after the last landing", name, way.length - 1, seen,
-                way[way.length - 1], frames.size(), frame, off, back, jumps, jump, still, behind, longest, arrival));
+        println(String.format(Locale.ROOT, "%s: %d landings (%d seen), %.0f blocks, %d frames of %.1f ms (slowest %.0f); off the "
+                + "line %.2f, back %.2f, jumps %d (largest %.1f blocks in a frame), frames standing still on the way %d, at most "
+                + "%d landings / %.1f blocks behind, a landing passed within %.0f ms, there %.0f ms after the last landing", name,
+                way.length - 1, seen, way[way.length - 1], frames.size(), frame, slowest, off, back, jumps, jump, still, behind,
+                longest, late, arrival));
         if (landed < way.length - 1) {
             failures.add(name + ": only landing " + landed + " of " + (way.length - 1) + " reached him - nothing proven");
         }
@@ -381,10 +396,10 @@ public class SmoothChain1225Tests implements FabricClientGameTest {
         if (still > 0) {
             failures.add(name + ": the camera stood still for " + still + " frame(s) in the middle of the way");
         }
-        if (behind > 3) {
-            failures.add(name + ": the camera was " + behind + " landings behind");
+        if (late > 2 * GLIDE_MS + slowest) {
+            failures.add(String.format(Locale.ROOT, "%s: a landing was still ahead of the camera after %.0f ms", name, late));
         }
-        if (arrival < 0 || arrival > GLIDE_MS + 2 * frame + 30) {
+        if (arrival < 0 || arrival > GLIDE_MS + 2 * slowest + 10) {
             failures.add(String.format(Locale.ROOT, "%s: the camera arrived %.0f ms after the last landing", name, arrival));
         }
     }
