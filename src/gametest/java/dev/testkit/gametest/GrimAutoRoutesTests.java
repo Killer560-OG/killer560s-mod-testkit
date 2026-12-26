@@ -2636,7 +2636,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
      * server made no etherwarp and GrimAC is silent. With {@code act}: his action goes into the walk's ticks and the wire
      * must show a server tick that carried both a walk packet and his. {@code again}: the route is run a second time at once.
      * With {@code door} (62-argrim-1225-oldtrapexit*, mod oldtrap-exit-1225) the room has Old Trap's doorway and the route is
-     * his two walk nodes there, Auto Trap on: he goes out round the doorway's corner and past the server's edge of the room.
+     * his two walk nodes there, Auto Trap on: he goes out round the doorway's corner and past the server's edge of the room, where the walk's own log says it crossed the way out.
      */
     private static void caseTrapExitRun(Session c, dev.testkit.gametest.SameTick.Act act, boolean again, boolean door) {
         ClientGameTestContext ctx = c.ctx();
@@ -2697,7 +2697,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 }
                 int want = run + 1;
                 boolean ran = waitFor(ctx, 300, () -> LogTap.since(mark).stream()
-                        .filter(l -> l.contains(door ? "[AutoTrap] left " : "trap exit: ran on out")).count() >= want);
+                        .filter(l -> l.contains(door ? "crossed the way out" : "trap exit: ran on out")).count() >= want);
                 c.note(label + ": run " + want + " ran on out " + ran + " at " + relPos(ctx));
                 check(ran, label + ": run " + want + " never ran on out of the pair");
                 ctx.waitTicks(8);
