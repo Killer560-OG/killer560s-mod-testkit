@@ -46,6 +46,14 @@ public class SimTttGaps1129Tests implements FabricClientGameTest {
             + "IAAAAAAAAABAIABAIABAIAAAAABQIABQIABQIAAAABAAAADAIBAAAABAIABAIABAIBAAAABQIABQIABQIAAAAACAIAAAAAAAABAAAAAAABAAAA"
             + "AAABAAAAAAAAAAAAAAABAAAAEgEBAAAADgIAAAAADQAAAAAADwMAAAAACgIDAAAACQE";
     private static final String LAST = "1223-sim-tttgaps-last";
+    /**
+     * Mod branch ttt-leave-1226: the board as Hypixel answers him, the button gone at once and the mark on its frame 6 ticks
+     * later, the first click lost. The warp to the gap room goes once the button is gone, before the mark shows; a button
+     * still there is clicked again and nothing is left before that.
+     */
+    private static final String CLICK = "1226-sim-tttgaps-click";
+    /** Mod branch ttt-leave-1226: Solo 300 with the secret chest air until he is near it; the sweep goes back and opens it. */
+    private static final String CHESTFAR = "1226-sim-ttt-chestfar";
     /** {@link #FIXED_FLOOR} with New Trap where the Entrance was, so Bridges is next to Tic Tac Toe and New Trap and Crypt are next
      * to Bridges, every door between them a real doorway. (No floor of the sim can hold Layers, an L of three tiles.) */
     private static final String LAST_FLOOR = "MC2:CxYLVGljIFRhYyBUb2UIRW50cmFuY2UFTW9zc3kGTXVzZXVtBUZsYWdzB0J1dHRvbnMGUml0dWFsBUZhaXJ5BlRlbXBsZQVCbG9vZA1UZWxl"
@@ -74,7 +82,7 @@ public class SimTttGaps1129Tests implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
-        for (String name : new String[]{ON, OFF, CHEST, LAST}) {
+        for (String name : new String[]{ON, OFF, CHEST, LAST, CLICK, CHESTFAR}) {
             if (System.getProperty("testkit.scenario", "").isBlank() || Scenario.skip(name)) {
                 continue;
             }
@@ -82,7 +90,11 @@ public class SimTttGaps1129Tests implements FabricClientGameTest {
                 Scenario.skipped(name, "Dungeons Autopilot is cheat build only");
                 continue;
             }
-            if (name.equals(LAST)) {
+            if (name.equals(CLICK)) {
+                click(ctx);
+            } else if (name.equals(CHESTFAR)) {
+                chestFar(ctx);
+            } else if (name.equals(LAST)) {
                 last(ctx);
             } else {
                 one(ctx, name, name.equals(ON));
@@ -352,6 +364,334 @@ public class SimTttGaps1129Tests implements FabricClientGameTest {
             Report.caseFinished(LAST, failures.isEmpty() ? "PASS" : "FAIL", "n/a (singleplayer)", String.join("; ", failures),
                     List.of(), List.of());
             SuiteVerdict.finished(LAST);
+        }
+    }
+
+    // ---- leaving on the click (ttt-leave-1226) ------------------------------------------------------------------------
+
+    private static final int MARK_DELAY = 6;
+
+    /** One square he clicked: client ticks (and the server's, for the delayed mark). */
+    private static final class Click {
+        net.minecraft.core.BlockPos cell;
+        net.minecraft.core.BlockPos wall;
+        net.minecraft.world.level.block.state.BlockState button;
+        net.minecraft.world.level.block.state.BlockState before;
+        net.minecraft.world.level.block.state.BlockState painted;
+        int index;
+        int tick;
+        int gone = -1;
+        int marked = -1;
+        int warp = -1;
+        int age = -1;
+        boolean lost;
+    }
+
+    private static final List<Click> CLICKS = new java.util.concurrent.CopyOnWriteArrayList<>();
+    private static volatile boolean watching;
+    private static volatile int clientTick;
+    private static boolean hooked;
+
+    private static void hook() {
+        if (hooked) {
+            return;
+        }
+        hooked = true;
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.START_CLIENT_TICK.register(mc -> {
+            clientTick++;
+            if (!watching || mc.level == null) {
+                return;
+            }
+            for (Click c : CLICKS) {
+                if (c.gone < 0 && mc.level.getBlockState(c.cell).isAir()) {
+                    c.gone = clientTick;
+                }
+                if (c.marked < 0 && !mc.level.getBlockState(c.wall).equals(c.before)) {
+                    c.marked = clientTick;
+                }
+            }
+        });
+        net.fabricmc.fabric.api.event.player.UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
+            net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+            net.minecraft.core.BlockPos pos = hit.getBlockPos();
+            if (watching && level.isClientSide() && player == mc.player && (Boolean) ModUnderTest.staticCall(
+                    "com.killer560.hub.roomsim.puzzles.SimTicTacToePuzzle", "isCell",
+                    new Class<?>[]{net.minecraft.core.BlockPos.class}, new Object[]{pos})
+                    && level.getBlockState(pos).getBlock() instanceof net.minecraft.world.level.block.ButtonBlock) {
+                int[] cr = (int[]) ModUnderTest.staticCall("com.killer560.hub.dungeon.DungeonModel", "currentRoomClayAndRotation");
+                Class<?>[] types = {net.minecraft.core.BlockPos.class, int[].class};
+                net.minecraft.core.BlockPos rel = (net.minecraft.core.BlockPos) ModUnderTest.staticCall(
+                        "com.killer560.hub.puzzlesolvers.PuzzleCoords", "relative", types, new Object[]{pos, cr});
+                Click c = new Click();
+                c.cell = pos.immutable();
+                c.wall = (net.minecraft.core.BlockPos) ModUnderTest.staticCall("com.killer560.hub.puzzlesolvers.PuzzleCoords",
+                        "real", new Class<?>[]{int.class, int.class, int.class, int[].class},
+                        new Object[]{7, rel.getY(), rel.getZ(), cr});
+                c.index = (72 - rel.getY()) * 3 + 17 - rel.getZ();
+                c.button = level.getBlockState(pos);
+                c.before = level.getBlockState(c.wall);
+                c.tick = clientTick;
+                c.lost = CLICKS.isEmpty();
+                CLICKS.add(c);
+            }
+            return net.minecraft.world.InteractionResult.PASS;
+        });
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.START_SERVER_TICK.register(server -> {
+            if (!watching) {
+                return;
+            }
+            var level = server.overworld();
+            for (Click c : CLICKS) {
+                if (c.painted == null) {
+                    var now = level.getBlockState(c.wall);
+                    if (now.equals(c.before)) {
+                        continue;   // the sim has not painted it yet
+                    }
+                    c.painted = now;
+                    c.age = 0;
+                    if (c.lost) {
+                        unplay(c.index);
+                        level.setBlockAndUpdate(c.cell, c.button);
+                        level.setBlockAndUpdate(c.wall, c.before);
+                        continue;
+                    }
+                }
+                if (!c.lost && c.age <= MARK_DELAY) {
+                    level.setBlockAndUpdate(c.wall, c.age < MARK_DELAY ? c.before : c.painted);
+                    c.age++;
+                }
+            }
+        });
+    }
+
+    /** The sim forgets the click: its square is empty again and no reply is due. */
+    private static void unplay(int index) {
+        try {
+            Class<?> sim = Class.forName("com.killer560.hub.roomsim.puzzles.SimTicTacToePuzzle");
+            java.lang.reflect.Field board = sim.getDeclaredField("board");
+            board.setAccessible(true);
+            ((char[]) board.get(null))[index] = '\0';
+            java.lang.reflect.Field reply = sim.getDeclaredField("pendingReply");
+            reply.setAccessible(true);
+            reply.set(null, null);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static void click(ClientGameTestContext ctx) {
+        boolean routesBefore = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.call(ModUnderTest.config(AR_CONFIG), "isEnabled",
+                new Class<?>[0], new Object[0]));
+        Object modeBefore = ctx.computeOnClient(mc -> ModUnderTest.call(ModUnderTest.config(AS_CONFIG), "getMode",
+                new Class<?>[0], new Object[0]));
+        Integer renderBefore = SimTrapRoutes1121Tests.setUp(ctx, CLICK);
+        if (renderBefore == null) {
+            return;
+        }
+        Report.caseStarted(CLICK);
+        List<String> failures = new ArrayList<>();
+        SimAutoSecretTests.writeRoutes(ctx, Map.of());
+        dev.testkit.harness.PearlSpread.set(true);
+        hook();
+        java.util.function.Consumer<net.minecraft.network.protocol.Packet<?>> tap = dev.testkit.harness.PacketTrace.tap;
+        String facts = "";
+        try {
+            CLICKS.clear();
+            ctx.runOnClient(mc -> dev.testkit.harness.PacketTrace.tap = p -> {
+                if (tap != null) {
+                    tap.accept(p);
+                }
+                if (p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket && !CLICKS.isEmpty()) {
+                    Click last = CLICKS.get(CLICKS.size() - 1);
+                    if (last.warp < 0) {
+                        last.warp = clientTick;
+                    }
+                }
+            });
+            watching = true;
+            lastRun(ctx, true, failures);
+            watching = false;
+            StringBuilder per = new StringBuilder();
+            int gaps = 0;
+            for (Click c : CLICKS) {
+                per.append(" [square ").append(c.index).append(c.lost ? " lost" : "").append(": button gone +")
+                        .append(c.gone < 0 ? -1 : c.gone - c.tick).append(", mark +").append(c.marked < 0 ? -1 : c.marked - c.tick)
+                        .append(", warp +").append(c.warp < 0 ? -1 : c.warp - c.tick).append(']');
+            }
+            facts = "clicks:" + per;
+            println(CLICK, facts);
+            if (CLICKS.size() < 3) {
+                failures.add("only " + CLICKS.size() + " click(s): " + facts);
+            } else {
+                Click lost = CLICKS.get(0);
+                if (CLICKS.get(1).index != lost.index) {
+                    failures.add("the lost click's square was not clicked again: " + facts);
+                }
+                if (lost.warp >= 0) {
+                    failures.add("he warped on a click the server never took: " + facts);
+                }
+                for (Click c : CLICKS.subList(1, CLICKS.size())) {
+                    if (c.warp < 0 || c.warp - c.tick > 40) {
+                        continue;   // no gap for this square (his last one, or nothing near)
+                    }
+                    gaps++;
+                    if (c.gone < 0 || c.warp < c.gone) {
+                        failures.add("square " + c.index + ": warped before its button was gone");
+                    }
+                    if (c.marked < 0 || c.warp > c.marked) {
+                        failures.add("square " + c.index + ": warped " + (c.warp - c.tick) + " tick(s) after the click, only after"
+                                + " the mark showed at +" + (c.marked - c.tick));
+                    }
+                }
+                if (gaps < 2) {
+                    failures.add("only " + gaps + " square(s) left the board: " + facts);
+                }
+            }
+        } catch (Throwable t) {
+            failures.add("threw: " + t);
+            t.printStackTrace(System.out);
+        } finally {
+            watching = false;
+            dev.testkit.harness.PearlSpread.set(false);
+            ctx.runOnClient(mc -> {
+                dev.testkit.harness.PacketTrace.tap = tap;
+                ModUnderTest.set(ModUnderTest.config(AR_CONFIG), "setEnabled", routesBefore);
+                ModUnderTest.call(ModUnderTest.config(AS_CONFIG), "setMode", new Class<?>[]{modeBefore.getClass()},
+                        new Object[]{modeBefore});
+            });
+            SimTrapRoutes1121Tests.tearDown(ctx, renderBefore);
+            for (String f : failures) {
+                println(CLICK, "FAIL: " + f);
+            }
+            println(CLICK, failures.isEmpty() ? "PASS " + facts : "FAIL (" + failures.size() + ")");
+            Report.caseFinished(CLICK, failures.isEmpty() ? "PASS" : "FAIL", "n/a (singleplayer)",
+                    failures.isEmpty() ? facts : String.join("; ", failures), List.of(), List.of());
+            SuiteVerdict.finished(CLICK);
+        }
+    }
+
+    // ---- the chest that is air from far away (ttt-leave-1226) --------------------------------------------------------
+
+    private static void chestFar(ClientGameTestContext ctx) {
+        Object modeBefore = ctx.computeOnClient(mc -> ModUnderTest.call(ModUnderTest.config(AS_CONFIG), "getMode",
+                new Class<?>[0], new Object[0]));
+        Integer renderBefore = SimTrapRoutes1121Tests.setUp(ctx, CHESTFAR);
+        if (renderBefore == null) {
+            return;
+        }
+        Report.caseStarted(CHESTFAR);
+        List<String> failures = new ArrayList<>();
+        SimAutoSecretTests.writeRoutes(ctx, Map.of());
+        String before = System.getProperty("testkit.mobfloorCode");
+        System.setProperty("testkit.mobfloorCode", LAST_FLOOR);
+        String cheat = "com.killer560.hub.cheatutils.CheatUtilsConfig";
+        String facts = "";
+        try {
+            List<String> problems = new ArrayList<>();
+            SimMobFloorTests.buildMobFloor(ctx, problems, new ArrayList<>());
+            if (ctx.computeOnClient(mc -> mc.level == null)) {
+                failures.add("the floor did not load: " + problems);
+                return;
+            }
+            SimMobFloorTests.giveItems(ctx, "ASPECT_OF_THE_VOID", "BAT_WAND", "DUNGEONBREAKER", "SUPERBOOM_TNT", "ENDER_PEARL");
+            for (SimAutoClearTests.Room r : SimAutoClearTests.floor(ctx)) {
+                if (r.mob()) {
+                    ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.SimRoomState", "markCleared",
+                            new Class<?>[]{String.class}, new Object[]{r.name()}));
+                }
+            }
+            ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_SCORE, "creditRoomSecrets", new Class<?>[]{String.class, int.class},
+                    new Object[]{"test", (Integer) ModUnderTest.staticCall(SIM_SCORE, "secretsTotal") - 1}));
+            String in = null;
+            for (int[] d : new int[][]{{0, 0}, {-9, -9}, {9, -9}, {-9, 9}, {9, 9}}) {
+                if (!"Tic Tac Toe".equals(in)) {
+                    SimTrapRoutes1121Tests.standOnTile(ctx, 2, 2, d[0], d[1]);
+                    in = SimTrapRoutes1121Tests.liveRoomName(ctx);
+                }
+            }
+            if (!"Tic Tac Toe".equals(in)) {
+                failures.add("he stands in " + in + ", not in Tic Tac Toe");
+                return;
+            }
+            ctx.waitTicks(20);
+            SimTttLever1225Tests.Secret chest = SimTttLever1225Tests.build(ctx, false);
+            ctx.waitTicks(20);
+            if (chest.shown) {
+                failures.add("the chest showed before the run began: nothing tested");
+                return;
+            }
+            SimAutoClearTests.setMode(ctx, "ANY_MOB_ROOM", "SPIRIT_SCEPTRE");
+            long mark = LogTap.mark();
+            boolean started = ctx.computeOnClient(mc -> {
+                configure(CHESTFAR, false);
+                Object c = ModUnderTest.config(cheat);
+                ModUnderTest.set(c, "setSecretAuraEnabled", true);
+                ModUnderTest.set(c, "setAuraChests", true);
+                ModUnderTest.call(c, "setAuraRange", new Class<?>[]{double.class}, new Object[]{4.5});
+                Object solo = ModUnderTest.enumValue(AS_CONFIG + "$Mode", "SOLO_300");
+                ModUnderTest.call(ModUnderTest.config(AS_CONFIG), "setMode", new Class<?>[]{solo.getClass()}, new Object[]{solo});
+                ModUnderTest.staticCall("com.killer560.hub.doorkeys.DungeonKeys", "onChat", new Class<?>[]{String.class},
+                        new Object[]{"Tester has obtained Blood Key!"});
+                return Boolean.TRUE.equals(ModUnderTest.staticCall(AS, "startAutopilot"));
+            });
+            if (!started) {
+                failures.add("Dungeons Autopilot refused to start");
+                return;
+            }
+            int t = 0;
+            for (; t < 3600 && chest.opens == 0; t++) {
+                ctx.waitTicks(1);
+                ctx.computeOnClient(mc -> SimApFix1123Tests.force305());
+                if (t > 40 && t % 20 == 0 && !(Boolean) ctx.computeOnClient(mc -> ModUnderTest.staticCall(AS, "isRunning"))) {
+                    break;
+                }
+            }
+            List<String> log = LogTap.since(mark);
+            for (String l : log) {
+                if (l.contains("sweep") || l.contains("Tic Tac Toe") && l.contains("[AutoSecret]") || l.contains("game over")
+                        || l.contains("| pick ")) {
+                    println(CHESTFAR, strip(l));
+                }
+            }
+            boolean solved = log.stream().anyMatch(l -> l.contains("TicTacToe: game over"));
+            boolean swept = log.stream().anyMatch(l -> l.contains("sweep: Tic Tac Toe still has the secret"));
+            facts = "game solved " + solved + ", sweep went for the chest " + swept + ", chest sent " + chest.shown + ", opened "
+                    + chest.opens + " time(s) after " + t + " tick(s)";
+            println(CHESTFAR, facts);
+            if (!solved) {
+                failures.add("Tic Tac Toe was never done");
+            }
+            if (chest.opens == 0) {
+                failures.add("the sweep never went back for the secret chest: " + facts);
+            }
+        } catch (Throwable t) {
+            failures.add("threw: " + t);
+            t.printStackTrace(System.out);
+        } finally {
+            SimTttLever1225Tests.secret = null;
+            if (before == null) {
+                System.clearProperty("testkit.mobfloorCode");
+            } else {
+                System.setProperty("testkit.mobfloorCode", before);
+            }
+            ctx.runOnClient(mc -> {
+                ModUnderTest.staticCall(AS, "stop", new Class<?>[]{String.class, boolean.class}, new Object[]{"test over", true});
+                Object auto = ModUnderTest.config(PUZ_CONFIG);
+                ModUnderTest.set(auto, "setAutoTicTacToeEnabled", false);
+                ModUnderTest.set(auto, "setAutoPuzzlesMasterEnabled", false);
+                ModUnderTest.set(ModUnderTest.config(cheat), "setSecretAuraEnabled", false);
+                ModUnderTest.call(ModUnderTest.config(AS_CONFIG), "setMode", new Class<?>[]{modeBefore.getClass()},
+                        new Object[]{modeBefore});
+            });
+            SimMobFloorTests.leave(ctx);
+            SimTrapRoutes1121Tests.tearDown(ctx, renderBefore);
+            for (String f : failures) {
+                println(CHESTFAR, "FAIL: " + f);
+            }
+            println(CHESTFAR, failures.isEmpty() ? "PASS " + facts : "FAIL (" + failures.size() + ")");
+            Report.caseFinished(CHESTFAR, failures.isEmpty() ? "PASS" : "FAIL", "n/a (singleplayer)",
+                    failures.isEmpty() ? facts : String.join("; ", failures), List.of(), List.of());
+            SuiteVerdict.finished(CHESTFAR);
         }
     }
 
