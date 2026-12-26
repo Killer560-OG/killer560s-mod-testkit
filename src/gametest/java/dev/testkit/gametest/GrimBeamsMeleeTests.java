@@ -22,7 +22,8 @@ import java.util.Locale;
  * lands him with a server teleport that keeps his rotation (what an etherwarp does) next to a sea lantern, and drives the
  * mod's own pieces at START_CLIENT_TICK, where the auto runs: in the landing tick sneak is let go and the body turned onto
  * the lantern ({@code AutoPuzzleUtil.aimBodyAt}, as {@code AutoBeams.meleeTick} does); the next tick
- * {@code AutoBeams.meleeClick} - the hit itself, vanilla's start / swing / abort.
+ * {@code AutoBeams.meleeClick} - the hit itself, vanilla's start / swing / abort. This is the slower order, one lantern at a
+ * time; the auto's own, with the hit in the landing tick, is in {@code hx/HxBeamsMelee1223Cases}.
  *
  * <p>Rounds: a lantern in a wall at eye height, one high in the wall, one in the floor, one 4.0 blocks off (eye to box),
  * one where the body is left a quarter turn off (the hit must turn first and go the tick after, never on a look that

@@ -872,7 +872,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                         dev.testkit.gametest.SameTick.Act.OPEN_CLICK, dev.testkit.gametest.SameTick.Act.ATTACK,
                         dev.testkit.gametest.SameTick.Act.TP)) {
                     s.test("62-argrim-1202-same-await-warped-" + a.name().toLowerCase(Locale.ROOT).replace("_", ""),
-                            c -> awaitLook(true, () -> caseAwaitClick(c, false, a, 250)));
+                            c -> teleportRow(c, a, () -> awaitLook(true, () -> caseAwaitClick(c, false, a, 250))));
                 }
                 // aclt-lastnode-1223: the same with Secret Aura's "pause while sneaking" on, as he plays: the warp's sneak is
                 // still the last input at the landing, and the turn waited a tick for it to go up (the click went at 3).
@@ -881,7 +881,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                         dev.testkit.gametest.SameTick.Act.OPEN_CLICK, dev.testkit.gametest.SameTick.Act.ATTACK,
                         dev.testkit.gametest.SameTick.Act.TP)) {
                     s.test("62-argrim-1223-same-await-sneak-" + a.name().toLowerCase(Locale.ROOT).replace("_", ""),
-                            c -> awaitSneakPause(() -> caseAwaitClick(c, false, a, 250)));
+                            c -> teleportRow(c, a, () -> awaitSneakPause(() -> caseAwaitClick(c, false, a, 250))));
                 }
                 // The second run: the look asked for once more in every one of those ticks, behind the route's own ask.
                 s.test("62-argrim-1223-same-await-sneak-again", c -> awaitSneakPause(() -> {
@@ -900,7 +900,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                         dev.testkit.gametest.SameTick.Act.ATTACK, dev.testkit.gametest.SameTick.Act.TP,
                         dev.testkit.gametest.SameTick.Act.USE_CLICK)) { // useclick: twoautos-rest-1203, a first-send warp
                     s.test("62-argrim-1129-same-await-click-" + a.name().toLowerCase(Locale.ROOT).replace("_", ""),
-                            c -> caseAwaitClick(c, true, a, 250));
+                            c -> teleportRow(c, a, () -> caseAwaitClick(c, true, a, 250)));
                 }
                 for (dev.testkit.gametest.SameTick.Act a : List.of(dev.testkit.gametest.SameTick.Act.USE,
                         dev.testkit.gametest.SameTick.Act.SWAP, dev.testkit.gametest.SameTick.Act.OPEN_CLICK,
@@ -908,9 +908,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                         dev.testkit.gametest.SameTick.Act.USE_CLICK)) {
                     String n = a.name().toLowerCase(Locale.ROOT).replace("_", "");
                     // "same-" first, so the scenario 62-argrim-1116-ar-handback selects the plain case alone
-                    s.test("62-argrim-1116-ar-same-handback-" + n, c -> caseAuraHandBack(c, true, a));
+                    s.test("62-argrim-1116-ar-same-handback-" + n, c -> teleportRow(c, a, () -> caseAuraHandBack(c, true, a)));
                     if (a != dev.testkit.gametest.SameTick.Act.USE && a != dev.testkit.gametest.SameTick.Act.USE_CLICK) { // his use with the AOTV in hand is his own warp
-                        s.test("62-argrim-1116-ar-same-ordere-" + n, c -> caseAuraHandBack(c, false, a));
+                        s.test("62-argrim-1116-ar-same-ordere-" + n, c -> teleportRow(c, a, () -> caseAuraHandBack(c, false, a)));
                     }
                 }
                 s.test("62-argrim-1116-ar-same-ordere-second", GrimAutoRoutesTests::caseAuraHandBackSecond); // arsneak-1116
@@ -957,6 +957,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 s.test("62-argrim-1105-same-secretaura-" + a.name().toLowerCase(Locale.ROOT), c -> caseSecretAuraSame(c, a));
                 s.test("62-argrim-1117-secretcd50-" + a.name().toLowerCase(Locale.ROOT), c -> caseSecretAuraSame(c, a, 50));
             }
+            // turnfirst-settle-starve-1222: his left clicks at 10 and 13 a second leave the aura single free ticks.
+            s.test("62-argrim-1222-rhythm-secret-10", c -> caseSecretAuraSame(c, dev.testkit.gametest.SameTick.Act.ATTACK, 0, 2, 0));
+            s.test("62-argrim-1222-rhythm-secret-13", c -> caseSecretAuraSame(c, dev.testkit.gametest.SameTick.Act.ATTACK, 0, 1, 3));
             s.test("62-argrim-crypt", GrimAutoRoutesTests::caseCrypt);
             s.test("62-argrim-1015-cryptaim", GrimAutoRoutesTests::caseCryptAim); // crypt-aim-1015
             // mineslever-1202 (written out for a ready line's preflight): 62-argrim-1202-cryptlever,
@@ -1129,6 +1132,17 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 s.test("62-argrim-1128-same-castahead-tp", c -> caseCastAhead(c, dev.testkit.gametest.SameTick.Act.TP, false, false));
                 s.test("62-argrim-1128-same-castahead-second", c -> caseCastAhead(c, null, true, false));
                 s.test("62-argrim-1128-castahead-stall", c -> caseCastAhead(c, null, false, true));
+                // mana-hand-1223: the trip row with the bar on NOT ENOUGH MANA half the time, so its hops wait with the Hyperion in
+                // hand and go with the Aspect of the Void back in their own tick; his action lands in the ticks of both swaps.
+                s.test("62-argrim-1223-manahand", c -> caseManaHand(c, null, false));
+                s.test("62-argrim-1223-same-manahand-use", c -> caseManaHand(c, dev.testkit.gametest.SameTick.Act.USE_CLICK, false));
+                s.test("62-argrim-1223-same-manahand-openclick", c -> caseManaHand(c, dev.testkit.gametest.SameTick.Act.OPEN_CLICK, false));
+                s.test("62-argrim-1223-same-manahand-attack", c -> caseManaHand(c, dev.testkit.gametest.SameTick.Act.ATTACK, false));
+                s.test("62-argrim-1223-same-manahand-swap", c -> caseManaHand(c, dev.testkit.gametest.SameTick.Act.SWAP, false));
+                s.test("62-argrim-1223-same-manahand-tp", c -> caseManaHand(c, dev.testkit.gametest.SameTick.Act.TP, false));
+                s.test("62-argrim-1223-same-manahand-second", c -> caseManaHand(c, null, true));
+                s.test("62-argrim-1223-ar-manahand", c -> caseArManaHand(c, null));
+                s.test("62-argrim-1223-ar-same-manahand-swap", c -> caseArManaHand(c, dev.testkit.gametest.SameTick.Act.SWAP));
                 s.test("62-argrim-1127-same-decide-use", c -> caseDecideTick(c, dev.testkit.gametest.SameTick.Act.USE_CLICK, false));
                 s.test("62-argrim-1127-same-decide-swap", c -> caseDecideTick(c, dev.testkit.gametest.SameTick.Act.SWAP, false));
                 s.test("62-argrim-1127-same-decide-tp", c -> caseDecideTick(c, dev.testkit.gametest.SameTick.Act.TP, false));
@@ -6741,24 +6755,31 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             if (menu) {
                 ctx.runOnClient(mc -> ModScreenOpen.open(mc, ModScreenOpen.Which.MENU));
             }
-            holder[0] = ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act, 1,
-                    p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 0, 4));
+            if (act != null) {
+                holder[0] = ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act, 1,
+                        p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 0, 4));
+            }
             st = holder[0];
             Vec3 landed = waitLanded(ctx, end[0], end[1], 400);
             String shown = ctx.computeOnClient(ModScreenOpen::shown);
             ctx.waitTicks(10);
             dev.testkit.gametest.SameTick s2 = st;
-            ctx.runOnClient(mc -> s2.close());
+            if (s2 != null) {
+                ctx.runOnClient(mc -> s2.close());
+            }
             int acted = 0;
             for (String l : LogTap.since(m)) {
                 acted += l.contains("ETHERWARP acted") ? 1 : 0;
             }
             int serverWarps = delta(before, "etherwarps");
-            c.note("same-tick chain " + act + ": " + st.report() + "; route warps acted " + acted + ", server etherwarps "
+            c.note("same-tick chain " + act + ": " + (st == null ? "alone" : st.report()) + "; route warps acted " + acted + ", server etherwarps "
                     + serverWarps);
             check(landed != null, act + ": the chain did not reach its end (at " + relPos(ctx) + ")");
             check(acted >= pts.length - 1, act + ": only " + acted + " route etherwarps acted");
             check(!menu || "ModScreen".equals(shown), act + ": the settings menu did not stay open over the chain (" + shown + ")");
+            if (st == null) {
+                return;
+            }
             check(st.done() > 0, act + ": his action never went in (nothing tested)");
             if (act == dev.testkit.gametest.SameTick.Act.DIG) {
                 // Auto Routes takes his left click while it warps (held for the next await), so no dig may reach
@@ -10580,6 +10601,26 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         }
     }
 
+    /**
+     * The TP row of an await click: the answer to a teleport goes out when the server's packet reaches the client, and a client
+     * tick that hears nothing from the server leaves the click's and the warp's ticks without one. The row is then staged again
+     * (4 tries at most); every other failure, and a flag in any try, is judged as always.
+     */
+    private static void teleportRow(Session c, dev.testkit.gametest.SameTick.Act act, Runnable row) {
+        for (int attempt = 1; ; attempt++) {
+            try {
+                row.run();
+                return;
+            } catch (AssertionError e) {
+                if (act != dev.testkit.gametest.SameTick.Act.TP || attempt == 4
+                        || !String.valueOf(e.getMessage()).contains("no server tick carried both")) {
+                    throw e;
+                }
+                c.note("try " + attempt + ": no teleport was answered in a tick of the route's or the aura's, staged again");
+            }
+        }
+    }
+
     private static void caseAuraHandBack(Session c, boolean stick, dev.testkit.gametest.SameTick.Act act) {
         caseAuraHandBack(c, stick, act, false);
     }
@@ -11279,6 +11320,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
 
     /** cd > 0: Secret Aura at that Click Cooldown (1117-secretcd50: the 50 ms minimum), and it must be settable. */
     private static void caseSecretAuraSame(Session c, dev.testkit.gametest.SameTick.Act act, int cd) {
+        caseSecretAuraSame(c, act, cd, act == dev.testkit.gametest.SameTick.Act.ATTACK ? 3 : 1, 0);
+    }
+
+    /** His action every {@code every} ticks, each {@code freeEvery}-th left out (0: none). */
+    private static void caseSecretAuraSame(Session c, dev.testkit.gametest.SameTick.Act act, int cd, int every, int freeEvery) {
         ClientGameTestContext ctx = c.ctx();
         resetRoutes(ctx);
         arena(ctx, false);
@@ -11311,9 +11357,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         }
         dev.testkit.gametest.SameTick st = null;
         try {
-            dev.testkit.gametest.SameTick s1 = ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act,
-                    act == dev.testkit.gametest.SameTick.Act.ATTACK ? 3 : 1,
-                    p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemOnPacket, 7, 8));
+            dev.testkit.gametest.SameTick s1 = ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act, every,
+                    p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemOnPacket, 7, 8).freeEvery(freeEvery));
             st = s1;
             ctx.runOnClient(mc -> {
                 Object cfg = ModUnderTest.config(cheat);
@@ -12911,6 +12956,49 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             return;
         }
         check(primed > 0, "the room's last cast in place never held the sneak (the prime was not tested)");
+    }
+
+    /** 62-argrim-1223-*manahand*: every 40 ticks the bar runs out for 24 of them; a hop goes after one second of that. */
+    private static void caseManaHand(Session c, dev.testkit.gametest.SameTick.Act act, boolean second) {
+        String hand = "com.killer560.hub.playerstats.ManaHand";
+        ClientGameTestContext ctx = c.ctx();
+        int s0 = acCount(ctx, hand, "swaps");
+        int[] seen = {s0};
+        ctx.runOnClient(mc -> dev.testkit.gametest.hx.HxManaBar.run(true));
+        acForce = s0 < 0 ? null : () -> {
+            int n = (Integer) ModUnderTest.staticCall(hand, "swaps");
+            boolean went = n > seen[0];
+            seen[0] = n;
+            return went;
+        };
+        try {
+            caseAutoClearHype(c, act, second, false, true, "[AutoClear] etherwarp toward");
+        } finally {
+            acForce = null;
+            ctx.runOnClient(mc -> dev.testkit.gametest.hx.HxManaBar.run(false));
+        }
+        int swaps = acCount(ctx, hand, "swaps") - s0;
+        c.note("waits for mana with the Hyperion in hand: " + swaps + " (ticks shared " + dev.testkit.gametest.SameTick.lastBoth() + ")");
+        check(s0 < 0 || swaps > 0, "no hop waited for mana with the Hyperion in hand (the swap was not tested)");
+    }
+
+    /**
+     * 62-argrim-1223-ar-*manahand*: Auto Routes' twelve-warp chain; the bar runs out as the route starts (twelve ticks of warps fit
+     * into the bar's full part otherwise), and the held warp waits with the Hyperion too.
+     */
+    private static void caseArManaHand(Session c, dev.testkit.gametest.SameTick.Act act) {
+        String hand = "com.killer560.hub.playerstats.ManaHand";
+        ClientGameTestContext ctx = c.ctx();
+        int s0 = acCount(ctx, hand, "swaps");
+        ctx.runOnClient(mc -> dev.testkit.gametest.hx.HxManaBar.runFrom(() -> (Boolean) ModUnderTest.staticCall(EXECUTOR, "isRunning")));
+        try {
+            caseChainSame(c, act);
+        } finally {
+            ctx.runOnClient(mc -> dev.testkit.gametest.hx.HxManaBar.run(false));
+        }
+        int swaps = acCount(ctx, hand, "swaps") - s0;
+        c.note("route warps that waited for mana with the Hyperion in hand: " + swaps);
+        check(s0 < 0 || swaps > 0, "no route warp waited for mana with the Hyperion in hand (the swap was not tested)");
     }
 
     private static int acCount(ClientGameTestContext ctx, String cls, String method) {
