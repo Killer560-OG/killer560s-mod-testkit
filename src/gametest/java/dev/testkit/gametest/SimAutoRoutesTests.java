@@ -236,7 +236,9 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             // awaitletgo-1203: an await with nothing countable in reach lets go in the same tick; an item by him still waits
             "1203-ar-awaitletgo", "1205-ar-pit-chest-await", "1225-ar-essence-await", "1225-ar-standeye-await",
             // ap-roomtimes-1223: a secret bat out of the range an await counts holds none
-            "1224-ar-await-batfar"};
+            "1224-ar-await-batfar",
+            // awaitbat-latehealth-1225: a secret bat whose health comes after the bat is counted, and gone it holds no BAT node
+            "1225-ar-latehealth-bat"};
 
     /** Relative feet height of the arena floor's top (the room's own spawn height). */
     private static int F;
@@ -492,6 +494,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "1225-ar-essence-await" -> ArMainServerCases.secretAwait(ctx, new int[]{11, F, 9}, true, 2);
                         case "1225-ar-standeye-await" -> ArMainServerCases.secretAwait(ctx, new int[]{17, F + 5, 7}, false, 0);
                         case "1224-ar-await-batfar" -> ArMainServerCases.awaitBatFar(ctx);
+                        case "1225-ar-latehealth-bat" -> ArMainServerCases.lateHealthBat(ctx);
                         case "96-ar-1017-mimicaim" -> caseMimicAim(ctx);
                         case "96-ar-1015-cryptaim" -> caseCryptAim(ctx);
                         case "96-ar-1225-cryptagain" -> caseCryptRoom(ctx, "Buttons", 41.5, 83.688, 57.5, 131.686f,
@@ -11176,6 +11179,97 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 resetRoutes(ctx);
                 clearAllBats(ctx);
             }
+        }
+
+        /**
+         * {@code 1225-ar-latehealth-bat}: Hypixel sends a secret bat's health a tick or two after the bat. The bat shows with
+         * 6 health, gets 100 two ticks later and is taken away alive: a DUNGEON_BREAKER await 2 must count it, and the BAT
+         * node stacked behind it must not hold the Hyperion for it.
+         */
+        static void lateHealthBat(ClientGameTestContext ctx) {
+            ctx.runOnClient(mc -> ModUnderTest.turnOff(CHEAT_CFG, "setSecretAuraEnabled"));
+            resetRoutes(ctx);
+            forgetRunMemory(ctx);
+            arena(ctx, false);
+            giveHotbar(ctx);
+            giveSlot(ctx, 4, "HYPERION");
+            clearAllBats(ctx);
+            setArEnum(ctx, "setBatWeapon", "CryptWeapon", "HYPERION");
+            List<String> failures = new ArrayList<>();
+            try {
+                setBlocks(ctx, Map.of(new int[]{13, F + 1, 13}, Blocks.STONE.defaultBlockState()));
+                JsonObject br = node("DUNGEON_BREAKER", 12, 12, 0f, 30f);
+                JsonArray blocks = new JsonArray();
+                blocks.add("13 " + (F + 1) + " 13");
+                br.add("blocks", blocks);
+                br.addProperty("start", true);
+                br.addProperty("awaitEnabled", true);
+                br.addProperty("await", "SECRET");
+                br.addProperty("amount", 2);
+                writeRoute(ctx, List.of(br, node("BAT", 12, 12, 0f, 30f)));
+                ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(3));
+                long m = LogTap.mark();
+                check(arm(ctx, 12, 12, 0f, 30f), "the route did not start");
+                ctx.waitTicks(10);
+                BlockPos spot = realNow(ctx, 12, F + 2, 14);
+                java.util.UUID[] id = new java.util.UUID[1];
+                serverRun(ctx, (server, sp) -> {
+                    var bat = new net.minecraft.world.entity.ambient.Bat(net.minecraft.world.entity.EntityTypes.BAT, server.overworld());
+                    bat.setNoAi(true);
+                    bat.setNoGravity(true);
+                    bat.setPersistenceRequired();
+                    dev.testkit.compat.McEntities.setInvulnerable(bat, true);
+                    bat.snapTo(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5, 0f, 0f);
+                    server.overworld().addFreshEntity(bat);
+                    id[0] = bat.getUUID();
+                });
+                check(waitFor(ctx, 40, () -> batHealth(ctx) == 6f), "premise: the client never saw the bat at 6 health");
+                ctx.waitTicks(2);
+                serverRun(ctx, (server, sp) -> {
+                    var bat = (net.minecraft.world.entity.ambient.Bat) server.overworld().getEntity(id[0]);
+                    bat.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(100);
+                    bat.setHealth(100f);
+                });
+                check(waitFor(ctx, 40, () -> batHealth(ctx) == 100f), "premise: the client never got the bat's 100 health");
+                ctx.waitTicks(1);
+                boolean counted = logHas(m, "await secret 1: bat spawned");
+                serverRun(ctx, (server, sp) -> server.overworld().getEntity(id[0]).discard());
+                boolean dead = waitFor(ctx, 20, () -> logHas(m, "[RouteMemory] secret bat"));
+                check(!logHas(m, "secrets met") && running(ctx), "premise: #1 is not waiting at 1 of 2");
+                long t0 = ctx.computeOnClient(mc -> mc.level.getGameTime());
+                long m2 = LogTap.mark();
+                leftClick(ctx, 2);
+                waitFor(ctx, 160, () -> !running(ctx));
+                long held = ctx.computeOnClient(mc -> mc.level.getGameTime()) - t0;
+                boolean skipped = logHas(m2, "already died within");
+                println("latehealth: counted " + counted + ", remembered dead " + dead + ", BAT skipped " + skipped
+                        + ", route done " + held + " tick(s) after the left click");
+                if (!counted) {
+                    failures.add("the await never counted the bat whose health came late");
+                }
+                if (!dead) {
+                    failures.add("the counted bat taken away was never remembered as dead");
+                }
+                if (!skipped || held > 12) {
+                    failures.add("the BAT node held " + held + " tick(s) for a bat that was gone (skipped " + skipped + ")");
+                }
+            } finally {
+                stopRoute(ctx);
+                resetRoutes(ctx);
+                clearAllBats(ctx);
+            }
+            check(failures.isEmpty(), String.join("; ", failures));
+        }
+
+        private static float batHealth(ClientGameTestContext ctx) {
+            return ctx.computeOnClient(mc -> {
+                for (var e : mc.level.entitiesForRendering()) {
+                    if (e instanceof net.minecraft.world.entity.ambient.Bat b) {
+                        return b.getMaxHealth();
+                    }
+                }
+                return 0f;
+            });
         }
 
         private static void clearAllBats(ClientGameTestContext ctx) {

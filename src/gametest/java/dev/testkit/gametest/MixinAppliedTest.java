@@ -85,6 +85,14 @@ public class MixinAppliedTest implements FabricClientGameTest {
         EXCEPTIONS.put("MenuSliderMixin#killer560smod$themedSliderHandle263", only263);
         EXCEPTIONS.put("MobSkinLocalPlayerStateMixin", "26.3 only: LevelExtractor.extractPlayerState does not exist on 26.2 (javap; the class javadoc says so)");
         EXCEPTIONS.put("Ap3ViewYawMixin#killer560smod$ap3FrozenPitch", "26.2 only: 26.3 inherits getViewXRot from Entity, Ap3ViewPitchMixin catches it there");
+        String only262 = "26.2 only by design (the handler name ends 262): the method it names does not exist on 26.3, its twin applies there";
+        EXCEPTIONS.put("QolArmorStandMixin#killer560smod$qolvisuals$stand262", only262);
+        EXCEPTIONS.put("DoorBreakParticleMixin#killer560smod$doorSpecks262", only262);
+        EXCEPTIONS.put("DoorBreakParticleMixin#killer560smod$glassSpecks262", only262);
+        EXCEPTIONS.put("FingerprintReadbackMixin#killer560smod$signLine262", only262);
+        String antiMacro = "antimacro/AntiMacroMixinPlugin applies the Anti Macro mixins only when AntiMacroModule.AVAILABLE (off in every build until after 2.0)";
+        EXCEPTIONS.put("AntiMacroReceiveMixin", antiMacro);
+        EXCEPTIONS.put("AntiMacroSendMixin", antiMacro);
     }
 
     private record Injector(String mixin, String handler, String kind, boolean strict, List<String> selectors,
@@ -339,6 +347,10 @@ public class MixinAppliedTest implements FabricClientGameTest {
         if (paren >= 0) {
             desc = name.substring(paren);
             name = name.substring(0, paren);
+        }
+        // "<init>*" is Mixin's way to say every overload of that one name.
+        if (name.length() > 1 && name.endsWith("*")) {
+            name = name.substring(0, name.length() - 1);
         }
         List<MethodNode> matched = new ArrayList<>();
         for (MethodNode mn : post.methods) {
