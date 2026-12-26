@@ -35,7 +35,8 @@ import static dev.testkit.gametest.hx.HxKit.*;
  * <ul>
  *   <li>1223-hx-maze-same-&lt;idle|use|dig|swap|click|tp&gt;: his right click, left click, hotbar scroll, inventory click (E in
  *       the tick of the chest click) or a further teleport's accept in the auto's ticks, both on the wire. The further teleports
- *       are server corrections, one of them right before each step up: GrimAC refuses a step up in the first move after one.</li>
+ *       are server corrections, one of them right before each step up: GrimAC refuses a step up in the first position
+ *       packet after one.</li>
  *   <li>1223-hx-maze-same-move: his own forward key from the tick after the chest click: the auto lets go of every key.</li>
  *   <li>1223-hx-maze-same-twice: the auto's tick run a second time in every client tick.</li>
  * </ul>
