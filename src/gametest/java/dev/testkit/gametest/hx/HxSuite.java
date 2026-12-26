@@ -362,6 +362,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxQolPort1126Cases.register(s);
                     HxRemindMenu1213Cases.register(s); // 1213-hx-remind-menu, -hud (mod remind-menu-1213)
                     HxSecretsNeeded1202Cases.register(s); // 1202-hx-secretsneeded-early (mod secretsneeded-early-1202)
+                    HxMapInfo1225Cases.register(s); // 1225-hx-mapinfo-* (mod mapinfo-slow-1225)
                 });
     }
 }
