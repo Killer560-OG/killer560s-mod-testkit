@@ -108,9 +108,11 @@ experimental-checks config. 62-argrim: docs/argrim.md. 63-ap3: docs/ap3.md.
   the keys held when it fires: a 20-tick shot of 0.00 blocks. The CLICK path now keeps running until the shot goes, as
   the ATTACK path did.
 - ap3grp2-1110 Blink under lag: when Charge sees no server ping for ~150+ ms it sends its held answers and AP3 holds him
-  on the node until the kept bank is covered again ("he holds on the node until it is"), so the shot fires from a
-  standstill; 1026-ap3-blink-* skip only the running-step checks then (never logged in clean runs; asked ticks and bank
-  still checked). 1027-ap3-blink-combo-crn failed the same way once and passed alone.
+  on the node until the kept bank is covered again (`Ap3Executor.releaseWaiting`), so the shot fires from a standstill;
+  1026-ap3-blink-* skip the running-step checks of THAT release only, and only when Charge counted a server stall (asked
+  ticks and bank still checked). 1027-ap3-blink-combo-crn failed the same way once and passed alone. An exception read from
+  a log line dies silently when the line is reworded (flake-1026-ap3-blink-split): read the state.
+  1225-ap3-blink-split-stall makes the stall itself (`LagSpike`, 500 ms) and must see him held.
 - A teleport Blink Charge keeps its bank through may draw no GrimAC line, default or experimental (blinkkept-1222; killer560
   2026-11-11: "if it is flagging i would rather you fix it"): never `runExpectingFlags`, `server.mark()` or a filter around one,
   and judge the next teleport too (a late answer shows as BadPacketsN there). `BadPacketsV*` (a still position packet within 19
@@ -231,6 +233,10 @@ experimental-checks config. 62-argrim: docs/argrim.md. 63-ap3: docs/ap3.md.
 - `dungeon.blockClicks` (zpew-chest-click-1222, `1222-zpew-chestclick-`): with it on, hx gives a right click on a chest,
   hopper, lever or button to the block and the use behind it (same or next server tick) fires no ability, as Hypixel
   does sneaking or not (stats `clicksTaken`, `usesTaken`). Off unless a case asks; it ends with
-  `dungeon.abilities enabled=false`, which every zpew `tearDown` sends. hx still fires abilities from the USE half;
-  Hypixel fires them from the BLOCK half (the teleport precedes its resend of the clicked block, 191 of 191 in his
-  logs), so a check built on that order cannot be proven on hx until `HxAbilities` fires from `UseBlockCallback`.
+  `dungeon.abilities enabled=false`, which every zpew `tearDown` sends. hx fires abilities from the USE half; Hypixel fires
+  them from the BLOCK half (teleport, resent blocks, ack), which `dungeon.answers blockHalf` turns on.
+- `dungeon.answers` (`1222-zpew-ack-`): how hx answers the next etherwarps. `refuse` "1,3": these warps, counted from the call,
+  make no teleport but are acked; `lose` n: the next n uses are never heard (no warp, no ack); `blockHalf`; `ackLeadMs`: the ack
+  goes out that long before its teleport (never on Hypixel; -1 off). Each call sets all four; `abilities enabled=false` ends
+  them. `dungeon.abilities enabled=false` alone is a REFUSED use, since vanilla still acks it: to test a wait that only Give
+  Up After ends, `lose` it.

@@ -105,7 +105,7 @@ public class SimTrapExitWall1203Tests implements FabricClientGameTest {
                     stand = 0;
                     replans = 0;
                     lx = Double.NaN;
-                } else if (l.contains(PAIR + ": walk ends")) {
+                } else if (legEnds(l)) {
                     inLeg = false;
                 } else if (inLeg && l.contains("[TrapWalk] re-plan:")) {
                     replans++;
@@ -130,6 +130,11 @@ public class SimTrapExitWall1203Tests implements FabricClientGameTest {
         });
     }
 
+    /** The pair's walk got there, or it had him out of the room before its end and Auto Trap ended the route. */
+    private static boolean legEnds(String l) {
+        return l.contains(PAIR + ": walk ends") || l.contains(PAIR + ": walk stopped") && l.contains("(left the trap room)");
+    }
+
     private static List<String> legRun(ClientGameTestContext ctx, List<String> failures, String name, int rot, int maxLeg) {
         long mark = LogTap.mark();
         int before = failures.size();
@@ -140,7 +145,7 @@ public class SimTrapExitWall1203Tests implements FabricClientGameTest {
         List<String> lines = LogTap.since(mark);
         int leg = -1;
         for (String l : lines) {
-            if (l.contains(PAIR + ": walk ends")) {
+            if (legEnds(l)) {
                 java.util.regex.Matcher m = java.util.regex.Pattern.compile("after (\\d+) tick").matcher(l);
                 if (m.find()) {
                     leg = Integer.parseInt(m.group(1));

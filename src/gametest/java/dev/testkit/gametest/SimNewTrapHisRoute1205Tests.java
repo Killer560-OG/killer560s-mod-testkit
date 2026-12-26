@@ -50,13 +50,18 @@ public class SimNewTrapHisRoute1205Tests implements FabricClientGameTest {
     }
 
     static String install() {
+        return install("New Trap", "newtrap-hisroute-1205.json");
+    }
+
+    /** Puts {@code fixture} in as his own route of {@code trap}. @return "ok ..." or what is wrong */
+    static String install(String trap, String fixture) {
         Object bundled = ModUnderTest.staticCall("com.killer560.hub.autotrap.AutoTrap", "routeFor",
-                new Class<?>[]{String.class}, new Object[]{"New Trap"});
+                new Class<?>[]{String.class}, new Object[]{trap});
         if (bundled == null) {
-            return "no bundled New Trap route";
+            return "no bundled " + trap + " route";
         }
         JsonObject json;
-        try (var in = SimNewTrapHisRoute1205Tests.class.getResourceAsStream("/testkit-fixtures/newtrap-hisroute-1205.json")) {
+        try (var in = SimNewTrapHisRoute1205Tests.class.getResourceAsStream("/testkit-fixtures/" + fixture)) {
             if (in == null) {
                 return "fixture missing";
             }
@@ -66,10 +71,10 @@ public class SimNewTrapHisRoute1205Tests implements FabricClientGameTest {
         }
         String store = "com.killer560.hub.autoroutes.RouteStore";
         Object route = ModUnderTest.staticCall(store, "routeFromJson", new Class<?>[]{String.class, JsonObject.class},
-                new Object[]{"New Trap", json});
+                new Object[]{trap, json});
         Object s = ModUnderTest.staticCall(store, "getInstance");
         ModUnderTest.call(s, "put", new Class<?>[]{bundled.getClass()}, new Object[]{route});
-        Object back = ModUnderTest.call(s, "ownRoute", new Class<?>[]{String.class}, new Object[]{"New Trap"});
+        Object back = ModUnderTest.call(s, "ownRoute", new Class<?>[]{String.class}, new Object[]{trap});
         return back == null ? "ownRoute is still empty" : "ok, his route, " + json.getAsJsonArray("nodes").size() + " nodes";
     }
 }
