@@ -61,6 +61,8 @@ final class HxIcePath1223Cases {
     private static BlockPos spot;
     /** The mod's tick in which the silverfish gets to the cell, counted from its last position as the solver counts it. */
     private static long restsAt;
+    /** The place that count is from: it is counted once, when the place comes in. */
+    private static Vec3 heardAt;
     /** How far short of the cell it was drawn when the hit went, and whether he held the bow then. */
     private static volatile double shortBy;
     private static volatile boolean bowHit;
@@ -163,12 +165,16 @@ final class HxIcePath1223Cases {
         }
         Vec3 rest = Vec3.atBottomCenterOf(cell.above());
         long now = (Long) Mod.staticCall("util.SessionRecorderSink", "tick");
-        double left = ((Vec3) Mod.staticCall("util.EntityPos", "server", fish)).distanceTo(rest);
+        Vec3 server = (Vec3) Mod.staticCall("util.EntityPos", "server", fish);
+        double left = server.distanceTo(rest);
         if (left > 0.05) {
-            restsAt = now + (long) Math.ceil((left - 0.05) / 0.4);
+            if (!server.equals(heardAt)) {
+                restsAt = now + (long) Math.ceil((left - 0.05) / 0.4);
+            }
         } else if (restTick < 0) {
             restTick = tickNo;
         }
+        heardAt = server;
         shortBy = fish.position().distanceTo(rest);
         boolean sent = now >= restsAt && (Boolean) Mod.staticCall(ICE, "strike", mc, mc.player, fish, cell, next);
         if (!sent) {
@@ -308,6 +314,7 @@ final class HxIcePath1223Cases {
                     red = false;
                     bowHit = false;
                     restsAt = Long.MAX_VALUE;
+                    heardAt = null;
                     stage = Stage.WARP;
                     return null;
                 });
