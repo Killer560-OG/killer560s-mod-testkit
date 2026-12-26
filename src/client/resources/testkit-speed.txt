@@ -1,8 +1,16 @@
-# Test classes that run on the faster clock when speed= is above 1 (docs/speed.md): one simple class name a line.
+# Test classes that run on the clock that skips the waiting when speed= is not 1 (docs/speed.md): one simple class name a line.
 # -name keeps one case of a listed class on the PC's time.
 # Measures frames, ticks and processor time a real second.
 -1223-logic-idle-speed
-# Sim puzzle and trap cases that count ticks and use none of the route planner's background searches.
+# Same verdicts and tick counts with and without it, three runs each.
+IdleClock1225Tests
+SimAcStart1122Tests
+SimAutoClearSpeedTests
+SimAutoClearTests
+SimBeamsLastShot1209Tests
+SimEntranceExit1126Tests
+SimMobFloorTests
+# Same verdicts with every clock so far.
 SimBeamsExit1129Tests
 SimTrapExit1202Tests
 SimTrapExitDoor1215Tests
