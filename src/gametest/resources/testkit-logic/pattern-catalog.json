@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-25T21:41:41",
- "modSource": "batch",
- "modGitSha": "15efa2eb08d84e2159657a6d2cb16c31e3b82ea9",
+ "generatedAt": "2026-12-26T00:05:47",
+ "modSource": "batchb",
+ "modGitSha": "95317425064865964f22710355de6e57c00964ba",
  "modSourceDirty": false,
  "count": 1119,
  "byKind": {
@@ -727,11 +727,11 @@
    "field": "HIT",
    "index": null,
    "file": "src/main/java/com/killer560/hub/autoclear/ImpactAnswer.java",
-   "line": 27,
-   "regex": "^Your Implosion hit (\\d{1,3}) enem(?:y|ies) for (\\d[\\d,]{0,20}(?:\\.\\d{1,3})?) damage\\.$",
+   "line": 34,
+   "regex": "^Your Implosion hit ([1-9]\\d{0,2}) enem(?:y|ies) for (\\d[\\d,]{0,20}(?:\\.\\d{1,3})?) damage\\.$",
    "flags": null,
    "kind": "field",
-   "expr": "\"^Your Implosion hit (\\\\d{1,3}) enem(?:y|ies) for (\\\\d[\\\\d,]{0,20}(?:\\\\.\\\\d{1,3})?) damage\\\\.$\""
+   "expr": "\"^Your Implosion hit ([1-9]\\\\d{0,2}) enem(?:y|ies) for (\\\\d[\\\\d,]{0,20}(?:\\\\.\\\\d{1,3})?) damage\\\\.$\""
   },
   {
    "id": "autoclear.WeaponReach#TAG_HEALTH",
@@ -955,7 +955,7 @@
    "field": "SOLVED",
    "index": null,
    "file": "src/main/java/com/killer560/hub/autopuzzles/AutoPuzzleActivity.java",
-   "line": 154,
+   "line": 165,
    "regex": "^PUZZLE SOLVED! (?:\\[[^\\]]{1,20}\\] )?([A-Za-z0-9_]{1,16}) [^!]{1,80}! Good job!$",
    "flags": null,
    "kind": "field",
