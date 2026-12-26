@@ -26,8 +26,10 @@ import java.util.Locale;
  *       on the server, ending on C with no correction.</li>
  *   <li>1225-hx-shorthop-start: standing on A without sneak the first hop goes in the trip's first tick.</li>
  *   <li>1225-hx-shorthop-mana: 40 mana pays the plain hop (18) and not an etherwarp (72): it goes.</li>
- *   <li>1225-hx-shorthop-same-&lt;use|openclick|attack|swap|tp|rerun&gt;: his action, the server's teleport accept or a second
+ *   <li>1225-hx-shorthop-same-&lt;use|openclick|swap|tp|rerun&gt;: his action, the server's teleport accept or a second
  *       queue in the plain hop's tick.</li>
+ *   <li>1225-hx-shorthop-same-attack: his left click asked for in the tick the plain hop is due goes out in that tick and
+ *       the hop goes one tick later, against the same trip without the click.</li>
  * </ul>
  */
 final class HxShortHop1225Cases {
@@ -52,6 +54,10 @@ final class HxShortHop1225Cases {
     private static final List<Integer> ACCEPTS = new java.util.concurrent.CopyOnWriteArrayList<>();
     /** Run once, at the end of the tick of the first plain use. */
     private static volatile Runnable atPlain;
+    /** Run once, at the end of the tick of the round's first use. */
+    private static volatile Runnable atFirst;
+    /** The tick of every attack he sent. */
+    private static final List<Integer> ATTACKS = new java.util.concurrent.CopyOnWriteArrayList<>();
     private static boolean plainNow;
     private static boolean hooked;
 
@@ -62,9 +68,10 @@ final class HxShortHop1225Cases {
         s.test("1225-hx-shorthop", c -> run(c, "trip"));
         s.test("1225-hx-shorthop-start", c -> run(c, "start"));
         s.test("1225-hx-shorthop-mana", c -> run(c, "mana"));
-        for (String a : new String[]{"use", "openclick", "attack", "swap", "tp", "rerun"}) {
+        for (String a : new String[]{"use", "openclick", "swap", "tp", "rerun"}) {
             s.test("1225-hx-shorthop-same-" + a, c -> same(c, a));
         }
+        s.test("1225-hx-shorthop-same-attack", HxShortHop1225Cases::attack);
     }
 
     private static void onSent(Packet<?> p) {
@@ -79,6 +86,8 @@ final class HxShortHop1225Cases {
             plainNow |= !shift;
         } else if (p instanceof ServerboundAcceptTeleportationPacket) {
             ACCEPTS.add(tick);
+        } else if (p.type().id().getPath().equals("attack")) {
+            ATTACKS.add(tick);
         }
     }
 
@@ -139,6 +148,11 @@ final class HxShortHop1225Cases {
                     r.run();
                 }
                 plainNow = false;
+                if (atFirst != null && !uses().isEmpty()) {
+                    Runnable r = atFirst;
+                    atFirst = null;
+                    r.run();
+                }
             });
         }
     }
@@ -166,6 +180,7 @@ final class HxShortHop1225Cases {
         }
         tick = 0;
         ACCEPTS.clear();
+        ATTACKS.clear();
         plainNow = false;
     }
 
@@ -261,7 +276,6 @@ final class HxShortHop1225Cases {
         SameTick.Act a = switch (act) {
             case "use" -> SameTick.Act.USE;
             case "openclick" -> SameTick.Act.OPEN_CLICK;
-            case "attack" -> SameTick.Act.ATTACK;
             case "swap" -> SameTick.Act.SWAP;
             default -> null;
         };
@@ -269,11 +283,6 @@ final class HxShortHop1225Cases {
         SameTick st = null;
         try {
             stage(c);
-            if (a == SameTick.Act.ATTACK) {
-                // Round him on A, B and C: entities are only picked from nearby sections.
-                c.server().command("summon minecraft:interaction -439.0 148 -420.5 {width:20f,height:16f,response:true,"
-                        + "Tags:[\"sametick\"]}");
-            }
             c.ctx().waitTicks(10);
             int plain0 = stat(c, "transmissions");
             int hops0 = count(c, "plainHops");
@@ -283,7 +292,7 @@ final class HxShortHop1225Cases {
                 // The feature's packet here is its plain use: the hop this change adds.
                 boolean[] sneaking = {false};
                 st = c.onClient(mc -> {
-                    SameTick s = SameTick.start(a, a == SameTick.Act.ATTACK ? 2 : 1, p -> {
+                    SameTick s = SameTick.start(a, 1, p -> {
                         if (p instanceof ServerboundPlayerInputPacket in) {
                             sneaking[0] = in.input().shift();
                         }
@@ -346,8 +355,7 @@ final class HxShortHop1225Cases {
                     } else if (act.equals("rerun")) {
                         shared += atPlain == null ? 1 : 0;
                     }
-                    // A server teleport may end the trip: only the second run has to arrive.
-                    if (act.equals("rerun")) {
+                    if (act.equals("tp") || act.equals("rerun")) {
                         c.check(corr == 0 && onBlock(end, C), "did not end on C without a correction: " + corr + ", " + end);
                     }
                     atPlain = null;
@@ -363,8 +371,7 @@ final class HxShortHop1225Cases {
                 dev.testkit.harness.PacketTrace.tap = under;
             }
             if (st != null) {
-                // His queued click holds a world actor (ActionGate), so the hop waits it out: both go, never in one tick.
-                SameTick.judge(c, st, "Short hop", a == SameTick.Act.ATTACK ? SameTick.Expect.APART : SameTick.Expect.SHARE);
+                SameTick.judge(c, st, "Short hop", SameTick.Expect.SHARE);
                 st = null;
             }
         } finally {
@@ -376,6 +383,63 @@ final class HxShortHop1225Cases {
                     return null;
                 });
             }
+            dev.testkit.harness.PacketTrace.tap = before;
+            HxStray1125Cases.cleanup(c);
+        }
+    }
+
+    private static void attack(Session c) {
+        if (!Mod.isCheat()) {
+            c.skipLegit("legit jar: the map's warps are cheat-only");
+            return;
+        }
+        java.util.function.Consumer<Packet<?>> before = dev.testkit.harness.PacketTrace.tap;
+        try {
+            stage(c);
+            // Round him on S, A, B and C: entities are only picked from nearby sections.
+            c.server().command("summon minecraft:interaction -439.0 148 -420.5 {width:20f,height:16f,response:true,"
+                    + "Tags:[\"sametick\"]}");
+            c.ctx().waitTicks(10);
+            dev.testkit.harness.PacketTrace.tap = p -> {
+                if (before != null) {
+                    before.accept(p);
+                }
+                onSent(p);
+            };
+            for (boolean click : new boolean[]{false, true, false, true}) {
+                stand(c, S);
+                int corr0 = count(c, "serverCorrections");
+                int plain0 = stat(c, "transmissions");
+                c.onClient(mc -> {
+                    shift = mc.player.getLastSentInput().shift();
+                    reset();
+                    // Between ticks, as a mouse press: asked for in the next tick, the one the plain hop is due in.
+                    atFirst = click ? () -> net.minecraft.client.KeyMapping.click(
+                            Minecraft.getInstance().options.keyAttack.getDefaultKey()) : null;
+                    HxStray1125Cases.run(mc, nodes(mc.player.position(), A, B, C));
+                    return null;
+                });
+                c.ctx().waitTicks(30);
+                List<int[]> uses = uses();
+                Vec3 end = c.onClient(mc -> mc.player.position());
+                int corr = count(c, "serverCorrections") - corr0;
+                c.note("attack" + (click ? " clicked" : " control") + ": uses" + show(uses) + "; attacks in ticks " + ATTACKS
+                        + "; " + corr + " correction(s)");
+                c.check(uses.size() == 3 && uses.get(0)[1] == 1 && uses.get(1)[1] == 0,
+                        "want sneaking, plain, sneaking:" + show(uses));
+                int due = uses.get(0)[0] + 1;
+                if (click) {
+                    c.check(ATTACKS.equals(List.of(due)), "his attack did not go in the due tick " + due + ": " + ATTACKS);
+                    c.check(uses.get(1)[0] == due + 1, "the plain hop did not wait one tick for it (due " + due + "):" + show(uses));
+                } else {
+                    c.check(ATTACKS.isEmpty() && uses.get(1)[0] == due, "without the click the plain hop is not in tick " + due
+                            + ":" + show(uses));
+                }
+                c.check(corr == 0 && onBlock(end, C), "did not end on C without a correction: " + corr + ", " + end);
+                c.check(stat(c, "transmissions") - plain0 == 1, "no plain teleport on the server");
+            }
+        } finally {
+            atFirst = null;
             dev.testkit.harness.PacketTrace.tap = before;
             c.server().command("kill @e[tag=sametick]");
             HxStray1125Cases.cleanup(c);
