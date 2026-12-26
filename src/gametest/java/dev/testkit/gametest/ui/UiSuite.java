@@ -91,7 +91,7 @@ import java.util.List;
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class UiSuite implements FabricClientGameTest {
 
-    static final String[] TITLE_CASES = {"1222-ui-boot-release110", "340-ui-mainmenu", "330-ui-migrate", "1222-ui-release110", "1223-ui-release2612", "1223-ui-cache-badentry", "310-ui-config-file-roundtrip",
+    static final String[] TITLE_CASES = {"1222-ui-boot-release110", "1225-ui-invsort-preload", "340-ui-mainmenu", "330-ui-migrate", "1222-ui-release110", "1223-ui-release2612", "1223-ui-cache-badentry", "310-ui-config-file-roundtrip",
             "1222-ui-config-badvalue", "1222-ui-config-atomic-save",
             "311-ui-config-setters", "1216-ui-config-setters-enumstr", "320-ui-profiles", "1216-ui-profile-reload-all", "1102-ui-profile-streamer", "380-ui-autoscale",
             // title-262 (2026-10-13)
@@ -99,7 +99,7 @@ public class UiSuite implements FabricClientGameTest {
     static final String[] WORLD_CASES = {"301-ui-smoke-tabs", "302-ui-smoke-search", "303-ui-smoke-toggles", "1216-ui-toggle-saves",
             "304-ui-smoke-hud-editor", "305-ui-smoke-screens", "306-ui-smoke-commands", "350-ui-termism",
             "360-ui-visuals", "365-ui-overlay-draws", "307-ui-profit", "385-ui-interactive-map", "1206-ui-imap-legend", "386-ui-sliders",
-            "387-ui-ap3-edit", "1215-ui-ap3-edit-autosave", "1216-ui-ap3-edit-typegrid", "1026-ui-ap3-angle-leapcounter", "1026-ui-ap3-blink-nodes", "1102-ui-ap3-crystal-height", "1110-ui-ap3-edit-layout", "1112-ui-ap3-preset", "388-ui-breaker-display", "1215-ui-solver-precise-outline", "389-ui-crosshair",
+            "387-ui-ap3-edit", "1215-ui-ap3-edit-autosave", "1216-ui-ap3-edit-typegrid", "1026-ui-ap3-angle-leapcounter", "1026-ui-ap3-blink-nodes", "1102-ui-ap3-crystal-height", "1110-ui-ap3-edit-layout", "1112-ui-ap3-preset", "388-ui-breaker-display", "1225-ui-breaker-cull", "1225-ui-gif-copy", "1215-ui-solver-precise-outline", "389-ui-crosshair",
             "390-ui-wither-doors-fill", "391-ui-cheat-tabs", "392-ui-blood-camp", "1127-ui-aimbank-switch", "393-ui-stat-bars",
             "394-ui-hud-boxes", "1213-ui-hud-boxes-used", "395-ui-map-heads",
             "399-ui-hud-editor-resize", "399-ui-hud-editor-snap",
@@ -386,6 +386,8 @@ public class UiSuite implements FabricClientGameTest {
         try (ProcWatch watch = new ProcWatch()) {
             // Before QUIET changes any setting.
             UiCase.run(ctx, "1222-ui-boot-release110", Release110Cases::boot);
+            // Before anything opens the mod menu: its first search used to read the folder.
+            UiCase.run(ctx, "1225-ui-invsort-preload", LowFreeze1225Cases::invsortPreload);
             List<String> quiet = ctx.computeOnClient(mc -> {
                 List<String> done = Quiet.enabled() ? Quiet.apply() : List.of();
                 Mod.staticCall("util.SkyblockGate", "setEnabled", false);
@@ -452,6 +454,8 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "1110-ui-ap3-edit-layout", Ap3EditLayoutCases::run);
                     UiCase.run(ctx, "1112-ui-ap3-preset", Ap3PresetCases::run);
                     UiCase.run(ctx, "388-ui-breaker-display", BreakerDisplayCases::run);
+                    UiCase.run(ctx, "1225-ui-breaker-cull", LowFreeze1225Cases::breakerCull);
+                    UiCase.run(ctx, "1225-ui-gif-copy", LowFreeze1225Cases::gifCopy);
                     UiCase.run(ctx, "1215-ui-solver-precise-outline", SolverPreciseCases::run);
                     UiCase.run(ctx, "389-ui-crosshair", CrosshairCases::run);
                     UiCase.run(ctx, "390-ui-wither-doors-fill", WitherDoorFillCases::run);
