@@ -31,6 +31,8 @@ public final class Pairs1222 {
     private static Boolean experimental;
     private static boolean hooked;
     private static volatile Predicate<Minecraft> drafting;
+    private static volatile Predicate<Minecraft> chargeAt;
+    private static boolean pressed;
     private static int rest;
 
     private Pairs1222() {
@@ -80,20 +82,42 @@ public final class Pairs1222 {
             c.hx().give(DRAFT, "minecraft:paper[custom_data={id:\"ARCHITECT_FIRST_DRAFT\"}]");
             c.waitUntil("the draft in the hotbar", mc -> !mc.player.getInventory().getItem(DRAFT).isEmpty(), 100);
         }
+        hook(c);
         c.onClient(mc -> {
-            if (!hooked) {
-                hooked = true;
-                ClientTickEvents.START_CLIENT_TICK.register(Pairs1222::draftTick);
-            }
             rest = 0;
             drafting = when;
             return null;
         });
+        if (when == null) {
+            c.server().command("item replace entity @p hotbar." + DRAFT + " with minecraft:air");
+        }
     }
 
-    private static void draftTick(Minecraft mc) {
+    private static void hook(Session c) {
+        c.onClient(mc -> {
+            if (!hooked) {
+                hooked = true;
+                ClientTickEvents.START_CLIENT_TICK.register(Pairs1222::tick);
+            }
+            return null;
+        });
+    }
+
+    private static void tick(Minecraft mc) {
+        if (mc.player == null) {
+            return;
+        }
+        Predicate<Minecraft> at = chargeAt;
+        if (pressed) {
+            pressed = false;
+            Mod.setField(CHARGE, "keyHeldForTest", Boolean.FALSE);
+        } else if (at != null && at.test(mc)) {
+            chargeAt = null;
+            pressed = true;
+            Mod.setField(CHARGE, "keyHeldForTest", Boolean.TRUE);
+        }
         Predicate<Minecraft> when = drafting;
-        if (when == null || mc.player == null || rest-- > 0 || !when.test(mc)) {
+        if (when == null || rest-- > 0 || !when.test(mc)) {
             return;
         }
         Mod.staticCall(HOLD, "hold");
@@ -114,9 +138,15 @@ public final class Pairs1222 {
         return c.onClient(mc -> ((Number) Mod.staticCall(CHARGE, counter)).longValue());
     }
 
-    /** Blink Charge on (his toggle key, a bank of 20 ticks filled standing still) or off with everything it held let go. */
-    public static void charging(Session c, boolean on) {
+    /**
+     * Blink Charge, its key pressed for a tick the first time {@code at} holds (null: off, everything it held let go). A full bank
+     * withholds nothing more, so the key has to go down as the other automation starts.
+     */
+    public static void charging(Session c, Predicate<Minecraft> at) {
+        boolean on = at != null;
+        hook(c);
         c.onClient(mc -> {
+            chargeAt = at;
             Mod.setField("blink.BlinkFeature", "keyHeldForTest", on ? Boolean.FALSE : null);
             Mod.setField(CHARGE, "keyHeldForTest", on ? Boolean.FALSE : null);
             if (on) {
@@ -129,32 +159,14 @@ public final class Pairs1222 {
             Mod.set(BLINK, "setEnabled", on);
             return null;
         });
-        if (on) {
-            key(c, 1);
-            for (int i = 0; i < 120 && charge(c, "banked") < 20; i++) {
-                c.ctx().waitTick();
-            }
-            c.check(charge(c, "banked") >= 20, "Blink Charge banked only " + charge(c, "banked") + " tick(s) (nothing tested)");
-        }
-    }
-
-    private static void key(Session c, int ticks) {
-        c.onClient(mc -> {
-            Mod.setField(CHARGE, "keyHeldForTest", Boolean.TRUE);
-            return null;
-        });
-        c.ctx().waitTicks(ticks);
-        c.onClient(mc -> {
-            Mod.setField(CHARGE, "keyHeldForTest", Boolean.FALSE);
-            return null;
-        });
     }
 
     /** The bank goes out as he walks backwards, his key pressed again: at least one shot must leave. */
     public static void shoot(Session c) {
+        c.ctx().waitTicks(25); // the answers reach their steady delay, so the bank is covered
         long before = charge(c, "shots");
         c.ctx().getInput().holdKey(o -> o.keyDown);
-        key(c, 2);
+        chargeAt = mc -> true;
         for (int i = 0; i < 60 && charge(c, "shots") == before; i++) {
             c.ctx().waitTick();
         }
@@ -165,15 +177,14 @@ public final class Pairs1222 {
     }
 
     /**
-     * Blink Charge beside {@code other}: some of its packets must have left in client ticks Charge was banking (no tick end
-     * reached the server in them).
+     * Blink Charge beside {@code other}: Charge sends the tick an action goes in, so on the wire the two share one of GrimAC's
+     * ticks when ticks it had withheld lie between the tick end before and that action. At least one must.
      */
     public static void sharedWithBank(Session c, List<WireTicks.Sent> wire, String what, Predicate<WireTicks.Sent> other) {
-        Set<Integer> acted = WireTicks.clientTicks(wire, other);
-        Set<Integer> bank = WireTicks.banked(wire);
-        Set<Integer> both = new java.util.TreeSet<>(acted);
-        both.retainAll(bank);
-        c.note(what + " in " + acted.size() + " client tick(s), Charge banked " + bank.size() + ", both in " + both.size() + " " + both);
-        c.check(!both.isEmpty(), "no " + what + " left in a tick Blink Charge was banking");
+        Set<Integer> acted = WireTicks.ticks(wire, other);
+        List<String> both = acted.stream().filter(t -> WireTicks.banked(wire, t) > 0)
+                .map(t -> WireTicks.banked(wire, t) + " withheld before " + WireTicks.show(wire, t)).toList();
+        c.note(what + " in " + acted.size() + " tick(s), " + both.size() + " of them behind ticks Charge withheld: " + both);
+        c.check(!both.isEmpty(), "none of " + what + " left in a tick Blink Charge had withheld client ticks of (nothing tested)");
     }
 }

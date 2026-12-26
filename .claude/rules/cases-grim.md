@@ -241,7 +241,7 @@ experimental-checks config. 62-argrim: docs/argrim.md. 63-ap3: docs/ap3.md.
   them. `dungeon.abilities enabled=false` alone is a REFUSED use, since vanilla still acks it: to test a wait that only Give
   Up After ends, `lose` it.
 - Two automations at once (`1222-pairs-*`, `Pairs1222`, `RoomPairs1222Cases`, `boss/BossPairs1222Cases`): a pair is judged by
-  `WireTicks`, the play wire cut into GrimAC's ticks and the client's (`shared`, `banked` = client ticks Blink Charge kept from
+  `WireTicks`, the play wire cut into GrimAC's ticks and the client's (`shared`, `banked(wire, tick)` = client ticks Blink Charge kept from
   the server, `use_item <slot the server had him hold>`). A new automation gets a row with each one it can run beside.
 - `boss.grim.experimental {on}` switches GrimAC's experimental checks for the connected player alone, so one server and one
   checkout judge a case under both sets: wrap the body in `Pairs1222.grim(true, body)` (the -x rows). It lasts until the

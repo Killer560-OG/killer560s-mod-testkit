@@ -174,25 +174,16 @@ public final class WireTicks {
         return out;
     }
 
-    /** The client ticks with a packet {@code what} holds for. */
-    public static Set<Integer> clientTicks(List<Sent> wire, Predicate<Sent> what) {
-        Set<Integer> out = new TreeSet<>();
+    /** Client ticks the server heard nothing of between tick {@code tick}'s first packet and the one before it: Blink Charge's bank. */
+    public static int banked(List<Sent> wire, int tick) {
+        int before = -1;
         for (Sent p : wire) {
-            if (what.test(p)) {
-                out.add(p.client());
+            if (p.tick() == tick) {
+                return before < 0 ? 0 : Math.max(0, p.client() - before - 1);
             }
+            before = p.client();
         }
-        return out;
-    }
-
-    /** The client ticks the server heard no end of: Blink Charge kept them for its bank. */
-    public static Set<Integer> banked(List<Sent> wire) {
-        Set<Integer> out = new TreeSet<>();
-        for (int i = 1; !wire.isEmpty() && i < wire.getLast().client(); i++) {
-            out.add(i);
-        }
-        out.removeAll(clientTicks(wire, p -> p.is("end")));
-        return out;
+        return 0;
     }
 
     /** One tick as text, for a note. */

@@ -86,7 +86,7 @@ final class BossPairs1222Cases {
                     return null;
                 });
             } else {
-                Pairs1222.charging(c, true);
+                Pairs1222.charging(c, mc -> McCompat.screen(mc) != null);
             }
             WireTicks.start();
             undo.add(c.onClient(mc -> Mod.with(ta, "Enabled", true)));
@@ -107,9 +107,11 @@ final class BossPairs1222Cases {
                     opened |= now[0];
                     standing += now[0] && now[1] ? 1 : 0;
                     shut = opened && !now[0] ? shut + 1 : 0;
+                    if (shut == 1) {
+                        c.hx().call("boss.term.clear"); // solved: gone, or Terminal Aura opens the same one again
+                    }
                 }
                 c.check(shut >= 10, "round " + round + ": the terminal " + (opened ? "never closed" : "never opened") + " (nothing tested)");
-                c.hx().removeStands();
             }
             if (breaker) {
                 c.ctx().waitTicks(20);
@@ -137,7 +139,7 @@ final class BossPairs1222Cases {
             WireTicks.stop();
             TerminalAuraCases.closeScreen(c);
             if (!breaker) {
-                Pairs1222.charging(c, false);
+                Pairs1222.charging(c, null);
             }
             for (int i = undo.size() - 1; i >= 0; i--) {
                 undo.get(i).close();

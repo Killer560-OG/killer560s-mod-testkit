@@ -48,14 +48,14 @@ final class RoomPairs1222Cases {
 
     private static void autoClearBlink(Session c) {
         try {
-            Pairs1222.charging(c, true);
+            Pairs1222.charging(c, mc -> Boolean.TRUE.equals(Mod.staticCall(AUTO, "isBusy")));
             WireTicks.start();
             GrimAutoRoutesTests.caseAutoClear(c);
             WireTicks.stop();
             Pairs1222.sharedWithBank(c, WireTicks.packets(), "Auto Clear's right clicks", CAST);
         } finally {
             WireTicks.stop();
-            Pairs1222.charging(c, false);
+            Pairs1222.charging(c, null);
         }
     }
 
@@ -111,9 +111,9 @@ final class RoomPairs1222Cases {
         GrimAutoRoutesTests.tpRel(ctx, 15.5, 20.5, 0f, 0f);
         ctx.waitTicks(10);
         try {
-            Pairs1222.charging(c, true);
             WireTicks.start();
             Pairs1222.draft(c, mc -> true);
+            Pairs1222.charging(c, mc -> true);
             ctx.waitTicks(120);
             Pairs1222.draft(c, null);
             ctx.waitTicks(10);
@@ -123,7 +123,7 @@ final class RoomPairs1222Cases {
         } finally {
             WireTicks.stop();
             Pairs1222.draft(c, null);
-            Pairs1222.charging(c, false);
+            Pairs1222.charging(c, null);
         }
     }
 
