@@ -27,8 +27,8 @@ import java.util.concurrent.atomic.AtomicReference;
  * <ul>
  *   <li>1225-sim-ap-doorleave: N right below K. Its first warp must go while the door's barriers still stand (they stand 14
  *       ticks), at most {@link #MAX_GO} ticks after they came; the door is clicked once and he gets to N.</li>
- *   <li>1225-sim-ap-doorleave-far: the same with N 5 rooms from K, its chunk NOT on the client (asserted), a render distance
- *       of 3, Interactive Map off and Chunk Cache off.</li>
+ *   <li>1225-sim-ap-doorleave-far: the same with N 5 rooms from K, its chunk never sent to the client (a render distance of
+ *       6 from before the world opens; asserted at the door), Interactive Map off and Chunk Cache off.</li>
  * </ul>
  * On the base the first warp goes only once the blocks are gone. The next work BEHIND the door (he waits for it) is
  * 1122-sim-ap-door-go's.
@@ -149,7 +149,7 @@ public class SimApDoorLeave1225Tests implements FabricClientGameTest {
         String goal = ones.get(1 + steps);
         println(name, "drawn " + drawn + "; opened for " + puzzle + ", next work " + goal);
         ctx.runOnClient(mc -> {
-            mc.options.renderDistance().set(16);
+            mc.options.renderDistance().set(far ? 6 : 16);   // the login tells the server
             ModUnderTest.staticCall(SIM + "SimState", "enter", new Class<?>[]{String.class}, new Object[]{"gametest"});
             ModUnderTest.staticCall(SIM + "SimMobFloor", "setEnabled", new Class<?>[]{boolean.class}, new Object[]{false});
             Object map = ModUnderTest.config(MAP_CONFIG);
@@ -225,10 +225,6 @@ public class SimApDoorLeave1225Tests implements FabricClientGameTest {
             ModUnderTest.set(auto, AUTOS.get(puzzle), true);
         });
         BlockPos center = new BlockPos(n.x(), 0, n.z());
-        if (far) {
-            ctx.runOnClient(mc -> mc.options.renderDistance().set(3));
-            ctx.waitFor(mc -> !loaded(mc, center), 600);
-        }
         long mark = LogTap.mark();
         ctx.runOnClient(mc -> ModUnderTest.staticCall(PILOT, "setOn", new Class<?>[]{boolean.class}, new Object[]{true}));
         int barrier = -1;

@@ -29,7 +29,8 @@ import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
  *   <li>1225-hx-witherdoor-same-&lt;the same seven&gt; (doorwait-1225): the Autopilot at a wither door (coal). It picks its
  *       next work in the tick the barriers come, and a warp on this side of the door goes then, 5 or so ticks after the
  *       right click on it. This server has no rooms to pick from, so the case asks for that warp (two blocks along the
- *       floor, counted by the server) in the tick the feature reads the barriers.</li>
+ *       floor, counted by the server) in the tick the feature reads the barriers. In -click the warp waits under his open
+ *       inventory and its sneak goes down as that closes, behind his last click there: both act, GrimAC decides.</li>
  * </ul>
  */
 final class HxBloodDoor1223Cases {
@@ -120,6 +121,12 @@ final class HxBloodDoor1223Cases {
             int primed = 0;
             StringBuilder per = new StringBuilder();
             for (int n = 0; n < CYCLES; n++) {
+                if (!blood) {
+                    // Back to where he clicks from: the warp left it, and so does his own right click with the AOTV in hand.
+                    c.hx().call("dungeon.tp", "x", at.getX() + 0.5, "y", 69.0, "z", at.getZ() + 3.5, "yaw", 180f, "pitch", 0f);
+                    c.waitUntil("back in front of the door", mc -> mc.player.onGround()
+                            && mc.player.position().distanceTo(new net.minecraft.world.phys.Vec3(at.getX() + 0.5, 69, at.getZ() + 3.5)) < 0.3, 60);
+                }
                 long mark = LogTap.mark();
                 c.onClient(mc -> {
                     mc.player.getInventory().setSelectedSlot(4);
@@ -164,7 +171,7 @@ final class HxBloodDoor1223Cases {
                         primedAt = primedAt < 0 && ready ? since : primedAt;
                         carriedAt = logged(mark, "the " + kind + " door at cell " + DOOR + " is opening (") ? since : -1;
                         if (carriedAt >= 0 && !blood) {
-                            BlockPos to = lock.offset(n % 2 == 0 ? 2 : 0, -1, 3);
+                            BlockPos to = lock.offset(2, -1, 3);
                             c.onClient(mc -> {
                                 Mod.staticCall(CE, "setExternalOwner", true);
                                 Mod.staticCall(CE, "etherPathExact", to, null);
@@ -192,7 +199,7 @@ final class HxBloodDoor1223Cases {
                 c.check(landed >= CYCLES - 2, "only " + landed + " warp(s) from the falling door landed on the server:" + per);
             }
             if (st != null) {
-                SameTick.judge(c, st, blood ? "Blood door" : "Wither door", act == SameTick.Act.CLICK ? SameTick.Expect.APART : SameTick.Expect.ACTED);
+                SameTick.judge(c, st, blood ? "Blood door" : "Wither door", act == SameTick.Act.CLICK && blood ? SameTick.Expect.APART : SameTick.Expect.ACTED);
                 c.note("server ticks shared: " + SameTick.lastBoth());
                 st = null;
             }
