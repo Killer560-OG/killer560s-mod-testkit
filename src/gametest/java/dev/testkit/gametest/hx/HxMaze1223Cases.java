@@ -321,6 +321,9 @@ final class HxMaze1223Cases {
                 }
             };
             twice = "twice".equals(a);
+            if (act == SameTick.Act.TP) {
+                c.server().command("grim consoledebug Player0"); // its predicted and actual move per tick, into the server log
+            }
             List<String> bad = new ArrayList<>();
             for (int round = 0; round < ROUNDS.length; round++) {
                 String r = round(c, act, ROUNDS[round][0], ROUNDS[round][1], out);
@@ -336,6 +339,9 @@ final class HxMaze1223Cases {
                 st = null;
             }
         } finally {
+            if (act == SameTick.Act.TP) {
+                c.server().command("grim consoledebug Player0");
+            }
             twice = false;
             watching = false;
             hisKey = false;
