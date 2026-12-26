@@ -51,7 +51,7 @@ public class SimAcHopRefused1127Tests implements FabricClientGameTest {
     private static final String LIVE_MAP_CONFIG = "com.killer560.hub.livemap.LiveMapConfig";
     private static final String AUTO = "com.killer560.hub.autoclear.AutoClearFeature";
     private static final String AUTO_CONFIG = "com.killer560.hub.autoclear.AutoClearConfig";
-    private static final Pattern ENDED = Pattern.compile("the Hyperion hop toward .* ended after (\\d+) tick");
+    static final Pattern ENDED = Pattern.compile("the Hyperion hop toward .* ended after (\\d+) tick");
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
@@ -245,8 +245,6 @@ public class SimAcHopRefused1127Tests implements FabricClientGameTest {
     private static boolean one(ClientGameTestContext ctx, boolean refuse, SimAutoClearTests.Room room, BlockPos in,
                             List<String> failures) {
         String name = REFUSED + (refuse ? "" : " (trip in)");
-        ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_ROOM_STATE, "clearRoom", new Class<?>[]{String.class},
-                new Object[]{room.name()}));
         int pairs = SimAutoClear1020Tests.starredPairCount(ctx);
         ctx.runOnClient(mc -> {
             Object k = ModUnderTest.enumValue(SIM_MOBS + "$Kind", "ZOMBIE");
@@ -259,7 +257,13 @@ public class SimAcHopRefused1127Tests implements FabricClientGameTest {
             failures.add("could not spawn the zombie in " + room.name());
             return false;
         }
+        // Unpainted only now: the sim's checkmark sweep (every 10 ticks) may run after the clear before this one ended,
+        // and it paints the room again while no live starred mob is on record.
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_ROOM_STATE, "clearRoom", new Class<?>[]{String.class},
+                new Object[]{room.name()}));
         ctx.waitTicks(20);
+        // No hop price learned on the trips before: at a dear one no hop is cast and no room can be judged.
+        ctx.runOnClient(mc -> dev.testkit.gametest.mod.Mod.setField("autoclear.AutoClearFeature", "linkMean", 3.0));
         refuseDashes(ctx, refuse ? 100000 : 0);
         int hops0 = counter(ctx, "hopCasts");
         int refused0 = counter(ctx, "hopsRefused");
@@ -268,12 +272,18 @@ public class SimAcHopRefused1127Tests implements FabricClientGameTest {
         AtomicReference<String> gaveUp = new AtomicReference<>();
         boolean move = refuse && REFUSED.equals(MOVED);
         boolean[] moved = {false};
+        Vec3[] hop = new Vec3[2];
+        int[] waited = {0};
         SimAutoClearTests.Result r = SimAutoClear1020Tests.runCaseWith(ctx, name, () -> ModUnderTest.staticCall(
                 AUTO, "clearRoom", new Class<?>[]{String.class, Runnable.class, Consumer.class},
                 new Object[]{room.name(), (Runnable) () -> done.set("done"), (Consumer<String>) gaveUp::set}), t -> {
             if (move && !moved[0] && counter(ctx, "hopsRefused") > refused0) {
-                moved[0] = true;
-                moveAlongHop(ctx);
+                if (warpInFlight(ctx, hop)) {
+                    waited[0]++;
+                } else {
+                    moved[0] = true;
+                    moveAlongHop(ctx, hop);
+                }
             }
         });
         refuseDashes(ctx, 0);
@@ -314,8 +324,8 @@ public class SimAcHopRefused1127Tests implements FabricClientGameTest {
                     corrections.add(l.substring(l.indexOf("[AutoClear]")));
                 }
             }
-            System.out.println("[" + name + "] moved " + moved[0] + ", own landing logged " + own + ", corrections "
-                    + corrections);
+            System.out.println("[" + name + "] moved " + moved[0] + " (" + waited[0] + " tick(s) after the trip's own warp went),"
+                    + " own landing logged " + own + ", corrections " + corrections);
             if (!moved[0] || !own || !corrections.isEmpty()) {
                 failures.add("the refused hop's own landing: moved " + moved[0] + ", seen as its landing " + own
                         + ", corrections " + corrections);
@@ -328,13 +338,14 @@ public class SimAcHopRefused1127Tests implements FabricClientGameTest {
      * Right after the refusal: the position packet Hypixel sends 5 blocks along the refused hop, while Auto Clear is
      * between actions (his log: "during IDLE"). The sim cannot time a server teleport into that gap (Auto Clear starts
      * the next trip on the refusal's own tick), so the trip is cancelled and the packet's two inputs are fed to the real
-     * handler in one client call; his position is put back after.
+     * handler in one client call; his position is put back after. Never with the trip's warp still out: the next trip then
+     * sends the same warp again, the server casts it from the first one's landing, and only a block behind that stops him.
      */
-    private static void moveAlongHop(ClientGameTestContext ctx) {
+    private static void moveAlongHop(ClientGameTestContext ctx, Vec3[] hop) {
         ctx.runOnClient(mc -> {
             String ac = "autoclear.AutoClearFeature";
-            Vec3 from = (Vec3) Mod.field(ac, "hopStart");
-            Vec3 look = (Vec3) Mod.field(ac, "hopLook");
+            Vec3 from = hop[0];
+            Vec3 look = hop[1];
             Vec3 flat = new Vec3(look.x, 0, look.z).normalize();
             Vec3 was = mc.player.position();
             Mod.staticCall("livemap.autoclear.ClearExecutor", "cancel");
@@ -342,13 +353,33 @@ public class SimAcHopRefused1127Tests implements FabricClientGameTest {
             // what the packet mixin does, then where the server puts him
             Mod.staticCall(ac, "onServerPositionPacket");
             Vec3 to = from.add(flat.scale(5.0));
-            mc.player.setPos(to.x, was.y, to.z);
+            if (to.distanceTo(was) < 1.0) {
+                to = from.add(flat.scale(3.0));   // a packet that hardly moves him is no move
+            }
+            mc.player.setPos(to.x, from.y, to.z);
             Mod.staticCall(ac, "checkPositionPackets", mc, mc.player);
             mc.player.setPos(was.x, was.y, was.z);
         });
     }
 
-    private static void refuseDashes(ClientGameTestContext ctx, int n) {
+    /** The next {@code n} Wither Impact dashes are refused, those of casts straight down counted too. */
+    /**
+     * A warp of the trip after the refusal is unanswered, or was answered this very tick (Auto Clear takes any packet of
+     * that tick for it). {@code hop} gets the refused hop's start and look the first time.
+     */
+    private static boolean warpInFlight(ClientGameTestContext ctx, Vec3[] hop) {
+        return ctx.computeOnClient(mc -> {
+            if (hop[0] == null) {
+                hop[0] = (Vec3) Mod.field("autoclear.AutoClearFeature", "hopStart");
+                hop[1] = (Vec3) Mod.field("autoclear.AutoClearFeature", "hopLook");
+            }
+            String ex = "livemap.autoclear.ClearExecutor";
+            return (Boolean) Mod.staticCall(ex, "warpInFlight")
+                    || Mod.staticCall(ex, "lastFastArrivalTick").equals(Mod.staticCall(ex, "clientTick"));
+        });
+    }
+
+    static void refuseDashes(ClientGameTestContext ctx, int n) {
         ctx.runOnClient(mc -> {
             try {
                 ModUnderTest.staticCall(SIM_ABILITIES, "setTestRefuseWitherDashes", new Class<?>[]{int.class},

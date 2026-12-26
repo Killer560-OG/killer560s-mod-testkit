@@ -47,6 +47,7 @@ public class SecretAuraRulesTests implements FabricClientGameTest {
     public void runTest(ClientGameTestContext ctx) {
         worldChange(ctx);
         skullRange(ctx);
+        essenceReach(ctx);
         redstoneKey(ctx);
         keyPlace(ctx);
     }
@@ -319,6 +320,69 @@ public class SecretAuraRulesTests implements FabricClientGameTest {
                     }
                     if (uses[1] == 0) {
                         throw new AssertionError("the skull 4.4 from the eye to its edge was never clicked");
+                    }
+                });
+    }
+
+    // ---- 1225 ----
+
+    /**
+     * 1225-aura-essence-reach: Hypixel takes a Wither Essence click only within 5.0 of his feet, measured to the skull's block
+     * corner (his recordings: 599 taken clicks up to 4.98, the lowest refused 5.12), however near his eye is. A skull 4 over
+     * his feet: at 5.2 (4.1 from the eye to its edge, inside Skull Range) the aura sends nothing, at 4.9 it clicks.
+     */
+    private void essenceReach(ClientGameTestContext ctx) {
+        String name = "1225-aura-essence-reach";
+        if (Scenario.skip(name)) {
+            return;
+        }
+        ModUnderTest.require(MOD_ID);
+        final int sx = -720;
+        final int sz = BASE_Z + 6;
+        BlockPos skull = new BlockPos(sx, SURFACE_Y + 4, sz);
+        Scenario.labelServerAs(DUNGEON_LABEL);
+        Scenario.run(ctx, name,
+                (server, scenario) -> TestMap.on(server)
+                        .platform(sx, SURFACE_Y - 1, sz - 3, 6)
+                        .catchFloor(120)
+                        .survival()
+                        .clearInventory()
+                        .skyblockSidebar("F7")
+                        .command("setblock " + sx + " " + (SURFACE_Y + 4) + " " + sz
+                                + " minecraft:player_head[rotation=8]{profile:{id:" + ESSENCE_ID + ",name:\"WitherEssence\"}}")
+                        .spawn(sx + 0.5, sz - 5.5, 0f)
+                        .build(),
+                (server, scenario) -> {
+                    scenario.assertDetectorWorks();
+                    ctx.waitTicks(30);
+                    double[] want = {5.2, 4.9};
+                    int[] uses = new int[want.length];
+                    ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(CHEAT_CFG), "setAuraSkullRange", 4.5));
+                    PacketWatch.start();
+                    for (int i = 0; i < want.length; i++) {
+                        double z = sz - Math.sqrt(want[i] * want[i] - 4 * 4 - 0.5 * 0.5);
+                        ctx.runOnClient(mc -> ModUnderTest.turnOff(CHEAT_CFG, "setSecretAuraEnabled"));
+                        server.command(String.format(Locale.ROOT, "tp @p %.4f %d %.4f 0 0", sx + 0.5, SURFACE_Y, z));
+                        ctx.waitFor(mc -> Math.abs(mc.player.getZ() - z) < 0.01 && mc.player.onGround(), 200);
+                        ctx.waitTicks(10);
+                        double[] d = ctx.computeOnClient(mc -> new double[]{
+                                mc.player.position().distanceTo(new Vec3(skull.getX(), skull.getY(), skull.getZ())),
+                                Math.sqrt(new net.minecraft.world.phys.AABB(skull).distanceToSqr(mc.player.getEyePosition()))});
+                        if (Math.abs(d[0] - want[i]) > 0.02 || d[1] > 4.4) {
+                            throw new AssertionError("premise - feet to corner " + d[0] + " (wanted " + want[i] + "), eye to edge " + d[1]);
+                        }
+                        int before = PacketWatch.totalUses();
+                        auraOn(ctx, false, true);
+                        ctx.waitTicks(60);
+                        uses[i] = PacketWatch.totalUses() - before;
+                        scenario.log(String.format(Locale.ROOT, "RESULT feet to corner %.3f, eye to edge %.3f: %d use(s) in 60 ticks",
+                                d[0], d[1], uses[i]));
+                    }
+                    PacketWatch.stop();
+                    ctx.runOnClient(mc -> ModUnderTest.turnOff(CHEAT_CFG, "setSecretAuraEnabled"));
+                    if (cheat() ? uses[0] != 0 || uses[1] == 0 : uses[0] + uses[1] != 0) {
+                        throw new AssertionError("clicked the essence " + uses[0] + " time(s) from 5.2 (Hypixel refuses it, want 0) and "
+                                + uses[1] + " time(s) from 4.9 (want 1 or more on a cheat jar)");
                     }
                 });
     }

@@ -6,6 +6,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.Entity;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -21,20 +22,21 @@ import java.util.function.Consumer;
  * <ol>
  * <li>one zombie, to teach what a cast does (the hit line);</li>
  * <li>three zombies: exactly one cast, and the clear ends no later than {@value #MAX_KILL_TICKS} ticks after it;</li>
- * <li>a zombie the harness lets live through the first cast: the second goes once that is answered, at most
- * {@value #MAX_SECOND_GAP} ticks after it, and kills;</li>
  * <li>the same named Lost Adventurer (a miniboss), through three casts: every {@value #REPEAT} ticks, not held.</li>
  * </ol>
- * An origin jar sends two or three casts in round 2.
+ * An origin jar sends two or three casts in round 2. A repeat that is held, and the mob that lives: {@link
+ * SimAcCastLeave1223Tests}, which shares the rounds here.
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class SimAcImpactAnswer1223Tests implements FabricClientGameTest {
 
     private static final String NAME = "1223-sim-ac-impact-answer";
-    private static final int PING_MS = 150;
-    private static final int REPEAT = 2;
+    static final int PING_MS = 150;
+    static final int REPEAT = 2;
     private static final int MAX_KILL_TICKS = 6;
-    private static final int MAX_SECOND_GAP = 7;
+    static final int MAX_SECOND_GAP = 7;
+    /** Ticks the deaths of the last cast have to show, after a clear that ended before them. */
+    private static final int SETTLE_TICKS = 15;
     private static final String AUTO = "com.killer560.hub.autoclear.AutoClearFeature";
     private static final String BLAST_LOG = "[Sim] Wither Impact at";
 
@@ -44,111 +46,136 @@ public class SimAcImpactAnswer1223Tests implements FabricClientGameTest {
             ctx.runOnClient(mc -> Latency.install(PING_MS));
             try {
                 ctx.waitTicks(20);
-                round(ctx, room.name(), "teach", List.of(pad.offset(2, 0, 0)), 0, null, failures);
-                Round kill = round(ctx, room.name(), "three", List.of(pad.offset(2, 0, 0), pad.offset(0, 0, 2),
-                        pad.offset(0, 0, -2)), 0, null, failures);
+                clear(ctx, room.name(), "teach", place(ctx, room.name(), null, failures, pad.offset(2, 0, 0)), 0).dead(failures);
+                Round kill = clear(ctx, room.name(), "three", place(ctx, room.name(), null, failures, pad.offset(2, 0, 0),
+                        pad.offset(0, 0, 2), pad.offset(0, 0, -2)), 0);
+                kill.dead(failures);
                 if (kill.uses.size() != 1) {
                     failures.add("three zombies took " + kill.uses.size() + " casts, not 1: " + kill);
-                }
-                if (kill.held == 0) {
-                    failures.add("no repeat was held: " + kill);
                 }
                 if (!kill.uses.isEmpty() && kill.ticks - kill.uses.get(0) > MAX_KILL_TICKS) {
                     failures.add("the kill took " + (kill.ticks - kill.uses.get(0)) + " ticks from its cast: " + kill);
                 }
-                Round lives = round(ctx, room.name(), "lives", List.of(pad.offset(2, 0, 0)), 1, null, failures);
-                if (lives.uses.size() != 2 || lives.gap(1) > MAX_SECOND_GAP) {
-                    failures.add("a zombie that lived through one cast did not get its second within " + MAX_SECOND_GAP
-                            + " ticks: " + lives);
-                }
-                Round boss = round(ctx, room.name(), "miniboss", List.of(pad.offset(2, 0, 0)), 3, "Lost Adventurer", failures);
-                if (boss.uses.size() < 3 || boss.gap(1) != REPEAT || boss.gap(2) != REPEAT || boss.held != 0) {
-                    failures.add("a miniboss was not cast at every " + REPEAT + " ticks: " + boss);
-                }
+                Round boss = clear(ctx, room.name(), "miniboss", place(ctx, room.name(), "Lost Adventurer", failures,
+                        pad.offset(2, 0, 0)), 3);
+                boss.dead(failures);
+                boss.everyTwoTicks(failures);
             } finally {
                 ctx.runOnClient(mc -> Latency.remove());
             }
         });
     }
 
-    /** One clear: the ticks its uses left on, the ticks it took, and the ticks a repeat was held. */
-    private static final class Round {
-        String name;
+    /** One clear: the ticks its uses left on, the ticks it took, those a repeat was held, and the mobs left to a cast. */
+    static final class Round {
+        final String name;
         final List<Integer> uses = new ArrayList<>();
         int ticks;
         int held;
+        int left;
+        /** Of those, the ones found still standing (some after the clear), and the clear's tick that first told, -1 none. */
+        int survivors;
+        int survivorAt = -1;
+        String done;
+        List<String> mobs;
+
+        Round(String name) {
+            this.name = name;
+        }
 
         int gap(int i) {
             return uses.size() <= i ? Integer.MAX_VALUE : uses.get(i) - uses.get(i - 1);
         }
 
+        void dead(List<String> failures) {
+            if (!"done".equals(done) || mobs.isEmpty() || mobs.stream().anyMatch(s -> !"dead".equals(s))) {
+                failures.add("round " + name + " did not kill its mobs: " + this);
+            }
+        }
+
+        /** A miniboss through three casts: no cast waits for the answer to the one before. */
+        void everyTwoTicks(List<String> failures) {
+            if (uses.size() < 3 || gap(1) != REPEAT || gap(2) != REPEAT || held != 0) {
+                failures.add("a miniboss was not cast at every " + REPEAT + " ticks: " + this);
+            }
+        }
+
         @Override
         public String toString() {
-            return String.format(Locale.US, "%s: casts on ticks %s, done on tick %d, repeats held for %d tick(s)", name, uses,
-                    ticks, held);
+            return String.format(Locale.US, "%s: casts on ticks %s, ended (%s) on tick %d, repeats held for %d tick(s), %d mob(s)"
+                    + " left to a cast, %d of them lived (first told on tick %d), after it %s", name, uses, done, ticks, held,
+                    left, survivors, survivorAt, mobs);
         }
     }
 
-    /** Clears {@code room} with starred zombies at {@code spots} that live through the first {@code lives} blasts. */
-    private static Round round(ClientGameTestContext ctx, String room, String label, List<BlockPos> spots, int lives,
-                               String named, List<String> failures) {
-        Round out = new Round();
-        out.name = label;
+    /** A starred zombie at each of {@code spots} in {@code room}, uncleared again; the first is a miniboss by {@code named}. */
+    static List<SimAutoClearTests.Placed> place(ClientGameTestContext ctx, String room, String named, List<String> failures,
+                                                BlockPos... spots) {
         SimAcHopTurn1128Tests.onlyMobsEndIt(ctx, room);
-        List<SimAutoClearTests.Placed> mobs = SimAutoClear1020Tests.spawnAt(ctx, room, spots);
-        if (mobs.size() != spots.size()) {
-            failures.add("setup: spawned " + mobs.size() + " of " + spots.size() + " zombies for round " + label);
-            return out;
-        }
-        if (lives > 0 || named != null) {
-            onServer(ctx, mobs, e -> {
-                dev.testkit.compat.McEntities.setInvulnerable(e, lives > 0);
-                if (named != null) {
-                    e.setCustomName(Component.literal(named));
-                }
-            });
+        List<SimAutoClearTests.Placed> mobs = SimAutoClear1020Tests.spawnAt(ctx, room, List.of(spots));
+        if (mobs.size() != spots.length) {
+            failures.add("setup: spawned " + mobs.size() + " of " + spots.length + " zombies");
+        } else if (named != null) {
+            onServer(ctx, mobs.get(0), e -> e.setCustomName(Component.literal(named)));
         }
         ctx.waitTicks(20);
+        return mobs;
+    }
+
+    /** One handed-over clear of {@code room}, as Auto Secret calls it; the first of {@code mobs} lives through {@code lives} blasts. */
+    static Round clear(ClientGameTestContext ctx, String room, String label, List<SimAutoClearTests.Placed> mobs, int lives) {
+        Round out = new Round(label);
+        if (mobs.isEmpty()) {
+            out.mobs = List.of();
+            return out;
+        }
+        if (lives > 0) {
+            onServer(ctx, mobs.get(0), e -> dev.testkit.compat.McEntities.setInvulnerable(e, true));
+            ctx.waitTicks(3);
+        }
         int held0 = SimAcHopTurn1128Tests.counter(ctx, "repeatsHeld");
+        int left0 = SimAcHopTurn1128Tests.counter(ctx, "castLeaves");
+        int lived0 = SimAcHopTurn1128Tests.counter(ctx, "castSurvivors");
         long mark = LogTap.mark();
         boolean[] mortal = {lives == 0};
-        AtomicReference<String> done = new AtomicReference<>();
-        AtomicReference<String> gaveUp = new AtomicReference<>();
+        AtomicReference<String> end = new AtomicReference<>();
         SimAutoClearTests.Result r = SimAutoClear1020Tests.runCaseWith(ctx, NAME + " " + label, () -> ModUnderTest.staticCall(
                 AUTO, "clearRoom", new Class<?>[]{String.class, Runnable.class, Consumer.class},
-                new Object[]{room, (Runnable) () -> done.set("done"), (Consumer<String>) gaveUp::set}), t -> {
+                new Object[]{room, (Runnable) () -> end.set("done"), (Consumer<String>) end::set}), t -> {
             SimAcHopTurn1128Tests.onlyMobsEndIt(ctx, room);
             while (out.uses.size() < PacketWatch.itemUses()) {
                 out.uses.add(t);
             }
+            if (out.survivorAt < 0 && SimAcHopTurn1128Tests.counter(ctx, "castSurvivors") > lived0) {
+                out.survivorAt = t;
+            }
             if (!mortal[0] && LogTap.since(mark).stream().filter(l -> l.contains(BLAST_LOG)).count() >= lives) {
                 mortal[0] = true;
-                onServer(ctx, mobs, e -> dev.testkit.compat.McEntities.setInvulnerable(e, false));
+                onServer(ctx, mobs.get(0), e -> dev.testkit.compat.McEntities.setInvulnerable(e, false));
             }
         });
         out.ticks = r.ticks;
+        out.done = end.get();
+        ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.SimRoomState", "clearRoom",
+                new Class<?>[]{String.class}, new Object[]{room}));   // the sim says again whether it is cleared
+        ctx.waitTicks(SETTLE_TICKS);
         out.held = SimAcHopTurn1128Tests.counter(ctx, "repeatsHeld") - held0;
-        var alive = SimAutoClearTests.aliveReport(ctx, mobs);
-        System.out.println("[" + NAME + "] RESULT " + out + ", mobs " + alive.values() + ", onDone=" + done.get()
-                + " onGiveUp=" + gaveUp.get());
-        if (done.get() == null || alive.values().stream().anyMatch(s -> !"dead".equals(s))) {
-            failures.add("round " + label + " did not kill its mobs: " + out);
-        }
-        ctx.waitTicks(20);
+        out.left = SimAcHopTurn1128Tests.counter(ctx, "castLeaves") - left0;
+        out.survivors = SimAcHopTurn1128Tests.counter(ctx, "castSurvivors") - lived0;
+        out.mobs = List.copyOf(SimAutoClearTests.aliveReport(ctx, mobs).values());
+        System.out.println("[" + NAME + "] RESULT " + out);
         return out;
     }
 
-    private static void onServer(ClientGameTestContext ctx, List<SimAutoClearTests.Placed> mobs,
-                                 Consumer<net.minecraft.world.entity.Entity> change) {
-        List<UUID> ids = mobs.stream().map(SimAutoClearTests.Placed::id).toList();
+    /** Changes a mob on the server thread. */
+    static void onServer(ClientGameTestContext ctx, SimAutoClearTests.Placed mob, Consumer<Entity> change) {
+        UUID id = mob.id();
         ctx.runOnClient(mc -> {
             var server = mc.getSingleplayerServer();
             server.execute(() -> {
-                for (UUID id : ids) {
-                    var e = server.overworld().getEntity(id);
-                    if (e != null) {
-                        change.accept(e);
-                    }
+                var e = server.overworld().getEntity(id);
+                if (e != null) {
+                    change.accept(e);
                 }
             });
         });

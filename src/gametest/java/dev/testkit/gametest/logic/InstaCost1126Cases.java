@@ -62,17 +62,13 @@ final class InstaCost1126Cases {
         List<Object> cands = new ArrayList<>();
         cands.add(Mod.cls(P + "$Candidate").getConstructor(Mod.cls(P + "$Kind"), String.class, double.class, double.class,
                 boolean.class, int.class).newInstance(Mod.enumValue(P + "$Kind", "CLEAR"), "X", 5.0, 33.0, false, -1));
-        Object sh = Mod.cls(P + "$Shape").getConstructors()[0].newInstance(
-                Mod.enumValue("autosecret.AutoSecretConfig$SecretOrder", "LEAST_ETHERWARPS"), Map.of(), nb, "H",
-                Map.of("X", 30.0), null);
+        Object sh = shape(nb, Map.of("X", 30.0));
         Object way = Mod.staticCall(P, "instaBefore", "Q", cands, tr, sh, "H");
         c.check("on the way to the Quiz through P, X (next to P) goes first", way != null
                 && "X".equals(Mod.call(way, "room")), String.valueOf(way));
         Object noFrom = Mod.staticCall(P, "instaBefore", "Q", cands, tr, sh, null);
         c.check("without the start room only the Quiz's own neighbours count", noFrom == null, String.valueOf(noFrom));
-        Object small = Mod.cls(P + "$Shape").getConstructors()[0].newInstance(
-                Mod.enumValue("autosecret.AutoSecretConfig$SecretOrder", "LEAST_ETHERWARPS"), Map.of(), nb, "H",
-                Map.of("X", 1.0), null);
+        Object small = shape(nb, Map.of("X", 1.0));
         c.check("a credit smaller than the detour is not taken",
                 Mod.staticCall(P, "instaBefore", "Q", cands, tr, small, "H") == null, "");
     }
@@ -163,7 +159,6 @@ final class InstaCost1126Cases {
     }
 
     private static Object shape(Map<String, List<String>> nb, Map<String, Double> saving) throws Exception {
-        return Mod.cls(P + "$Shape").getConstructors()[0].newInstance(
-                Mod.enumValue("autosecret.AutoSecretConfig$SecretOrder", "LEAST_ETHERWARPS"), Map.of(), nb, "H", saving, null);
+        return Mod.cls(P + "$Shape").getConstructors()[0].newInstance(nb, saving, null);
     }
 }

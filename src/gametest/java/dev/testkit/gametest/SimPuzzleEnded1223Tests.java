@@ -317,8 +317,8 @@ public class SimPuzzleEnded1223Tests implements FabricClientGameTest {
         ModUnderTest.set(as, "setDoPuzzles", true);
         ModUnderTest.set(as, "setQuizFirst", false);
         ModUnderTest.set(as, "setChatFeedback", true);
-        ModUnderTest.set(as, "setTicTacToeGaps", false);
-        ModUnderTest.set(as, "setLeavePuzzleWaits", false);
+        ModUnderTest.set(as, "setLeaveTicTacToe", false);
+        ModUnderTest.set(as, "setLeaveWaterBoard", false);
     }
 
     private static void stop() {

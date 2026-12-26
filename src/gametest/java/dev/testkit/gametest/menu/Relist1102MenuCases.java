@@ -47,6 +47,7 @@ final class Relist1102MenuCases {
     }
 
     static void register(Session s) {
+        Phone1225MenuCases.register(s);
         MenuSuite.test(s, "2798-menu-ah-relist", c -> relist(c, false, 0));
         MenuSuite.test(s, "2799-menu-ah-relist-stop", c -> relist(c, true, 0));
         MenuSuite.test(s, "1215-menu-ah-relist-14-days", c -> relist(c, false, 336));

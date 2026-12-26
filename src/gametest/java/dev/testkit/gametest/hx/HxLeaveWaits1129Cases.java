@@ -11,7 +11,7 @@ import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
 import static dev.testkit.gametest.hx.HxKit.*;
 
 /**
- * SAME-TICK GRIM CASES for Leave Puzzle Waits' warps (ac-puzzle-interleave-1129, cheat jar only). The Autopilot leaves a
+ * SAME-TICK GRIM CASES for Leave Rooms Early's warps (ac-puzzle-interleave-1129, cheat jar only). The Autopilot leaves a
  * puzzle wait on an ordinary map trip and, when a visit runs long, cuts the trip, clear or route under way and warps back in
  * that same tick ({@code AutoSecretFeature.gapRecall}: {@code ClearExecutor.cancel}, then a new trip). The Hx server has no
  * puzzle, so the case warps toward two floor blocks 10 apart through {@code ClearExecutor.etherPathExact} and, three ticks
