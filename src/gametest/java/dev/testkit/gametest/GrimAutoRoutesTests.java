@@ -231,6 +231,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             // mod doc-routes-1101 (to-do Doc "AUTO ROUTES TRAP RELATED NODES"): in a trap room a walk node turns the body
             // onto its yaw before it walks, like AP3; any node takes a w<n> l<n> box there and only there.
             s.test("62-argrim-1101-trapwalk", c -> caseTrapWalk(c, true));
+            s.test("62-argrim-1226-step-walk", c -> caseStepAfterTp(c, false));
+            s.test("62-argrim-1226-step-trapwalk", c -> caseStepAfterTp(c, true));
             s.test("62-argrim-1101-trapwalk-control", c -> caseTrapWalk(c, false));
             s.test("62-argrim-1101-trapbox", GrimAutoRoutesTests::caseTrapBox);
             // newtrap-route7: a trap-room held walk aligns onto the next node's point before firing it (New Trap's 1x1
@@ -1755,6 +1757,61 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
      * must take him along -x. The control (not a trap room) keeps the old camera ease: its body yaw is off the walk on the
      * first driven tick - which is the behavior he reported.
      */
+    /**
+     * 62-argrim-1226-step-walk / -trapwalk (mod step-after-tp-1226): a route's held walk (the trap room's walker too), and
+     * the server puts him flush against slabs in its way: no step up in that first move, which GrimAC refuses, and on over
+     * them he goes.
+     */
+    private static void caseStepAfterTp(Session c, boolean trap) {
+        ClientGameTestContext ctx = c.ctx();
+        resetRoutes(ctx);
+        arena(ctx, false);
+        Map<int[], String> slabs = new LinkedHashMap<>();
+        for (int x = 8; x <= 9; x++) {
+            for (int z = 4; z <= 14; z++) {
+                slabs.put(new int[]{x, F, z}, "minecraft:smooth_stone_slab");
+            }
+        }
+        setBlocks(ctx, slabs);
+        ctx.waitTicks(5);
+        trapRoom(ctx, trap);
+        try {
+            JsonObject w = node("WALK", 14, 8, 90f, 0f);
+            w.addProperty("start", true);
+            writeRoute(ctx, List.of(w));
+            walkOnto(ctx, 14.5, 5.5, 14, 8);
+            boolean sent = false;
+            double top = 0;
+            double min = 99;
+            for (int t = 0; t < 40; t++) {
+                Vec3 p = relPos(ctx);
+                if (!sent && p.x < 12.5) {
+                    double[] at = ctx.computeOnClient(mc -> {
+                        Object frame = ModUnderTest.staticCall(FRAME, "current");
+                        Vec3 v = (Vec3) ModUnderTest.staticCall(COORDS, "toReal", new Class<?>[]{frame.getClass(),
+                                double.class, double.class, double.class}, new Object[]{frame, 10.32, (double) F, p.z});
+                        return new double[]{v.x, v.y, v.z};
+                    });
+                    c.server().command(String.format(Locale.ROOT, "tp @p %.3f %.1f %.3f", at[0], at[1], at[2]));
+                    sent = true;
+                }
+                if (!Double.isNaN(p.x)) {
+                    top = Math.max(top, p.y);
+                    min = Math.min(min, p.x);
+                }
+                ctx.waitTick();
+            }
+            ctx.waitTicks(10);
+            String res = String.format(Locale.ROOT, "%s: teleported %s, walked to rel x %.2f, top y %.2f, GrimAC %s",
+                    trap ? "trap room" : "route", sent, min, top - F, c.scenario().flags());
+            c.note(res);
+            check(sent && min < 8 && top > F + 0.49 && c.scenario().flags().isEmpty(), res);
+        } finally {
+            trapRoom(ctx, false);
+            resetRoutes(ctx);
+        }
+    }
+
     private static void caseTrapWalk(Session c, boolean trap) {
         ClientGameTestContext ctx = c.ctx();
         resetRoutes(ctx);
