@@ -134,6 +134,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxHideArmor1205Cases.register(s); // hidearmor-1205
                     HxConnectedTextures1213Cases.register(s); // connected-textures-1213
                     HxSpeedMeter1211Cases.register(s); // speedmeter-1211
+                    HxGuardBack1225Cases.register(s); // 1225-hx-guard-* (mod guard-reset-1225)
                     HxDropGuard1211Cases.register(s); // dropguard-1211
                     HxItemTimers1223Cases.register(s); // item-timers-1223
                     HxQolVisuals1211Cases.register(s); // qolvisuals-1211
