@@ -109,7 +109,7 @@ public class TestKitServer implements DedicatedServerModInitializer {
         net.fabricmc.fabric.api.event.player.UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
             net.minecraft.world.level.block.state.BlockState state = level.getBlockState(hit.getBlockPos());
             if (level.isClientSide() || !player.isSecondaryUseActive() || hand != net.minecraft.world.InteractionHand.MAIN_HAND
-                    || player.getMainHandItem().isEmpty()
+                    || player.getMainHandItem().isEmpty() || dev.testkit.server.hx.dungeon.HxAbilities.blockClicks()
                     || !(state.getBlock() instanceof net.minecraft.world.level.block.LeverBlock
                     || state.getBlock() instanceof net.minecraft.world.level.block.ChestBlock)) {
                 return net.minecraft.world.InteractionResult.PASS;
