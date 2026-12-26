@@ -1,0 +1,20 @@
+[
+  {
+    "id": "00000000-0000-0000-0000-000000000110",
+    "name": "fixture name",
+    "enabled": false,
+    "contentType": "GIF",
+    "text": "fixture text",
+    "gifFileName": "fixture gifFileName",
+    "textColorHex": "33AAFF",
+    "backgroundEnabled": true,
+    "speedMultiplier": 1.5,
+    "boxWidth": 184,
+    "boxHeight": 74,
+    "scale": 1.5,
+    "cornerHitSoundFile": "fixture cornerHitSoundFile",
+    "cornerHitText": "fixture cornerHitText",
+    "changeColorOnCornerHit": true,
+    "changeColorOnWallHit": true
+  }
+]

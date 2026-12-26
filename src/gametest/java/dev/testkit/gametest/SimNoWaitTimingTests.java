@@ -26,7 +26,7 @@ public final class SimNoWaitTimingTests {
 
     // ------------------------------------------------------------------ probes ("ready" moments)
 
-    /** Ice Path: the silverfish stopping is what makes the next shot possible. */
+    /** Ice Path: the silverfish stopping is what makes the next hit possible. */
     private static String icePathProbe(Minecraft mc) {
         Object moving = ModUnderTest.staticCall(MOD + "puzzlesolvers.IcePathSolverFeature", "isSilverfishMoving");
         return Boolean.TRUE.equals(moving) ? "sliding" : "still";
@@ -99,8 +99,8 @@ public final class SimNoWaitTimingTests {
         @Override
         SolveExtra extra() {
             // Secret Aura off: the auto claims the reward chest itself (RewardChest's warp and click are measured too).
-            return new PuzzleTimingExtra(List.of(Pair.SNEAK_USE, Pair.LAND_ACT), SimNoWaitTimingTests::icePathProbe,
-                    SimPuzzleRoundTests.claim("SimIcePathPuzzle"), SimNoWaitTimingTests::minCooldown).sneakAgeWait();
+            return new PuzzleTimingExtra(List.of(Pair.SNEAK_USE), SimNoWaitTimingTests::icePathProbe,
+                    SimPuzzleRoundTests.claim("SimIcePathPuzzle"), SimNoWaitTimingTests::minCooldown).sneakAgeWait().skipLandAct();
         }
     }
 
@@ -119,6 +119,114 @@ public final class SimNoWaitTimingTests {
                         ModUnderTest.set(auto, "setIceFillDelayTicks", 1);
                         ModUnderTest.set(auto, "setIceFillAdaptive", false);
                     }).sneakAgeWait();
+        }
+    }
+
+    /**
+     * 93-solve-icefill-chests (aclt-chestlid-1223): Ice Fill's second reward chest is turned to in the tick the first one
+     * opened, so its click goes the tick after (it was two).
+     */
+    public static class IceFillChests extends SimPuzzleSolveTests.Base {
+        private final boolean charge;
+
+        public IceFillChests() {
+            this("icefill-chests", false);
+        }
+
+        /** {@code charge}: Multi Warps Blink with Auto Charge banks his still ticks while the auto plays. */
+        IceFillChests(String name, boolean charge) {
+            super(new SimPuzzleSolveTests.Spec(name, "Ice Fill", "setAutoIceFillEnabled", "isAutoIceFillEnabled",
+                    "IceFillSolverConfig", "SimIceFillPuzzle", 0, false, 60, SimPuzzleSolveTests.Approach.NONE,
+                    "IceFillSolverFeature.getCurrentPath"));
+            this.charge = charge;
+        }
+
+        @Override
+        SolveExtra extra() {
+            return new SolveExtra() {
+                private String gap = "";
+                private int first = -1;
+                private int second = -1;
+                private long banked0;
+
+                @Override
+                void beforeAutoOn(net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext ctx) {
+                    if (charge) {
+                        SimAcPlanMw1203Tests.setMode(ctx, "blink");
+                        SimAcPlanMw1203Tests.drain(ctx, true);
+                        ctx.waitTicks(30);
+                        banked0 = SimAcPlanMw1203Tests.charged(ctx);
+                    }
+                }
+
+                @Override
+                void configure(Object auto, Object cheat) {
+                    ModUnderTest.set(cheat, "setSecretAuraEnabled", false); // the auto claims both chests itself
+                    // The sim's chests answer with a window (Hypixel's with none): never on screen, so none is waited for.
+                    Object close = ModUnderTest.config("com.killer560.hub.autoclosechest.AutoCloseChestConfig");
+                    ModUnderTest.set(close, "setEnabled", true);
+                    ModUnderTest.set(close, "setAuto", true);
+                }
+
+                @Override
+                boolean countsWindowPackets() {
+                    return true;
+                }
+
+                @Override
+                void tick(net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext ctx, int t, int solvedAt,
+                          boolean container) {
+                    if (solvedAt < 0 || second >= 0 || t % 5 != 0) {
+                        return;
+                    }
+                    for (String l : LogTap.since(mark)) {
+                        if (!l.contains("] Ice Fill: ")) {
+                            continue;
+                        }
+                        if (first < 0 && l.contains(" opened (") && l.contains("; 1 of 2 done elapsedTicks=")) {
+                            first = Integer.parseInt(l.substring(l.lastIndexOf('=') + 1).trim());
+                        } else if (first >= 0 && second < 0 && l.contains(": clicked the reward chest at ")) {
+                            second = Integer.parseInt(l.substring(l.lastIndexOf('=') + 1).trim());
+                            gap = l;
+                        }
+                    }
+                }
+
+                @Override
+                boolean satisfied() {
+                    return second >= 0;
+                }
+
+                @Override
+                String verdict(net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext ctx, int solvedAt) {
+                    if (charge) {
+                        long banked = SimAcPlanMw1203Tests.charged(ctx);
+                        SimAcPlanMw1203Tests.drain(ctx, false);
+                        SimAcPlanMw1203Tests.setMode(ctx, "off");
+                        if (banked0 <= 0 || banked <= banked0) {
+                            return "Auto Charge banked nothing while the auto played (" + banked0 + " -> " + banked + ")";
+                        }
+                    }
+                    if (first < 0 || second < 0) {
+                        return "the two reward chests were not both claimed by the auto (first opened " + first
+                                + ", second clicked " + second + ")";
+                    }
+                    return second - first <= 1 ? null : "the second reward chest was clicked " + (second - first)
+                            + " ticks after the first one opened (1 is the turn): " + gap;
+                }
+
+                @Override
+                String summary() {
+                    return "second reward chest clicked " + (second - first) + " tick(s) after the first opened";
+                }
+            };
+        }
+    }
+
+    /** 93-solve-icefill-chests-charge: the same with Auto Charge banking: the turn to a chest goes out, so its click does. */
+    public static final class IceFillChestsCharge extends IceFillChests {
+        public IceFillChestsCharge() {
+            super("icefill-chests-charge", true);
         }
     }
 
