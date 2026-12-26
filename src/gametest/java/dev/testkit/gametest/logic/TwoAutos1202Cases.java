@@ -9,13 +9,15 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 
 /**
  * twoautos-1202 (killer560 12-02, two Autopilots in one party: "it was going to rooms we had both secreted"):
  * <ul>
  *   <li>1202-logic-twoautos-queue: with a whole map's rooms and doors queued (a run's start), the pilot's state and a room's
  *       secret count still go out within 1.5 s, and a newer pilot state replaces a waiting one; with the Autopilot switched off one last
- *       state goes out, then none.</li>
+ *       state goes out, then none. The relay's thread runs at normal priority.</li>
  *   <li>1202-logic-twoautos-counts: a teammate's higher secret count is taken right after his own reading, a lower never.</li>
  *   <li>1202-logic-twoautos-quizgap: the ownership check the Quiz gap's picks use (the check only, not a whole gap).</li>
  * </ul>
@@ -65,6 +67,10 @@ final class TwoAutos1202Cases {
              AutoCloseable b = Mod.with("interop.InteropConfig", "RelayData", true);
              FakeRelay fake = FakeRelay.install(List.of("Me", "Mate"))) {
             Mod.set("interop.InteropConfig", "setEnabled", true);
+            // Below normal it waits 2 to 4 s for a core whenever every core is busy, and the burst below with it.
+            int priority = ((ScheduledExecutorService) Mod.field(RC, "WORKER"))
+                    .submit(() -> Thread.currentThread().getPriority()).get(10, TimeUnit.SECONDS);
+            c.check("a busy PC does not hold the relay's thread back", priority >= Thread.NORM_PRIORITY, "priority " + priority);
             pilot(true);
             Mod.setField(PD, "tokens", 8.0);
             Mod.setField(PD, "lastRefillMs", System.currentTimeMillis());
