@@ -7806,6 +7806,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             }
         } finally {
             mwDone(ctx);
+            if (kind.equals("crypt") || kind.equals("kill")) {
+                setArWeapon(ctx, "setCryptWeapon", "HYPERION");
+                setArWeapon(ctx, "setBatWeapon", "HYPERION");
+            }
             autoChargeSet(ctx, false, false); // left on, no later case could leave the dungeon
             c.server().command("kill @e[type=minecraft:zombie]");
             c.server().command("kill @e[tag=mwproofbat]");
@@ -15513,6 +15517,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         c.hx().call("dungeon.felKeyReset");
         clearLeftoverMobs(c);
         autoClearHyperion(ctx);
+        // A prince is killed with Auto Routes' Crypt Weapon, and the test server simulates only Wither Impact.
+        setArWeapon(ctx, "setCryptWeapon", "HYPERION");
         ctx.runOnClient(mc -> ModUnderTest.staticCall(AC, "princeReset"));   // a tomb gets one try a run, and the lids stand where the last case's did
         int lids = again ? 2 : 1;
         Map<int[], String> blocks = new java.util.LinkedHashMap<>();
@@ -17482,6 +17488,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             Object hype = ModUnderTest.enumValue(AC_CFG + "$Weapon", "HYPERION");
             ModUnderTest.call(cfg, "setWeapon", new Class<?>[]{hype.getClass()}, new Object[]{hype});
         });
+    }
+
+    private static void setArWeapon(ClientGameTestContext ctx, String setter, String weapon) {
+        ctx.runOnClient(mc -> ModUnderTest.call(ModUnderTest.config(AR_CONFIG), setter, new Class<?>[]{enumClass("CryptWeapon")},
+                new Object[]{ModUnderTest.enumValue(AR_CONFIG + "$CryptWeapon", weapon)}));
     }
 
     private static Vec3 relFeet(ClientGameTestContext ctx, double x, double z) {
