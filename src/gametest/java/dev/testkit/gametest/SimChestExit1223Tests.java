@@ -503,7 +503,7 @@ public class SimChestExit1223Tests implements FabricClientGameTest {
         ModUnderTest.set(auto, "setAutoBlazeSecretEnabled", on && blaze(c));
         boolean weirdos = c.room.endsWith("Weirdos");
         ModUnderTest.set(auto, "setWeirdosTalkToNpcs", on && weirdos);
-        ModUnderTest.set(ModUnderTest.config(Mod.ROOT + "autosecret.AutoSecretConfig"), "setTicTacToeGaps", false); // he stays for all of his moves
+        ModUnderTest.set(ModUnderTest.config(Mod.ROOT + "autosecret.AutoSecretConfig"), "setLeaveTicTacToe", false); // he stays for all of his moves
         // Their trips to the chest and to the three weirdos.
         ModUnderTest.set(ModUnderTest.config(Mod.ROOT + "livemap.LiveMapConfig"), "setInteractiveMapEnabled", on && (blaze(c) || weirdos));
     }
