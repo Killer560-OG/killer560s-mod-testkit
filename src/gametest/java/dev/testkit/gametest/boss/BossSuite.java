@@ -86,9 +86,11 @@ public class BossSuite implements FabricClientGameTest {
                     QueueLeap1119Cases.register(s); // queueleap-1119
                     // His own use / attack / hotbar swap in the same tick as each P3 aura's packet (1105-same-*, grimsame-1105).
                     SameTickCases.register(s);
+                    AuraClickRhythmCases.register(s); // his left clicks at 10 a second and more beside an aura (turnfirst-settle-starve-1222)
                     TermTrigger1216Cases.register(s); // Terminal Triggerbot same-tick + retry (audit-boss2-1216 #4)
                     I4Stun1213Cases.register(s); // Auto Stun Goldor same-tick Grim cases
                     I4Release1214Cases.register(s); // Auto i4 release same-tick Grim cases
+                    I4UseToggle1223Cases.register(s); // Auto i4 and its stun with Minecraft's Use Item on Toggle
                     I4Terror1116Cases.register(s); // Auto i4 Terror Aim same-tick Grim cases (1116-same-i4terror-*, i4terror-1116)
                     SameTickGapCases.register(s); // grimgapB-1105
                     ThornAim1223Cases.register(s); // Thorn Triggerbot's aim, its same-tick Grim cases (thorn-trigger-aim-1223)

@@ -11,7 +11,7 @@ import java.util.List;
 /**
  * sim-tttchest-1130: in the sim the Tic Tac Toe room's secret chest was missing (the chest spot read stone bricks), so
  * Auto Tic Tac Toe's secret never existed. SimSecrets puts a puzzle room's chests into the world at once (no deferral);
- * on a built F7 (the one Tic Tac Toe Gaps plays) every chest the sim placed in a PUZZLE room must be a chest block,
+ * on a built F7 (the one {@link SimTttGaps1129Tests} plays) every chest the sim placed in a PUZZLE room must be a chest block,
  * and Tic Tac Toe's must be one of them.
  */
 public class SimTttChest1130Tests implements FabricClientGameTest {

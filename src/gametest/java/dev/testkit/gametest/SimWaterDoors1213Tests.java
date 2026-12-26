@@ -12,9 +12,8 @@ import java.util.List;
  * <ul>
  *   <li>93-solve-waterboard-doorsrule1213: the back lever alone, on, off and on again (auto off): every outlet the water
  *       enters flips its door, stopping the water moves none, and entering again flips it back.</li>
- *   <li>93-solve-waterboard-doorsplan1213a/b/c: the three bundled entries that leave a door shut on the sim's board
- *       (124 standard, 024 and 014 optimized): the solver must show other clicks, and Auto Water Board must end with
- *       all five doors open and still open 10 s later.</li>
+ *   <li>93-solve-waterboard-doorsplan1213a/b/c: the three wools whose bundled clicks once left a door shut on the sim's board
+ *       (124 standard, 024 and 014 optimized): Auto Water Board must end with all five doors open and still open 10 s later.</li>
  * </ul>
  */
 public final class SimWaterDoors1213Tests {
@@ -88,7 +87,8 @@ public final class SimWaterDoors1213Tests {
         @Override
         SolveExtra extra() {
             return new Doors("012", false) {
-                private static final int SETTLE = 200;
+                /** The first outlet gets wet 164 ticks after the lever, and is dry again up to 185 after the water is shut. */
+                private static final int SETTLE = 230;
                 private int step;
                 private int stepAt;
                 private boolean done;
@@ -172,6 +172,109 @@ public final class SimWaterDoors1213Tests {
                 s.append(s.length() == 0 ? "" : ",").append(wet ? "1" : "0");
             }
             return s.toString();
+        }
+    }
+
+    /**
+     * forget() arriving from another thread in the middle of a water tick (a world load on the client thread) crashed the
+     * server in judgeWater with a null outlet. The gate list below calls it from inside runWater.
+     */
+    public static final class ForgetRace extends SimPuzzleSolveTests.Base {
+        public ForgetRace() {
+            super(spec("waterboard-forgetrace1225", 40));
+        }
+
+        @Override
+        SolveExtra extra() {
+            return new Doors("012", false) {
+                private final java.util.concurrent.atomic.AtomicReference<String> out =
+                        new java.util.concurrent.atomic.AtomicReference<>();
+                private boolean sent;
+
+                @Override
+                boolean autoOff() {
+                    return true;
+                }
+
+                @Override
+                boolean endsWhenSatisfied() {
+                    return true;
+                }
+
+                @Override
+                boolean satisfied() {
+                    return out.get() != null;
+                }
+
+                @Override
+                void tick(ClientGameTestContext ctx, int t, int solvedAt, boolean container) {
+                    if (sent || t < 20) return;
+                    sent = true;
+                    ctx.runOnClient(mc -> {
+                        var server = mc.getSingleplayerServer();
+                        server.execute(() -> out.set(race(server)));
+                    });
+                }
+
+                @Override
+                String verdict(ClientGameTestContext ctx, int solvedAt) {
+                    restore(ctx);
+                    summary = "a water tick with forget() called inside it: " + out.get();
+                    return "clean".equals(out.get()) ? null : summary;
+                }
+            };
+        }
+
+        /** Server thread: one water tick whose gate walk hands forget() to another thread. */
+        @SuppressWarnings("unchecked")
+        private static String race(net.minecraft.server.MinecraftServer server) {
+            try {
+                Class<?> sim = Class.forName(SIM);
+                if (field(sim, "water") == null) return "the board was not armed - not a reproduction";
+                java.util.Map<Object, List<Object>> gates = (java.util.Map<Object, List<Object>>) field(sim, "GATES");
+                boolean[] fired = new boolean[1];
+                List<Object> trap = new java.util.AbstractList<Object>() {
+                    @Override
+                    public Object get(int i) {
+                        throw new IndexOutOfBoundsException();
+                    }
+
+                    @Override
+                    public int size() {
+                        return 0;
+                    }
+
+                    @Override
+                    public java.util.Iterator<Object> iterator() {
+                        if (!fired[0]) {
+                            fired[0] = true;
+                            Thread other = new Thread(() -> ModUnderTest.staticCall(SIM, "forget"));
+                            other.start();
+                            try {
+                                other.join(500);   // held off by the fix, done at once without it
+                            } catch (InterruptedException e) {
+                                Thread.currentThread().interrupt();
+                            }
+                        }
+                        return java.util.Collections.emptyIterator();
+                    }
+                };
+                gates.replaceAll((lever, slots) -> trap);
+                java.lang.reflect.Method run = sim.getDeclaredMethod("runWater", net.minecraft.server.MinecraftServer.class);
+                run.setAccessible(true);
+                run.invoke(null, server);
+                return fired[0] ? "clean" : "the water tick never walked the gates - not a reproduction";
+            } catch (java.lang.reflect.InvocationTargetException e) {
+                return "the water tick threw " + e.getCause();
+            } catch (ReflectiveOperationException e) {
+                return "could not run it: " + e;
+            }
+        }
+
+        private static Object field(Class<?> c, String name) throws ReflectiveOperationException {
+            java.lang.reflect.Field f = c.getDeclaredField(name);
+            f.setAccessible(true);
+            return f.get(null);
         }
     }
 

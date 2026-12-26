@@ -2,6 +2,8 @@ package dev.testkit.gametest.logic;
 
 import dev.testkit.gametest.mod.Mod;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -219,37 +221,40 @@ final class PartyLoop1129Cases {
         }
     }
 
-    /** 1129-logic-partyloop-switch (cheat): the row is on the Autopilot card, a fresh config has it OFF, it survives a save
-     *  and load, and PartyLoop.on() follows it. */
+    /** 1129-logic-partyloop-switch (cheat): there is no switch. An older file that had it off loads and loses the key, and the
+     *  loop runs whenever the Autopilot is on. */
     static void sw(LogicCase c) throws Exception {
         String cfgCls = "autosecret.AutoSecretConfig";
-        var k = Mod.cls(cfgCls).getDeclaredConstructor();
-        k.setAccessible(true);
-        c.check("a fresh config has Party Inner Loop OFF", !(Boolean) Mod.call(k.newInstance(), "isPartyInnerLoop"), "");
+        String pilot = "autosecret.DungeonsAutopilot";
         var tk = Mod.cls("gui.tab.AutoClearTab").getDeclaredConstructor();
         tk.setAccessible(true);
         List<String> rows = new ArrayList<>();
         for (Object w : (List<?>) Mod.call(tk.newInstance(), "buildWidgets", 0, 0, 320, (Runnable) () -> { })) {
             rows.add(((net.minecraft.client.gui.components.AbstractWidget) w).getMessage().getString().replaceAll("§.", ""));
         }
-        c.check("the Autopilot card has the Party Inner Loop row", rows.stream().anyMatch(r -> r.contains("Party Inner Loop")),
+        c.check("the Autopilot card has no row for the loop", rows.size() > 10 && rows.stream().noneMatch(r -> r.contains("Inner Loop")),
                 String.join(" | ", rows));
-        Object cfg = Mod.cfg(cfgCls);
-        boolean was = (Boolean) Mod.call(cfg, "isPartyInnerLoop");
+        Path file = (Path) Mod.staticCall("util.ModPaths", "config", "killer560smod-autosecret.json");
+        byte[] was = Files.exists(file) ? Files.readAllBytes(file) : null;
+        Object on = Mod.staticField(pilot, "on");
         try {
-            Mod.call(cfg, "setPartyInnerLoop", true);
-            Mod.call(cfg, "save");
+            Files.createDirectories(file.getParent());
+            Files.writeString(file, "{\"partyInnerLoop\": false}");
             Mod.staticCall(cfgCls, "load");
-            c.check("ON survives a save and load", (Boolean) Mod.call(Mod.cfg(cfgCls), "isPartyInnerLoop"), "");
-            c.check("PartyLoop.on() follows the switch", (Boolean) Mod.staticCall("autosecret.PartyLoop", "on"), "");
-            Mod.call(Mod.cfg(cfgCls), "setPartyInnerLoop", false);
+            for (boolean v : new boolean[]{true, false}) {
+                Mod.setField(pilot, "on", v);
+                c.eq("the loop with the Autopilot " + (v ? "on" : "off"), v, Mod.staticCall("autosecret.PartyLoop", "on"));
+            }
             Mod.call(Mod.cfg(cfgCls), "save");
-            Mod.staticCall(cfgCls, "load");
-            c.check("OFF survives a save and load", !(Boolean) Mod.call(Mod.cfg(cfgCls), "isPartyInnerLoop"), "");
-            c.check("PartyLoop.on() is false when off", !(Boolean) Mod.staticCall("autosecret.PartyLoop", "on"), "");
+            c.check("the old key is not saved again", !Files.readString(file).contains("partyInnerLoop"), "");
         } finally {
-            Mod.call(Mod.cfg(cfgCls), "setPartyInnerLoop", was);
-            Mod.call(Mod.cfg(cfgCls), "save");
+            Mod.setField(pilot, "on", on);
+            if (was != null) {
+                Files.write(file, was);
+            } else {
+                Files.deleteIfExists(file);
+            }
+            Mod.staticCall(cfgCls, "load");
         }
     }
 }
