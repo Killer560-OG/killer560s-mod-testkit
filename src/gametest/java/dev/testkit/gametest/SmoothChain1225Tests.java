@@ -291,6 +291,7 @@ public class SmoothChain1225Tests implements FabricClientGameTest {
         int still = 0;
         int behind = 0;
         double longest = 0;
+        double leg = 0;
         double frameSum = 0;
         long lastLanding = 0;
         double arrival = -1;
@@ -331,10 +332,12 @@ public class SmoothChain1225Tests implements FabricClientGameTest {
                 }
             }
             off = Math.max(off, nearest);
-            double left = way[landed] - at;
+            if (landed != was) {
+                leg = way[landed] - at; // the glide sets its pace here and keeps it until the next landing
+            }
             double step = now - at;
             back = Math.min(back, step);
-            double allowed = left * (Math.max(ms, before) + 4) / 100.0 * 1.2 + 0.4;
+            double allowed = leg * (Math.max(ms, before) + 4) / 100.0 * 1.2 + 0.4;
             if (step > allowed) {
                 jumps++;
                 jump = Math.max(jump, step);
