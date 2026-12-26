@@ -188,8 +188,6 @@ final class LastRoom1202Cases {
     }
 
     private static Object shape(Map<String, List<String>> nb, Map<String, Double> saving) throws Exception {
-        return Mod.cls(P + "$Shape").getConstructors()[0].newInstance(
-                Mod.enumValue("autosecret.AutoSecretConfig$SecretOrder", "LEAST_ETHERWARPS"), Map.of(), nb, "Entrance", saving,
-                null);
+        return Mod.cls(P + "$Shape").getConstructors()[0].newInstance(nb, saving, null);
     }
 }

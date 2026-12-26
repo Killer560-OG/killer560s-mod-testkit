@@ -107,8 +107,7 @@ final class ApOrder1223Cases {
     }
 
     private static Object shape(Set<String> plan) throws Exception {
-        return Mod.cls(P + "$Shape").getConstructors()[0].newInstance(Mod.enumValue("autosecret.AutoSecretConfig$SecretOrder", "LEAST_ETHERWARPS"),
-                Map.of(), Map.of(), null, Map.of(), plan);
+        return Mod.cls(P + "$Shape").getConstructors()[0].newInstance(Map.of(), Map.of(), plan);
     }
 
     private static double trip(int a, int b) {

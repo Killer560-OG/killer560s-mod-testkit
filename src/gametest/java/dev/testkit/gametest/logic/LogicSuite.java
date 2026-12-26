@@ -264,7 +264,6 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.runOffClient(ctx, "1127-logic-aimbank-fallback", AimBankCases::fallback);
         LogicCase.runOffClient(ctx, "1119-logic-translit", TranslitCases::translit);
         LogicCase.runOffClient(ctx, "1121-apmenu-logic-migrate", ApMenu1121Cases::migrate);
-        LogicCase.runOffClient(ctx, "1126-logic-autopilot-roomorder", Autopilot1126Cases::roomOrder);
         LogicCase.runOffClient(ctx, "1126-logic-autopilot-instaclear", Autopilot1126Cases::instaClear);
         LogicCase.runOffClient(ctx, "1126-logic-autopilot-skipplan", Autopilot1126Cases::skipPlan);
         LogicCase.runOffClient(ctx, "1203-logic-acplan-cover", Acplan1203Cases::cover);
@@ -364,6 +363,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.runOffClient(ctx, "1202-logic-acmodes-blood", AcModes1202Cases::blood);
         LogicCase.runOffClient(ctx, "1202-logic-acmodes-trap", AcModes1202Cases::trap);
         LogicCase.run(ctx, "1202-logic-acmodes-saveforlast", AcModes1202Cases::saveForLast);
+        LogicCase.run(ctx, "1225-logic-saveroom-hold", AcModes1202Cases::saveRoom);
         LogicCase.runOffClient(ctx, "1202-logic-acmodes-ttt", AcModes1202Cases::ttt);
         LogicCase.runOffClient(ctx, "1202-logic-stcback-needed", AcModes1202Cases::stcNeeded);
         LogicCase.runOffClient(ctx, "1202-logic-stcback-missedinsta", AcModes1202Cases::stcMissedInsta);
