@@ -13280,7 +13280,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                                             server[0] == hype ? high : low))});
                 }
             };
-            if (act != null && !act.equals("tp")) {
+            // A hold lasts until something needs the hand: his click in the inventory and a teleport do not, so after each of
+            // those holds he also uses an item, or a wait would have only its one hold.
+            boolean keeps = act != null && (act.equals("openclick") || act.equals("tp"));
+            if (act != null) {
                 dev.testkit.harness.KeybindHook.at = mc -> {
                     int n = acCount(mc, hand);
                     boolean began = n > last[0];
@@ -13288,7 +13291,13 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     if (act.equals("drop") && mc.player.getInventory().getItem(aotv).isEmpty()) {
                         return;
                     }
-                    if (began) {
+                    if (began && keeps) {
+                        if (act.equals("openclick")) {
+                            idleAct(mc, act, secondHeld);
+                            last[3]++;
+                        }
+                        last[2] = 4;
+                    } else if (began) {
                         if (last[1]++ % 2 == 0) {
                             idleAct(mc, act, secondHeld);
                             last[3]++;
@@ -13296,7 +13305,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                             last[2] = 4;
                         }
                     } else if (last[2] > 0 && --last[2] == 0) {
-                        idleAct(mc, act, secondHeld);
+                        idleAct(mc, keeps ? "use" : act, secondHeld);
                         last[3]++;
                     }
                     // His hotbar key, offhand swap or select left another item in hand: back to the Aspect, ten ticks on.
@@ -13389,7 +13398,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     + " (the Aspect alone " + counted * lowPulse + ", the Hyperion alone " + counted * highPulse + "), acts " + last[3]
                     + ", ticks with both " + withHold + ", ticks behind the hand-back " + behindHandBack + " " + samples
                     + (drops > 0 ? ", drops " + drops : ""));
-            c.check(holds >= 3 && slotTicks >= 3, "the server was not told the Hyperion's slot: " + holds + " holds, " + slotTicks + " ticks");
+            int least = act == null ? 1 : 3;   // a plain wait is one long hold
+            c.check(holds >= least && slotTicks >= least, "the server was not told the Hyperion's slot: " + holds + " holds, " + slotTicks + " ticks");
             if (act == null) {
                 c.check(gain >= counted * lowPulse + (counted - 2) * (highPulse - lowPulse),
                         "no more mana came in: " + gain + " over " + counted + " pulses");
