@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-26T10:56:51",
+ "generatedAt": "2026-12-26T11:15:31",
  "modSource": "batch",
- "modGitSha": "8c96723273d669bba7233ee0a24a9fab484daace",
+ "modGitSha": "123e5a8ce6bf8775265845629f82b0930ed552a8",
  "modSourceDirty": false,
  "count": 1120,
  "byKind": {
@@ -8647,7 +8647,7 @@
    "field": "COLOUR_CODE",
    "index": null,
    "file": "src/main/java/com/killer560/hub/playerstats/PlayerStatsFeature.java",
-   "line": 501,
+   "line": 506,
    "regex": "§.",
    "flags": null,
    "kind": "field",
@@ -8659,7 +8659,7 @@
    "field": "SPACE_RUN",
    "index": null,
    "file": "src/main/java/com/killer560/hub/playerstats/PlayerStatsFeature.java",
-   "line": 502,
+   "line": 507,
    "regex": " {2,}",
    "flags": null,
    "kind": "field",
