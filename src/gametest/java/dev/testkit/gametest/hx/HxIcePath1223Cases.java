@@ -245,10 +245,10 @@ final class HxIcePath1223Cases {
             c.server().command("team add ipnopush");
             c.server().command("team modify ipnopush collisionRule never");
             c.server().command("team join ipnopush @e[tag=ipfish]");
-            if (own == SameTick.Act.ATTACK) { // under his crosshair a block ahead of the spot, so his own click is an attack too
+            if (own == SameTick.Act.ATTACK) { // where his own camera looks from the spot, off the hit's ray: his click is an attack too
                 c.server().command(String.format(Locale.ROOT, "summon minecraft:husk %.1f 69 %.1f {Tags:[\"ipmob\"],NoAI:1b,Silent:1b,"
                         + "PersistenceRequired:1b,Health:1000f,attributes:[{id:\"minecraft:max_health\",base:1000.0},"
-                        + "{id:\"minecraft:knockback_resistance\",base:1.0}]}", x + 0.5, z - 0.5));
+                        + "{id:\"minecraft:knockback_resistance\",base:1.0}]}", x - 0.7, z - 1.5));
                 c.server().command("team join ipnopush @e[tag=ipmob]");
             }
             c.server().command("gamemode survival @p");
@@ -262,7 +262,8 @@ final class HxIcePath1223Cases {
             int onTime = 0;
             for (int leg = 0; leg < LEGS; leg++) {
                 fishAt(c, STEPS);
-                c.hx().call("dungeon.tp", "x", start.x, "y", start.y, "z", start.z, "yaw", 0f, "pitch", 40f + leg);
+                c.hx().call("dungeon.tp", "x", start.x, "y", start.y, "z", start.z, "yaw", own == SameTick.Act.ATTACK ? 90f : 0f,
+                        "pitch", 40f + leg);
                 c.waitUntil("standing at the start, the silverfish beside the cell", mc -> mc.player.onGround()
                         && mc.player.position().distanceTo(start) < 0.05 && mc.player.getDeltaMovement().horizontalDistanceSqr() < 1e-6
                         && fish(mc) != null && Math.abs(fish(mc).getX() - (x + 0.5 + 0.4 * STEPS)) < 0.02, 200);
