@@ -49,7 +49,7 @@ public class SimAutoCryptPrince1225Tests implements FabricClientGameTest {
             + "b25lAAMDAAAAAA0BAQAAABEBAQAAABAAABAAABAAAQAAABQDAAMDAAAAAAAAAAAAABEBAAAAAAAAAAAAAQAAAAAAAAAAAAMDBAAAAAICAAAAABEBAAAAAB"
             + "YCAAAAAAYBAAYBAAYBAAMDAAAAAAAAAAAAAQAAAAAAAQAAAAAAAAYBAAYBAAYBAAMDAQAAAAsDAAAAAAECAAAAABUDAAAAAAYBAAYBAAYBAAMDAAAAAAAA"
             + "AAAAAAAAAAAAAQAAAAAAAQAAAAAAAQAAAAMDAQAAAAQCAAQCAAQCAAAAAAUCAAUCAAUCAAAAAAcCAAAAAAAAAAQCAAQCAAQCAAAAAAUCAAUCAAUCAAAAAQ"
-            + "AAAAwCAQAAAAQCAAQCAAQCAQAAAAUCAAUCAAUCAAAAAAgCAAAAAAAAAAQAAAAAAAQAAAAAAAQAAAAAAAAAAAAAAAQAAABIBAQAAAA4CAAAAABMAAAAAAA8D"
+            + "AAAAwCAQAAAAQCAAQCAAQCAQAAAAUCAAUCAAUCAAAAAAgCAAAAAAAAAQAAAAAAAQAAAAAAAQAAAAAAAAAAAAAAAQAAABIBAQAAAA4CAAAAABMAAAAAAA8D"
             + "AAAAAAoCAwAAAAkB";
     private static final String PRINCE_FELL = "A Prince falls. +1 Bonus Score";
     private static final String AS = "com.killer560.hub.autosecret.AutoSecretFeature";
@@ -354,7 +354,9 @@ public class SimAutoCryptPrince1225Tests implements FabricClientGameTest {
             failures.add("a Party plan without him: " + party);
         }
         for (boolean clearsFirst : new boolean[]{true, false}) {
-            List<Object> both = List.of(cand("CLEAR", "A", 2, 3), cand("SECRET", "C", 3, 6), prince);
+            // Secrets first: he has his turn with the clears, once no route is left.
+            List<Object> both = clearsFirst ? List.of(cand("CLEAR", "A", 2, 3), cand("SECRET", "C", 3, 6), prince)
+                    : List.of(cand("CLEAR", "A", 2, 3), prince);
             String ordered = tour(ModUnderTest.staticCall(PLANNER, "chooseOrdered", new Class<?>[]{boolean.class, List.class,
                     cls(PLANNER + "$Travel"), boolean.class, long.class},
                     new Object[]{clearsFirst, both, travel, false, 50_000_000L}));
