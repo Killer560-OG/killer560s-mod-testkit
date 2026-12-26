@@ -925,15 +925,17 @@ final class ExperimentCases {
 
     /**
      * 2778-menu-exp-superpairs-highlight-switch (mod sweep-fix-1021, item 5; killer560, 2026-10-21): the Superpairs
-     * highlights follow Auto E-Table's Auto-Solve Superpairs switch. On a live board, with the solver on and the bot
-     * not running: switch on, the highlight path draws frames; switch off, it draws none and the skip path counts them
-     * instead. A legit jar has no switch, so there the highlights draw either way.
+     * highlights follow Auto E-Table's Auto-Solve Superpairs switch. On a live board, with the solver and Auto E-Table on
+     * (not armed): switch on, the highlight path draws frames; switch off, it draws none and the skip path counts them
+     * instead. With Auto E-Table off that switch is not shown, so the highlights draw again (tooltip-truth-1223). A legit
+     * jar has neither, so there they draw either way.
      */
     static void superpairsHighlightSwitch(Session c) throws Exception {
         MenuKit.reset(c);
         boolean cheat = c.onClient(mc -> (Boolean) Mod.field("BuildVariant", "CHEAT_FEATURES_ENABLED"));
         try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
-            cfg.set(CONFIG, "Enabled", true).set(CONFIG, "AutonomousMode", false).set(CONFIG, "SuperpairsEnabled", true);
+            cfg.set(CONFIG, "Enabled", true).set(CONFIG, "AutonomousMode", true).set(CONFIG, "SuperpairsEnabled", true);
+            c.ctx().runOnClient(mc -> Mod.setField(FEATURE, "armed", false));
             JsonObject st = c.hx().call("menu.experiment", "game", "SUPERPAIRS", "seed", 29, "pairs", 3, "clicks", 20)
                     .getAsJsonObject();
             MenuKit.awaitScreen(c, st.get("title").getAsString(), 100);
@@ -959,6 +961,13 @@ final class ExperimentCases {
             if (cheat) {
                 c.check(drawnOff == 0, "switch off, yet the Superpairs highlights drew " + drawnOff + " frame(s)");
                 c.check(hiddenOff > 0, "switch off, the skip path never ran (the board was not being drawn?)");
+                c.onClient(mc -> Mod.call(Mod.cfg(CONFIG), "setAutonomousMode", false));
+                c.ctx().waitTicks(2);
+                long drawn2 = frames(c, "superpairsHighlightFrames");
+                c.ctx().waitTicks(20);
+                long parentOff = frames(c, "superpairsHighlightFrames") - drawn2;
+                c.check(parentOff > 0, "Auto E-Table off, yet its hidden Auto-Solve Superpairs switch still hides the highlights");
+                c.note("Auto E-Table off with the switch off: drew " + parentOff + " highlight frame(s)");
             } else {
                 c.check(drawnOff > 0, "legit jar (no switch): the highlights must still draw, drew " + drawnOff);
             }

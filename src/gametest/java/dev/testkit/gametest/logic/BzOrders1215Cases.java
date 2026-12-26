@@ -157,6 +157,53 @@ final class BzOrders1215Cases {
         c.check("a real bid on the same sale is priced", Mod.staticCall(P, "price", real, bazaar, lookups(), 40_000_000.0) != null);
     }
 
+    /**
+     * 1222-logic-bzflip-cooldown-instant: during Hypixel's order cooldown the decision passes over what places an order
+     * (a buy order, the Insta Buy answer's buy-order fallback, a sell offer, a relist) and still takes an Insta Buy, an
+     * Insta Sell or a cancel; without the cooldown the same books give the order.
+     */
+    static void cooldownInstant(LogicCase c) {
+        List<?> cheapA = market(1_000.0, 2_000.0);
+        List<?> calm = market(1_000.0);
+        for (boolean cooling : new boolean[]{false, true}) {
+            String when = cooling ? "on cooldown: " : "no cooldown: ";
+            Object bid = decide(cooling, answers(true, false, false), calm, Map.of(), Map.of());
+            c.check(when + "a buy order is " + (cooling ? "not placed" : "placed"), is(bid, "PlaceBuyOrder") != cooling,
+                    String.valueOf(bid));
+            Object buy = decide(cooling, answers(true, true, false), cheapA, Map.of(), Map.of());
+            c.check(when + "an Insta Buy that pays runs", is(buy, "InstaBuy") && A.equals(Mod.call(buy, "productId")),
+                    String.valueOf(buy));
+            Object fallback = decide(cooling, answers(true, true, false), calm, Map.of(), Map.of());
+            c.check(when + "the buy-order fallback is " + (cooling ? "not placed" : "placed"),
+                    is(fallback, "PlaceBuyOrder") != cooling, String.valueOf(fallback));
+            Object offer = decide(cooling, answers(false, false, false), calm, Map.of(A, 64L), Map.of(A, 900.0));
+            c.check(when + "stock for a sell offer is " + (cooling ? "kept, never dumped" : "listed"), cooling
+                    ? !is(offer, "PlaceSellOffer") && !is(offer, "InstaSell") : is(offer, "PlaceSellOffer"), String.valueOf(offer));
+            Object sell = decide(cooling, answers(false, true, true), calm, Map.of(A, 64L), Map.of(A, 900.0));
+            c.check(when + "an Insta Sell runs", is(sell, "InstaSell"), String.valueOf(sell));
+            Object outbid = buyOrder(B, "Lump of Magma", 300, 0, 20.0, false, 120_000, true);
+            Object relist = decide(cooling, answers(true, true, false), cheapA, Map.of(), Map.of(), outbid);
+            c.check(when + (cooling ? "the outbid order waits, the Insta Buy runs" : "the outbid order is relisted"),
+                    is(relist, cooling ? "InstaBuy" : "Relist"), String.valueOf(relist));
+            Object noPay = buyOrder(A, "Enchanted Pufferfish", 300, 0, NPC_A, false, 120_000, true);
+            Object cancel = decide(cooling, answers(true, true, false), market(NPC_A), Map.of(), Map.of(), noPay);
+            c.check(when + "an order that no longer pays is canceled", is(cancel, "Cancel"), String.valueOf(cancel));
+        }
+        Object insta = Flip1101LogicCases.record(ACT + "InstaSell", A, "Enchanted Pufferfish", 64L, 990.0, "held");
+        c.check("on cooldown: an Insta Sell may run", (Boolean) Mod.staticCall(AP, "runsOnCooldown", insta));
+    }
+
+    private static Object answers(boolean npc, boolean instaBuy, boolean instaSell) {
+        return Flip1101LogicCases.record("bazaarflip.autopilot.FlipPricing$Answers", npc, true, instaBuy, instaSell);
+    }
+
+    private static Object decide(boolean cooling, Object answers, List<?> products, Map<String, Long> held,
+                                 Map<String, Double> cost, Object... orders) {
+        Object s = Flip1101LogicCases.record(AP + "$Situation", products, 40_000_000.0, held, cost, List.of(orders),
+                answers, lookups(), Mod.staticCall(AP + "$Limits", "defaults"), 0, Set.of());
+        return Mod.staticCall(AP, "decide", s, cooling);
+    }
+
     private static Object decide(boolean instaBuy, List<?> products, Object limits, Object... orders) {
         Object answers = Flip1101LogicCases.record("bazaarflip.autopilot.FlipPricing$Answers", true, true, instaBuy, false);
         Object s = Flip1101LogicCases.record(AP + "$Situation", products, 40_000_000.0, Map.of(), Map.of(),
