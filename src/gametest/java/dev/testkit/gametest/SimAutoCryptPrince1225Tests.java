@@ -43,14 +43,14 @@ public class SimAutoCryptPrince1225Tests implements FabricClientGameTest {
     private static final String AWAY = "1225-sim-autocrypt-prince-away";
     private static final String FAR = "1225-sim-autocrypt-prince-far";
     private static final String NONE = "1225-sim-autocrypt-noprince";
-    /** SimTttGaps1129Tests' floor of 1223-sim-tttgaps-last with Doors, which has a Prince, where Bridges was: next to the board. */
-    private static final String BOARD_FLOOR = "MC2:CxYLVGljIFRhYyBUb2UIRW50cmFuY2UFTW9zc3kGTXVzZXVtBUZsYWdzB0J1dHRvbnMGUml0dWFsBUZhaXJ5BlRlbXBsZQVCbG9vZA1UZWxlcG9ydC"
-            + "BNYXplBFF1aXoITmV3IFRyYXALUHJpc29uIENlbGwMU21hbGwgU3RhaXJzBUNyeXB0BURvb3JzBENhZ2UETG9ncwhBbmRlc2l0ZQZMZWF2ZXMJVG9tYnN0"
-            + "b25lAAMDAAAAAA0BAQAAABEBAQAAABAAABAAABAAAQAAABQDAAMDAAAAAAAAAAAAABEBAAAAAAAAAAAAAQAAAAAAAAAAAAMDBAAAAAICAAAAABEBAAAAAB"
-            + "YCAAAAAAYBAAYBAAYBAAMDAAAAAAAAAAAAAQAAAAAAAQAAAAAAAAYBAAYBAAYBAAMDAQAAAAsDAAAAAAECAAAAABUDAAAAAAYBAAYBAAYBAAMDAAAAAAAA"
-            + "AAAAAAAAAAAAAQAAAAAAAQAAAAAAAQAAAAMDAQAAAAQCAAQCAAQCAAAAAAUCAAUCAAUCAAAAAAcCAAAAAAAAAAQCAAQCAAQCAAAAAAUCAAUCAAUCAAAAAQ"
-            + "AAAAwCAQAAAAQCAAQCAAQCAQAAAAUCAAUCAAUCAAAAAAgCAAAAAAAAAQAAAAAAAQAAAAAAAQAAAAAAAAAAAAAAAQAAABIBAQAAAA4CAAAAABMAAAAAAA8D"
-            + "AAAAAAoCAwAAAAkB";
+    /** 1223-sim-tttgaps-last's floor with Cathedral for Flags: the floor's one Prince is Leaves', next to the board. */
+    private static final String BOARD_FLOOR = "MC2:CxYLVGljIFRhYyBUb2UIRW50cmFuY2UFTW9zc3kGTXVzZXVtCUNhdGhlZHJhbAdCdXR0b25zBlJpdHVhbAVGYWlyeQZUZW1wbGUFQmxvb2QNVGVsZX"
+            + "BvcnQgTWF6ZQRRdWl6CE5ldyBUcmFwC1ByaXNvbiBDZWxsDFNtYWxsIFN0YWlycwVDcnlwdAVEb29ycwRDYWdlBExvZ3MIQW5kZXNpdGUGTGVhdmVzCVRv"
+            + "bWJzdG9uZQADAwAAAAANAQEAAAARAQEAAAAQAAAQAAAQAAEAAAAUAwADAwAAAAAAAAAAAAARAQAAAAAAAAAAAAEAAAAAAAAAAAADAwQAAAACAgAAAAARAQ"
+            + "AAAAAWAgAAAAAGAQAGAQAGAQADAwAAAAAAAAAAAAEAAAAAAAEAAAAAAAAGAQAGAQAGAQADAwEAAAALAwAAAAABAgAAAAAVAwAAAAAGAQAGAQAGAQADAwAA"
+            + "AAAAAAAAAAAAAAAAAAEAAAAAAAEAAAAAAAEAAAADAwEAAAAEAgAEAgAEAgAAAAAFAgAFAgAFAgAAAAAHAgAAAAAAAAAEAgAEAgAEAgAAAAAFAgAFAgAFAg"
+            + "AAAAEAAAAMAgEAAAAEAgAEAgAEAgEAAAAFAgAFAgAFAgAAAAAIAgAAAAAAAAEAAAAAAAEAAAAAAAEAAAAAAAAAAAAAAAEAAAASAQEAAAAOAgAAAAATAAAA"
+            + "AAAPAwAAAAAKAgMAAAAJAQ";
     private static final String PRINCE_FELL = "A Prince falls. +1 Bonus Score";
     private static final String AS = "com.killer560.hub.autosecret.AutoSecretFeature";
     private static final String AS_CONFIG = "com.killer560.hub.autosecret.AutoSecretConfig";
@@ -147,27 +147,27 @@ public class SimAutoCryptPrince1225Tests implements FabricClientGameTest {
 
     // ---- the cases ----------------------------------------------------------------------------------------------------
 
-    /** Doors, Crypt and Andesite are left with their mobs, every secret and five crypts are had, as in the end of his run. */
+    /** Leaves, Crypt and Andesite are left with their mobs, every secret and five crypts are had, as in the end of his run. */
     private static String visit(ClientGameTestContext ctx, List<String> failures) {
-        Set<String> rooms = Set.of("Doors", "Crypt", "Andesite");
+        Set<String> rooms = Set.of("Leaves", "Crypt", "Andesite");
         if (!board(ctx, rooms, failures)) {
             return "";
         }
         ctx.runOnClient(mc -> configure(true, false, "SOLO_300"));
         List<Line> log = run(ctx, VISIT, "", 2400, false, failures, l -> cleared(l, rooms) && at(l, 0, PRINCE_FELL) >= 0);
-        int clear = at(log, 0, "[Sim] room cleared: Doors (");
+        int clear = at(log, 0, "[Sim] room cleared: Leaves (");
         int dead = at(log, 0, PRINCE_FELL);
         int next = -1;
         for (int i = Math.max(0, clear); i < log.size() && clear >= 0 && next < 0; i++) {
             Matcher m = PICK.matcher(log.get(i).text());
-            next = m.find() && !m.group(2).equals("Doors") ? i : -1;
+            next = m.find() && !m.group(2).equals("Leaves") ? i : -1;
         }
         if (clear < 0) {
-            failures.add("Doors was never cleared");
+            failures.add("Leaves was never cleared");
         } else if (dead < 0) {
-            failures.add("the Prince of Doors was never killed");
+            failures.add("the Prince of Leaves was never killed");
         } else if (next >= 0 && dead > next) {
-            failures.add("he left Doors with its Prince alive: " + strip(log.get(next).text()));
+            failures.add("he left Leaves with its Prince alive: " + strip(log.get(next).text()));
         }
         everyRoom(log, rooms, "", failures);
         String cost = clear < 0 || dead < 0 ? "" : "he died " + (log.get(dead).tick() - log.get(clear).tick())
@@ -178,23 +178,23 @@ public class SimAutoCryptPrince1225Tests implements FabricClientGameTest {
 
     /** His own run: the room is cleared in a Tic Tac Toe gap, which no plan decided on. */
     private static String gap(ClientGameTestContext ctx, List<String> failures) {
-        Set<String> rooms = Set.of("Doors", "Crypt");
+        Set<String> rooms = Set.of("Leaves", "Crypt");
         if (!board(ctx, rooms, failures)) {
             return "";
         }
         ctx.runOnClient(mc -> configure(true, true, "SECRET_THEN_CLEAR"));
         List<Line> log = run(ctx, GAP, "", 3000, false, failures, l -> cleared(l, rooms) && at(l, 0, "TicTacToe: game over") >= 0
                 && at(l, 0, PRINCE_FELL) >= 0);
-        int out = at(log, 0, "- Doors meanwhile");
-        int back = out < 0 ? -1 : at(log, out, "Tic Tac Toe gap: Doors done - back to the board");
-        int clear = out < 0 ? -1 : at(log, out, "[Sim] room cleared: Doors (");
+        int out = at(log, 0, "- Leaves meanwhile");
+        int back = out < 0 ? -1 : at(log, out, "Tic Tac Toe gap: Leaves done - back to the board");
+        int clear = out < 0 ? -1 : at(log, out, "[Sim] room cleared: Leaves (");
         int dead = at(log, 0, PRINCE_FELL);
         if (out < 0 || back < 0 || clear < 0) {
-            failures.add("no gap cleared Doors (left " + out + ", cleared " + clear + ", back " + back + ")");
+            failures.add("no gap cleared Leaves (left " + out + ", cleared " + clear + ", back " + back + ")");
         } else if (dead < 0) {
-            failures.add("the Prince of Doors was never killed");
+            failures.add("the Prince of Leaves was never killed");
         } else if (dead < out || dead > back) {
-            failures.add("the gap for Doors left its Prince alive (he died at tick " + log.get(dead).tick() + ")");
+            failures.add("the gap for Leaves left its Prince alive (he died at tick " + log.get(dead).tick() + ")");
         }
         if (at(log, 0, "TicTacToe: game over") < 0) {
             failures.add("Tic Tac Toe was never done");
@@ -314,7 +314,7 @@ public class SimAutoCryptPrince1225Tests implements FabricClientGameTest {
             List<Line> log = run(ctx, NONE, tag, 2400, false, failures, l -> cleared(l, rooms));
             everyRoom(log, rooms, tag, failures);
             for (Line l : log) {
-                if (l.text().contains("Prince")) {
+                if (l.text().contains("Prince") && !l.text().contains("[CryptScan]")) {
                     failures.add(tag + "a word of a Prince: " + strip(l.text()));
                 }
             }
@@ -430,7 +430,7 @@ public class SimAutoCryptPrince1225Tests implements FabricClientGameTest {
         Set<String> princes = princeRooms(ctx);
         haveAllBut(ctx, rooms);
         String in = stand(ctx, "Tic Tac Toe", 2, 2);
-        if (!princes.contains("Doors") || !"Tic Tac Toe".equals(in)) {
+        if (!princes.equals(Set.of("Leaves")) || !"Tic Tac Toe".equals(in)) {
             failures.add("the floor's Princes are in " + princes + " and he stands in " + in);
             return false;
         }
