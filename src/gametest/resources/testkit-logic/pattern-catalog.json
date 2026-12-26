@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-26T12:08:19",
+ "generatedAt": "2026-12-26T12:21:36",
  "modSource": "batch",
- "modGitSha": "bb3f1154848907ac8df0828e67631810a1e5a6ce",
+ "modGitSha": "904a9646584e67c7c8dbb885fff6ed0f38ed086a",
  "modSourceDirty": false,
  "count": 1120,
  "byKind": {
@@ -2695,7 +2695,7 @@
    "field": "COINS",
    "index": null,
    "file": "src/main/java/com/killer560/hub/chestvalue/TradeTotal.java",
-   "line": 47,
+   "line": 48,
    "regex": "(\\d[\\d,]*(?:\\.\\d+)?)\\s*([kKmMbB])?",
    "flags": null,
    "kind": "field",
