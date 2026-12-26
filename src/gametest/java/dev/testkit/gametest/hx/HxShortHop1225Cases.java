@@ -269,8 +269,8 @@ final class HxShortHop1225Cases {
         try {
             stage(c);
             if (a == SameTick.Act.ATTACK) {
-                // Round him on A, where the plain hop is used from: entities are only picked from nearby sections.
-                c.server().command("summon minecraft:interaction -445.5 155 -420.5 {width:6f,height:8f,response:true,"
+                // Round him on A, B and C: entities are only picked from nearby sections.
+                c.server().command("summon minecraft:interaction -439.0 148 -420.5 {width:20f,height:16f,response:true,"
                         + "Tags:[\"sametick\"]}");
             }
             c.ctx().waitTicks(10);
@@ -300,23 +300,24 @@ final class HxShortHop1225Cases {
             };
             try {
                 int shared = 0;
-                for (int i = 0; i < 4; i++) {
+                for (int i = 0; i < (act.equals("tp") ? 8 : 4) && !(act.equals("tp") && shared > 0); i++) {
                     Vec3 from = trip ? S : top(A);
                     BlockPos[] path = trip ? new BlockPos[]{A, B, C} : new BlockPos[]{B, C};
                     stand(c, from);
                     int corr0 = count(c, "serverCorrections");
                     reset();
                     if (act.equals("tp")) {
+                        // A teleport to where he is, the trip queued i % 4 ticks later: one of the cycles has the accept in
+                        // the plain use's tick.
+                        c.server().command("execute as @a at @s run tp @s ~ ~ ~");
+                        if (i % 4 > 0) {
+                            c.ctx().waitTicks(i % 4);
+                        }
                         c.onClient(mc -> {
                             shift = mc.player.getLastSentInput().shift();
                             HxStray1125Cases.run(mc, nodes(mc.player.position(), path));
                             return null;
                         });
-                        // A teleport to where he is, i ticks behind the queue: one of the cycles meets the plain use.
-                        if (i > 0) {
-                            c.ctx().waitTicks(i);
-                        }
-                        c.server().command("execute as @a at @s run tp @s ~ ~ ~");
                     } else {
                         int[] second = {-1};
                         if (act.equals("rerun")) {
@@ -362,7 +363,8 @@ final class HxShortHop1225Cases {
                 dev.testkit.harness.PacketTrace.tap = under;
             }
             if (st != null) {
-                SameTick.judge(c, st, "Short hop", SameTick.Expect.SHARE);
+                // His queued click holds a world actor (ActionGate), so the hop waits it out: both go, never in one tick.
+                SameTick.judge(c, st, "Short hop", a == SameTick.Act.ATTACK ? SameTick.Expect.APART : SameTick.Expect.SHARE);
                 st = null;
             }
         } finally {
