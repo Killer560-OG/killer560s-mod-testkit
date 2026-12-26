@@ -26,7 +26,7 @@ import static dev.testkit.gametest.hx.HxKit.*;
 /**
  * SAME-TICK GRIM CASES for Auto Ice Path's hits (mod icepath-sword-1225, cheat jar): 1223-hx-icepath-same-idle, -use, -dig, -attack, -swap,
  * -click, -tp, -twice. Six legs each with the mod's own {@code AutoIcePath}: its etherwarp to {@link #SPOT_BACK} blocks behind a stop, the
- * sneak kept; its turn while a silverfish slides to that stop from the side, 0.4 blocks a tick; its hit along the board, due in the tick the
+ * sneak kept; its turn while a silverfish slides to that stop from the side, 0.4 blocks a tick, its place sent every third tick as on Hypixel; its hit along the board, due in the tick the
  * server's last position comes in, the client still drawing the silverfish 1.2 blocks to the side; and {@link #SLIDE_SEEN} ticks later its
  * warp to the next stop. From the landing to the tick after the hit he right clicks, left clicks (the block under him, or whatever is there),
  * scrolls, clicks in his inventory, or the server teleports him; -twice asks for a second hit in the hit's own tick, which must not go. In
@@ -43,9 +43,11 @@ final class HxIcePath1223Cases {
     private static final int LEGS = 6;
     private static final int SPOT_BACK = 2;
     /** Steps of 0.4 blocks the silverfish still has to go when he has landed. */
-    private static final int STEPS = 4;
+    private static final int STEPS = 7;
     /** Ticks his own click or a server teleport may take from the hit. */
     private static final int HIS_FIRST = 2;
+    /** More ticks when a place came a tick early or late: the silverfish is not drawn where the turn went, so it turns again and hits. */
+    private static final int AGAIN = 3;
     private static final int SLIDE_SEEN = 3;
     private static final Identifier PHASE = Identifier.fromNamespaceAndPath("testkit", "icepath_hit");
 
@@ -243,6 +245,12 @@ final class HxIcePath1223Cases {
             c.server().command("team add ipnopush");
             c.server().command("team modify ipnopush collisionRule never");
             c.server().command("team join ipnopush @e[tag=ipfish]");
+            if (own == SameTick.Act.ATTACK) { // under his crosshair a block ahead of the spot, so his own click is an attack too
+                c.server().command(String.format(Locale.ROOT, "summon minecraft:husk %.1f 69 %.1f {Tags:[\"ipmob\"],NoAI:1b,Silent:1b,"
+                        + "PersistenceRequired:1b,Health:1000f,attributes:[{id:\"minecraft:max_health\",base:1000.0},"
+                        + "{id:\"minecraft:knockback_resistance\",base:1.0}]}", x + 0.5, z - 0.5));
+                c.server().command("team join ipnopush @e[tag=ipmob]");
+            }
             c.server().command("gamemode survival @p");
             for (int s = 0; s < 9; s++) {
                 c.hx().give(s, s == AOTV_SLOT ? HxChestExit1223Cases.AOTV : s == BOW_SLOT ? "minecraft:bow"
@@ -251,6 +259,7 @@ final class HxIcePath1223Cases {
             c.hx().call("dungeon.abilities", "enabled", true);
             built(c);
             List<String> bad = new ArrayList<>();
+            int onTime = 0;
             for (int leg = 0; leg < LEGS; leg++) {
                 fishAt(c, STEPS);
                 c.hx().call("dungeon.tp", "x", start.x, "y", start.y, "z", start.z, "yaw", 0f, "pitch", 40f + leg);
@@ -305,8 +314,8 @@ final class HxIcePath1223Cases {
                     c.ctx().waitTick();
                 }
                 for (int t = 0; t < 60 && stage.ordinal() < Stage.DONE.ordinal(); t++) {
-                    if (t < STEPS) {
-                        fishAt(c, STEPS - 1 - t);
+                    if (t < STEPS + 2 && (t + leg) % 3 == 0) {
+                        fishAt(c, Math.max(0, STEPS - 1 - t)); // the last one up to two ticks after the stop
                     }
                     if (own == SameTick.Act.TP && t == STEPS - 1 + leg) {
                         c.server().command("execute as @a at @s run tp @s ~ ~ ~");
@@ -317,10 +326,11 @@ final class HxIcePath1223Cases {
                 int wait = hitTick < 0 || restTick < 0 ? -1 : hitTick - restTick;
                 c.note(String.format(Locale.ROOT, "leg %d (slot %d): ended at %s; %d hit(s), %d tick(s) after the silverfish's last position, drawn %.2f"
                         + " blocks short, it turned red %s", leg + 1, held, end, hits, wait, shortBy, red));
-                int most = own == null || own == SameTick.Act.OPEN_CLICK ? 0 : HIS_FIRST;
+                int most = (own == null || own == SameTick.Act.OPEN_CLICK ? 0 : HIS_FIRST) + AGAIN;
+                onTime += wait > 0 ? 0 : 1;
                 String wrong = end != Stage.DONE ? "ended at " + end : hits != 1 ? hits + " hits, want 1"
                         : wait > most ? "the hit went " + wait + " tick(s) after the silverfish's last position (want " + most + " or less)"
-                        : own == null && shortBy < 0.5 ? "the silverfish was drawn only " + shortBy + " blocks short: no hit on the way in was tested"
+                        : own == null && wait <= 0 && shortBy < 0.5 ? "the silverfish was drawn only " + shortBy + " blocks short: no hit on the way in was tested"
                         : bowHit ? "the hit went with the bow in hand"
                         : !red ? "the server did not take the hit" : again ? "a second hit went in the same tick" : null;
                 if (wrong != null) {
@@ -336,6 +346,9 @@ final class HxIcePath1223Cases {
             c.note("Ice Path hit " + a + ": " + (LEGS - bad.size()) + " of " + LEGS + " legs good");
             PacketTrace.tap = prevTap;
             tapped = false;
+            if (own == null && onTime * 2 < LEGS) {
+                bad.add("only " + onTime + " of " + LEGS + " hits went by the tick the last place came");
+            }
             c.check(bad.isEmpty(), String.join("; ", bad));
             if (st != null) {
                 SameTick.judge(c, st, "Ice Path hit", own == SameTick.Act.OPEN_CLICK ? SameTick.Expect.SHARE : SameTick.Expect.ACTED);
@@ -356,6 +369,7 @@ final class HxIcePath1223Cases {
                 return null;
             });
             c.server().command("kill @e[tag=ipfish]");
+            c.server().command("kill @e[tag=ipmob]");
             c.server().command("team remove ipnopush");
             c.server().command("gamemode creative @p");
             c.hx().call("dungeon.abilities", "enabled", false);

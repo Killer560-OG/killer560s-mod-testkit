@@ -544,6 +544,11 @@ final class PuzzleTimingExtra extends SolveExtra {
                             break;
                         }
                     }
+                    // The "chest picked" line is read at the tick's end: picked and clicked in one tick, it stands after the click.
+                    if (why != null && i + 1 < ev.size() && ev.get(i + 1).kind() == Kind.READY && ev.get(i + 1).tick() == e.tick()) {
+                        ready = e.tick();
+                        why = "ready " + ev.get(i + 1).info();
+                    }
                     // A chest that waits on a volley still flying (Blaze: never opened while a volley that may finish the
                     // room is in the air): the volley's end is the ready moment, even when it comes after the click (the
                     // auto knew the result before the last arrow ended) - a gap of 0 or less.

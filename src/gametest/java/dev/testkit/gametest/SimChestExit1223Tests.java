@@ -238,6 +238,11 @@ public class SimChestExit1223Tests implements FabricClientGameTest {
                     + ctx.computeOnClient(mc -> mc.player.position()) + ")");
             return;
         }
+        Shoves shoves = his(c) || c.name.startsWith("1223-icepath-") ? new Shoves(c.name) : null;
+        long mark = LogTap.mark();
+        if (shoves != null) {
+            ctx.runOnClient(mc -> tapOn()); // from the doorway the first hit goes within these five ticks
+        }
         ctx.runOnClient(mc -> {
             CLICKS.set(0);
             LIDS.clear();
@@ -260,10 +265,11 @@ public class SimChestExit1223Tests implements FabricClientGameTest {
             }
             Latency.install(PING_MS);
         });
-        Shoves shoves = his(c) || c.name.startsWith("1223-icepath-") ? new Shoves(c.name) : null;
-        ctx.waitTicks(5);
-        long mark = LogTap.mark();
-        ctx.runOnClient(mc -> tapOn());
+        if (shoves == null) {
+            ctx.waitTicks(5);
+            mark = LogTap.mark();
+            ctx.runOnClient(mc -> tapOn());
+        }
         int t = 0;
         boolean started = false;
         boolean running = true;
