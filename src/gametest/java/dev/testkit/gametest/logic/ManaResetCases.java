@@ -61,11 +61,24 @@ final class ManaResetCases {
     }
 
     private static net.minecraft.world.item.ItemStack aotv(int sneakCost) {
+        return item("Ability: Instant Transmission  RIGHT CLICK", "Mana Cost: 23\uE003",
+                "Ability: Ether Transmission  SNEAK RIGHT CLICK", "Mana Cost: " + sneakCost + "\uE003");
+    }
+
+    /** Lore as his recorder has it: Hypixel's mana icon U+E003 stands right behind the number. */
+    private static net.minecraft.world.item.ItemStack item(String... lore) {
         net.minecraft.world.item.ItemStack st = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_SWORD);
-        st.set(net.minecraft.core.component.DataComponents.LORE, new net.minecraft.world.item.component.ItemLore(java.util.List.of(
-                Component.literal("Ability: Instant Transmission  RIGHT CLICK"), Component.literal("Mana Cost: 23"),
-                Component.literal("Ability: Ether Transmission  SNEAK RIGHT CLICK"), Component.literal("Mana Cost: " + sneakCost))));
+        st.set(net.minecraft.core.component.DataComponents.LORE, new net.minecraft.world.item.component.ItemLore(
+                java.util.Arrays.stream(lore).map(l -> (Component) Component.literal(l)).toList()));
         return st;
+    }
+
+    private static long cost(net.minecraft.world.item.ItemStack st, boolean sneak) {
+        return (Long) Mod.staticCall(FEATURE, "abilityCost", st, sneak);
+    }
+
+    private static boolean unpaid(net.minecraft.world.item.ItemStack st) {
+        return ctx.computeOnClient(mc -> (Boolean) Mod.staticCall(FEATURE, "warpUnpaid", (Object) st));
     }
 
     private static boolean heldWith(net.minecraft.world.item.ItemStack st) {
@@ -89,6 +102,18 @@ final class ManaResetCases {
         c.check("two warps sent before the bar moved, 24 left: the third is held", heldWith(st));
         actionBar("§c900/900❤     §b150/500✎ Mana");
         c.check("a new bar figure replaces the estimate", !heldWith(st));
+        c.eq("a mark before the ability (his Hyperion)", 300L, cost(item("\u29BE Ability: Wither Impact RIGHT CLICK", "Mana Cost: 300\uE003"), false));
+        net.minecraft.world.item.ItemStack wand = item("Ability: Gravity Storm LEFT CLICK", "Mana Cost: 1,200\uE003 (10\u16C3)",
+                "Ability: Cells Alignment RIGHT CLICK", "Mana Cost: 220\uE003 (10\u16C3)");
+        c.eq("the wand's right click, not its left", 220L, cost(wand, false));
+        c.eq("no sneak ability on the wand", 0L, cost(wand, true));
+        ctx.runOnClient(mc -> Mod.staticCall(FEATURE, "resetManaReading"));
+        c.check("nothing known: a lost warp is not put down to mana", !unpaid(st));
+        actionBar("\u00a7c900/900\u2764     \u00a7b9,000/9,494\uE003");
+        c.check("mana to spare: a lost warp is not put down to mana", !unpaid(st));
+        actionBar(NOT_ENOUGH);
+        actionBar("\u00a7c900/900\u2764     \u00a7b9,000/9,494\uE003");
+        c.check("NOT ENOUGH MANA a moment ago: a lost warp is", unpaid(st) && !heldWith(st));
         ctx.runOnClient(mc -> Mod.staticCall(FEATURE, "resetManaReading"));
         c.note("90 read from the lore; the third warp on a stale 204 is held");
     }
