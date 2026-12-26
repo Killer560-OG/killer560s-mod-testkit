@@ -136,6 +136,8 @@ final class HxWarp1224Cases {
             BlockPos b3 = HxStray1125Cases.floor(XA + 24, ZA);
             int warps0 = HxStray1125Cases.warps(c);
             int corr0 = count(c, "serverCorrections");
+            // No maximum known from an earlier case: the mod would count what a second gives back, and here the test says when.
+            c.onClient(mc -> Mod.staticCall(STATS, "resetManaReading"));
             c.hx().call("dungeon.manaRefuse", "nth", 2);
             c.onClient(mc -> {
                 HxStray1125Cases.run(mc, HxStray1125Cases.nodes(mc.player.position(), b1, b2, b3));
