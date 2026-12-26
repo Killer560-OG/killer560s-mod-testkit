@@ -1,14 +1,14 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-26T10:18:02",
+ "generatedAt": "2026-12-26T10:56:51",
  "modSource": "batch",
- "modGitSha": "c6423472e13cb1fdf4ef469f3914dc50dfd1f938",
+ "modGitSha": "8c96723273d669bba7233ee0a24a9fab484daace",
  "modSourceDirty": false,
- "count": 1119,
+ "count": 1120,
  "byKind": {
   "dynamic": 14,
   "element": 63,
-  "field": 995,
+  "field": 996,
   "local": 47
  },
  "unresolved": 180,
@@ -336,6 +336,18 @@
    "flags": null,
    "kind": "field",
    "expr": "\"[A-Za-z0-9 _\\\\-.]+\""
+  },
+  {
+   "id": "ap3.Ap3TrapWalk#GRANTED_SPEED",
+   "cls": "ap3.Ap3TrapWalk",
+   "field": "GRANTED_SPEED",
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/ap3/Ap3TrapWalk.java",
+   "line": 140,
+   "regex": "^\\s*Granted you .*\\+([\\d.]+)\\W+Speed\\b",
+   "flags": null,
+   "kind": "field",
+   "expr": "\"^\\\\s*Granted you .*\\\\+([\\\\d.]+)\\\\W+Speed\\\\b\""
   },
   {
    "id": "architect.ArchitectDraftFeature#FAIL_PATTERNS[0]",
