@@ -1337,7 +1337,7 @@ final class EffectsSearchCases {
     }
 
     /** 1206-modules-libsocial (mod libsocial-1206): the social library's hooks answer as their features do: the relay's
-     *  room wishes (Song Tag, Team Melody / Party Inner Loop, Crystal Hollows sharing), the sim guest test, the lobby hello
+     *  room wishes (Song Tag, Team Melody / the Autopilot's party loop, Crystal Hollows sharing), the sim guest test, the lobby hello
      *  (Mod Tag's variant and sharing), a relay data packet for another key left to the listeners, and a Mod Chat line
      *  reaching Party Commands' and Auto Meow's readers. */
     static void modulesLibSocial(UiCase c) {

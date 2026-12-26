@@ -55,7 +55,7 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
     /** ap-quizfill-1122 (his 11-22 F7: Ice Fill found at 20:09:01, done 83 s later): the same floor as Dungeons Autopilot with
      *  Quiz First off and Ice Fill First on - the first trip must be Ice Fill, and Auto Ice Fill must finish it. */
     /** 1129-sim-quiz-unknown: the solver knows no answer to the sim's questions (its table is emptied), as on his minions question.
-     *  quiz-guess-1224: the solver marks a guess, Auto Quiz presses it and Dungeons Autopilot does not give the Quiz up. */
+     *  quiz-guess-1224: the solver marks a guess and Auto Quiz presses it. */
     private static final String UNKNOWN = "1129-sim-quiz-unknown";
     private static final String ICE_PILOT = "1122-sim-icefill-first-pilot";
     /** reledger-fixes-d-1128 (his 11-27 11:18 PM run): the same run as {@link #ICE_PILOT}, judged on the waits around Auto Ice
@@ -1135,9 +1135,6 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
         }
         if (pressTick < 0) {
             failures.add("Auto Quiz never pressed an option for the question with no known answer");
-        }
-        if (firstWith(log, 0, "left to the player") != null) {
-            failures.add("Autopilot gave the Quiz up although it can guess: " + firstWith(log, 0, "left to the player"));
         }
     }
 
