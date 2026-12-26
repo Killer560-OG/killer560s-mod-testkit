@@ -435,14 +435,14 @@ public final class SameTick implements AutoCloseable {
                     && !feature.test(p));
             boolean feat = !mine && !accept && feature.test(p);
             afterFeatUse = feat && p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket;
-            if (mine && winFeature && !winPlayerAfter) {
+            if (mine && winFeature && featureSinceEnd && !winPlayerAfter) {
                 winPlayerAfter = true;
                 playerAfterFeature++;
             }
             if (mine) winPlayer = true;
             if (mine && p instanceof net.minecraft.network.protocol.game.ServerboundInteractPacket) hisInteracts++;
             if (feat) {
-                winFeature = true;
+                winFeature = featureSinceEnd = true;
                 featurePackets++;
             }
             // USE / USE_CLICK: his packets carry what his crosshair was on ({MISS} / {BLOCK} / {ENTITY}).
@@ -450,11 +450,13 @@ public final class SameTick implements AutoCloseable {
             boolean tickPacket = (p instanceof ServerboundMovePlayerPacket && !echo)
                     || (p instanceof ServerboundClientTickEndPacket && !movedSinceEnd);
             if (p instanceof ServerboundMovePlayerPacket && !echo) movedSinceEnd = true;
-            if (p instanceof ServerboundClientTickEndPacket) movedSinceEnd = false;
+            if (p instanceof ServerboundClientTickEndPacket) movedSinceEnd = featureSinceEnd = false;
             if (tickPacket) closeWindow();
         }
     }
 
+    /** The feature's packet went out since the last client tick end: what he sends behind one belongs to his next tick. */
+    private boolean featureSinceEnd;
     /** The server tick before this one carried his action. */
     private boolean prevPlayer;
     private boolean prevFeature;

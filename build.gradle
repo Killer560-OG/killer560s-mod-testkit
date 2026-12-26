@@ -435,6 +435,26 @@ tasks.register("prepareTestServer") {
 			props.text = props.text.replaceAll(/(?m)^white-list=true\s*$/, "white-list=false")
 			logger.lifecycle("Test server white-list turned off (26.3 writes it on)")
 		}
+		// One flat world for every run: 20 blocks of stone up to y 60, a fixed seed, no water, grass or animals. On the random normal
+		// world a few runs got a hill, a spring or a herd in a case's lane. The air below costs a new chunk nothing, stone does.
+		// Values are escaped the way the server writes them back. A copied save (TestServer.seedWorldFrom) keeps its own terrain.
+		def world = [
+			"level-type"         : "minecraft\\:flat",
+			"generator-settings" : '{"layers"\\:[{"block"\\:"minecraft\\:air","height"\\:105},{"block"\\:"minecraft\\:stone","height"\\:20}],"biome"\\:"minecraft\\:plains"}',
+			"level-seed"         : "560",
+			"generate-structures": "false"
+		]
+		def oldProps = props.text
+		def flatProps = oldProps
+		world.each { key, value ->
+			def line = "${key}=${value}".toString()
+			def at = /(?m)^${key}=.*$/
+			flatProps = flatProps =~ at ? flatProps.replaceAll(at, java.util.regex.Matcher.quoteReplacement(line)) : flatProps + line + "\n"
+		}
+		if (flatProps != oldProps) {
+			props.text = flatProps
+			logger.lifecycle("Test server world set to flat stone")
+		}
 		// The port (-Pport, a pinned one, or the one picked above): patched in place, so every other line the server
 		// has written stays as it is. A -Pport pins it (port-pinned.txt); a picked one is marked port-auto.txt.
 		if (requestedPort != null) {
@@ -755,12 +775,13 @@ tasks.matching { it.name == "runClientGameTest" }.configureEach {
 	// -PfullclearNoTraps=true plans floors without a trap room.
 	// 131e-sim-ac-1020: -PacCode=<map code> replays the floor a first run printed.
 	// 1020-sim-ac-speed: -PacsCodes=<file> (one map code a line) or -PacsRuns=N fresh floors, -PacsMobs=N live starred mobs
-	// a tile, -PacsHp=H their health, -PacsWalk=true walking, -PacsHype=true a Hyperion too, -PacsMinutes=M a floor's limit.
+	// a tile, -PacsHp=H their health, -PacsWalk=true walking, -PacsHype=true a Hyperion too, -PacsMinutes=M a floor's limit,
+	// -PacsPing=N every answer of the server N ms late.
 	// 1020-sim-300: -Pfullclear300=true (set by the scenario itself), -PfullclearLive=N live mobs a tile instead of the
 	// testkit's own placement, -PfullclearLiveHp=H.
 	// 1104-sim-spawnload: -PspawnloadReps=N rounds (default 3).
 	["fullclearRuns", "fullclearCode", "fullclearOut", "fullclearMobs", "fullclearCodes", "fullclearPlan", "fullclearNoTraps", "acCode",
-	 "acsCodes", "acsRuns", "acsMobs", "acsHp", "acsWalk", "acsHype", "acsHypeWeapon", "acsWeapon", "acsMinutes", "fullclearLive",
+	 "acsCodes", "acsRuns", "acsMobs", "acsHp", "acsWalk", "acsHype", "acsHypeWeapon", "acsWeapon", "acsMinutes", "acsPing", "fullclearLive",
 	 "fullclearLiveHp", "fullclearEntity", "fullclearReveal", "fullclearPredict", "mobfloorCode", "mobfloorWeapon", "mobfloorMinutes", "fullclearMobFloor", "spawnloadReps", "doorPin", "acpFloors", "acpModes"].each { k ->
 		if (project.hasProperty(k)) {
 			systemProperty "testkit.${k}", project.property(k)

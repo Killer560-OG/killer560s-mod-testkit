@@ -51,7 +51,7 @@ public class SimAcHopRefused1127Tests implements FabricClientGameTest {
     private static final String LIVE_MAP_CONFIG = "com.killer560.hub.livemap.LiveMapConfig";
     private static final String AUTO = "com.killer560.hub.autoclear.AutoClearFeature";
     private static final String AUTO_CONFIG = "com.killer560.hub.autoclear.AutoClearConfig";
-    private static final Pattern ENDED = Pattern.compile("the Hyperion hop toward .* ended after (\\d+) tick");
+    static final Pattern ENDED = Pattern.compile("the Hyperion hop toward .* ended after (\\d+) tick");
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
@@ -245,8 +245,6 @@ public class SimAcHopRefused1127Tests implements FabricClientGameTest {
     private static boolean one(ClientGameTestContext ctx, boolean refuse, SimAutoClearTests.Room room, BlockPos in,
                             List<String> failures) {
         String name = REFUSED + (refuse ? "" : " (trip in)");
-        ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_ROOM_STATE, "clearRoom", new Class<?>[]{String.class},
-                new Object[]{room.name()}));
         int pairs = SimAutoClear1020Tests.starredPairCount(ctx);
         ctx.runOnClient(mc -> {
             Object k = ModUnderTest.enumValue(SIM_MOBS + "$Kind", "ZOMBIE");
@@ -259,7 +257,13 @@ public class SimAcHopRefused1127Tests implements FabricClientGameTest {
             failures.add("could not spawn the zombie in " + room.name());
             return false;
         }
+        // Unpainted only now: the sim's checkmark sweep (every 10 ticks) may run after the clear before this one ended,
+        // and it paints the room again while no live starred mob is on record.
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_ROOM_STATE, "clearRoom", new Class<?>[]{String.class},
+                new Object[]{room.name()}));
         ctx.waitTicks(20);
+        // No hop price learned on the trips before: at a dear one no hop is cast and no room can be judged.
+        ctx.runOnClient(mc -> dev.testkit.gametest.mod.Mod.setField("autoclear.AutoClearFeature", "linkMean", 3.0));
         refuseDashes(ctx, refuse ? 100000 : 0);
         int hops0 = counter(ctx, "hopCasts");
         int refused0 = counter(ctx, "hopsRefused");
@@ -348,7 +352,8 @@ public class SimAcHopRefused1127Tests implements FabricClientGameTest {
         });
     }
 
-    private static void refuseDashes(ClientGameTestContext ctx, int n) {
+    /** The next {@code n} Wither Impact dashes are refused, those of casts straight down counted too. */
+    static void refuseDashes(ClientGameTestContext ctx, int n) {
         ctx.runOnClient(mc -> {
             try {
                 ModUnderTest.staticCall(SIM_ABILITIES, "setTestRefuseWitherDashes", new Class<?>[]{int.class},

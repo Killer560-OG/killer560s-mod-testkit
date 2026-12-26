@@ -296,8 +296,10 @@ Split out of [CLAUDE.md](../CLAUDE.md) on 2026-10-06 to keep it under its size l
 - 95's press line used to quote the LAST plan of a press, so a 21-warp trip refused at its last hop and re-planned twice
   read as "1 warp for 175 blocks" (2026-10-06). It now lists every plan, fails on any "[Sim] no etherwarp target there"
   (a planned hop the server refused - knife-edge aims, fixed in mod im-quickgraph) and on N warps covering more than
-  N x 61 + 30 blocks, and asserts a tile press uses exactly the warps of the mod's own [check] plan without the
-  center preference (build.gradle sets `killer560.test.checkFewest`), printing landing depth before vs after.
+  N x 61 + 30 blocks, and asserts a tile press uses no more warps than the mod's own [check] plan without the
+  center preference (build.gradle sets `killer560.test.checkFewest`), printing landing depth before vs after. A plan with a hop
+  that holds only at its exact aim is no yardstick (the lines say so on either side); about 1 press in 45 failed on the planner
+  settling that tie before its exact re-aims, until mod flake-95-mapwarp-1225 (1225-logic-pathfind-prefer holds it).
   Floors are random per run and the refusals depend on the floor: judge 95 over 8+ runs, not one.
 
 ## Moved from CLAUDE.md (2026-10-07, when it became a guide for any machine)
@@ -1223,11 +1225,17 @@ baseline per Minecraft version first, see docs/scenario-lessons.md).
 - 1026-ap3-lava-inside's cleanup cleared fire resistance while he still burned (~15 s after lava): every case after it
   took fire damage once a second, which slowed 1027-ap3-shot-turn's plain run every 20 ticks and drew Simulation x7 +
   AntiKB on its charge, only in the full session. After lava, keep fire resistance until the burn is over.
-- A case that counts particles sets `AmbientParticles.off`: the hx server's world has a new seed every start, and near trees
-  the leaves add a particle every few ticks (12-23: 1214-endernode-particles and four rune cases read one or two too many).
-- The test servers run NORMAL worlds with a new seed per checkout: 63-ap3's lanes were cleared only to FLOOR + 4, and on
-  one 26.2 seed terrain at y 125 turned the upward USE of 63-ap3-use-walk/-swap into a block click. Clear above anything
-  a case looks at.
+- A case that counts particles sets `AmbientParticles.off`: the world itself adds some (12-23: leaves near the hx platform made
+  1214-endernode-particles and four rune cases read one or two too many).
+- The test server's world is flat with a fixed seed since flake-testworld-1225 (`prepareTestServer` in build.gradle): 20 blocks of
+  stone up to y 60, air below. Before that it was a NORMAL world with a new seed per start, the cause of these
+  once-in-many-runs failures: terrain at y 125 over a 63-ap3 lane turned an upward USE into a block click; a spring between two
+  lanes flooded one, so Blink shots stopped short (1026-ap3-blink-max / -split); leaves added particles; terrain past a lane's
+  end caught extra warps. The nether is still a normal one: build a sealed room there (`BlinkTests.netherRoom`).
+- `testkit fill` and `/forceload add` load new chunks one after another, and the server thread waits for each. All console commands
+  that are queued together run in ONE tick, so a big build is one long tick and he times out after 30 s of it: `sync` between parts.
+  Measured on a busy PC for 256 new chunks: 7.5 and 7.7 s with the 20 stone layers, 9.5 and 17.8 s with 124. Asking for the whole
+  area at once first is no cure, it took about twice as long.
 - 96-ar-1017-bridges: node #6's chest is the mimic on some floors and a plain chest on others; with Auto Close Chest off
   (default) Secret Aura's window stayed up and the route waited under it for good. The case turns Auto Close Chest on.
 - 370-ui-deny: the Spotify reader's `Add-Type` starts csc.exe (volume control, mod spotify-controls-1026); csc exits
@@ -1672,3 +1680,12 @@ The 15 / 9 / 9 rechecks of 1027-ap3-section-s1, 1026-blink-items-b and 1026-blin
 - 1027-ap3-section-s1 (real fail, then pass on recheck): the case sends a teammate's S1 lines while the player stands in the lane. Lanes 7..17 lie inside the S3 box, so in the full 1027-ap3- group P3SectionTracker.lineSection read "Tester"'s 7/7 as S3's and S1 never finished; alone (recheck) it got lane 1, outside the box. Position-dependent, not random. Fixed in the mod by d8454d0d7 (12-02 12:33: a teammate's S1 lines count for S1 wherever you stand); lanes cut before that commit still failed it.
 - 1026-blink-items-b / 1026-blink-lag: they PASSED their first run. items-b was reported FLAGGED ("flags expected": it used runExpectingFlags) and lag likewise before it judged its own flags; train.py read a FLAGGED row as no verdict, so `dead_parts` called the single-case run's only part dead and queued a recheck that passed. Testkit e8f23afbb (12-02) made both PASS rows; train.py's `dead_parts` now also counts a FLAGGED row as a case that ran.
 - Rule: a case that is the only part of a run must end in a PASS row (runJudgingOwnFlags / assertClean), never a FLAGGED row; and a case whose result depends on its lane must be run inside its real group, not alone, to reproduce.
+
+## Warp mana and warp timing cases (mw-latch-1223)
+
+- The sim rewrites the item lore every 20 server ticks and a level change empties its live map: a case that needs Hypixel's own lore line (a cost with the mana icon right after the number) puts it back at END_SERVER_TICK, and publishes the floor again after a world change.
+- `useTicks(s)` has one entry per TICK with a use, not one per use: count uses per tick from the wire.
+- A case that counts log lines counts them before it prints facts that quote those lines.
+- `hx.give` can reach the client seconds later on a slow server: wait until the slot holds the item before the trip starts (1202-hx-mana-hold ran without its warp item).
+- The retry after a lost warp may take 2 x the slowest recent landing + 6 ticks: the mod waits that landing + 3 from the landing BEFORE the lost warp, which itself can come a full landing after the lost use. A fixed limit fails on a loaded PC.
+- A next node that WAITS for the landing before it, instead of firing from the prediction, needs a block click left unpaired (a floor lever clicked with the AOTV held) and a target within 4.5 blocks of that landing (96-ar-1223-refused-next). `WarpDrop.unanswered` drops a use with no ack, as Hypixel does with one it takes in the tick of a block click it handled late.

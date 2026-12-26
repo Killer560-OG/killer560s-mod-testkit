@@ -14,12 +14,12 @@ import java.util.regex.Pattern;
 /**
  * <b>1203-sim-acplan-mw</b> (mod acplan-mw-1203, killer560 2026-12-03: "you need to re-plan how the auto clear works,
  * depending on its multi warp") - whole sim floors cleared by Auto Clear alone (1020-sim-ac-speed's Hyperion loadout, 3
- * live starred mobs a tile) with Multi Warp OFF, in Blink mode (Auto Charge, Charge Ticks 10) and in No Blink mode, so a
- * jar's floor times can be compared mode by mode. Prints one {@code FLOOR <mode> <n> run <s> s, rooms <ticks>} line a
+ * live starred mobs a tile) with Multi Warp OFF and with it on (Blink Auto Charge, Charge Ticks 10), so a jar's floor
+ * times can be compared mode by mode. Prints one {@code FLOOR <mode> <n> run <s> s, rooms <ticks>} line a
  * floor and a {@code TOTAL <mode>} line. Floors: 1127-sim-ac-hypehops', 1122-sim-ac-killplan's and 1127-sim-ac-presneak's
- * (-PacpFloors=1,2 picks some; -PacpModes=off,blink,noblink picks modes). Each floor and mode runs three times,
- * interleaved. Asserts every floor cleared, both Multi Warp modes acted, and per floor the median run time holds
- * No Blink <= Blink <= Off within {@link #NOISE}.
+ * (-PacpFloors=1,2 picks some; -PacpModes=off,blink picks modes). Each floor and mode runs three times,
+ * interleaved. Asserts every floor cleared, Multi Warp acted, and per floor the median run time holds
+ * Blink <= Off within {@link #NOISE}.
  */
 public class SimAcPlanMw1203Tests implements FabricClientGameTest {
 
@@ -75,7 +75,7 @@ public class SimAcPlanMw1203Tests implements FabricClientGameTest {
         for (String f : System.getProperty("testkit.acpFloors", "1,2,3").split(",")) {
             floors.add(Integer.parseInt(f.trim()));
         }
-        String[] modes = System.getProperty("testkit.acpModes", "off,blink,noblink").split(",");
+        String[] modes = System.getProperty("testkit.acpModes", "off,blink").split(",");
         int renderBefore = ctx.computeOnClient(mc -> mc.options.renderDistance().get());
         ctx.runOnClient(mc -> mc.options.renderDistance().set(16));
         List<String> problems = new ArrayList<>();
@@ -90,7 +90,6 @@ public class SimAcPlanMw1203Tests implements FabricClientGameTest {
                         setMode(ctx, m);
                         run++;
                         long mark = LogTap.mark();
-                        long nbBefore = noBlinkTicks(ctx);
                         List<SimAutoClearSpeedTests.RoomTime> rooms = new ArrayList<>();
                         String sum = SimAutoClearSpeedTests.oneFloor(ctx, run, FLOORS[f - 1], rooms, problems);
                         Matcher rm = RUN.matcher(sum);
@@ -98,11 +97,9 @@ public class SimAcPlanMw1203Tests implements FabricClientGameTest {
                         int roomTicks = rooms.stream().mapToInt(SimAutoClearSpeedTests.RoomTime::ticks).sum();
                         long notCleared = rooms.stream().filter(x -> !x.cleared()).count();
                         long bursts = LogTap.since(mark).stream().filter(l -> l.matches(".*chain, ([2-9]|\\d\\d) warp\\(s\\) sent in one tick \\(Blink Charge bank.*")).count();
-                        long nbTicks = noBlinkTicks(ctx) - nbBefore;
-                        acted.merge(m, m.equals("noblink") ? nbTicks : bursts, Long::sum);
+                        acted.merge(m, bursts, Long::sum);
                         println(String.format(Locale.US, "FLOOR %s %d run %.1f s, rooms %d ticks, %d room(s), %d not cleared,"
-                                + " %d bank burst(s), %d No Blink tick(s)", m, f, secs, roomTicks, rooms.size(), notCleared,
-                                bursts, nbTicks));
+                                + " %d bank burst(s)", m, f, secs, roomTicks, rooms.size(), notCleared, bursts));
                         // Floor 1 (1127-sim-ac-hypehops') has Temple and Cages give up on origin too ("a mob may have left the
                         // room", WORKQUEUE acsim-giveup-1203): up to those two are let through there.
                         if (secs < 0 || rooms.size() < 8 || notCleared > (f == 1 ? 2 : 0)) {
@@ -114,10 +111,8 @@ public class SimAcPlanMw1203Tests implements FabricClientGameTest {
                     }
                 }
             }
-            for (String mode : List.of("blink", "noblink")) {
-                if (acted.containsKey(mode) && acted.get(mode) == 0) {
-                    problems.add(mode + " never acted (no " + (mode.equals("blink") ? "bank burst" : "No Blink tick") + ")");
-                }
+            if (acted.containsKey("blink") && acted.get("blink") == 0) {
+                problems.add("blink never acted (no bank burst)");
             }
             for (int f : floors) {
                 Map<String, Double> med = new LinkedHashMap<>();
@@ -127,7 +122,6 @@ public class SimAcPlanMw1203Tests implements FabricClientGameTest {
                 }
                 println("MEDIAN floor " + f + " " + med);
                 slower(problems, f, med, "blink", "off");
-                slower(problems, f, med, "noblink", "blink");
             }
         } finally {
             setMode(ctx, "off");
@@ -153,12 +147,7 @@ public class SimAcPlanMw1203Tests implements FabricClientGameTest {
         }
     }
 
-    private static long noBlinkTicks(ClientGameTestContext ctx) {
-        return ctx.computeOnClient(mc -> ((Number) ModUnderTest.staticCall("com.killer560.hub.blink.BlinkCharge",
-                "noBlinkTicks")).longValue());
-    }
-
-    /** Multi Warp for Auto Routes (Auto Clear's trips) off, Blink (Auto Charge, Charge Ticks 10) or No Blink. */
+    /** Multi Warp for Auto Routes (Auto Clear's trips) off or on (Blink Auto Charge, Charge Ticks 10). */
     static void setMode(ClientGameTestContext ctx, String mode) {
         ctx.runOnClient(mc -> {
             Object zp = ModUnderTest.config(ZP_CFG);
@@ -167,12 +156,35 @@ public class SimAcPlanMw1203Tests implements FabricClientGameTest {
             ModUnderTest.set(zp, "setMultiWarps", on);
             ModUnderTest.call(zp, "setMultiWarpsForByName", new Class<?>[]{String.class, boolean.class},
                     new Object[]{"AUTO_ROUTES", on});
-            ModUnderTest.set(zp, "setNoBlink", mode.equals("noblink"));
             ModUnderTest.set(zp, "setAutoCharge", mode.equals("blink"));
             ModUnderTest.set(blink, "setChargeTicks", 10);
             ModUnderTest.set(blink, "setChatMessages", false);
             ModUnderTest.set(blink, "setEnabled", mode.equals("blink"));
         });
+    }
+
+    private static volatile boolean draining;
+    private static boolean drainHooked;
+
+    /** Keeps Auto Charge's bank from filling, as the mobs of a live dungeon do: a full bank sends every tick and holds no turn. */
+    static void drain(ClientGameTestContext ctx, boolean on) {
+        draining = on;
+        if (!on || drainHooked) {
+            return;
+        }
+        drainHooked = true;
+        ctx.runOnClient(mc -> net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.START_CLIENT_TICK.register(c -> {
+            if (draining && (Integer) dev.testkit.gametest.mod.Mod.field("blink.BlinkCharge", "banked") > 5) {
+                dev.testkit.gametest.mod.Mod.setField("blink.BlinkCharge", "banked", 1);
+            }
+        }));
+    }
+
+    /** Ticks Auto Charge has banked so far; -1 when it is not charging. */
+    static long charged(ClientGameTestContext ctx) {
+        String charge = "com.killer560.hub.blink.BlinkCharge";
+        return ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(charge, "autoCharging")
+                ? ((Number) ModUnderTest.staticCall(charge, "bankedTotal")).longValue() : -1L);
     }
 
     private static void println(String s) {
