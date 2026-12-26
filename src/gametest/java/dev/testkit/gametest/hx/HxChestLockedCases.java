@@ -60,7 +60,8 @@ final class HxChestLockedCases {
         try (HxKit.Settings d = HxTriggerDelayCases.dungeon(c)) {
             chest(c);
             long since = c.hx().head();
-            try (HxKit.Settings on = new HxKit.Settings(c).with(CU, "SecretAuraEnabled", true).with(CU, "AuraCooldownMs", 0)) {
+            try (HxKit.Settings on = new HxKit.Settings(c).with(CU, "AuraChests", true)
+                    .with(CU, "SecretAuraEnabled", true).with(CU, "AuraCooldownMs", 0)) {
                 for (int n = 1; n <= 2; n++) {
                     awaitClicks(c, since, n, "the aura on the locked chest");
                     c.hx().chat(LINE);
