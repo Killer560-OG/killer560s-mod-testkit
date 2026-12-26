@@ -18,7 +18,7 @@ import java.util.function.Consumer;
 /**
  * 1223-sim-ap-handover-go (aclt-handover-1223; his ten newest full runs: Auto Secret handed Auto Clear 97 rooms, 532 ticks from
  * there to the first use). On the pinned mob floor of {@link SimAcSpawnFar1202Tests} every wither door is open and he stands at
- * the Entrance, Multi Warp on (No Blink) and the floor's warp graph ready, as in a run. For each far mob room with known spawn spots Auto Secret is put at the end of a last-node wait with that room to
+ * the Entrance, Multi Warp on (Blink, a bank from Auto Charge) and the floor's warp graph ready, as in a run. For each far mob room with known spawn spots Auto Secret is put at the end of a last-node wait with that room to
  * be cleared, so its own START hands the room over; the wire then gives the ticks to the trip's sneak and to its first warps.
  * <p>
  * Asserts: 5 rooms or more measured, each trip gets him into its room, the sneak is in the hand-over's own tick (origin: 2 ticks
@@ -43,7 +43,7 @@ public class SimApHandover1223Tests implements FabricClientGameTest {
     public void runTest(ClientGameTestContext ctx) {
         SimAcSpawnFar1202Tests.onFloor(ctx, NAME, (c, failures) -> {
             try {
-                SimAcPlanMw1203Tests.setMode(c, "noblink");
+                SimAcPlanMw1203Tests.setMode(c, "blink");
                 body(c, failures);
             } finally {
                 SimAcPlanMw1203Tests.setMode(c, "off");
@@ -85,6 +85,11 @@ public class SimApHandover1223Tests implements FabricClientGameTest {
             ctx.runOnClient(mc -> Mod.staticCall("roomsim.SimRoomState", "clearRoom", r.name()));
             ctx.waitTicks(20);
             SimAutoSecretOptimizeTests.awaitWarmGraph(ctx, NAME);
+            // a burst spends banked ticks: he stands until Auto Charge has them
+            for (int t = 0; t < 200 && SimAcPlanMw1203Tests.charged(ctx) < 8; t++) {
+                ctx.waitTicks(1);
+            }
+            println("bank before " + r.name() + ": " + SimAcPlanMw1203Tests.charged(ctx));
             long mark = LogTap.mark();
             ctx.runOnClient(mc -> {
                 Object l = Mod.staticCall("livemap.DungeonLayout", "capture");
