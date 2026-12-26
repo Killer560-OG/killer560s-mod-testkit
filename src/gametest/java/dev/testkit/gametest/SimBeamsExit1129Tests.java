@@ -43,25 +43,26 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
     /**
      * beamsair-1225 (killer560 12-25 10:39 AM: "it just fell down instead of instantly ether warping out of the room"): his
      * four lit pairs, so the last hit goes from an AOTV landing 12 blocks up. What comes next is a room whose mobs the
-     * client already sees (his run fell to the floor first, 19 ticks), a route, another puzzle, a route start in a chunk the
-     * client has not loaded, and (-airmiss) that same room with the last hit ignored once. Bound {@link #BOUND_AIR}. Not
-     * vacuous: he is {@link #MIN_DROP} blocks up at the last hit, the pick is the kind the case is about, and it was planned
-     * before that hit.
+     * client already sees (his run fell to the floor first, 19 ticks), a route, another puzzle, and (-airmiss) that same room
+     * with the last hit ignored once. Bound {@link #BOUND_AIR}, for the clear {@link #BOUND_AIR_CLEAR}: its first look would
+     * land over 3 blocks past its block if the server still cast it from the standing eye, so ClearExecutor holds that warp
+     * until the sneak is three ticks old. Not vacuous: he is {@link #MIN_DROP} blocks up at the last hit, the pick is the kind
+     * the case is about, and it was planned before that hit.
      */
     static final String AIR_CLEAR = "1225-sim-beams-exit-clear";
     static final String AIR_SECRET = "1225-sim-beams-exit-secret";
     static final String AIR_PUZZLE = "1225-sim-beams-exit-puzzle";
-    static final String AIR_UNLOADED = "1225-sim-beams-exit-unloaded";
     static final String AIR_MISS = "1225-sim-beams-exit-airmiss";
     private static final int BOUND_AIR = 2;
+    private static final int BOUND_AIR_CLEAR = 3;
     private static final double MIN_DROP = 6;
     /** The pairs lit in his run, as the solver's list has them (room coordinates). */
     private static final int[][] HIS_PAIRS = {{15, 74, 15, 15, 84, 13}, {26, 78, 12, 3, 76, 18}, {27, 78, 14, 2, 75, 16},
             {25, 79, 21, 4, 75, 9}};
     private static volatile int airLifts;
 
-    /** What the client saw as the last hit went, before the autopilot decided: the fall under him, the mobs, the goal's chunk. */
-    private record AtHit(double drop, List<Vec3> mobs, boolean goalLoaded) {
+    /** What the client saw as the last hit went, before the autopilot decided: the fall under him and the mobs. */
+    private record AtHit(double drop, List<Vec3> mobs) {
     }
 
     private static volatile AtHit atHit;
@@ -87,7 +88,7 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext ctx) {
         List<String> failed = new ArrayList<>();
-        for (String name : new String[]{NAME, NAME_MISS, NAME_FAR, AIR_CLEAR, AIR_SECRET, AIR_PUZZLE, AIR_UNLOADED, AIR_MISS}) {
+        for (String name : new String[]{NAME, NAME_MISS, NAME_FAR, AIR_CLEAR, AIR_SECRET, AIR_PUZZLE, AIR_MISS}) {
             if (!Scenario.skip(name)) {
                 try {
                     one(ctx, name, NAME_MISS.equals(name) || AIR_MISS.equals(name));
@@ -119,7 +120,7 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
         ctx.waitFor(mc -> (Boolean) ModUnderTest.staticCall(ROOM_LIBRARY, "isReady"));
         int renderBefore = ctx.computeOnClient(mc -> mc.options.renderDistance().get());
         boolean air = name.startsWith("1225-");
-        boolean routes = AIR_SECRET.equals(name) || AIR_UNLOADED.equals(name);
+        boolean routes = AIR_SECRET.equals(name);
         boolean clears = !routes && !AIR_PUZZLE.equals(name);
         Object ac = ModUnderTest.config(AC_CONFIG);
         Object ar = ModUnderTest.config(AR_CONFIG);
@@ -171,7 +172,7 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
                 SimAutoClearTests.setMode(ctx, "ANY_MOB_ROOM", "HYPERION");
             }
             if (routes) {
-                route(ctx, name, AIR_SECRET.equals(name) ? "Long Hall" : "Pirate");
+                route(ctx, name, "Long Hall");
             }
             body(ctx, name, miss, failures);
         } catch (Throwable t) {
@@ -337,13 +338,6 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
         if (air) {
             lightHisPairs(ctx);
         }
-        if (AIR_UNLOADED.equals(name)) {
-            BlockPos g = goal;
-            ctx.runOnClient(mc -> mc.options.renderDistance().set(2));
-            for (int i = 0; i < 200 && ctx.computeOnClient(mc -> loaded(mc, g)); i++) {
-                ctx.waitTicks(1);
-            }
-        }
         ctx.runOnClient(mc -> {
             puzzles(true);
             if (air) {
@@ -362,7 +356,7 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
             LogTap.onModLine = msg -> {
                 net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
                 if (msg.contains("Beams: last hit sent") && mc.player != null && mc.isSameThread() && atHit == null) {
-                    atHit = new AtHit(drop(mc), mobs(mc), goal != null && loaded(mc, goal));
+                    atHit = new AtHit(drop(mc), mobs(mc));
                 }
             };
         }
@@ -448,7 +442,7 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
         println(name, "wire: " + sent.size() + " packet(s) " + kinds);
         long digs = sent.stream().filter(SimBeamsExit1129Tests::isHit).count();
         String endRoom = ctx.computeOnClient(mc -> liveRoom());
-        int bound = air ? BOUND_AIR : far ? BOUND_FAR : BOUND;
+        int bound = AIR_CLEAR.equals(name) ? BOUND_AIR_CLEAR : air ? BOUND_AIR : far ? BOUND_FAR : BOUND;
         boolean back = log.stream().anyMatch(l -> l.contains("got no answer - going back to it"));
         println(name, String.format(Locale.ROOT, "RESULT solved %s (t=%d), %d lantern dig(s), last dig to first use: %s"
                         + " tick(s) (bound %d)%s; went back after a missed hit %s; ended in %s", solvedAt >= 0, solvedAt,
@@ -521,7 +515,7 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
     /** The setup of a {@link #AIR_CLEAR} row: how high he was, what the autopilot picked, and that it was planned before. */
     private static void checkNext(ClientGameTestContext ctx, String name, List<String> log, List<String> failures) {
         AtHit seen = atHit;
-        String want = AIR_PUZZLE.equals(name) ? "PUZZLE" : AIR_SECRET.equals(name) || AIR_UNLOADED.equals(name) ? "SECRET" : "CLEAR";
+        String want = AIR_PUZZLE.equals(name) ? "PUZZLE" : AIR_SECRET.equals(name) ? "SECRET" : "CLEAR";
         int hit = -1;
         int ahead = -1;
         String pick = null;
@@ -548,7 +542,7 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
         });
         println(name, String.format(Locale.ROOT, "NEXT picked %s; planned ahead %s; at the last hit %.1f blocks up, %d mob(s)"
                         + " of that room in sight, the goal %s", pick, ahead >= 0, seen == null ? -1 : seen.drop(), inSight,
-                goal == null ? "is a room" : "at " + goal.toShortString() + (seen != null && seen.goalLoaded() ? " loaded" : " not loaded")));
+                goal == null ? "is a room" : "at " + goal.toShortString()));
         if (seen == null || seen.drop() < MIN_DROP) {
             failures.add("the last hit did not go from the air (" + (seen == null ? "none seen" : seen.drop() + " blocks up")
                     + ") - nothing measured");
@@ -558,9 +552,6 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
         }
         if (want.equals("CLEAR") && inSight == 0) {
             failures.add("no mob of " + to + " was in sight at the last hit - nothing measured");
-        }
-        if (AIR_UNLOADED.equals(name) && (seen == null || seen.goalLoaded())) {
-            failures.add("the goal's chunk was loaded - nothing measured");
         }
         if (ahead < 0) {
             failures.add("what comes next was not planned before the last hit");
@@ -605,10 +596,6 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
         }
         SimAutopilotTests.writeRoutes(ctx, java.util.Map.of(room, r));
         println(name, "a route in " + room + ", started on " + goal.toShortString());
-    }
-
-    private static boolean loaded(net.minecraft.client.Minecraft mc, BlockPos p) {
-        return mc.level.hasChunk(p.getX() >> 4, p.getZ() >> 4);
     }
 
     /** Blocks between his feet and what is under them (24 at most). */

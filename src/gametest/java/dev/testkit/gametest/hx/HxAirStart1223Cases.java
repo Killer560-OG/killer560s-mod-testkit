@@ -115,6 +115,9 @@ final class HxAirStart1223Cases {
     }
 
     static void watch(Session c) {
+        // The rooms were just built: a search before their floor graph is warm takes 600 ms of the fall.
+        c.waitUntil("the planner's graph of these rooms", mc -> (Boolean) Mod.staticCall("livemap.autoclear.EtherwarpPathfinder",
+                "graphWarm"), 2400);
         c.onClient(mc -> {
             if (!hooked) {
                 hooked = true;

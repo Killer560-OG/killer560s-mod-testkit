@@ -522,7 +522,8 @@ final class HxAcSpawnTrip1202Cases {
             int pause = 0;
             boolean stopped = false;
             String want = null;
-            for (int i = 0; i < 320; i++) {
+            // Under his menu longer when the warp was mostly gone before it opened: those legs meet nothing.
+            for (int i = 0; i < 320 || menu != null && menu.ahead < 7 && i < 960; i++) {
                 if (act == SameTick.Act.USE_CLICK) {
                     off = c.onClient(mc -> offRooms(mc)) ? off + 1 : 0;
                     if (off >= 3) {
@@ -700,6 +701,7 @@ final class HxAcSpawnTrip1202Cases {
         private int armed;
         private int left = -1;
         private int n;
+        private volatile int ahead;   // early menus that opened before the trip's first use
 
         static Menu start(Session c) {
             return c.onClient(mc -> {
@@ -754,6 +756,7 @@ final class HxAcSpawnTrip1202Cases {
             if ((Boolean) Mod.field(ex, "active") || early && (Boolean) Mod.field(ex, "pathPending")) {
                 left = (armed / 2) % 3 + (early ? 0 : 1);
                 armed = 0;
+                ahead += early && !(Boolean) Mod.staticCall(ex, "hopWentThisTick") ? 1 : 0;
                 legs.add(new long[]{early ? 1 : 0, System.nanoTime(), Long.MAX_VALUE});
                 dev.testkit.compat.McCompat.setScreen(mc, new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
             }
