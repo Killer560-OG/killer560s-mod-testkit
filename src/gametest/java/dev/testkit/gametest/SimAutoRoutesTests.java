@@ -11060,7 +11060,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 br.addProperty("start", true);
                 br.addProperty("awaitEnabled", true);
                 br.addProperty("await", "SECRET");
-                br.addProperty("awaitAmount", 2);
+                br.addProperty("amount", 2);
                 writeRoute(ctx, List.of(br, node("BAT", 12, 12, 0f, 30f)));
                 ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(3));
                 long m = LogTap.mark();
