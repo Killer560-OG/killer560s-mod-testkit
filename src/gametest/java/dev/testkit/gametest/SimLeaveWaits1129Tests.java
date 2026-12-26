@@ -21,11 +21,11 @@ import java.util.regex.Pattern;
  * is done (Water Board: its last lever, the chest is 1223-sim-waterchest's):
  * <ul>
  *   <li>1129-sim-leavewaits-water-off (switch off, run first): no gap line; its levers and its puzzle span are
- *   kept for the next case.</li>
+ *   printed by the next case.</li>
  *   <li>1129-sim-leavewaits-water (switch on): a lever wait leaves for a room ("ROOM meanwhile"), Auto Clear clears it,
  *   the run is back before the lever is due ("back to the board"), the board is KEPT through the trip (the solver's keep
  *   line, the clicks counted on), every lever goes in the first tick of the auto that reads its due tick ({@link SolverClock}), at
- *   the same times after the water opened as in the off run, and starred mobs die inside it. FAILS on the
+ *   the times the solver had settled on before the run left, and starred mobs die inside it. FAILS on the
  *   origin jar (it never left; the solver also dropped the board on leaving).</li>
  *   <li>1223-sim-waterchest (switch on; killer560 12-23: "as it's waiting for the final flow to go ... then it comes back once it's
  *   done and grabs the chest"): at the last lever the run goes on with other work, comes back and opens the chest with no lever
@@ -63,8 +63,10 @@ public class SimLeaveWaits1129Tests implements FabricClientGameTest {
     private static final Pattern WALK = Pattern.compile("Water: start-area walk queued to \\S+ (-?\\d+), \\S+ from \\S+ (-?\\d+), \\S+ tick=\\d+");
     private static final Pattern CLICK = Pattern.compile(
             "Water: clicked .*? lever at .*? - due at ([\\d.]+) s, (\\d+) tick\\(s\\) after the water opened(?: \\((\\d+) tick\\(s\\) late\\))?");
-    /** The off run's levers (seconds after the water opened), its clicks ("due s @ ticks") and its puzzle span, for the on run. */
-    private static List<String> offDues;
+    /** The clicks the solver settled on: each lever's seconds after the water opened. */
+    private static final Pattern SETTLED = Pattern.compile("\\[WaterSolver\\] plan \\d+: .* - new clicks .* -> \\{(.*)\\}");
+    private static final Pattern SECONDS = Pattern.compile("[\\d.]+");
+    /** The off run's clicks ("due s @ ticks") and its puzzle span, for the on run. */
     private static String offRun = "";
     private static String plannedWater;
 
@@ -321,7 +323,6 @@ public class SimLeaveWaits1129Tests implements FabricClientGameTest {
         if (!leave) {
             log.stream().filter(l -> l.contains(" gap:")).findFirst()
                     .ifPresent(l -> failures.add("a gap with the switch off: " + strip(l)));
-            offDues = dues;
             offRun = run;
             return;
         }
@@ -383,12 +384,28 @@ public class SimLeaveWaits1129Tests implements FabricClientGameTest {
         } else if (!pausedAny) {
             failures.add("the Autopilot never noted " + PUZZLE + " as left mid-way");
         }
-        if (offDues != null) {
-            println(name, "off run: " + offRun);
-            if (!dues.equals(offDues)) {
-                failures.add("the levers moved: on " + dues + " s vs off " + offDues + " s after the water opened");
+        println(name, "off run: " + offRun);
+        List<String> settled = settled(log);
+        if (!dues.equals(settled)) {
+            failures.add("the levers moved: clicked at " + dues + " s, settled on before the run left " + settled + " s after the water opened");
+        }
+    }
+
+    /** The clicks the solver had settled on when the run first left. Two runs of one board can settle on different ones, so the off run is no measure. */
+    private static List<String> settled(List<String> log) {
+        List<String> out = List.of();
+        for (String l : log) {
+            Matcher m = MEANWHILE.matcher(l);
+            if (m.find() && m.group(1).equals(PUZZLE)) {
+                break;
+            }
+            Matcher s = SETTLED.matcher(l);
+            if (s.find()) {
+                out = SECONDS.matcher(s.group(1)).results().map(java.util.regex.MatchResult::group)
+                        .sorted(java.util.Comparator.comparingDouble(Double::parseDouble)).toList();
             }
         }
+        return out;
     }
 
     /**

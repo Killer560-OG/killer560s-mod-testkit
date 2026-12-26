@@ -1351,9 +1351,13 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                         + "; " + did);
             }
             case SAVE_OFF -> {
-                List<String> after = afterSaved(picks, preBlood);
-                row(name, acted && !saved && after != null && !after.isEmpty(), (after == null ? "no route picked in " + preBlood
-                        : "picked after " + preBlood + "'s secrets: " + after) + (saved ? ", held back for last" : "") + "; " + did);
+                // Its place in the order is up to his mana and the trips. A normal room is cleared and secreted in one visit.
+                List<String> work = picks.stream().filter(p -> p[0].equals("CLEAR") || p[0].equals("SECRET")).map(p -> p[0] + " " + p[1]).toList();
+                int at = work.indexOf("CLEAR " + preBlood);
+                boolean oneVisit = at >= 0 && at + 1 < work.size() && work.get(at + 1).equals("SECRET " + preBlood);
+                row(name, acted && !saved && oneVisit, preBlood + (oneVisit ? " cleared and secreted in one visit"
+                        : ": its secrets were not picked right after its clear") + ", picked after them: " + afterSaved(picks, preBlood)
+                        + (saved ? ", held back for last" : "") + "; " + did);
             }
             case PARTY_ON -> {
                 Set<String> cleared = new HashSet<>();
