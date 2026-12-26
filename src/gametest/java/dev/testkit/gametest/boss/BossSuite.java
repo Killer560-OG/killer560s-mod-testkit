@@ -109,6 +109,7 @@ public class BossSuite implements FabricClientGameTest {
                     Ap3LeverTurn1115Cases.register(s); // ap3leverturn-1115
                     LeverAllP3Cases.register(s); // leveraura-allp3-1130
                     Ap3AuraLook1116Cases.register(s); // ap3auralook-1116
+                    BossPairs1222Cases.register(s); // two automations at once in a boss fight (1222-pairs-*)
                     LeverReach1130Cases.register(s); // leverreach-1130
                     TermCloseCases.register(s); // mod lines wait out a terminal opening (1111-termclose-*, termclose-1111)
                     MelodyProgressNow1124Cases.register(s); // melodyprogress-now-1124 / melodycustom-1124
