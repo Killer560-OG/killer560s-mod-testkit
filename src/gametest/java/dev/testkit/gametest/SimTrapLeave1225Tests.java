@@ -14,6 +14,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -104,6 +105,7 @@ public final class SimTrapLeave1225Tests {
                                         + "before that tick's own move packet %s, jump keys on the wire outside %d, warped %.1f, refused %d, %s", tag,
                                 w.exitTicks(), use[0] < 0 ? -1 : use[0] - w.out, use[1] == 0, use[2], leap, w.refused, auto);
                         println(name, res);
+                        w.state.subList(Math.max(0, w.state.size() - 10), w.state.size()).forEach(l -> println(name, "  " + l));
                         if (w.out < 0 || use[0] != w.out + 1 || use[1] != 0 || use[2] > 0 || leap < 3 || w.refused > 0 || !auto.startsWith("ok")) {
                             f.add(res);
                             w.said.forEach(l -> println(name, "  " + l));
@@ -231,6 +233,7 @@ public final class SimTrapLeave1225Tests {
         int lost;
         int refused;
         boolean left;
+        final List<String> state = new ArrayList<>();
 
         Watch(String trap) {
             this(trap, trap.equals("New Trap") ? 6 : 4, trap.equals("New Trap") ? "Path #7 -> #8" : "Path #4 -> #5");
@@ -293,6 +296,25 @@ public final class SimTrapLeave1225Tests {
             return n;
         }
 
+        /** What the next warp waits on, at the end of this tick. */
+        private String state(Minecraft mc) {
+            StringBuilder b = new StringBuilder("state t" + tick + (out == tick ? " OUT" : "") + " held "
+                    + mc.player.getMainHandItem().getHoverName().getString() + " sneakSent " + mc.player.getLastSentInput().shift());
+            try {
+                Class<?> ce = Class.forName("com.killer560.hub.livemap.autoclear.ClearExecutor");
+                for (String n : new String[]{"clientTicks", "swappedOnTick", "swappedInTickOn", "sendNow", "pendingInteract",
+                        "waitReason", "handBack"}) {
+                    var field = ce.getDeclaredField(n);
+                    field.setAccessible(true);
+                    Object v = field.get(null);
+                    b.append(' ').append(n).append('=').append(v instanceof float[] a ? Arrays.toString(a) : v);
+                }
+            } catch (ReflectiveOperationException e) {
+                b.append(' ').append(e);
+            }
+            return b.toString();
+        }
+
         double farthestStep(int from, int to) {
             double d = 0;
             for (int t = from; t <= to; t++) {
@@ -329,7 +351,8 @@ public final class SimTrapLeave1225Tests {
                 if (awaitAt < 0 && l.contains(awaitNode) && l.contains(" begins: player (")) {
                     awaitAt = tick;
                 }
-                if (secretAt >= 0 && walkAt < 0 && l.contains("[TrapWalk] " + exit) && l.contains("walk starts at")) {
+                // Autopilot lets the await go by itself, so the walk can start before the lever below.
+                if (awaitAt >= 0 && walkAt < 0 && l.contains("[TrapWalk] " + exit) && l.contains("walk starts at")) {
                     walkAt = tick;
                     if (wire) {
                         wireFrom = tick;
@@ -345,7 +368,7 @@ public final class SimTrapLeave1225Tests {
                 }
             }
             seen = LogTap.mark();
-            if (awaitAt >= 0 && secretAt < 0 && tick >= awaitAt + 10) {
+            if (awaitAt >= 0 && secretAt < 0 && walkAt < 0 && tick >= awaitAt + 10) {
                 // The sim's trap places no secret: one is counted through AwaitEvents' own click path.
                 BlockPos lever = mc.player.blockPosition().above(4);
                 mc.level.setBlock(lever, Blocks.LEVER.defaultBlockState(), 3);
@@ -359,6 +382,9 @@ public final class SimTrapLeave1225Tests {
             }
             if (walkAt >= 0 && out < 0 && outside(at.get(tick))) {
                 out = tick;
+            }
+            if (wire && walkAt >= 0 && (out < 0 || tick <= out + 6)) {
+                state.add(state(mc));
             }
             int walked = first() < 0 ? -1 : tick - first();
             if (gain > 0 && gainAt < 0 && walked >= 1) {
