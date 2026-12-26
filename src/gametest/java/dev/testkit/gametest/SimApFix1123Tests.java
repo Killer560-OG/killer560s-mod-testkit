@@ -482,7 +482,7 @@ public class SimApFix1123Tests implements FabricClientGameTest {
                 }
                 notArmed |= l.contains("[AutoSecret] " + target + ": landed, but its start node did not arm");
                 retried |= l.contains("[AutoSecret] trip to " + target + " failed (the warp ended short of the start node)");
-                if (leftTick < 0 && l.contains("[AutoSecret] " + target + ": landed off its start node - skipped")) {
+                if (leftTick < 0 && l.contains("[AutoSecret] " + target + ": landed off its start node (at ")) {
                     leftTick = tick;
                 }
                 if (fireTick < 0 && l.contains("[AutoRoutes] Node #1 ROTATE finished")) {
