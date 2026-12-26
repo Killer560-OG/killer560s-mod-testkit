@@ -13,7 +13,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Dungeons Autopilot's Tic Tac Toe Gaps (ac-partial-rooms-1129, killer560 11-29: "did you look into things like leaving mid
+ * Leave Rooms Early's Tic Tac Toe toggle (ac-partial-rooms-1129, killer560 11-29: "did you look into things like leaving mid
  * puzzle and coming back for puzzles"). On Hypixel the computer answers about 62 ticks after each square and the board
  * keeps its state while he is out of the room, so with the switch on the run leaves during the reply for a room that is
  * still to do and comes back for the next square. A sim F7 with live mobs and Tic Tac Toe pinned, run by the Autopilot
@@ -21,8 +21,8 @@ import java.util.regex.Pattern;
  * <ul>
  *   <li>1129-sim-tttgaps (switch on): every reply wait is weighed; at least one gap leaves for a room ("ROOM meanwhile",
  *   each sparing 10+ ticks), the Autopilot says it left the puzzle mid-way (the first leave: later visits are the gap's
- *   own trips, not Autopilot actions), Auto Clear clears the gap room before "back to the board", and the game is still
- *   played to its end. FAILS on the origin jar (no Tic Tac Toe Gaps setting).</li>
+ *   own trips, not Autopilot actions), Auto Clear clears each room of a gap before the next or "back to the board", and the game is still
+ *   played to its end. FAILS on a jar that never leaves the board.</li>
  *   <li>1129-sim-tttgaps-off (switch off): no gap line at all, Tic Tac Toe finished.</li>
  * </ul>
  * 1223-sim-tttgaps-last (his 12-23 2:45 PM run stood all three waits, 8.7 s, with Layers next door uncleared and New Trap still
@@ -69,6 +69,8 @@ public class SimTttGaps1129Tests implements FabricClientGameTest {
     private static final String AR_CONFIG = "com.killer560.hub.autoroutes.AutoRoutesConfig";
     private static final Pattern MEANWHILE = Pattern.compile(
             "Tic Tac Toe gap: (-?\\d+) tick\\(s\\) to the computer's reply - (.+?) meanwhile \\(visit ~(\\d+), back ~(\\d+), spares ~(\\d+)");
+    /** A gap room is done: back to the board, or (group 2) on to the plan's next room first. */
+    private static final Pattern GAP_DONE = Pattern.compile("Tic Tac Toe gap: (.+?) done - (?:back to the board|(.+?) before the board)");
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
@@ -147,7 +149,7 @@ public class SimTttGaps1129Tests implements FabricClientGameTest {
                     ModUnderTest.set(auto, "setAutoTicTacToeEnabled", false);
                     ModUnderTest.set(auto, "setAutoPuzzlesMasterEnabled", false);
                     Object as = ModUnderTest.config(AS_CONFIG);
-                    ModUnderTest.set(as, "setTicTacToeGaps", false);
+                    ModUnderTest.set(as, "setLeaveTicTacToe", false);
                     ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autoclear.AutoClearConfig"), "setEnabled", false);
                 } catch (Throwable ignored) {
                     // cleanup must not replace the verdict
@@ -191,7 +193,7 @@ public class SimTttGaps1129Tests implements FabricClientGameTest {
         ModUnderTest.set(as, "setQuizFirst", false);
         ModUnderTest.set(as, "setIceFillFirst", false);
         ModUnderTest.set(as, "setChatFeedback", true);
-        ModUnderTest.set(as, "setTicTacToeGaps", gaps);
+        ModUnderTest.set(as, "setLeaveTicTacToe", gaps);
         ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autoclear.AutoClearConfig"), "setEnabled", true);
     }
 
@@ -286,21 +288,7 @@ public class SimTttGaps1129Tests implements FabricClientGameTest {
             if (Integer.parseInt(m.group(5)) < 10) {
                 failures.add("a gap sparing under 10 ticks: " + strip(l));
             }
-            boolean cleared = false;
-            boolean back = false;
-            boolean paused = false;
-            for (int j = i + 1; j < log.size() && !back; j++) {
-                String n = log.get(j);
-                paused |= n.contains("left mid-way: PUZZLE Tic Tac Toe");
-                cleared |= n.contains("[AutoClear] done: " + room + " cleared");
-                back = n.contains("Tic Tac Toe gap: " + room + " done - back to the board");
-            }
-            if (!back) {
-                failures.add("the gap for " + room + " never came back to the board");
-            } else if (!cleared && (!l.contains("tick(s); ") || l.contains("tick(s); clear"))) {
-                failures.add("the gap for " + room + " came back without its clear done");
-            }
-            pausedAny |= paused;
+            pausedAny |= gapWorked("", room, i, !l.contains("tick(s); ") || l.contains("tick(s); clear"), log, failures);
             openGaps.merge(room, 1, Integer::sum);
         }
         println(name, "reply waits weighed " + weighs.size() + ": " + left + " left for a room " + openGaps + ", "
@@ -391,7 +379,7 @@ public class SimTttGaps1129Tests implements FabricClientGameTest {
                 Object auto = ModUnderTest.config(PUZ_CONFIG);
                 ModUnderTest.set(auto, "setAutoTicTacToeEnabled", false);
                 ModUnderTest.set(auto, "setAutoPuzzlesMasterEnabled", false);
-                ModUnderTest.set(ModUnderTest.config(AS_CONFIG), "setTicTacToeGaps", false);
+                ModUnderTest.set(ModUnderTest.config(AS_CONFIG), "setLeaveTicTacToe", false);
             });
             SimMobFloorTests.leave(ctx);
         }
@@ -522,25 +510,48 @@ public class SimTttGaps1129Tests implements FabricClientGameTest {
         return l.contains("route New Trap ") && l.contains(": left the trap room");
     }
 
-    /** A gap left for {@code room} and did its work (the clear, or the trap's route to its end) before it was back at the board. */
+    /**
+     * The gap that goes to {@code room} at line {@code i}, room by room until it is back at the board: the plan may do another room on the
+     * way. Each did its work (the clear, or the trap's route to its end) before the next. {@code work}: whether the first has any.
+     * True when the Autopilot noted the board as left mid-way in it.
+     */
+    private static boolean gapWorked(String tag, String room, int i, boolean work, List<String> log, List<String> failures) {
+        String at = room;
+        boolean needs = work;
+        boolean did = false;
+        boolean paused = false;
+        for (int j = i + 1; j < log.size(); j++) {
+            String n = log.get(j);
+            paused |= n.contains("left mid-way: PUZZLE Tic Tac Toe");
+            needs |= n.contains("Tic Tac Toe gap: clear " + at + " (");
+            did |= at.equals("New Trap") ? trapOut(n) : n.contains("[AutoClear] done: " + at + " cleared");
+            Matcher e = GAP_DONE.matcher(n);
+            if (!e.find() || !e.group(1).equals(at)) {
+                continue;
+            }
+            if (needs && !did) {
+                failures.add(tag + "the gap for " + at + " ended without its work done");
+            }
+            if (e.group(2) == null) {
+                return paused;
+            }
+            at = e.group(2);
+            needs = false;
+            did = false;
+        }
+        failures.add(tag + "the gap for " + at + " never came back to the board");
+        return paused;
+    }
+
+    /** A gap went to {@code room}, from the board or as the plan's next room before it, and did its work ({@link #gapWorked}). */
     private static void gapDid(String tag, String room, List<String> log, List<String> failures) {
         for (int i = 0; i < log.size(); i++) {
             Matcher m = MEANWHILE.matcher(log.get(i));
-            if (!m.find() || !m.group(2).equals(room)) {
-                continue;
+            Matcher e = GAP_DONE.matcher(log.get(i));
+            if (m.find() && m.group(2).equals(room) || e.find() && room.equals(e.group(2))) {
+                gapWorked(tag, room, i, true, log, failures);
+                return;
             }
-            boolean worked = false;
-            for (int j = i + 1; j < log.size(); j++) {
-                worked |= room.equals("New Trap") ? trapOut(log.get(j)) : log.get(j).contains("[AutoClear] done: " + room + " cleared");
-                if (log.get(j).contains("Tic Tac Toe gap: " + room + " done - back to the board")) {
-                    if (!worked) {
-                        failures.add(tag + "the gap for " + room + " came back without its work done");
-                    }
-                    return;
-                }
-            }
-            failures.add(tag + "the gap for " + room + " never came back to the board");
-            return;
         }
         failures.add(tag + "no wait of Tic Tac Toe was spent on " + room);
     }

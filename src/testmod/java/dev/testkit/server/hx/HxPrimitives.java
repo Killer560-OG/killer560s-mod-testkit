@@ -377,7 +377,10 @@ public final class HxPrimitives implements HxModule {
     private static JsonElement sound(MinecraftServer s, JsonObject a) {
         ServerPlayer p = player(s, a);
         Identifier id = Identifier.parse(a.get("id").getAsString());
-        Holder<SoundEvent> holder = Holder.direct(SoundEvent.createVariableRangeEvent(id));
+        // A direct sound has no registered name on the client; Hypixel's have one.
+        Holder<SoundEvent> holder = a.has("registered")
+                ? BuiltInRegistries.SOUND_EVENT.wrapAsHolder(BuiltInRegistries.SOUND_EVENT.getValue(id))
+                : Holder.direct(SoundEvent.createVariableRangeEvent(id));
         SoundSource source = SoundSource.valueOf(a.has("source")
                 ? a.get("source").getAsString().toUpperCase(java.util.Locale.ROOT) : "MASTER");
         // Optional x/y/z: a block's sound is played at its center (a lever click, a chest), the default at the player.
