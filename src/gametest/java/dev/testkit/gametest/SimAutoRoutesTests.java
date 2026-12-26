@@ -1,6 +1,7 @@
 package dev.testkit.gametest;
 
 import dev.testkit.compat.McCompat;
+import dev.testkit.gametest.mod.Mod;
 import dev.testkit.harness.PacketTrace;
 import dev.testkit.harness.SuiteVerdict;
 
@@ -151,6 +152,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             "96-ar-1015-pathland",
             // arwarp20-1202: a path's hops chain a tick apart with a chest click unpaired; a heard look that meets a block holds one
             "96-ar-1202-unpaired",
+            // mw-latch-1223: a refused No Blink chain, or one mana did not pay for, does not switch chains off
+            "96-ar-1223-latch",
             // rightclick-reaim-1015: a warp whose server ray meets a block the client cannot click is re-aimed, one tick
             "96-ar-1015-reaim",
             // small-dungeon (2026-10-15): a secret bat already alive when the bat node arms is killed and counted
@@ -161,6 +164,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             "96-ar-1202-awaitbat-race", "96-ar-1202-awaitbat-batonly", "96-ar-1202-awaitbat-nopending",
             // crypt-aim (2026-10-15): a Spirit Sceptre crypt node aims at each crypt mob, two uses each
             "96-ar-1015-cryptaim",
+            // crypt-again: a crypt node run a second time after its kill holds nothing; his Crypt room's undead is reachable
+            "96-ar-1225-cryptagain", "96-ar-1225-cryptunder",
             // arweapon-both-1201: Crypt Weapon Both picks the Hyperion in its blast, the sceptre outside it or at low mana
             "96-ar-1201-both-hype", "96-ar-1201-both-sceptre-out", "96-ar-1201-both-lowmana",
             "96-ar-edit", "96-ar-dbedit", "96-ar-mapopen", "96-ar-mapopen-aim", "96-ar-398-startawait",
@@ -227,7 +232,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             // ap-item-await-1130: an await by an item secret out of pickup reach goes at once, by one that never appears after 15 ticks
             "1130-ar-item-below", "96-ar-1202-awaitfar", "1130-ar-item-absent",
             // awaitletgo-1203: an await with nothing countable in reach lets go in the same tick; an item by him still waits
-            "1203-ar-awaitletgo", "1205-ar-pit-chest-await",
+            "1203-ar-awaitletgo", "1205-ar-pit-chest-await", "1225-ar-essence-await", "1225-ar-standeye-await",
             // ap-roomtimes-1223: a secret bat out of the range an await counts holds none
             "1224-ar-await-batfar"};
 
@@ -431,6 +436,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "96-ar-1015-serverlag" -> ArServerLagCases.serverLag(ctx);
                         case "96-ar-1015-pathland" -> ArPathLandCases.pathLand(ctx);
                         case "96-ar-1202-unpaired" -> ArPathLandCases.unpairedChain(ctx);
+                        case "96-ar-1223-latch" -> ArPathLandCases.latch(ctx);
                         case "96-ar-1015-reaim" -> ArReaimCases.reaim(ctx);
                         case "96-ar-1016-activeframe" -> ArRenderCases.activeFrame(ctx);
                         case "96-ar-1016-keyawait" -> ArRedstoneKeyCases.keyAwait(ctx);
@@ -475,10 +481,16 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "1130-ar-item-absent" -> ArMainServerCases.itemAbsent(ctx);
                         case "96-ar-1202-awaitfar" -> ArMainServerCases.awaitFar(ctx);
                         case "1203-ar-awaitletgo" -> ArMainServerCases.awaitLetGo(ctx);
-                        case "1205-ar-pit-chest-await" -> ArMainServerCases.pitChestAwait(ctx);
+                        case "1205-ar-pit-chest-await" -> ArMainServerCases.secretAwait(ctx, new int[]{11, F, 6}, false, 5);
+                        case "1225-ar-essence-await" -> ArMainServerCases.secretAwait(ctx, new int[]{11, F, 9}, true, 2);
+                        case "1225-ar-standeye-await" -> ArMainServerCases.secretAwait(ctx, new int[]{17, F + 5, 7}, false, 0);
                         case "1224-ar-await-batfar" -> ArMainServerCases.awaitBatFar(ctx);
                         case "96-ar-1017-mimicaim" -> caseMimicAim(ctx);
                         case "96-ar-1015-cryptaim" -> caseCryptAim(ctx);
+                        case "96-ar-1225-cryptagain" -> caseCryptRoom(ctx, "Buttons", 41.5, 83.688, 57.5, 131.686f,
+                                51.205f, 103.147f, 89.094f, true);
+                        case "96-ar-1225-cryptunder" -> caseCryptRoom(ctx, "Crypt", 36.5, 67.0, 15.5, 90.144f,
+                                79.193f, 90.144f, 79.193f, false);
                         case "96-ar-1201-both-hype" -> caseWeaponBoth(ctx, "hype", 18, "Hyperion", "Wither Impact", false);
                         case "96-ar-1201-both-sceptre-out" -> caseWeaponBoth(ctx, "sceptre-out", 23, "Spirit Sceptre", "Spirit Sceptre", false);
                         case "96-ar-1201-both-lowmana" -> caseWeaponBoth(ctx, "lowmana", 18, "Spirit Sceptre", "Spirit Sceptre", true);
@@ -6818,6 +6830,83 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
      * dead (except the tough ones), nothing aimed elsewhere, and the route complete within a tick of the last mob's death (the last bat's landing for the tough
      * ones). Then a Hyperion control: every use stays at 90.0.
      */
+    private void caseCryptRoom(ClientGameTestContext ctx, String name, double x, double y, double z, float boomYaw,
+                               float boomPitch, float yaw, float pitch, boolean again) {
+        String saved = room;
+        resetRoutes(ctx);
+        clearCryptMobs(ctx);
+        room = name;
+        try {
+            long before = Scenario.simBuildCount(ctx);
+            ctx.runOnClient(mc -> mc.execute(() -> ModUnderTest.staticCall(BUILDER, "buildSingleRoom",
+                    new Class<?>[]{Minecraft.class, String.class}, new Object[]{mc, name})));
+            Scenario.awaitSimBuild(ctx, before);
+            ctx.waitFor(mc -> McCompat.screen(mc) == null, 1200);
+            ctx.waitFor(mc -> {
+                Object f = ModUnderTest.staticCall(FRAME, "current");
+                return f != null && String.valueOf(f).contains(name) && mc.player.onGround();
+            }, 1200);
+            clearCryptMobs(ctx);
+            giveHotbar(ctx);
+            giveSlot(ctx, 5, "BAT_WAND");
+            setArEnum(ctx, "setCryptWeapon", "CryptWeapon", "SPIRIT_SCEPTRE");
+            JsonObject boom = node("BOOM", 0, 0, boomYaw, boomPitch);
+            boom.addProperty("start", true);
+            JsonObject crypt = node("CRYPT", 0, 0, yaw, pitch);
+            for (JsonObject n : List.of(boom, crypt)) {
+                n.addProperty("x", x);
+                n.addProperty("y", y);
+                n.addProperty("z", z);
+            }
+            ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(AR_CONFIG), "setStartFromStartNodeOnly", false));
+            writeRoute(ctx, List.of(boom, crypt));
+
+            long first = LogTap.mark();
+            tpRelY(ctx, x, y, z, boomYaw, boomPitch);
+            int end = waitLog(ctx, first, 300, "Node #2 CRYPT: every crypt mob", "Node #2 CRYPT: 1 kill", "up, moving on",
+                    "nothing to kill", "Stopped");
+            ctx.waitTicks(3);
+            List<String> where = ctx.computeOnClient(mc -> {
+                List<String> out = new ArrayList<>();
+                for (var e : mc.level.entitiesForRendering()) {
+                    if (e.isAlive() && e.hasCustomName() && isCryptTag(e.getCustomName().getString())) {
+                        out.add(String.format(Locale.US, "(%.1f %.1f %.1f) from him at (%.1f %.1f %.1f)", e.getX(), e.getY(),
+                                e.getZ(), mc.player.getX(), mc.player.getY(), mc.player.getZ()));
+                    }
+                }
+                return out;
+            });
+            println(name + " run 1: end " + end + ", crypt mobs still standing " + where);
+            check(logHas(first, "crypts opened=1"), "premise: the boom opened no crypt");
+            check((end == 0 || end == 1) && where.isEmpty(), name + ": the crypt node did not kill the crypt's undead (end " + end
+                    + ", still standing " + where + ")");
+            if (!again) {
+                return;
+            }
+            stopRoute(ctx);
+            tpRelY(ctx, x + 4, y, z, boomYaw, boomPitch);
+            ctx.waitTicks(10);
+            stopRoute(ctx);
+            long second = LogTap.mark();
+            tpRelY(ctx, x, y, z, boomYaw, boomPitch);
+            int skipped = waitLog(ctx, second, 100, "it blew its wall earlier this run");
+            int done = waitLog(ctx, second, 200, "Node #2 CRYPT: already done", "up, moving on", "nothing to kill",
+                    "Node #2 CRYPT: every crypt mob", "Stopped");
+            ctx.waitTicks(10);
+            println(name + " run 2: boom skipped " + (skipped == 0) + ", crypt end " + done + ", gave up "
+                    + logHas(second, "gave up on") + ", use held " + logHas(second, "CRYPT: use key held down"));
+            check(skipped == 0, "premise: run 2 did not skip the blown boom");
+            check(done == 0 && !logHas(second, "gave up on") && !logHas(second, "CRYPT: use key held down"),
+                    name + " run 2: the crypt node did not count its crypt as done (end " + done + ")");
+        } finally {
+            stopRoute(ctx);
+            ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(AR_CONFIG), "setStartFromStartNodeOnly", true));
+            clearCryptMobs(ctx);
+            resetRoutes(ctx);
+            room = saved;
+        }
+    }
+
     private void caseCryptAim(ClientGameTestContext ctx) {
         resetRoutes(ctx);
         clearSecretBats(ctx);
@@ -11109,8 +11198,13 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
          * blocks away, so the chest was missed on the first pass: Hypixel spawns a secret chest in once he has been near it a
          * moment). Secret Aura on, Auto Secret driving, the room database's chest spot 3 blocks from #2 and the chest placed 5
          * ticks after the landing: #2 must stay until Secret Aura clicks it, meet its await on it and warp on, no let-go.
+         * <p>{@code 1225-ar-essence-await}: the same with a Wither Essence, placed 2 ticks after the landing (Hypixel: 0 to 4; his
+         * 12-25 runs left one behind in Slime, Atlas, Red Blue and Painting). {@code 1225-ar-standeye-await}: a chest already
+         * there, 4.23 from his standing eye on #2 and 4.52 from the crouched one he lands with (his Chains of 12-25).
+         *
+         * @param late ticks from the landing on #2 to the secret's block; 0: there from the start
          */
-        static void pitChestAwait(ClientGameTestContext ctx) {
+        static void secretAwait(ClientGameTestContext ctx, int[] at, boolean essence, int late) {
             if (!dev.testkit.gametest.mod.Mod.isCheat()) {
                 caseSkip = "Auto Routes fires nodes only in a cheat build";
                 return;
@@ -11122,28 +11216,31 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             ctx.runOnClient(mc -> {
                 mc.player.getInventory().setSelectedSlot(3);
                 ModUnderTest.set(ModUnderTest.config(CHEAT_CFG), "setAuraChests", true);
+                ModUnderTest.set(ModUnderTest.config(CHEAT_CFG), "setAuraEssence", true);
                 ModUnderTest.set(ModUnderTest.config(CHEAT_CFG), "setSecretAuraEnabled", true);
             });
             clearItems(ctx);
             writeChain(ctx);
             try {
-                BlockPos spot = realNow(ctx, 11, F, 6);
-                ctx.runOnClient(mc -> {
-                    try {
-                        ModUnderTest.staticCall("com.killer560.hub.autosecret.AutoSecretFeature", "chestSpotsForTest",
-                                new Class<?>[]{List.class}, new Object[]{List.of(spot)});
-                    } catch (Throwable e) {
-                        println("  (no chestSpotsForTest hook: origin)");
-                    }
-                });
+                BlockPos spot = realNow(ctx, at[0], at[1], at[2]);
+                secretSpots(ctx, essence, List.of(spot));
+                if (late == 0) {
+                    setBlocks(ctx, Map.of(at, Blocks.CHEST.defaultBlockState()));
+                }
                 driven(ctx, true);
                 check(armChain(ctx), "the route did not start");
                 check(waitLanded(ctx, 14, 6, 60) != null, "#1 never warped him onto #2");
                 long m = LogTap.mark();
-                ctx.waitTicks(5);
-                setBlocks(ctx, Map.of(new int[]{11, F, 6}, Blocks.CHEST.defaultBlockState()));
+                if (late > 0) {
+                    ctx.waitTicks(late);
+                }
+                if (essence) {
+                    ArAuraAwaitCases.essence(ctx, at);
+                } else if (late > 0) {
+                    setBlocks(ctx, Map.of(at, Blocks.CHEST.defaultBlockState()));
+                }
                 // The chest's screen opens on the test server and the route waits under it: close it as the player would.
-                for (int i = 0; i < 60 && ctx.computeOnClient(mc -> mc.player.containerMenu == mc.player.inventoryMenu); i++) {
+                for (int i = 0; i < 60 && !essence && ctx.computeOnClient(mc -> mc.player.containerMenu == mc.player.inventoryMenu); i++) {
                     ctx.waitTick();
                 }
                 ctx.runOnClient(mc -> {
@@ -11157,24 +11254,29 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         println("  " + l);
                     }
                 }
-                check(!logHas(m, "await let go"), "#2's await let go with a chest in Secret Aura's reach");
-                check(logHas(m, "secret click sent: chest"), "Secret Aura never clicked the chest - the case proves nothing");
-                check(warped, "#2 never warped on after the chest");
+                String what = essence ? "essence" : "chest";
+                check(!logHas(m, "await let go"), "#2's await let go with a secret (" + what + ") in Secret Aura's reach");
+                check(logHas(m, "click sent: kind=" + what), "Secret Aura never clicked the " + what + " - the case proves nothing");
+                check(warped, "#2 never warped on after the " + what);
             } finally {
-                ctx.runOnClient(mc -> {
-                    try {
-                        ModUnderTest.staticCall("com.killer560.hub.autosecret.AutoSecretFeature", "chestSpotsForTest",
-                                new Class<?>[]{List.class}, new Object[]{null});
-                    } catch (Throwable e) {
-                        // origin has no hook
-                    }
-                });
+                secretSpots(ctx, essence, null);
                 driven(ctx, false);
                 stopRoute(ctx);
                 resetRoutes(ctx);
-                setBlocks(ctx, Map.of(new int[]{11, F, 6}, Blocks.AIR.defaultBlockState()));
+                setBlocks(ctx, Map.of(at, Blocks.AIR.defaultBlockState()));
                 ctx.runOnClient(mc -> ModUnderTest.turnOff(CHEAT_CFG, "setSecretAuraEnabled"));
             }
+        }
+
+        /** The room database's chest or essence spots for the waits (an arena has none); null: the real ones. */
+        private static void secretSpots(ClientGameTestContext ctx, boolean essence, List<BlockPos> spots) {
+            ctx.runOnClient(mc -> {
+                try {
+                    dev.testkit.gametest.mod.Mod.setField("autosecret.SecretSpots", essence ? "essenceSpotsForTest" : "chestSpotsForTest", spots);
+                } catch (AssertionError e) {
+                    println("  (no hook for these spots: an older jar)");
+                }
+            });
         }
 
         /**
@@ -12321,8 +12423,90 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             check(bad.isEmpty(), String.join(" | ", bad));
         }
 
-        /** The last {@link #flyPair}: the ticks its uses went out on, uses the sim dropped, and its hold lines. */
+        /**
+         * {@code 96-ar-1223-latch} (mw-latch-1223), the Auto Routes side of 1223-sim-mw-latch-*. Six hops at 150 ms, No Blink:
+         * they leave in one tick and land; the next run's are refused behind the first, the run after it leaves in one tick
+         * again; then the server has mana for one warp, once with a bar that lags and once with one that is right (106 at 72 a
+         * warp): the loss is put down to mana, the held chain sends one; the last run leaves in one tick.
+         */
+        static void latch(ClientGameTestContext ctx) {
+            String zpew = "zpew.ZeroPingEtherwarpConfig";
+            int[][] targets = {{14, F - 1, 20}, {22, F - 1, 20}, {22, F - 1, 10}, {14, F - 1, 10}, {14, F - 1, 18}, {8, F - 1, 12}};
+            List<String> bad = new ArrayList<>();
+            StringBuilder facts = new StringBuilder();
+            long all = LogTap.mark();
+            SimAcWarpLost1121Tests.hisLore(ctx, true);
+            try (AutoCloseable on = Mod.with(zpew, "Enabled", true); AutoCloseable dungeons = Mod.with(zpew, "DungeonsOnly", false);
+                    AutoCloseable multi = Mod.with(zpew, "MultiWarps", true); AutoCloseable noBlink = Mod.with(zpew, "NoBlink", true)) {
+                for (String run : new String[]{"whole", "refused", "next", "late bar", "right bar", "last"}) {
+                    boolean poor = run.endsWith("bar");
+                    boolean lost = poor || run.equals("refused");
+                    resetRoutes(ctx);
+                    arena(ctx, false);
+                    giveHotbar(ctx);
+                    setBlocks(ctx, Map.of(new int[]{8, F, 23}, FLOOR_LEVER));
+                    ctx.runOnClient(mc -> dev.testkit.harness.Latency.install(150));
+                    long m = LogTap.mark();
+                    int[] seen = {0, -1, 0};
+                    int early;
+                    String why;
+                    try {
+                        ctx.waitTicks(10);
+                        SimAcWarpLost1121Tests.bar(ctx, run.equals("right bar") ? 106 : 9000);
+                        dev.testkit.harness.WarpDrop.arm(lost ? 2 : 0);
+                        dev.testkit.harness.WarpDrop.count = lost ? 1000 : 0;
+                        why = flyPair(ctx, "latch, " + run, 6, 20, targets, new int[]{8, F, 23}, () -> {
+                            if (!lost || dev.testkit.harness.WarpDrop.seen == 0) {
+                                return;
+                            }
+                            if (++seen[0] == 1 && poor) {
+                                SimAcWarpLost1121Tests.bar(ctx, run.equals("right bar") ? SimAcWarpLost1121Tests.manaBar(34)
+                                        : "\u00a7c\u00a7lNOT ENOUGH MANA");
+                            } else if (seen[0] == 30) {
+                                seen[1] = dev.testkit.harness.WarpDrop.seen;
+                                seen[2] = dev.testkit.harness.WarpDrop.dropped;
+                                dev.testkit.harness.WarpDrop.count = 0;
+                                SimAcWarpLost1121Tests.bar(ctx, 9000);
+                            }
+                        });
+                    } finally {
+                        dev.testkit.harness.WarpDrop.dropAt = -1;
+                        ctx.runOnClient(mc -> dev.testkit.harness.Latency.remove());
+                        ctx.waitTicks(20);
+                    }
+                    int most = lastMostUses;
+                    boolean unpaid = logHas(m, "was not paid for (mana)");
+                    facts.append(run).append(": ").append(most).append(" in a tick").append(lost ? ", " + seen[1] + " sent and "
+                            + seen[2] + " refused in 30 ticks" + (unpaid ? ", put down to mana" : "") : "").append("; ");
+                    if (why != null) {
+                        bad.add(run + ": " + why);
+                    }
+                    if (run.equals("right bar") ? seen[1] != 1 || seen[2] != 0 : most < 3) {
+                        bad.add(run + (poor && !run.startsWith("late") ? ": warps left that the mana did not pay for" : ": no chain in one tick"));
+                    }
+                    if (run.equals("late bar") && !unpaid) {
+                        bad.add(run + ": a loss for lack of mana counted against the server");
+                    }
+                }
+            } catch (Exception e) {
+                throw new AssertionError("latch: " + e, e);
+            } finally {
+                SimAcWarpLost1121Tests.hisLore(ctx, false);
+                ctx.runOnClient(mc -> Mod.staticCall("playerstats.PlayerStatsFeature", "resetManaReading"));
+                resetRoutes(ctx);
+                forgetRunMemory(ctx);
+            }
+            List<String> said = SimAcWarpLost1121Tests.fallbacks(all);
+            println("latch: " + facts + "chat " + said);
+            if (!said.isEmpty()) {
+                bad.add("chat says chains go one warp a tick: " + said);
+            }
+            check(bad.isEmpty(), String.join(" | ", bad) + " (" + facts + ")");
+        }
+
+        /** The last {@link #flyPair}: the ticks its uses went out on, the most in one, uses the sim dropped, and its hold lines. */
         private static List<Integer> lastUseTicks = List.of();
+        private static int lastMostUses;
         private static int lastDropped;
         private static long lastHeld;
 
@@ -12397,6 +12581,11 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
          * @return null when every position was the start or a planned landing, in order, ending on the arrival; else why
          */
         private static String flyPair(ClientGameTestContext ctx, String label, int ax, int az, int[][] targets, int[] chest) {
+            return flyPair(ctx, label, ax, az, targets, chest, () -> { });
+        }
+
+        private static String flyPair(ClientGameTestContext ctx, String label, int ax, int az, int[][] targets, int[] chest,
+                Runnable eachTick) {
             forgetRunMemory(ctx);
             double ox = ax + 0.5;
             double oy = F;
@@ -12473,7 +12662,10 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                     ctx.runOnClient(mc -> mc.player.closeContainer());
                 }
                 Vec3 end = expect.get(expect.size() - 1);
-                waitFor(ctx, 100, () -> ctx.computeOnClient(mc -> mc.player.position().distanceTo(end) < 0.4));
+                waitFor(ctx, 100, () -> {
+                    eachTick.run();
+                    return ctx.computeOnClient(mc -> mc.player.position().distanceTo(end) < 0.4);
+                });
                 ctx.waitTicks(10);
             } finally {
                 PacketTrace.tap = tapBefore;
@@ -12521,6 +12713,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             }
             int uses = useTicks(s).size();
             lastUseTicks = useTicks(s).stream().map(Sample::tick).toList();
+            lastMostUses = s.stream().mapToInt(x -> java.util.Collections.frequency(x.out(), "use_item")).max().orElse(0);
             lastDropped = dropped;
             lastHeld = LogTap.since(m).stream().filter(l -> l.contains("hear the look first") || l.contains("look early")).count();
             boolean noLanding = logHas(m, "no landing after");

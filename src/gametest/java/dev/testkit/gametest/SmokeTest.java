@@ -24,6 +24,7 @@ public class SmokeTest implements FabricClientGameTest {
                 (server, scenario) -> {
                     scenario.assertDetectorWorks();
                     scenario.log("harness OK — anticheat is live and detecting");
+                    server.leaveUp();
                 });
     }
 }
