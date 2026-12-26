@@ -984,6 +984,15 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 }
                 s.test("62-argrim-1117-same-acland-second", c -> caseAutoClear(c, null, true));
                 s.test("62-argrim-1117-achype", c -> caseAutoClearHype(c, null, false));
+                // sneakchurn-1225: the trip row, whose casts in place go with the warp's sneak left down.
+                s.test("62-argrim-1225-hypecrouch", c -> caseHypeCrouch(c, null, false));
+                s.test("62-argrim-1225-same-hypecrouch-use", c -> caseHypeCrouch(c, dev.testkit.gametest.SameTick.Act.USE, false));
+                s.test("62-argrim-1225-same-hypecrouch-openclick", c -> caseHypeCrouch(c, dev.testkit.gametest.SameTick.Act.OPEN_CLICK, false));
+                s.test("62-argrim-1225-same-hypecrouch-attack", c -> caseHypeCrouch(c, dev.testkit.gametest.SameTick.Act.ATTACK, false));
+                s.test("62-argrim-1225-same-hypecrouch-swap", c -> caseHypeCrouch(c, dev.testkit.gametest.SameTick.Act.SWAP, false));
+                s.test("62-argrim-1225-same-hypecrouch-tp", c -> caseHypeCrouch(c, dev.testkit.gametest.SameTick.Act.TP, false));
+                s.test("62-argrim-1225-same-hypecrouch-second", c -> caseHypeCrouch(c, null, true));
+                s.test("62-argrim-1225-same-achype-castuse", c -> caseCastUse(c));
                 // Names written out whole: the train's preflight looks each listed case up by its literal name.
                 s.test("62-argrim-1117-same-achype-use", c -> caseAutoClearHype(c, dev.testkit.gametest.SameTick.Act.USE, false));
                 s.test("62-argrim-1117-same-achype-openclick", c -> caseAutoClearHype(c, dev.testkit.gametest.SameTick.Act.OPEN_CLICK, false));
@@ -13539,6 +13548,29 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         check(primed > 0, "the room's last cast in place never held the sneak (the prime was not tested)");
     }
 
+    private static void caseHypeCrouch(Session c, dev.testkit.gametest.SameTick.Act act, boolean second) {
+        String auto = "com.killer560.hub.autoclear.AutoClearFeature";
+        int c0 = acCount(c.ctx(), auto, "crouchedImpacts");
+        int crouched;
+        // A trip's last landing still in flight sends the cast ahead of it, past the crouch choice crouchedImpacts counts.
+        // How many casts go that way follows the answer's timing, so a row where they left none to choose is staged again.
+        for (int attempt = 1; ; attempt++) {
+            int a0 = acCount(c.ctx(), auto, "castsAhead");
+            caseAutoClearHype(c, act, second, false, true, "[AutoClear] etherwarp toward");
+            crouched = acCount(c.ctx(), auto, "crouchedImpacts") - c0;
+            int ahead = acCount(c.ctx(), auto, "castsAhead") - a0;
+            if (act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK || crouched > 0 || ahead == 0 || attempt >= 4) {
+                break;
+            }
+            c.note("try " + attempt + ": " + ahead + " cast(s) went ahead of their landing and none went crouched, staged again");
+        }
+        c.note("Wither Impacts sent with the sneak left down: " + crouched);
+        check(c0 >= 0, "the jar has no crouched Wither Impact at all");
+        // His menu click stands him up before the next cast (Inventory Walk), so under it none may go crouched: GrimAC and
+        // the shared ticks judge that row.
+        check(act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK || crouched > 0, "no Wither Impact went under the kept sneak");
+    }
+
     /**
      * 62-argrim-1225-idlehand*: an automation waits with the Aspect of the Void in hand, and the server's mana comes in one
      * pulse a second, 2.2% of the maximum of the item IT holds 10 ticks before the line that shows the pulse. The mod must
@@ -13869,6 +13901,30 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         int swaps = acCount(ctx, hand, "swaps") - s0;
         c.note("route warps that waited for mana with the Hyperion in hand: " + swaps);
         check(s0 < 0 || swaps > 0, "no route warp waited for mana with the Hyperion in hand (the swap was not tested)");
+    }
+
+    /**
+     * A bare use (another feature's) on exactly the ticks Auto Clear's own cast press is queued: its block click after
+     * that use in one tick is GrimAC PacketOrderN. Every third tick alone met such a tick only by chance.
+     */
+    private static void caseCastUse(Session c) {
+        int[] met = {0};
+        acForce = () -> {
+            var key = net.minecraft.client.Minecraft.getInstance().options.keyUse;
+            boolean queued = (Boolean) ModUnderTest.staticCall("com.killer560.hub.util.ActionGate", "hisClickQueued",
+                    new Class<?>[]{net.minecraft.client.KeyMapping.class}, new Object[]{key});
+            if (queued) {
+                met[0]++;
+            }
+            return queued;
+        };
+        try {
+            caseAutoClearHype(c, dev.testkit.gametest.SameTick.Act.USE, false, false, true, "[AutoClear] etherwarp toward");
+        } finally {
+            acForce = null;
+        }
+        c.note("bare uses on a tick a cast press was queued: " + met[0]);
+        check(met[0] > 0, "no tick had both a queued cast press and the bare use");
     }
 
     private static int acCount(ClientGameTestContext ctx, String cls, String method) {
@@ -14862,8 +14918,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     /** {@code tripArm}: with {@code plan}, his action is armed by this line instead and the plan is not required to act. */
     private static void caseAutoClearHype(Session c, dev.testkit.gametest.SameTick.Act act, boolean second, boolean chain,
             boolean plan, String tripArm) {
-        // The room plan beats the old choice in this layout only while a trip costs about 8.
-        SimKit.pinTripPrice(c.ctx(), !plan ? 0 : acTripPrice > 0 ? acTripPrice : 8);
+        // The room plan beats the old choice in this layout, and a chain the warp, only while a trip costs about 8.
+        SimKit.pinTripPrice(c.ctx(), !plan && !chain ? 0 : acTripPrice > 0 ? acTripPrice : 8);
         try {
             acHypeRow(c, act, second, chain, plan, tripArm);
         } finally {
@@ -14946,7 +15002,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             st = ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act, every,
                     p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket
                             || p instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket, 7, 8)
-                    .armedBy(() -> logHas(m, armLine)).forceWhen(acForce));
+                    .armedBy(() -> logHas(m, armLine)
+                            // A first kill that shows after the Wither Impact was left to it says "died", not "is dead".
+                            || chain && act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK
+                            && logHas(m, "left to the Wither Impact just sent"))
+                    .forceWhen(acForce));
         }
         // 62-argrim-1125-hype-resync: as Auto Clear starts (its first hop needs the Hyperion) the server rewrites the
         // Hyperion's slot with another item (GrimAC's resync of a refused block click wrote the AOTV the server thread still
