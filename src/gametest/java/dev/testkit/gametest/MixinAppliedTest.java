@@ -44,8 +44,8 @@ import java.util.stream.Stream;
  * MixinExtras one (whose call sits in a generated wrapper) from anywhere in the target class. Also: every class in the
  * jar annotated {@code @Mixin} must be listed in a config, and every listed class must exist.
  *
- * <p>Control: testkit.mixinaudit.mixins.json holds one good and four deliberately broken handlers on Minecraft; the case
- * fails unless the good one is seen applied and all four broken ones are reported, so a vacuous audit cannot pass.
+ * <p>Control: testkit.mixinaudit.mixins.json holds two good and five deliberately broken handlers on Minecraft; the case
+ * fails unless the good ones are seen applied and all five broken ones are reported, so a vacuous audit cannot pass.
  *
  * <p>{@link #EXCEPTIONS}: handlers that legitimately never apply in this run, each with its reason.
  */
@@ -128,15 +128,18 @@ public class MixinAppliedTest implements FabricClientGameTest {
                 controlMiss.add(l);
             }
             String joined = String.join("\n", control);
-            for (String bad : new String[]{"testkit$auditBadMethod", "testkit$auditBadAt", "testkit$auditBadWrap", "testkit$auditBadCondition"}) {
+            for (String bad : new String[]{"testkit$auditBadMethod", "testkit$auditBadAt", "testkit$auditBadWrap", "testkit$auditBadCondition",
+                    "testkit$auditBadInit"}) {
                 if (!joined.contains("#" + bad + " ")) {
                     problems.add("CONTROL: the broken handler " + bad + " was NOT reported (the audit is blind): " + control);
                 }
             }
-            if (joined.contains("#testkit$auditGood ")) {
-                problems.add("CONTROL: the good handler testkit$auditGood was reported as unapplied: " + control);
+            for (String good : new String[]{"testkit$auditGood", "testkit$auditGoodInit"}) {
+                if (joined.contains("#" + good + " ")) {
+                    problems.add("CONTROL: the good handler " + good + " was reported as unapplied: " + control);
+                }
             }
-            s.log("[mixinaudit] control reported " + control.size() + " of 4 broken handlers");
+            s.log("[mixinaudit] control reported " + control.size() + " of 5 broken handlers");
 
             // ---- the mod ----
             List<String> misses = new ArrayList<>();
