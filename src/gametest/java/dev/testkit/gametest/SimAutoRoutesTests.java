@@ -101,7 +101,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
     // he has been through one (the map-arrival interlock), so the cases that arm non-start nodes run before it.
     private static final String[] CASES = {"96-ar-add", "96-ar-play", "96-ar-interact", "96-ar-await",
             "96-ar-awaitskip", "96-ar-leverwp", "96-ar-complete", "96-ar-mimic",
-            "96-ar-crypt", "96-ar-breaker", "96-ar-breakerwait", "96-ar-vanillabreak", "96-ar-pingpong", "96-ar-chain", "96-ar-stackorder", "96-ar-crypthold",
+            "96-ar-crypt", "96-ar-breaker", "96-ar-breakerwait", "96-ar-vanillabreak", "96-ar-pingpong", "96-ar-chain", "96-ar-1225-heldpace", "96-ar-stackorder", "96-ar-crypthold",
             "96-ar-1128-cryptnokill", "96-ar-1202-cryptlever", "96-ar-1223-crypthold", "96-ar-1223-bathold", "96-ar-1223-cryptsecond",
             "96-ar-1225-princecast", "96-ar-1225-princeline",
             "96-ar-1223-lowblock", "96-ar-1223-usetoggle",
@@ -370,6 +370,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "96-ar-vanillabreak" -> caseVanillaBreak(ctx);
                         case "96-ar-pingpong" -> casePingPong(ctx);
                         case "96-ar-chain" -> caseChain(ctx);
+                        case "96-ar-1225-heldpace" -> caseHeldPace(ctx);
                         case "96-ar-stackorder" -> caseStackOrder(ctx);
                         case "96-ar-1115-stack-return" -> caseStackReturn(ctx);
                         case "1203-ar-stack-late-node" -> caseNodeNumberJump(ctx, "lateend");
@@ -1653,6 +1654,74 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             ctx.runOnClient(mc -> ModUnderTest.call(ModUnderTest.config(AR_CONFIG), "setEtherwarpsPerSecond",
                     new Class<?>[]{int.class}, new Object[]{20}));
             println("chain ticks per warp: " + results);
+        }
+    }
+
+    /**
+     * The same chain at 2 warps a second (10 ticks apart) while Inventory Walk holds a container close for two ticks each time
+     * a warp comes due: the warp goes as soon as the hold is over. A held tick that uses up the paced slot costs a whole one.
+     */
+    private void caseHeldPace(ClientGameTestContext ctx) {
+        resetRoutes(ctx);
+        arena(ctx, false);
+        giveHotbar(ctx);
+        int[][] pts = ArChainMeasure.CHAIN;
+        int[] end = ArChainMeasure.END;
+        List<JsonObject> n = new ArrayList<>();
+        for (int i = 0; i < pts.length; i++) {
+            int[] to = i + 1 < pts.length ? pts[i + 1] : end;
+            n.add(ew(pts[i][0], pts[i][1], to[0], to[1], i == 0));
+        }
+        writeRoute(ctx, n);
+        Object heldWas = ctx.computeOnClient(mc -> dev.testkit.gametest.mod.Mod.field("pathfinding.MoveHooks", "invWalkHeld"));
+        int[] holds = {0};
+        try {
+            ctx.runOnClient(mc -> {
+                ModUnderTest.staticCall("com.killer560.hub.util.RightClick", "reset");
+                ModUnderTest.staticCall("com.killer560.hub.roomsim.SimAbilities", "forgetStoredClicks");
+                ModUnderTest.call(ModUnderTest.config(AR_CONFIG), "setEtherwarpsPerSecond", new Class<?>[]{int.class}, new Object[]{2});
+            });
+            stopRoute(ctx);
+            tpRel(ctx, 4.5, 6.5, 0f, 0f);
+            ctx.waitTicks(10);
+            startSampling(ctx);
+            int[] seen = {0};      // the warps already out when last asked (a driven route asks every tick)
+            double[] due = {0};    // the tick the next one comes due, read once after each: a held tick must not move it
+            long[] from = {-1};    // the tick its hold began, -1 before that
+            java.util.function.IntSupplier hold = () -> {
+                int out = PacketTrace.sent("use_item");
+                long now = (Long) dev.testkit.gametest.mod.Mod.field("autoroutes.RouteExecutor", "execTicks");
+                if (out > seen[0]) {
+                    seen[0] = out;
+                    due[0] = (Double) dev.testkit.gametest.mod.Mod.field("autoroutes.RouteExecutor", "nextWarpAt");
+                    from[0] = -1;
+                }
+                if (out == 0 || now < due[0]) {
+                    return 0;
+                }
+                if (from[0] < 0) {
+                    from[0] = now;
+                    holds[0]++;
+                }
+                return now < from[0] + 2 ? 1 : 0;
+            };
+            ctx.runOnClient(mc -> dev.testkit.gametest.mod.Mod.setField("pathfinding.MoveHooks", "invWalkHeld", hold));
+            tpRel(ctx, 6.5, 6.5, -90f, 0f);
+            Vec3 landed = waitLanded(ctx, end[0], end[1], 600);
+            ctx.waitTicks(5);
+            stopSampling(ctx);
+            ArChainMeasure.Chain chain = ArChainMeasure.chain(0);
+            println("chain at 2/s with " + holds[0] + " held closes: " + chain.describe());
+            check(landed != null, "the chain did not reach its end at " + end[0] + "," + end[1] + " (at " + relPos(ctx) + ")");
+            check(chain.warps() == pts.length, "expected " + pts.length + " etherwarps, the trace has " + chain.warps());
+            check(holds[0] >= pts.length - 1, "only " + holds[0] + " warps met a held close");
+            check(chain.gaps().stream().allMatch(g -> g >= 12 && g <= 15), "gaps " + chain.gaps()
+                    + ": wanted the 10 ticks of the pace, the 2 held ones and the sneak heard again (12 to 15)");
+        } finally {
+            ctx.runOnClient(mc -> {
+                dev.testkit.gametest.mod.Mod.setField("pathfinding.MoveHooks", "invWalkHeld", heldWas);
+                ModUnderTest.call(ModUnderTest.config(AR_CONFIG), "setEtherwarpsPerSecond", new Class<?>[]{int.class}, new Object[]{20});
+            });
         }
     }
 
