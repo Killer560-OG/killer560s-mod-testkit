@@ -55,6 +55,8 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
     private static final String CLEARWAIT = "1125-sim-acleave-clearwait";
     private static final String FALLWAIT = "1127-sim-autosecret-fallwait";
     private static final String LASTCLICK = "1223-sim-ap-lastnode-click";
+    private static final String LATESKULL = "1225-sim-seccount-essencelate";
+    private static final String STANDEYE = "1225-sim-seccount-standeye";
     private static final String SIM_STATE = "com.killer560.hub.roomsim.SimState";
     private static final String ROOM_LIBRARY = "com.killer560.hub.roomsim.RoomLibrary";
     private static final String FLOOR_GEN = "com.killer560.hub.roomsim.SimFloorGen";
@@ -94,7 +96,9 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
         boolean clearWait = !Scenario.skip(CLEARWAIT);
         boolean fallWait = !Scenario.skip(FALLWAIT);
         boolean lastClick = !Scenario.skip(LASTCLICK);
-        if (!handoff && !order && !arrival && !last && !preblood && !small && !clearWait && !fallWait && !lastClick) {
+        List<String> seccount = new ArrayList<>(List.of(LATESKULL, STANDEYE));
+        seccount.removeIf(Scenario::skip);
+        if (!handoff && !order && !arrival && !last && !preblood && !small && !clearWait && !fallWait && !lastClick && seccount.isEmpty()) {
             return;
         }
         ModUnderTest.require("killer560smod");
@@ -109,6 +113,7 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
                     println(names[i], "PASS");
                 }
             }
+            seccount.forEach(name -> println(name, "PASS"));
             return;
         }
         LogTap.install();
@@ -142,6 +147,7 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
             if (lastClick) {
                 Scenario.skipped(LASTCLICK, "needs real room captures and room database");
             }
+            seccount.forEach(name -> Scenario.skipped(name, "needs real room captures and room database"));
             return;
         }
         Scenario.ensureRoomDatabase(ctx);
@@ -173,8 +179,9 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
             }
         }
         if (last) {
-            for (int f = 1; f <= LAST_FLOORS; f++) {
+            for (int f = 1; f <= LAST_FLOORS + 1; f++) {
                 lastFloor = f;
+                rowPing = f > LAST_FLOORS ? PING_ROW_MS : 0;
                 try {
                     runCase(ctx, LASTSECRET, SimAutoSecretOptimizeTests::lastSecretBody);
                 } catch (AssertionError e) {
@@ -190,12 +197,16 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
             }
         }
         if (clearWait) {
-            try {
-                runCase(ctx, CLEARWAIT, SimAutoSecretOptimizeTests::clearWaitBody);
-            } catch (AssertionError e) {
-                failed.add(e.getMessage());
+            for (int ping : new int[]{0, PING_ROW_MS}) {
+                rowPing = ping;
+                try {
+                    runCase(ctx, CLEARWAIT, SimAutoSecretOptimizeTests::clearWaitBody);
+                } catch (AssertionError e) {
+                    failed.add(e.getMessage());
+                }
             }
         }
+        rowPing = 0;
         if (fallWait) {
             try {
                 runCase(ctx, FALLWAIT, SimAutoSecretOptimizeTests::fallWaitBody);
@@ -208,6 +219,19 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
                 runCase(ctx, LASTCLICK, SimAutoSecretOptimizeTests::lastClickBody);
             } catch (AssertionError e) {
                 failed.add(e.getMessage());
+            }
+        }
+        for (String name : seccount) {
+            // A floor can lack the spot the case needs: up to four floors.
+            for (lastFloor = 11; lastFloor <= 14; lastFloor++) {
+                try {
+                    runCase(ctx, name, (c, f) -> secretCountBody(c, name, f));
+                } catch (AssertionError e) {
+                    failed.add(e.getMessage());
+                }
+                if (!caseSkipped) {
+                    break;
+                }
             }
         }
         if (preblood) {
@@ -416,6 +440,12 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
     private static int lastFloor;
     /** 1127-sim-autosecret-fallwait: chests only, each route's one node stands on a placed block he drops through. */
     private static boolean fallMode;
+    /**
+     * leaveclick-1223: above 0, the ping row of 147 and 1125 - chests only, every server packet this many ms late. There the
+     * warp must be let go with the click (at most a tick after it), not when the server's answer lands.
+     */
+    private static int rowPing;
+    private static final int PING_ROW_MS = 50;
     private static final String CHEAT_CFG = "com.killer560.hub.cheatutils.CheatUtilsConfig";
 
     /** One 147 room: its last secret, of what kind, the block its one-node route stands on, its total secrets. */
@@ -505,7 +535,7 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
      * did), and the clear must have gone to Auto Clear only after the secret registered.
      */
     private static void clearWaitBody(ClientGameTestContext ctx, List<String> failures) {
-        lastFloor = 1;
+        lastFloor = rowPing > 0 ? 2 : 1;
         enterFloor(ctx);
         if (!Ap3Crystal1109Cases.cheatBuild()) {
             // Auto Secret is cheat-only: on a legit jar it must refuse to start and hand nothing to Auto Clear.
@@ -527,6 +557,92 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
         } finally {
             ctx.runOnClient(mc -> ModUnderTest.turnOff("com.killer560.hub.autoclear.AutoClearConfig", "setEnabled"));
         }
+    }
+
+    /** 1225-sim-seccount-essencelate: essences only, each skull put down {@link #LATE_TICKS} ticks after its route's end. */
+    private static boolean lateMode;
+    /** 1225-sim-seccount-standeye: chests only, which Secret Aura reaches from the standing eye and not from the crouched one. */
+    private static boolean standMode;
+    /** Hypixel places the skull 0 to 4 ticks after he comes in reach (109 of them in his recordings). */
+    private static final int LATE_TICKS = 2;
+
+    /**
+     * The two rooms his runs of 12-25 left with a secret in reach at the route's end (mod secretcount-1225), on 147's scaffolding
+     * and by its checks: the last secret registers, and before the warp out unless it is a clicked essence.
+     * <ul>
+     * <li>1225-sim-seccount-essencelate: the skull is not there yet when the route ends in the landing's tick.
+     * <li>1225-sim-seccount-standeye: he lands crouched, and only his standing eye reaches the chest (his Chains).
+     * </ul>
+     */
+    private static void secretCountBody(ClientGameTestContext ctx, String name, List<String> failures) {
+        enterFloor(ctx);
+        awaitWarmGraph(ctx, name);
+        auraOn(ctx);
+        lateMode = LATESKULL.equals(name);
+        standMode = !lateMode;
+        try {
+            lastSecretRooms(ctx, name, failures, 2, false);
+        } finally {
+            lateMode = false;
+            standMode = false;
+        }
+        if (lastFloor < 14 && failures.size() == 1 && failures.get(0).contains("a route can stand by")) {
+            println(name, failures.remove(0) + " - another floor");
+            caseSkipped = true;
+        }
+    }
+
+    /** Takes an essence's skull off the sim's world, or puts it back as the sim places one. */
+    private static void skull(ClientGameTestContext ctx, BlockPos at, boolean there) {
+        ctx.runOnClient(mc -> {
+            var server = mc.getSingleplayerServer();
+            server.execute(() -> {
+                var level = server.overworld();
+                level.setBlockAndUpdate(at, (there ? net.minecraft.world.level.block.Blocks.PLAYER_HEAD
+                        : net.minecraft.world.level.block.Blocks.AIR).defaultBlockState());
+                if (there) {
+                    dev.testkit.gametest.mod.Mod.staticCall("roomsim.SimSecrets", "dressAsEssence", level, at);
+                }
+            });
+        });
+    }
+
+    /**
+     * A stand in room {@code id} within 16 blocks of {@code near}, out of reach of every secret the sim placed, with a chest put
+     * six blocks over his feet: 4.4 from his standing eye and 4.7 from the crouched one, as in his Chains. {stand, chest}; null
+     * when there is none he can warp onto and out of.
+     */
+    private static BlockPos[] chestOverhead(ClientGameTestContext ctx, Vec3 here, BlockPos near, int id, List<Object[]> secrets) {
+        List<BlockPos> stands = ctx.computeOnClient(mc -> {
+            Object layout = ModUnderTest.staticCall(LAYOUT, "capture");
+            String teleport = "com.killer560.hub.livemap.autoclear.TeleportUtils";
+            List<BlockPos> out = new ArrayList<>();
+            for (BlockPos b : BlockPos.betweenClosed(near.offset(-16, -8, -16), near.offset(16, 8, 16))) {
+                int up = 1;
+                while (up <= 9 && mc.level.getBlockState(b.above(up)).isAir()) {
+                    up++;
+                }
+                if (up > 9 && secrets.stream().noneMatch(s -> ((BlockPos) s[1]).closerThan(b, 8))
+                        && (Integer) ModUnderTest.call(layout, "roomAtWorld", new Class<?>[]{double.class, double.class},
+                        new Object[]{b.getX() + 0.5, b.getZ() + 0.5}) == id
+                        && (Boolean) ModUnderTest.staticCall(teleport, "landable", new Class<?>[]{BlockPos.class}, new Object[]{b})
+                        && (Boolean) ModUnderTest.staticCall(teleport, "underCover", new Class<?>[]{BlockPos.class}, new Object[]{b})) {
+                    out.add(b.immutable());
+                }
+            }
+            java.util.Collections.shuffle(out, new java.util.Random(id));
+            return new ArrayList<>(out.subList(0, Math.min(8, out.size())));
+        });
+        for (BlockPos stand : stands) {
+            BlockPos chest = stand.above(7);
+            SimAutoSecretTests.setBlock(ctx, chest, net.minecraft.world.level.block.Blocks.CHEST.defaultBlockState());
+            if (landsOn(ctx, here, stand)
+                    && warps(ctx, feet(stand), BlockPos.containing(here.x, here.y - 0.5, here.z)) < 999) {
+                return new BlockPos[]{stand, chest};
+            }
+            SimAutoSecretTests.setBlock(ctx, chest, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+        }
+        return null;
     }
 
     @SuppressWarnings("unchecked")
@@ -570,17 +686,23 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
                 String kind = (String) s[0];
                 BlockPos pos = (BlockPos) s[1];
                 // The clear-wait case judges chests only: a clicked essence registers wherever he stands (acgaps2-1121).
-                if ((pass == 0 && kindsTaken.contains(kind)) || ((injectClear || fallMode) && !"chest".equals(kind))) {
+                if ((pass == 0 && kindsTaken.contains(kind)) || ((injectClear || fallMode || rowPing > 0) && !"chest".equals(kind))) {
                     continue;
                 }
                 int id = ctx.computeOnClient(mc -> (Integer) ModUnderTest.call(ModUnderTest.staticCall(LAYOUT, "capture"),
                         "roomAtWorld", new Class<?>[]{double.class, double.class},
                         new Object[]{pos.getX() + 0.5, pos.getZ() + 0.5}));
                 SimAutoSecretTests.Room r = byId.get(id);
-                if (r == null || cases.stream().anyMatch(c -> c.id() == id)) {
+                if (r == null || cases.stream().anyMatch(c -> c.id() == id)
+                        || lateMode && !kind.equals("essence") || standMode && !kind.equals("chest")) {
                     continue;
                 }
-                BlockPos stand = standFor(ctx, kind, pos, id);
+                BlockPos[] over = standMode ? chestOverhead(ctx, here, pos, id, secrets) : null;
+                if (standMode && over == null) {
+                    continue;
+                }
+                BlockPos stand = standMode ? over[0] : standFor(ctx, kind, pos, id);
+                BlockPos secret = standMode ? over[1] : pos;
                 // ...and a way OUT of it: a stand in a nook no warp leaves strands the run there (2026-10-25 batch, Red
                 // Green: every later trip "no etherwarp path"), which judges the planner, not the last-node wait.
                 if (stand == null || !landsOn(ctx, here, stand)
@@ -603,14 +725,15 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
                         continue;
                     }
                 }
-                cases.add(new LastCase(r.name(), id, kind, pos, platform != null ? platform : stand, total,
+                cases.add(new LastCase(r.name(), id, kind, secret, platform != null ? platform : stand, total,
                         platform == null ? null : stand));
                 kindsTaken.add(kind);
             }
         }
         println(name, "cases: " + cases);
-        // A fall case needs one room (its scaffold fits few chests on a random floor); the others two.
-        if (cases.size() < (fallMode ? 1 : 2)) {
+        // A fall case needs one room (its scaffold fits few chests on a random floor), so do 1225's; the others two.
+        int least = fallMode || lateMode || standMode ? 1 : 2;
+        if (cases.size() < least) {
             failures.add("floor " + lastFloor + ": only " + cases.size() + " room(s) with a secret a route can stand by");
             return;
         }
@@ -618,17 +741,38 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
         for (LastCase c : cases) {
             routes.put(c.room(), breakerRoute(ctx, c));
             leaveOneUnfound(ctx, c);
+            if (lateMode) {
+                skull(ctx, c.secret(), false);
+            }
         }
         SimAutoSecretTests.writeRoutes(ctx, routes);
+        java.util.Set<String> skullsDue = new java.util.HashSet<>(lateMode ? routes.keySet() : java.util.Set.of());
         Map<String, Integer> found0 = new HashMap<>();
         for (LastCase c : cases) {
             found0.put(c.room(), serverFound(c.room()));
         }
         println(name, "server count before the run: " + found0);
+        // The client tick each block was right clicked in, off the wire: a sent click is what lets the warp go.
+        Map<BlockPos, Long> clicks = new java.util.concurrent.ConcurrentHashMap<>();
+        java.util.function.Consumer<net.minecraft.network.protocol.Packet<?>> tapBefore = dev.testkit.harness.PacketTrace.tap;
+        dev.testkit.harness.PacketTrace.tap = p -> {
+            if (p instanceof net.minecraft.network.protocol.game.ServerboundUseItemOnPacket use) {
+                clicks.putIfAbsent(dev.testkit.compat.McPackets.useItemOnHitResult(use).getBlockPos().immutable(), clientTick());
+            }
+            if (tapBefore != null) {
+                tapBefore.accept(p);
+            }
+        };
+        if (rowPing > 0) {
+            ctx.runOnClient(mc -> dev.testkit.harness.Latency.install(rowPing));
+            println(name, "ping row: every server packet " + rowPing + " ms late");
+        }
         long mark = LogTap.mark();
         Boolean started = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS, "start"));
         if (!Boolean.TRUE.equals(started)) {
             failures.add("Auto Secret refused to start");
+            dev.testkit.harness.PacketTrace.tap = tapBefore;
+            ctx.runOnClient(mc -> dev.testkit.harness.Latency.remove());
             return;
         }
         Map<String, Long> finishedAt = new HashMap<>();
@@ -649,6 +793,10 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
             for (LastCase c : cases) {
                 if (!registeredAt.containsKey(c.room()) && serverFound(c.room()) >= c.total()) {
                     registeredAt.put(c.room(), now);
+                }
+                if (now - endSeen.getOrDefault(c.room(), now) >= LATE_TICKS && skullsDue.remove(c.room())) {
+                    skull(ctx, c.secret(), true);
+                    println(name, c.room() + ": route end seen on " + endSeen.get(c.room()) + ", its essence came on " + now);
                 }
                 if (clickMode && !thereSeen.containsKey(c.room())
                         && ctx.computeOnClient(mc -> !mc.level.getBlockState(c.secret()).isAir())) {
@@ -726,6 +874,8 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
                 break;
             }
         }
+        dev.testkit.harness.PacketTrace.tap = tapBefore;
+        ctx.runOnClient(mc -> dev.testkit.harness.Latency.remove());
         List<Long> hops = ctx.computeOnClient(mc -> (List<Long>) ModUnderTest.staticCall(EXECUTOR, "hopSendTicks"));
         List<String> log = LogTap.since(mark);
         for (String l : log) {
@@ -754,6 +904,25 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
             }
             Long reg = registeredAt.get(c.room());
             Long rel = releasedAt.get(c.room());
+            Long click = clicks.get(c.secret());
+            if (c.kind().equals("chest")) {
+                println(name, c.room() + ": chest clicked on " + click + ", warp let go " + rel + ", warp out " + out);
+                if (rowPing > 0) {
+                    if (click == null || rel == null || rel - click > 1) {
+                        failures.add(c.room() + " (ping row): the warp was let go on " + rel + " for a click sent on " + click
+                                + " - it waited for the server's answer");
+                    // The release above is what the click must not hold; out - click also counts the planner's search for
+                    // a trip not planned ahead (seconds on a loaded PC).
+                    } else if (out < click) {
+                        failures.add(c.room() + " (ping row): first warp out on " + out + " for a click sent on " + click);
+                    } else if (c.room().equals(waitRoom[0]) && (handTick[0] < 0 || handTick[0] - click > 2)) {
+                        // The room handed to Auto Clear: the next warp is Auto Clear's own, after it planned its way in,
+                        // so the hand-over is what the click must not hold.
+                        failures.add(c.room() + " (ping row): handed to Auto Clear on " + handTick[0]
+                                + " for a click sent on " + click);
+                    }
+                }
+            }
             println(name, String.format(Locale.US, "%s (%s at %s, stand %s): route end %d, last secret registered %s,"
                             + " warp let go %s, first warp out %s%s", c.room(), c.kind(), c.secret().toShortString(),
                     c.stand().toShortString(), end, reg == null ? "NEVER" : reg + " (" + (reg - end) + " after the end)",
@@ -767,14 +936,12 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
                 // A clicked essence is not waited for (acgaps2-1121): Hypixel takes the skull ~22 ticks after the click, so it may
                 // register after the warp out; it must still register (checked above) and within 40 ticks of leaving.
                 println(name, c.room() + ": clicked essence registered " + (reg - (out < 0 ? reg : out)) + " tick(s) after the warp out - accepted");
-            } else if (!c.kind().equals("essence") && rel != null && reg - rel <= 1 && (out < 0 || reg - out <= 1)
-                    && releasedLine.getOrDefault(c.room(), "").contains(c.kind() + " at " + c.secret().getX() + ", "
-                    + c.secret().getY() + ", " + c.secret().getZ() + " (clicked ")) {
-                // Clicked before the warp out (lastsecret-cap-1125): the click goes out first on the same connection, so the
-                // server takes the secret before the warp; the sim counts a click on the server tick after the client sent
-                // it, which the client sees one tick later. At most that one tick late is the click's, not a lost secret.
-                println(name, c.room() + ": " + c.kind() + " clicked before the warp out, registered " + (reg - rel)
-                        + " tick(s) after it - accepted");
+            } else if (c.kind().equals("chest") && click != null && rel != null && click <= rel && (out < 0 || click <= out)
+                    && reg - click <= 40) {
+                // Clicked before the warp out: the click goes first on the same connection, so the server takes the secret
+                // before the warp; the sim counts it on a server tick, which runs late when the integrated server lags.
+                println(name, c.room() + ": chest clicked before the warp out, registered " + (reg - click)
+                        + " tick(s) after the click - accepted");
             } else if (out >= 0 && out < reg) {
                 failures.add(c.room() + " (" + c.kind() + "): left on tick " + out + ", before its last secret registered"
                         + " on " + reg);
@@ -848,7 +1015,7 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
                 }
             }
         }
-        if (checked < (fallMode ? 1 : 2)) {
+        if (checked < least) {
             failures.add("only " + checked + " route(s) ran to their end");
         }
         if (injectClear) {
@@ -860,11 +1027,14 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
                         + clearRoom[0] + ") - nothing judged");
             } else if (handTick[0] < 0) {
                 failures.add("the clear of " + clearRoom[0] + " never went to Auto Clear");
-            } else if (reg == null || handTick[0] < reg) {
-                failures.add(clearRoom[0] + " went to Auto Clear on tick " + handTick[0] + ", before " + waitRoom[0]
-                        + "'s last secret registered (" + reg + ")");
             }
-            if (waitEnd[0] != null && waitEnd[0].contains("none close any more")) {
+            Long sent = cases.stream().filter(c -> c.room().equals(waitRoom[0])).map(c -> clicks.get(c.secret()))
+                    .filter(java.util.Objects::nonNull).findFirst().orElse(null);
+            if (handTick[0] >= 0 && (reg == null || sent == null || handTick[0] < sent)) {
+                failures.add(clearRoom[0] + " went to Auto Clear on tick " + handTick[0] + " before " + waitRoom[0]
+                        + "'s last secret was clicked (" + sent + ") or it never registered (" + reg + ")");
+            }
+            if (sent == null && waitEnd[0] != null && waitEnd[0].contains("none close any more")) {
                 failures.add(waitRoom[0] + "'s wait ended with its secret not taken: " + waitEnd[0]);
             }
         }
@@ -948,7 +1118,7 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
 
     /**
      * A standable, warpable block in room {@code id}, with {@code secret} in reach from it: a chest within 4.0 of both
-     * the standing and the sneaking eye (box), an essence within 4.2 (center), an item within 1.5 of the body. Closest
+     * the standing and the sneaking eye (box), an essence within 4.2 (center) and 4.9 of his feet, an item within 1.5 of the body. Closest
      * first. Client thread via computeOnClient.
      */
     private static BlockPos standFor(ClientGameTestContext ctx, String kind, BlockPos secret, int id) {
@@ -992,7 +1162,9 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
                         double centre = eye.distanceTo(Vec3.atCenterOf(secret));
                         worst = Math.max(worst, kind.equals("chest") ? box : Math.max(box, centre));
                     }
-                    if (worst > (kind.equals("chest") ? 4.0 : 4.2)) {
+                    // Hypixel (and the sim) takes an essence only within 5.0 of his feet, to the skull's block corner.
+                    if (worst > (kind.equals("chest") ? 4.0 : 4.2)
+                            || kind.equals("essence") && feet.distanceTo(new Vec3(secret.getX(), secret.getY(), secret.getZ())) > 4.9) {
                         continue;
                     }
                     d = worst;

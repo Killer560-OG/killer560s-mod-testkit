@@ -14,10 +14,11 @@ import java.util.concurrent.atomic.AtomicReference;
 /**
  * <b>1206-sim-ac-stray-neighbor</b>: a room B is left at its last death only after its starred mob standing in a done
  * neighbor A is killed. B holds one starred zombie; a second stands 20 blocks into A, cleared on the map (a mob room A by
- * killing its own mob first: what still stands there is another room's). The first is kept alive until B's spawn spots are
- * spent and the second is seen, so the leave-at-last-death check is the first thing that runs when it dies. Asserted: the
- * stray counted as B's in the tick of that death, with no look in between, and dead before B is done. A jar that leaves at
- * the last death ends B with the stray alive.
+ * killing its own mob first: what still stands there is another room's). B's spawn spots are set spent and its tiles seen
+ * (in a long room one can stay out of range for as long as he stands at the zombie), and the first is kept alive until the
+ * second is seen, so the leave-at-last-death check is the first thing that runs when it dies. Asserted: the stray counted
+ * as B's in the tick of that death, with no look in between, and dead before B is done. A jar that leaves at the last
+ * death ends B with the stray alive.
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class SimAcStrayNeighbor1206Tests implements FabricClientGameTest {
@@ -65,8 +66,12 @@ public class SimAcStrayNeighbor1206Tests implements FabricClientGameTest {
         int[] took = {-1};
         long mark = LogTap.mark();
         SimAcStraySolved1129Tests.Outcome o = SimAcStraySolved1129Tests.clear(ctx, p.b(), t -> {
-            // premise: every tile of B counts as seen, or a long room is held on sight before the stray check
-            ctx.runOnClient(mc -> allTilesSeen());
+            // premise: every tile of B counts as seen and every spawn spot as spent, or a long room is held on those
+            // before the stray check
+            ctx.runOnClient(mc -> {
+                allTilesSeen();
+                allSpotsSpent();
+            });
             if (released[0] >= 0) {
                 if (died[0] < 0 && !ctx.computeOnClient(mc -> SimAcLooking1127.aliveOnClient(mc, own[0]))) {
                     died[0] = t;
@@ -190,6 +195,16 @@ public class SimAcStrayNeighbor1206Tests implements FabricClientGameTest {
             f.setInt(null, -1);
         } catch (ReflectiveOperationException e) {
             throw new AssertionError("Auto Clear's sight mask could not be set: " + e, e);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void allSpotsSpent() {
+        try {
+            Class<?> ac = Class.forName(AUTO);
+            ((Collection<Object>) field(ac, "spotsSeen")).addAll((Collection<?>) field(ac, "roomSpots"));
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError("Auto Clear's spawn spots could not be set: " + e, e);
         }
     }
 

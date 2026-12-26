@@ -351,6 +351,9 @@ public final class Session {
                 System.out.println("[" + caseName + "] no screenshot: " + shotFailed);
             }
             SuiteVerdict.failCase(caseName, t);
+            // A kept run log holds only the client's output: say here what the server did to him while the case ran.
+            server.since().stream().filter(l -> SERVER_SAID.matcher(l).find()).limit(12)
+                    .forEach(l -> System.out.println("[" + caseName + "] server: " + l));
             Report.caseFinished(caseName, "FAIL", "", t.getClass().getSimpleName() + ": " + t.getMessage(),
                     server.since(), LogTap.since(logMark));
         } finally {
@@ -362,6 +365,10 @@ public final class Session {
             Coverage.currentCase(name);
         }
     }
+
+    /** Server lines that say why he was moved, held up or dropped. */
+    private static final java.util.regex.Pattern SERVER_SAID = java.util.regex.Pattern.compile(
+            "moved too quickly|moved wrongly|Can't keep up|lost connection|Disconnecting|Grim \\S{1,3} \\S+ failed|Exception");
 
     // ---- selection -------------------------------------------------------------------------------------------
 
