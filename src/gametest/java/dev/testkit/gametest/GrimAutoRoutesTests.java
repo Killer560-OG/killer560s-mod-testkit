@@ -17117,7 +17117,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
 
     /**
      * Arrives on a node the way he does: placed two-odd blocks short of it, facing it, and WALKED on with the forward
-     * key until the route starts (or 40 ticks), then the key is let go.
+     * key until the route starts (or 40 ticks), then the key is let go. The spot must be 0.21 clear of any block (0.3 from
+     * the arena's wall at z 3 means 4.3 or more): nearer, vanilla pushes him out after the teleport and GrimAC flags the push.
      */
     private static void walkOnto(ClientGameTestContext ctx, double fx, double fz, int tx, int tz) {
         // Facing the node's center exactly from (fx, fz), both relative.
