@@ -437,6 +437,7 @@ public class SimTttGaps1129Tests implements FabricClientGameTest {
         List<String> log = new ArrayList<>();
         Map<String, Integer> done = new java.util.LinkedHashMap<>();
         int node6 = -1;
+        int lastMove = -1;
         boolean trapOn = false;
         boolean secret = false;
         int t = 0;
@@ -449,8 +450,8 @@ public class SimTttGaps1129Tests implements FabricClientGameTest {
             long upTo = LogTap.mark();
             for (String l : LogTap.between(mark, upTo)) {
                 log.add(l);
-                if (l.contains("TicTacToe: game over")) {
-                    done.putIfAbsent("Tic Tac Toe", t);
+                if (l.contains("TicTacToe: clicked BlockPos")) {
+                    lastMove = t;
                 }
                 for (String room : LAST_ROOMS) {
                     if (l.contains("[AutoClear] done: " + room + " cleared") || trapOut(l) && room.equals("New Trap")) {
@@ -463,8 +464,9 @@ public class SimTttGaps1129Tests implements FabricClientGameTest {
                 }
             }
             mark = upTo;
-            if (tttWon(ctx)) {
-                done.putIfAbsent("Tic Tac Toe", t);
+            // Done as of his last move, by any jar: some leave with it, some wait for the board; the computer's last square follows.
+            if (lastMove >= 0 && tttWon(ctx)) {
+                done.putIfAbsent("Tic Tac Toe", lastMove);
             }
             // New Trap's node #6 awaits a secret and the sim's trap has none: count one by AwaitEvents' own click path.
             if (node6 >= 0 && !secret && t >= node6 + 20) {
@@ -477,7 +479,9 @@ public class SimTttGaps1129Tests implements FabricClientGameTest {
                     mc.level.setBlock(lever, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
                 });
             }
-            if (t % 20 == 19 && !(Boolean) ctx.computeOnClient(mc -> ModUnderTest.staticCall(AS, "isRunning"))) {
+            // With nothing left to do the Autopilot stops on his last move, about 60 ticks before the computer's last square.
+            if (t % 20 == 19 && !(Boolean) ctx.computeOnClient(mc -> ModUnderTest.staticCall(AS, "isRunning"))
+                    && (lastMove < 0 || t - lastMove > 100)) {
                 break;
             }
         }
@@ -505,7 +509,7 @@ public class SimTttGaps1129Tests implements FabricClientGameTest {
         if (log.stream().noneMatch(l -> l.contains("chest rule: Bridges does not count as cleared"))) {
             failures.add(tag + "the chest rule counted Bridges as cleared with its starred mobs alive");
         }
-        return done.size() == LAST_ROOMS.size() + 1 ? t : -1;
+        return done.size() == LAST_ROOMS.size() + 1 ? java.util.Collections.max(done.values()) + 1 : -1;
     }
 
     /** Auto Secret's line as New Trap's route ends at the way out: "ended" or "finished", by the jar. */
