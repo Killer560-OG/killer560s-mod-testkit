@@ -11,6 +11,7 @@ public final class WarpDrop {
 
     /** 1-based index of the sneaking use to drop; 0 = count only; -1 = off. */
     public static volatile int dropAt = -1;
+    public static volatile int count = 1;
     public static volatile int seen;
     public static volatile int dropped;
 
@@ -20,6 +21,7 @@ public final class WarpDrop {
     public static void arm(int at) {
         seen = 0;
         dropped = 0;
+        count = 1;
         dropAt = at;
     }
 
@@ -49,7 +51,7 @@ public final class WarpDrop {
         if (dropAt < 0) {
             return false;
         }
-        if (++seen == dropAt) {
+        if (++seen >= dropAt && dropAt > 0 && seen < dropAt + count) {
             dropped++;
             return true;
         }

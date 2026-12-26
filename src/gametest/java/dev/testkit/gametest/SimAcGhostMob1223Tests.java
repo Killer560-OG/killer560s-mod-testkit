@@ -411,7 +411,7 @@ public class SimAcGhostMob1223Tests implements FabricClientGameTest {
         return placed.get(0).id();
     }
 
-    private static void give(ClientGameTestContext ctx, String... ids) {
+    static void give(ClientGameTestContext ctx, String... ids) {
         AtomicReference<Boolean> given = new AtomicReference<>();
         ctx.runOnClient(mc -> {
             var server = mc.getSingleplayerServer();

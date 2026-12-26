@@ -458,6 +458,66 @@ public final class SimBeamsMeleeTests {
         }
     }
 
+    /**
+     * Every pair but {@code lit} (room-relative ends) turned to stone, then {@code then}, both on the server thread.
+     * Returns "ok: ..." or what went wrong.
+     */
+    static String keepLit(ClientGameTestContext ctx, int[][][] lit, java.util.function.BiConsumer<
+            net.minecraft.server.level.ServerLevel, net.minecraft.server.level.ServerPlayer> then) {
+        java.util.concurrent.atomic.AtomicReference<String> done = new java.util.concurrent.atomic.AtomicReference<>();
+        ctx.runOnClient(mc -> {
+            var server = mc.getSingleplayerServer();
+            Set<BlockPos> keep = new java.util.HashSet<>();
+            for (int[][] pair : lit) {
+                for (int[] e : pair) {
+                    keep.add(SimPuzzleSolveTests.rel(mc, e[0], e[1], e[2]));
+                }
+            }
+            var uuid = mc.player.getUUID();
+            server.execute(() -> {
+                try {
+                    Class<?> c = Class.forName(PUZZLE);
+                    var wf = c.getDeclaredField("worldPairs");
+                    var cf = c.getDeclaredField("connected");
+                    wf.setAccessible(true);
+                    cf.setAccessible(true);
+                    List<?> world = (List<?>) wf.get(null);
+                    boolean[] connected = (boolean[]) cf.get(null);
+                    var level = server.overworld();
+                    int kept = 0;
+                    for (int i = 0; i < world.size(); i++) {
+                        Object pair = world.get(i);
+                        var a = pair.getClass().getDeclaredMethod("a");
+                        var b = pair.getClass().getDeclaredMethod("b");
+                        a.setAccessible(true);
+                        b.setAccessible(true);
+                        BlockPos pa = (BlockPos) a.invoke(pair);
+                        BlockPos pb = (BlockPos) b.invoke(pair);
+                        if (keep.contains(pa) && keep.contains(pb)) {
+                            kept++;
+                            continue;
+                        }
+                        level.setBlockAndUpdate(pa, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+                        level.setBlockAndUpdate(pb, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+                        if (i < connected.length) {
+                            connected[i] = false;
+                        }
+                    }
+                    if (kept != lit.length) {
+                        done.set("FAILED: " + kept + " of his " + lit.length + " lit pairs found in the sim room");
+                        return;
+                    }
+                    then.accept(level, server.getPlayerList().getPlayer(uuid));
+                    done.set("ok: his " + kept + " lit pairs kept, the rest stone");
+                } catch (ReflectiveOperationException | RuntimeException e) {
+                    done.set("FAILED " + e);
+                }
+            });
+        });
+        ctx.waitFor(mc -> done.get() != null, 200);
+        return done.get();
+    }
+
     /** His four lit pairs, room-relative (rotation 90, clay -74,-136): every other pair is stone before the auto starts. */
     private static final int[][][] HIS_LIT_1126 = {
             {{15, 74, 15}, {15, 84, 13}}, {{24, 77, 7}, {5, 76, 24}}, {{27, 78, 14}, {2, 75, 16}}, {{9, 81, 20}, {26, 70, 7}}};
@@ -473,70 +533,20 @@ public final class SimBeamsMeleeTests {
 
         @Override
         void beforeAutoOn(ClientGameTestContext ctx) {
-            java.util.concurrent.atomic.AtomicReference<String> done = new java.util.concurrent.atomic.AtomicReference<>();
-            ctx.runOnClient(mc -> {
-                var server = mc.getSingleplayerServer();
-                Set<BlockPos> lit = new java.util.HashSet<>();
-                for (int[][] pair : HIS_LIT_1126) {
-                    for (int[] e : pair) {
-                        lit.add(SimPuzzleSolveTests.rel(mc, e[0], e[1], e[2]));
-                    }
-                }
+            int[] at = ctx.computeOnClient(mc -> {
                 BlockPos l = SimPuzzleSolveTests.rel(mc, 27, 78, 14);
                 BlockPos h = SimPuzzleSolveTests.rel(mc, 26, 72, 17);
                 lantern = l.getX() + ", " + l.getY() + ", " + l.getZ();
                 hop = h.getX() + ", " + h.getY() + ", " + h.getZ();
                 BlockPos start = SimPuzzleSolveTests.rel(mc, 15, 69, 5);
-                var uuid = mc.player.getUUID();
-                server.execute(() -> {
-                    try {
-                        Class<?> c = Class.forName(PUZZLE);
-                        var wf = c.getDeclaredField("worldPairs");
-                        var cf = c.getDeclaredField("connected");
-                        wf.setAccessible(true);
-                        cf.setAccessible(true);
-                        List<?> world = (List<?>) wf.get(null);
-                        boolean[] connected = (boolean[]) cf.get(null);
-                        var level = server.overworld();
-                        int kept = 0;
-                        for (int i = 0; i < world.size(); i++) {
-                            Object pair = world.get(i);
-                            var a = pair.getClass().getDeclaredMethod("a");
-                            var b = pair.getClass().getDeclaredMethod("b");
-                            a.setAccessible(true);
-                            b.setAccessible(true);
-                            BlockPos pa = (BlockPos) a.invoke(pair);
-                            BlockPos pb = (BlockPos) b.invoke(pair);
-                            if (lit.contains(pa) && lit.contains(pb)) {
-                                kept++;
-                                continue;
-                            }
-                            level.setBlockAndUpdate(pa, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
-                            level.setBlockAndUpdate(pb, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
-                            if (i < connected.length) {
-                                connected[i] = false;
-                            }
-                        }
-                        if (kept != HIS_LIT_1126.length) {
-                            done.set("FAILED: " + kept + " of his " + HIS_LIT_1126.length + " lit pairs found in the sim room");
-                            return;
-                        }
-                        var sp = server.getPlayerList().getPlayer(uuid);
-                        if (sp != null) {
-                            sp.teleportTo(start.getX() + 0.5, start.getY(), start.getZ() + 0.5);
-                        }
-                        done.set("ok: his " + kept + " lit pairs kept, the rest stone, start " + start.toShortString());
-                    } catch (ReflectiveOperationException | RuntimeException e) {
-                        done.set("FAILED " + e);
-                    }
-                });
+                return new int[]{start.getX(), start.getY(), start.getZ()};
             });
-            ctx.waitFor(mc -> done.get() != null, 200);
+            String done = keepLit(ctx, HIS_LIT_1126, (level, sp) -> sp.teleportTo(at[0] + 0.5, at[1], at[2] + 0.5));
             ctx.waitTicks(20);
-            say(name, "hold setup " + done.get() + "; watched lantern " + lantern + ", his hop " + hop + "; now "
+            say(name, "hold setup " + done + "; watched lantern " + lantern + ", his hop " + hop + "; now "
                     + ctx.computeOnClient(mc -> mc.player.blockPosition().toShortString()));
-            if (!done.get().startsWith("ok")) {
-                throw new AssertionError("hold setup: " + done.get());
+            if (!done.startsWith("ok")) {
+                throw new AssertionError("hold setup: " + done);
             }
             super.beforeAutoOn(ctx);
         }
