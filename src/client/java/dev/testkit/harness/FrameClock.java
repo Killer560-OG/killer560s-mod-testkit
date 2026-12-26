@@ -34,7 +34,24 @@ public final class FrameClock {
     private static volatile long tickCount;
     private static volatile long frameCount;
 
+    private static volatile int framesATick;
+    private static long tickFrame;
+    private static long tickTime;
+
     private FrameClock() {
+    }
+
+    /**
+     * From now on a client tick waits until {@code frames} were drawn since the last one (0 = as vanilla), so that a case which
+     * judges single frames gets enough of them on a PC that draws one a tick. It costs nothing on one that draws more.
+     */
+    public static void waitForFrames(int frames) {
+        framesATick = frames;
+    }
+
+    /** Asked when a tick is due ({@code MixinDeltaTracker}). A second at most: a window may draw nothing at all. */
+    public static boolean tickWaits() {
+        return frameCount - tickFrame < framesATick && System.nanoTime() - tickTime < 1_000_000_000L;
     }
 
     /** Client ticks begun since launch, counted at HEAD of {@code Minecraft.tick}. */
@@ -74,6 +91,8 @@ public final class FrameClock {
 
     public static void tickHead() {
         tickCount++;
+        tickFrame = frameCount;
+        tickTime = System.nanoTime();
         if (recording) {
             tickStart = System.nanoTime();
         }

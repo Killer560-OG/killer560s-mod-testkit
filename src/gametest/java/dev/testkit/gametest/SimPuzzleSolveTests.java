@@ -3,6 +3,7 @@ package dev.testkit.gametest;
 import dev.testkit.compat.McCompat;
 import dev.testkit.gametest.mod.Mod;
 
+import dev.testkit.harness.FrameClock;
 import dev.testkit.harness.Report;
 import dev.testkit.harness.SuiteVerdict;
 
@@ -1243,6 +1244,7 @@ public final class SimPuzzleSolveTests {
                     caseExtra.end();
                 }
                 BlazeMiss.disarm();
+                BoulderWatch.record(false);
                 dev.testkit.harness.HypixelTileRegister.reset();
                 if (rotation() >= 0) {
                     ctx.runOnClient(mc -> ModUnderTest.staticCall(BUILDER, "setSingleRoomRotationForTest",
@@ -3296,6 +3298,8 @@ public final class SimPuzzleSolveTests {
         /** {nanoTime, yaw, pitch} of every RENDER FRAME while recording, read after the mod's own frame step. */
         private static final List<double[]> FRAMES = java.util.Collections.synchronizedList(new ArrayList<>());
         private static volatile boolean recording = false;
+        /** Frames each tick of the recording draws on any PC: Secret Aura's run turns 2 degrees or more in only about 9 ticks. */
+        private static final int FRAMES_A_TICK = 3;
         private static boolean hooked = false;
         /** The auto's per-tick steps {fromYaw, fromPitch, toYaw, toPitch, startNanos, drawNanos}, one per tick. */
         private final List<double[]> steps = new ArrayList<>();
@@ -3341,9 +3345,14 @@ public final class SimPuzzleSolveTests {
             FRAMES.clear();
         }
 
+        private static void record(boolean on) {
+            recording = on;
+            FrameClock.waitForFrames(on ? FRAMES_A_TICK : 0);
+        }
+
         /** Every render frame's rotation step, and the per-tick steps resampled at 60 and 144 fps. Null on a pass. */
         private String smoothness() {
-            recording = false;
+            record(false);
             List<double[]> f;
             synchronized (FRAMES) {
                 f = new ArrayList<>(FRAMES);
@@ -3476,7 +3485,7 @@ public final class SimPuzzleSolveTests {
             if (s == null) {
                 return;
             }
-            recording = !finished;
+            record(!finished);
             if (stepApi && !finished) {
                 try {
                     double[] st = ctx.computeOnClient(mc -> (double[]) ModUnderTest.staticCall(
