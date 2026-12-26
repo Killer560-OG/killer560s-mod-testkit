@@ -299,6 +299,9 @@ final class HxMaze1223Cases {
                 if (chain != null) {
                     chain.accept(p);
                 }
+                if (act == SameTick.Act.TP) {
+                    wire(p);
+                }
                 if (p instanceof ServerboundUseItemOnPacket u && McPackets.useItemOnHitResult(u).getBlockPos().equals(chest)) {
                     clicks++;
                     clickAt = tickNo + 1; // the auto clicks at START, before this tick is counted
@@ -364,6 +367,24 @@ final class HxMaze1223Cases {
             }
             hub(c);
         }
+    }
+
+    /** The movement as it leaves, for reading a Simulation flag: position, speed, the keys and the sprint state behind it. */
+    private static void wire(Packet<?> p) {
+        Minecraft mc = Minecraft.getInstance();
+        String what = p instanceof ServerboundMovePlayerPacket m ? m.hasPosition() ? "pos" : "rot"
+                : p instanceof net.minecraft.network.protocol.game.ServerboundAcceptTeleportationPacket ? "ACCEPT"
+                : p instanceof net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket pc ? pc.getAction().toString()
+                : p instanceof net.minecraft.network.protocol.game.ServerboundPlayerInputPacket in ? in.input().toString() : null;
+        if (what == null || mc.player == null) {
+            return;
+        }
+        var at = mc.player.position();
+        var v = mc.player.getDeltaMovement();
+        System.out.println(String.format(Locale.ROOT, "[maze-wire] %d %s at %.4f %.4f %.4f yaw %.2f speed %.4f %.4f %.4f ground %b wall %b "
+                        + "sprint %b keys %d%d%d%d", tickNo, what, at.x, at.y, at.z, mc.player.getYRot(), v.x, v.y, v.z, mc.player.onGround(),
+                mc.player.horizontalCollision, mc.player.isSprinting(), mc.options.keyUp.isDown() ? 1 : 0,
+                mc.options.keyDown.isDown() ? 1 : 0, mc.options.keyLeft.isDown() ? 1 : 0, mc.options.keyRight.isDown() ? 1 : 0));
     }
 
     /** One maze from the entrance to the auto's last step; what went wrong, or null. */
