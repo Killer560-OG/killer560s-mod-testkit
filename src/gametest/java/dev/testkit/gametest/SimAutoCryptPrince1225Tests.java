@@ -515,7 +515,8 @@ public class SimAutoCryptPrince1225Tests implements FabricClientGameTest {
             ModUnderTest.set(as, s, false);
         }
         ModUnderTest.set(as, "setDoPuzzles", board);
-        ModUnderTest.set(as, "setTicTacToeGaps", board);
+        ModUnderTest.set(as, "setLeaveRoomsEarly", board);
+        ModUnderTest.set(as, "setLeaveTicTacToe", board);
         ModUnderTest.set(as, "setAutoCrypt", crypt);
         ModUnderTest.set(as, "setChatFeedback", true);
         ModUnderTest.set(ModUnderTest.config(AC_CONFIG), "setEnabled", true);
