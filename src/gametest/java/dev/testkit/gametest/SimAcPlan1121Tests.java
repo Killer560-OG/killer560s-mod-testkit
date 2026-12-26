@@ -90,7 +90,12 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
     private static final String CRYPT_OFF = "1128-sim-autocrypt-off";
     /** From 300 on, Auto Crypt goes on until the tab counts five crypts or no known one is left. */
     private static final String CRYPT_FIVE = "1223-sim-autocrypt-tofive";
-    private static final List<String> CRYPT_CASES = List.of(CRYPT_KILL, CRYPT_COVER, CRYPT_MET, CRYPT_OFF, CRYPT_FIVE);
+    /**
+     * As in his 11:42 AM run of 2026-12-25 the tab counts five crypts and the score's own count is behind (held at 0 here): a trip
+     * finds nothing to open. No room may get a second one.
+     */
+    private static final String CRYPT_ONCE = "1226-sim-autocrypt-norepeat";
+    private static final List<String> CRYPT_CASES = List.of(CRYPT_KILL, CRYPT_COVER, CRYPT_MET, CRYPT_OFF, CRYPT_FIVE, CRYPT_ONCE);
     private static final String CRYPT_LOGIC = "1128-logic-autocrypt";
     private static final Pattern CRYPT_GO = Pattern.compile("\\[Autopilot\\] Auto Crypt: going for a tomb in (.+?) \\(");
     private static final Pattern CRYPT_END = Pattern.compile("\\[Autopilot\\] Auto Crypt: tomb trip in .+? (done|not reached) - tab crypts (-?\\d+) -> (-?\\d+)");
@@ -310,7 +315,7 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         }
         for (String n : new String[]{SOLO, PARTY_ON, PARTY_OFF, CLEAR_THEN, SAVE_OFF, INSTA, INSTA_AP, COST_ALL, COST_BIG, BADROOMS,
                 COST_QUIZ, COST_ICE, COST_BLOOD, ICE_SOLVER, MAPWAIT, QUIZ_TOMBS, MID300, NEED, CHESTBLOOD, MW_FLOORS, SOLO_BLOOD,
-                TRIP_WAIT, ICE_LAST, CRYPT_KILL, CRYPT_COVER, CRYPT_MET, CRYPT_OFF, CRYPT_FIVE}) {
+                TRIP_WAIT, ICE_LAST, CRYPT_KILL, CRYPT_COVER, CRYPT_MET, CRYPT_OFF, CRYPT_FIVE, CRYPT_ONCE}) {
             if (!System.getProperty("testkit.scenario", "").isBlank() && !Scenario.skip(n)) {
                 sims.add(n);
             }
@@ -872,6 +877,7 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         int tripsWhileCovered = 0;
         boolean covered = false;
         int cryptEndTick = -1;
+        int onceEnd = -1;
         int routesBeforeTrip = -1;
         boolean clearing = false;                         // an Auto Clear is running (its started line, not yet ended)
         List<String> armsInClear = new ArrayList<>();     // route nodes armed while it ran
@@ -1107,11 +1113,14 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                 score300Forced = 0;
                 System.out.println("[" + name + "] score pushed past 300 at tick " + tick + " in " + pushRoom + "'s clear");
             }
-            if (name.equals(CRYPT_FIVE)) {
+            if (name.equals(CRYPT_FIVE) || name.equals(CRYPT_ONCE)) {
                 if (pushTick < 0) {
                     pushTick = tick;
-                    ctx.runOnClient(mc -> push300(false, 0));
+                    ctx.runOnClient(mc -> push300(name.equals(CRYPT_ONCE), 0));
                     score300Forced = 0;
+                }
+                if (name.equals(CRYPT_ONCE)) {
+                    ctx.runOnClient(mc -> forceScore("lastInputs", "crypts", 0));
                 }
                 if (Boolean.TRUE.equals(ctx.computeOnClient(mc -> force300()))) {
                     score300Forced++;
@@ -1165,6 +1174,12 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
             if (name.equals(CRYPT_KILL) && cryptEndTick >= 0 && tick >= cryptEndTick + 60) {
                 break;   // a tomb was opened and its trip ended: the rest of the run is not this case
             }
+            if (name.equals(CRYPT_ONCE) && !cryptEnds.isEmpty()) {
+                onceEnd = onceEnd < 0 ? tick : onceEnd;
+                if (tick >= onceEnd + 200) {
+                    break;   // a repeat comes in the ticks after the first trip
+                }
+            }
             if (name.equals(HERE) && planEnd >= 0) {
                 break;   // the sweep after the plan is not this case
             }
@@ -1208,7 +1223,7 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         lastPicks = picks;
         lastTick = tick;
         switch (name) {
-            case CRYPT_KILL, CRYPT_COVER, CRYPT_MET, CRYPT_OFF, CRYPT_FIVE -> {
+            case CRYPT_KILL, CRYPT_COVER, CRYPT_MET, CRYPT_OFF, CRYPT_FIVE, CRYPT_ONCE -> {
                 int blown = ctx.computeOnClient(mc -> (int) ModUnderTest.staticCall(SIM_SCORE, "cryptsBlown")) - blownBefore;
                 String what = cryptTrips.size() + " crypt trip(s) " + cryptTrips + ", ended " + cryptEnds + ", Auto Clear opened "
                         + tombsOpened + " tomb(s) on them, sim superboom line(s) after the first trip " + cryptBooms
@@ -1228,6 +1243,11 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                         row(name, score300Forced > 100 && !cryptTrips.isEmpty() && tombsOpened >= 1 && blown >= 1
                                 && (end.contains("the tab counts five") || end.contains("no crypt position is known")),
                                 "300 held for " + score300Forced + " ticks; " + what);
+                    }
+                    case CRYPT_ONCE -> {
+                        int again = cryptTrips.size() - (int) cryptTrips.stream().distinct().count();
+                        row(name, cryptEnds.stream().anyMatch(x -> x.startsWith("done 5 -> 5")) && tombsOpened == 0 && again == 0,
+                                again + " repeat trip(s) to a room where none opened; " + what);
                     }
                     default -> row(name, cryptTrips.isEmpty() && cryptSaid.isEmpty() && acted, what);
                 }
@@ -2241,9 +2261,13 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
 
     /** Client thread: the Score Calculator's result with its total raised to 305 (a record copy). @return true if set. */
     private static boolean force300() {
+        return forceScore("lastResult", "total", 305);
+    }
+
+    /** Client thread: one number of a record the Score Calculator holds, replaced in a copy. @return true if set. */
+    private static boolean forceScore(String field, String part, int value) {
         try {
-            Class<?> f = Class.forName("com.killer560.hub.scorecalc.ScoreCalculatorFeature");
-            java.lang.reflect.Field last = f.getDeclaredField("lastResult");
+            java.lang.reflect.Field last = Class.forName("com.killer560.hub.scorecalc.ScoreCalculatorFeature").getDeclaredField(field);
             last.setAccessible(true);
             Object r = last.get(null);
             if (r == null) {
@@ -2252,14 +2276,22 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
             java.lang.reflect.RecordComponent[] comps = r.getClass().getRecordComponents();
             Object[] vals = new Object[comps.length];
             Class<?>[] types = new Class<?>[comps.length];
+            boolean found = false;
             for (int i = 0; i < comps.length; i++) {
                 types[i] = comps[i].getType();
+                comps[i].getAccessor().setAccessible(true);
                 vals[i] = comps[i].getAccessor().invoke(r);
+                if (comps[i].getName().equals(part)) {
+                    found = true;
+                    if ((Integer) vals[i] == value || field.equals("lastResult") && (Integer) vals[i] >= 300) {
+                        return true;
+                    }
+                    vals[i] = value;
+                }
             }
-            if ((Integer) vals[0] >= 300) {
-                return true;
+            if (!found) {
+                throw new IllegalStateException(r.getClass() + " has no " + part);
             }
-            vals[0] = 305;
             java.lang.reflect.Constructor<?> c = r.getClass().getDeclaredConstructor(types);
             c.setAccessible(true);
             last.set(null, c.newInstance(vals));
