@@ -572,6 +572,7 @@
 			"dev.testkit.gametest.SimWarpGap1223Tests$TicTacToe",
 			"dev.testkit.gametest.SimPuzzleSpeedTests$LowerBlazeRestart",
 			"dev.testkit.gametest.SimPuzzleSpeedTests$LowerBlazeFailX3",
+			"dev.testkit.gametest.SimPuzzleSpeedTests$LowerBlazeFailVolley",
 			"dev.testkit.gametest.SimPuzzleSpeedTests$LowerBlazeFailX3AutoOff",
 			"dev.testkit.gametest.SimPuzzleSpeedTests$HigherBlazeFailX3",
 			"dev.testkit.gametest.SimPuzzleSpeedTests$HigherBlazeFailX3AutoOff",
