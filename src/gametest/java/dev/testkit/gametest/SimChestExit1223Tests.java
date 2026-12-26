@@ -103,6 +103,8 @@ public class SimChestExit1223Tests implements FabricClientGameTest {
     private static final int CHEST_AFTER = 5;
     /** Blaze: tick ends from all ten names being on the client to his first shot or warp. */
     private static final int ENTRY_MAX = 2;
+    /** The blazes' places: the first one due can be shot after one warp in both rooms. At the shaft's far end the two-warp search is timed instead. */
+    private static final long LAYOUT = 75;
     /** Tick ends from the last click to the first warp: Auto Clear's plan and the path search are each handed over on a tick of their own. */
     private static final int LEAVE_MAX = 4;
     private static final String AS = "autosecret.AutoSecretFeature";
@@ -132,7 +134,10 @@ public class SimChestExit1223Tests implements FabricClientGameTest {
                 int run = k;
                 String label = runs == 1 ? c.name : c.name + "#" + k;
                 try {
-                    SimBeamsExit1129Tests.onFloor(ctx, label, () -> SimBeamsExit1129Tests.floorCode(false, false, c.room),
+                    SimBeamsExit1129Tests.onFloor(ctx, label, () -> {
+                                ((java.util.Random) Mod.field("roomsim.puzzles.SimBlazePuzzle", "RNG")).setSeed(LAYOUT);
+                                return SimBeamsExit1129Tests.floorCode(false, false, c.room);
+                            },
                             failures -> {
                                 play(ctx, c, label, run, failures);
                                 if (failures.isEmpty()) {
