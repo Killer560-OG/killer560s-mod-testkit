@@ -50,9 +50,11 @@ final class SameTickCases {
                 s.test("1105-same-lights-" + n, c -> lights(c, a));
                 s.test("1105-same-arrowaura-" + n, c -> arrowAura(c, a));
             }
-            s.test("1105-same-termaura-" + n, c -> termAura(c, a, true));
-            s.test("1216-same-termaura-noturn-" + n, c -> termAura(c, a, false));
+            s.test("1105-same-termaura-" + n, c -> termAura(c, a, true, 0));
+            s.test("1216-same-termaura-noturn-" + n, c -> termAura(c, a, false, 0));
         }
+        // He clicks every other tick: started a tick later, the aura's look falls on the other half of his ticks.
+        s.test("1222-same-termaura-noturn-attack-later", c -> termAura(c, SameTick.Act.ATTACK, false, 1));
     }
 
     /** Two sticks in slots 4 and 5 (his hand for USE, the swap's two ends), slot 4 held. */
@@ -169,7 +171,8 @@ final class SameTickCases {
     // ---- Terminal Aura ----------------------------------------------------------------------------------------------
 
     /** {@code turn} false: Turn To Terminal off, so the aim rides one movement packet instead of a body turn. */
-    private static void termAura(Session c, SameTick.Act act, boolean turn) throws Exception {
+    /** {@code later}: ticks between his first action and the aura's start. */
+    private static void termAura(Session c, SameTick.Act act, boolean turn, int later) throws Exception {
         String cfg = TerminalAuraCases.CONFIG;
         int x = TerminalAuraCases.X;
         int z = TerminalAuraCases.Z;
@@ -206,7 +209,11 @@ final class SameTickCases {
                         net.minecraft.world.phys.EntityHitResult, 100);
             }
             int before = c.events("term.interact").size();
-            st = start(c, act, p -> p instanceof ServerboundInteractPacket);
+            // Turn off, his use every tick: the one-packet look never goes (a use_item ahead of the packet carried the live
+            // look, BadPacketsJ), so the aura holds; a held right click repeats every 4 ticks, so every 4th is left free.
+            st = !turn && act == SameTick.Act.USE ? start(c, act, p -> p instanceof ServerboundInteractPacket, 4)
+                    : start(c, act, p -> p instanceof ServerboundInteractPacket);
+            c.ctx().waitTicks(later);
             c.onClient(mc -> {
                 Mod.set(cfg, "setEnabled", true);
                 return null;

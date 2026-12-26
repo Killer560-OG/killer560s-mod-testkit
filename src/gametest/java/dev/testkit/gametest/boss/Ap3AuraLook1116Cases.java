@@ -310,6 +310,27 @@ final class Ap3AuraLook1116Cases {
         c.ctx().waitTicks(2);
     }
 
+    /**
+     * Empties GrimAC Reach's {@code cancelBuffer} (one missed entity click sets it to 1, each hit takes 0.25 off; while it is
+     * up a no-look click is canceled): aimed clicks on the terminal stand, from beside it, one a tick.
+     */
+    private static void clearHitBuffer(Session c, int standId) throws Exception {
+        TerminalAuraCases.tp(c, Ap3TermAuraCases.X - 1.5, Ap3TermAuraCases.G + 3, Ap3TermAuraCases.Z + 0.5, -90f);
+        c.ctx().waitTicks(10);
+        for (int i = 0; i < 6; i++) {
+            c.onClient(mc -> {
+                var stand = mc.level.getEntity(standId);
+                Vec3 at = new Vec3(stand.getX() - 0.25, mc.player.getEyeY(), stand.getZ());
+                mc.gameMode.interact(mc.player, stand, new net.minecraft.world.phys.EntityHitResult(stand, at), InteractionHand.MAIN_HAND);
+                return null;
+            });
+            c.ctx().waitTick();
+        }
+        c.ctx().waitTicks(5);
+        TerminalAuraCases.closeScreen(c);
+        c.check((Boolean) Mod.staticCall("util.GrimHitBuffer", "clear"), "the missed-hit buffer never cleared");
+    }
+
     private static void stopAp3(Session c) {
         c.onClient(mc -> {
             Mod.staticCall(EXEC, "stop", "test lane");
@@ -520,6 +541,9 @@ final class Ap3AuraLook1116Cases {
             undo.add(c.onClient(mc -> Mod.with(ta, "TurnToTerminal", true)));
             undo.add(c.onClient(mc -> Mod.with(Ap3TermAuraCases.AP3_CONFIG, "Enabled", true)));
             if (autoTerm) {
+                clearHitBuffer(c, standId); // 1116-ap3aura-term-beside's no-look click leaves GrimAC's Reach buffer at 1
+            }
+            if (autoTerm) {
                 String sv = TermCloseCases.SOLVER_CFG;
                 for (String[] k : new String[][]{{"AutoTerminalsEnabled", "true"}, {"AutoNumbersEnabled", "true"}, {"BlockInputWhileAutoClicking", "false"}}) {
                     undo.add(c.onClient(mc -> Mod.with(sv, k[0], Boolean.parseBoolean(k[1]))));
@@ -589,7 +613,7 @@ final class Ap3AuraLook1116Cases {
                 });
                 if (aura) {
                     onLines = dev.testkit.gametest.LogTap.since(mark);
-                    held = onLines.stream().filter(l -> l.contains("[TerminalAura] held: AP3 route runs: no turn")
+                    held = onLines.stream().filter(l -> l.contains("[TerminalAura] held:") && l.contains("no turn") // either wording of the line
                             || l.contains("[TerminalAura] held: keys held") || l.contains("[TerminalAura] click sent")).count();
                 }
                 if (r >= 0) {
