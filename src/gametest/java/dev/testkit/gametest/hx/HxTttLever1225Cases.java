@@ -352,6 +352,7 @@ final class HxTttLever1225Cases {
                     if (bot) {
                         c.onClient(mc -> {
                             Mod.set(BOT, "setDelayMs", first == 1 ? 150 : 0);
+                            Mod.set(CU, "setAuraCooldownMs", first == 0 ? 150 : 0);
                             if (first == 2) net.minecraft.client.KeyMapping.click(mc.options.keyUse.getDefaultKey());
                             return null;
                         });
@@ -363,7 +364,7 @@ final class HxTttLever1225Cases {
                         c.ctx().waitTicks(1);
                         met += gate != null && gate.equals(heldBy(c)) ? 1 : 0;
                     }
-                    c.ctx().waitTicks(8);
+                    c.ctx().waitTicks(bot ? 24 : 8); // -both: past the second a clicked lever is left alone, or the next round starts in it
                     for (int t = 0; bot && t < 40 && !c.onClient(mc -> mc.level.getBlockState(lever()).getValue(LeverBlock.POWERED)); t++) {
                         c.ctx().waitTicks(1); // the answer, or the next round starts with it still to come
                     }
