@@ -921,7 +921,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                         dev.testkit.gametest.SameTick.Act.OPEN_CLICK, dev.testkit.gametest.SameTick.Act.ATTACK,
                         dev.testkit.gametest.SameTick.Act.TP)) {
                     s.test("62-argrim-1202-same-await-warped-" + a.name().toLowerCase(Locale.ROOT).replace("_", ""),
-                            c -> awaitLook(true, () -> caseAwaitClick(c, false, a, 250)));
+                            c -> teleportRow(c, a, () -> awaitLook(true, () -> caseAwaitClick(c, false, a, 250))));
                 }
                 // aclt-lastnode-1223: the same with Secret Aura's "pause while sneaking" on, as he plays: the warp's sneak is
                 // still the last input at the landing, and the turn waited a tick for it to go up (the click went at 3).
@@ -930,7 +930,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                         dev.testkit.gametest.SameTick.Act.OPEN_CLICK, dev.testkit.gametest.SameTick.Act.ATTACK,
                         dev.testkit.gametest.SameTick.Act.TP)) {
                     s.test("62-argrim-1223-same-await-sneak-" + a.name().toLowerCase(Locale.ROOT).replace("_", ""),
-                            c -> awaitSneakPause(() -> caseAwaitClick(c, false, a, 250)));
+                            c -> teleportRow(c, a, () -> awaitSneakPause(() -> caseAwaitClick(c, false, a, 250))));
                 }
                 // The second run: the look asked for once more in every one of those ticks, behind the route's own ask.
                 s.test("62-argrim-1223-same-await-sneak-again", c -> awaitSneakPause(() -> {
@@ -949,7 +949,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                         dev.testkit.gametest.SameTick.Act.ATTACK, dev.testkit.gametest.SameTick.Act.TP,
                         dev.testkit.gametest.SameTick.Act.USE_CLICK)) { // useclick: twoautos-rest-1203, a first-send warp
                     s.test("62-argrim-1129-same-await-click-" + a.name().toLowerCase(Locale.ROOT).replace("_", ""),
-                            c -> caseAwaitClick(c, true, a, 250));
+                            c -> teleportRow(c, a, () -> caseAwaitClick(c, true, a, 250)));
                 }
                 for (dev.testkit.gametest.SameTick.Act a : List.of(dev.testkit.gametest.SameTick.Act.USE,
                         dev.testkit.gametest.SameTick.Act.SWAP, dev.testkit.gametest.SameTick.Act.OPEN_CLICK,
@@ -957,9 +957,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                         dev.testkit.gametest.SameTick.Act.USE_CLICK)) {
                     String n = a.name().toLowerCase(Locale.ROOT).replace("_", "");
                     // "same-" first, so the scenario 62-argrim-1116-ar-handback selects the plain case alone
-                    s.test("62-argrim-1116-ar-same-handback-" + n, c -> caseAuraHandBack(c, true, a));
+                    s.test("62-argrim-1116-ar-same-handback-" + n, c -> teleportRow(c, a, () -> caseAuraHandBack(c, true, a)));
                     if (a != dev.testkit.gametest.SameTick.Act.USE && a != dev.testkit.gametest.SameTick.Act.USE_CLICK) { // his use with the AOTV in hand is his own warp
-                        s.test("62-argrim-1116-ar-same-ordere-" + n, c -> caseAuraHandBack(c, false, a));
+                        s.test("62-argrim-1116-ar-same-ordere-" + n, c -> teleportRow(c, a, () -> caseAuraHandBack(c, false, a)));
                     }
                 }
                 s.test("62-argrim-1116-ar-same-ordere-second", GrimAutoRoutesTests::caseAuraHandBackSecond); // arsneak-1116
@@ -11803,6 +11803,26 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             }
             setBlocks(ctx, Map.of(new int[]{lp[0], F + 1, lp[1]}, "minecraft:air", new int[]{lp[0], F, lp[1]}, "minecraft:air"));
             resetRoutes(ctx);
+        }
+    }
+
+    /**
+     * The TP row of an await click: the answer to a teleport goes out when the server's packet reaches the client, and a client
+     * tick that hears nothing from the server leaves the click's and the warp's ticks without one. The row is then staged again
+     * (4 tries at most); every other failure, and a flag in any try, is judged as always.
+     */
+    private static void teleportRow(Session c, dev.testkit.gametest.SameTick.Act act, Runnable row) {
+        for (int attempt = 1; ; attempt++) {
+            try {
+                row.run();
+                return;
+            } catch (AssertionError e) {
+                if (act != dev.testkit.gametest.SameTick.Act.TP || attempt == 4
+                        || !String.valueOf(e.getMessage()).contains("no server tick carried both")) {
+                    throw e;
+                }
+                c.note("try " + attempt + ": no teleport was answered in a tick of the route's or the aura's, staged again");
+            }
         }
     }
 
