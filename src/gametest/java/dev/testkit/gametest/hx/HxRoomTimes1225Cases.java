@@ -10,12 +10,14 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
+import net.minecraft.client.multiplayer.chat.GuiMessage;
 import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 import static dev.testkit.gametest.hx.HxKit.*;
 
@@ -158,11 +160,11 @@ final class HxRoomTimes1225Cases {
         return c.onClient(mc -> List.copyOf((List<String>) Mod.staticCall(FEATURE, "lines")));
     }
 
-    private static int messages(Session c) {
-        return c.onClient(mc -> HxSplitChat1102Cases.allMessages(mc).size());
+    private static GuiMessage newest(Session c) {
+        return c.onClient(HxBestPace1225Cases::newest);
     }
 
-    private static List<String> said(Session c, int before) {
+    private static List<String> said(Session c, GuiMessage before) {
         return c.onClient(mc -> HxBestPace1225Cases.chatSince(mc, before).stream().map(Component::getString)
                 .filter(s -> s.startsWith("[Room Times] ")).map(s -> s.substring("[Room Times] ".length())).toList());
     }
@@ -206,7 +208,7 @@ final class HxRoomTimes1225Cases {
             stage(c);
             // Off: a room cleared in front of him leaves no line, chat or record.
             newRun(c, 5, OPEN, false);
-            int chat = messages(c);
+            GuiMessage chat = newest(c);
             HxStackAlert1225Cases.me(c, MOSSY);
             waitMs(c, 1200);
             HxStackAlert1225Cases.loadMap(c, "crrrrrrr");
@@ -218,7 +220,7 @@ final class HxRoomTimes1225Cases {
             newRun(c, 5, OPEN, true);
             String scan = c.onClient(mc -> (String) Mod.staticCall(LIVEMAP, "scanConsumers"));
             c.check(scan.contains("RoomTimes"), "the map scan does not run for Room Times: " + scan);
-            chat = messages(c);
+            chat = newest(c);
             Stay mossy = new Stay(c, MOSSY).enter();
             bar(c, MOSSY, 0);
             waitMs(c, 1300);
@@ -258,7 +260,7 @@ final class HxRoomTimes1225Cases {
 
             // Every Room in Chat: the first time, then a slower one in the next run.
             set.field(CFG, "everyRoom", true);
-            chat = messages(c);
+            chat = newest(c);
             new Stay(c, DOORS).enter();
             waitMs(c, 1200);
             HxStackAlert1225Cases.loadMap(c, "crcrrrrr");
@@ -266,7 +268,7 @@ final class HxRoomTimes1225Cases {
             long first = times(c, DOORS)[0];
             c.check(said(c, chat).equals(List.of("Doors cleared in " + s(first) + ", first time")), "the chat reads " + said(c, chat));
             newRun(c, 5, OPEN, true);
-            chat = messages(c);
+            chat = newest(c);
             Stay doors = new Stay(c, DOORS).enter();
             waitMs(c, 2200);
             long[] slowClock = doors.at(() -> HxStackAlert1225Cases.loadMap(c, "rrcrrrrr"));
@@ -323,7 +325,7 @@ final class HxRoomTimes1225Cases {
     private static void clears(Session c, Settings set) {
         set.field(CFG, "everyRoom", false).field(CFG, "newBest", false);
         newRun(c, 5, "rcrrrrrr", true);
-        int chat = messages(c);
+        GuiMessage chat = newest(c);
 
         new Stay(c, MOSSY).enter();
         HxStackAlert1225Cases.moveMate(c, 0, MOSSY);
@@ -444,8 +446,9 @@ final class HxRoomTimes1225Cases {
             c.ctx().waitTicks(4);
             c.check((Boolean) c.onClient(mc -> Mod.staticCall("hud.HudSeen", "drawnRecently", HUD_ID)), "the Room Times HUD is not drawn");
             String running = drawn(c);
-            c.check(running.matches("(?s).*Mossy.*Clear: \\d+\\.\\ds \\(best 10\\.9s\\).*Secrets: \\d+\\.\\ds \\(best 21\\.3s\\).*"),
-                    "the HUD draws " + running);
+            for (String line : List.of("Mossy", "Clear: \\d+\\.\\ds \\(best 10\\.9s\\)", "Secrets: \\d+\\.\\ds \\(best 21\\.3s\\)")) {
+                c.check(Pattern.compile(line).matcher(running).find(), "no '" + line + "' in the HUD's " + running);
+            }
             HxBestPace1225Cases.shot(c, "running");
             set.field(CFG, "hud", false);
             c.check(drawn(c).isEmpty(), "with Show on HUD off it draws " + drawn(c));

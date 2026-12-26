@@ -674,7 +674,10 @@ public class SimAutopilot2Tests implements FabricClientGameTest {
         Object layout = ModUnderTest.staticCall(LAYOUT, "capture");
         int id = (Integer) ModUnderTest.call(layout, "roomAtWorld", new Class<?>[]{double.class, double.class},
                 new Object[]{mc.player.getX(), mc.player.getZ()});
-        return room.equals(ModUnderTest.call(layout, "name", new Class<?>[]{int.class}, new Object[]{id}));
+        // The map gives the doorway's block to the room; the server refuses abilities only short of it.
+        return room.equals(ModUnderTest.call(layout, "name", new Class<?>[]{int.class}, new Object[]{id}))
+                && (Boolean) ModUnderTest.staticCall(LAYOUT, "inServerRoom", new Class<?>[]{double.class, double.class},
+                        new Object[]{mc.player.getX(), mc.player.getZ()});
     }
 
     /**

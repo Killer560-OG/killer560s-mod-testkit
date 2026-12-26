@@ -42,6 +42,11 @@ public class SimApFix1123Tests implements FabricClientGameTest {
     private static final String ABOVE = "1127-sim-ap-start-gap-above";
     /** goback-partial-1127: a go-back runs only the node whose secret wait was never met, not the whole route. */
     private static final String PARTIAL = "1127-sim-ap-goback-partial";
+    /**
+     * goback-replay-1224 (his 12-24 Altar go-back, 23:58:15: one node named, all 22 fired): the named node warps onto a
+     * node that already ran, and that landing must not fire it again.
+     */
+    private static final String CARRIED = "1224-sim-ap-goback-carried";
     /** ap-startnode-arm-1129: a start-node warp chain that stops short in the room is tried again at once. */
     private static final String SHORT = "1130-sim-ap-startnode-short";
     /** ap-startnode-arm-1129: a start-node warp that lands off the node is left at once, not after 40 ticks. */
@@ -98,9 +103,15 @@ public class SimApFix1123Tests implements FabricClientGameTest {
      * room) must count only the secrets an S+ needs. An origin jar kept both until the next pilot start.
      */
     private static final String LEFTOVER = "1225-sim-ap-sweep-leftover";
+    /**
+     * sim300-real-1225 (nine 20 s stalls in three sim floors): a path-less go-back that starts at its last node, an
+     * UNSNEAK, never led to the earlier missed node and stood until Route Stall.
+     */
+    private static final String GOSTALL = "1225-sim-ap-goback-stall";
+    /** sim300-real-1225: more walk gaps than the walk warp limit, each warp firing a node: all of them are warped. */
+    private static final String MANY = "1225-sim-ap-walk-many";
     private static final List<String> ALL = List.of(WALK, HOLD, BELOW, ABOVE, PARTIAL, SHORT, OFF, AFTER, UNKROT, WALK_NEAR,
-            SEALED, GIVEUP, COVERAGE, EXPLORE, LEFT, ROOMTIME,
-            LEFTOVER);
+            SEALED, GIVEUP, COVERAGE, CARRIED, EXPLORE, LEFT, ROOMTIME, LEFTOVER, GOSTALL, MANY);
     /** The walk node of the last {@link #twoNodeRoute}. */
     private static BlockPos lastWalkNode;
     private static final String AS = "com.killer560.hub.autosecret.AutoSecretFeature";
@@ -267,6 +278,9 @@ public class SimApFix1123Tests implements FabricClientGameTest {
         if (Scenario.named(PARTIAL)) {
             partialCase(ctx, used);
         }
+        if (Scenario.named(CARRIED)) {
+            carriedCase(ctx, used);
+        }
         if (Scenario.named(SEALED)) {
             sealedCase(ctx, used, 0);
         }
@@ -292,6 +306,98 @@ public class SimApFix1123Tests implements FabricClientGameTest {
         if (Scenario.named(AFTER)) {
             afterBloodCase(ctx, used);
         }
+        if (Scenario.named(GOSTALL)) {
+            walkStallCase(ctx, GOSTALL, 4, used);
+        }
+        if (Scenario.named(MANY)) {
+            walkStallCase(ctx, MANY, 6, used);
+        }
+    }
+
+    /**
+     * A path-less route of {@code count} nodes a walk apart. GOSTALL: #2 and the last node (an UNSNEAK) wait for a secret
+     * that never comes, so the go-back names both, starts at the last (he stands on it) and must warp to #2 from there.
+     * MANY: nothing waits; every node fires though there are more walk gaps than the warp limit.
+     */
+    private static void walkStallCase(ClientGameTestContext ctx, String name, int count, Set<String> used) {
+        boolean back = GOSTALL.equals(name);
+        String preBlood = ctx.computeOnClient(SimAutoSecretTests::preBloodName);
+        int here = ctx.computeOnClient(mc -> (Integer) ModUnderTest.call(ModUnderTest.staticCall(LAYOUT, "capture"),
+                "currentRoom", new Class<?>[]{}, new Object[]{}));
+        String room = null;
+        JsonObject route = null;
+        List<SimAutoSecretTests.Room> rooms = ctx.computeOnClient(SimAutoSecretTests::readRooms);
+        rooms.sort((a, b) -> Integer.compare(b.unfound(), a.unfound()));
+        for (SimAutoSecretTests.Room r : rooms) {
+            if (!r.reachable() || r.id() == here || r.unfound() <= 0 || r.name().equals("Unknown") || r.name().equals(preBlood)
+                    || used.contains(r.name()) || !SimAutoSecretTests.pathsOut(r)
+                    || List.of("PUZZLE", "TRAP", "BLOOD", "ENTRANCE").contains(r.type())) {
+                continue;
+            }
+            route = ctx.computeOnClient(mc -> spreadRoute(r, name, count, 0, back ? 1 : -1));
+            if (route != null) {
+                room = r.name();
+                break;
+            }
+        }
+        if (room == null) {
+            row(name, "FAIL|no reachable room on this floor has " + count + " standable blocks 6+ apart in its main tile");
+            return;
+        }
+        used.add(room);
+        if (back) {
+            JsonArray nodes = route.getAsJsonArray("nodes");
+            JsonObject early = nodes.get(1).getAsJsonObject();
+            JsonObject last = nodes.get(count - 1).getAsJsonObject();
+            // The first redo node ends on a sneak let-go: that shape used to hide the walk to the node after it.
+            early.addProperty("type", "UNSNEAK");
+            for (String k : new String[]{"awaitEnabled", "await", "amount"}) {
+                last.add(k, early.get(k));
+            }
+        }
+        SimAutoSecretTests.writeRoutes(ctx, Map.of(room, route));
+        freshRun(ctx);
+        long mark = LogTap.mark();
+        Boolean started = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS, "start"));
+        String target = room;
+        int finishes = 0;
+        boolean gaveUp = false;
+        boolean stopped = false;
+        for (int t = 0; t < 20 * 180 && finishes < (back ? 2 : 1) && !gaveUp && !stopped && Boolean.TRUE.equals(started); t += 5) {
+            ctx.waitTicks(5);
+            List<String> lines = LogTap.since(mark);
+            finishes = (int) lines.stream().filter(l -> l.contains("[AutoSecret] route " + target + " finished")).count();
+            gaveUp = lines.stream().anyMatch(l -> l.contains("[AutoSecret] route " + target + " stalled")
+                    || l.contains("[AutoSecret] route " + target + " waits for a walk"));
+            stopped = !ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS, "isRunning"));
+        }
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(AS, "stop", new Class<?>[]{String.class, boolean.class},
+                new Object[]{"test over", true}));
+        int[] first = new int[count];
+        int[] again = new int[count];
+        boolean went = false;
+        boolean named = false;
+        boolean warped = false;
+        for (String l : LogTap.since(mark)) {
+            went |= l.contains("[AutoSecret] endgame: " + target + " ended its route short");
+            named |= went && l.contains("going back for 2 node(s) of its route");
+            // The go-back enters at whichever redo node is nearer and is led to the other.
+            warped |= went && (l.contains("[AutoRoutes] walk gap in " + target + ": warping onto #2 ")
+                    || l.contains("[AutoRoutes] walk gap in " + target + ": warping onto #4 "));
+            for (int k = 0; k < count; k++) {
+                String type = back && k == 1 ? "UNSNEAK" : "ROTATE";
+                if (l.contains("[AutoRoutes] Node #" + (k + 1) + " " + type + " finished")) {
+                    (went ? again : first)[k]++;
+                }
+            }
+        }
+        boolean firstAll = java.util.Arrays.stream(first).allMatch(n -> n >= 1);
+        boolean pass = Boolean.TRUE.equals(started) && firstAll && !gaveUp && finishes >= (back ? 2 : 1)
+                && (!back || went && named && warped && again[1] >= 1 && again[count - 1] >= 1 && again[0] == 0 && again[2] == 0);
+        row(name, (pass ? "PASS" : "FAIL") + "|route in " + room + " (" + count + " nodes a walk apart): started " + started
+                + ", first run fired " + java.util.Arrays.toString(first) + (back ? ", went back " + went + ", named #2 and #4 "
+                + named + ", warped on to the other " + warped + ", go-back fired " + java.util.Arrays.toString(again)
+                + " (want #2 and #4)" : "") + ", route given up " + gaveUp + ", route finished " + finishes + " time(s)");
     }
 
     /**
@@ -698,6 +804,67 @@ public class SimApFix1123Tests implements FabricClientGameTest {
                 + (goBack >= 0) + ", named only #3 " + named + ", go-back fired " + java.util.Arrays.toString(again)
                 + " (want only #3), route finished " + finishes + " time(s), {runs timed, ticks} "
                 + java.util.Arrays.toString(timed) + " (want none)");
+    }
+
+    /**
+     * {@link #sealedRoute} without the shell and the stacked node, the wait on the warp: #1 start, #2 ETHERWARP waiting for
+     * a secret that never comes, warping onto #3, then #4 and #5 a walk apart. The go-back names #2 alone; its landing in
+     * #3 must not fire #3 (or anything else) again. On origin #3 fires a second time.
+     */
+    private static void carriedCase(ClientGameTestContext ctx, Set<String> used) {
+        Map.Entry<String, JsonObject> pick = sealedPick(ctx, used);
+        if (pick == null) {
+            row(CARRIED, "FAIL|no reachable room on this floor fits the route");
+            return;
+        }
+        String room = pick.getKey();
+        JsonArray nodes = pick.getValue().getAsJsonArray("nodes");
+        JsonObject warp = nodes.get(2).getAsJsonObject();
+        JsonObject landed = nodes.get(3).getAsJsonObject();
+        for (String k : new String[]{"awaitEnabled", "await", "amount"}) {
+            warp.add(k, landed.remove(k));
+        }
+        nodes.remove(1);
+        SimAutoSecretTests.writeRoutes(ctx, Map.of(room, pick.getValue()));
+        long mark = LogTap.mark();
+        freshRun(ctx);
+        Boolean started = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS, "start"));
+        int finishes = 0;
+        boolean stopped = false;
+        for (int t = 0; t < 20 * 180 && finishes < 2 && !stopped && Boolean.TRUE.equals(started); t += 5) {
+            ctx.waitTicks(5);
+            finishes = (int) LogTap.since(mark).stream()
+                    .filter(l -> l.contains("[AutoSecret] route " + room + " finished")).count();
+            stopped = !ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS, "isRunning"));
+        }
+        // A replayed node would fire on the go-back's landing, after the finish count: let it show.
+        ctx.waitTicks(40);
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(AS, "stop", new Class<?>[]{String.class, boolean.class},
+                new Object[]{"test over", true}));
+        List<String> lines = LogTap.since(mark);
+        int[] first = new int[5];
+        int[] again = new int[5];
+        boolean back = false;
+        boolean named = false;
+        for (String l : lines) {
+            back |= l.contains(room + " ended its route short");
+            named |= back && l.contains("going back for 1 node(s) of its route");
+            for (int k = 0; k < 5; k++) {
+                if (l.contains("[AutoRoutes] Node #" + (k + 1) + " " + (k == 1 ? "ETHERWARP" : "ROTATE") + " finished")) {
+                    (back ? again : first)[k]++;
+                }
+            }
+        }
+        boolean firstAll = true;
+        for (int k = 0; k < 5; k++) {
+            firstAll &= first[k] >= 1;
+        }
+        boolean only = again[1] >= 1 && again[0] + again[2] + again[3] + again[4] == 0;
+        boolean pass = Boolean.TRUE.equals(started) && firstAll && back && named && only && finishes >= 2;
+        row(CARRIED, (pass ? "PASS" : "FAIL") + "|route in " + room + " (#2 warps onto #3 and waits for a secret that never"
+                + " comes): started " + started + ", first run fired " + java.util.Arrays.toString(first) + ", went back "
+                + back + ", named only #2 " + named + ", go-back fired " + java.util.Arrays.toString(again)
+                + " (want only #2), route finished " + finishes + " time(s)");
     }
 
     private static final java.util.regex.Pattern BEGINS = java.util.regex.Pattern.compile(
@@ -1270,11 +1437,19 @@ public class SimApFix1123Tests implements FabricClientGameTest {
         double eye = (Double) ModUnderTest.staticCall(TELEPORT_UTILS, "eyeHeight", new Class<?>[]{boolean.class},
                 new Object[]{true});
         List<BlockPos> others = new ArrayList<>();
-        for (int[] d : new int[][]{{10, 10}, {-10, -10}, {10, -10}, {-10, 10}, {8, 0}, {-8, 0}, {0, 8}, {0, -8}}) {
+        // More than four nodes rarely fit six blocks apart: they may stand three apart, on more candidates.
+        int apartSqr = count > 4 ? 9 : 36;
+        List<int[]> spots = new ArrayList<>(List.of(new int[][]{{10, 10}, {-10, -10}, {10, -10}, {-10, 10}, {8, 0}, {-8, 0},
+                {0, 8}, {0, -8}}));
+        if (count > 4) {
+            spots.addAll(List.of(new int[][]{{4, 4}, {-4, -4}, {4, -4}, {-4, 4}, {12, 0}, {-12, 0}, {0, 12}, {0, -12},
+                    {4, 0}, {-4, 0}, {0, 4}, {0, -4}}));
+        }
+        for (int[] d : spots) {
             BlockPos c = inTile(centre, Vec3.atCenterOf(centre).add(d[0], 0, d[1]));
-            boolean apart = c != null && c.distSqr(a) >= 36;
+            boolean apart = c != null && c.distSqr(a) >= apartSqr;
             for (BlockPos o : others) {
-                apart &= c != null && c.distSqr(o) >= 36;
+                apart &= c != null && c.distSqr(o) >= apartSqr;
             }
             if (apart && others.size() < count - 1 && ModUnderTest.staticCall(TELEPORT_UTILS, "getEtherwarpDirection",
                     new Class<?>[]{Vec3.class, BlockPos.class, double.class},

@@ -56,6 +56,11 @@ final class LowballSoulbound1223Cases {
             return null;
         });
         c.ticks(5);
+        return said(c);
+    }
+
+    /** The Lowball lines in chat now. */
+    static List<String> said(UiCase c) {
         return c.onClient(mc -> {
             @SuppressWarnings("unchecked")
             List<GuiMessage> all = (List<GuiMessage>) Mod.field(McCompat.chat(mc), "allMessages");

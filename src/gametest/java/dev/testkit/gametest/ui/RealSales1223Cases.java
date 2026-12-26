@@ -146,6 +146,116 @@ final class RealSales1223Cases {
                 .anyMatch(w -> ModScreenDriver.label(w).startsWith("Rate By Lowball Value")));
     }
 
+    /**
+     * The relay's recent sales (a local stand-in): three sales like the upgraded ALPHA, sold 30M, 31M and 32M above their
+     * upgrades, move its Real Sales base from the 10M lowest BIN to 31M without the caller ever waiting; a plain item asks
+     * nothing, two sales change nothing, an old relay (404) is asked once, and /lowball and the Deal Rating take the answer.
+     */
+    static void recentSales(UiCase c) throws Exception {
+        List<String> asked = new java.util.concurrent.CopyOnWriteArrayList<>();
+        int[] mode = {3}; // sales per answer, 0 = 404
+        var server = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/sales", ex -> {
+            asked.add(ex.getRequestURI().getQuery());
+            try {
+                Thread.sleep(700);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            double upgrades = byShares() - BASE;
+            String sales = java.util.stream.IntStream.range(0, mode[0]).mapToObj(i -> "{\"p\":" + (long) (30_000_000 + i * 1_000_000 + upgrades)
+                    + ",\"x\":{\"rarity_upgrades\":1,\"hot_potato_count\":15,\"enchantments\":{\"sharpness\":7}}}")
+                    .collect(java.util.stream.Collectors.joining(","));
+            byte[] body = ("{\"v\":1,\"sales\":[" + sales + "]}").getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            ex.sendResponseHeaders(mode[0] == 0 ? 404 : 200, body.length);
+            ex.getResponseBody().write(body);
+            ex.close();
+        });
+        server.start();
+        System.setProperty("killer560.net.sales-relay", "http://127.0.0.1:" + server.getAddress().getPort());
+        boolean wasGate = c.onClient(mc -> (Boolean) Mod.staticCall(GATE, "isEnabled"));
+        int wasSlot = c.onClient(mc -> mc.player.getInventory().getSelectedSlot());
+        try (var calc = Mod.with(CFG, "Calculator", true); var from = Mod.with(CFG, "Basis", basis("REAL_SALES"));
+             var on = Mod.with(TT_CFG, "Enabled", true); var rating = Mod.with(TT_CFG, "DealRating", true);
+             var by = Mod.with(TT_CFG, "LowballValue", true)) {
+            prices();
+            forgetSales();
+            c.onClient(mc -> Mod.staticCall(GATE, "setEnabled", false));
+            double today = byShares(), want = today - BASE + 31_000_000;
+            c.check(market(c, Lowball1216Cases.item("ALPHA", "Alpha", 1), "REAL_SALES") == BASE, "a plain item moved");
+            c.ticks(20);
+            c.check(asked.isEmpty(), "a plain item asked for sales: " + asked);
+
+            long t0 = System.currentTimeMillis();
+            double first = market(c, upgraded(), "REAL_SALES");
+            long took = System.currentTimeMillis() - t0;
+            c.check(Math.abs(first - today) < 1 && took < 600, "the first ask waited or moved: " + first + " in " + took + " ms");
+            c.ticks(40);
+            double real = market(c, upgraded(), "REAL_SALES");
+            c.note("first " + first + ", with sales " + real + ", asked " + asked);
+            c.check(Math.abs(real - want) < 1, "Real Sales with three sales " + real + ", expected " + want);
+            c.check(asked.equals(List.of("id=ALPHA&rec=1&lvl=0")), "asked " + asked);
+
+            forgetSales();
+            InvBatchCases.survival(c);
+            InvBatchCases.inventory(c, Map.of(0, upgraded()));
+            LowballSoulbound1223Cases.command(c, 0);
+            c.ticks(30);
+            List<String> said = LowballSoulbound1223Cases.said(c);
+            String market = (String) Mod.staticCall(CALC, "coins", Math.round(want));
+            c.check(line(said, "market").contains(market), "/lowball did not wait for the sales (" + market + "): " + said);
+
+            forgetSales();
+            Lowball1216Cases.open(c, "20,000,000", upgraded());
+            c.ticks(30);
+            List<String> panel = panel(c);
+            c.note("trade: " + panel);
+            c.check(line(panel, "You pay").contains(Math.round(2e9 / want) + "%"), "the Deal Rating did not take the sales: " + panel);
+            Lowball1216Cases.close(c);
+
+            mode[0] = 2;
+            forgetSales();
+            market(c, upgraded(), "REAL_SALES");
+            c.ticks(40);
+            c.check(Math.abs(market(c, upgraded(), "REAL_SALES") - today) < 1, "two sales moved the value");
+
+            mode[0] = 0;
+            forgetSales();
+            asked.clear();
+            market(c, upgraded(), "REAL_SALES");
+            c.ticks(40);
+            ItemStack other = upgraded();
+            CompoundTag tag = other.get(DataComponents.CUSTOM_DATA).copyTag();
+            tag.putInt("upgrade_level", 3);
+            other.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+            market(c, other, "REAL_SALES");
+            c.ticks(20);
+            c.check(Math.abs(market(c, upgraded(), "REAL_SALES") - today) < 1, "a 404 moved the value");
+            c.check(asked.size() == 1, "an old relay was asked again: " + asked);
+        } finally {
+            System.clearProperty("killer560.net.sales-relay");
+            server.stop(0);
+            forgetSales();
+            Lowball1216Cases.close(c);
+            Mod.staticCall(PRICES, "clearForTest");
+            c.onClient(mc -> {
+                Mod.staticCall(GATE, "setEnabled", wasGate);
+                mc.player.getInventory().setSelectedSlot(wasSlot);
+                return null;
+            });
+            InvBatchCases.inventory(c, Map.of());
+        }
+    }
+
+    /** Nothing held over from another case; absent in a mod without the recent sales, which then fails on the value. */
+    private static void forgetSales() {
+        try {
+            Mod.staticCall("lowball.RecentSales", "clearForTest");
+        } catch (Throwable absent) {
+            // the older mod
+        }
+    }
+
     static void dealRating(UiCase c) throws Exception {
         try (var on = Mod.with(TT_CFG, "Enabled", true); var rating = Mod.with(TT_CFG, "DealRating", false);
              var by = Mod.with(TT_CFG, "LowballValue", false); var from = Mod.with(CFG, "Basis", basis("REAL_SALES"))) {

@@ -241,11 +241,20 @@ final class HxBestPace1225Cases {
                 .with(CFG, "WatcherMoveSplit", false).with(CFG, "P5DragonLines", false).with(CFG, "P5RelicLines", false);
     }
 
-    static List<Component> chatSince(Minecraft mc, int before) {
+    /** The newest chat line, to read on from: the game keeps 100 lines, so counting them would lose some. */
+    static GuiMessage newest(Minecraft mc) {
         List<GuiMessage> all = HxSplitChat1102Cases.allMessages(mc);
+        return all.isEmpty() ? null : all.getFirst();
+    }
+
+    /** The lines after {@code mark}, oldest first. */
+    static List<Component> chatSince(Minecraft mc, GuiMessage mark) {
         List<Component> out = new ArrayList<>();
-        for (int i = all.size() - before - 1; i >= 0; i--) {
-            out.add(all.get(i).content());
+        for (GuiMessage line : HxSplitChat1102Cases.allMessages(mc)) {
+            if (line == mark) {
+                break;
+            }
+            out.addFirst(line.content());
         }
         return out;
     }
@@ -270,7 +279,7 @@ final class HxBestPace1225Cases {
             // A slower run, stage by stage.
             long t1 = t0 + 400_000L;
             long[] slow = {20_000, 50_000, 6_050, 28_400, 45_000, 38_550, 12_300, 31_800};
-            int before = c.onClient(mc -> HxSplitChat1102Cases.allMessages(mc).size());
+            GuiMessage before = c.onClient(HxBestPace1225Cases::newest);
             c.onClient(mc -> play(t1, slow, 0, -1));
             expect(c, "10 s into Blood Open", t1 + 10_000L, FIRST_TOTAL, "Blood Open", NO_GAP, "Boss Entry", NO_GAP, "Total", NO_GAP);
             expect(c, "Blood Open 2.61 s over", t1 + 25_000L, FIRST_TOTAL + 2610L, "Blood Open", 2610, "Boss Entry", 2610, "Total", 2610);
@@ -329,7 +338,7 @@ final class HxBestPace1225Cases {
             expect(c, "switched off", missed + 1000L, NO_GAP, "Blood Open", NO_GAP, "Maxor", NO_GAP, "Total", NO_GAP);
             long[] faster2 = fast.clone();
             faster2[1] -= 20_000;
-            int b2 = c.onClient(mc -> HxSplitChat1102Cases.allMessages(mc).size());
+            GuiMessage b2 = c.onClient(HxBestPace1225Cases::newest);
             c.onClient(mc -> whole(t3 + 400_000L, faster2, "305 (S+)", "03m 20s"));
             c.ctx().waitTicks(15);
             List<String> plain = c.onClient(mc -> chatSince(mc, b2).stream().map(Component::getString).toList());
@@ -482,7 +491,8 @@ final class HxBestPace1225Cases {
     }
 
     private static void hud(Session c) {
-        try (Settings set = settings(c, true).with(CFG, "AnnounceInChat", false); Records records = new Records(c, new JsonArray())) {
+        try (Settings set = settings(c, true).with(CFG, "AnnounceInChat", false).with(CFG, "Score300Hud", true);
+             Records records = new Records(c, new JsonArray())) {
             dungeon(c);
             long t0 = System.currentTimeMillis() - 500_000L;
             c.onClient(mc -> whole(t0, FIRST, "302 (S+)", "03m 47s"));
@@ -496,7 +506,7 @@ final class HxBestPace1225Cases {
             String drawn = c.onClient(mc -> HxStaleCases.element(mc, "split_timers"));
             c.note("drawn: " + drawn);
             c.check(drawn.contains("-2.39s") && drawn.contains("+2.50s") && drawn.contains("+0.11s") && drawn.contains("Pace")
-                    && drawn.contains("3m 47.22s"), "the HUD draws " + drawn);
+                    && drawn.contains("3m 47.22s") && drawn.contains("300 Score"), "the HUD draws " + drawn);
             shot(c, "running");
             // The editor's sample: names left, times and gaps each right-aligned, nothing over anything else.
             editor(c);
@@ -505,7 +515,11 @@ final class HxBestPace1225Cases {
             c.check(gaps.size() == 12, "gaps in the sample: " + gaps);
             c.check(gaps.stream().map(Box::x1).distinct().count() == 1, "the gaps' right edges differ: " + gaps);
             c.check(overlaps(boxes).isEmpty(), "texts over each other: " + overlaps(boxes));
-            c.check(boxes.stream().anyMatch(b -> b.text().equals("§bPace")), "no Pace row in the sample");
+            // 300 Score has no best to be read against: under Boss without a gap. Pace stands under Total.
+            List<String> names = boxes.stream().filter(b -> b.x0() == 0).map(b -> ChatFormatting.stripFormatting(b.text())).toList();
+            int boss = names.indexOf("Boss");
+            c.check(boss > 0 && names.indexOf("300 Score") == boss + 1 && names.indexOf("Total") == boss + 3
+                    && names.indexOf("Pace") == boss + 4, "the sample's rows: " + names);
             shot(c, "editor");
         } finally {
             c.onClient(mc -> {

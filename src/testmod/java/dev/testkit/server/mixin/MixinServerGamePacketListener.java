@@ -46,6 +46,14 @@ public class MixinServerGamePacketListener {
         }
     }
 
+    /** Before the server notes the use's sequence, so a use a case loses is never acked either. */
+    @Inject(method = "handleUseItem", at = @At("HEAD"), cancellable = true)
+    private void testkit$loseUse(net.minecraft.network.protocol.game.ServerboundUseItemPacket packet, CallbackInfo ci) {
+        if (HxBridge.onServerThread() && dev.testkit.server.hx.dungeon.HxAbilities.losesUse()) {
+            ci.cancel();
+        }
+    }
+
     /** The look his last movement packet gave the server, read before vanilla snaps him to the use's own (dungeon.npcLook). */
     @Inject(method = "handleUseItem", at = @At("HEAD"))
     private void testkit$heardLook(net.minecraft.network.protocol.game.ServerboundUseItemPacket packet, CallbackInfo ci) {
