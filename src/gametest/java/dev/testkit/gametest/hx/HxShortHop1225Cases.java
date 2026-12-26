@@ -86,10 +86,15 @@ final class HxShortHop1225Cases {
             plainNow |= !shift;
         } else if (p instanceof ServerboundAcceptTeleportationPacket) {
             ACCEPTS.add(tick);
+        } else if (p.type().id().getPath().equals("swing")) {
+            SWINGS.add(tick);
         } else if (p.type().id().getPath().equals("attack")) {
             ATTACKS.add(tick);
         }
     }
+
+    private static final List<Integer> SWINGS = new java.util.concurrent.CopyOnWriteArrayList<>();
+    private static volatile String crosshair = "";
 
     private static int count(Session c, String getter) {
         return c.onClient(mc -> {
@@ -413,9 +418,18 @@ final class HxShortHop1225Cases {
                 c.onClient(mc -> {
                     shift = mc.player.getLastSentInput().shift();
                     reset();
+                    SWINGS.clear();
+                    crosshair = "";
                     // Between ticks, as a mouse press: asked for in the next tick, the one the plain hop is due in.
-                    atFirst = click ? () -> net.minecraft.client.KeyMapping.click(
-                            Minecraft.getInstance().options.keyAttack.getDefaultKey()) : null;
+                    atFirst = click ? () -> {
+                        Minecraft m = Minecraft.getInstance();
+                        long seen = java.util.stream.StreamSupport.stream(m.level.entitiesForRendering().spliterator(), false)
+                                .filter(e -> e instanceof net.minecraft.world.entity.Interaction).count();
+                        crosshair = m.hitResult.getType() + " " + m.hitResult.getLocation() + ", " + seen + " interaction(s), eye "
+                                + m.player.getEyePosition() + " look " + m.player.getYRot() + "," + m.player.getXRot()
+                                + ", screen " + m.gui.screen();
+                        net.minecraft.client.KeyMapping.click(m.options.keyAttack.getDefaultKey());
+                    } : null;
                     HxStray1125Cases.run(mc, nodes(mc.player.position(), A, B, C));
                     return null;
                 });
@@ -424,7 +438,7 @@ final class HxShortHop1225Cases {
                 Vec3 end = c.onClient(mc -> mc.player.position());
                 int corr = count(c, "serverCorrections") - corr0;
                 c.note("attack" + (click ? " clicked" : " control") + ": uses" + show(uses) + "; attacks in ticks " + ATTACKS
-                        + "; " + corr + " correction(s)");
+                        + "; swings " + SWINGS + "; at the click [" + crosshair + "]; " + corr + " correction(s)");
                 c.check(uses.size() == 3 && uses.get(0)[1] == 1 && uses.get(1)[1] == 0,
                         "want sneaking, plain, sneaking:" + show(uses));
                 int due = uses.get(0)[0] + 1;
