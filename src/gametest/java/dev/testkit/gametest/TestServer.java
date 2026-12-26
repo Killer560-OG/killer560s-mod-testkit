@@ -19,6 +19,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.LockSupport;
 
 /**
  * A real dedicated Minecraft server, with GrimAC on it, run as a <b>separate process</b> for the
@@ -44,6 +45,7 @@ public final class TestServer implements AutoCloseable {
     /** The server's whole console, mirrored here: a failed startup explains itself hundreds of lines
      * above wherever a tail happens to begin. */
     private static Path consoleLog = Path.of("testserver-console.log");
+    private static Path world;
 
     /** Writes {@link #consoleLog}. Not the reader: an append can wait seconds for a busy disk, and the lines behind it
      * (the answer a case is waiting for) then reached {@link #log} after the case had given up. */
@@ -81,9 +83,17 @@ public final class TestServer implements AutoCloseable {
 
     /** Started while the client boots, see {@link #startEarly}. */
     private static TestServer early;
+    /** Closed by a case that called {@link #leaveUp}, and still running. */
+    private static TestServer spare;
+    private static final int SPARE_MILLIS = 15_000;
+    /** How long the player of the case before may take to leave. */
+    private static final int LEAVE_MILLIS = 10_000;
 
     private final Process process;
     private final CountDownLatch ready = new CountDownLatch(1);
+    private boolean staysUp;
+    /** The commands that empty the boxes this server was told to fill. */
+    private final List<String> undo = new ArrayList<>();
     private final Writer console;
     private final Thread reader = new Thread(this::pump, "anticheat-server-log");
     private final List<String> log = new ArrayList<>();
@@ -199,6 +209,14 @@ public final class TestServer implements AutoCloseable {
         int[] spawn = seedSpawn;
         seedWorld = null;
         seedSpawn = null;
+        TestServer left = takeSpare();
+        if (left != null && seed == null && left.emptied()) {
+            System.out.println("[anticheat] test server ready on " + address() + ", the last case's");
+            return left;
+        }
+        if (left != null) {
+            left.close();
+        }
         TestServer server = early;
         early = null;
         boolean ahead = server != null && seed == null && server.process.isAlive();
@@ -273,10 +291,11 @@ public final class TestServer implements AutoCloseable {
         }
 
         File dir = new File(props.getProperty("dir"));
+        world = dir.toPath().resolve("world");
         dir.mkdirs();
         wipeWorld(dir);
         if (seed != null) {
-            copyWorld(seed, new File(dir, "world").toPath());
+            copyWorld(seed, world);
         }
         enableVerboseToConsole(dir);
         port = readPortAndStayOffline(dir);
@@ -653,6 +672,9 @@ public final class TestServer implements AutoCloseable {
 
     /** Run a command on the server console, as the console. */
     public void command(String command) {
+        if (command.startsWith("testkit fill ")) {
+            undo.add(command.substring(0, command.lastIndexOf(' ')) + " minecraft:air");
+        }
         try {
             console.write(command);
             console.write("\n");
@@ -715,6 +737,17 @@ public final class TestServer implements AutoCloseable {
         if (!process.isAlive()) {
             return;
         }
+        if (staysUp) {
+            staysUp = false;
+            mark();
+            synchronized (TestServer.class) {
+                spare = this;
+            }
+            Thread end = new Thread(this::endSpare, "testkit-spare-server");
+            end.setDaemon(true);
+            end.start();
+            return;
+        }
         try {
             command("stop");
             if (!process.waitFor(STOP_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
@@ -725,6 +758,66 @@ public final class TestServer implements AutoCloseable {
             process.destroyForcibly();
         } catch (AssertionError e) {
             process.destroyForcibly();
+        }
+    }
+
+    /**
+     * For a case that changed nothing on this server but its own player and boxes of air it filled: {@link #close} hands it to
+     * the next {@link #start}, which takes it instead of starting one (13 s and more). With no such start soon after, it ends.
+     */
+    public void leaveUp() {
+        staysUp = true;
+    }
+
+    /** Whether {@link #close} left this server running for the next case. */
+    boolean leftUp() {
+        synchronized (TestServer.class) {
+            return spare == this;
+        }
+    }
+
+    /** After {@link #leaveUp}: takes out what that case built and all that was kept of its player. False when that cannot be done. */
+    private boolean emptied() {
+        long end = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(LEAVE_MILLIS);
+        while (countSince(" left the game") == 0) {
+            if (!process.isAlive() || System.nanoTime() > end) {
+                return false;
+            }
+            LockSupport.parkNanos(20_000_000L);
+        }
+        List.copyOf(undo).forEach(this::command);
+        undo.clear();
+        sync(30); // he is saved in the tick he leaves in, so that is done too
+        for (File kind : folder(world.resolve("players"))) {
+            for (File file : folder(kind.toPath())) {
+                file.delete();
+            }
+        }
+        return true;
+    }
+
+    private static File[] folder(Path path) {
+        File[] files = path.toFile().listFiles();
+        return files == null ? new File[0] : files;
+    }
+
+    private static synchronized TestServer takeSpare() {
+        TestServer left = spare;
+        spare = null;
+        return left;
+    }
+
+    private void endSpare() {
+        try {
+            Thread.sleep(SPARE_MILLIS);
+        } catch (InterruptedException e) {
+            return;
+        }
+        synchronized (TestServer.class) { // the next server needs the run folder, so its start waits for this end
+            if (spare == this) {
+                spare = null;
+                close();
+            }
         }
     }
 

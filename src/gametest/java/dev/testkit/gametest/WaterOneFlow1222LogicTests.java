@@ -9,6 +9,10 @@ import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 /**
  * "1222-logic-water-oneflow" (water-oneflow-replan-1222): his Water Board run of 12-22 (board 3, wool 023), in which the
@@ -87,6 +91,15 @@ public class WaterOneFlow1222LogicTests implements FabricClientGameTest {
             if (m.getName().equals(name) && m.getParameterCount() == args.length) return m.invoke(target, args);
         }
         throw new NoSuchMethodException(target.getClass().getName() + "." + name + "/" + args.length);
+    }
+
+    /** What {@code plans} return, in their order, made side by side: each has a planner and a model of its own. */
+    static <T> List<T> sideBySide(List<Callable<T>> plans) throws Exception {
+        List<T> out = new ArrayList<>();
+        try (ExecutorService pool = Executors.newFixedThreadPool(Math.clamp(Runtime.getRuntime().availableProcessors() / 4, 1, 8))) {
+            for (Future<T> plan : pool.invokeAll(plans)) out.add(plan.get());
+        }
+        return out;
     }
 
     /** The model the solver builds from a board read ({@code WaterPlane.model}), from its logged dump. */
@@ -174,6 +187,10 @@ public class WaterOneFlow1222LogicTests implements FabricClientGameTest {
         System.out.println("[" + name + "] PASS");
     }
 
+    /** A board read and its plan, with the search it took: 0 for the first. */
+    private record Made(Dump d, Object model, boolean running, Object planner, Object plan, int rung) {
+    }
+
     /** Plans every board read of {@code file} ({@code want} of them) with no click before {@code lead} and notes what is wrong with its clicks. */
     private void plans(String file, int want, long lead, Class<?> cls, Method planMethod, int[][] gap, List<String> problems) throws Exception {
         int[][] gates = new int[7][];
@@ -182,19 +199,26 @@ public class WaterOneFlow1222LogicTests implements FabricClientGameTest {
         int first = 0;
         int byItself = 0;
         int[] margins = new int[9];
+        List<Callable<Made>> searches = new ArrayList<>();
         for (Dump d : dumps) {
             Object m = model(d, gates);
-            boolean running = (Boolean) inv(m, "busy");
+            searches.add(() -> {
+                boolean running = (Boolean) inv(m, "busy");
+                for (int rung = 0; ; rung++) {
+                    Object planner = cls.getConstructor(int[].class, int[][].class, long.class)
+                            .newInstance(OUTLETS, gap, System.nanoTime() + BUDGETS_MS[rung] * 1_000_000L);
+                    Object plan = planMethod.invoke(planner, m, d.shut(), lead, List.of());
+                    if (rung == BUDGETS_MS.length - 1 || (Boolean) inv(plan, "ok")) return new Made(d, m, running, planner, plan, rung);
+                }
+            });
+        }
+        for (Made made : sideBySide(searches)) {
+            Dump d = made.d();
+            Object m = made.model();
+            boolean running = made.running();
+            Object planner = made.planner();
+            Object plan = made.plan();
             String where = file.substring(6, file.indexOf('-', 6)) + " lead " + lead + " plan " + d.plan() + " (tick " + d.tick() + ", doors shut " + d.shut() + ", water " + (running ? "running" : "at rest") + ")";
-            Object planner = null;
-            Object plan = null;
-            int rung = 0;
-            for (; rung < BUDGETS_MS.length; rung++) {
-                planner = cls.getConstructor(int[].class, int[][].class, long.class)
-                        .newInstance(OUTLETS, gap, System.nanoTime() + BUDGETS_MS[rung] * 1_000_000L);
-                plan = planMethod.invoke(planner, m, d.shut(), lead, List.of());
-                if ((Boolean) inv(plan, "ok")) break;
-            }
             List<?> clicks = (List<?>) inv(plan, "clicks");
             if (!(Boolean) inv(plan, "ok")) {
                 problems.add(where + ": no whole plan (" + clicks.size() + " clicks, done in " + inv(plan, "done") + " ticks)");
@@ -205,7 +229,7 @@ public class WaterOneFlow1222LogicTests implements FabricClientGameTest {
                 continue;
             }
             planned++;
-            if (rung == 0) first++;
+            if (made.rung() == 0) first++;
             margins[(Integer) inv(plan, "margin")]++;
             if ((Long) cls.getMethod("done", Class.forName(MODEL), int.class, List.class).invoke(planner, m, d.shut(), clicks) < 0) {
                 problems.add(where + ": its clicks do not finish the board in the water model: " + clicks);
