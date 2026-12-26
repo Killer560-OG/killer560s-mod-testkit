@@ -149,8 +149,8 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
             ModUnderTest.set(as, "setInstaClear", false);
             ModUnderTest.set(as, "setDoPuzzles", true);
             ModUnderTest.set(as, "setBloodFirst", false);
-            Object party = ModUnderTest.enumValue(AS_CONFIG + "$RunMode", "PARTY");
-            ModUnderTest.call(as, "setRunMode", new Class<?>[]{party.getClass()}, new Object[]{party});
+            Object mode = ModUnderTest.enumValue(AS_CONFIG + "$RunMode", air ? "SOLO" : "PARTY");
+            ModUnderTest.call(as, "setRunMode", new Class<?>[]{mode.getClass()}, new Object[]{mode});
             ModUnderTest.staticCall(SIM_STATE, "enter", new Class<?>[]{String.class}, new Object[]{"gametest"});
             liveMobs(air && clears ? 2 : 0);
         });
@@ -337,23 +337,24 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
         if (air) {
             lightHisPairs(ctx);
         }
-        ctx.runOnClient(mc -> {
-            puzzles(true);
-            if (AIR_PUZZLE.equals(name)) {
-                ModUnderTest.set(ModUnderTest.config(PUZZLES), "setAutoWeirdosEnabled", true);
-            }
-            setDropLast(miss ? 1 : 0);
-            if (AIR_UNLOADED.equals(name)) {
-                mc.options.renderDistance().set(2);
-            }
-        });
-        ctx.waitTicks(10);
         if (AIR_UNLOADED.equals(name)) {
             BlockPos g = goal;
+            ctx.runOnClient(mc -> mc.options.renderDistance().set(2));
             for (int i = 0; i < 200 && ctx.computeOnClient(mc -> loaded(mc, g)); i++) {
                 ctx.waitTicks(1);
             }
         }
+        ctx.runOnClient(mc -> {
+            puzzles(true);
+            if (air) {
+                beamsSolver(false); // Auto Beams waits for it, so the autopilot is at the puzzle first
+            }
+            if (AIR_PUZZLE.equals(name)) {
+                ModUnderTest.set(ModUnderTest.config(PUZZLES), "setAutoWeirdosEnabled", true);
+            }
+            setDropLast(miss ? 1 : 0);
+        });
+        ctx.waitTicks(10);
         boolean far = NAME_FAR.equals(name);
         airLifts = 0;
         atHit = null;
@@ -382,6 +383,19 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
         if (!Boolean.TRUE.equals(started)) {
             failures.add("Dungeon Autopilot refused to start");
             return;
+        }
+        if (air) {
+            // As in his run: the autopilot chose the puzzle and waits on it, so it has a tour whose next stop it can plan ahead.
+            String phase = "";
+            for (int i = 0; i < 100 && !"PUZZLE_WAIT".equals(phase); i++) {
+                ctx.waitTicks(1);
+                phase = ctx.computeOnClient(mc -> (String) ModUnderTest.staticCall(AS, "phaseName"));
+            }
+            if (!"PUZZLE_WAIT".equals(phase)) {
+                failures.add("the autopilot did not wait on " + ROOM + " (" + phase + ") - nothing measured");
+                return;
+            }
+            ctx.runOnClient(mc -> beamsSolver(true));
         }
         int solvedAt = -1;
         int t = 0;
@@ -656,6 +670,10 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
         } catch (ClassNotFoundException e) {
             throw new IllegalStateException(e);
         }
+        beamsSolver(on);
+    }
+
+    private static void beamsSolver(boolean on) {
         ModUnderTest.set(ModUnderTest.config("com.killer560.hub.puzzlesolvers.BeamsSolverConfig"), "setEnabled", on);
     }
 
