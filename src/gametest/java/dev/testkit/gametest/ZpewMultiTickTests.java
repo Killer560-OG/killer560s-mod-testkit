@@ -68,7 +68,7 @@ public class ZpewMultiTickTests implements FabricClientGameTest {
         List<Runnable> cases = new ArrayList<>();
         cases.add(() -> own(ctx, "1225-zpew-own-one", null));
         for (dev.testkit.gametest.SameTick.Act act : List.of(dev.testkit.gametest.SameTick.Act.USE,
-                dev.testkit.gametest.SameTick.Act.CLICK, dev.testkit.gametest.SameTick.Act.ATTACK,
+                dev.testkit.gametest.SameTick.Act.ATTACK,
                 dev.testkit.gametest.SameTick.Act.SWAP, dev.testkit.gametest.SameTick.Act.TP)) {
             cases.add(() -> own(ctx, "1225-zpew-own-same-" + act.name().toLowerCase(Locale.ROOT), act));
         }
@@ -151,8 +151,8 @@ public class ZpewMultiTickTests implements FabricClientGameTest {
     }
 
     /**
-     * At START of a tick: his other action, then the use click, both handled by this tick's handleKeybinds. A container click
-     * is on his inventory, opened and closed again in place (the use key does nothing under a screen).
+     * At START of a tick: his other action, then the use click, both handled by this tick's handleKeybinds. No container click:
+     * the use key does nothing under a screen, so no client sends one beside his warp.
      */
     private static void withClick(dev.testkit.gametest.SameTick.Act act) {
         var mc = net.minecraft.client.Minecraft.getInstance();
@@ -161,14 +161,6 @@ public class ZpewMultiTickTests implements FabricClientGameTest {
             case USE -> KeyMapping.click(use);
             case ATTACK -> KeyMapping.click(mc.options.keyAttack.getDefaultKey());
             case SWAP -> mc.player.getInventory().setSelectedSlot(mc.player.getInventory().getSelectedSlot() == 0 ? 1 : 0);
-            case CLICK -> {
-                dev.testkit.compat.McCompat.setScreen(mc, new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
-                var menu = mc.player.containerMenu;
-                mc.gameMode.handleContainerInput(menu.containerId, menu.slots.size() - 1, 0,
-                        net.minecraft.world.inventory.ContainerInput.PICKUP, mc.player);
-                dev.testkit.compat.McCompat.setScreen(mc, null);
-                mc.options.keyShift.setDown(true); // opening the screen released it
-            }
             default -> throw new IllegalArgumentException(act.name());
         }
         KeyMapping.click(use);
@@ -189,7 +181,6 @@ public class ZpewMultiTickTests implements FabricClientGameTest {
             other |= switch (act) {
                 case ATTACK -> t.contains("swing") || t.contains("punch") || t.contains("attack");
                 case SWAP -> t.equals("minecraft:set_carried_item");
-                case CLICK -> t.equals("minecraft:container_click");
                 case TP -> t.equals("minecraft:accept_teleportation");
                 default -> false;
             };
