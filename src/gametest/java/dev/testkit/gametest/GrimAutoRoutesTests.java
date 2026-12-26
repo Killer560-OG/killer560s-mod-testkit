@@ -13273,7 +13273,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             return queued;
         };
         try {
-            caseAutoClearHype(c, dev.testkit.gametest.SameTick.Act.USE, false);
+            caseAutoClearHype(c, dev.testkit.gametest.SameTick.Act.USE, false, false, true, "[AutoClear] etherwarp toward");
         } finally {
             acForce = null;
         }
