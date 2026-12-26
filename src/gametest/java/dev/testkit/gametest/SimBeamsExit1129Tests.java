@@ -152,6 +152,7 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
             Object party = ModUnderTest.enumValue(AS_CONFIG + "$RunMode", "PARTY");
             ModUnderTest.call(as, "setRunMode", new Class<?>[]{party.getClass()}, new Object[]{party});
             ModUnderTest.staticCall(SIM_STATE, "enter", new Class<?>[]{String.class}, new Object[]{"gametest"});
+            liveMobs(air && clears ? 2 : 0);
         });
         List<String> failures = new ArrayList<>();
         try {
@@ -204,6 +205,7 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
                     ModUnderTest.staticCall(ROUTE_STORE, "reload");
                 }
                 mc.options.renderDistance().set(renderBefore);
+                liveMobs(0);
                 ModUnderTest.staticCall(SIM_STATE, "leave");
             });
             ctx.runOnClient(mc -> mc.execute(() -> {
@@ -224,6 +226,12 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
             System.out.println("[" + name + "] FAIL - " + String.join("; ", failures));
             throw new AssertionError(failures.size() + " problem(s): " + String.join("; ", failures));
         }
+    }
+
+    /** Client thread. Starred mobs a tile from the next GO on, 1 HP and standing; 0 = none, every room clears as he enters. */
+    private static void liveMobs(int perTile) {
+        ModUnderTest.staticCall("com.killer560.hub.roomsim.SimLiveMobs", "configure", new Class<?>[]{int.class, double.class,
+                boolean.class, boolean.class}, new Object[]{perTile, 1.0, false, false});
     }
 
     /** 1128-sim-ac-dome-lever's floor (big enough for the floor graph to warm), Creeper Beams where the Dome was. */
