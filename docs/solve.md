@@ -131,6 +131,11 @@ Cases on the same Base, each adding its own settings and checks through `SolveEx
   as the aura clicks) - the board side of that wall - and the case requires the secret COUNTED with no click of the auto's
   own. Mod 40562c30: PASS (secret at 1.2 s); main (380349f2 merge): FAIL, never counted.
 
+- `93-solve-tictactoe-1223-landing`, `-threeweirdos-1223-landing`, `-teleportmaze-1223-chest` (`SimPuzzleLanding1223Tests`):
+  the first click after a landing the auto did not cause (a teleport by the case, the maze's end pad), counted in the mod's
+  own ticks from the jump to the click line. Limits 3, 3 and 4; with the gate's 6-tick teleport settle 7, 7 and 6. Tic Tac
+  Toe does it once per move and also fails on a click the board never counted.
+
 ## No-wait timing (93-solve-*-timing, 1015-grim-puzzle-nowait)
 
 Mod branch puzzles-nowait-1015 (killer560's rule: automation acts the very next tick, no fixed safety waits).

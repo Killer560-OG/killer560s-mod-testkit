@@ -1065,6 +1065,29 @@ public final class SimPuzzleSolveTests {
 
         private SolveExtra caseExtra;
 
+        /** "Working" ticks between the auto going on and the watch: a fast auto does it all while the approach waits. */
+        private static final java.util.concurrent.atomic.AtomicInteger EARLY_WORKING =
+                new java.util.concurrent.atomic.AtomicInteger();
+        private static volatile boolean countEarly;
+        private static boolean earlyHooked;
+
+        private static void countEarlyWorking(ClientGameTestContext ctx) {
+            ctx.runOnClient(mc -> {
+                EARLY_WORKING.set(0);
+                countEarly = true;
+                if (earlyHooked) {
+                    return;
+                }
+                earlyHooked = true;
+                net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(c -> {
+                    if (countEarly && (Boolean) ModUnderTest.staticCall(
+                            "com.killer560.hub.autopuzzles.AutoPuzzleActivity", "isWorking")) {
+                        EARLY_WORKING.incrementAndGet();
+                    }
+                });
+            });
+        }
+
         /** Boulder only: started by a (faked) Interactive Map arrival on the doorway spot, as the autopilot starts it. */
         boolean mapDoor() {
             return false;
@@ -1454,6 +1477,7 @@ public final class SimPuzzleSolveTests {
             if (caseExtra != null) {
                 caseExtra.beforeAutoOn(ctx);
             }
+            countEarlyWorking(ctx);
             ctx.runOnClient(mc -> configure(true, true));
             if (atMapDoor) {
                 // Stands in for the Interactive Map's path ending here: ClearExecutor moves these three when a path ends
@@ -1597,7 +1621,8 @@ public final class SimPuzzleSolveTests {
             int solvedAt = -1;
             // Ticks the mod's AutoPuzzleActivity read "working" (2026-10-14): what Auto Routes / Auto Secret / Auto Clear
             // hold under. A solve the auto did must have raised it, or those holds never happen for this puzzle.
-            int workingTicks = 0;
+            countEarly = false;
+            int workingTicks = EARLY_WORKING.get();
             double[] startPos = ctx.computeOnClient(mc -> new double[]{mc.player.getX(), mc.player.getY(),
                     mc.player.getZ()});
             double travelled = 0;
