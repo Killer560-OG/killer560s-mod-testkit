@@ -202,6 +202,11 @@ final class HxChestExit1223Cases {
         steps.add(chest);
     }
 
+    /** A server tick this long can outlast the mod's wait for a warp's landing (8 ticks here). */
+    private static final long STALL_MS = 300;
+    /** Legs a case plays again for a stalled server, at most. */
+    private static final int MAX_STALLS = 2;
+
     private static void same(Session c, String a, boolean blaze) {
         if (!Mod.isCheat()) {
             c.skipLegit("legit jar: Auto Puzzles and Dungeon Autopilot are cheat-only");
@@ -259,6 +264,7 @@ final class HxChestExit1223Cases {
             int warps0 = HxBeamsExit1129Cases.warps(c);
             List<String> bad = new ArrayList<>();
             int good = 0;
+            int stalls = 0;
             for (int leg = 0; leg < LEGS; leg++) {
                 // An empty slot goes before the breaker, so a breaker leg has none. His inventory click needs slot 9 empty.
                 String hand = leg % 3 == 1 || act == SameTick.Act.OPEN_CLICK ? "empty" : leg % 3 == 2 ? "shovel" : "pickaxe";
@@ -282,7 +288,7 @@ final class HxChestExit1223Cases {
                 c.ctx().waitTicks(3);
                 c.waitUntil("the action gate's teleport settle over", mc -> (Long) Mod.staticCall("util.ActionGate", "currentTick")
                         >= (Long) Mod.field("util.ActionGate", "teleportSettleUntilTick"), 100);
-                if (leg == 0) {
+                if (!tapped) {
                     // His click goes first and turns the look back, and the chest click needs a turn and then a tick: every third tick.
                     st = act == null ? null : c.onClient(mc -> SameTick.start(act,
                             act == SameTick.Act.USE_CLICK || act == SameTick.Act.DIG ? 3 : 1, HxChestExit1223Cases::feature,
@@ -312,6 +318,7 @@ final class HxChestExit1223Cases {
                 }
                 List<Object> nodes = c.onClient(mc -> HxBeamsExit1129Cases.path(mc, start, goal));
                 List<Object> toChest = blaze ? c.onClient(mc -> HxBeamsExit1129Cases.path(mc, first, stand)) : null;
+                c.hx().call("server.stall"); // measured from here on
                 SameTick his = st;
                 c.onClient(mc -> {
                     if (act == SameTick.Act.OPEN_CLICK) {
@@ -364,7 +371,13 @@ final class HxChestExit1223Cases {
                         : gap < gapWant || gap > most ? "the warp went " + gap + " tick(s) after the last click (want " + gapWant + "-" + most + ")"
                         : blaze && (wait < 0 || wait > (act == null ? 1 : 3)) ? "the chest was clicked " + wait + " tick(s) after he and it were there"
                         : uses != 1 ? uses + " warp uses for one path" : !landed ? "the warp never landed" : null;
-                if (wrong == null) {
+                long stall = c.hx().call("server.stall").getAsLong();
+                if (wrong != null && stall >= STALL_MS && stalls < MAX_STALLS) {
+                    // This server's pings are Grim's, so the mod cannot see it stall: a warp unanswered that long is sent again.
+                    stalls++;
+                    c.note("leg " + (leg + 1) + " played again: the server stalled " + stall + " ms in it (" + wrong + ")");
+                    leg--;
+                } else if (wrong == null) {
                     good++;
                 } else {
                     bad.add("leg " + (leg + 1) + ": " + wrong);
