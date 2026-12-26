@@ -128,6 +128,9 @@ final class HxChestExit1223Cases {
                     }
                 } else {
                     invoke(step, "tick", new Class<?>[]{Minecraft.class}, mc);
+                    if (atReady != null && clicks == before) {
+                        atReady.allow(1); // the body turned onto the chest: the click goes out at the next start
+                    }
                 }
                 if (clicks > before) {
                     steps.remove(step); // clicked: outside a dungeon room there is no end to take back
@@ -277,6 +280,8 @@ final class HxChestExit1223Cases {
                     return null;
                 });
                 c.ctx().waitTicks(3);
+                c.waitUntil("the action gate's teleport settle over", mc -> (Long) Mod.staticCall("util.ActionGate", "currentTick")
+                        >= (Long) Mod.field("util.ActionGate", "teleportSettleUntilTick"), 100);
                 if (leg == 0) {
                     // His click goes first and turns the look back, and the chest click needs a turn and then a tick: every third tick.
                     st = act == null ? null : c.onClient(mc -> SameTick.start(act,
@@ -310,7 +315,7 @@ final class HxChestExit1223Cases {
                 SameTick his = st;
                 c.onClient(mc -> {
                     if (act == SameTick.Act.OPEN_CLICK) {
-                        his.allow(blaze ? 0 : 1); // at the end of the tick that turns onto the chest: the click goes out in the same server tick
+                        his.allow(0); // until the tick before the chest click: that click then goes out in the same server tick
                     }
                     atReady = act == SameTick.Act.OPEN_CLICK ? his : null;
                     readyTick = -1;

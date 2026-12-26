@@ -96,6 +96,8 @@ public class SimChestExit1223Tests implements FabricClientGameTest {
     private static final int PING_MS = 40;
     /** Ticks he is watched once everything is done and he is out: longer than an unanswered click is given. */
     private static final int AWAY_TICKS = 40;
+    /** Tic Tac Toe: the computer's last square comes 62 ticks after his, and the small floor may be cleared by then. */
+    private static final int COMPUTER_TICKS = 62 + AWAY_TICKS + 10;
     /** Blaze: ticks after his start that the ten names go up (one to four more by run and room), and a chest after the last kill. */
     private static final int NAMES_AT = 6;
     private static final int CHEST_AFTER = 5;
@@ -130,7 +132,7 @@ public class SimChestExit1223Tests implements FabricClientGameTest {
                 int run = k;
                 String label = runs == 1 ? c.name : c.name + "#" + k;
                 try {
-                    SimBeamsExit1129Tests.onFloor(ctx, label, () -> SimBeamsExit1129Tests.floorCode(false, c.room),
+                    SimBeamsExit1129Tests.onFloor(ctx, label, () -> SimBeamsExit1129Tests.floorCode(false, false, c.room),
                             failures -> {
                                 play(ctx, c, label, run, failures);
                                 if (failures.isEmpty()) {
@@ -234,7 +236,8 @@ public class SimChestExit1223Tests implements FabricClientGameTest {
         boolean running = true;
         int namesAt = NAMES_AT + (run + (c.room.startsWith("Lower") ? 2 : 0)) % 5;
         int chestAt = -1;
-        for (int away = 0; t < 2400 && away < AWAY_TICKS && running; t++) {
+        int over = 0; // ticks since the autopilot had nothing left: the computer's last square may still be to come
+        for (int away = 0; t < 2400 && away < AWAY_TICKS && over <= COMPUTER_TICKS; t++) {
             // Once the puzzle's auto is at work: started sooner, the autopilot clears the other rooms first and has none left to leave for.
             if (!started && ctx.computeOnClient(mc -> (Boolean) Mod.staticCall("modules.Activities", "isRunning", "autopuzzles"))) {
                 started = ctx.computeOnClient(mc -> (Boolean) Mod.staticCall(AS, "startAutopilot"));
@@ -247,6 +250,7 @@ public class SimChestExit1223Tests implements FabricClientGameTest {
                 // the computer's first turn, finds nothing left and stops before the game is over.
                 if ("Tic Tac Toe".equals(c.room)) {
                     ctx.runOnClient(mc -> {
+                        ((Set<Object>) (Set<?>) Mod.field(AS, "puzzlesDone")).add(c.room); // as its goPuzzle: not chosen a second time
                         Mod.setField(AS, "target", c.room);
                         Mod.setField(AS, "puzzleSince", Mod.staticCall(ACTIVITY, "clock"));
                         Mod.staticCall(AS, "setPhase", Mod.staticCall(AS + "$Phase", "valueOf", "PUZZLE_WAIT"));
@@ -267,6 +271,7 @@ public class SimChestExit1223Tests implements FabricClientGameTest {
             }
             ctx.waitTicks(1);
             running = !started || ctx.computeOnClient(mc -> (Boolean) Mod.staticCall(AS, "isRunning"));
+            over = running ? 0 : over + 1;
             away = ctx.computeOnClient(mc -> done(c) && !c.room.equals(liveRoom())) ? away + 1 : 0;
         }
         ctx.runOnClient(mc -> tapOff());
