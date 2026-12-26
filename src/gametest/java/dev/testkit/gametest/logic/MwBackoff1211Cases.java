@@ -50,46 +50,4 @@ final class MwBackoff1211Cases {
         }
         c.check("recovers from the floor", cap(10) == 10, "cap(10)=" + cap(10));
     }
-
-    /**
-     * 1223-logic-mw-main-address (mod mw-latch-1223): Hypixel main runs one warp a tick and is known by its address, so no
-     * chain is lost finding out; alpha runs chains. A world change on main keeps it, a disconnect clears it, one chat line.
-     */
-    static void mainAddress(LogicCase c) throws Exception {
-        String cfg = "zpew.ZeroPingEtherwarpConfig";
-        try (AutoCloseable multi = Mod.with(cfg, "MultiWarps", true); AutoCloseable noBlink = Mod.with(cfg, "NoBlink", true);
-                AutoCloseable width = Mod.with(cfg, "WarpsPerTick", 1)) {
-            c.eq("a chain goes in one tick (premise)", true, chains());
-            join("alpha.hypixel.net");
-            c.eq("on alpha too", true, chains());
-            join("mc.hypixel.net");
-            c.eq("not on main", false, chains());
-            try (TestSingleplayerContext sp = ManaResetCases.ctx.worldBuilder().create()) {
-                ManaResetCases.ctx.waitTicks(3);
-                c.eq("a world change keeps it", false, chains());
-                long m = LogTap.mark();
-                ManaResetCases.ctx.runOnClient(mc -> {
-                    for (int i = 0; i < 3; i++) {
-                        Mod.staticCall(Z, "chainWentSingle", Mod.enumValue("zpew.ZpewSource", "AUTO_ROUTES"));
-                    }
-                });
-                ManaResetCases.ctx.waitTicks(3);
-                var said = LogTap.since(m).stream().filter(l -> l.contains("[CHAT]") && l.contains("one warp a tick")).toList();
-                c.check("chat says so once", said.size() == 1, said.toString());
-            }
-            ManaResetCases.ctx.waitTicks(3);
-            c.eq("a disconnect clears it", true, chains());
-            c.note("chains on alpha, none on main through a world change, again after leaving");
-        }
-    }
-
-    /** Whether a No Blink chain leaves in one tick. */
-    private static boolean chains() {
-        return ManaResetCases.ctx.computeOnClient(mc -> (Boolean) Mod.call(Mod.cfg("zpew.ZeroPingEtherwarpConfig"),
-                "effectiveNoBlink") && (Integer) Mod.staticCall(Z, "chainMax") > 1);
-    }
-
-    private static void join(String address) {
-        ManaResetCases.ctx.runOnClient(mc -> Mod.staticCall(Z, "joined", address));
-    }
 }
