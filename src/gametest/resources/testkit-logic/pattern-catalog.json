@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-26T09:20:53",
+ "generatedAt": "2026-12-26T09:38:39",
  "modSource": "batch",
- "modGitSha": "3d7be3403f9613320790f760bda8e3d48bc60e63",
+ "modGitSha": "c68c5efd8aff7e0108c34f98f82c6d791fb10439",
  "modSourceDirty": false,
  "count": 1119,
  "byKind": {
@@ -956,10 +956,10 @@
    "index": null,
    "file": "src/main/java/com/killer560/hub/autopuzzles/AutoPuzzleActivity.java",
    "line": 165,
-   "regex": "^PUZZLE SOLVED! (?:\\[[^\\]]{1,20}\\] )?([A-Za-z0-9_]{1,16}) [^!]{1,80}! Good job!$",
+   "regex": "^PUZZLE SOLVED! (?:\\[[^\\]]{1,20}\\] )?([A-Za-z0-9_]{1,16}) ([^!]{1,80})! Good job!$",
    "flags": null,
    "kind": "field",
-   "expr": "\"^PUZZLE SOLVED! (?:\\\\[[^\\\\]]{1,20}\\\\] )?([A-Za-z0-9_]{1,16}) [^!]{1,80}! Good job!$\""
+   "expr": "\"^PUZZLE SOLVED! (?:\\\\[[^\\\\]]{1,20}\\\\] )?([A-Za-z0-9_]{1,16}) ([^!]{1,80})! Good job!$\""
   },
   {
    "id": "autoreclaim.AutoReclaimFeature#CLAIM_DONE",
