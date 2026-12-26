@@ -34,7 +34,8 @@ import static dev.testkit.gametest.hx.HxKit.*;
  * clicked the tick after, its window closed and the step onto the pad in one tick, and the standing on the pad are all in it.
  * <ul>
  *   <li>1223-hx-maze-same-&lt;idle|use|dig|swap|click|tp&gt;: his right click, left click, hotbar scroll, inventory click (E in
- *       the tick of the chest click) or a further teleport's accept in the auto's ticks, both on the wire.</li>
+ *       the tick of the chest click) or a further teleport's accept in the auto's ticks, both on the wire. The further teleports
+ *       are server corrections, one of them right before each step up: GrimAC refuses a step up in the first move after one.</li>
  *   <li>1223-hx-maze-same-move: his own forward key from the tick after the chest click: the auto lets go of every key.</li>
  *   <li>1223-hx-maze-same-twice: the auto's tick run a second time in every client tick.</li>
  * </ul>
@@ -77,7 +78,6 @@ final class HxMaze1223Cases {
     private static volatile int closes;
     /** The server's own close of the window: it does that once he is out of the chest's reach, and the mod then drops a close it held. */
     private static volatile int serverCloses;
-    private static final java.util.Queue<String> TRACE = new java.util.concurrent.ConcurrentLinkedQueue<>();
 
     private final int[] cr;
 
@@ -112,12 +112,6 @@ final class HxMaze1223Cases {
             if (mc.player == null || !watching) {
                 return;
             }
-            var o = mc.options;
-            var v = mc.player.getDeltaMovement();
-            TRACE.add(String.format(Locale.ROOT, "t%d pos %.3f %.3f %.3f v %.3f %.3f %.3f yaw %.1f keys %s%s%s%s%s%s", tickNo,
-                    mc.player.getX(), mc.player.getY(), mc.player.getZ(), v.x, v.y, v.z, mc.player.getYRot(),
-                    o.keyUp.isDown() ? "W" : "", o.keyDown.isDown() ? "S" : "", o.keyLeft.isDown() ? "A" : "",
-                    o.keyRight.isDown() ? "D" : "", o.keySprint.isDown() ? "+sprintkey" : "", mc.player.isSprinting() ? "+sprint" : ""));
             if (twice) {
                 Object e = Mod.staticCall(MAP, "currentRoomEntry");
                 ModUnderTest.staticCall(Mod.ROOT + MAZE, "tick", new Class<?>[]{Minecraft.class, String.class},
@@ -223,6 +217,16 @@ final class HxMaze1223Cases {
         return e != null && ROOM.equals(Mod.field(e, "name"));
     }
 
+    /** On the floor, a slab or a pad to step onto within two ticks of his speed. */
+    private static boolean stepAhead(Minecraft mc) {
+        var v = mc.player.getDeltaMovement();
+        return mc.player.getY() == 69.0 && !mc.level.noCollision(mc.player, mc.player.getBoundingBox().expandTowards(v.x * 2, 0.0, v.z * 2));
+    }
+
+    private static int corrections() {
+        return (Integer) Mod.staticCall("util.ServerCorrections", "reports");
+    }
+
     private static int windows() {
         return (Integer) Mod.staticCall("util.ChestWindows", "count");
     }
@@ -294,14 +298,6 @@ final class HxMaze1223Cases {
                 if (chain != null) {
                     chain.accept(p);
                 }
-                if (watching && !p.getClass().getSimpleName().contains("Pong") && !p.getClass().getSimpleName().contains("TickEnd")) {
-                    TRACE.add("t" + tickNo + " > " + (p instanceof ServerboundMovePlayerPacket m ? String.format(Locale.ROOT,
-                            "move %.3f %.3f %.3f yaw %.1f ground %b", m.getX(0), m.getY(0), m.getZ(0), m.getYRot(0), m.isOnGround())
-                            : p instanceof net.minecraft.network.protocol.game.ServerboundPlayerInputPacket
-                            || p instanceof net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket
-                            || p instanceof net.minecraft.network.protocol.game.ServerboundAcceptTeleportationPacket
-                            || p instanceof ServerboundContainerClosePacket ? p.toString() : p.getClass().getSimpleName()));
-                }
                 if (p instanceof ServerboundUseItemOnPacket u && McPackets.useItemOnHitResult(u).getBlockPos().equals(chest)) {
                     clicks++;
                     clickAt = tickNo + 1; // the auto clicks at START, before this tick is counted
@@ -318,10 +314,6 @@ final class HxMaze1223Cases {
                 }
                 if (p instanceof net.minecraft.network.protocol.game.ClientboundContainerClosePacket) {
                     serverCloses++;
-                }
-                if (watching && (p instanceof net.minecraft.network.protocol.game.ClientboundContainerClosePacket
-                        || p instanceof net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket)) {
-                    TRACE.add("t" + tickNo + " < " + p);
                 }
             };
             twice = "twice".equals(a);
@@ -389,7 +381,6 @@ final class HxMaze1223Cases {
             clickAt = -1;
             closes = 0;
             serverCloses = 0;
-            TRACE.clear();
             landedAt = -1;
             watching = true;
             return null;
@@ -406,9 +397,21 @@ final class HxMaze1223Cases {
         int outAt = -1;
         int stopAt = -1;
         int t = 0;
+        int stepHop = -1;
+        int reports0 = c.onClient(mc -> corrections());
         for (; t < ROUND_TICKS; t++) {
-            if (act == SameTick.Act.TP && !sent && t % 7 == 3) {
-                c.server().command("execute as @a at @s run tp @s ~ ~ ~");
+            if (act == SameTick.Act.TP && !sent) {
+                int at = hop;
+                boolean step = stepHop != hop && c.onClient(mc -> stepAhead(mc));
+                if (hop == 4 && t % 7 == 3) {
+                    c.server().command("execute as @a at @s run tp @s ~ ~ ~"); // open floor: he keeps his speed
+                } else if (hop < 4 && (step || t % 7 == 3)
+                        && c.onClient(mc -> mc.player.getDeltaMovement().horizontalDistance() > 0.02)) {
+                    // A real correction: back to where the server has him, his speed gone. One that keeps his speed ("~ ~ ~") or
+                    // moves nothing can be followed by a step up GrimAC refuses with any keys, so with no mod at all.
+                    c.server().command("execute as @a run tp @s @s");
+                    stepHop = step ? at : stepHop;
+                }
             }
             c.ctx().waitTick();
             int now = tickNo;
@@ -463,7 +466,6 @@ final class HxMaze1223Cases {
             c.ctx().waitTick(); // the close leaves once he stands still (StillHold)
         }
         int opened = c.onClient(mc -> windows()) - windows0;
-        TRACE.forEach(l -> System.out.println("[maze-trace " + speed + "] " + l));
         c.note(String.format(Locale.ROOT, "speed %.1f step %.1f: %d landing(s), %d without a key in their own tick, chest clicked %d "
                         + "tick(s) after the last one, sent out after %d, %d chest click(s), %d window(s), %d close(s), %d by the server, %s after %d tick(s), "
                         + "off the start pad %d of the 4 ticks after he got on it",
@@ -479,6 +481,9 @@ final class HxMaze1223Cases {
         }
         if (outAt < 0 || t >= ROUND_TICKS) {
             return "not sent out and finished in " + ROUND_TICKS + " ticks (hop " + hop + ", " + stage + ")";
+        }
+        if (act == SameTick.Act.TP && c.onClient(mc -> corrections()) - reports0 < 3) {
+            return "fewer than 3 server corrections were reported";
         }
         if (act == null && !twice && (keyless > 0 || clickAt - endAt > 2 || startOff > 0)) {
             return keyless + " landing(s) without a key in their own tick, chest clicked " + (clickAt - endAt)
