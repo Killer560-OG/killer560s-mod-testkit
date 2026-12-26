@@ -132,9 +132,9 @@ public class SimApDoorLeave1225Tests implements FabricClientGameTest {
         List<String> ones = ctx.computeOnClient(mc -> LIKED.stream().filter(SimApDoorLeave1225Tests::oneCell).toList());
         String puzzle = ctx.computeOnClient(mc -> AUTOS.keySet().stream().filter(SimApDoorLeave1225Tests::oneCell).findFirst()
                 .orElse(null));
-        int steps = far ? 2 : 1;   // the third room down (Long Hall) has no doorway to the second
-        if (puzzle == null || ones.size() < 2 + steps) {
-            failures.add("the premise failed: one-cell rooms " + ones + ", puzzle " + puzzle);
+        List<String> down = far ? ctx.computeOnClient(mc -> joined(ones)) : ones.subList(2, Math.min(3, ones.size()));
+        if (puzzle == null || ones.size() < 3 || down.size() != (far ? 2 : 1)) {
+            failures.add("the premise failed: one-cell rooms " + ones + ", down from K " + down + ", puzzle " + puzzle);
             return "";
         }
         Map<Integer, String> drawn = new LinkedHashMap<>();
@@ -142,11 +142,11 @@ public class SimApDoorLeave1225Tests implements FabricClientGameTest {
         drawn.put(1, ones.get(0));
         drawn.put(2, ones.get(1));
         drawn.put(3, puzzle);
-        for (int i = 1; i <= steps; i++) {
-            drawn.put(i * 6 + 1, ones.get(1 + i));
+        for (int i = 0; i < down.size(); i++) {
+            drawn.put(i * 6 + 7, down.get(i));
         }
         String beyond = ones.get(1);
-        String goal = ones.get(1 + steps);
+        String goal = down.get(down.size() - 1);
         println(name, "drawn " + drawn + "; opened for " + puzzle + ", next work " + goal);
         ctx.runOnClient(mc -> {
             mc.options.renderDistance().set(far ? 2 : 16);   // the login tells the server
@@ -225,6 +225,18 @@ public class SimApDoorLeave1225Tests implements FabricClientGameTest {
             ModUnderTest.set(auto, AUTOS.get(puzzle), true);
         });
         BlockPos center = new BlockPos(n.x(), 0, n.z());
+        if (far) {
+            // The door falls 3 s into this run: he starts in K with the floor graph worked out, as it is minutes into a real one.
+            BlockPos stand = ctx.computeOnClient(mc -> (BlockPos) ModUnderTest.staticCall(
+                    "com.killer560.hub.livemap.autoclear.TeleportUtils", "nearestEtherwarpablePlanned", new Class<?>[]{BlockPos.class},
+                    new Object[]{ModUnderTest.staticCall(LAYOUT, "cellCenter", new Class<?>[]{int.class}, new Object[]{2})}));
+            long warm = LogTap.mark();
+            SimAcLooking1127.teleport(ctx, stand.above());
+            for (int i = 0; i < 300 && !saw(warm, "floor graph warm: "); i++) {
+                ctx.waitTicks(1);
+            }
+            ctx.waitTicks(40);
+        }
         long mark = LogTap.mark();
         ctx.runOnClient(mc -> ModUnderTest.staticCall(PILOT, "setOn", new Class<?>[]{boolean.class}, new Object[]{true}));
         int barrier = -1;
@@ -278,6 +290,29 @@ public class SimApDoorLeave1225Tests implements FabricClientGameTest {
             failures.add("the trip after the door went wrong: " + said);
         }
         return said;
+    }
+
+    /** The two rooms down from K for -far. The floor is drawn unturned: the first needs doorways north and south, N one north. */
+    private static List<String> joined(List<String> ones) {
+        List<String> pool = new ArrayList<>(ones.subList(Math.min(2, ones.size()), ones.size()));
+        for (Object o : (List<?>) ModUnderTest.staticCall(SIM + "RoomLibrary", "names")) {
+            String room = (String) o;
+            if (!ones.contains(room) && oneCell(room) && "NORMAL".equalsIgnoreCase((String) ModUnderTest.staticCall(
+                    SIM + "SimFloorGen", "typeOf", new Class<?>[]{String.class}, new Object[]{room}))) {
+                pool.add(room);
+            }
+        }
+        String mid = pool.stream().filter(r -> opens(r, 0) && opens(r, 2)).findFirst().orElse(null);
+        String last = pool.stream().filter(r -> !r.equals(mid) && opens(r, 0)).findFirst().orElse(null);
+        return mid == null || last == null ? List.of() : List.of(mid, last);
+    }
+
+    /** Whether the unturned room has a doorway on {@code side} (RoomDoors: 0 north, 2 south). */
+    private static boolean opens(String room, int side) {
+        Object mask = ModUnderTest.staticCall(SIM + "RoomDoors", "of", new Class<?>[]{String.class}, new Object[]{room});
+        return mask != null && ((java.util.Set<?>) ModUnderTest.call(mask, "edges", new Class<?>[0], new Object[0])).stream()
+                .anyMatch(e -> (Integer) ModUnderTest.staticCall(SIM + "RoomDoors", "sideOf", new Class<?>[]{int.class},
+                        new Object[]{e}) == side);
     }
 
     private static boolean oneCell(String room) {
