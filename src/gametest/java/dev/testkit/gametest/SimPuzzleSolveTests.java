@@ -1359,9 +1359,12 @@ public final class SimPuzzleSolveTests {
                     });
                 });
                 ctx.waitFor(mc -> set.get() != null, 200);
-                ctx.waitTicks(5);
-                double clientSpeed = ctx.computeOnClient(mc -> mc.player.getAttributeValue(
-                        net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED));
+                double clientSpeed = 0;
+                for (int t = 0; t < 200 && (t < 5 || Math.abs(clientSpeed - speed / 1000.0) > 1e-6); t++) { // a stalled server sends it late
+                    ctx.waitTicks(1);
+                    clientSpeed = ctx.computeOnClient(mc -> mc.player.getAttributeValue(
+                            net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED));
+                }
                 println(name, String.format("sim speed %d: server attribute %.3f, client %.3f", speed, set.get(),
                         clientSpeed));
                 if (Math.abs(clientSpeed - speed / 1000.0) > 1e-6) {

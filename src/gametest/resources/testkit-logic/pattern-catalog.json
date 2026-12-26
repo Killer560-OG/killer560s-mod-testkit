@@ -1,14 +1,14 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-26T09:20:53",
+ "generatedAt": "2026-12-26T10:56:51",
  "modSource": "batch",
- "modGitSha": "3d7be3403f9613320790f760bda8e3d48bc60e63",
+ "modGitSha": "8c96723273d669bba7233ee0a24a9fab484daace",
  "modSourceDirty": false,
- "count": 1119,
+ "count": 1120,
  "byKind": {
   "dynamic": 14,
   "element": 63,
-  "field": 995,
+  "field": 996,
   "local": 47
  },
  "unresolved": 180,
@@ -336,6 +336,18 @@
    "flags": null,
    "kind": "field",
    "expr": "\"[A-Za-z0-9 _\\\\-.]+\""
+  },
+  {
+   "id": "ap3.Ap3TrapWalk#GRANTED_SPEED",
+   "cls": "ap3.Ap3TrapWalk",
+   "field": "GRANTED_SPEED",
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/ap3/Ap3TrapWalk.java",
+   "line": 140,
+   "regex": "^\\s*Granted you .*\\+([\\d.]+)\\W+Speed\\b",
+   "flags": null,
+   "kind": "field",
+   "expr": "\"^\\\\s*Granted you .*\\\\+([\\\\d.]+)\\\\W+Speed\\\\b\""
   },
   {
    "id": "architect.ArchitectDraftFeature#FAIL_PATTERNS[0]",
@@ -956,10 +968,10 @@
    "index": null,
    "file": "src/main/java/com/killer560/hub/autopuzzles/AutoPuzzleActivity.java",
    "line": 165,
-   "regex": "^PUZZLE SOLVED! (?:\\[[^\\]]{1,20}\\] )?([A-Za-z0-9_]{1,16}) [^!]{1,80}! Good job!$",
+   "regex": "^PUZZLE SOLVED! (?:\\[[^\\]]{1,20}\\] )?([A-Za-z0-9_]{1,16}) ([^!]{1,80})! Good job!$",
    "flags": null,
    "kind": "field",
-   "expr": "\"^PUZZLE SOLVED! (?:\\\\[[^\\\\]]{1,20}\\\\] )?([A-Za-z0-9_]{1,16}) [^!]{1,80}! Good job!$\""
+   "expr": "\"^PUZZLE SOLVED! (?:\\\\[[^\\\\]]{1,20}\\\\] )?([A-Za-z0-9_]{1,16}) ([^!]{1,80})! Good job!$\""
   },
   {
    "id": "autoreclaim.AutoReclaimFeature#CLAIM_DONE",
