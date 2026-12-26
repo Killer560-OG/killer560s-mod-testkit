@@ -42,9 +42,15 @@ final class Phone1225MenuCases {
         return code;
     }
 
-    private static void toNetherAndBack(Session c) {
+    /** Both ends on solid ground: a fall after the change is not what is tested. */
+    private static void toNetherAndBack(Session c, double[] back) {
+        String nether = "execute in minecraft:the_nether run ";
+        c.server().command(nether + "forceload add -16 -16 15 15");
+        c.server().command(nether + "fill -3 100 -3 3 100 3 minecraft:stone");
+        c.server().command(nether + "fill -3 101 -3 3 104 3 minecraft:air");
         for (String where : new String[]{"minecraft:the_nether", "minecraft:overworld"}) {
-            c.server().command("execute in " + where + " run tp @a 0 120 0");
+            c.server().command("execute in " + where + " run tp @a "
+                    + (where.endsWith("nether") ? "0.5 101 0.5" : back[0] + " " + back[1] + " " + back[2]));
             c.waitUntil("to be in " + where, mc -> mc.level != null && mc.level.dimension().toString().contains(where), 400);
             c.ctx().waitTicks(20);
         }
@@ -91,7 +97,7 @@ final class Phone1225MenuCases {
             if (cheat) c.ctx().runOnClient(mc -> Mod.staticCall(RELIST, "bidsCheckForTest", 0L));
             c.ctx().waitTicks(200);
             c.check(sent(c, "ah") == 0 && held(c), "under the Stop: commands " + c.commands() + ", held " + held(c));
-            toNetherAndBack(c);
+            toNetherAndBack(c, at);
             c.ctx().waitTicks(140);
             c.check(held(c), "a world change ended the phone's Stop");
             c.check(sent(c, "ah") == 0, "Auto Relist went after a world change: " + c.commands());
@@ -110,7 +116,7 @@ final class Phone1225MenuCases {
                 Mod.staticCall(MACRO, "onPress", 74, "J", false, false);
             });
             c.check(held(c), "the Emergency Cancel Key set no hold");
-            toNetherAndBack(c);
+            toNetherAndBack(c, at);
             c.check(!held(c), "the Emergency Cancel Key's hold outlived a world change");
             c.check(kept, terminal);
             c.note("commands " + c.commands());

@@ -5752,7 +5752,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             ctx.runOnClient(mc -> ModUnderTest.staticCall(EXECUTOR, "clearStoppedByUser"));
             long m = LogTap.mark();
             boolean startedHeld = arm(ctx, 13, 20, 0f, 80f);
-            boolean refused = logHas(m, "start refused: the Emergency Cancel Key hold");
+            boolean refused = logHas(m, "start refused: automation is held");
             if (startedHeld) {
                 stopRoute(ctx);
             }

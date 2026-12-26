@@ -42,6 +42,10 @@ final class HxPhone1225Cases {
                 if (mc.getCurrentServer() != null) mc.getCurrentServer().ip = "mc.hypixel.net";
                 Mod.staticCall("util.SkyblockGate", "setEnabled", false);
             });
+            // A warp is taken only on SkyBlock, which the mod reads from the sidebar.
+            c.server().command("scoreboard objectives add k560sb dummy \"SKYBLOCK\"");
+            c.server().command("scoreboard objectives setdisplay sidebar k560sb");
+            c.waitUntil("the SkyBlock sidebar", mc -> (Boolean) Mod.staticCall("util.SkyblockGate", "isOnSkyblock"), 100);
             PhoneKit p = PhoneKit.attach(c.ctx(), true, true);
             WireCapture.start();
             String code = p.code(c.ctx(), p.act("warp", "to", "hub; op Someone"));
@@ -83,6 +87,7 @@ final class HxPhone1225Cases {
             }
             c.note("wire " + wire());
         } finally {
+            c.server().command("scoreboard objectives remove k560sb");
             WireCapture.stop();
             WireCapture.describe = null;
             PhoneKit.clean(c.ctx());
