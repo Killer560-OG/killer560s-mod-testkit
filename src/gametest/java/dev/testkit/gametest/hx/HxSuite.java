@@ -51,12 +51,13 @@ public class HxSuite implements FabricClientGameTest {
                     HxGreenStart1122Cases.register(s);
                     HxGreenWarp1126Cases.register(s);
                     HxAcSpawnTrip1202Cases.register(s);
+                    HxAirStart1223Cases.register(s);
                     HxHopHisClick1202Cases.register(s);
                     HxQuizWarp1129Cases.register(s);
                     HxNpcWarp1224Cases.register(s); // warps while the heard look is on an NPC (weirdos-npcaim-1224)
                     HxQuizMinions1129Cases.register(s);
                     HxQuizLearn1223Cases.register(s);
-                    HxLeaveWaits1129Cases.register(s); // Leave Puzzle Waits same-tick warps (ac-puzzle-interleave-1129)
+                    HxLeaveWaits1129Cases.register(s); // Leave Rooms Early same-tick warps (ac-puzzle-interleave-1129)
                     HxWaterLeave1223Cases.register(s); // off at Water Board's last lever, back for its chest (ap-water-gap-1223)
                     HxMapSettle1225Cases.register(s); // a puzzle click right after a map trip (aclt-puzzlesettle-1225)
                     HxHideLow1129Cases.register(s);   // 1129-hx-hidelow-same-* (ac-hide-low-1129)

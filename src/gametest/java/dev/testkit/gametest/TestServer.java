@@ -225,7 +225,13 @@ public final class TestServer implements AutoCloseable {
         } else {
             if (server != null) {
                 // It died, or this case wants another world: both need the run folder to themselves.
-                server.process.destroyForcibly().onExit().join();
+                // Not onExit().join(): the JDK's "process reaper" thread completes it, and when that thread dies (seen:
+                // StackOverflowError in it) the join never returns and the run hangs until its watchdog.
+                try {
+                    server.process.destroyForcibly().waitFor(STOP_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
             }
             server = launch(seed, null, false);
         }
