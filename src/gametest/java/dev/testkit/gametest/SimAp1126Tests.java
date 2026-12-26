@@ -259,6 +259,9 @@ public class SimAp1126Tests implements FabricClientGameTest {
                         new Class<?>[]{Minecraft.class, int.class}, new Object[]{mc, witherDoor}));
                 ctx.waitFor(mc -> locked(witherDoor), 200);
                 configure(ctx, false, false, "LEAST_ETHERWARPS");
+                // Ice Fill First would go and get the key itself (1225-sim-quizkey-icefill): these two are the Autopilot's own.
+                ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autosecret.AutoSecretConfig"),
+                        "setIceFillFirst", false));
                 long mark = LogTap.mark();
                 if (!start(ctx)) {
                     trackFails.add(tag + ": the Autopilot refused to start");
@@ -421,6 +424,7 @@ public class SimAp1126Tests implements FabricClientGameTest {
                 Object auto = ModUnderTest.config("com.killer560.hub.autopuzzles.AutoPuzzlesConfig");
                 ModUnderTest.set(auto, "setAutoQuizEnabled", false);
                 ModUnderTest.set(auto, "setAutoIceFillEnabled", false);
+                ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autosecret.AutoSecretConfig"), "setIceFillFirst", true);
                 ModUnderTest.set(auto, "setAutoPuzzlesMasterEnabled", false);
             } catch (Throwable ignored) {
                 // cleanup must not replace the verdict
