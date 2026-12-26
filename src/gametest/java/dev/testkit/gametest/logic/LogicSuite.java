@@ -349,6 +349,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.run(ctx, "1223-logic-quiz-minions", QuizLearn1223Cases::minions);
         LogicCase.run(ctx, "1223-logic-quiz-file", QuizLearn1223Cases::file);
         LogicCase.run(ctx, "1223-logic-quiz-clock", QuizLearn1223Cases::clock);
+        LogicCase.run(ctx, "1225-logic-golemforge", Golemforge1225Cases::golemforge);
         LogicCase.run(ctx, "1224-logic-quiz-guess-press", QuizGuess1224Cases::press);
         LogicCase.run(ctx, "1224-logic-quiz-guess-wrong", QuizGuess1224Cases::wrong);
         LogicCase.run(ctx, "1224-logic-quiz-guess-right", QuizGuess1224Cases::right);
