@@ -234,7 +234,8 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.runOffClient(ctx, "1224-logic-ac-tripqueue", TripFirst1224Cases::tripQueue);
         ManaResetCases.ctx = ctx;
         LogicCase.runOffClient(ctx, "2776-logic-mana-world-reset", ManaResetCases::worldReset);
-        LogicCase.run(ctx, "1202-logic-mana-lore-cost", ManaResetCases::loreCost);
+        LogicCase.runOffClient(ctx, "1202-logic-mana-lore-cost", ManaResetCases::loreCost);
+        LogicCase.runOffClient(ctx, "1223-logic-mana-count", ManaResetCases::count);
         IdleSpeed1223Cases.ctx = ctx;
         LogicCase.runOffClient(ctx, "1223-logic-idle-speed", IdleSpeed1223Cases::shortCase);
         // Thirteen minutes of waiting: only when its own name is asked for.
