@@ -13434,6 +13434,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             c.server().command("kill @e[tag=idlehit]");
             c.server().command("kill @e[type=minecraft:item]");
             c.server().command("clear @p");
+            ctx.waitTicks(5);   // the console command runs late: given at once, it wiped the first slots again
             giveHotbar(ctx, c.hx(), c);   // the session's hotbar, which the cases after this one count on
         }
     }
