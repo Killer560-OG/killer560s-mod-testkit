@@ -13,9 +13,10 @@ import java.util.List;
 
 /**
  * 1222-zpew-onelook: his own warps on a server that runs only the uses at a tick's first look, as Hypixel main does
- * ({@code dungeon.oneLook}). Warps Per Tick sends its extras at the look of his click, so all ten must run in either Multi
- * Warp Mode, also once the mod has learned the rule. Aimed Warps sends each press in a tick of its own (a banked one
- * in Blink, a split chain in No Blink), so every look must land in either mode. The control is the harness's own three uses at three looks in one tick: one runs.
+ * ({@code dungeon.oneLook}). Warps Per Tick sends its extras at the look of his click, so all ten must run, also once the
+ * mod has learned the rule. Aimed Warps sends each press in a banked tick of its own, so every look must land; with no bank
+ * (and an old config naming the removed bankless mode) it sends no tick end of its own. The control is the harness's own
+ * three uses at three looks in one tick: one runs.
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class ZpewOneLook1222Tests implements FabricClientGameTest {
@@ -49,49 +50,54 @@ public class ZpewOneLook1222Tests implements FabricClientGameTest {
                 if (control.warps() != 1 || dropped != 2) {
                     problems.add("control: the server ran " + control.warps() + " and dropped " + dropped + " of three looks");
                 }
-                for (boolean noBlink : new boolean[]{false, true}) {
-                    mode(ctx, noBlink);
-                    ZpewMultiTickTests.setWpt(ctx, 10);
-                    server.mark();
-                    String label = "wpt-10 " + (noBlink ? "no blink" : "blink");
-                    problems.addAll(ZpewMultiTickTests.shot(ctx, server, hx, scenario, who, LAT, label, 1,
-                            () -> ctx.getInput().pressKey(o -> o.keyUse), 10, 10, 9));
-                    if (!scenario.flags().isEmpty()) {
-                        problems.add(label + ": " + scenario.flags());
-                    }
+                ZpewMultiTickTests.setWpt(ctx, 10);
+                server.mark();
+                problems.addAll(ZpewMultiTickTests.shot(ctx, server, hx, scenario, who, LAT, "wpt-10", 1,
+                        () -> ctx.getInput().pressKey(o -> o.keyUse), 10, 10, 9));
+                if (!scenario.flags().isEmpty()) {
+                    problems.add("wpt-10: " + scenario.flags());
                 }
                 ZpewMultiTickTests.setWpt(ctx, 1);
                 ctx.runOnClient(mc -> Mod.set(ZP_CFG, "setAimedWarps", true));
                 gate = BlinkTests.setUp(ctx, 20);
                 BlinkTests.chargeOn(ctx);
                 ZpewLooksTests.waitAimed = true;
-                for (boolean noBlink : new boolean[]{false, true}) {
-                    mode(ctx, noBlink);
-                    for (int n : new int[]{3, 5}) {
-                        Vec3 at = ZpewLooksTests.feet(0);
-                        ZpewCampaignTests.tpTo(ctx, server, who, at.x, at.y, at.z, true);
-                        ctx.waitTicks(30); // the bank fills standing still
-                        String label = "aimed n=" + n + (noBlink ? " no blink" : " blink");
-                        ZpewLooksTests.Result r = ZpewLooksTests.shot(ctx, server, hx, scenario, who, LAT, label,
-                                ZpewLooksTests.presses(ctx, n), n);
-                        // No Blink (flags) sends the presses as a split chain, with no bank.
-                        if (!ZpewLooksTests.landedAll(r, n) || !r.flags().stream().allMatch(f -> noBlink
-                                && (f.contains("BadPacketsJ") || f.contains("Timer") || f.contains("PacketOrderO")
-                                || f.contains("Post")))) {
-                            problems.add(label + ": " + r);
-                        }
+                for (int n : new int[]{3, 5}) {
+                    Vec3 at = ZpewLooksTests.feet(0);
+                    ZpewCampaignTests.tpTo(ctx, server, who, at.x, at.y, at.z, true);
+                    ctx.waitTicks(30); // the bank fills standing still
+                    String label = "aimed n=" + n;
+                    ZpewLooksTests.Result r = ZpewLooksTests.shot(ctx, server, hx, scenario, who, LAT, label,
+                            ZpewLooksTests.presses(ctx, n), n);
+                    if (!ZpewLooksTests.landedAll(r, n) || !r.flags().isEmpty()) {
+                        problems.add(label + ": " + r);
                     }
                 }
                 dropped = hx.call("dungeon.oneLook").getAsInt();
                 if (dropped != 0) {
                     problems.add("the server dropped " + dropped + " of the mod's uses");
                 }
+                // No bank: the presses are left to the game, with no tick end of the mod's own behind them.
+                BlinkTests.chargeOff(ctx);
+                NoBankWire.oldConfig(ctx, true);
+                ctx.waitTicks(30);
+                NoBankWire.watch(ctx);
+                ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.start());
+                ZpewLooksTests.presses(ctx, 5).run();
+                ctx.waitTicks(20);
+                ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.stop());
+                long uses = dev.testkit.harness.WireCapture.snapshot().stream().filter(x -> x.type().equals("minecraft:use_item")).count();
+                int extra = NoBankWire.extraEnds();
+                System.out.println("[onelook] aimed n=5 with no bank: " + uses + " use(s), tick ends beyond the client's ticks " + extra);
+                if (uses < 1 || extra > 2) {
+                    problems.add("aimed with no bank: " + uses + " use(s), " + extra + " extra tick end(s)");
+                }
             } finally {
                 ZpewLooksTests.waitAimed = false;
                 ZpewCampaignTests.atTickStart = null;
                 BlinkTests.chargeOff(ctx);
                 BlinkTests.tearDown(ctx, gate);
-                mode(ctx, false);
+                NoBankWire.oldConfig(ctx, false);
                 ctx.runOnClient(mc -> {
                     Mod.set(ZP_CFG, "setAimedWarps", false);
                     Mod.set(ZP_CFG, "setWarpsPerTick", 1);
@@ -105,9 +111,5 @@ public class ZpewOneLook1222Tests implements FabricClientGameTest {
                 throw new AssertionError(NAME + ": " + problems);
             }
         });
-    }
-
-    private static void mode(ClientGameTestContext ctx, boolean noBlink) {
-        ctx.runOnClient(mc -> Mod.set(ZP_CFG, "setNoBlink", noBlink));
     }
 }

@@ -150,8 +150,6 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             "96-ar-1015-pathland",
             // arwarp20-1202: a path's hops chain a tick apart with a chest click unpaired; a heard look that meets a block holds one
             "96-ar-1202-unpaired",
-            // mw-latch-1223: a refused No Blink chain, or one mana did not pay for, does not switch chains off
-            "96-ar-1223-latch",
             // warpack-1223: a refused node warp with the next node already waiting for its landing goes again (his Lots Of Floors, 225 ticks)
             "96-ar-1223-refused-next",
             // rightclick-reaim-1015: a warp whose server ray meets a block the client cannot click is re-aimed, one tick
@@ -437,7 +435,6 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "96-ar-1015-serverlag" -> ArServerLagCases.serverLag(ctx);
                         case "96-ar-1015-pathland" -> ArPathLandCases.pathLand(ctx);
                         case "96-ar-1202-unpaired" -> ArPathLandCases.unpairedChain(ctx);
-                        case "96-ar-1223-latch" -> ArPathLandCases.latch(ctx);
                         case "96-ar-1223-refused-next" -> ArPathLandCases.refusedNext(ctx);
                         case "96-ar-1015-reaim" -> ArReaimCases.reaim(ctx);
                         case "96-ar-1016-activeframe" -> ArRenderCases.activeFrame(ctx);
@@ -12419,87 +12416,6 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         }
 
         /**
-         * {@code 96-ar-1223-latch} (mw-latch-1223), the Auto Routes side of 1223-sim-mw-latch-*. Six hops at 150 ms, No Blink:
-         * they leave in one tick and land; the next run's are refused behind the first, the run after it leaves in one tick
-         * again; then the server has mana for one warp, once with a bar that lags and once with one that is right (106 at 72 a
-         * warp): the loss is put down to mana, the held chain sends one; the last run leaves in one tick.
-         */
-        static void latch(ClientGameTestContext ctx) {
-            String zpew = "zpew.ZeroPingEtherwarpConfig";
-            int[][] targets = {{14, F - 1, 20}, {22, F - 1, 20}, {22, F - 1, 10}, {14, F - 1, 10}, {14, F - 1, 18}, {8, F - 1, 12}};
-            List<String> bad = new ArrayList<>();
-            StringBuilder facts = new StringBuilder();
-            long all = LogTap.mark();
-            SimAcWarpLost1121Tests.hisLore(ctx, true);
-            try (AutoCloseable on = Mod.with(zpew, "Enabled", true); AutoCloseable dungeons = Mod.with(zpew, "DungeonsOnly", false);
-                    AutoCloseable multi = Mod.with(zpew, "MultiWarps", true); AutoCloseable noBlink = Mod.with(zpew, "NoBlink", true)) {
-                for (String run : new String[]{"whole", "refused", "next", "late bar", "right bar", "last"}) {
-                    boolean poor = run.endsWith("bar");
-                    boolean lost = poor || run.equals("refused");
-                    resetRoutes(ctx);
-                    arena(ctx, false);
-                    giveHotbar(ctx);
-                    setBlocks(ctx, Map.of(new int[]{8, F, 23}, FLOOR_LEVER));
-                    ctx.runOnClient(mc -> dev.testkit.harness.Latency.install(150));
-                    long m = LogTap.mark();
-                    int[] seen = {0, -1, 0};
-                    int early;
-                    String why;
-                    try {
-                        ctx.waitTicks(10);
-                        SimAcWarpLost1121Tests.bar(ctx, run.equals("right bar") ? 106 : 9000);
-                        dev.testkit.harness.WarpDrop.arm(lost ? 2 : 0);
-                        dev.testkit.harness.WarpDrop.count = lost ? 1000 : 0;
-                        why = flyPair(ctx, "latch, " + run, 6, 20, targets, new int[]{8, F, 23}, () -> {
-                            if (!lost || dev.testkit.harness.WarpDrop.seen == 0) {
-                                return;
-                            }
-                            if (++seen[0] == 1 && poor) {
-                                SimAcWarpLost1121Tests.bar(ctx, run.equals("right bar") ? SimAcWarpLost1121Tests.manaBar(34)
-                                        : "\u00a7c\u00a7lNOT ENOUGH MANA");
-                            } else if (seen[0] == 30) {
-                                seen[1] = dev.testkit.harness.WarpDrop.seen;
-                                seen[2] = dev.testkit.harness.WarpDrop.dropped;
-                                dev.testkit.harness.WarpDrop.count = 0;
-                                SimAcWarpLost1121Tests.bar(ctx, 9000);
-                            }
-                        });
-                    } finally {
-                        dev.testkit.harness.WarpDrop.dropAt = -1;
-                        ctx.runOnClient(mc -> dev.testkit.harness.Latency.remove());
-                        ctx.waitTicks(20);
-                    }
-                    int most = lastMostUses;
-                    boolean unpaid = logHas(m, "was not paid for (mana)");
-                    facts.append(run).append(": ").append(most).append(" in a tick").append(lost ? ", " + seen[1] + " sent and "
-                            + seen[2] + " refused in 30 ticks" + (unpaid ? ", put down to mana" : "") : "").append("; ");
-                    if (why != null) {
-                        bad.add(run + ": " + why);
-                    }
-                    if (run.equals("right bar") ? seen[1] != 1 || seen[2] != 0 : most < 3) {
-                        bad.add(run + (poor && !run.startsWith("late") ? ": warps left that the mana did not pay for" : ": no chain in one tick"));
-                    }
-                    if (run.equals("late bar") && !unpaid) {
-                        bad.add(run + ": a loss for lack of mana counted against the server");
-                    }
-                }
-            } catch (Exception e) {
-                throw new AssertionError("latch: " + e, e);
-            } finally {
-                SimAcWarpLost1121Tests.hisLore(ctx, false);
-                ctx.runOnClient(mc -> Mod.staticCall("playerstats.PlayerStatsFeature", "resetManaReading"));
-                resetRoutes(ctx);
-                forgetRunMemory(ctx);
-            }
-            List<String> said = SimAcWarpLost1121Tests.fallbacks(all);
-            println("latch: " + facts + "chat " + said);
-            if (!said.isEmpty()) {
-                bad.add("chat says chains go one warp a tick: " + said);
-            }
-            check(bad.isEmpty(), String.join(" | ", bad) + " (" + facts + ")");
-        }
-
-        /**
          * {@code 96-ar-1223-refused-next} (warpack-1223). killer560's Lots Of Floors, 2026-12-23 2:44:39 PM: the server refused
          * node #5's warp while node #6, begun from its predicted landing, waited for that landing (a chest's click unpaired, its
          * look told and a block within reach of it). The route gave the warp 60 ticks, let #6 go and stood where no node was
@@ -12541,7 +12457,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             int windowAt = -1;
             int endAt = -1;
             try (AutoCloseable off = Mod.with(zpew, "Enabled", false); AutoCloseable dungeons = Mod.with(zpew, "DungeonsOnly", false);
-                    AutoCloseable multi = Mod.with(zpew, "MultiWarps", true); AutoCloseable noBlink = Mod.with(zpew, "NoBlink", true)) {
+                    AutoCloseable multi = Mod.with(zpew, "MultiWarps", true)) {
                 ctx.runOnClient(mc -> {
                     mc.player.getInventory().setSelectedSlot(0);
                     dev.testkit.harness.Latency.install(chest ? 250 : 150);
