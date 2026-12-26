@@ -211,6 +211,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.run(ctx, "1122-logic-acrev-offreason", AcRevClearCases::offReason);
         LogicCase.run(ctx, "1223-logic-rush-order", AcRush1223Cases::order);
         LogicCase.run(ctx, "1223-logic-rush-first", AcRush1223Cases::first);
+        LogicCase.run(ctx, "1225-logic-quizkey-room", AcQuizKey1225Cases::room);
         // ---- his 11-26 clears (mod autopilot-clears-1126), client thread
         LogicCase.run(ctx, "1126-logic-acclears-doorgap", AcClears1126Cases::doorGap);
         LogicCase.run(ctx, "1126-logic-acclears-castteleport", AcClears1126Cases::castTeleport);
