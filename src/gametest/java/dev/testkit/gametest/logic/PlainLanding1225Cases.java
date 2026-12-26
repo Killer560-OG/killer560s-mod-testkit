@@ -23,7 +23,8 @@ import java.util.zip.GZIPInputStream;
 /**
  * shorttp-1225: killer560's recorded Hypixel Aspect of the Void casts (blocks rebuilt from the room captures) replayed through
  * the mod's {@code DashModel.plainLanding}; the cell must be the one the server gave. Columns: set, item, range, feet,
- * yaw/pitch, the law's cell, the server's cell, blocks, a gate verdict.
+ * yaw/pitch, the law's cell, the server's cell, blocks, a gate verdict, and why the rebuilt blocks cannot be what the server
+ * saw ('-' when nothing does; the rules are in tools/tplanding1202-tag.py, which writes that column and the range).
  */
 final class PlainLanding1225Cases {
     static final String NAME = "1225-logic-plain-landing";
@@ -41,6 +42,7 @@ final class PlainLanding1225Cases {
     static void casts(LogicCase c) throws Exception {
         int n = 0;
         int right = 0;
+        int left = 0;
         String first = "";
         try (InputStream in = PlainLanding1225Cases.class.getResourceAsStream("/testkit-logic/tplanding1202-casts.txt.gz");
              BufferedReader r = new BufferedReader(new InputStreamReader(new GZIPInputStream(in), StandardCharsets.UTF_8))) {
@@ -58,33 +60,12 @@ final class PlainLanding1225Cases {
                         blocks.put(cell(b.substring(eq + 1)), pal[Integer.parseInt(b.substring(0, eq))]);
                     }
                 }
-                BlockGetter world = new BlockGetter() {
-                    @Override
-                    public BlockEntity getBlockEntity(BlockPos pos) {
-                        return null;
-                    }
-
-                    @Override
-                    public BlockState getBlockState(BlockPos pos) {
-                        return blocks.getOrDefault(pos, Blocks.AIR.defaultBlockState());
-                    }
-
-                    @Override
-                    public FluidState getFluidState(BlockPos pos) {
-                        return getBlockState(pos).getFluidState();
-                    }
-
-                    @Override
-                    public int getHeight() {
-                        return 2048;
-                    }
-
-                    @Override
-                    public int getMinY() {
-                        return -1024;
-                    }
-                };
+                BlockGetter world = world(blocks);
                 if (!f[1].equals("ASPECT_OF_THE_VOID") || cell(f[6]) == null) {
+                    continue;
+                }
+                if (!f[9].equals("-")) {
+                    left++;
                     continue;
                 }
                 String[] p = f[3].split(",");
@@ -93,9 +74,7 @@ final class PlainLanding1225Cases {
                 double pitch = Math.toRadians(Double.parseDouble(a[1]));
                 Vec3 from = new Vec3(Double.parseDouble(p[0]), Double.parseDouble(p[1]), Double.parseDouble(p[2]));
                 Vec3 look = new Vec3(-Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
-                Vec3 land = (Vec3) Mod.staticCall("dungeon.DashModel", "plainLanding", world, from, 1.62, look,
-                        Double.parseDouble(f[2]));
-                BlockPos got = land == null ? null : BlockPos.containing(land);
+                BlockPos got = landing(world, from, look, Double.parseDouble(f[2]));
                 if (java.util.Objects.equals(got, cell(f[6]))) {
                     right++;
                 } else if (first.isEmpty()) {
@@ -104,9 +83,47 @@ final class PlainLanding1225Cases {
                 n++;
             }
         }
-        c.note(right + " of " + n + " recorded landings predicted to the block; first miss: " + first);
-        c.check("the recorded casts were replayed", n > 200, String.valueOf(n));
-        // A floor under today's 270 of 291: these casts have unknown starts and doors mid-move.
-        c.check("at least 92 in 100 land where the server put him", right * 100 >= n * 92, right + " of " + n);
+        c.note(right + " of " + n + " recorded landings predicted to the block, " + left + " left out; first miss: " + first);
+        c.check("the recorded casts were replayed", n > 250 && left <= 40, n + " replayed, " + left + " left out");
+        c.check("at least 97 in 100 land where the server put him", right * 100 >= n * 97, right + " of " + n);
+
+        // A cobblestone wall under the cell below the look's end: its top half fills that cell, so he lands one up.
+        Map<BlockPos, BlockState> wall = Map.of(new BlockPos(0, -1, 5), Blocks.COBBLESTONE_WALL.defaultBlockState());
+        BlockPos over = landing(world(wall), new Vec3(0.5, 0.0, 0.5), new Vec3(0.0, 0.0, 1.0), 5);
+        c.check("no landing in the cell a wall reaches into", new BlockPos(0, 1, 5).equals(over), String.valueOf(over));
+    }
+
+    private static BlockPos landing(BlockGetter world, Vec3 from, Vec3 look, double range) {
+        Vec3 land = (Vec3) Mod.staticCall("dungeon.DashModel", "plainLanding", world, from, 1.62, look, range);
+        return land == null ? null : BlockPos.containing(land);
+    }
+
+    private static BlockGetter world(Map<BlockPos, BlockState> blocks) {
+        return new BlockGetter() {
+            @Override
+            public BlockEntity getBlockEntity(BlockPos pos) {
+                return null;
+            }
+
+            @Override
+            public BlockState getBlockState(BlockPos pos) {
+                return blocks.getOrDefault(pos, Blocks.AIR.defaultBlockState());
+            }
+
+            @Override
+            public FluidState getFluidState(BlockPos pos) {
+                return getBlockState(pos).getFluidState();
+            }
+
+            @Override
+            public int getHeight() {
+                return 2048;
+            }
+
+            @Override
+            public int getMinY() {
+                return -1024;
+            }
+        };
     }
 }
