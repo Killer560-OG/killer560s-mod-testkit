@@ -182,7 +182,8 @@ final class BloodRoom1225Cases {
         run(true, () -> {
             // An unidentified 1x2 room beside the blood door, on a calibrated map that shows it unopened.
             load(floor("  =", ".B="));
-            Mod.staticCall(LMF, "testLoadMap", (Object) new String[]{"          r"});
+            // The map's separator in the gap is what joins two unidentified tiles.
+            Mod.staticCall(LMF, "testLoadMap", (Object) new String[]{"", "", "", "", "", "", "", "", "  u", "  s", "..u"});
             List<?> groups = (List<?>) Mod.staticCall(LMF, "groupsView");
             Object room = groups.get(lavaGroup());
             c.check("it is one room of two tiles, unexplored", ((int[]) Mod.field(room, "tiles")).length == 2
