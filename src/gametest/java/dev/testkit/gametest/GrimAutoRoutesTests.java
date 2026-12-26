@@ -17438,6 +17438,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     private static JsonArray fileNodes(ClientGameTestContext ctx) {
         return ctx.computeOnClient(mc -> {
             try {
+                // A save is written on the mod's writer thread: the file is behind until that is through.
+                ModUnderTest.staticCall("com.killer560.hub.shared.SharedWriter", "drain", new Class<?>[]{long.class},
+                        new Object[]{3000L});
                 Path file = (Path) ModUnderTest.staticCall(STORE, "routesFile");
                 if (!Files.exists(file)) {
                     return new JsonArray();
