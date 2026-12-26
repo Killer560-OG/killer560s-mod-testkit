@@ -23,6 +23,8 @@ import java.util.function.Predicate;
  *       saves seconds.</li>
  *   <li>1225-logic-ap-lowmana: with no mana left the work that needs none goes first, with a full bar the nearer clear does.</li>
  *   <li>1225-logic-ap-trapmana: a trap room is not left undone for a pile of secrets he has no mana for (trap-late-1225).</li>
+ *   <li>1225-logic-ap-stay: he takes the secrets of the room he has just cleared instead of leaving for routes a hair quicker and coming back,
+ *       a route that missed some included; one that takes seconds more than others is still left, and none is taken once 300 needs none.</li>
  *   <li>1225-logic-quizgap-plan: a countdown goes to a short puzzle next door, not to a far room that lies on a later way.</li>
  * </ul>
  */
@@ -204,6 +206,38 @@ final class RoomOrder1225Cases {
 
     private static String undone(List<Object> cands, Object travel, Function<String, Double> need, double room, double secret) {
         return String.valueOf(Mod.call(Mod.staticCall(P, "workPlan", cands, List.of(), travel, need, Map.of("New Trap", room), 4, null, secret), "undone"));
+    }
+
+    static void stay(LogicCase c) throws Exception {
+        // The sim's floor in short: Flags just cleared, its 7 secrets the warp to the start node away; every other room is gone to for its clear.
+        double secret = 40.0 / 48;
+        Map<String, double[]> at = new LinkedHashMap<>();
+        at.put("Flags", new double[]{0, 0});
+        List<Object> rest = new ArrayList<>();
+        String[] rooms = {"Gravel", "Buttons", "Hallway", "Overgrown", "Granite", "Slabs", "Multicolored", "Three Floors"};
+        int[] secrets = {6, 5, 3, 3, 2, 2, 1, 1};
+        for (int i = 0; i < rooms.length; i++) {
+            at.put(rooms[i], new double[]{0.5 + 0.4 * i, i % 2});
+            double trip = apart(new double[2], at.get(rooms[i]));
+            rest.add(cand("CLEAR", rooms[i], 6.67, trip + 2.5));
+            rest.add(cand("SECRET", rooms[i], secrets[i] * secret, trip + 0.01));
+        }
+        Object travel = travel(at, MAX, Set.of());
+        Set<?> near = taken(rest, cand("SECRET", "Flags", 7 * secret, 0.33), travel, 21 * secret, secret);
+        c.check("a route 0.3 s away in the room he stands in is taken", near.contains("Flags"), near.toString());
+        Set<?> back = taken(rest, Mod.staticCall(P, "goBack", "Flags", 5 * secret, 0.0, 0.3, false, -1), travel, 14 * secret, secret);
+        c.check("so are the secrets its route missed", back.contains("Flags"), back.toString());
+        Set<?> slow = taken(rest, cand("SECRET", "Flags", 7 * secret, 6), travel, 14 * secret, secret);
+        c.check("a route seconds slower than the others is left", !slow.contains("Flags") && !slow.isEmpty(), slow.toString());
+        Set<?> none = taken(rest, cand("SECRET", "Flags", 7 * secret, 0.33), travel, 0, secret);
+        c.eq("no secret needed: no route", "[]", none.toString());
+    }
+
+    private static Set<?> taken(List<Object> rest, Object here, Object travel, double need, double secret) {
+        List<Object> all = new ArrayList<>(rest);
+        all.add(here);
+        Function<String, Double> want = undone -> undone == null ? need : Double.NaN;
+        return (Set<?>) Mod.call(Mod.staticCall(P, "workPlan", all, List.of(), travel, want, Map.of(), 4, "Flags", secret), "take");
     }
 
     static void quizGap(LogicCase c) throws Exception {
