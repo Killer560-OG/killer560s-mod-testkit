@@ -495,18 +495,10 @@ public class ZpewAck1222Tests implements FabricClientGameTest {
                             + " tick(s) before he landed there, expected 2 or more");
                 }
             }
-            // A server that runs only the first use of a tick: his own warp lands and the mod's extras are refused.
-            ZpewMultiTickTests.setWpt(ctx, 3);
-            try {
-                judge(scenario, problems, fly(ctx, server, hx, 300, "Warps Per Tick 3", "7w 7r 7r", 0, -1, NOTHING));
-            } finally {
-                oneWarp(ctx);
-            }
         });
     }
 
     private static void oneWarp(ClientGameTestContext ctx) {
-        ZpewMultiTickTests.setWpt(ctx, 1);
         ctx.runOnClient(mc -> ZpewMultiTickTests.multiWarps(false));
     }
 
@@ -558,14 +550,6 @@ public class ZpewAck1222Tests implements FabricClientGameTest {
                         problems.add(r.label + ": nothing tested, bank " + bank[0] + " before the uses and " + bank[1] + " behind them");
                     }
                 }
-                // three warps in one real tick, each in a banked tick of its own, the last one refused
-                ZpewMultiTickTests.setWpt(ctx, 3);
-                judge(scenario, problems, fly(ctx, server, hx, 150, "burst from the bank", "7w 7w 7r", 0, -1, banked));
-                scenario.log("burst: bank " + bank[0] + " before, " + bank[1] + " behind it");
-                if (bank[0] < 10) {
-                    problems.add("burst: nothing tested, bank " + bank[0]);
-                }
-                oneWarp(ctx);
                 BlinkTests.chargeOff(ctx);
                 // the first warp's ack comes while Blink holds the second one's use, which must outlive it
                 latency(ctx, 200);

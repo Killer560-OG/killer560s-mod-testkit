@@ -7808,7 +7808,6 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             arChain(true, !off);
             Object z = ModUnderTest.config("com.killer560.hub.zpew.ZeroPingEtherwarpConfig");
             ModUnderTest.set(z, "setAutoCharge", false);
-            ModUnderTest.set(z, "setWarpsPerTick", off ? 1 : 20);
             dev.testkit.gametest.mod.Mod.set("blink.BlinkConfig", "setEnabled", false);
             dev.testkit.gametest.mod.Mod.set("blink.BlinkConfig", "setChargeTicks", 20);
             dev.testkit.gametest.mod.Mod.set("blink.BlinkConfig", "setChatMessages", false);
@@ -7831,7 +7830,6 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             dev.testkit.harness.WireCapture.stop();
             ModUnderTest.staticCall(EXECUTOR, "stop", new Class<?>[]{String.class}, new Object[]{"test"});
             Object z = ModUnderTest.config("com.killer560.hub.zpew.ZeroPingEtherwarpConfig");
-            ModUnderTest.set(z, "setWarpsPerTick", 1);
             arChain(false, false);
         });
         autoChargeSet(ctx, false, true);
@@ -8213,12 +8211,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     }
     private static final String CHARGE = "com.killer560.hub.blink.BlinkCharge";
 
-    /** Multi Warp Mode Tick Split on or off (mod mwtick-1111) and Warps Per Tick; a jar without it (Blink is the only mode
+    /** Multi Warp Mode Tick Split on or off (mod mwtick-1111); a jar without it (Blink is the only mode
      *  since mwnoblink-remove-1201) skips the mode. Client thread. */
     static void tickSplit(boolean on) {
         ModUnderTest.setIfPresent(ModUnderTest.config("com.killer560.hub.zpew.ZeroPingEtherwarpConfig"), "setTickSplit", on);
-        // A chain sends up to Warps Per Tick of its warps a real tick (mwtick-1111): 20 while on, 1 (the default) after.
-        ModUnderTest.set(ModUnderTest.config("com.killer560.hub.zpew.ZeroPingEtherwarpConfig"), "setWarpsPerTick", on ? 20 : 1);
     }
 
     private static long chargeNum(ClientGameTestContext ctx, String method) {

@@ -980,18 +980,13 @@ public class ZpewCampaignTests implements FabricClientGameTest {
                 hx = setUp(ctx, 4);
                 String who = name(ctx);
                 latency(ctx, 300);
-                String[] phases = {"single", "next-tick chain", "burst of 3"};
-                for (int ph = 0; ph < 3; ph++) {
+                String[] phases = {"single", "next-tick chain"};
+                for (int ph = 0; ph < 2; ph++) {
                     int z = Z0 + 10 * ph;
                     ctx.getInput().releaseKey(o -> o.keyShift);
-                    final int wpt = ph == 2 ? 3 : 1;
-                    ctx.runOnClient(mc -> {
-                        ZpewMultiTickTests.multiWarps(wpt > 1);
-                        Mod.set(ZP_CFG, "setWarpsPerTick", wpt);
-                    });
                     tpTo(ctx, server, who, X0 + 0.5, Y, z + 0.5, true);
                     ctx.waitTicks(4); // the unsneaked input is on the wire
-                    hx.call("dungeon.standingEye", "warps", ph == 0 ? 1 : ph == 1 ? 1 : 3);
+                    hx.call("dungeon.standingEye", "warps", 1);
                     Counters c0 = counters(ctx, hx);
                     long st0 = numOr(ctx, "standingHits");
                     long rb0 = numOr(ctx, "rebased");
@@ -1000,8 +995,8 @@ public class ZpewCampaignTests implements FabricClientGameTest {
                     ctx.getInput().holdKey(o -> o.keyShift);
                     ctx.waitTicks(1); // the sneak goes out at the end of this tick; the use goes the next
                     Vec3 feet = new Vec3(X0 + 0.5, Y, z + 0.5);
-                    pressFrom(ctx, feet, new Vec3(X0 + (ph == 2 ? 6.5 : 8.5), Y, z + 0.5));
-                    int expect = ph == 2 ? 3 : 1;
+                    pressFrom(ctx, feet, new Vec3(X0 + 8.5, Y, z + 0.5));
+                    int expect = 1;
                     if (ph == 1) {
                         // aimed from the FIRST warp's predicted landing (Chain From Prediction), as a player chaining does
                         pressFrom(ctx, new Vec3(X0 + 8.5, Y + 0.05, z + 0.5), new Vec3(X0 + 16.5, Y, z + 0.5));
@@ -1031,7 +1026,6 @@ public class ZpewCampaignTests implements FabricClientGameTest {
                 }
             } finally {
                 ctx.runOnClient(mc -> {
-                    Mod.set(ZP_CFG, "setWarpsPerTick", 1);
                     ZpewMultiTickTests.multiWarps(false);
                 });
                 if (hx != null) {

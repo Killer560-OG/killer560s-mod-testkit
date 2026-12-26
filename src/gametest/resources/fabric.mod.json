@@ -38,7 +38,6 @@
 			"dev.testkit.gametest.ZpewCampaignTests",
 			"dev.testkit.gametest.ZpewMultiTickTests",
 			"dev.testkit.gametest.ZpewLooksTests",
-			"dev.testkit.gametest.ZpewOneLook1222Tests",
 			"dev.testkit.gametest.ZpewExtras1129Tests",
 			"dev.testkit.gametest.ZpewUncrouch1208Tests",
 			"dev.testkit.gametest.ZpewChestClick1222Tests",
