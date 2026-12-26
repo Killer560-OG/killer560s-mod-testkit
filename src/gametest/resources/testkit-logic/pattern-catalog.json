@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-26T15:53:15",
+ "generatedAt": "2026-12-26T16:11:08",
  "modSource": "batch",
- "modGitSha": "2769010af687626bfc6034d4596a3f9090535acf",
+ "modGitSha": "900912bd58434fc9d42d24fa664a7485cc968743",
  "modSourceDirty": false,
  "count": 1120,
  "byKind": {
@@ -12775,7 +12775,7 @@
    "field": "WORD_PATTERN",
    "index": null,
    "file": "src/main/java/com/killer560/hub/spotify/SpotifyLyricsFeature.java",
-   "line": 346,
+   "line": 345,
    "regex": "[\\w']+|[^\\w']+",
    "flags": null,
    "kind": "field",
