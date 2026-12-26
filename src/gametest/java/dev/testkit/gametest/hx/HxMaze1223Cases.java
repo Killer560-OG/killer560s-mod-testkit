@@ -402,15 +402,15 @@ final class HxMaze1223Cases {
         for (; t < ROUND_TICKS; t++) {
             if (act == SameTick.Act.TP && !sent) {
                 int at = hop;
-                boolean step = stepHop != hop && c.onClient(mc -> stepAhead(mc));
+                boolean before = stepHop != hop && c.onClient(mc -> stepAhead(mc));
                 if (hop == 4 && t % 7 == 3) {
                     c.server().command("execute as @a at @s run tp @s ~ ~ ~"); // open floor: he keeps his speed
-                } else if (hop < 4 && (step || t % 7 == 3)
+                } else if (hop < 4 && (before || t % 7 == 3)
                         && c.onClient(mc -> mc.player.getDeltaMovement().horizontalDistance() > 0.02)) {
                     // A real correction: back to where the server has him, his speed gone. One that keeps his speed ("~ ~ ~") or
                     // moves nothing can be followed by a step up GrimAC refuses with any keys, so with no mod at all.
                     c.server().command("execute as @a run tp @s @s");
-                    stepHop = step ? at : stepHop;
+                    stepHop = before ? at : stepHop;
                 }
             }
             c.ctx().waitTick();
