@@ -227,7 +227,8 @@ final class BazaarFlipCustomCases {
                 Map.of(11, FlipCroesusCases.open(productPage(p, instant)))));
     }
 
-    /** The NPC: sells at {@code npc} a unit with Hypixel's "You sold" line; {@code limit} coins in all (0 = none). */
+    /** The NPC: sells at {@code npc} a unit with Hypixel's "You sold" line; {@code limit} coins in all (0 = none), past
+     *  which it refuses the stack, says {@code limitChat} and closes. */
     static JsonObject trades(double npc, double limit, String limitChat) {
         JsonObject m = FlipCroesusCases.menu("Trades", 6, Map.of(49, FlipCroesusCases.item("minecraft:barrier", "§cClose")),
                 Map.of());
@@ -236,6 +237,7 @@ final class BazaarFlipCustomCases {
         if (limit > 0) {
             m.addProperty("sellLimit", limit);
             m.addProperty("limitChat", limitChat);
+            m.addProperty("limitClose", true);
         }
         return m;
     }
@@ -559,11 +561,12 @@ final class BazaarFlipCustomCases {
 
     // ---- 2768 / 2769 --------------------------------------------------------------------------------------------
 
-    static final String LIMIT_CHAT = "You have reached the daily limit of coins you can earn by selling items to NPCs!";
+    /** His logs, 2026-12-15 11:13:04 AM. */
+    static final String LIMIT_CHAT = "You've reached the daily limit of coins you may earn from NPC shops.";
 
     /**
-     * The NPC pays for one stack of the 128 and then says the daily limit is reached. The autopilot ends the NPC sale
-     * (the stack it could not sell stays), logs only the sold stack as revenue, marks today's limit reached, buys
+     * The NPC pays for one stack of the 128, then says the daily limit is reached and closes Trades. The autopilot ends
+     * the NPC sale (the stack it could not sell stays), logs only the sold stack as revenue, marks today's limit reached, buys
      * nothing more and stops on "the daily NPC sell limit is reached" (mod bazaar-fix-1021; it used to wait forever). A
      * restart is refused with the limit, instead of starting a session that could only wait.
      */

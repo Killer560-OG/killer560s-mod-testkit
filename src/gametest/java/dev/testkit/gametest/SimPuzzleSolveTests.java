@@ -1,6 +1,7 @@
 package dev.testkit.gametest;
 
 import dev.testkit.compat.McCompat;
+import dev.testkit.gametest.mod.Mod;
 
 import dev.testkit.harness.Report;
 import dev.testkit.harness.SuiteVerdict;
@@ -11,6 +12,8 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.item.ItemStack;
 
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -67,6 +70,7 @@ public final class SimPuzzleSolveTests {
     private static final String LIVE_MAP_CONFIG = "com.killer560.hub.livemap.LiveMapConfig";
     private static final String AUTO_CONFIG = "com.killer560.hub.autopuzzles.AutoPuzzlesConfig";
     private static final String CHEAT_CONFIG = "com.killer560.hub.cheatutils.CheatUtilsConfig";
+    private static final String CLOSE_CONFIG = "com.killer560.hub.autoclosechest.AutoCloseChestConfig";
     private static final String SOLVERS = "com.killer560.hub.puzzlesolvers.";
     private static final String PUZZLES = "com.killer560.hub.roomsim.puzzles.";
 
@@ -746,6 +750,20 @@ public final class SimPuzzleSolveTests {
         }
     }
 
+    /** {@link TicTacToe} brought to the board by an Interactive Map trip that is not the auto's own ({@link SimPuzzleSettle1225Extra}). */
+    public static final class TicTacToeMapLanding extends Base {
+        public TicTacToeMapLanding() {
+            super(new Spec("tictactoe-maplanding", "Tic Tac Toe", "setAutoTicTacToeEnabled", "isAutoTicTacToeEnabled",
+                    "TicTacToeSolverConfig", "SimTicTacToePuzzle", AOTV_SLOT, false, 60, Approach.NONE,
+                    "TicTacToeSolverFeature.getBestMove"));
+        }
+
+        @Override
+        SolveExtra extra() {
+            return new SimPuzzleSettle1225Extra();
+        }
+    }
+
     /**
      * 93-solve-tictactoe-restart (mod blazefail-restart-1127pm, Auto Restart Failed Puzzles): a second puzzle type through
      * the restart. Once the auto has placed its first mark the case has the sim report the room FAILED (what a lost game
@@ -1047,6 +1065,29 @@ public final class SimPuzzleSolveTests {
 
         private SolveExtra caseExtra;
 
+        /** "Working" ticks between the auto going on and the watch: a fast auto does it all while the approach waits. */
+        private static final java.util.concurrent.atomic.AtomicInteger EARLY_WORKING =
+                new java.util.concurrent.atomic.AtomicInteger();
+        private static volatile boolean countEarly;
+        private static boolean earlyHooked;
+
+        private static void countEarlyWorking(ClientGameTestContext ctx) {
+            ctx.runOnClient(mc -> {
+                EARLY_WORKING.set(0);
+                countEarly = true;
+                if (earlyHooked) {
+                    return;
+                }
+                earlyHooked = true;
+                net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(c -> {
+                    if (countEarly && (Boolean) ModUnderTest.staticCall(
+                            "com.killer560.hub.autopuzzles.AutoPuzzleActivity", "isWorking")) {
+                        EARLY_WORKING.incrementAndGet();
+                    }
+                });
+            });
+        }
+
         /** Boulder only: started by a (faked) Interactive Map arrival on the doorway spot, as the autopilot starts it. */
         boolean mapDoor() {
             return false;
@@ -1184,6 +1225,7 @@ public final class SimPuzzleSolveTests {
             // moment he is in the room and is never repeated, so a solver switched on later would miss it. The
             // AUTO stays off until the room is on the client and he is where a player would be.
             caseExtra = extra();
+            List<Runnable> settingsBefore = ctx.computeOnClient(mc -> settingsNow());
             ctx.runOnClient(mc -> configure(true, false));
 
             long mark = LogTap.mark();
@@ -1208,6 +1250,7 @@ public final class SimPuzzleSolveTests {
                 }
                 allAutosOff(ctx);
                 teardown(ctx);
+                ctx.runOnClient(mc -> settingsBefore.forEach(Runnable::run));
             }
             VERDICTS.put(name, verdict);
             System.out.println("[" + name + "] " + verdict);
@@ -1339,9 +1382,12 @@ public final class SimPuzzleSolveTests {
                     });
                 });
                 ctx.waitFor(mc -> set.get() != null, 200);
-                ctx.waitTicks(5);
-                double clientSpeed = ctx.computeOnClient(mc -> mc.player.getAttributeValue(
-                        net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED));
+                double clientSpeed = 0;
+                for (int t = 0; t < 200 && (t < 5 || Math.abs(clientSpeed - speed / 1000.0) > 1e-6); t++) { // a stalled server sends it late
+                    ctx.waitTicks(1);
+                    clientSpeed = ctx.computeOnClient(mc -> mc.player.getAttributeValue(
+                            net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED));
+                }
                 println(name, String.format("sim speed %d: server attribute %.3f, client %.3f", speed, set.get(),
                         clientSpeed));
                 if (Math.abs(clientSpeed - speed / 1000.0) > 1e-6) {
@@ -1431,6 +1477,7 @@ public final class SimPuzzleSolveTests {
             if (caseExtra != null) {
                 caseExtra.beforeAutoOn(ctx);
             }
+            countEarlyWorking(ctx);
             ctx.runOnClient(mc -> configure(true, true));
             if (atMapDoor) {
                 // Stands in for the Interactive Map's path ending here: ClearExecutor moves these three when a path ends
@@ -1574,7 +1621,8 @@ public final class SimPuzzleSolveTests {
             int solvedAt = -1;
             // Ticks the mod's AutoPuzzleActivity read "working" (2026-10-14): what Auto Routes / Auto Secret / Auto Clear
             // hold under. A solve the auto did must have raised it, or those holds never happen for this puzzle.
-            int workingTicks = 0;
+            countEarly = false;
+            int workingTicks = EARLY_WORKING.get();
             double[] startPos = ctx.computeOnClient(mc -> new double[]{mc.player.getX(), mc.player.getY(),
                     mc.player.getZ()});
             double travelled = 0;
@@ -1984,6 +2032,29 @@ public final class SimPuzzleSolveTests {
             }
         }
 
+        /**
+         * Puts every config {@link #configure} writes back as it is now. The client and its settings outlive the case: Secret Aura left on
+         * by Boulder opened the chest of a later case before the feature under test got to it.
+         */
+        private List<Runnable> settingsNow() {
+            List<Runnable> undo = new ArrayList<>();
+            for (String config : List.of(AUTO_CONFIG, CHEAT_CONFIG, LIVE_MAP_CONFIG, CLOSE_CONFIG, SOLVERS + spec.solver())) {
+                Object now = ModUnderTest.config(config);
+                for (Class<?> c = now.getClass(); c != Object.class; c = c.getSuperclass()) {
+                    for (Field f : c.getDeclaredFields()) {
+                        if ((f.getModifiers() & (Modifier.STATIC | Modifier.FINAL)) == 0) {
+                            Object was = Mod.field(now, f.getName());
+                            undo.add(() -> Mod.setField(ModUnderTest.config(config), f.getName(), was));
+                        }
+                    }
+                }
+                undo.add(() -> Mod.call(ModUnderTest.config(config), "save"));
+            }
+            // Written past the setters, which are what tells the mod's feature bits to look again.
+            undo.add(() -> Mod.staticCall("util.FeatureBits", "changed"));
+            return undo;
+        }
+
         /** This scenario's settings. Every other auto stays off. */
         private void configure(boolean solverOn, boolean on) {
             Object auto = ModUnderTest.config(AUTO_CONFIG);
@@ -2022,8 +2093,7 @@ public final class SimPuzzleSolveTests {
             }
             // Auto Close Chest hides every chest window (chest-stall-1015's cases turn it on): off unless a case asks, so
             // one case's setting never decides how the next one's chest reads.
-            ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autoclosechest.AutoCloseChestConfig"), "setEnabled",
-                    false);
+            ModUnderTest.set(ModUnderTest.config(CLOSE_CONFIG), "setEnabled", false);
             // Auto Creeper Beams' mode (mod 2026-10-18): back to Shoot, its default, unless a case asks for Melee, so a
             // Melee case never decides how the next Creeper Beams case plays. A jar without the setting has only Shoot.
             try {
