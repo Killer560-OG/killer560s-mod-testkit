@@ -43,7 +43,7 @@ final class PlainLanding1225Cases {
         int n = 0;
         int right = 0;
         int left = 0;
-        String first = "";
+        StringBuilder misses = new StringBuilder();
         try (InputStream in = PlainLanding1225Cases.class.getResourceAsStream("/testkit-logic/tplanding1202-casts.txt.gz");
              BufferedReader r = new BufferedReader(new InputStreamReader(new GZIPInputStream(in), StandardCharsets.UTF_8))) {
             String[] names = r.readLine().split(";");
@@ -77,13 +77,13 @@ final class PlainLanding1225Cases {
                 BlockPos got = landing(world, from, look, Double.parseDouble(f[2]));
                 if (java.util.Objects.equals(got, cell(f[6]))) {
                     right++;
-                } else if (first.isEmpty()) {
-                    first = line.substring(0, Math.min(150, line.length())) + " got " + got;
+                } else {
+                    misses.append(" | look ").append(f[4]).append(" server ").append(f[6]).append(" got ").append(got);
                 }
                 n++;
             }
         }
-        c.note(right + " of " + n + " recorded landings predicted to the block, " + left + " left out; first miss: " + first);
+        c.note(right + " of " + n + " recorded landings predicted to the block, " + left + " left out; misses:" + misses);
         c.check("the recorded casts were replayed", n > 250 && left <= 40, n + " replayed, " + left + " left out");
         c.check("at least 97 in 100 land where the server put him", right * 100 >= n * 97, right + " of " + n);
 
@@ -91,6 +91,10 @@ final class PlainLanding1225Cases {
         Map<BlockPos, BlockState> wall = Map.of(new BlockPos(0, -1, 5), Blocks.COBBLESTONE_WALL.defaultBlockState());
         BlockPos over = landing(world(wall), new Vec3(0.5, 0.0, 0.5), new Vec3(0.0, 0.0, 1.0), 5);
         c.check("no landing in the cell a wall reaches into", new BlockPos(0, 1, 5).equals(over), String.valueOf(over));
+        // Looking level over a wall one block lower: the line passes through the wall's upper half and ends there.
+        Map<BlockPos, BlockState> across = Map.of(new BlockPos(0, 0, 4), Blocks.COBBLESTONE_WALL.defaultBlockState());
+        BlockPos before = landing(world(across), new Vec3(0.5, 0.0, 0.5), new Vec3(0.0, 0.0, 1.0), 8);
+        c.check("the cell over a wall ends the teleport", new BlockPos(0, 0, 3).equals(before), String.valueOf(before));
     }
 
     private static BlockPos landing(BlockGetter world, Vec3 from, Vec3 look, double range) {
