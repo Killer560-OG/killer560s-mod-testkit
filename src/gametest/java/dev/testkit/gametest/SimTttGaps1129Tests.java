@@ -21,7 +21,7 @@ import java.util.regex.Pattern;
  * <ul>
  *   <li>1129-sim-tttgaps (switch on): every reply wait is weighed; at least one gap leaves for a room ("ROOM meanwhile",
  *   each sparing 10+ ticks), the Autopilot says it left the puzzle mid-way (the first leave: later visits are the gap's
- *   own trips, not Autopilot actions), Auto Clear clears the gap room before "back to the board", and the game is still
+ *   own trips, not Autopilot actions), Auto Clear clears each room of a gap before the next or "back to the board", and the game is still
  *   played to its end. FAILS on the origin jar (no Tic Tac Toe Gaps setting).</li>
  *   <li>1129-sim-tttgaps-off (switch off): no gap line at all, Tic Tac Toe finished.</li>
  * </ul>
@@ -69,6 +69,8 @@ public class SimTttGaps1129Tests implements FabricClientGameTest {
     private static final String AR_CONFIG = "com.killer560.hub.autoroutes.AutoRoutesConfig";
     private static final Pattern MEANWHILE = Pattern.compile(
             "Tic Tac Toe gap: (-?\\d+) tick\\(s\\) to the computer's reply - (.+?) meanwhile \\(visit ~(\\d+), back ~(\\d+), spares ~(\\d+)");
+    /** A gap room is done: back to the board, or (group 2) on to the plan's next room first. */
+    private static final Pattern GAP_DONE = Pattern.compile("Tic Tac Toe gap: (.+?) done - (?:back to the board|(.+?) before the board)");
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
@@ -286,21 +288,7 @@ public class SimTttGaps1129Tests implements FabricClientGameTest {
             if (Integer.parseInt(m.group(5)) < 10) {
                 failures.add("a gap sparing under 10 ticks: " + strip(l));
             }
-            boolean cleared = false;
-            boolean back = false;
-            boolean paused = false;
-            for (int j = i + 1; j < log.size() && !back; j++) {
-                String n = log.get(j);
-                paused |= n.contains("left mid-way: PUZZLE Tic Tac Toe");
-                cleared |= n.contains("[AutoClear] done: " + room + " cleared");
-                back = n.contains("Tic Tac Toe gap: " + room + " done - back to the board");
-            }
-            if (!back) {
-                failures.add("the gap for " + room + " never came back to the board");
-            } else if (!cleared && (!l.contains("tick(s); ") || l.contains("tick(s); clear"))) {
-                failures.add("the gap for " + room + " came back without its clear done");
-            }
-            pausedAny |= paused;
+            pausedAny |= gapWorked("", room, i, !l.contains("tick(s); ") || l.contains("tick(s); clear"), log, failures);
             openGaps.merge(room, 1, Integer::sum);
         }
         println(name, "reply waits weighed " + weighs.size() + ": " + left + " left for a room " + openGaps + ", "
@@ -522,25 +510,48 @@ public class SimTttGaps1129Tests implements FabricClientGameTest {
         return l.contains("route New Trap ") && l.contains(": left the trap room");
     }
 
-    /** A gap left for {@code room} and did its work (the clear, or the trap's route to its end) before it was back at the board. */
+    /**
+     * The gap that goes to {@code room} at line {@code i}, room by room until it is back at the board: the plan may do another room on the
+     * way. Each did its work (the clear, or the trap's route to its end) before the next. {@code work}: whether the first has any.
+     * True when the Autopilot noted the board as left mid-way in it.
+     */
+    private static boolean gapWorked(String tag, String room, int i, boolean work, List<String> log, List<String> failures) {
+        String at = room;
+        boolean needs = work;
+        boolean did = false;
+        boolean paused = false;
+        for (int j = i + 1; j < log.size(); j++) {
+            String n = log.get(j);
+            paused |= n.contains("left mid-way: PUZZLE Tic Tac Toe");
+            needs |= n.contains("Tic Tac Toe gap: clear " + at + " (");
+            did |= at.equals("New Trap") ? trapOut(n) : n.contains("[AutoClear] done: " + at + " cleared");
+            Matcher e = GAP_DONE.matcher(n);
+            if (!e.find() || !e.group(1).equals(at)) {
+                continue;
+            }
+            if (needs && !did) {
+                failures.add(tag + "the gap for " + at + " ended without its work done");
+            }
+            if (e.group(2) == null) {
+                return paused;
+            }
+            at = e.group(2);
+            needs = false;
+            did = false;
+        }
+        failures.add(tag + "the gap for " + at + " never came back to the board");
+        return paused;
+    }
+
+    /** A gap went to {@code room}, from the board or as the plan's next room before it, and did its work ({@link #gapWorked}). */
     private static void gapDid(String tag, String room, List<String> log, List<String> failures) {
         for (int i = 0; i < log.size(); i++) {
             Matcher m = MEANWHILE.matcher(log.get(i));
-            if (!m.find() || !m.group(2).equals(room)) {
-                continue;
+            Matcher e = GAP_DONE.matcher(log.get(i));
+            if (m.find() && m.group(2).equals(room) || e.find() && room.equals(e.group(2))) {
+                gapWorked(tag, room, i, true, log, failures);
+                return;
             }
-            boolean worked = false;
-            for (int j = i + 1; j < log.size(); j++) {
-                worked |= room.equals("New Trap") ? trapOut(log.get(j)) : log.get(j).contains("[AutoClear] done: " + room + " cleared");
-                if (log.get(j).contains("Tic Tac Toe gap: " + room + " done - back to the board")) {
-                    if (!worked) {
-                        failures.add(tag + "the gap for " + room + " came back without its work done");
-                    }
-                    return;
-                }
-            }
-            failures.add(tag + "the gap for " + room + " never came back to the board");
-            return;
         }
         failures.add(tag + "no wait of Tic Tac Toe was spent on " + room);
     }
