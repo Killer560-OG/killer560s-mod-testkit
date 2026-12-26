@@ -601,6 +601,10 @@ public final class Scenario {
         PacketTrace.stop();
         ctx.runOnClient(mc -> {
             if (mc.level != null) {
+                if (server != null && server.leftUp()) {
+                    // A server that stops ends the connection itself; this one goes on and would keep the player.
+                    mc.level.disconnect(net.minecraft.network.chat.Component.literal("case over"));
+                }
                 mc.disconnectWithProgressScreen();
             }
         });

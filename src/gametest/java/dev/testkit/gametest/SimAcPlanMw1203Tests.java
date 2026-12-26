@@ -175,6 +175,30 @@ public class SimAcPlanMw1203Tests implements FabricClientGameTest {
         });
     }
 
+    private static volatile boolean draining;
+    private static boolean drainHooked;
+
+    /** Keeps Auto Charge's bank from filling, as the mobs of a live dungeon do: a full bank sends every tick and holds no turn. */
+    static void drain(ClientGameTestContext ctx, boolean on) {
+        draining = on;
+        if (!on || drainHooked) {
+            return;
+        }
+        drainHooked = true;
+        ctx.runOnClient(mc -> net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.START_CLIENT_TICK.register(c -> {
+            if (draining && (Integer) dev.testkit.gametest.mod.Mod.field("blink.BlinkCharge", "banked") > 5) {
+                dev.testkit.gametest.mod.Mod.setField("blink.BlinkCharge", "banked", 1);
+            }
+        }));
+    }
+
+    /** Ticks Auto Charge has banked so far; -1 when it is not charging. */
+    static long charged(ClientGameTestContext ctx) {
+        String charge = "com.killer560.hub.blink.BlinkCharge";
+        return ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(charge, "autoCharging")
+                ? ((Number) ModUnderTest.staticCall(charge, "bankedTotal")).longValue() : -1L);
+    }
+
     private static void println(String s) {
         System.out.println("[" + NAME + "] " + s);
     }
