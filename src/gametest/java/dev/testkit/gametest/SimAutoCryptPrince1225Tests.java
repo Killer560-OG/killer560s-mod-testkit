@@ -43,14 +43,18 @@ public class SimAutoCryptPrince1225Tests implements FabricClientGameTest {
     private static final String AWAY = "1225-sim-autocrypt-prince-away";
     private static final String FAR = "1225-sim-autocrypt-prince-far";
     private static final String NONE = "1225-sim-autocrypt-noprince";
-    /** 1223-sim-tttgaps-last's floor with Cathedral for Flags: the floor's one Prince is Leaves', next to the board. */
+    /**
+     * 1223-sim-tttgaps-last's floor with Cathedral for Flags, and Leaves, its one room with a Prince, where New Trap was: the
+     * sim's trap has no secret, so a run that goes there stands at its route's await for good, and a room on the wither path
+     * is shut off from the board by its wither doors. Leaves is two doors from the board, Bridges between them.
+     */
     private static final String BOARD_FLOOR = "MC2:CxYLVGljIFRhYyBUb2UIRW50cmFuY2UFTW9zc3kGTXVzZXVtCUNhdGhlZHJhbAdCdXR0b25zBlJpdHVhbAVGYWlyeQZUZW1wbGUFQmxvb2QNVGVsZX"
-            + "BvcnQgTWF6ZQRRdWl6CE5ldyBUcmFwC1ByaXNvbiBDZWxsDFNtYWxsIFN0YWlycwVDcnlwdAVEb29ycwRDYWdlBExvZ3MIQW5kZXNpdGUGTGVhdmVzCVRv"
-            + "bWJzdG9uZQADAwAAAAANAQEAAAARAQEAAAAQAAAQAAAQAAEAAAAUAwADAwAAAAAAAAAAAAARAQAAAAAAAAAAAAEAAAAAAAAAAAADAwQAAAACAgAAAAARAQ"
-            + "AAAAAWAgAAAAAGAQAGAQAGAQADAwAAAAAAAAAAAAEAAAAAAAEAAAAAAAAGAQAGAQAGAQADAwEAAAALAwAAAAABAgAAAAAVAwAAAAAGAQAGAQAGAQADAwAA"
-            + "AAAAAAAAAAAAAAAAAAEAAAAAAAEAAAAAAAEAAAADAwEAAAAEAgAEAgAEAgAAAAAFAgAFAgAFAgAAAAAHAgAAAAAAAAAEAgAEAgAEAgAAAAAFAgAFAgAFAg"
-            + "AAAAEAAAAMAgEAAAAEAgAEAgAEAgEAAAAFAgAFAgAFAgAAAAAIAgAAAAAAAAEAAAAAAAEAAAAAAAEAAAAAAAAAAAAAAAEAAAASAQEAAAAOAgAAAAATAAAA"
-            + "AAAPAwAAAAAKAgMAAAAJAQ";
+            + "BvcnQgTWF6ZQRRdWl6BkxlYXZlcwtQcmlzb24gQ2VsbAxTbWFsbCBTdGFpcnMFQ3J5cHQHQnJpZGdlcwRDYWdlBExvZ3MIQW5kZXNpdGUFU2xhYnMJVG9t"
+            + "YnN0b25lAAMDAAAAAA0BAQAAABEBAQAAABAAABAAABAAAQAAABQDAAMDAAAAAAAAAAAAABEBAAAAAAAAAAAAAQAAAAAAAAAAAAMDBAAAAAICAAAAABEBAA"
+            + "AAABYCAAAAAAYBAAYBAAYBAAMDAAAAAAAAAAAAAQAAAAAAAQAAAAAAAAYBAAYBAAYBAAMDAQAAAAsDAAAAAAECAAAAABUDAAAAAAYBAAYBAAYBAAMDAAAA"
+            + "AAAAAAAAAAAAAAAAAQAAAAAAAQAAAAAAAQAAAAMDAQAAAAQCAAQCAAQCAAAAAAUCAAUCAAUCAAAAAAcCAAAAAAAAAAQCAAQCAAQCAAAAAAUCAAUCAAUCAA"
+            + "AAAQAAAAwCAQAAAAQCAAQCAAQCAQAAAAUCAAUCAAUCAAAAAAgCAAAAAAAAAQAAAAAAAQAAAAAAAQAAAAAAAAAAAAAAAQAAABIBAQAAAA4CAAAAABMAAAAA"
+            + "AA8DAAAAAAoCAwAAAAkB";
     private static final String PRINCE_FELL = "A Prince falls. +1 Bonus Score";
     private static final String AS = "com.killer560.hub.autosecret.AutoSecretFeature";
     private static final String AS_CONFIG = "com.killer560.hub.autosecret.AutoSecretConfig";
