@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-26T14:10:03",
+ "generatedAt": "2026-12-26T14:26:21",
  "modSource": "batch",
- "modGitSha": "591165ed6e3dab2866386df4ffb06fca9f7546ae",
+ "modGitSha": "f7b262eb1bf047fb23c1edd51b462c94e2a96c57",
  "modSourceDirty": false,
  "count": 1120,
  "byKind": {
@@ -4447,7 +4447,7 @@
    "field": "XP_AMOUNT_LABEL",
    "index": null,
    "file": "src/main/java/com/killer560/hub/experiments/ExperimentsFeature.java",
-   "line": 379,
+   "line": 380,
    "regex": "^([\\d,.]+[kKmM]?)\\s+Enchanting Exp$",
    "flags": null,
    "kind": "field",
