@@ -120,6 +120,11 @@ final class HxStray1125Cases {
         c.hx().give(5, AOTV);
         c.hx().call("dungeon.abilities", "enabled", true);
         c.server().command("kill @e[tag=sametick]");
+        // The stacks come with the server's next ticks: on a slow one the first case of a run went without its warp item.
+        for (int i = 0; i < 200 && !c.onClient(mc -> java.util.stream.IntStream.of(2, 4, 5).allMatch(
+                s -> mc.player.getInventory().getItem(s).is(net.minecraft.world.item.Items.DIAMOND_SHOVEL))); i++) {
+            c.ctx().waitTick();
+        }
     }
 
     static void standAt(Session c, double x, double y, double z) {
