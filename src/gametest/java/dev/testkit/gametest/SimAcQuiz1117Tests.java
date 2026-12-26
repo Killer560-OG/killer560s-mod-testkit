@@ -901,15 +901,24 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
         }
         if (isReturn(name)) {
             // acquizlate-1123 (killer560: "a second late rather than a second early ... no time limit"): a Quiz-gap task
-            // that was started is finished: no cut (a), no gap task started once the countdown is over (b), and an answer
+            // that was started is finished: no cut (a), nothing started once the countdown is over but the rest of the room he
+            // is in, its route after its clear (b), and an answer
             // is never early, so the return follows the task's end (c). Judged on every jar (the origin jar cuts).
+            String in = null;
             for (String l : log) {
+                in = l.contains("back to the Quiz") ? null : in;
                 if (l.contains("cutting the clear of")) {
                     failures.add("a Quiz-gap clear was cut for the trip back: " + l.substring(l.indexOf("[AutoSecret]")));
                 }
                 Matcher g = GAP_START.matcher(l);
-                if (g.find() && Long.parseLong(g.group(1)) <= 0) {
-                    failures.add("a gap task was started with the question already due: " + l);
+                Matcher to = GAP_ROOM.matcher(l);
+                if (g.find()) {
+                    String room = to.find() ? to.group(1) : "";
+                    boolean due = Long.parseLong(g.group(1)) <= 0;
+                    if (due && (room.isEmpty() || !room.equals(in))) {
+                        failures.add("a gap task was started with the question already due: " + l);
+                    }
+                    in = due ? in : room;
                 }
             }
             // Standing at the Quiz is judged by what it was weighing (acquizlate2-1123: the 96-tick stand of 11-23 had only

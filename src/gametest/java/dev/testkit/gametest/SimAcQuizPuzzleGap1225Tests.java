@@ -18,8 +18,9 @@ import java.util.regex.Pattern;
 /**
  * {@code 1225-sim-acquiz-puzzlegap} (ac-roomorder-1225, killer560 2026-12-25: "Why would it go towards Boulder but not do Boulder?"): the
  * Dungeons Autopilot at Solo 300 on {@link RushFloors1223#QUIZ} with Boulder one room from the Quiz and every other room done. Boulder
- * takes about 5 s and the first question opens after 11 s, so Boulder is done in a countdown and all three questions are still answered in
- * time. An origin jar's countdown lists no puzzle: it stands at the Quiz and does Boulder after it.
+ * is priced at about 5 s and the first question opens after 11 s, so Boulder is done in a countdown. It takes longer here (he walks out of
+ * the room), and a visit once begun is finished: the question is answered as soon as he is back. An origin jar's countdown lists no
+ * puzzle: it stands at the Quiz and does Boulder after it.
  */
 public class SimAcQuizPuzzleGap1225Tests implements FabricClientGameTest {
     private static final String NAME = "1225-sim-acquiz-puzzlegap";
@@ -30,7 +31,7 @@ public class SimAcQuizPuzzleGap1225Tests implements FabricClientGameTest {
     private static final String PUZZLE = "Boulder";
     /** The wither doors on the way to the Quiz, open from the start. */
     private static final int[] OPEN = {83, 61, 37};
-    /** Ticks after its question opened that an answer may come: a visit is planned to be back for it, a hitch may cost a little. */
+    /** Ticks an answer may come after its question opened, or after Boulder was done when that is later (the trip back and the click). */
     private static final int LATE = 60;
     private static final Pattern ANSWERED = Pattern.compile("Sim quiz: question (\\d) answered at server tick (\\d+) \\(open from (\\d+)");
 
@@ -147,6 +148,7 @@ public class SimAcQuizPuzzleGap1225Tests implements FabricClientGameTest {
         List<String> late = new ArrayList<>();
         List<String> said = new ArrayList<>();
         int worst = 0;
+        int outAt = -1;
         int quizAt = -1;
         int puzzleAt = -1;
         int t = 0;
@@ -158,7 +160,9 @@ public class SimAcQuizPuzzleGap1225Tests implements FabricClientGameTest {
                 if (a.find()) {
                     int by = Integer.parseInt(a.group(2)) - Integer.parseInt(a.group(3));
                     late.add(a.group(1) + ": " + by);
-                    worst = Math.max(worst, by);
+                    worst = Math.max(worst, outAt < 0 ? by : Math.min(by, t - outAt));
+                } else if (l.contains("[Autopilot] done PUZZLE " + PUZZLE)) {
+                    outAt = t;
                 } else if (l.contains("[AutoSecret] Quiz: ")) {
                     said.add(l.replaceAll("^.*\\[AutoSecret\\] Quiz: ", "") + " at " + t);
                 }
@@ -168,7 +172,7 @@ public class SimAcQuizPuzzleGap1225Tests implements FabricClientGameTest {
             puzzleAt = puzzleAt < 0 && done(ctx, PUZZLE) ? t : puzzleAt;
         }
         int idle = ctx.computeOnClient(mc -> (Integer) Mod.staticCall(AS, "quizIdleTicks"));
-        facts.add("Quiz done at tick " + quizAt + ", " + PUZZLE + " at " + puzzleAt + "; answers after their question opened " + late
+        facts.add("Quiz done at tick " + quizAt + ", " + PUZZLE + " at " + puzzleAt + ", out of it at " + outAt + "; answers after their question opened " + late
                 + "; stood at the Quiz " + idle + " ticks; countdowns " + said);
         if (quizAt < 0 || puzzleAt < 0) {
             bad.add("want both the Quiz and " + PUZZLE + " done within " + t + " ticks");
@@ -178,7 +182,7 @@ public class SimAcQuizPuzzleGap1225Tests implements FabricClientGameTest {
             bad.add("want " + PUZZLE + ", one room from the Quiz, done in a countdown, not after the Quiz");
         }
         if (late.size() != 3 || worst > LATE) {
-            bad.add("want all three questions answered, each within " + LATE + " ticks of its opening");
+            bad.add("want all three questions answered, each within " + LATE + " ticks of its opening or of the end of " + PUZZLE);
         }
     }
 
