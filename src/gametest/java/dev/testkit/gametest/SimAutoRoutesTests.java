@@ -8674,12 +8674,13 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             long m = LogTap.mark();
             writeRoute(ctx, nodes);
             ctx.waitTicks(40);
+            boolean ready = false;
             if (chunk != null) {
                 check(!logHas(m, "no look can land"), "a warp over an unloaded chunk was judged");
                 resendChunk(ctx, chunk[0], chunk[1]);
             } else {
-                check(waitFor(ctx, 200, () -> logHas(m, "warp(s) ready in place")),
-                        "the dead warp was not replaced when the route loaded");
+                // Judged after the flight: a jar without the repair must fail on the hop it cannot land.
+                ready = waitFor(ctx, 60, () -> logHas(m, "warp(s) ready in place"));
             }
             int holds0 = counter(ctx, "aimHolds");
             int replans0 = counter(ctx, "hopReplans");
@@ -8702,6 +8703,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             check(there, "did not arrive on the pair's end (at " + relPos(ctx) + ")");
             if (chunk == null) {
                 check(holds == 0 && replans == 0, "the flight held " + holds + " time(s), replanned " + replans);
+                check(ready, "the dead warp was not replaced when the route loaded");
                 check(logHas(mf, "repaired warp(s)"), "the replaced warps were not the ones flown");
             }
             String saved = fileNodes(ctx).get(nodes.size() - 2).getAsJsonObject().get("hops").toString();
