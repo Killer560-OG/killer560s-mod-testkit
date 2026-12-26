@@ -91,7 +91,7 @@ final class HxBloodDoor1223Cases {
         }
         boolean rerun = a.equals("rerun");
         SameTick.Act act = switch (a) {
-            case "use", "rerun" -> SameTick.Act.USE;
+            case "use", "rerun" -> blood ? SameTick.Act.USE : SameTick.Act.USE_CLICK;   // beside a real warp: his real click
             case "click" -> SameTick.Act.CLICK;
             case "attack" -> SameTick.Act.ATTACK;
             case "swap" -> SameTick.Act.SWAP;
@@ -113,7 +113,8 @@ final class HxBloodDoor1223Cases {
                 return null;
             });
             if (act != null) {
-                st = c.onClient(mc -> SameTick.start(act, act == SameTick.Act.USE ? 2 : 3, blood || act == SameTick.Act.USE
+                boolean uses = act == SameTick.Act.USE || act == SameTick.Act.USE_CLICK;
+                st = c.onClient(mc -> SameTick.start(act, uses ? 2 : 3, blood || uses
                         ? HxBloodDoor1223Cases::ours : HxBloodDoor1223Cases::oursAtWither, 4, 5));
             }
             int clicks = 0;
@@ -122,8 +123,15 @@ final class HxBloodDoor1223Cases {
             StringBuilder per = new StringBuilder();
             for (int n = 0; n < CYCLES; n++) {
                 if (!blood) {
-                    // Back to where he clicks from: the warp left it, and so does his own right click with the AOTV in hand.
-                    c.hx().call("dungeon.tp", "x", at.getX() + 0.5, "y", 69.0, "z", at.getZ() + 3.5, "yaw", 180f, "pitch", 0f);
+                    // Back to where he clicks from, his look kept: the warp left it, and so does his own right click with the AOTV.
+                    c.onClient(mc -> {
+                        Mod.staticCall(AS, "stop", "next cycle", true);
+                        Mod.staticCall(CE, "cancel");
+                        mc.player.getInventory().setSelectedSlot(4);
+                        return null;
+                    });
+                    c.ctx().waitTicks(3);
+                    c.server().command(String.format(java.util.Locale.ROOT, "tp @a %.1f 69 %.1f", at.getX() + 0.5, at.getZ() + 3.5));
                     c.waitUntil("back in front of the door", mc -> mc.player.onGround()
                             && mc.player.position().distanceTo(new net.minecraft.world.phys.Vec3(at.getX() + 0.5, 69, at.getZ() + 3.5)) < 0.3, 60);
                 }

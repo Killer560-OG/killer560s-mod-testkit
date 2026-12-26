@@ -27,8 +27,8 @@ import java.util.concurrent.atomic.AtomicReference;
  * <ul>
  *   <li>1225-sim-ap-doorleave: N right below K. Its first warp must go while the door's barriers still stand (they stand 14
  *       ticks), at most {@link #MAX_GO} ticks after they came; the door is clicked once and he gets to N.</li>
- *   <li>1225-sim-ap-doorleave-far: the same with N 5 rooms from K, its chunk never sent to the client (a render distance of
- *       6 from before the world opens; asserted at the door), Interactive Map off and Chunk Cache off.</li>
+ *   <li>1225-sim-ap-doorleave-far: the same with N 2 rooms from K, its chunk never sent to the client (a render distance of
+ *       2 from before the world opens; asserted at the door), Interactive Map off and Chunk Cache off.</li>
  * </ul>
  * On the base the first warp goes only once the blocks are gone. The next work BEHIND the door (he waits for it) is
  * 1122-sim-ap-door-go's.
@@ -132,7 +132,7 @@ public class SimApDoorLeave1225Tests implements FabricClientGameTest {
         List<String> ones = ctx.computeOnClient(mc -> LIKED.stream().filter(SimApDoorLeave1225Tests::oneCell).toList());
         String puzzle = ctx.computeOnClient(mc -> AUTOS.keySet().stream().filter(SimApDoorLeave1225Tests::oneCell).findFirst()
                 .orElse(null));
-        int steps = far ? 5 : 1;
+        int steps = far ? 2 : 1;   // the third room down (Long Hall) has no doorway to the second
         if (puzzle == null || ones.size() < 2 + steps) {
             failures.add("the premise failed: one-cell rooms " + ones + ", puzzle " + puzzle);
             return "";
@@ -149,7 +149,7 @@ public class SimApDoorLeave1225Tests implements FabricClientGameTest {
         String goal = ones.get(1 + steps);
         println(name, "drawn " + drawn + "; opened for " + puzzle + ", next work " + goal);
         ctx.runOnClient(mc -> {
-            mc.options.renderDistance().set(far ? 6 : 16);   // the login tells the server
+            mc.options.renderDistance().set(far ? 2 : 16);   // the login tells the server
             ModUnderTest.staticCall(SIM + "SimState", "enter", new Class<?>[]{String.class}, new Object[]{"gametest"});
             ModUnderTest.staticCall(SIM + "SimMobFloor", "setEnabled", new Class<?>[]{boolean.class}, new Object[]{false});
             Object map = ModUnderTest.config(MAP_CONFIG);
