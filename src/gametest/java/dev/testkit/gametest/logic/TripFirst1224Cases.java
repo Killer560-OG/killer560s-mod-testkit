@@ -196,7 +196,7 @@ final class TripFirst1224Cases {
             for (int i = 0; i < 200 && ran.get() < 5; i++) {
                 ctx.waitTicks(1);
             }
-            ctx.waitTicks(5);
+            awaitLine(mark, l -> WAITED.matcher(l).find());
             double waited = -1;
             for (String l : LogTap.since(mark)) {
                 Matcher m = WAITED.matcher(l);
@@ -215,10 +215,22 @@ final class TripFirst1224Cases {
             for (int i = 0; i < 100 && ran.get() < 2; i++) {
                 ctx.waitTicks(1);
             }
-            ctx.waitTicks(5);
             c.check("a canceled trip is dropped before its search",
-                    LogTap.since(mark).stream().anyMatch(l -> l.contains("was dropped before its search began")));
+                    awaitLine(mark, l -> l.contains("was dropped before its search began")));
             c.check("nothing is left waiting after a cancel", !(Boolean) Mod.staticCall(EXEC, "tripSearchWaiting"));
+        }
+    }
+
+    /** The planner's line can reach the log after the last job has counted itself: up to 10 s of real time for it. */
+    private static boolean awaitLine(long mark, java.util.function.Predicate<String> wanted) {
+        for (long end = System.nanoTime() + 10_000_000_000L; ; ctx.waitTicks(1)) {
+            if (LogTap.since(mark).stream().anyMatch(wanted)) {
+                ctx.waitTicks(5);
+                return true;
+            }
+            if (System.nanoTime() > end) {
+                return false;
+            }
         }
     }
 
