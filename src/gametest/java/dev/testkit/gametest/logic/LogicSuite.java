@@ -110,6 +110,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.run(ctx, "1216-logic-audit-parse", AuditParse1216Cases::run);
         LogicCase.run(ctx, "402-logic-autokick-units", AutoKickCases::units);
         LogicCase.run(ctx, "1120-logic-async-save", AsyncSaveCases::run);
+        LogicCase.runOffClient(ctx, "1225-logic-profile-goodcopy", ProfileGoodCopy1225Cases::run);
         LogicCase.run(ctx, "1215-logic-freeze-async-save", FreezeAsyncSaveCases::run);
         LogicCase.run(ctx, "1104-logic-scanaudit", ScanAuditCases::scanAudit);
         LogicCase.run(ctx, "1116-logic-bloodrush-table", BloodRushTableCases::table);
@@ -210,6 +211,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.run(ctx, "1122-logic-acrev-offreason", AcRevClearCases::offReason);
         LogicCase.run(ctx, "1223-logic-rush-order", AcRush1223Cases::order);
         LogicCase.run(ctx, "1223-logic-rush-first", AcRush1223Cases::first);
+        LogicCase.run(ctx, "1225-logic-quizkey-room", AcQuizKey1225Cases::room);
         // ---- his 11-26 clears (mod autopilot-clears-1126), client thread
         LogicCase.run(ctx, "1126-logic-acclears-doorgap", AcClears1126Cases::doorGap);
         LogicCase.run(ctx, "1126-logic-acclears-castteleport", AcClears1126Cases::castTeleport);

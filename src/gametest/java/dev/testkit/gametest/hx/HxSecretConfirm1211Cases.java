@@ -67,6 +67,10 @@ final class HxSecretConfirm1211Cases {
     }
 
     private static void run(Session c, boolean real) {
+        // As the session's first case it finds the spot's chunk unloaded, where a setblock does nothing.
+        c.server().command("tp @p -417.5 151 -419.5");
+        c.waitUntil("the spot's chunk is loaded", mc -> mc.level.getChunkSource().hasChunk(CHEST.getX() >> 4, CHEST.getZ() >> 4)
+                && mc.player.blockPosition().closerThan(CHEST, 16), 200);
         c.server().command("setblock -417 151 -422 minecraft:chest");
         c.server().command("setblock -415 150 -420 minecraft:stone");
         c.server().command("setblock -415 151 -420 minecraft:lever[face=floor,facing=north,powered=false]");

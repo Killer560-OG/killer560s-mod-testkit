@@ -232,7 +232,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             // ap-item-await-1130: an await by an item secret out of pickup reach goes at once, by one that never appears after 15 ticks
             "1130-ar-item-below", "96-ar-1202-awaitfar", "1130-ar-item-absent",
             // awaitletgo-1203: an await with nothing countable in reach lets go in the same tick; an item by him still waits
-            "1203-ar-awaitletgo", "1205-ar-pit-chest-await",
+            "1203-ar-awaitletgo", "1205-ar-pit-chest-await", "1225-ar-essence-await", "1225-ar-standeye-await",
             // ap-roomtimes-1223: a secret bat out of the range an await counts holds none
             "1224-ar-await-batfar"};
 
@@ -485,7 +485,9 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "1130-ar-item-absent" -> ArMainServerCases.itemAbsent(ctx);
                         case "96-ar-1202-awaitfar" -> ArMainServerCases.awaitFar(ctx);
                         case "1203-ar-awaitletgo" -> ArMainServerCases.awaitLetGo(ctx);
-                        case "1205-ar-pit-chest-await" -> ArMainServerCases.pitChestAwait(ctx);
+                        case "1205-ar-pit-chest-await" -> ArMainServerCases.secretAwait(ctx, new int[]{11, F, 6}, false, 5);
+                        case "1225-ar-essence-await" -> ArMainServerCases.secretAwait(ctx, new int[]{11, F, 9}, true, 2);
+                        case "1225-ar-standeye-await" -> ArMainServerCases.secretAwait(ctx, new int[]{17, F + 5, 7}, false, 0);
                         case "1224-ar-await-batfar" -> ArMainServerCases.awaitBatFar(ctx);
                         case "96-ar-1017-mimicaim" -> caseMimicAim(ctx);
                         case "96-ar-1015-cryptaim" -> caseCryptAim(ctx);
@@ -11156,8 +11158,13 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
          * blocks away, so the chest was missed on the first pass: Hypixel spawns a secret chest in once he has been near it a
          * moment). Secret Aura on, Auto Secret driving, the room database's chest spot 3 blocks from #2 and the chest placed 5
          * ticks after the landing: #2 must stay until Secret Aura clicks it, meet its await on it and warp on, no let-go.
+         * <p>{@code 1225-ar-essence-await}: the same with a Wither Essence, placed 2 ticks after the landing (Hypixel: 0 to 4; his
+         * 12-25 runs left one behind in Slime, Atlas, Red Blue and Painting). {@code 1225-ar-standeye-await}: a chest already
+         * there, 4.23 from his standing eye on #2 and 4.52 from the crouched one he lands with (his Chains of 12-25).
+         *
+         * @param late ticks from the landing on #2 to the secret's block; 0: there from the start
          */
-        static void pitChestAwait(ClientGameTestContext ctx) {
+        static void secretAwait(ClientGameTestContext ctx, int[] at, boolean essence, int late) {
             if (!dev.testkit.gametest.mod.Mod.isCheat()) {
                 caseSkip = "Auto Routes fires nodes only in a cheat build";
                 return;
@@ -11169,28 +11176,31 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             ctx.runOnClient(mc -> {
                 mc.player.getInventory().setSelectedSlot(3);
                 ModUnderTest.set(ModUnderTest.config(CHEAT_CFG), "setAuraChests", true);
+                ModUnderTest.set(ModUnderTest.config(CHEAT_CFG), "setAuraEssence", true);
                 ModUnderTest.set(ModUnderTest.config(CHEAT_CFG), "setSecretAuraEnabled", true);
             });
             clearItems(ctx);
             writeChain(ctx);
             try {
-                BlockPos spot = realNow(ctx, 11, F, 6);
-                ctx.runOnClient(mc -> {
-                    try {
-                        ModUnderTest.staticCall("com.killer560.hub.autosecret.AutoSecretFeature", "chestSpotsForTest",
-                                new Class<?>[]{List.class}, new Object[]{List.of(spot)});
-                    } catch (Throwable e) {
-                        println("  (no chestSpotsForTest hook: origin)");
-                    }
-                });
+                BlockPos spot = realNow(ctx, at[0], at[1], at[2]);
+                secretSpots(ctx, essence, List.of(spot));
+                if (late == 0) {
+                    setBlocks(ctx, Map.of(at, Blocks.CHEST.defaultBlockState()));
+                }
                 driven(ctx, true);
                 check(armChain(ctx), "the route did not start");
                 check(waitLanded(ctx, 14, 6, 60) != null, "#1 never warped him onto #2");
                 long m = LogTap.mark();
-                ctx.waitTicks(5);
-                setBlocks(ctx, Map.of(new int[]{11, F, 6}, Blocks.CHEST.defaultBlockState()));
+                if (late > 0) {
+                    ctx.waitTicks(late);
+                }
+                if (essence) {
+                    ArAuraAwaitCases.essence(ctx, at);
+                } else if (late > 0) {
+                    setBlocks(ctx, Map.of(at, Blocks.CHEST.defaultBlockState()));
+                }
                 // The chest's screen opens on the test server and the route waits under it: close it as the player would.
-                for (int i = 0; i < 60 && ctx.computeOnClient(mc -> mc.player.containerMenu == mc.player.inventoryMenu); i++) {
+                for (int i = 0; i < 60 && !essence && ctx.computeOnClient(mc -> mc.player.containerMenu == mc.player.inventoryMenu); i++) {
                     ctx.waitTick();
                 }
                 ctx.runOnClient(mc -> {
@@ -11204,24 +11214,29 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         println("  " + l);
                     }
                 }
-                check(!logHas(m, "await let go"), "#2's await let go with a chest in Secret Aura's reach");
-                check(logHas(m, "secret click sent: chest"), "Secret Aura never clicked the chest - the case proves nothing");
-                check(warped, "#2 never warped on after the chest");
+                String what = essence ? "essence" : "chest";
+                check(!logHas(m, "await let go"), "#2's await let go with a secret (" + what + ") in Secret Aura's reach");
+                check(logHas(m, "click sent: kind=" + what), "Secret Aura never clicked the " + what + " - the case proves nothing");
+                check(warped, "#2 never warped on after the " + what);
             } finally {
-                ctx.runOnClient(mc -> {
-                    try {
-                        ModUnderTest.staticCall("com.killer560.hub.autosecret.AutoSecretFeature", "chestSpotsForTest",
-                                new Class<?>[]{List.class}, new Object[]{null});
-                    } catch (Throwable e) {
-                        // origin has no hook
-                    }
-                });
+                secretSpots(ctx, essence, null);
                 driven(ctx, false);
                 stopRoute(ctx);
                 resetRoutes(ctx);
-                setBlocks(ctx, Map.of(new int[]{11, F, 6}, Blocks.AIR.defaultBlockState()));
+                setBlocks(ctx, Map.of(at, Blocks.AIR.defaultBlockState()));
                 ctx.runOnClient(mc -> ModUnderTest.turnOff(CHEAT_CFG, "setSecretAuraEnabled"));
             }
+        }
+
+        /** The room database's chest or essence spots for the waits (an arena has none); null: the real ones. */
+        private static void secretSpots(ClientGameTestContext ctx, boolean essence, List<BlockPos> spots) {
+            ctx.runOnClient(mc -> {
+                try {
+                    dev.testkit.gametest.mod.Mod.setField("autosecret.SecretSpots", essence ? "essenceSpotsForTest" : "chestSpotsForTest", spots);
+                } catch (AssertionError e) {
+                    println("  (no hook for these spots: an older jar)");
+                }
+            });
         }
 
         /**
