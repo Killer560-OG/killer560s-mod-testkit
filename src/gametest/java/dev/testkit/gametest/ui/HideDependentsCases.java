@@ -96,6 +96,7 @@ final class HideDependentsCases {
         "AutoArrowAlignTab||Trigger Bot|Trigger Bot Only During P3;Trigger Bot Delay;Trigger Bot Clicks Per Tick;Leave Last Arrow;Disable Trigger Bot While Crouching",
         "AutoArrowAlignTab||Aura|Aura Only During P3;Disable Aura While Crouching;Aura Clicks Per Tick;Turn And Click Same Tick;Aura Cooldown;Aura Range",
         "AutoClearTab||Hide When Low|Hide Below;Wait Until",
+        "AutoClearTab||Leave Rooms Early|Tic Tac Toe;Water Board;Quiz",
         "AutoExperimentsTab||Auto-Solve Superpairs|Superpairs Pairs",
         "AutoLividTab||Armor Swap|Loadout",
         "AutoLividTab||Auto Aim|Aim At Head;Smoothing",
@@ -373,8 +374,8 @@ final class HideDependentsCases {
         // Used by more of the tab than the switch that shares its word.
         "CroesusTab|Price Mode", "LeapMenuTab|Default Order", "TerminalSolverTab|Melody Scale",
         "TerminalSolverTab|Terminal Scale", "TerminalSolverTab|Click Sound", "AutoClearTab|Blood Rush",
-        "AutoClearTab|Clear Weapon", "AutoClearTab|Mob Timeout", "AutoClearTab|Mode", "AutoClearTab|Room Order",
-        "AutoClearTab|Route Stall Timeout", "AutoClearTab|Secret Room Before Blood", "AutoClearTab|Wait Until",
+        "AutoClearTab|Clear Weapon", "AutoClearTab|Mob Timeout", "AutoClearTab|Mode",
+        "AutoClearTab|Route Stall Timeout", "AutoClearTab|Wait Until",
         "ThornTab|Thorn ESP Line Width", "ThornTab|Thorn ESP Style", "LagDisplayTab|Stutter Threshold",
         "InteractiveMapTab|Double-Press Window", "FlipperTab|Max Hold Time",
         // Applies while that switch is OFF (the switch replaces the row).

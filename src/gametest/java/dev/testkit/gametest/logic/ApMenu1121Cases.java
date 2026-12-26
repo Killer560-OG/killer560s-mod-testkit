@@ -64,13 +64,13 @@ final class ApMenu1121Cases {
             Object cfg = Mod.cfg(AS);
             Mod.call(cfg, "setMode", Mod.enumValue(AS + "$Mode", "SECRET_THEN_CLEAR"));
             Mod.call(cfg, "setBloodRush", Mod.enumValue(AS + "$BloodRush", "CLEAR"));
-            Mod.call(cfg, "setRoomBeforeBlood", Mod.enumValue(AS + "$RoomBeforeBlood", "SKIP"));
+            Mod.call(cfg, "setSaveRoomBeforeBlood", false);
             Mod.call(cfg, "setDisableAfterBloodRush", true);
             Mod.call(cfg, "setClearBeforeSecret", true);
             Mod.call(cfg, "save");
             Mod.staticCall(AS, "load");
-            c.eq("saved settings", "SECRET_THEN_CLEAR CLEAR SKIP true true", Mod.get(AS, "getMode") + " "
-                    + Mod.get(AS, "getBloodRush") + " " + Mod.get(AS, "getRoomBeforeBlood") + " "
+            c.eq("saved settings", "SECRET_THEN_CLEAR CLEAR false true true", Mod.get(AS, "getMode") + " "
+                    + Mod.get(AS, "getBloodRush") + " " + Mod.get(AS, "isSaveRoomBeforeBlood") + " "
                     + Mod.get(AS, "isDisableAfterBloodRush") + " "
                     + Mod.get(AS, "isClearBeforeSecret"));
         } finally {

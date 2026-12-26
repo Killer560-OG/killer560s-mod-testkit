@@ -333,7 +333,7 @@ public class SimAcDoorFace1202Tests implements FabricClientGameTest {
     }
 
     /** Builds the pin's drawn floor with its room turned (the map editor builds every room unturned). */
-    private static void buildPinned(Minecraft mc, Pin pin) {
+    static void buildPinned(Minecraft mc, Pin pin) {
         Object planned = ModUnderTest.staticCall(FLOOR_GEN, "planExplicit", new Class<?>[]{Map.class}, new Object[]{pin.placements()});
         Object decoded = ModUnderTest.call(planned, "decoded", new Class<?>[0], new Object[0]);
         String[] names = (String[]) ModUnderTest.call(decoded, "nameTable", new Class<?>[0], new Object[0]);
