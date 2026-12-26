@@ -121,7 +121,7 @@ final class OffBannerCases {
     }
 
     /** Switches {@code tabName} off, opens its drawer and returns {@link #state}. */
-    private static String[] openOff(UiCase c, String tabName) throws Exception {
+    static String[] openOff(UiCase c, String tabName) throws Exception {
         c.onClient(mc -> {
             Object tab = MenuACases.leaf(tabName);
             for (int i = 0; i < 4 && Boolean.TRUE.equals(MenuACases.freshMaster(tab)); i++) {

@@ -135,7 +135,7 @@ public class SimAutoClearEtaTests implements FabricClientGameTest {
             Scenario.awaitSimBuild(ctx, before);
             ctx.waitFor(mc -> McCompat.screen(mc) == null, 1200);
             ctx.waitFor(mc -> mc.player.onGround() && !mc.level.getBlockState(mc.player.blockPosition().below()).isAir(), 2400);
-            SimEtherTicksTests.awaitFloorChunks(ctx);
+            FloorChunks.await(ctx);
             ctx.waitTicks(40);
             rooms = SimAutoClearTests.floor(ctx);
             Vec3 me = ctx.computeOnClient(mc -> mc.player.position());

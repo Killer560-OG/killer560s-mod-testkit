@@ -70,9 +70,14 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
      */
     private static final String BATCH = "1203-sim-ac-wayout-batch";
     private static final int BATCH_MAX_REFUSALS = 4;
+    /**
+     * The pocket again, with a skull in his feet block: the block under him is then no landing, so a way-out
+     * search back to it cannot end and every stand counted as having a way out (his 12-23 Basement run).
+     */
+    private static final String ANCHOR = "1224-sim-ac-wayout-anchor";
     /** autopilot-menu-1126 (killer560 2026-11-26: "it should always open quiz before icefill if both are on"): two F7s with
-     *  Ice Fill pinned next to the Entrance and the Quiz in the far corner (Quiz First off with Fastest Time, then on with
-     *  Edges In; Ice Fill First on in both): Oruo's first question opened before he first stood in Ice Fill, and both
+     *  Ice Fill pinned next to the Entrance and the Quiz in the far corner (Quiz First off, then
+     *  on; Ice Fill First on in both): Oruo's first question opened before he first stood in Ice Fill, and both
      *  puzzles ended solved (the Quiz done, the sim's "fill crossed"). */
     private static final String QUIZ_ICE = "1126-sim-acquiz-before-icefill";
     /**
@@ -83,6 +88,16 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
      * inside the room: Oruo must begin within 160 ticks (the fix warps onto the spot after 20 ticks there). Origin waits.
      */
     private static final String OFFSPOT = "1129-sim-acquiz-offspot";
+    /**
+     * aclt-presneak-1223: PIN_RETURN's floor, judged on how it leaves the Quiz: the next trip's sneak goes down in the tick of
+     * an answer's click (origin: two ticks later, and a burst of warps waits until the server has heard it for some ticks),
+     * so the first warp follows the click sooner. Read off the wire.
+     */
+    private static final String GO = "1223-sim-acquiz-go";
+    /** {@link #SECRET} with Leave Rooms Early's Quiz toggle off: it stays at the Quiz through every countdown. */
+    private static final String STAY = "1225-sim-acquiz-stay";
+    /** Ticks from an answer's click to the first warp away, allowed for the exits of {@link #GO} (origin: 3 for one or two warps, 6 for more). */
+    private static final int GO_BOUND = 4;
     private static final int OFFSPOT_BOUND = 160;
     private static final java.util.Map<String, String> PINS = java.util.Map.of(
             PIN_PARTY, "MC2:CxcEUXVpeghFbnRyYW5jZQlTdXBlcnRhbGwFRmxhZ3MJTG9uZyBIYWxsDlJlZHN0b25lIENyeXB0BUZhaXJ5C0JsdWUgU2t1bGxzBUNyeXB0BUJsb29kBldpemFyZA1DcmVlcGVyIEJlYW1zBk11c2V1bQlPdmVyZ3Jvd24ITmV3IFRyYXAMR29sZGVuIE9hc2lzB1RvbWlva2EMUHVycGxlIEZsYWdzA0RpcA9TbWFsbCBXYXRlcmZhbGwGS25pZ2h0BkRyYWdvbg5SYXJlIE92ZXJncm93bgASAgAAAAACAAQAAAADAgADAgADAgAAAAAWAAEAAAAUAQASAgAAAAAAAAAAAAADAgADAgADAgAAAAAAAAAAAAEAAAASAgAAAAARAQAAAAADAgADAgADAgEAAAAEAQAEAQAEAQEAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAEAQAEAQAEAQAQAgEAAAAOAAAAAAABAwAAAAALAwEAAAAEAQAEAQAEAQAAAAAAAAEAAAAAAAEAAAAAAAALAwAAAAEAAAAAAAAAAAAPAQEAAAANAAANAAANAAEAAAALAwAAAAAFAAEAAAAGAgAAAAAAAAANAAANAAANAAAAAAALAwAAAAAAAAAAAAEAAAAXAQAAAAANAAANAAANAAAAAAALAwEAAAAMAwAAAAAHAAEAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAAVAAEAAAATAwAAAAAKAgMAAAAJAAAJAAAJAAEAAAAIAQ",
@@ -95,10 +110,10 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
     private static final String EARLY_PIN = "MC2:CxUEUXVpeghFbnRyYW5jZQZDaGFpbnMFRmFpcnkFTW9zc3kLU2NhZmZvbGRpbmcGTXVzZXVtCUxvbmcgSGFsbANEaXAFQmxvb2QFRmxhZ3MDUGl0C1ByaXNvbiBDZWxsBEhhbGwITmV3IFRyYXAPU21hbGwgV2F0ZXJmYWxsB0J1dHRvbnMMSGlnaGVyIEJsYXplCU92ZXJncm93bgpSYWlsIFRyYWNrBFpvZGQAEgMAAAAADAAADAAADAAADAAADAAADAAADAABAAAADQEBAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAABAAAAEQEAEQEAEQEBAAAADgIBAAAACwIACwIACwIAAAAAEAMAEQEAEQEAEQEAAAAAAAAAAAAACwIACwIACwIAAAAAAAAAEQEAEQEAEQEAAAAAAQIBAAAACwIACwIACwIBAAAADwMBAAAAAAABAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAEwIAAAAAFQEAAAAABQAABQAABQAABQAABQAABQAABQABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAABAAAAFAEAAAAACAEBAAAABwEABwEABwEBAAAABgMAAAAABAAAAAAAAAABAAAAAAAABwEABwEABwEAAAAAAAAAAAABAAAACgIDAAAACQMAAAAABwEABwEABwEAAAAAAgAEAAAAAwA";
 
     private static boolean isReturn(String name) {
-        return name.equals(RETURN) || name.equals(RETURN_PARTY) || PINS.containsKey(name);
+        return name.equals(RETURN) || name.equals(RETURN_PARTY) || name.equals(GO) || PINS.containsKey(name);
     }
-    private static final Pattern GAP_START = Pattern.compile("\\[AutoSecret\\] Quiz: (-?\\d+) tick\\(s\\) until question \\d opens; clearing");
-    private static final Pattern GAP_ROOM = Pattern.compile("clearing (.+?) meanwhile \\(");
+    private static final Pattern GAP_START = Pattern.compile("\\[AutoSecret\\] Quiz: (-?\\d+) tick\\(s\\) until question \\d opens; (?:clearing|doing)");
+    private static final Pattern GAP_ROOM = Pattern.compile("(?:clearing|doing) (.+?) meanwhile \\(");
     private static final String AS = "com.killer560.hub.autosecret.AutoSecretFeature";
     private static final String AUTO = "com.killer560.hub.autoclear.AutoClearFeature";
     private static final String AUTO_CONFIG = "com.killer560.hub.autoclear.AutoClearConfig";
@@ -131,14 +146,19 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
         boolean early = !Scenario.skip(EARLY);
         boolean noWait = !Scenario.skip(NOWAIT);
         boolean batch = !Scenario.skip(BATCH);
+        boolean anchor = !Scenario.skip(ANCHOR);
         boolean quizIce = !Scenario.skip(QUIZ_ICE);
         boolean offSpot = !Scenario.skip(OFFSPOT);
+        boolean go = !Scenario.skip(GO);
+        boolean stay = !Scenario.skip(STAY);
         if (!gap && !wait && !secret && !routes && !ret && !retParty && !pinParty && !pinRet && !pocket && !early && !noWait && !batch && !quizIce
-                && !offSpot && !mate) {
+                && !offSpot && !mate && !anchor && !go && !stay) {
             return;
         }
         if (!dev.testkit.gametest.mod.Mod.isCheat()) {
             if (gap) Scenario.skipped(GAP, "Auto Clear is cheat build only");
+            if (go) Scenario.skipped(GO, "Auto Secret is cheat build only");
+            if (stay) Scenario.skipped(STAY, "Auto Secret is cheat build only");
             if (mate) Scenario.skipped(MATE, "Auto Clear is cheat build only");
             if (wait) Scenario.skipped(WAIT, "Auto Clear is cheat build only");
             if (secret) Scenario.skipped(SECRET, "Auto Clear is cheat build only");
@@ -152,6 +172,7 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
 
             if (noWait) Scenario.skipped(NOWAIT, "Auto Clear is cheat build only");
             if (batch) Scenario.skipped(BATCH, "Auto Clear is cheat build only");
+            if (anchor) Scenario.skipped(ANCHOR, "Auto Clear is cheat build only");
             if (quizIce) Scenario.skipped(QUIZ_ICE, "Auto Clear is cheat build only");
             if (offSpot) Scenario.skipped(OFFSPOT, "Auto Clear is cheat build only");
             return;
@@ -162,6 +183,8 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
         ctx.runOnClient(mc -> ModUnderTest.turnOff("com.killer560.hub.auction.AuctionConfig", "setAhEnabled"));
         if (SimMapTests.copyRoomsForOthers() < 20) {
             if (gap) Scenario.skipped(GAP, "needs real room captures and room database");
+            if (go) Scenario.skipped(GO, "needs real room captures and room database");
+            if (stay) Scenario.skipped(STAY, "needs real room captures and room database");
             if (mate) Scenario.skipped(MATE, "needs real room captures and room database");
             if (wait) Scenario.skipped(WAIT, "needs real room captures and room database");
             if (secret) Scenario.skipped(SECRET, "needs real room captures and room database");
@@ -175,6 +198,7 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
 
             if (noWait) Scenario.skipped(NOWAIT, "needs real room captures and room database");
             if (batch) Scenario.skipped(BATCH, "needs real room captures and room database");
+            if (anchor) Scenario.skipped(ANCHOR, "needs real room captures and room database");
             if (quizIce) Scenario.skipped(QUIZ_ICE, "needs real room captures and room database");
             if (offSpot) Scenario.skipped(OFFSPOT, "needs real room captures and room database");
             return;
@@ -221,6 +245,9 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
             if (batch) {
                 one(ctx, BATCH, true);
             }
+            if (anchor) {
+                one(ctx, ANCHOR, true);
+            }
             if (quizIce) {
                 quizIce(ctx);
             }
@@ -230,6 +257,12 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
             if (mate) {
                 one(ctx, MATE, true);
             }
+            if (go) {
+                one(ctx, GO, true);
+            }
+            if (stay) {
+                one(ctx, STAY, true);
+            }
         } finally {
             ctx.runOnClient(mc -> mc.options.renderDistance().set(renderBefore));
         }
@@ -238,7 +271,8 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
     private static void one(ClientGameTestContext ctx, String name, boolean withMobs) {
         List<String> failures = new ArrayList<>();
         String before = System.getProperty("testkit.mobfloorCode", "");
-        String pin = name.equals(EARLY) ? EARLY_PIN : PINS.get(name.equals(POCKET) || name.equals(NOWAIT) || name.equals(BATCH) ? PIN_PARTY : name);
+        String pin = name.equals(EARLY) ? EARLY_PIN : PINS.get(name.equals(POCKET) || name.equals(NOWAIT) || name.equals(BATCH) || name.equals(ANCHOR) ? PIN_PARTY
+                : name.equals(GO) ? PIN_RETURN : name);
         boolean pinned = pin != null && before.isBlank();
         if (pinned) {
             System.setProperty("testkit.mobfloorCode", pin);
@@ -280,6 +314,7 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
                     ModUnderTest.set(auto, "setAutoQuizEnabled", false);
                     ModUnderTest.set(auto, "setAutoPuzzlesMasterEnabled", false);
                     ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autoroutes.AutoRoutesConfig"), "setEnabled", false);
+                    ModUnderTest.setIfPresent(ModUnderTest.config("com.killer560.hub.autosecret.AutoSecretConfig"), "setLeaveQuiz", true);
                 } catch (Throwable ignored) {
                     // cleanup must not replace the verdict
                 }
@@ -295,16 +330,15 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
         }
     }
 
-    /** 1126-sim-acquiz-before-icefill: {Entrance cell, Ice Fill cell, Quiz cell, Room Order, Quiz First}. */
-    private static final String[][] QUIZ_ICE_FLOORS = {{"0", "1", "35", "LEAST_ETHERWARPS", "false"},
-            {"5", "4", "30", "EDGES_IN", "true"}};
+    /** 1126-sim-acquiz-before-icefill: {Entrance cell, Ice Fill cell, Quiz cell, Quiz First}. */
+    private static final String[][] QUIZ_ICE_FLOORS = {{"0", "1", "35", "false"}, {"5", "4", "30", "true"}};
 
     private static void quizIce(ClientGameTestContext ctx) {
         List<String> failures = new ArrayList<>();
         String before = System.getProperty("testkit.mobfloorCode", "");
         int judged = 0;
         for (String[] v : QUIZ_ICE_FLOORS) {
-            String tag = "floor E" + v[0] + " I" + v[1] + " Q" + v[2] + " " + v[3] + " quizFirst=" + v[4];
+            String tag = "floor E" + v[0] + " I" + v[1] + " Q" + v[2] + " quizFirst=" + v[3];
             String code = null;
             for (int i = 0; i < 8 && code == null; i++) {
                 code = ctx.computeOnClient(mc -> planPinned(Integer.parseInt(v[0]), Integer.parseInt(v[1]),
@@ -337,14 +371,12 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
                     ModUnderTest.set(close, "setEnabled", true);
                     ModUnderTest.set(close, "setAuto", true);
                     Object as = ModUnderTest.config("com.killer560.hub.autosecret.AutoSecretConfig");
-                    ModUnderTest.set(as, "setQuizFirst", Boolean.parseBoolean(v[4]));
+                    ModUnderTest.set(as, "setQuizFirst", Boolean.parseBoolean(v[3]));
                     ModUnderTest.set(as, "setIceFillFirst", true);
                     ModUnderTest.set(as, "setDoPuzzles", true);
                     ModUnderTest.set(as, "setBloodFirst", false);
                     Object mode = ModUnderTest.enumValue("com.killer560.hub.autosecret.AutoSecretConfig$Mode", "SOLO_300");
                     ModUnderTest.call(as, "setMode", new Class<?>[]{mode.getClass()}, new Object[]{mode});
-                    Object order = ModUnderTest.enumValue("com.killer560.hub.autosecret.AutoSecretConfig$SecretOrder", v[3]);
-                    ModUnderTest.call(as, "setSecretOrder", new Class<?>[]{order.getClass()}, new Object[]{order});
                     ModUnderTest.set(ModUnderTest.config(AUTO_CONFIG), "setEnabled", true);
                 });
                 SimAutoClearTests.setMode(ctx, "ANY_MOB_ROOM", "SPIRIT_SCEPTRE");
@@ -457,8 +489,9 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
             ModUnderTest.set(auto, "setAutoIceFillEnabled", false);
             ModUnderTest.set(ModUnderTest.config("com.killer560.hub.puzzlesolvers.QuizSolverConfig"), "setEnabled", true);
             ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autosecret.AutoSecretConfig"), "setQuizFirst", true);
+            ModUnderTest.setIfPresent(ModUnderTest.config("com.killer560.hub.autosecret.AutoSecretConfig"), "setLeaveQuiz", !name.equals(STAY));
             ModUnderTest.set(ModUnderTest.config(AUTO_CONFIG), "setEnabled", true);
-            if (name.equals(SECRET) || name.equals(ROUTES) || isReturn(name) || name.equals(EARLY)) {
+            if (name.equals(SECRET) || name.equals(STAY) || name.equals(ROUTES) || isReturn(name) || name.equals(EARLY)) {
                 ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autosecret.AutoSecretConfig"), "setAutoClearRooms", true);
             }
             if (name.equals(ROUTES) || isReturn(name) || name.equals(EARLY)) {
@@ -496,7 +529,7 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
             mate(ctx, failures);
             return;
         }
-        if (name.equals(POCKET) || name.equals(NOWAIT) || name.equals(BATCH)) {
+        if (name.equals(POCKET) || name.equals(NOWAIT) || name.equals(BATCH) || name.equals(ANCHOR)) {
             pocket(ctx, name, failures);
             return;
         }
@@ -708,9 +741,12 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
     private static void body2(ClientGameTestContext ctx, String name, boolean withMobs, List<String> failures, boolean baseline,
                               java.util.Set<String> routed) {
         long mark = LogTap.mark();
-        boolean secret = name.equals(SECRET) || name.equals(ROUTES) || isReturn(name) || name.equals(EARLY);
+        boolean secret = name.equals(SECRET) || name.equals(STAY) || name.equals(ROUTES) || isReturn(name) || name.equals(EARLY);
         int routedGaps = 0;
         String driver = secret ? AS : AUTO;
+        if (name.equals(GO)) {
+            ctx.runOnClient(mc -> tapOn());
+        }
         if (secret) {
             if (!Boolean.TRUE.equals(ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS, "startAutopilot")))) {
                 failures.add("Auto Secret refused to start");
@@ -726,6 +762,8 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
         List<String> quizLog = null;   // the lines from Oruo's start to the Quiz done (LogTap keeps only the newest lines)
         boolean started = false;
         boolean stranded = false;
+        int inQuiz = 0;   // STAY: ticks in the Quiz between Oruo's start and the last answer, and the rooms he was in instead
+        java.util.Set<String> away = new java.util.LinkedHashSet<>();
         for (; ticks < minutes * 1200; ticks += 5) {
             ctx.waitTicks(5);
             if (ctx.computeOnClient(mc -> mc.level == null || mc.player == null)) {
@@ -750,6 +788,15 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
                     println(name, "Oruo began: " + marked + " room(s) marked cleared for Auto Secret, removed " + removed.get() + " mob(s), only routes can fill the countdowns");
                 }
             }
+            if (name.equals(STAY) && quizMark >= 0 && quizDoneAt < 0) {
+                // The mod's idle counter counts only countdowns it may leave in, so the room he stands in is judged.
+                String here = roomHere(ctx);
+                if ("Quiz".equals(here)) {
+                    inQuiz += 5;
+                } else if (here != null) {
+                    away.add(here);
+                }
+            }
             if (quizDoneAt < 0 && ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(QUIZ_STATE, "done"))) {
                 quizDoneAt = ticks;
                 quizLog = LogTap.since(quizMark);
@@ -764,6 +811,10 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
                 println(name, String.format(Locale.US, "t=%ds: %s", (ticks + 5) / 20,
                         ctx.computeOnClient(mc -> String.valueOf(ModUnderTest.staticCall(AUTO, "status")))));
             }
+        }
+        if (name.equals(GO)) {
+            ctx.waitTicks(20);   // the exit after the last answer
+            ctx.runOnClient(mc -> tapOff());
         }
         boolean stillBusy = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(driver, secret ? "isRunning" : "isBusy"));
         int idle = secret ? ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(AS, "quizIdleTicks"))
@@ -805,6 +856,9 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
                 if (g.find() && routed.contains(g.group(1))) {
                     routedGaps++;
                 }
+            }
+            if (isReturn(name) && l.contains("[AutoSecret] Quiz:") && l.contains("; doing ") && l.contains(" meanwhile (")) {
+                trips++;   // counted as a gap above
             }
             if (isReturn(name) && l.contains("round trips (there + route + back)") && !l.contains("none fits")) {
                 trips++;
@@ -859,17 +913,30 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
             early(name, log, failures);
             return;
         }
+        if (name.equals(GO)) {
+            go(name, failures);
+            return;
+        }
         if (isReturn(name)) {
             // acquizlate-1123 (killer560: "a second late rather than a second early ... no time limit"): a Quiz-gap task
-            // that was started is finished: no cut (a), no gap task started once the countdown is over (b), and an answer
+            // that was started is finished: no cut (a), nothing started once the countdown is over but the rest of the room he
+            // is in, its route after its clear (b), and an answer
             // is never early, so the return follows the task's end (c). Judged on every jar (the origin jar cuts).
+            String in = null;
             for (String l : log) {
+                in = l.contains("back to the Quiz") ? null : in;
                 if (l.contains("cutting the clear of")) {
                     failures.add("a Quiz-gap clear was cut for the trip back: " + l.substring(l.indexOf("[AutoSecret]")));
                 }
                 Matcher g = GAP_START.matcher(l);
-                if (g.find() && Long.parseLong(g.group(1)) <= 0) {
-                    failures.add("a gap task was started with the question already due: " + l);
+                Matcher to = GAP_ROOM.matcher(l);
+                if (g.find()) {
+                    String room = to.find() ? to.group(1) : "";
+                    boolean due = Long.parseLong(g.group(1)) <= 0;
+                    if (due && (room.isEmpty() || !room.equals(in))) {
+                        failures.add("a gap task was started with the question already due: " + l);
+                    }
+                    in = due ? in : room;
                 }
             }
             // Standing at the Quiz is judged by what it was weighing (acquizlate2-1123: the 96-tick stand of 11-23 had only
@@ -898,13 +965,18 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
         if (baseline) {
             return;
         }
-        int bound = withMobs ? LATE_BOUND : WAIT_LATE_BOUND;
+        int bound = withMobs && !name.equals(STAY) ? LATE_BOUND : WAIT_LATE_BOUND;
         for (int q = 0; q < lateTicks.size(); q++) {
             if (lateTicks.get(q) > bound) {
                 failures.add("question " + (q + 1) + " answered " + lateTicks.get(q) + " tick(s) after it opened (bound " + bound + ")");
             }
         }
-        if (secret) {
+        if (name.equals(STAY)) {
+            if (gaps != 0 || between != 0 || !away.isEmpty() || inQuiz < 400) {
+                failures.add("with the Quiz toggle off it did not stay (gap picks " + gaps + ", sim room clears between Oruo's start and"
+                        + " the last answer " + between + ", in the Quiz " + inQuiz + " tick(s), want 400+, and in " + away + ")");
+            }
+        } else if (secret) {
             // His 11-18 run stood 128, 138 and 139 ticks at the Quiz with mob rooms uncleared; the three countdowns are 217 + 140 + 140.
             if (gaps < 2 || between < 2) {
                 failures.add("Auto Secret did not fill the countdowns with clears (gap picks " + gaps + ", sim room clears between"
@@ -935,6 +1007,92 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
         }
     }
 
+    /** {@link #GO}'s wire, in the order the packets left: answer (a use on a button), use, shift, up, end (the client tick's end). */
+    private static final List<String> WIRE = new ArrayList<>();
+    private static java.util.function.Consumer<net.minecraft.network.protocol.Packet<?>> prevTap;
+    private static boolean tapped;
+
+    private static void tapOn() {
+        WIRE.clear();
+        prevTap = dev.testkit.harness.PacketTrace.tap;
+        java.util.function.Consumer<net.minecraft.network.protocol.Packet<?>> chain = prevTap;
+        dev.testkit.harness.PacketTrace.tap = p -> {
+            if (chain != null) {
+                chain.accept(p);
+            }
+            String what = p instanceof net.minecraft.network.protocol.game.ServerboundClientTickEndPacket ? "end"
+                    : p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket ? "use"
+                    : p instanceof net.minecraft.network.protocol.game.ServerboundPlayerInputPacket in ? in.input().shift() ? "shift" : "up"
+                    : p instanceof net.minecraft.network.protocol.game.ServerboundUseItemOnPacket u && Minecraft.getInstance().level != null
+                    && Minecraft.getInstance().level.getBlockState(dev.testkit.compat.McPackets.useItemOnHitResult(u).getBlockPos())
+                    .getBlock() instanceof net.minecraft.world.level.block.ButtonBlock ? "answer" : null;
+            if (what != null) {
+                synchronized (WIRE) {
+                    WIRE.add(what);
+                }
+            }
+        };
+        tapped = true;
+    }
+
+    private static void tapOff() {
+        if (tapped) {
+            dev.testkit.harness.PacketTrace.tap = prevTap;
+            tapped = false;
+        }
+    }
+
+    /** {@link #GO}'s verdict: from each answer's click, the ticks to the sneak and to the first warp away. */
+    private static void go(String name, List<String> failures) {
+        List<String> wire;
+        synchronized (WIRE) {
+            wire = new ArrayList<>(WIRE);
+        }
+        int answers = 0;
+        int withClick = 0;
+        int inBound = 0;
+        StringBuilder per = new StringBuilder();
+        for (int i = 0; i < wire.size(); i++) {
+            if (!wire.get(i).equals("answer")) {
+                continue;
+            }
+            answers++;
+            int ends = 0;
+            int sneak = -1;
+            int first = -1;
+            int burst = 0;
+            for (int j = i + 1; j < wire.size() && ends < 60; j++) {
+                String w = wire.get(j);
+                if (w.equals("end")) {
+                    ends++;
+                    if (first >= 0) {
+                        break;
+                    }
+                } else if (w.equals("shift") && sneak < 0) {
+                    sneak = ends;
+                } else if (w.equals("use")) {
+                    first = first < 0 ? ends : first;
+                    burst++;
+                }
+            }
+            withClick += sneak == 0 ? 1 : 0;
+            inBound += first >= 0 && first <= GO_BOUND ? 1 : 0;
+            per.append(" [answer ").append(answers).append(": sneak +").append(sneak).append(", first warp +").append(first)
+                    .append(", ").append(burst).append(" in that tick]");
+        }
+        println(name, "RESULT left the Quiz after " + answers + " answer(s):" + per);
+        if (answers < 3) {
+            failures.add("only " + answers + " answer click(s) on the wire: nothing measured");
+            return;
+        }
+        if (withClick < answers) {
+            failures.add("the next trip's sneak went down with the answer's click only " + withClick + " of " + answers + " times:" + per);
+        }
+        if (inBound < 2) {
+            failures.add("only " + inBound + " exit(s) had their first warp within " + GO_BOUND + " ticks of the answer's click:" + per);
+        }
+    }
+
     /**
      * {@link #EARLY}'s verdict: every "back to the Quiz" decision whose own countdown was weighed with a route listed (the
      * round-trips line of the same countdown and question) fails when the countdown is over the trip back + 20 (the jar's own
@@ -945,6 +1103,7 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
         int filled = 0;
         int lateRuns = 0;
         boolean newJar = false;
+        boolean planned = false;
         int backs = 0;
         for (String l : log) {
             Matcher w = WEIGHED.matcher(l);
@@ -958,6 +1117,11 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
                     filled++;
                     println(name, "  " + l.substring(l.indexOf("[AutoSecret]")));
                 }
+            }
+            if (l.contains("[AutoSecret] Quiz:") && l.contains("; doing ") && l.contains(" meanwhile (")) {
+                filled++;   // the plan's countdown (Solo 300): a late room is weighed inside it, there is no late rule to reach
+                planned = true;
+                println(name, "  " + l.substring(l.indexOf("[AutoSecret]")));
             }
             if (l.contains("- going rather than standing at the Quiz")) {
                 filled++;
@@ -982,7 +1146,7 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
             failures.add("Auto Routes was off: no route could run");
         }
         println(name, "countdowns filled with a route " + filled + " (late " + lateRuns + "), returns to the Quiz " + backs);
-        if (newJar && lateRuns < 1) {
+        if (newJar && !planned && lateRuns < 1) {
             failures.add("no countdown was filled with a late route: the setup did not reach the late rule");
         }
         if (filled < 2) {
@@ -1221,6 +1385,19 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
         boolean noWait = name.equals(NOWAIT) || name.equals(BATCH);
         SimMobFloorTests.teleport(ctx, -69.5, -23, -180.5);
         ctx.waitTicks(40);
+        if (name.equals(ANCHOR)) {
+            net.minecraft.core.BlockPos feet = ctx.computeOnClient(mc -> mc.player.blockPosition());
+            SimAutoSecretTests.setBlock(ctx, feet, net.minecraft.world.level.block.Blocks.SKELETON_SKULL.defaultBlockState());
+            ctx.waitTicks(10);
+            boolean landing = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(
+                    "com.killer560.hub.livemap.autoclear.TeleportUtils", "etherwarpable",
+                    new Class<?>[]{net.minecraft.core.BlockPos.class}, new Object[]{feet.below()}));
+            println(name, "skull at " + feet.toShortString() + ", block under him a landing: " + landing);
+            if (landing || !ctx.computeOnClient(mc -> mc.player.blockPosition().equals(feet))) {
+                failures.add("he is not standing on a block that is no landing (the case proves nothing)");
+                return;
+            }
+        }
         // The Hyperion alone (sim bats blast through walls, and whether one lands near enough is chance) with hops off: the
         // only way to a mob is an etherwarp onto a block within the blast. A second starred zombie in the cavity at
         // -62,-22,-173 (the pocket's north side) is more than a blast from every block outside the pocket system, so only its blocks reach it: the

@@ -48,6 +48,12 @@ public class SimAcStraySolved1129Tests implements FabricClientGameTest {
 
     /** The floor, the kit and one picked room pair (also 1206-sim-ac-stray-neighbor), then {@code part} on it. */
     static void runCase(ClientGameTestContext ctx, String NAME, java.util.function.BiConsumer<List<String>, Pair> part) {
+        runCase(ctx, NAME, false, part);
+    }
+
+    /** {@code aMob}: A is a mob room too, and B a plain one (no key guard, not King Midas). */
+    static void runCase(ClientGameTestContext ctx, String NAME, boolean aMob,
+                        java.util.function.BiConsumer<List<String>, Pair> part) {
         if (System.getProperty("testkit.scenario", "").isBlank() || Scenario.skip(NAME)) {
             return;
         }
@@ -81,7 +87,7 @@ public class SimAcStraySolved1129Tests implements FabricClientGameTest {
                 new Object[]{false}));
         List<String> failures = new ArrayList<>();
         try {
-            Pair p = body(ctx, failures);
+            Pair p = body(ctx, failures, aMob);
             if (p != null) {
                 part.accept(failures, p);
             }
@@ -117,7 +123,7 @@ public class SimAcStraySolved1129Tests implements FabricClientGameTest {
     record Pair(String b, String a, boolean aMob, BlockPos in, BlockPos out, BlockPos deep) {
     }
 
-    private static Pair body(ClientGameTestContext ctx, List<String> failures) {
+    private static Pair body(ClientGameTestContext ctx, List<String> failures, boolean aMob) {
         long before = Scenario.simBuildCount(ctx);
         ctx.runOnClient(mc -> mc.execute(() -> {
             Object floor = ModUnderTest.enumValue(FLOOR_GEN + "$Floor", "F7");
@@ -127,7 +133,7 @@ public class SimAcStraySolved1129Tests implements FabricClientGameTest {
         ctx.waitFor(mc -> mc.level != null, 2400);
         Scenario.awaitSimBuild(ctx, before);
         ctx.waitTicks(80);
-        SimAutoClearTests.awaitFloorChunks(ctx);
+        FloorChunks.await(ctx);
         println("MAP CODE: " + ctx.computeOnClient(mc -> String.valueOf(ModUnderTest.staticCall(SIM_STATE, "mapCode"))));
         AtomicReference<Boolean> given = new AtomicReference<>();
         ctx.runOnClient(mc -> {
@@ -187,7 +193,7 @@ public class SimAcStraySolved1129Tests implements FabricClientGameTest {
         if (standing != null) {
             used.add(standing);
         }
-        Pair cleared = pick(ctx, mobRooms, used, false);
+        Pair cleared = pick(ctx, mobRooms, used, aMob);
         if (cleared == null) {
             failures.add("setup: no mob room with an open door and floor 5 blocks past it");
         }
@@ -277,7 +283,8 @@ public class SimAcStraySolved1129Tests implements FabricClientGameTest {
     private static Pair pick(ClientGameTestContext ctx, List<SimAutoClearTests.Room> mobRooms, Set<String> used,
                              boolean aMustBeMob) {
         for (SimAutoClearTests.Room room : mobRooms) {
-            if (used.contains(room.name())) {
+            if (used.contains(room.name()) || aMustBeMob && (room.name().equals("King Midas")
+                    || ctx.computeOnClient(mc -> SimAcLooking1127.guarded(room.name())))) {
                 continue;
             }
             List<double[]> doors = ctx.computeOnClient(mc -> crossings(room.name()));

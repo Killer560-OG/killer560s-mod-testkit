@@ -96,6 +96,10 @@ final class HxDocDhud1101Cases {
             dungeon(c, "crypts", 5, "secrets", 60, "secretsPercent", "100.0", "rooms", 25);
             sidebar(c, "template", "dungeon", "floor", "F7", "time", "05m 10s", "cleared", 100);
             freshRun(c);
+            run(c, () -> { // an earlier case's puzzles and its own 300 stay until a new run
+                Mod.setField(F, "puzzleCount", 0);
+                Mod.setField(F, "said300", false);
+            });
             c.waitUntil("300 reached with the calculator off", mc -> (Boolean) Mod.field(F, "said300"), 200);
             c.ctx().waitTicks(10);
             c.note("said300 with Score Calculator OFF and 300 Title ON");
@@ -572,6 +576,11 @@ final class HxDocDhud1101Cases {
             net.minecraft.world.phys.BlockHitResult hit = new net.minecraft.world.phys.BlockHitResult(
                     net.minecraft.world.phys.Vec3.atCenterOf(CHEST), net.minecraft.core.Direction.UP, CHEST, false);
             Mod.staticCall(AWAIT, "onLocalBlockClick", hit);
+            try {
+                Mod.staticCall("dungeon.SecretDrops", "onBlockClick", CHEST);
+            } catch (AssertionError older) {
+                // this jar's chest clicks are AwaitEvents' alone
+            }
             return null;
         });
     }
@@ -620,16 +629,21 @@ final class HxDocDhud1101Cases {
         stack.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, Component.literal(name));
         net.minecraft.world.entity.item.ItemEntity e = new net.minecraft.world.entity.item.ItemEntity(mc.level, x, y, z, stack);
         e.setId(id);
+        try {
+            Mod.staticCall("dungeon.SecretDrops", "onEntity", e); // it shows now: nothing puts it in the world here
+        } catch (AssertionError older) {
+            // this jar judges an item as it is picked up
+        }
         return e;
     }
 
-    /** mode 0: an item secret near a chest clicked long ago counts; 1: loot right after a click does not; 2: a world change empties the list. */
+    /** mode 0: an item secret near a chest clicked long ago counts, loot beside it still does not; 1: loot right after a click does not; 2: a world change empties the list. */
     private static void awaitWindow(Session c, int mode) {
         c.server().command("setblock -417 151 -422 minecraft:chest");
         try {
             dungeon(c);
             c.waitUntil("the client sees the chest", mc -> mc.level.getBlockState(CHEST).getBlock() == net.minecraft.world.level.block.Blocks.CHEST, 60);
-            run(c, () -> ((java.util.Collection<?>) Mod.field(AWAIT, "chestClicks")).clear());
+            run(c, Mod::forgetChestClicks);
             int maxId = c.onClient(mc -> {
                 int m = 0;
                 for (net.minecraft.world.entity.Entity e : mc.level.entitiesForRendering()) {
@@ -638,8 +652,6 @@ final class HxDocDhud1101Cases {
                 return m;
             });
             clickChest(c);
-            int kept = c.onClient(mc -> (Integer) Mod.staticCall(AWAIT, "chestClickCount"));
-            c.check(kept == 1, "the click was kept: " + kept);
             if (mode == 1) {
                 String loot = c.onClient(mc -> (String) Mod.staticCall(AWAIT, "notASecretItem",
                         item(mc, "Decoy", -416.5, 151, -420.5, maxId + 2000)));
@@ -650,18 +662,18 @@ final class HxDocDhud1101Cases {
                 long until = System.currentTimeMillis() + 2300;
                 c.waitUntil("2.3 s pass", mc -> System.currentTimeMillis() > until, 80);
                 String late = c.onClient(mc -> (String) Mod.staticCall(AWAIT, "notASecretItem",
-                        item(mc, "Decoy", -416.5, 151, -420.5, maxId + 2001)));
-                c.check(late == null, "a Decoy beside a chest clicked 2.3 s ago is a secret: " + late);
-                clickChest(c);
-                int after = c.onClient(mc -> (Integer) Mod.staticCall(AWAIT, "chestClickCount"));
-                c.check(after == 1, "the aged click was dropped by the next one: " + after);
+                        item(mc, "Decoy", -416.5, 151, -418.4, maxId + 2001)));
+                String beside = c.onClient(mc -> (String) Mod.staticCall(AWAIT, "notASecretItem",
+                        item(mc, "Decoy", -416.5, 151, -420.5, maxId + 2003)));
+                c.check(late == null, "a Decoy 3.1 blocks from a chest clicked 2.3 s ago is a secret: " + late);
+                c.check(beside != null && beside.contains("came out of the chest"),
+                        "loot beside a chest clicked 2.3 s ago is no secret: " + beside);
                 return;
             }
-            run(c, () -> Mod.setField(AWAIT, "chestClicksLevel", new Object()));
-            int gone = c.onClient(mc -> (Integer) Mod.staticCall(AWAIT, "chestClickCount"));
+            run(c, () -> Mod.setField("dungeon.SecretDrops", "level", new Object()));
             String stale = c.onClient(mc -> (String) Mod.staticCall(AWAIT, "notASecretItem",
                     item(mc, "Decoy", -416.5, 151, -420.5, maxId + 2002)));
-            c.check(gone == 0 && stale == null, "after a world change the list is empty: " + gone + " / " + stale);
+            c.check(stale == null, "after a world change no chest is remembered: " + stale);
         } finally {
             c.server().command("setblock -417 151 -422 minecraft:air");
             run(c, () -> Mod.staticCall(MEMORY, "reset"));
@@ -673,8 +685,7 @@ final class HxDocDhud1101Cases {
         try {
             dungeon(c);
             c.waitUntil("the client sees the chest", mc -> mc.level.getBlockState(CHEST).getBlock() == net.minecraft.world.level.block.Blocks.CHEST, 60);
-            // Forget the chest clicks earlier cases made at this same chest.
-            run(c, () -> ((java.util.Collection<?>) Mod.field(AWAIT, "chestClicks")).clear());
+            run(c, Mod::forgetChestClicks);
             int maxId = c.onClient(mc -> {
                 int m = 0;
                 for (net.minecraft.world.entity.Entity e : mc.level.entitiesForRendering()) {
@@ -685,11 +696,11 @@ final class HxDocDhud1101Cases {
             // Before any click: a Spirit Leap beside the chest is an item secret.
             String before = c.onClient(mc -> (String) Mod.staticCall(AWAIT, "notASecretItem",
                     item(mc, "Spirit Leap", -416.5, 151, -421.5, maxId + 500)));
+            Object lying = c.onClient(mc -> item(mc, "Spirit Leap", -416.5, 151, -420.5, Math.max(1, maxId - 1)));
             clickChest(c);
             String drop = c.onClient(mc -> (String) Mod.staticCall(AWAIT, "notASecretItem",
                     item(mc, "Spirit Leap", -416.5, 151, -420.5, maxId + 1000)));
-            String older = c.onClient(mc -> (String) Mod.staticCall(AWAIT, "notASecretItem",
-                    item(mc, "Spirit Leap", -416.5, 151, -420.5, Math.max(1, maxId - 1))));
+            String older = c.onClient(mc -> (String) Mod.staticCall(AWAIT, "notASecretItem", lying));
             String far = c.onClient(mc -> (String) Mod.staticCall(AWAIT, "notASecretItem",
                     item(mc, "Decoy", -405.5, 151, -421.5, maxId + 1001)));
             String junk = c.onClient(mc -> (String) Mod.staticCall(AWAIT, "notASecretItem",
