@@ -93,6 +93,7 @@ public class PerfBitsTest implements FabricClientGameTest {
         GATED.put("Boss Health tick", new String[]{"bosshealth.BossHealthConfig", "setEnabled", "isEnabledRaw"});
         GATED.put("Relic Look frame", new String[]{"witherdragons.RelicHelpersConfig", "setLookEnabled", "isLookEnabledRaw"});
         GATED.put("Reminders tick", new String[]{"qol.RemindersConfig", "setEnabled", "isEnabled"});
+        GATED.put("Lag Cost", new String[]{"lagcost.LagCost@CFG", "setEnabled", "isEnabledRaw"});
         GATED.put("Item Pickup Log tick", new String[]{"qol.PickupLogConfig", "setEnabled", "isEnabledRaw"});
         GATED.put("Gyro Overlay render", new String[]{"gyrooverlay.GyroOverlayConfig", "setEnabled", "isEnabledRaw"});
         GATED.put("Auto Livid tick", new String[]{"boss.LividSolverConfig", "setAutoM5", "getAutoM5Raw"});

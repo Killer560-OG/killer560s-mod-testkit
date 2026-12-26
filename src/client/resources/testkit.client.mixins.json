@@ -22,6 +22,7 @@
 		"MixinFrameClockGameRenderer",
 		"MixinFrameClockMinecraft",
 		"MixinFramerateLimitTracker",
+		"MixinFramerateLimiter",
 		"MixinHiddenWindow",
 		"MixinNoGrabConfineMouse",
 		"MixinNoGrabModWindow",
