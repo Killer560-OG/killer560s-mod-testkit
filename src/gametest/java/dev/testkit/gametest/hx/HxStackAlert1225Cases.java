@@ -2,6 +2,7 @@ package dev.testkit.gametest.hx;
 
 import com.mojang.authlib.GameProfile;
 import dev.testkit.gametest.mod.Mod;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.RemotePlayer;
 import net.minecraft.world.entity.Entity;
@@ -164,9 +165,13 @@ final class HxStackAlert1225Cases {
     private static String next(Session c, String what, int before) {
         c.waitUntil(what, mc -> (Integer) Mod.staticCall(FEATURE, "alertCount", KEY) > before, 160);
         c.check(alerts(c) == before + 1, what + ": " + (alerts(c) - before) + " alerts at once");
-        c.check("Stacked!".equals(c.onClient(mc -> HxAlerts1025Cases.guiText(mc, "title"))),
-                "the title reads " + c.onClient(mc -> HxAlerts1025Cases.guiText(mc, "title")));
-        return c.onClient(mc -> HxAlerts1025Cases.guiText(mc, "subtitle"));
+        c.check("Stacked!".equals(shown(c, "title")), "the title reads " + shown(c, "title"));
+        return shown(c, "subtitle");
+    }
+
+    /** The title or subtitle on screen without its color codes. */
+    private static String shown(Session c, String field) {
+        return ChatFormatting.stripFormatting(c.onClient(mc -> HxAlerts1025Cases.guiText(mc, field)));
     }
 
     /** Nothing may alert while everybody stays put for longer than the delay and two polls. */
@@ -175,7 +180,7 @@ final class HxStackAlert1225Cases {
         while (System.currentTimeMillis() < until) {
             c.ctx().waitTicks(10);
         }
-        c.check(alerts(c) == before, what + ": alerted '" + c.onClient(mc -> HxAlerts1025Cases.guiText(mc, "subtitle")) + "'");
+        c.check(alerts(c) == before, what + ": alerted '" + shown(c, "subtitle") + "'");
     }
 
     // ---- the cases -------------------------------------------------------------------------------------------------
