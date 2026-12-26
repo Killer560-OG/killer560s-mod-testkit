@@ -9,6 +9,8 @@ import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerInputPacket;
 import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
+import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
+import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
 
 /**
  * SAME-TICK GRIM CASES for Auto Secret's blood door (aclt-blooddoor-1223, cheat jar only). It goes on as soon as the
@@ -25,13 +27,18 @@ import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
  *   <li>1223-hx-blooddoor-same-rerun: the door phase begun twice in one tick and again in the tick of its click, with his
  *       right click.</li>
  *   <li>1225-hx-witherdoor-same-&lt;the same seven&gt; (doorwait-1225): the Autopilot at a wither door (coal). It picks its
- *       next work in the tick the barriers come; with no rooms on this server it holds at the door, the next warp ready.</li>
+ *       next work in the tick the barriers come, and a warp on this side of the door goes then, 5 or so ticks after the
+ *       right click on it. This server has no rooms to pick from, so the case asks for that warp (two blocks along the
+ *       floor, counted by the server) in the tick the feature reads the barriers.</li>
  * </ul>
  */
 final class HxBloodDoor1223Cases {
 
     private static final String AS = "autosecret.AutoSecretFeature";
     private static final String AOTV = "minecraft:diamond_shovel[custom_data={id:\"ASPECT_OF_THE_VOID\"},item_name=\"Aspect of the Void\"]";
+    private static final String ETHER_AOTV = "minecraft:diamond_shovel[custom_data={id:\"ASPECT_OF_THE_VOID\",ethermerge:1,"
+            + "tuned_transmission:4},unbreakable={}]";
+    private static final String CE = "livemap.autoclear.ClearExecutor";
     private static final int AOTV_SLOT = 2;
     /** The door cell {@link HxAcDoorOnly1115Cases#stage} builds at. */
     private static final int DOOR = 1;
@@ -65,6 +72,11 @@ final class HxBloodDoor1223Cases {
                 || p instanceof ServerboundSetCarriedItemPacket s && s.getSlot() == AOTV_SLOT;
     }
 
+    /** At the wither door also its right click and the warp; not beside his own right click, which looks the same. */
+    private static boolean oursAtWither(Packet<?> p) {
+        return ours(p) || p instanceof ServerboundUseItemOnPacket || p instanceof ServerboundUseItemPacket;
+    }
+
     private static void same(Session c, String a) {
         same(c, a, true);
     }
@@ -89,7 +101,9 @@ final class HxBloodDoor1223Cases {
         SameTick st = null;
         try {
             lock = HxAcDoorOnly1115Cases.stage(c, act == SameTick.Act.ATTACK);
-            c.hx().give(AOTV_SLOT, AOTV);
+            c.hx().give(AOTV_SLOT, blood ? AOTV : ETHER_AOTV);
+            c.hx().call("dungeon.abilities", "enabled", !blood);
+            int warps0 = HxLeaveWaits1129Cases.warps(c);
             door(c, lock, shut);
             c.ctx().waitTicks(10);
             BlockPos at = lock;
@@ -98,7 +112,8 @@ final class HxBloodDoor1223Cases {
                 return null;
             });
             if (act != null) {
-                st = c.onClient(mc -> SameTick.start(act, act == SameTick.Act.USE ? 2 : 3, HxBloodDoor1223Cases::ours, 4, 5));
+                st = c.onClient(mc -> SameTick.start(act, act == SameTick.Act.USE ? 2 : 3, blood || act == SameTick.Act.USE
+                        ? HxBloodDoor1223Cases::ours : HxBloodDoor1223Cases::oursAtWither, 4, 5));
             }
             int clicks = 0;
             int carried = 0;
@@ -148,6 +163,14 @@ final class HxBloodDoor1223Cases {
                                 && mc.player.getInventory().getSelectedSlot() == AOTV_SLOT);
                         primedAt = primedAt < 0 && ready ? since : primedAt;
                         carriedAt = logged(mark, "the " + kind + " door at cell " + DOOR + " is opening (") ? since : -1;
+                        if (carriedAt >= 0 && !blood) {
+                            BlockPos to = lock.offset(n % 2 == 0 ? 2 : 0, -1, 3);
+                            c.onClient(mc -> {
+                                Mod.staticCall(CE, "setExternalOwner", true);
+                                Mod.staticCall(CE, "etherPathExact", to, null);
+                                return null;
+                            });
+                        }
                     }
                     c.ctx().waitTick();
                 }
@@ -163,6 +186,11 @@ final class HxBloodDoor1223Cases {
             c.check(carried >= CYCLES - 1, "Auto Secret went on at the barriers in only " + carried + " cycle(s):" + per);
             // Under his open inventory the prime yields, so there it need not be ready.
             c.check(primed > 0 || act == SameTick.Act.CLICK, "the next warp was never ready before the barriers:" + per);
+            if (!blood) {
+                int landed = HxLeaveWaits1129Cases.warps(c) - warps0;
+                c.note("warps landed from the falling door: " + landed);
+                c.check(landed >= CYCLES - 2, "only " + landed + " warp(s) from the falling door landed on the server:" + per);
+            }
             if (st != null) {
                 SameTick.judge(c, st, blood ? "Blood door" : "Wither door", act == SameTick.Act.CLICK ? SameTick.Expect.APART : SameTick.Expect.ACTED);
                 c.note("server ticks shared: " + SameTick.lastBoth());
@@ -176,9 +204,14 @@ final class HxBloodDoor1223Cases {
                 }
                 Mod.staticCall(AS, "stop", "test over", true);
                 Mod.setField(AS, "pilot", false);
+                if (!blood) {
+                    Mod.staticCall(CE, "cancel");
+                    Mod.staticCall(CE, "setExternalOwner", false);
+                }
                 Mod.staticCall("secrets.DungeonState", "testSidebarBloodKey", -2);
                 return null;
             });
+            c.hx().call("dungeon.abilities", "enabled", false);
             c.hx().give(AOTV_SLOT, "minecraft:air");
             HxAcDoorOnly1115Cases.clean(c, lock);
         }
@@ -194,6 +227,9 @@ final class HxBloodDoor1223Cases {
         Mod.setField(AS, "doorLock", lock);
         Mod.setField(AS, "target", "the door at cell " + DOOR);
         Mod.staticCall(AS, "beginDoor");
+        if (!blood) {
+            Mod.setField(AS, "phaseTicks", 40);   // KeyRooms.UNMADE_WAIT_TICKS over: no mobs ever come behind this door
+        }
     }
 
     private static void door(Session c, BlockPos lock, String block) {
