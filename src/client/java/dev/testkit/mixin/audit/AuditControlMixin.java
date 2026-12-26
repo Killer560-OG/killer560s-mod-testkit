@@ -44,4 +44,14 @@ public abstract class AuditControlMixin {
     private boolean testkit$auditBadCondition(int v) {
         return true;
     }
+
+    /** Applies: every constructor, by the "&lt;init&gt;*" selector. */
+    @Inject(method = "<init>*", at = @At("RETURN"), require = 0)
+    private void testkit$auditGoodInit(CallbackInfo ci) {
+    }
+
+    /** Never applies: a dead wrap behind the "&lt;init&gt;*" selector. */
+    @WrapOperation(method = "<init>*", at = @At(value = "INVOKE", target = "Ljava/lang/Math;noSuchCallForTheAudit3()V"), require = 0)
+    private void testkit$auditBadInit(Operation<Void> original) {
+    }
 }

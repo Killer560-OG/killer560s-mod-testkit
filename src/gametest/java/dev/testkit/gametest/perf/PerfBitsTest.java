@@ -28,6 +28,8 @@ import java.util.Map;
 public class PerfBitsTest implements FabricClientGameTest {
 
     private static final String NAME = "95-perf-bits";
+    /** The longest the safety net may take to ask a skipped gate again. */
+    private static final int MAX_RECHECK_TICKS = 600;
     private static final String BITS = "util.FeatureBits";
 
     /** bit name -> config class (under com.killer560.hub.), setter, raw getter. Add a row with every gated listener. */
@@ -76,8 +78,9 @@ public class PerfBitsTest implements FabricClientGameTest {
         GATED.put("Teammates tick", new String[]{"teammates.TeammatesConfig", "setEnabled", "isEnabledRaw"});
         GATED.put("Blood Camp overlay render", new String[]{"bloodcamp.BloodCampConfig", "setEnabled|setShowOverlay",
                 "isEnabledRaw|isShowOverlayRaw", "and"});
-        GATED.put("F7 Spots render", new String[]{"f7spots.F7SpotsConfig", "setWalkWaypoints|setAimSpots",
-                "getWalkWaypointsRaw|getAimSpotsRaw"});
+        GATED.put("Last Breath Helper render", new String[]{"f7spots.LastBreathHelperConfig", "setEnabled", "isEnabledRaw"});
+        GATED.put("Wither Aim Spots render", new String[]{"f7spots.WitherAimSpotsConfig", "setEnabled", "isEnabledRaw"});
+        GATED.put("Standing Spots render", new String[]{"f7spots.StandingSpotsConfig", "setEnabled", "isEnabledRaw"});
         GATED.put("Maxor Crystals render", new String[]{"maxor.MaxorConfig", "setHighlight", "getHighlightRaw"});
         GATED.put("Auto Routes keybinds tick", new String[]{"autoroutes.AutoRoutesConfig", "setEnabled", "isEnabledRaw"});
         GATED.put("Auto Routes render", new String[]{"autoroutes.AutoRoutesConfig", "setEnabled", "isEnabledRaw"});
@@ -87,15 +90,17 @@ public class PerfBitsTest implements FabricClientGameTest {
         GATED.put("Trail render", new String[]{"trail.RibbonTrailConfig", "setEnabled|trail.TrailConfig#setEnabled",
                 "isEnabledRaw|trail.TrailConfig#isEnabledRaw"});
         GATED.put("Fingerprint Scramble", new String[]{"privacy.Fingerprint@CFG", "setEnabled", "isEnabledRaw"});
-        GATED.put("Storm Bow tick", new String[]{"f7spots.F7SpotsConfig", "setStormBow", "getStormBowRaw"});
+        GATED.put("Storm Bow tick", new String[]{"f7spots.WitherAimSpotsConfig", "setStormBow", "getStormBowRaw"});
         GATED.put("Maxor Aggro Sphere render", new String[]{"maxor.MaxorConfig", "setAggroSphere", "getAggroSphereRaw"});
         GATED.put("Boss Health tick", new String[]{"bosshealth.BossHealthConfig", "setEnabled", "isEnabledRaw"});
         GATED.put("Relic Look frame", new String[]{"witherdragons.RelicHelpersConfig", "setLookEnabled", "isLookEnabledRaw"});
         GATED.put("Reminders tick", new String[]{"qol.RemindersConfig", "setEnabled", "isEnabled"});
+        GATED.put("Lag Cost", new String[]{"lagcost.LagCost@CFG", "setEnabled", "isEnabledRaw"});
         GATED.put("Item Pickup Log tick", new String[]{"qol.PickupLogConfig", "setEnabled", "isEnabledRaw"});
         GATED.put("Gyro Overlay render", new String[]{"gyrooverlay.GyroOverlayConfig", "setEnabled", "isEnabledRaw"});
         GATED.put("Auto Livid tick", new String[]{"boss.LividSolverConfig", "setAutoM5", "getAutoM5Raw"});
         GATED.put("Ender Nodes", new String[]{"endernodes.EnderNodes@CFG", "setEnabled", "isEnabledRaw"});
+        GATED.put("Rune Disabler", new String[]{"runedisabler.RuneDisabler@CFG", "setEnabled", "isEnabledRaw"});
         GATED.put("Auto Superboom", new String[]{"autosuperboom.AutoSuperboomConfig", "setEnabled", "isEnabledRaw"});
         GATED.put("Auto Melody's Harp", new String[]{"islands.AutoHarpFeature@CFG", "setEnabled", "isEnabledRaw"});
         GATED.put("Harp Repeat", new String[]{"islands.AutoHarpFeature@CFG", "setEnabled", "isEnabledRaw"});
@@ -267,15 +272,18 @@ public class PerfBitsTest implements FabricClientGameTest {
             snapshot(); // refreshed: off
             setField(Mod.cfg(cls), "enabled", true); // behind the setter's back
         });
-        ctx.waitTicks(60); // ~1.5 frames a tick in a gametest loop: well over 64 skips
-        boolean bit = ctx.computeOnClient(mc -> {
-            // read the live bit WITHOUT a refresh: FeatureBits.ON[id]
-            String snap = currentWithoutRefresh(name);
-            return Boolean.parseBoolean(snap);
-        });
+        // The gate is asked again on every 64th skipped frame, and a loaded client may draw far less than a frame a tick.
+        int ticks = 0;
+        boolean bit = false;
+        while (!bit && ticks < MAX_RECHECK_TICKS) {
+            ctx.waitTicks(5);
+            ticks += 5;
+            // the live bit WITHOUT a refresh: FeatureBits.ON[id]
+            bit = ctx.computeOnClient(mc -> Boolean.parseBoolean(currentWithoutRefresh(name)));
+        }
         List<String> errors = LogTap.modErrorsSince(mark);
         boolean named = errors.stream().anyMatch(l -> l.contains("FeatureBits") && l.contains(name));
-        report.add("safety net: field set behind the setter -> bit " + bit + " after 60 ticks, ERROR naming it: " + named);
+        report.add("safety net: field set behind the setter -> bit " + bit + " after " + ticks + " ticks, ERROR naming it: " + named);
         if (!bit || !named) {
             failures.add("a switch set without FeatureBits.changed() was not caught by the re-check (bit " + bit
                     + ", ERROR line " + named + ")");

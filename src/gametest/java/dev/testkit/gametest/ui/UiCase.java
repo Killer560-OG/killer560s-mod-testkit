@@ -48,8 +48,23 @@ public final class UiCase {
         this.name = name;
     }
 
+    /** Every name a suite's gate asked about ({@link #selected}). */
+    private static final java.util.Set<String> GATED = new java.util.HashSet<>();
+
+    /** Whether the filter asks for a name in any of {@code lists}. Asks about every one, so {@link #run} knows them all. */
+    static boolean anySelected(String[]... lists) {
+        boolean any = false;
+        for (String[] list : lists) {
+            for (String n : list) {
+                any |= selected(n);
+            }
+        }
+        return any;
+    }
+
     /** Whether {@code name} is selected by the current filter (without starting it). */
     public static boolean selected(String name) {
+        GATED.add(name);
         String filter = System.getProperty("testkit.scenario", "");
         if (filter.isBlank()) {
             return true;
@@ -85,7 +100,11 @@ public final class UiCase {
         long logMark = LogTap.mark();
         UiCase c = new UiCase(ctx, name);
         long started = System.nanoTime();
+        boolean gateWasOn = skyblockOnly();
         try {
+            if (!GATED.contains(name)) {
+                throw new AssertionError("[" + name + "] is in none of its suite's case arrays: asked for alone it runs nothing");
+            }
             Mod.Mark health = Mod.mark();
             Mod.freezePulse();
             if (ctx.computeOnClient(mc -> mc.level != null)) {
@@ -100,6 +119,7 @@ public final class UiCase {
                 throw new AssertionError("[" + name + "] the player DIED during the case (death screen up) - the "
                         + "case's world setup is wrong; respawned for the next case");
             }
+            c.check(gateWasOn || !skyblockOnly(), "left Skyblock Only on, which switches the mod off for every later case in this client");
             if (!c.problems.isEmpty()) {
                 throw new AssertionError("[" + name + "] " + c.problems.size() + " problem(s): "
                         + String.join(" | ", c.problems));
@@ -128,8 +148,12 @@ public final class UiCase {
                     + t.getMessage(), List.of(), LogTap.since(logMark));
             return false;
         } finally {
-            // Never leave a mod screen, or a dead player, for the next case.
+            LogTap.EXPECTED_ERRORS.clear();
+            // Never leave a mod screen, a dead player or Skyblock Only on for the next case.
             try {
+                if (!gateWasOn && skyblockOnly()) {
+                    ctx.runOnClient(mc -> Mod.staticCall(GATE, "setEnabled", false));
+                }
                 if (ctx.computeOnClient(mc -> mc.level != null)) {
                     SafeWorld.reviveIfDead(ctx);
                 }
@@ -148,6 +172,12 @@ public final class UiCase {
             }
             Coverage.currentCase("");
         }
+    }
+
+    private static final String GATE = "util.SkyblockGate";
+
+    private static boolean skyblockOnly() {
+        return Mod.has(GATE) && (Boolean) Mod.staticCall(GATE, "isEnabled");
     }
 
     public ClientGameTestContext ctx() {

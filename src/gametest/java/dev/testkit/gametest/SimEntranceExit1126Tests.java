@@ -288,7 +288,7 @@ public class SimEntranceExit1126Tests implements FabricClientGameTest {
             f.add("seed +" + (seed - SEED) + ": countdown not caught (held " + held + ", door " + door + ")");
             return null;
         }
-        SimAutopilotTests.awaitFloorChunks(ctx);
+        FloorChunks.await(ctx);
         loadout(ctx);
         SimAutopilotTests.ground(ctx);
         ctx.waitTicks(40);

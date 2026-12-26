@@ -109,11 +109,20 @@ final class PuzzleTimingExtra extends SolveExtra {
     /**
      * One extra tick between a sneak and the warp use (and so click -> use when the sneak rides the click's tick) is
      * allowed: AutoReposition waits one tick for the sneak to age when no look lands on the spot from both the standing
-     * and the crouched eye (mod fd183aef1, Hypixel casts a use the tick after the sneak from the standing eye). Tic Tac
-     * Toe's board spots have no such look (the mod's own DIAG both=false at every warp), so its warps go 2 ticks after.
+     * and the crouched eye (mod fd183aef1, Hypixel casts a use the tick after the sneak from the standing eye).
      */
     PuzzleTimingExtra sneakAgeWait() {
         this.sneakBound = 2;
+        return this;
+    }
+
+    /**
+     * Three ticks from a click to the warp use after it, and as many from the sneak that rides the click's tick: Hypixel
+     * ignores many of the warps used sooner after a click with the same item (mod water-refusedwarps-1223). That no warp
+     * goes sooner is what the -warpgap1223 cases ask.
+     */
+    PuzzleTimingExtra clickWarpWait() {
+        this.sneakBound = 3;
         return this;
     }
 
@@ -126,6 +135,14 @@ final class PuzzleTimingExtra extends SolveExtra {
     }
 
     private boolean readyClickJudged = true;
+
+    /** Ice Path: what follows its landings is a hit on the silverfish, which is no {@link Kind} here (1223-icepath-speed times it). */
+    PuzzleTimingExtra skipLandAct() {
+        this.landActJudged = false;
+        return this;
+    }
+
+    private boolean landActJudged = true;
 
     /** Judge the landing and ready gaps only for actions {@code p} accepts (Water Board: the reward chest's click). */
     PuzzleTimingExtra judgeOnly(java.util.function.Predicate<Ev> p) {
@@ -189,7 +206,7 @@ final class PuzzleTimingExtra extends SolveExtra {
         long m = LogTap.mark();
         if (m != logMark) {
             for (String l : LogTap.since(logMark)) {
-                if (l.contains(": reward chest at ")) {
+                if (l.contains("[AutoPuzzles]") && l.contains(": reward chest at ")) {   // not the sim's own line
                     add(t, Kind.READY, "reward chest picked"); // logged by the auto at START of this tick
                 }
                 if (l.contains("shot made no arrow")) {
@@ -527,6 +544,11 @@ final class PuzzleTimingExtra extends SolveExtra {
                             break;
                         }
                     }
+                    // The "chest picked" line is read at the tick's end: picked and clicked in one tick, it stands after the click.
+                    if (why != null && i + 1 < ev.size() && ev.get(i + 1).kind() == Kind.READY && ev.get(i + 1).tick() == e.tick()) {
+                        ready = e.tick();
+                        why = "ready " + ev.get(i + 1).info();
+                    }
                     // A chest that waits on a volley still flying (Blaze: never opened while a volley that may finish the
                     // room is in the air): the volley's end is the ready moment, even when it comes after the click (the
                     // auto knew the result before the last arrow ended) - a gap of 0 or less.
@@ -640,7 +662,7 @@ final class PuzzleTimingExtra extends SolveExtra {
             // move while the volley flies, mod puzzles-speed-1016): the shot after it waited on those, not on the landing.
             SimPuzzleRoundTests.say(name, "landing -> next action: all " + landsUnderCooldown + " landing(s) came under a "
                     + "volley or the Shoot cooldown - the next shot waited on those, nothing to judge as the auto's wait");
-        } else {
+        } else if (landActJudged) {
             judge(bad, Pair.LAND_ACT, landAct);
         }
         if (readyClickJudged) {

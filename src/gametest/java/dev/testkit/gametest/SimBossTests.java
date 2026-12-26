@@ -103,6 +103,9 @@ public class SimBossTests implements FabricClientGameTest {
     private static final String MAXOR_CRYS = "1102-boss-maxorcrys";
     private static final String MOVES = "1103-boss-moves";
     private static final String LIGHTS1109 = "1109-boss-lights";
+    /** The Lights levers that are on when the device starts ("x,y"). */
+    private static final java.util.Set<String> LIGHTS_START = new java.util.TreeSet<>(
+            List.of("58,133", "62,133", "58,136", "62,136", "60,134", "60,135"));
     private static final String RULES = "1103-boss-rules";
     private static final String CAPTURE = "1104-boss-capture";
     private static final String MAXOR_MIDDLE = "1204-boss-maxor-middle";
@@ -141,7 +144,7 @@ public class SimBossTests implements FabricClientGameTest {
         if (System.getProperty("testkit.scenario", "").isBlank()) {
             return;
         }
-        String[] all = {P1P2, P3, P4P5, LAVA, AP3, PORTAL, MAXOR_CRYS, MOVES, RULES, CAPTURE, DRAGONS, ONEHIT, NOSTRAY, FIX3, GATES, CRYS_WALK, FRESH, BREAKER, BREAKER_CHARGE, SimBossTpto1109.NAME, SimBossTpto1109.MENUSTART, NOWITHER, SimBossStartStay1112.NAME, SimBossStart1116.NAME, SimBossEe3Route1109.NAME, SimAp3Trace1112.NAME, SimAp3Trace1112.VIDEO, SimAp3Trace1112.S4BLINK, SimAp3Trace1112.S4BLINKSPOT, SimAp3Trace1112.S4ALIGNIN, SimAp3Trace1112.S4PHASE, SimAp3Trace1112.S4TERMWALK, SimAp3Trace1112.S4BEGUN, SimAp3Trace1112.S4NOWAIT, SimAp3Trace1112.S4LEVERS, SimAp3Trace1112.S4NOROT, SimAp3Trace1112.S4NODESONLY, SimAp3Trace1112.S4WAIT197, SimAp3Trace1112.MAXORALIGN, SimS3Verify1201.NAME, SimS3Verify1201.CORE, SimS3Verify1201.BLINK, SimS3Verify1201.BLINK3, SimS3Verify1201.BLINK4, SimS3Verify1201.BLINK5, SimS3Verify1201.BLINK6, SimS3Verify1201.MERGED, SimS3Verify1201.HISNOW, SimS3Verify1201.WALLPAUSE, SimS3Verify1201.HISPAIR, SimS3Verify1201.LOW_CASE, SimS3Verify1201.REAL, SimS3Verify1201.HISOFF, SimS2LightsBreaker1201.NAME, LIGHTS1109, SimBossNecron1111.PULL, SimBossNecron1111.DRAGON_HP, HYPE, SimBossPersist1112.NAME, SimBossBreakerRefill1113.NAME, SimBossLeftClick1114.NAME, SimArmor1115.NAME, SimTalisman1211.NAME, SimWardrobe1115.NAME, SimWardrobeKeep1120.NAME, SimMenus1118.NAME, SimI4Terror1116.NAME, SimLeap1116.NAME, SimClasses1116.NAME, SimMasks1116.NAME, SimBossEtherwarp1116.NAME, SimCmdKeys1117.NAME, SimLeapSpots1117.NAME, SimLeapSpots1117.ORDER_NAME, SimLeapSpots1117.F7_END, SimBossTermFriend1119.NAME, SimBossTermNumbers1119.NAME, SimBossTermForeign1119.ODIN, SimBossTermForeign1119.NF_ORDER, SimBossTermForeign1119.NF_ALL, SimBossTermForeign1119.CANCEL, SimMelodyLost1118.NAME, SimBossTermFriend1119.BURST_NAME, SimBossTermZeeks1120.SEQ, SimBossTermZeeks1120.SEQ_NF, SimBossTermZeeks1120.SEQ_ODIN, SimFastLeap1120.NAME, SimFastLeapLegit1124.NAME, SimDevPractice1118.NAME, SimDevPractice1118.STRAY, SimDevPractice1118.AUTOSTART, SimDevPractice1118.AUTORUNS, SimDevPractice1118.LATESTART, SimBossBoomGate1124.DOWN, SimBossBoomGate1124.DIG, SimBossBoomGate1124.UP, SimBossMelodyRowStep1128.NAME, SimBossMaxorAggro1201.NAME, SimBossSphereGlass1222.NAME, SimBlazeHydra1202.NAME, SimS4LeverReset1202.RESTART, SimS4LeverReset1202.LATE, MAXOR_MIDDLE, SimS3Verify1201.TERMREL, SimBossLeverAll1130.NAME, SimBossLeverAll1130.SECRET, SimBossShots1213.SHOTS, SimBossShots1213.FILTER, SimBossShots1213.WALK, SimBossShots1213.AIMPOINTS, SimAutoI4Stop1213.NAME, SimAutoI4Shake1213.NAME, SimSsTarget1215.NAME, SimSsTarget1215.CUT, SimSsTarget1215.ORDER, SimSsTarget1215.RETRY, STORMCRUSH, SimAutoI4Stun1213.NAME, SimRebuildReset1212.NAME, SimDevPractice1118.RESTART_NOBREAK};
+        String[] all = {P1P2, P3, P4P5, LAVA, AP3, PORTAL, MAXOR_CRYS, MOVES, RULES, CAPTURE, DRAGONS, ONEHIT, NOSTRAY, FIX3, GATES, CRYS_WALK, FRESH, BREAKER, BREAKER_CHARGE, SimBossTpto1109.NAME, SimBossTpto1109.MENUSTART, NOWITHER, SimBossStartStay1112.NAME, SimBossStart1116.NAME, SimBossEe3Route1109.NAME, SimAp3Trace1112.NAME, SimAp3Trace1112.VIDEO, SimAp3Trace1112.S4BLINK, SimAp3Trace1112.S4BLINKSPOT, SimAp3Trace1112.S4ALIGNIN, SimAp3Trace1112.S4PHASE, SimAp3Trace1112.S4TERMWALK, SimAp3Trace1112.S4BEGUN, SimAp3Trace1112.S4NOWAIT, SimAp3Trace1112.S4LEVERS, SimAp3Trace1112.S4NOROT, SimAp3Trace1112.S4NODESONLY, SimAp3Trace1112.S4WAIT197, SimAp3Trace1112.MAXORALIGN, SimS3Verify1201.NAME, SimS3Verify1201.CORE, SimS3Verify1201.BLINK, SimS3Verify1201.BLINK3, SimS3Verify1201.BLINK4, SimS3Verify1201.BLINK5, SimS3Verify1201.BLINK6, SimS3Verify1201.MERGED, SimS3Verify1201.HISNOW, SimS3Verify1201.WALLPAUSE, SimS3Verify1201.HISPAIR, SimS3Verify1201.LOW_CASE, SimS3Verify1201.REAL, SimS3Verify1201.HISOFF, SimS2LightsBreaker1201.NAME, LIGHTS1109, SimBossNecron1111.PULL, SimBossNecron1111.DRAGON_HP, HYPE, SimBossPersist1112.NAME, SimBossBreakerRefill1113.NAME, SimBossLeftClick1114.NAME, SimArmor1115.NAME, SimTalisman1211.NAME, SimWardrobe1115.NAME, SimWardrobeKeep1120.NAME, SimMenus1118.NAME, SimI4Terror1116.NAME, SimLeap1116.NAME, SimClasses1116.NAME, SimMasks1116.NAME, SimBossEtherwarp1116.NAME, SimCmdKeys1117.NAME, SimLeapSpots1117.NAME, SimLeapSpots1117.ORDER_NAME, SimLeapSpots1117.F7_END, SimBossTermFriend1119.NAME, SimBossTermNumbers1119.NAME, SimBossTermForeign1119.ODIN, SimBossTermForeign1119.NF_ORDER, SimBossTermForeign1119.NF_ALL, SimBossTermForeign1119.CANCEL, SimMelodyLost1118.NAME, SimBossTermFriend1119.BURST_NAME, SimBossTermZeeks1120.SEQ, SimBossTermZeeks1120.SEQ_NF, SimBossTermZeeks1120.SEQ_ODIN, SimFastLeap1120.NAME, SimFastLeapLegit1124.NAME, SimDevPractice1118.NAME, SimDevPractice1118.STRAY, SimDevPractice1118.AUTOSTART, SimDevPractice1118.AUTORUNS, SimDevPractice1118.LATESTART, SimBossBoomGate1124.DOWN, SimBossBoomGate1124.DIG, SimBossBoomGate1124.UP, SimBossMelodyRowStep1128.NAME, SimBossMaxorAggro1201.NAME, SimBossSphereGlass1222.NAME, SimBlazeHydra1202.NAME, SimS4LeverReset1202.RESTART, SimS4LeverReset1202.LATE, MAXOR_MIDDLE, SimS3Verify1201.TERMREL, SimBossLeverAll1130.NAME, SimBossLeverAll1130.SECRET, SimBossShots1213.SHOTS, SimBossShots1213.FILTER, SimBossShots1213.WALK, SimBossShots1213.AIMPOINTS, SimAutoI4Stop1213.NAME, SimAutoI4Shake1213.NAME, SimSsTarget1215.NAME, SimSsTarget1215.CUT, SimSsTarget1215.ORDER, SimSsTarget1215.RETRY, STORMCRUSH, SimAutoI4Stun1213.NAME, SimLastBreath1223.NAME, SimI4Start1223.NAME, SimRebuildReset1212.NAME, SimDevPractice1118.RESTART_NOBREAK, SimBossShots1213.CARDCASE};
         List<String> chosen = new ArrayList<>();
         for (String n : all) {
             if (!Scenario.skip(n)) {
@@ -157,7 +160,7 @@ public class SimBossTests implements FabricClientGameTest {
         ctx.runOnClient(mc -> ModUnderTest.turnOff("com.killer560.hub.auction.AuctionConfig", "setAhEnabled"));
         for (String name : chosen) {
             // P3 waits on Auto Terminal and AP3 on AP3; both are compiled out of a legit jar.
-            if ((name.equals(P3) || name.equals(SimAutoI4Stop1213.NAME) || name.equals(SimAutoI4Shake1213.NAME) || name.equals(SimAutoI4Stun1213.NAME) || name.equals(SimS3Verify1201.TERMREL) || name.equals(AP3) || name.equals(SimBossTpto1109.MENUSTART) || name.equals(GATES) || name.equals(BREAKER) || name.equals(BREAKER_CHARGE) || name.equals(SimBossEe3Route1109.NAME) || name.startsWith("1124-boss-ee3boom-") || name.equals(SimAp3Trace1112.NAME) || name.equals(SimAp3Trace1112.MAXORALIGN) || name.equals(SimAp3Trace1112.VIDEO) || name.equals(SimAp3Trace1112.S4PHASE) || name.equals(SimAp3Trace1112.S4TERMWALK) || name.equals(SimAp3Trace1112.S4BEGUN) || name.equals(SimAp3Trace1112.S4NOWAIT) || name.startsWith(SimAp3Trace1112.S4NOWAIT + "-") || name.equals(SimAp3Trace1112.S4NODESONLY) || name.equals(SimAp3Trace1112.S4WAIT197) || name.equals(SimS3Verify1201.NAME) || name.equals(SimS3Verify1201.CORE) || name.equals(SimS3Verify1201.LOW_CASE) || name.startsWith("1201-sim-s3-blink") || name.equals(SimS3Verify1201.MERGED) || name.equals(SimS3Verify1201.REAL) || name.equals(SimAp3Trace1112.S4BLINK) || name.equals(SimAp3Trace1112.S4BLINKSPOT) || name.equals(SimAp3Trace1112.S4ALIGNIN) || name.equals(SimS3Verify1201.HISNOW) || name.equals(SimS3Verify1201.WALLPAUSE) || name.equals(SimS3Verify1201.HISPAIR) || name.equals(SimS3Verify1201.HISOFF) || name.equals(SimS2LightsBreaker1201.NAME) || name.equals(SimI4Terror1116.NAME) || name.equals(SimBossTermFriend1119.NAME) || name.equals(SimBossTermNumbers1119.NAME) || name.startsWith("1119-boss-term-") || name.equals(SimBossTermForeign1119.CANCEL) || name.startsWith("1120-boss-term-") || name.startsWith("1202-boss-leverreset-") || name.startsWith("1130-boss-leverall") || name.equals(SimDevPractice1118.STRAY) || name.equals(SimDevPractice1118.AUTOSTART) || name.equals(SimDevPractice1118.AUTORUNS) || name.equals(SimSsTarget1215.NAME) || name.equals(SimSsTarget1215.RETRY)) &&!dev.testkit.gametest.mod.Mod.isCheat()) {
+            if ((name.equals(P3) || name.equals(SimAutoI4Stop1213.NAME) || name.equals(SimAutoI4Shake1213.NAME) || name.equals(SimAutoI4Stun1213.NAME) || name.equals(SimI4Start1223.NAME) || name.equals(SimS3Verify1201.TERMREL) || name.equals(AP3) || name.equals(SimBossTpto1109.MENUSTART) || name.equals(GATES) || name.equals(BREAKER) || name.equals(BREAKER_CHARGE) || name.equals(SimBossEe3Route1109.NAME) || name.startsWith("1124-boss-ee3boom-") || name.equals(SimAp3Trace1112.NAME) || name.equals(SimAp3Trace1112.MAXORALIGN) || name.equals(SimAp3Trace1112.VIDEO) || name.equals(SimAp3Trace1112.S4PHASE) || name.equals(SimAp3Trace1112.S4TERMWALK) || name.equals(SimAp3Trace1112.S4BEGUN) || name.equals(SimAp3Trace1112.S4NOWAIT) || name.startsWith(SimAp3Trace1112.S4NOWAIT + "-") || name.equals(SimAp3Trace1112.S4NODESONLY) || name.equals(SimAp3Trace1112.S4WAIT197) || name.equals(SimS3Verify1201.NAME) || name.equals(SimS3Verify1201.CORE) || name.equals(SimS3Verify1201.LOW_CASE) || name.startsWith("1201-sim-s3-blink") || name.equals(SimS3Verify1201.MERGED) || name.equals(SimS3Verify1201.REAL) || name.equals(SimAp3Trace1112.S4BLINK) || name.equals(SimAp3Trace1112.S4BLINKSPOT) || name.equals(SimAp3Trace1112.S4ALIGNIN) || name.equals(SimS3Verify1201.HISNOW) || name.equals(SimS3Verify1201.WALLPAUSE) || name.equals(SimS3Verify1201.HISPAIR) || name.equals(SimS3Verify1201.HISOFF) || name.equals(SimS2LightsBreaker1201.NAME) || name.equals(SimI4Terror1116.NAME) || name.equals(SimBossTermFriend1119.NAME) || name.equals(SimBossTermNumbers1119.NAME) || name.startsWith("1119-boss-term-") || name.equals(SimBossTermForeign1119.CANCEL) || name.startsWith("1120-boss-term-") || name.startsWith("1202-boss-leverreset-") || name.startsWith("1130-boss-leverall") || name.equals(SimDevPractice1118.STRAY) || name.equals(SimDevPractice1118.AUTOSTART) || name.equals(SimDevPractice1118.AUTORUNS) || name.equals(SimSsTarget1215.NAME) || name.equals(SimSsTarget1215.RETRY)) &&!dev.testkit.gametest.mod.Mod.isCheat()) {
                 println(name, "SKIPPED: legit jar (Auto Terminal / AP3 / Secret Aura are cheat-only)");
                 continue;
             }
@@ -204,13 +207,15 @@ public class SimBossTests implements FabricClientGameTest {
                     case SimBossTermZeeks1120.SEQ, SimBossTermZeeks1120.SEQ_NF, SimBossTermZeeks1120.SEQ_ODIN -> SimBossTermZeeks1120.run(ctx, f, name);
                     case SimArmor1115.NAME -> SimArmor1115.run(ctx, f);
                     case SimTalisman1211.NAME -> SimTalisman1211.run(ctx, f);
-                    case SimBossShots1213.SHOTS, SimBossShots1213.FILTER, SimBossShots1213.WALK, SimBossShots1213.AIMPOINTS ->
+                    case SimBossShots1213.SHOTS, SimBossShots1213.FILTER, SimBossShots1213.WALK, SimBossShots1213.AIMPOINTS, SimBossShots1213.CARDCASE ->
                             SimBossShots1213.run(name, ctx, f);
                     case SimBlazeHydra1202.NAME -> SimBlazeHydra1202.run(ctx, f);
                     case SimI4Terror1116.NAME -> SimI4Terror1116.run(ctx, f);
                     case SimAutoI4Stop1213.NAME -> SimAutoI4Stop1213.run(ctx, f);
                     case SimAutoI4Shake1213.NAME -> SimAutoI4Shake1213.run(ctx, f);
                     case SimAutoI4Stun1213.NAME -> SimAutoI4Stun1213.run(ctx, f);
+                    case SimLastBreath1223.NAME -> SimLastBreath1223.run(ctx, f);
+                    case SimI4Start1223.NAME -> SimI4Start1223.run(ctx, f);
                     case SimSsTarget1215.NAME, SimSsTarget1215.CUT -> SimSsTarget1215.run(name, ctx, f);
                     case SimSsTarget1215.ORDER -> SimSsTarget1215.order(ctx, f);
                     case SimSsTarget1215.RETRY -> SimSsTarget1215.retry(ctx, f);
@@ -867,6 +872,7 @@ public class SimBossTests implements FabricClientGameTest {
         // Two shows overlap in a skip: the buttons come back on the first one's timer, the button under the second one's
         // last lamp with its own (8n+10 after it began), so all 16 stand about 14 ticks into input.
         ctx.waitTicks(18);
+        until(ctx, "all 16 buttons on the client", mc -> ssGrid(mc)[0] == 16, 60);
         int[] g = ctx.computeOnClient(SimBossTests::ssGrid);
         expect(f, "SS input: 16 buttons up on the client", g[0], 16);
         expect(f, "SS input: every button faces west (on the wall's face toward him)", g[1], 16);
@@ -888,9 +894,8 @@ public class SimBossTests implements FabricClientGameTest {
         }
         expect(f, "SS done after the skip (completed a device!)", waitChat(ctx, dm, "completed a device!", 40), true);
         expect(f, "SS state", call(DEVICES, "ssState"), "DONE");
-        ctx.waitTicks(3);
-        int[] after = ctx.computeOnClient(SimBossTests::ssGrid);
-        expect(f, "SS done: buttons and lamps gone", after[0] + after[2], 0);
+        expect(f, "SS done: buttons and lamps gone", until(ctx, "an empty Simon Says wall on the client",
+                mc -> ssGrid(mc)[0] + ssGrid(mc)[2] == 0, 40), true);
     }
 
     /**
@@ -1276,28 +1281,24 @@ public class SimBossTests implements FabricClientGameTest {
         start(ctx, "S2", false);
         tp(ctx, 60.5, 132, 140.5, 180, -20);
         ctx.waitTicks(8);
+        java.util.Set<String> on = lightsAtStart(ctx);
         BlockPos pull = null;
         for (int y = 133; y <= 136 && pull == null; y++) {
             for (int x = 58; x <= 62 && pull == null; x++) {
-                BlockPos p = new BlockPos(x, y, 142);
-                if (!ctx.computeOnClient(mc -> mc.level.getBlockState(p).getValue(
-                        net.minecraft.world.level.block.state.properties.BlockStateProperties.POWERED))) {
-                    pull = p;
-                }
+                pull = on.contains(x + "," + y) ? null : new BlockPos(x, y, 142);
             }
         }
         if (pull == null) {
             f.add("Lights started with all twenty levers on");
         } else {
-            BlockPos lever = pull;
+            String lever = pull.getX() + "," + pull.getY();
             useBlock(ctx, pull, Direction.NORTH);
-            ctx.waitTicks(4);
             // With most levers on, a pull may light nothing new (its lamps are lit by neighbours); the lever must move.
-            expect(f, "Lights: the pulled lever is on", ctx.computeOnClient(mc -> mc.level.getBlockState(lever).getValue(
-                    net.minecraft.world.level.block.state.properties.BlockStateProperties.POWERED)), true);
-            expect(f, "Lights: every lamp by Hypixel's rule after a pull", lightsRuleHolds(ctx), "ok");
+            expect(f, "Lights: the pulled lever is on", until(ctx, "the pulled lever and its lamps on the client",
+                    mc -> leversOn(mc).contains(lever) && "ok".equals(lightsRuleHolds(mc)), 40), true);
+            expect(f, "Lights: every lamp by Hypixel's rule after a pull", ctx.computeOnClient(SimBossTests::lightsRuleHolds), "ok");
             ctx.waitTicks(12);
-            expect(f, "Lights: still by the rule 12 ticks later (no vanilla dimming)", lightsRuleHolds(ctx), "ok");
+            expect(f, "Lights: still by the rule 12 ticks later (no vanilla dimming)", ctx.computeOnClient(SimBossTests::lightsRuleHolds), "ok");
         }
         // P3 from the P3 capture: its band equals it, and S1's spawn stands on the captured ground.
         long mark = start(ctx, "S1", false);
@@ -1513,27 +1514,42 @@ public class SimBossTests implements FabricClientGameTest {
     }
 
     /** "ok", or the first lamp that is not a redstone lamp lit exactly when its lever or a neighbour's is on. */
-    private static String lightsRuleHolds(ClientGameTestContext ctx) {
-        return ctx.computeOnClient(mc -> {
-            for (int y = 133; y <= 136; y++) {
-                for (int x = 58; x <= 62; x++) {
-                    boolean on = false;
-                    for (int[] o : new int[][]{{0, 0}, {1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
-                        int lx = x + o[0], ly = y + o[1];
-                        if (lx >= 58 && lx <= 62 && ly >= 133 && ly <= 136) {
-                            var st = mc.level.getBlockState(new BlockPos(lx, ly, 142));
-                            on |= st.is(net.minecraft.world.level.block.Blocks.LEVER) && st.getValue(
-                                    net.minecraft.world.level.block.state.properties.BlockStateProperties.POWERED);
-                        }
-                    }
-                    var lamp = mc.level.getBlockState(new BlockPos(x, y, 143));
-                    if (!lamp.is(net.minecraft.world.level.block.Blocks.REDSTONE_LAMP) || litLamp(lamp) != on) {
-                        return "lamp " + x + "," + y + " is " + lamp + ", want lit=" + on;
-                    }
+    private static String lightsRuleHolds(Minecraft mc) {
+        java.util.Set<String> levers = leversOn(mc);
+        for (int y = 133; y <= 136; y++) {
+            for (int x = 58; x <= 62; x++) {
+                boolean on = false;
+                for (int[] o : new int[][]{{0, 0}, {1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                    on |= levers.contains((x + o[0]) + "," + (y + o[1]));
+                }
+                var lamp = mc.level.getBlockState(new BlockPos(x, y, 143));
+                if (!lamp.is(net.minecraft.world.level.block.Blocks.REDSTONE_LAMP) || litLamp(lamp) != on) {
+                    return "lamp " + x + "," + y + " is " + lamp + ", want lit=" + on;
                 }
             }
-            return "ok";
-        });
+        }
+        return "ok";
+    }
+
+    /** The Lights levers ("x,y") that are on for the client. */
+    private static java.util.Set<String> leversOn(Minecraft mc) {
+        java.util.Set<String> on = new java.util.TreeSet<>();
+        for (int y = 133; y <= 136; y++) {
+            for (int x = 58; x <= 62; x++) {
+                var st = mc.level.getBlockState(new BlockPos(x, y, 142));
+                if (st.is(net.minecraft.world.level.block.Blocks.LEVER) && st.getValue(
+                        net.minecraft.world.level.block.state.properties.BlockStateProperties.POWERED)) {
+                    on.add(x + "," + y);
+                }
+            }
+        }
+        return on;
+    }
+
+    /** Waits for the start of Lights (corners and the middle two on) to reach the client; the levers it has then. */
+    private static java.util.Set<String> lightsAtStart(ClientGameTestContext ctx) {
+        until(ctx, "the start of Lights on the client", mc -> leversOn(mc).equals(LIGHTS_START) && "ok".equals(lightsRuleHolds(mc)), 100);
+        return ctx.computeOnClient(SimBossTests::leversOn);
     }
 
     private static void crystalWalk(ClientGameTestContext ctx, List<String> f) {
@@ -1764,7 +1780,7 @@ public class SimBossTests implements FabricClientGameTest {
             // ---- the section's device ----
             if (sec < 4) {
                 // the gate's arch stands before its section ends (so "gone" below means the sim removed it)
-                expect(f, "S" + sec + " gate arch blocks stand before the gate is destroyed", archLeft(ctx, sec) > 0, true);
+                expect(f, "S" + sec + " gate arch blocks stand before the gate is destroyed", ctx.computeOnClient(mc -> archLeft(mc, section)) > 0, true);
             }
             long dm = LogTap.mark();
             switch (sec) {
@@ -1786,10 +1802,9 @@ public class SimBossTests implements FabricClientGameTest {
                     f.add("S" + sec + ": the gate was never destroyed (" + call(STATIONS, "describe") + ")");
                     return;
                 }
-                ctx.waitTicks(4);
                 // The gate is the arch (cracked stone bricks and stairs), gone 1 tick after the line. The door's barriers and the
                 // portcullis (cobblestone) behind it go later (1 and 6 ticks), so a single cell of the opening is no gate check.
-                expect(f, "S" + sec + " gate arch blocks gone", archLeft(ctx, sec), 0);
+                expect(f, "S" + sec + " gate arch blocks gone", until(ctx, "no gate arch on the client", mc -> archLeft(mc, section) == 0, 40), true);
             } else if (!waitChat(ctx, end, "The Core entrance is opening!", 40)) {
                 f.add("S4: the core never opened");
                 return;
@@ -1954,47 +1969,36 @@ public class SimBossTests implements FabricClientGameTest {
         println(P3, "Lights: flicked one lever");
     }
 
-    private static boolean leverOn(ClientGameTestContext ctx, int x, int y) {
-        return ctx.computeOnClient(mc -> mc.level.getBlockState(new BlockPos(x, y, 142)).getValue(
-                net.minecraft.world.level.block.state.properties.BlockStateProperties.POWERED));
-    }
-
     /** Lights starts as the corners + the middle two, one pull of any lever (on or off) completes it, /pc answers quietly. */
     private static void lights1109(ClientGameTestContext ctx, List<String> f) {
-        java.util.Set<String> start = java.util.Set.of("58,133", "62,133", "58,136", "62,136", "60,134", "60,135");
         java.util.Random rnd = new java.util.Random();
         for (int run = 0; run < 2; run++) {
             start(ctx, "S2", false);
             tp(ctx, 60.5, 132, 140.5, 180, -20);
             ctx.waitTicks(8);
-            for (int y = 133; y <= 136; y++) {
-                for (int x = 58; x <= 62; x++) {
-                    expect(f, "run " + run + " lever " + x + "," + y + " at the start", leverOn(ctx, x, y), start.contains(x + "," + y));
-                }
-            }
-            expect(f, "run " + run + " lamps by the rule at the start", lightsRuleHolds(ctx), "ok");
+            expect(f, "run " + run + " levers on at the start", lightsAtStart(ctx), LIGHTS_START);
+            expect(f, "run " + run + " lamps by the rule at the start", ctx.computeOnClient(SimBossTests::lightsRuleHolds), "ok");
             expect(f, "run " + run + " not done before a pull", String.valueOf(call(DEVICES, "describe")).contains("lights=false"), true);
             int x, y;
             if (run == 0) {
                 do {
                     x = 58 + rnd.nextInt(5);
                     y = 133 + rnd.nextInt(4);
-                } while (start.contains(x + "," + y));
+                } while (LIGHTS_START.contains(x + "," + y));
             } else {
                 x = 60;
                 y = 135;
             }
             long mark = LogTap.mark();
             useBlock(ctx, new BlockPos(x, y, 142), Direction.NORTH);
-            ctx.waitTicks(10);
+            boolean line = waitChat(ctx, mark, "completed a device!", 40);
             expect(f, "run " + run + " (" + x + "," + y + ") completed by one flick", String.valueOf(call(DEVICES, "describe")).contains("lights=true"), true);
-            expect(f, "run " + run + " completion line", chatSeen(mark, "completed a device!"), true);
+            expect(f, "run " + run + " completion line", line, true);
             if (run == 1) {
                 mark = LogTap.mark();
                 ctx.runOnClient(mc -> mc.player.connection.sendCommand("pc at ee2"));
-                ctx.waitTicks(6);
+                expect(f, "/pc at ee2 shows the local Party > line (simpc-1110)", waitChat(ctx, mark, ": at ee2", 40), true);
                 expect(f, "/pc at ee2 is not an unknown command", chatSeen(mark, "Unknown or incomplete"), false);
-                expect(f, "/pc at ee2 shows the local Party > line (simpc-1110)", chatSeen(mark, ": at ee2"), true);
             }
             cleanup(ctx);
         }
@@ -2380,6 +2384,8 @@ public class SimBossTests implements FabricClientGameTest {
             return;
         }
         int[] cc = centres[i];
+        // The phase tick is the server's: the client's platform is open only once the block packets are in.
+        until(ctx, "Necron's broken platform on the client", mc -> solidIn(mc, cc[0], cc[1]) == 0, 100);
         int[] high = ctx.computeOnClient(mc -> {
             int n = 0;
             BlockPos.MutableBlockPos q = new BlockPos.MutableBlockPos();
@@ -2390,16 +2396,21 @@ public class SimBossTests implements FabricClientGameTest {
                     }
                 }
             }
-            int solid = 0;
-            for (int y = 59; y <= 64; y++) {
-                solid += mc.level.getBlockState(q.set(cc[0], y, cc[1])).isAir() ? 0 : 1;
-            }
-            return new int[]{n, solid};
+            return new int[]{n, solidIn(mc, cc[0], cc[1])};
         });
         println(DRAGONS, "Necron broke " + pl + ": lava blocks above the sea (y 59-66) " + high[0]
                 + ", solid blocks left in its centre column " + high[1]);
         expect(f, "no lava above the lava sea after Necron's platform break", high[0], 0);
         expect(f, "Necron's broken platform open at its centre (y 59-64)", high[1], 0);
+    }
+
+    /** The blocks the client has left in a platform's column (y 59-64). */
+    private static int solidIn(Minecraft mc, int x, int z) {
+        int n = 0;
+        for (int y = 59; y <= 64; y++) {
+            n += mc.level.getBlockState(new BlockPos(x, y, z)).isAir() ? 0 : 1;
+        }
+        return n;
     }
 
     /**
@@ -2555,8 +2566,8 @@ public class SimBossTests implements FabricClientGameTest {
         expect(f, "standing on the spot as it opened did not take him in", call(FIGHT, "running"), false);
         tp(ctx, p[0] + 4.5, p[1] + 1, p[2] + 0.5, 0, 0);
         ctx.waitTicks(10);
-        boolean placed = ctx.computeOnClient(mc -> mc.level.getBlockState(new BlockPos(p[0], p[1], p[2]))
-                .is(net.minecraft.world.level.block.Blocks.CRYING_OBSIDIAN));
+        boolean placed = until(ctx, "the portal on the client", mc -> mc.level.getBlockState(new BlockPos(p[0], p[1], p[2]))
+                .is(net.minecraft.world.level.block.Blocks.CRYING_OBSIDIAN), 40);
         expect(f, "portal blocks in Blood", placed, true);
         long mark = LogTap.mark();
         tp(ctx, p[0] + 0.5, p[1] + 1, p[2] + 0.5, 0, 0);
@@ -2602,24 +2613,22 @@ public class SimBossTests implements FabricClientGameTest {
     }
 
     /** The gate arch blocks (cracked stone bricks, stone brick stairs) the client still sees in section {@code sec}'s gate box. */
-    private static int archLeft(ClientGameTestContext ctx, int sec) {
+    private static int archLeft(Minecraft mc, int sec) {
         int[] b = sec == 1 ? new int[]{95, 115, 121, 105, 136, 124} : sec == 2 ? new int[]{16, 115, 127, 19, 136, 137}
                 : new int[]{3, 115, 48, 13, 136, 51};
-        return ctx.computeOnClient(mc -> {
-            int n = 0;
-            for (int y = b[1]; y <= b[4]; y++) {
-                for (int x = b[0]; x <= b[3]; x++) {
-                    for (int z = b[2]; z <= b[5]; z++) {
-                        var st = mc.level.getBlockState(new BlockPos(x, y, z));
-                        if (st.is(net.minecraft.world.level.block.Blocks.CRACKED_STONE_BRICKS)
-                                || st.is(net.minecraft.world.level.block.Blocks.STONE_BRICK_STAIRS)) {
-                            n++;
-                        }
+        int n = 0;
+        for (int y = b[1]; y <= b[4]; y++) {
+            for (int x = b[0]; x <= b[3]; x++) {
+                for (int z = b[2]; z <= b[5]; z++) {
+                    var st = mc.level.getBlockState(new BlockPos(x, y, z));
+                    if (st.is(net.minecraft.world.level.block.Blocks.CRACKED_STONE_BRICKS)
+                            || st.is(net.minecraft.world.level.block.Blocks.STONE_BRICK_STAIRS)) {
+                        n++;
                     }
                 }
             }
-            return n;
-        });
+        }
+        return n;
     }
 
     private static int phaseTick() {
@@ -2790,13 +2799,15 @@ public class SimBossTests implements FabricClientGameTest {
         // Over his capture (simdragons-1105) the platform's blocks at y 59-64 go to air so the real lava sea (y 58) shows
         // under it; only the plan's flat floor turns to lava at y 62.
         boolean capture = "capture".equals(call(ARENA, "source"));
-        boolean lava = cc != null && ctx.computeOnClient(mc -> capture
+        expect(f, "Necron's platform broken at 275 on the server",
+                LogTap.since(mark).stream().anyMatch(l -> l.contains("platform broke at P4 t 275")), true);
+        boolean lava = cc != null && until(ctx, "Necron's broken platform on the client", mc -> capture
                 ? mc.level.getBlockState(new BlockPos(cc[0], 62, cc[1])).isAir()
                         && mc.level.getBlockState(new BlockPos(cc[0], 58, cc[1])).is(net.minecraft.world.level.block.Blocks.LAVA)
-                : mc.level.getBlockState(new BlockPos(cc[0], 62, cc[1])).is(net.minecraft.world.level.block.Blocks.LAVA));
+                : mc.level.getBlockState(new BlockPos(cc[0], 62, cc[1])).is(net.minecraft.world.level.block.Blocks.LAVA), 100);
         println(MOVES, "Necron broke the " + pl + " platform (" + (capture ? "capture: air over the lava sea" : "plan: lava floor")
                 + ") at its centre: " + lava);
-        expect(f, "Necron's platform to lava at 275", lava, true);
+        expect(f, "Necron's platform to lava on the client", lava, true);
     }
 
     private static Entity standNear(Minecraft mc, double[] at, String name) {
@@ -2866,9 +2877,8 @@ public class SimBossTests implements FabricClientGameTest {
         ctx.waitTicks(6);
         m = LogTap.mark();
         useBlock(ctx, s2low, Direction.UP);
-        ctx.waitTicks(6);
-        boolean toggled = ctx.computeOnClient(mc -> mc.level.getBlockState(s2low).getValue(
-                net.minecraft.world.level.block.state.properties.BlockStateProperties.POWERED));
+        boolean toggled = until(ctx, "the lever on the client", mc -> mc.level.getBlockState(s2low).getValue(
+                net.minecraft.world.level.block.state.properties.BlockStateProperties.POWERED), 40);
         expect(f, "S2's lever during S1 toggles", toggled, true);
         expect(f, "S2's lever during S1 gives no credit", chatSeen(m, "activated a lever!"), false);
         BlockPos east = new BlockPos(106, 124, 113);
@@ -2984,8 +2994,7 @@ public class SimBossTests implements FabricClientGameTest {
         ctx.waitTicks(8);
         BlockPos odd = new BlockPos(59, 134, 142);
         useBlock(ctx, odd, Direction.NORTH);
-        ctx.waitTicks(4);
-        boolean lit = ctx.computeOnClient(mc -> {
+        boolean lit = until(ctx, "the lamps on the client", mc -> {
             for (BlockPos q : new BlockPos[]{new BlockPos(59, 134, 143), new BlockPos(58, 134, 143), new BlockPos(60, 134, 143),
                     new BlockPos(59, 133, 143), new BlockPos(59, 135, 143)}) {
                 if (!litLamp(mc.level.getBlockState(q))) {
@@ -2993,7 +3002,7 @@ public class SimBossTests implements FabricClientGameTest {
                 }
             }
             return true;
-        });
+        }, 40);
         expect(f, "Lights: a lever lights its lamp and its four neighbours'", lit, true);
         // ---- Target: on the plate it lights; off it, the attempt resets ----
         tp(ctx, 63.5, 127, 35.5, 0, -20);

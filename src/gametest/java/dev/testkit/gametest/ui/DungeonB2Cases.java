@@ -904,7 +904,7 @@ final class DungeonB2Cases {
         try {
             Class<?> rec = Mod.cls("partyfinder.PartyFinderStatsApi$PlayerStats");
             Object st = rec.getDeclaredConstructor(double.class, int.class, double.class, JsonObject.class,
-                    JsonObject.class, long.class).newInstance(40.0, 1000, 8.0, normal, new JsonObject(),
+                    JsonObject.class, JsonObject.class, long.class).newInstance(40.0, 1000, 8.0, normal, new JsonObject(), null,
                     System.currentTimeMillis());
             ((Map<String, Object>) Mod.field("partyfinder.PartyFinderStatsApi", "CACHE"))
                     .put(name.toLowerCase(Locale.ROOT), st);
@@ -1276,7 +1276,7 @@ final class DungeonB2Cases {
 
     // ---- ragaxe-auto-cooldown-1214 -------------------------------------------------------------------------------
 
-    /** No Cooldown / Mage rows on Rag Axe or Ability Cooldowns; the Rag prompts sit under an M7 and an M5 header. */
+    /** No Cooldown / Mage / Sound rows on Rag Axe or Ability Cooldowns; the Rag prompts sit under an M7 and an M5 header. */
     static void ragAxeSections(UiCase c) {
         c.onClient(mc -> {
             Object rag = Mod.cfg("ragaxe.RagAxeConfig");
@@ -1292,8 +1292,8 @@ final class DungeonB2Cases {
         Screen s = openTab(c, "Rag Axe");
         List<String> rows = labels(c, s);
         c.note("Rag Axe rows: " + rows);
-        c.check(rows.stream().noneMatch(l -> l.startsWith("Cooldown:") || l.startsWith("Mage ")),
-                "a Cooldown / Mage row is still on the card: " + rows);
+        c.check(rows.stream().noneMatch(l -> l.startsWith("Cooldown:") || l.startsWith("Mage ") || l.startsWith("Sound Is")),
+                "a Cooldown / Mage / Sound Is Buff Start row is still on the card: " + rows);
         int shared = indexOf(rows, "Also Show Title"), m7 = indexOf(rows, "M7 Prompts"), skip = indexOf(rows, "Skip Tank/Healer"),
                 m5 = indexOf(rows, "M5 Prompts"), livid = indexOf(rows, "F5/M5 Livid");
         c.check(shared >= 0 && shared < m7 && m7 < skip && skip < m5 && m5 < livid, "sections out of order: " + rows);
