@@ -198,7 +198,9 @@ final class HxWarp1224Cases {
             int foreign0 = count(c, "foreignLandings");
             boolean started = c.onClient(mc -> {
                 mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
-                return (Boolean) Mod.staticCall(CE, "etherDirectFast", block, (Runnable) () -> { });
+                boolean direct = (Boolean) Mod.staticCall(CE, "etherDirectFast", block, (Runnable) () -> { });
+                Mod.staticCall(CE, "setExternalOwner", true);   // a path nobody owns is dropped while the Interactive Map is off
+                return direct;
             });
             c.ctx().waitTicks(80);
             Vec3 end = c.onClient(mc -> mc.player.position());
