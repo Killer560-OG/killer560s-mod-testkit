@@ -778,6 +778,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 for (String kind : List.of("block", "mobmove", "mobdeath")) { // 62-argrim-1130-autocatch-block
                     s.test("62-argrim-1130-autocatch-" + kind, c -> caseAutoCatch(c, kind, null));
                 }
+                s.test("62-argrim-1225-farmob", GrimAutoRoutesTests::caseFarMob);
+                s.test("62-argrim-1225-farmob-hit", c -> caseFarMobHit(c, false));
+                s.test("62-argrim-1225-farmob-hit-tp", c -> caseFarMobHit(c, true));
+                s.test("62-argrim-1225-autorest", GrimAutoRoutesTests::caseAutoRest);
                 for (dev.testkit.gametest.SameTick.Act a : List.of(dev.testkit.gametest.SameTick.Act.USE,
                         dev.testkit.gametest.SameTick.Act.ATTACK, dev.testkit.gametest.SameTick.Act.SWAP,
                         dev.testkit.gametest.SameTick.Act.CLICK, dev.testkit.gametest.SameTick.Act.TP)) {
@@ -8911,6 +8915,203 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             c.server().command("kill @e[tag=autocatch]");
             c.server().command("kill @e[tag=mapchainst]");
         }
+    }
+
+    /** Auto Charge on, a husk {@code dx} blocks down x and 150 ms: {@code body} gets the husk's place. */
+    private static void withFarHusk(Session c, double dx, java.util.function.Consumer<Vec3> body) {
+        ClientGameTestContext ctx = c.ctx();
+        resetRoutes(ctx);
+        arena(ctx, false);
+        try {
+            chainSettings(ctx, true);
+            ctx.runOnClient(mc -> dev.testkit.gametest.mod.Mod.set("blink.BlinkConfig", "setEnabled", false));
+            ctx.runOnClient(mc -> dev.testkit.harness.Latency.install(150));
+            ctx.waitTicks(20);
+            tpRel(ctx, 6.5, 15.5, relYawTo(6, 15, 24, 15), 10f);
+            ctx.waitTicks(10);
+            Vec3 at = ctx.computeOnClient(mc -> {
+                double yaw = Math.toRadians(mc.player.getYRot());
+                return mc.player.position().add(-Math.sin(yaw) * dx, 0, Math.cos(yaw) * dx);
+            });
+            c.server().command(String.format(Locale.ROOT, "summon husk %.2f %.2f %.2f {NoAI:1b,Invulnerable:1b,"
+                    + "PersistenceRequired:1b,Tags:[\"farmob\"]}", at.x, at.y, at.z));
+            ctx.waitTicks(20);
+            autoChargeSet(ctx, true, true);
+            body.accept(at);
+        } finally {
+            autoChargeSet(ctx, false, false);
+            ctx.runOnClient(mc -> {
+                mc.options.keyUp.setDown(false);
+                dev.testkit.harness.WireCapture.stop();
+                dev.testkit.harness.Latency.remove();
+            });
+            chainSettings(ctx, null);
+            c.server().command("effect clear " + mcName(ctx));
+            c.server().command("kill @e[tag=farmob]");
+        }
+    }
+
+    private static Vec3 farHusk(ClientGameTestContext ctx) {
+        return ctx.computeOnClient(mc -> mc.level.getEntitiesOfClass(net.minecraft.world.entity.monster.zombie.Husk.class,
+                mc.player.getBoundingBox().inflate(24)).stream().findFirst().map(h -> h.position()).orElse(null));
+    }
+
+    private static String mobTp(Vec3 p) {
+        return String.format(Locale.ROOT, "tp @e[tag=farmob] %.2f %.2f %.2f", p.x, p.y, p.z);
+    }
+
+    /** 62-argrim-1225-farmob: a mob walking about 12 blocks away shows at once and never costs the bank he stands still for. */
+    private static void caseFarMob(Session c) {
+        ClientGameTestContext ctx = c.ctx();
+        withFarHusk(c, 12.0, at -> {
+            long[] cu0 = catchStats(ctx);
+            long peak = 0;
+            long drops = 0;
+            long last = 0;
+            for (int i = 0; i < 40; i++) {
+                c.server().command(mobTp(at.add(0, 0, i % 2 == 0 ? 1.5 : 0)));
+                ctx.waitTicks(2);
+                long now = chargeNum(ctx, "banked");
+                drops += Math.max(0, last - now);
+                peak = Math.max(peak, now);
+                last = now;
+            }
+            c.server().command(mobTp(at.add(0, 0, 4)));
+            int seen = -1;
+            for (int i = 0; i < 40 && seen < 0; i++) {
+                Vec3 h = farHusk(ctx);
+                if (h != null && h.z > at.z + 2.5) { // past every earlier place; the client walks it there over 3 ticks
+                    seen = i;
+                } else {
+                    ctx.waitTicks(1);
+                }
+            }
+            long[] cu = catchStats(ctx);
+            String line = "farmob: peak bank " + peak + ", " + drops + " banked tick(s) lost while he stood still, catch-ups +"
+                    + (cu[0] - cu0[0]) + "; the mob's last move showed " + seen + " tick(s) after the command";
+            println(line);
+            c.note(line);
+            check(peak >= 10 && drops <= 1, "a mob 12 blocks away cost the bank: " + line);
+            check(seen >= 0 && seen <= 9, "the far mob's move was held: " + line);
+        });
+    }
+
+    /** 62-argrim-1225-farmob-hit: a mob shown ahead of GrimAC's own copy is hit after a sprint to it, or (-tp) right after a
+     *  teleport beside it: the held answers went as he came near. */
+    private static void caseFarMobHit(Session c, boolean tp) {
+        ClientGameTestContext ctx = c.ctx();
+        withFarHusk(c, 14.0, at -> {
+            c.server().command("effect give " + mcName(ctx) + " minecraft:speed 60 5 true");
+            ctx.waitTicks(60);
+            long bank = chargeNum(ctx, "banked");
+            long[] cu0 = catchStats(ctx);
+            Vec3 me = ctx.computeOnClient(mc -> mc.player.position());
+            Vec3 to = me.add(at.subtract(me).scale(6.7 / 14.0));
+            c.server().command(mobTp(to));
+            int shown = -1;
+            for (int i = 0; i < 40 && shown < 0; i++) {
+                Vec3 h = farHusk(ctx);
+                if (h != null && h.distanceTo(to) < 0.3) {
+                    shown = i;
+                } else {
+                    ctx.waitTicks(1);
+                }
+            }
+            boolean charging = Boolean.TRUE.equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall(CHARGE, "autoCharging")));
+            long held = chargeNum(ctx, "answersHeld");
+            ctx.runOnClient(mc -> {
+                dev.testkit.harness.WireCapture.start();
+                if (!tp) {
+                    mc.player.setSprinting(true);
+                    mc.options.keyUp.setDown(true);
+                }
+            });
+            if (tp) {
+                Vec3 by = to.subtract(at.subtract(me).normalize().scale(2.2));
+                c.server().command(String.format(Locale.ROOT, "tp %s %.3f %.3f %.3f", mcName(ctx), by.x, by.y, by.z));
+            }
+            int hitAt = -1;
+            int clicks = 0;
+            for (int i = 0; i < 30 && hitAt < 0; i++) { // he clicks each tick the mob is under his crosshair, till a hit goes out
+                ctx.waitTicks(1);
+                if (ctx.computeOnClient(mc -> mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult r
+                        && r.getEntity() instanceof net.minecraft.world.entity.monster.zombie.Husk)) {
+                    clicks++;
+                    ctx.getInput().pressMouse(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT);
+                    ctx.waitTicks(1);
+                    i++;
+                    if (ctx.computeOnClient(mc -> dev.testkit.harness.WireCapture.snapshot().stream()
+                            .anyMatch(p -> p.className().contains("AttackPacket")))) {
+                        hitAt = i;
+                    }
+                }
+            }
+            ctx.waitTicks(3);
+            ctx.runOnClient(mc -> mc.options.keyUp.setDown(false));
+            ctx.waitTicks(20);
+            List<dev.testkit.harness.WireCapture.Sent> sent = ctx.computeOnClient(mc -> dev.testkit.harness.WireCapture.snapshot());
+            boolean hit = sent.stream().anyMatch(p -> p.className().contains("AttackPacket"));
+            long[] cu = catchStats(ctx);
+            String line = "farmob-hit: bank " + bank + ", the mob's move showed after " + shown + " tick(s) with " + held
+                    + " answer(s) held; hit " + hitAt + " tick(s) into the " + (tp ? "teleport" : "sprint") + " on click " + clicks + ", catch-ups +" + (cu[0] - cu0[0]);
+            println(line);
+            c.note(line);
+            check(charging && bank > 0 && held > 5 && shown >= 0 && shown <= 9, "the mob was not shown ahead of the answers (nothing tested): " + line);
+            check(hitAt >= 0 && hit, "no hit went out (nothing tested): " + line);
+            check(clicks <= 4, "the hit waited too long: " + line);
+            check(tp || cu[0] > cu0[0], "the answers did not go as he came near: " + line);
+        });
+    }
+
+    /**
+     * 62-argrim-1225-autorest: under Hypixel's rules Auto Charge lets go of its answers while the Autopilot runs and charges
+     * again after, and held answers read as a late world to the server clock.
+     */
+    private static void caseAutoRest(Session c) {
+        ClientGameTestContext ctx = c.ctx();
+        java.util.function.BooleanSupplier was = ctx.computeOnClient(mc ->
+                (java.util.function.BooleanSupplier) dev.testkit.gametest.mod.Mod.field("autoclear.ClearHooks", "secretRunning"));
+        try {
+            withFarHusk(c, 12.0, at -> {
+                ctx.runOnClient(mc -> dev.testkit.gametest.mod.Mod.setField("blink.BlinkCharge", "hypixelForTest", Boolean.TRUE));
+                ctx.waitTicks(60);
+                long bank = chargeNum(ctx, "banked");
+                boolean late = heldBack(ctx);
+                ctx.runOnClient(mc -> dev.testkit.gametest.mod.Mod.setField("autoclear.ClearHooks", "secretRunning",
+                        (java.util.function.BooleanSupplier) () -> true));
+                ctx.waitTicks(30);
+                boolean during = autoCharging(ctx);
+                long held = chargeNum(ctx, "answersHeld");
+                boolean lateDuring = heldBack(ctx);
+                ctx.waitTicks(40);
+                boolean still = autoCharging(ctx) || heldBack(ctx);
+                ctx.runOnClient(mc -> dev.testkit.gametest.mod.Mod.setField("autoclear.ClearHooks", "secretRunning", was));
+                ctx.waitTicks(60);
+                boolean after = autoCharging(ctx);
+                long bankAfter = chargeNum(ctx, "banked");
+                String line = "autorest: bank " + bank + " (world late " + late + "); with the Autopilot running charging " + during
+                        + ", answers held " + held + ", world late " + lateDuring + ", 2 s on still " + still + "; after it charging "
+                        + after + ", bank " + bankAfter;
+                println(line);
+                c.note(line);
+                check(bank > 5 && late, "Auto Charge held nothing before (nothing tested): " + line);
+                check(!during && held == 0 && !still, "Auto Charge went on under the Autopilot: " + line);
+                check(after && bankAfter > 5, "Auto Charge did not come back after the Autopilot: " + line);
+            });
+        } finally {
+            ctx.runOnClient(mc -> {
+                dev.testkit.gametest.mod.Mod.setField("autoclear.ClearHooks", "secretRunning", was);
+                dev.testkit.gametest.mod.Mod.setField("blink.BlinkCharge", "hypixelForTest", null);
+            });
+        }
+    }
+
+    private static boolean autoCharging(ClientGameTestContext ctx) {
+        return Boolean.TRUE.equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall(CHARGE, "autoCharging")));
+    }
+
+    private static boolean heldBack(ClientGameTestContext ctx) {
+        return Boolean.TRUE.equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall(CHARGE, "worldHeldBack")));
     }
 
     /** BlinkCharge.autoCatchUpStats() (catch-ups, banked ticks given up); {0, 0} on a jar without it (origin proof). */

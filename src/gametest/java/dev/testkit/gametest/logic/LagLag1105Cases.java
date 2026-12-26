@@ -165,6 +165,50 @@ final class LagLag1105Cases {
         }
     }
 
+    /**
+     * 1225-logic-lag-held: Hypixel keeps its world packets back while Blink Charge holds ping answers (his recording: time
+     * packets 600-800 ms late, pings on time). Pings alone keep the count then: no lag read, no jump of the clock.
+     */
+    static void heldAnswers(LogicCase c) {
+        String hooks = "com.killer560.hub.util.AutoHooks";
+        Object real = Mod.field(hooks, "blink");
+        boolean[] held = {false};
+        try {
+            Class<?> type = Class.forName(hooks + "$Blink");
+            Object fake = java.lang.reflect.Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type}, (p, m, a) ->
+                    m.getName().equals("worldHeldBack") ? held[0] : m.invoke(real, a));
+            Mod.setField(hooks, "blink", fake);
+            start();
+            Random rnd = new Random(7);
+            List<Packet> s = new ArrayList<>();
+            for (int k = 1; k <= 2000; k++) {
+                s.add(new Packet(BASE + 50L * k + 30, true, k));
+                if (k % 20 == 0) {
+                    boolean late = k > 400 && k <= 1600;
+                    s.add(new Packet(BASE + 50L * k + 31 + (late ? 300 + rnd.nextInt(550) : 0), false, k));
+                }
+            }
+            s.sort((a, b) -> Long.compare(a.atMs, b.atMs));
+            feed(s, BASE, BASE + 2000L);
+            Fed before = feed(s, BASE + 2000L, BASE + 20_000L);
+            held[0] = true;
+            Fed during = feed(s, BASE + 20_000L, BASE + 82_000L);
+            held[0] = false;
+            Fed after = feed(s, BASE + 82_000L, BASE + 98_000L);
+            c.check("the clock counted the ticks of the 62 s of held answers (1240, within 2)", Math.abs(during.ticks - 1240L) <= 2L,
+                    during.ticks + " ticks");
+            c.check("held answers read as no lag (under 100 ms in 62 s)", during.lag < 100L, during.lag + " ms");
+            c.check("the clock is right before and after them (360 and 320, within 2)",
+                    Math.abs(before.ticks - 360L) <= 2L && Math.abs(after.ticks - 320L) <= 2L, before.ticks + ", " + after.ticks);
+            c.check("no jump of the lag", !during.wentDown && !during.tooFast && !after.tooFast, during.detail + after.detail);
+        } catch (ClassNotFoundException e) {
+            throw new AssertionError(e);
+        } finally {
+            Mod.setField(hooks, "blink", real);
+            end();
+        }
+    }
+
     static void slow(LogicCase c) {
         try {
             for (long seed = 0; seed < 3; seed++) {
