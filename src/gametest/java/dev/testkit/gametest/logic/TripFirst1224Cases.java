@@ -28,6 +28,10 @@ import java.util.regex.Pattern;
  *
  * <p><b>1224-logic-ac-tripqueue</b>: five jobs of 200 ms are queued on the planner thread, then a trip is asked for: it goes
  * after the job that is running, not after all five. A trip canceled while it is queued is never searched.
+ *
+ * <p><b>1225-logic-ac-cachewait</b> (mod planner-giveway-1225): the same floor, known only up to the shut door. A trip worked
+ * out ahead of time from the last room has no distance fields to go by and runs to its 670 ms deadline; a trip he asks for
+ * 50 ms into it must not stand behind the rest. Origin: about 620 ms.
  */
 final class TripFirst1224Cases {
     private static final String AC = "livemap.autoclear.";
@@ -60,6 +64,8 @@ final class TripFirst1224Cases {
         final Object floor;
         final Method warm;
         final Method plan;
+        /** Where the warm-up starts: the far room by default, so that both sides of a shut door are known. */
+        BlockPos seed = spot(1);
 
         Floor(ExecutorService workers) throws ReflectiveOperationException {
             this.workers = workers;
@@ -86,8 +92,7 @@ final class TripFirst1224Cases {
 
         /** One warm-up step; returns whether there is more to do. */
         boolean step(BooleanSupplier yieldTo) throws ReflectiveOperationException {
-            // started in the far room, so that both sides of a shut door are known
-            Vec3 s = feet(spot(1));
+            Vec3 s = feet(seed);
             return (boolean) warm.invoke(floor, grid, grids, workers, THREADS, s.x, s.y, s.z, 50_000_000L, yieldTo);
         }
 
@@ -107,6 +112,24 @@ final class TripFirst1224Cases {
             List<?> p = (List<?>) plan.invoke(floor, grid, grids, workers, THREADS, hop(hopC, feet(from)), goal(goalC, to),
                     null, System.nanoTime(), 20_000_000_000L, 64);
             return p == null ? -1 : p.size();
+        }
+
+        /**
+         * A search of the trip cache's (nobody waits for it). {@code waitAt} ms into it a trip is waiting; negative: never.
+         * Returns its warps (-1: none), its ms, and 1 when it says it gave way.
+         */
+        double[] ahead(BlockPos from, BlockPos to, double waitAt) throws ReflectiveOperationException {
+            Object s = hop(hopC, feet(from));
+            Object g = goal(goalC, to);
+            long t0 = System.nanoTime();
+            fgc.getField("giveWay").set(floor, (BooleanSupplier) () -> waitAt >= 0 && System.nanoTime() - t0 > waitAt * 1e6);
+            try {
+                List<?> p = (List<?>) plan.invoke(floor, grid, grids, workers, THREADS, s, g, null, t0, 670_000_000L, 64);
+                return new double[]{p == null ? -1 : p.size(), (System.nanoTime() - t0) / 1e6,
+                        fgc.getField("gaveWay").getBoolean(floor) ? 1 : 0};
+            } finally {
+                fgc.getField("giveWay").set(floor, null);
+            }
         }
 
         void door(boolean isOpen) throws ReflectiveOperationException {
@@ -182,6 +205,50 @@ final class TripFirst1224Cases {
                 }
             }
             c.check("every trip of the re-checked graph takes a fresh graph's warps", off == 0, off + " of 240 differ");
+        } finally {
+            workers.shutdownNow();
+        }
+    }
+
+    static void cacheWait(LogicCase c) throws Exception {
+        ExecutorService workers = Executors.newFixedThreadPool(THREADS, r -> {
+            Thread t = new Thread(r, "cachewait-worker");
+            t.setDaemon(true);
+            return t;
+        });
+        try {
+            open = false;
+            BlockPos inside = new BlockPos(spot(0).getX() - 12, FLOOR_Y, spot(0).getZ() - 12);
+            double wait = 50;
+            double worst = 0;
+            for (int i = 0; i < 3; i++) {
+                Floor f = new Floor(workers);
+                f.seed = spot(0);
+                f.finish();
+                c.check("the first room is known", f.done() && f.trip(spot(0), inside) > 0, "round " + i);
+                double[] cut = f.ahead(spot(15), inside, wait);
+                worst = Math.max(worst, cut[1] - wait);
+                c.check("the search was under way when the trip was asked for", cut[1] > wait, cut[1] + " ms");
+                c.check("it found nothing and says it gave way", cut[0] == -1 && cut[2] == 1,
+                        cut[0] + " warp(s), gave way " + cut[2]);
+                if (i == 0) {
+                    // Nobody waits: the whole budget is the search's, and its nothing is an answer.
+                    double[] whole = f.ahead(spot(15), inside, -1);
+                    c.note(String.format(java.util.Locale.ROOT, "RESULT with no trip waiting the search took %.1f ms", whole[1]));
+                    c.check("with no trip waiting it uses its time", whole[1] > 300 && whole[0] == -1 && whole[2] == 0,
+                            whole[1] + " ms, " + whole[0] + " warp(s), gave way " + whole[2]);
+                    // The next search of the same floor is a trip he asked for: nothing may end that one.
+                    int after = f.trip(spot(15), spot(12));
+                    Floor fresh = new Floor(workers);
+                    fresh.seed = spot(0);
+                    fresh.finish();
+                    int want = fresh.trip(spot(15), spot(12));
+                    c.check("a trip after a search that gave way is planned in full", want > 1 && after == want,
+                            after + " warp(s), a fresh floor " + want);
+                }
+            }
+            c.note(String.format(java.util.Locale.ROOT, "RESULT the trip waited %.1f ms at worst for the search that was running", worst));
+            c.check("the trip does not wait for the rest of the search", worst < 150, worst + " ms");
         } finally {
             workers.shutdownNow();
         }
