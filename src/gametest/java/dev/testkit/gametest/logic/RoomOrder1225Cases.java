@@ -72,8 +72,7 @@ final class RoomOrder1225Cases {
 
     /** The rooms in the order the jar would do them. */
     private static List<String> order(List<Object> cands, Object travel) throws Exception {
-        Object shape = Mod.cls(P + "$Shape").getConstructors()[0].newInstance(
-                Mod.enumValue("autosecret.AutoSecretConfig$SecretOrder", "LEAST_ETHERWARPS"), Map.of(), Map.of(), null, Map.of(), null);
+        Object shape = Mod.cls(P + "$Shape").getConstructors()[0].newInstance(Map.of(), Map.of(), null);
         Object choice = Mod.staticCall(P, "chooseOrdered", false, cands, travel, false, 50_000_000L, shape);
         List<String> out = new ArrayList<>();
         for (Object k : (List<?>) Mod.call(choice, "tour")) {

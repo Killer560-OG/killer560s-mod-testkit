@@ -37,9 +37,8 @@ import java.util.regex.Pattern;
  *       wait runs (it was a 6-tick cap for the second and third). Every hand-over runs the path planned while he
  *       traveled ("planned ahead"), with no search.</li>
  *   <li><b>145-sim-autosecret-order</b>: three routed rooms - two small ones beside the Entrance and one with more
- *       unfound secrets across the floor. Run twice from the Entrance: the old order (most unfound first) crosses the map
- *       first and comes back; the new one takes the two beside him first. The new run must not start across the map,
- *       and must finish all three in fewer ticks.</li>
+ *       unfound secrets across the floor. Run from the Entrance it takes the two beside him first and crosses the map
+ *       last.</li>
  * </ul>
  * Only when named.
  */
@@ -51,7 +50,6 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
     private static final String ARRIVAL = "146-sim-autosecret-arrival";
     private static final String LASTSECRET = "147-sim-autosecret-lastsecret";
     private static final String PREBLOOD = "1018-sim-autosecret-preblood";
-    private static final String SMALL = "1018-autosecret-small-rooms";
     private static final String CLEARWAIT = "1125-sim-acleave-clearwait";
     private static final String FALLWAIT = "1127-sim-autosecret-fallwait";
     private static final String LASTCLICK = "1223-sim-ap-lastnode-click";
@@ -92,21 +90,20 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
         boolean arrival = !Scenario.skip(ARRIVAL);
         boolean last = !Scenario.skip(LASTSECRET);
         boolean preblood = !Scenario.skip(PREBLOOD);
-        boolean small = !Scenario.skip(SMALL);
         boolean clearWait = !Scenario.skip(CLEARWAIT);
         boolean fallWait = !Scenario.skip(FALLWAIT);
         boolean lastClick = !Scenario.skip(LASTCLICK);
         List<String> seccount = new ArrayList<>(List.of(LATESKULL, STANDEYE));
         seccount.removeIf(Scenario::skip);
-        if (!handoff && !order && !arrival && !last && !preblood && !small && !clearWait && !fallWait && !lastClick && seccount.isEmpty()) {
+        if (!handoff && !order && !arrival && !last && !preblood && !clearWait && !fallWait && !lastClick && seccount.isEmpty()) {
             return;
         }
         ModUnderTest.require("killer560smod");
         if (!cheatJar()) {
             // Auto Secret and Secret Aura are cheat-only: a legit jar has nothing to judge, and the case gives its own PASS
             // instead of failing "Auto Secret refused to start" (lane1125-2103 quarantined 147 for that on l263).
-            boolean[] on = {handoff, order, arrival, last, preblood, small, fallWait, lastClick};
-            String[] names = {HANDOFF, ORDER, ARRIVAL, LASTSECRET, PREBLOOD, SMALL, FALLWAIT, LASTCLICK};
+            boolean[] on = {handoff, order, arrival, last, preblood, fallWait, lastClick};
+            String[] names = {HANDOFF, ORDER, ARRIVAL, LASTSECRET, PREBLOOD, FALLWAIT, LASTCLICK};
             for (int i = 0; i < on.length; i++) {
                 if (on[i]) {
                     println(names[i], "legit jar: Auto Secret is cheat-only, nothing to judge");
@@ -134,9 +131,6 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
             }
             if (preblood) {
                 Scenario.skipped(PREBLOOD, "needs real room captures and room database");
-            }
-            if (small) {
-                Scenario.skipped(SMALL, "needs real room captures and room database");
             }
             if (clearWait) {
                 Scenario.skipped(CLEARWAIT, "needs real room captures and room database");
@@ -166,7 +160,7 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
         }
         if (order) {
             try {
-                runCase(ctx, ORDER, (c, f) -> orderBody(c, f, false));
+                runCase(ctx, ORDER, SimAutoSecretOptimizeTests::orderBody);
             } catch (AssertionError e) {
                 failed.add(e.getMessage());
             }
@@ -187,13 +181,6 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
                 } catch (AssertionError e) {
                     failed.add(e.getMessage());
                 }
-            }
-        }
-        if (small) {
-            try {
-                runCase(ctx, SMALL, (c, f) -> orderBody(c, f, true));
-            } catch (AssertionError e) {
-                failed.add(e.getMessage());
             }
         }
         if (clearWait) {
@@ -235,13 +222,10 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
             }
         }
         if (preblood) {
-            // Under each of the two Room Order settings: the room before blood is last either way.
-            for (boolean largest : new boolean[]{false, true}) {
-                try {
-                    runCase(ctx, PREBLOOD, (c, f) -> preBloodBody(c, f, largest));
-                } catch (AssertionError e) {
-                    failed.add(e.getMessage());
-                }
+            try {
+                runCase(ctx, PREBLOOD, SimAutoSecretOptimizeTests::preBloodBody);
+            } catch (AssertionError e) {
+                failed.add(e.getMessage());
             }
         }
         ctx.runOnClient(mc -> mc.options.renderDistance().set(renderBefore));
@@ -276,7 +260,6 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
                 // the test's own click and read met=false, acted=-1 (2026-10-16).
                 ModUnderTest.turnOff(CHEAT_CFG, "setSecretAuraEnabled");
                 ModUnderTest.turnOff("com.killer560.hub.autoclosechest.AutoCloseChestConfig", "setEnabled");
-                setOrder(false);   // the mod's default, Least Etherwarps
             });
             SimAutoSecretTests.writeRoutes(ctx, Map.of());
             leaveSim(ctx);
@@ -1383,29 +1366,9 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
         println(ARRIVAL, "warp-to-route ticks per room: " + gaps);
     }
 
-    /** Auto Secret's Room Order setting: Largest To Smallest ({@code true}) or Least Etherwarps. Call on the client thread. */
-    @SuppressWarnings({"unchecked", "rawtypes"})
-    private static void setOrder(boolean largest) {
-        try {
-            Class<? extends Enum> e = (Class<? extends Enum>) Class.forName(AS_CONFIG + "$SecretOrder");
-            Object v = Enum.valueOf(e, largest ? "LARGEST_TO_SMALLEST" : "LEAST_ETHERWARPS");
-            ModUnderTest.call(ModUnderTest.config(AS_CONFIG), "setSecretOrder", new Class<?>[]{e}, new Object[]{v});
-        } catch (ReflectiveOperationException ex) {
-            throw new AssertionError("this jar has no AutoSecretConfig.SecretOrder LARGEST_TO_SMALLEST / LEAST_ETHERWARPS: " + ex);
-        }
-    }
-
     // ================================================================================================ 145
 
-    /**
-     * @param small {@code false}: 145, the far room holds MORE than 3 unfound, so Largest To Smallest crosses the map first
-     *              and Least Etherwarps does not. {@code true}: 1018-autosecret-small-rooms, every room holds 3 or fewer,
-     *              so with Largest To Smallest SELECTED the mod must still take Least Etherwarps' order (killer560,
-     *              2026-10-18: "once only rooms with 3 or less secrets remain it will use the least total etherwarp mode
-     *              no matter what is selected").
-     */
-    private static void orderBody(ClientGameTestContext ctx, List<String> failures, boolean small) {
-        final String name = small ? SMALL : ORDER;
+    private static void orderBody(ClientGameTestContext ctx, List<String> failures) {
         SimAutoSecretTests.Room n1 = null;
         SimAutoSecretTests.Room n2 = null;
         SimAutoSecretTests.Room far = null;
@@ -1436,10 +1399,10 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
             for (SimAutoSecretTests.Room r : eligible) {
                 shown.add(r.name() + "=" + r.unfound() + "@" + fromHere.get(r.name()));
             }
-            println(name, "floor " + (attempt + 1) + ": eligible (unfound@rooms away) " + shown);
+            println(ORDER, "floor " + (attempt + 1) + ": eligible (unfound@rooms away) " + shown);
             // His example, as near as a floor has it: two small rooms beside him (1 or 2 unfound), a room across the floor
-            // with more than either but at most 3 - most unfound first crosses the map for it and comes back.
-            awaitWarmGraph(ctx, name);
+            // with 4 or more: most unfound first would cross the map for it and come back.
+            awaitWarmGraph(ctx, ORDER);
             Vec3 here = ctx.computeOnClient(mc -> mc.player.position());
             int tried = 0;
             for (int i = 0; i < eligible.size() && far == null && tried < 10; i++) {
@@ -1451,7 +1414,7 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
                         continue;
                     }
                     for (SimAutoSecretTests.Room f : eligible) {
-                        if (f.unfound() <= Math.max(a.unfound(), b.unfound()) || (small ? f.unfound() > 3 : f.unfound() < 4)
+                        if (f.unfound() <= Math.max(a.unfound(), b.unfound()) || f.unfound() < 4
                                 || fromHere.get(f.name()) < 3
                                 || between.get(a.name()).get(f.name()) < 3 || between.get(b.name()).get(f.name()) < 3) {
                             continue;
@@ -1470,7 +1433,7 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
                         int hF = warps(ctx, here, sf);
                         int aF = warps(ctx, feet(sa), sf);
                         int bF = warps(ctx, feet(sb), sf);
-                        println(name, String.format(Locale.US, "candidates %s=%d, %s=%d, %s=%d: warps here->%s %d, %s<->%s"
+                        println(ORDER, String.format(Locale.US, "candidates %s=%d, %s=%d, %s=%d: warps here->%s %d, %s<->%s"
                                         + " %d/%d, here->%s %d, %s->%s %d, %s->%s %d", a.name(), a.unfound(), b.name(),
                                 b.unfound(), f.name(), f.unfound(), a.name(), hA, a.name(), b.name(), aB, bA, f.name(), hF,
                                 a.name(), f.name(), aF, b.name(), f.name(), bF));
@@ -1478,7 +1441,7 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
                             n1 = a;
                             n2 = b;
                             far = f;
-                            println(name, "beside him: " + a.name() + " and " + b.name() + "; across the floor: "
+                            println(ORDER, "beside him: " + a.name() + " and " + b.name() + "; across the floor: "
                                     + f.name());
                             break;
                         }
@@ -1491,8 +1454,8 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
         }
         if (far == null) {
             // The floors are random: a run of floors with no such three rooms is the dice, not the mod - said loudly.
-            Scenario.skipped(name, "no floor in 12 had two small rooms beside the Entrance and a bigger ("
-                    + (small ? "at most 3" : "4 or more") + ") one across it, by the planner's own warps - run it again");
+            Scenario.skipped(ORDER, "no floor in 12 had two small rooms beside the Entrance and a bigger (4 or more) one"
+                    + " across it, by the planner's own warps - run it again");
             caseSkipped = true;
             return;
         }
@@ -1508,66 +1471,23 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
         SimAutoSecretTests.writeRoutes(ctx, routes);
         Vec3 start = ctx.computeOnClient(mc -> mc.player.position());
         Map<String, Integer> unfound = Map.of(n1.name(), n1.unfound(), n2.name(), n2.unfound(), far.name(), far.unfound());
-        Run fresh = runOrder(ctx, false, start, routes.keySet(), unfound);
-        Run old = runOrder(ctx, true, start, routes.keySet(), unfound);
-        if (small) {
-            // Largest To Smallest was selected for "old": with every room at 3 or fewer it must have taken the same
-            // order as Least Etherwarps, the far room last. (The control is 145: with the far room above 3 the same
-            // setting crosses the map first.)
-            println(name, "Least Etherwarps took " + fresh.order + " in " + fresh.ticks + " ticks; Largest To Smallest"
-                    + " selected took " + old.order + " in " + old.ticks + " ticks");
-            if (fresh.order.size() < 3 || old.order.size() < 3) {
-                failures.add("a run did not take all three rooms (Least Etherwarps " + fresh.order + ", Largest To Smallest "
-                        + old.order + ")");
-                return;
-            }
-            if (!old.order.get(2).equals(far.name()) || old.order.get(0).equals(far.name())) {
-                failures.add("with Largest To Smallest selected and only rooms of 3 or fewer unfound, the mod crossed the"
-                        + " map for " + far.name() + " first: " + old.order + " - the least-etherwarps order is not used");
-            }
-            if (!old.order.equals(fresh.order)) {
-                failures.add("Largest To Smallest selected took " + old.order + ", Least Etherwarps " + fresh.order
-                        + " - not the same order");
-            }
-            return;
+        Run run = runOrder(ctx, start, routes.keySet(), unfound);
+        println(ORDER, "order " + run.order + ": all three in " + run.ticks + " ticks, secret-weighted wait " + run.secretWait
+                + ", " + String.format(Locale.US, "%.0f", run.travelled) + " blocks");
+        if (run.order.size() < 3) {
+            failures.add("the run did not take all three rooms: " + run.order);
+        } else if (!run.order.get(2).equals(far.name())) {
+            failures.add("it crossed the map for " + far.name() + " before the rooms beside him: " + run.order);
         }
-        println(name, "new order " + fresh.order + ": all three in " + fresh.ticks + " ticks, secret-weighted wait "
-                + fresh.secretWait + ", " + String.format(Locale.US, "%.0f", fresh.travelled) + " blocks; old order " + old.order
-                + ": " + old.ticks + " ticks, wait " + old.secretWait + ", " + String.format(Locale.US, "%.0f", old.travelled)
-                + " blocks");
-        if (fresh.order.size() < 3 || old.order.size() < 3) {
-            failures.add("a run did not take all three rooms (new " + fresh.order + ", old " + old.order + ")");
-            return;
-        }
-        if (!old.order.get(0).equals(far.name())) {
-            failures.add("the old order did not cross the map first (" + old.order + ") - the floor does not test it");
-        }
-        if (fresh.order.get(0).equals(far.name()) || !fresh.order.get(2).equals(far.name())) {
-            failures.add("the new order crossed the map for " + far.name() + " before the rooms beside him: " + fresh.order);
-        }
-        // Not slower, rather than faster (2026-10-18): once the rooms left hold 3 or fewer the old order's own setting
-        // switches to least etherwarps too, so after its first (far) room the two runs can tie on real ticks (35 and 35).
-        // The order itself is what is judged above; the distance walked is printed.
-        if (fresh.ticks > old.ticks) {
-            failures.add("the new order took " + fresh.ticks + " ticks, the old " + old.ticks + " - slower");
-        }
-        // The secret-weighted wait in real ticks is printed, not judged: every trip pays the same ~20 ticks of search,
-        // sneak and arrival settle in the sim whatever its length, so by real ticks the big room first can wait a few
-        // secret-ticks less while taking longer in all (2026-10-15: 193 against 189, 67 ticks against 75). The planner
-        // weighs secrets per tick of TRAVEL - killer560's own measure - and total ticks are judged above.
     }
 
     /** @param wait each room's unfound secrets times the ticks until its route finished, summed */
     private record Run(List<String> order, long ticks, double travelled, long secretWait) {
     }
 
-    /** @param legacy {@code true}: Largest To Smallest is selected ("old"); {@code false}: Least Etherwarps ("new") */
-    private static Run runOrder(ClientGameTestContext ctx, boolean legacy, Vec3 start, java.util.Set<String> routed,
-                                Map<String, Integer> unfound) {
-        String label = legacy ? "old" : "new";
+    private static Run runOrder(ClientGameTestContext ctx, Vec3 start, java.util.Set<String> routed, Map<String, Integer> unfound) {
         teleport(ctx, start);
         ctx.runOnClient(mc -> ModUnderTest.staticCall(MEMORY, "reset"));
-        ctx.runOnClient(mc -> setOrder(legacy));
         long mark = LogTap.mark();
         long t0 = tick(ctx);
         Vec3 last = ctx.computeOnClient(mc -> mc.player.position());
@@ -1603,7 +1523,7 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
                 new Object[]{"run over", true}));
         for (String l : LogTap.since(mark)) {
             if (l.contains("[AutoSecret] room order") || l.contains("[AutoSecret] target") || l.contains("finished (tick")) {
-                println(ORDER, "  " + label + ": " + l.replaceAll("^.*?\\[AutoSecret\\]", "[AutoSecret]"));
+                println(ORDER, "  " + l.replaceAll("^.*?\\[AutoSecret\\]", "[AutoSecret]"));
             }
         }
         ctx.waitTicks(20);
@@ -1624,9 +1544,7 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
      * blood holds the most, and both the value-weighted order and most-unfound-first would take it early. Auto Secret runs
      * from the Entrance: all three must be targeted and the room before blood must be the last. On main it is not.
      */
-    private static void preBloodBody(ClientGameTestContext ctx, List<String> failures, boolean largest) {
-        ctx.runOnClient(mc -> setOrder(largest));
-        println(PREBLOOD, "Room Order: " + (largest ? "Largest To Smallest" : "Least Etherwarps"));
+    private static void preBloodBody(ClientGameTestContext ctx, List<String> failures) {
         SimAutoSecretTests.Room pre = null;
         List<SimAutoSecretTests.Room> others = new ArrayList<>();
         for (int attempt = 0; attempt < 12 && pre == null; attempt++) {

@@ -951,6 +951,16 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                             c -> caseCrouchKeep(c, false, a));
                 }
             }
+            // sneakrelease-route-1225: a route's await met by the aura's click leaves the sneak down for the warp behind it.
+            s.test("62-argrim-1225-sneakawait-lever", c -> caseAwaitSneak(c, null, 1, true));
+            s.test("62-argrim-1225-sneakawait-off", c -> caseAwaitSneak(c, null, 1, false));
+            for (dev.testkit.gametest.SameTick.Act a : List.of(dev.testkit.gametest.SameTick.Act.USE,
+                    dev.testkit.gametest.SameTick.Act.OPEN_CLICK, dev.testkit.gametest.SameTick.Act.ATTACK,
+                    dev.testkit.gametest.SameTick.Act.SWAP, dev.testkit.gametest.SameTick.Act.TP)) {
+                s.test("62-argrim-1225-same-sneakawait-" + a.name().toLowerCase(Locale.ROOT).replace("_", ""),
+                        c -> caseAwaitSneak(c, a, 1, true));
+            }
+            s.test("62-argrim-1225-same-sneakawait-second", c -> caseAwaitSneak(c, null, 2, true));
             // ac-sneak-churn3-1224: his right click pressed while the aura's turn has the body goes out along his view.
             s.test("62-argrim-1224-turnuse", c -> caseTurnUse(c, false));
             s.test("62-argrim-1224-turnuse-fast", c -> caseTurnUse(c, true));
@@ -11427,6 +11437,183 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             c.server().command("kill @e[tag=sametick]");
             resetRoutes(ctx);
         }
+    }
+
+    /**
+     * sneakrelease-route-1225: warp, then {@code awaits} await-secret warp nodes, each met by Secret Aura's click on a floor
+     * lever beside it (Pause While Sneaking ON). With the aura on the sneak sent for the first warp is never let go up to
+     * the last one: no player_input on the wire, the click goes crouched and still flips the lever. With it off the await
+     * lets the sneak go as before. With {@code act}, his own action goes into the click's ticks.
+     */
+    private static void caseAwaitSneak(Session c, dev.testkit.gametest.SameTick.Act act, int awaits, boolean aura) {
+        ClientGameTestContext ctx = c.ctx();
+        String label = "await sneak " + awaits + (aura ? "" : " aura off") + (act == null ? "" : " " + act);
+        String cheat = "com.killer560.hub.cheatutils.CheatUtilsConfig";
+        // Only as many levers as awaits: the aura would click a spare one once the route is done.
+        int[][] levers = awaits == 2 ? new int[][]{{16, 8}, {16, 16}} : new int[][]{{16, 8}};
+        resetRoutes(ctx);
+        arena(ctx, false);
+        ctx.runOnClient(mc -> {
+            ModUnderTest.turnOff(cheat, "setSecretAuraEnabled");
+            ModUnderTest.staticCall("com.killer560.hub.autoroutes.RouteRunMemory", "reset", new Class<?>[]{}, new Object[]{});
+            ModUnderTest.staticCall("com.killer560.hub.cheatutils.SecretAuraFeature", "reset",
+                    new Class<?>[]{String.class}, new Object[]{"testkit await sneak"});
+        });
+        Map<int[], String> blocks = new java.util.LinkedHashMap<>();
+        for (int[] l : levers) {
+            blocks.put(new int[]{l[0], F, l[1]}, "minecraft:stone");
+            blocks.put(new int[]{l[0], F + 1, l[1]}, "minecraft:air");
+        }
+        setBlocks(ctx, blocks);
+        ctx.waitTicks(2);
+        for (int[] l : levers) {
+            setBlocks(ctx, Map.of(new int[]{l[0], F + 1, l[1]}, "minecraft:lever[face=floor,facing=north,powered=false]"));
+        }
+        List<JsonObject> route = new ArrayList<>(List.of(ew(6, 6, 14, 6, true), ew(14, 6, 14, 14, false)));
+        if (awaits == 2) {
+            route.add(ew(14, 14, 6, 14, false));
+        }
+        for (JsonObject w : route.subList(1, route.size())) {
+            w.addProperty("awaitEnabled", true);
+            w.addProperty("await", "SECRET");
+            w.addProperty("amount", 1);
+        }
+        int[] end = awaits == 2 ? new int[]{6, 14} : new int[]{14, 14};
+        dev.testkit.gametest.SameTick st = null;
+        try {
+            tpRel(ctx, 6.5, 6.5, relYawTo(6, 6, 14, 6), pitchTo(6, 6, 14, 6));
+            ctx.runOnClient(mc -> {
+                Object cfg = ModUnderTest.config(cheat);
+                ModUnderTest.set(cfg, "setAuraLevers", true);
+                ModUnderTest.set(cfg, "setAuraPauseWhileSneaking", true);
+                ModUnderTest.call(cfg, "setAuraPauseHolding", new Class<?>[]{String.class}, new Object[]{""});
+                ModUnderTest.set(cfg, "setSecretAuraEnabled", aura);
+            });
+            if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
+                double[] z = ctx.computeOnClient(mc -> {
+                    Object frame = ModUnderTest.staticCall(FRAME, "current");
+                    Vec3 v = (Vec3) ModUnderTest.staticCall(COORDS, "toReal", new Class<?>[]{frame.getClass(), double.class,
+                            double.class, double.class}, new Object[]{frame, 14.5, (double) F + 1, 9.5});
+                    return new double[]{v.x, v.y, v.z};
+                });
+                c.server().command("summon husk " + z[0] + " " + z[1] + " " + z[2]
+                        + " {NoAI:1b,Invulnerable:1b,Silent:1b,Tags:[\"sametick\"]}");
+            }
+            long m = LogTap.mark();
+            startSampling(ctx);
+            ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.start());
+            if (act != null && act != dev.testkit.gametest.SameTick.Act.TP) {
+                // His attack on the click's tick would skip the await, so it arms behind the click.
+                String arm = act == dev.testkit.gametest.SameTick.Act.ATTACK ? "[SecretAura] click sent" : "[SecretAura] chosen";
+                st = ctx.computeOnClient(mc -> {
+                    var x = dev.testkit.gametest.SameTick.start(act, 1,
+                            p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemOnPacket, 0, 8);
+                    if (act == dev.testkit.gametest.SameTick.Act.USE) {
+                        x.behindFeature(); // right behind the aura's click, the breaker in hand (nothing comes of it)
+                    }
+                    x.armedBy(() -> logHas(m, arm));
+                    // OPEN_CLICK: the first two go out ahead of the held aura click, the third in the tick it clicks in.
+                    x.allow(act == dev.testkit.gametest.SameTick.Act.USE ? 1 : act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK ? 3 : 2);
+                    return x;
+                });
+            }
+            writeRoute(ctx, route);
+            boolean tped = false;
+            for (int i = 0; i < 80 && !logHas(m, "complete"); i++) {
+                if (act == dev.testkit.gametest.SameTick.Act.TP && !tped && logHas(m, "[SecretAura] chosen")) {
+                    tped = true;
+                    c.server().command("execute as @a at @s run tp @s ~ ~ ~");
+                }
+                ctx.waitTicks(1);
+            }
+            ctx.waitTicks(10);
+            List<Sample> s = stopSampling(ctx);
+            printTrace(label, s);
+            List<Integer> clicks = new ArrayList<>();
+            List<Integer> uses = new ArrayList<>();
+            List<Integer> inputs = new ArrayList<>();
+            List<Integer> standing = new ArrayList<>();
+            for (Sample x : s) {
+                for (String p : x.out()) {
+                    if (p.equals("use_item_on")) clicks.add(x.tick());
+                    if (p.equals("use_item")) uses.add(x.tick());
+                    if (p.equals("player_input")) inputs.add(x.tick());
+                }
+                if (!x.shift()) standing.add(x.tick());
+            }
+            String line = wireLine(label, clicks, uses, inputs, standing);
+            c.note(line);
+            if (!aura) {
+                check(clicks.isEmpty() && uses.size() == 1, label + ": the route went past an await nothing met - " + line);
+                check(!s.get(s.size() - 1).shift(), label + ": the await never let the sneak go without an aura - " + line);
+                noteFlags(c, s);
+                return;
+            }
+            for (int i = 0; i < awaits; i++) {
+                check(String.valueOf(blockState(ctx, levers[i][0], F + 1, levers[i][1])).contains("powered=true"),
+                        label + ": lever " + i + " was not flipped - " + line);
+            }
+            check(logHas(m, "complete") && waitLanded(ctx, end[0], end[1], 0) != null,
+                    label + ": the route did not end on its last landing (at " + relPos(ctx) + ") - " + line);
+            check(clicks.size() == awaits && uses.size() >= awaits + 1, label + ": clicks and warps - " + line);
+            if (act != dev.testkit.gametest.SameTick.Act.OPEN_CLICK) { // an open menu lets the sneak go on purpose
+                int from = uses.get(0);
+                int to = uses.get(uses.size() - 1);
+                check(standing.stream().noneMatch(t -> t > from && t <= to) && inputs.stream().noneMatch(t -> t > from && t <= to),
+                        label + ": the sneak was let go between the first and the last warp - " + line);
+            }
+            if (st != null) {
+                c.note(label + " " + st.report());
+                if (act == dev.testkit.gametest.SameTick.Act.USE || act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK) {
+                    String why = st.verdict(label);
+                    check(why == null, why);
+                } else if (act == dev.testkit.gametest.SameTick.Act.SWAP) {
+                    // The aura's own slot swap overrides his in the click's tick, so only his input can meet it.
+                    check(st.inputMet() > 0, label + ": his swap never went in for a server tick of the click's - " + st.report());
+                }
+            }
+            check(act != dev.testkit.gametest.SameTick.Act.TP || tped, label + ": no teleport was sent");
+            checkClicksOnLook(label, m, awaits);
+            noteFlags(c, s);
+        } finally {
+            if (st != null) {
+                st.close();
+            }
+            ctx.runOnClient(mc -> {
+                dev.testkit.harness.WireCapture.stop();
+                ModUnderTest.turnOff(cheat, "setSecretAuraEnabled");
+            });
+            c.server().command("kill @e[tag=sametick]");
+            resetRoutes(ctx);
+        }
+    }
+
+    /**
+     * Every block click that left since {@code mark} went while the look the server had pointed at its block (within 5
+     * degrees of yaw). A click queued behind his menu packets left under the warp's look (GrimAC RotationPlace, but only the
+     * experimental config said so).
+     */
+    private static void checkClicksOnLook(String label, long mark, int want) {
+        java.util.regex.Pattern line = java.util.regex.Pattern.compile("block click seq \\d+ at (-?\\d+), (-?\\d+), (-?\\d+) .*"
+                + "server look (-?[\\d.]+)/(-?[\\d.]+) from \\((-?[\\d.]+), (-?[\\d.]+), (-?[\\d.]+)\\)");
+        int seen = 0;
+        for (String l : LogTap.since(mark)) {
+            java.util.regex.Matcher x = line.matcher(l);
+            if (!x.find()) {
+                continue;
+            }
+            seen++;
+            double dx = Integer.parseInt(x.group(1)) + 0.5 - Double.parseDouble(x.group(6));
+            double dz = Integer.parseInt(x.group(3)) + 0.5 - Double.parseDouble(x.group(8));
+            double off = Math.abs(net.minecraft.util.Mth.wrapDegrees(Math.toDegrees(Math.atan2(-dx, dz)) - Double.parseDouble(x.group(4))));
+            check(off <= 5, label + ": the click left under a look " + Math.round(off) + " degrees off its block - " + l);
+        }
+        check(seen >= want, label + ": only " + seen + " block click line(s) in the log, want " + want);
+    }
+
+    private static String wireLine(String label, List<Integer> clicks, List<Integer> uses, List<Integer> inputs, List<Integer> standing) {
+        return label + ": use_item_on ticks " + clicks + ", use_item ticks " + uses + ", player_input ticks " + inputs
+                + ", ticks ending unsneaked " + standing;
     }
 
     private static long iwClicksHeld(ClientGameTestContext ctx) {
