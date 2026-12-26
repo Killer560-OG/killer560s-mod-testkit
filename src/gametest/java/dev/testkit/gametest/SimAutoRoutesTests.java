@@ -8681,8 +8681,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 check(waitFor(ctx, 200, () -> logHas(m, "warp(s) ready in place")),
                         "the dead warp was not replaced when the route loaded");
             }
-            int holds0 = executorInt(ctx, "aimHolds");
-            int replans0 = executorInt(ctx, "hopReplans");
+            int holds0 = counter(ctx, "aimHolds");
+            int replans0 = counter(ctx, "hopReplans");
             long mf = LogTap.mark();
             tpRelY(ctx, source.get("x").getAsDouble(), source.get("y").getAsDouble(), source.get("z").getAsDouble(),
                     0f, 0f);
@@ -8695,8 +8695,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                     println("  " + l);
                 }
             }
-            int holds = executorInt(ctx, "aimHolds") - holds0;
-            int replans = executorInt(ctx, "hopReplans") - replans0;
+            int holds = counter(ctx, "aimHolds") - holds0;
+            int replans = counter(ctx, "hopReplans") - replans0;
             println(name + ": arrived=" + there + " holds=" + holds + " replans=" + replans);
             check(logHas(mf, "PATH: flying"), "the path node never flew");
             check(there, "did not arrive on the pair's end (at " + relPos(ctx) + ")");
@@ -8717,6 +8717,10 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             room = before;
             buildRoom(ctx, 0);
         }
+    }
+
+    private static int counter(ClientGameTestContext ctx, String method) {
+        return ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(EXECUTOR, method));
     }
 
     private static void forgetChunk(ClientGameTestContext ctx, int cx, int cz) {
