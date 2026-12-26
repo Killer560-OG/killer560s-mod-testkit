@@ -17,13 +17,14 @@ import java.util.List;
 
 /**
  * 1126-menu-autopilot-order (mod autopilot-menu-1126, killer560 2026-11-26): the Dungeons Autopilot tab has no status
- * line; its Order rows read Clear Room Before Secreting, Allow Insta Clearing, Do Puzzles, Ice Fill First,
- * Quiz First, Skip Unnecessary Secrets, Face Door on Arrival in that order, with no Clear First, Insta Clear First or Key
- * Range; Secret Room Before Blood, Puzzle Stall Timeout and Route Stall Timeout are renamed; Room Order offers Fastest
- * Time, Largest To Smallest, Smallest To Largest, Edges In; One-Tap Warp shows only with the Spirit Sceptre and keeps its
- * value while hidden; an old file keeps Insta Clear First's value as Allow Insta Clearing, drops Clear First and Key Range
- * (the game's range is used), and a fresh file has Allow Insta Clearing ON (the old default). Legit jar: the tab builds
- * nothing.
+ * line; its Order rows read Clear Room Before Secreting, Allow Insta Clearing, Do Puzzles, Ice Fill First, Quiz First, Skip
+ * Unnecessary Secrets, Face Door on Arrival, Predict Doors, Auto Crypt, Save Room Before Blood, Intentionally Insta Clear Bad
+ * Rooms, Leave Rooms Early with its Tic Tac Toe, Water Board and Quiz toggles, in that order, and none of the rows they took
+ * the place of; each toggle sets its own puzzle; One-Tap Warp shows only with the Spirit Sceptre and keeps its value while
+ * hidden. An old file: Insta Clear First's value stays as Allow Insta Clearing, Room Before Blood reads as Save Room Before
+ * Blood ON, Leave Puzzle Waits and Tic Tac Toe Gaps set the toggles they covered, the old keys go with the next save. A fresh
+ * file: Allow Insta Clearing, Save Room Before Blood and Leave Rooms Early ON, of its three only the Quiz. Legit jar: the tab
+ * builds nothing.
  */
 final class Autopilot1126MenuCases {
 
@@ -216,6 +217,62 @@ final class Autopilot1126MenuCases {
         }
     }
 
+    private static final String[] ROOMS = {"SaveRoomBeforeBlood", "LeaveRoomsEarly", "LeaveTicTacToe", "LeaveWaterBoard", "LeaveQuiz"};
+
+    /** {@link #ROOMS} as loaded now, 1 for on. */
+    private static String rooms(Session c) {
+        return c.onClient(mc -> {
+            StringBuilder out = new StringBuilder();
+            for (String r : ROOMS) {
+                out.append(Boolean.TRUE.equals(Mod.get(AS, "is" + r)) ? 1 : 0);
+            }
+            return out.toString();
+        });
+    }
+
+    private static void press(Session c, String row) {
+        c.ctx().runOnClient(mc -> {
+            try {
+                Object tab = Class.forName(TAB).getConstructor().newInstance();
+                for (Object w : (List<?>) Mod.call(tab, "buildWidgets", 0, 0, 360, (Runnable) () -> { })) {
+                    if (((AbstractWidget) w).getMessage().getString().replaceAll("§.", "").trim().startsWith(row + ":")) {
+                        Mod.call(w, "press");
+                        return;
+                    }
+                }
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError("the Dungeons Autopilot tab does not build: " + e, e);
+            }
+            throw new AssertionError("no " + row + " row");
+        });
+    }
+
+    /** Leave Rooms Early and Save Room Before Blood: every row sets its own switch, the three puzzles go with their parent. */
+    private static void leaveRows(Session c) {
+        String[] rows = {"Save Room Before Blood", "Leave Rooms Early", "Tic Tac Toe", "Water Board", "Quiz"};
+        String was = rooms(c);
+        for (int i = 0; i < rows.length; i++) {
+            StringBuilder want = new StringBuilder(rooms(c));
+            want.setCharAt(i, want.charAt(i) == '1' ? '0' : '1');
+            if (i > 1 && rooms(c).charAt(1) == '0') {
+                press(c, rows[1]);
+                want.setCharAt(1, '1');
+            }
+            press(c, rows[i]);
+            c.check(want.toString().equals(rooms(c)), rows[i] + " pressed once: want " + want + ", have " + rooms(c));
+        }
+        c.ctx().runOnClient(mc -> Mod.set(AS, "setLeaveRoomsEarly", false));
+        List<String> off = labels(c, false);
+        c.check(at(off, "Tic Tac Toe") < 0 && at(off, "Water Board") < 0 && at(off, "Quiz:") < 0 && at(off, "Quiz First") >= 0,
+                "the three puzzles go with Leave Rooms Early off: " + off);
+        c.check(at(labels(c, true), "Quiz:") >= 0, "the menu search should still find them");
+        c.ctx().runOnClient(mc -> {
+            for (int i = 0; i < ROOMS.length; i++) {
+                Mod.set(AS, "set" + ROOMS[i], was.charAt(i) == '1');
+            }
+        });
+    }
+
     static void order(Session c) throws Exception {
         if (!MenuKit.cheat()) {
             List<String> l = labels(c, false);
@@ -232,7 +289,9 @@ final class Autopilot1126MenuCases {
             List<String> l = labels(c, false);
             c.note("tab: " + l);
             String[] order = {"Clear Room Before Secreting", "Allow Insta Clearing", "Do Puzzles",
-                    "Ice Fill First", "Quiz First", "Skip Unnecessary Secrets", "Face Door on Arrival", "Auto Crypt"};
+                    "Ice Fill First", "Quiz First", "Skip Unnecessary Secrets", "Face Door on Arrival", "Predict Doors", "Auto Crypt",
+                    "Save Room Before Blood", "Intentionally Insta Clear Bad Rooms", "Leave Rooms Early", "Tic Tac Toe:", "Water Board:",
+                    "Quiz:"};
             int last = -1;
             for (String o : order) {
                 int i = at(l, o);
@@ -240,30 +299,17 @@ final class Autopilot1126MenuCases {
                 last = Math.max(last, i);
             }
             for (String gone : new String[]{"Blood First", "Clear First", "Insta Clear First", "Key Range", "Room Before Blood",
-                    "Puzzle Wait", "Route Stall:", "Stopped", "Idle"}) {
+                    "Puzzle Wait", "Route Stall:", "Stopped", "Idle", "Room Order", "Secret Room Before Blood", "Tic Tac Toe Gaps",
+                    "Leave Puzzle Waits", "Party Inner Loop"}) {
                 c.check(at(l, gone) < 0, "\"" + gone + "\" should be gone from the tab: " + l);
             }
             String status = c.onClient(mc -> String.valueOf(Mod.staticCall("autosecret.AutoSecretFeature", "statusText")));
             c.check(!l.contains(status), "the status line \"" + status + "\" should be gone from the tab");
-            for (String now : new String[]{"Secret Room Before Blood:", "Puzzle Stall Timeout:", "Route Stall Timeout:",
-                    "Room Order:"}) {
+            for (String now : new String[]{"Puzzle Stall Timeout:", "Route Stall Timeout:"}) {
                 c.check(at(l, now) >= 0, "\"" + now + "\" should be on the tab: " + l);
             }
-            c.check(at(l, "Clear Room Before Secreting") < at(l, "Secret Room Before Blood:"), "the Order switches come before the selectors");
 
-            // ---- Room Order: four options in order, each shown on the row ---------------------------------------------
-            Object orderWas = c.onClient(mc -> Mod.get(AS, "getSecretOrder"));
-            List<String> shown = new ArrayList<>();
-            for (String o : new String[]{"LEAST_ETHERWARPS", "LARGEST_TO_SMALLEST", "SMALLEST_TO_LARGEST", "EDGES_IN"}) {
-                c.ctx().runOnClient(mc -> Mod.set(AS, "setSecretOrder", Mod.enumValue(AS + "$SecretOrder", o)));
-                List<String> lo = labels(c, false);
-                shown.add(lo.get(at(lo, "Room Order:")).substring("Room Order:".length()).trim());
-            }
-            c.ctx().runOnClient(mc -> Mod.set(AS, "setSecretOrder", orderWas));
-            c.check(String.join(",", shown).equals("Fastest Time,Largest To Smallest,Smallest To Largest,Edges In"),
-                    "Room Order options should read Fastest Time, Largest To Smallest, Smallest To Largest, Edges In: " + shown);
-            int n = c.onClient(mc -> Mod.cls(AS + "$SecretOrder").getEnumConstants().length);
-            c.check(n == 4, "Room Order should have exactly four options, has " + n);
+            leaveRows(c);
 
             // ---- One-Tap Warp only with the Spirit Sceptre; value kept while hidden ------------------------------------
             c.ctx().runOnClient(mc -> Mod.set(AC, "setOneTap", Mod.enumValue(AC + "$OneTap", "AFTER_IMPACT")));
@@ -287,26 +333,39 @@ final class Autopilot1126MenuCases {
             // ---- old file migration / fresh defaults ------------------------------------------------------------------
             Files.createDirectories(file.getParent());
             Files.writeString(file, "{\"instaClear\": false, \"clearFirst\": true, \"keyBaseRange\": 3.0,"
-                    + " \"secretOrder\": \"LARGEST_TO_SMALLEST\"}", StandardCharsets.UTF_8);
+                    + " \"secretOrder\": \"LARGEST_TO_SMALLEST\", \"roomBeforeBlood\": \"SKIP\", \"partyInnerLoop\": false,"
+                    + " \"ticTacToeGaps\": true, \"leavePuzzleWaits\": false}", StandardCharsets.UTF_8);
             c.ctx().runOnClient(mc -> Mod.staticCall(AS, "load"));
             c.check(Boolean.FALSE.equals(c.onClient(mc -> Mod.get(AS, "isInstaClear"))),
                     "an old Insta Clear First OFF should read Allow Insta Clearing OFF");
             double range = c.onClient(mc -> (Double) Mod.get(AS, "keyPickupRange"));
             c.check(Math.abs(range - 6.0) < 1e-9, "a saved Key Range should be ignored (the game's 1 + 5), reads " + range);
-            c.check("LARGEST_TO_SMALLEST".equals(String.valueOf((Object) c.onClient(mc -> Mod.get(AS, "getSecretOrder")))),
-                    "a saved Room Order should load");
+            c.check("11101".equals(rooms(c)), "Room Before Blood Skip and Tic Tac Toe Gaps ON should read Save Room Before Blood, Leave"
+                    + " Rooms Early, Tic Tac Toe and Quiz ON, Water Board OFF: " + rooms(c));
             c.ctx().runOnClient(mc -> Mod.call(Mod.cfg(AS), "save"));
             String saved = Files.readString(file, StandardCharsets.UTF_8);
             c.check(!saved.contains("clearFirst") && !saved.contains("keyBaseRange") && saved.contains("\"instaClear\": false"),
                     "the saved file should drop clearFirst and keyBaseRange and keep instaClear false: " + saved);
-            Files.writeString(file, "{\"secretOrder\": \"NO_SUCH_ORDER\"}", StandardCharsets.UTF_8);
+            for (String old : new String[]{"secretOrder", "roomBeforeBlood", "partyInnerLoop", "ticTacToeGaps", "leavePuzzleWaits"}) {
+                c.check(!saved.contains("\"" + old + "\""), "the saved file should drop " + old + ": " + saved);
+            }
+            Files.writeString(file, "{\"leavePuzzleWaits\": true}", StandardCharsets.UTF_8);
             c.ctx().runOnClient(mc -> Mod.staticCall(AS, "load"));
-            c.check("LEAST_ETHERWARPS".equals(String.valueOf((Object) c.onClient(mc -> Mod.get(AS, "getSecretOrder")))),
-                    "an unknown Room Order should load as Fastest Time");
+            c.check("11111".equals(rooms(c)), "Leave Puzzle Waits ON covered Tic Tac Toe and Water Board: " + rooms(c));
+            c.ctx().runOnClient(mc -> {
+                for (int i = 0; i < ROOMS.length; i++) {
+                    Mod.set(AS, "set" + ROOMS[i], i == 2 || i == 3);
+                }
+                Mod.call(Mod.cfg(AS), "save");
+                Mod.staticCall(AS, "load");
+            });
+            c.check("00110".equals(rooms(c)), "the new switches should survive a save and a load: " + rooms(c));
             Files.deleteIfExists(file);
             c.ctx().runOnClient(mc -> Mod.staticCall(AS, "load"));
             c.check(Boolean.TRUE.equals(c.onClient(mc -> Mod.get(AS, "isInstaClear"))),
                     "a fresh config keeps the old default: Allow Insta Clearing ON");
+            c.check("11001".equals(rooms(c)), "a fresh config has Save Room Before Blood, Leave Rooms Early and its Quiz ON only: "
+                    + rooms(c));
             c.check(Boolean.FALSE.equals(c.onClient(mc -> Mod.call(Mod.cfg(AS), "clearsFirst"))),
                     "a fresh config (Solo 300) clears room by room, never every room before any secrets");
         } finally {

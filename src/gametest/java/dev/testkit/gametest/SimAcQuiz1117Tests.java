@@ -76,8 +76,8 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
      */
     private static final String ANCHOR = "1224-sim-ac-wayout-anchor";
     /** autopilot-menu-1126 (killer560 2026-11-26: "it should always open quiz before icefill if both are on"): two F7s with
-     *  Ice Fill pinned next to the Entrance and the Quiz in the far corner (Quiz First off with Fastest Time, then on with
-     *  Edges In; Ice Fill First on in both): Oruo's first question opened before he first stood in Ice Fill, and both
+     *  Ice Fill pinned next to the Entrance and the Quiz in the far corner (Quiz First off, then
+     *  on; Ice Fill First on in both): Oruo's first question opened before he first stood in Ice Fill, and both
      *  puzzles ended solved (the Quiz done, the sim's "fill crossed"). */
     private static final String QUIZ_ICE = "1126-sim-acquiz-before-icefill";
     /**
@@ -94,6 +94,8 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
      * so the first warp follows the click sooner. Read off the wire.
      */
     private static final String GO = "1223-sim-acquiz-go";
+    /** {@link #SECRET} with Leave Rooms Early's Quiz toggle off: it stays at the Quiz through every countdown. */
+    private static final String STAY = "1225-sim-acquiz-stay";
     /** Ticks from an answer's click to the first warp away, allowed for the exits of {@link #GO} (origin: 3 for one or two warps, 6 for more). */
     private static final int GO_BOUND = 4;
     private static final int OFFSPOT_BOUND = 160;
@@ -148,13 +150,15 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
         boolean quizIce = !Scenario.skip(QUIZ_ICE);
         boolean offSpot = !Scenario.skip(OFFSPOT);
         boolean go = !Scenario.skip(GO);
+        boolean stay = !Scenario.skip(STAY);
         if (!gap && !wait && !secret && !routes && !ret && !retParty && !pinParty && !pinRet && !pocket && !early && !noWait && !batch && !quizIce
-                && !offSpot && !mate && !anchor && !go) {
+                && !offSpot && !mate && !anchor && !go && !stay) {
             return;
         }
         if (!dev.testkit.gametest.mod.Mod.isCheat()) {
             if (gap) Scenario.skipped(GAP, "Auto Clear is cheat build only");
             if (go) Scenario.skipped(GO, "Auto Secret is cheat build only");
+            if (stay) Scenario.skipped(STAY, "Auto Secret is cheat build only");
             if (mate) Scenario.skipped(MATE, "Auto Clear is cheat build only");
             if (wait) Scenario.skipped(WAIT, "Auto Clear is cheat build only");
             if (secret) Scenario.skipped(SECRET, "Auto Clear is cheat build only");
@@ -180,6 +184,7 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
         if (SimMapTests.copyRoomsForOthers() < 20) {
             if (gap) Scenario.skipped(GAP, "needs real room captures and room database");
             if (go) Scenario.skipped(GO, "needs real room captures and room database");
+            if (stay) Scenario.skipped(STAY, "needs real room captures and room database");
             if (mate) Scenario.skipped(MATE, "needs real room captures and room database");
             if (wait) Scenario.skipped(WAIT, "needs real room captures and room database");
             if (secret) Scenario.skipped(SECRET, "needs real room captures and room database");
@@ -255,6 +260,9 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
             if (go) {
                 one(ctx, GO, true);
             }
+            if (stay) {
+                one(ctx, STAY, true);
+            }
         } finally {
             ctx.runOnClient(mc -> mc.options.renderDistance().set(renderBefore));
         }
@@ -306,6 +314,7 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
                     ModUnderTest.set(auto, "setAutoQuizEnabled", false);
                     ModUnderTest.set(auto, "setAutoPuzzlesMasterEnabled", false);
                     ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autoroutes.AutoRoutesConfig"), "setEnabled", false);
+                    ModUnderTest.setIfPresent(ModUnderTest.config("com.killer560.hub.autosecret.AutoSecretConfig"), "setLeaveQuiz", true);
                 } catch (Throwable ignored) {
                     // cleanup must not replace the verdict
                 }
@@ -321,16 +330,15 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
         }
     }
 
-    /** 1126-sim-acquiz-before-icefill: {Entrance cell, Ice Fill cell, Quiz cell, Room Order, Quiz First}. */
-    private static final String[][] QUIZ_ICE_FLOORS = {{"0", "1", "35", "LEAST_ETHERWARPS", "false"},
-            {"5", "4", "30", "EDGES_IN", "true"}};
+    /** 1126-sim-acquiz-before-icefill: {Entrance cell, Ice Fill cell, Quiz cell, Quiz First}. */
+    private static final String[][] QUIZ_ICE_FLOORS = {{"0", "1", "35", "false"}, {"5", "4", "30", "true"}};
 
     private static void quizIce(ClientGameTestContext ctx) {
         List<String> failures = new ArrayList<>();
         String before = System.getProperty("testkit.mobfloorCode", "");
         int judged = 0;
         for (String[] v : QUIZ_ICE_FLOORS) {
-            String tag = "floor E" + v[0] + " I" + v[1] + " Q" + v[2] + " " + v[3] + " quizFirst=" + v[4];
+            String tag = "floor E" + v[0] + " I" + v[1] + " Q" + v[2] + " quizFirst=" + v[3];
             String code = null;
             for (int i = 0; i < 8 && code == null; i++) {
                 code = ctx.computeOnClient(mc -> planPinned(Integer.parseInt(v[0]), Integer.parseInt(v[1]),
@@ -363,14 +371,12 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
                     ModUnderTest.set(close, "setEnabled", true);
                     ModUnderTest.set(close, "setAuto", true);
                     Object as = ModUnderTest.config("com.killer560.hub.autosecret.AutoSecretConfig");
-                    ModUnderTest.set(as, "setQuizFirst", Boolean.parseBoolean(v[4]));
+                    ModUnderTest.set(as, "setQuizFirst", Boolean.parseBoolean(v[3]));
                     ModUnderTest.set(as, "setIceFillFirst", true);
                     ModUnderTest.set(as, "setDoPuzzles", true);
                     ModUnderTest.set(as, "setBloodFirst", false);
                     Object mode = ModUnderTest.enumValue("com.killer560.hub.autosecret.AutoSecretConfig$Mode", "SOLO_300");
                     ModUnderTest.call(as, "setMode", new Class<?>[]{mode.getClass()}, new Object[]{mode});
-                    Object order = ModUnderTest.enumValue("com.killer560.hub.autosecret.AutoSecretConfig$SecretOrder", v[3]);
-                    ModUnderTest.call(as, "setSecretOrder", new Class<?>[]{order.getClass()}, new Object[]{order});
                     ModUnderTest.set(ModUnderTest.config(AUTO_CONFIG), "setEnabled", true);
                 });
                 SimAutoClearTests.setMode(ctx, "ANY_MOB_ROOM", "SPIRIT_SCEPTRE");
@@ -483,8 +489,9 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
             ModUnderTest.set(auto, "setAutoIceFillEnabled", false);
             ModUnderTest.set(ModUnderTest.config("com.killer560.hub.puzzlesolvers.QuizSolverConfig"), "setEnabled", true);
             ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autosecret.AutoSecretConfig"), "setQuizFirst", true);
+            ModUnderTest.setIfPresent(ModUnderTest.config("com.killer560.hub.autosecret.AutoSecretConfig"), "setLeaveQuiz", !name.equals(STAY));
             ModUnderTest.set(ModUnderTest.config(AUTO_CONFIG), "setEnabled", true);
-            if (name.equals(SECRET) || name.equals(ROUTES) || isReturn(name) || name.equals(EARLY)) {
+            if (name.equals(SECRET) || name.equals(STAY) || name.equals(ROUTES) || isReturn(name) || name.equals(EARLY)) {
                 ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autosecret.AutoSecretConfig"), "setAutoClearRooms", true);
             }
             if (name.equals(ROUTES) || isReturn(name) || name.equals(EARLY)) {
@@ -734,7 +741,7 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
     private static void body2(ClientGameTestContext ctx, String name, boolean withMobs, List<String> failures, boolean baseline,
                               java.util.Set<String> routed) {
         long mark = LogTap.mark();
-        boolean secret = name.equals(SECRET) || name.equals(ROUTES) || isReturn(name) || name.equals(EARLY);
+        boolean secret = name.equals(SECRET) || name.equals(STAY) || name.equals(ROUTES) || isReturn(name) || name.equals(EARLY);
         int routedGaps = 0;
         String driver = secret ? AS : AUTO;
         if (name.equals(GO)) {
@@ -755,6 +762,8 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
         List<String> quizLog = null;   // the lines from Oruo's start to the Quiz done (LogTap keeps only the newest lines)
         boolean started = false;
         boolean stranded = false;
+        int inQuiz = 0;   // STAY: ticks in the Quiz between Oruo's start and the last answer, and the rooms he was in instead
+        java.util.Set<String> away = new java.util.LinkedHashSet<>();
         for (; ticks < minutes * 1200; ticks += 5) {
             ctx.waitTicks(5);
             if (ctx.computeOnClient(mc -> mc.level == null || mc.player == null)) {
@@ -777,6 +786,15 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
                     // for Auto Secret instead, so no clear is weighed in a countdown.
                     int marked = ctx.computeOnClient(mc -> markAllCleared());
                     println(name, "Oruo began: " + marked + " room(s) marked cleared for Auto Secret, removed " + removed.get() + " mob(s), only routes can fill the countdowns");
+                }
+            }
+            if (name.equals(STAY) && quizMark >= 0 && quizDoneAt < 0) {
+                // The mod's idle counter counts only countdowns it may leave in, so the room he stands in is judged.
+                String here = roomHere(ctx);
+                if ("Quiz".equals(here)) {
+                    inQuiz += 5;
+                } else if (here != null) {
+                    away.add(here);
                 }
             }
             if (quizDoneAt < 0 && ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(QUIZ_STATE, "done"))) {
@@ -947,13 +965,18 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
         if (baseline) {
             return;
         }
-        int bound = withMobs ? LATE_BOUND : WAIT_LATE_BOUND;
+        int bound = withMobs && !name.equals(STAY) ? LATE_BOUND : WAIT_LATE_BOUND;
         for (int q = 0; q < lateTicks.size(); q++) {
             if (lateTicks.get(q) > bound) {
                 failures.add("question " + (q + 1) + " answered " + lateTicks.get(q) + " tick(s) after it opened (bound " + bound + ")");
             }
         }
-        if (secret) {
+        if (name.equals(STAY)) {
+            if (gaps != 0 || between != 0 || !away.isEmpty() || inQuiz < 400) {
+                failures.add("with the Quiz toggle off it did not stay (gap picks " + gaps + ", sim room clears between Oruo's start and"
+                        + " the last answer " + between + ", in the Quiz " + inQuiz + " tick(s), want 400+, and in " + away + ")");
+            }
+        } else if (secret) {
             // His 11-18 run stood 128, 138 and 139 ticks at the Quiz with mob rooms uncleared; the three countdowns are 217 + 140 + 140.
             if (gaps < 2 || between < 2) {
                 failures.add("Auto Secret did not fill the countdowns with clears (gap picks " + gaps + ", sim room clears between"

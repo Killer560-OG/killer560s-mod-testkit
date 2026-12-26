@@ -132,6 +132,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             "96-ar-1015-landpickup", "96-ar-1015-earlyskip", "96-ar-1015-mimicskip",
             // doc-etable-1101: the Emergency Cancel Key stops a route and Mimic Killer, and its hold starts no route
             "96-ar-1101-ecancel",
+            // phone-app-link-1225: Stop Everything on a paired phone stops a route and lets go of its keys
+            "96-ar-1225-phonestop",
             // arwrong-1118: a node chain turns in the landing's teleport answer (96-ar-1118-freshsneak is on arwrong-1118-tk-sneak)
             "96-ar-1118-nodechain",
             // secretfade-1102: a taken secret's waypoint goes within 2 ticks, and Secret Clicked leaves no gold box
@@ -424,6 +426,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "96-ar-1015-earlyskip" -> ArMainServerCases.earlySkip(ctx);
                         case "96-ar-1015-mimicskip" -> ArMainServerCases.mimicSkip(ctx);
                         case "96-ar-1101-ecancel" -> caseEmergencyCancel(ctx);
+                        case "96-ar-1225-phonestop" -> casePhoneStop(ctx);
                         case "96-ar-1118-nodechain" -> Ar1118Cases.nodeChain(ctx);
                         case "96-ar-1102-secrettaken" -> caseSecretTaken(ctx);
                         case "96-ar-1202-breakerdest" -> caseBreakerDest(ctx);
@@ -5768,7 +5771,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             ctx.runOnClient(mc -> ModUnderTest.staticCall(EXECUTOR, "clearStoppedByUser"));
             long m = LogTap.mark();
             boolean startedHeld = arm(ctx, 13, 20, 0f, 80f);
-            boolean refused = logHas(m, "start refused: the Emergency Cancel Key hold");
+            boolean refused = logHas(m, "start refused: automation is held");
             if (startedHeld) {
                 stopRoute(ctx);
             }
@@ -5822,6 +5825,46 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             if (mimicAlive(ctx)) {
                 killMimicOnServer(ctx);
             }
+            stopRoute(ctx);
+        }
+    }
+
+    /**
+     * 96-ar-1225-phonestop (mod phone-app-link-1225): an await route is running; Stop Everything on a paired phone stops it with every
+     * other phone switch off, names it to the phone, and holds like the Emergency Cancel Key: standing in the node again starts nothing.
+     */
+    private void casePhoneStop(ClientGameTestContext ctx) {
+        String ms = "com.killer560.hub.macrostop.MacroStop";
+        resetRoutes(ctx);
+        arena(ctx, false);
+        giveHotbar(ctx);
+        ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(3));
+        try {
+            PhoneKit phone = PhoneKit.attach(ctx, false, false);
+            writeRoute(ctx, List.of(handUse(13, 20, 0f, 80f, true, 1)));
+            check(arm(ctx, 13, 20, 0f, 80f), "the await route did not start");
+            check(running(ctx), "no route running before the stop");
+            check(PhoneKit.waitFor(ctx, () -> String.valueOf(phone.state("autos")).contains("Auto Routes"), 60),
+                    "the phone was not told the route runs: " + phone.state("autos"));
+            long id = phone.act("stop");
+            int ticks = 0;
+            while (running(ctx) && ticks < 40) {
+                ctx.waitTick();
+                ticks++;
+            }
+            String code = phone.code(ctx, id);
+            String text = String.valueOf(phone.result(id));
+            boolean held = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(ms, "emergencyHeld"));
+            ctx.runOnClient(mc -> ModUnderTest.staticCall(EXECUTOR, "clearStoppedByUser"));
+            boolean startedHeld = arm(ctx, 13, 20, 0f, 80f);
+            println("phone stop: route running " + running(ctx) + " after " + ticks + " tick(s), answer " + text + ", hold " + held
+                    + ", in the node again started " + startedHeld);
+            check(ticks < 5, "the route still ran " + ticks + " ticks after the stop");
+            check(code.equals("ok") && text.contains("Auto Routes"), "the phone was told " + text);
+            check(held && !startedHeld, "the hold did not keep the route from starting (hold " + held + ", started " + startedHeld + ")");
+        } finally {
+            ctx.runOnClient(mc -> ModUnderTest.staticCall(ms, "release", new Class<?>[]{String.class}, new Object[]{"testkit"}));
+            PhoneKit.clean(ctx);
             stopRoute(ctx);
         }
     }
