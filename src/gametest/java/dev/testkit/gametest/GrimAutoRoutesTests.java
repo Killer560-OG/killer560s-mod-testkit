@@ -2480,7 +2480,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             }
             JsonObject before = stats();
             long mark = LogTap.mark();
-            walkOnto(ctx, 6.5, 4.2, 6, 6);
+            walkOnto(ctx, 6.5, 4.5, 6, 6);
             if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
                 // His target on his own look once #1 has turned him and the route waits: 1.6 blocks along the camera's
                 // view (ViewFreeze holds it while the trip turns the body), so the trip's first ticks have it under his
@@ -2597,7 +2597,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             JsonObject before = stats();
             int gaps0 = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(EXECUTOR, "trapGapWalks"));
             long mark = LogTap.mark();
-            walkOnto(ctx, 6.5, 4.2, 6, 6);
+            walkOnto(ctx, 6.5, 4.5, 6, 6);
             check(waitFor(ctx, 60, () -> ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(EXECUTOR, "awaitingWalk"))),
                     label + ": the route never stood waiting for a walk to #2");
             if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
@@ -2741,7 +2741,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             JsonObject s0 = door ? node("WALK", 7, 5, -91.229919f, 3.41334f) : node("PATH", 6, 6, 90f, 0f);
             s0.addProperty("start", true);
             List<JsonObject> nodes = door ? List.of(s0, node("WALK", 13, 5, -160.732422f, -4.093424f))
-                    : List.of(s0, node("PATH", 9, 6, 90f, 0f), node("WALK", 9, 6, 90f, 0f));
+                    : List.of(s0, node("PATH", 9, 6, 90f, 0f), node("WALK", 9, 6, -90f, 0f));
             writeRoute(ctx, nodes);
             ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(7));
             JsonObject before = stats();
@@ -2770,7 +2770,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 if (door) {
                     walkOnto(ctx, 7.5, 8.2, 7, 5);
                 } else {
-                    walkOnto(ctx, 6.5, 4.2, 6, 6);
+                    walkOnto(ctx, 6.5, 4.5, 6, 6);
                 }
                 if (tp && run == 0) {
                     check(waitFor(ctx, 60, () -> ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(
@@ -3042,7 +3042,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             JsonObject land = node("ROTATE", 10, 6, yaw, 0f);
             writeRoute(ctx, second ? List.of(p1, p2, land) : List.of(p1, land));
             ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(7));
-            tpRel(ctx, 6.5, 4.2, 0f, 0f);
+            tpRel(ctx, 6.5, 4.5, 0f, 0f);
             ctx.waitTicks(6);
             if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
                 // his target stands on the throw line, 1.6 from the node: under his crosshair once the node has turned him
@@ -3080,7 +3080,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             startSampling(ctx);
             long mark = LogTap.mark();
             Vec3 at0 = ctx.computeOnClient(mc -> mc.player.position());
-            walkOnto(ctx, 6.5, 4.2, 6, 6);
+            walkOnto(ctx, 6.5, 4.5, 6, 6);
             if (tp) {
                 // a teleport accept in the node's ticks: the server puts him back where he stands
                 session.hx().call("dungeon.tp", "x", (double) ctx.computeOnClient(mc -> mc.player.getX()), "y",
@@ -17852,7 +17852,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
 
     /**
      * Arrives on a node the way he does: placed two-odd blocks short of it, facing it, and WALKED on with the forward
-     * key until the route starts (or 40 ticks), then the key is let go.
+     * key until the route starts (or 40 ticks), then the key is let go. The spot must be 0.21 clear of any block (0.3 from
+     * the arena's wall at z 3 means 4.3 or more): nearer, vanilla pushes him out after the teleport and GrimAC flags the push.
      */
     private static void walkOnto(ClientGameTestContext ctx, double fx, double fz, int tx, int tz) {
         // Facing the node's center exactly from (fx, fz), both relative.

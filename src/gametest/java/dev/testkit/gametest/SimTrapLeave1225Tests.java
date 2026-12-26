@@ -8,6 +8,9 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.protocol.game.ClientboundForgetLevelChunkPacket;
+import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.block.Blocks;
@@ -27,7 +30,8 @@ import java.util.Map;
  * the walk takes at the new speed. Origin played keys made for the old speed until it was "lost - holding still".</li>
  * <li>{@code 1225-sim-trap-exitwarp}: Dungeons Autopilot with one more room. On the wire: no jump once a move packet has him
  * past the server's edge of the trap, and the next trip's first use goes out at the start of the very next tick, before its
- * move packet, and is taken. Origin jumped outside and warped 8 to 14 ticks later.</li>
+ * move packet, and is taken. Origin jumped outside and warped 8 to 14 ticks later. A fifth run takes the next room's chunks
+ * off the client for the walk out and the first warp, with Interactive Map and Chunk Cache off.</li>
  * <li>{@code 1225-sim-trap-giveup}: the trap's route is stopped in the middle of the walk out. He still walks out by the door
  * and the Autopilot plays the other room's route to its end. Origin stopped the Autopilot inside the trap.</li>
  * </ul>
@@ -92,13 +96,30 @@ public final class SimTrapLeave1225Tests {
         @Override
         public void runTest(ClientGameTestContext ctx) {
             run(ctx, "1225-sim-trap-exitwarp", (failures, name) -> {
-                for (int rot = 0; rot < 360; rot += 90) {
+                for (int run = 0; run < 5; run++) {
+                    int rot = run % 4 * 90;
+                    boolean gone = run == 4;
                     String of = rot == 0 || rot == 270 ? "New Trap" : "Old Trap";
-                    SimTrapRoutes1121Tests.oneFloor(ctx, failures, of, rot, (c, f, trap, r, tag, north) -> {
+                    SimTrapRoutes1121Tests.oneFloor(ctx, failures, of, rot, (c, f, trap, r, where, north) -> {
+                        String tag = where + (gone ? " next room's chunks gone" : "");
                         SimTrapPrePlan1130Tests.setSpeed(c, 288);
                         Watch w = new Watch(trap);
                         w.wire = true;
-                        String auto = autopilot(c, w, north);
+                        w.gone = gone;
+                        String auto;
+                        if (gone) {
+                            c.runOnClient(mc -> noKeptChunks(false));
+                        }
+                        try {
+                            auto = autopilot(c, w, north);
+                        } finally {
+                            if (gone) {
+                                c.runOnClient(mc -> noKeptChunks(true));
+                            }
+                        }
+                        if (gone && (w.forgot.size() < 2 || w.cameBack)) {
+                            f.add(tag + ": premise: " + w.forgot.size() + " chunks of the next room taken off, back too early " + w.cameBack);
+                        }
                         int[] use = w.firstUseOutside();
                         double leap = w.out < 0 || use[0] < 0 ? 0 : w.farthestStep(use[0], use[0] + 6);
                         String res = String.format(Locale.ROOT, "%s: out after %d ticks, first use %d tick(s) after the first move packet outside, "
@@ -233,6 +254,10 @@ public final class SimTrapLeave1225Tests {
         int lost;
         int refused;
         boolean left;
+        /** Takes the next room's own chunks off the client from the walk out's start to six ticks after he is outside. */
+        boolean gone;
+        boolean cameBack;
+        final List<int[]> forgot = new ArrayList<>();
         final List<String> state = new ArrayList<>();
 
         Watch(String trap) {
@@ -343,6 +368,36 @@ public final class SimTrapLeave1225Tests {
             return new int[]{-1, 0, jumped};
         }
 
+        /** Every loaded chunk of the room behind the trap's door that is no chunk of the trap's. */
+        private void forgetNextRoom(Minecraft mc) {
+            int nx = (int) x0 + 32 * (SimTrapRoutes1121Tests.NX - 2);
+            int nz = (int) z0 + 32 * (SimTrapRoutes1121Tests.NZ - 2);
+            for (int cx = nx >> 4; cx <= nx + 30 >> 4; cx++) {
+                for (int cz = nz >> 4; cz <= nz + 30 >> 4; cz++) {
+                    boolean traps = cx >= (int) x0 >> 4 && cx <= (int) x0 + 30 >> 4 && cz >= (int) z0 >> 4 && cz <= (int) z0 + 30 >> 4;
+                    if (!traps && mc.level.getChunkSource().hasChunk(cx, cz)) {
+                        mc.getConnection().handleForgetLevelChunk(new ClientboundForgetLevelChunkPacket(new ChunkPos(cx, cz)));
+                        if (!mc.level.getChunkSource().hasChunk(cx, cz)) {
+                            forgot.add(new int[]{cx, cz});
+                        }
+                    }
+                }
+            }
+        }
+
+        private void resend(Minecraft mc) {
+            var server = mc.getSingleplayerServer();
+            var id = mc.player.getUUID();
+            List<int[]> back = List.copyOf(forgot);
+            server.execute(() -> {
+                var level = server.overworld();
+                for (int[] k : back) {
+                    server.getPlayerList().getPlayer(id).connection.send(new ClientboundLevelChunkWithLightPacket(
+                            level.getChunk(k[0], k[1]), level.getLightEngine(), null, null));
+                }
+            });
+        }
+
         private void sample(Minecraft mc) {
             tick++;
             at.add(mc.player.position());
@@ -385,6 +440,15 @@ public final class SimTrapLeave1225Tests {
             }
             if (wire && walkAt >= 0 && (out < 0 || tick <= out + 6)) {
                 state.add(state(mc));
+            }
+            if (gone && tick == walkAt) {
+                forgetNextRoom(mc);
+            }
+            if (gone && out >= 0 && tick <= out + 6) {
+                cameBack |= forgot.stream().anyMatch(k -> mc.level.getChunkSource().hasChunk(k[0], k[1]));
+            }
+            if (gone && out >= 0 && tick == out + 7) {
+                resend(mc);
             }
             int walked = first() < 0 ? -1 : tick - first();
             if (gain > 0 && gainAt < 0 && walked >= 1) {
@@ -497,6 +561,16 @@ public final class SimTrapLeave1225Tests {
         ctx.runOnClient(mc -> watch = null);
         stopAutopilot(ctx);
         return end != null ? end : north + "'s route (written " + written + ") never finished";
+    }
+
+    /** Interactive Map, its Keep Chunks Loaded and Chunk Cache off; {@code back}: the map on again, as the floors have it. */
+    private static void noKeptChunks(boolean back) {
+        Object map = ModUnderTest.config("com.killer560.hub.livemap.LiveMapConfig");
+        ModUnderTest.set(map, "setInteractiveMapEnabled", back);
+        if (!back) {
+            ModUnderTest.set(map, "setKeepChunksLoaded", false);
+            ModUnderTest.turnOff("com.killer560.hub.chunkcache.ChunkCacheConfig", "setEnabled");
+        }
     }
 
     private static void stopAutopilot(ClientGameTestContext ctx) {
