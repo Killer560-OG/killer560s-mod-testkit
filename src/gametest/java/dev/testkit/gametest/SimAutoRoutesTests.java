@@ -234,7 +234,9 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             // awaitletgo-1203: an await with nothing countable in reach lets go in the same tick; an item by him still waits
             "1203-ar-awaitletgo", "1205-ar-pit-chest-await", "1225-ar-essence-await", "1225-ar-standeye-await",
             // ap-roomtimes-1223: a secret bat out of the range an await counts holds none
-            "1224-ar-await-batfar"};
+            "1224-ar-await-batfar",
+            // nolook-1225: a saved warp no look can land is replaced before the node fires
+            "1225-ar-nolook-archway", "1225-ar-nolook-flags", "1225-ar-nolook-spider", "1225-ar-nolook-unloaded"};
 
     /** Relative feet height of the arena floor's top (the room's own spawn height). */
     private static int F;
@@ -485,6 +487,10 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "1225-ar-essence-await" -> ArMainServerCases.secretAwait(ctx, new int[]{11, F, 9}, true, 2);
                         case "1225-ar-standeye-await" -> ArMainServerCases.secretAwait(ctx, new int[]{17, F + 5, 7}, false, 0);
                         case "1224-ar-await-batfar" -> ArMainServerCases.awaitBatFar(ctx);
+                        case "1225-ar-nolook-archway" -> caseNoLook(ctx, "Archway", NOLOOK_ARCHWAY, null);
+                        case "1225-ar-nolook-flags" -> caseNoLook(ctx, "Flags", NOLOOK_FLAGS, null);
+                        case "1225-ar-nolook-spider" -> caseNoLook(ctx, "Spider", NOLOOK_SPIDER, null);
+                        case "1225-ar-nolook-unloaded" -> caseNoLook(ctx, "Archway", NOLOOK_ARCHWAY, new int[]{55, 82, 16});
                         case "96-ar-1017-mimicaim" -> caseMimicAim(ctx);
                         case "96-ar-1015-cryptaim" -> caseCryptAim(ctx);
                         case "96-ar-1225-cryptagain" -> caseCryptRoom(ctx, "Buttons", 41.5, 83.688, 57.5, 131.686f,
@@ -8597,6 +8603,143 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             o.addProperty("start", true);
         }
         return o;
+    }
+
+    // His three pairs as saved (12-25): each holds a warp no look from its own spot can land.
+    private static final String[] NOLOOK_ARCHWAY = {
+            "{\"type\":\"DUNGEON_BREAKER\",\"x\":4.5,\"y\":69.0,\"z\":13.5,\"yaw\":178.220993,\"pitch\":7.490318,\"at\":0,\"blocks\":[\"4 70 12\",\"4 70 11\",\"4 70 10\",\"4 70 9\",\"3 70 10\",\"3 70 11\",\"3 69 10\",\"4 69 9\",\"4 69 10\",\"3 69 11\",\"4 69 11\",\"4 69 12\"],\"start\":true}",
+            "{\"type\":\"PATH\",\"x\":3.5,\"y\":69.0,\"z\":2.5,\"yaw\":-3.429277,\"pitch\":-1.634248,\"at\":0,\"pair\":1,\"planFrom\":\"3.500000 69.000000 2.500000\",\"planTo\":\"54.500000 90.000000 13.500000\",\"planBreakers\":950766592,\"hops\":[\"3.500000 69.000000 2.500000 -4.085617 6.604100 4 68 13 4.500000 69.050000 13.500000\",\"4.500000 69.050000 13.500000 -73.446884 4.112017 22 68 18 22.500000 69.050000 18.500000\",\"22.500000 69.050000 18.500000 -91.909149 4.476547 52 67 17 52.500000 68.050000 17.500000\",\"52.500000 68.050000 17.500000 -109.281891 -78.298286 55 82 16 55.500000 83.050000 16.500000\",\"55.500000 83.050000 16.500000 161.565048 -60.764473 54 89 13 54.500000 90.050000 13.500000\"]}",
+            "{\"type\":\"PATH\",\"x\":54.5,\"y\":90.0,\"z\":13.5,\"yaw\":-62.185181,\"pitch\":61.526035,\"at\":0,\"pair\":1,\"pairEnd\":true}"};
+    private static final String[] NOLOOK_FLAGS = {
+            "{\"type\":\"DUNGEON_BREAKER\",\"x\":48.5,\"y\":69.0,\"z\":24.5,\"yaw\":-87.476257,\"pitch\":61.97924,\"at\":0,\"blocks\":[\"49 70 24\",\"49 69 24\"],\"start\":true}",
+            "{\"type\":\"PATH\",\"x\":14.5,\"y\":108.0,\"z\":29.5,\"yaw\":-144.359619,\"pitch\":27.616474,\"at\":0,\"pair\":4,\"planFrom\":\"14.500000 108.000000 29.500000\",\"planTo\":\"15.500000 96.000000 7.500000\",\"planBreakers\":809025,\"hops\":[\"14.500000 108.000000 29.500000 -49.098022 3.607551 28 108 42 28.500000 109.050000 42.500000\",\"28.500000 109.050000 42.500000 -177.031189 25.450344 30 96 13 30.500000 97.050000 13.500000\",\"30.500000 97.050000 13.500000 113.538086 8.287101 15 95 7 15.500000 96.050000 7.500000\"]}",
+            "{\"type\":\"PATH\",\"x\":15.5,\"y\":96.0,\"z\":7.5,\"yaw\":90.740601,\"pitch\":55.960606,\"at\":0,\"pair\":4,\"pairEnd\":true}"};
+    private static final String[] NOLOOK_SPIDER = {
+            "{\"type\":\"DUNGEON_BREAKER\",\"x\":13.5,\"y\":83.0,\"z\":51.5,\"yaw\":58.82251,\"pitch\":13.573441,\"at\":0,\"blocks\":[\"13 84 52\",\"13 83 52\",\"13 83 53\",\"13 84 53\"],\"start\":true}",
+            "{\"type\":\"DUNGEON_BREAKER\",\"x\":19.5,\"y\":92.0,\"z\":33.5,\"yaw\":-60.710358,\"pitch\":79.710907,\"at\":0,\"blocks\":[\"20 93 33\",\"20 92 33\"]}",
+            "{\"type\":\"DUNGEON_BREAKER\",\"x\":24.5,\"y\":92.0,\"z\":34.5,\"yaw\":19.272949,\"pitch\":13.573845,\"at\":0,\"blocks\":[\"24 92 35\",\"24 93 36\",\"24 92 36\",\"25 93 36\",\"25 92 36\",\"25 93 37\",\"25 92 37\",\"25 93 35\",\"25 92 35\",\"25 91 37\",\"26 91 37\",\"26 90 37\",\"26 89 36\",\"26 90 38\",\"26 89 37\",\"26 90 36\",\"26 89 35\"]}",
+            "{\"type\":\"PATH\",\"x\":25.5,\"y\":83.0,\"z\":29.5,\"yaw\":46.411072,\"pitch\":17.90897,\"at\":0,\"pair\":3,\"planFrom\":\"25.500000 83.000000 29.500000\",\"planTo\":\"22.500000 44.000000 47.500000\",\"planBreakers\":-379501469,\"hops\":[\"25.500000 83.000000 29.500000 46.145763 5.251046 15 82 39 15.500000 83.050000 39.500000\",\"15.500000 83.050000 39.500000 -61.220192 4.763280 29 82 47 29.500000 83.050000 47.500000\",\"29.500000 83.050000 47.500000 -81.869896 18.292461 57 74 51 57.500000 75.050000 51.500000\",\"57.500000 75.050000 51.500000 97.278091 42.621490 22 43 47 22.500000 44.050000 47.500000\"]}",
+            "{\"type\":\"PATH\",\"x\":22.5,\"y\":44.0,\"z\":47.5,\"yaw\":97.279999,\"pitch\":42.619999,\"at\":0,\"pair\":3,\"pairEnd\":true}"};
+
+    /**
+     * A saved warp no look can land is replaced before the path node fires: no hold, no replan on the spot, the file
+     * left as it was. {@code unloaded}: the dead warp's chunk is not on the client when the route loads - nothing may be
+     * judged or planned through unknown air; once it is back the node's own start repairs it.
+     */
+    private static void caseNoLook(ClientGameTestContext ctx, String name, String[] pair, int[] deadBlock) {
+        String before = room;
+        room = name;
+        int render = ctx.computeOnClient(mc -> mc.options.renderDistance().get());
+        try {
+            buildRoom(ctx, 0);
+            giveHotbar(ctx);
+            ctx.runOnClient(mc -> {
+                ModUnderTest.set(ModUnderTest.config(AR_CONFIG), "setStartFromStartNodeOnly", false);
+                if (deadBlock != null) {
+                    ModUnderTest.turnOff("com.killer560.hub.chunkcache.ChunkCacheConfig", "setEnabled");
+                    ModUnderTest.turnOff("com.killer560.hub.livemap.LiveMapConfig", "setKeepChunksLoaded");
+                    ModUnderTest.turnOff("com.killer560.hub.livemap.LiveMapConfig", "setInteractiveMapEnabled");
+                }
+            });
+            List<JsonObject> nodes = new ArrayList<>();
+            for (String n : pair) {
+                nodes.add(JsonParser.parseString(n).getAsJsonObject());
+            }
+            Map<int[], BlockState> picked = new LinkedHashMap<>();
+            for (JsonObject n : nodes) {
+                if (n.has("blocks")) {
+                    for (var b : n.getAsJsonArray("blocks")) {
+                        String[] p = b.getAsString().split(" ");
+                        picked.put(new int[]{Integer.parseInt(p[0]), Integer.parseInt(p[1]), Integer.parseInt(p[2])},
+                                Blocks.AIR.defaultBlockState());
+                    }
+                }
+            }
+            JsonObject source = nodes.get(nodes.size() - 2);
+            JsonObject end = nodes.get(nodes.size() - 1);
+            double[] at = {end.get("x").getAsDouble(), end.get("y").getAsDouble(), end.get("z").getAsDouble()};
+            setBlocks(ctx, picked);
+            // Away from every node: the load must not start the route.
+            tpRelY(ctx, source.get("x").getAsDouble() + 2.0, source.get("y").getAsDouble(),
+                    source.get("z").getAsDouble() + 2.0, 0f, 0f);
+            ctx.waitTicks(60);
+            int[] chunk = null;
+            if (deadBlock != null) {
+                chunk = ctx.computeOnClient(mc -> {
+                    BlockPos p = real(ModUnderTest.staticCall(FRAME, "current"), deadBlock[0], deadBlock[1], deadBlock[2]);
+                    return new int[]{p.getX() >> 4, p.getZ() >> 4};
+                });
+                forgetChunk(ctx, chunk[0], chunk[1]);
+            }
+            long m = LogTap.mark();
+            writeRoute(ctx, nodes);
+            ctx.waitTicks(40);
+            if (chunk != null) {
+                check(!logHas(m, "no look can land"), "a warp over an unloaded chunk was judged");
+                resendChunk(ctx, chunk[0], chunk[1]);
+            } else {
+                check(waitFor(ctx, 200, () -> logHas(m, "warp(s) ready in place")),
+                        "the dead warp was not replaced when the route loaded");
+            }
+            int holds0 = executorInt(ctx, "aimHolds");
+            int replans0 = executorInt(ctx, "hopReplans");
+            long mf = LogTap.mark();
+            tpRelY(ctx, source.get("x").getAsDouble(), source.get("y").getAsDouble(), source.get("z").getAsDouble(),
+                    0f, 0f);
+            boolean there = waitFor(ctx, 300, () -> {
+                Vec3 p = relPos(ctx);
+                return Math.hypot(p.x - at[0], p.z - at[2]) < 1.5 && Math.abs(p.y - at[1]) < 1.0;
+            });
+            for (String l : LogTap.since(m)) {
+                if (l.contains("RoutePlan") || l.contains("no look") || l.contains("repaired warp")) {
+                    println("  " + l);
+                }
+            }
+            int holds = executorInt(ctx, "aimHolds") - holds0;
+            int replans = executorInt(ctx, "hopReplans") - replans0;
+            println(name + ": arrived=" + there + " holds=" + holds + " replans=" + replans);
+            check(logHas(mf, "PATH: flying"), "the path node never flew");
+            check(there, "did not arrive on the pair's end (at " + relPos(ctx) + ")");
+            if (chunk == null) {
+                check(holds == 0 && replans == 0, "the flight held " + holds + " time(s), replanned " + replans);
+                check(logHas(mf, "repaired warp(s)"), "the replaced warps were not the ones flown");
+            }
+            String saved = fileNodes(ctx).get(nodes.size() - 2).getAsJsonObject().get("hops").toString();
+            check(saved.equals(source.get("hops").toString()), "his saved warps were rewritten: " + saved);
+        } finally {
+            ctx.runOnClient(mc -> {
+                mc.options.renderDistance().set(render);
+                ModUnderTest.set(ModUnderTest.config(AR_CONFIG), "setStartFromStartNodeOnly", true);
+                ModUnderTest.set(ModUnderTest.config("com.killer560.hub.livemap.LiveMapConfig"),
+                        "setInteractiveMapEnabled", true);
+            });
+            resetRoutes(ctx);
+            room = before;
+            buildRoom(ctx, 0);
+        }
+    }
+
+    private static void forgetChunk(ClientGameTestContext ctx, int cx, int cz) {
+        ctx.runOnClient(mc -> mc.getConnection().handleForgetLevelChunk(
+                new net.minecraft.network.protocol.game.ClientboundForgetLevelChunkPacket(
+                        new net.minecraft.world.level.ChunkPos(cx, cz))));
+        ctx.waitTicks(2);
+    }
+
+    private static void resendChunk(ClientGameTestContext ctx, int cx, int cz) {
+        AtomicReference<net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket> packet =
+                new AtomicReference<>();
+        ctx.runOnClient(mc -> {
+            var server = mc.getSingleplayerServer();
+            server.execute(() -> {
+                var level = server.overworld();
+                packet.set(new net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket(
+                        level.getChunk(cx, cz), level.getLightEngine(), null, null));
+            });
+        });
+        ctx.waitFor(mc -> packet.get() != null, 200);
+        ctx.runOnClient(mc -> mc.getConnection().handleLevelChunkWithLight(packet.get()));
+        ctx.waitTicks(20);
     }
 
     private static void writeRoute(ClientGameTestContext ctx, List<JsonObject> nodes) {
