@@ -2,6 +2,7 @@ package dev.testkit.gametest.hx;
 
 import dev.testkit.gametest.SameTick;
 import dev.testkit.gametest.mod.Mod;
+import dev.testkit.harness.Latency;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
@@ -11,6 +12,7 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * Mod branch tttlever-1225: Tic Tac Toe's lever that opens the room's secret chest, on the Grim server (default and experimental).
@@ -22,8 +24,9 @@ import java.util.Locale;
  *     "something opening" line came.
  * <li>{@code 1225-same-tttlever-<act>}: Secret Aura's lever click with his own action in the same tick, sharing it (his right click,
  *     his swap, a click in his inventory opened and closed between two ticks) or giving way (his left click, a teleport);
- *     {@code -twice}: its tick run twice a tick; {@code -both}: Secret Triggerbot looking at the same lever. One click a round, or
- *     the lever goes back up.
+ *     {@code -twice}: its tick run twice a tick; {@code -both}: Secret Triggerbot looking at the same lever over a real round trip,
+ *     so the answer to the first click (the triggerbot's, the aura's or his own, in turn) is still on its way when the next one
+ *     could go. One click a round, or the lever goes back up.
  * </ul>
  */
 final class HxTttLever1225Cases {
@@ -41,6 +44,9 @@ final class HxTttLever1225Cases {
     private static volatile int generation = 1_000;
     private static volatile boolean twice;
     private static boolean hooked;
+    /** {@code -both}: more ping than the slower feature needs to come second. */
+    private static final int PING_MS = 250;
+
     /** The height the mod reads room-relative y 69 at. */
     private static int y69;
 
@@ -285,12 +291,17 @@ final class HxTttLever1225Cases {
         };
     }
 
+    /** When Secret Triggerbot last clicked anything. */
+    private static long botClick(Session c) {
+        return c.onClient(mc -> (Long) Mod.field("secrettrigger.SecretTriggerbotFeature", "lastClickMs"));
+    }
+
     private static void same(Session c, SameTick.Act act, boolean twiceATick, boolean bot) {
         if (!Mod.isCheat()) {
             c.skipLegit("legit jar: Secret Aura is cheat-only");
             return;
         }
-        final int rounds = 8;
+        final int rounds = bot ? 9 : 8;
         String what = "lever aura + " + (act != null ? act.name() : bot ? "triggerbot" : "a second run");
         hook();
         build(c);
@@ -320,7 +331,15 @@ final class HxTttLever1225Cases {
                             && dev.testkit.compat.McPackets.useItemOnHitResult(u).getBlockPos().asLong() == key, 4, 5));
                 }
                 twice = twiceATick;
+                if (bot) {
+                    c.onClient(mc -> {
+                        Latency.install(PING_MS);
+                        return null;
+                    });
+                    c.ctx().waitTicks(30); // both have had this lever before the first round starts
+                }
                 String gate = givesWay(act);
+                int[] by = new int[3]; // -both: rounds clicked by the triggerbot, the aura, him
                 int met = 0;
                 int flicked = 0;
                 int doubled = 0;
@@ -328,6 +347,16 @@ final class HxTttLever1225Cases {
                     setLever(c, false);
                     long since = c.hx().head();
                     heldBy(c);
+                    int first = i % 3;
+                    long botWas = bot ? botClick(c) : 0;
+                    if (bot) {
+                        c.onClient(mc -> {
+                            Mod.set(BOT, "setDelayMs", first == 1 ? 150 : 0);
+                            if (first == 2) net.minecraft.client.KeyMapping.click(mc.options.keyUse.getDefaultKey());
+                            return null;
+                        });
+                        c.ctx().waitTicks(1); // his click goes while the lever is still last round's to both
+                    }
                     c.onClient(mc -> generation++); // a new run to the mod: the lever is a fresh one
                     for (int t = 0; t < 60 && clicks(c, since, lever()) == 0; t++) {
                         if (act == SameTick.Act.TP && t % 12 == 0) c.server().command(tp);
@@ -335,13 +364,22 @@ final class HxTttLever1225Cases {
                         met += gate != null && gate.equals(heldBy(c)) ? 1 : 0;
                     }
                     c.ctx().waitTicks(8);
+                    for (int t = 0; bot && t < 40 && !c.onClient(mc -> mc.level.getBlockState(lever()).getValue(LeverBlock.POWERED)); t++) {
+                        c.ctx().waitTicks(1); // the answer, or the next round starts with it still to come
+                    }
                     int n = clicks(c, since, lever());
+                    if (bot) {
+                        by[0] += botClick(c) != botWas ? 1 : 0;
+                        by[1] += c.onClient(mc -> ((Map<?, ?>) Mod.field("cheatutils.SecretAuraFeature", "attempts")).containsKey(key)) ? 1 : 0;
+                        by[2] += first == 2 && n > 0 ? 1 : 0;
+                    }
                     flicked += n == 1 ? 1 : 0;
                     doubled += n > 1 ? 1 : 0;
                 }
                 twice = false;
                 String line = what + ": " + flicked + " of " + rounds + " rounds with one click, " + doubled + " with more"
-                        + (gate == null ? "" : ", gave way to his action in " + met + " tick(s)");
+                        + (gate == null ? "" : ", gave way to his action in " + met + " tick(s)")
+                        + (bot ? ", clicked by the triggerbot in " + by[0] + ", the aura in " + by[1] + ", him in " + by[2] : "");
                 c.note(line);
                 if (st != null) {
                     SameTick cur = st;
@@ -351,9 +389,16 @@ final class HxTttLever1225Cases {
                 }
                 c.check(flicked >= rounds - 2, line);
                 c.check(doubled == 0, line + ": the lever goes back up");
+                c.check(!bot || by[0] > 0 && by[1] > 0 && by[2] > 1, line + ": not every one of them came first");
             }
         } finally {
             twice = false;
+            if (bot) {
+                c.onClient(mc -> {
+                    Latency.remove();
+                    return null;
+                });
+            }
             if (st != null) {
                 SameTick s2 = st;
                 c.onClient(mc -> {
