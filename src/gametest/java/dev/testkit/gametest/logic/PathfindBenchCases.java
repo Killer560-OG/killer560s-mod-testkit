@@ -17,6 +17,9 @@ import java.util.Random;
  * (ExactBench -Dlip geometry: a stone right in front of the goal, the start on a pillar 10 back and 10 up), so its plan
  * takes 2 warps where one exact aim does it. WarpGraph.plan now re-aims the plan's own stops with exact aims
  * (EtherSearch.shortcut): 1 warp, and that warp lands on the goal. Fails on origin (no WarpGraph.shortcut).
+ * 1225-logic-pathfind-prefer: a tile click may land on that lip block or on one behind a wall, nearer the tile's center. The graph
+ * counts 2 warps to each, an exact aim makes the lip 1 and the other stays 2, so the click takes 1. With the shortcut off both are
+ * 2 and it lands nearer the center. A planner that settles the tie before the re-aims flies 2.
  * 1126-logic-pathfind-tour: the Fairy Soul route order (GraphPathfinder.orderRoute) is the exact best on 24 seeded sets of
  * 8 and 12 souls (checked against a brute force / Held-Karp here). Origin's greedy tour plus 2-opt and single moves misses
  * the best on some of them. Asserts on route length only, never on time.
@@ -27,6 +30,12 @@ final class PathfindBenchCases {
     private static final String PF = "pathfinding.";
     private static final double RANGE = 60.0;
     private static final int TY = 4;
+    /** The start, on the pillar. */
+    private static final double SX = 10.5;
+    private static final double SY = TY + 11.0;
+    private static final double SZ = 12.5;
+    /** The landing behind the wall, on the tile's center. */
+    private static final int MIDDLE_X = 38;
 
     private PathfindBenchCases() {
     }
@@ -35,28 +44,15 @@ final class PathfindBenchCases {
 
     static void shortcut(LogicCase c) throws Exception {
         Class<?> gridI = Mod.cls(AC + "EtherSearch$Grid");
-        Class<?> ruleI = Mod.cls(AC + "WarpGraph$LandingRule");
-        Object grid = Proxy.newProxyInstance(gridI.getClassLoader(), new Class<?>[]{gridI}, (p, m, a) -> switch (m.getName()) {
-            case "flags" -> stone((int) a[0], (int) a[1], (int) a[2]) ? 1 << 4 : 9;
-            case "hashCode" -> System.identityHashCode(p);
-            case "equals" -> p == a[0];
-            default -> "grid";
-        });
-        Object rule = Proxy.newProxyInstance(ruleI.getClassLoader(), new Class<?>[]{ruleI}, (p, m, a) -> switch (m.getName()) {
-            case "ok" -> true;
-            case "hashCode" -> System.identityHashCode(p);
-            case "equals" -> p == a[0];
-            default -> "rule";
-        });
-        Object origin = plan(grid, rule, false);
-        Object now = plan(grid, rule, true);
-        int o = origin == null ? -1 : ((List<?>) origin).size();
-        int n = now == null ? -1 : ((List<?>) now).size();
+        Object grid = stub(gridI, a -> stone((int) a[0], (int) a[1], (int) a[2]) ? 1 << 4 : 9);
+        List<?> now = plan(graph(grid, true), grid, false);
+        int o = size(plan(graph(grid, false), grid, false));
+        int n = size(now);
         c.check("without the shortcut the floor graph takes 2 warps onto the lip goal (the case is real)", o == 2,
                 "origin " + o + " warp(s)");
         c.check("with the shortcut it is 1 warp", n == 1, "now " + n + " warp(s)");
         if (n == 1) {
-            Object h = ((List<?>) now).get(0);
+            Object h = now.get(0);
             Class<?> es = Mod.cls(AC + "EtherSearch");
             Object search = es.getConstructor(gridI).newInstance(grid);
             double eye = (double) es.getField("SNEAK_EYE").get(null);
@@ -69,6 +65,36 @@ final class PathfindBenchCases {
         c.note("origin " + o + " warp(s), now " + n);
     }
 
+    static void prefer(LogicCase c) throws Exception {
+        Object grid = stub(Mod.cls(AC + "EtherSearch$Grid"), a -> stone((int) a[0], (int) a[1], (int) a[2])
+                || (int) a[0] == 30 && (int) a[2] >= 4 && (int) a[2] <= 22 && (int) a[1] > TY && (int) a[1] <= TY + 20 ? 1 << 4 : 9);
+        Object plain = graph(grid, false);
+        int tie = size(plan(plain, grid, true));
+        int tieX = (int) Mod.field(plain, "lastLandX");
+        c.check("without the shortcut both landings are 2 warps and the click lands on the one nearer the center (the case is real)",
+                tie == 2 && tieX == MIDDLE_X, tie + " warp(s) onto x " + tieX);
+        Object graph = graph(grid, true);
+        int n = size(plan(graph, grid, true));
+        int x = (int) Mod.field(graph, "lastLandX");
+        c.check("with the shortcut the click takes the 1 warp onto the lip, not 2 to the center", n == 1 && x == 20,
+                n + " warp(s) onto x " + x);
+        c.note("tie " + tie + " warp(s) onto x " + tieX + ", shortcut " + n + " warp(s) onto x " + x);
+    }
+
+    private static int size(List<?> path) {
+        return path == null ? -1 : path.size();
+    }
+
+    /** One of the planner's one-method interfaces. */
+    private static Object stub(Class<?> type, java.util.function.Function<Object[], Object> answer) {
+        return Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type}, (p, m, a) -> switch (m.getName()) {
+            case "hashCode" -> System.identityHashCode(p);
+            case "equals" -> p == a[0];
+            case "toString" -> "stub";
+            default -> answer.apply(a);
+        });
+    }
+
     /** ExactBench.lip: a stone floor at y 4, one stone in front of the goal, the start's pillar at x 10. */
     private static boolean stone(int x, int y, int z) {
         if (x < 1 || x > 46 || z < 1 || z > 22 || y < 0) {
@@ -77,37 +103,38 @@ final class PathfindBenchCases {
         return y == TY || (x == 19 && z == 12 && y == TY + 1) || (x == 10 && z == 12 && y > TY && y <= TY + 10);
     }
 
-    private static Object plan(Object grid, Object rule, boolean shortcut) throws Exception {
+    /** The whole little world, warm. */
+    private static Object graph(Object grid, boolean shortcut) throws Exception {
         Class<?> ruleI = Mod.cls(AC + "WarpGraph$LandingRule");
-        Class<?> gridI = Mod.cls(AC + "EtherSearch$Grid");
         Class<?> wgc = Mod.cls(AC + "WarpGraph");
         Constructor<?> wc = wgc.getDeclaredConstructor(double.class, double.class, int.class, ruleI, int.class, int.class);
         wc.setAccessible(true);
-        Object g = wc.newInstance(RANGE, 1.05, 2, rule, 0, 29);
+        Object g = wc.newInstance(RANGE, 1.05, 2, stub(ruleI, a -> true), 0, 29);
         wgc.getField("partialFrom").setDouble(g, 0.3);
         wgc.getField("shortcut").setBoolean(g, shortcut);
         Object grids = (java.util.function.Supplier<Object>) () -> grid;
-        Method warm = null;
-        Method plan = null;
-        for (Method m : wgc.getDeclaredMethods()) {
-            if (m.getName().equals("warm") && m.getParameterCount() == 8) {
-                warm = m;
-            }
-            if (m.getName().equals("plan") && m.getParameterCount() == 5) {
-                plan = m;
+        Method warm = method(wgc, "warm", 8);
+        for (int i = 0; i < 400 && (boolean) warm.invoke(g, grid, grids, null, 1, SX, SY, SZ, 50_000_000L); i++) {
+            // until it says done
+        }
+        return g;
+    }
+
+    private static Method method(Class<?> owner, String name, int parameters) {
+        for (Method m : owner.getDeclaredMethods()) {
+            if (m.getName().equals(name) && m.getParameterCount() == parameters) {
+                m.setAccessible(true);
+                return m;
             }
         }
-        warm.setAccessible(true);
-        plan.setAccessible(true);
-        double sx = 10.5;
-        double sy = TY + 11.0;
-        double sz = 12.5;
-        for (int i = 0; i < 400 && (boolean) warm.invoke(g, grid, grids, null, 1, sx, sy, sz, 50_000_000L); i++) {
-            // the whole little world
-        }
+        throw new AssertionError("no " + owner.getName() + "." + name + " with " + parameters + " parameters");
+    }
+
+    /** From the pillar onto the lip block, or ({@code tile}) onto either landing of the tile, its center at {@link #MIDDLE_X}. */
+    private static List<?> plan(Object g, Object grid, boolean tile) throws Exception {
         Class<?> hopC = Mod.cls(AC + "EtherSearch$Hop");
         Object start = hopC.getDeclaredConstructor(double.class, double.class, double.class, int.class, int.class, int.class,
-                float.class, float.class).newInstance(sx, sy, sz, 10, TY + 11, 12, 0f, 0f);
+                float.class, float.class).newInstance(SX, SY, SZ, 10, TY + 11, 12, 0f, 0f);
         Class<?> gc = Mod.cls(AC + "WarpGraph$Goal");
         Constructor<?> k = gc.getDeclaredConstructor();
         k.setAccessible(true);
@@ -116,7 +143,13 @@ final class PathfindBenchCases {
         gc.getField("y").setInt(goal, TY);
         gc.getField("z").setInt(goal, 12);
         gc.getField("tile").setInt(goal, -1);
-        return plan.invoke(g, grid, start, goal, System.nanoTime() + 2_000_000_000L, 16);
+        if (tile) {
+            gc.getField("region").set(goal, stub(Mod.cls(AC + "EtherSearch$CellTest"),
+                    a -> (int) a[1] == TY && (int) a[2] == 12 && ((int) a[0] == 20 || (int) a[0] == MIDDLE_X)));
+            gc.getField("preferX").setDouble(goal, MIDDLE_X + 0.5);
+            gc.getField("preferZ").setDouble(goal, 12.5);
+        }
+        return (List<?>) method(g.getClass(), "plan", 5).invoke(g, grid, start, goal, System.nanoTime() + 2_000_000_000L, 16);
     }
 
     // ------------------------------------------------------------------------------------------- the tour
