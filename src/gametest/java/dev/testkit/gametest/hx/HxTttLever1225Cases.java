@@ -21,8 +21,9 @@ import java.util.Locale;
  * <li>{@code 1225-opening-aura / -trigger}: a chest that answered "locked" is clicked again, from where he stands, once Hypixel's
  *     "something opening" line came.
  * <li>{@code 1225-same-tttlever-<act>}: Secret Aura's lever click with his own action in the same tick, sharing it (his right click,
- *     his swap) or giving way (his left click, his inventory, a teleport); {@code -twice}: its tick run twice a tick; {@code -both}:
- *     Secret Triggerbot looking at the same lever. One click a round, or the lever goes back up.
+ *     his swap, a click in his inventory opened and closed between two ticks) or giving way (his left click, a teleport);
+ *     {@code -twice}: its tick run twice a tick; {@code -both}: Secret Triggerbot looking at the same lever. One click a round, or
+ *     the lever goes back up.
  * </ul>
  */
 final class HxTttLever1225Cases {
@@ -279,7 +280,6 @@ final class HxTttLever1225Cases {
     private static String givesWay(SameTick.Act act) {
         return act == null ? null : switch (act) {
             case ATTACK -> "his own attack click goes this tick";
-            case OPEN_CLICK -> "settling after a screen transition";
             case TP -> "a server position packet this tick";
             default -> null;
         };
@@ -315,7 +315,7 @@ final class HxTttLever1225Cases {
             try (HxKit.Settings on = auraOn(c); HxKit.Settings on2 = bot ? botOn(c) : new HxKit.Settings(c)) {
                 if (act != null) {
                     // The aura needs two free ticks in a row, one to turn and one to click: not his action on every one it gives way to.
-                    int every = act == SameTick.Act.ATTACK ? 3 : act == SameTick.Act.OPEN_CLICK ? 6 : 1;
+                    int every = act == SameTick.Act.ATTACK ? 3 : 1;
                     st = c.onClient(mc -> SameTick.start(act, every, p -> p instanceof ServerboundUseItemOnPacket u
                             && dev.testkit.compat.McPackets.useItemOnHitResult(u).getBlockPos().asLong() == key, 4, 5));
                 }
