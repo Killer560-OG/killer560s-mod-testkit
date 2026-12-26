@@ -49,7 +49,7 @@ final class BloodRoom1225Shot {
                 String found = (String) Mod.staticCall("livemap.MapInference", "testCurrent", "F7");
                 McCompat.setScreen(mc, new ChromaWaveCases.Canvas((g, screen) -> {
                     g.pose().pushMatrix();
-                    g.pose().scale(2f, 2f);
+                    g.pose().scale(1.5f, 1.5f);
                     try {
                         paint.invoke(null, g, 10, 10, -1);
                     } catch (ReflectiveOperationException e) {

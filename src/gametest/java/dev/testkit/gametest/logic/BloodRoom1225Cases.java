@@ -111,7 +111,7 @@ final class BloodRoom1225Cases {
             c.eq("Funny Map: the tile behind the blood door is the Blood Room", "Blood@0,10", inferred());
             c.eq("... painted as one tile in the Blood color", "[0,100-16,116" + blood() + "]", inferredFills().toString());
             c.eq("... and labeled Blood on the HUD map", "[Blood@0,5]", bloodLabels().toString());
-            load(his("x"));
+            load(his("#"));
             c.eq("its chunk seen empty (not filled in yet): still drawn", "Blood@0,10", inferred());
             load(his("="));
             c.eq("the real room arrives unidentified: nothing inferred", "", inferred());
@@ -185,8 +185,8 @@ final class BloodRoom1225Cases {
             Mod.staticCall(LMF, "testLoadMap", (Object) new String[]{"          r"});
             List<?> groups = (List<?>) Mod.staticCall(LMF, "groupsView");
             Object room = groups.get(lavaGroup());
-            c.check("it is one room of two tiles, unexplored", ((int[]) Mod.call(room, "tiles")).length == 2
-                    && (Boolean) Mod.staticCall(MP, "unexplored", room), "tiles " + java.util.Arrays.toString((int[]) Mod.call(room, "tiles")));
+            c.check("it is one room of two tiles, unexplored", ((int[]) Mod.field(room, "tiles")).length == 2
+                    && (Boolean) Mod.staticCall(MP, "unexplored", room), "tiles " + java.util.Arrays.toString((int[]) Mod.field(room, "tiles")));
             c.eq("a long room is never taken for the Blood Room", false, Mod.staticCall(MP, "unopenedBloodRoom", room));
             c.eq("... so the Blood Room is the other side", "Blood@0,10", inferred());
         });
