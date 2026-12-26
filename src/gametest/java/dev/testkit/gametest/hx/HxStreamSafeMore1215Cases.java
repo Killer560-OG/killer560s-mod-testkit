@@ -189,7 +189,7 @@ final class HxStreamSafeMore1215Cases {
 
     private static BufferedImage shot(Session c, String name) {
         try {
-            return javax.imageio.ImageIO.read(c.ctx().takeScreenshot("1215-streamsafe-" + name).toFile());
+            return HxStreamSafe1214Cases.shot(c, "1215-streamsafe-" + name);
         } catch (Exception e) {
             throw new AssertionError("screenshot " + name + " failed: " + e);
         }

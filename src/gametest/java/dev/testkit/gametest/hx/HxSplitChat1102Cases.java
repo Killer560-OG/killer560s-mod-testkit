@@ -2,8 +2,10 @@ package dev.testkit.gametest.hx;
 
 import com.mojang.authlib.GameProfile;
 import dev.testkit.gametest.mod.Mod;
+import dev.testkit.compat.McCompat;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.chat.GuiMessage;
 import net.minecraft.client.player.RemotePlayer;
 import net.minecraft.network.chat.Component;
@@ -47,6 +49,7 @@ final class HxSplitChat1102Cases {
         s.test("1102-splitchat-core0ticks", c -> coreZero(c, true));
         s.test("1104-logic-core-dead", HxSplitChat1102Cases::coreDead);
         s.test("1201-split300-line", HxSplitChat1102Cases::score300);
+        s.test("1226-split300-hud", HxSplitChat1102Cases::score300Hud);
         s.test("1204-splits-hud-draws", HxSplitChat1102Cases::hudDraws);
     }
 
@@ -334,6 +337,204 @@ final class HxSplitChat1102Cases {
             c.check(off == 0, "switch off still printed " + off + " lines");
         } finally {
             c.onClient(mc -> {
+                Mod.setField(LAG, "pingClockSeen", seen);
+                return null;
+            });
+        }
+    }
+
+    // ---- 300 Score On HUD (split300-hud-1226) ----------------------------------------------------------------------
+
+    private static final String HUD = SPLITS + "$SplitTimersHudElement";
+
+    /** The Split Timers HUD's drawn lines as "name|time", colors stripped, dividers as "-". */
+    private static List<String> hudLines(Session c) {
+        c.ctx().waitTicks(1);   // the element caches its layout for a few ms
+        return c.onClient(mc -> {
+            List<String> out = new ArrayList<>();
+            for (Object line : (List<?>) Mod.staticCall(HUD, "layout")) {
+                String text = ChatFormatting.stripFormatting((String) Mod.call(line, "text"));
+                String time = (String) Mod.call(line, "time");
+                out.add(text.isBlank() ? "-" : text + "|" + ChatFormatting.stripFormatting(time));
+            }
+            return out;
+        });
+    }
+
+    private static int at(List<String> rows, String name) {
+        for (int i = 0; i < rows.size(); i++) {
+            if (rows.get(i).startsWith(name + "|")) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private static String timeOf(List<String> rows, String name) {
+        int i = at(rows, name);
+        return i < 0 ? null : rows.get(i).substring(name.length() + 1);
+    }
+
+    private static List<String> chatSince(Session c, int before) {
+        return c.onClient(mc -> {
+            List<GuiMessage> all = allMessages(mc);
+            List<String> out = new ArrayList<>();
+            for (int i = 0; i < all.size() - before; i++) {
+                if (all.get(i).content().getString().startsWith("300 Score")) {
+                    out.add(all.get(i).content().getString());
+                }
+            }
+            return out;
+        });
+    }
+
+    private static int chatCount(Session c) {
+        return c.onClient(mc -> allMessages(mc).size());
+    }
+
+    private static void line(Session c, String text, long at) {
+        c.onClient(mc -> Mod.staticCall(SPLITS, "onLine", text, at));
+    }
+
+    private static void set(Session c, String setter, boolean on) {
+        c.onClient(mc -> {
+            Mod.set(SPLIT_CFG, setter, on);
+            return null;
+        });
+    }
+
+    private static void newRun(Session c, long t) {
+        line(c, "Starting in 1 second.", t);
+        line(c, RUN[0][0], t + 1000L);
+    }
+
+    /** The HUD row: counts up, freezes at the chat line's number in run order, resets, and obeys its own switch. */
+    private static void score300Hud(Session c) {
+        boolean seen = c.onClient(mc -> (Boolean) Mod.field(LAG, "pingClockSeen"));
+        try (Settings set = new Settings(c).with(SPLIT_CFG, "Enabled", true).with(SPLIT_CFG, "Score300Split", true)
+                .with(SPLIT_CFG, "Score300Hud", true).with(SPLIT_CFG, "LaglessTimes", true)
+                .with(SPLIT_CFG, "TickCounting", false).with(SPLIT_CFG, "CoreEntryTimes", false)
+                .with(SPLIT_CFG, "WatcherMoveSplit", false).with(SPLIT_CFG, "P5DragonLines", false)
+                .with(SPLIT_CFG, "P5RelicLines", false)) {
+            dungeon(c);
+            c.onClient(mc -> {
+                Mod.setField(LAG, "pingClockSeen", true);
+                return null;
+            });
+            long t = System.currentTimeMillis() - 400_000L;
+            newRun(c, t);
+
+            // Counting.
+            String a = timeOf(hudLines(c), "300 Score");
+            c.ctx().waitTicks(20);
+            List<String> live = hudLines(c);
+            String b = timeOf(live, "300 Score");
+            c.note("counting " + a + " -> " + b + " in " + live);
+            c.check(a != null && b != null && !a.equals(b), "300 Score row does not count: " + a + " -> " + b);
+            c.check(at(live, "300 Score") == at(live, "Boss Entry") + 1, "while counting in the clear the row is not under Boss Entry: " + live);
+
+            // Reached at a set time: the same number as the chat line, and it stays.
+            long lag0 = c.onClient(mc -> (Long) Mod.staticCall(LAG, "accumulatedLagMs"));
+            int before = chatCount(c);
+            c.onClient(mc -> Mod.staticCall(SPLITS, "score300", t + 1000L + 252_300L, lag0 + 4000L));
+            c.onClient(mc -> Mod.staticCall(SPLITS, "onScore", 305));
+            List<String> chat = chatSince(c, before);
+            c.check(chat.equals(List.of("300 Score reached in 4m 12.30s with lag, 4m 8.30s without lag.")), "chat: " + chat);
+            String fixed = "4m 12.30s (4m 8.30s)";
+            c.ctx().waitTicks(20);
+            c.check(fixed.equals(timeOf(hudLines(c), "300 Score")), "row is not the chat line's time: " + hudLines(c));
+
+            // Later splits append below it; the run's end leaves it alone.
+            line(c, RUN[1][0], t + 23_390L);
+            line(c, RUN[2][0], t + 70_890L);
+            line(c, RUN[3][0], t + 300_000L);
+            line(c, RUN[8][0], t + 340_000L);
+            List<String> done = hudLines(c);
+            c.note("300 in the clear, run over " + done);
+            c.check(fixed.equals(timeOf(done, "300 Score")), "row moved after the run: " + done);
+            c.check(at(done, "300 Score") == at(done, "Boss Entry") + 1, "row left its place: " + done);
+
+            // Reload keeps the switch.
+            c.onClient(mc -> {
+                Mod.call(Mod.cfg(SPLIT_CFG), "save");
+                Mod.set(SPLIT_CFG, "setScore300Hud", false);
+                Mod.staticCall("profiles.ProfileManager", "reloadAllConfigs");
+                return null;
+            });
+            c.check(c.onClient(mc -> (Boolean) Mod.call(Mod.cfg(SPLIT_CFG), "isScore300Hud")), "300 Score On HUD lost on reload");
+            c.onClient(mc -> {
+                Mod.setField(LAG, "pingClockSeen", true);
+                return null;
+            });
+
+            // A new run counts again; one that ends without 300 stops it at the end, like Total.
+            long u = System.currentTimeMillis() - 500_000L;
+            newRun(c, u);
+            String reset = timeOf(hudLines(c), "300 Score");
+            c.check(reset != null && !reset.equals(fixed), "new run kept the old 300 time: " + reset);
+            line(c, RUN[1][0], u + 23_390L);
+            line(c, RUN[2][0], u + 70_890L);
+            line(c, RUN[3][0], u + 77_000L);
+            line(c, RUN[8][0], u + 201_000L);
+            c.ctx().waitTicks(20);
+            List<String> no300 = hudLines(c);
+            c.note("no 300 " + no300);
+            c.check(timeOf(no300, "Total") != null && timeOf(no300, "Total").equals(timeOf(no300, "300 Score")),
+                    "without 300 the row does not stop with the run: " + no300);
+
+            // Reached in the boss with the chat line off: no chat, the row under the boss rows.
+            set(c, "setScore300Split", false);
+            c.check(c.onClient(mc -> (Boolean) Mod.staticCall(SPLITS, "score300Wanted")), "HUD alone does not ask for the score estimate");
+            long v = System.currentTimeMillis() - 250_000L;
+            newRun(c, v);
+            line(c, RUN[1][0], v + 23_390L);
+            line(c, RUN[2][0], v + 70_890L);
+            line(c, RUN[3][0], v + 77_000L);
+            line(c, RUN[4][0], v + 105_000L);
+            int b2 = chatCount(c);
+            c.onClient(mc -> Mod.staticCall(SPLITS, "onScore", 300));
+            String boss = timeOf(hudLines(c), "300 Score");
+            c.check(chatSince(c, b2).isEmpty(), "chat line with its switch off: " + chatSince(c, b2));
+            c.ctx().waitTicks(20);
+            line(c, RUN[5][0], System.currentTimeMillis());
+            List<String> inBoss = hudLines(c);
+            c.note("300 in the boss " + inBoss);
+            c.check(boss != null && boss.equals(timeOf(inBoss, "300 Score")), "row moved after 300 in the boss: " + boss + " / " + inBoss);
+            c.check(at(inBoss, "300 Score") > at(inBoss, "Boss") && at(inBoss, "300 Score") == at(inBoss, "Total") - 2,
+                    "row is not under the boss rows: " + inBoss);
+            c.ctx().takeScreenshot("split300-hud-ingame");
+            c.onClient(mc -> {
+                try {
+                    McCompat.setScreen(mc, (Screen) Mod.cls("hud.HudEditorScreen").getConstructor(Screen.class).newInstance((Object) null));
+                } catch (ReflectiveOperationException e) {
+                    throw new AssertionError(e);
+                }
+                return null;
+            });
+            c.ctx().waitTicks(5);
+            List<String> editor = hudLines(c);
+            c.ctx().takeScreenshot("split300-hud-editor");
+            c.onClient(mc -> {
+                McCompat.setScreen(mc, null);
+                return null;
+            });
+            c.check(at(editor, "300 Score") >= 0, "no 300 Score row in the HUD editor: " + editor);
+
+            // Off: no row, and the chat line still works on its own; both off asks for nothing.
+            set(c, "setScore300Hud", false);
+            set(c, "setScore300Split", true);
+            long w = System.currentTimeMillis() - 100_000L;
+            newRun(c, w);
+            int b3 = chatCount(c);
+            c.onClient(mc -> Mod.staticCall(SPLITS, "onScore", 300));
+            List<String> off = hudLines(c);
+            c.check(at(off, "300 Score") < 0 && at(off, "Total") >= 0, "row with its switch off: " + off);
+            c.check(chatSince(c, b3).size() == 1, "chat line alone: " + chatSince(c, b3));
+            set(c, "setScore300Split", false);
+            c.check(!c.onClient(mc -> (Boolean) Mod.staticCall(SPLITS, "score300Wanted")), "estimate still wanted with both off");
+        } finally {
+            c.onClient(mc -> {
+                McCompat.setScreen(mc, null);
                 Mod.setField(LAG, "pingClockSeen", seen);
                 return null;
             });

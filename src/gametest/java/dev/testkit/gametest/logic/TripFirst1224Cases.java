@@ -180,7 +180,8 @@ final class TripFirst1224Cases {
             }
             c.note(String.format(java.util.Locale.ROOT, "RESULT finishing the graph after the door %.1f ms, the trip right"
                     + " after the door %.1f ms at worst", all, worst));
-            c.check("finishing the graph is real work", all > 60, all + " ms");
+            // A warm JIT does it in about 55 ms. Enough that half of it is still far above a trip that does not wait (1 ms).
+            c.check("finishing the graph is real work", all > 20, all + " ms");
             c.check("the trip does not wait for the whole graph", worst < all / 2, worst + " ms of " + all + " ms");
 
             // Background work stops for a waiting trip, and what it left is still done afterwards.
@@ -262,7 +263,7 @@ final class TripFirst1224Cases {
             for (int i = 0; i < 200 && ran.get() < 5; i++) {
                 ctx.waitTicks(1);
             }
-            ctx.waitTicks(5);
+            awaitLine(mark, l -> WAITED.matcher(l).find());
             double waited = -1;
             for (String l : LogTap.since(mark)) {
                 Matcher m = WAITED.matcher(l);
@@ -281,10 +282,22 @@ final class TripFirst1224Cases {
             for (int i = 0; i < 100 && ran.get() < 2; i++) {
                 ctx.waitTicks(1);
             }
-            ctx.waitTicks(5);
             c.check("a canceled trip is dropped before its search",
-                    LogTap.since(mark).stream().anyMatch(l -> l.contains("was dropped before its search began")));
+                    awaitLine(mark, l -> l.contains("was dropped before its search began")));
             c.check("nothing is left waiting after a cancel", !(Boolean) Mod.staticCall(EXEC, "tripSearchWaiting"));
+        }
+    }
+
+    /** The planner's line can reach the log after the last job has counted itself: up to 10 s of real time for it. */
+    private static boolean awaitLine(long mark, java.util.function.Predicate<String> wanted) {
+        for (long end = System.nanoTime() + 10_000_000_000L; ; ctx.waitTicks(1)) {
+            if (LogTap.since(mark).stream().anyMatch(wanted)) {
+                ctx.waitTicks(5);
+                return true;
+            }
+            if (System.nanoTime() > end) {
+                return false;
+            }
         }
     }
 
