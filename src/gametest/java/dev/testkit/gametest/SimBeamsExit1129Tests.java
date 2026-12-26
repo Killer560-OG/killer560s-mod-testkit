@@ -103,6 +103,27 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
     }
 
     private static void one(ClientGameTestContext ctx, String name, boolean miss) {
+        onFloor(ctx, name, () -> floorCode(NAME_FAR.equals(name), AIR_PUZZLE.equals(name), ROOM), failures -> {
+            if (AIR_CLEAR.equals(name) || AIR_MISS.equals(name)) {
+                SimAcGhostMob1223Tests.give(ctx, "ASPECT_OF_THE_VOID", "HYPERION");
+                SimAutoClearTests.setMode(ctx, "ANY_MOB_ROOM", "HYPERION");
+            } else if (AIR_SECRET.equals(name)) {
+                route(ctx, name, "Long Hall");
+            }
+            body(ctx, name, miss, failures);
+        }, () -> {
+            tapOff();
+            LogTap.onModLine = null;
+            ctx.runOnClient(mc -> {
+                setDropLast(0);
+                puzzles(false);
+            });
+        });
+    }
+
+    /** The floor of {@code code} in the sim with Dungeon Autopilot set up (it does puzzles and clears rooms), {@code body} on it, all put back. */
+    static void onFloor(ClientGameTestContext ctx, String name, java.util.function.Supplier<String> code,
+                        java.util.function.Consumer<List<String>> body, Runnable cleanup) {
         if (!dev.testkit.gametest.mod.Mod.isCheat()) {
             Scenario.skipped(name, "Dungeon Autopilot and Auto Beams are cheat build only");
             return;
@@ -157,38 +178,28 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
         });
         List<String> failures = new ArrayList<>();
         try {
-            String code = ctx.computeOnClient(mc -> floorCode(NAME_FAR.equals(name), AIR_PUZZLE.equals(name)));
-            println(name, "floor code " + code);
+            String floor = ctx.computeOnClient(mc -> code.get());
+            println(name, "floor code " + floor);
             try {
-                SimPlannerGapsTests.buildFloor(ctx, name, code);
+                SimPlannerGapsTests.buildFloor(ctx, name, floor);
             } catch (AssertionError e) {
                 if (!String.valueOf(e.getMessage()).contains("never reported warm")) {
                     throw e;
                 }
                 println(name, "NOTE " + e.getMessage() + " - going on (a second floor in one client, or a loaded PC)");
             }
-            if (air && clears) {
-                SimAcGhostMob1223Tests.give(ctx, "ASPECT_OF_THE_VOID", "HYPERION");
-                SimAutoClearTests.setMode(ctx, "ANY_MOB_ROOM", "HYPERION");
-            }
-            if (routes) {
-                route(ctx, name, "Long Hall");
-            }
-            body(ctx, name, miss, failures);
+            body.accept(failures);
         } catch (Throwable t) {
             failures.add("scenario threw: " + t);
             t.printStackTrace(System.out);
         } finally {
             String routesWas = routesBefore;
-            tapOff();
-            LogTap.onModLine = null;
+            cleanup.run();
             ctx.runOnClient(mc -> {
                 if ((Boolean) ModUnderTest.staticCall(AS, "isRunning")) {
                     ModUnderTest.staticCall(AS, "stop", new Class<?>[]{String.class, boolean.class},
                             new Object[]{"test over", true});
                 }
-                setDropLast(0);
-                puzzles(false);
                 ModUnderTest.set(ac, "setEnabled", false);
                 ModUnderTest.set(ar, "setEnabled", (Boolean) before[2]);
                 ModUnderTest.call(ac, "setMode", new Class<?>[]{before[0].getClass()}, new Object[]{before[0]});
@@ -237,16 +248,16 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
 
     /** 1128-sim-ac-dome-lever's floor (big enough for the floor graph to warm), Creeper Beams where the Dome was. */
     static String floorCode() {
-        return floorCode(false, false);
+        return floorCode(false, false, ROOM);
     }
 
     /**
-     * {@code far}: Fairy and Long Hall change places, so the room next door has no mobs to clear. {@code puzzle}: Three
-     * Weirdos where Fairy was, a second puzzle for the autopilot to go to.
+     * {@code puzzle} in the last cell. {@code far}: Fairy and Long Hall change places, so the room next door has no mobs to
+     * clear. {@code weirdos}: Three Weirdos where Fairy was, a second puzzle for the autopilot to go to.
      */
-    static String floorCode(boolean far, boolean puzzle) {
-        String[] names = far ? new String[]{"Entrance", "Pirate", "Beams", "Dueces", "Long Hall", "Fairy", ROOM}
-                : new String[]{"Entrance", "Pirate", "Beams", "Dueces", puzzle ? WEIRDOS : "Fairy", "Long Hall", ROOM};
+    static String floorCode(boolean far, boolean weirdos, String puzzle) {
+        String[] names = far ? new String[]{"Entrance", "Pirate", "Beams", "Dueces", "Long Hall", "Fairy", puzzle}
+                : new String[]{"Entrance", "Pirate", "Beams", "Dueces", weirdos ? WEIRDOS : "Fairy", "Long Hall", puzzle};
         int cells = GRID * GRID;
         int[] room = new int[cells];
         int[] door = new int[cells];
@@ -261,8 +272,8 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
         for (int[] r : rooms) {
             rot[r[1] * GRID + r[0]] = r[2] == 1 ? pirateRot : 0;
         }
-        rot[8 * GRID + 6] = eastDoorRotation(ROOM); // its one doorway onto Long Hall, or the room has no way out
-        if (puzzle) {
+        rot[8 * GRID + 6] = eastDoorRotation(puzzle); // its one doorway onto Long Hall, or the room has no way out
+        if (weirdos) {
             rot[6 * GRID + 4] = eastDoorRotation(WEIRDOS);
         }
         door[7 * GRID + 10] = 4;
@@ -721,9 +732,10 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
         return me != null && me.onGround();
     }
 
-    private static double[] at(String end) {
+    /** The position of an "end x y z" row, null for any other. */
+    static double[] at(String end) {
         String[] f = end.split(" ");
-        return f.length < 4 ? null : new double[]{Double.parseDouble(f[1]), Double.parseDouble(f[2]), Double.parseDouble(f[3])};
+        return f.length < 4 || !"end".equals(f[0]) ? null : new double[]{Double.parseDouble(f[1]), Double.parseDouble(f[2]), Double.parseDouble(f[3])};
     }
 
     private static void println(String name, String s) {
