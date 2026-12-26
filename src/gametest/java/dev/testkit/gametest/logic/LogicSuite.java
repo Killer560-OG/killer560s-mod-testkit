@@ -44,6 +44,8 @@ import java.util.Map;
  * 1222-logic-picked-links      every class links with only what its module requires (PickedLinks1222Cases), TEST thread
  * 1222-logic-picked-calls      features on a jar picked without a module they used to call (PickedCalls1222Cases), TEST
  *                              thread: it opens and closes a singleplayer world
+ * 1225-logic-planner-helpers  the warming threads run at normal priority while a plan is waited for
+ *                              (PlannerHelpers1225Cases), TEST thread: it opens and closes a singleplayer world
  * 2776-logic-mana-world-reset the etherwarp mana hold (Stat Bars' action-bar reading) clears on every world change
  *                              (ManaResetCases), TEST thread: it opens and closes a singleplayer world
  * 1224-logic-ac-tripfirst      a trip right after a door opened does not wait for the whole floor graph (TripFirst1224Cases)
@@ -256,6 +258,8 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.runOffClient(ctx, "2776-logic-mana-world-reset", ManaResetCases::worldReset);
         LogicCase.runOffClient(ctx, "1202-logic-mana-lore-cost", ManaResetCases::loreCost);
         LogicCase.runOffClient(ctx, "1223-logic-mana-count", ManaResetCases::count);
+        PlannerHelpers1225Cases.ctx = ctx;
+        LogicCase.runOffClient(ctx, "1225-logic-planner-helpers", PlannerHelpers1225Cases::priorities);
         IdleSpeed1223Cases.ctx = ctx;
         LogicCase.runOffClient(ctx, "1223-logic-idle-speed", IdleSpeed1223Cases::shortCase);
         // Thirteen minutes of waiting: only when its own name is asked for.
