@@ -404,6 +404,9 @@ final class HxShortHop1225Cases {
             // Round him on S, A, B and C: entities are only picked from nearby sections.
             c.server().command("summon minecraft:interaction -439.0 148 -420.5 {width:20f,height:16f,response:true,"
                     + "Tags:[\"sametick\"]}");
+            // And one on S: the click may be handled before or after the first warp's answer moves him to A.
+            c.server().command(String.format(Locale.ROOT, "summon minecraft:interaction %.1f 148 %.1f {width:6f,height:8f,"
+                    + "response:true,Tags:[\"sametick\"]}", S.x, S.z));
             c.ctx().waitTicks(10);
             dev.testkit.harness.PacketTrace.tap = p -> {
                 if (before != null) {
