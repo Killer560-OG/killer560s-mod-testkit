@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-25T19:59:42",
- "modSource": "batchb",
- "modGitSha": "ef7fcf8702260445e997d9e7ec042990cc6362d1",
+ "generatedAt": "2026-12-25T20:25:27",
+ "modSource": "batch",
+ "modGitSha": "2919a40aa72c94ebfa9c52046bfcd328877cd571",
  "modSourceDirty": false,
  "count": 1118,
  "byKind": {
@@ -13111,7 +13111,7 @@
    "field": "TAB",
    "index": null,
    "file": "src/main/java/com/killer560/hub/util/AttackCooldown.java",
-   "line": 48,
+   "line": 47,
    "regex": "^\\s*Attack Speed: [^\\d\\s]{0,2}\\s?(\\d{1,3})(?:\\.\\d{1,2})?%?(?:\\s.{0,24})?$",
    "flags": null,
    "kind": "field",
