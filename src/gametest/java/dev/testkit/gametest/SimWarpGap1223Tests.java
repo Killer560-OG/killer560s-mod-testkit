@@ -5,6 +5,7 @@ import dev.testkit.harness.PacketTrace;
 
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.event.Event;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.protocol.Packet;
@@ -12,6 +13,7 @@ import net.minecraft.network.protocol.game.ClientboundOpenScreenPacket;
 import net.minecraft.network.protocol.game.ServerboundClientTickEndPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 
 import java.util.ArrayList;
@@ -118,7 +120,10 @@ public final class SimWarpGap1223Tests {
         Wire() {
             if (!hooked) {
                 hooked = true;
-                ClientTickEvents.START_CLIENT_TICK.register(mc -> {
+                // Before the mod's own handlers: a window that comes in while they run is one only the next tick can act on.
+                Identifier first = Identifier.fromNamespaceAndPath("testkit", "before_the_mod");
+                ClientTickEvents.START_CLIENT_TICK.addPhaseOrdering(first, Event.DEFAULT_PHASE);
+                ClientTickEvents.START_CLIENT_TICK.register(first, mc -> {
                     Wire w = on;
                     if (w != null) {
                         w.tickStart();
