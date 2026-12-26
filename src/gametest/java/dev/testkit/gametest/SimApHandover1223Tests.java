@@ -35,9 +35,12 @@ public class SimApHandover1223Tests implements FabricClientGameTest {
     /** The sneak in tick 0, then the 3 ticks the server must have heard it for: tick 4 is the soonest a burst can go. */
     private static final int GO_BOUND = 5;
 
-    /** What left since the hand-over, in order: shift, up, use, end (the client tick's end). */
+    /** What left since the hand-over, in order: shift, up, use@N, end (a tick-end packet, banked ones too). */
     private static final List<String> WIRE = new ArrayList<>();
     private static Consumer<Packet<?>> prevTap;
+    /** Real client ticks. A banked burst puts a tick-end after each warp, so the wire's ends cannot bound it. */
+    private static volatile int realTick;
+    private static boolean counting;
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
@@ -55,13 +58,18 @@ public class SimApHandover1223Tests implements FabricClientGameTest {
 
     private static void body(ClientGameTestContext ctx, List<String> failures) {
         prevTap = dev.testkit.harness.PacketTrace.tap;
+        if (!counting) {
+            counting = true;
+            ctx.runOnClient(mc -> net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK
+                    .register(c -> realTick++));
+        }
         Vec3 home = SimAcSpawnFar1202Tests.ready(ctx);
         Consumer<Packet<?>> chain = prevTap;
         dev.testkit.harness.PacketTrace.tap = p -> {
             if (chain != null) {
                 chain.accept(p);
             }
-            String what = p instanceof ServerboundClientTickEndPacket ? "end" : p instanceof ServerboundUseItemPacket ? "use"
+            String what = p instanceof ServerboundClientTickEndPacket ? "end" : p instanceof ServerboundUseItemPacket ? "use@" + realTick
                     : p instanceof ServerboundPlayerInputPacket in ? in.input().shift() ? "shift" : "up" : null;
             if (what != null) {
                 synchronized (WIRE) {
@@ -121,17 +129,18 @@ public class SimApHandover1223Tests implements FabricClientGameTest {
             int sneak = -1;
             int first = -1;
             int burst = 0;
+            String firstUse = null;
             for (String w : wire) {
                 if (w.equals("end")) {
-                    if (first >= 0) {
-                        break;
-                    }
                     ends++;
                 } else if (w.equals("shift") && sneak < 0) {
                     sneak = ends;
-                } else if (w.equals("use")) {
-                    first = first < 0 ? ends : first;
-                    burst++;
+                } else if (w.startsWith("use@")) {
+                    if (firstUse == null) {
+                        firstUse = w;
+                        first = ends;
+                    }
+                    burst += w.equals(firstUse) ? 1 : 0;
                 }
             }
             String row = String.format(Locale.US, "%s, %.0f blocks: handed %s, sneak +%d, first warp +%d, %d in that tick, there %s",
