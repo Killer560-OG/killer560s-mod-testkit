@@ -64,6 +64,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxMapSettle1225Cases.register(s); // a puzzle click right after a map trip (aclt-puzzlesettle-1225)
                     HxHideLow1129Cases.register(s);   // 1129-hx-hidelow-same-* (ac-hide-low-1129)
                     HxSocialCases.register(s);
+                    HxThornParty1223Cases.register(s); // thorn-overkill-party-1223
                     HxHudCases.register(s);
                     HxBatCases.register(s); // 521-523, the Murkbat bat bonus (own block)
                     HxScoreChatDone1126Cases.register(s);
