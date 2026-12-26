@@ -14534,7 +14534,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             st = ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act, every,
                     p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket
                             || p instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket, 7, 8)
-                    .armedBy(() -> logHas(m, armLine)).forceWhen(acForce));
+                    .armedBy(() -> logHas(m, armLine)
+                            // A first kill that shows after the Wither Impact was left to it says "died", not "is dead".
+                            || chain && act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK
+                            && logHas(m, "left to the Wither Impact just sent"))
+                    .forceWhen(acForce));
         }
         // 62-argrim-1125-hype-resync: as Auto Clear starts (its first hop needs the Hyperion) the server rewrites the
         // Hyperion's slot with another item (GrimAC's resync of a refused block click wrote the AOTV the server thread still
