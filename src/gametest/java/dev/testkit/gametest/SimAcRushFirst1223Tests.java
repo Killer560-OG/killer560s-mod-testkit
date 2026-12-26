@@ -35,7 +35,7 @@ import java.util.regex.Pattern;
  *   <li>{@code 1223-sim-rushfirst-held}: no key can be had. It does not stand still: one line says why, other work runs, and
  *   with a key on the ground the rush goes on.</li>
  *   <li>{@code 1223-sim-rushfirst-yellow}: Disable After Blood Rush. The yellow room is cleared after the door, then it
- *   switches off.</li>
+ *   switches off. It goes off at the room's last death; the map's clear follows (Hypixel 2-9 ticks, the sim too).</li>
  *   <li>{@code 1223-sim-rushfirst-party}: Party Secrets. The yellow room is the first pick after the door.</li>
  *   <li>{@code 1224-sim-rushfirst-sealed}: the planner fetches the key and the first stand it picks cannot be warped to. It
  *   goes to another stand; the rush never stands aside.</li>
@@ -319,6 +319,7 @@ public class SimAcRushFirst1223Tests implements FabricClientGameTest {
         boolean obtained = false;
         boolean own = name.equals(SEALED) || name.equals(BEHIND) || name.equals(NEAR);
         boolean stepped = false;
+        int offAt = -1;
         long seen = LogTap.mark();
         ctx.runOnClient(mc -> Mod.staticCall(DA, "setOn", true));
         int t = 0;
@@ -394,12 +395,15 @@ public class SimAcRushFirst1223Tests implements FabricClientGameTest {
                 keyAt = t;
                 ctx.runOnClient(mc -> Mod.staticCall("roomsim.SimKeys", "drop", mc, spot(mc), false));
             }
+            if (offAt < 0 && !now.on()) {
+                offAt = t;
+            }
             done = switch (name) {
                 case CLEAR -> now.puzzlesDone();
                 case DOOR -> doorAt >= 0;
                 case HELD -> keyAt >= 0 && doors > 0;
                 case SEALED, BEHIND, NEAR -> doors > 0;
-                case YELLOW -> !now.on();
+                case YELLOW -> offAt >= 0 && (cleared.contains(MIDAS) || t - offAt >= 20);
                 default -> cleared.contains(MIDAS);
             };
         }
@@ -459,7 +463,7 @@ public class SimAcRushFirst1223Tests implements FabricClientGameTest {
             }
             case YELLOW -> {
                 String why = String.valueOf(Mod.field(DA, "lastOffReason"));
-                facts.add("off: " + why);
+                facts.add("off: " + why + " at " + sec(offAt) + (cleared.contains(MIDAS) ? ", map clear seen " + (t - offAt) + " ticks later" : ""));
                 if (!cleared.contains(MIDAS) || !why.equals("Disable After Blood Rush") || visits.containsKey("Quiz")
                         || visits.containsKey("Ice Fill")) {
                     bad.add("wanted the yellow room cleared, then off by Disable After Blood Rush, no puzzle visited");
