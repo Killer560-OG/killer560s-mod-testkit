@@ -74,6 +74,17 @@ public class SecretAuraRulesTests implements FabricClientGameTest {
         });
     }
 
+    /** Off again, with the options {@link #auraOn} changed back at their defaults: later cases in this client rely on them. */
+    private static void auraOff(ClientGameTestContext ctx) {
+        ctx.runOnClient(mc -> {
+            ModUnderTest.turnOff(CHEAT_CFG, "setSecretAuraEnabled");
+            Object cfg = ModUnderTest.config(CHEAT_CFG);
+            for (String option : new String[]{"setAuraChests", "setAuraLevers", "setAuraEssence", "setAuraPauseWhileSneaking"}) {
+                ModUnderTest.set(cfg, option, true);
+            }
+        });
+    }
+
     /** Ticks until the first use packet goes out, or -1 within {@code max}. */
     private static int ticksToFirstUse(ClientGameTestContext ctx, int max) {
         int before = PacketWatch.totalUses();
@@ -193,7 +204,7 @@ public class SecretAuraRulesTests implements FabricClientGameTest {
                             + c + " tick(s) after the change, lever " + (flippedC ? "flipped" : "not flipped")
                             + String.format(Locale.ROOT, ", player at %.2f %.2f %.2f", at.x, at.y, at.z));
                     PacketWatch.stop();
-                    ctx.runOnClient(mc -> ModUnderTest.turnOff(CHEAT_CFG, "setSecretAuraEnabled"));
+                    auraOff(ctx);
                     for (String f : facts) {
                         scenario.log("RESULT " + f);
                     }
@@ -279,7 +290,7 @@ public class SecretAuraRulesTests implements FabricClientGameTest {
                     for (int i = 0; i < want.length; i++) {
                         // Eye 1.62 over the feet, inside the skull cell's height: the box distance is the horizontal leg to the cell's face.
                         double z = sz - want[i];
-                        ctx.runOnClient(mc -> ModUnderTest.turnOff(CHEAT_CFG, "setSecretAuraEnabled"));
+                        auraOff(ctx);
                         server.command(String.format(Locale.ROOT, "tp @p %.4f %d %.4f 0 0", sx + 0.5, SURFACE_Y, z));
                         ctx.waitFor(mc -> Math.abs(mc.player.getZ() - z) < 0.01 && mc.player.onGround(), 200);
                         ctx.waitTicks(10);
@@ -301,7 +312,7 @@ public class SecretAuraRulesTests implements FabricClientGameTest {
                         }
                     }
                     PacketWatch.stop();
-                    ctx.runOnClient(mc -> ModUnderTest.turnOff(CHEAT_CFG, "setSecretAuraEnabled"));
+                    auraOff(ctx);
                     for (String f : facts) {
                         scenario.log("RESULT " + f);
                     }
@@ -361,7 +372,7 @@ public class SecretAuraRulesTests implements FabricClientGameTest {
                     PacketWatch.start();
                     for (int i = 0; i < want.length; i++) {
                         double z = sz - Math.sqrt(want[i] * want[i] - 4 * 4 - 0.5 * 0.5);
-                        ctx.runOnClient(mc -> ModUnderTest.turnOff(CHEAT_CFG, "setSecretAuraEnabled"));
+                        auraOff(ctx);
                         server.command(String.format(Locale.ROOT, "tp @p %.4f %d %.4f 0 0", sx + 0.5, SURFACE_Y, z));
                         ctx.waitFor(mc -> Math.abs(mc.player.getZ() - z) < 0.01 && mc.player.onGround(), 200);
                         ctx.waitTicks(10);
@@ -379,7 +390,7 @@ public class SecretAuraRulesTests implements FabricClientGameTest {
                                 d[0], d[1], uses[i]));
                     }
                     PacketWatch.stop();
-                    ctx.runOnClient(mc -> ModUnderTest.turnOff(CHEAT_CFG, "setSecretAuraEnabled"));
+                    auraOff(ctx);
                     if (cheat() ? uses[0] != 0 || uses[1] == 0 : uses[0] + uses[1] != 0) {
                         throw new AssertionError("clicked the essence " + uses[0] + " time(s) from 5.2 (Hypixel refuses it, want 0) and "
                                 + uses[1] + " time(s) from 4.9 (want 1 or more on a cheat jar)");
@@ -443,7 +454,7 @@ public class SecretAuraRulesTests implements FabricClientGameTest {
                         BlockPos head = heads[i];
                         double h = Math.sqrt(4.6 * 4.6 - 0.12 * 0.12);
                         double z = sz + 0.5 - h;
-                        ctx.runOnClient(mc -> ModUnderTest.turnOff(CHEAT_CFG, "setSecretAuraEnabled"));
+                        auraOff(ctx);
                         server.command(String.format(Locale.ROOT, "tp @p %.4f %d %.4f 0 0", head.getX() + 0.5, SURFACE_Y, z));
                         ctx.waitFor(mc -> Math.abs(mc.player.getZ() - z) < 0.01 && Math.abs(mc.player.getX() - (head.getX() + 0.5)) < 0.01
                                 && mc.player.onGround(), 200);
@@ -463,7 +474,7 @@ public class SecretAuraRulesTests implements FabricClientGameTest {
                         }
                     }
                     PacketWatch.stop();
-                    ctx.runOnClient(mc -> ModUnderTest.turnOff(CHEAT_CFG, "setSecretAuraEnabled"));
+                    auraOff(ctx);
                     boolean serverSaw = server.logged("redstone key at " + kx + "," + (SURFACE_Y + 1) + "," + sz + " picked up");
                     boolean keyGone = ctx.computeOnClient(mc -> mc.level.getBlockState(key).isAir());
                     boolean decorThere = ctx.computeOnClient(mc -> !mc.level.getBlockState(decor).isAir());
@@ -585,7 +596,7 @@ public class SecretAuraRulesTests implements FabricClientGameTest {
                     ctx.waitTicks(40);
                     int usesOn = PacketWatch.totalUses() - before3;
                     PacketWatch.stop();
-                    ctx.runOnClient(mc -> ModUnderTest.turnOff(CHEAT_CFG, "setSecretAuraEnabled"));
+                    auraOff(ctx);
                     boolean placed = server.logged(placedLine);
                     int awaitCounted = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(AWAIT, "secrets",
                             new Class<?>[]{}, new Object[]{}));
