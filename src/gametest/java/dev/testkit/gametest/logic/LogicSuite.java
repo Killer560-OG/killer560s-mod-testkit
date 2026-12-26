@@ -479,6 +479,7 @@ public class LogicSuite implements FabricClientGameTest {
                 LogicCase.run(ctx, "1206-logic-leaphud-zero", HudGaps1206Cases::leapHudZero);
                 LogicCase.run(ctx, "1206-logic-blessings-roman", HudGaps1206Cases::blessingsRoman);
                 LogicCase.run(ctx, "1206-logic-mask-rows", HudGaps1206Cases::maskRows);
+                LogicCase.run(ctx, "1225-logic-mask-newrun", MaskNewRun1225Cases::newRun);
                 LogicCase.run(ctx, "1206-logic-abilitycd-lines", HudGaps1206Cases::abilityLines);
             });
         double s = (System.nanoTime() - t0) / 1e9;
