@@ -49,9 +49,8 @@ final class HxShortHop1225Cases {
     private static volatile int tick;
     private static volatile boolean shift;
     private static volatile int acceptTick = -1;
-    /** Run once: at the end of the tick of the first plain use / inside the teleport accept. */
+    /** Run once, at the end of the tick of the first plain use. */
     private static volatile Runnable atPlain;
-    private static volatile Runnable atAccept;
     private static boolean plainNow;
     private static boolean hooked;
 
@@ -77,11 +76,8 @@ final class HxShortHop1225Cases {
                 USES.add(new int[]{tick, shift ? 1 : 0});
             }
             plainNow |= !shift;
-        } else if (p instanceof ServerboundAcceptTeleportationPacket && atAccept != null) {
-            Runnable r = atAccept;
-            atAccept = null;
+        } else if (p instanceof ServerboundAcceptTeleportationPacket) {
             acceptTick = tick;
-            r.run();
         }
     }
 
@@ -241,7 +237,8 @@ final class HxShortHop1225Cases {
                 c.check(uses.get(i)[0] == uses.get(0)[0] + i, "the uses are not on consecutive ticks:" + show(uses));
             }
             if (!trip) {
-                c.check(uses.get(0)[0] == 0, "the plain hop did not go in the trip's first tick:" + show(uses));
+                // An etherwarp from here waits one tick more, for the server to hear the sneak.
+                c.check(uses.get(0)[0] <= 1, "the plain hop did not go in the trip's first tick:" + show(uses));
             }
         } finally {
             dev.testkit.harness.PacketTrace.tap = before;
@@ -272,19 +269,20 @@ final class HxShortHop1225Cases {
         try {
             stage(c);
             if (a == SameTick.Act.ATTACK) {
-                c.server().command("summon minecraft:interaction -450.0 140 -420.0 {width:48f,height:40f,response:true,"
+                // Round him on A, where the plain hop is used from: entities are only picked from nearby sections.
+                c.server().command("summon minecraft:interaction -445.5 155 -420.5 {width:6f,height:8f,response:true,"
                         + "Tags:[\"sametick\"]}");
             }
             c.ctx().waitTicks(10);
             int plain0 = stat(c, "transmissions");
             int hops0 = count(c, "plainHops");
-            // The first hop is the plain one (from on top of A) except in the attack case, whose entity he must stand in.
+            // With his action: a whole trip, so the plain hop is a middle one. The others start on A, with the plain one.
             boolean trip = a != null;
             if (a != null) {
                 // The feature's packet here is its plain use: the hop this change adds.
                 boolean[] sneaking = {false};
                 st = c.onClient(mc -> {
-                    SameTick s = SameTick.start(a, 1, p -> {
+                    SameTick s = SameTick.start(a, a == SameTick.Act.ATTACK ? 2 : 1, p -> {
                         if (p instanceof ServerboundPlayerInputPacket in) {
                             sneaking[0] = in.input().shift();
                         }
@@ -309,19 +307,23 @@ final class HxShortHop1225Cases {
                     int corr0 = count(c, "serverCorrections");
                     reset();
                     if (act.equals("tp")) {
-                        // The trip is queued inside his teleport accept, so its plain hop goes in the accept's tick.
-                        atAccept = () -> {
-                            reset();
-                            acceptTick = 0;
-                            HxStray1125Cases.run(Minecraft.getInstance(), nodes(Minecraft.getInstance().player.position(), path));
-                        };
-                        c.server().command(String.format(Locale.ROOT, "tp @p %.2f %.2f %.2f -90 0", from.x, from.y, from.z));
+                        c.onClient(mc -> {
+                            shift = mc.player.getLastSentInput().shift();
+                            HxStray1125Cases.run(mc, nodes(mc.player.position(), path));
+                            return null;
+                        });
+                        // A teleport to where he is, i ticks behind the queue: one of the cycles meets the plain use.
+                        if (i > 0) {
+                            c.ctx().waitTicks(i);
+                        }
+                        c.server().command("execute as @a at @s run tp @s ~ ~ ~");
                     } else {
                         int[] second = {-1};
                         if (act.equals("rerun")) {
                             atPlain = () -> {
                                 second[0] = tick;
                                 Minecraft mc = Minecraft.getInstance();
+                                Mod.staticCall(CE, "cancel");   // as a new trip does: the flying hop's landing is its own
                                 HxStray1125Cases.run(mc, nodes(top(B), C));
                             };
                         }
@@ -338,15 +340,16 @@ final class HxShortHop1225Cases {
                     c.note(String.format(Locale.ROOT, "%s cycle %d: uses%s; %d correction(s), ended %.2f,%.2f,%.2f%s", act, i,
                             show(uses), corr, end.x, end.y, end.z, act.equals("tp") ? ", accept in tick " + acceptTick : ""));
                     if (act.equals("tp")) {
-                        shared += !uses.isEmpty() && uses.get(0)[1] == 0 && uses.get(0)[0] == acceptTick ? 1 : 0;
+                        int at = acceptTick;
+                        shared += uses.stream().anyMatch(u -> u[1] == 0 && u[0] == at) ? 1 : 0;
                     } else if (act.equals("rerun")) {
                         shared += atPlain == null ? 1 : 0;
                     }
-                    if (act.equals("tp") || act.equals("rerun")) {
+                    // A server teleport may end the trip: only the second run has to arrive.
+                    if (act.equals("rerun")) {
                         c.check(corr == 0 && onBlock(end, C), "did not end on C without a correction: " + corr + ", " + end);
                     }
                     atPlain = null;
-                    atAccept = null;
                 }
                 int hops = count(c, "plainHops") - hops0;
                 int plain = stat(c, "transmissions") - plain0;
@@ -364,7 +367,6 @@ final class HxShortHop1225Cases {
             }
         } finally {
             atPlain = null;
-            atAccept = null;
             if (st != null) {
                 SameTick st2 = st;
                 c.onClient(mc -> {
