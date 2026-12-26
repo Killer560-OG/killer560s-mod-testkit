@@ -762,6 +762,8 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
         List<String> quizLog = null;   // the lines from Oruo's start to the Quiz done (LogTap keeps only the newest lines)
         boolean started = false;
         boolean stranded = false;
+        int inQuiz = 0;   // STAY: ticks in the Quiz between Oruo's start and the last answer, and the rooms he was in instead
+        java.util.Set<String> away = new java.util.LinkedHashSet<>();
         for (; ticks < minutes * 1200; ticks += 5) {
             ctx.waitTicks(5);
             if (ctx.computeOnClient(mc -> mc.level == null || mc.player == null)) {
@@ -784,6 +786,15 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
                     // for Auto Secret instead, so no clear is weighed in a countdown.
                     int marked = ctx.computeOnClient(mc -> markAllCleared());
                     println(name, "Oruo began: " + marked + " room(s) marked cleared for Auto Secret, removed " + removed.get() + " mob(s), only routes can fill the countdowns");
+                }
+            }
+            if (name.equals(STAY) && quizMark >= 0 && quizDoneAt < 0) {
+                // The mod's idle counter counts only countdowns it may leave in, so the room he stands in is judged.
+                String here = roomHere(ctx);
+                if ("Quiz".equals(here)) {
+                    inQuiz += 5;
+                } else if (here != null) {
+                    away.add(here);
                 }
             }
             if (quizDoneAt < 0 && ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(QUIZ_STATE, "done"))) {
@@ -949,9 +960,9 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
             }
         }
         if (name.equals(STAY)) {
-            if (gaps != 0 || between != 0 || idle < 100) {
+            if (gaps != 0 || between != 0 || !away.isEmpty() || inQuiz < 400) {
                 failures.add("with the Quiz toggle off it did not stay (gap picks " + gaps + ", sim room clears between Oruo's start and"
-                        + " the last answer " + between + ", idle at the Quiz " + idle + " tick(s), want 100+)");
+                        + " the last answer " + between + ", in the Quiz " + inQuiz + " tick(s), want 400+, and in " + away + ")");
             }
         } else if (secret) {
             // His 11-18 run stood 128, 138 and 139 ticks at the Quiz with mob rooms uncleared; the three countdowns are 217 + 140 + 140.
