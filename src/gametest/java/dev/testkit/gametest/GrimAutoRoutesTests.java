@@ -2430,7 +2430,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             }
             JsonObject before = stats();
             long mark = LogTap.mark();
-            walkOnto(ctx, 6.5, 4.2, 6, 6);
+            walkOnto(ctx, 6.5, 4.5, 6, 6);
             if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
                 // His target on his own look once #1 has turned him and the route waits: 1.6 blocks along the camera's
                 // view (ViewFreeze holds it while the trip turns the body), so the trip's first ticks have it under his
@@ -2564,7 +2564,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             }
             // out of #1's ring first: left in it by the case before, the route starts as it is written and walkOnto's
             // teleport then holds the walk off, so he would stand 3 blocks back, past the climb's reach
-            tpRel(ctx, 6.5, 4.2, 0f, 0f);
+            tpRel(ctx, 6.5, 4.5, 0f, 0f);
             ctx.waitTicks(3);
             writeRoute(ctx, again ? List.of(s0, n2, n3) : List.of(s0, n2));
             ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(7));
@@ -2572,7 +2572,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             int gaps0 = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(EXECUTOR, "trapGapWalks"));
             int[] climbs0 = climbs(ctx);
             long mark = LogTap.mark();
-            walkOnto(ctx, 6.5, 4.2, 6, 6);
+            walkOnto(ctx, 6.5, 4.5, 6, 6);
             check(waitFor(ctx, 60, () -> ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(EXECUTOR, "awaitingWalk"))),
                     label + ": the route never stood waiting for a walk to #2");
             if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
@@ -2766,7 +2766,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             startSampling(ctx);
             long from = System.nanoTime();
             for (int run = 0; run < (again ? 2 : 1); run++) {
-                walkOnto(ctx, 6.5, 4.2, 6, 6);
+                walkOnto(ctx, 6.5, 4.5, 6, 6);
                 if (tp && run == 0) {
                     check(waitFor(ctx, 60, () -> ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(
                             "com.killer560.hub.ap3.Ap3TrapWalk", "active"))), label + ": the pair's walk never started");
@@ -3015,7 +3015,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             JsonObject land = node("ROTATE", 10, 6, yaw, 0f);
             writeRoute(ctx, second ? List.of(p1, p2, land) : List.of(p1, land));
             ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(7));
-            tpRel(ctx, 6.5, 4.2, 0f, 0f);
+            tpRel(ctx, 6.5, 4.5, 0f, 0f);
             ctx.waitTicks(6);
             if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
                 // his target stands on the throw line, 1.6 from the node: under his crosshair once the node has turned him
@@ -3053,7 +3053,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             startSampling(ctx);
             long mark = LogTap.mark();
             Vec3 at0 = ctx.computeOnClient(mc -> mc.player.position());
-            walkOnto(ctx, 6.5, 4.2, 6, 6);
+            walkOnto(ctx, 6.5, 4.5, 6, 6);
             if (tp) {
                 // a teleport accept in the node's ticks: the server puts him back where he stands
                 session.hx().call("dungeon.tp", "x", (double) ctx.computeOnClient(mc -> mc.player.getX()), "y",
@@ -17124,30 +17124,12 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         float yaw = (float) Math.toDegrees(Math.atan2(-(tx + 0.5 - fx), tz + 0.5 - fz));
         tpRel(ctx, fx, fz, yaw, 0f);
         ctx.waitTicks(10);
-        awaitReminderSent(ctx);
         ctx.getInput().holdKey(o -> o.keyUp);
         try {
             waitFor(ctx, 40, () -> ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(EXECUTOR, "isRunning")));
         } finally {
             ctx.getInput().releaseKey(o -> o.keyUp);
         }
-    }
-
-    /**
-     * Waits out the still player's position resend (every 20 ticks) when it is due: a plain W press landing on it is GrimAC
-     * Simulation .0908 with no mod involved. A second teleport onto the same spot does not restart that count, so the 10
-     * ticks after it ended right there and flagged half the trapgap and trapclimb rows (trappearl3-1225).
-     */
-    private static void awaitReminderSent(ClientGameTestContext ctx) {
-        waitFor(ctx, 25, () -> ctx.computeOnClient(mc -> {
-            try {
-                java.lang.reflect.Field f = net.minecraft.client.player.LocalPlayer.class.getDeclaredField("positionReminder");
-                f.setAccessible(true);
-                return f.getInt(mc.player) < 17;
-            } catch (ReflectiveOperationException e) {
-                throw new AssertionError("LocalPlayer.positionReminder", e);
-            }
-        }));
     }
 
     /**
