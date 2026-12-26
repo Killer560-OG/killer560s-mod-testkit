@@ -104,25 +104,20 @@ public final class Acplan1203Cases {
     static void warpPace(LogicCase c) {
         Object cfg = Mod.cfg(ZP);
         boolean mw = (Boolean) Mod.call(cfg, "isMultiWarps");
-        boolean nb = (Boolean) Mod.call(cfg, "isNoBlink");
+        boolean auto = (Boolean) Mod.call(cfg, "isAutoCharge");
         boolean ar = (Boolean) Mod.call(cfg, "getMultiWarpsForByName", "AUTO_ROUTES");
-        boolean cheat = Mod.isCheat();
         try {
+            Mod.call(cfg, "setAutoCharge", false);
             Mod.call(cfg, "setMultiWarps", false);
             double off = ((Number) Mod.staticCall("livemap.autoclear.WarpPace", "ticks", 8, 2.0)).doubleValue();
             Mod.call(cfg, "setMultiWarps", true);
-            Mod.call(cfg, "setNoBlink", true);
             Mod.call(cfg, "setMultiWarpsForByName", "AUTO_ROUTES", true);
             double on = ((Number) Mod.staticCall("livemap.autoclear.WarpPace", "ticks", 8, 2.0)).doubleValue();
             c.eq("8 warps without Multi Warp", "16.0", String.valueOf(off));
-            c.eq("8 warps with Multi Warp No Blink", cheat ? "5.0" : "16.0", String.valueOf(on));
-            c.eq("1 warp with Multi Warp No Blink", "2.0",
-                    String.valueOf(((Number) Mod.staticCall("livemap.autoclear.WarpPace", "ticks", 1, 2.0)).doubleValue()));
-            c.eq("2 warps with Multi Warp No Blink", "4.0",
-                    String.valueOf(((Number) Mod.staticCall("livemap.autoclear.WarpPace", "ticks", 2, 2.0)).doubleValue()));
+            c.eq("8 warps with Multi Warp and no bank", "16.0", String.valueOf(on));
         } finally {
             Mod.call(cfg, "setMultiWarps", mw);
-            Mod.call(cfg, "setNoBlink", nb);
+            Mod.call(cfg, "setAutoCharge", auto);
             Mod.call(cfg, "setMultiWarpsForByName", "AUTO_ROUTES", ar);
         }
     }

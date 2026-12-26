@@ -9,6 +9,7 @@ import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundMoveEntityPacket;
 import net.minecraft.network.protocol.game.ClientboundOpenSignEditorPacket;
 import net.minecraft.network.protocol.game.ServerboundSignUpdatePacket;
+import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
 import net.minecraft.network.protocol.game.VecDelta;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
@@ -54,5 +55,13 @@ public final class McServer {
 
     public static String[] signUpdateLines(ServerboundSignUpdatePacket p) {
         return p.lines().toArray(new String[0]);
+    }
+
+    public static float useYaw(ServerboundUseItemPacket p) {
+        return p.yRot();
+    }
+
+    public static float usePitch(ServerboundUseItemPacket p) {
+        return p.xRot();
     }
 }

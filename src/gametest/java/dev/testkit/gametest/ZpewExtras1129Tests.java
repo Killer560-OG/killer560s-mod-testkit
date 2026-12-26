@@ -227,8 +227,8 @@ public class ZpewExtras1129Tests implements FabricClientGameTest {
                     });
                     home(ctx, server, who);
                     ctx.waitTicks(3);
-                    // the server ignores the use: the prediction waits out Give Up After (1000 ms) and is dropped
-                    hx.call("dungeon.abilities", "enabled", false);
+                    // the server never answers the use: the prediction waits out Give Up After (1000 ms) and is dropped
+                    hx.call("dungeon.answers", "lose", 1);
                     fire(ctx).run();
                     int drawn = 0;
                     int pendingTicks = 0;
@@ -245,7 +245,6 @@ public class ZpewExtras1129Tests implements FabricClientGameTest {
                             backOnHim++;
                         }
                     }
-                    hx.call("dungeon.abilities", "enabled", true);
                     scenario.log("model " + row[0] + ": pending " + pendingTicks + " ticks, model at the landing in " + drawn
                             + ", back on him after the drop in " + backOnHim + " ticks");
                     if (pendingTicks < 10) {

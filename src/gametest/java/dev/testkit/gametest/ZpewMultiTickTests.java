@@ -61,32 +61,20 @@ public class ZpewMultiTickTests implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext ctx) {
         if (!cheatJar(ctx)) {
-            Scenario.skipped("1027-zpewmt", "Zero Ping Etherwarp is cheat-only (mod menufix-1102)");
+            Scenario.skipped("1225-zpew-own-one", "Zero Ping Etherwarp is cheat-only (mod menufix-1102)");
             return;
         }
         AssertionError first = null;
-        for (int lat : LATENCIES) {
-            try {
-                bursts(ctx, lat);
-            } catch (AssertionError e) {
-                first = first == null ? e : first;
-            }
+        List<Runnable> cases = new ArrayList<>();
+        cases.add(() -> own(ctx, "1225-zpew-own-one", null));
+        for (dev.testkit.gametest.SameTick.Act act : List.of(dev.testkit.gametest.SameTick.Act.USE,
+                dev.testkit.gametest.SameTick.Act.ATTACK,
+                dev.testkit.gametest.SameTick.Act.SWAP, dev.testkit.gametest.SameTick.Act.TP)) {
+            cases.add(() -> own(ctx, "1225-zpew-own-same-" + act.name().toLowerCase(Locale.ROOT), act));
         }
-        try {
-            diffLook(ctx);
-        } catch (AssertionError e) {
-            first = first == null ? e : first;
-        }
-        for (dev.testkit.gametest.SameTick.Act act : List.of(dev.testkit.gametest.SameTick.Act.SWAP)) {
+        for (Runnable r : cases) {
             try {
-                wpt20Same(ctx, act);
-            } catch (AssertionError e) {
-                first = first == null ? e : first;
-            }
-        }
-        for (String v : List.of("plain", "swap", "tp", "double", "bank")) {
-            try {
-                mwtick(ctx, v);
+                r.run();
             } catch (AssertionError e) {
                 first = first == null ? e : first;
             }
@@ -97,162 +85,145 @@ public class ZpewMultiTickTests implements FabricClientGameTest {
     }
 
     /**
-     * 1111-mwtick-wpt-* (mod mwtick-1111; killer560 2026-11-11): Multi Warp Mode
-     * Tick Split, which must never flag (killer560 2026-11-11: "why would you push it if it flags?"). Warps Per Tick at
-     * its top, 20, 20 server warps landing 8 apart, and GrimAC silent on every check. With no Blink bank Tick Split has no
-     * tick to spend, so each burst falls back to Burst (the mod counts it, splitShort). Variants (the SAME-TICK rule): {@code
-     * swap} (his scroll every tick), {@code tp} (the server teleports him just before each burst, so his accept rides with
-     * it), {@code double} (two clicks of his in one tick, Warps Per Tick 10: 20 uses). A container click cannot share a tick
-     * with a manual warp (the use key does nothing under a screen); the map chain's same-click case covers it. {@code bank}:
-     * Blink Charge on and full (20, covered) before each burst: every warp sits in a banked GrimAC tick of its own on the
-     * WIRE (a {@code client_tick_end} between each two uses), all 20 inside ONE real client tick, and nothing falls back.
+     * His own etherwarp is one use a click, also with a saved config that still asks for the removed Warps Per Tick 20,
+     * Aimed Warps and Manual source and with no Blink bank: by right click and by Left Click Etherwarp, counted on the wire.
+     * {@code act}: his other action in the same tick as the right click (the same-tick rule).
      */
-    static void mwtick(ClientGameTestContext ctx, String variant) {
-        String name = "1111-mwtick-wpt-" + variant;
-        boolean dbl = variant.equals("double");
-        boolean bank = variant.equals("bank");
-        int n = dbl ? 10 : 20;
-        dev.testkit.gametest.SameTick.Act act = variant.equals("swap") ? dev.testkit.gametest.SameTick.Act.SWAP
-                : variant.equals("tp") ? dev.testkit.gametest.SameTick.Act.TP : null;
-        Scenario.runJudgingOwnFlags(ctx, name, (server, scenario) -> build(server), (server, scenario) -> {
+    static void own(ClientGameTestContext ctx, String name, dev.testkit.gametest.SameTick.Act act) {
+        Scenario.run(ctx, name, (server, scenario) -> build(server), (server, scenario) -> {
             Hx hx = null;
-            dev.testkit.gametest.SameTick[] st = {null};
             List<String> problems = new ArrayList<>();
-            GapMeter meter = null;
+            boolean use = act == dev.testkit.gametest.SameTick.Act.USE;
+            boolean tp = act == dev.testkit.gametest.SameTick.Act.TP;
             try {
                 hx = ZpewCampaignTests.setUp(ctx, 4);
+                hx.give(0, ZpewCampaignTests.aotv(4));
                 hx.give(1, ZpewCampaignTests.aotv(4));
                 hookTicks(ctx);
-                if (bank) {
-                    meter = new GapMeter();
-                }
                 String who = ZpewCampaignTests.name(ctx);
+                oldManualConfig(ctx);
                 ctx.getInput().holdKey(o -> o.keyShift);
-                setWpt(ctx, n);
-                ctx.runOnClient(mc -> {
-                    ModUnderTest.setIfPresent(Mod.cfg(ZP_CFG), "setTickSplit", true); // an origin jar has the mode; mwnoblink-remove-1201 made Blink the only one
-                    if (hasFallbackLine()) { // an origin jar has no line: the case then fails on the count, not here
-                        Mod.staticCall("zpew.ZeroPingEtherwarp", "splitRan"); // the "fell back" chat line is news again
+                oneTick = use;
+                ownTpOk = tp;
+                int shared = 0;
+                // a teleport case presses 0, 1 or 2 ticks behind the /tp, so some accept shares the use's tick
+                for (int rep = 0; rep < (tp ? 6 : 3); rep++) {
+                    int behind = rep % 3;
+                    Runnable fire = act == null ? () -> ctx.getInput().pressKey(o -> o.keyUse)
+                            : tp ? () -> {
+                                server.command("execute as " + who + " at @s run tp @s ~ ~ ~");
+                                ctx.waitTicks(behind);
+                                ctx.getInput().pressKey(o -> o.keyUse);
+                            } : () -> ZpewCampaignTests.atTickStart = () -> withClick(act);
+                    ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.start());
+                    problems.addAll(shot(ctx, server, hx, scenario, who, 0, name + " right click " + rep, 1, fire,
+                            use ? 2 : 1, use ? 2 : 1));
+                    ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.stop());
+                    if (act != null && sharedTick(dev.testkit.harness.WireCapture.snapshot(), act)) {
+                        shared++;
                     }
-                });
-                long lines0 = fallbackLines(ctx);
-                if (bank) {
-                    ctx.runOnClient(mc -> {
-                        Mod.set("blink.BlinkConfig", "setChargeMode", Mod.enumValue("blink.BlinkConfig$Mode", "TOGGLE"));
-                        Mod.set("blink.BlinkConfig", "setChargeTicks", 20);
-                        Mod.set("blink.BlinkConfig", "setChatMessages", false);
-                        Mod.set("blink.BlinkConfig", "setEnabled", true);
-                        Mod.setField("blink.BlinkCharge", "keyHeldForTest", Boolean.TRUE);
-                    });
-                    ctx.waitTicks(1);
-                    ctx.runOnClient(mc -> Mod.setField("blink.BlinkCharge", "keyHeldForTest", Boolean.FALSE));
                 }
                 if (act != null) {
-                    st[0] = ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act, 1,
-                            p -> p instanceof ServerboundUseItemPacket, 0, 1));
-                }
-                int retries = 0;
-                for (int rep = 0; rep < 3; rep++) {
-                    int problems0 = problems.size();
-                    long banked0 = bank ? fillBank(ctx) : 0;
-                    long short0 = splitShort(ctx);
-                    Runnable press = dbl ? clicks(2) : () -> ctx.getInput().pressKey(o -> o.keyUse);
-                    Runnable fire = () -> {
-                        // shot()'s own teleport back to the lane leaves the bank uncovered until it is answered, and an
-                        // uncovered bank goes as Burst by design: fire once it has stayed covered for 3 ticks in a row (a
-                        // server in-place re-sync, seen on 26.2, can uncover it between the check and the press; max 5 s).
-                        for (int i = 0, ok = 0; bank && i < 100 && ok < 3; i++) {
-                            ok = Boolean.TRUE.equals(ctx.computeOnClient(mc ->
-                                    Mod.staticCall("blink.BlinkCharge", "shotCovered"))) ? ok + 1 : 0;
-                            if (ok < 3) {
-                                ctx.waitTicks(1);
-                            }
-                        }
-                        ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.start());
-                        if (act == dev.testkit.gametest.SameTick.Act.TP) {
-                            server.command("execute as " + who + " at @s run tp @s ~ ~ ~");
-                            ctx.waitTicks(1);
-                        }
-                        press.run();
-                    };
-                    String label = name + " rep " + rep;
-                    ownTpOk = act == dev.testkit.gametest.SameTick.Act.TP;
-                    try {
-                        problems.addAll(shot(ctx, server, hx, scenario, who, 0, label, 1, 4, fire, 20, 20, 20 - (dbl ? 2 : 1),
-                                dbl ? 2 : 1)); // his 2nd click waits a tick (PacketOrderN)
-                    } finally {
-                        ownTpOk = false;
+                    scenario.log(name + ": " + shared + " client tick(s) carried the use and his " + act);
+                    if (shared < (tp ? 1 : 3)) {
+                        problems.add("only " + shared + " tick(s) carried the use and his " + act + " (nothing tested)");
                     }
-                    ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.stop());
-                    long fellBack = splitShort(ctx) - short0;
-                    // bank: every use in a banked tick of its own; else Burst (only the burst's last use is closed alone).
-                    List<String> wp = new ArrayList<>();
-                    String wire = splitWire(dev.testkit.harness.WireCapture.snapshot(), 20, bank ? 20 : -1, wp, label);
-                    problems.addAll(wp);
-                    scenario.log(label + ": " + fellBack + " burst(s) fell back to Burst" + (bank ? " (bank " + banked0
-                            + " before)" : "") + "; " + countLooks(dev.testkit.harness.WireCapture.snapshot())
-                            + " look move(s); wire " + wire);
-                    // A bank that a server ping gap uncovered between the check and the press goes as Burst by design (the
-                    // mod counts it, no flag): that rep is retried (3 retries in all), a flag or a count never is.
-                    if (bank && fellBack != 0 && banked0 >= 19 && retries < 3
-                            && problems.subList(problems0, problems.size()).stream().noneMatch(s -> s.contains("GrimAC"))) {
-                        retries++;
-                        while (problems.size() > problems0) {
-                            problems.remove(problems.size() - 1);
-                        }
-                        scenario.log(label + ": the bank fell back to Burst (a ping gap uncovered it); retry " + retries);
-                        rep--;
-                        continue;
-                    }
-                    if (bank ? banked0 >= 19 && fellBack != 0 : fellBack < 1) {
-                        problems.add(label + ": " + fellBack + " burst(s) fell back to Burst (bank " + banked0 + ")");
-                    }
-                }
-                // ticksplit-nowork-1121: Tick Split chosen with no covered bank says so in the log ONCE (three bursts fell back);
-                // with the bank it says nothing (a ping-gap fallback retried above may say it once per retry).
-                long said = fallbackLines(ctx) - lines0;
-                scenario.log(name + ": " + said + " Tick Split fallback chat line(s)");
-                if (bank ? said > retries : said != 1) {
-                    problems.add(name + ": " + said + " Tick Split fallback chat line(s), expected " + (bank ? "none" : "exactly 1"));
-                }
-                if (st[0] != null) {
-                    dev.testkit.gametest.SameTick done = st[0];
-                    ctx.runOnClient(mc -> done.close());
-                    st[0] = null;
-                    scenario.log(name + ": " + done.report());
-                    if (done.done() == 0 && act != dev.testkit.gametest.SameTick.Act.TP || done.playerWindows() == 0
-                            || done.featureWindows() == 0) {
-                        problems.add(name + ": his action or the warps never reached the wire (" + done.report() + ")");
+                } else {
+                    ctx.runOnClient(mc -> Mod.set("leftclickew.LeftClickEtherwarpConfig", "setEnabled", true));
+                    for (int rep = 0; rep < 2; rep++) {
+                        problems.addAll(shot(ctx, server, hx, scenario, who, 0, name + " left click " + rep, 2,
+                                () -> ctx.getInput().pressKey(o -> o.keyAttack), 1, 1));
                     }
                 }
             } finally {
-                if (meter != null) {
-                    meter.stop();
-                }
-                if (st[0] != null) {
-                    dev.testkit.gametest.SameTick open = st[0];
-                    ctx.runOnClient(mc -> open.close());
-                }
+                oneTick = false;
+                ownTpOk = false;
                 ctx.runOnClient(mc -> {
-                    dev.testkit.harness.WireCapture.stop();
-                    ModUnderTest.setIfPresent(Mod.cfg(ZP_CFG), "setTickSplit", false);
-                    if (bank) {
-                        Mod.setField("blink.BlinkCharge", "keyHeldForTest", null);
-                        Mod.staticCall("blink.BlinkCharge", "reset", "test teardown");
-                        Mod.set("blink.BlinkConfig", "setEnabled", false);
-                    }
+                    Mod.set("leftclickew.LeftClickEtherwarpConfig", "setEnabled", false);
+                    multiWarps(false);
                 });
-                setWpt(ctx, 1);
                 ZpewCampaignTests.tearDown(ctx, hx);
             }
-            ctx.waitTicks(30); // a late GrimAC line lands before the flags are read
-            long gap = meter == null ? -1 : meter.stop();
-            problems.addAll(noFlags(scenario, name, gap));
             if (!problems.isEmpty()) {
                 throw new AssertionError(name + ": " + problems);
             }
         });
     }
+
+    /**
+     * At START of a tick: his other action, then the use click, both handled by this tick's handleKeybinds. No container click:
+     * the use key does nothing under a screen, so no client sends one beside his warp.
+     */
+    private static void withClick(dev.testkit.gametest.SameTick.Act act) {
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        var use = mc.options.keyUse.getDefaultKey();
+        switch (act) {
+            case USE -> KeyMapping.click(use);
+            case ATTACK -> KeyMapping.click(mc.options.keyAttack.getDefaultKey());
+            case SWAP -> mc.player.getInventory().setSelectedSlot(mc.player.getInventory().getSelectedSlot() == 0 ? 1 : 0);
+            default -> throw new IllegalArgumentException(act.name());
+        }
+        KeyMapping.click(use);
+    }
+
+    /** Whether one client tick on the wire holds the use and his other action. */
+    private static boolean sharedTick(List<dev.testkit.harness.WireCapture.Sent> wire, dev.testkit.gametest.SameTick.Act act) {
+        int uses = 0;
+        boolean other = false;
+        for (dev.testkit.harness.WireCapture.Sent x : wire) {
+            String t = x.type();
+            if (t.equals("minecraft:client_tick_end")) {
+                uses = 0;
+                other = false;
+                continue;
+            }
+            uses += t.equals("minecraft:use_item") ? 1 : 0;
+            other |= switch (act) {
+                case ATTACK -> t.contains("swing") || t.contains("punch") || t.contains("attack");
+                case SWAP -> t.equals("minecraft:set_carried_item");
+                case TP -> t.equals("minecraft:accept_teleportation");
+                default -> false;
+            };
+            if (act == dev.testkit.gametest.SameTick.Act.USE ? uses > 1 : uses > 0 && other) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** {@link #shot}: every use belongs to one tick (two clicks of his own). */
+    static boolean oneTick;
+
+    /** Loads a saved config that still holds the removed keys; the next save must drop them. */
+    private static void oldManualConfig(ClientGameTestContext ctx) {
+        String bad = ctx.computeOnClient(mc -> {
+            multiWarps(true);
+            Mod.call(Mod.cfg(ZP_CFG), "save");
+            try {
+                java.nio.file.Path file = (java.nio.file.Path) dev.testkit.gametest.ModUnderTest.staticCall(
+                        "com.killer560.hub.util.ModPaths", "config", new Class<?>[]{String.class},
+                        new Object[]{"killer560smod-zpew.json"});
+                com.google.gson.JsonObject o = com.google.gson.JsonParser
+                        .parseString(java.nio.file.Files.readString(file)).getAsJsonObject();
+                o.addProperty("warpsPerTick", 20);
+                o.addProperty("aimedWarps", true);
+                o.getAsJsonObject("multiWarpsFor").addProperty("MANUAL", true);
+                java.nio.file.Files.writeString(file, o.toString());
+                Mod.staticCall(ZP_CFG, "load");
+                boolean multi = (Boolean) Mod.call(Mod.cfg(ZP_CFG), "isMultiWarps");
+                Mod.call(Mod.cfg(ZP_CFG), "save");
+                String saved = java.nio.file.Files.readString(file);
+                return multi && !saved.contains("warpsPerTick") && !saved.contains("aimedWarps") ? ""
+                        : "old config: Multi Warps " + multi + ", saved as " + saved;
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+        });
+        if (!bad.isEmpty()) {
+            throw new AssertionError(bad);
+        }
+    }
+
 
     /** Waits (max 6 s) for Blink Charge's bank to refill to 20 and be covered; returns the bank. */
     static long fillBank(ClientGameTestContext ctx) {
@@ -388,53 +359,6 @@ public class ZpewMultiTickTests implements FabricClientGameTest {
         }
     }
 
-    /**
-     * 1111-zpew-wpt20-same-swap (zpewunify-1111; the SAME-TICK GRIM CASES rule): Warps Per Tick at its top,
-     * 20, three times, while HIS action goes into every client tick ({@link dev.testkit.gametest.SameTick}): a scroll between
-     * two AOTVs (slots 0 and 1); a dig cannot share a tick with a use (vanilla's startUseItem returns while destroying, so
-     * DIG sent 0 uses), and his own use is 1105-zpew-aimed-same-use. Every burst must send all 20 uses and land 20 warps, a
-     * GrimAC tick must carry the burst with his packet, and GrimAC says nothing (Scenario.run). Cheat jar only.
-     */
-    static void wpt20Same(ClientGameTestContext ctx, dev.testkit.gametest.SameTick.Act act) {
-        String name = "1111-zpew-wpt20-same-" + act.name().toLowerCase(Locale.ROOT);
-        Scenario.run(ctx, name, (server, scenario) -> build(server), (server, scenario) -> {
-            Hx hx = null;
-            dev.testkit.gametest.SameTick[] st = {null};
-            List<String> problems = new ArrayList<>();
-            try {
-                hx = ZpewCampaignTests.setUp(ctx, 4);
-                hx.give(1, ZpewCampaignTests.aotv(4));
-                hookTicks(ctx);
-                String who = ZpewCampaignTests.name(ctx);
-                ctx.getInput().holdKey(o -> o.keyShift);
-                setWpt(ctx, 20);
-                st[0] = ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act, 1,
-                        p -> p instanceof ServerboundUseItemPacket, 0, 1));
-                for (int rep = 0; rep < 3; rep++) {
-                    problems.addAll(shot(ctx, server, hx, scenario, who, 0, "wpt-20 same-" + act + " rep " + rep, 1, 4,
-                            () -> ctx.getInput().pressKey(o -> o.keyUse), 20, 20, 19));
-                }
-                dev.testkit.gametest.SameTick done = st[0];
-                ctx.runOnClient(mc -> done.close());
-                st[0] = null;
-                scenario.log(name + ": " + done.report());
-                String why = done.verdict("warps per tick");
-                if (why != null) {
-                    problems.add(why);
-                }
-            } finally {
-                if (st[0] != null) {
-                    dev.testkit.gametest.SameTick open = st[0];
-                    ctx.runOnClient(mc -> open.close());
-                }
-                setWpt(ctx, 1);
-                ZpewCampaignTests.tearDown(ctx, hx);
-            }
-            if (!problems.isEmpty()) {
-                throw new AssertionError(name + ": " + problems);
-            }
-        });
-    }
 
     static void build(TestServer server) {
         TestMap.on(server).platform(X0, Y - 1, Z0, 4).catchFloor(120).survival().clearInventory()
@@ -485,12 +409,6 @@ public class ZpewMultiTickTests implements FabricClientGameTest {
         });
     }
 
-    static void setWpt(ClientGameTestContext ctx, int n) {
-        ctx.runOnClient(mc -> {
-            multiWarps(true);
-            Mod.set(ZP_CFG, "setWarpsPerTick", n);
-        });
-    }
 
     /** The Multi Warps switch over Warps Per Tick and Aimed Warps (mod doc-menu-1101); a jar from before it has none. */
     static void multiWarps(boolean on) {
@@ -524,23 +442,6 @@ public class ZpewMultiTickTests implements FabricClientGameTest {
         });
     }
 
-    /**
-     * One shot on {@code lane}: aim at the floor 8 ahead, fire with {@code fire}, wait for every landing, then judge.
-     * {@code expectWarps}/{@code expectUses} are what must happen; returns the problems found.
-     */
-    static List<String> shot(ClientGameTestContext ctx, TestServer server, Hx hx, Scenario scenario, String who, int lat,
-                             String label, int lane, Runnable fire, int expectUses, int expectWarps, int expectExtra) {
-        return shot(ctx, server, hx, scenario, who, lat, label, lane, STEP, fire, expectUses, expectWarps, expectExtra,
-                expectUses > 1 ? 1 : expectUses);
-    }
-
-    static List<String> shot(ClientGameTestContext ctx, TestServer server, Hx hx, Scenario scenario, String who, int lat,
-                             String label, int lane, int step, Runnable fire, int expectUses, int expectWarps,
-                             int expectExtra) {
-        return shot(ctx, server, hx, scenario, who, lat, label, lane, step, fire, expectUses, expectWarps, expectExtra,
-                expectUses > 1 ? 1 : expectUses);
-    }
-
     /** Landing x offsets a shot expects when they are not one step apart ("ground in the ray"); null = even steps. */
     static double[] landings;
 
@@ -548,8 +449,9 @@ public class ZpewMultiTickTests implements FabricClientGameTest {
     static boolean ownTpOk;
 
     static List<String> shot(ClientGameTestContext ctx, TestServer server, Hx hx, Scenario scenario, String who, int lat,
-                             String label, int lane, int step, Runnable fire, int expectUses, int expectWarps,
-                             int expectExtra, int expectTicks) {
+                             String label, int lane, Runnable fire, int expectUses, int expectWarps) {
+        final int step = STEP;
+        final int expectTicks = oneTick ? 1 : expectUses;
         List<String> problems = new ArrayList<>();
         int z = Z0 + 10 * lane;
         ZpewCampaignTests.tpTo(ctx, server, who, X0 + 0.5, Y, z + 0.5, true);
@@ -557,7 +459,6 @@ public class ZpewMultiTickTests implements FabricClientGameTest {
         ZpewCampaignTests.look(ctx, a[0], a[1]);
         ctx.waitTicks(3);
         ZpewCampaignTests.Counters c0 = ZpewCampaignTests.counters(ctx, hx);
-        long extra0 = ZpewCampaignTests.num(ctx, "extraWarpsSent");
         ctx.runOnClient(mc -> {
             USES.clear();
             ROTS.clear();
@@ -567,7 +468,6 @@ public class ZpewMultiTickTests implements FabricClientGameTest {
         ctx.waitTicks(30 + lat / 25 + 2 * expectWarps);
         ZpewCampaignTests.captureStop(ctx);
         ZpewCampaignTests.Counters c1 = ZpewCampaignTests.counters(ctx, hx);
-        long extra = ZpewCampaignTests.num(ctx, "extraWarpsSent") - extra0;
         Vec3 end = ctx.computeOnClient(mc -> mc.player.position());
         double endCam = ctx.computeOnClient(mc -> ZpewCampaignTests.camera(mc).distanceTo(ZpewCampaignTests.playerEye(mc)));
         List<Use> uses;
@@ -635,10 +535,10 @@ public class ZpewMultiTickTests implements FabricClientGameTest {
             landed.append(String.format(Locale.ROOT, " %.1f", t.x - X0));
         }
         int warps = c1.warps() - c0.warps();
-        String line = String.format(Locale.ROOT, "%s: %d use(s) in %d tick(s) %s, same look %s, seq rising %s, %s; extra sent %d;"
+        String line = String.format(Locale.ROOT, "%s: %d use(s) in %d tick(s) %s, same look %s, seq rising %s, %s;"
                         + " server warps %d (emu misses %d); position packets at x+[%s ]; zpew p%d h%d m%d t%d nl%d;"
                         + " end x+%.2f, end cam-vs-eye %.3f; max uses in one tick ever %d", label, uses.size(), ticks.size(),
-                ticks, sameLook, seqRising, rotLine, extra, warps, c1.emuMisses() - c0.emuMisses(), landed,
+                ticks, sameLook, seqRising, rotLine, warps, c1.emuMisses() - c0.emuMisses(), landed,
                 c1.preds() - c0.preds(), c1.hits() - c0.hits(), c1.misses() - c0.misses(), c1.timeouts() - c0.timeouts(),
                 c1.noLanding() - c0.noLanding(), end.x - X0, endCam, ZpewCampaignTests.num(ctx, "maxUsesInOneTick"));
         scenario.log(line);
@@ -651,9 +551,6 @@ public class ZpewMultiTickTests implements FabricClientGameTest {
         }
         if (!sameLook || !seqRising) {
             problems.add(label + ": look changed or sequence not rising | " + line);
-        }
-        if (extra != expectExtra) {
-            problems.add(label + ": expected " + expectExtra + " extra warp(s), the mod sent " + extra + " | " + line);
         }
         if (warps != expectWarps || (setbacks == 0 && c1.hits() - c0.hits() != expectWarps) || c1.misses() - c0.misses() > setbacks
                 || c1.timeouts() != c0.timeouts()) {
@@ -677,210 +574,7 @@ public class ZpewMultiTickTests implements FabricClientGameTest {
         return problems;
     }
 
-    static void bursts(ClientGameTestContext ctx, int lat) {
-        Scenario.run(ctx, "1027-zpewmt-" + lat, (server, scenario) -> build(server), (server, scenario) -> {
-            scenario.assertDetectorWorks();
-            Hx hx = null;
-            List<String> problems = new ArrayList<>();
-            try {
-                hx = ZpewCampaignTests.setUp(ctx, 4);
-                hookTicks(ctx);
-                String who = ZpewCampaignTests.name(ctx);
-                boolean cheat = cheatJar(ctx);
-                scenario.log("jar: " + (cheat ? "cheat" : "legit") + ", latency " + lat + " ms");
-                ctx.getInput().holdKey(o -> o.keyShift);
-                ZpewCampaignTests.latency(ctx, lat);
-                // Control: Warps Per Tick 1, two vanilla clicks queued in ONE tick - the client's own two-uses-a-tick.
-                setWpt(ctx, 1);
-                problems.addAll(shot(ctx, server, hx, scenario, who, lat, "vanilla-2-clicks", 0, clicks(2), 2, 2, 0));
-                // Twenty vanilla clicks in one tick, the floor 4 ahead (80 blocks of lane): the control for wpt-20.
-                problems.addAll(shot(ctx, server, hx, scenario, who, lat, "vanilla-20-clicks", 1, 4, clicks(20), 20, 20, 0));
-                for (int rep = 0; rep < 2; rep++) {
-                    for (int n : COUNTS) {
-                        setWpt(ctx, n);
-                        int lane = n == 10 ? 1 : (n == 5 ? 2 : 0);
-                        int expect = cheat ? n : 1;
-                        problems.addAll(shot(ctx, server, hx, scenario, who, lat, "wpt-" + n + " rep " + rep, lane,
-                                () -> ctx.getInput().pressKey(o -> o.keyUse), expect, expect, expect - 1));
-                    }
-                }
-                // Warps Per Tick at its new top, 20 (zpewunify-1111: "why a limit of 10?"): the floor 4 ahead, 80 blocks.
-                for (int rep = 0; rep < 2; rep++) {
-                    setWpt(ctx, 20);
-                    problems.addAll(shot(ctx, server, hx, scenario, who, lat, "wpt-20 rep " + rep, 1, 4,
-                            () -> ctx.getInput().pressKey(o -> o.keyUse), 20, 20, 19));
-                }
-                // Multi Warps is its own feature (zpewunify-1111: "if i have zero ping off it should still show multiwarp"):
-                // with Zero Ping Etherwarp OFF, and with it on but Works For Manual off, Warps Per Tick 3 still sends 3 and
-                // the camera never leaves him (the shot's cam-vs-eye check).
-                for (String mode : new String[]{"zpew off", "works for manual off"}) {
-                    setWpt(ctx, 3);
-                    ctx.runOnClient(mc -> {
-                        Mod.set(ZP_CFG, "setEnabled", !mode.equals("zpew off"));
-                        Mod.call(Mod.cfg(ZP_CFG), "setWorksForByName", "MANUAL", !mode.startsWith("works"));
-                    });
-                    long cam0 = ZpewCampaignTests.num(ctx, "cameraFrames");
-                    problems.addAll(shot(ctx, server, hx, scenario, who, lat, "wpt-3 " + mode, 0,
-                            () -> ctx.getInput().pressKey(o -> o.keyUse), 3, 3, 2));
-                    long cam = ZpewCampaignTests.num(ctx, "cameraFrames") - cam0;
-                    if (cam != 0) {
-                        problems.add("wpt-3 " + mode + ": the camera was moved for " + cam + " frame(s)");
-                    }
-                    ctx.runOnClient(mc -> {
-                        Mod.set(ZP_CFG, "setEnabled", true);
-                        Mod.call(Mod.cfg(ZP_CFG), "setWorksForByName", "MANUAL", true);
-                    });
-                }
-                // Two bursts on consecutive ticks: the second is cast from the first burst's last PREDICTED landing (the
-                // server has answered none of it yet at 150/300 ms), so 3 + 3 warps walk on to 48.
-                setWpt(ctx, 3);
-                int two = cheat ? 6 : 2;
-                problems.addAll(shot(ctx, server, hx, scenario, who, lat, "wpt-3 two bursts", 0, STEP, () -> {
-                    ctx.getInput().pressKey(o -> o.keyUse);
-                    ctx.getInput().pressKey(o -> o.keyUse);
-                }, two, two, cheat ? 4 : 0, 2));
-                // Left Click Etherwarp is his own warp too (cheat build only).
-                if (cheat) {
-                    ctx.runOnClient(mc -> Mod.set(ZpewCampaignTests.LC_CFG, "setEnabled", true));
-                    try {
-                        problems.addAll(shot(ctx, server, hx, scenario, who, lat, "wpt-3 left click etherwarp", 0,
-                                () -> ctx.getInput().pressKey(o -> o.keyAttack), 3, 3, 2));
-                    } finally {
-                        ctx.runOnClient(mc -> Mod.set(ZpewCampaignTests.LC_CFG, "setEnabled", false));
-                    }
-                }
-                // Off the end: the floor ends 16 in, so 2 land and the 3rd (aimed at nothing) is never sent.
-                setWpt(ctx, 5);
-                int cutUses = cheat ? 2 : 1;
-                problems.addAll(shot(ctx, server, hx, scenario, who, lat, "wpt-5 short floor", SHORT_LANE,
-                        () -> ctx.getInput().pressKey(o -> o.keyUse), cutUses, cutUses, cutUses - 1));
-                // The same shot with ground in the ray (the condition that made zpewmt-50 send 5): a stone slab 7 below the
-                // floor from 60 in, so the 3rd warp lands on it and the 4th and 5th chain on. All 5 must go and be predicted.
-                server.command(String.format(Locale.ROOT, "testkit fill %d %d %d %d %d %d minecraft:stone", X0 + 60, Y - 12,
-                        Z0 + 10 * SHORT_LANE - 3, X0 + 100, Y - 7, Z0 + 10 * SHORT_LANE + 3));
-                server.sync(40);
-                ctx.waitTicks(10);
-                if (cheat) {
-                    // Derived from the build, not from a run: sneaking eye = feet + 1.27, pitch 9.02 (tan 0.1587 = 1.27 / 8), ray
-                    // 3D range 57 + tuners (>= 57). Floor top y 151 (stone y 150) ends in cell x+16; slab top y 145 from x+60.
-                    // Warp 1 from x+0.5 (eye 152.27): drops 1.27 to the floor top at x+8.0 -> cell 8 -> lands 8.5. Warp 2 from
-                    // 8.5 (feet 151.05, eye 152.32): drops 1.32 -> 8.3 on -> x+16.8 -> cell 16 (the last floor cell) -> 16.5.
-                    // Warp 3 from 16.5: no floor past cell 16 (air cleared), the ray passes over the slab edge (60: y 145.4) and
-                    // meets its top at 7.32 drop / 0.1587 = 46.1 on -> x+62.6 -> cell 62 -> 62.5 (46.7 along the ray, in range):
-                    // the 46-block step is the empty gap past the floor, not a model quirk. Warps 4, 5: 1.32 / 0.1587 = 8.3 -> 70.5, 78.5.
-                    // Hypixel's rule (ray from the sneaking eye to the first solid block within range, land on its top with two
-                    // clear blocks above) gives the same cells; this server's etherwarp emulation only follows that rule, so the
-                    // numbers prove the mod and the rule agree, not Hypixel itself.
-                    landings = new double[]{8.5, 16.5, 62.5, 70.5, 78.5};
-                    try {
-                        problems.addAll(shot(ctx, server, hx, scenario, who, lat, "wpt-5 ground in the ray", SHORT_LANE,
-                                () -> ctx.getInput().pressKey(o -> o.keyUse), 5, 5, 4));
-                    } finally {
-                        landings = null;
-                    }
-                }
-            } finally {
-                ZpewCampaignTests.atTickStart = null;
-                ctx.runOnClient(mc -> Mod.set(ZP_CFG, "setWarpsPerTick", 1));
-                ZpewCampaignTests.tearDown(ctx, hx);
-            }
-            check(problems.isEmpty(), "zpewmt " + lat + " ms: " + problems);
-        });
-    }
 
-    /**
-     * 1027-zpewmt-difflook: the control for WHY the burst keeps one look. Two uses in one tick sent by the harness (not the
-     * mod) at two different pitches must draw GrimAC BadPacketsJ, and the same pair at one pitch must not. Runs once, 0 ms.
-     */
-    static void diffLook(ClientGameTestContext ctx) {
-        Scenario.runExpectingFlags(ctx, "1027-zpewmt-difflook", (server, scenario) -> build(server), (server, scenario) -> {
-            scenario.assertDetectorWorks();
-            Hx hx = null;
-            List<String> problems = new ArrayList<>();
-            try {
-                hx = ZpewCampaignTests.setUp(ctx, 4);
-                hookTicks(ctx);
-                String who = ZpewCampaignTests.name(ctx);
-                // Warps Per Tick survives a save and a reload from disk (ProfileManager.reloadAllConfigs calls the same
-                // load), and clamps to 1..20.
-                int[] persist = ctx.computeOnClient(mc -> {
-                    Mod.call(Mod.cfg(ZP_CFG), "setWarpsPerTick", 99);
-                    int high = (Integer) Mod.call(Mod.cfg(ZP_CFG), "getWarpsPerTick");
-                    Mod.call(Mod.cfg(ZP_CFG), "setWarpsPerTick", 0);
-                    int low = (Integer) Mod.call(Mod.cfg(ZP_CFG), "getWarpsPerTick");
-                    Mod.call(Mod.cfg(ZP_CFG), "setWarpsPerTick", 4);
-                    Mod.call(Mod.cfg(ZP_CFG), "save");
-                    Mod.staticCall(ZP_CFG, "load");
-                    int reloaded = (Integer) Mod.call(Mod.cfg(ZP_CFG), "getWarpsPerTick");
-                    Mod.call(Mod.cfg(ZP_CFG), "setWarpsPerTick", 1);
-                    Mod.call(Mod.cfg(ZP_CFG), "save");
-                    Mod.staticCall(ZP_CFG, "load");
-                    return new int[]{high, low, reloaded, (Integer) Mod.call(Mod.cfg(ZP_CFG), "getWarpsPerTick")};
-                });
-                scenario.log(String.format(Locale.ROOT, "persist: set 99 -> %d, set 0 -> %d, saved 4 reloaded %d, saved 1 "
-                        + "reloaded %d", persist[0], persist[1], persist[2], persist[3]));
-                if (persist[0] != 20 || persist[1] != 1 || persist[2] != 4 || persist[3] != 1) {
-                    problems.add("Warps Per Tick did not clamp or persist: " + java.util.Arrays.toString(persist));
-                }
-                // setUp's settings again (the reload read them from disk)
-                ctx.runOnClient(mc -> {
-                    Mod.set(ZP_CFG, "setEnabled", true);
-                    Mod.set(ZP_CFG, "setChain", true);
-                });
-                setWpt(ctx, 1);
-                ctx.getInput().holdKey(o -> o.keyShift);
-                ctx.waitTicks(5);
-                float[] a = ZpewCampaignTests.aim(new Vec3(X0 + 0.5, Y + 1.27, Z0 + 0.5), new Vec3(X0 + 8.5, Y, Z0 + 0.5));
-                float[] b = ZpewCampaignTests.aim(new Vec3(X0 + 8.5, Y + 1.32, Z0 + 0.5), new Vec3(X0 + 12.5, Y, Z0 + 0.5));
-                for (boolean differ : new boolean[]{false, true}) {
-                    ZpewCampaignTests.tpTo(ctx, server, who, X0 + 0.5, Y, Z0 + 0.5, true);
-                    ZpewCampaignTests.look(ctx, a[0], a[1]);
-                    ctx.waitTicks(3);
-                    server.mark();
-                    int w0 = ZpewCampaignTests.counters(ctx, hx).warps();
-                    ctx.runOnClient(mc -> USES.clear());
-                    float p2 = differ ? b[1] : a[1];
-                    ZpewCampaignTests.atTickStart = () -> {
-                        var mc = net.minecraft.client.Minecraft.getInstance();
-                        // vanilla's sequenced send (MultiPlayerGameMode.startPrediction), reached by reflection
-                        try {
-                            var getter = net.minecraft.client.multiplayer.ClientLevel.class
-                                    .getDeclaredMethod("getBlockStatePredictionHandler");
-                            getter.setAccessible(true);
-                            var handler = (net.minecraft.client.multiplayer.prediction.BlockStatePredictionHandler)
-                                    getter.invoke(mc.level);
-                            for (float pitch : new float[]{a[1], p2}) {
-                                try (var h = handler.startPredicting()) {
-                                    mc.getConnection().send(new ServerboundUseItemPacket(
-                                            net.minecraft.world.InteractionHand.MAIN_HAND, h.currentSequence(),
-                                            mc.player.getYRot(), pitch));
-                                }
-                            }
-                        } catch (ReflectiveOperationException e) {
-                            throw new IllegalStateException(e);
-                        }
-                    };
-                    ctx.waitTicks(30);
-                    int warps = ZpewCampaignTests.counters(ctx, hx).warps() - w0;
-                    List<String> flags = scenario.flags();
-                    boolean j = flags.stream().anyMatch(f -> f.contains("BadPacketsJ"));
-                    scenario.log(String.format(Locale.ROOT, "%s looks: %d use(s) in tick(s) %s, %d server warp(s), flags %s",
-                            differ ? "different" : "same", USES.size(), USES.stream().map(Use::tick).distinct().toList(),
-                            warps, flags));
-                    if (USES.size() != 2 || USES.stream().map(Use::tick).distinct().count() != 1 || warps != 2) {
-                        problems.add((differ ? "different" : "same") + ": the pair did not go out in one tick and land twice");
-                    }
-                    if (differ != j) {
-                        problems.add((differ ? "different looks did not draw" : "the same look drew") + " BadPacketsJ: " + flags);
-                    }
-                }
-            } finally {
-                ZpewCampaignTests.atTickStart = null;
-                ZpewCampaignTests.tearDown(ctx, hx);
-            }
-            check(problems.isEmpty(), "zpewmt difflook: " + problems);
-        });
-    }
 
     static void check(boolean ok, String why) {
         if (!ok) {
