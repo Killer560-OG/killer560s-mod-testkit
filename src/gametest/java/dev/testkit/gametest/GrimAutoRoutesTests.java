@@ -2572,17 +2572,19 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     label + ": the route never stood waiting for a walk to #2");
             if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
                 double[] z = ctx.computeOnClient(mc -> {
-                    if (climb) { // the climb turns him to each step: in his face on the last stretch, along the floor to #2
+                    if (climb) { // the middle of the climb: the walk turns him to each step, so one spot is in no look of his
                         Vec3 v = (Vec3) ModUnderTest.staticCall(COORDS, "toReal", new Class<?>[]{lastFrame.getClass(), double.class,
-                                double.class, double.class}, new Object[]{lastFrame, 5.5, (double) F + 4, 7.5});
+                                double.class, double.class}, new Object[]{lastFrame, 7.0, (double) F, 6.0});
                         return new double[]{v.x, v.y, v.z};
                     }
                     double yr = Math.toRadians(mc.player.getYRot());
                     return new double[]{mc.player.getX() - Math.sin(yr) * 1.6, mc.player.getY(),
                             mc.player.getZ() + Math.cos(yr) * 1.6};
                 });
-                c.server().command(String.format(Locale.ROOT, "summon zombie %.3f %.3f %.3f"
-                        + " {NoAI:1b,Invulnerable:1b,Silent:1b,Tags:[\"sametick\"]}", z[0], z[1], z[2]));
+                // climbing: an interaction box round the whole climb, so his crosshair is on it wherever the walk looks (it pushes nobody)
+                c.server().command(String.format(Locale.ROOT, "summon %s %.3f %.3f %.3f {%s,Tags:[\"sametick\"]}",
+                        climb ? "interaction" : "zombie", z[0], z[1], z[2],
+                        climb ? "width:8f,height:8f" : "NoAI:1b,Invulnerable:1b,Silent:1b"));
                 ctx.waitTicks(5);
             }
             if (act != null) {
