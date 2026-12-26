@@ -1173,6 +1173,17 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             // map-arrival interlock (only a START node arms afterwards) and Go To leaves edit mode on.
             // Auto Secret (mod auto-secret): drives the same map warp and route; before imwarp, after the AR cases.
             if (dev.testkit.gametest.mod.Mod.isCheat()) s.test("62-argrim-autosecret", c -> caseAutoSecret(c, false));
+            // leaveclick-1223: the warp out of a room goes behind a Secret Aura click the server has not answered yet, with
+            // his own action in the same ticks. Names written out whole for the train's preflight.
+            if (dev.testkit.gametest.mod.Mod.isCheat()) {
+                s.test("62-argrim-1223-leaveclick", c -> caseLeaveClick(c, null, false, 26, 22));
+                s.test("62-argrim-1223-leaveclick-same-use", c -> caseLeaveClick(c, dev.testkit.gametest.SameTick.Act.USE_CLICK, false, 26, 21));
+                s.test("62-argrim-1223-leaveclick-same-attack", c -> caseLeaveClick(c, dev.testkit.gametest.SameTick.Act.DIG, false, 26, 23));
+                s.test("62-argrim-1223-leaveclick-same-swap", c -> caseLeaveClick(c, dev.testkit.gametest.SameTick.Act.SWAP, false, 22, 22));
+                s.test("62-argrim-1223-leaveclick-same-click", c -> caseLeaveClick(c, dev.testkit.gametest.SameTick.Act.OPEN_CLICK, false, 22, 21));
+                s.test("62-argrim-1223-leaveclick-same-tp", c -> caseLeaveClick(c, dev.testkit.gametest.SameTick.Act.TP, false, 22, 23));
+                s.test("62-argrim-1223-leaveclick-second", c -> caseLeaveClick(c, null, true, 26, 20));
+            }
             // Dungeon Autopilot (mod dungeon-autopilot): the same room through the planner - Solo, nothing but the route.
             s.test("62-argrim-autopilot", c -> caseAutoSecret(c, true));
             // grim-post-autopilot-1016: started by his key (END_CLIENT_TICK) with a non-AOTV slot held and the first trip
@@ -16288,6 +16299,167 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         } catch (ReflectiveOperationException e) {
             throw new AssertionError("could not set WitherDoorsFeature.mortSeen", e);
         }
+    }
+
+    /**
+     * 62-argrim-1223-leaveclick (mod leaveclick-1223): a route ends on an await:1 node that Secret Aura's lever click meets,
+     * the server's answer {@code 50} ms late. The Autopilot's next warp must not wait for that answer: the old jar held it
+     * ("is close and still being taken"). {@code act} is his own action from the click's tick on; {@code second} a second
+     * start in those ticks. GrimAC and the use-look replay must be silent.
+     */
+    private static void caseLeaveClick(Session c, dev.testkit.gametest.SameTick.Act act, boolean second, int leverX,
+            int leverZ) {
+        ClientGameTestContext ctx = c.ctx();
+        String as = "com.killer560.hub.autosecret.AutoSecretFeature";
+        String cheat = "com.killer560.hub.cheatutils.CheatUtilsConfig";
+        ctx.runOnClient(mc -> {
+            runStartedForTest(true);
+            Object cfg = ModUnderTest.config("com.killer560.hub.autosecret.AutoSecretConfig");
+            Object solo = ModUnderTest.enumValue("com.killer560.hub.autosecret.AutoSecretConfig$RunMode", "SOLO");
+            ModUnderTest.call(cfg, "setRunMode", new Class<?>[]{solo.getClass()}, new Object[]{solo});
+            ModUnderTest.set(cfg, "setBloodFirst", false);
+        });
+        resetRoutes(ctx);
+        forgetCoverage(ctx);
+        arena(ctx, true);
+        setBlocks(ctx, Map.of(new int[]{leverX, F, leverZ}, "minecraft:lever[face=floor,facing=north,powered=false]"));
+        // Read here: the Autopilot warps out of the room after the route, and there is no frame left to place it by.
+        BlockPos lever = ctx.computeOnClient(mc -> real(ModUnderTest.staticCall(FRAME, "current"), leverX, F, leverZ));
+        JsonObject await = node("UNSNEAK", 24, 22, 0f, 0f);
+        await.addProperty("awaitEnabled", true);
+        await.addProperty("await", "SECRET");
+        await.addProperty("amount", 1);
+        writeRoute(ctx, List.of(ew(24, 10, 24, 22, true), await));
+        ctx.runOnClient(mc -> {
+            Object cfg = ModUnderTest.config(cheat);
+            ModUnderTest.set(cfg, "setAuraLevers", true);
+            ModUnderTest.set(cfg, "setAuraPauseWhileSneaking", false);
+            ModUnderTest.set(cfg, "setSecretAuraEnabled", true);
+        });
+        dev.testkit.gametest.SameTick st = null;
+        try {
+            tpRel(ctx, 6.5, 20.5, 0f, 0f);
+            ctx.waitTicks(5);
+            ctx.runOnClient(mc -> dev.testkit.harness.Latency.install(50));
+            long m = LogTap.mark();
+            startSampling(ctx);
+            if (act != null && act != dev.testkit.gametest.SameTick.Act.TP) {
+                st = ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act, 1,
+                        p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket
+                                || p instanceof net.minecraft.network.protocol.game.ServerboundUseItemOnPacket
+                                || p instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket, 7, 8)
+                        // Armed the tick before the click (the warp's landing, where the body turns ahead): a click of his
+                        // queued then leaves in the click's own server tick. "click sent" is written inside that tick.
+                        .armedBy(() -> logHas(m, "[AutoRoutes] Etherwarp: landed at")));
+                st.allow(6);
+                st.digAnywhereWhen(() -> true);   // DIG: a pick in the air is still his click
+            }
+            check(Boolean.TRUE.equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall(as, "startAutopilot"))),
+                    "Dungeon Autopilot refused to start");
+            int[] left = {4};
+            boolean[] again = {false};
+            boolean finished = waitFor(ctx, 600, () -> {
+                if (logHas(m, "[SecretAura] click sent")) {
+                    if (act == dev.testkit.gametest.SameTick.Act.TP && left[0]-- > 0) {
+                        c.server().command("execute as @a at @s run tp @s ~ ~ ~");
+                    }
+                    if (second && !again[0]) {
+                        again[0] = true;
+                        ctx.runOnClient(mc -> ModUnderTest.staticCall(as, "startAutopilot"));
+                    }
+                }
+                return logHas(m, "[AutoSecret] route " + room + " finished");
+            });
+            for (int t = 0; t < 30; t++) {
+                if (act == dev.testkit.gametest.SameTick.Act.TP && left[0]-- > 0) {
+                    c.server().command("execute as @a at @s run tp @s ~ ~ ~");
+                }
+                ctx.waitTicks(1);
+            }
+            List<Sample> s = stopSampling(ctx);
+            printTrace("leaveclick", s);
+            if (st != null) {   // after the trace: a red judge still shows which tick each packet left in
+                // His attack and our click never share a tick: ActionGate denies every world actor while his attack is
+                // queued (vanilla sends it after us, GrimAC PacketOrderI), so ours waits for his.
+                boolean dig = act == dev.testkit.gametest.SameTick.Act.DIG;
+                dev.testkit.gametest.SameTick.judge(c, st, "leaveclick " + act,
+                        dig ? dev.testkit.gametest.SameTick.Expect.APART : dev.testkit.gametest.SameTick.Expect.SHARE);
+                check(!dig || logHas(m, "ActionGate refused SECRET_AURA"), "the click was not held for his attack");
+                c.note("feature ticks" + st.featureTickList() + " | his ticks" + st.playerTickList());
+            }
+            for (String l : LogTap.since(m)) {
+                if (l.contains("[AutoSecret]") || l.contains("click sent")) {
+                    println("  " + l.replaceAll("^.*?\\[(AutoSecret|SecretAura)\\]", "[$1]"));
+                }
+            }
+            boolean flipped = ctx.computeOnClient(mc -> String.valueOf(mc.level.getBlockState(lever)))
+                    .contains("powered=true");
+            check(flipped && count(s, "use_item_on") >= 1, "Secret Aura never flipped the lever - nothing tested");
+            check(finished, "the route never finished on the aura's click");
+            if (act == dev.testkit.gametest.SameTick.Act.DIG) {
+                // His left click also skips the route's secret wait, so the route ends with the lever still unclicked:
+                // there the warp out has to wait for the aura's click.
+                check(logHas(m, "left click skipped the await") && logHas(m, "the next warp waits for it to register"),
+                        "his left click ended the route early and the warp out did not wait for the lever");
+            } else {
+                check(!logHas(m, "the next warp waits for it to register"),
+                        "the warp out was held until the server answered the click");
+            }
+            int clickAt = -1;
+            int warpAt = -1;
+            for (int i = 0; i < s.size(); i++) {
+                if (clickAt < 0 && s.get(i).out().stream().anyMatch(x -> x.contains("use_item_on"))) {
+                    clickAt = i;
+                } else if (clickAt >= 0 && warpAt < 0 && s.get(i).out().stream().anyMatch(x -> x.endsWith("use_item"))) {
+                    warpAt = i;
+                }
+            }
+            check(warpAt >= 0, "no warp followed the click - nothing tested");
+            if (act == dev.testkit.gametest.SameTick.Act.TP) {
+                check(s.stream().anyMatch(x -> x.out().stream().anyMatch(p -> p.endsWith("accept_teleportation"))
+                        && x.out().stream().anyMatch(p -> p.contains("use_item"))),
+                        "no tick carried both the teleport accept and the click or warp - nothing tested");
+            }
+            check(dev.testkit.harness.UseRotationWatch.violations().isEmpty(), "two looks before one movement packet: "
+                    + dev.testkit.harness.UseRotationWatch.violations());
+            c.note("click in sampled tick " + clickAt + ", next use " + (warpAt - clickAt) + " tick(s) later");
+            noteFlags(c, s);
+        } finally {
+            if (st != null) {
+                dev.testkit.gametest.SameTick open = st;
+                ctx.runOnClient(mc -> open.close());
+            }
+            ctx.runOnClient(mc -> {
+                dev.testkit.harness.Latency.remove();
+                if ((Boolean) ModUnderTest.staticCall(as, "isRunning")) {
+                    ModUnderTest.staticCall(as, "stop", new Class<?>[]{String.class, boolean.class},
+                            new Object[]{"test over", true});
+                }
+                ModUnderTest.turnOff(cheat, "setSecretAuraEnabled");
+            });
+            writeRoute(ctx, null);
+        }
+    }
+
+    /**
+     * The arena's route counts 0 of the room's 2 secrets (its lever is none), which SecretCoverage keeps for that route:
+     * the next case's Autopilot then found the room worth nothing and never went there. Another tag drops the samples.
+     */
+    private static void forgetCoverage(ClientGameTestContext ctx) {
+        ctx.runOnClient(mc -> {
+            try {
+                Class<?> cov = Class.forName("com.killer560.hub.autoroutes.SecretCoverage");
+                java.lang.reflect.Field learned = cov.getDeclaredField("LEARNED");
+                java.lang.reflect.Field cache = cov.getDeclaredField("CACHE");
+                learned.setAccessible(true);
+                cache.setAccessible(true);
+                ModUnderTest.call(learned.get(null), "add", new Class<?>[]{String.class, String.class, double.class},
+                        new Object[]{room, "testkit", 0.0});
+                ((Map<?, ?>) cache.get(null)).clear();
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError("could not forget SecretCoverage's samples", e);
+            }
+        });
     }
 
     private static void caseAutoSecret(Session c, boolean pilot, boolean byKey) {

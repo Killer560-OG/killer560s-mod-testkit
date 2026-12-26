@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-25T23:23:11",
+ "generatedAt": "2026-12-26T00:40:07",
  "modSource": "batch",
- "modGitSha": "59b33360cac012d096e42472885f6bf5b498f755",
+ "modGitSha": "204ee813135d5b5a59a3a940095067314da2ce6d",
  "modSourceDirty": false,
  "count": 1119,
  "byKind": {
@@ -955,7 +955,7 @@
    "field": "SOLVED",
    "index": null,
    "file": "src/main/java/com/killer560/hub/autopuzzles/AutoPuzzleActivity.java",
-   "line": 154,
+   "line": 165,
    "regex": "^PUZZLE SOLVED! (?:\\[[^\\]]{1,20}\\] )?([A-Za-z0-9_]{1,16}) [^!]{1,80}! Good job!$",
    "flags": null,
    "kind": "field",
