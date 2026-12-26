@@ -11,10 +11,11 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * twoautos-1202 (killer560 12-02, two Autopilots with Party Inner Loop on: "it was going to rooms we had both secreted"):
+ * twoautos-1202 (killer560 12-02, two Autopilots in one party: "it was going to rooms we had both secreted"):
  * <ul>
  *   <li>1202-logic-twoautos-queue: with a whole map's rooms and doors queued (a run's start), the pilot's state and a room's
- *       secret count still go out within 1.5 s, and a newer pilot state replaces a waiting one.</li>
+ *       secret count still go out within 1.5 s, and a newer pilot state replaces a waiting one; with the Autopilot switched off one last
+ *       state goes out, then none.</li>
  *   <li>1202-logic-twoautos-counts: a teammate's higher secret count is taken right after his own reading, a lower never.</li>
  *   <li>1202-logic-twoautos-quizgap: the ownership check the Quiz gap's picks use (the check only, not a whole gap).</li>
  * </ul>
@@ -33,6 +34,27 @@ final class TwoAutos1202Cases {
         return (Boolean) Mod.staticCall(PD, "enqueue", key, o);
     }
 
+    private static boolean loop(String phase, String target) {
+        JsonObject o = new JsonObject();
+        o.addProperty("phase", phase);
+        o.addProperty("target", target);
+        return (Boolean) Mod.staticCall(PD, "enqueue", "dg.v1.loop", o);
+    }
+
+    /** The Autopilot's switch, with nothing for it to do. */
+    private static void pilot(boolean on) {
+        Mod.setField("autosecret.DungeonsAutopilot", "level", net.minecraft.client.Minecraft.getInstance().level);
+        Mod.setField("autosecret.DungeonsAutopilot", "on", on);
+    }
+
+    private static void drain(long ms) throws InterruptedException {
+        long until = System.currentTimeMillis() + ms;
+        while (System.currentTimeMillis() < until) {
+            Mod.staticCall(PD, "drainQueue");
+            Thread.sleep(50);
+        }
+    }
+
     static void queue(LogicCase c) throws Exception {
         Collection<?> q = (Collection<?>) Mod.field(PD, "QUEUE");
         Object wantRoom = Mod.field(RC, "wantRoom");
@@ -41,9 +63,9 @@ final class TwoAutos1202Cases {
         Mod.setField(RC, "wantRoom", "party:testkit");
         try (AutoCloseable a = Mod.with("partydata.PartyDataConfig", "ShareEnabled", true);
              AutoCloseable b = Mod.with("interop.InteropConfig", "RelayData", true);
-             AutoCloseable d = Mod.with("autosecret.AutoSecretConfig", "PartyInnerLoop", true);
              FakeRelay fake = FakeRelay.install(List.of("Me", "Mate"))) {
             Mod.set("interop.InteropConfig", "setEnabled", true);
+            pilot(true);
             Mod.setField(PD, "tokens", 8.0);
             Mod.setField(PD, "lastRefillMs", System.currentTimeMillis());
             int map = 0;
@@ -58,22 +80,28 @@ final class TwoAutos1202Cases {
             c.check("the first burst went out", fake.sentData("dg.v1.room").size() >= 3,
                     fake.sentData("dg.v1.room").size() + " room fact(s) sent");
             boolean secrets = enqueue("dg.v1.roomSecrets", "room", "Archway");
-            boolean first = enqueue("dg.v1.loop", "target", "SECRET:Archway");
-            boolean second = enqueue("dg.v1.loop", "target", "SECRET:Pipes");
+            boolean first = loop("main", "SECRET:Archway");
+            boolean second = loop("main", "SECRET:Pipes");
             c.check("a count and two pilot states are queued behind the map", secrets && first && second,
                     secrets + " " + first + " " + second);
-            long until = System.currentTimeMillis() + 1_500;
-            while (System.currentTimeMillis() < until) {
-                Mod.staticCall(PD, "drainQueue");
-                Thread.sleep(50);
-            }
+            drain(1_500);
             List<JsonObject> loops = fake.sentData("dg.v1.loop");
             c.check("the newest pilot state, and only it, went out within 1.5 s", loops.size() == 1
                     && "SECRET:Pipes".equals(loops.get(0).get("target").getAsString()), loops.toString());
             c.check("the room's secret count went out within 1.5 s", fake.sentData("dg.v1.roomSecrets").size() == 1,
                     fake.sentData("dg.v1.roomSecrets").toString());
             c.check("the map's facts still wait their turn", !q.isEmpty(), q.size() + " left");
+            pilot(false);
+            c.check("switched off, one more state may go out", (Boolean) Mod.staticCall(PD, "loopPublishActive"), "");
+            loop("done", "");
+            drain(1_500);
+            loops = fake.sentData("dg.v1.loop");
+            c.check("the last state says done", loops.size() == 2 && "done".equals(loops.get(1).get("phase").getAsString()),
+                    loops.toString());
+            c.check("and nothing goes out after it", !(Boolean) Mod.staticCall(PD, "loopPublishActive"), "");
         } finally {
+            pilot(false);
+            Mod.setField(PD, "loopOpen", false);
             q.clear();
             Mod.setField(RC, "wantRoom", wantRoom);
             Mod.set("interop.InteropConfig", "setEnabled", interopOn);

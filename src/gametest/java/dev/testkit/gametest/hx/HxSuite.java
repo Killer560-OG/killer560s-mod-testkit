@@ -51,12 +51,15 @@ public class HxSuite implements FabricClientGameTest {
                     HxGreenStart1122Cases.register(s);
                     HxGreenWarp1126Cases.register(s);
                     HxAcSpawnTrip1202Cases.register(s);
+                    HxAirStart1223Cases.register(s);
                     HxHopHisClick1202Cases.register(s);
                     HxQuizWarp1129Cases.register(s);
+                    HxNpcWarp1224Cases.register(s); // warps while the heard look is on an NPC (weirdos-npcaim-1224)
                     HxQuizMinions1129Cases.register(s);
                     HxQuizLearn1223Cases.register(s);
-                    HxLeaveWaits1129Cases.register(s); // Leave Puzzle Waits same-tick warps (ac-puzzle-interleave-1129)
+                    HxLeaveWaits1129Cases.register(s); // Leave Rooms Early same-tick warps (ac-puzzle-interleave-1129)
                     HxWaterLeave1223Cases.register(s); // off at Water Board's last lever, back for its chest (ap-water-gap-1223)
+                    HxMapSettle1225Cases.register(s); // a puzzle click right after a map trip (aclt-puzzlesettle-1225)
                     HxHideLow1129Cases.register(s);   // 1129-hx-hidelow-same-* (ac-hide-low-1129)
                     HxSocialCases.register(s);
                     HxHudCases.register(s);
@@ -84,6 +87,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxTriggerDelayCases.register(s);
                     HxDoorAura1213Cases.register(s); // dooraura-1213
                     HxChestLockedCases.register(s); // chestwp-1212
+                    HxTttLever1225Cases.register(s);
                     HxFlagHuntB1110Cases.register(s);
                     // Secret Aura after a teleport landing (tickledger-1127), own block.
                     HxTickLedger1127Cases.register(s);
@@ -184,6 +188,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxPortalLate1130Cases.register(s);
                     HxPortalHeld1130Cases.register(s);
                     HxScoreBoss1130Cases.register(s);
+                    HxAlphaPaul1224Cases.register(s);
                     HxKeySphere1121Cases.register(s);
                     HxDoorKeyTracer1209Cases.register(s);
                     HxZFight1104Cases.register(s);
@@ -220,6 +225,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxTeamLedger1124Cases.register(s);
                     HxCommandUsage1205Cases.register(s);
                     HxWarpout1222Cases.register(s); // 1222-hx-warpout-command, -suggest (mod warpout-cmd-1222, warpout-autofill-1222)
+                    HxPhone1225Cases.register(s); // 1225-hx-phonelink-send (mod phone-app-link-1225)
                     HxNameShare1222Cases.register(s); // 1222-hx-names-share (mod warpout-autofill-1222)
                     s.register20(HxSweepOverlay1124Cases::register);
                     // Highlight Optimal Blocks: practical picks and every tree of the kind last broken (mod optimal-blocks-reachable-1124).
@@ -237,6 +243,8 @@ public class HxSuite implements FabricClientGameTest {
                     s.register20(HxChestBot1104Cases::register);
                     // Water Board reward chest click with his use / scroll / dig / teleport in its ticks (1115-same-waterchest-*, mod acslow3-1115).
                     HxWaterChest1115Cases.register(s);
+                    // The next trip's sneak goes down with a puzzle's last click (1223-hx-presneak-same-*, mod aclt-presneak-1223).
+                    HxPreSneak1223Cases.register(s);
                     HxQuizPress1129Cases.register(s);
                     // Auto Water Board lever clicks (the board recovery sends many) with his use / swap / attack in their ticks (1129-same-waterlever-*, mod waterboard-fail-1129).
                     HxWaterLever1129Cases.register(s);
@@ -253,6 +261,8 @@ public class HxSuite implements FabricClientGameTest {
                     HxChestLid1223Cases.register(s);
                     // Auto Blaze closes its secret chest's window (1202-same-blazechest-*, 1202-blazechest-his-window, mod blazechest-1202).
                     HxBlazeChest1202Cases.register(s);
+                    // Auto Creeper Beams' melee solving a room, with his use / dig / scroll / forward key / teleport in its ticks (1223-hx-beamsmelee-same-*, mod puzzlespeed-beams-1223).
+                    HxBeamsMelee1223Cases.register(s);
                     // ShortWalk crouches the step a full key would overshoot at speed 0.6 (1216-hx-shortwalk-highspeed, 1216-same-shortwalk-crouch-*, mod blazewalk-crouch-1216).
                     HxShortWalkCrouch1216Cases.register(s);
                     // Powder chests he dug with no line, beside another player's, far, island lapse, section update (1113-chestmiss-*, mod chestmiss-1113).

@@ -91,7 +91,8 @@ import java.util.List;
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class UiSuite implements FabricClientGameTest {
 
-    static final String[] TITLE_CASES = {"340-ui-mainmenu", "330-ui-migrate", "310-ui-config-file-roundtrip",
+    static final String[] TITLE_CASES = {"1222-ui-boot-release110", "340-ui-mainmenu", "330-ui-migrate", "1222-ui-release110", "1223-ui-release2612", "1223-ui-cache-badentry", "310-ui-config-file-roundtrip",
+            "1222-ui-config-badvalue", "1222-ui-config-atomic-save",
             "311-ui-config-setters", "1216-ui-config-setters-enumstr", "320-ui-profiles", "1216-ui-profile-reload-all", "1102-ui-profile-streamer", "380-ui-autoscale",
             // title-262 (2026-10-13)
             "341-ui-title-widgets", "1116-ui-vanilla-menu"};
@@ -195,7 +196,8 @@ public class UiSuite implements FabricClientGameTest {
     static final String[] CMDCLEAN_1101_CASES = {"1101-cmdclean-gone", "1101-cmdclean-reach"};
     /** killer560's 2026-10-15 Dungeon Map list (mod map-overhaul-1015, {@link MapOverhaulCases}). Own block for merges. */
     static final String[] MAP_OVERHAUL_CASES = {"1015-ui-switch-align", "1015-ui-map-tab", "1015-ui-map-themes",
-            "1015-ui-door-key-style", "1216-ui-map-noamm-exact"};
+            "1015-ui-door-key-style", "1216-ui-map-noamm-exact",
+            "1225-ui-map-bloodroom"};
     /** The Option A mod menu (mod menu-a, {@link MenuACases}): shots, card switch, drawer, favorites, search, counts.
      *  Own block for merges. */
     static final String[] MENU_A_CASES = {"940-ui-menu-a-shots", "941-ui-menu-a-cards", "942-ui-menu-a-drawer",
@@ -207,7 +209,8 @@ public class UiSuite implements FabricClientGameTest {
             "986-ui-docmenu-drawer-reopens", "987-ui-docmenu-cycle-halves", "988-ui-docmenu-calculator",
             "989-ui-docmenu-saved-themes"};
     /** The Profiles page redesign (mod menu-profiles-ctrlf, {@link MenuProfilesCases}). Own block for merges. */
-    static final String[] MENU_PROFILES_CASES = {"948-ui-menu-profiles-page"};
+    static final String[] MENU_PROFILES_CASES = {"948-ui-menu-profiles-page", "1223-ui-profile-load-no-stall",
+            "1223-ui-profile-page-no-stall"};
     /** killer560's 2026-10-15 custom names + profiles list (mod names-profiles-1015, {@link NamesProfilesCases}; 1553 is in
      *  {@link MenuProfilesCases}). Own block for merges. */
     static final String[] NAMES_PROFILES_CASES = {"1550-ui-np-command-names", "1551-ui-np-rank", "1552-ui-np-shared-names",
@@ -351,7 +354,8 @@ public class UiSuite implements FabricClientGameTest {
             MENU_ORDER_CASES, AURA_THEME_CASES, TRAIL_HUD_CASES, LIGHTS_DEVICE_CASES, NAMES_PROFILES_CASES,
             SOUND_DESC_CASES, MAP_OVERHAUL_CASES, TRAJECTORY_CASES, MOB_SKIN_CASES, PREDICT_IN_MAP_CASES,
             DocMenu1101Cases.CASES, KeybindMouseCases.CASES, EffectsSearchCases.CASES, SearchSplit1202Cases.CASES,
-            SliderCases.INF_CASES, StorageSearchCases.CASES, PvJoinCases.CASES, ProtectStarCases.CASES};
+            SliderCases.INF_CASES, StorageSearchCases.CASES, PvJoinCases.CASES, ProtectStarCases.CASES,
+            SettingsWrite1223Cases.CASES};
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
@@ -380,6 +384,8 @@ public class UiSuite implements FabricClientGameTest {
         long suiteMark = LogTap.mark();
         Deny deny = Deny.load();
         try (ProcWatch watch = new ProcWatch()) {
+            // Before QUIET changes any setting.
+            UiCase.run(ctx, "1222-ui-boot-release110", Release110Cases::boot);
             List<String> quiet = ctx.computeOnClient(mc -> {
                 List<String> done = Quiet.enabled() ? Quiet.apply() : List.of();
                 Mod.staticCall("util.SkyblockGate", "setEnabled", false);
@@ -390,7 +396,12 @@ public class UiSuite implements FabricClientGameTest {
 
             UiCase.run(ctx, "340-ui-mainmenu", MiscCases::mainMenu);
             UiCase.run(ctx, "330-ui-migrate", MiscCases::migrate);
+            UiCase.run(ctx, "1222-ui-release110", Release110Cases::update);
+            UiCase.run(ctx, "1223-ui-release2612", Release2612Cases::update);
+            UiCase.run(ctx, "1223-ui-cache-badentry", CacheBadEntryCases::run);
             UiCase.run(ctx, "310-ui-config-file-roundtrip", ConfigSweep::fileLevel);
+            UiCase.run(ctx, "1222-ui-config-badvalue", ConfigSweep::badValue);
+            UiCase.run(ctx, "1222-ui-config-atomic-save", ConfigSweep::atomicSave);
             UiCase.run(ctx, "311-ui-config-setters", ConfigSweep::setterLevel);
             UiCase.run(ctx, "1216-ui-config-setters-enumstr", ConfigSweep::setterLevelEnumString);
             UiCase.run(ctx, "320-ui-profiles", MiscCases::profiles);
@@ -826,6 +837,7 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "1015-ui-map-themes", MapOverhaulCases::mapThemes);
                     UiCase.run(ctx, "1015-ui-door-key-style", MapOverhaulCases::doorKeyStyle);
                     UiCase.run(ctx, "1216-ui-map-noamm-exact", NoammMap1216Cases::exact);
+                    UiCase.run(ctx, "1225-ui-map-bloodroom", BloodRoom1225Shot::shot);
                     // ---- Option A menu (940-949) ----
                     UiCase.run(ctx, "940-ui-menu-a-shots", MenuACases::shots);
                     UiCase.run(ctx, "941-ui-menu-a-cards", MenuACases::cards);
@@ -842,6 +854,10 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "947-ui-menu-a-custom-colour", MenuACases::customColour);
                     // ---- Profiles page (948) ----
                     UiCase.run(ctx, "948-ui-menu-profiles-page", MenuProfilesCases::page);
+                    UiCase.run(ctx, "1223-ui-profile-load-no-stall", MenuProfilesCases::loadNoStall);
+                    UiCase.run(ctx, "1223-ui-profile-page-no-stall", MenuProfilesCases::pageNoStall);
+                    UiCase.run(ctx, "1223-ui-settings-off-thread", SettingsWrite1223Cases::offThread);
+                    UiCase.run(ctx, "1223-ui-settings-slow-disk", SettingsWrite1223Cases::slowDisk);
                     // ---- killer560's 2026-10-13 menu list (980-989) ----
                     UiCase.run(ctx, "980-ui-docmenu-home", DocMenuCases::home);
                     UiCase.run(ctx, "981-ui-docmenu-mod-hud", DocMenuCases::modHud);
