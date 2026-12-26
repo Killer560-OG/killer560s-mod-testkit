@@ -48,7 +48,8 @@ final class HxShortHop1225Cases {
     private static final List<int[]> USES = new ArrayList<>();
     private static volatile int tick;
     private static volatile boolean shift;
-    private static volatile int acceptTick = -1;
+    /** The tick of every teleport accept (each landing has one too). */
+    private static final List<Integer> ACCEPTS = new java.util.concurrent.CopyOnWriteArrayList<>();
     /** Run once, at the end of the tick of the first plain use. */
     private static volatile Runnable atPlain;
     private static boolean plainNow;
@@ -77,7 +78,7 @@ final class HxShortHop1225Cases {
             }
             plainNow |= !shift;
         } else if (p instanceof ServerboundAcceptTeleportationPacket) {
-            acceptTick = tick;
+            ACCEPTS.add(tick);
         }
     }
 
@@ -164,7 +165,7 @@ final class HxShortHop1225Cases {
             USES.clear();
         }
         tick = 0;
-        acceptTick = -1;
+        ACCEPTS.clear();
         plainNow = false;
     }
 
@@ -339,10 +340,9 @@ final class HxShortHop1225Cases {
                     Vec3 end = c.onClient(mc -> mc.player.position());
                     int corr = count(c, "serverCorrections") - corr0;
                     c.note(String.format(Locale.ROOT, "%s cycle %d: uses%s; %d correction(s), ended %.2f,%.2f,%.2f%s", act, i,
-                            show(uses), corr, end.x, end.y, end.z, act.equals("tp") ? ", accept in tick " + acceptTick : ""));
+                            show(uses), corr, end.x, end.y, end.z, act.equals("tp") ? ", accepts in ticks " + ACCEPTS : ""));
                     if (act.equals("tp")) {
-                        int at = acceptTick;
-                        shared += uses.stream().anyMatch(u -> u[1] == 0 && u[0] == at) ? 1 : 0;
+                        shared += uses.stream().anyMatch(u -> u[1] == 0 && ACCEPTS.contains(u[0])) ? 1 : 0;
                     } else if (act.equals("rerun")) {
                         shared += atPlain == null ? 1 : 0;
                     }
