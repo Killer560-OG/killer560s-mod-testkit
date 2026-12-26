@@ -173,8 +173,9 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
             }
         }
         if (last) {
-            for (int f = 1; f <= LAST_FLOORS; f++) {
+            for (int f = 1; f <= LAST_FLOORS + 1; f++) {
                 lastFloor = f;
+                rowPing = f > LAST_FLOORS ? PING_ROW_MS : 0;
                 try {
                     runCase(ctx, LASTSECRET, SimAutoSecretOptimizeTests::lastSecretBody);
                 } catch (AssertionError e) {
@@ -183,12 +184,16 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
             }
         }
         if (clearWait) {
-            try {
-                runCase(ctx, CLEARWAIT, SimAutoSecretOptimizeTests::clearWaitBody);
-            } catch (AssertionError e) {
-                failed.add(e.getMessage());
+            for (int ping : new int[]{0, PING_ROW_MS}) {
+                rowPing = ping;
+                try {
+                    runCase(ctx, CLEARWAIT, SimAutoSecretOptimizeTests::clearWaitBody);
+                } catch (AssertionError e) {
+                    failed.add(e.getMessage());
+                }
             }
         }
+        rowPing = 0;
         if (fallWait) {
             try {
                 runCase(ctx, FALLWAIT, SimAutoSecretOptimizeTests::fallWaitBody);
@@ -418,6 +423,12 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
     private static int lastFloor;
     /** 1127-sim-autosecret-fallwait: chests only, each route's one node stands on a placed block he drops through. */
     private static boolean fallMode;
+    /**
+     * leaveclick-1223: above 0, the ping row of 147 and 1125 - chests only, every server packet this many ms late. There the
+     * warp must be let go with the click (at most a tick after it), not when the server's answer lands.
+     */
+    private static int rowPing;
+    private static final int PING_ROW_MS = 50;
     private static final String CHEAT_CFG = "com.killer560.hub.cheatutils.CheatUtilsConfig";
 
     /** One 147 room: its last secret, of what kind, the block its one-node route stands on, its total secrets. */
@@ -507,7 +518,7 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
      * did), and the clear must have gone to Auto Clear only after the secret registered.
      */
     private static void clearWaitBody(ClientGameTestContext ctx, List<String> failures) {
-        lastFloor = 1;
+        lastFloor = rowPing > 0 ? 2 : 1;
         enterFloor(ctx);
         if (!Ap3Crystal1109Cases.cheatBuild()) {
             // Auto Secret is cheat-only: on a legit jar it must refuse to start and hand nothing to Auto Clear.
@@ -658,7 +669,7 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
                 String kind = (String) s[0];
                 BlockPos pos = (BlockPos) s[1];
                 // The clear-wait case judges chests only: a clicked essence registers wherever he stands (acgaps2-1121).
-                if ((pass == 0 && kindsTaken.contains(kind)) || ((injectClear || fallMode) && !"chest".equals(kind))) {
+                if ((pass == 0 && kindsTaken.contains(kind)) || ((injectClear || fallMode || rowPing > 0) && !"chest".equals(kind))) {
                     continue;
                 }
                 int id = ctx.computeOnClient(mc -> (Integer) ModUnderTest.call(ModUnderTest.staticCall(LAYOUT, "capture"),
@@ -724,10 +735,27 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
             found0.put(c.room(), serverFound(c.room()));
         }
         println(name, "server count before the run: " + found0);
+        // The client tick each block was right clicked in, off the wire: a sent click is what lets the warp go.
+        Map<BlockPos, Long> clicks = new java.util.concurrent.ConcurrentHashMap<>();
+        java.util.function.Consumer<net.minecraft.network.protocol.Packet<?>> tapBefore = dev.testkit.harness.PacketTrace.tap;
+        dev.testkit.harness.PacketTrace.tap = p -> {
+            if (p instanceof net.minecraft.network.protocol.game.ServerboundUseItemOnPacket use) {
+                clicks.putIfAbsent(dev.testkit.compat.McPackets.useItemOnHitResult(use).getBlockPos().immutable(), clientTick());
+            }
+            if (tapBefore != null) {
+                tapBefore.accept(p);
+            }
+        };
+        if (rowPing > 0) {
+            ctx.runOnClient(mc -> dev.testkit.harness.Latency.install(rowPing));
+            println(name, "ping row: every server packet " + rowPing + " ms late");
+        }
         long mark = LogTap.mark();
         Boolean started = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS, "start"));
         if (!Boolean.TRUE.equals(started)) {
             failures.add("Auto Secret refused to start");
+            dev.testkit.harness.PacketTrace.tap = tapBefore;
+            ctx.runOnClient(mc -> dev.testkit.harness.Latency.remove());
             return;
         }
         Map<String, Long> finishedAt = new HashMap<>();
@@ -829,6 +857,8 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
                 break;
             }
         }
+        dev.testkit.harness.PacketTrace.tap = tapBefore;
+        ctx.runOnClient(mc -> dev.testkit.harness.Latency.remove());
         List<Long> hops = ctx.computeOnClient(mc -> (List<Long>) ModUnderTest.staticCall(EXECUTOR, "hopSendTicks"));
         List<String> log = LogTap.since(mark);
         for (String l : log) {
@@ -857,6 +887,25 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
             }
             Long reg = registeredAt.get(c.room());
             Long rel = releasedAt.get(c.room());
+            Long click = clicks.get(c.secret());
+            if (c.kind().equals("chest")) {
+                println(name, c.room() + ": chest clicked on " + click + ", warp let go " + rel + ", warp out " + out);
+                if (rowPing > 0) {
+                    if (click == null || rel == null || rel - click > 1) {
+                        failures.add(c.room() + " (ping row): the warp was let go on " + rel + " for a click sent on " + click
+                                + " - it waited for the server's answer");
+                    // The release above is what the click must not hold; out - click also counts the planner's search for
+                    // a trip not planned ahead (seconds on a loaded PC).
+                    } else if (out < click) {
+                        failures.add(c.room() + " (ping row): first warp out on " + out + " for a click sent on " + click);
+                    } else if (c.room().equals(waitRoom[0]) && (handTick[0] < 0 || handTick[0] - click > 2)) {
+                        // The room handed to Auto Clear: the next warp is Auto Clear's own, after it planned its way in,
+                        // so the hand-over is what the click must not hold.
+                        failures.add(c.room() + " (ping row): handed to Auto Clear on " + handTick[0]
+                                + " for a click sent on " + click);
+                    }
+                }
+            }
             println(name, String.format(Locale.US, "%s (%s at %s, stand %s): route end %d, last secret registered %s,"
                             + " warp let go %s, first warp out %s%s", c.room(), c.kind(), c.secret().toShortString(),
                     c.stand().toShortString(), end, reg == null ? "NEVER" : reg + " (" + (reg - end) + " after the end)",
@@ -870,14 +919,12 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
                 // A clicked essence is not waited for (acgaps2-1121): Hypixel takes the skull ~22 ticks after the click, so it may
                 // register after the warp out; it must still register (checked above) and within 40 ticks of leaving.
                 println(name, c.room() + ": clicked essence registered " + (reg - (out < 0 ? reg : out)) + " tick(s) after the warp out - accepted");
-            } else if (!c.kind().equals("essence") && rel != null && reg - rel <= 1 && (out < 0 || reg - out <= 1)
-                    && releasedLine.getOrDefault(c.room(), "").contains(c.kind() + " at " + c.secret().getX() + ", "
-                    + c.secret().getY() + ", " + c.secret().getZ() + " (clicked ")) {
-                // Clicked before the warp out (lastsecret-cap-1125): the click goes out first on the same connection, so the
-                // server takes the secret before the warp; the sim counts a click on the server tick after the client sent
-                // it, which the client sees one tick later. At most that one tick late is the click's, not a lost secret.
-                println(name, c.room() + ": " + c.kind() + " clicked before the warp out, registered " + (reg - rel)
-                        + " tick(s) after it - accepted");
+            } else if (c.kind().equals("chest") && click != null && rel != null && click <= rel && (out < 0 || click <= out)
+                    && reg - click <= 40) {
+                // Clicked before the warp out: the click goes first on the same connection, so the server takes the secret
+                // before the warp; the sim counts it on a server tick, which runs late when the integrated server lags.
+                println(name, c.room() + ": chest clicked before the warp out, registered " + (reg - click)
+                        + " tick(s) after the click - accepted");
             } else if (out >= 0 && out < reg) {
                 failures.add(c.room() + " (" + c.kind() + "): left on tick " + out + ", before its last secret registered"
                         + " on " + reg);
@@ -963,11 +1010,14 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
                         + clearRoom[0] + ") - nothing judged");
             } else if (handTick[0] < 0) {
                 failures.add("the clear of " + clearRoom[0] + " never went to Auto Clear");
-            } else if (reg == null || handTick[0] < reg) {
-                failures.add(clearRoom[0] + " went to Auto Clear on tick " + handTick[0] + ", before " + waitRoom[0]
-                        + "'s last secret registered (" + reg + ")");
             }
-            if (waitEnd[0] != null && waitEnd[0].contains("none close any more")) {
+            Long sent = cases.stream().filter(c -> c.room().equals(waitRoom[0])).map(c -> clicks.get(c.secret()))
+                    .filter(java.util.Objects::nonNull).findFirst().orElse(null);
+            if (handTick[0] >= 0 && (reg == null || sent == null || handTick[0] < sent)) {
+                failures.add(clearRoom[0] + " went to Auto Clear on tick " + handTick[0] + " before " + waitRoom[0]
+                        + "'s last secret was clicked (" + sent + ") or it never registered (" + reg + ")");
+            }
+            if (sent == null && waitEnd[0] != null && waitEnd[0].contains("none close any more")) {
                 failures.add(waitRoom[0] + "'s wait ended with its secret not taken: " + waitEnd[0]);
             }
         }
