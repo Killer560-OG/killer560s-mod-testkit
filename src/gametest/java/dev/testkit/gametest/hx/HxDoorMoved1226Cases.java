@@ -1,13 +1,11 @@
 package dev.testkit.gametest.hx;
 
-import dev.testkit.gametest.SameTick;
 import dev.testkit.gametest.mod.Mod;
 import dev.testkit.harness.WireCapture;
 
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
-import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.phys.AABB;
@@ -17,26 +15,23 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-import static dev.testkit.gametest.hx.HxTriggerDelayCases.DOOR_CFG;
-import static dev.testkit.gametest.hx.HxTriggerDelayCases.DX;
-import static dev.testkit.gametest.hx.HxTriggerDelayCases.DZ;
-
 /**
- * Three Grim findings at a door (doorclick-moved-1226), each on the wire.
+ * Three Grim findings (doorclick-moved-1226), each on the wire.
  * <ul>
  *   <li>1226-hx-doorclick-moved: Auto Secret's wither door right click is held by the action gate after its aim, the
  *       server moves him 3 blocks aside (look kept), the gate lets go: the look the server heard before the click must
  *       meet the door (RotationPlace, experimental).</li>
  *   <li>1226-hx-tpturn-look: a teleport turns him while something holds the look last sent; it is put back and used in
  *       the same tick as the accept, and that tick's movement packet must carry it (BadPacketsJ).</li>
- *   <li>1226-hx-hisuse-door-aura: his right click on the floor beside Auto Door Opener's click on the door: never in one
- *       server tick (MultiPlace, experimental), and none of his is lost.</li>
+ *   <li>1226-hx-hisuse-leftclick: his left and right click in one tick on a lever with Left Click Opens Secrets on:
+ *       two block clicks never in one server tick (MultiPlace, experimental), and none of his is lost.</li>
  * </ul>
  */
 final class HxDoorMoved1226Cases {
 
     private static final String OPENER = "autosecret.WitherDoorOpener";
     private static final int CYCLES = 4;
+    private static final int PRESSES = 8;
     private static final float HOLD_YAW = 180f;
     private static final float HOLD_PITCH = 20f;
 
@@ -51,7 +46,7 @@ final class HxDoorMoved1226Cases {
     static void register(Session s) {
         s.test("1226-hx-doorclick-moved", HxDoorMoved1226Cases::moved);
         s.test("1226-hx-tpturn-look", HxDoorMoved1226Cases::turned);
-        s.test("1226-hx-hisuse-door-aura", HxDoorMoved1226Cases::hisUse);
+        s.test("1226-hx-hisuse-leftclick", HxDoorMoved1226Cases::hisUse);
     }
 
     private static String describe(Object p) {
@@ -240,93 +235,69 @@ final class HxDoorMoved1226Cases {
         }
     }
 
+    /** An attack press and a use press queued in one tick, on the lever under his crosshair. */
     private static void hisUse(Session c) {
         if (!Mod.isCheat()) {
-            c.skipLegit("Auto Door Opener is cheat-only");
+            c.skipLegit("Left Click Opens Secrets is cheat-only");
             return;
         }
-        SameTick st = null;
-        Object modeWas = c.onClient(mc -> Mod.call(Mod.cfg(DOOR_CFG), "getAutoDoorMode"));
-        Object cwdWas = c.onClient(mc -> Mod.call(Mod.field("doorhelpers.ClearWitherDoors", "CFG"), "isEnabledRaw"));
+        BlockPos lever = new BlockPos(-420, 151, -418);
         try (HxKit.Settings d = HxTriggerDelayCases.dungeon(c); HxKit.Settings on = new HxKit.Settings(c)
-                .with(DOOR_CFG, "AutoDoorEnabled", true).with(DOOR_CFG, "AutoDoorSwing", false)
-                .with(DOOR_CFG, "AutoDoorRange", 4.5).with(DOOR_CFG, "AutoDoorRetryDelayMs", 100)) {
-            on.custom(() -> Mod.call(Mod.cfg(DOOR_CFG), "setAutoDoorMode",
-                            Mod.enumValue("doorhelpers.DoorHelpersConfig$OpenerMode", "AURA")),
-                    () -> Mod.call(Mod.cfg(DOOR_CFG), "setAutoDoorMode", modeWas));
-            on.custom(() -> Mod.call(Mod.field("doorhelpers.ClearWitherDoors", "CFG"), "setEnabled", true),
-                    () -> Mod.call(Mod.field("doorhelpers.ClearWitherDoors", "CFG"), "setEnabled", cwdWas));
+                .with("leftclicksecrets.LeftClickSecretsConfig", "Enabled", true)) {
+            c.server().command("setblock -420 151 -418 minecraft:lever[face=floor,facing=south]");
             c.server().command("item replace entity @a hotbar.4 with stick");
-            c.server().command("item replace entity @a hotbar.5 with stick");
+            c.hx().call("dungeon.tp", "x", -419.5, "y", 151.0, "z", -419.5, "yaw", 0f, "pitch", 0f);
+            c.waitUntil("the lever on the client", mc -> mc.level.getBlockState(lever)
+                    .is(net.minecraft.world.level.block.Blocks.LEVER) && mc.player.onGround(), 200);
             c.onClient(mc -> {
                 mc.player.getInventory().setSelectedSlot(4);
+                TriggerTiming.aim(mc, new Vec3(-419.5, 151.15, -417.5));
                 return null;
             });
-            HxTriggerDelayCases.buildDoor(c);
-            c.hx().call("dungeon.tp", "x", DX + 0.5, "y", 69.0, "z", DZ - 2.5, "yaw", 0f, "pitch", 90f);
-            c.waitUntil("him before the door", mc -> Math.abs(mc.player.getZ() - (DZ - 2.5)) < 0.1 && mc.player.onGround()
-                    && mc.level.getBlockState(new BlockPos(DX, 73, DZ)).is(net.minecraft.world.level.block.Blocks.STONE), 300);
+            c.ctx().waitTicks(10);
+            long uses = c.onClient(mc -> ((Number) Mod.staticCall("leftclicksecrets.LeftClickSecrets", "uses")).longValue());
             c.onClient(mc -> {
-                Mod.staticCall("doorhelpers.DoorScanner", "reset");
+                WireCapture.start();
                 return null;
             });
-            c.waitUntil("Door Helpers to find the locked wither door", mc -> !((List<?>) Mod.staticCall(
-                    "doorhelpers.DoorScanner", "lockedDoors", mc)).isEmpty(), 100);
-            long since = c.hx().head();
-            st = c.onClient(mc -> SameTick.start(SameTick.Act.USE_KEY, 3, p -> p instanceof ServerboundUseItemOnPacket u
-                    && onDoor(u), 4, 5));
-            c.hx().chat(HxKit.self(c) + " has obtained Wither Key!");
-            c.ctx().waitTicks(60);
-            SameTick s2 = st;
-            c.onClient(mc -> {
-                s2.allow(0);
-                return null;
-            });
-            c.ctx().waitTicks(5);
-            st = null;
-            c.onClient(mc -> {
-                s2.close();
-                return null;
-            });
-            int door = 0;
-            int floor = 0;
-            for (com.google.gson.JsonObject e : c.hx().events(since, "use_block")) {
-                var p = e.getAsJsonArray("pos");
-                if (p.get(1).getAsInt() < 69) floor++;
-                else door++;
-            }
-            c.note("door aura beside his right click: " + door + " door click(s), " + floor + " floor click(s) of his for "
-                    + s2.done() + " press(es); " + s2.report());
-            c.check(door >= 2, "the aura clicked the door " + door + " time(s)");
-            c.check(floor >= s2.done(), "his right click was lost: " + floor + " reached the server of " + s2.done());
-            String why = s2.verdict("door aura beside his click", true);
-            c.check(why == null, why);
-        } finally {
-            if (st != null) {
-                SameTick s2 = st;
+            for (int n = 0; n < PRESSES; n++) {
                 c.onClient(mc -> {
-                    s2.close();
+                    net.minecraft.client.KeyMapping.click(mc.options.keyAttack.getDefaultKey());
+                    net.minecraft.client.KeyMapping.click(mc.options.keyUse.getDefaultKey());
                     return null;
                 });
+                c.ctx().waitTicks(5);
             }
-            c.hx().chat(HxKit.self(c) + " opened a WITHER door!");
-            HxTriggerDelayCases.clearDoor(c);
+            c.onClient(mc -> {
+                WireCapture.stop();
+                return null;
+            });
+            long acted = c.onClient(mc -> ((Number) Mod.staticCall("leftclicksecrets.LeftClickSecrets", "uses")).longValue()) - uses;
+            int sent = 0;
+            int inTick = 0;
+            int doubled = 0;
+            for (WireCapture.Sent s : play()) {
+                String t = type(s);
+                if (t.equals("use_item_on")) {
+                    sent++;
+                    doubled += ++inTick == 2 ? 1 : 0;
+                } else if (t.equals("client_tick_end")) {
+                    inTick = 0;
+                }
+            }
+            c.note(PRESSES + " attack + use presses: the feature clicked " + acted + " time(s), " + sent
+                    + " use_item_on on the wire, " + doubled + " tick(s) with two");
+            c.check(acted == PRESSES, "Left Click Opens Secrets acted " + acted + " time(s) of " + PRESSES);
+            c.check(sent == 2 * PRESSES, "his right click was lost: " + sent + " block clicks on the wire of " + 2 * PRESSES);
+            c.check(doubled == 0, "two block clicks went in one server tick " + doubled + " time(s)");
+        } finally {
+            c.onClient(mc -> {
+                WireCapture.stop();
+                return null;
+            });
+            c.server().command("setblock -420 151 -418 minecraft:air");
             c.server().command("clear @a stick");
             c.hx().call("dungeon.tp", "x", -419.5, "y", 151.0, "z", -419.5, "yaw", 0f, "pitch", 0f);
         }
-    }
-
-    private static boolean onDoor(ServerboundUseItemOnPacket u) {
-        for (String n : new String[]{"hitResult", "getHitResult"}) {
-            try {
-                Object h = ServerboundUseItemOnPacket.class.getMethod(n).invoke(u);
-                return ((net.minecraft.world.phys.BlockHitResult) h).getBlockPos().getY() >= 69;
-            } catch (NoSuchMethodException e) {
-                // the other name
-            } catch (ReflectiveOperationException e) {
-                throw new AssertionError(e);
-            }
-        }
-        throw new AssertionError("no hit result accessor on ServerboundUseItemOnPacket");
     }
 }
