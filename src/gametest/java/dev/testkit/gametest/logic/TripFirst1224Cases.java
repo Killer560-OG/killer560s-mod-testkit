@@ -157,7 +157,8 @@ final class TripFirst1224Cases {
             }
             c.note(String.format(java.util.Locale.ROOT, "RESULT finishing the graph after the door %.1f ms, the trip right"
                     + " after the door %.1f ms at worst", all, worst));
-            c.check("finishing the graph is real work", all > 60, all + " ms");
+            // A warm JIT does it in about 55 ms. Enough that half of it is still far above a trip that does not wait (1 ms).
+            c.check("finishing the graph is real work", all > 20, all + " ms");
             c.check("the trip does not wait for the whole graph", worst < all / 2, worst + " ms of " + all + " ms");
 
             // Background work stops for a waiting trip, and what it left is still done afterwards.

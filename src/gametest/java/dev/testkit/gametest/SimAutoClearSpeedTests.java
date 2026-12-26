@@ -29,7 +29,8 @@ import java.util.regex.Pattern;
  * Each floor: the sim's own live mobs ({@code SimLiveMobs}: {@code -PacsMobs=N} starred mobs a tile, default 2, of
  * {@code -PacsHp=H} health, default 1, walking with {@code -PacsWalk=true}; a starred miniboss in each CHAMPION room),
  * placed by the sim at GO; then Auto Clear started on its own (Any Mob Room, Spirit Sceptre, AOTV - his study run's
- * loadout, no Hyperion unless {@code -PacsHype=true}) until it says it is done or {@code -PacsMinutes} (default 10) run
+ * loadout, no Hyperion unless {@code -PacsHype=true}; {@code -PacsPing=N} makes every answer N ms late, as on a real
+ * connection) until it says it is done or {@code -PacsMinutes} (default 10) run
  * out. Every room's {@code [AutoClear] room time:} line (the mod's RoomClock: from the first tick the clear owns, never
  * the trip to the room) is collected; per floor and over all floors the median, mean and worst ticks per CLEARED room
  * are printed as SUMMARY lines, with the buckets they went to. Floors: {@code -PacsCodes=<file>} (one map code a line)
@@ -230,6 +231,10 @@ public class SimAutoClearSpeedTests implements FabricClientGameTest {
                 : hype && Boolean.getBoolean("testkit.acsHypeWeapon") ? "HYPERION" : "SPIRIT_SCEPTRE");
         long runMark = LogTap.mark();
         ctx.runOnClient(mc -> AcTickProbe.drain());
+        int ping = Integer.getInteger("testkit.acsPing", 0);   // (goes with the connection, at leave)
+        if (ping > 0) {
+            ctx.runOnClient(mc -> dev.testkit.harness.Latency.install(ping));
+        }
         ctx.runOnClient(mc -> ModUnderTest.staticCall(AUTO, "start"));
         List<String> log = new ArrayList<>();
         long read = runMark;

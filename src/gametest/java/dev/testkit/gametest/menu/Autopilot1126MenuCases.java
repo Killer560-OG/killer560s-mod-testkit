@@ -1,7 +1,13 @@
 package dev.testkit.gametest.menu;
 
+import dev.testkit.compat.McCompat;
 import dev.testkit.gametest.hx.Session;
 import dev.testkit.gametest.mod.Mod;
+import dev.testkit.harness.Report;
+
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.StringWidget;
+import net.minecraft.client.gui.screens.Screen;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -65,9 +71,112 @@ final class Autopilot1126MenuCases {
         return -1;
     }
 
+    /** One built row: its text without color codes, the title it stands under ("" above the first) and its place. */
+    private record Row(String text, String title, int x, int y, int width) {
+    }
+
+    private static List<Row> rows(Session c, int width) {
+        return c.onClient(mc -> {
+            List<Row> out = new ArrayList<>();
+            String title = "";
+            try {
+                Object tab = Class.forName(TAB).getConstructor().newInstance();
+                for (Object o : (List<?>) tab.getClass().getMethod("buildWidgets", int.class, int.class, int.class, Runnable.class)
+                        .invoke(tab, 0, 0, width, (Runnable) () -> { })) {
+                    AbstractWidget w = (AbstractWidget) o;
+                    String text = w.getMessage().getString().replaceAll("§.", "").trim();
+                    if (w instanceof StringWidget) {
+                        title = text;
+                    }
+                    out.add(new Row(text, title, w.getX(), w.getY(), w.getWidth()));
+                }
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError("the Dungeons Autopilot tab does not build: " + e, e);
+            }
+            return out;
+        });
+    }
+
+    private static Row row(Session c, List<Row> rows, String name) {
+        for (Row r : rows) {
+            if (r.text.startsWith(name + ":")) {
+                return r;
+            }
+        }
+        c.check(false, "no " + name + " row: " + rows);
+        return new Row("", "", -1, -1, 0);
+    }
+
     /**
-     * Auto Enable On Dungeon Entry (autopilot-auto-enable-1126): the row right under the card's switch, OFF on a fresh
-     * config, and a saved ON reads back after a load (the sim cases prove what it does).
+     * The card's titles (autopilot-enablerow-1225, autopilot-menurows-1225): only the card's switch stands above the first
+     * one; Auto Enable On Dungeon Entry and Warp to Door Before Start share a row under Mode, both names whole at every width
+     * that puts two rows side by side; Hide When Low is under Clearing with no title of its own. Pictures of the card in the
+     * narrow and the wide drawer, top and bottom.
+     */
+    private static void titles(Session c) throws Exception {
+        int stack = (Integer) Mod.field("gui.ModScreen", "STACK_BELOW");
+        int ends = 14 + (Integer) Mod.field("gui.MenuStyle", "SWITCH_W");
+        List<Row> l = rows(c, stack);
+        List<Row> above = l.stream().filter(r -> r.title.isEmpty()).toList();
+        c.check(above.size() == 1 && above.get(0).text.startsWith("Dungeons Autopilot"),
+                "only the card's own switch should stand above the first title: " + above);
+        Row enable = row(c, l, "Auto Enable On Dungeon Entry");
+        Row warp = row(c, l, "Warp to Door Before Start");
+        c.check(enable.title.equals("Mode") && warp.title.equals("Mode"),
+                "Auto Enable On Dungeon Entry and Warp to Door Before Start should be under Mode, are under \"" + enable.title
+                        + "\" and \"" + warp.title + "\"");
+        c.check(enable.y == warp.y && enable.x < warp.x, "they should share a row: " + enable + " " + warp);
+        Row hide = row(c, l, "Hide When Low");
+        c.check(hide.title.equals("Clearing") && l.stream().noneMatch(r -> r.text.equals("Hide When Low")),
+                "Hide When Low should be under Clearing with no title of its own, is under \"" + hide.title + "\"");
+        for (int width = stack; width <= stack + 60; width += 5) {
+            List<Row> at = rows(c, width);
+            for (String name : new String[]{"Auto Enable On Dungeon Entry", "Warp to Door Before Start"}) {
+                int need = c.onClient(mc -> mc.font.width(name));
+                int have = row(c, at, name).width - ends;
+                c.check(need <= have, name + " is cut off with rows " + width + " px wide: " + need + " px in " + have);
+            }
+        }
+        Object hud = Mod.cfg("hud.HudConfig");
+        boolean scale = (Boolean) Mod.call(hud, "isAutoScale");
+        int[] window = c.onClient(mc -> new int[]{mc.getWindow().getWidth(), mc.getWindow().getHeight(),
+                mc.options.guiScale().get()});
+        try {
+            for (boolean wide : new boolean[]{false, true}) {
+                c.ctx().runOnClient(mc -> Mod.call(hud, "setAutoScale", !wide));
+                if (wide) {
+                    AuctionHouseCases.setWindow(c, 1920, 1080, 2);
+                }
+                c.ctx().runOnClient(mc -> McCompat.setScreen(mc, (Screen) Mod.staticCall("gui.ModScreen", "atTab", null,
+                        "Dungeons Autopilot")));
+                c.ctx().waitTicks(20);
+                Screen menu = c.onClient(McCompat::screen);
+                int content = c.onClient(mc -> (Integer) Mod.field(menu, "contentW"));
+                c.note((wide ? "wide" : "narrow") + " drawer: rows " + content + " px wide, "
+                        + (content < stack ? "one under the other" : "two side by side"));
+                for (String end : new String[]{"top", "bottom"}) {
+                    c.ctx().runOnClient(mc -> {
+                        Mod.setField("gui.ModScreen", "scrollOffset",
+                                end.equals("top") ? 0 : (Integer) Mod.field(menu, "maxScroll"));
+                        Mod.call(menu, "rebuild");
+                    });
+                    c.ctx().waitTicks(5);
+                    String name = c.name() + (wide ? "-wide-" : "-narrow-") + end;
+                    Report.screenshot(name, c.ctx().takeScreenshot(Report.fileName(name)));
+                }
+            }
+        } finally {
+            c.ctx().runOnClient(mc -> {
+                McCompat.setScreen(mc, null);
+                Mod.call(hud, "setAutoScale", scale);
+            });
+            AuctionHouseCases.setWindow(c, window[0], window[1], window[2]);
+        }
+    }
+
+    /**
+     * Auto Enable On Dungeon Entry (autopilot-auto-enable-1126): its place under the Mode title, OFF on a fresh config, and
+     * a saved ON reads back after a load (the sim cases prove what it does).
      */
     static void autoEnable(Session c) throws Exception {
         if (!MenuKit.cheat()) {
@@ -77,16 +186,13 @@ final class Autopilot1126MenuCases {
         Path file = c.onClient(mc -> (Path) Mod.staticCall("util.ModPaths", "config", "killer560smod-autosecret.json"));
         byte[] was = Files.exists(file) ? Files.readAllBytes(file) : null;
         try {
-            List<String> l = labels(c, false);
-            int at = at(l, "Auto Enable On Dungeon Entry");
-            c.check(at == 1, "Auto Enable On Dungeon Entry should be the row right under the Dungeons Autopilot switch"
-                    + " (at " + at + "): " + l);
+            titles(c);
             Files.deleteIfExists(file);
             c.ctx().runOnClient(mc -> Mod.staticCall(AS, "load"));
             c.check(Boolean.FALSE.equals(c.onClient(mc -> Mod.get(AS, "isAutoEnable"))),
                     "a fresh config should have Auto Enable On Dungeon Entry OFF");
             List<String> lf = labels(c, false);
-            c.check(at >= 0 && lf.get(Math.max(0, at(lf, "Auto Enable On Dungeon Entry"))).contains("OFF"),
+            c.check(lf.get(Math.max(0, at(lf, "Auto Enable On Dungeon Entry"))).contains("OFF"),
                     "the row should read OFF on a fresh config: " + lf);
             c.ctx().runOnClient(mc -> {
                 Mod.set(AS, "setAutoEnable", true);

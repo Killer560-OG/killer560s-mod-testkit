@@ -768,7 +768,7 @@ final class AutoUpdateCases {
             if (System.nanoTime() > end) {
                 return false;
             }
-            if (ctx != null) {
+            if (ctx != null && !LogicCase.isAhead()) {
                 ctx.waitTicks(5);
             } else {
                 try {
