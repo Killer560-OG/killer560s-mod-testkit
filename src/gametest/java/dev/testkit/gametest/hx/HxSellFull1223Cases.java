@@ -7,6 +7,7 @@ import com.google.gson.JsonParser;
 import dev.testkit.compat.McCompat;
 import dev.testkit.gametest.Fixtures;
 import dev.testkit.gametest.LogTap;
+import dev.testkit.gametest.ModScreenOpen;
 import dev.testkit.gametest.SameTick;
 import dev.testkit.gametest.mod.Mod;
 import dev.testkit.mixin.AccessorConnection;
@@ -57,6 +58,7 @@ import static dev.testkit.gametest.hx.HxKit.*;
  *       clicks and the close (the last two with 100 ms of latency, so the command leaves with the warp unanswered).
  *       GrimAC silent on the default and the experimental config, every stack sold. The last two also hold the server's
  *       answers back ({@link AnswerHold}), so Auto Sell is through before the last one: the close has to wait for it.</li>
+ *   <li>1223-hx-sellfull-modmenu: with the mod's settings menu open the sale runs as with no screen.</li>
  * </ul>
  */
 final class HxSellFull1223Cases {
@@ -78,6 +80,7 @@ final class HxSellFull1223Cases {
 
     static void register(Session s) {
         s.test("1223-hx-sellfull-ask", HxSellFull1223Cases::ask);
+        s.test("1223-hx-sellfull-modmenu", HxSellFull1223Cases::modMenu);
         for (String a : new String[]{"idle", "use", "attack", "swap", "click", "tp", "warp", "impact"}) {
             s.test("1223-hx-sellfull-same-" + a, c -> same(c, a));
         }
@@ -315,6 +318,37 @@ final class HxSellFull1223Cases {
             noMenu(c);
         } finally {
             setPace(c, pace[0], pace[1]);
+            clean(c);
+        }
+    }
+
+    static void modMenu(Session c) {
+        if (!Mod.isCheat()) {
+            c.skipLegit("legit jar: Sell When Nearly Full is cheat-only (Dungeons Autopilot)");
+            return;
+        }
+        try {
+            stage(c);
+            newRun(c);
+            fill(c, 3, 2);
+            c.onClient(mc -> {
+                Mod.set(AS, "setSellWhenFull", true);
+                Mod.set(AS, "setSellFreeSlots", 2);
+                ModScreenOpen.open(mc, ModScreenOpen.Which.MENU);
+                return null;
+            });
+            c.ctx().waitTicks(3);
+            c.check(c.onClient(mc -> ModScreenOpen.stillOpen(mc, ModScreenOpen.Which.MENU)), "premise: the settings menu did not open");
+            int sales = count(c, "sales");
+            c.check(step(c), "the settings menu is open: the step was not held, nothing gets sold under it");
+            awaitSale(c, sales, "under the settings menu");
+            c.check(asked(c) == 1 && soldEvents(c) == 3, "want one /trades and three stacks sold, got " + asked(c) + " and " + soldEvents(c));
+            c.check(c.onClient(mc -> mc.player.containerMenu == mc.player.inventoryMenu), "the Trades menu was left open");
+        } finally {
+            c.onClient(mc -> {
+                McCompat.setScreen(mc, null);
+                return null;
+            });
             clean(c);
         }
     }
