@@ -152,6 +152,11 @@ public class LogicSuite implements FabricClientGameTest {
         DiscordLinkCases.ctx = ctx;
         LogicCase.runOffClient(ctx, "1105-discordlink-card", DiscordLinkCases::card);
         LogicCase.runOffClient(ctx, "1105-discordlink-offline", DiscordLinkCases::offline);
+        // Phone App (mod phone-app-link-1225): off the client thread, a phone talks to the running feature.
+        Phone1225Cases.ctx = ctx;
+        LogicCase.runOffClient(ctx, "1225-logic-phonelink-pair", Phone1225Cases::pair);
+        LogicCase.runOffClient(ctx, "1225-logic-phonelink-remote", Phone1225Cases::remote);
+        LogicCase.runOffClient(ctx, "1225-logic-phonelink-relay", Phone1225Cases::relay);
         // Share Extra Data (mod shareextra-mod-1211): off the client thread, against a stub relay and a test key.
         ShareExtra1211Cases.register(ctx);
         ChainSelfCases.register(ctx);
@@ -386,6 +391,11 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.run(ctx, "1105-logic-mapinfer-override", MapInfer1105Cases::override);
         LogicCase.run(ctx, "1105-logic-mapinfer-draw", MapInfer1105Cases::draw);
         LogicCase.run(ctx, "1105-logic-mapinfer-live", MapInfer1105Cases::live);
+        LogicCase.run(ctx, "1225-logic-bloodroom-drawn", BloodRoom1225Cases::drawn);
+        LogicCase.run(ctx, "1225-logic-bloodroom-unproven", BloodRoom1225Cases::unproven);
+        LogicCase.run(ctx, "1225-logic-bloodroom-preblood", BloodRoom1225Cases::preBloodRoom);
+        LogicCase.run(ctx, "1225-logic-bloodroom-rushpath", BloodRoom1225Cases::rushPath);
+        LogicCase.run(ctx, "1225-logic-bloodroom-longroom", BloodRoom1225Cases::longRoom);
         LogicCase.run(ctx, "1105-logic-mapq-infer-noquestion", MapInfer1105Cases::noQuestion);
         LogicCase.run(ctx, "1105-logic-mapq-predict-unsure", MapInfer1105Cases::predictUnsure);
         LogicCase.run(ctx, "1222-logic-layout-guess-shot", LayoutGuess1222Cases::shot);

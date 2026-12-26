@@ -984,6 +984,15 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 }
                 s.test("62-argrim-1117-same-acland-second", c -> caseAutoClear(c, null, true));
                 s.test("62-argrim-1117-achype", c -> caseAutoClearHype(c, null, false));
+                // sneakchurn-1225: the trip row, whose casts in place go with the warp's sneak left down.
+                s.test("62-argrim-1225-hypecrouch", c -> caseHypeCrouch(c, null, false));
+                s.test("62-argrim-1225-same-hypecrouch-use", c -> caseHypeCrouch(c, dev.testkit.gametest.SameTick.Act.USE, false));
+                s.test("62-argrim-1225-same-hypecrouch-openclick", c -> caseHypeCrouch(c, dev.testkit.gametest.SameTick.Act.OPEN_CLICK, false));
+                s.test("62-argrim-1225-same-hypecrouch-attack", c -> caseHypeCrouch(c, dev.testkit.gametest.SameTick.Act.ATTACK, false));
+                s.test("62-argrim-1225-same-hypecrouch-swap", c -> caseHypeCrouch(c, dev.testkit.gametest.SameTick.Act.SWAP, false));
+                s.test("62-argrim-1225-same-hypecrouch-tp", c -> caseHypeCrouch(c, dev.testkit.gametest.SameTick.Act.TP, false));
+                s.test("62-argrim-1225-same-hypecrouch-second", c -> caseHypeCrouch(c, null, true));
+                s.test("62-argrim-1225-same-achype-castuse", c -> caseCastUse(c));
                 // Names written out whole: the train's preflight looks each listed case up by its literal name.
                 s.test("62-argrim-1117-same-achype-use", c -> caseAutoClearHype(c, dev.testkit.gametest.SameTick.Act.USE, false));
                 s.test("62-argrim-1117-same-achype-openclick", c -> caseAutoClearHype(c, dev.testkit.gametest.SameTick.Act.OPEN_CLICK, false));
@@ -1073,6 +1082,18 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 s.test("62-argrim-1128-castahead-stall", c -> caseCastAhead(c, null, false, true));
                 // mana-hand-1223: the trip row with the bar on NOT ENOUGH MANA half the time, so its hops wait with the Hyperion in
                 // hand and go with the Aspect of the Void back in their own tick; his action lands in the ticks of both swaps.
+                // idlehand-1225: while an automation waits, only the server holds the Hyperion when it sizes a second's mana.
+                s.test("62-argrim-1225-idlehand", c -> caseIdleHand(c, null));
+                s.test("62-argrim-1225-same-idlehand-use", c -> caseIdleHand(c, "use"));
+                s.test("62-argrim-1225-same-idlehand-attack", c -> caseIdleHand(c, "attack"));
+                s.test("62-argrim-1225-same-idlehand-dig", c -> caseIdleHand(c, "dig"));
+                s.test("62-argrim-1225-same-idlehand-swap", c -> caseIdleHand(c, "swap"));
+                s.test("62-argrim-1225-same-idlehand-openclick", c -> caseIdleHand(c, "openclick"));
+                s.test("62-argrim-1225-same-idlehand-select", c -> caseIdleHand(c, "select"));
+                s.test("62-argrim-1225-same-idlehand-offhand", c -> caseIdleHand(c, "offhand"));
+                s.test("62-argrim-1225-same-idlehand-drop", c -> caseIdleHand(c, "drop"));
+                s.test("62-argrim-1225-same-idlehand-tp", c -> caseIdleHand(c, "tp"));
+                s.test("62-argrim-1225-same-idlehand-second", c -> caseIdleHand(c, "second"));
                 s.test("62-argrim-1223-manahand", c -> caseManaHand(c, null, false));
                 s.test("62-argrim-1223-same-manahand-use", c -> caseManaHand(c, dev.testkit.gametest.SameTick.Act.USE_CLICK, false));
                 s.test("62-argrim-1223-same-manahand-openclick", c -> caseManaHand(c, dev.testkit.gametest.SameTick.Act.OPEN_CLICK, false));
@@ -13527,6 +13548,318 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         check(primed > 0, "the room's last cast in place never held the sneak (the prime was not tested)");
     }
 
+    private static void caseHypeCrouch(Session c, dev.testkit.gametest.SameTick.Act act, boolean second) {
+        String auto = "com.killer560.hub.autoclear.AutoClearFeature";
+        int c0 = acCount(c.ctx(), auto, "crouchedImpacts");
+        int crouched;
+        // A trip's last landing still in flight sends the cast ahead of it, past the crouch choice crouchedImpacts counts.
+        // How many casts go that way follows the answer's timing, so a row where they left none to choose is staged again.
+        for (int attempt = 1; ; attempt++) {
+            int a0 = acCount(c.ctx(), auto, "castsAhead");
+            caseAutoClearHype(c, act, second, false, true, "[AutoClear] etherwarp toward");
+            crouched = acCount(c.ctx(), auto, "crouchedImpacts") - c0;
+            int ahead = acCount(c.ctx(), auto, "castsAhead") - a0;
+            if (act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK || crouched > 0 || ahead == 0 || attempt >= 4) {
+                break;
+            }
+            c.note("try " + attempt + ": " + ahead + " cast(s) went ahead of their landing and none went crouched, staged again");
+        }
+        c.note("Wither Impacts sent with the sneak left down: " + crouched);
+        check(c0 >= 0, "the jar has no crouched Wither Impact at all");
+        // His menu click stands him up before the next cast (Inventory Walk), so under it none may go crouched: GrimAC and
+        // the shared ticks judge that row.
+        check(act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK || crouched > 0, "no Wither Impact went under the kept sneak");
+    }
+
+    /**
+     * 62-argrim-1225-idlehand*: an automation waits with the Aspect of the Void in hand, and the server's mana comes in one
+     * pulse a second, 2.2% of the maximum of the item IT holds 10 ticks before the line that shows the pulse. The mod must
+     * hold the Hyperion on the server only at that moment (slot packet, the hand here unchanged), so each pulse is the
+     * Hyperion's. {@code act}: his own input, or another feature's packets, right behind the hold's slot packet in that
+     * tick (every other hold), or a few ticks into the hold, where the Aspect's slot must be back ahead of it in its tick.
+     */
+    private static void caseIdleHand(Session c, String act) {
+        final int aotv = 2, hype = 4, stick = 7, low = 7526, high = 9494;
+        int lowPulse = (int) Math.round(low * 0.022);
+        int highPulse = (int) Math.round(high * 0.022);
+        int pulses = act == null ? 10 : 12;
+        ClientGameTestContext ctx = c.ctx();
+        String hand = "com.killer560.hub.playerstats.ManaHand";
+        String stats = "playerstats.PlayerStatsFeature";
+        String hooks = "autoclear.ClearHooks";
+        String gave = "minecraft:diamond_shovel[custom_data={id:\"ASPECT_OF_THE_VOID\"},unbreakable={}]";
+        resetRoutes(ctx);
+        arena(ctx, false);
+        c.server().command("gamemode survival @p");
+        c.server().command("clear @p");
+        c.server().command("item replace entity @p hotbar." + aotv + " with " + gave);
+        c.server().command("item replace entity @p hotbar." + hype
+                + " with minecraft:iron_sword[custom_data={id:\"HYPERION\"},unbreakable={}]");
+        c.server().command("item replace entity @p hotbar." + stick + " with minecraft:stick");
+        tpRel(ctx, 12.5, 15.5, -90f, 90f);
+        boolean hits = "attack".equals(act);
+        if (hits) {
+            c.server().command("execute at @p run summon interaction ~ ~-1.5 ~ {width:5f,height:5f,Tags:[\"idlehit\"]}");
+        }
+        ctx.waitTicks(10);
+        int i0 = acCount(ctx, hand, "idles");
+        Object wasRunning = ctx.computeOnClient(mc -> dev.testkit.gametest.mod.Mod.field(hooks, "secretRunning"));
+        int[] server = {aotv};          // the slot the server holds, from the wire
+        int[] model = {0, low, 1000};   // tick, maximum at the sampling moment, mana
+        int[] last = {i0, 0, -1, 0};    // holds seen, holds acted on, ticks until a later act, acts done
+        boolean[] on = {true};
+        boolean[] secondHeld = {false};
+        java.util.function.Consumer<net.minecraft.network.protocol.Packet<?>> prev = dev.testkit.harness.PacketTrace.tap;
+        dev.testkit.harness.PacketTrace.tap = p -> {
+            if (prev != null) {
+                prev.accept(p);
+            }
+            if (p instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket s) {
+                server[0] = s.getSlot();
+            }
+        };
+        try {
+            dev.testkit.harness.WireCapture.describe = p -> p instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket s
+                    ? "slot " + s.getSlot() : p.getClass().getSimpleName();
+            ctx.runOnClient(mc -> {
+                mc.player.getInventory().setSelectedSlot(aotv);
+                dev.testkit.gametest.mod.Mod.setField(hooks, "secretRunning", (java.util.function.BooleanSupplier) () -> true);
+                if (!idleBarHooked) {
+                    idleBarHooked = true;
+                    net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(m -> {
+                        Runnable r = idleBar;
+                        if (r != null) {
+                            r.run();
+                        }
+                    });
+                }
+            });
+            ctx.waitTicks(3);
+            dev.testkit.harness.WireCapture.start();
+            net.minecraft.client.Minecraft client = ctx.computeOnClient(mc -> mc);
+            idleBar = () -> {
+                if (!on[0] || client.player == null) {
+                    return;
+                }
+                dev.testkit.gametest.hx.HxManaBar.lore(client);
+                int at = model[0]++ % 20;
+                if (at == 10) {
+                    model[1] = server[0] == hype ? high : low;
+                }
+                if (at == 0) {
+                    if (model[0] > 1) {
+                        model[2] += (int) Math.round(model[1] * 0.022);
+                    }
+                    ModUnderTest.staticCall("com.killer560.hub.playerstats.PlayerStatsFeature", "onActionBar",
+                            new Class<?>[]{net.minecraft.network.chat.Component.class}, new Object[]{
+                                    net.minecraft.network.chat.Component.literal(String.format(java.util.Locale.ROOT,
+                                            "\u00a7c900/900\u2764     \u00a7b%,d/%,d\u270e Mana", model[2],
+                                            server[0] == hype ? high : low))});
+                }
+            };
+            // A hold lasts until something needs the hand: his click in the inventory and a teleport do not, so after each of
+            // those holds he also uses an item, or a wait would have only its one hold.
+            boolean keeps = act != null && (act.equals("openclick") || act.equals("tp"));
+            if (act != null) {
+                dev.testkit.harness.KeybindHook.at = mc -> {
+                    int n = acCount(mc, hand);
+                    boolean began = n > last[0];
+                    last[0] = n;
+                    if (act.equals("drop") && mc.player.getInventory().getItem(aotv).isEmpty()) {
+                        return;
+                    }
+                    if (began && keeps) {
+                        if (act.equals("openclick")) {
+                            idleAct(mc, act, secondHeld);
+                            last[3]++;
+                        }
+                        last[2] = 4;
+                    } else if (began) {
+                        if (last[1]++ % 2 == 0) {
+                            idleAct(mc, act, secondHeld);
+                            last[3]++;
+                        } else {
+                            last[2] = 4;
+                        }
+                    } else if (last[2] > 0 && --last[2] == 0) {
+                        idleAct(mc, keeps ? "use" : act, secondHeld);
+                        last[3]++;
+                    }
+                    // His hotbar key, offhand swap or select left another item in hand: back to the Aspect, ten ticks on.
+                    if (model[0] % 20 == 5 && mc.player.getInventory().getSelectedSlot() != aotv) {
+                        mc.player.getInventory().setSelectedSlot(aotv);
+                    }
+                };
+            }
+            int ticks = pulses * 20 + 5;
+            int drops = 0;
+            for (int i = 0; i < ticks; i++) {
+                ctx.waitTick();
+                if ("tp".equals(act)) {
+                    long ms = ctx.computeOnClient(mc -> (Long) dev.testkit.gametest.mod.Mod.staticCall(stats, "msToManaPulse"));
+                    if (ms >= 0 && (ms < 250 || ms > 950)) {
+                        c.server().command("execute as @p at @s run tp @s ~ ~ ~");
+                    }
+                }
+                if ("drop".equals(act) && ctx.computeOnClient(mc -> mc.player.getInventory().getItem(aotv).isEmpty())) {
+                    drops++;
+                    c.server().command("kill @e[type=minecraft:item]");
+                    c.server().command("item replace entity @p hotbar." + aotv + " with " + gave);
+                    ctx.waitTicks(4);
+                    i += 4;
+                }
+            }
+            ctx.runOnClient(mc -> {
+                on[0] = false;
+                dev.testkit.harness.KeybindHook.at = null;
+            });
+            int holds = acCount(ctx, hand, "idles") - i0;
+            int shown = ctx.computeOnClient(mc -> mc.player.getInventory().getSelectedSlot());
+            List<List<String>> wire = new ArrayList<>();
+            List<String> tick = new ArrayList<>();
+            for (var s : dev.testkit.harness.WireCapture.snapshot()) {
+                if (s.text().contains("ClientTickEnd")) {
+                    wire.add(tick);
+                    tick = new ArrayList<>();
+                } else {
+                    tick.add(s.text());
+                }
+            }
+            String his = act == null ? null : switch (act) {
+                case "use", "second" -> "ServerboundUseItem";
+                case "attack" -> "ServerboundAttackPacket";
+                case "dig", "offhand", "drop" -> "ServerboundPlayerActionPacket";
+                case "swap" -> "slot " + (stick + 1);
+                case "openclick" -> "ServerboundContainerClickPacket";
+                case "select" -> "ServerboundUseItemPacket";
+                case "tp" -> "ServerboundAcceptTeleportationPacket";
+                default -> throw new AssertionError(act);
+            };
+            int slotTicks = 0, withHold = 0, behindHandBack = 0;
+            List<String> samples = new ArrayList<>();
+            for (List<String> t : wire) {
+                int h = t.indexOf("slot " + hype);
+                if (h >= 0) {
+                    slotTicks++;
+                }
+                if (his == null) {
+                    continue;
+                }
+                int p = -1, back = -1;
+                for (int i = 0; i < t.size(); i++) {
+                    if (t.get(i).startsWith(his) && p < 0) {
+                        p = i;
+                    }
+                    if (t.get(i).equals("slot " + aotv) || t.get(i).equals("slot " + stick) || t.get(i).equals("slot " + (stick + 1))) {
+                        back = back < 0 ? i : back;
+                    }
+                }
+                if (p < 0) {
+                    continue;
+                }
+                if (h >= 0) {
+                    withHold++;
+                    if (samples.size() < 2) {
+                        samples.add(t.toString());
+                    }
+                } else if (back >= 0 && back <= p) {
+                    behindHandBack++;
+                    if (samples.size() < 4) {
+                        samples.add(t.toString());
+                    }
+                }
+            }
+            int gain = model[2] - 1000;
+            int counted = (model[0] - 1) / 20;
+            c.note("holds " + holds + ", ticks with the Hyperion's slot " + slotTicks + ", pulses " + counted + ", mana gained " + gain
+                    + " (the Aspect alone " + counted * lowPulse + ", the Hyperion alone " + counted * highPulse + "), acts " + last[3]
+                    + ", ticks with both " + withHold + ", ticks behind the hand-back " + behindHandBack + " " + samples
+                    + (drops > 0 ? ", drops " + drops : ""));
+            int least = act == null ? 1 : 3;   // a plain wait is one long hold
+            c.check(holds >= least && slotTicks >= least, "the server was not told the Hyperion's slot: " + holds + " holds, " + slotTicks + " ticks");
+            if (act == null) {
+                c.check(gain >= counted * lowPulse + (counted - 2) * (highPulse - lowPulse),
+                        "no more mana came in: " + gain + " over " + counted + " pulses");
+                c.check(shown == aotv, "the hand shown here moved: slot " + shown);
+            } else if (act.equals("openclick")) {
+                c.check(withHold >= 2, "his click never shared a tick with the hold: " + withHold);
+            } else if (act.equals("swap")) {   // his key is read after the hold's packet and sent the next tick
+                long sent = wire.stream().filter(t -> t.contains("slot 8")).count();
+                c.check(sent >= 2, "his hotbar key never went out after a hold: " + sent);
+            } else if (act.equals("tp")) {
+                c.check(withHold >= 1, "no teleport accept shared a tick with the hold: " + withHold);
+            } else if (act.equals("second")) {
+                c.check(behindHandBack + withHold >= 3 && !secondHeld[0],
+                        "a second hold went out behind his use in its tick, or no use shared one");
+            } else {
+                c.check(withHold >= 2, "his " + act + " never shared a tick with the hold: " + withHold);
+                c.check(behindHandBack >= 1, "no " + act + " went with the hand handed back ahead of it: " + behindHandBack);
+            }
+            List<String> flags = c.scenario().flags();
+            c.check(flags.isEmpty(), "GrimAC: " + flags);
+        } finally {
+            idleBar = null;
+            dev.testkit.harness.KeybindHook.at = null;
+            dev.testkit.harness.WireCapture.stop();
+            dev.testkit.harness.WireCapture.describe = null;
+            dev.testkit.harness.PacketTrace.tap = prev;
+            ctx.runOnClient(mc -> {
+                dev.testkit.gametest.mod.Mod.setField(hooks, "secretRunning", wasRunning);
+                dev.testkit.gametest.mod.Mod.staticCall(stats, "resetManaReading");
+                mc.player.closeContainer();
+            });
+            c.server().command("kill @e[tag=idlehit]");
+            c.server().command("kill @e[type=minecraft:item]");
+            c.server().command("clear @p");
+            ctx.waitTicks(5);   // the console command runs late: given at once, it wiped the first slots again
+            giveHotbar(ctx, c.hx(), c);   // the session's hotbar, which the cases after this one count on
+        }
+    }
+
+    private static boolean idleBarHooked;
+    private static volatile Runnable idleBar;
+
+    private static int acCount(net.minecraft.client.Minecraft mc, String cls) {
+        try {
+            return (Integer) ModUnderTest.staticCall(cls, "idles");
+        } catch (RuntimeException | Error e) {
+            return -1;
+        }
+    }
+
+    /** Client thread, at the head of handleKeybinds (the hold's slot packet of this tick is already out). */
+    private static void idleAct(net.minecraft.client.Minecraft mc, String act, boolean[] secondHeld) {
+        switch (act) {
+            case "use" -> net.minecraft.client.KeyMapping.click(mc.options.keyUse.getDefaultKey());
+            case "attack", "dig" -> net.minecraft.client.KeyMapping.click(mc.options.keyAttack.getDefaultKey());
+            case "swap" -> net.minecraft.client.KeyMapping.click(mc.options.keyHotbarSlots[8].getDefaultKey());
+            case "offhand" -> {   // twice: there and back
+                net.minecraft.client.KeyMapping.click(mc.options.keySwapOffhand.getDefaultKey());
+                net.minecraft.client.KeyMapping.click(mc.options.keySwapOffhand.getDefaultKey());
+            }
+            case "drop" -> net.minecraft.client.KeyMapping.click(mc.options.keyDrop.getDefaultKey());
+            case "openclick" -> {
+                McCompat.setScreen(mc, new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
+                var menu = mc.player.containerMenu;
+                mc.gameMode.handleContainerInput(menu.containerId, menu.slots.size() - 1, 0,
+                        net.minecraft.world.inventory.ContainerInput.PICKUP, mc.player);
+                McCompat.setScreen(mc, null);
+            }
+            case "select" -> {   // what a mask swap or a leap does: its own item, then the use
+                ModUnderTest.staticCall("com.killer560.hub.util.HotbarSelect", "select",
+                        new Class<?>[]{net.minecraft.client.Minecraft.class, net.minecraft.client.player.LocalPlayer.class, int.class},
+                        new Object[]{mc, mc.player, 7});
+                mc.gameMode.useItem(mc.player, net.minecraft.world.InteractionHand.MAIN_HAND);
+            }
+            case "second" -> {
+                mc.gameMode.useItem(mc.player, net.minecraft.world.InteractionHand.MAIN_HAND);
+                secondHeld[0] |= (Boolean) ModUnderTest.staticCall("com.killer560.hub.playerstats.ManaHand", "idle",
+                        new Class<?>[]{net.minecraft.client.multiplayer.MultiPlayerGameMode.class}, new Object[]{mc.gameMode});
+            }
+            default -> throw new AssertionError(act);
+        }
+    }
+
     /** 62-argrim-1223-*manahand*: every 40 ticks the bar runs out for 24 of them; a hop goes after one second of that. */
     private static void caseManaHand(Session c, dev.testkit.gametest.SameTick.Act act, boolean second) {
         String hand = "com.killer560.hub.playerstats.ManaHand";
@@ -13568,6 +13901,30 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         int swaps = acCount(ctx, hand, "swaps") - s0;
         c.note("route warps that waited for mana with the Hyperion in hand: " + swaps);
         check(s0 < 0 || swaps > 0, "no route warp waited for mana with the Hyperion in hand (the swap was not tested)");
+    }
+
+    /**
+     * A bare use (another feature's) on exactly the ticks Auto Clear's own cast press is queued: its block click after
+     * that use in one tick is GrimAC PacketOrderN. Every third tick alone met such a tick only by chance.
+     */
+    private static void caseCastUse(Session c) {
+        int[] met = {0};
+        acForce = () -> {
+            var key = net.minecraft.client.Minecraft.getInstance().options.keyUse;
+            boolean queued = (Boolean) ModUnderTest.staticCall("com.killer560.hub.util.ActionGate", "hisClickQueued",
+                    new Class<?>[]{net.minecraft.client.KeyMapping.class}, new Object[]{key});
+            if (queued) {
+                met[0]++;
+            }
+            return queued;
+        };
+        try {
+            caseAutoClearHype(c, dev.testkit.gametest.SameTick.Act.USE, false, false, true, "[AutoClear] etherwarp toward");
+        } finally {
+            acForce = null;
+        }
+        c.note("bare uses on a tick a cast press was queued: " + met[0]);
+        check(met[0] > 0, "no tick had both a queued cast press and the bare use");
     }
 
     private static int acCount(ClientGameTestContext ctx, String cls, String method) {
@@ -14561,8 +14918,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     /** {@code tripArm}: with {@code plan}, his action is armed by this line instead and the plan is not required to act. */
     private static void caseAutoClearHype(Session c, dev.testkit.gametest.SameTick.Act act, boolean second, boolean chain,
             boolean plan, String tripArm) {
-        // The room plan beats the old choice in this layout only while a trip costs about 8.
-        SimKit.pinTripPrice(c.ctx(), !plan ? 0 : acTripPrice > 0 ? acTripPrice : 8);
+        // The room plan beats the old choice in this layout, and a chain the warp, only while a trip costs about 8.
+        SimKit.pinTripPrice(c.ctx(), !plan && !chain ? 0 : acTripPrice > 0 ? acTripPrice : 8);
         try {
             acHypeRow(c, act, second, chain, plan, tripArm);
         } finally {
@@ -14645,7 +15002,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             st = ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act, every,
                     p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket
                             || p instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket, 7, 8)
-                    .armedBy(() -> logHas(m, armLine)).forceWhen(acForce));
+                    .armedBy(() -> logHas(m, armLine)
+                            // A first kill that shows after the Wither Impact was left to it says "died", not "is dead".
+                            || chain && act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK
+                            && logHas(m, "left to the Wither Impact just sent"))
+                    .forceWhen(acForce));
         }
         // 62-argrim-1125-hype-resync: as Auto Clear starts (its first hop needs the Hyperion) the server rewrites the
         // Hyperion's slot with another item (GrimAC's resync of a refused block click wrote the AOTV the server thread still

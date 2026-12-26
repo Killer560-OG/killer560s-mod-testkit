@@ -87,6 +87,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxTriggerDelayCases.register(s);
                     HxDoorAura1213Cases.register(s); // dooraura-1213
                     HxChestLockedCases.register(s); // chestwp-1212
+                    HxTttLever1225Cases.register(s);
                     HxFlagHuntB1110Cases.register(s);
                     // Secret Aura after a teleport landing (tickledger-1127), own block.
                     HxTickLedger1127Cases.register(s);
@@ -224,6 +225,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxTeamLedger1124Cases.register(s);
                     HxCommandUsage1205Cases.register(s);
                     HxWarpout1222Cases.register(s); // 1222-hx-warpout-command, -suggest (mod warpout-cmd-1222, warpout-autofill-1222)
+                    HxPhone1225Cases.register(s); // 1225-hx-phonelink-send (mod phone-app-link-1225)
                     HxNameShare1222Cases.register(s); // 1222-hx-names-share (mod warpout-autofill-1222)
                     s.register20(HxSweepOverlay1124Cases::register);
                     // Highlight Optimal Blocks: practical picks and every tree of the kind last broken (mod optimal-blocks-reachable-1124).
