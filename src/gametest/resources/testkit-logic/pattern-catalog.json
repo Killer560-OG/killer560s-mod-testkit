@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-26T17:50:19",
+ "generatedAt": "2026-12-26T18:01:21",
  "modSource": "batch",
- "modGitSha": "9a4417dd24e79d071876d792de99cd67e7665edf",
+ "modGitSha": "2e9b10f57fef931ff0ee4769c6949556436ea497",
  "modSourceDirty": false,
  "count": 1120,
  "byKind": {
@@ -2647,7 +2647,7 @@
    "field": "ON_COOLDOWN",
    "index": null,
    "file": "src/main/java/com/killer560/hub/cheatutils/AutoUltFeature.java",
-   "line": 37,
+   "line": 38,
    "regex": "^This ability is on cooldown for (\\d{1,3})s\\.$",
    "flags": null,
    "kind": "field",
