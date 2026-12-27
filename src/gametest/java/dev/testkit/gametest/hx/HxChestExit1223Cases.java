@@ -50,7 +50,7 @@ final class HxChestExit1223Cases {
     private static final String CE = "livemap.autoclear.ClearExecutor";
     private static final String BLAZE = "autopuzzles.AutoBlaze";
     private static final String ACTIVITIES = "com.killer560.hub.modules.Activities";
-    private static final String AOTV = "minecraft:diamond_shovel[custom_data={id:\"ASPECT_OF_THE_VOID\",ethermerge:1,"
+    static final String AOTV = "minecraft:diamond_shovel[custom_data={id:\"ASPECT_OF_THE_VOID\",ethermerge:1,"
             + "tuned_transmission:4},unbreakable={}]";
     private static final String BREAKER = "minecraft:diamond_pickaxe[custom_data={id:\"DUNGEONBREAKER\"},unbreakable={}]";
     private static final int AOTV_SLOT = 2;
@@ -145,7 +145,7 @@ final class HxChestExit1223Cases {
         });
     }
 
-    private static Object invoke(Object o, String name, Class<?>[] types, Object... args) {
+    static Object invoke(Object o, String name, Class<?>[] types, Object... args) {
         try {
             Method m = o.getClass().getDeclaredMethod(name, types);
             m.setAccessible(true);
