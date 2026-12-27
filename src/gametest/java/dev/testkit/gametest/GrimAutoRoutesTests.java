@@ -1102,6 +1102,13 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 // hand and go with the Aspect of the Void back in their own tick; his action lands in the ticks of both swaps.
                 // idlehand-1225: while an automation waits, only the server holds the Hyperion when it sizes a second's mana.
                 s.test("62-argrim-1225-idlehand", c -> caseIdleHand(c, null));
+                // mana-plan-routes-1226: the same hold while an Auto Route run by hand waits, with no clear running.
+                s.test("62-argrim-1226-routemana", c -> caseIdleHand(c, null, true));
+                s.test("62-argrim-1226-routemana-same-use", c -> caseIdleHand(c, "use", true));
+                s.test("62-argrim-1226-routemana-same-attack", c -> caseIdleHand(c, "attack", true));
+                s.test("62-argrim-1226-routemana-same-swap", c -> caseIdleHand(c, "swap", true));
+                s.test("62-argrim-1226-routemana-same-tp", c -> caseIdleHand(c, "tp", true));
+                s.test("62-argrim-1226-routemana-second", c -> caseIdleHand(c, "second", true));
                 s.test("62-argrim-1225-same-idlehand-use", c -> caseIdleHand(c, "use"));
                 s.test("62-argrim-1225-same-idlehand-attack", c -> caseIdleHand(c, "attack"));
                 s.test("62-argrim-1225-same-idlehand-dig", c -> caseIdleHand(c, "dig"));
@@ -13725,6 +13732,15 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
      * tick (every other hold), or a few ticks into the hold, where the Aspect's slot must be back ahead of it in its tick.
      */
     private static void caseIdleHand(Session c, String act) {
+        caseIdleHand(c, act, false);
+    }
+
+    /**
+     * {@code route}: nothing clears; an Auto Route run is what waits, on a start node awaiting a secret. There his attack is
+     * the left click that skips the wait, so the route's own warp goes right behind a hold.
+     */
+    private static void caseIdleHand(Session c, String act, boolean route) {
+        boolean skips = route && "attack".equals(act);
         final int aotv = 2, hype = 4, stick = 7, low = 7526, high = 9494;
         int lowPulse = (int) Math.round(low * 0.022);
         int highPulse = (int) Math.round(high * 0.022);
@@ -13742,8 +13758,17 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         c.server().command("item replace entity @p hotbar." + hype
                 + " with minecraft:iron_sword[custom_data={id:\"HYPERION\"},unbreakable={}]");
         c.server().command("item replace entity @p hotbar." + stick + " with minecraft:stick");
+        if (route) {
+            JsonObject w = ew(12, 15, 18, 15, true);
+            w.addProperty("awaitEnabled", true);
+            w.addProperty("await", "SECRET");
+            w.addProperty("amount", 1);
+            long mark = LogTap.mark();
+            writeRoute(ctx, List.of(w));
+            check(waitFor(ctx, 100, () -> logHas(mark, "Loaded 1 route")), "the route never loaded");
+        }
         tpRel(ctx, 12.5, 15.5, -90f, 90f);
-        boolean hits = "attack".equals(act);
+        boolean hits = "attack".equals(act) && !route;
         if (hits) {
             c.server().command("execute at @p run summon interaction ~ ~-1.5 ~ {width:5f,height:5f,Tags:[\"idlehit\"]}");
         }
@@ -13769,7 +13794,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     ? "slot " + s.getSlot() : p.getClass().getSimpleName();
             ctx.runOnClient(mc -> {
                 mc.player.getInventory().setSelectedSlot(aotv);
-                dev.testkit.gametest.mod.Mod.setField(hooks, "secretRunning", (java.util.function.BooleanSupplier) () -> true);
+                dev.testkit.gametest.mod.Mod.setField(hooks, "secretRunning", (java.util.function.BooleanSupplier) () -> !route);
                 if (!idleBarHooked) {
                     idleBarHooked = true;
                     net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(m -> {
@@ -13837,6 +13862,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     }
                 };
             }
+            if (route) {
+                check((Boolean) ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(EXECUTOR, "isRunning")),
+                        "no route run is waiting (nothing tested)");
+            }
+            Vec3 from = ctx.computeOnClient(mc -> mc.player.position());
             int ticks = pulses * 20 + 5;
             int drops = 0;
             for (int i = 0; i < ticks; i++) {
@@ -13921,6 +13951,13 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     + " (the Aspect alone " + counted * lowPulse + ", the Hyperion alone " + counted * highPulse + "), acts " + last[3]
                     + ", ticks with both " + withHold + ", ticks behind the hand-back " + behindHandBack + " " + samples
                     + (drops > 0 ? ", drops " + drops : ""));
+            if (skips) {
+                double moved = ctx.computeOnClient(mc -> mc.player.position().distanceTo(from));
+                c.check(holds >= 1 && last[3] >= 1, "no hold to click behind: " + holds + " holds, " + last[3] + " acts");
+                c.check(moved > 4, "his click never sent the route's warp: moved " + moved);
+                c.check(c.scenario().flags().isEmpty(), "GrimAC: " + c.scenario().flags());
+                return;
+            }
             int least = act == null ? 1 : 3;   // a plain wait is one long hold
             c.check(holds >= least && slotTicks >= least, "the server was not told the Hyperion's slot: " + holds + " holds, " + slotTicks + " ticks");
             if (act == null) {
@@ -13952,6 +13989,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             ctx.runOnClient(mc -> {
                 dev.testkit.gametest.mod.Mod.setField(hooks, "secretRunning", wasRunning);
                 dev.testkit.gametest.mod.Mod.staticCall(stats, "resetManaReading");
+                if (route) {
+                    ModUnderTest.staticCall(EXECUTOR, "stop", new Class<?>[]{String.class}, new Object[]{"test"});
+                }
                 mc.player.closeContainer();
             });
             c.server().command("kill @e[tag=idlehit]");
