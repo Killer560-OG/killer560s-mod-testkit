@@ -48,6 +48,20 @@ public final class RushFloors1223 {
             "Mage|NORMAL|0|96"),
             "1N 3W 13W 17E 23W 27W 29N 31N 33W 41N 45W 49N 57W 69B 73N 75N 77N 93N 95N");
 
+    /**
+     * His 2026-12-25 10:02 AM floor: Entrance > Well > Temple > Dip > Basement > Fairy > Catwalk > Blood, the Quiz off Perch
+     * off Dip. Rooms with no capture have a stand-in with the same doors: Overgrown for Temple, Dino Site for Melon, and
+     * Raccoon with a nearer Blood room for Catwalk.
+     */
+    public static final Floor QUIZ_KEYS = new Floor(List.of(
+            "Dino Site|NORMAL|0|0,11,22,23,24", "Quiz|PUZZLE|90|2", "Perch|NORMAL|0|4", "Lower Blaze|PUZZLE|180|6",
+            "Entrance|ENTRANCE|180|8", "Old Trap|TRAP|180|10", "Dip|NORMAL|180|26", "Overgrown|NORMAL|90|28",
+            "Well|NORMAL|180|30,31,32,43,54", "Raccoon|NORMAL|0|44", "Fairy|FAIRY|0|46", "Basement|NORMAL|90|48",
+            "Pressure Plates|NORMAL|0|50,51,52", "Blood|BLOOD|0|66", "Pit|NORMAL|0|68,69,70,71,72,73,74",
+            "Deathmite|NORMAL|90|76,87,98,109,120", "Tic Tac Toe|PUZZLE|0|90", "Shadow Assassin|CHAMPION|90|92",
+            "Atlas|NORMAL|0|94,95,96,105,106,107,116,117,118", "Teleport Maze|PUZZLE|90|112", "Steps|NORMAL|0|114"),
+            "3N 15N 17N 19E 21N 27W 29W 35N 37W 45W 47W 53N 55B 63N 65N 79N 93N 97N 113N 115N");
+
     private RushFloors1223() {
     }
 

@@ -64,10 +64,12 @@ function Get-TestkitConfig([string]$root) {
         modSource      = (Join-Path $parent "killer560s-mod")
         modRepo        = "https://github.com/Killer560-OG/killer560s-mod.git"
         modJarPattern  = "killer560smod-*-{mc}-cheat.jar"
+        caseSecs       = ""
         prismInstances = ""
         roomsInstance  = "26.3 Mod Only Test"
         simInstance    = "Map Logger"
         windowScreen   = "auto"
+        speed          = "1"
         windowSlotsDir = ""
         shardsDir      = (Join-Path $parent "$name-shards")
         worktreesDir   = (Join-Path $parent "$name-wt")
