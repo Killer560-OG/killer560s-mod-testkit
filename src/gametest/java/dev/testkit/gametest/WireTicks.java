@@ -3,7 +3,6 @@ package dev.testkit.gametest;
 import dev.testkit.harness.WireCapture;
 
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ServerboundAcceptTeleportationPacket;
@@ -48,7 +47,7 @@ public final class WireTicks {
     /** When each client tick since {@link #start} began (System.nanoTime). */
     private static final List<Long> STARTS = new ArrayList<>();
     private static boolean hooked;
-    private static int firstSlot;
+    private static volatile int firstSlot;
 
     private WireTicks() {
     }
@@ -58,6 +57,9 @@ public final class WireTicks {
             hooked = true;
             ClientTickEvents.START_CLIENT_TICK.register(mc -> {
                 if (WireCapture.armed()) {
+                    if (firstSlot < 0) {
+                        firstSlot = mc.player.getInventory().getSelectedSlot();
+                    }
                     synchronized (STARTS) {
                         STARTS.add(System.nanoTime());
                     }
@@ -67,7 +69,7 @@ public final class WireTicks {
         synchronized (STARTS) {
             STARTS.clear();
         }
-        firstSlot = Minecraft.getInstance().player.getInventory().getSelectedSlot();
+        firstSlot = -1;   // read on the client thread, at the first tick
         WireCapture.describe = WireTicks::describe;
         WireCapture.start();
     }
