@@ -33,13 +33,13 @@
   {
     "id": "chat.bazaarflip-npc-limit",
     "kind": "chat",
-    "payload": "You have reached the daily limit of coins you can earn by selling items to NPCs!",
+    "payload": "You've reached the daily limit of coins you may earn from NPC shops.",
     "source": {"file": "src/main/java/com/killer560/hub/bazaarflip/BazaarFlipNpcLimit.java", "line": 51, "anchor": "public static final Pattern LIMIT_LINE"},
     "matches": ["bazaarflip.BazaarFlipNpcLimit#LIMIT_LINE"],
     "mustNotMatch": ["bazaarflip.BazaarFlipNpcLimit#SOLD_LINE"],
     "mode": "matches",
-    "verifiedBy": "regex",
-    "notes": "NOT Hypixel's text: the real line is not on the wiki or in any of his 374 Dungeons logs (2026-10-16). LIMIT_LINE matches any colon-free system line naming selling, a limit and the day; this is a plausible shape, used by 2768."
+    "verifiedBy": "capture:26.3 Untested Cheat/logs/2026-12-15-1.log.gz [11:13:04]",
+    "notes": "Hypixel's answer to a sale past the daily cap (also 11:13:08 and 11:38:59): Trades closes in the same tick and the stack comes back. Used by 2768."
   },
   {
     "id": "chat.bazaarflip-forged-player-lines",
@@ -50,6 +50,6 @@
       "bazaarflip.BazaarFlipFeature#BOUGHT_LINE"],
     "mode": "matches",
     "verifiedBy": "regex",
-    "notes": "Another player typing the lines: every player line has 'name: ' before it, which neither anchored pattern accepts and LIMIT_LINE's no-colon rule refuses."
+    "notes": "Another player typing the lines: every player line has 'name: ' before it, which none of these anchored patterns accepts."
   }
 ]
