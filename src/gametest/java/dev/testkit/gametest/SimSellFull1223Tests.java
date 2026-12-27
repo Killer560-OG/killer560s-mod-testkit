@@ -43,8 +43,8 @@ import java.util.regex.Pattern;
 
 /**
  * 1223-sim-sellfull (mod ac-autosell-full-1223): Dungeons Autopilot with Sell When Nearly Full ON (Free Slots Left 2) and
- * Auto Sell's own switch OFF, on SimEntranceExit1126Tests' seeded floor. Every mob room is marked cleared and up to three
- * rooms have a one-node route that waits for one secret, an item secret lying where it stands. {@code /trades} is answered
+ * Auto Sell's own switch OFF, on SimEntranceExit1126Tests' seeded floor. Every mob room but one is marked cleared and up
+ * to three rooms have a one-node route that waits for one secret, an item secret lying where it stands. {@code /trades} is answered
  * by a Trades menu on the sim's server that sells what is shift-clicked.
  * <ol>
  *   <li>Green room, two slots free, six stacks of the sell list: sold before the run starts.</li>
@@ -55,6 +55,9 @@ import java.util.regex.Pattern;
  * </ol>
  * As that second trip begins he is asked three times in one tick whether he may sell: not with the Blood Rush owing the
  * Blood door, not in the middle of Water Board (its chest left for later), and else yes.
+ * <p>
+ * Last, he stops: with that one mob room still to clear he may sell, and once it is cleared too (the full clear is done) a
+ * decision begins no sale.
  * <p>
  * Only stacks of the sell list leave him (one is on the never-sell list too), no menu stays open and nothing is said. A jar
  * without the feature sells nothing, stands at the second item with 36 of 36 slots full and never gets it: FAIL.
@@ -83,6 +86,9 @@ public class SimSellFull1223Tests implements FabricClientGameTest {
     private static final int ROOM_TICKS = 20 * 13;
     private static final Pattern TARGET = Pattern.compile("\\[AutoSecret] target (.+?): \\d+ unfound");
     private static final Pattern SALE = Pattern.compile("\\[SellWhenFull] \\d+ stack\\(s\\) sold in \\d+ tick\\(s\\).*");
+
+    /** The one mob room left uncleared, so the full clear is not finished while the run is played. */
+    private static String uncleared;
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
@@ -307,6 +313,38 @@ public class SimSellFull1223Tests implements FabricClientGameTest {
         if (!errors.isEmpty()) {
             problems.add("mod errors: " + errors);
         }
+        fullClear(ctx, problems, notes);
+    }
+
+    /** Both sides of the full clear, two free slots and the sell list on him: only the last room's clear differs. */
+    private static void fullClear(ClientGameTestContext ctx, List<String> problems, List<String> notes) {
+        if (!Mod.has(SELL)) {
+            return;
+        }
+        ctx.runOnClient(mc -> {
+            Mod.staticCall(PILOT, "setOn", false);
+            if ((Boolean) Mod.staticCall(AS, "isRunning")) {
+                Mod.staticCall(AS, "stop", "full clear check", true);
+            }
+        });
+        ctx.waitTicks(120);
+        fill(ctx);
+        boolean before = ctx.computeOnClient(mc -> stepSells(mc));
+        ctx.runOnClient(mc -> Mod.staticCall("roomsim.SimRoomState", "markCleared", uncleared));
+        ctx.waitTicks(40);
+        boolean after = ctx.computeOnClient(mc -> stepSells(mc));
+        notes.add("full clear (" + uncleared + "): a step sells before it " + before + ", after it " + after);
+        if (uncleared == null || !before || after) {
+            problems.add("selling must go on until the full clear is finished and no longer: before " + before + ", after "
+                    + after + " (left uncleared: " + uncleared + ")");
+        }
+    }
+
+    /** Whether a decision between two steps waits for a sale; it is called off at once. */
+    private static boolean stepSells(Minecraft mc) {
+        boolean held = (Boolean) Mod.staticCall(SELL, "holdsStep", mc, false);
+        Mod.staticCall(SELL, "cancel", "test");
+        return held;
     }
 
     /** All in one tick, so only what is asked differs: a sale may begin here, but not in the rush nor at Water Board. */
@@ -374,9 +412,16 @@ public class SimSellFull1223Tests implements FabricClientGameTest {
         ctx.runOnClient(mc -> {
             // As if the room database knew these item secrets: a route's wait gives each its ticks to appear.
             Mod.setField(EXECUTOR, "itemSecretsForTest", List.copyOf(items.values()));
+            uncleared = null;
             Object layout = Mod.staticCall("livemap.DungeonLayout", "capture");
             for (SimAutoSecretTests.Room r : all) {
-                if ((Boolean) Mod.staticCall("autoclear.AutoClearFeature", "isMobRoom", layout, r.id())) {
+                if (!(Boolean) Mod.staticCall("autoclear.AutoClearFeature", "isMobRoom", layout, r.id())) {
+                    continue;
+                }
+                if (uncleared == null && !items.containsKey(r.name()) && !r.name().equals("Unknown")
+                        && !List.of("PUZZLE", "TRAP", "BLOOD", "ENTRANCE", "FAIRY").contains(r.type())) {
+                    uncleared = r.name();
+                } else {
                     Mod.staticCall("roomsim.SimRoomState", "markCleared", r.name());
                 }
             }
