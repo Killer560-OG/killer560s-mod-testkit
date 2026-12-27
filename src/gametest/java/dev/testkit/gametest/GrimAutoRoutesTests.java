@@ -2512,11 +2512,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 return l;
             });
             long uses = wire.stream().filter(x -> x.type().equals("minecraft:use_item")).count();
-            int warps = delta(before, "etherwarps");
-            c.note(label + ": use_item on the wire " + uses + ", server etherwarps " + warps + ", "
+            int warps = serverWarps(before, mark);
+            c.note(label + ": use_item on the wire " + uses + ", server warps " + warps + ", "
                     + String.join(" | ", LogTap.since(mark).stream().filter(l -> l.contains("walk gap in")).toList()));
             check(logHas(mark, "walk gap in"), label + ": no walk-gap warp was logged");
-            check(warps >= goals.length, label + ": the server made " + warps + " etherwarp(s), expected " + goals.length);
+            check(warps >= goals.length, label + ": the server made " + warps + " warp(s), expected " + goals.length);
             if (act != null) {
                 dev.testkit.gametest.SameTick.judge(c, st, label, dev.testkit.gametest.SameTick.Expect.ACTED);
                 st = null;
@@ -6586,8 +6586,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
      * must land on the spot with no resend. {@code act}: his own action in the same ticks (use, attack, hotbar swap, a
      * teleport accept), the feature's and his packets asserted on the wire through SameTick (done, feature windows, shared
      * server ticks). {@code second}: a second warp, started the tick the first lands, back to the first stand. GrimAC silent
-     * is the harness's verdict. A run is played again (twice at most) when the server cast a use from the standing eye that
-     * the wire shows two or more tick ends behind its sneak: a hitch put both into neighboring server ticks.
+     * is the harness's verdict.
      */
     private static void caseBeamsEye(Session c, dev.testkit.gametest.SameTick.Act act, boolean second) {
         ClientGameTestContext ctx = c.ctx();
@@ -6611,11 +6610,12 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         }
         BlockPos spot = ctx.computeOnClient(mc -> real(ModUnderTest.staticCall(FRAME, "current"), 14, F - 1, 6));
         BlockPos back = ctx.computeOnClient(mc -> real(ModUnderTest.staticCall(FRAME, "current"), 6, F - 1, 6));
-        session.hx().call("dungeon.standingEye", "fresh", true);
-        java.util.function.Consumer<net.minecraft.network.protocol.Packet<?>> prev = dev.testkit.harness.PacketTrace.tap;
+        // Counted in his own tick ends: the server's ticks fall where they like and a hitch puts the two packets together.
+        dev.testkit.harness.FreshSneakEye.reset();
+        dev.testkit.harness.FreshSneakEye.ticks = 2;
+        dev.testkit.harness.FreshSneakEye.enabled = true;
         dev.testkit.gametest.SameTick st = null;
         StringBuilder notes = new StringBuilder();
-        int hitches = 0;
         try {
             for (int i = 0; i < 2; i++) {
                 ctx.runOnClient(mc -> ModUnderTest.staticCall(EXECUTOR, "stop", new Class<?>[]{String.class}, new Object[]{"test"}));
@@ -6624,11 +6624,6 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 ensureInRoom(ctx);
                 tpRel(ctx, 6.5, 6.5, 0f, 0f);
                 ctx.waitTicks(6); // the unsneaked input is on the wire: the reposition's sneak will be fresh
-                SneakGap gap = new SneakGap();
-                ctx.runOnClient(mc -> dev.testkit.harness.PacketTrace.tap = p -> {
-                    if (prev != null) prev.accept(p);
-                    gap.onSent(p);
-                });
                 if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
                     session.server().command("kill @e[type=minecraft:zombie]");
                     session.server().command("execute as @p at @p run summon zombie ^ ^ ^2.4 {NoAI:1b,Invulnerable:1b,Silent:1b}");
@@ -6687,16 +6682,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     sent += l.contains(": warp sent onto ") ? 1 : 0;
                     resent += l.contains("sending the use again") ? 1 : 0;
                 }
-                boolean missed = act != dev.testkit.gametest.SameTick.Act.USE && !yielded && landed == null || offSecond != null || resent > 0 && act == null;
-                if (missed && hitches < 2 && delta(before, "standingEyeCast") > 0 && gap.least() >= 2) {
-                    hitches++;
-                    c.note("run " + i + " once more: the server cast a use from the standing eye that went " + gap.gaps + " tick end(s) behind its sneak");
-                    i--;
-                    continue;
-                }
-                notes.append(String.format(Locale.ROOT, "run %d: landed %s, %d warp(s) sent, %d server warp(s), %d resent%s, use %s tick end(s) behind the sneak; ", i,
+                notes.append(String.format(Locale.ROOT, "run %d: landed %s, %d warp(s) sent, %d server warp(s), %d resent%s; ", i,
                         landed == null ? "NOT on (14,6), at " + relPos(ctx) : "on (14,6)", sent, warps, resent,
-                        yielded ? ", gave way to his swap" : "", gap.gaps));
+                        yielded ? ", gave way to his swap" : ""));
                 check(offSecond == null, "run " + i + ": the second warp did not land back on (6,6), at " + offSecond + " (" + notes + ")");
                 if (yielded) {
                     check(sent == 0 && warps == 0, "run " + i + ": a warp went out although the reposition gave way to his swap (" + notes + ")");
@@ -6707,7 +6695,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 check(landed != null || act == dev.testkit.gametest.SameTick.Act.USE, "run " + i + ": the warp landed off (14,6): " + notes);
                 check(resent == 0 || act != null, "run " + i + ": the warp was resent for want of a landing: " + notes);
             }
-            c.note("beams reposition warp: " + notes);
+            c.note("beams reposition warp: " + notes + dev.testkit.harness.FreshSneakEye.lifted + " cast(s) from the standing eye");
             noteFlags(c, List.of());
         } finally {
             beamsPending = null;
@@ -6716,33 +6704,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 dev.testkit.gametest.SameTick s3 = st;
                 ctx.runOnClient(mc -> s3.close());
             }
-            ctx.runOnClient(mc -> dev.testkit.harness.PacketTrace.tap = prev);
             session.server().command("kill @e[type=minecraft:zombie]");
-            session.hx().call("dungeon.standingEye", "fresh", false);
+            dev.testkit.harness.FreshSneakEye.reset();
             ctx.getInput().releaseKey(o -> o.keyShift);
             ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(3));
-        }
-    }
-
-    /** Client tick ends on the wire from a sneak press to each use of an item while it is down. */
-    private static final class SneakGap {
-        private final List<Integer> gaps = java.util.Collections.synchronizedList(new ArrayList<>());
-        private int ends;
-        private int downAt = -1;
-
-        void onSent(net.minecraft.network.protocol.Packet<?> p) {
-            if (p instanceof net.minecraft.network.protocol.game.ServerboundClientTickEndPacket) {
-                ends++;
-            } else if (p instanceof net.minecraft.network.protocol.game.ServerboundPlayerInputPacket in) {
-                downAt = !in.input().shift() ? -1 : downAt < 0 ? ends : downAt;
-            } else if (p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket && downAt >= 0) {
-                gaps.add(ends - downAt);
-            }
-        }
-
-        /** The shortest gap, 0 without a use. */
-        int least() {
-            return gaps.isEmpty() ? 0 : java.util.Collections.min(gaps);
         }
     }
 
@@ -16895,11 +16860,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             check(landed != null, "the map warp did not bring him to the start node (24,10) - at " + relPos(ctx));
             check(planned >= 2, "the map planned " + planned + " warp(s) across the wall, expected 2 or more");
             check(mapUses == planned, "the map sent " + mapUses + " use(s) for " + planned + " planned warp(s)");
-            check(delta(before, "etherwarps") == uses.size(), "client sent " + uses.size() + " use(s), the server made "
-                    + delta(before, "etherwarps") + " etherwarp(s)");
-            for (Sample x : uses) {
-                check(x.shift(), "a warp's use went out on tick " + x.tick() + " without the server having the sneak");
-            }
+            check(serverWarps(before, m) == uses.size(), "client sent " + uses.size() + " use(s), the server made "
+                    + serverWarps(before, m) + " warp(s)");
+            checkSneaks(uses, m);
             check(screen.contains("InteractiveMapScreen"), "the map screen did not stay open: " + screen);
             if (runWhileOpen) {
                 check(landed2 != null, "Run While Map Open: the START node's etherwarp did not fire under the map (at "
@@ -17678,16 +17641,14 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                         + " unidentified cell(s) after the route");
                 // Those cells are empty arena: the harness's ability server leaves some warps toward them unanswered
                 // (2026-10-06, "warp 1 never landed"), so here only the route's own warps must all have been server warps.
-                check(delta(before, "etherwarps") >= planned + 1, "the server made " + delta(before, "etherwarps")
-                        + " etherwarp(s), fewer than the " + (planned + 1) + " the trip and the route needed");
+                check(serverWarps(before, m) >= planned + 1, "the server made " + serverWarps(before, m)
+                        + " warp(s), fewer than the " + (planned + 1) + " the trip and the route needed");
             } else {
                 check(uses.size() == planned + 1, "sent " + uses.size() + " use(s) for " + planned + " map warp(s) + 1 route warp");
-                check(delta(before, "etherwarps") == uses.size(), "client sent " + uses.size() + " use(s), the server made "
-                        + delta(before, "etherwarps") + " etherwarp(s)");
+                check(serverWarps(before, m) == uses.size(), "client sent " + uses.size() + " use(s), the server made "
+                        + serverWarps(before, m) + " warp(s)");
             }
-            for (Sample x : uses) {
-                check(x.shift(), "a warp's use went out on tick " + x.tick() + " without the server having the sneak");
-            }
+            checkSneaks(uses, m);
             // GrimAC Post flags these only when a transaction answer happens to follow them before the next tick packet;
             // the trace's record of what went out between two ticks is the same fault without the luck.
             List<String> outside = PacketTrace.sentOutsideTick();
@@ -18023,6 +17984,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             for (int k = 0; k < 3; k++) {
                 zpSet(ctx, k != 2, "INTERACTIVE_MAP", k != 1);
                 JsonObject before = stats();
+                long mark = LogTap.mark();
                 int hops0 = mapHopsSent(ctx);
                 long[][] z0 = zpCounts(ctx);
                 caseMapWarp(c, false);
@@ -18032,13 +17994,13 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 int ar = zpIdx("AUTO_ROUTES");
                 // The route's START node may fire once the map screen closes (he is standing on it): that warp is Auto
                 // Routes', not the map's.
-                int warps = delta(before, "etherwarps") - (int) (d[ar][0] + d[ar][2]);
+                int warps = serverWarps(before, mark) - (int) (d[ar][0] + d[ar][2]);
                 List<Long> gaps = mapHopGaps(ctx, hops0);
-                println("zpew map (" + mode[k] + "): " + warps + " server etherwarp(s), hop gaps " + gaps + "; "
+                println("zpew map (" + mode[k] + "): " + warps + " server warp(s), hop gaps " + gaps + "; "
                         + zpDescribe(d));
                 notes.append(mode[k]).append(": ").append(warps).append(" warps, gaps ").append(gaps).append(", ")
                         .append(zpDescribe(d)).append("; ");
-                check(warps >= 2, mode[k] + ": the map made " + warps + " etherwarp(s) - the case proves nothing");
+                check(warps >= 2, mode[k] + ": the map made " + warps + " warp(s) - the case proves nothing");
                 if (k == 0) {
                     check(d[im][0] == warps && d[im][1] == warps, "map on: " + warps + " map warp(s), " + d[im][0]
                             + " predicted, " + d[im][1] + " hit (" + zpDescribe(d) + ")");
@@ -18880,6 +18842,24 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
 
     private static int delta(JsonObject before, String key) {
         return stats().get(key).getAsInt() - before.get(key).getAsInt();
+    }
+
+    /** The mod's own plain (no sneak) teleports logged since {@code mark}: its short hops use one when it lands just as well. */
+    private static int plainWarps(long mark) {
+        return (int) LogTap.since(mark).stream().filter(l -> l.contains("[Path] Warp: plain teleport onto")).count();
+    }
+
+    /** Server-made warps: etherwarps, plus the transmissions the mod's plain teleports account for (never his own). */
+    private static int serverWarps(JsonObject before, long mark) {
+        return delta(before, "etherwarps") + Math.min(delta(before, "transmissions"), plainWarps(mark));
+    }
+
+    /** Every use that went out without sneak is one the mod logged as a plain teleport (a use and the sneak that follows it
+     *  in the same tick read as sneaking, so there can be fewer). */
+    private static void checkSneaks(List<Sample> uses, long mark) {
+        List<Sample> bare = uses.stream().filter(x -> !x.shift()).toList();
+        check(bare.size() <= plainWarps(mark), bare.size() + " warp use(s) went out without the server having the sneak (first on tick "
+                + (bare.isEmpty() ? -1 : bare.get(0).tick()) + "), the mod logged " + plainWarps(mark) + " plain teleport(s)");
     }
 
     private static float lookYaw;
