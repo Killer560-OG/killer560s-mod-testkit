@@ -1,14 +1,14 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-27T15:42:10",
+ "generatedAt": "2026-12-27T15:56:46",
  "modSource": "batch",
- "modGitSha": "54c364a4bdd332aaee54943aa22df78a7b860c0c",
+ "modGitSha": "be65e6bbee91361141cb5121968775cfbb61f88e",
  "modSourceDirty": false,
- "count": 1120,
+ "count": 1121,
  "byKind": {
   "dynamic": 14,
   "element": 63,
-  "field": 996,
+  "field": 997,
   "local": 47
  },
  "unresolved": 180,
@@ -6096,6 +6096,18 @@
    "flags": null,
    "kind": "field",
    "expr": "\"^You equipped (.{1,32})!$\""
+  },
+  {
+   "id": "loadoutkeybinds.LoadoutHighlight#ALREADY_EQUIPPED",
+   "cls": "loadoutkeybinds.LoadoutHighlight",
+   "field": "ALREADY_EQUIPPED",
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/loadoutkeybinds/LoadoutHighlight.java",
+   "line": 39,
+   "regex": "^.{1,32} is already equipped!$",
+   "flags": null,
+   "kind": "field",
+   "expr": "\"^.{1,32} is already equipped!$\""
   },
   {
    "id": "loadoutkeybinds.LoadoutKeybindsFeature#LOADOUT_TITLE",
