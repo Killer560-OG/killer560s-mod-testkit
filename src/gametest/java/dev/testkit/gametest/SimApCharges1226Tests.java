@@ -30,8 +30,9 @@ import java.util.regex.Pattern;
  * <ul>
  *   <li>1226-sim-ap-charges: Duncan goes first and the charges come back meanwhile, so Beams breaks its blocks with at most
  *       {@link #MOST_WAIT} ticks of waiting. The origin goes to Beams first and stands there.</li>
- *   <li>1226-sim-ap-charges-far: the same with both rooms never sent to the client at the start (a render distance of 2 from before the
- *       world opens), Interactive Map off and Chunk Cache off.</li>
+ *   <li>1226-sim-ap-charges-far: first the plan alone with both rooms never sent to the client (a render distance of 2 from before the
+ *       world opens, Interactive Map and Chunk Cache off), which must already put Duncan first; then the run above on a fresh floor.
+ *       A map trip through chunks the sim never sent ends short, so the run itself cannot start from there.</li>
  * </ul>
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
@@ -119,12 +120,17 @@ public class SimApCharges1226Tests implements FabricClientGameTest {
                 routes = routes(ctx);
                 SimMobFloorTests.leave(ctx);
             }
-            floor(ctx, far ? 2 : 16);
+            if (far) {
+                floor(ctx, 2);
+                planUnsent(ctx, facts);
+                SimMobFloorTests.leave(ctx);
+            }
+            floor(ctx, 16);
             if (!far) {
                 routes = routes(ctx);
             }
             if (bad == null) {
-                run(ctx, name, far, facts);
+                run(ctx, name, facts);
             }
         } catch (Throwable t) {
             t.printStackTrace(System.out);
@@ -260,7 +266,42 @@ public class SimApCharges1226Tests implements FabricClientGameTest {
         return Math.sqrt(Math.max(box.distanceToSqr(feet.add(0, 1.62, 0)), box.distanceToSqr(feet.add(0, 1.27, 0))));
     }
 
-    private void run(ClientGameTestContext ctx, String name, boolean far, List<String> facts) {
+    /** The Autopilot's first tour, with no charges and neither room's chunk on the client. */
+    private void planUnsent(ClientGameTestContext ctx, List<String> facts) {
+        SimAutopilotTests.writeRoutes(ctx, routes);
+        List<BlockPos> centers = ctx.computeOnClient(SimAutopilotTests::readStatus).stream().filter(s -> routes.containsKey(s.name()))
+                .map(s -> ctx.computeOnClient(mc -> (BlockPos) Mod.staticCall("livemap.DungeonLayout", "cellCenter", s.mainTile())))
+                .toList();
+        boolean sent = ctx.computeOnClient(mc -> centers.stream().anyMatch(c -> mc.level.getChunkSource().hasChunk(
+                c.getX() >> 4, c.getZ() >> 4)));
+        drain(ctx);
+        long mark = LogTap.mark();
+        ctx.computeOnClient(mc -> (Boolean) Mod.staticCall(AS, "startAutopilot"));
+        String tour = null;
+        for (int t = 0; t < 200 && tour == null; t++) {
+            ctx.waitTicks(1);
+            tour = LogTap.since(mark).stream().filter(l -> l.contains("[Autopilot] tour: ")).findFirst().orElse(null);
+        }
+        ctx.runOnClient(mc -> Mod.staticCall(AS, "stop", "plan read", true));
+        facts.add("rooms unsent " + !sent + ", first plan " + (tour == null ? "none" : tour.replaceAll("^.*tour: | \\|.*$", "")));
+        if (sent || centers.size() != 2) {
+            bad = "the premise failed: " + centers.size() + " route rooms, a chunk of one on the client " + sent;
+        } else if (tour == null || !tour.contains("tour: " + HOLDS + " > " + BREAKS)) {
+            bad = "with the rooms unsent want the plan " + HOLDS + " > " + BREAKS;
+        }
+    }
+
+    /** A charge each off the sim's own count; it writes the breaker's lore on its next tick. */
+    private static void drain(ClientGameTestContext ctx) {
+        ctx.runOnClient(mc -> {
+            while ((Boolean) Mod.staticCall(BREAKER, "trySpend")) {
+                // down to none
+            }
+        });
+        ctx.waitTicks(2);
+    }
+
+    private void run(ClientGameTestContext ctx, String name, List<String> facts) {
         SimAutopilotTests.writeRoutes(ctx, routes);
         Map<String, Integer> unfound = new HashMap<>();
         Map<String, BlockPos> center = new HashMap<>();
@@ -272,13 +313,7 @@ public class SimApCharges1226Tests implements FabricClientGameTest {
         }
         List<String> loaded = ctx.computeOnClient(mc -> center.entrySet().stream().filter(e -> mc.level.getChunkSource().hasChunk(
                 e.getValue().getX() >> 4, e.getValue().getZ() >> 4)).map(Map.Entry::getKey).sorted().toList());
-        // A charge each off the sim's own count; it writes the breaker's lore on its next tick.
-        ctx.runOnClient(mc -> {
-            while ((Boolean) Mod.staticCall(BREAKER, "trySpend")) {
-                // down to none
-            }
-        });
-        ctx.waitTicks(2);
+        drain(ctx);
         int charges = (Integer) Mod.staticCall(BREAKER, "charges");
         long seen = LogTap.mark();
         if (!Boolean.TRUE.equals(ctx.computeOnClient(mc -> (Boolean) Mod.staticCall(AS, "startAutopilot")))) {
@@ -323,7 +358,7 @@ public class SimApCharges1226Tests implements FabricClientGameTest {
         List<String> rooms = picks.stream().filter(p -> p.startsWith("SECRET ")).map(p -> p.substring(7, p.lastIndexOf(" at "))).distinct().toList();
         if (charges > 3) {
             bad = "the premise failed: " + charges + " charges at the start";
-        } else if (loaded.isEmpty() != far) {
+        } else if (loaded.isEmpty()) {
             bad = "the premise failed: the rooms' chunks on the client at the start are " + loaded;
         } else if (broken < BLOCKS) {
             bad = "the breaker node never broke its blocks";
