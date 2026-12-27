@@ -198,7 +198,7 @@
 			"dev.testkit.gametest.SimBlazePierce1227Tests$HigherPierce",
 			"dev.testkit.gametest.SimBlazePierce1227Tests$LowerPierceOrder",
 			"dev.testkit.gametest.SimBlazePierce1227Tests$HigherPierceOrder",
-			"dev.testkit.gametest.SimBlazePierce1227Tests$LowerPierceTerm",
+			"dev.testkit.gametest.SimBlazePierce1227Tests$HigherPierceTerm",
 			"dev.testkit.gametest.SimBlazePierce1227Tests$LowerNoPierce",
 			"dev.testkit.gametest.SimBlazePierce1227Tests$HigherNoPierce",
 			"dev.testkit.gametest.SimBeamsLastShot1209Tests",

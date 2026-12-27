@@ -218,6 +218,7 @@ final class HxBlazeShot1202Cases {
              AutoCloseable m = Mod.with(PUZZLES, "AutoPuzzlesMasterEnabled", true);
              AutoCloseable a = Mod.with(PUZZLES, "AutoBlazeEnabled", true);
              AutoCloseable b = Mod.with(PUZZLES, "AutoBlazeSecretEnabled", false);
+             AutoCloseable warps = Mod.with(PUZZLES, "EtherwarpReposition", pierce);
              AutoCloseable d = Mod.with("puzzlesolvers.BlazeSolverConfig", "Enabled", true)) {
             c.hx().give(4, "minecraft:stick");
             c.hx().give(5, "minecraft:stick");
