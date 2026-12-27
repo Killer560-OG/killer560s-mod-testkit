@@ -32,6 +32,9 @@ final class I4PreventToggle1224Cases {
              HxKit.Settings ip = GrimTickCases.hypixelIp(c);
              HxKit.Settings on = new HxKit.Settings(c).with(LEAP, "Enabled", true).with(LEAP, "PreventInputs", true)) {
             GrimTickCases.i4Platform(c, "TERMINATOR");
+            // Prevent Inputs only runs in the F7 boss; alone, no earlier case has put him there.
+            c.hx().sidebar("SKYBLOCK", "The Catac§combs §7(F7)");
+            c.waitUntil("Floor7Tracker.inF7Boss", mc -> Boolean.TRUE.equals(Mod.staticCall("fastleap.Floor7Tracker", "inF7Boss")), 100);
             int flags0 = c.scenario().flags().size();
             c.onClient(mc -> {
                 mc.options.toggleCrouch().set(true);
