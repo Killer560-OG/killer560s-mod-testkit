@@ -114,13 +114,10 @@ public class SimBlessingChests1226Tests implements FabricClientGameTest {
             for (int i = 0; i < rooms.length; i++) {
                 BlockPos at = chests.get(i);
                 boolean up = at != null && ctx.computeOnClient(mc -> {
-                    var server = mc.getSingleplayerServer();
-                    return server.submit(() -> {
-                        for (int y = 0; y < 60; y++) {
-                            if (server.overworld().getBlockState(at.above(y)).is(Blocks.CHEST)) return true;
-                        }
-                        return false;
-                    }).join();
+                    for (int y = 0; y < 60; y++) {
+                        if (mc.level.getBlockState(at.above(y)).is(Blocks.CHEST)) return true;
+                    }
+                    return false;
                 });
                 if (!up) {
                     failures.add("the sim put up no chest in " + rooms[i] + " (" + at + ") - nothing measured");
