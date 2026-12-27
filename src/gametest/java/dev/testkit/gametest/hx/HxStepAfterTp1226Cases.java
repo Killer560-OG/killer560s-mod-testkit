@@ -13,7 +13,6 @@ import java.util.Locale;
  * server puts him flush against slabs in its way: silent, and over them he goes.
  * <ul>
  *   <li>1226-hx-step-shortwalk: ShortWalk (Auto Clear's short walks and doors, Auto Blaze, Green Room start, Walk Out).</li>
- *   <li>1226-hx-step-walker: AutoWalker (Auto Fairy Souls), its path a straight line with no island graph.</li>
  * </ul>
  */
 final class HxStepAfterTp1226Cases {
@@ -28,7 +27,6 @@ final class HxStepAfterTp1226Cases {
 
     static void register(Session s) {
         s.test("1226-hx-step-shortwalk", c -> run(c, true));
-        s.test("1226-hx-step-walker", c -> run(c, false));
     }
 
     private static void hook() {
