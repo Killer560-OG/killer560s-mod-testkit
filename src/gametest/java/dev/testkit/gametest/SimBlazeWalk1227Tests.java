@@ -12,7 +12,7 @@ import java.util.List;
 /**
  * 1227-blaze-chestwalk (mod blaze-chestwalk-1227, cheat build): Lower Blaze finished from the bottom spot, where on Hypixel the
  * first three aura spots of the secret chest had no warp path (his 2026-12-26 runs: 49 and 55 ticks to the click). The sim's
- * planner reaches them all, so three sealed pockets are put first in the list: the walk must not try them one trip at a time.
+ * planner reaches them all, so three sealed one-block pockets are put first in the list: the walk must not try them one by one.
  */
 public final class SimBlazeWalk1227Tests implements FabricClientGameTest {
     private static final String NAME = "1227-blaze-chestwalk";
@@ -84,18 +84,16 @@ public final class SimBlazeWalk1227Tests implements FabricClientGameTest {
                     net.minecraft.client.player.LocalPlayer.class}, new Object[]{mc, mc.player});
             @SuppressWarnings("unchecked")
             BlockPos first = ((List<BlockPos>) Mod.field(BLAZE, "standSpots")).get(0);
-            return List.of(first.above(7), first.above(7).east(6), first.above(7).west(6));
+            return List.of(first.above(7), first.above(7).east(4), first.above(7).west(4));
         });
         ctx.runOnClient(mc -> mc.getSingleplayerServer().execute(() -> {
             var level = mc.getSingleplayerServer().overworld();
             for (BlockPos at : sealed) {
-                // A closed room with a floor of its own to warp about in: the planner searches for it in full.
-                for (BlockPos p : BlockPos.betweenClosed(at.offset(-2, 0, -2), at.offset(2, 3, 2))) {
-                    boolean inside = p.getY() > at.getY() && p.getY() < at.getY() + 3
-                            && Math.abs(p.getX() - at.getX()) < 2 && Math.abs(p.getZ() - at.getZ()) < 2;
-                    level.setBlockAndUpdate(p, (inside ? net.minecraft.world.level.block.Blocks.AIR
-                            : net.minecraft.world.level.block.Blocks.STONE).defaultBlockState());
+                for (BlockPos p : BlockPos.betweenClosed(at.offset(-1, 0, -1), at.offset(1, 3, 1))) {
+                    level.setBlockAndUpdate(p, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
                 }
+                level.setBlockAndUpdate(at.above(1), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+                level.setBlockAndUpdate(at.above(2), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
             }
         }));
         ctx.waitTicks(40);
