@@ -126,13 +126,19 @@ final class InteractiveMapCases {
             c.check(map != null, "no live_map HUD element found");
             if (map != null) {
                 Object el = map;
-                int[] pos = (int[]) Mod.staticCall("hud.HudElementRegistry", "resolvePosition", el);
                 c.onClient(mc -> {
                     McCompat.setScreen(mc, new net.minecraft.client.gui.screens.ChatScreen("", false));
                     return null;
                 });
                 c.ticks(5);
-                c.ctx().getInput().setCursorPos(pos[0] + 5, pos[1] + 5);
+                // Position and scale read the window, so on the client thread; the cursor takes window pixels.
+                double[] at = c.onClient(mc -> {
+                    int[] pos = (int[]) Mod.staticCall("hud.HudElementRegistry", "resolvePosition", el);
+                    var w = mc.getWindow();
+                    return new double[]{(pos[0] + 5) * w.getScreenWidth() / (double) w.getGuiScaledWidth(),
+                            (pos[1] + 5) * w.getScreenHeight() / (double) w.getGuiScaledHeight()};
+                });
+                c.ctx().getInput().setCursorPos(at[0], at[1]);
                 c.ticks(2);
                 c.ctx().getInput().pressMouse(dev.testkit.compat.McKeys.mouse(0));
                 c.ticks(5);

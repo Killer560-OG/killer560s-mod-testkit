@@ -24,7 +24,7 @@ Split out of [CLAUDE.md](../CLAUDE.md) on 2026-10-06 to keep it under its size l
   the sim plays Mage, whose left click is a beam along the look, which is the likely reason (not traced). A Hyperion
   `gameMode.useItem` (Wither Impact, radius 5) does kill it - use that to kill a sim mob as the player.
 
-- `menu.experiment` Superpairs takes `layout` (tiles from slot 9: `{item,name}`, `{powerup:true}` for Instant Find or `{powerup:"clicks",amount:N}`, no shuffle). Powerups behave as killer560 described Hypixel's (2026-10-05): turning one over costs a click and never touches the turn (the open tile stays up); an Instant Find arms the next click, and they stack (`armed` in the state); an armed click claims that tile and its partner, closing the turn if the partner is the open tile. Cases 284-287 cover those rules. The state lists every claimed pair (`claimed`), the server-side truth 229 asserts on. `clicks` sets "Remaining Clicks" (the solver reads it since mod 5d579534); 280-283 play fixed boards with a tight budget and assert what was claimed and in which order (`ExperimentCases.play`). Main's solver before 5d579534 fails 229 and 280-283.
+- `menu.experiment` Superpairs takes `layout` (tiles from slot 9: `{item,name}`, `{powerup:true}` for Instant Find or `{powerup:"clicks",amount:N}`, no shuffle). Powerups behave as killer560 described Hypixel's (2026-10-05): turning one over never touches the turn (the open tile stays up) and an Instant Find costs no click, while "Gained +N Clicks" pays for its own (+3 adds 2; both read off "Remaining Clicks" in 23 of his games); an Instant Find arms the next click, and they stack (`armed` in the state); an armed click claims that tile and its partner, closing the turn if the partner is the open tile. Cases 284-287 cover those rules. The state lists every claimed pair (`claimed`), the server-side truth 229 asserts on. `clicks` sets "Remaining Clicks" (the solver reads it since mod 5d579534); 280-283 play fixed boards with a tight budget and assert what was claimed and in which order (`ExperimentCases.play`). Main's solver before 5d579534 fails 229 and 280-283.
 - 288-menu-exp-etable-defaults / 289-menu-exp-etable-click-spacing (`EtableDefaultsCases`, mod etable-defaults-1015): 288
   writes the experiments config FILE and runs the mod's own `load()` (no file, old defaults, changed values, zero and garbage
   values, setters, save + load), restoring the file afterwards; do it outside a `MenuKit.Cfg`, whose undo holds the OLD
@@ -296,8 +296,10 @@ Split out of [CLAUDE.md](../CLAUDE.md) on 2026-10-06 to keep it under its size l
 - 95's press line used to quote the LAST plan of a press, so a 21-warp trip refused at its last hop and re-planned twice
   read as "1 warp for 175 blocks" (2026-10-06). It now lists every plan, fails on any "[Sim] no etherwarp target there"
   (a planned hop the server refused - knife-edge aims, fixed in mod im-quickgraph) and on N warps covering more than
-  N x 61 + 30 blocks, and asserts a tile press uses exactly the warps of the mod's own [check] plan without the
-  center preference (build.gradle sets `killer560.test.checkFewest`), printing landing depth before vs after.
+  N x 61 + 30 blocks, and asserts a tile press uses no more warps than the mod's own [check] plan without the
+  center preference (build.gradle sets `killer560.test.checkFewest`), printing landing depth before vs after. A plan with a hop
+  that holds only at its exact aim is no yardstick (the lines say so on either side); about 1 press in 45 failed on the planner
+  settling that tie before its exact re-aims, until mod flake-95-mapwarp-1225 (1225-logic-pathfind-prefer holds it).
   Floors are random per run and the refusals depend on the floor: judge 95 over 8+ runs, not one.
 
 ## Moved from CLAUDE.md (2026-10-07, when it became a guide for any machine)
@@ -1214,21 +1216,26 @@ baseline per Minecraft version first, see docs/scenario-lessons.md).
   frame count is now only a floor of 3; "3 nodes drawn active" with 0 mismatches is what proves the highlight follows.
 - 96-ar-1017-bridges failed in batch1026-c-ar-1 too (the batch report missed it): a MOD bug, the path arrival #16 stacked on
   #3's tile fired after #3's etherwarp moved him and stopped "not at path #16". Fixed in mod 1e34b9a7 (pre1026-ar).
-- **blinkmerge-1027: kept-bank costs leak into the next case.** A case that keeps Blink's bank through a server teleport
-  (1026-ap3-blink-leap) leaves GrimAC a BadPacketsN that fires on the NEXT case's lane teleport, a second later: in the 63
-  session it failed 1027-ap3-shot-turn. Such a case runs last before an expecting-flags case (63-ap3-corrections). Also,
-  `BlinkCharge.maxAnswerWaitMs` is a session-long maximum: 1026-blink-lag's spike (3.5 s) failed 1026-blink-long-charge
+- **blinkmerge-1027: a late flag shows in the next case.** Then a kept bank left GrimAC a BadPacketsN that fired on the
+  next case's lane teleport (1026-ap3-blink-leap failed 1027-ap3-shot-turn). Gone since mod blinktp-1111: a kept teleport
+  draws no line, so one there is a mod bug (.claude/rules/cases-grim.md). Also, `BlinkCharge.maxAnswerWaitMs` is a session-long maximum: 1026-blink-lag's spike (3.5 s) failed 1026-blink-long-charge
   run after it, so long-charge counts only a maximum set during the case.
-- **final-1027 (the 2.0 pre-ship check).** A kept bank's BadPacketsN fires on the next TELEPORT, not after a wait:
-  62-argrim-1025-chargechain's 12 kept chain teleports left 24 on 62-argrim-path even after 60 ticks; a `tp @s ~ ~ ~` at
-  the case's end takes them. Each kept chain teleport also draws 2 AimDuplicateLook, which is not on the mod's documented
-  kept-bank list, so that case still fails on it until the owner rules.
+- **final-1027 (the 2.0 pre-ship check).** A BadPacketsN fires on the next TELEPORT, not after a wait: a case that wants to
+  see its own ends with a `tp @s ~ ~ ~` and judges that too (1027-blink-c-keep-delay's "the teleport after it" rows).
 - 1026-ap3-lava-inside's cleanup cleared fire resistance while he still burned (~15 s after lava): every case after it
   took fire damage once a second, which slowed 1027-ap3-shot-turn's plain run every 20 ticks and drew Simulation x7 +
   AntiKB on its charge, only in the full session. After lava, keep fire resistance until the burn is over.
-- The test servers run NORMAL worlds with a new seed per checkout: 63-ap3's lanes were cleared only to FLOOR + 4, and on
-  one 26.2 seed terrain at y 125 turned the upward USE of 63-ap3-use-walk/-swap into a block click. Clear above anything
-  a case looks at.
+- A case that counts particles sets `AmbientParticles.off`: the world itself adds some (12-23: leaves near the hx platform made
+  1214-endernode-particles and four rune cases read one or two too many).
+- The test server's world is flat with a fixed seed since flake-testworld-1225 (`prepareTestServer` in build.gradle): 20 blocks of
+  stone up to y 60, air below. Before that it was a NORMAL world with a new seed per start, the cause of these
+  once-in-many-runs failures: terrain at y 125 over a 63-ap3 lane turned an upward USE into a block click; a spring between two
+  lanes flooded one, so Blink shots stopped short (1026-ap3-blink-max / -split); leaves added particles; terrain past a lane's
+  end caught extra warps. The nether is still a normal one: build a sealed room there (`BlinkTests.netherRoom`).
+- `testkit fill` and `/forceload add` load new chunks one after another, and the server thread waits for each. All console commands
+  that are queued together run in ONE tick, so a big build is one long tick and he times out after 30 s of it: `sync` between parts.
+  Measured on a busy PC for 256 new chunks: 7.5 and 7.7 s with the 20 stone layers, 9.5 and 17.8 s with 124. Asking for the whole
+  area at once first is no cure, it took about twice as long.
 - 96-ar-1017-bridges: node #6's chest is the mimic on some floors and a plain chest on others; with Auto Close Chest off
   (default) Secret Aura's window stayed up and the route waited under it for good. The case turns Auto Close Chest on.
 - 370-ui-deny: the Spotify reader's `Add-Type` starts csc.exe (volume control, mod spotify-controls-1026); csc exits
@@ -1673,3 +1680,12 @@ The 15 / 9 / 9 rechecks of 1027-ap3-section-s1, 1026-blink-items-b and 1026-blin
 - 1027-ap3-section-s1 (real fail, then pass on recheck): the case sends a teammate's S1 lines while the player stands in the lane. Lanes 7..17 lie inside the S3 box, so in the full 1027-ap3- group P3SectionTracker.lineSection read "Tester"'s 7/7 as S3's and S1 never finished; alone (recheck) it got lane 1, outside the box. Position-dependent, not random. Fixed in the mod by d8454d0d7 (12-02 12:33: a teammate's S1 lines count for S1 wherever you stand); lanes cut before that commit still failed it.
 - 1026-blink-items-b / 1026-blink-lag: they PASSED their first run. items-b was reported FLAGGED ("flags expected": it used runExpectingFlags) and lag likewise before it judged its own flags; train.py read a FLAGGED row as no verdict, so `dead_parts` called the single-case run's only part dead and queued a recheck that passed. Testkit e8f23afbb (12-02) made both PASS rows; train.py's `dead_parts` now also counts a FLAGGED row as a case that ran.
 - Rule: a case that is the only part of a run must end in a PASS row (runJudgingOwnFlags / assertClean), never a FLAGGED row; and a case whose result depends on its lane must be run inside its real group, not alone, to reproduce.
+
+## Warp mana and warp timing cases (mw-latch-1223)
+
+- The sim rewrites the item lore every 20 server ticks and a level change empties its live map: a case that needs Hypixel's own lore line (a cost with the mana icon right after the number) puts it back at END_SERVER_TICK, and publishes the floor again after a world change.
+- `useTicks(s)` has one entry per TICK with a use, not one per use: count uses per tick from the wire.
+- A case that counts log lines counts them before it prints facts that quote those lines.
+- `hx.give` can reach the client seconds later on a slow server: wait until the slot holds the item before the trip starts (1202-hx-mana-hold ran without its warp item).
+- The retry after a lost warp may take 2 x the slowest recent landing + 6 ticks: the mod waits that landing + 3 from the landing BEFORE the lost warp, which itself can come a full landing after the lost use. A fixed limit fails on a loaded PC.
+- A next node that WAITS for the landing before it, instead of firing from the prediction, needs a block click left unpaired (a floor lever clicked with the AOTV held) and a target within 4.5 blocks of that landing (96-ar-1223-refused-next). `WarpDrop.unanswered` drops a use with no ack, as Hypixel does with one it takes in the tick of a block click it handled late.
