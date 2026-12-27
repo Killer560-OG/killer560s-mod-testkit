@@ -108,6 +108,17 @@ final class SimMasks1116 {
         start(ctx, "S1", true);
         mask(ctx, f, "BONZO_MASK", "BONZO", "Your Bonzo's Mask saved your life!");
         mask(ctx, f, "SPIRIT_MASK", "SPIRIT", "Second Wind Activated! Your Spirit Mask saved your life!");
+        // A new run in the same world: both masks save again at once.
+        for (String id : List.of("BONZO_MASK", "SPIRIT_MASK")) {
+            reset(ctx);
+            wear(ctx, id);
+            expect(f, id + " saves in the run before", lethal(ctx), false);
+            ctx.waitTicks(70);
+            ctx.runOnClient(mc -> call(MASKS, "newRun"));
+            wear(ctx, id);
+            expect(f, id + " saves again at once in a new run", lethal(ctx), false);
+            ctx.waitTicks(70);
+        }
 
         // Rod: toggles the pet with the Autopet line, Phoenix saves once.
         reset(ctx);

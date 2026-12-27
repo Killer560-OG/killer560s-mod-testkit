@@ -173,8 +173,9 @@ final class FlipCroesusCases {
                 Map.of(11, open(product)));
     }
 
+    /** Hypixel's Trades menu with the Cookie Buff: the sell hopper in slot 49 (without it, a Close barrier). */
     static JsonObject trades() {
-        JsonObject m = menu("Trades", 6, Map.of(49, item("minecraft:barrier", "§cClose")), Map.of());
+        JsonObject m = menu("Trades", 6, Map.of(49, item("minecraft:hopper", "§aSell Item")), Map.of());
         m.addProperty("sell", true);
         return m;
     }
