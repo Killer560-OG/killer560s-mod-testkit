@@ -25,6 +25,8 @@
 #   -Minecraft <ver>     26.3 (default) or 26.2. Passes -Pminecraft_version and picks that version's jar. When it is
 #                        not given and -ModUnderTest is, it is read from the jar's fabric.mod.json (depends.minecraft);
 #                        a jar whose range excludes the run's version is refused, because loader would only refuse it later.
+#   -TimeoutSeconds <n>  deadline of the whole run. Not given: twice the known time of the listed cases (caseSecs in
+#                        testkit.properties) plus 180 s start-up, never under 240 (tools/deadline.ps1). Printed either way.
 #   -NoMod               run WITHOUT any mod (no -PmodUnderTest): a baseline, e.g. for 65-smoke-join-fingerprint.
 #   -ProgressMinutes <n> no-progress watchdog (default 20, env TESTKIT_PROGRESS_MINUTES, 0 = off): once a client exists, a
 #                        run whose client log gets no test-thread line for n minutes is killed (whole process tree) and
@@ -59,6 +61,12 @@ if ($ModUnderTest -and (Test-Path 'C:\Users\Hunter\km-scripts\runtimegate.ps1') 
 $here = $PSScriptRoot
 . (Join-Path $here "tools/testkit-config.ps1")
 $cfg = Get-TestkitConfig $here
+if (-not $PSBoundParameters.ContainsKey('TimeoutSeconds') -and $Scenario -ne "") {
+    . (Join-Path $here "tools/deadline.ps1")
+    $derived = Get-DerivedDeadline $Scenario $cfg.caseSecs
+    $TimeoutSeconds = $derived.Seconds
+    Write-Host "Deadline $TimeoutSeconds s from the case list: $($derived.CaseSeconds) s of cases ($($derived.Timed) timed, $($derived.Untimed) assumed) x2 + 180, at least 240"
+}
 
 if ($NoMod) {
     $ModUnderTest = ""
