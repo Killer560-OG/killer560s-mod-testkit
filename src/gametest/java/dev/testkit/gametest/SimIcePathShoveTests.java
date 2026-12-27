@@ -202,7 +202,7 @@ public class SimIcePathShoveTests implements FabricClientGameTest {
                 failures.add(what + " at yaw " + yaw + ": " + done);
                 return 0;
             }
-            ctx.waitTicks(60);   // a slide is 0.45 blocks a tick; the board is 17 cells
+            ctx.waitTicks(60);   // a slide is 0.4 blocks a tick; the board is 17 cells
             double[] f2 = fish(ctx);
             int fired1 = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(TERMINATOR, "arrowsFired"));
             String simLine = null;

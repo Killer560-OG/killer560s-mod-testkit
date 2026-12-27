@@ -8,8 +8,8 @@ import java.util.Map;
 
 /**
  * acmodes-1202 (killer560's floors of 2026-12-02), pure, both jars: Blood First is gone (Blood Rush is the one rush
- * switch), a trap in Secret Then Clear is a clear, Secret Room Before Blood on Save For Last is held back while another
- * secret is left, and Tic Tac Toe Gaps starts the board while rooms near it are left.
+ * switch), a trap in Secret Then Clear is a clear, Save Room Before Blood holds that room's secrets back while another
+ * room has work left, and Leave Rooms Early's Tic Tac Toe starts the board while rooms near it are left.
  */
 final class AcModes1202Cases {
     private static final String P = "autosecret.AutopilotPlanner";
@@ -60,15 +60,47 @@ final class AcModes1202Cases {
     @SuppressWarnings("unchecked")
     static void saveForLast(LogicCase c) throws Exception {
         List<Object> out = new ArrayList<>(List.of(cand("SECRET", "Pirate", 3.9, 5), cand("SECRET", "Mossy", 3.9, 5)));
-        Mod.staticCall(A, "holdBackPreBlood", out, new ArrayList<Object>(), "Pirate");
+        Object pirate = Mod.staticCall(A, "holdBackPreBlood", out, new ArrayList<Object>(), "Pirate");
         c.check("Pirate is held back while Mossy's secrets are left", out.size() == 1
                 && "Mossy".equals(Mod.call(out.get(0), "room")), String.valueOf(out.size()));
+        // ap-order-1223: the last room of the plan, not of the floor; the run went to a far room for the secrets Pirate holds.
+        Object[] saved = {Mod.staticField(A, "heldBack"), Mod.staticField(A, "skipPlan"), Mod.staticField(A, "laterWork")};
+        try {
+            Mod.setField(A, "heldBack", pirate);
+            Mod.setField(A, "laterWork", List.of());
+            Mod.setField(A, "skipPlan", java.util.Set.of("Pirate", "Mossy"));
+            c.eq("rooms with Mossy in the plan", 1, ((List<?>) Mod.staticCall(A, "withLastRoom", out)).size());
+            Mod.setField(A, "skipPlan", java.util.Set.of("Pirate"));
+            List<?> last = (List<?>) Mod.staticCall(A, "withLastRoom", out);
+            c.check("Pirate comes in when it is the plan's last room", last.size() == 2 && "Pirate".equals(Mod.call(last.get(1), "room")), last.toString());
+            Mod.setField(A, "laterWork", List.of(cand("SECRET", "Gravel", 3.9, 5)));
+            Mod.setField(A, "skipPlan", java.util.Set.of("Pirate", "Gravel"));
+            c.eq("rooms with one of the plan behind a shut door", 1, ((List<?>) Mod.staticCall(A, "withLastRoom", out)).size());
+        } finally {
+            Mod.setField(A, "heldBack", saved[0]);
+            Mod.setField(A, "skipPlan", saved[1]);
+            Mod.setField(A, "laterWork", saved[2]);
+        }
         List<Object> only = new ArrayList<>(List.of(cand("SECRET", "Pirate", 3.9, 5)));
         Mod.staticCall(A, "holdBackPreBlood", only, new ArrayList<Object>(), "Pirate");
         c.check("with nothing else left Pirate is the last visit", only.size() == 1, String.valueOf(only.size()));
         List<Object> late = new ArrayList<>(List.of(cand("SECRET", "Pirate", 3.9, 5)));
         Mod.staticCall(A, "holdBackPreBlood", late, new ArrayList<Object>(List.of(cand("SECRET", "Gravel", 3.9, 5))), "Pirate");
         c.check("a secret behind a shut door still goes before it", late.isEmpty(), String.valueOf(late.size()));
+    }
+
+    /** A clear, a puzzle or a room to explore goes before it as a secret does; its own clear and a dropped key do not hold it. */
+    static void saveRoom(LogicCase c) throws Exception {
+        for (String kind : new String[]{"CLEAR", "PUZZLE", "EXPLORE"}) {
+            List<Object> out = new ArrayList<>(List.of(cand("SECRET", "Pirate", 3.9, 5), cand(kind, "Rails", 5, 5)));
+            Object held = Mod.staticCall(A, "holdBackPreBlood", out, new ArrayList<Object>(), "Pirate");
+            c.check("Pirate's secrets wait for the " + kind + " in Rails", held != null && out.size() == 1
+                    && "Rails".equals(Mod.call(out.get(0), "room")), out.toString());
+        }
+        List<Object> own = new ArrayList<>(List.of(cand("SECRET", "Pirate", 3.9, 5), cand("CLEAR", "Pirate", 5, 5),
+                cand("KEY", "Rails", 5, 5)));
+        Object held = Mod.staticCall(A, "holdBackPreBlood", own, new ArrayList<Object>(), "Pirate");
+        c.check("its own clear and a key on the floor do not hold it", held == null && own.size() == 3, own.toString());
     }
 
     static void ttt(LogicCase c) throws Exception {

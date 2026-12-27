@@ -34,6 +34,33 @@ final class HxAutoMeowChannelCases {
     static void register(Session s) {
         s.test("1213-hx-automeow-noloop", HxAutoMeowChannelCases::noLoop);
         s.test("874-hx-automeow-channel", HxAutoMeowChannelCases::channelCase);
+        s.test("1223-hx-lyrics-chat", HxAutoMeowChannelCases::lyricsToChat);
+    }
+
+    /** Send Lyrics To Chat posts with the chat's own command; Co-op / Plain is an ordinary chat line. */
+    private static void lyricsToChat(Session c) {
+        String slf = "spotify.SpotifyLyricsFeature";
+        String[][] chats = {{"PARTY", "pc "}, {"GUILD", "gc "}, {"ALL", "ac "}, {"COOP", ""}};
+        Object saved = c.onClient(mc -> Mod.field(slf, "chatDestination"));
+        c.hx().stub(null, "pc", "gc", "ac");
+        try {
+            for (String[] to : chats) {
+                run(c, () -> {
+                    Mod.setField(slf, "chatDestination", Mod.enumValue("spotify.ChatDestination", to[0]));
+                    Mod.staticCall(slf, "sendToChat", "1223 words " + to[0], false);
+                });
+                c.ctx().waitTicks(20);
+            }
+            List<String> plain = c.events("chat").stream().map(e -> e.get("text").getAsString()).toList();
+            c.note("commands " + c.commands() + ", plain chat " + plain);
+            for (String[] to : chats) {
+                c.check(to[1].isEmpty() || c.commands().contains(to[1] + "1223 words " + to[0]),
+                        to[0] + ": the server got no /" + to[1] + "command, plain chat was " + plain);
+            }
+            c.check(plain.equals(List.of("1223 words COOP")), "plain chat: " + plain);
+        } finally {
+            run(c, () -> Mod.setField(slf, "chatDestination", saved));
+        }
     }
 
     @SuppressWarnings("unchecked")
