@@ -1225,6 +1225,15 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             // leaveclick-1223: the warp out of a room goes behind a Secret Aura click the server has not answered yet, with
             // his own action in the same ticks. Names written out whole for the train's preflight.
             if (dev.testkit.gametest.mod.Mod.isCheat()) {
+                s.test("62-argrim-1226-missed-warp", c -> caseMissed(c, "warp", null, false));
+                s.test("62-argrim-1226-missed-walk", c -> caseMissed(c, "walk", null, false));
+                s.test("62-argrim-1226-missed-dig", c -> caseMissed(c, "dig", null, false));
+                s.test("62-argrim-1226-missed-same-use", c -> caseMissed(c, "warp", dev.testkit.gametest.SameTick.Act.USE_CLICK, false));
+                s.test("62-argrim-1226-missed-same-attack", c -> caseMissed(c, "warp", dev.testkit.gametest.SameTick.Act.DIG, false));
+                s.test("62-argrim-1226-missed-same-swap", c -> caseMissed(c, "warp", dev.testkit.gametest.SameTick.Act.SWAP, false));
+                s.test("62-argrim-1226-missed-same-click", c -> caseMissed(c, "warp", dev.testkit.gametest.SameTick.Act.OPEN_CLICK, false));
+                s.test("62-argrim-1226-missed-same-tp", c -> caseMissed(c, "warp", dev.testkit.gametest.SameTick.Act.TP, false));
+                s.test("62-argrim-1226-missed-second", c -> caseMissed(c, "warp", null, true));
                 s.test("62-argrim-1223-leaveclick", c -> caseLeaveClick(c, null, false, 26, 22));
                 s.test("62-argrim-1223-leaveclick-same-use", c -> caseLeaveClick(c, dev.testkit.gametest.SameTick.Act.USE_CLICK, false, 26, 21));
                 s.test("62-argrim-1223-leaveclick-same-attack", c -> caseLeaveClick(c, dev.testkit.gametest.SameTick.Act.DIG, false, 26, 23));
@@ -16994,6 +17003,152 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             f.setBoolean(null, v);
         } catch (ReflectiveOperationException e) {
             throw new AssertionError("could not set WitherDoorsFeature.mortSeen", e);
+        }
+    }
+
+    /**
+     * 62-argrim-1226-missed-* (mod missedsecrets-1226): the Autopilot's route ends without one secret and "Pick Up Missed
+     * Secrets" gets it: a chest by a warp, one by a walk, or a walled-in item by the Dungeon Breaker. {@code act} is his
+     * own action in the tick of the fetch's first step; {@code second} a second start there. GrimAC must be silent.
+     */
+    private static void caseMissed(Session c, String kind, dev.testkit.gametest.SameTick.Act act, boolean second) {
+        ClientGameTestContext ctx = c.ctx();
+        String as = "com.killer560.hub.autosecret.AutoSecretFeature";
+        String cheat = "com.killer560.hub.cheatutils.CheatUtilsConfig";
+        String cfgName = "com.killer560.hub.autosecret.AutoSecretConfig";
+        boolean dig = kind.equals("dig");
+        int sx = kind.equals("walk") ? 18 : 8;
+        int sz = kind.equals("walk") ? 22 : 10;
+        ctx.runOnClient(mc -> {
+            runStartedForTest(true);
+            Object cfg = ModUnderTest.config(cfgName);
+            Object solo = ModUnderTest.enumValue(cfgName + "$RunMode", "SOLO");
+            ModUnderTest.call(cfg, "setRunMode", new Class<?>[]{solo.getClass()}, new Object[]{solo});
+            ModUnderTest.set(cfg, "setBloodFirst", false);
+        });
+        resetRoutes(ctx);
+        forgetCoverage(ctx);
+        arena(ctx, false);
+        Map<int[], String> blocks = new LinkedHashMap<>();
+        if (dig) {
+            for (int y = F; y <= F + 1; y++) {
+                for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                    blocks.put(new int[]{sx + d[0], y, sz + d[1]}, "minecraft:stone");
+                }
+            }
+        } else {
+            blocks.put(new int[]{sx, F, sz}, "minecraft:chest");
+        }
+        setBlocks(ctx, blocks);
+        BlockPos spot = ctx.computeOnClient(mc -> real(ModUnderTest.staticCall(FRAME, "current"), sx, F, sz));
+        if (dig) {
+            c.server().command("summon minecraft:item " + (spot.getX() + 0.5) + " " + spot.getY() + " "
+                    + (spot.getZ() + 0.5) + " {Item:{id:\"minecraft:paper\",count:1,components:{\"minecraft:custom_name\":"
+                    + "\"Training Weights\"}}}");
+        }
+        String name = room;
+        ctx.runOnClient(mc -> onlySecret(name, dig ? "ITEM" : "CHEST", new BlockPos(sx, F, sz)));
+        writeRoute(ctx, List.of(ew(24, 10, 24, 22, true)));
+        ctx.runOnClient(mc -> {
+            Object cfg = ModUnderTest.config(cheat);
+            ModUnderTest.set(cfg, "setAuraPauseWhileSneaking", false);
+            ModUnderTest.set(cfg, "setSecretAuraEnabled", true);
+            ModUnderTest.set(ModUnderTest.config(cfgName), "setMissedSecrets", true);
+        });
+        dev.testkit.gametest.SameTick st = null;
+        try {
+            tpRel(ctx, 6.5 + 18, 10.5, 0f, 0f);
+            ctx.waitTicks(5);
+            long m = LogTap.mark();
+            startSampling(ctx);
+            if (act != null && act != dev.testkit.gametest.SameTick.Act.TP) {
+                st = ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act, 1,
+                        p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket
+                                || p instanceof net.minecraft.network.protocol.game.ServerboundUseItemOnPacket
+                                || p instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket, 7, 8)
+                        .armedBy(() -> logHas(m, "[MissedSecrets] " + name + ": WARP")));
+                st.allow(6);
+                st.digAnywhereWhen(() -> true);
+            }
+            check(Boolean.TRUE.equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall(as, "startAutopilot"))),
+                    "Dungeon Autopilot refused to start");
+            int[] left = {4};
+            boolean[] again = {false};
+            boolean taken = waitFor(ctx, 600, () -> {
+                if (logHas(m, "[MissedSecrets] " + name + ":")) {
+                    if (act == dev.testkit.gametest.SameTick.Act.TP && left[0]-- > 0) {
+                        c.server().command("execute as @a at @s run tp @s ~ ~ ~");
+                    }
+                    if (second && !again[0]) {
+                        again[0] = true;
+                        ctx.runOnClient(mc -> ModUnderTest.staticCall(as, "startAutopilot"));
+                    }
+                }
+                return logHas(m, " taken, ");
+            });
+            ctx.waitTicks(10);
+            List<Sample> s = stopSampling(ctx);
+            printTrace("missed", s);
+            for (String l : LogTap.since(m)) {
+                if (l.contains("[AutoSecret]") || l.contains("[MissedSecrets]") || l.contains("click sent")
+                        || l.contains("walk")) {
+                    println("  " + l.replaceAll("^.*?\\[(AutoSecret|MissedSecrets|SecretAura)\\]", "[$1]"));
+                }
+            }
+            check(taken, "the missed secret was never taken");
+            String how = dig ? "DIG" : kind.equals("walk") ? "WALK" : "WARP";
+            check(logHas(m, "[MissedSecrets] " + name + ": " + how), "it was not got by a " + how);
+            if (st != null) {
+                dev.testkit.gametest.SameTick.judge(c, st, "missed " + act,
+                        act == dev.testkit.gametest.SameTick.Act.DIG ? dev.testkit.gametest.SameTick.Expect.APART
+                                : dev.testkit.gametest.SameTick.Expect.SHARE);
+                c.note("feature ticks" + st.featureTickList() + " | his ticks" + st.playerTickList());
+            }
+            if (act == dev.testkit.gametest.SameTick.Act.TP) {
+                check(s.stream().anyMatch(x -> x.out().stream().anyMatch(p -> p.endsWith("accept_teleportation"))
+                        && x.out().stream().anyMatch(p -> p.contains("use_item"))),
+                        "no tick carried both the teleport accept and the click or warp - nothing tested");
+            }
+            check(dev.testkit.harness.UseRotationWatch.violations().isEmpty(), "two looks before one movement packet: "
+                    + dev.testkit.harness.UseRotationWatch.violations());
+            noteFlags(c, s);
+        } finally {
+            if (st != null) {
+                dev.testkit.gametest.SameTick open = st;
+                ctx.runOnClient(mc -> open.close());
+            }
+            ctx.runOnClient(mc -> {
+                if ((Boolean) ModUnderTest.staticCall(as, "isRunning")) {
+                    ModUnderTest.staticCall(as, "stop", new Class<?>[]{String.class, boolean.class},
+                            new Object[]{"test over", true});
+                }
+                ModUnderTest.set(ModUnderTest.config(cfgName), "setMissedSecrets", false);
+                ModUnderTest.turnOff(cheat, "setSecretAuraEnabled");
+                onlySecret(name, null, null);
+            });
+            c.server().command("kill @e[type=minecraft:item]");
+            writeRoute(ctx, null);
+        }
+    }
+
+    /** Makes {@code room}'s data hold this one secret (room-relative), or what the room data says again with no kind. */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static void onlySecret(String room, String kind, BlockPos rel) {
+        try {
+            String owner = "com.killer560.hub.autoroutes.MissedSecrets";
+            java.lang.reflect.Field f = Class.forName(owner).getDeclaredField("BY_ROOM");
+            f.setAccessible(true);
+            Map<String, Object> byRoom = (Map<String, Object>) f.get(null);
+            if (kind == null) {
+                byRoom.remove(room);
+                return;
+            }
+            java.lang.reflect.Constructor<?> secret = Class.forName(owner + "$Secret").getDeclaredConstructors()[0];
+            secret.setAccessible(true);
+            byRoom.put(room, List.of(secret.newInstance(room,
+                    Enum.valueOf((Class<Enum>) Class.forName(owner + "$Kind"), kind), rel)));
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError("MissedSecrets is not on this jar: " + e);
         }
     }
 
