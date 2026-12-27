@@ -50,7 +50,7 @@ final class HxHisUse1225Cases {
             c.ctx().waitTicks(10);
             h = HisUse.start(c, p -> {
             });
-            for (int i = 0; i < 6; i++) {
+            for (int i = 0; i < 10; i++) {
                 h.flick(new Vec3(x + 0.5, y + 0.4, z + 0.5), new Vec3(-419.5, 152.0, -418.0));
                 c.ctx().waitTicks(8);
                 c.onClient(mc -> {

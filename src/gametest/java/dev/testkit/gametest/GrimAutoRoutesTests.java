@@ -10615,6 +10615,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             h = dev.testkit.gametest.hx.HisUse.pattern(c, "AA.");
             walkOnto(ctx, 7.5, 14.5, 10, 14);
             ctx.waitTicks(20);
+            System.out.println("handnode row: " + ctx.computeOnClient(mc -> mc.player.position() + " crosshair " + mc.hitResult.getType() + " at " + mc.hitResult.getLocation()));
             check(String.valueOf(blockState(ctx, 13, F + 1, 14)).contains("powered=true"), "the empty-hand node did not flip the lever");
             h.judge("Auto Routes empty-hand node", "use_item_on", 1);
         } finally {
