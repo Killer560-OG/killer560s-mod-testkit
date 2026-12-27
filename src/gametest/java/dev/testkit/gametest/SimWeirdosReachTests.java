@@ -78,7 +78,7 @@ public class SimWeirdosReachTests implements FabricClientGameTest {
             try {
                 super.runTest(ctx);
             } finally {
-                Latency.remove();
+                ctx.runOnClient(mc -> Latency.remove());
                 ahead = false;
                 NAME = was;
             }
