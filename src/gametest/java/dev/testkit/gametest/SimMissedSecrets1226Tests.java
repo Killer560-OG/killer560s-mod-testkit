@@ -22,6 +22,27 @@ public class SimMissedSecrets1226Tests implements FabricClientGameTest {
     static final String ON = "1226-sim-missed-archway";
     static final String OFF = "1226-sim-missed-off";
     static final String FALLEN = "1226-sim-missed-fallen";
+
+    /** What the route left is still recorded after a restart (a re-read of the file) and starts over for an edited route. */
+    private static String record() {
+        Object store = ModUnderTest.staticCall("com.killer560.hub.autoroutes.MissedSecrets", "store");
+        Object route = ModUnderTest.staticCall("com.killer560.hub.autoroutes.RouteStore", "getInstance");
+        route = ModUnderTest.call(route, "forRoom", new Class<?>[]{String.class}, new Object[]{"Archway"});
+        String key = "Archway|item 10,85,27";
+        ModUnderTest.call(store, "reloadForTest", new Class<?>[0], new Object[0]);
+        Object tag = ModUnderTest.call(store, "tag", new Class<?>[]{String.class}, new Object[]{key});
+        double[] m = (double[]) ModUnderTest.call(store, "median", new Class<?>[]{String.class}, new Object[]{key});
+        Object hash = ModUnderTest.staticCall("com.killer560.hub.autoroutes.RouteTimes", "hash",
+                new Class<?>[]{route.getClass()}, new Object[]{route});
+        if (m == null || !hash.equals(tag) || m[2] >= 0.5) {
+            return "no record that the route leaves the item after a re-read (tag " + tag + ", route " + hash + ")";
+        }
+        ModUnderTest.call(store, "add", new Class<?>[]{String.class, String.class, double.class},
+                new Object[]{key, "edited route", 1.0});
+        m = (double[]) ModUnderTest.call(store, "median", new Class<?>[]{String.class}, new Object[]{key});
+        System.out.println("[" + ON + "] record kept over a re-read; after a route edit it holds " + m[1] + " sample(s)");
+        return m[1] == 1 ? null : "an edited route kept the old samples";
+    }
     private static final String AS = "com.killer560.hub.autosecret.AutoSecretFeature";
     private static final String AS_CONFIG = "com.killer560.hub.autosecret.AutoSecretConfig";
     private static final String SIM_STATE = "com.killer560.hub.roomsim.SimState";
@@ -189,14 +210,14 @@ public class SimMissedSecrets1226Tests implements FabricClientGameTest {
                         for (var e : server.overworld().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
                                 new net.minecraft.world.phys.AABB(item).inflate(1.5))) {
                             if (!moved[0]) {
-                                // three blocks to the first side with open air and a floor
+                                // six blocks (past the Magnetic Talisman) to the first side with open air and a floor
                                 for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
                                     var l = server.overworld();
                                     BlockPos b = e.blockPosition();
-                                    if (java.util.stream.IntStream.rangeClosed(1, 3).allMatch(k -> l.getBlockState(
+                                    if (java.util.stream.IntStream.rangeClosed(1, 6).allMatch(k -> l.getBlockState(
                                             b.relative(d, k)).getCollisionShape(l, b.relative(d, k)).isEmpty())
-                                            && !l.getBlockState(b.relative(d, 3).below()).isAir()) {
-                                        e.teleportTo(e.getX() + 3 * d.getStepX(), e.getY(), e.getZ() + 3 * d.getStepZ());
+                                            && !l.getBlockState(b.relative(d, 6).below()).isAir()) {
+                                        e.teleportTo(e.getX() + 6 * d.getStepX(), e.getY(), e.getZ() + 6 * d.getStepZ());
                                         e.setDeltaMovement(0, 0, 0);
                                         moved[0] = true;
                                         System.out.println("[" + name + "] item moved " + d + " of " + b.toShortString());
@@ -251,6 +272,13 @@ public class SimMissedSecrets1226Tests implements FabricClientGameTest {
         if (FALLEN.equals(name) && log.stream().noneMatch(l -> l.contains(" for item ") && l.contains("it lies at ")
                 && !l.contains(spot))) {
             failures.add("no step went after the item where it had fallen (" + spot + ")");
+        }
+        if (ON.equals(name)) {
+            ctx.waitTicks(60);   // the route's outcome is recorded 2 s after it ends
+            String record = ctx.computeOnClient(mc -> record());
+            if (record != null) {
+                failures.add(record);
+            }
         }
         if (steps == 0 || !taken) {
             failures.add("the item secret was not fetched (" + steps + " step(s))");

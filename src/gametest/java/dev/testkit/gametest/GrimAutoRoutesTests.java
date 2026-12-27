@@ -17020,7 +17020,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         String cfgName = "com.killer560.hub.autosecret.AutoSecretConfig";
         boolean dig = kind.equals("dig");
         int sx = kind.equals("walk") ? 18 : 8;
-        int sz = kind.equals("walk") ? 22 : 6 + missedSpot++ % 9;   // Secret Aura remembers a chest it clicked
+        int sz = kind.equals("walk") ? 22 : dig ? 18 : 6 + missedSpot++ % 9;   // Secret Aura remembers a chest it clicked
         ctx.runOnClient(mc -> {
             runStartedForTest(true);
             Object cfg = ModUnderTest.config(cfgName);
@@ -17064,15 +17064,18 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             ctx.waitTicks(5);
             long m = LogTap.mark();
             startSampling(ctx);
+            boolean clicks = act == dev.testkit.gametest.SameTick.Act.USE_CLICK
+                    || act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK;
             if (act != null && act != dev.testkit.gametest.SameTick.Act.TP) {
                 st = ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act, 1,
                         p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket
                                 || p instanceof net.minecraft.network.protocol.game.ServerboundUseItemOnPacket
                                 || p instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket, 7, 8)
-                        // His click is sent a tick after it is pressed: armed from the route's own landing, as leaveclick does.
-                        .armedBy(() -> logHas(m, act == dev.testkit.gametest.SameTick.Act.USE_CLICK
-                                ? "[AutoRoutes] Etherwarp: landed at" : "[MissedSecrets] " + name + ": WARP")));
-                st.allow(act == dev.testkit.gametest.SameTick.Act.USE_CLICK ? 12 : 6);
+                        // His clicks are sent after they are pressed, and the fetch's first warp goes in the tick it is logged:
+                        // armed from the route's end 2 s earlier, he clicks every tick until well past that warp.
+                        .armedBy(() -> logHas(m, clicks ? "[MissedSecrets] " + name + "'s route left"
+                                : "[MissedSecrets] " + name + ": WARP")));
+                st.allow(clicks ? 80 : 6);
                 st.digAnywhereWhen(() -> true);
             }
             check(Boolean.TRUE.equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall(as, "startAutopilot"))),
