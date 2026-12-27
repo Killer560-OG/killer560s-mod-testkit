@@ -290,7 +290,8 @@ final class Autopilot1126MenuCases {
             c.note("tab: " + l);
             String[] order = {"Clear Room Before Secreting", "Allow Insta Clearing", "Do Puzzles",
                     "Ice Fill First", "Quiz First", "Skip Unnecessary Secrets", "Face Door on Arrival", "Predict Doors", "Auto Crypt",
-                    "Save Room Before Blood", "Intentionally Insta Clear Bad Rooms", "Leave Rooms Early", "Tic Tac Toe:", "Water Board:",
+                    "Save Room Before Blood", "Intentionally Insta Clear Bad Rooms",
+                    "Grab Blessing Chests In M7", "Leave Rooms Early", "Tic Tac Toe:", "Water Board:",
                     "Quiz:"};
             int last = -1;
             for (String o : order) {

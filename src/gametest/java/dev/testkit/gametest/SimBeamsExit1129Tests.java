@@ -256,8 +256,13 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
      * clear. {@code weirdos}: Three Weirdos where Fairy was, a second puzzle for the autopilot to go to.
      */
     static String floorCode(boolean far, boolean weirdos, String puzzle) {
+        return floorCode(far, puzzle, weirdos ? WEIRDOS : null);
+    }
+
+    /** {@code second}: another puzzle where Fairy was, or null. */
+    static String floorCode(boolean far, String puzzle, String second) {
         String[] names = far ? new String[]{"Entrance", "Pirate", "Beams", "Dueces", "Long Hall", "Fairy", puzzle}
-                : new String[]{"Entrance", "Pirate", "Beams", "Dueces", weirdos ? WEIRDOS : "Fairy", "Long Hall", puzzle};
+                : new String[]{"Entrance", "Pirate", "Beams", "Dueces", second != null ? second : "Fairy", "Long Hall", puzzle};
         int cells = GRID * GRID;
         int[] room = new int[cells];
         int[] door = new int[cells];
@@ -273,8 +278,8 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
             rot[r[1] * GRID + r[0]] = r[2] == 1 ? pirateRot : 0;
         }
         rot[8 * GRID + 6] = eastDoorRotation(puzzle); // its one doorway onto Long Hall, or the room has no way out
-        if (weirdos) {
-            rot[6 * GRID + 4] = eastDoorRotation(WEIRDOS);
+        if (second != null) {
+            rot[6 * GRID + 4] = eastDoorRotation(second);
         }
         door[7 * GRID + 10] = 4;
         door[6 * GRID + 9] = 1;
@@ -651,7 +656,7 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
     }
 
     /** Auto Puzzles: master, pathing and reposition, and only Auto Creeper Beams on Melee (+ its solver). */
-    private static void puzzles(boolean on) {
+    static void puzzles(boolean on) {
         Object auto = ModUnderTest.config(PUZZLES);
         for (String s : new String[]{"setAutoQuizEnabled", "setAutoWeirdosEnabled", "setAutoBlazeEnabled",
                 "setAutoIcePathEnabled", "setAutoWaterEnabled", "setAutoTicTacToeEnabled", "setAutoIceFillEnabled",
