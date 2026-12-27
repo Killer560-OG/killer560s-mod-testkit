@@ -227,7 +227,11 @@ public class SimLayoutGuess1222Tests implements FabricClientGameTest {
         // ---- about half the floor ----
         showMap(ctx, HALF);
         ctx.waitTicks(60);
-        println("half: " + plan(ctx));
+        String half = plan(ctx);
+        println("half: " + half);
+        if (rooms(half).isEmpty()) {
+            failures.add("no guess with half the floor opened");
+        }
         screenshot(ctx, "half");
     }
 
@@ -236,14 +240,14 @@ public class SimLayoutGuess1222Tests implements FabricClientGameTest {
             ". . . . . .",
             "           ",
             ". . ? . . .",
-            "    D     #",
+            "    W     #",
             ". ?DN . .#P",
             "    W # # D",
             ". .#N=N#N=N",
             "    === ===",
             ". .#N=NWN=N",
             "    D # E D",
-            ". ?DN .#E#?"};
+            ". . ? .#E#P"};
 
     private static String plan(ClientGameTestContext ctx) {
         return ctx.computeOnClient(mc -> (String) Mod.staticCall(PL, "testPlan"));
@@ -290,7 +294,7 @@ public class SimLayoutGuess1222Tests implements FabricClientGameTest {
                     // one fill the whole side long, between the two squares
                     int[] gap = south == 0 ? new int[]{a[2], a[1], b[0], a[3]} : new int[]{a[0], a[3], a[2], b[1]};
                     joins += on(fills, gap).stream().anyMatch(f -> f[0] <= gap[0] && f[1] <= gap[1] && f[2] >= gap[2]
-                            && f[3] >= gap[3]) ? 1 : 0;
+                            && f[3] >= gap[3] && f[0] >= a[0] && f[1] >= a[1] && f[2] <= b[2] && f[3] <= b[3]) ? 1 : 0;
                 }
             }
         }
