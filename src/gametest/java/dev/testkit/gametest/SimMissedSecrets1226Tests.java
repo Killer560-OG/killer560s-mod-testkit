@@ -59,7 +59,8 @@ public class SimMissedSecrets1226Tests implements FabricClientGameTest {
                     }
                     List<Object> with = new ArrayList<>(routes);
                     for (int i = 5; i < 8; i++) {
-                        with.add(cand("R" + i, 1, at.get("R" + i), 2.0, true));
+                        with.add(ModUnderTest.call(cand("R" + i, 1, at.get("R" + i), 2.0, true), "onOwnPath",
+                                new Class<?>[0], new Object[0]));
                     }
                     double need = Math.ceil(total * 0.7);
                     double[] off = tour(routes, travel, need);
