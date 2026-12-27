@@ -7,6 +7,8 @@ import dev.testkit.gametest.mod.Mod;
 import dev.testkit.harness.PacketTrace;
 import dev.testkit.harness.WireCapture;
 import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.common.ServerboundPongPacket;
+import net.minecraft.network.protocol.game.ServerboundClientTickEndPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerInputPacket;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -19,9 +21,11 @@ import java.util.function.Consumer;
  * 1203-boss-ap3crouch-* (ap3crouch-1203): AP3's {@code crouch:<n>} node modifier on GrimAC. A straight sprint route on a flat
  * stone strip fires four RUN nodes that each hold sneak a few server ticks (the sneak goes on and off four times: the feature
  * runs again and again), then a STOP. GrimAC must stay silent (Session.test) on the default and experimental configs.
+ * A hold counts SERVER ticks (pings), so a server stall can keep one on into the next node: that node re-arms it and sneak
+ * does not go on again. Every hold must still end exactly its count of pings after the last node that armed it.
  * <ul>
- *   <li>1203-boss-ap3crouch-grim: every crouch node fired, the server heard sneak go on at least four times, the route reached
- *       its STOP.</li>
+ *   <li>1203-boss-ap3crouch-grim: every crouch node fired, each got its own sneak or re-armed a held one, every hold ended on
+ *       its count, the route reached its STOP.</li>
  *   <li>1203-boss-ap3crouch-same-&lt;use|swap|dig|attack&gt; (SAME-TICK GRIM CASES): his right click, hotbar swap, dig or attack in
  *       the route's ticks; a use or swap must share a server tick with AP3's sneak input at least once, a dig or attack must
  *       reach the wire.</li>
@@ -79,11 +83,39 @@ final class Ap3CrouchGrim1203Cases {
     private static volatile int shiftOn;
     private static volatile boolean lastShift;
     private static volatile Consumer<Packet<?>> prevTap;
+    /** Client thread: pings answered since the newest arm, its count, arms seen, arms that landed on a held sneak. */
+    private static int pings, count, arms, rearmed;
+    private static volatile long logMark;
+    private static final List<String> holds = new ArrayList<>();
+    private static final List<String> badHolds = new ArrayList<>();
     private static final Consumer<Packet<?>> tap = p -> {
+        if (p instanceof ServerboundPongPacket pong && pong.getId() != 0) {
+            pings++;
+        } else if (p instanceof ServerboundClientTickEndPacket) {
+            List<String> fired = LogTap.since(logMark).stream().filter(l -> l.contains("[AP3]") && l.contains(": crouch ")).toList();
+            if (fired.size() > arms) {
+                if (lastShift && arms > 0) {
+                    rearmed++;
+                }
+                arms = fired.size();
+                String l = fired.get(arms - 1);
+                count = Integer.parseInt(l.substring(l.indexOf(": crouch ") + 9).split(" ")[0]);
+                pings = 0;
+            }
+        }
         if (p instanceof ServerboundPlayerInputPacket i) {
             boolean sh = i.input().shift();
             if (sh && !lastShift) {
                 shiftOn++;
+            }
+            if (!sh && lastShift && count > 0) {
+                String hold = "node " + arms + " crouch " + count + " ended after " + pings + " ping(s)";
+                holds.add(hold);
+                // One more is allowed: with under 15 pings a second the clock counts on the client tick, one ping later.
+                if (pings < count || pings > count + 1) {
+                    badHolds.add(hold);
+                }
+                count = 0;
             }
             lastShift = sh;
         }
@@ -151,6 +183,10 @@ final class Ap3CrouchGrim1203Cases {
             c.server().command("testkit grimtrig pin");
             c.server().mark();
             long mark = LogTap.mark();
+            logMark = mark;
+            pings = count = arms = rearmed = 0;
+            holds.clear();
+            badHolds.clear();
             shiftOn = 0;
             lastShift = false;
             c.onClient(mc -> {
@@ -191,6 +227,7 @@ final class Ap3CrouchGrim1203Cases {
             long crouchFired = logs.stream().filter(l -> l.contains("[AP3]") && l.contains(": crouch ")).count();
             c.note(String.format(Locale.ROOT, "crouch fired %d, sneak on at the server %d time(s), crouched ticks %d, stopped t%d",
                     crouchFired, shiftOn, crouchedTicks, stopped));
+            c.note("holds: " + holds + ", re-armed while held " + rearmed);
             if (st != null) {
                 SameTick s2 = st;
                 st = null;
@@ -200,7 +237,9 @@ final class Ap3CrouchGrim1203Cases {
             List<String> stops = logs.stream().filter(l -> l.contains("[AP3] Stopped:") && !l.contains("test over")).toList();
             // The feature acted: every crouch node fired and the server heard each sneak.
             c.check(crouchFired >= RUNS.length, "only " + crouchFired + " of " + RUNS.length + " crouch nodes fired (path above)");
-            c.check(shiftOn >= RUNS.length, "sneak went on at the server only " + shiftOn + " time(s), want " + RUNS.length);
+            c.check(shiftOn + rearmed >= RUNS.length, "sneak went on at the server only " + shiftOn + " time(s) with " + rearmed
+                    + " node(s) re-arming a held one, want " + RUNS.length);
+            c.check(!holds.isEmpty() && badHolds.isEmpty(), "a crouch hold did not end on its server-tick count: " + badHolds + " of " + holds);
             c.check(crouchedTicks > 0, "the player never crouched");
             if (act == null) {
                 c.check(stopped >= 0, "the route never reached its STOP (path above)");
