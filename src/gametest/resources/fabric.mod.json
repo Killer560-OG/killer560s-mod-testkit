@@ -202,6 +202,7 @@
 			"dev.testkit.gametest.SimTrapNoBoom1202Tests",
 			"dev.testkit.gametest.SimTrapExitWall1203Tests",
 			"dev.testkit.gametest.SimNewTrapHisRoute1205Tests",
+			"dev.testkit.gametest.SimNewTrapFast1226Tests",
 			"dev.testkit.gametest.SimTrapWayOut1223Tests",
 			"dev.testkit.gametest.SimTrapLeave1225Tests$SpeedGain",
 			"dev.testkit.gametest.SimTrapLeave1225Tests$ExitWarp",
