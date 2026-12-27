@@ -13749,7 +13749,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         String hand = "com.killer560.hub.playerstats.ManaHand";
         String stats = "playerstats.PlayerStatsFeature";
         String hooks = "autoclear.ClearHooks";
-        String gave = "minecraft:diamond_shovel[custom_data={id:\"ASPECT_OF_THE_VOID\"},unbreakable={}]";
+        // A route warps only with an etherwarp item: without the tags it stopped itself the moment its await was skipped.
+        String gave = "minecraft:diamond_shovel[custom_data={id:\"ASPECT_OF_THE_VOID\""
+                + (route ? ",ethermerge:1,tuned_transmission:4" : "") + "},unbreakable={}]";
         resetRoutes(ctx);
         arena(ctx, false);
         c.server().command("gamemode survival @p");
