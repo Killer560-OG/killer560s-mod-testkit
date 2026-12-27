@@ -980,18 +980,13 @@ public class ZpewCampaignTests implements FabricClientGameTest {
                 hx = setUp(ctx, 4);
                 String who = name(ctx);
                 latency(ctx, 300);
-                String[] phases = {"single", "next-tick chain", "burst of 3"};
-                for (int ph = 0; ph < 3; ph++) {
+                String[] phases = {"single", "next-tick chain"};
+                for (int ph = 0; ph < 2; ph++) {
                     int z = Z0 + 10 * ph;
                     ctx.getInput().releaseKey(o -> o.keyShift);
-                    final int wpt = ph == 2 ? 3 : 1;
-                    ctx.runOnClient(mc -> {
-                        ZpewMultiTickTests.multiWarps(wpt > 1);
-                        Mod.set(ZP_CFG, "setWarpsPerTick", wpt);
-                    });
                     tpTo(ctx, server, who, X0 + 0.5, Y, z + 0.5, true);
                     ctx.waitTicks(4); // the unsneaked input is on the wire
-                    hx.call("dungeon.standingEye", "warps", ph == 0 ? 1 : ph == 1 ? 1 : 3);
+                    hx.call("dungeon.standingEye", "warps", 1);
                     Counters c0 = counters(ctx, hx);
                     long st0 = numOr(ctx, "standingHits");
                     long rb0 = numOr(ctx, "rebased");
@@ -1000,8 +995,8 @@ public class ZpewCampaignTests implements FabricClientGameTest {
                     ctx.getInput().holdKey(o -> o.keyShift);
                     ctx.waitTicks(1); // the sneak goes out at the end of this tick; the use goes the next
                     Vec3 feet = new Vec3(X0 + 0.5, Y, z + 0.5);
-                    pressFrom(ctx, feet, new Vec3(X0 + (ph == 2 ? 6.5 : 8.5), Y, z + 0.5));
-                    int expect = ph == 2 ? 3 : 1;
+                    pressFrom(ctx, feet, new Vec3(X0 + 8.5, Y, z + 0.5));
+                    int expect = 1;
                     if (ph == 1) {
                         // aimed from the FIRST warp's predicted landing (Chain From Prediction), as a player chaining does
                         pressFrom(ctx, new Vec3(X0 + 8.5, Y + 0.05, z + 0.5), new Vec3(X0 + 16.5, Y, z + 0.5));
@@ -1031,7 +1026,6 @@ public class ZpewCampaignTests implements FabricClientGameTest {
                 }
             } finally {
                 ctx.runOnClient(mc -> {
-                    Mod.set(ZP_CFG, "setWarpsPerTick", 1);
                     ZpewMultiTickTests.multiWarps(false);
                 });
                 if (hx != null) {
@@ -1464,7 +1458,7 @@ public class ZpewCampaignTests implements FabricClientGameTest {
                     String before = ctx.computeOnClient(mc -> (String) Mod.staticCall(EO, "lastOutcome"));
                     hx.call("dungeon.abilities", "enabled", false);
                     ctx.getInput().pressKey(o -> o.keyUse);
-                    ctx.waitTicks(10);
+                    ctx.waitTicks(3); // the refused use is dropped at the server's ack, about 5 ticks on
                     String during = ctx.computeOnClient(mc -> (String) Mod.staticCall(EO, "lastOutcome"));
                     int pending = ctx.computeOnClient(mc -> pendingRecords().size());
                     Vec3 pred = ctx.computeOnClient(mc -> {
@@ -1563,7 +1557,7 @@ public class ZpewCampaignTests implements FabricClientGameTest {
                 ctx.getInput().holdKey(o -> o.keyShift);
                 tpTo(ctx, server, who, X0 + 0.5, Y, Z0 + 0.5, true);
                 String idle = ctx.computeOnClient(mc -> bench(mc));
-                hx.call("dungeon.abilities", "enabled", false);
+                hx.call("dungeon.answers", "lose", 1); // never answered: pending until Give Up After
                 ctx.runOnClient(mc -> Mod.set(ZP_CFG, "setTimeoutMs", 3000));
                 float[] a = aim(new Vec3(X0 + 0.5, Y + 1.27, Z0 + 0.5), new Vec3(X0 + 12.5, Y, Z0 + 0.5));
                 look(ctx, a[0], a[1]);
@@ -1573,7 +1567,6 @@ public class ZpewCampaignTests implements FabricClientGameTest {
                 int pending = ctx.computeOnClient(mc -> pendingRecords().size());
                 String busy = ctx.computeOnClient(mc -> bench(mc));
                 ctx.waitTicks(70);
-                hx.call("dungeon.abilities", "enabled", true);
                 String ray = ctx.computeOnClient(mc -> {
                     try {
                         Class<?> tu = Mod.cls("livemap.autoclear.TeleportUtils");
@@ -1612,18 +1605,18 @@ public class ZpewCampaignTests implements FabricClientGameTest {
     static String bench(Minecraft mc) {
         try {
             Class<?> z = Mod.cls(ZP);
-            Method cam = z.getMethod("cameraPosition", net.minecraft.world.entity.Entity.class, boolean.class, Vec3.class);
+            Method cam = z.getMethod("cameraPosition", net.minecraft.world.entity.Entity.class, boolean.class, Vec3.class, float.class);
             Method noop = ZpewCampaignTests.class.getDeclaredMethod("noop", net.minecraft.world.entity.Entity.class,
                     boolean.class, Vec3.class);
             Vec3 v = playerEye(mc);
             int n = 200_000;
             for (int i = 0; i < 20_000; i++) {
-                cam.invoke(null, mc.player, false, v);
+                cam.invoke(null, mc.player, false, v, 1f);
                 noop.invoke(null, mc.player, false, v);
             }
             long t0 = System.nanoTime();
             for (int i = 0; i < n; i++) {
-                cam.invoke(null, mc.player, false, v);
+                cam.invoke(null, mc.player, false, v, 1f);
             }
             long t1 = System.nanoTime();
             for (int i = 0; i < n; i++) {

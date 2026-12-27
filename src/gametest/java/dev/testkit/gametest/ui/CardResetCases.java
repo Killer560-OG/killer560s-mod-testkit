@@ -39,6 +39,7 @@ import java.util.stream.Stream;
  * <p>1223-ui-cardreset-others, -alerts and -profile: a config class also names files it only reads (Kit Check and Rag
  * Axe name Dungeon Alerts' file, which they once took values from). A Reset must leave such a file, the value in it and
  * the active profile's copies as they were, and must not let its own backup copy pass for the live settings file.
+ * 1223-ui-cardreset-remigrate: nor may a Reset take a value over again from an older build's switch.
  */
 final class CardResetCases {
 
@@ -935,5 +936,181 @@ final class CardResetCases {
         c.check(Boolean.TRUE.equals(r.get("storedLater")), "a setting changed after the Reset never reached the active profile: " + r);
         c.check(Boolean.TRUE.equals(r.get("alertsKept")) && Boolean.TRUE.equals(r.get("alertsStored")),
                 "the Reset on Rag Axe took Dungeon Alerts' file from the game or from the active profile: " + r);
+    }
+
+    // ---- 1223: a Reset beside an older build's switch that a config still takes over on a load ----
+
+    private static final String SECRET = "com.killer560.hub.autosecret.AutoSecretConfig";
+    private static final String CLEAR = "com.killer560.hub.autoclear.AutoClearConfig";
+    private static final String MAP = "com.killer560.hub.livemap.LiveMapConfig";
+    private static final String TIP = "com.killer560.hub.pricetooltip.PriceTooltipConfig";
+    private static final String BROWSER = "com.killer560.hub.itembrowser.ItemBrowserConfig";
+
+    /** The card whose Reset covers this config, or null. */
+    private static Object cardOf(String config) {
+        for (Object leaf : MenuACases.leaves()) {
+            if (resettable(leaf) && configsOf(leaf).contains(config)) {
+                return leaf;
+            }
+        }
+        return null;
+    }
+
+    private static Path settingFile(String name) {
+        return (Path) Mod.staticCall("util.ModPaths", "config", name);
+    }
+
+    /** Saves a config and waits for the write, so its file can be read. */
+    private static void store(Object cfg) throws ReflectiveOperationException {
+        save(cfg);
+        Mod.staticCall("shared.SharedWriter", "drain", 3000L);
+    }
+
+    private static String bloodRush() throws ReflectiveOperationException {
+        return ((Enum<?>) Mod.call(instance(SECRET), "getBloodRush")).name();
+    }
+
+    /** Blood Rush after a load of Auto Clear's file as a build from before Blood Rush left it: what a first start takes over. */
+    private static String firstStart(Path own) throws ReflectiveOperationException, IOException {
+        store(instance(SECRET));
+        JsonObject o = json(own);
+        o.remove("bloodRush");
+        Files.writeString(own, new GsonBuilder().setPrettyPrinting().create().toJson(o), StandardCharsets.UTF_8);
+        load(instance(SECRET));
+        String got = bloodRush();
+        store(instance(SECRET));
+        return got;
+    }
+
+    /** Resets Auto Clear with no old switch saved, then beside the map's old Auto Blood Rush switch and the old door-only clear. */
+    private static void bloodRushAfterReset(Map<String, Object> r, Object card) throws ReflectiveOperationException, IOException {
+        Path own = settingFile("killer560smod-autosecret.json");
+        Path map = settingFile("killer560smod-livemap.json");
+        Mod.setField(instance(MAP), "bloodRushEnabled", false);
+        store(instance(MAP));
+        Mod.staticCall(RESET, "reset", card);
+        r.put("default", bloodRush());
+        r.put("plainFirstStart", firstStart(own));
+        // On in the map's file and in memory, as for a player who used the old switch: every later save keeps it there.
+        Mod.setField(instance(MAP), "bloodRushEnabled", true);
+        store(instance(MAP));
+        r.put("mapSeeded", bool(map, "bloodRushEnabled"));
+        r.put("mapFirstStart", firstStart(own));
+        byte[] kept = Files.readAllBytes(map);
+        Mod.staticCall(RESET, "reset", card);
+        r.put("mapReset", bloodRush());
+        JsonObject saved = json(own);
+        r.put("mapResetSaved", saved == null || !saved.has("bloodRush") ? null : saved.get("bloodRush").getAsString());
+        load(instance(SECRET));
+        r.put("mapReload", bloodRush());
+        r.put("mapFileKept", Files.isRegularFile(map) && Arrays.equals(Files.readAllBytes(map), kept));
+        Mod.setField(instance(MAP), "bloodRushEnabled", false);
+        store(instance(MAP));
+        Mod.setField(instance(CLEAR), "doorOnly", true);
+        store(instance(CLEAR));
+        r.put("doorFirstStart", firstStart(own));
+        Mod.staticCall(RESET, "reset", card);
+        r.put("doorReset", bloodRush());
+        load(instance(SECRET));
+        r.put("doorReload", bloodRush());
+    }
+
+    /** Resets Price Tooltip, switched off, beside the item list's old Show Item Value switch left on. */
+    private static void tooltipAfterReset(Map<String, Object> r, Object card) throws ReflectiveOperationException, IOException {
+        Path own = settingFile("killer560smod-pricetooltip.json");
+        Mod.setField(instance(BROWSER), "showItemValue", true);
+        store(instance(BROWSER));
+        Mod.setField(instance(TIP), "enabled", false);
+        store(instance(TIP));
+        byte[] kept = Files.readAllBytes(own);
+        Files.delete(own);
+        load(instance(TIP));
+        r.put("tipFirstStart", Mod.field(instance(TIP), "enabled"));
+        Files.write(own, kept);
+        load(instance(TIP));
+        r.put("tipBefore", Mod.field(instance(TIP), "enabled"));
+        Mod.staticCall(RESET, "reset", card);
+        r.put("tipReset", Mod.field(instance(TIP), "enabled"));
+        load(instance(TIP));
+        r.put("tipReload", Mod.field(instance(TIP), "enabled"));
+    }
+
+    /**
+     * 1223-ui-cardreset-remigrate: a Reset gives a setting its default also while an older build's switch for it is still
+     * saved where the config looks on a load. Auto Clear takes Blood Rush over from the map's old Auto Blood Rush switch and
+     * from the old door-only clear while its own file has none, and a Reset's load starts without that file too. Price
+     * Tooltip takes its on/off switch from the item list's old Show Item Value the same way; a Reset leaves a card's
+     * switches as they were, so that one must still be off.
+     */
+    static void remigrate(UiCase c) throws Exception {
+        if (!Mod.isCheat()) {
+            c.skipLegit("legit jar: Auto Clear is cheat-only, skipped");
+            return;
+        }
+        c.check(ready(c), "the ownership scan never finished");
+        Path root = c.onClient(mc -> (Path) Mod.staticCall("util.ModPaths", "root"));
+        Map<Path, byte[]> before = TextBoxEnterCases.snapshot(root);
+        Map<String, Object> r = new LinkedHashMap<>();
+        try {
+            c.onClient(mc -> {
+                try {
+                    Object card = cardOf(SECRET);
+                    r.put("card", card == null ? null : MenuACases.name(card));
+                    if (card != null) {
+                        bloodRushAfterReset(r, card);
+                    }
+                    Object tip = cardOf(TIP);
+                    r.put("tipCard", tip == null ? null : MenuACases.name(tip));
+                    if (tip != null) {
+                        tooltipAfterReset(r, tip);
+                    }
+                    r.put("held", held());
+                } catch (Throwable t) {
+                    r.put("error", UiCase.describe(t));
+                }
+                return null;
+            });
+        } finally {
+            TextBoxEnterCases.restore(root, before);
+            c.onClient(mc -> {
+                try {
+                    Mod.staticCall(PM, "reloadAllConfigs");
+                } catch (Throwable t) {
+                    c.note("reloadAllConfigs after the case: " + UiCase.describe(t));
+                }
+                return null;
+            });
+        }
+        c.note(r.toString());
+        c.check(!r.containsKey("error"), "threw: " + r.get("error"));
+        Object card = r.get("card");
+        Object def = r.get("default");
+        c.check(card != null && def != null, "no card resets AutoSecretConfig any more: this case proves nothing, rewrite it");
+        c.check(def.equals(r.get("plainFirstStart")), "control: with no old switch saved anywhere a first start gives Blood Rush "
+                + r.get("plainFirstStart") + " and a Reset " + def);
+        c.check(Boolean.TRUE.equals(r.get("mapSeeded")) && !def.equals(r.get("mapFirstStart")),
+                "control: the map's old Auto Blood Rush switch is no longer taken over on a first start (" + r
+                        + "): this case proves nothing, rewrite it");
+        c.check(def.equals(r.get("mapReset")) && def.equals(r.get("mapResetSaved")) && def.equals(r.get("mapReload")),
+                "a Reset on " + card + " left Blood Rush at " + r.get("mapReset") + " (saved " + r.get("mapResetSaved")
+                        + ", after a reload " + r.get("mapReload") + "), taken over again from the map's old Auto Blood Rush switch;"
+                        + " its default is " + def);
+        c.check(Boolean.TRUE.equals(r.get("mapFileKept")), "the Reset on " + card + " changed or removed the map's settings file: " + r);
+        c.check(!def.equals(r.get("doorFirstStart")),
+                "control: the old door-only clear is no longer taken over on a first start (" + r + "): drop that part");
+        c.check(def.equals(r.get("doorReset")) && def.equals(r.get("doorReload")), "a Reset on " + card + " left Blood Rush at "
+                + r.get("doorReset") + " (after a reload " + r.get("doorReload") + "), taken over again from the old door-only clear;"
+                + " its default is " + def);
+        if (r.get("tipCard") == null) {
+            c.note("no card resets PriceTooltipConfig: its part was skipped");
+        } else {
+            c.check(Boolean.TRUE.equals(r.get("tipFirstStart")),
+                    "control: Price Tooltip's switch no longer comes from the item list's old Show Item Value on a first start (" + r
+                            + "): drop that part");
+            c.check(Boolean.FALSE.equals(r.get("tipBefore")) && Boolean.FALSE.equals(r.get("tipReset"))
+                    && Boolean.FALSE.equals(r.get("tipReload")), "a Reset on " + r.get("tipCard")
+                    + " switched it on from the item list's old Show Item Value switch; a Reset leaves a card's switches as they were: " + r);
+        }
+        c.check(((List<?>) r.get("held")).isEmpty(), "a Reset left files waiting in the backup folder: " + r.get("held"));
     }
 }

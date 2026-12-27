@@ -7,7 +7,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.decoration.ArmorStand;
 
 import java.awt.image.BufferedImage;
-import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 
@@ -300,11 +299,20 @@ final class HxStreamSafe1214Cases {
         });
     }
 
+    /** A picture of the game's own frame without chat or toasts: the lines the cases before this one left up (five of
+     *  them reach y 310 of 480) darkened the lower edge of a box, which then read as 30 px away from the overlay's. */
+    static BufferedImage shot(Session c, String file) throws java.io.IOException {
+        c.onClient(mc -> {
+            dev.testkit.compat.McCompat.clearChatAndToasts(mc);
+            return null;
+        });
+        return javax.imageio.ImageIO.read(c.ctx().takeScreenshot(file).toFile());
+    }
+
     /** Magenta-ish pixels (the starred color) in the game's own frame. */
     private static long magenta(Session c, String name) {
         try {
-            Path p = c.ctx().takeScreenshot("1214-streamsafe-" + name);
-            BufferedImage img = javax.imageio.ImageIO.read(p.toFile());
+            BufferedImage img = shot(c, "1214-streamsafe-" + name);
             long n = 0;
             for (int y = 0; y < img.getHeight(); y++) {
                 for (int x = 0; x < img.getWidth(); x++) {
@@ -395,7 +403,7 @@ final class HxStreamSafe1214Cases {
     /** {minX, minY, maxX, maxY} of the starred-color pixels in the game's frame. */
     private static int[] gameBox(Session c, String name) {
         try {
-            BufferedImage img = javax.imageio.ImageIO.read(c.ctx().takeScreenshot("1214-streamsafe-" + name).toFile());
+            BufferedImage img = shot(c, "1214-streamsafe-" + name);
             int[] b = {img.getWidth(), img.getHeight(), -1, -1};
             for (int y = 0; y < img.getHeight(); y++) {
                 for (int x = 0; x < img.getWidth(); x++) {
@@ -463,7 +471,7 @@ final class HxStreamSafe1214Cases {
     /** Starred-color pixels in the left and right half of the game's frame. */
     private static long[] halves(Session c, String name) {
         try {
-            BufferedImage img = javax.imageio.ImageIO.read(c.ctx().takeScreenshot("1214-streamsafe-" + name).toFile());
+            BufferedImage img = shot(c, "1214-streamsafe-" + name);
             long[] n = new long[2];
             for (int y = 0; y < img.getHeight(); y++) {
                 for (int x = 0; x < img.getWidth(); x++) {

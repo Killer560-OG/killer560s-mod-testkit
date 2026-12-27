@@ -316,6 +316,11 @@ public final class HxAbilities {
         System.out.println("[testkit] hypixel sneak lag " + (on ? "ON" : "off"));
     }
 
+    /** True while {@code dungeon.blockClicks} answers the clicks on chests and levers itself. */
+    public static boolean blockClicks() {
+        return blockClicks;
+    }
+
     static void setNpcLook(boolean on) {
         npcLook = on;
         System.out.println("[testkit] hypixel NPC look rule " + (on ? "ON" : "off"));
@@ -382,6 +387,14 @@ public final class HxAbilities {
         loseUses--;
         usesLost++;
         return true;
+    }
+
+    /** A click {@code TestKitServer} answers itself (a crouched chest or lever) never reaches the callback here: it says so. */
+    public static void noteClick(ServerPlayer sp, net.minecraft.world.level.block.Block b) {
+        if (enabled && blockClicks && takesClick(b)) {
+            CLICK_TAKEN.put(sp.getUUID(), sp.level().getGameTime());
+            clicksTaken++;
+        }
     }
 
     private static boolean takesClick(net.minecraft.world.level.block.Block b) {
@@ -587,35 +600,68 @@ public final class HxAbilities {
         return null;
     }
 
+    /**
+     * The plain teleport as measured on Hypixel (960 of 968 recorded landings): whole blocks along the look from the eye. At
+     * each one the feet go in the block under it when that is free and seen from the eye, else in the block itself with head
+     * room over it; the first block that is taken or out of sight ends it. Carpets and ladders do not count.
+     */
     private static void transmission(ServerPlayer sp, double range) {
         Level level = sp.level();
         Vec3 dir = look(sp.getYRot(), sp.getXRot());
-        Vec3 from = sp.position();
-        AABB box = sp.getBoundingBox();
-        Vec3 best = null;
-        for (double d = 0.25; d <= range + 1.0e-6; d += 0.25) {
-            Vec3 full = from.add(dir.scale(d));
-            Vec3 candidate = new Vec3(Math.floor(full.x) + 0.5, Math.floor(full.y), Math.floor(full.z) + 0.5);
-            if (candidate.equals(best)) {
-                continue;
+        Vec3 eye = sp.position().add(0, sp.isShiftKeyDown() ? 1.27 : 1.62, 0);
+        BlockPos best = null;
+        for (int n = 1; n <= range; n++) {
+            BlockPos at = BlockPos.containing(eye.add(dir.scale(n)));
+            if (!open(sp, eye, at)) {
+                break;
             }
-            if (level.noCollision(sp, box.move(candidate.subtract(from)))) {
-                best = candidate;
-                continue;
+            if (open(sp, eye, at.below())) {
+                best = at.below();
+            } else if (!solid(level, at.above())) {
+                best = at;
             }
-            break;
         }
-        if (best != null) {
-            teleport(sp, best.x, best.y, best.z);
-            transmissions++;
+        if (best == null || best.getX() == sp.getBlockX() && best.getZ() == sp.getBlockZ()
+                && best.getY() >= sp.getBlockY() && best.getY() <= Math.floor(eye.y)) {
+            return;
         }
+        teleport(sp, best.getX() + 0.5, best.getY(), best.getZ() + 0.5);
+        transmissions++;
+    }
+
+    private static boolean solid(Level level, BlockPos pos) {
+        var b = level.getBlockState(pos).getBlock();
+        if (b instanceof net.minecraft.world.level.block.BaseTorchBlock) {
+            return true;
+        }
+        return !(b instanceof net.minecraft.world.level.block.CarpetBlock
+                || b instanceof net.minecraft.world.level.block.LadderBlock) && !passable(level, pos);
+    }
+
+    /** {@code at} is free and its center is in sight of {@code eye}. */
+    private static boolean open(ServerPlayer sp, Vec3 eye, BlockPos at) {
+        if (solid(sp.level(), at)) {
+            return false;
+        }
+        Vec3 to = Vec3.atCenterOf(at);
+        Vec3 step = to.subtract(eye).scale(1.0 / 128);
+        for (int i = 1; i < 128; i++) {
+            BlockPos in = BlockPos.containing(eye.add(step.scale(i)));
+            var shape = sp.level().getBlockState(in).getCollisionShape(sp.level(), in);
+            if (!shape.isEmpty() && solid(sp.level(), in) && shape.clip(eye, to, in) != null) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**
      * Wither Impact (hypixelskyblock.minecraft.wiki: "Teleports 10 blocks ahead of you dealing 10,000 Damage damage to
      * nearby enemies within a 6 block radius"): the Instant Transmission walk 10 blocks along the use's look, then a
      * 6-block blast at where he stands (his center to each mob's box) - the mod's sim model, SimAbilities.witherImpact.
-     * Straight down it goes nowhere and still blasts. Added 2026-10-06 for Auto Clear (62-argrim-autoclear).
+     * Straight down it goes nowhere and still blasts. Added 2026-10-06 for Auto Clear (62-argrim-autoclear). Says
+     * Hypixel's hit line since castleave-1223: without it Auto Clear trusts no cast, so it neither waits for the answer to
+     * one nor leaves a mob to one.
      */
     private static void witherImpact(ServerPlayer sp) {
         witherDash(sp, 10.0);
@@ -639,13 +685,17 @@ public final class HxAbilities {
         }
         witherImpacts++;
         witherHits += hit;
+        if (hit > 0) {   // Hypixel's line; the use's own answer goes out behind it, at the end of the server tick
+            sp.sendSystemMessage(net.minecraft.network.chat.Component.literal(String.format(java.util.Locale.US,
+                    "Your Implosion hit %d %s for %,.1f damage.", hit, hit == 1 ? "enemy" : "enemies", hit * 10_000.0)));
+        }
     }
 
     /**
      * The Wither Impact dash with the one refinement of {@code SimAbilities.dashTarget} that matters for a look a little
      * below level (measured on Hypixel: 35 degrees down moved him 1.6 blocks at the SAME height): once the look drives
      * him into the floor he settles at his own height and carries on along the look, as far as the eye's own look
-     * reaches. {@link #transmission} stops dead there instead, which left every slightly-downward hop in place.
+     * reaches.
      */
     private static void witherDash(ServerPlayer sp, double range) {
         Level level = sp.level();
