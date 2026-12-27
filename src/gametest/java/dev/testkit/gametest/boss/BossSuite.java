@@ -56,6 +56,7 @@ public class BossSuite implements FabricClientGameTest {
                     SsTimerTargetCases.register(s);
                     // M7 P5 Relic Triggerbot and Relic Look (1025-boss-relic-*, branch relic-1025), own block.
                     RelicCases.register(s);
+                    RelicSwitches1225Cases.register(s); // the same two with their sub-switches off (1225-boss-relic-*)
                     // Quiz and relic wrong-click blockers (1090-1091, branch clickguards-1025), own block.
                     ClickGuardCases.register(s);
                     // AP3 run beside the Lights levers: no backwards step under the aura's turns (1026, ap3-backwards-1026).
@@ -86,6 +87,7 @@ public class BossSuite implements FabricClientGameTest {
                     QueueLeap1119Cases.register(s); // queueleap-1119
                     // His own use / attack / hotbar swap in the same tick as each P3 aura's packet (1105-same-*, grimsame-1105).
                     SameTickCases.register(s);
+                    HisUse1225Cases.register(s); // his right click beside a feature's click (MultiActionsF)
                     AuraClickRhythmCases.register(s); // his left clicks at 10 a second and more beside an aura (turnfirst-settle-starve-1222)
                     TermTrigger1216Cases.register(s); // Terminal Triggerbot same-tick + retry (audit-boss2-1216 #4)
                     I4Stun1213Cases.register(s); // Auto Stun Goldor same-tick Grim cases
