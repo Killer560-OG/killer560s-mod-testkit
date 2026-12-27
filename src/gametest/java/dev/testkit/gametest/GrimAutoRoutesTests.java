@@ -17159,6 +17159,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
      */
     private static void caseStandUpSneak(Session c) {
         ClientGameTestContext ctx = c.ctx();
+        resetRoutes(ctx);
+        forgetCoverage(ctx);
         arena(ctx, false);
         try {
             tpRel(ctx, 8.5, 10.5, 0f, 0f);
