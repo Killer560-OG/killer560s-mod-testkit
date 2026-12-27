@@ -428,6 +428,8 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.run(ctx, "1222-logic-layout-guess-live", LayoutGuess1222Cases::live);
         LogicCase.run(ctx, "1222-logic-layout-guess-idle", LayoutGuess1222Cases::idle);
         LogicCase.run(ctx, "1222-logic-layout-guess-draw", LayoutGuess1222Cases::draw);
+        LogicCase.run(ctx, "1226-logic-layout-rules", LayoutLearn1226Cases::rules);
+        LogicCase.runOffClient(ctx, "1226-logic-layout-learn", c -> LayoutLearn1226Cases.learn(ctx, c));
         if (dev.testkit.gametest.mod.Mod.isCheat()) {
             LogicCase.run(ctx, "1222-logic-layout-guess-scan", LayoutGuess1222Cases::scan);
             LogicCase.run(ctx, "1222-logic-layout-guess-plan", LayoutGuess1222Cases::plan);
