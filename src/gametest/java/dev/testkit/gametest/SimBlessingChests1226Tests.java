@@ -53,11 +53,14 @@ public class SimBlessingChests1226Tests implements FabricClientGameTest {
     private static void one(ClientGameTestContext ctx, String name) {
         Set<BlockPos> used = ConcurrentHashMap.newKeySet();
         var before = PacketTrace.tap;
+        int warm = SimPlannerGapsTests.warmWaitTicks;
+        SimPlannerGapsTests.warmWaitTicks = 600; // three rooms of puzzles never reach the graph size it waits for
         SimBeamsExit1129Tests.onFloor(ctx, name, () -> SOLVE.equals(name)
                         ? SimBeamsExit1129Tests.floorCode(false, false, "Creeper Beams")
                         : SimBeamsExit1129Tests.floorCode(false, "Higher Blaze", "Tic Tac Toe"),
                 failures -> body(ctx, name, used, failures), () -> {
                     PacketTrace.tap = before;
+                    SimPlannerGapsTests.warmWaitTicks = warm;
                     ctx.runOnClient(mc -> {
                         SimBeamsExit1129Tests.puzzles(false);
                         ModUnderTest.set(ModUnderTest.config(CONFIG), "setGrabBlessingChests", false);
@@ -142,7 +145,11 @@ public class SimBlessingChests1226Tests implements FabricClientGameTest {
             ctx.waitTicks(10);
         }
         if (UNLOADED.equals(name)) {
-            ctx.runOnClient(mc -> mc.options.renderDistance().set(2));
+            ctx.runOnClient(mc -> {
+                ModUnderTest.set(ModUnderTest.config("com.killer560.hub.livemap.LiveMapConfig"), "setInteractiveMapEnabled", false);
+                ModUnderTest.set(ModUnderTest.config("com.killer560.hub.chunkcache.ChunkCacheConfig"), "setEnabled", false);
+                mc.options.renderDistance().set(2);
+            });
             ctx.waitTicks(100);
         }
         var chain = PacketTrace.tap;
