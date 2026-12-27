@@ -203,10 +203,10 @@ public final class SimTrapLeave1225Tests {
                         String res = String.format(Locale.ROOT, "%s: walked out after %d ticks, in the trap %d route frames, %d nodes, %d labels;"
                                         + " in %s %d frames, %d nodes", tag, w.exitTicks(), in[3] - before[3], in[4] - before[4],
                                 in[9] - before[9], north, outBefore == null ? -1 : after[3] - outBefore[3],
-                                outBefore == null ? -1 : after[4] - outBefore[4]);
+                                outBefore == null ? -1 : after[4] + after[5] - outBefore[4] - outBefore[5]);
                         println(name, res);
                         if (w.exitTicks() < 0 || in[3] != before[3] || in[4] != before[4] || in[9] != before[9]
-                                || outBefore == null || after[4] <= outBefore[4]) {
+                                || outBefore == null || after[4] + after[5] <= outBefore[4] + outBefore[5]) {
                             f.add(res);
                         }
                         SimAutoSecretTests.writeRoutes(c, Map.of());
