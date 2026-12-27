@@ -13813,6 +13813,13 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     return;
                 }
                 dev.testkit.gametest.hx.HxManaBar.lore(client);
+                // A real click lands between ticks, ahead of the route's tick: one queued at the head of handleKeybinds is
+                // vanilla's in that same call and the route never sees it. So it goes in as the hold's own tick ends.
+                if (skips && acCount(client, hand) > last[0]) {
+                    last[0] = acCount(client, hand);
+                    idleAct(client, act, secondHeld);
+                    last[3]++;
+                }
                 int at = model[0]++ % 20;
                 if (at == 10) {
                     model[1] = server[0] == hype ? high : low;
@@ -13831,7 +13838,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             // A hold lasts until something needs the hand: his click in the inventory and a teleport do not, so after each of
             // those holds he also uses an item, or a wait would have only its one hold.
             boolean keeps = act != null && (act.equals("openclick") || act.equals("tp"));
-            if (act != null) {
+            if (act != null && !skips) {
                 dev.testkit.harness.KeybindHook.at = mc -> {
                     int n = acCount(mc, hand);
                     boolean began = n > last[0];
@@ -13955,6 +13962,22 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 double moved = ctx.computeOnClient(mc -> mc.player.position().distanceTo(from));
                 c.check(holds >= 1 && last[3] >= 1, "no hold to click behind: " + holds + " holds, " + last[3] + " acts");
                 c.check(moved > 4, "his click never sent the route's warp: moved " + moved);
+                // On the wire: the sword was held, and the warp item's slot went back ahead of the use, in the use's tick.
+                int held = -1, warp = -1;
+                for (int t = 0; t < wire.size() && warp < 0; t++) {
+                    List<String> in = wire.get(t);
+                    for (int i = 0; i < in.size(); i++) {
+                        if (in.get(i).equals("slot " + hype)) {
+                            held = t;
+                        } else if (held >= 0 && in.get(i).startsWith("ServerboundUseItem")) {
+                            int back = in.subList(0, i).indexOf("slot " + aotv);
+                            c.check(back >= 0, "the warp went out without the hand handed back in its tick: " + in);
+                            warp = t;
+                            break;
+                        }
+                    }
+                }
+                c.check(warp > held && held >= 0, "no warp went out behind a hold: held " + held + ", warp " + warp);
                 c.check(c.scenario().flags().isEmpty(), "GrimAC: " + c.scenario().flags());
                 return;
             }
