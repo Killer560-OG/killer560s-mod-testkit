@@ -64,7 +64,7 @@ final class SsMessages1223Cases {
     }
 
     private static void tap(Session c, int key) {
-        c.ctx().getInput().pressKey(McKeys.nat(key));
+        c.ctx().getInput().holdKeyFor(McKeys.nat(key), 2); // the binds are polled: a same-tick press is never seen
         c.ctx().waitTicks(6);
     }
 

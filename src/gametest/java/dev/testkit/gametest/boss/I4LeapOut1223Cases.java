@@ -371,7 +371,8 @@ final class I4LeapOut1223Cases {
                 switch (act) {
                     case "use-key" -> KeyMapping.click((InputConstants.Key) Mod.field(mc.options.keyUse, "key"));
                     case "attack" -> KeyMapping.click((InputConstants.Key) Mod.field(mc.options.keyAttack, "key"));
-                    case "swap" -> mc.player.getInventory().setSelectedSlot(1);
+                    // His hotbar key, read after the mod's tick-start step as a real press is (setting the slot here was undone unsent).
+                    case "swap" -> KeyMapping.click((InputConstants.Key) Mod.field(mc.options.keyHotbarSlots[1], "key"));
                     case "second" -> Mod.staticCall(CrystalLeap1112Cases.FF, "onChat",
                             net.minecraft.network.chat.Component.literal(done(me)));
                     default -> mc.gameMode.handleContainerInput(mc.player.containerMenu.containerId, 20, 0,

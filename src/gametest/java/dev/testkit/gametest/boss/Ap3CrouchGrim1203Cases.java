@@ -31,9 +31,9 @@ final class Ap3CrouchGrim1203Cases {
 
     private static final double Y = 151, Z = 173.5, X0 = 12.5;
     /** Run nodes along +x (yaw -90) with their crouch ticks, then a STOP. */
-    private static final double[][] RUNS = {{X0, 3}, {X0 + 5, 4}, {X0 + 10, 2}, {X0 + 15, 3}};
-    private static final double STOP_X = X0 + 21;
-    /** Box width of the run and stop nodes: at 0.5 speed he covers up to 1.4 blocks a tick, so a 1-wide box can fall between two ticks (only 3 of 4 nodes fired); the 5-block spacing keeps these apart. */
+    private static final double[][] RUNS = {{X0, 3}, {X0 + 7, 4}, {X0 + 14, 2}, {X0 + 21, 3}};
+    private static final double STOP_X = X0 + 28;
+    /** Box width of the run and stop nodes: at 0.5 speed he covers up to 1.4 blocks a tick, so a 1-wide box can fall between two ticks (only 3 of 4 nodes fired); the 7-block spacing lets one hold end before the next node. */
     private static final double BOX = 3.0;
 
     private Ap3CrouchGrim1203Cases() {
@@ -99,13 +99,13 @@ final class Ap3CrouchGrim1203Cases {
         // His dig needs a block under the crosshair: the route looks down at the strip a block ahead.
         double pitch = act == SameTick.Act.DIG ? 50 : 0;
         try {
-            c.server().command("forceload add 0 160 47 187");
+            c.server().command("forceload add 0 160 63 187");
             c.server().command("forceload add 62 139 62 139");
             c.server().sync(30);
             park(c);
             c.ctx().waitTicks(5);
-            c.server().command(String.format(Locale.ROOT, "fill 8 %d 170 40 %d 177 minecraft:stone", (int) Y - 1, (int) Y - 1));
-            c.server().command(String.format(Locale.ROOT, "fill 8 %d 170 40 %d 177 minecraft:air", (int) Y, (int) Y + 4));
+            c.server().command(String.format(Locale.ROOT, "fill 8 %d 170 50 %d 177 minecraft:stone", (int) Y - 1, (int) Y - 1));
+            c.server().command(String.format(Locale.ROOT, "fill 8 %d 170 50 %d 177 minecraft:air", (int) Y, (int) Y + 4));
             c.server().sync(60, () -> c.ctx().waitTick());
             c.server().command("attribute @p minecraft:movement_speed base set 0.5");
             c.server().sync(30);
@@ -226,7 +226,7 @@ final class Ap3CrouchGrim1203Cases {
                 undo.get(i).close();
             }
             c.server().command("attribute @p minecraft:movement_speed base set 0.1");
-            c.server().command("forceload remove 0 160 47 187");
+            c.server().command("forceload remove 0 160 63 187");
             c.server().command("forceload remove 62 139 62 139");
             c.hx().sidebarClear();
         }
