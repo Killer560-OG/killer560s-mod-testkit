@@ -1,0 +1,214 @@
+package dev.testkit.gametest;
+
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
+
+import java.util.List;
+
+/**
+ * Auto Blaze with a Piercing shortbow (mod blaze-pierce-1227), on the sim's Hypixel layout with a pinned order.
+ * <ul>
+ *   <li>93-solve-lowerblaze-pierce / 93-solve-higherblaze-pierce: a one-arrow shortbow with Piercing finishes the room with
+ *       fewer arrows than blazes, at least one arrow killing two in order; a jar without the plan needs ten.</li>
+ *   <li>93-solve-lowerblaze-pierceorder / 93-solve-higherblaze-pierceorder: other orders, and first every piercing line of
+ *       the plan's table judged in the live room: none may hold with its two blazes due the other way round.</li>
+ *   <li>93-solve-lowerblaze-pierceterm: the Terminator with Piercing, its side arrows never at a blaze not due.</li>
+ *   <li>93-solve-lowerblaze-nopierce / 93-solve-higherblaze-nopierce: the bow without Piercing plans nothing and takes one
+ *       shot a blaze (its shot lines are compared with the origin jar's by the run script).</li>
+ * </ul>
+ */
+public final class SimBlazePierce1227Tests {
+
+    private static final String PIERCE = "com.killer560.hub.autopuzzles.BlazePierce";
+    private static final String TERMINATOR = "com.killer560.hub.roomsim.SimTerminator";
+
+    private SimBlazePierce1227Tests() {
+    }
+
+    private static int[] probe() {
+        try {
+            Class.forName(PIERCE);
+        } catch (ClassNotFoundException e) {
+            return new int[3]; // a jar from before the plan
+        }
+        return (int[]) ModUnderTest.staticCall(PIERCE, "testProbe", new Class<?>[]{}, new Object[]{});
+    }
+
+    private static int arrows() {
+        return (Integer) ModUnderTest.staticCall(TERMINATOR, "arrowsFired", new Class<?>[]{}, new Object[]{});
+    }
+
+    private static final class Extra extends SolveExtra {
+        private final String bow;
+        private final boolean piercing;
+        private final boolean judgeOrder;
+        private final boolean higher;
+        private int[] before = new int[3];
+        private int arrowsBefore;
+        private String order = "";
+        private String wrong;
+        private String said = "";
+
+        Extra(String bow, boolean piercing, boolean judgeOrder, boolean higher) {
+            this.bow = bow;
+            this.piercing = piercing;
+            this.judgeOrder = judgeOrder;
+            this.higher = higher;
+        }
+
+        @Override
+        void beforeAutoOn(ClientGameTestContext ctx) {
+            ctx.runOnClient(mc -> {
+                var server = mc.getSingleplayerServer();
+                var uuid = mc.player.getUUID();
+                server.execute(() -> {
+                    ItemStack stack = (ItemStack) ModUnderTest.staticCall("com.killer560.hub.roomsim.SimItems", "build",
+                            new Class<?>[]{String.class}, new Object[]{bow});
+                    CompoundTag tag = stack.get(DataComponents.CUSTOM_DATA).copyTag();
+                    CompoundTag enchants = new CompoundTag();
+                    enchants.putInt("power", 7);
+                    if (piercing) {
+                        enchants.putInt("piercing", 1);
+                    }
+                    tag.put("enchantments", enchants);
+                    stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+                    server.getPlayerList().getPlayer(uuid).getInventory().setItem(1, stack);
+                });
+            });
+            ctx.waitFor(mc -> {
+                CustomData data = mc.player.getInventory().getItem(1).get(DataComponents.CUSTOM_DATA);
+                return data != null && data.copyTag().contains("enchantments");
+            }, 200);
+            ctx.waitTicks(5);
+            if (judgeOrder) {
+                String[] r = ctx.computeOnClient(mc -> {
+                    @SuppressWarnings("unchecked")
+                    List<Entity> all = (List<Entity>) ModUnderTest.staticCall(
+                            "com.killer560.hub.puzzlesolvers.BlazeSolverFeature", "getOrderedBlazes", new Class<?>[]{}, new Object[]{});
+                    int[] cr = (int[]) ModUnderTest.staticCall("com.killer560.hub.dungeon.DungeonModel",
+                            "currentRoomClayAndRotation", new Class<?>[]{}, new Object[]{});
+                    StringBuilder out = new StringBuilder();
+                    String bad = null;
+                    for (boolean side : new boolean[]{false, true}) {
+                        int[] n = (int[]) ModUnderTest.staticCall(PIERCE, "judgeTableForTest",
+                                new Class<?>[]{List.class, int[].class, boolean.class, boolean.class},
+                                new Object[]{all, cr, higher, side});
+                        out.append(String.format("%s: %d of %d lines hold in order, %d swapped; ",
+                                side ? "Terminator" : "one arrow", n[0], n[2], n[1]));
+                        if (n[2] < 50 || n[0] < n[2] * 9 / 10 || n[1] != 0) {
+                            bad = "the piercing lines do not hold in this room: " + out;
+                        }
+                    }
+                    return new String[]{out.toString(), bad};
+                });
+                order = r[0];
+                wrong = r[1];
+                System.out.println("[" + name + "] RESULT " + order);
+            }
+            before = ctx.computeOnClient(mc -> probe());
+            arrowsBefore = arrows();
+        }
+
+        @Override
+        String verdict(ClientGameTestContext ctx, int solvedAt) {
+            int[] now = ctx.computeOnClient(mc -> probe());
+            int plans = now[0] - before[0], fired = now[1] - before[1], killed = now[2] - before[2];
+            int arrows = arrows() - arrowsBefore;
+            long shots = LogTap.since(mark).stream().filter(l -> l.contains("Blaze: shot at '")).count();
+            said = String.format("%s%d shot(s), %d arrow(s), %d piercing plan(s), %d piercing shot(s), %d killed two, solved at tick %d",
+                    order, shots, arrows, plans, fired, killed, solvedAt);
+            if (wrong != null) {
+                return wrong;
+            }
+            if (!piercing) {
+                return plans != 0 || fired != 0 ? "a bow without Piercing was played with piercing shots: " + said
+                        : shots < 10 ? "ten blazes took " + shots + " shots of a bow without Piercing: " + said : null;
+            }
+            if (shots >= 10) {
+                return "a Piercing bow took one shot a blaze: " + said;
+            }
+            return killed < 1 || killed != fired ? "a piercing shot did not kill two: " + said : null;
+        }
+
+        @Override
+        String summary() {
+            return said;
+        }
+    }
+
+    private abstract static class Room extends SimPuzzleSolveTests.Base {
+        private final Extra extra;
+        private final long seed;
+
+        Room(String slug, boolean higher, String bow, boolean piercing, boolean judgeOrder, long seed) {
+            super(new SimPuzzleSolveTests.Spec(slug, higher ? "Higher Blaze" : "Lower Blaze", "setAutoBlazeEnabled",
+                    "isAutoBlazeEnabled", "BlazeSolverConfig", "SimBlazePuzzle", 1, false, 75,
+                    SimPuzzleSolveTests.Approach.NONE, "BlazeSolverFeature.getOrderedBlazes"));
+            this.extra = new Extra(bow, piercing, judgeOrder, higher);
+            this.seed = seed;
+        }
+
+        @Override
+        SolveExtra extra() {
+            return extra;
+        }
+
+        @Override
+        Long blazeSeed() {
+            return seed;
+        }
+    }
+
+    /** 93-solve-lowerblaze-pierce */
+    public static final class LowerPierce extends Room {
+        public LowerPierce() {
+            super("lowerblaze-pierce", false, "MACHINE_GUN_BOW", true, false, 1227L);
+        }
+    }
+
+    /** 93-solve-higherblaze-pierce */
+    public static final class HigherPierce extends Room {
+        public HigherPierce() {
+            super("higherblaze-pierce", true, "MACHINE_GUN_BOW", true, false, 1227L);
+        }
+    }
+
+    /** 93-solve-lowerblaze-pierceorder */
+    public static final class LowerPierceOrder extends Room {
+        public LowerPierceOrder() {
+            super("lowerblaze-pierceorder", false, "MACHINE_GUN_BOW", true, true, 42L);
+        }
+    }
+
+    /** 93-solve-higherblaze-pierceorder */
+    public static final class HigherPierceOrder extends Room {
+        public HigherPierceOrder() {
+            super("higherblaze-pierceorder", true, "MACHINE_GUN_BOW", true, true, 42L);
+        }
+    }
+
+    /** 93-solve-lowerblaze-pierceterm */
+    public static final class LowerPierceTerm extends Room {
+        public LowerPierceTerm() {
+            super("lowerblaze-pierceterm", false, "TERMINATOR", true, false, 1227L);
+        }
+    }
+
+    /** 93-solve-lowerblaze-nopierce */
+    public static final class LowerNoPierce extends Room {
+        public LowerNoPierce() {
+            super("lowerblaze-nopierce", false, "MACHINE_GUN_BOW", false, false, 1227L);
+        }
+    }
+
+    /** 93-solve-higherblaze-nopierce */
+    public static final class HigherNoPierce extends Room {
+        public HigherNoPierce() {
+            super("higherblaze-nopierce", true, "MACHINE_GUN_BOW", false, false, 1227L);
+        }
+    }
+}
