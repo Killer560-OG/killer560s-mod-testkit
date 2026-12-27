@@ -140,9 +140,10 @@ public class SimBlessingChests1226Tests implements FabricClientGameTest {
                         for (int y = -69; y < 60; y++) {
                             if (server.overworld().getBlockState(at.above(y)).is(Blocks.CHEST)) {
                                 // Sent straight: a block event only reaches players within 64 blocks.
+                                BlockPos lid = at.above(y);
                                 server.getPlayerList().getPlayers().forEach(sp -> sp.connection.send(
                                         new net.minecraft.network.protocol.game.ClientboundBlockEventPacket(
-                                                at.above(y), Blocks.CHEST, 1, 1)));
+                                                lid, Blocks.CHEST, 1, 1)));
                             }
                         }
                     }
