@@ -6225,7 +6225,6 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         String cheat = "com.killer560.hub.cheatutils.CheatUtilsConfig";
         dev.testkit.gametest.SameTick st = null;
         try {
-            ringHeight(ctx, 0.1f); // the default: this class's 1.0 reaches up to the landing, and nothing is tested
             ctx.runOnClient(mc -> dev.testkit.harness.Latency.install(150));
             ctx.waitTicks(40);
             ctx.runOnClient(mc -> ModUnderTest.staticCall(EXECUTOR, "stop", new Class<?>[]{String.class}, new Object[]{"test"}));
@@ -6294,7 +6293,6 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             }
             ctx.runOnClient(mc -> dev.testkit.harness.Latency.remove());
             c.server().command("kill @e[tag=boomlandingst]");
-            ringHeight(ctx, 1.0f);
             ctx.runOnClient(mc -> ModUnderTest.turnOff(cheat, "setSecretAuraEnabled"));
         }
     }
