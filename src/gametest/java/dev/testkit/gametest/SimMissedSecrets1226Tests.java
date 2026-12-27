@@ -172,7 +172,7 @@ public class SimMissedSecrets1226Tests implements FabricClientGameTest {
         System.out.println("[" + name + "] the item secret is at " + item.toShortString());
         boolean has = ctx.computeOnClient(mc -> switchOn(!OFF.equals(name)));
         System.out.println("[" + name + "] switch present: " + has);
-        SimAutopilotTests.setMode(ctx, "SOLO_300", false);
+        SimAutopilotTests.setMode(ctx, "SOLO", false);
         long mark = LogTap.mark();
         if (!Boolean.TRUE.equals(ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS, "startAutopilot")))) {
             failures.add("Dungeon Autopilot refused to start");
