@@ -129,7 +129,7 @@ final class LightsDeviceCases {
         Object target = Mod.cfg(cls);
         Object old = Mod.call(target, "is" + property + "Raw");
         Mod.call(target, "set" + property, value);
-        return () -> Mod.call(target, "set" + property, old);
+        return () -> Mod.call(Mod.cfg(cls), "set" + property, old);
     }
 
     /** The 846 arena, his position in front of the wall, F7 on the sidebar, a fresh P3 run (Goldor's line). */

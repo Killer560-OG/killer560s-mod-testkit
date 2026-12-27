@@ -86,9 +86,11 @@ public class BossSuite implements FabricClientGameTest {
                     QueueLeap1119Cases.register(s); // queueleap-1119
                     // His own use / attack / hotbar swap in the same tick as each P3 aura's packet (1105-same-*, grimsame-1105).
                     SameTickCases.register(s);
+                    AuraClickRhythmCases.register(s); // his left clicks at 10 a second and more beside an aura (turnfirst-settle-starve-1222)
                     TermTrigger1216Cases.register(s); // Terminal Triggerbot same-tick + retry (audit-boss2-1216 #4)
                     I4Stun1213Cases.register(s); // Auto Stun Goldor same-tick Grim cases
                     I4Release1214Cases.register(s); // Auto i4 release same-tick Grim cases
+                    I4UseToggle1223Cases.register(s); // Auto i4 and its stun with Minecraft's Use Item on Toggle
                     I4Terror1116Cases.register(s); // Auto i4 Terror Aim same-tick Grim cases (1116-same-i4terror-*, i4terror-1116)
                     SameTickGapCases.register(s); // grimgapB-1105
                     ThornAim1223Cases.register(s); // Thorn Triggerbot's aim, its same-tick Grim cases (thorn-trigger-aim-1223)
@@ -105,12 +107,14 @@ public class BossSuite implements FabricClientGameTest {
                     Ap3HandoverGrim1203Cases.register(s); // ap3r1-sprint-1203 (align -> RUN hand-over under a stale sprint echo, same-tick use/swap/attack/tp/click)
                     Ap3R3GrimCases.register(s); // AP3 route 3 with the real Breaker Aura (1203-boss-ap3r3-*, ap3r3-grim-1203)
                     Ap3LeverTurn1115Cases.register(s); // ap3leverturn-1115
+                    Ap3LeapLever1222Cases.register(s); // an AP3 Leap node lets a waiting section lever click out first (1222-ap3-leaplever-*)
                     LeverAllP3Cases.register(s); // leveraura-allp3-1130
                     Ap3AuraLook1116Cases.register(s); // ap3auralook-1116
                     LeverReach1130Cases.register(s); // leverreach-1130
                     TermCloseCases.register(s); // mod lines wait out a terminal opening (1111-termclose-*, termclose-1111)
                     MelodyProgressNow1124Cases.register(s); // melodyprogress-now-1124 / melodycustom-1124
                     InvSortGfs1202GrimCases.register(s); // Inventory Sorter /gfs same-tick Grim cases (1202-invsort-gfs-same-*, invsort-gfs-1202)
+                    CovGap1223Cases.register(s); // P3 Nav, Discord presence lines, Motion Blur, update check (1223-boss-*, covgap-smallfeatures-1223)
                 });
     }
 }

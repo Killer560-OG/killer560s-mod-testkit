@@ -1,0 +1,25 @@
+{
+  "editKeyCode": 72,
+  "positions": {
+    "rng_meter_ranking": {
+      "x": 41,
+      "y": 54,
+      "scale": 1.5
+    },
+    "experiments_start_button": {
+      "x": 31,
+      "y": 47,
+      "scale": 1.25
+    },
+    "gif_player_dance.gif": {
+      "x": 61,
+      "y": 68,
+      "scale": 2.0
+    },
+    "storage_overlay": {
+      "x": 51,
+      "y": 61,
+      "scale": 1.75
+    }
+  }
+}

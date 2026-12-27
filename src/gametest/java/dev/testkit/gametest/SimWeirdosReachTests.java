@@ -42,7 +42,26 @@ import java.util.concurrent.atomic.AtomicReference;
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class SimWeirdosReachTests implements FabricClientGameTest {
 
-    private static final String NAME = "93-solve-weirdos-reach";
+    private static String NAME = "93-solve-weirdos-reach";
+    /** 93-solve-weirdos-charge: Multi Warps Blink with Auto Charge banks his still ticks while the auto plays. */
+    private static boolean charge;
+
+    public static final class Charge extends SimWeirdosReachTests {
+        @Override
+        public void runTest(ClientGameTestContext ctx) {
+            String was = NAME;
+            NAME = "93-solve-weirdos-charge";
+            charge = true;
+            try {
+                super.runTest(ctx);
+            } finally {
+                SimAcPlanMw1203Tests.drain(ctx, false);
+                SimAcPlanMw1203Tests.setMode(ctx, "off");
+                charge = false;
+                NAME = was;
+            }
+        }
+    }
     private static final String BUILDER = "com.killer560.hub.roomsim.SimBuilder";
     private static final String SIM_ITEMS = "com.killer560.hub.roomsim.SimItems";
     private static final String LIVE_MAP = "com.killer560.hub.livemap.LiveMapFeature";
@@ -91,7 +110,7 @@ public class SimWeirdosReachTests implements FabricClientGameTest {
                 "getWeirdosDelayMs", new Class<?>[]{}, new Object[]{}));
         say("Chest Open Delay as the config has it: " + chestDelay + " ms");
         chestDelayTicks = (chestDelay + 49) / 50;
-        int[] turns = rotations ? new int[]{0, 90, 180, 270} : new int[]{0};
+        int[] turns = rotations && !charge ? new int[]{0, 90, 180, 270} : new int[]{0};
         say(rotations ? "rooms built at 0, 90, 180 and 270 (SimBuilder.setSingleRoomRotationForTest)"
                 : "this jar has no SimBuilder.setSingleRoomRotationForTest - rotation 0 only");
         long mark0 = LogTap.mark();
@@ -101,7 +120,7 @@ public class SimWeirdosReachTests implements FabricClientGameTest {
         int cases = 0;
         try {
             for (int turn : turns) {
-                for (Start start : Start.values()) {
+                for (Start start : charge ? new Start[]{Start.IMAP, Start.ONE_IN_REACH} : Start.values()) {
                     String c = "rot " + turn + " " + start.name().toLowerCase(Locale.ROOT);
                     String r;
                     try {
@@ -221,6 +240,17 @@ public class SimWeirdosReachTests implements FabricClientGameTest {
             PacketWatch.reset();
             PacketWatch.start();
         });
+        long banked0 = 0;
+        var heldFrom = LogTap.mark();
+        if (charge) {
+            SimAcPlanMw1203Tests.setMode(ctx, "blink");
+            SimAcPlanMw1203Tests.drain(ctx, true);
+            ctx.waitTicks(30);
+            banked0 = SimAcPlanMw1203Tests.charged(ctx);
+            if (banked0 < 0) {
+                throw new AssertionError("Auto Charge is not charging in the room - nothing tested");
+            }
+        }
         long watchMark = LogTap.mark();
         ctx.runOnClient(mc -> configure(true));
         int solvedAt = -1;
@@ -252,6 +282,23 @@ public class SimWeirdosReachTests implements FabricClientGameTest {
             }
         }
         maxReach = ctx.computeOnClient(mc -> PacketWatch.maxEntityReach());
+        if (charge) {
+            long banked = SimAcPlanMw1203Tests.charged(ctx) - banked0;
+            say(c + ": " + banked + " tick(s) banked while the auto played");
+            SimAcPlanMw1203Tests.setMode(ctx, "off");
+            // The mod says a hold once per 20 ticks and target: the same line twice is a click that waited a second or more.
+            java.util.Set<String> seen = new java.util.HashSet<>();
+            for (String l : LogTap.since(heldFrom)) {
+                int at = l.indexOf("interact held: the look the server last heard");
+                at = at < 0 ? l.indexOf("click held: the look the server last heard") : at;
+                if (at >= 0 && !seen.add(l.substring(at).replaceAll(".*misses (entity \\d+|[-0-9, ]+).*", "$1"))) {
+                    throw new AssertionError(c + ": a click waited 20 ticks or more for its turn to be heard: " + l);
+                }
+            }
+            if (banked < 5) {
+                throw new AssertionError(c + ": Auto Charge banked " + banked + " tick(s) while the auto played - nothing tested");
+            }
+        }
         ctx.runOnClient(mc -> PacketWatch.stop());
         ctx.runOnClient(mc -> configure(false));
         List<String> log = LogTap.since(watchMark);

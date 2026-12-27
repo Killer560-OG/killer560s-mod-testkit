@@ -1363,7 +1363,7 @@ public class InstaClearTests implements FabricClientGameTest {
                     BlockPos b = new BlockPos(x, y, z);
                     if (!level.getBlockState(b).isAir() && level.getBlockState(b.above()).isAir()
                             && level.getBlockState(b.above(2)).isAir()) {
-                        sp.teleportTo(x + 0.5, y + 1, z + 0.5);
+                        sp.connection.teleport(x + 0.5, y + 1, z + 0.5, sp.getYRot(), sp.getXRot());
                         done.set("placed at " + x + "," + (y + 1) + "," + z + " (door level " + fromY + ")");
                         return;
                     }
@@ -1375,11 +1375,23 @@ public class InstaClearTests implements FabricClientGameTest {
         if (done.get().isEmpty()) {
             return placeAt(ctx, x, z) + " (nothing standable within 12 below door level " + fromY + ")";
         }
+        awaitArrival(ctx, done.get(), x, z);
+        return done.get();
+    }
+
+    /**
+     * Waits until the CLIENT stands there. On a loaded PC the position packets reach it many ticks after the server's
+     * teleport, several at once: a room he was placed in and out of was then never seen by the recorder. The teleports
+     * carry no fall speed (teleportTo keeps it), or he sinks below the block when its chunk is not on the client yet.
+     */
+    private static void awaitArrival(ClientGameTestContext ctx, String placed, int x, int z) {
+        if (placed.startsWith("placed")) {
+            ctx.waitFor(mc -> Math.abs(mc.player.getX() - x - 0.5) < 1 && Math.abs(mc.player.getZ() - z - 0.5) < 1, 400);
+        }
         ctx.waitTicks(4);
         for (int i = 0; i < 60 && !ctx.computeOnClient(mc -> mc.player.onGround()); i++) {
             ctx.waitTicks(1);
         }
-        return done.get();
     }
 
     /** Teleports him (on the server, so a real position packet) onto the first standable block in the column. */
@@ -1399,7 +1411,7 @@ public class InstaClearTests implements FabricClientGameTest {
                     BlockPos b = new BlockPos(x, y, z);
                     if (!level.getBlockState(b).isAir() && level.getBlockState(b.above()).isAir()
                             && level.getBlockState(b.above(2)).isAir()) {
-                        sp.teleportTo(x + 0.5, y + 1, z + 0.5);
+                        sp.connection.teleport(x + 0.5, y + 1, z + 0.5, sp.getYRot(), sp.getXRot());
                         done.set("placed at " + x + "," + (y + 1) + "," + z);
                         return;
                     }
@@ -1408,10 +1420,7 @@ public class InstaClearTests implements FabricClientGameTest {
             });
         });
         ctx.waitFor(mc -> done.get() != null, 200);
-        ctx.waitTicks(4);
-        for (int i = 0; i < 60 && !ctx.computeOnClient(mc -> mc.player.onGround()); i++) {
-            ctx.waitTicks(1);
-        }
+        awaitArrival(ctx, done.get(), x, z);
         return done.get();
     }
 
