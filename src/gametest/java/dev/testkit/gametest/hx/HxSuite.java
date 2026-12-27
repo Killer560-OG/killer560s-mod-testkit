@@ -275,6 +275,8 @@ public class HxSuite implements FabricClientGameTest {
                     s.register20(HxChestMiss1113Cases::register);
                     // Swap To Drill On Pigeon and Auto Ult, idle and with his use / attack / swap in their ticks (1105-same-*, grimgapC-1105).
                     HxSameTick1105Cases.register(s);
+                    // Auto Ult on the lines Hypixel sends (1225-hx-autoult-lines).
+                    HxAutoUlt1225Cases.register(s);
                     // Swap To Drill On Pigeon: Powder Bonus / Compact Level, claim powder detection (1114-drillswap-*, mod drillswap-1114).
                     s.register20(HxDrillSwap1114Cases::register);
 
