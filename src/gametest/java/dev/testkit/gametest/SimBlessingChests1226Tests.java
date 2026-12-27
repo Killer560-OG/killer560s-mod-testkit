@@ -13,9 +13,9 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * blessing-chests-1226: "Grab Blessing Chests In M7" (Dungeon Autopilot, off by default) takes the chest Creeper Beams, Tic
- * Tac Toe and Higher Blaze put up once done. A chest counts as taken only when a use on it went out and the mod saw the
- * window or lid. {@code -solve}: Auto Beams solves and the chest is taken in the room. {@code -two}: two puzzles already
+ * blessing-chests-1226: "Grab Blessing Chests In M7" (Dungeon Autopilot, off by default) takes the chest Creeper Beams and
+ * Higher or Lower Blaze put up once done. A chest counts as taken only when a use on it went out and the server answered
+ * with its window. {@code -lower}: Lower Blaze's chest, gone down its chain. {@code -solve}: Auto Beams solves and the chest is taken in the room. {@code -two}: two puzzles already
  * done elsewhere on the floor; Higher Blaze's chest is still rising. {@code -unloaded}: the same at render distance 2, the
  * goal's chunk not held as he sets off. {@code -f7}, {@code -off}: never. {@code -taken}: lids already up, no trip.
  */
@@ -28,6 +28,7 @@ public class SimBlessingChests1226Tests implements FabricClientGameTest {
     private static final String F7 = "1226-sim-bless-f7";
     private static final String OFF = "1226-sim-bless-off";
     private static final String TAKEN = "1226-sim-bless-taken";
+    private static final String LOWER = "1226-sim-bless-lower";
     private static final String AS = "com.killer560.hub.autosecret.AutoSecretFeature";
     private static final String CONFIG = "com.killer560.hub.autosecret.AutoSecretConfig";
     private static final String PUZZLES = "com.killer560.hub.roomsim.puzzles.SimPuzzles";
@@ -36,7 +37,7 @@ public class SimBlessingChests1226Tests implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext ctx) {
         List<String> failed = new ArrayList<>();
-        for (String name : new String[]{SOLVE, TWO, UNLOADED, F7, OFF, TAKEN}) {
+        for (String name : new String[]{SOLVE, TWO, UNLOADED, F7, OFF, TAKEN, LOWER}) {
             if (!Scenario.skip(name)) {
                 try {
                     one(ctx, name);
@@ -57,7 +58,8 @@ public class SimBlessingChests1226Tests implements FabricClientGameTest {
         SimPlannerGapsTests.warmWaitTicks = 600; // three rooms of puzzles never reach the graph size it waits for
         SimBeamsExit1129Tests.onFloor(ctx, name, () -> SOLVE.equals(name)
                         ? SimBeamsExit1129Tests.floorCode(false, false, "Creeper Beams")
-                        : SimBeamsExit1129Tests.floorCode(false, "Higher Blaze", "Tic Tac Toe"),
+                        : LOWER.equals(name) ? SimBeamsExit1129Tests.floorCode(false, false, "Lower Blaze")
+                        : SimBeamsExit1129Tests.floorCode(false, "Higher Blaze", "Creeper Beams"),
                 failures -> body(ctx, name, used, failures), () -> {
                     PacketTrace.tap = before;
                     SimPlannerGapsTests.warmWaitTicks = warm;
@@ -73,7 +75,8 @@ public class SimBlessingChests1226Tests implements FabricClientGameTest {
     private static void body(ClientGameTestContext ctx, String name, Set<BlockPos> used, List<String> failures) {
         boolean solve = SOLVE.equals(name);
         boolean never = F7.equals(name) || OFF.equals(name) || TAKEN.equals(name);
-        String[] rooms = solve ? new String[]{"Creeper Beams"} : new String[]{"Tic Tac Toe", "Higher Blaze"};
+        String[] rooms = solve ? new String[]{"Creeper Beams"}
+                : LOWER.equals(name) ? new String[]{"Lower Blaze"} : new String[]{"Creeper Beams", "Higher Blaze"};
         ctx.waitTicks(40);
         ctx.runOnClient(mc -> {
             Object cfg = ModUnderTest.config(CONFIG);
@@ -114,7 +117,7 @@ public class SimBlessingChests1226Tests implements FabricClientGameTest {
             for (int i = 0; i < rooms.length; i++) {
                 BlockPos at = chests.get(i);
                 boolean up = at != null && ctx.computeOnClient(mc -> {
-                    for (int y = 0; y < 60; y++) {
+                    for (int y = -69; y < 60; y++) {
                         if (mc.level.getBlockState(at.above(y)).is(Blocks.CHEST)) return true;
                     }
                     return false;
@@ -124,6 +127,9 @@ public class SimBlessingChests1226Tests implements FabricClientGameTest {
                     return;
                 }
             }
+        }
+        if (LOWER.equals(name)) {
+            ctx.waitTicks(360); // it has gone as far down as it goes
         }
         if (TAKEN.equals(name)) {
             ctx.waitTicks(320); // Higher Blaze's has arrived at the top
@@ -146,6 +152,7 @@ public class SimBlessingChests1226Tests implements FabricClientGameTest {
                 ModUnderTest.set(ModUnderTest.config("com.killer560.hub.livemap.LiveMapConfig"), "setInteractiveMapEnabled", false);
                 ModUnderTest.set(ModUnderTest.config("com.killer560.hub.chunkcache.ChunkCacheConfig"), "setEnabled", false);
                 mc.options.renderDistance().set(2);
+                mc.options.broadcastOptions();
             });
             ctx.waitTicks(100);
         }
@@ -159,6 +166,7 @@ public class SimBlessingChests1226Tests implements FabricClientGameTest {
         if (UNLOADED.equals(name) && !far) {
             failures.add("both chests' chunks were still loaded at render distance 2 - nothing measured");
         }
+        int windows = windows(ctx);
         long mark = LogTap.mark();
         if (!Boolean.TRUE.equals(ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS, "startAutopilot")))) {
             failures.add("Dungeon Autopilot refused to start");
@@ -199,9 +207,9 @@ public class SimBlessingChests1226Tests implements FabricClientGameTest {
                 failures.add("the chest in " + room + " was not claimed");
             }
         }
-        long opened = log.stream().filter(l -> l.contains("Blessing chest: reward chest at") && l.contains("opened (")).count();
+        int opened = windows(ctx) - windows; // the server's own answer to each use
         if (opened < rooms.length) {
-            failures.add(opened + " chest(s) seen to open, wanted " + rooms.length);
+            failures.add(opened + " chest window(s) from the server, wanted " + rooms.length);
         }
         long clicked = used.stream().filter(p -> ctx.computeOnClient(mc -> mc.level.getBlockState(p).is(Blocks.CHEST)
                 || !mc.level.hasChunk(p.getX() >> 4, p.getZ() >> 4))).count();
@@ -210,7 +218,11 @@ public class SimBlessingChests1226Tests implements FabricClientGameTest {
         }
     }
 
-    /** Where the sim puts {@code room}'s chest up (Higher Blaze's rises from there). */
+    private static int windows(ClientGameTestContext ctx) {
+        return ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall("com.killer560.hub.util.ChestWindows", "count"));
+    }
+
+    /** Where the sim puts {@code room}'s chest up (the Blaze chests move from there). */
     private static BlockPos spot(String room) {
         Object layout = ModUnderTest.staticCall("com.killer560.hub.livemap.DungeonLayout", "capture");
         int r = SimAcDomeLever1128Tests.roomNamed(layout, room);
@@ -218,9 +230,8 @@ public class SimBlessingChests1226Tests implements FabricClientGameTest {
             return null;
         }
         int[] cr = (int[]) ModUnderTest.call(layout, "clayRotation", new Class<?>[]{int.class}, new Object[]{r});
-        boolean ttt = "Tic Tac Toe".equals(room);
         return cr == null ? null : (BlockPos) ModUnderTest.staticCall("com.killer560.hub.puzzlesolvers.PuzzleCoords", "real",
                 new Class<?>[]{int.class, int.class, int.class, int[].class},
-                new Object[]{ttt ? 2 : 15, 70, ttt ? 16 : 15, cr});
+                new Object[]{15, "Higher Blaze".equals(room) ? 70 : 69, 15, cr});
     }
 }
