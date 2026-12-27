@@ -27,7 +27,10 @@ final class SsEta1225Cases {
         Method text = Mod.cls(F + "$PartyProgressHudElement").getDeclaredMethod("lineText", Map.Entry.class, long.class);
         text.setAccessible(true);
         boolean toggled = false;
-        try (AutoCloseable on = Mod.with("simonsays.SimonSaysConfig", "PartyProgressTrackerEnabled", true)) {
+        boolean gate = (Boolean) Mod.staticCall("util.SkyblockGate", "isEnabled");
+        Mod.staticCall("util.SkyblockGate", "setEnabled", false);
+        try (AutoCloseable master = Mod.with("simonsays.SimonSaysConfig", "Enabled", true);
+             AutoCloseable on = Mod.with("simonsays.SimonSaysConfig", "PartyProgressTrackerEnabled", true)) {
             if (!(Boolean) Mod.staticCall("secrets.DungeonState", "isF7OrM7")) {
                 Mod.staticCall("secrets.DungeonState", "toggleSimOverride");
                 toggled = true;
@@ -58,6 +61,7 @@ final class SsEta1225Cases {
             c.check("a new try starts over", t.equals(WHO + ": 1/5"), t);
         } finally {
             all.remove(WHO);
+            Mod.staticCall("util.SkyblockGate", "setEnabled", gate);
             if (toggled) {
                 Mod.staticCall("secrets.DungeonState", "toggleSimOverride");
             }
