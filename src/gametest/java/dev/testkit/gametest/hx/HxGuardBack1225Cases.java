@@ -182,7 +182,7 @@ final class HxGuardBack1225Cases {
         // In a new world he does not tick until its chunks are in: a key held then moves him less than the ticks say.
         c.waitUntil("he stands with no screen open",
                 mc -> mc.player != null && mc.player.onGround() && McCompat.screen(mc) == null, 200);
-        c.ctx().waitTicks(5);
+        c.ctx().waitTicks(40); // GrimAC has settled after a world change
         double x = c.onClient(mc -> mc.player.getX());
         double z = c.onClient(mc -> mc.player.getZ());
         double top = 0;
