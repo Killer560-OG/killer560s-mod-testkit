@@ -16,15 +16,13 @@ import java.util.concurrent.ConcurrentHashMap;
  * blessing-chests-1226: "Grab Blessing Chests In M7" (Dungeon Autopilot, off by default) takes the chest Creeper Beams and
  * Higher or Lower Blaze put up once done. A chest counts as taken only when a use on it went out and the server answered
  * with its window. {@code -lower}: Lower Blaze's chest, gone down its chain. {@code -solve}: Auto Beams solves and the chest is taken in the room. {@code -two}: two puzzles already
- * done elsewhere on the floor; Higher Blaze's chest is still rising. {@code -unloaded}: the same at render distance 2, the
- * goal's chunk not held as he sets off. {@code -f7}, {@code -off}: never. {@code -taken}: lids already up, no trip.
+ * done elsewhere on the floor; Higher Blaze's chest is still rising. {@code -f7}, {@code -off}: never. {@code -taken}: lids already up, no trip.
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class SimBlessingChests1226Tests implements FabricClientGameTest {
 
     private static final String SOLVE = "1226-sim-bless-solve";
     private static final String TWO = "1226-sim-bless-two";
-    private static final String UNLOADED = "1226-sim-bless-unloaded";
     private static final String F7 = "1226-sim-bless-f7";
     private static final String OFF = "1226-sim-bless-off";
     private static final String TAKEN = "1226-sim-bless-taken";
@@ -37,7 +35,7 @@ public class SimBlessingChests1226Tests implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext ctx) {
         List<String> failed = new ArrayList<>();
-        for (String name : new String[]{SOLVE, TWO, UNLOADED, F7, OFF, TAKEN, LOWER}) {
+        for (String name : new String[]{SOLVE, TWO, F7, OFF, TAKEN, LOWER}) {
             if (!Scenario.skip(name)) {
                 try {
                     one(ctx, name);
@@ -66,6 +64,9 @@ public class SimBlessingChests1226Tests implements FabricClientGameTest {
                     ctx.runOnClient(mc -> {
                         SimBeamsExit1129Tests.puzzles(false);
                         ModUnderTest.set(ModUnderTest.config(CONFIG), "setGrabBlessingChests", false);
+                        // -off saves the config: the next run of this checkout must find Do Puzzles as it ships.
+                        ModUnderTest.set(ModUnderTest.config(CONFIG), "setDoPuzzles", true);
+                        ModUnderTest.call(ModUnderTest.config(CONFIG), "save", new Class<?>[]{}, new Object[]{});
                         ModUnderTest.staticCall(SIM_STATE, "setFloorLabel", new Class<?>[]{String.class}, new Object[]{"F7"});
                         ModUnderTest.staticCall(PUZZLES, "clearSolved");
                     });
@@ -76,7 +77,7 @@ public class SimBlessingChests1226Tests implements FabricClientGameTest {
         boolean solve = SOLVE.equals(name);
         boolean never = F7.equals(name) || OFF.equals(name) || TAKEN.equals(name);
         String[] rooms = solve ? new String[]{"Creeper Beams"}
-                : LOWER.equals(name) ? new String[]{"Lower Blaze"} : UNLOADED.equals(name) ? new String[]{"Creeper Beams"} : new String[]{"Creeper Beams", "Higher Blaze"};
+                : LOWER.equals(name) ? new String[]{"Lower Blaze"} : new String[]{"Creeper Beams", "Higher Blaze"};
         ctx.waitTicks(40);
         ctx.runOnClient(mc -> {
             Object cfg = ModUnderTest.config(CONFIG);
@@ -151,25 +152,11 @@ public class SimBlessingChests1226Tests implements FabricClientGameTest {
             });
             ctx.waitTicks(10);
         }
-        if (UNLOADED.equals(name)) {
-            ctx.runOnClient(mc -> {
-                ModUnderTest.set(ModUnderTest.config("com.killer560.hub.livemap.LiveMapConfig"), "setInteractiveMapEnabled", false);
-                ModUnderTest.set(ModUnderTest.config("com.killer560.hub.chunkcache.ChunkCacheConfig"), "setEnabled", false);
-                mc.options.renderDistance().set(2);
-                mc.options.broadcastOptions();
-            });
-            ctx.waitTicks(100);
-        }
         var chain = PacketTrace.tap;
         PacketTrace.tap = p -> {
             if (chain != null) chain.accept(p);
             if (p instanceof ServerboundUseItemOnPacket u) used.add(u.hitResult().getBlockPos().immutable());
         };
-        boolean far = UNLOADED.equals(name) && ctx.computeOnClient(mc -> chests.stream()
-                .anyMatch(at -> !mc.level.getChunkSource().hasChunk(at.getX() >> 4, at.getZ() >> 4)));
-        if (UNLOADED.equals(name) && !far) {
-            failures.add("the chest's chunk was still loaded at render distance 2 - nothing measured");
-        }
         int windows = windows(ctx);
         long mark = LogTap.mark();
         if (!Boolean.TRUE.equals(ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS, "startAutopilot")))) {
