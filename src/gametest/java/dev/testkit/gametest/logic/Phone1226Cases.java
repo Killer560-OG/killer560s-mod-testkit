@@ -96,11 +96,20 @@ final class Phone1226Cases {
 
     private static boolean wait(java.util.function.BooleanSupplier ok) { return PhoneKit.waitFor(ctx, ok, 80); }
 
+    private static boolean hasField(String cls, String field) {
+        try {
+            Mod.field(cls, field);
+            return true;
+        } catch (AssertionError older) {
+            return false;
+        }
+    }
+
     /** As a game that just started: nothing read, no shared file. */
     private static void forgetStore() {
         ctx.runOnClient(mc -> {
             Mod.setField(PhoneKit.STORE, "phones", null);
-            Mod.setField(PhoneKit.STORE, "pc", null);
+            if (Mod.has("phonelink.PhoneState") && hasField(PhoneKit.STORE, "pc")) Mod.setField(PhoneKit.STORE, "pc", null);
             ((Collection<?>) Mod.field(PhoneKit.STORE, "history")).clear();
             ((Collection<?>) Mod.field(PhoneKit.APP, "ADDED")).clear();
             ((Collection<?>) Mod.field(PhoneKit.APP, "USED")).clear();
