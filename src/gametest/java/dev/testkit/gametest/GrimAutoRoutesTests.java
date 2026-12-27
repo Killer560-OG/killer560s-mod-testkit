@@ -1038,16 +1038,16 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 // ackilllogic-1122: the room kill plan's own casts across and etherwarps (four mobs in the arena's corners:
                 // 62-argrim-1122-planprobe found the plan beats the old choice there), his action armed by the plan line so
                 // it goes in the ticks of the plan's steps; second = clearRoom again in a plan cast's own tick.
-                s.test("62-argrim-1122-plan", c -> caseAutoClearHype(c, null, false, false, true));
-                s.test("62-argrim-1122-same-plan-second", c -> caseAutoClearHype(c, null, true, false, true));
+                s.test("62-argrim-1122-plan", c -> planRow(c, null, false));
+                s.test("62-argrim-1122-same-plan-second", c -> planRow(c, null, true));
                 // Names written out whole: the train's preflight looks each listed case up by its literal name.
                 // His right click is USE_CLICK (pressed between ticks, sent on the tick's own pick): the bare USE before the pick
                 // followed by Auto Clear's block click was a PacketOrderN no vanilla client sends (argrim-planuse-exp-1125).
-                s.test("62-argrim-1122-same-plan-use", GrimAutoRoutesTests::planUseRow);
-                s.test("62-argrim-1122-same-plan-openclick", c -> caseAutoClearHype(c, dev.testkit.gametest.SameTick.Act.OPEN_CLICK, false, false, true));
-                s.test("62-argrim-1122-same-plan-attack", c -> caseAutoClearHype(c, dev.testkit.gametest.SameTick.Act.ATTACK, false, false, true));
-                s.test("62-argrim-1122-same-plan-swap", c -> caseAutoClearHype(c, dev.testkit.gametest.SameTick.Act.SWAP, false, false, true));
-                s.test("62-argrim-1122-same-plan-tp", c -> caseAutoClearHype(c, dev.testkit.gametest.SameTick.Act.TP, false, false, true));
+                s.test("62-argrim-1122-same-plan-use", c -> planRow(c, dev.testkit.gametest.SameTick.Act.USE_CLICK, false));
+                s.test("62-argrim-1122-same-plan-openclick", c -> planRow(c, dev.testkit.gametest.SameTick.Act.OPEN_CLICK, false));
+                s.test("62-argrim-1122-same-plan-attack", c -> planRow(c, dev.testkit.gametest.SameTick.Act.ATTACK, false));
+                s.test("62-argrim-1122-same-plan-swap", c -> planRow(c, dev.testkit.gametest.SameTick.Act.SWAP, false));
+                s.test("62-argrim-1122-same-plan-tp", c -> planRow(c, dev.testkit.gametest.SameTick.Act.TP, false));
                 // acoptimal-next4-1125-fix2: the server moves him off the plan when its etherwarp lands (as his own Hyperion
                 // click does); the plan is planned again from there and acts again, Grim clean.
                 s.test("62-argrim-1125-plan-moved", c -> {
@@ -13616,18 +13616,18 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     private static volatile boolean planTaken;
 
     /**
-     * 62-argrim-1122-same-plan-use: his click is armed by the plan's own line. Auto Clear asks for a plan once per state and
+     * The 62-argrim-1122 plan rows (the use row's click is armed by the plan's own line). Auto Clear asks for a plan once per state and
      * never waits for it (KillPlanner), so when the planner thread answers after the first cheap Hyperion hop (6-core second
      * PC, floor graph warming beside it: hop1202-f11x3-def "kill plan: the old choice (~11 ticks) kept", a pass shows
      * "5 step(s) ~23 vs ~27") the room is cleared by hops with no plan and nothing of his click is tested. A plan that comes
      * only then (a session's first row, its planner cold: 43 to 90 ms) can be left with walks alone: his clicks kill the mobs
      * of its casts. Such a row is staged again (up to 4 tries), a fourth miss still fails; any other failure is judged at once.
      */
-    private static void planUseRow(Session c) {
+    private static void planRow(Session c, dev.testkit.gametest.SameTick.Act act, boolean second) {
         for (int attempt = 1; ; attempt++) {
             planTaken = true;
             try {
-                caseAutoClearHype(c, dev.testkit.gametest.SameTick.Act.USE_CLICK, false, false, true);
+                caseAutoClearHype(c, act, second, false, true);
                 return;
             } catch (AssertionError e) {
                 String why = String.valueOf(e.getMessage());
