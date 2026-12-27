@@ -10,14 +10,15 @@ import net.minecraft.world.phys.Vec3;
 import java.util.List;
 
 /**
- * 1227-blaze-chestwalk (mod blaze-chestwalk-1227, cheat build): Lower Blaze finished from the bottom spot. The first aura spots
- * of the secret chest cannot be landed on from there, so the walk must not try them one search at a time.
+ * 1227-blaze-chestwalk (mod blaze-chestwalk-1227, cheat build): Lower Blaze finished from the bottom spot, where on Hypixel the
+ * first three aura spots of the secret chest had no warp path (his 2026-12-26 runs: 49 and 55 ticks to the click). The sim's
+ * planner reaches them all, so three sealed pockets are put first in the list: the walk must not try them one trip at a time.
  */
 public final class SimBlazeWalk1227Tests implements FabricClientGameTest {
     private static final String NAME = "1227-blaze-chestwalk";
     private static final String BLAZE = "autopuzzles.AutoBlaze";
     /** Ticks from the secret trip's start to the chest click, at 40 ms. */
-    private static final int MAX_TICKS = 25;
+    private static final int MAX_TICKS = 30;
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
@@ -67,7 +68,6 @@ public final class SimBlazeWalk1227Tests implements FabricClientGameTest {
             return;
         }
         ctx.waitTicks(20);
-        long mark = LogTap.mark();
         ctx.runOnClient(mc -> {
             Object auto = ModUnderTest.config(Mod.ROOT + "autopuzzles.AutoPuzzlesConfig");
             ModUnderTest.set(auto, "setAutoPuzzlesMasterEnabled", true);
@@ -77,9 +77,38 @@ public final class SimBlazeWalk1227Tests implements FabricClientGameTest {
             ModUnderTest.set(ModUnderTest.config(Mod.ROOT + "puzzlesolvers.BlazeSolverConfig"), "setEnabled", true);
             ModUnderTest.set(ModUnderTest.config(Mod.ROOT + "livemap.LiveMapConfig"), "setInteractiveMapEnabled", true);
             Latency.install(40);
+        });
+        ctx.waitTicks(5);
+        List<BlockPos> sealed = ctx.computeOnClient(mc -> {
+            ModUnderTest.staticCall(Mod.ROOT + BLAZE, "pickSecret", new Class<?>[]{net.minecraft.client.Minecraft.class,
+                    net.minecraft.client.player.LocalPlayer.class}, new Object[]{mc, mc.player});
+            @SuppressWarnings("unchecked")
+            BlockPos first = ((List<BlockPos>) Mod.field(BLAZE, "standSpots")).get(0);
+            return List.of(first.above(7), first.above(7).east(4), first.above(7).west(4));
+        });
+        ctx.runOnClient(mc -> mc.getSingleplayerServer().execute(() -> {
+            var level = mc.getSingleplayerServer().overworld();
+            for (BlockPos at : sealed) {
+                for (BlockPos p : BlockPos.betweenClosed(at.offset(-1, 0, -1), at.offset(1, 3, 1))) {
+                    level.setBlockAndUpdate(p, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+                }
+                level.setBlockAndUpdate(at.above(1), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+                level.setBlockAndUpdate(at.above(2), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+            }
+        }));
+        ctx.waitTicks(40);
+        long start = LogTap.mark();
+        ctx.runOnClient(mc -> {
+            @SuppressWarnings("unchecked")
+            List<BlockPos> spots = new java.util.ArrayList<>(sealed);
+            spots.addAll((List<BlockPos>) Mod.field(BLAZE, "standSpots"));
+            Mod.setField(BLAZE, "standSpots", spots);
+            Mod.setField(BLAZE, "standIdx", 0);
+            Mod.setField(BLAZE, "walkIssued", false);
+            Mod.setField(BLAZE, "secretLegStartMs", System.currentTimeMillis());
             Class<?> stage = Mod.field(BLAZE, "secretStage").getClass();
             for (Object s : stage.getEnumConstants()) {
-                if ("FIND".equals(((Enum<?>) s).name())) {
+                if ("WALK".equals(((Enum<?>) s).name())) {
                     Mod.setField(BLAZE, "secretStage", s);
                 }
             }
@@ -87,11 +116,11 @@ public final class SimBlazeWalk1227Tests implements FabricClientGameTest {
         int ticks = -1;
         for (int t = 1; t <= 300 && ticks < 0; t++) {
             ctx.waitTicks(1);
-            if (LogTap.since(mark).stream().anyMatch(l -> l.contains("Blaze: aura'd the secret"))) {
+            if (LogTap.since(start).stream().anyMatch(l -> l.contains("Blaze: aura'd the secret"))) {
                 ticks = t;
             }
         }
-        List<String> log = LogTap.since(mark);
+        List<String> log = LogTap.since(start);
         for (String l : log) {
             if (l.contains("Blaze:") || l.contains("[Path]")) {
                 System.out.println("[" + NAME + "]   log: " + l.substring(0, Math.min(230, l.length())));
