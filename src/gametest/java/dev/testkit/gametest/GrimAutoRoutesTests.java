@@ -15485,7 +15485,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             mc.player.getInventory().setSelectedSlot(4);
         });
         acDeterministic(ctx, false);
-        ownCastTripPrice(ctx, 300); // every etherwarp trip priced out: Auto Clear walks
+        SimKit.pinTripPrice(ctx, 300); // every etherwarp trip priced out: Auto Clear walks
         // The walk goes along +x; he looks along +z, into the air (or at the floor two blocks ahead of him).
         tpRel(ctx, 6.5, 15.5, 8f, onBlock ? 50f : -4f);
         ctx.waitTicks(10);
@@ -15539,7 +15539,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         });
         List<Sample> s = stopSampling(ctx);
         ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(autoCfg), "setEnabled", false));
-        ownCastTripPrice(ctx, 0);
+        SimKit.pinTripPrice(ctx, 0);
         if (swap) {
             c.server().command("item replace entity @a hotbar.3 from entity @a[limit=1] inventory.26");
             c.server().command("item replace entity @a inventory.26 with air");
@@ -15597,18 +15597,6 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         check(finished && done.get() != null && gaveUp.get() == null, "Auto Clear did not carry on: finished " + finished
                 + ", gave up " + gaveUp.get());
         check(!state.contains("alive"), "the starred mob is " + state + " after the clear");
-    }
-
-    /** Auto Clear's learned etherwarp trip prices, all of them ({@code ticks} 0 = none learned). */
-    private static void ownCastTripPrice(ClientGameTestContext ctx, double ticks) {
-        ctx.runOnClient(mc -> {
-            for (String f : new String[]{"tripMean", "tripMeanAt"}) {
-                java.util.Arrays.fill((double[]) dev.testkit.gametest.mod.Mod.field("autoclear.AutoClearFeature", f), ticks);
-            }
-            for (String f : new String[]{"tripSeen", "tripSeenAt"}) {
-                java.util.Arrays.fill((int[]) dev.testkit.gametest.mod.Mod.field("autoclear.AutoClearFeature", f), ticks > 0 ? 1 : 0);
-            }
-        });
     }
 
     /** Walks started, walk ticks, sprint ticks and Hyperion-ready ticks so far; {-1,..} on a jar without the counters (origin). */
