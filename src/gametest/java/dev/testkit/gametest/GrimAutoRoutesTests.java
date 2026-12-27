@@ -17006,6 +17006,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         }
     }
 
+    private static int missedSpot;
+
     /**
      * 62-argrim-1226-missed-* (mod missedsecrets-1226): the Autopilot's route ends without one secret and "Pick Up Missed
      * Secrets" gets it: a chest by a warp, one by a walk, or a walled-in item by the Dungeon Breaker. {@code act} is his
@@ -17018,7 +17020,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         String cfgName = "com.killer560.hub.autosecret.AutoSecretConfig";
         boolean dig = kind.equals("dig");
         int sx = kind.equals("walk") ? 18 : 8;
-        int sz = kind.equals("walk") ? 22 : 10;
+        int sz = kind.equals("walk") ? 22 : 6 + missedSpot++ % 9;   // Secret Aura remembers a chest it clicked
         ctx.runOnClient(mc -> {
             runStartedForTest(true);
             Object cfg = ModUnderTest.config(cfgName);
@@ -17031,6 +17033,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         arena(ctx, false);
         Map<int[], String> blocks = new LinkedHashMap<>();
         if (dig) {
+            blocks.put(new int[]{sx, F + 2, sz}, "minecraft:stone");
             for (int y = F; y <= F + 1; y++) {
                 for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
                     blocks.put(new int[]{sx + d[0], y, sz + d[1]}, "minecraft:stone");
