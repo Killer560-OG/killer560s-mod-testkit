@@ -122,10 +122,10 @@ public class SimApCharges1226Tests implements FabricClientGameTest {
             }
             if (far) {
                 floor(ctx, 2);
-                planUnsent(ctx, facts);
-                SimMobFloorTests.leave(ctx);
+                planUnsent(ctx, facts); // stops the Autopilot mid search: the run's first trip is pressed right behind it
+            } else {
+                floor(ctx, 16);
             }
-            floor(ctx, 16);
             if (!far) {
                 routes = routes(ctx);
             }
@@ -358,7 +358,7 @@ public class SimApCharges1226Tests implements FabricClientGameTest {
         List<String> rooms = picks.stream().filter(p -> p.startsWith("SECRET ")).map(p -> p.substring(7, p.lastIndexOf(" at "))).distinct().toList();
         if (charges > 3) {
             bad = "the premise failed: " + charges + " charges at the start";
-        } else if (loaded.isEmpty()) {
+        } else if (loaded.isEmpty() != name.equals(FAR)) {
             bad = "the premise failed: the rooms' chunks on the client at the start are " + loaded;
         } else if (broken < BLOCKS) {
             bad = "the breaker node never broke its blocks";
@@ -366,6 +366,8 @@ public class SimApCharges1226Tests implements FabricClientGameTest {
             bad = "it stood " + waited + " tick(s) waiting for charges, want at most " + MOST_WAIT;
         } else if (!rooms.equals(List.of(HOLDS, BREAKS))) {
             bad = "want " + HOLDS + " before " + BREAKS + ", got " + rooms;
+        } else if (name.equals(FAR) && over < 0) {
+            bad = "a trip through chunks not sent yet never arrived";
         }
     }
 }
