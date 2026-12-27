@@ -38,9 +38,19 @@ final class HxPuzzleDone1226Cases {
     }
 
     static void register(Session s) {
-        s.test("1226-hx-puzzledone-blaze", c -> inRoom(c, "Lower Blaze", () -> blaze(c)));
-        s.test("1226-hx-puzzledone-blaze-not", c -> inRoom(c, "Higher Blaze", () -> blazeNot(c)));
-        s.test("1226-hx-puzzledone-beams", c -> inRoom(c, "Creeper Beams", () -> beams(c)));
+        s.test("1226-hx-puzzledone-blaze", c -> once(c, "Lower Blaze", () -> blaze(c)));
+        s.test("1226-hx-puzzledone-blaze-not", c -> once(c, "Higher Blaze", () -> blazeNot(c)));
+        s.test("1226-hx-puzzledone-beams", c -> once(c, "Creeper Beams", () -> beams(c)));
+    }
+
+    /** A done room must not stay marked for the next case in this world. */
+    private static void once(Session c, String room, Runnable body) {
+        try {
+            inRoom(c, room, body);
+        } finally {
+            newRun(c);
+            c.ctx().waitTicks(2);
+        }
     }
 
     private static void blaze(Session c) {
