@@ -56,6 +56,9 @@ final class HxWarp1224Cases {
         return c.onClient(mc -> ((Number) Mod.staticCall(CE, getter)).intValue());
     }
 
+    /** No ethermerge: sneaking or not, a use is Instant Transmission. */
+    private static final String AOTE = "minecraft:diamond_sword[custom_data={id:\"ASPECT_OF_THE_END\"},unbreakable={}]";
+
     private static void use(Session c) {
         c.onClient(mc -> mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND));
     }
@@ -182,7 +185,7 @@ final class HxWarp1224Cases {
         }
     }
 
-    /** {@code casts} Wither Impacts before the path starts (of two, the first answered by then); 0 = one plain AOTV use. */
+    /** {@code casts} Wither Impacts before the path starts (of two, the first answered by then); 0 = one plain Instant Transmission. */
     private static void impactStart(Session c, int casts) {
         if (!Mod.isCheat()) {
             c.skipLegit("legit jar: the map's warps are cheat-only");
@@ -190,7 +193,7 @@ final class HxWarp1224Cases {
         }
         try {
             HxStray1125Cases.area(c);
-            c.hx().give(3, casts == 0 ? HxStray1125Cases.AOTV : HYPE);
+            c.hx().give(3, casts == 0 ? AOTE : HYPE);
             // A block in the air to the side: the path's look misses it once the dash has moved him.
             BlockPos block = BlockPos.containing(casts == 1 ? XA : XA + 8, Y + 2, ZA + 14);
             c.server().command("setblock " + block.getX() + " " + block.getY() + " " + block.getZ() + " smooth_stone");
@@ -207,11 +210,11 @@ final class HxWarp1224Cases {
             int corr0 = count(c, "serverCorrections");
             int foreign0 = count(c, "foreignLandings");
             if (casts == 2) {
-                double z0 = c.onClient(mc -> mc.player.getZ());
+                double x0 = c.onClient(mc -> mc.player.getX());
                 use(c);
                 c.ctx().waitTicks(3);
                 use(c);
-                for (int i = 0; i < 20 && c.onClient(mc -> mc.player.getZ()) - z0 < 1; i++) {
+                for (int i = 0; i < 20 && c.onClient(mc -> mc.player.getX()) - x0 < 1; i++) {
                     c.ctx().waitTicks(1);
                 }
             }
