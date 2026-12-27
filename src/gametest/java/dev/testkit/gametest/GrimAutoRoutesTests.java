@@ -10788,9 +10788,16 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     + " {NoAI:1b,Invulnerable:1b,Silent:1b,Tags:[\"sametick\"]}", z[0], z[1], z[2]));
             ctx.waitTicks(5);
             h = dev.testkit.gametest.hx.HisUse.pattern(c, "AA.");
-            walkOnto(ctx, 7.5, 14.5, 10, 14);
+            // Walked from inside the mob's reach, and only until the node's click: the node runs and completes in one
+            // tick, so walkOnto never saw it running and walked him through the mob into the lever.
+            tpRel(ctx, 8.9, 14.5, -90f, 0f);
+            ctx.getInput().holdKey(o -> o.keyUp);
+            try {
+                waitFor(ctx, 40, () -> String.valueOf(blockState(ctx, 13, F + 1, 14)).contains("powered=true"));
+            } finally {
+                ctx.getInput().releaseKey(o -> o.keyUp);
+            }
             ctx.waitTicks(20);
-            System.out.println("handnode row: " + ctx.computeOnClient(mc -> mc.player.position() + " crosshair " + mc.hitResult.getType() + " at " + mc.hitResult.getLocation()));
             check(String.valueOf(blockState(ctx, 13, F + 1, 14)).contains("powered=true"), "the empty-hand node did not flip the lever");
             h.judge("Auto Routes empty-hand node", "use_item_on", 1);
         } finally {
