@@ -151,6 +151,17 @@ final class HxHideLow1129Cases {
         SameTick st = null;
         try {
             stage(c, act == SameTick.Act.ATTACK);
+            if (act == SameTick.Act.USE_CLICK) {
+                // After our first cast the blade stays in hand, so his click is a Wither Impact too. With nothing to stop
+                // it each one moves him 10 blocks and our cast waits out a teleport settle that never ends. Walls 5 out
+                // keep him on the floor and past his click's reach.
+                BlockPos at = c.onClient(mc -> mc.player.blockPosition());
+                for (int[] w : new int[][]{{-5, -5, -5, 5}, {5, -5, 5, 5}, {-5, -5, 5, -5}, {-5, 5, 5, 5}}) {
+                    c.server().command(String.format("fill %d 69 %d %d 72 %d stone", at.getX() + w[0], at.getZ() + w[1],
+                            at.getX() + w[2], at.getZ() + w[3]));
+                }
+                c.ctx().waitTicks(5);
+            }
             int casts0 = count(c, "casts");
             int circles0 = count(c, "circles");
             if (act != null) {
