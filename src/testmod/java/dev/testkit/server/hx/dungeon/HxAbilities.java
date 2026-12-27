@@ -131,6 +131,19 @@ public final class HxAbilities {
     private static float heardYaw;
     private static float heardPitch;
 
+    /**
+     * The answers a case asks for ({@link #setAnswers}), all off by default. {@code REFUSE}: these etherwarps, counted from the
+     * call, make no teleport and are acked like any use. {@code loseUses}: the next uses the server never hears (no warp, no
+     * ack). {@code ackLeadMs}: the ack goes out this long BEFORE its teleport, an order Hypixel never sends; -1 off, 0 right
+     * before it. The call's {@code blockHalf} is {@link #blockCasts}: the answers go out as teleport, resent blocks, ack.
+     */
+    private static final Set<Integer> REFUSE = new HashSet<>();
+    private static int warpUses;
+    private static int warpsRefused;
+    private static int loseUses;
+    private static int usesLost;
+    private static int ackLeadMs = -1;
+
     private static final double ETHERWARP_RANGE = 57.0;
     private static final double ETHERWARP_LANDING_OFFSET = 0.05;
     private static final double TRANSMISSION_BASE = 8.0;
@@ -151,6 +164,7 @@ public final class HxAbilities {
             npcLook = false;
             blockCasts = false;
             BLOCK_CAST.clear();
+            setAnswers("", 0, false, -1); // the casts from the block half end with them
         }
         System.out.println("[testkit] hypixel ability emulation " + (on ? "ON" : "off"));
     }
@@ -254,6 +268,8 @@ public final class HxAbilities {
         o.addProperty("usesTaken", usesTaken);
         o.addProperty("npcDropped", npcDropped);
         o.addProperty("warpsFromBlock", warpsFromBlock);
+        o.addProperty("warpsRefused", warpsRefused);
+        o.addProperty("usesLost", usesLost);
         o.addProperty("superbooms", superbooms);
         o.addProperty("boomDrops", boomDrops);
         o.addProperty("boomBlocks", boomBlocks);
@@ -341,6 +357,31 @@ public final class HxAbilities {
         blockCasts = on;
         BLOCK_CAST.clear();
         System.out.println("[testkit] hypixel casts from the block half " + (on ? "ON" : "off"));
+    }
+
+    /** {@code refuse}: 1-based numbers of the etherwarps from now on that get no teleport, comma-separated. */
+    static void setAnswers(String refuse, int lose, boolean fromBlockHalf, int leadMs) {
+        REFUSE.clear();
+        for (String n : refuse.split(",")) {
+            if (!n.isBlank()) {
+                REFUSE.add(Integer.parseInt(n.trim()));
+            }
+        }
+        warpUses = 0;
+        loseUses = lose;
+        ackLeadMs = leadMs;
+        CLICK_TAKEN.clear();
+        setBlockCasts(fromBlockHalf);
+    }
+
+    /** From {@code handleUseItem}'s head, server thread: true drops this use before the server hears it. */
+    public static boolean losesUse() {
+        if (!enabled || loseUses <= 0) {
+            return false;
+        }
+        loseUses--;
+        usesLost++;
+        return true;
     }
 
     private static boolean takesClick(net.minecraft.world.level.block.Block b) {
@@ -450,6 +491,10 @@ public final class HxAbilities {
         if (manaRefuse > 0 && --manaRefuse == 0) {
             sp.connection.send(new net.minecraft.network.protocol.game.ClientboundSystemChatPacket(
                     net.minecraft.network.chat.Component.literal("NOT ENOUGH MANA"), true));
+            return;
+        }
+        if (REFUSE.contains(++warpUses)) {
+            warpsRefused++;
             return;
         }
         if (warpPush > 0 && --warpPush == 0) {
@@ -750,6 +795,12 @@ public final class HxAbilities {
 
     /** {@code SimAbilities.teleport}: a real server teleport, rotation relative and zero. */
     private static void teleport(ServerPlayer sp, double x, double y, double z) {
+        if (ackLeadMs >= 0) {
+            sp.connection.send(new net.minecraft.network.protocol.game.ClientboundBlockChangedAckPacket(
+                    ((dev.testkit.server.mixin.AccessorServerGamePacketListener) sp.connection).testkit$ackUpTo()));
+            sp.connection.resumeFlushing();
+            java.util.concurrent.locks.LockSupport.parkNanos(ackLeadMs * 1_000_000L);
+        }
         sp.teleportTo((ServerLevel) sp.level(), x, y, z, Set.of(Relative.Y_ROT, Relative.X_ROT), 0f, 0f, false);
         lastLanding = new Vec3(x, y, z);
     }
