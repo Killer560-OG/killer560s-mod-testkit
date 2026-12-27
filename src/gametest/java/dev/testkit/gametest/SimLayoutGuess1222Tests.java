@@ -33,8 +33,8 @@ import java.util.TreeSet;
  * </ul>
  * <ul>
  *   <li>mapguess-whole-1226, mapguess-doors-1226: the guess is one floor. Hidden tiles are joined into big rooms, every
- *       hidden tile is in exactly one guessed room, fainter doors are painted between them (also on the Interactive Map and
- *       with Stream Safe on), and opening one room leaves at least half of the drawn rooms as they were.</li>
+ *       hidden tile is in exactly one guessed room, fainter doors are painted between them (also with Stream Safe on; the sim's
+ *       Interactive Map shows the whole floor instead), and opening one room leaves at least half of the drawn rooms as they were.</li>
  * </ul>
  * A screenshot of each map is kept for a look by eye, one of them with about half the floor opened.
  */
@@ -176,9 +176,11 @@ public class SimLayoutGuess1222Tests implements FabricClientGameTest {
             failures.add("the corner is not split into " + kinds + ", the likeliest (" + likeliest + ") the widest: " + show(split));
         }
         screenshot(ctx, "on");
-        String plan = plan(ctx);
-        whole(ctx, failures, guessed, plan);
+        // what is painted first, the test hook after, so a jar without it still fails on its drawing
+        whole(ctx, failures, guessed);
         elsewhere(ctx, failures);
+        String plan = plan(ctx);
+        tiles(ctx, failures, plan);
 
         // ---- the same map for 200 ticks ----
         int computes = ctx.computeOnClient(mc -> {
@@ -269,7 +271,7 @@ public class SimLayoutGuess1222Tests implements FabricClientGameTest {
     }
 
     /** The drawn guess is one floor: hidden tiles joined, doors between them, each hidden tile in one room. */
-    private static void whole(ClientGameTestContext ctx, List<String> failures, List<int[]> fills, String plan) {
+    private static void whole(ClientGameTestContext ctx, List<String> failures, List<int[]> fills) {
         int joins = 0;
         for (int row = 0; row < 6; row++) {
             for (int col = 0; col < 6; col++) {
@@ -293,14 +295,19 @@ public class SimLayoutGuess1222Tests implements FabricClientGameTest {
             }
         }
         long doors = doors(ctx, fills);
-        List<Integer> tiles = rooms(plan).stream().flatMap(r -> hidden(r).stream()).toList();
-        println("whole floor: " + joins + " join(s) between hidden tiles, " + doors + " guessed door(s); " + plan);
+        println("whole floor: " + joins + " join(s) between hidden tiles, " + doors + " guessed door(s)");
         if (joins < 6) {
             failures.add("the hidden tiles are not joined into rooms: " + joins + " join(s) drawn");
         }
         if (doors < 8) {
             failures.add("only " + doors + " guessed door(s) drawn");
         }
+    }
+
+    /** Every hidden tile is in exactly one guessed room. */
+    private static void tiles(ClientGameTestContext ctx, List<String> failures, String plan) {
+        List<Integer> tiles = rooms(plan).stream().flatMap(r -> hidden(r).stream()).toList();
+        println("guessed rooms: " + plan);
         if (tiles.size() != new TreeSet<>(tiles).size()) {
             failures.add("two guessed rooms share a tile: " + plan);
         }
@@ -312,7 +319,7 @@ public class SimLayoutGuess1222Tests implements FabricClientGameTest {
         }
     }
 
-    /** The other places that draw it: the map with Stream Safe on (the game's own copy) and the Interactive Map. */
+    /** The map with Stream Safe on (the game's own copy) draws it; the sim's Interactive Map shows the whole floor, so no guess. */
     private static void elsewhere(ClientGameTestContext ctx, List<String> failures) {
         List<int[]> safe = ctx.computeOnClient(mc -> {
             try (AutoCloseable funny = Mod.with(MAP, "FunnyMap", true); AutoCloseable stream = Mod.with(MAP, "StreamSafe", true)) {
@@ -342,8 +349,9 @@ public class SimLayoutGuess1222Tests implements FabricClientGameTest {
         if (doors(ctx, safe) < 8) {
             failures.add("no guessed floor on the map with Stream Safe on");
         }
-        if (doors(ctx, screen) < 8) {
-            failures.add("no guessed floor on the Interactive Map");
+        if (screen.isEmpty() || doors(ctx, screen) != 0) {
+            failures.add("the sim's Interactive Map paints a guess over its full floor or was not drawn: " + screen.size()
+                    + " fill(s), " + doors(ctx, screen) + " guessed door(s)");
         }
     }
 
