@@ -493,6 +493,8 @@ public class SimTttGaps1129Tests implements FabricClientGameTest {
         SimAutoSecretTests.writeRoutes(ctx, Map.of());
         dev.testkit.harness.PearlSpread.set(true);
         hook();
+        // Timed from the click: a cold trip-cache task on the planner thread would sit in front of the gap's search.
+        tripCache(ctx, false);
         java.util.function.Consumer<net.minecraft.network.protocol.Packet<?>> tap = dev.testkit.harness.PacketTrace.tap;
         String facts = "";
         try {
@@ -552,6 +554,7 @@ public class SimTttGaps1129Tests implements FabricClientGameTest {
             t.printStackTrace(System.out);
         } finally {
             watching = false;
+            tripCache(ctx, true);
             dev.testkit.harness.PearlSpread.set(false);
             ctx.runOnClient(mc -> {
                 dev.testkit.harness.PacketTrace.tap = tap;
@@ -568,6 +571,16 @@ public class SimTttGaps1129Tests implements FabricClientGameTest {
                     failures.isEmpty() ? facts : String.join("; ", failures), List.of(), List.of());
             SuiteVerdict.finished(CLICK);
         }
+    }
+
+    private static void tripCache(ClientGameTestContext ctx, boolean on) {
+        ctx.runOnClient(mc -> {
+            try {
+                Class.forName("com.killer560.hub.livemap.autoclear.TripCache").getField("testDisabled").setBoolean(null, !on);
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError(e);
+            }
+        });
     }
 
     // ---- the chest that is air from far away (ttt-leave-1226) --------------------------------------------------------
@@ -601,7 +614,13 @@ public class SimTttGaps1129Tests implements FabricClientGameTest {
                 }
             }
             ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_SCORE, "creditRoomSecrets", new Class<?>[]{String.class, int.class},
-                    new Object[]{"test", (Integer) ModUnderTest.staticCall(SIM_SCORE, "secretsTotal") - 1}));
+                    new Object[]{"test", (Integer) ModUnderTest.staticCall(SIM_SCORE, "secretsTotal") - 2}));
+            ctx.runOnClient(mc -> {
+                ModUnderTest.staticCall("com.killer560.hub.roomsim.SimRoomState", "markCleared",
+                        new Class<?>[]{String.class}, new Object[]{"New Trap"});
+                ModUnderTest.staticCall(SIM_SCORE, "creditRoomSecrets", new Class<?>[]{String.class, int.class},
+                        new Object[]{"New Trap", 1});
+            });
             String in = null;
             for (int[] d : new int[][]{{0, 0}, {-9, -9}, {9, -9}, {-9, 9}, {9, 9}}) {
                 if (!"Tic Tac Toe".equals(in)) {
