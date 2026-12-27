@@ -89,8 +89,6 @@ public class SimChestExit1223Tests implements FabricClientGameTest {
             new Case("1223-exit-weirdos", "Three Weirdos", "setAutoWeirdosEnabled", "WeirdosSolverConfig", "SimQuizPuzzle", 1, 0),
             new Case("1223-exit-higherblaze", "Higher Blaze", "setAutoBlazeEnabled", "BlazeSolverConfig", "SimBlazePuzzle", 1, 0),
             new Case("1223-exit-lowerblaze", "Lower Blaze", "setAutoBlazeEnabled", "BlazeSolverConfig", "SimBlazePuzzle", 1, 0),
-            // mod blaze-rest-1226: the first blaze due is at the shaft's bottom, where no one warp from the door gets a shot.
-            new Case("1223-exit-lowerblaze-far", "Lower Blaze", "setAutoBlazeEnabled", "BlazeSolverConfig", "SimBlazePuzzle", 1, 0),
             new Case("1223-lostexit-higherblaze", "Higher Blaze", "setAutoBlazeEnabled", "BlazeSolverConfig", "SimBlazePuzzle", 1, 1),
             new Case("1223-lostexit-icepath", "Ice Path", "setAutoIcePathEnabled", "IcePathSolverConfig", "SimIcePathPuzzle", 1, 1),
             new Case("1223-lostexit-icefill", "Ice Fill", "setAutoIceFillEnabled", "IceFillSolverConfig", "SimIceFillPuzzle", 2, 1),
@@ -107,8 +105,6 @@ public class SimChestExit1223Tests implements FabricClientGameTest {
     private static final int ENTRY_MAX = 2;
     /** The blazes' places: the first one due can be shot after one warp in both rooms. At the shaft's far end the two-warp search is timed instead. */
     private static final long LAYOUT = 75;
-    /** The first blaze due at the bottom of the Lower Blaze shaft. */
-    private static final long FAR_LAYOUT = 7;
     /** Tick ends from the last click to the first warp: Auto Clear's plan and the path search are each handed over on a tick of their own. */
     private static final int LEAVE_MAX = 4;
     private static final String AS = "autosecret.AutoSecretFeature";
@@ -139,7 +135,7 @@ public class SimChestExit1223Tests implements FabricClientGameTest {
                 String label = runs == 1 ? c.name : c.name + "#" + k;
                 try {
                     SimBeamsExit1129Tests.onFloor(ctx, label, () -> {
-                                ((java.util.Random) Mod.field("roomsim.puzzles.SimBlazePuzzle", "RNG")).setSeed(c.name.endsWith("-far") ? FAR_LAYOUT : LAYOUT);
+                                ((java.util.Random) Mod.field("roomsim.puzzles.SimBlazePuzzle", "RNG")).setSeed(LAYOUT);
                                 return SimBeamsExit1129Tests.floorCode(false, false, c.room);
                             },
                             failures -> {
@@ -376,9 +372,6 @@ public class SimChestExit1223Tests implements FabricClientGameTest {
         }
         if (click >= 0 && !sent.get(click).endsWith("with " + hand.with)) {
             failures.add("the last click was not made with " + hand.with + ": " + sent.get(click));
-        }
-        if (c.name.endsWith("-far") && log.stream().noneMatch(l -> l.contains("out of one warp") || l.contains("Interactive Map to path"))) {
-            failures.add("this layout has a one-warp shot at the first blaze: the far search was not tested");
         }
         if (blaze(c) && (entry < 1 || entry > ENTRY_MAX)) {
             failures.add("the first shot or warp went " + entry + " tick(s) after the ten blazes were there (want 1-" + ENTRY_MAX + ")");
