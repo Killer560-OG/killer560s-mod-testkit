@@ -51,10 +51,10 @@ final class HxPuzzleDone1226Cases {
         nothing(c, puzzles, "with one blaze left");
         kill(c, 1);
         counted(c, puzzles, "higher or lower", "Lower Blaze");
-        tab(c, "template", "dungeon", "rooms", ROOMS + 1, "puzzles", rows(OPEN));
+        tab(c, "template", "dungeon", "rooms", ROOMS + 1, "puzzles", rows(OPEN, OPEN));
         c.ctx().waitTicks(25);
         same(c, puzzles, "Completed Rooms caught up");
-        tab(c, "template", "dungeon", "rooms", ROOMS + 1, "puzzles", rows(DONE));
+        tab(c, "template", "dungeon", "rooms", ROOMS + 1, "puzzles", rows(DONE, OPEN));
         c.ctx().waitTicks(25);
         same(c, puzzles, "the checkmark caught up");
         newRun(c);
@@ -121,7 +121,7 @@ final class HxPuzzleDone1226Cases {
         nothing(c, puzzles, "with three pairs joined");
         set(c, PAIRS[3], "prismarine");
         counted(c, puzzles, "creeper beams", "Creeper Beams");
-        tab(c, "template", "dungeon", "rooms", ROOMS + 1, "puzzles", rows(DONE));
+        tab(c, "template", "dungeon", "rooms", ROOMS + 1, "puzzles", rows(OPEN, DONE));
         c.ctx().waitTicks(25);
         same(c, puzzles, "the tab list caught up");
     }
@@ -179,8 +179,8 @@ final class HxPuzzleDone1226Cases {
 
     // ---- the floor ---------------------------------------------------------------------------------------------------
 
-    private static List<Map<String, String>> rows(String state) {
-        return List.of(Map.of("name", "Higher Or Lower", "state", state), Map.of("name", "Creeper Beams", "state", state));
+    private static List<Map<String, String>> rows(String blaze, String beams) {
+        return List.of(Map.of("name", "Higher Or Lower", "state", blaze), Map.of("name", "Creeper Beams", "state", beams));
     }
 
     private static void newRun(Session c) {
@@ -262,7 +262,7 @@ final class HxPuzzleDone1226Cases {
             c.server().command("tp @a -185.5 100 -185.5");
             c.waitUntil("on the floor", mc -> mc.player.onGround() && mc.player.getX() < -180, 200);
             sidebar(c, "template", "dungeon", "floor", "F7", "cleared", 28);
-            dungeon(c, "rooms", ROOMS, "puzzles", rows(OPEN));
+            dungeon(c, "rooms", ROOMS, "puzzles", rows(OPEN, OPEN));
             c.onClient(mc -> {
                 HxBatCases.newRunNow();
                 return null;
