@@ -44,17 +44,6 @@ final class Phone1226Cases {
     private Phone1226Cases() {
     }
 
-    private static boolean here() { return Mod.has(PhoneKit.APP) && Mod.has(PhoneKit.STORE) && Mod.has("phonelink.PhoneState") && hasShared(); }
-
-    private static boolean hasShared() {
-        try {
-            Mod.field(PhoneKit.APP, "GAME");
-            return true;
-        } catch (AssertionError older) {
-            return false;
-        }
-    }
-
     private static Object crypto(String method, Object... args) { return Mod.staticCall(PhoneKit.CRYPTO, method, args); }
 
     private static byte[] none() { return (byte[]) Mod.field(PhoneKit.CRYPTO, "NONE"); }
@@ -131,7 +120,7 @@ final class Phone1226Cases {
     }
 
     static void pc(LogicCase c) {
-        if (!here()) {
+        if (!PhoneKit.here()) {
             c.skip("the shared pairing", "not in this jar");
             return;
         }
@@ -302,7 +291,7 @@ final class Phone1226Cases {
 
     static void app(LogicCase c) throws Exception {
         String base = System.getProperty("killer560.net.relay", ""), driver = System.getenv("PHONE_DRIVER");
-        if (!here() || !base.startsWith("http://127.0.0.1") || driver == null) {
+        if (!PhoneKit.here() || !base.startsWith("http://127.0.0.1") || driver == null) {
             c.skip("the real client", "needs a local relay and PHONE_DRIVER");
             return;
         }
