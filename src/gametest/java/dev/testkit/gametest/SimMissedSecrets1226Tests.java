@@ -189,8 +189,20 @@ public class SimMissedSecrets1226Tests implements FabricClientGameTest {
                         for (var e : server.overworld().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
                                 new net.minecraft.world.phys.AABB(item).inflate(1.5))) {
                             if (!moved[0]) {
-                                e.teleportTo(e.getX() + 3.0, e.getY(), e.getZ());
-                                moved[0] = true;
+                                // three blocks to the first side with open air and a floor
+                                for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+                                    var l = server.overworld();
+                                    BlockPos b = e.blockPosition();
+                                    if (java.util.stream.IntStream.rangeClosed(1, 3).allMatch(k -> l.getBlockState(
+                                            b.relative(d, k)).getCollisionShape(l, b.relative(d, k)).isEmpty())
+                                            && !l.getBlockState(b.relative(d, 3).below()).isAir()) {
+                                        e.teleportTo(e.getX() + 3 * d.getStepX(), e.getY(), e.getZ() + 3 * d.getStepZ());
+                                        e.setDeltaMovement(0, 0, 0);
+                                        moved[0] = true;
+                                        System.out.println("[" + name + "] item moved " + d + " of " + b.toShortString());
+                                        break;
+                                    }
+                                }
                             }
                         }
                     });
@@ -234,6 +246,11 @@ public class SimMissedSecrets1226Tests implements FabricClientGameTest {
         }
         if (FALLEN.equals(name) && !moved[0]) {
             failures.add("the item never showed, so nothing fell aside");
+        }
+        String spot = "it lies at " + item.toShortString();
+        if (FALLEN.equals(name) && log.stream().noneMatch(l -> l.contains(" for item ") && l.contains("it lies at ")
+                && !l.contains(spot))) {
+            failures.add("no step went after the item where it had fallen (" + spot + ")");
         }
         if (steps == 0 || !taken) {
             failures.add("the item secret was not fetched (" + steps + " step(s))");
