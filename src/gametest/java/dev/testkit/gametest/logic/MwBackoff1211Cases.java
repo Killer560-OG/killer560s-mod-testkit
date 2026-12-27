@@ -1,6 +1,9 @@
 package dev.testkit.gametest.logic;
 
+import dev.testkit.gametest.LogTap;
 import dev.testkit.gametest.mod.Mod;
+
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 
 /**
  * 1211-logic-mw-backoff (mod ewaim-mwbackoff-1211): Multi Warp's burst width backs off one after a partial grant (the server

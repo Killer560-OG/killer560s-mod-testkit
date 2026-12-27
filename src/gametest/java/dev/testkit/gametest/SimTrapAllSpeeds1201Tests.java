@@ -471,7 +471,9 @@ public class SimTrapAllSpeeds1201Tests implements FabricClientGameTest {
             }
         }
         stop(ctx);
-        long pre = lines.stream().filter(l -> l.contains(label + ": pre-planned walk for speed " + speed + " (")).count();
+        // Old Trap's way out comes from no table: it goes straight out by the door at any speed (oldtrap-exit-1225).
+        String walk = p.trap.equals("Old Trap") && p.src == 4 ? ": straight out, " : ": pre-planned walk for speed " + speed + " (";
+        long pre = lines.stream().filter(l -> l.contains(label + walk)).count();
         if (why == null && !arrived) {
             why = "the walk did not end in " + MAX_TICKS + " ticks";
         }
@@ -480,7 +482,7 @@ public class SimTrapAllSpeeds1201Tests implements FabricClientGameTest {
         }
         if (outside) {   // live planning is the old path: only a bundled walk outside the table is a failure; how live went is reported
             System.out.println("[" + NAME + "] EDGE " + id + ": bundled lines " + pre + ", " + (arrived ? "arrived" : "did not arrive: " + why));
-            if (pre != 0) {
+            if (pre != 0 && !walk.contains("straight")) {
                 p.failed.add(id + ": the table answered outside 100..700");
             }
             return;
