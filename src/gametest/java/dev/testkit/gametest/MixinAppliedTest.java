@@ -44,8 +44,8 @@ import java.util.stream.Stream;
  * MixinExtras one (whose call sits in a generated wrapper) from anywhere in the target class. Also: every class in the
  * jar annotated {@code @Mixin} must be listed in a config, and every listed class must exist.
  *
- * <p>Control: testkit.mixinaudit.mixins.json holds one good and four deliberately broken handlers on Minecraft; the case
- * fails unless the good one is seen applied and all four broken ones are reported, so a vacuous audit cannot pass.
+ * <p>Control: testkit.mixinaudit.mixins.json holds two good and five deliberately broken handlers on Minecraft; the case
+ * fails unless the good ones are seen applied and all five broken ones are reported, so a vacuous audit cannot pass.
  *
  * <p>{@link #EXCEPTIONS}: handlers that legitimately never apply in this run, each with its reason.
  */
@@ -85,6 +85,14 @@ public class MixinAppliedTest implements FabricClientGameTest {
         EXCEPTIONS.put("MenuSliderMixin#killer560smod$themedSliderHandle263", only263);
         EXCEPTIONS.put("MobSkinLocalPlayerStateMixin", "26.3 only: LevelExtractor.extractPlayerState does not exist on 26.2 (javap; the class javadoc says so)");
         EXCEPTIONS.put("Ap3ViewYawMixin#killer560smod$ap3FrozenPitch", "26.2 only: 26.3 inherits getViewXRot from Entity, Ap3ViewPitchMixin catches it there");
+        String only262 = "26.2 only by design (the handler name ends 262): the method it names does not exist on 26.3, its twin applies there";
+        EXCEPTIONS.put("QolArmorStandMixin#killer560smod$qolvisuals$stand262", only262);
+        EXCEPTIONS.put("DoorBreakParticleMixin#killer560smod$doorSpecks262", only262);
+        EXCEPTIONS.put("DoorBreakParticleMixin#killer560smod$glassSpecks262", only262);
+        EXCEPTIONS.put("FingerprintReadbackMixin#killer560smod$signLine262", only262);
+        String antiMacro = "antimacro/AntiMacroMixinPlugin applies the Anti Macro mixins only when AntiMacroModule.AVAILABLE (off in every build until after 2.0)";
+        EXCEPTIONS.put("AntiMacroReceiveMixin", antiMacro);
+        EXCEPTIONS.put("AntiMacroSendMixin", antiMacro);
     }
 
     private record Injector(String mixin, String handler, String kind, boolean strict, List<String> selectors,
@@ -120,15 +128,18 @@ public class MixinAppliedTest implements FabricClientGameTest {
                 controlMiss.add(l);
             }
             String joined = String.join("\n", control);
-            for (String bad : new String[]{"testkit$auditBadMethod", "testkit$auditBadAt", "testkit$auditBadWrap", "testkit$auditBadCondition"}) {
+            for (String bad : new String[]{"testkit$auditBadMethod", "testkit$auditBadAt", "testkit$auditBadWrap", "testkit$auditBadCondition",
+                    "testkit$auditBadInit"}) {
                 if (!joined.contains("#" + bad + " ")) {
                     problems.add("CONTROL: the broken handler " + bad + " was NOT reported (the audit is blind): " + control);
                 }
             }
-            if (joined.contains("#testkit$auditGood ")) {
-                problems.add("CONTROL: the good handler testkit$auditGood was reported as unapplied: " + control);
+            for (String good : new String[]{"testkit$auditGood", "testkit$auditGoodInit"}) {
+                if (joined.contains("#" + good + " ")) {
+                    problems.add("CONTROL: the good handler " + good + " was reported as unapplied: " + control);
+                }
             }
-            s.log("[mixinaudit] control reported " + control.size() + " of 4 broken handlers");
+            s.log("[mixinaudit] control reported " + control.size() + " of 5 broken handlers");
 
             // ---- the mod ----
             List<String> misses = new ArrayList<>();
@@ -339,6 +350,10 @@ public class MixinAppliedTest implements FabricClientGameTest {
         if (paren >= 0) {
             desc = name.substring(paren);
             name = name.substring(0, paren);
+        }
+        // "<init>*" is Mixin's way to say every overload of that one name.
+        if (name.length() > 1 && name.endsWith("*")) {
+            name = name.substring(0, name.length() - 1);
         }
         List<MethodNode> matched = new ArrayList<>();
         for (MethodNode mn : post.methods) {

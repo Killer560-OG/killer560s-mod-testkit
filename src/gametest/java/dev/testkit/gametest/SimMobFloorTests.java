@@ -310,7 +310,7 @@ public class SimMobFloorTests implements FabricClientGameTest {
             ctx.waitTicks(5);
             placed = LogTap.since(mark0).stream().filter(l -> l.contains("[Sim] live mobs placed:")).findFirst().orElse(null);
         }
-        SimAutoClearTests.awaitFloorChunks(ctx);
+        FloorChunks.await(ctx);
         List<String> log0 = LogTap.since(mark0);
         String planLine = log0.stream().filter(l -> l.contains("[Sim] floor with mobs: path")).findFirst().orElse(null);
         boolean starting = log0.stream().anyMatch(l -> l.contains("[CHAT]") && l.trim().endsWith("Starting in 1 second."));
