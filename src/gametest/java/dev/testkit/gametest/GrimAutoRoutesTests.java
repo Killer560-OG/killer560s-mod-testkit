@@ -17069,8 +17069,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                         p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket
                                 || p instanceof net.minecraft.network.protocol.game.ServerboundUseItemOnPacket
                                 || p instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket, 7, 8)
-                        .armedBy(() -> logHas(m, "[MissedSecrets] " + name + ": WARP")));
-                st.allow(6);
+                        // His click is sent a tick after it is pressed: armed from the route's own landing, as leaveclick does.
+                        .armedBy(() -> logHas(m, act == dev.testkit.gametest.SameTick.Act.USE_CLICK
+                                ? "[AutoRoutes] Etherwarp: landed at" : "[MissedSecrets] " + name + ": WARP")));
+                st.allow(act == dev.testkit.gametest.SameTick.Act.USE_CLICK ? 12 : 6);
                 st.digAnywhereWhen(() -> true);
             }
             check(Boolean.TRUE.equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall(as, "startAutopilot"))),
