@@ -1848,8 +1848,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     }
 
     /**
-     * newtrap-faster-1226: Auto Trap's bundled New Trap entry on the real server, in the pasted room. Arrived on the new
-     * landing a step up the stairs, the saved walk plays up to the throw spot and the pearl lands him on the ledge.
+     * newtrap-faster-1226: Auto Trap's bundled New Trap entry walk on the real server, in the pasted room: from the new
+     * landing a step up the stairs its saved walk goes to the throw spot. No pearl is given: the throw and what follows are
+     * unchanged, and a vanilla pearl in a pasted room flags on any jar.
      */
     private static void caseNewTrapUp(Session c, dev.testkit.gametest.SameTick.Act act, boolean again) {
         ClientGameTestContext ctx = c.ctx();
@@ -1871,7 +1872,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             standInRoom(hx);
             scanAfresh(ctx, hx);
             check(waitFor(ctx, 300, () -> frameIs(ctx, "New Trap")), "New Trap was not identified: " + frameString(ctx));
-            hx.give(5, "minecraft:ender_pearl[custom_data={id:\"ENDER_PEARL\"}]");
+            c.server().command("clear @p minecraft:ender_pearl");
             double[] at = ctx.computeOnClient(mc -> {
                 ModUnderTest.staticCall(autoTrap, "setEnabled", new Class<?>[]{boolean.class}, new Object[]{true});
                 Object frame = ModUnderTest.staticCall(FRAME, "current");
@@ -1931,7 +1932,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 }
                 if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
                     // his target stands 1.6 along the client's view, as in trapControl
-                    for (int t = 0; t < 120 && !logHas(m, "Node #3 "); t++) {
+                    for (int t = 0; t < 120 && !logHas(m, "walk ends at"); t++) {
                         double[] z = ctx.computeOnClient(mc -> {
                             float vy = (Float) ModUnderTest.staticCall("com.killer560.hub.util.ViewFreeze", "viewYaw");
                             double yr = Math.toRadians(Float.isNaN(vy) ? mc.player.getYRot() : vy);
@@ -1946,24 +1947,24 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     }
                     c.server().command("kill @e[tag=sametick]");
                 }
-                boolean up = waitFor(ctx, 500, () -> logHas(m, "Node #4 "));
-                ctx.waitTicks(15);
-                double y = ctx.computeOnClient(mc -> mc.player.getY());
+                boolean ended = waitFor(ctx, 300, () -> logHas(m, "walk ends at") || logHas(m, "refused after"));
+                Vec3 end = relPos(ctx);
                 ctx.runOnClient(mc -> ModUnderTest.staticCall(EXECUTOR, "stop", new Class<?>[]{String.class},
-                        new Object[]{"test: on the ledge"}));
+                        new Object[]{"test: at the throw spot"}));
                 List<Sample> s = stopSampling(ctx);
-                c.note(String.format(Locale.ROOT, "run %d: ledge reached %s at y %.2f; saved walk used %s; %s", run, up, y,
-                        logHas(m, "using the saved"), logLine(m, "[TrapWalk]")));
+                c.note(String.format(Locale.ROOT, "run %d: walk ended %s at rel (%.2f, %.2f); saved walk used %s; %s", run,
+                        ended, end.x, end.z, logHas(m, "using the saved"), logLine(m, "walk ends at")));
                 if (ownClickFlags) {
                     Scenario.acceptedFlag = l -> l.contains("MultiActionsC");
                 }
                 noteFlags(c, s);
-                check(logHas(m, "Node #2 "), "the entry walk never reached the throw spot");
-                if (act == null) {
+                // a teleport of the test's own in mid walk ends the saved walk
+                if (act != dev.testkit.gametest.SameTick.Act.TP) {
                     check(logHas(m, "using the saved"), "the entry did not play the saved walk");
-                    check(up && y > 85, "the pearl did not put him on the ledge (y " + y + ")");
+                    check(ended && Math.hypot(end.x - 26.5, end.z - 28.5) < 0.5, String.format(Locale.ROOT,
+                            "the walk did not end on the throw spot (ended %s, rel %.2f, %.2f)", ended, end.x, end.z));
                 } else {
-                    check(logHas(m, "Node #3 "), "the pearl was never thrown");
+                    check(logHas(m, "using the saved"), "the entry walk never started");
                 }
             }
             if (st != null) {
