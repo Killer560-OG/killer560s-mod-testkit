@@ -58,6 +58,8 @@ import java.util.Map;
  *       stops naming the age; two minutes old is traded.</li>
  *   <li>2781 the profit record's spent is the Bought line's charge, not the Instant Buy page's quote.</li>
  *   <li>2782 with no Bought line, spent is the page quote's estimate and the sale's chat line says so.</li>
+ *   <li>1222-menu-bzflip-no-sell-slot: a Trades menu with a Close barrier in its sell slot is never clicked; it stops
+ *       and says why, and the next start sells the stock it kept.</li>
  * </ul>
  */
 final class BazaarFlipCustomCases {
@@ -97,6 +99,7 @@ final class BazaarFlipCustomCases {
         MenuSuite.test(s, "2781-menu-bzflip-spent-true-cost" + sfx, BazaarFlipCustomCases::spentTrueCost);
         MenuSuite.test(s, "2782-menu-bzflip-spent-estimated" + sfx, BazaarFlipCustomCases::spentEstimated);
         MenuSuite.test(s, "1216-menu-bzflip-search-no-price" + sfx, BazaarFlipCustomCases::searchNoPrice);
+        MenuSuite.test(s, "1222-menu-bzflip-no-sell-slot" + sfx, BazaarFlipCustomCases::noSellSlot);
     }
 
     // ---- the product and its Bazaar --------------------------------------------------------------------------
@@ -230,9 +233,7 @@ final class BazaarFlipCustomCases {
     /** The NPC: sells at {@code npc} a unit with Hypixel's "You sold" line; {@code limit} coins in all (0 = none), past
      *  which it refuses the stack, says {@code limitChat} and closes. */
     static JsonObject trades(double npc, double limit, String limitChat) {
-        JsonObject m = FlipCroesusCases.menu("Trades", 6, Map.of(49, FlipCroesusCases.item("minecraft:barrier", "§cClose")),
-                Map.of());
-        m.addProperty("sell", true);
+        JsonObject m = FlipCroesusCases.trades();
         m.addProperty("sellPrice", npc);
         if (limit > 0) {
             m.addProperty("sellLimit", limit);
@@ -305,6 +306,19 @@ final class BazaarFlipCustomCases {
 
     static int given(Session c) {
         return c.events("menu.give").stream().mapToInt(e -> e.get("count").getAsInt()).sum();
+    }
+
+    /** Units of the product in his own inventory. */
+    static int carried(Session c, Product p) {
+        return c.onClient(mc -> {
+            int n = 0;
+            for (int i = 0; i < 36; i++) {
+                if (mc.player.getInventory().getItem(i).getHoverName().getString().equals(p.name())) {
+                    n += mc.player.getInventory().getItem(i).getCount();
+                }
+            }
+            return n;
+        });
     }
 
     static int sold(Session c) {
@@ -615,15 +629,7 @@ final class BazaarFlipCustomCases {
             boolean limitLeft = c.onClient(mc -> ((Number) Mod.staticCall("bazaarflip.BazaarFlipNpcLimit", "remaining"))
                     .doubleValue() <= 0);
             c.check(limitLeft, "the limit line did not mark today's limit reached");
-            int left = c.onClient(mc -> {
-                int n = 0;
-                for (int i = 0; i < 36; i++) {
-                    if (mc.player.getInventory().getItem(i).getHoverName().getString().equals(MAGMA.name())) {
-                        n += mc.player.getInventory().getItem(i).getCount();
-                    }
-                }
-                return n;
-            });
+            int left = carried(c, MAGMA);
             c.check(left == 64, "units left with him: " + left);
             c.note("limit after one stack: sold " + sold(c) + " of " + given(c) + ", record received "
                     + num(cyc, "received") + " of spent " + num(cyc, "spent") + ", " + left + " left unsold; stopped \""
@@ -660,6 +666,62 @@ final class BazaarFlipCustomCases {
             c.check(FlipMarket.sent(c, "bz Lump of Magma") == 1, "bought again past the limit: " + c.commands());
             c.note("10 + 3,200 coins left on the NPC limit: bought " + given(c) + " (Buy a stack!), sold " + sold(c)
                     + ", then stopped \"" + reason + "\"");
+        }
+    }
+
+    // ---- 1222-menu-bzflip-no-sell-slot ----------------------------------------------------------------------------
+
+    /**
+     * Without the Cookie Buff the Trades menu has a Close barrier where its sell hopper is, and every shift-click is
+     * refused with the menu sent again. The flipper clicks nothing in it, stops with the reason and keeps the stock on
+     * its books: the next start, with the hopper there, sells it.
+     */
+    static void noSellSlot(Session c) throws Exception {
+        if (cheatOnly(c) != null) {
+            return;
+        }
+        double npc = 50.0;
+        try (AutoCloseable w = world(c, MAGMA, 128, 35.0, npc, 0, 10, false)) {
+            JsonObject page = instant(MAGMA, MAGMA.instantTitle(), 35.0, "71,680", Sign.normal(), 1);
+            c.hx().call("menu.onCommand", Hx.args("name", "bz", "menu", bazaar(MAGMA, page)));
+            JsonObject closed = FlipCroesusCases.menu("Trades", 6,
+                    Map.of(49, FlipCroesusCases.item("minecraft:barrier", "§cClose")), Map.of());
+            closed.addProperty("fill", false); // it has empty slots, so the client guesses a shift-clicked stack into them
+            c.hx().call("menu.onCommand", Hx.args("name", "trades", "menu", closed));
+            c.hx().call("click.refuse", "on", true, "input", "QUICK_MOVE", "delayTicks", 1);
+            int before = profitCycles(c);
+            String refusal = FlipCroesusCases.start(c);
+            c.check(refusal == null, "start refused: " + refusal);
+            for (int i = 0; i < 900 && FlipMarket.sent(c, "trades") == 0 && running(c); i++) {
+                c.ctx().waitTicks(1);
+            }
+            for (int i = 0; i < 200 && running(c); i++) {
+                c.ctx().waitTicks(1);
+            }
+            boolean stillRunning = running(c);
+            String reason = stopReason(c);
+            FlipCroesusCases.requestStop(c);
+            c.ctx().waitTicks(20);
+            long asked = FlipMarket.sent(c, "trades");
+            int refused = c.events("click.refused").size();
+            c.check(given(c) == 128 && asked > 0, "never reached the Trades menu with stock (nothing tested): delivered "
+                    + given(c) + ", commands " + c.commands() + ", stop \"" + reason + "\"");
+            c.check(refused == 0, "shift-clicked " + refused + " time(s) in a Trades menu with a Close barrier in its sell"
+                    + " slot, /trades sent " + asked + " time(s), running " + stillRunning + ", stop \"" + reason + "\"");
+            c.check(!stillRunning && reason.contains("no sell slot") && asked == 1, "running " + stillRunning + ", /trades sent "
+                    + asked + " time(s), stop \"" + reason + "\"");
+            c.check(carried(c, MAGMA) == 128 && profitCycles(c) == before, "carries " + carried(c, MAGMA) + " of 128, "
+                    + (profitCycles(c) - before) + " sale(s) logged");
+            c.hx().call("click.refuse", "on", false);
+            c.hx().call("menu.onCommand", Hx.args("name", "trades", "menu", trades(npc, 0, null)));
+            startAndAwaitSale(c, before, 900);
+            FlipCroesusCases.requestStop(c);
+            c.check(sold(c) == 128 && given(c) == 128, "the next start sold " + sold(c) + " of the 128 it kept, bought "
+                    + (given(c) - 128) + " more first");
+            c.note("Close barrier in slot 49: no click, one /trades, stopped \"" + reason + "\", 128 kept; next start with the"
+                    + " hopper sold " + sold(c));
+        } finally {
+            c.hx().call("click.refuse", "on", false);
         }
     }
 
