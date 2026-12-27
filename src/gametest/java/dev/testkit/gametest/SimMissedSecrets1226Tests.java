@@ -21,7 +21,112 @@ public class SimMissedSecrets1226Tests implements FabricClientGameTest {
 
     static final String ON = "1226-sim-missed-archway";
     static final String OFF = "1226-sim-missed-off";
-    static final String FALLEN = "1226-sim-missed-fallen";
+
+    static final String DEAR = "1226-sim-missed-dear";
+    static final String PLAN = "1226-logic-missed-planner";
+    private static final String PLANNER = "com.killer560.hub.autosecret.AutopilotPlanner";
+
+    /**
+     * Seeded floors, planned with and without the missed secrets as extra go-backs: the chosen tour never gets slower,
+     * and on some floors it takes one. Times in seconds, the rooms on a plane.
+     */
+    private static void planner(ClientGameTestContext ctx) {
+        List<String> problems = new ArrayList<>();
+        ctx.runOnClient(mc -> {
+            try {
+                Class<?> travelType = cls(PLANNER + "$Travel");
+                int used = 0;
+                double saved = 0;
+                for (int seed = 0; seed < 60; seed++) {
+                    java.util.Random rnd = new java.util.Random(seed);
+                    Map<String, double[]> at = new java.util.HashMap<>();
+                    for (int i = 0; i < 9; i++) {
+                        at.put("R" + i, new double[]{rnd.nextDouble() * 6, rnd.nextDouble() * 6});
+                    }
+                    Object travel = java.lang.reflect.Proxy.newProxyInstance(travelType.getClassLoader(),
+                            new Class<?>[]{travelType}, (proxy, method, a) -> switch (method.getName()) {
+                                case "fromHere" -> Math.hypot(at.get((String) a[0])[0], at.get((String) a[0])[1]);
+                                case "between" -> Math.hypot(at.get((String) a[0])[0] - at.get((String) a[1])[0],
+                                        at.get((String) a[0])[1] - at.get((String) a[1])[1]);
+                                default -> null;
+                            });
+                    List<Object> routes = new ArrayList<>();
+                    double total = 0;
+                    for (int i = 0; i < 5; i++) {
+                        double gain = 1 + rnd.nextInt(3);
+                        total += gain;
+                        routes.add(cand("R" + i, gain, ((double[]) at.get("R" + i)), 1 + rnd.nextDouble() * 5, false));
+                    }
+                    List<Object> with = new ArrayList<>(routes);
+                    for (int i = 5; i < 8; i++) {
+                        with.add(cand("R" + i, 1, at.get("R" + i), 2.0, true));
+                    }
+                    double need = Math.ceil(total * 0.7);
+                    double[] off = tour(routes, travel, need);
+                    double[] on = tour(with, travel, need);
+                    if (on[1] + 1e-9 < need) {
+                        problems.add("floor " + seed + ": with the extras the tour covers " + on[1] + " of " + need);
+                    } else if (on[0] > off[0] + 0.01) {
+                        problems.add("floor " + seed + ": " + off[0] + " s without, " + on[0] + " s with");
+                    }
+                    used += on[2] > 0 ? 1 : 0;
+                    saved += off[0] - on[0];
+                }
+                System.out.println("[" + PLAN + "] 60 floors: a missed secret in the tour on " + used + ", "
+                        + Math.round(saved * 10) / 10.0 + " s saved in all");
+                if (used == 0) {
+                    problems.add("no floor's tour took a missed secret - nothing tested");
+                }
+            } catch (ReflectiveOperationException e) {
+                problems.add(e.toString());
+            }
+        });
+        if (!problems.isEmpty()) {
+            System.out.println("[" + PLAN + "] FAIL - " + problems);
+            throw new AssertionError(problems.size() + " problem(s): " + problems.get(0));
+        }
+        System.out.println("[" + PLAN + "] PASS");
+    }
+
+    private static Class<?> cls(String name) throws ClassNotFoundException {
+        return Class.forName(name, true, SimMissedSecrets1226Tests.class.getClassLoader());
+    }
+
+    private static Object cand(String room, double gain, double[] pos, double work, boolean goBack)
+            throws ReflectiveOperationException {
+        return cls(PLANNER + "$Candidate").getConstructor(cls(PLANNER + "$Kind"), String.class, double.class,
+                double.class, boolean.class, int.class, boolean.class).newInstance(
+                ModUnderTest.enumValue(PLANNER + "$Kind", "SECRET"), room, gain, Math.hypot(pos[0], pos[1]) + work,
+                false, -1, goBack);
+    }
+
+    /** {seconds of the chosen tour, secret score it covers, go-backs in it}. */
+    private static double[] tour(List<Object> cands, Object travel, double need) throws ReflectiveOperationException {
+        Object choice = ModUnderTest.staticCall(PLANNER, "chooseFastest", new Class<?>[]{boolean.class, List.class,
+                cls(PLANNER + "$Travel"), double.class, boolean.class, long.class},
+                new Object[]{false, cands, travel, need, false, 50_000_000L});
+        List<?> picks = (List<?>) get(choice, "tour");
+        double seconds = 0;
+        double score = 0;
+        int back = 0;
+        String prev = null;
+        for (Object k : picks) {
+            String room = (String) get(k, "room");
+            var from = cls(PLANNER + "$Travel").getMethod("fromHere", String.class);
+            var between = cls(PLANNER + "$Travel").getMethod("between", String.class, String.class);
+            double here = (double) from.invoke(travel, room);
+            seconds += (prev == null ? here : (double) between.invoke(travel, prev, room))
+                    + (double) get(k, "seconds") - here;
+            score += (double) get(k, "gain");
+            back += (boolean) get(k, "goBack") ? 1 : 0;
+            prev = room;
+        }
+        return new double[]{seconds, score, back};
+    }
+
+    private static Object get(Object o, String name) {
+        return ModUnderTest.call(o, name, new Class<?>[0], new Object[0]);
+    }
 
     /** What the route left is still recorded after a restart (a re-read of the file) and starts over for an edited route. */
     private static String record() {
@@ -56,7 +161,14 @@ public class SimMissedSecrets1226Tests implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext ctx) {
         AssertionError first = null;
-        for (String name : new String[]{ON, OFF, FALLEN}) {
+        if (!Scenario.skip(PLAN) && dev.testkit.gametest.mod.Mod.isCheat()) {
+            try {
+                planner(ctx);
+            } catch (AssertionError e) {
+                first = e;
+            }
+        }
+        for (String name : new String[]{ON, OFF, DEAR}) {
             try {
                 one(ctx, name);
             } catch (AssertionError e) {
@@ -193,42 +305,24 @@ public class SimMissedSecrets1226Tests implements FabricClientGameTest {
         System.out.println("[" + name + "] the item secret is at " + item.toShortString());
         boolean has = ctx.computeOnClient(mc -> switchOn(!OFF.equals(name)));
         System.out.println("[" + name + "] switch present: " + has);
+        if (DEAR.equals(name)) {   // tried before and dear: never a detour from the route's end
+            ctx.runOnClient(mc -> {
+                Object store = ModUnderTest.staticCall("com.killer560.hub.autoroutes.MissedSecrets", "store");
+                for (int i = 0; i < 9; i++) {
+                    ModUnderTest.call(store, "add", new Class<?>[]{String.class, double.class},
+                            new Object[]{"Archway|item 10,85,27|fetch", 30.0});
+                }
+            });
+        }
         SimAutopilotTests.setMode(ctx, "SOLO", false);
         long mark = LogTap.mark();
         if (!Boolean.TRUE.equals(ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS, "startAutopilot")))) {
             failures.add("Dungeon Autopilot refused to start");
             return;
         }
-        boolean[] moved = new boolean[1];
         int printed = 0;
         for (int t = 0; t < 2400; t++) {
             ctx.waitTicks(1);
-            if (FALLEN.equals(name) && !moved[0]) {
-                ctx.runOnClient(mc -> {
-                    var server = mc.getSingleplayerServer();
-                    server.execute(() -> {
-                        for (var e : server.overworld().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
-                                new net.minecraft.world.phys.AABB(item).inflate(1.5))) {
-                            if (!moved[0]) {
-                                // six blocks (past the Magnetic Talisman) to the first side with open air and a floor
-                                for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
-                                    var l = server.overworld();
-                                    BlockPos b = e.blockPosition();
-                                    if (java.util.stream.IntStream.rangeClosed(1, 6).allMatch(k -> l.getBlockState(
-                                            b.relative(d, k)).getCollisionShape(l, b.relative(d, k)).isEmpty())
-                                            && !l.getBlockState(b.relative(d, 6).below()).isAir()) {
-                                        e.teleportTo(e.getX() + 6 * d.getStepX(), e.getY(), e.getZ() + 6 * d.getStepZ());
-                                        e.setDeltaMovement(0, 0, 0);
-                                        moved[0] = true;
-                                        System.out.println("[" + name + "] item moved " + d + " of " + b.toShortString());
-                                        break;
-                                    }
-                                }
-                            }
-                        }
-                    });
-                });
-            }
             if (t % 100 == 99) {
                 List<String> log = LogTap.since(mark);
                 for (; printed < log.size(); printed++) {
@@ -238,6 +332,7 @@ public class SimMissedSecrets1226Tests implements FabricClientGameTest {
                     }
                 }
                 if (log.stream().anyMatch(l -> l.contains("[MissedSecrets] Archway: item") && l.contains("taken,"))
+                        || log.stream().anyMatch(l -> DEAR.equals(name) && l.contains("item 10,85,27 left - about"))
                         || log.stream().anyMatch(l -> OFF.equals(name) && l.contains("route Archway finished"))
                         && t > 600) {
                     break;
@@ -265,13 +360,15 @@ public class SimMissedSecrets1226Tests implements FabricClientGameTest {
             }
             return;
         }
-        if (FALLEN.equals(name) && !moved[0]) {
-            failures.add("the item never showed, so nothing fell aside");
-        }
-        String spot = "it lies at " + item.toShortString();
-        if (FALLEN.equals(name) && log.stream().noneMatch(l -> l.contains(" for item ") && l.contains("it lies at ")
-                && !l.contains(spot))) {
-            failures.add("no step went after the item where it had fallen (" + spot + ")");
+        if (DEAR.equals(name)) {
+            int refused = java.util.stream.IntStream.range(0, log.size())
+                    .filter(i -> log.get(i).contains("item 10,85,27 left - about")).findFirst().orElse(-1);
+            if (refused < 0) {
+                failures.add("a 30 s secret was never refused as a detour");
+            } else if (log.subList(0, refused).stream().anyMatch(l -> l.contains(" for item "))) {
+                failures.add("it set off for a secret priced past any detour");
+            }
+            return;
         }
         if (ON.equals(name)) {
             ctx.waitTicks(60);   // the route's outcome is recorded 2 s after it ends

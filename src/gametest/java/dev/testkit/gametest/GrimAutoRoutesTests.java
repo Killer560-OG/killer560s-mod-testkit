@@ -1226,6 +1226,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             // his own action in the same ticks. Names written out whole for the train's preflight.
             if (dev.testkit.gametest.mod.Mod.isCheat()) {
                 s.test("62-argrim-1226-missed-warp", c -> caseMissed(c, "warp", null, false));
+                s.test("62-argrim-1226-missed-fallen", c -> caseMissed(c, "fallen", null, false));
+                s.test("62-argrim-1226-standup-route", c -> caseStandUpRoute(c));
                 s.test("62-argrim-1226-missed-walk", c -> caseMissed(c, "walk", null, false));
                 s.test("62-argrim-1226-missed-dig", c -> caseMissed(c, "dig", null, false));
                 s.test("62-argrim-1226-missed-same-use", c -> caseMissed(c, "warp", dev.testkit.gametest.SameTick.Act.USE_CLICK, false));
@@ -17019,6 +17021,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         String cheat = "com.killer560.hub.cheatutils.CheatUtilsConfig";
         String cfgName = "com.killer560.hub.autosecret.AutoSecretConfig";
         boolean dig = kind.equals("dig");
+        boolean fallen = kind.equals("fallen");
+        boolean item = dig || fallen;
         int sx = kind.equals("walk") ? 18 : 8;
         int sz = kind.equals("walk") ? 22 : dig ? 18 : 6 + missedSpot++ % 9;   // Secret Aura remembers a chest it clicked
         ctx.runOnClient(mc -> {
@@ -17039,18 +17043,19 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     blocks.put(new int[]{sx + d[0], y, sz + d[1]}, "minecraft:stone");
                 }
             }
-        } else {
+        } else if (!fallen) {
             blocks.put(new int[]{sx, F, sz}, "minecraft:chest");
         }
         setBlocks(ctx, blocks);
         BlockPos spot = ctx.computeOnClient(mc -> real(ModUnderTest.staticCall(FRAME, "current"), sx, F, sz));
-        if (dig) {
+        BlockPos aside = ctx.computeOnClient(mc -> real(ModUnderTest.staticCall(FRAME, "current"), sx + 6, F, sz));
+        if (item) {
             c.server().command("summon minecraft:item " + (spot.getX() + 0.5) + " " + spot.getY() + " "
                     + (spot.getZ() + 0.5) + " {Item:{id:\"minecraft:paper\",count:1,components:{\"minecraft:custom_name\":"
                     + "\"Training Weights\"}}}");
         }
         String name = room;
-        ctx.runOnClient(mc -> onlySecret(name, dig ? "ITEM" : "CHEST", new BlockPos(sx, F, sz)));
+        ctx.runOnClient(mc -> onlySecret(name, item ? "ITEM" : "CHEST", new BlockPos(sx, F, sz)));
         writeRoute(ctx, List.of(ew(24, 10, 24, 22, true)));
         ctx.runOnClient(mc -> {
             Object cfg = ModUnderTest.config(cheat);
@@ -17084,6 +17089,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             boolean[] again = {false};
             boolean taken = waitFor(ctx, 600, () -> {
                 if (logHas(m, "[MissedSecrets] " + name + ":")) {
+                    if (fallen && !again[0]) {   // it falls six blocks aside while he is on his way
+                        again[0] = true;
+                        c.server().command("tp @e[type=minecraft:item] " + (aside.getX() + 0.5) + " " + aside.getY() + " "
+                                + (aside.getZ() + 0.5));
+                    }
                     if (act == dev.testkit.gametest.SameTick.Act.TP && left[0]-- > 0) {
                         c.server().command("execute as @a at @s run tp @s ~ ~ ~");
                     }
@@ -17106,6 +17116,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             check(taken, "the missed secret was never taken");
             String how = dig ? "DIG" : kind.equals("walk") ? "WALK" : "WARP";
             check(logHas(m, "[MissedSecrets] " + name + ": " + how), "it was not got by a " + how);
+            check(!fallen || logHas(m, "it lies at " + aside.toShortString()),
+                    "no step went after the item where it had fallen, " + aside.toShortString());
             if (st != null) {
                 dev.testkit.gametest.SameTick.judge(c, st, "missed " + act,
                         act == dev.testkit.gametest.SameTick.Act.DIG ? dev.testkit.gametest.SameTick.Expect.APART
@@ -17135,6 +17147,60 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 onlySecret(name, null, null);
             });
             c.server().command("kill @e[type=minecraft:item]");
+            writeRoute(ctx, null);
+        }
+    }
+
+    /**
+     * His click while Autopilot's warp onto a start node lands: Inventory Walk stands him up for it, and the route that
+     * starts next must not send its sneak in the same client tick (GrimAC BadPacketsZ).
+     */
+    private static void caseStandUpRoute(Session c) {
+        ClientGameTestContext ctx = c.ctx();
+        String as = "com.killer560.hub.autosecret.AutoSecretFeature";
+        String cfgName = "com.killer560.hub.autosecret.AutoSecretConfig";
+        ctx.runOnClient(mc -> {
+            runStartedForTest(true);
+            Object cfg = ModUnderTest.config(cfgName);
+            Object solo = ModUnderTest.enumValue(cfgName + "$RunMode", "SOLO");
+            ModUnderTest.call(cfg, "setRunMode", new Class<?>[]{solo.getClass()}, new Object[]{solo});
+            ModUnderTest.set(cfg, "setBloodFirst", false);
+        });
+        resetRoutes(ctx);
+        forgetCoverage(ctx);
+        arena(ctx, false);
+        writeRoute(ctx, List.of(ew(24, 10, 24, 22, true)));
+        dev.testkit.gametest.SameTick st = null;
+        try {
+            tpRel(ctx, 8.5, 10.5, 0f, 0f);
+            ctx.waitTicks(5);
+            long m = LogTap.mark();
+            startSampling(ctx);
+            st = ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(
+                    dev.testkit.gametest.SameTick.Act.OPEN_CLICK, 1,
+                    p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 7, 8)
+                    .armedBy(() -> logHas(m, "[AutoRoutes] Start-node warp to")));
+            st.allow(12);
+            check(Boolean.TRUE.equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall(as, "startAutopilot"))),
+                    "Dungeon Autopilot refused to start");
+            boolean landed = waitFor(ctx, 300, () -> logHas(m, "[AutoRoutes] Start-node warp landed"));
+            ctx.waitTicks(60);
+            List<Sample> s = stopSampling(ctx);
+            printTrace("standup", s);
+            check(landed, "no start-node warp landed - nothing tested");
+            check(logHas(m, "[InvWalk]"), "Inventory Walk never saw his click - nothing tested");
+            noteFlags(c, s);
+        } finally {
+            if (st != null) {
+                dev.testkit.gametest.SameTick open = st;
+                ctx.runOnClient(mc -> open.close());
+            }
+            ctx.runOnClient(mc -> {
+                if ((Boolean) ModUnderTest.staticCall(as, "isRunning")) {
+                    ModUnderTest.staticCall(as, "stop", new Class<?>[]{String.class, boolean.class},
+                            new Object[]{"test over", true});
+                }
+            });
             writeRoute(ctx, null);
         }
     }
