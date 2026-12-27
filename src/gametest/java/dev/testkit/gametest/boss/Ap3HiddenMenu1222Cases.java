@@ -166,9 +166,11 @@ final class Ap3HiddenMenu1222Cases {
                     + ", server handled " + (handled(c, slot) - handled) + ", gate " + waited + ", ended at x " + x);
             c.check(done, "the hidden menu's click never went (nothing tested)");
             c.check(!screen, "premise: a screen showed, so the menu was not hidden");
-            c.check(asks.size() == 1 && asks.get(0).held(), "premise: want one ask sent while AP3's input was on the server, got " + asks);
+            // a hidden pet summon stops the walk itself until its click, and /pets waits for that stop to go out (GrimAC ChatC)
+            c.check(asks.size() == 1 && asks.get(0).held() == leap, "premise: want one ask, " + (leap ? "with" : "without")
+                    + " AP3's input on the server, got " + asks);
             c.check(clicks.size() == 1, clicks.size() + " menu clicks, want 1");
-            c.check(clicks.get(0).held() == (late == 0), late == 0 ? "premise: the menu that filled at once was not clicked under the walk"
+            c.check(clicks.get(0).held() == (leap && late == 0), leap && late == 0 ? "premise: the menu that filled at once was not clicked under the walk"
                     : "the click went out while the server held his movement input");
             c.check(handled(c, slot) - handled == 1, "the server handled " + (handled(c, slot) - handled) + " clicks on the head, want 1");
             c.check(Math.abs(x - STOP) < 2.0, "AP3 did not carry on to its STOP: x " + x);
@@ -180,7 +182,10 @@ final class Ap3HiddenMenu1222Cases {
             int resumed = released.isEmpty() ? -1 : wire.stream().filter(p -> p.is("input ") && !p.text().equals("input 0")
                     && p.tick() > released.get(0)).mapToInt(WireTicks.Sent::tick).findFirst().orElse(-1);
             c.note("input released on ticks " + released + ", walking again on " + resumed + ", click on " + to);
-            if (!"tp".equals(act)) {
+            if (!leap) {
+                c.check(released.size() == 1 && released.get(0) == from && resumed >= to,
+                        "want the walk stopped from the ask " + from + " through the click " + to + ": released " + released + ", resumed " + resumed);
+            } else if (!"tp".equals(act)) {
                 if (late == 0) {
                     c.check(released.isEmpty(), "the route was paused for a click that could go in the menu's opening tick: " + released);
                 } else {
@@ -196,9 +201,11 @@ final class Ap3HiddenMenu1222Cases {
                 default -> null;
             };
             if (his != null) {
-                Set<Integer> both = WireTicks.shared(wire, p -> p.is(his) && !(p.is("click ") && p.text().endsWith(" " + slot)),
+                Set<Integer> both = WireTicks.shared(wire, p -> (p.is(his) || "attack".equals(act) && p.is("punch"))
+                                && !(p.is("click ") && p.text().endsWith(" " + slot)),
                         p -> p.is("click ") && p.text().endsWith(" " + slot));
-                c.check(!both.isEmpty(), "his " + act + " and the click never shared a tick (nothing tested): " + WireTicks.show(wire, to));
+                c.check(!both.isEmpty(), "his " + act + " and the click never shared a tick (nothing tested): " + WireTicks.show(wire, to - 1)
+                        + " / " + WireTicks.show(wire, to) + " / " + WireTicks.show(wire, to + 1) + " / " + WireTicks.show(wire, to + 2));
             } else if ("tp".equals(act)) {
                 int echo = wire.stream().filter(p -> p.is("accept") && p.tick() >= asks.get(0).tick()).mapToInt(WireTicks.Sent::tick).min().orElse(-1);
                 c.note("teleport accepted in tick " + echo);

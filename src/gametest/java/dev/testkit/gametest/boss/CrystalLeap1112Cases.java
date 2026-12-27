@@ -84,6 +84,8 @@ final class CrystalLeap1112Cases {
         c.waitUntil("Floor7Tracker.inF7Boss", mc -> Boolean.TRUE.equals(Mod.staticCall("fastleap.Floor7Tracker", "inF7Boss")), 100);
         c.hx().give(0, Fixtures.byId("items.spirit-leap").payload().getAsJsonObject().get("stack").getAsString());
         c.hx().call("menu.onUse", "id", "SPIRIT_LEAP", "menu", menu());
+        // the roster of an earlier case's party stays until a world change, and these mates are not in it
+        c.onClient(mc -> Mod.staticCall("fastleap.Teammates", "clear"));
         if (foe) {
             c.server().command(String.format(Locale.ROOT, "testkit spawn %s %.1f %d %.1f", FOE, X + 1.5, Y, Z + 0.5));
             c.server().sync(20);
