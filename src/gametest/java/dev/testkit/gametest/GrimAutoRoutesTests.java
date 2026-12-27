@@ -17563,6 +17563,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             for (int k = 0; k < 3; k++) {
                 zpSet(ctx, k != 2, "INTERACTIVE_MAP", k != 1);
                 JsonObject before = stats();
+                long mark = LogTap.mark();
                 int hops0 = mapHopsSent(ctx);
                 long[][] z0 = zpCounts(ctx);
                 caseMapWarp(c, false);
@@ -17572,13 +17573,13 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 int ar = zpIdx("AUTO_ROUTES");
                 // The route's START node may fire once the map screen closes (he is standing on it): that warp is Auto
                 // Routes', not the map's.
-                int warps = delta(before, "etherwarps") - (int) (d[ar][0] + d[ar][2]);
+                int warps = serverWarps(before, mark) - (int) (d[ar][0] + d[ar][2]);
                 List<Long> gaps = mapHopGaps(ctx, hops0);
-                println("zpew map (" + mode[k] + "): " + warps + " server etherwarp(s), hop gaps " + gaps + "; "
+                println("zpew map (" + mode[k] + "): " + warps + " server warp(s), hop gaps " + gaps + "; "
                         + zpDescribe(d));
                 notes.append(mode[k]).append(": ").append(warps).append(" warps, gaps ").append(gaps).append(", ")
                         .append(zpDescribe(d)).append("; ");
-                check(warps >= 2, mode[k] + ": the map made " + warps + " etherwarp(s) - the case proves nothing");
+                check(warps >= 2, mode[k] + ": the map made " + warps + " warp(s) - the case proves nothing");
                 if (k == 0) {
                     check(d[im][0] == warps && d[im][1] == warps, "map on: " + warps + " map warp(s), " + d[im][0]
                             + " predicted, " + d[im][1] + " hit (" + zpDescribe(d) + ")");
@@ -18432,10 +18433,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         return delta(before, "etherwarps") + Math.min(delta(before, "transmissions"), plainWarps(mark));
     }
 
-    /** Every use went out sneaking, except exactly as many as the mod logged as plain teleports. */
+    /** Every use that went out without sneak is one the mod logged as a plain teleport (a use and the sneak that follows it
+     *  in the same tick read as sneaking, so there can be fewer). */
     private static void checkSneaks(List<Sample> uses, long mark) {
         List<Sample> bare = uses.stream().filter(x -> !x.shift()).toList();
-        check(bare.size() == plainWarps(mark), bare.size() + " warp use(s) went out without the server having the sneak (first on tick "
+        check(bare.size() <= plainWarps(mark), bare.size() + " warp use(s) went out without the server having the sneak (first on tick "
                 + (bare.isEmpty() ? -1 : bare.get(0).tick()) + "), the mod logged " + plainWarps(mark) + " plain teleport(s)");
     }
 
