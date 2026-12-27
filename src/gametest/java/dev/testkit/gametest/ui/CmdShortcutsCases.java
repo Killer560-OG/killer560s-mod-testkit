@@ -722,14 +722,8 @@ final class CmdShortcutsCases {
     private static String status(UiCase c, ModScreenDriver d) {
         return c.onClient(mc -> {
             StringWidget last = null;
-            int end = Integer.MAX_VALUE;
             for (AbstractWidget w : contentNow(d)) {
-                if (w instanceof StringWidget && ModScreenDriver.label(w).contains("Reparty")) {
-                    end = Math.min(end, w.getY());
-                }
-            }
-            for (AbstractWidget w : contentNow(d)) {
-                if (w instanceof StringWidget s && s.getY() < end && (last == null || s.getY() > last.getY())) {
+                if (w instanceof StringWidget s && (last == null || s.getY() > last.getY())) {
                     last = s;
                 }
             }

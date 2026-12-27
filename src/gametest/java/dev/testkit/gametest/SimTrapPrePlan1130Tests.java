@@ -95,8 +95,10 @@ public class SimTrapPrePlan1130Tests implements FabricClientGameTest {
         for (String l : planned) {
             System.out.println("[" + NAME + "] " + tag + ":   SEARCH " + l.substring(Math.max(0, l.indexOf("[TrapWalk]"))));
         }
-        if (right != 2 || pre.size() != 2) {
-            failures.add(tag + ": expected the bundled walk for speed " + speed + " on both PATH pairs (" + res + ")");
+        // Old Trap's second pair goes straight out by the door, from no table (oldtrap-exit-1225).
+        int want = tag.contains("Old Trap") ? 1 : 2;
+        if (right != want || pre.size() != want) {
+            failures.add(tag + ": expected the bundled walk for speed " + speed + " on " + want + " PATH pair(s) (" + res + ")");
         }
         if (!planned.isEmpty()) {
             failures.add(tag + ": a trap walk was searched at run time on a pre-planned pair (" + res + ")");

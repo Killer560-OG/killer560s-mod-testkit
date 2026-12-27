@@ -262,7 +262,7 @@ public class SimAcRoamUnseen1127 implements FabricClientGameTest {
     }
 
     /** {nearest tile to him, farthest tile from it} of a 3+-tile room whose two are 60+ blocks apart, or null. */
-    private static int[] farTiles(String name) {
+    static int[] farTiles(String name) {
         Object layout = ModUnderTest.staticCall(LAYOUT, "capture");
         int room = SimAutoClear1020Tests.roomIndex(layout, name);
         if (room < 0) return null;

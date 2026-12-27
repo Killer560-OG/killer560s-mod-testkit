@@ -35,8 +35,15 @@ import java.util.regex.Pattern;
  *   <li>{@code 1223-sim-rushfirst-held}: no key can be had. It does not stand still: one line says why, other work runs, and
  *   with a key on the ground the rush goes on.</li>
  *   <li>{@code 1223-sim-rushfirst-yellow}: Disable After Blood Rush. The yellow room is cleared after the door, then it
- *   switches off.</li>
+ *   switches off. It goes off at the room's last death; the map's clear follows (Hypixel 2-9 ticks, the sim too).</li>
  *   <li>{@code 1223-sim-rushfirst-party}: Party Secrets. The yellow room is the first pick after the door.</li>
+ *   <li>{@code 1224-sim-rushfirst-sealed}: the planner fetches the key and the first stand it picks cannot be warped to. It
+ *   goes to another stand; the rush never stands aside.</li>
+ *   <li>{@code 1224-sim-rushfirst-near}: the key drops just out of pickup range of where he waits, and the stand picked for it, within the planner's
+ *   "near" of him, cannot be landed on. A stand further off is tried instead of being told he is already there.</li>
+ *   <li>{@code 1224-sim-rushfirst-behind}: the only key was seen lying and is now far out of view. The rush goes for it.</li>
+ *   <li>{@code 1225-sim-rushfirst-far}: the same with Keep Chunks Loaded off and a view of 3 chunks: his client has no block
+ *   of the key's whole tile. He goes toward it room by room and takes it. Origin said "Couldn't find goal position" for ever.</li>
  * </ul>
  */
 public class SimAcRushFirst1223Tests implements FabricClientGameTest {
@@ -45,6 +52,10 @@ public class SimAcRushFirst1223Tests implements FabricClientGameTest {
     private static final String HELD = "1223-sim-rushfirst-held";
     private static final String YELLOW = "1223-sim-rushfirst-yellow";
     private static final String PARTY = "1223-sim-rushfirst-party";
+    private static final String SEALED = "1224-sim-rushfirst-sealed";
+    private static final String BEHIND = "1224-sim-rushfirst-behind";
+    private static final String NEAR = "1224-sim-rushfirst-near";
+    private static final String FAR = "1225-sim-rushfirst-far";
     private static final String AS = "autosecret.AutoSecretConfig";
     private static final String AC = "autoclear.AutoClearConfig";
     private static final String AP = "autopuzzles.AutoPuzzlesConfig";
@@ -65,7 +76,7 @@ public class SimAcRushFirst1223Tests implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext ctx) {
         List<String> rows = new ArrayList<>();
-        for (String n : new String[]{CLEAR, DOOR, HELD, YELLOW, PARTY}) {
+        for (String n : new String[]{CLEAR, DOOR, HELD, YELLOW, PARTY, SEALED, BEHIND, NEAR, FAR}) {
             if (!System.getProperty("testkit.scenario", "").isBlank() && !Scenario.skip(n)) {
                 rows.add(n);
             }
@@ -116,14 +127,19 @@ public class SimAcRushFirst1223Tests implements FabricClientGameTest {
             }
             ctx.waitFor(mc -> (Boolean) Mod.staticCall("roomsim.SimRun", "hasStarted"), 600);
             ctx.runOnClient(mc -> {
-                if (name.equals(DOOR)) {
+                if (name.equals(DOOR) || name.equals(SEALED)) {
                     Mod.staticCall("roomsim.SimKeyRoom", "dropWithoutMobs", "Red Green", spot(mc));
-                } else if (name.equals(HELD)) {
+                    // no room left to clear: a clear beside the key would pick it up and hide a trip that gave up
+                    if (name.equals(SEALED)) Mod.staticCall("roomsim.SimRoomState", "markCleared", "Red Green");
+                } else if (name.equals(HELD) || behind(name) || name.equals(NEAR)) {
                     Mod.staticCall("roomsim.SimKeyRoom", "disarm");
                     Mod.staticCall("roomsim.SimRoomState", "markCleared", "Red Green");
                 }
             });
             ctx.waitTicks(20);
+            if (behind(name)) {
+                leaveKeyBehind(ctx, back, facts, name.equals(FAR));
+            }
             run(ctx, name, bad, facts);
         } catch (Throwable t) {
             t.printStackTrace(System.out);
@@ -153,12 +169,30 @@ public class SimAcRushFirst1223Tests implements FabricClientGameTest {
         }
     }
 
+    /** The rows whose only key was seen lying and then left far behind. */
+    private static boolean behind(String name) {
+        return name.equals(BEHIND) || name.equals(FAR);
+    }
+
     private static void settings(String name, Deque<AutoCloseable> back) {
         boolean puzzles = name.equals(CLEAR);
-        String mode = name.equals(PARTY) ? "PARTY_SECRETS" : name.equals(HELD) ? "CLEAR_THEN_SECRET" : "SECRET_THEN_CLEAR";
+        if (name.equals(FAR)) {
+            // Either one keeps every chunk he has had. Mod.with would put back what the getters say, which is false while the
+            // Interactive Map is off.
+            Object map = Mod.cfg("livemap.LiveMapConfig"), cache = Mod.cfg("chunkcache.ChunkCacheConfig");
+            boolean kept = (Boolean) Mod.call(map, "isKeepChunksLoadedRaw"), cached = (Boolean) Mod.call(cache, "isEnabledRaw");
+            Mod.call(map, "setKeepChunksLoaded", false);
+            Mod.call(cache, "setEnabled", false);
+            back.push(() -> {
+                Mod.call(map, "setKeepChunksLoaded", kept);
+                Mod.call(cache, "setEnabled", cached);
+            });
+        }
+        String mode = name.equals(PARTY) ? "PARTY_SECRETS" : name.equals(HELD) || behind(name) ? "CLEAR_THEN_SECRET"
+                : "SECRET_THEN_CLEAR";
         back.push(Mod.with(AS, "AutoEnable", false));
         back.push(Mod.with(AS, "Mode", Mod.enumValue(AS + "$Mode", mode)));
-        back.push(Mod.with(AS, "BloodRush", Mod.enumValue(AS + "$BloodRush", name.equals(DOOR) ? "DOOR" : "CLEAR")));
+        back.push(Mod.with(AS, "BloodRush", Mod.enumValue(AS + "$BloodRush", name.equals(DOOR) || name.equals(SEALED) || name.equals(NEAR) ? "DOOR" : "CLEAR")));
         back.push(Mod.with(AS, "DisableAfterBloodRush", name.equals(YELLOW)));
         back.push(Mod.with(AS, "ClearBeforeSecret", false));
         back.push(Mod.with(AS, "InstaClear", true));
@@ -167,7 +201,8 @@ public class SimAcRushFirst1223Tests implements FabricClientGameTest {
         back.push(Mod.with(AS, "QuizFirst", puzzles));
         back.push(Mod.with(AS, "IceFillFirst", puzzles));
         back.push(Mod.with(AC, "Enabled", true));
-        back.push(Mod.with(AC, "PickUpKeys", true));
+        // Sealed: Auto Clear leaves the key to Auto Secret's trip, the one under test.
+        back.push(Mod.with(AC, "PickUpKeys", !name.equals(SEALED) && !name.equals(NEAR)));
         back.push(Mod.with(AC, "ClearYellowRoom", true));
         back.push(Mod.with(AP, "AutoPuzzlesMasterEnabled", puzzles));
         back.push(Mod.with(AP, "EtherwarpReposition", true));
@@ -195,6 +230,87 @@ public class SimAcRushFirst1223Tests implements FabricClientGameTest {
     private static Vec3 spot(Minecraft mc) {
         BlockPos at = (BlockPos) Mod.staticCall("roomsim.SimLiveMobs", "firstSpot", "Red Green");
         return at == null ? mc.player.position() : Vec3.atBottomCenterOf(at);
+    }
+
+    private static Vec3 lyingKey(Minecraft mc) {
+        List<?> keys = (List<?>) Mod.staticCall("doorkeys.DungeonKeys", "dropped", mc);
+        if (keys.isEmpty()) {
+            return null;
+        }
+        Object k = keys.getFirst();
+        return new Vec3((Double) Mod.call(k, "x"), (Double) Mod.call(k, "y"), (Double) Mod.call(k, "z"));
+    }
+
+    private static void teleport(ClientGameTestContext ctx, Vec3 to) {
+        ctx.runOnClient(mc -> {
+            var server = mc.getSingleplayerServer();
+            var id = mc.player.getUUID();
+            server.execute(() -> server.getPlayerList().getPlayer(id).teleportTo(to.x, to.y, to.z));
+        });
+        ctx.waitFor(mc -> mc.player.position().distanceTo(to) < 3, 200);
+        ctx.waitTicks(40);
+    }
+
+    /** A Wither Key dropped in King Midas while he is near enough to be shown it, then he is put back, out of its view;
+     *  {@code far}: until his client has no chunk of that tile left. */
+    private static void leaveKeyBehind(ClientGameTestContext ctx, Deque<AutoCloseable> back, List<String> facts, boolean far) {
+        int render = ctx.computeOnClient(mc -> mc.options.renderDistance().get());
+        back.push(() -> Minecraft.getInstance().options.renderDistance().set(render));
+        ctx.runOnClient(mc -> mc.options.renderDistance().set(5));
+        Vec3 start = ctx.computeOnClient(mc -> mc.player.position());
+        Vec3 key = new Vec3(-179.5, -31.9, -44.5);
+        teleport(ctx, new Vec3(-125.5, -31.9, -29.5));
+        ctx.runOnClient(mc -> Mod.staticCall("roomsim.SimKeys", "drop", mc, key, false));
+        ctx.waitFor(mc -> lyingKey(mc) != null, 200);
+        if (far) {
+            ctx.runOnClient(mc -> mc.options.renderDistance().set(3));
+        }
+        teleport(ctx, start);
+        ctx.waitFor(mc -> lyingKey(mc) == null, 200);
+        if (far) {
+            ctx.waitFor(mc -> !keyTileOnClient(mc), 400);
+        }
+        facts.add("the key was seen, then left " + (int) start.distanceTo(key) + " blocks behind");
+    }
+
+    /** Whether the client has any chunk of the tile {@link #leaveKeyBehind}'s key lies in. */
+    private static boolean keyTileOnClient(Minecraft mc) {
+        for (int cx = -200 >> 4; cx <= -170 >> 4; cx++) {
+            for (int cz = -72 >> 4; cz <= -42 >> 4; cz++) {
+                if ((Boolean) Mod.staticCall("util.ClientChunks", "isLoaded", mc.level, cx, cz)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Walls and a lid round the stand a key trip from here would pick, so no warp lands on it. */
+    private static BlockPos sealStand(ClientGameTestContext ctx) {
+        BlockPos stand = ctx.computeOnClient(mc -> {
+            Object cfg = Mod.staticCall(AS, "getInstance");
+            double reach = Math.max(1.0, (Double) Mod.call(cfg, "keyPickupRange")
+                    - (Double) Mod.field("livemap.autoclear.TeleportUtils", "STAND_MARGIN"));
+            return (BlockPos) Mod.staticCall("livemap.autoclear.TeleportUtils", "standWithin", lyingKey(mc), reach,
+                    mc.player.position());
+        });
+        ctx.runOnClient(mc -> {
+            var server = mc.getSingleplayerServer();
+            server.execute(() -> {
+                // Solid on every side, two deep, but for his head room: the stand still reads as standable, and a warp's
+                // ray meets an outer block that has stone on top of it (a lid alone is warped to from below).
+                for (int x = -2; x <= 2; x++) {
+                    for (int z = -2; z <= 2; z++) {
+                        for (int y = -3; y <= 4; y++) {
+                            if (x == 0 && z == 0 && y >= 0 && y <= 2) continue;
+                            server.overworld().setBlockAndUpdate(stand.offset(x, y, z),
+                                    net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+                        }
+                    }
+                }
+            });
+        });
+        return stand;
     }
 
     /** What one look at the client says: the room he stands in, and which parts run or are done. */
@@ -237,8 +353,29 @@ public class SimAcRushFirst1223Tests implements FabricClientGameTest {
         int pilotAt = -1;
         int keyAt = -1;
         int bloodKeyAt = -1;
+        BlockPos sealed = null;
+        boolean triedSealed = false;
+        boolean obtained = false;
+        boolean own = name.equals(SEALED) || behind(name) || name.equals(NEAR);
+        boolean stepped = false;
+        int farTrips = 0;
+        int offAt = -1;
         long seen = LogTap.mark();
-        ctx.runOnClient(mc -> Mod.staticCall(DA, "setOn", true));
+        // Asked in the tick it is turned on: with a chunk of the key's tile there, FAR is the ordinary key trip.
+        boolean on = ctx.computeOnClient(mc -> {
+            boolean ready = !name.equals(FAR) || !keyTileOnClient(mc);
+            if (ready) {
+                Mod.staticCall(DA, "setOn", true);
+            }
+            return ready;
+        });
+        if (!on) {
+            bad.add("premise: the client has a chunk of the key's tile as the autopilot starts");
+            return;
+        }
+        if (name.equals(FAR)) {
+            facts.add("no chunk of the key's tile on the client as the autopilot starts");
+        }
         int t = 0;
         for (; t < 5000 && !done && bad.isEmpty(); t += 2) {
             ctx.waitTicks(2);
@@ -254,7 +391,7 @@ public class SimAcRushFirst1223Tests implements FabricClientGameTest {
                     if (doorAt >= 0 && firstPick == null) {
                         firstPick = pick;
                     }
-                    if (doorAt < 0 && stuckAt < 0 && !WAY.contains(pick)) {
+                    if (doorAt < 0 && stuckAt < 0 && !behind(name) && !WAY.contains(pick)) {
                         bad.add("picked " + pick + " at " + sec(t) + ", the Blood door still shut");
                     }
                 } else if (c.find()) {
@@ -263,6 +400,14 @@ public class SimAcRushFirst1223Tests implements FabricClientGameTest {
                     doorAt = doorAt < 0 ? t : doorAt;
                 } else if (l.contains("its Blood Key drops at ")) {
                     bloodKeyAt = bloodKeyAt < 0 ? t : bloodKeyAt;
+                } else if (stepped && l.contains("[AutoSecret] key: going for")) {
+                    triedSealed = true;
+                } else if (sealed != null && l.contains("[AutoSecret] key: going for") && l.contains(sealed.toShortString())) {
+                    triedSealed = true;
+                } else if (l.contains("[AutoSecret] key: #") && l.contains("trip toward it into")) {
+                    farTrips++;
+                } else if (l.contains(" has obtained Wither Key")) {
+                    obtained = true;
                 } else if (l.contains(WITHER_OPEN)) {
                     doors++;
                 } else if (l.contains("a Wither Key lies in view - going for it")) {
@@ -282,22 +427,39 @@ public class SimAcRushFirst1223Tests implements FabricClientGameTest {
             seen = upTo;
             Now now = ctx.computeOnClient(mc -> Now.read(name.equals(CLEAR)));
             if (now.room() != null && visits.putIfAbsent(now.room(), t) == null && doorAt < 0 && stuckAt < 0
-                    && !WAY.contains(now.room())) {
+                    && !behind(name) && !WAY.contains(now.room())) {
                 bad.add("in " + now.room() + " at " + sec(t) + ", the Blood door still shut");
             }
             if (now.pilot() && pilotAt < 0) {
                 pilotAt = t;
                 doorsByRun = doors;
             }
-            if (name.equals(HELD) && keyAt < 0 && stuckAt >= 0 && !cleared.isEmpty()) {
+            if (name.equals(SEALED) && sealed == null && waitAt >= 0) {
+                sealed = sealStand(ctx);
+            }
+            if (name.equals(NEAR) && !stepped && waitAt >= 0) {
+                stepped = true;
+                // Down the room from where he waits at the door: past the pickup range, a few blocks from a stand in it.
+                ctx.runOnClient(mc -> Mod.staticCall("roomsim.SimKeys", "drop", mc, mc.player.position().add(0, 0, 8.5), false));
+                // The stand picked for it walled in: the planner answers "already there" for one that close that it cannot
+                // land on, so only a stand further from him moves him.
+                ctx.waitTicks(5);
+                sealed = sealStand(ctx);
+            }
+            // (put down during the other work: from the room after it a key in Red Green is out of his view)
+            if (name.equals(HELD) && keyAt < 0 && stuckAt >= 0 && visits.keySet().stream().anyMatch(r -> !WAY.contains(r))) {
                 keyAt = t;
                 ctx.runOnClient(mc -> Mod.staticCall("roomsim.SimKeys", "drop", mc, spot(mc), false));
+            }
+            if (offAt < 0 && !now.on()) {
+                offAt = t;
             }
             done = switch (name) {
                 case CLEAR -> now.puzzlesDone();
                 case DOOR -> doorAt >= 0;
                 case HELD -> keyAt >= 0 && doors > 0;
-                case YELLOW -> !now.on();
+                case SEALED, BEHIND, NEAR, FAR -> doors > 0;
+                case YELLOW -> offAt >= 0 && (cleared.contains(MIDAS) || t - offAt >= 20);
                 default -> cleared.contains(MIDAS);
             };
         }
@@ -309,6 +471,20 @@ public class SimAcRushFirst1223Tests implements FabricClientGameTest {
         }
         if (!done) {
             bad.add("not finished in " + sec(t));
+        }
+        if (own) {
+            facts.add((name.equals(SEALED) ? "stand " + (sealed == null ? "not sealed" : sealed.toShortString()) + " sealed, tried "
+                    + triedSealed + "; " : "") + "key taken " + obtained + ", wither doors " + doors);
+            if (!obtained || (name.equals(SEALED) || name.equals(NEAR)) && !triedSealed) {
+                bad.add("the key was not taken after a try at the sealed stand, or not taken at all: nothing was tested");
+            }
+            if (name.equals(FAR)) {
+                facts.add(farTrips + " trip(s) toward the key's unloaded chunk");
+                if (farTrips == 0) {
+                    bad.add("no trip toward a chunk he does not have: nothing was tested");
+                }
+            }
+            return;
         }
         if (picks == 0 || !name.equals(HELD) && doorAt < 0) {
             bad.add(picks + " pick(s), Blood door open " + sec(doorAt) + ": nothing was tested");
@@ -339,6 +515,9 @@ public class SimAcRushFirst1223Tests implements FabricClientGameTest {
             }
             case HELD -> {
                 facts.add("at the door from " + sec(waitAt) + ", other work from " + sec(stuckAt) + ", a key down at " + sec(keyAt));
+                if (cleared.isEmpty()) {
+                    bad.add("no other room was cleared before the rush went on");
+                }
                 if (waitAt < 0 || stuckAt < waitAt || stuckAt - waitAt > 140 || stuckLines != 1 || !goesOn) {
                     bad.add("want one line within 7 s saying why the rush cannot go on (got " + stuckLines
                             + "), and the rush going on with a key on the ground (" + goesOn + ")");
@@ -346,7 +525,7 @@ public class SimAcRushFirst1223Tests implements FabricClientGameTest {
             }
             case YELLOW -> {
                 String why = String.valueOf(Mod.field(DA, "lastOffReason"));
-                facts.add("off: " + why);
+                facts.add("off: " + why + " at " + sec(offAt) + (cleared.contains(MIDAS) ? ", map clear seen " + (t - offAt) + " ticks later" : ""));
                 if (!cleared.contains(MIDAS) || !why.equals("Disable After Blood Rush") || visits.containsKey("Quiz")
                         || visits.containsKey("Ice Fill")) {
                     bad.add("wanted the yellow room cleared, then off by Disable After Blood Rush, no puzzle visited");
