@@ -29,7 +29,8 @@ import static dev.testkit.gametest.SimKit.starred;
  *   <li>the client saw the altar's lid standing before the run (the premise), and no starred mob;</li>
  *   <li>Auto Clear's Superboom on the altar went out, the sim's superboom opened it and spawned King Midas, and the lid is
  *       gone in the client's world;</li>
- *   <li>King Midas died AFTER the boom (log order), the room reads cleared, and clearRoom called onDone, not onGiveUp.</li>
+ *   <li>King Midas died AFTER the boom (log order), clearRoom called onDone, not onGiveUp, at his death although the map
+ *       could not clear the room yet, and the room reads cleared once it can.</li>
  * </ol>
  * The sim's integrated server has no GrimAC; the same step on GrimAC is 62-argrim-1020-midas.
  */
@@ -38,6 +39,8 @@ public class SimAutoClearMidasTests implements FabricClientGameTest {
 
     private static final String NAME = "131-sim-midas-1020";
     private static final String ROOM = "King Midas";
+    /** He is the room's one mob: it is left at his death, before the map says cleared (5 ticks and more before 1223). */
+    private static final int MAX_LEFT_AFTER_DEATH = 3;
     private static final String SIM_STATE = "com.killer560.hub.roomsim.SimState";
     private static final String SIM_MOBS = "com.killer560.hub.roomsim.SimMobs";
     private static final String SIM_ITEMS = "com.killer560.hub.roomsim.SimItems";
@@ -194,10 +197,42 @@ public class SimAutoClearMidasTests implements FabricClientGameTest {
         SimAutoClearTests.setMode(ctx, "ANY_MOB_ROOM", "HYPERION");
         AtomicReference<String> done = new AtomicReference<>();
         AtomicReference<String> gaveUp = new AtomicReference<>();
+        UUID[] parked = park(ctx);
+        if (parked == null) {
+            failures.add("could not park the second starred mob of the room");
+            return;
+        }
+        int pairs = SimAutoClear1020Tests.starredPairCount(ctx);
+        UUID[] midas = {null};
+        boolean[] seen = {false};
+        int[] diedAt = {-1};
+        int[] doneAt = {-1};
         long mark = LogTap.mark();
-        SimAutoClearTests.Result r = SimAutoClearTests.runCase(ctx, "midas", () -> ModUnderTest.staticCall(AUTO, "clearRoom",
+        SimAutoClearTests.Result r = SimAutoClear1020Tests.runCaseWith(ctx, "midas", () -> ModUnderTest.staticCall(AUTO, "clearRoom",
                 new Class<?>[]{String.class, Runnable.class, Consumer.class},
-                new Object[]{ROOM, (Runnable) () -> done.set("done"), (Consumer<String>) gaveUp::set}));
+                new Object[]{ROOM, (Runnable) () -> done.set("done"), (Consumer<String>) gaveUp::set}), t -> {
+                    if (midas[0] == null && SimAutoClear1020Tests.starredPairCount(ctx) > pairs) {
+                        midas[0] = SimAutoClear1020Tests.newestPair(ctx, pairs)[0];
+                    }
+                    if (midas[0] != null && diedAt[0] < 0) {
+                        boolean alive = ctx.computeOnClient(mc -> SimAcLooking1127.aliveOnClient(mc, midas[0]));
+                        diedAt[0] = seen[0] && !alive ? t : -1;
+                        seen[0] |= alive;
+                    }
+                    if (doneAt[0] < 0 && done.get() != null) {
+                        doneAt[0] = t;
+                    }
+                });
+        println("King Midas died at t=" + diedAt[0] + ", clearRoom done at t=" + doneAt[0] + " (the map cannot clear the room yet)");
+        if (diedAt[0] < 0 || doneAt[0] < 0 || doneAt[0] - diedAt[0] > MAX_LEFT_AFTER_DEATH) {
+            failures.add("the room was left " + (doneAt[0] - diedAt[0]) + " ticks after King Midas died (died t=" + diedAt[0]
+                    + ", done t=" + doneAt[0] + "; want at most " + MAX_LEFT_AFTER_DEATH + ")");
+        }
+        SimAcLooking1127.kill(ctx, parked[0]);
+        for (int i = 0; i < 100 && !room(ctx).cleared(); i++) {
+            ctx.waitTicks(1);
+        }
+        parkingLoaded(ctx, false);
         ctx.waitTicks(10);
         List<String> log = LogTap.since(mark);
         int boomAt = -1;
@@ -265,6 +300,40 @@ public class SimAutoClearMidasTests implements FabricClientGameTest {
         if (done.get() == null || gaveUp.get() != null) {
             failures.add("clearRoom ended onDone=" + done.get() + " onGiveUp=" + gaveUp.get());
         }
+    }
+
+    /**
+     * A second starred mob counted for the room, on a block 100 blocks off: the map cannot clear the room at his death, as
+     * on Hypixel between a last death and the checkmark.
+     */
+    private static UUID[] park(ClientGameTestContext ctx) {
+        BlockPos here = ctx.computeOnClient(mc -> mc.player.blockPosition());
+        UUID[] pair = SimAcLooking1127.spawnZombie(ctx, here);
+        if (pair == null) {
+            return null;
+        }
+        parkedAt = here.offset(100, 0, 0);
+        parkingLoaded(ctx, true);
+        ctx.waitTicks(20);
+        SimAutoClear1020Tests.moveMob(ctx, pair, net.minecraft.world.phys.Vec3.atBottomCenterOf(parkedAt));
+        ctx.waitTicks(20);
+        return pair;
+    }
+
+    private static BlockPos parkedAt;
+
+    /** The parked mob's chunk kept loaded (with a block to stand on) or let go: unloaded with it, the mob cannot be killed. */
+    private static void parkingLoaded(ClientGameTestContext ctx, boolean on) {
+        BlockPos at = parkedAt;
+        ctx.runOnClient(mc -> {
+            var server = mc.getSingleplayerServer();
+            server.execute(() -> {
+                server.overworld().setChunkForced(at.getX() >> 4, at.getZ() >> 4, on);
+                if (on) {
+                    server.overworld().setBlockAndUpdate(at.below(), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+                }
+            });
+        });
     }
 
     private static SimAutoClearTests.Room room(ClientGameTestContext ctx) {
