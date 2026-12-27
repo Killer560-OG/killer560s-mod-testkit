@@ -54,6 +54,9 @@ final class ExperimentCases {
         MenuSuite.test(s, "1222-menu-exp-superpairs-explore-turn", ExperimentCases::exploreTurn);
         MenuSuite.test(s, "1222-same-exp-superpairs-click-shared", c -> exploreTurnHisClick(c, false));
         MenuSuite.test(s, "1222-same-exp-superpairs-click-held", c -> exploreTurnHisClick(c, true));
+        MenuSuite.test(s, "1222-menu-exp-superpairs-heldmoney", c -> instantFindHeldMoney(c, null));
+        MenuSuite.test(s, "1222-same-exp-superpairs-heldmoney-shared", c -> instantFindHeldMoney(c, false));
+        MenuSuite.test(s, "1222-same-exp-superpairs-heldmoney-held", c -> instantFindHeldMoney(c, true));
         EtableDefaultsCases.register(s);
     }
 
@@ -513,6 +516,39 @@ final class ExperimentCases {
                 "10 clicks: expected exactly the two books - got " + ten.line());
         c.check(new java.util.HashSet<>(twelve.names()).equals(java.util.Set.of(P6, S5, GRAND)),
                 "12 clicks: expected the two books and the Grand, no XP - got " + twelve.line());
+    }
+
+    /**
+     * Explore Before Claiming on: held-back money is still money, so an Instant Find goes to the most valuable held-back
+     * reward whose partner is unseen, before any XP. In the order turned over: a 900k reward, a 10k one, a 400k one, the
+     * 900k's partner (a known pair from here on, which two clicks claim later), 100k XP, 25k XP, the Instant Find, then the
+     * partners left. The match must be the 400k reward; the solver used to give it to the 100k XP. The prices belong to
+     * made-up products, so a live price refresh cannot move them. {@code hisClickHeld}: see {@link #play}.
+     */
+    static void instantFindHeldMoney(Session c, Boolean hisClickHeld) throws Exception {
+        if (!MenuKit.cheat()) {
+            c.skipLegit("legit jar: Auto E-Table clicks nothing (223-225 cover the no-click check)");
+            return;
+        }
+        Map<String, Long> prices = Map.of("TK_PAIR_REWARD", 900_000L, "TK_CHEAP_REWARD", 10_000L, "TK_DEAR_REWARD", 400_000L);
+        JsonObject pair = book("TK Pair Reward");
+        JsonObject cheap = book("TK Cheap Reward");
+        JsonObject dear = book("TK Dear Reward");
+        Object feed = Mod.field("rngmeter.HypixelMarketPrices", "SHARED");
+        if (hisClickHeld != null) {
+            InventoryCases.clearInv(c);
+        }
+        c.ctx().runOnClient(mc -> prices.forEach((id, coins) -> Mod.call(feed, "putBazaarPriceForTest", id, coins, coins)));
+        try {
+            Played p = play(c, snake(pair, cheap, dear, pair, xp(X100), xp(XP), powerup(), xp(X100), cheap, dear, xp(XP)), 20,
+                    false, false, false, true, true, hisClickHeld);
+            c.note(p.line());
+            c.check(!p.claims().isEmpty() && p.claims().get(0).equals("TK Dear Reward*@11+19"),
+                    "the Instant Find should claim the 400k reward at 11+19 - got " + p.line());
+            c.check(p.claims().size() == 5 && p.reason().equals("all pairs"), "expected all five pairs - got " + p.line());
+        } finally {
+            c.ctx().runOnClient(mc -> prices.keySet().forEach(id -> Mod.call(feed, "removeBazaarPriceForTest", id)));
+        }
     }
 
     /**
