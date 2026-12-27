@@ -30,6 +30,9 @@ import java.util.List;
  *   <li>1374: an opened wardrobe page is searchable (armor only) and never enters the Storage Overlay's cache.</li>
  *   <li>1375: the Storage Overlay drops a wardrobe page (and its custom name) an older version saved, from memory and
  *       from the file, draws only Ender Chest pages and backpacks, and opening the wardrobe adds no panel.</li>
+ *   <li>1376: no-serverwait-1226: a loadout that offers "click to equip" closes without waiting for its equip line (a
+ *       slow line causes no retry), and an unanswered click is taken again once, then reported.</li>
+ *   <li>1377: HIS click in the menu in every tick while that close goes out.</li>
  * </ul>
  */
 final class WardrobeKeyCases {
@@ -57,6 +60,8 @@ final class WardrobeKeyCases {
         MenuSuite.test(s, "1373-menu-wardrobe-armorsets", WardrobeKeyCases::armorSets);
         MenuSuite.test(s, "1374-menu-wardrobe-armor-cache", WardrobeKeyCases::armorCache);
         MenuSuite.test(s, "1375-menu-storageoverlay-no-wardrobe", WardrobeKeyCases::overlayNoWardrobe);
+        MenuSuite.test(s, "1376-menu-loadout-autoclose-atonce", WardrobeKeyCases::loadoutAtOnce);
+        MenuSuite.test(s, "1377-menu-loadout-same-autoclose", WardrobeKeyCases::loadoutSameTick);
     }
 
     // ---- fixtures ------------------------------------------------------------------------------------------------
@@ -240,6 +245,98 @@ final class WardrobeKeyCases {
             c.check(closes.get(closes.size() - 1).get("tick").getAsLong()
                     > c.events("container.click").get(before).get("tick").getAsLong(), "close not after the click");
             c.note("off: stayed open; on: closed after the equip line");
+        });
+    }
+
+    private static JsonObject equippableLoadout() {
+        JsonObject menu = MenuKit.menu("menus.loadout");
+        menu.add("on", MenuKit.obj("{}"));
+        menu.add("slots", MenuKit.obj("{\"14\":{\"item\":\"minecraft:diamond_helmet\",\"name\":\"Loadout 1\","
+                + "\"lore\":[\"§eLeft-click to equip!\",\"§eRight-click to edit!\"]}}"));
+        return menu;
+    }
+
+    private static void refuseClicks(Session c, boolean on) {
+        c.hx().call("click.refuse", "on", on, "input", "PICKUP", "delayTicks", 0);
+    }
+
+    /** Ticks between the click and the close reaching the server. */
+    private static long gap(Session c, int clickIndex) {
+        return c.events("container.close").get(clickIndex).get("tick").getAsLong()
+                - c.events("container.click").get(clickIndex).get("tick").getAsLong();
+    }
+
+    static void loadoutAtOnce(Session c) throws Exception {
+        with(c, LCFG, "loadouts", true, "ONLY_IN_MENU", s -> {
+            dev.testkit.gametest.LogTap.install();
+            JsonObject menu = equippableLoadout();
+            try {
+                // Slow: the click is not answered for 30 ticks, then the equip line comes.
+                refuseClicks(c, true);
+                open(c, menu);
+                key(c, 1);
+                awaitClosed(c);
+                long slow = gap(c, 0);
+                c.check(slow >= 0 && slow <= 4, "the close waited " + slow + " ticks after the click");
+                c.ctx().waitTicks(30);
+                c.hx().call("chat", "text", "§aYou equipped Loadout 1!");
+                c.ctx().waitTicks(80);
+                c.check(clicks(c) == 1 && sent(c, "loadouts") == 0, "a slow answer was retaken: " + c.commands());
+
+                // Refused once: the swap is taken again, through /loadouts, and then answered.
+                c.hx().call("menu.onCommand", "name", "loadouts", "menu", menu);
+                open(c, menu);
+                long mark = dev.testkit.gametest.LogTap.mark();
+                key(c, 1);
+                c.waitUntil("the retake's click", mc -> clicks(c) >= 3, 200);
+                c.hx().call("chat", "text", "§aYou equipped Loadout 1!");
+                c.ctx().waitTicks(100);
+                c.check(sent(c, "loadouts") == 1 && clicks(c) == 3, "want one retake: " + c.commands() + " " + clicks(c));
+                c.check(dev.testkit.gametest.LogTap.since(mark).stream().noneMatch(l -> l.contains("retaken true")),
+                        "an answered retake was reported as unanswered");
+
+                // Refused twice: one retake, then he is told and nothing more goes out.
+                open(c, menu);
+                long commands = sent(c, "loadouts");
+                int before = clicks(c);
+                mark = dev.testkit.gametest.LogTap.mark();
+                key(c, 1);
+                c.ctx().waitTicks(200);
+                c.check(sent(c, "loadouts") == commands + 1 && clicks(c) == before + 2,
+                        "want exactly one retake: " + c.commands() + " clicks " + (clicks(c) - before));
+                c.check(dev.testkit.gametest.LogTap.since(mark).stream().anyMatch(l -> l.contains("retaken true")),
+                        "the second unanswered click was not reported");
+                c.note("close " + slow + " tick(s) after an unanswered click; slow line: no retake; refused: one retake");
+            } finally {
+                refuseClicks(c, false);
+            }
+        });
+    }
+
+    static void loadoutSameTick(Session c) throws Exception {
+        with(c, LCFG, "loadouts", true, "ONLY_IN_MENU", s -> {
+            SameTick st = null;
+            try {
+                JsonObject menu = equippableLoadout();
+                menu.add("on", MenuKit.obj("{\"14\":{\"chat\":\"§aYou equipped Loadout 1!\"}}"));
+                st = c.onClient(mc -> SameTick.start(SameTick.Act.SCREEN_CLICK, 1,
+                        p -> p instanceof ServerboundContainerClickPacket || p instanceof ServerboundContainerClosePacket, 4, 5));
+                open(c, menu);
+                key(c, 1);
+                awaitClosed(c);
+                c.check(c.events("container.click").stream().anyMatch(e -> e.get("slot").getAsInt() == 14),
+                        "the loadout was never clicked: " + c.events("container.click"));
+                SameTick.judge(c, st, "loadout auto close", SameTick.Expect.SHARE);
+                st = null;
+            } finally {
+                if (st != null) {
+                    SameTick left = st;
+                    c.onClient(mc -> {
+                        left.close();
+                        return null;
+                    });
+                }
+            }
         });
     }
 
