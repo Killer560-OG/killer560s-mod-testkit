@@ -108,7 +108,7 @@ final class HxTttLeave1226Cases {
             int arrived = 0;
             for (int n = 0; n < ROUNDS; n++) {
                 c.server().command("setblock " + xyz(button) + " stone_button[face=wall,facing=north]");
-                c.hx().call("dungeon.tp", "x", a0.getX() + 0.5, "y", (double) a0.getY() + 1, "z", a0.getZ() + 0.5, "yaw", 0f, "pitch", 20f);
+                c.hx().call("dungeon.tp", "x", a0.getX() + 0.5, "y", (double) a0.getY() + 1, "z", a0.getZ() + 0.5, "yaw", 0f, "pitch", 2f);
                 c.onClient(mc -> {
                     mc.player.getInventory().setSelectedSlot(4);
                     return null;
