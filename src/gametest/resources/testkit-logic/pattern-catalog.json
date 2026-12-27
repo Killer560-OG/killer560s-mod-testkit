@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-27T16:21:53",
- "modSource": "batch",
- "modGitSha": "3bb54f63c2490423f2e2d26889d60220a571aac9",
+ "generatedAt": "2026-12-27T16:31:05",
+ "modSource": "batchb",
+ "modGitSha": "df88cc436e472a25f7b3527d91e535549998011c",
  "modSourceDirty": false,
  "count": 1121,
  "byKind": {
@@ -8803,7 +8803,7 @@
    "field": "SETTING_FILE",
    "index": null,
    "file": "src/main/java/com/killer560/hub/profiles/ProfileManager.java",
-   "line": 143,
+   "line": 144,
    "regex": "killer560smod-[a-z0-9._-]+\\.json",
    "flags": null,
    "kind": "field",
