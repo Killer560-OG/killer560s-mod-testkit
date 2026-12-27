@@ -49,6 +49,7 @@ final class HxDungeonCases {
         autoGfsUnknown(s);
         quiz(s);
         liveMap(s);
+        mapShare(s);
         interop(s);
         teammates(s);
     }
@@ -1056,6 +1057,33 @@ final class HxDungeonCases {
                 c.check(k1 == 3, "door cell kind " + k1 + " (3 = door)");
                 c.note("noise map not calibrated; entrance+room+door map -> calibrated, cell0 room, cell1 door, cell2 cleared room");
             } finally {
+                c.hx().call("give", "slot", 8, "stack", "minecraft:air");
+            }
+        });
+    }
+
+    /** Share Extra Data's map item from a map item really held, and none from one that was a sim floor's. */
+    private static void mapShare(Session s) {
+        s.test("1227-hx-mapshare-item", c -> {
+            try (Settings set = new Settings(c).with("livemap.LiveMapConfig", "Enabled", true)) {
+                dungeon(c);
+                run(c, () -> Mod.staticCall("livemap.DungeonMapScanner", "reset"));
+                c.hx().call("surface.map", "id", 9011, "rects", List.of(
+                        List.of(5, 5, 16, 16, 30), List.of(25, 5, 16, 16, 63), List.of(21, 11, 4, 4, 63)));
+                c.hx().give(8, "minecraft:filled_map[map_id=9011]");
+                c.waitUntil("DungeonMapScanner.isCalibrated()",
+                        mc -> (Boolean) Mod.staticCall("livemap.DungeonMapScanner", "isCalibrated"), 80);
+                c.ctx().waitTicks(10);
+                List<?> items = c.onClient(mc -> (List<?>) Mod.staticCall("livemap.MapShareCollector", "collectForTest"));
+                c.check(items.size() == 1, "one item from the held map, got " + items.size());
+                String item = (String) items.get(0);
+                c.check(item.contains("\"pixelsGz\"") && item.length() < 8000, "the picture goes packed; item of " + item.length() + " characters");
+                run(c, () -> Mod.staticCall("livemap.DungeonMapScanner", "markSimForTest"));
+                int sim = c.onClient(mc -> ((List<?>) Mod.staticCall("livemap.MapShareCollector", "collectForTest")).size());
+                c.check(sim == 0, "a sim floor's map was copied");
+                c.note("real map -> 1 packed item of " + item.length() + " characters; sim map -> none");
+            } finally {
+                run(c, () -> Mod.staticCall("livemap.DungeonMapScanner", "reset"));
                 c.hx().call("give", "slot", 8, "stack", "minecraft:air");
             }
         });
