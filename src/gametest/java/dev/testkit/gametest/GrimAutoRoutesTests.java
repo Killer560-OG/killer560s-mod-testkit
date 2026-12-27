@@ -15162,7 +15162,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     last = t;
                 }
                 boolean move = t.startsWith("MOVE") && !echo;
-                echo = t.equals("ACCEPT") || echo && !t.startsWith("MOVE");
+                // A teleport's own move echo is the packet right behind its accept, when the client sends one at all.
+                echo = t.equals("ACCEPT");
                 boolean end = t.equals("END");
                 if (move || end && !moved) {
                     if (his) {
@@ -15219,6 +15220,13 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         });
         JsonObject mob = c.hx().call("dungeon.starred", "x", at.x, "y", at.y, "z", at.z).getAsJsonObject();
         ctx.waitTicks(20);
+        // His swap moves to the other slot: a second Hyperion there, so the click behind it still casts and dashes him.
+        boolean swap = act == dev.testkit.gametest.SameTick.Act.SWAP;
+        if (swap) {
+            c.server().command("item replace entity @a inventory.26 from entity @a[limit=1] hotbar.3");
+            c.server().command("item replace entity @a hotbar.3 from entity @a[limit=1] hotbar.4");
+            ctx.waitTicks(5);
+        }
         JsonObject before = stats();
         java.util.concurrent.atomic.AtomicReference<String> done = new java.util.concurrent.atomic.AtomicReference<>();
         java.util.concurrent.atomic.AtomicReference<String> gaveUp = new java.util.concurrent.atomic.AtomicReference<>();
@@ -15256,6 +15264,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         List<Sample> s = stopSampling(ctx);
         ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(autoCfg), "setEnabled", false));
         ownCastTripPrice(ctx, 0);
+        if (swap) {
+            c.server().command("item replace entity @a hotbar.3 from entity @a[limit=1] inventory.26");
+            c.server().command("item replace entity @a inventory.26 with air");
+        }
         String state = c.hx().call("dungeon.alive", "id", mob.get("mob").getAsString(), "stand",
                 mob.get("stand").getAsString()).getAsString();
         for (String l : LogTap.since(m)) {
@@ -15267,6 +15279,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         noteFlags(c, s);
         check(o.pressedAt != 0, "his click never went in (nothing tested): " + o.walked + " walk tick(s) with the Hyperion ready");
         OwnCast.Tick t = o.hisTick(sent);
+        println("  owncast wire: " + sent.stream().filter(x -> Math.abs(x.nanos() - o.pressedAt) < 120_000_000L && !x.text().equals("-"))
+                .map(x -> String.format(Locale.ROOT, "%+.1f %s", (x.nanos() - o.pressedAt) / 1e6, x.text())).collect(java.util.stream.Collectors.joining(", ")));
         check(t != null, "his click never reached the wire (nothing tested)");
         Vec3 ahead = Vec3.directionFromRotation(0f, o.viewYaw);
         double along = 0;
