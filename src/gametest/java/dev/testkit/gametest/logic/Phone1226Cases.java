@@ -111,8 +111,8 @@ final class Phone1226Cases {
             Mod.setField(PhoneKit.STORE, "phones", null);
             if (Mod.has("phonelink.PhoneState") && hasField(PhoneKit.STORE, "pc")) Mod.setField(PhoneKit.STORE, "pc", null);
             ((Collection<?>) Mod.field(PhoneKit.STORE, "history")).clear();
-            ((Collection<?>) Mod.field(PhoneKit.APP, "ADDED")).clear();
-            ((Collection<?>) Mod.field(PhoneKit.APP, "USED")).clear();
+            if (hasField(PhoneKit.APP, "ADDED")) ((Collection<?>) Mod.field(PhoneKit.APP, "ADDED")).clear();
+            if (hasField(PhoneKit.APP, "USED")) ((Collection<?>) Mod.field(PhoneKit.APP, "USED")).clear();
         });
         try {
             Files.deleteIfExists(keys());
