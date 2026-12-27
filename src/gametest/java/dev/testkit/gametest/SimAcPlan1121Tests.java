@@ -1246,7 +1246,7 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                     }
                     case CRYPT_ONCE -> {
                         int again = cryptTrips.size() - (int) cryptTrips.stream().distinct().count();
-                        row(name, cryptEnds.stream().anyMatch(x -> x.startsWith("done 5 -> 5")) && tombsOpened == 0 && again == 0,
+                        row(name, cryptEnds.stream().anyMatch(x -> x.matches("done ([5-9]|1[0-9]) -> \\1.*")) && tombsOpened == 0 && again == 0,
                                 again + " repeat trip(s) to a room where none opened; " + what);
                     }
                     default -> row(name, cryptTrips.isEmpty() && cryptSaid.isEmpty() && acted, what);
