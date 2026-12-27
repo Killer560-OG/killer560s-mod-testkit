@@ -80,10 +80,11 @@ final class HxSellFull1223Cases {
 
     static void register(Session s) {
         s.test("1223-hx-sellfull-ask", HxSellFull1223Cases::ask);
-        s.test("1223-hx-sellfull-modmenu", HxSellFull1223Cases::modMenu);
         for (String a : new String[]{"idle", "use", "attack", "swap", "click", "tp", "warp", "impact"}) {
             s.test("1223-hx-sellfull-same-" + a, c -> same(c, a));
         }
+        // Last: after the settings menu the same- cases' own clicks and keys no longer go in.
+        s.test("1223-hx-sellfull-modmenu", HxSellFull1223Cases::modMenu);
     }
 
     // ---- stage --------------------------------------------------------------------------------------------------------
