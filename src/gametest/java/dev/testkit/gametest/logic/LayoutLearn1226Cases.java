@@ -208,15 +208,15 @@ final class LayoutLearn1226Cases {
         return out;
     }
 
-    /** An opened room at 1,2 with a door into a one-tile room at 2,2 known by this name. */
+    /** An opened room at 1,2 with a wither door into a one-tile room at 2,2 known by this name. */
     private static Object named(String name) throws Exception {
         String[] rows = blank();
         put(rows, 0, 2, 'E');
         put(rows, 1, 2, 'E');
         put(rows, 2, 2, 'N');
-        put(rows, 3, 2, 'D');
+        put(rows, 3, 2, 'W');
         put(rows, 4, 2, 'N');
-        put(rows, 4, 3, 'D');
+        put(rows, 4, 3, 'W');
         Object v = view(rows);
         int id = (Integer) Mod.call(v, "addRoom", 0, 0, true, new int[]{14});
         ((int[]) Mod.field(v, "roomDoors"))[id] = (Integer) Mod.staticCall("livemap.predict.RoomDoorways", "of", name);
