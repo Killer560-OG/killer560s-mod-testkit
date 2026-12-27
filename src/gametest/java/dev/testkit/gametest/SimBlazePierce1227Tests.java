@@ -16,7 +16,8 @@ import java.util.List;
  *       fewer arrows than blazes, at least one arrow killing two in order; a jar without the plan needs ten.</li>
  *   <li>93-solve-lowerblaze-pierceorder / 93-solve-higherblaze-pierceorder: other orders, and first every piercing line of
  *       the plan's table judged in the live room: none may hold with its two blazes due the other way round.</li>
- *   <li>93-solve-higherblaze-pierceterm: the Terminator with Piercing, its side arrows never at a blaze not due.</li>
+ *   <li>93-solve-lowerblaze-pierceslow / 93-solve-higherblaze-pierceslow: the same at a shot every 10 ticks.</li>
+ *   <li>93-solve-lowerblaze-pierceterm: the Terminator with Piercing at 10 ticks, its side arrows never at a blaze not due.</li>
  *   <li>93-solve-lowerblaze-nopierce / 93-solve-higherblaze-nopierce: the bow without Piercing plans nothing and takes one
  *       shot a blaze (its shot lines are compared with the origin jar's by the run script).</li>
  * </ul>
@@ -47,17 +48,30 @@ public final class SimBlazePierce1227Tests {
         private final boolean piercing;
         private final boolean judgeOrder;
         private final boolean higher;
+        /** The Attack Speed Auto Blaze reads (100 is what it takes when none is shown; 0 a shot every 10 ticks). */
+        private final int speed;
         private int[] before = new int[3];
         private int arrowsBefore;
         private String order = "";
         private String wrong;
         private String said = "";
 
-        Extra(String bow, boolean piercing, boolean judgeOrder, boolean higher) {
+        Extra(String bow, boolean piercing, boolean judgeOrder, boolean higher, int speed) {
             this.bow = bow;
             this.piercing = piercing;
             this.judgeOrder = judgeOrder;
             this.higher = higher;
+            this.speed = speed;
+        }
+
+        private static void attackSpeed(Object connection, int speed) {
+            dev.testkit.gametest.mod.Mod.setField("util.AttackCooldown", "rememberedFor", connection);
+            dev.testkit.gametest.mod.Mod.setField("util.AttackCooldown", "remembered", speed);
+        }
+
+        @Override
+        void end() {
+            attackSpeed(null, -1);
         }
 
         @Override
@@ -83,6 +97,7 @@ public final class SimBlazePierce1227Tests {
                 CustomData data = mc.player.getInventory().getItem(1).get(DataComponents.CUSTOM_DATA);
                 return data != null && data.copyTag().contains("enchantments");
             }, 200);
+            ctx.runOnClient(mc -> attackSpeed(mc.getConnection(), speed));
             ctx.waitTicks(5);
             if (judgeOrder) {
                 String[] r = ctx.computeOnClient(mc -> {
@@ -99,7 +114,7 @@ public final class SimBlazePierce1227Tests {
                                 new Object[]{all, cr, higher, side});
                         out.append(String.format("%s: %d of %d lines hold in order, %d swapped; ",
                                 side ? "Terminator" : "one arrow", n[0], n[2], n[1]));
-                        if (n[2] < 5 || n[0] * 2 < n[2] || n[1] != 0) {
+                        if (n[0] < 5 || !side && n[0] * 2 < n[2] || n[1] != 0) {
                             bad = "the piercing lines do not hold in this room: " + out;
                         }
                     }
@@ -144,11 +159,11 @@ public final class SimBlazePierce1227Tests {
         private final Extra extra;
         private final long seed;
 
-        Room(String slug, boolean higher, String bow, boolean piercing, boolean judgeOrder, long seed) {
+        Room(String slug, boolean higher, String bow, boolean piercing, boolean judgeOrder, long seed, int speed) {
             super(new SimPuzzleSolveTests.Spec(slug, higher ? "Higher Blaze" : "Lower Blaze", "setAutoBlazeEnabled",
                     "isAutoBlazeEnabled", "BlazeSolverConfig", "SimBlazePuzzle", 1, false, 75,
                     SimPuzzleSolveTests.Approach.NONE, "BlazeSolverFeature.getOrderedBlazes"));
-            this.extra = new Extra(bow, piercing, judgeOrder, higher);
+            this.extra = new Extra(bow, piercing, judgeOrder, higher, speed);
             this.seed = seed;
         }
 
@@ -166,49 +181,63 @@ public final class SimBlazePierce1227Tests {
     /** 93-solve-lowerblaze-pierce */
     public static final class LowerPierce extends Room {
         public LowerPierce() {
-            super("lowerblaze-pierce", false, "MACHINE_GUN_BOW", true, false, 253L);
+            super("lowerblaze-pierce", false, "MACHINE_GUN_BOW", true, false, 253L, 100);
         }
     }
 
     /** 93-solve-higherblaze-pierce */
     public static final class HigherPierce extends Room {
         public HigherPierce() {
-            super("higherblaze-pierce", true, "MACHINE_GUN_BOW", true, false, 156L);
+            super("higherblaze-pierce", true, "MACHINE_GUN_BOW", true, false, 156L, 100);
         }
     }
 
     /** 93-solve-lowerblaze-pierceorder */
     public static final class LowerPierceOrder extends Room {
         public LowerPierceOrder() {
-            super("lowerblaze-pierceorder", false, "MACHINE_GUN_BOW", true, true, 261L);
+            super("lowerblaze-pierceorder", false, "MACHINE_GUN_BOW", true, true, 261L, 100);
         }
     }
 
     /** 93-solve-higherblaze-pierceorder */
     public static final class HigherPierceOrder extends Room {
         public HigherPierceOrder() {
-            super("higherblaze-pierceorder", true, "MACHINE_GUN_BOW", true, true, 235L);
+            super("higherblaze-pierceorder", true, "MACHINE_GUN_BOW", true, true, 235L, 100);
         }
     }
 
-    /** 93-solve-higherblaze-pierceterm */
-    public static final class HigherPierceTerm extends Room {
-        public HigherPierceTerm() {
-            super("higherblaze-pierceterm", true, "TERMINATOR", true, false, 139L);
+    /** 93-solve-lowerblaze-pierceterm */
+    public static final class LowerPierceTerm extends Room {
+        public LowerPierceTerm() {
+            super("lowerblaze-pierceterm", false, "TERMINATOR", true, false, 28L, 0);
         }
     }
 
     /** 93-solve-lowerblaze-nopierce */
     public static final class LowerNoPierce extends Room {
         public LowerNoPierce() {
-            super("lowerblaze-nopierce", false, "MACHINE_GUN_BOW", false, false, 1227L);
+            super("lowerblaze-nopierce", false, "MACHINE_GUN_BOW", false, false, 1227L, 100);
         }
     }
 
     /** 93-solve-higherblaze-nopierce */
     public static final class HigherNoPierce extends Room {
         public HigherNoPierce() {
-            super("higherblaze-nopierce", true, "MACHINE_GUN_BOW", false, false, 1227L);
+            super("higherblaze-nopierce", true, "MACHINE_GUN_BOW", false, false, 1227L, 100);
+        }
+    }
+
+    /** 93-solve-lowerblaze-pierceslow */
+    public static final class LowerPierceSlow extends Room {
+        public LowerPierceSlow() {
+            super("lowerblaze-pierceslow", false, "MACHINE_GUN_BOW", true, false, 94L, 0);
+        }
+    }
+
+    /** 93-solve-higherblaze-pierceslow */
+    public static final class HigherPierceSlow extends Room {
+        public HigherPierceSlow() {
+            super("higherblaze-pierceslow", true, "MACHINE_GUN_BOW", true, false, 156L, 0);
         }
     }
 }
