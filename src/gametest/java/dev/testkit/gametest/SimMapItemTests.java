@@ -64,7 +64,7 @@ public class SimMapItemTests implements FabricClientGameTest {
     private static final float S = 2f;
     private static final int X0 = 20;
     private static final int Y0 = 20;
-    private static final int MAP_ID = 31337;
+    static final int MAP_ID = 31337;
 
     private static final int BLOOD = 0xFFFF0000;
     private static final int NORMAL = 0xFF794600;

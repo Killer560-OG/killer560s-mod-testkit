@@ -5,8 +5,10 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -38,6 +40,16 @@ public final class SuiteVerdict {
     private static volatile String current;
 
     private SuiteVerdict() {
+    }
+
+    /** For another run in the same client (see {@link ClientChain}). */
+    static void reset() {
+        failures.clear();
+        failedNames.clear();
+        expected.clear();
+        finished.clear();
+        startedNames.clear();
+        current = null;
     }
 
     /** Where the failed names go. Set by Gradle to a file in {@code build/}; relative to the run dir otherwise. */
@@ -87,18 +99,49 @@ public final class SuiteVerdict {
         }
     }
 
-    /** Record a test's failure. {@code test} is the test class, used when no scenario name ran. */
+    /**
+     * Record a test's failure. {@code test} is the test class, used when no scenario name ran. A class that selects
+     * several cases up front and throws once at the end names them in its message ({@code "a: ... | b: ..."}): each
+     * named case takes its own part, not the last one selected.
+     */
     public static void fail(String test, Throwable failure) {
-        String name = current != null ? current : test;
-        failedNames.add(name);
-        String why = String.valueOf(failure.getMessage()).lines().findFirst().orElse(failure.toString());
-        failures.add(name + " (" + test + "): " + failure.getClass().getSimpleName() + ": " + why);
-        System.out.println("[suite] FAILED " + name + " — " + why + " — carrying on with the rest");
-        failure.printStackTrace(System.out);
-        if (!Report.recorded(name)) {
-            Report.caseFinished(name, "FAIL", "", failure.getClass().getSimpleName() + ": " + why, List.of(),
-                    List.of());
+        String message = String.valueOf(failure.getMessage());
+        Map<String, String> byCase = new LinkedHashMap<>();
+        String unnamed = null;
+        for (String part : message.split(" \\| |\n(?=\\[)")) {
+            String named = namedIn(part);
+            if (named != null) {
+                byCase.merge(named, part.lines().findFirst().orElse(part), (first, more) -> first);
+            } else if (unnamed == null) {
+                unnamed = part.lines().findFirst().orElse(failure.toString());
+            }
         }
+        // A part that names no case stays with the last one selected, so no failure ends as a RAN row.
+        if (unnamed != null) {
+            byCase.putIfAbsent(current != null ? current : test, unnamed);
+        }
+        failure.printStackTrace(System.out);
+        byCase.forEach((name, why) -> {
+            failedNames.add(name);
+            failures.add(name + " (" + test + "): " + failure.getClass().getSimpleName() + ": " + why);
+            System.out.println("[suite] FAILED " + name + " — " + why + " — carrying on with the rest");
+            if (!Report.recorded(name)) {
+                Report.caseFinished(name, "FAIL", "", failure.getClass().getSimpleName() + ": " + why, List.of(),
+                        List.of());
+            }
+        });
+    }
+
+    /** The started case {@code part} opens with, as "name: ", "[name] ", "name floor 2: " or the bare name. */
+    private static String namedIn(String part) {
+        String text = part.startsWith("[") ? part.substring(1) : part;
+        for (String name : startedNames) {
+            if (text.startsWith(name)
+                    && (text.length() == name.length() || ":] ".indexOf(text.charAt(name.length())) >= 0)) {
+                return name;
+            }
+        }
+        return null;
     }
 
     /**

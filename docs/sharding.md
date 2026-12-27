@@ -48,6 +48,7 @@ Set `smoke,-ui-,93-solve,96-ar` (43 names: 30 PASS + 13 RAN in every run):
 
 ## Where the time goes (server restarts)
 
+(On an idle machine; since then `docs/LESSONS-RUNNING.md` "What a server start costs" has the numbers of a busy one.)
 From `testserver-console.log` and the client log of the serial run: the dedicated server takes about 7 s from process
 start to "Done" (5 s Fabric loader and Grim, 2 s world), the client joins about 5 s later, and a scenario then arms,
 sweeps, builds and settles. So the per-`Scenario.run` restart costs ~7 s of a 20 s scenario; the older "70 s per start"

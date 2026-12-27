@@ -283,9 +283,9 @@ final class Align12LeapCases {
                     c.server().command(String.format(Locale.ROOT, "tp @p %.3f %.2f %.3f %.3f 0", sx - dx * 2.5, y, sz - dz * 2.5, yaw));
                     c.server().sync(20);
                     ctx.waitTicks(10);
-                    c.waitUntil("the chunks round the align", mc -> mc.level.hasChunkAt(new net.minecraft.core.BlockPos((int) Math.floor(sx - dx * 2.5), FLOOR,
-                            (int) Math.floor(sz - dz * 2.5))) && mc.level.hasChunkAt(new net.minecraft.core.BlockPos((int) Math.floor(tx), FLOOR,
-                            (int) Math.floor(tz))), 200);
+                    c.waitUntil("the chunks round the align", mc -> mc.level.getChunkSource().hasChunk(
+                            (int) Math.floor(sx - dx * 2.5) >> 4, (int) Math.floor(sz - dz * 2.5) >> 4)
+                            && mc.level.getChunkSource().hasChunk((int) Math.floor(tx) >> 4, (int) Math.floor(tz) >> 4), 200);
                     clearAbove(c, ctx, tx, tz, y);
                     onClient(ctx, mc -> {
                         setChain(run, align);
