@@ -32,7 +32,7 @@ import java.util.List;
  *       click goes the tick after, so GrimAC stays clean; the same judgment as 416, and the packet before the interact
  *       must carry the aim.</li>
  *   <li>1216-same-ap3termaura-noturn-&lt;act&gt;: 418 with his use, attack or hotbar swap in the node's own ticks, on
- *       default and experimental GrimAC (SameTickCases' judgment).</li>
+ *       default and experimental GrimAC (SameTickCases' judgment); 1222-...-attack-later: his clicks on the other ticks.</li>
  * </ul>
  * Own coordinates (pillar at x 60, z 40), away from 409/414/415's.
  */
@@ -59,8 +59,9 @@ final class Ap3TermAuraCases {
         s.test("417-boss-ap3-termaura-front", c -> run(c, Mode.FRONT));
         s.test("418-boss-ap3-termaura-behind-noturn", c -> run(c, Mode.BEHIND_NOTURN));
         for (SameTick.Act a : new SameTick.Act[]{SameTick.Act.USE, SameTick.Act.ATTACK, SameTick.Act.SWAP}) {
-            s.test("1216-same-ap3termaura-noturn-" + a.name().toLowerCase(java.util.Locale.ROOT), c -> sameTick(c, a));
+            s.test("1216-same-ap3termaura-noturn-" + a.name().toLowerCase(java.util.Locale.ROOT), c -> sameTick(c, a, 0));
         }
+        s.test("1222-same-ap3termaura-noturn-attack-later", c -> sameTick(c, SameTick.Act.ATTACK, 1));
         // mod ap3-stop-1101 (killer560: "a termaura node will make you stop as well just like a stop node").
         s.test("1101-boss-ap3-termaura-run", Ap3TermAuraCases::runIn);
     }
@@ -383,7 +384,7 @@ final class Ap3TermAuraCases {
     }
 
     /** 418 with his {@code act} in the node's ticks: the stand behind him, Turn To Terminal off, one TERM_AURA node. */
-    static void sameTick(Session c, SameTick.Act act) throws Exception {
+    static void sameTick(Session c, SameTick.Act act, int later) throws Exception {
         List<AutoCloseable> undo = new ArrayList<>();
         SameTick st = null;
         double px = X - 1.5;
@@ -427,6 +428,7 @@ final class Ap3TermAuraCases {
                     ? SameTickCases.start(c, act, p -> p instanceof net.minecraft.network.protocol.game.ServerboundInteractPacket, 4)
                     : SameTickCases.start(c, act, p -> p instanceof net.minecraft.network.protocol.game.ServerboundInteractPacket);
             Object termAura = node("TERM_AURA", px, G + 3, pz);
+            c.ctx().waitTicks(later);
             c.onClient(mc -> {
                 setChain(termAura);
                 return null;
