@@ -16,7 +16,9 @@ import java.util.concurrent.atomic.AtomicReference;
  * neighbor A is killed. B holds one starred zombie; a second stands 20 blocks into A, cleared on the map (a mob room A by
  * killing its own mob first: what still stands there is another room's). B's spawn spots are set spent and its tiles seen
  * (in a long room one can stay out of range for as long as he stands at the zombie), and the first is kept alive until the
- * second is seen, so the leave-at-last-death check is the first thing that runs when it dies. Asserted: the stray counted
+ * second is seen, so the leave-at-last-death check is the first thing that runs when it dies. The held zombie is marked
+ * as one that lived through a cast: otherwise Auto Clear counts it dead the moment a Wither Impact reaches it, takes the
+ * stray early (or leaves B) while it still stands. Asserted: the stray counted
  * as B's in the tick of that death, with no look in between, and dead before B is done. A jar that leaves at the last
  * death ends B with the stray alive.
  */
@@ -54,6 +56,7 @@ public class SimAcStrayNeighbor1206Tests implements FabricClientGameTest {
         }
         SimAutoClear1020Tests.moveMob(ctx, stray, Vec3.atBottomCenterOf(p.deep()));
         int strayId = invulnerable(ctx, own[0], true, stray[0]);
+        int ownId = invulnerable(ctx, own[0], true, own[0]);
         ctx.waitTicks(10);
         if (!SimAcStraySolved1129Tests.isCleared(ctx, p.a())) {
             failures.add("setup: " + p.a() + " does not read done on the map, so the case proves nothing");
@@ -82,6 +85,7 @@ public class SimAcStrayNeighbor1206Tests implements FabricClientGameTest {
                 }
                 return;
             }
+            ctx.runOnClient(mc -> livedThroughCast(ownId));
             String wait = t < 10 ? "first ticks" : ctx.computeOnClient(mc -> notReady(strayId));
             if (wait == null || t >= RELEASE_BY) {
                 released[0] = t;
@@ -205,6 +209,15 @@ public class SimAcStrayNeighbor1206Tests implements FabricClientGameTest {
             ((Collection<Object>) field(ac, "spotsSeen")).addAll((Collection<?>) field(ac, "roomSpots"));
         } catch (ReflectiveOperationException e) {
             throw new AssertionError("Auto Clear's spawn spots could not be set: " + e, e);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void livedThroughCast(int id) {
+        try {
+            ((Collection<Object>) field(Class.forName(AUTO), "castLived")).add(id);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError("Auto Clear's cast survivors could not be set: " + e, e);
         }
     }
 
