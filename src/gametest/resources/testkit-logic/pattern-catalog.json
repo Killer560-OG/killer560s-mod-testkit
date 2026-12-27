@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-27T15:25:24",
+ "generatedAt": "2026-12-27T15:42:10",
  "modSource": "batch",
- "modGitSha": "dbc899c91f4f84c2481a0b91418f82f4bd0fc675",
+ "modGitSha": "54c364a4bdd332aaee54943aa22df78a7b860c0c",
  "modSourceDirty": false,
  "count": 1120,
  "byKind": {
@@ -991,7 +991,7 @@
    "field": "AWAIT_ARG",
    "index": null,
    "file": "src/main/java/com/killer560/hub/autoroutes/AutoRoutesCommands.java",
-   "line": 116,
+   "line": 120,
    "regex": "await:(\\d{1,3})",
    "flags": null,
    "kind": "field",
