@@ -328,6 +328,7 @@
 			"dev.testkit.gametest.SimAcRushFirst1223Tests",
 			"dev.testkit.gametest.SimAcQuizDoor1223Tests",
 			"dev.testkit.gametest.SimAcQuizPuzzleGap1225Tests",
+      "dev.testkit.gametest.SimApCharges1226Tests",
 			"dev.testkit.gametest.SimAcQuizKey1225Tests",
 			"dev.testkit.gametest.SimStairsMini1202Tests",
 			"dev.testkit.gametest.SimMapStairsMini1213Tests",
