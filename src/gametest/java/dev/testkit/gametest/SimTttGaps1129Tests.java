@@ -205,6 +205,7 @@ public class SimTttGaps1129Tests implements FabricClientGameTest {
         ModUnderTest.set(as, "setQuizFirst", false);
         ModUnderTest.set(as, "setIceFillFirst", false);
         ModUnderTest.set(as, "setChatFeedback", true);
+        ModUnderTest.set(as, "setLeaveRoomsEarly", true);   // 1225-sim-autocrypt-prince-gap leaves it off
         ModUnderTest.set(as, "setLeaveTicTacToe", gaps);
         ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autoclear.AutoClearConfig"), "setEnabled", true);
     }
@@ -532,7 +533,8 @@ public class SimTttGaps1129Tests implements FabricClientGameTest {
                 if (lost.warp >= 0) {
                     failures.add("he warped on a click the server never took: " + facts);
                 }
-                for (Click c : CLICKS.subList(1, CLICKS.size())) {
+                // The last square ends the game: the run leaves on that click, which is no gap.
+                for (Click c : CLICKS.subList(1, CLICKS.size() - 1)) {
                     if (c.warp < 0 || c.warp - c.tick > 40) {
                         continue;   // no gap for this square (his last one, or nothing near)
                     }
