@@ -13,7 +13,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Dungeons Autopilot's Tic Tac Toe Gaps (ac-partial-rooms-1129, killer560 11-29: "did you look into things like leaving mid
+ * Leave Rooms Early's Tic Tac Toe toggle (ac-partial-rooms-1129, killer560 11-29: "did you look into things like leaving mid
  * puzzle and coming back for puzzles"). On Hypixel the computer answers about 62 ticks after each square and the board
  * keeps its state while he is out of the room, so with the switch on the run leaves during the reply for a room that is
  * still to do and comes back for the next square. A sim F7 with live mobs and Tic Tac Toe pinned, run by the Autopilot
@@ -21,8 +21,8 @@ import java.util.regex.Pattern;
  * <ul>
  *   <li>1129-sim-tttgaps (switch on): every reply wait is weighed; at least one gap leaves for a room ("ROOM meanwhile",
  *   each sparing 10+ ticks), the Autopilot says it left the puzzle mid-way (the first leave: later visits are the gap's
- *   own trips, not Autopilot actions), Auto Clear clears the gap room before "back to the board", and the game is still
- *   played to its end. FAILS on the origin jar (no Tic Tac Toe Gaps setting).</li>
+ *   own trips, not Autopilot actions), Auto Clear clears each room of a gap before the next or "back to the board", and the game is still
+ *   played to its end. FAILS on a jar that never leaves the board.</li>
  *   <li>1129-sim-tttgaps-off (switch off): no gap line at all, Tic Tac Toe finished.</li>
  * </ul>
  * 1223-sim-tttgaps-last (his 12-23 2:45 PM run stood all three waits, 8.7 s, with Layers next door uncleared and New Trap still
@@ -46,6 +46,14 @@ public class SimTttGaps1129Tests implements FabricClientGameTest {
             + "IAAAAAAAAABAIABAIABAIAAAAABQIABQIABQIAAAABAAAADAIBAAAABAIABAIABAIBAAAABQIABQIABQIAAAAACAIAAAAAAAABAAAAAAABAAAA"
             + "AAABAAAAAAAAAAAAAAABAAAAEgEBAAAADgIAAAAADQAAAAAADwMAAAAACgIDAAAACQE";
     private static final String LAST = "1223-sim-tttgaps-last";
+    /**
+     * Mod branch ttt-leave-1226: the board as Hypixel answers him, the button gone at once and the mark on its frame 6 ticks
+     * later, the first click lost. The warp to the gap room goes once the button is gone, before the mark shows; a button
+     * still there is clicked again and nothing is left before that.
+     */
+    private static final String CLICK = "1226-sim-tttgaps-click";
+    /** Mod branch ttt-leave-1226: Solo 300 with the secret chest air until he is near it; the sweep goes back and opens it. */
+    private static final String CHESTFAR = "1226-sim-ttt-chestfar";
     /** {@link #FIXED_FLOOR} with New Trap where the Entrance was, so Bridges is next to Tic Tac Toe and New Trap and Crypt are next
      * to Bridges, every door between them a real doorway. (No floor of the sim can hold Layers, an L of three tiles.) */
     private static final String LAST_FLOOR = "MC2:CxYLVGljIFRhYyBUb2UIRW50cmFuY2UFTW9zc3kGTXVzZXVtBUZsYWdzB0J1dHRvbnMGUml0dWFsBUZhaXJ5BlRlbXBsZQVCbG9vZA1UZWxl"
@@ -67,13 +75,14 @@ public class SimTttGaps1129Tests implements FabricClientGameTest {
     private static final String SIM_SCORE = "com.killer560.hub.roomsim.SimScore";
     private static final String CHEST_RULE = "com.killer560.hub.autoclear.ChestClearRule";
     private static final String AR_CONFIG = "com.killer560.hub.autoroutes.AutoRoutesConfig";
-    private static final String TRAP_OUT = "route New Trap ended: left the trap room";
     private static final Pattern MEANWHILE = Pattern.compile(
             "Tic Tac Toe gap: (-?\\d+) tick\\(s\\) to the computer's reply - (.+?) meanwhile \\(visit ~(\\d+), back ~(\\d+), spares ~(\\d+)");
+    /** A gap room is done: back to the board, or (group 2) on to the plan's next room first. */
+    private static final Pattern GAP_DONE = Pattern.compile("Tic Tac Toe gap: (.+?) done - (?:back to the board|(.+?) before the board)");
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
-        for (String name : new String[]{ON, OFF, CHEST, LAST}) {
+        for (String name : new String[]{ON, OFF, CHEST, LAST, CLICK}) {
             if (System.getProperty("testkit.scenario", "").isBlank() || Scenario.skip(name)) {
                 continue;
             }
@@ -81,7 +90,11 @@ public class SimTttGaps1129Tests implements FabricClientGameTest {
                 Scenario.skipped(name, "Dungeons Autopilot is cheat build only");
                 continue;
             }
-            if (name.equals(LAST)) {
+            if (name.equals(CLICK)) {
+                click(ctx);
+            } else if (name.equals(CHESTFAR)) {
+                chestFar(ctx);
+            } else if (name.equals(LAST)) {
                 last(ctx);
             } else {
                 one(ctx, name, name.equals(ON));
@@ -148,7 +161,7 @@ public class SimTttGaps1129Tests implements FabricClientGameTest {
                     ModUnderTest.set(auto, "setAutoTicTacToeEnabled", false);
                     ModUnderTest.set(auto, "setAutoPuzzlesMasterEnabled", false);
                     Object as = ModUnderTest.config(AS_CONFIG);
-                    ModUnderTest.set(as, "setTicTacToeGaps", false);
+                    ModUnderTest.set(as, "setLeaveTicTacToe", false);
                     ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autoclear.AutoClearConfig"), "setEnabled", false);
                 } catch (Throwable ignored) {
                     // cleanup must not replace the verdict
@@ -192,7 +205,8 @@ public class SimTttGaps1129Tests implements FabricClientGameTest {
         ModUnderTest.set(as, "setQuizFirst", false);
         ModUnderTest.set(as, "setIceFillFirst", false);
         ModUnderTest.set(as, "setChatFeedback", true);
-        ModUnderTest.set(as, "setTicTacToeGaps", gaps);
+        ModUnderTest.set(as, "setLeaveRoomsEarly", true);   // 1225-sim-autocrypt-prince-gap leaves it off
+        ModUnderTest.set(as, "setLeaveTicTacToe", gaps);
         ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autoclear.AutoClearConfig"), "setEnabled", true);
     }
 
@@ -230,7 +244,7 @@ public class SimTttGaps1129Tests implements FabricClientGameTest {
             if (tttStart < 0 && log.stream().anyMatch(l -> l.contains("pick PUZZLE Tic Tac Toe"))) {
                 tttStart = ticks;
             }
-            if (tttDone < 0 && log.stream().anyMatch(l -> l.contains("TicTacToe: game over"))) {
+            if (tttDone < 0 && (tttWon(ctx) || log.stream().anyMatch(l -> l.contains("TicTacToe: game over")))) {
                 tttDone = ticks;
             }
             if (tttDone >= 0 && (!name.equals(CHEST) || ticks - tttDone > 1200
@@ -287,21 +301,7 @@ public class SimTttGaps1129Tests implements FabricClientGameTest {
             if (Integer.parseInt(m.group(5)) < 10) {
                 failures.add("a gap sparing under 10 ticks: " + strip(l));
             }
-            boolean cleared = false;
-            boolean back = false;
-            boolean paused = false;
-            for (int j = i + 1; j < log.size() && !back; j++) {
-                String n = log.get(j);
-                paused |= n.contains("left mid-way: PUZZLE Tic Tac Toe");
-                cleared |= n.contains("[AutoClear] done: " + room + " cleared");
-                back = n.contains("Tic Tac Toe gap: " + room + " done - back to the board");
-            }
-            if (!back) {
-                failures.add("the gap for " + room + " never came back to the board");
-            } else if (!cleared && (!l.contains("tick(s); ") || l.contains("tick(s); clear"))) {
-                failures.add("the gap for " + room + " came back without its clear done");
-            }
-            pausedAny |= paused;
+            pausedAny |= gapWorked("", room, i, !l.contains("tick(s); ") || l.contains("tick(s); clear"), log, failures);
             openGaps.merge(room, 1, Integer::sum);
         }
         println(name, "reply waits weighed " + weighs.size() + ": " + left + " left for a room " + openGaps + ", "
@@ -368,6 +368,354 @@ public class SimTttGaps1129Tests implements FabricClientGameTest {
         }
     }
 
+    // ---- leaving on the click (ttt-leave-1226) ------------------------------------------------------------------------
+
+    private static final int MARK_DELAY = 6;
+
+    /** One square he clicked: client ticks (and the server's, for the delayed mark). */
+    private static final class Click {
+        net.minecraft.core.BlockPos cell;
+        net.minecraft.core.BlockPos wall;
+        net.minecraft.world.level.block.state.BlockState button;
+        net.minecraft.world.level.block.state.BlockState before;
+        net.minecraft.world.level.block.state.BlockState painted;
+        int index;
+        int tick;
+        int gone = -1;
+        int marked = -1;
+        int warp = -1;
+        int age = -1;
+        boolean lost;
+    }
+
+    private static final List<Click> CLICKS = new java.util.concurrent.CopyOnWriteArrayList<>();
+    private static volatile boolean watching;
+    private static volatile int clientTick;
+    private static boolean hooked;
+
+    private static void hook() {
+        if (hooked) {
+            return;
+        }
+        hooked = true;
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.START_CLIENT_TICK.register(mc -> {
+            clientTick++;
+            if (!watching || mc.level == null) {
+                return;
+            }
+            for (Click c : CLICKS) {
+                if (c.gone < 0 && mc.level.getBlockState(c.cell).isAir()) {
+                    c.gone = clientTick;
+                }
+                if (c.marked < 0 && !mc.level.getBlockState(c.wall).equals(c.before)) {
+                    c.marked = clientTick;
+                }
+            }
+        });
+        net.fabricmc.fabric.api.event.player.UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
+            net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+            net.minecraft.core.BlockPos pos = hit.getBlockPos();
+            if (watching && level.isClientSide() && player == mc.player && (Boolean) ModUnderTest.staticCall(
+                    "com.killer560.hub.roomsim.puzzles.SimTicTacToePuzzle", "isCell",
+                    new Class<?>[]{net.minecraft.core.BlockPos.class}, new Object[]{pos})
+                    && level.getBlockState(pos).getBlock() instanceof net.minecraft.world.level.block.ButtonBlock) {
+                int[] cr = (int[]) ModUnderTest.staticCall("com.killer560.hub.dungeon.DungeonModel", "currentRoomClayAndRotation");
+                Class<?>[] types = {net.minecraft.core.BlockPos.class, int[].class};
+                net.minecraft.core.BlockPos rel = (net.minecraft.core.BlockPos) ModUnderTest.staticCall(
+                        "com.killer560.hub.puzzlesolvers.PuzzleCoords", "relative", types, new Object[]{pos, cr});
+                Click c = new Click();
+                c.cell = pos.immutable();
+                c.wall = (net.minecraft.core.BlockPos) ModUnderTest.staticCall("com.killer560.hub.puzzlesolvers.PuzzleCoords",
+                        "real", new Class<?>[]{int.class, int.class, int.class, int[].class},
+                        new Object[]{7, rel.getY(), rel.getZ(), cr});
+                c.index = (72 - rel.getY()) * 3 + 17 - rel.getZ();
+                c.button = level.getBlockState(pos);
+                c.before = level.getBlockState(c.wall);
+                c.tick = clientTick;
+                c.lost = CLICKS.isEmpty();
+                CLICKS.add(c);
+            }
+            return net.minecraft.world.InteractionResult.PASS;
+        });
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.START_SERVER_TICK.register(server -> {
+            if (!watching) {
+                return;
+            }
+            var level = server.overworld();
+            for (Click c : CLICKS) {
+                if (c.painted == null) {
+                    var now = level.getBlockState(c.wall);
+                    if (now.equals(c.before)) {
+                        continue;   // the sim has not painted it yet
+                    }
+                    c.painted = now;
+                    c.age = 0;
+                    if (c.lost) {
+                        unplay(c.index);
+                        level.setBlockAndUpdate(c.cell, c.button);
+                        level.setBlockAndUpdate(c.wall, c.before);
+                        continue;
+                    }
+                }
+                if (!c.lost && c.age <= MARK_DELAY) {
+                    level.setBlockAndUpdate(c.wall, c.age < MARK_DELAY ? c.before : c.painted);
+                    c.age++;
+                }
+            }
+        });
+    }
+
+    /** The sim forgets the click: its square is empty again and no reply is due. */
+    private static void unplay(int index) {
+        try {
+            Class<?> sim = Class.forName("com.killer560.hub.roomsim.puzzles.SimTicTacToePuzzle");
+            java.lang.reflect.Field board = sim.getDeclaredField("board");
+            board.setAccessible(true);
+            ((char[]) board.get(null))[index] = '\0';
+            java.lang.reflect.Field reply = sim.getDeclaredField("pendingReply");
+            reply.setAccessible(true);
+            reply.set(null, null);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static void click(ClientGameTestContext ctx) {
+        boolean routesBefore = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.call(ModUnderTest.config(AR_CONFIG), "isEnabled",
+                new Class<?>[0], new Object[0]));
+        Object modeBefore = ctx.computeOnClient(mc -> ModUnderTest.call(ModUnderTest.config(AS_CONFIG), "getMode",
+                new Class<?>[0], new Object[0]));
+        Integer renderBefore = SimTrapRoutes1121Tests.setUp(ctx, CLICK);
+        if (renderBefore == null) {
+            return;
+        }
+        Report.caseStarted(CLICK);
+        List<String> failures = new ArrayList<>();
+        SimAutoSecretTests.writeRoutes(ctx, Map.of());
+        dev.testkit.harness.PearlSpread.set(true);
+        hook();
+        // Timed from the click: a cold trip-cache task on the planner thread would sit in front of the gap's search.
+        tripCache(ctx, false);
+        java.util.function.Consumer<net.minecraft.network.protocol.Packet<?>> tap = dev.testkit.harness.PacketTrace.tap;
+        String facts = "";
+        try {
+            CLICKS.clear();
+            ctx.runOnClient(mc -> dev.testkit.harness.PacketTrace.tap = p -> {
+                if (tap != null) {
+                    tap.accept(p);
+                }
+                if (p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket && !CLICKS.isEmpty()) {
+                    Click last = CLICKS.get(CLICKS.size() - 1);
+                    if (last.warp < 0) {
+                        last.warp = clientTick;
+                    }
+                }
+            });
+            watching = true;
+            lastRun(ctx, true, failures);
+            watching = false;
+            StringBuilder per = new StringBuilder();
+            int gaps = 0;
+            for (Click c : CLICKS) {
+                per.append(" [square ").append(c.index).append(c.lost ? " lost" : "").append(": button gone +")
+                        .append(c.gone < 0 ? -1 : c.gone - c.tick).append(", mark +").append(c.marked < 0 ? -1 : c.marked - c.tick)
+                        .append(", warp +").append(c.warp < 0 ? -1 : c.warp - c.tick).append(']');
+            }
+            facts = "clicks:" + per;
+            println(CLICK, facts);
+            if (CLICKS.size() < 3) {
+                failures.add("only " + CLICKS.size() + " click(s): " + facts);
+            } else {
+                Click lost = CLICKS.get(0);
+                if (CLICKS.get(1).index != lost.index) {
+                    failures.add("the lost click's square was not clicked again: " + facts);
+                }
+                if (lost.warp >= 0) {
+                    failures.add("he warped on a click the server never took: " + facts);
+                }
+                // The last square ends the game: the run leaves on that click, which is no gap.
+                for (Click c : CLICKS.subList(1, CLICKS.size() - 1)) {
+                    if (c.warp < 0 || c.warp - c.tick > 40) {
+                        continue;   // no gap for this square (his last one, or nothing near)
+                    }
+                    gaps++;
+                    if (c.gone < 0 || c.warp < c.gone) {
+                        failures.add("square " + c.index + ": warped before its button was gone");
+                    }
+                    if (c.marked < 0 || c.warp > c.marked) {
+                        failures.add("square " + c.index + ": warped " + (c.warp - c.tick) + " tick(s) after the click, only after"
+                                + " the mark showed at +" + (c.marked - c.tick));
+                    }
+                }
+                if (gaps < 2) {
+                    failures.add("only " + gaps + " square(s) left the board: " + facts);
+                }
+            }
+        } catch (Throwable t) {
+            failures.add("threw: " + t);
+            t.printStackTrace(System.out);
+        } finally {
+            watching = false;
+            tripCache(ctx, true);
+            dev.testkit.harness.PearlSpread.set(false);
+            ctx.runOnClient(mc -> {
+                dev.testkit.harness.PacketTrace.tap = tap;
+                ModUnderTest.set(ModUnderTest.config(AR_CONFIG), "setEnabled", routesBefore);
+                ModUnderTest.call(ModUnderTest.config(AS_CONFIG), "setMode", new Class<?>[]{modeBefore.getClass()},
+                        new Object[]{modeBefore});
+            });
+            SimTrapRoutes1121Tests.tearDown(ctx, renderBefore);
+            for (String f : failures) {
+                println(CLICK, "FAIL: " + f);
+            }
+            println(CLICK, failures.isEmpty() ? "PASS " + facts : "FAIL (" + failures.size() + ")");
+            Report.caseFinished(CLICK, failures.isEmpty() ? "PASS" : "FAIL", "n/a (singleplayer)",
+                    failures.isEmpty() ? facts : String.join("; ", failures), List.of(), List.of());
+            SuiteVerdict.finished(CLICK);
+        }
+    }
+
+    private static void tripCache(ClientGameTestContext ctx, boolean on) {
+        ctx.runOnClient(mc -> {
+            try {
+                Class.forName("com.killer560.hub.livemap.autoclear.TripCache").getField("testDisabled").setBoolean(null, !on);
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError(e);
+            }
+        });
+    }
+
+    // ---- the chest that is air from far away (ttt-leave-1226) --------------------------------------------------------
+
+    private static void chestFar(ClientGameTestContext ctx) {
+        Object modeBefore = ctx.computeOnClient(mc -> ModUnderTest.call(ModUnderTest.config(AS_CONFIG), "getMode",
+                new Class<?>[0], new Object[0]));
+        Integer renderBefore = SimTrapRoutes1121Tests.setUp(ctx, CHESTFAR);
+        if (renderBefore == null) {
+            return;
+        }
+        Report.caseStarted(CHESTFAR);
+        List<String> failures = new ArrayList<>();
+        SimAutoSecretTests.writeRoutes(ctx, Map.of());
+        String before = System.getProperty("testkit.mobfloorCode");
+        System.setProperty("testkit.mobfloorCode", LAST_FLOOR);
+        String cheat = "com.killer560.hub.cheatutils.CheatUtilsConfig";
+        String facts = "";
+        try {
+            List<String> problems = new ArrayList<>();
+            SimMobFloorTests.buildMobFloor(ctx, problems, new ArrayList<>());
+            if (ctx.computeOnClient(mc -> mc.level == null)) {
+                failures.add("the floor did not load: " + problems);
+                return;
+            }
+            SimMobFloorTests.giveItems(ctx, "ASPECT_OF_THE_VOID", "BAT_WAND", "DUNGEONBREAKER", "SUPERBOOM_TNT", "ENDER_PEARL");
+            for (SimAutoClearTests.Room r : SimAutoClearTests.floor(ctx)) {
+                if (r.mob()) {
+                    ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.SimRoomState", "markCleared",
+                            new Class<?>[]{String.class}, new Object[]{r.name()}));
+                }
+            }
+            ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_SCORE, "creditRoomSecrets", new Class<?>[]{String.class, int.class},
+                    new Object[]{"test", (Integer) ModUnderTest.staticCall(SIM_SCORE, "secretsTotal") - 2}));
+            ctx.runOnClient(mc -> {
+                ModUnderTest.staticCall("com.killer560.hub.roomsim.SimRoomState", "markCleared",
+                        new Class<?>[]{String.class}, new Object[]{"New Trap"});
+                ModUnderTest.staticCall(SIM_SCORE, "creditRoomSecrets", new Class<?>[]{String.class, int.class},
+                        new Object[]{"New Trap", 1});
+            });
+            String in = null;
+            for (int[] d : new int[][]{{0, 0}, {-9, -9}, {9, -9}, {-9, 9}, {9, 9}}) {
+                if (!"Tic Tac Toe".equals(in)) {
+                    SimTrapRoutes1121Tests.standOnTile(ctx, 2, 2, d[0], d[1]);
+                    in = SimTrapRoutes1121Tests.liveRoomName(ctx);
+                }
+            }
+            if (!"Tic Tac Toe".equals(in)) {
+                failures.add("he stands in " + in + ", not in Tic Tac Toe");
+                return;
+            }
+            ctx.waitTicks(20);
+            SimTttLever1225Tests.Secret chest = SimTttLever1225Tests.build(ctx, false);
+            ctx.waitTicks(20);
+            if (chest.shown) {
+                failures.add("the chest showed before the run began: nothing tested");
+                return;
+            }
+            SimAutoClearTests.setMode(ctx, "ANY_MOB_ROOM", "SPIRIT_SCEPTRE");
+            long mark = LogTap.mark();
+            boolean started = ctx.computeOnClient(mc -> {
+                configure(CHESTFAR, false);
+                Object c = ModUnderTest.config(cheat);
+                ModUnderTest.set(c, "setSecretAuraEnabled", true);
+                ModUnderTest.set(c, "setAuraChests", true);
+                ModUnderTest.call(c, "setAuraRange", new Class<?>[]{double.class}, new Object[]{4.5});
+                Object solo = ModUnderTest.enumValue(AS_CONFIG + "$Mode", "SOLO_300");
+                ModUnderTest.call(ModUnderTest.config(AS_CONFIG), "setMode", new Class<?>[]{solo.getClass()}, new Object[]{solo});
+                ModUnderTest.staticCall("com.killer560.hub.doorkeys.DungeonKeys", "onChat", new Class<?>[]{String.class},
+                        new Object[]{"Tester has obtained Blood Key!"});
+                return Boolean.TRUE.equals(ModUnderTest.staticCall(AS, "startAutopilot"));
+            });
+            if (!started) {
+                failures.add("Dungeons Autopilot refused to start");
+                return;
+            }
+            int t = 0;
+            for (; t < 3600 && chest.opens == 0; t++) {
+                ctx.waitTicks(1);
+                ctx.computeOnClient(mc -> SimApFix1123Tests.force305());
+                if (t > 40 && t % 20 == 0 && !(Boolean) ctx.computeOnClient(mc -> ModUnderTest.staticCall(AS, "isRunning"))) {
+                    break;
+                }
+            }
+            List<String> log = LogTap.since(mark);
+            for (String l : log) {
+                if (l.contains("sweep") || l.contains("Tic Tac Toe") && l.contains("[AutoSecret]") || l.contains("game over")
+                        || l.contains("| pick ")) {
+                    println(CHESTFAR, strip(l));
+                }
+            }
+            boolean solved = log.stream().anyMatch(l -> l.contains("TicTacToe: game over"));
+            boolean swept = log.stream().anyMatch(l -> l.contains("sweep: Tic Tac Toe still has the secret"));
+            facts = "game solved " + solved + ", sweep went for the chest " + swept + ", chest sent " + chest.shown + ", opened "
+                    + chest.opens + " time(s) after " + t + " tick(s)";
+            println(CHESTFAR, facts);
+            if (!solved) {
+                failures.add("Tic Tac Toe was never done");
+            }
+            if (chest.opens == 0) {
+                failures.add("the sweep never went back for the secret chest: " + facts);
+            }
+        } catch (Throwable t) {
+            failures.add("threw: " + t);
+            t.printStackTrace(System.out);
+        } finally {
+            SimTttLever1225Tests.secret = null;
+            if (before == null) {
+                System.clearProperty("testkit.mobfloorCode");
+            } else {
+                System.setProperty("testkit.mobfloorCode", before);
+            }
+            ctx.runOnClient(mc -> {
+                ModUnderTest.staticCall(AS, "stop", new Class<?>[]{String.class, boolean.class}, new Object[]{"test over", true});
+                Object auto = ModUnderTest.config(PUZ_CONFIG);
+                ModUnderTest.set(auto, "setAutoTicTacToeEnabled", false);
+                ModUnderTest.set(auto, "setAutoPuzzlesMasterEnabled", false);
+                ModUnderTest.set(ModUnderTest.config(cheat), "setSecretAuraEnabled", false);
+                ModUnderTest.call(ModUnderTest.config(AS_CONFIG), "setMode", new Class<?>[]{modeBefore.getClass()},
+                        new Object[]{modeBefore});
+            });
+            SimMobFloorTests.leave(ctx);
+            SimTrapRoutes1121Tests.tearDown(ctx, renderBefore);
+            for (String f : failures) {
+                println(CHESTFAR, "FAIL: " + f);
+            }
+            println(CHESTFAR, failures.isEmpty() ? "PASS " + facts : "FAIL (" + failures.size() + ")");
+            Report.caseFinished(CHESTFAR, failures.isEmpty() ? "PASS" : "FAIL", "n/a (singleplayer)",
+                    failures.isEmpty() ? facts : String.join("; ", failures), List.of(), List.of());
+            SuiteVerdict.finished(CHESTFAR);
+        }
+    }
+
     /** One run on a fresh {@link #LAST_FLOOR}; the ticks until the board and the three rooms are done, or -1. */
     private static int lastRun(ClientGameTestContext ctx, boolean gaps, List<String> failures) {
         String tag = gaps ? "gaps on: " : "gaps off: ";
@@ -392,7 +740,7 @@ public class SimTttGaps1129Tests implements FabricClientGameTest {
                 Object auto = ModUnderTest.config(PUZ_CONFIG);
                 ModUnderTest.set(auto, "setAutoTicTacToeEnabled", false);
                 ModUnderTest.set(auto, "setAutoPuzzlesMasterEnabled", false);
-                ModUnderTest.set(ModUnderTest.config(AS_CONFIG), "setTicTacToeGaps", false);
+                ModUnderTest.set(ModUnderTest.config(AS_CONFIG), "setLeaveTicTacToe", false);
             });
             SimMobFloorTests.leave(ctx);
         }
@@ -450,6 +798,7 @@ public class SimTttGaps1129Tests implements FabricClientGameTest {
         List<String> log = new ArrayList<>();
         Map<String, Integer> done = new java.util.LinkedHashMap<>();
         int node6 = -1;
+        int lastMove = -1;
         boolean trapOn = false;
         boolean secret = false;
         int t = 0;
@@ -462,11 +811,11 @@ public class SimTttGaps1129Tests implements FabricClientGameTest {
             long upTo = LogTap.mark();
             for (String l : LogTap.between(mark, upTo)) {
                 log.add(l);
-                if (l.contains("TicTacToe: game over")) {
-                    done.putIfAbsent("Tic Tac Toe", t);
+                if (l.contains("TicTacToe: clicked BlockPos")) {
+                    lastMove = t;
                 }
                 for (String room : LAST_ROOMS) {
-                    if (l.contains("[AutoClear] done: " + room + " cleared") || l.contains(TRAP_OUT) && room.equals("New Trap")) {
+                    if (l.contains("[AutoClear] done: " + room + " cleared") || trapOut(l) && room.equals("New Trap")) {
                         done.putIfAbsent(room, t);
                     }
                 }
@@ -476,6 +825,10 @@ public class SimTttGaps1129Tests implements FabricClientGameTest {
                 }
             }
             mark = upTo;
+            // Done as of his last move, by any jar: some leave with it, some wait for the board; the computer's last square follows.
+            if (lastMove >= 0 && tttWon(ctx)) {
+                done.putIfAbsent("Tic Tac Toe", lastMove);
+            }
             // New Trap's node #6 awaits a secret and the sim's trap has none: count one by AwaitEvents' own click path.
             if (node6 >= 0 && !secret && t >= node6 + 20) {
                 secret = true;
@@ -487,7 +840,9 @@ public class SimTttGaps1129Tests implements FabricClientGameTest {
                     mc.level.setBlock(lever, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
                 });
             }
-            if (t % 20 == 19 && !(Boolean) ctx.computeOnClient(mc -> ModUnderTest.staticCall(AS, "isRunning"))) {
+            // With nothing left to do the Autopilot stops on his last move, about 60 ticks before the computer's last square.
+            if (t % 20 == 19 && !(Boolean) ctx.computeOnClient(mc -> ModUnderTest.staticCall(AS, "isRunning"))
+                    && (lastMove < 0 || t - lastMove > 100)) {
                 break;
             }
         }
@@ -515,28 +870,56 @@ public class SimTttGaps1129Tests implements FabricClientGameTest {
         if (log.stream().noneMatch(l -> l.contains("chest rule: Bridges does not count as cleared"))) {
             failures.add(tag + "the chest rule counted Bridges as cleared with its starred mobs alive");
         }
-        return done.size() == LAST_ROOMS.size() + 1 ? t : -1;
+        return done.size() == LAST_ROOMS.size() + 1 ? java.util.Collections.max(done.values()) + 1 : -1;
     }
 
-    /** A gap left for {@code room} and did its work (the clear, or the trap's route to its end) before it was back at the board. */
+    /** Auto Secret's line as New Trap's route ends at the way out: "ended" or "finished", by the jar. */
+    private static boolean trapOut(String l) {
+        return l.contains("route New Trap ") && l.contains(": left the trap room");
+    }
+
+    /**
+     * The gap that goes to {@code room} at line {@code i}, room by room until it is back at the board: the plan may do another room on the
+     * way. Each did its work (the clear, or the trap's route to its end) before the next. {@code work}: whether the first has any.
+     * True when the Autopilot noted the board as left mid-way in it.
+     */
+    private static boolean gapWorked(String tag, String room, int i, boolean work, List<String> log, List<String> failures) {
+        String at = room;
+        boolean needs = work;
+        boolean did = false;
+        boolean paused = false;
+        for (int j = i + 1; j < log.size(); j++) {
+            String n = log.get(j);
+            paused |= n.contains("left mid-way: PUZZLE Tic Tac Toe");
+            needs |= n.contains("Tic Tac Toe gap: clear " + at + " (");
+            did |= at.equals("New Trap") ? trapOut(n) : n.contains("[AutoClear] done: " + at + " cleared");
+            Matcher e = GAP_DONE.matcher(n);
+            if (!e.find() || !e.group(1).equals(at)) {
+                continue;
+            }
+            if (needs && !did) {
+                failures.add(tag + "the gap for " + at + " ended without its work done");
+            }
+            if (e.group(2) == null) {
+                return paused;
+            }
+            at = e.group(2);
+            needs = false;
+            did = false;
+        }
+        failures.add(tag + "the gap for " + at + " never came back to the board");
+        return paused;
+    }
+
+    /** A gap went to {@code room}, from the board or as the plan's next room before it, and did its work ({@link #gapWorked}). */
     private static void gapDid(String tag, String room, List<String> log, List<String> failures) {
         for (int i = 0; i < log.size(); i++) {
             Matcher m = MEANWHILE.matcher(log.get(i));
-            if (!m.find() || !m.group(2).equals(room)) {
-                continue;
+            Matcher e = GAP_DONE.matcher(log.get(i));
+            if (m.find() && m.group(2).equals(room) || e.find() && room.equals(e.group(2))) {
+                gapWorked(tag, room, i, true, log, failures);
+                return;
             }
-            boolean worked = false;
-            for (int j = i + 1; j < log.size(); j++) {
-                worked |= log.get(j).contains(room.equals("New Trap") ? TRAP_OUT : "[AutoClear] done: " + room + " cleared");
-                if (log.get(j).contains("Tic Tac Toe gap: " + room + " done - back to the board")) {
-                    if (!worked) {
-                        failures.add(tag + "the gap for " + room + " came back without its work done");
-                    }
-                    return;
-                }
-            }
-            failures.add(tag + "the gap for " + room + " never came back to the board");
-            return;
         }
         failures.add(tag + "no wait of Tic Tac Toe was spent on " + room);
     }
@@ -632,6 +1015,12 @@ public class SimTttGaps1129Tests implements FabricClientGameTest {
             return null;
         }
         return (String) ModUnderTest.call(planned, "code", new Class<?>[0], new Object[0]);
+    }
+
+    /** The sim's own word: sent with the last click, he can be gone before the auto logs "game over". */
+    private static boolean tttWon(ClientGameTestContext ctx) {
+        return ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(
+                "com.killer560.hub.roomsim.puzzles.SimTicTacToePuzzle", "isComplete"));
     }
 
     private static String strip(String l) {

@@ -85,6 +85,7 @@ final class HxRewardChestClose1126Cases {
             }
             c.onClient(mc -> {
                 ModUnderTest.set(ModUnderTest.config(CLOSE_CONFIG), "setEnabled", false); // the stall needs it OFF
+                HxWaterChest1115Cases.forceUnlock(true); // the real signal reads "locked" here once Interactive Map is on
                 return null;
             });
             setblock(c, x, y, z, "minecraft:chest[facing=north]");
@@ -138,6 +139,7 @@ final class HxRewardChestClose1126Cases {
                 if (s2 != null) {
                     s2.close();
                 }
+                HxWaterChest1115Cases.forceUnlock(null);
                 if (mc.player != null && mc.player.containerMenu != mc.player.inventoryMenu) {
                     mc.player.closeContainer();
                 }
@@ -169,6 +171,7 @@ final class HxRewardChestClose1126Cases {
         try {
             c.onClient(mc -> {
                 ModUnderTest.set(ModUnderTest.config(CLOSE_CONFIG), "setEnabled", false);
+                HxWaterChest1115Cases.forceUnlock(true);
                 return null;
             });
             setblock(c, x, y, z, "minecraft:chest[facing=north]");
@@ -217,6 +220,7 @@ final class HxRewardChestClose1126Cases {
         } finally {
             driving = false;
             c.onClient(mc -> {
+                HxWaterChest1115Cases.forceUnlock(null);
                 if (mc.player != null && mc.player.containerMenu != mc.player.inventoryMenu) {
                     mc.player.closeContainer();
                 }

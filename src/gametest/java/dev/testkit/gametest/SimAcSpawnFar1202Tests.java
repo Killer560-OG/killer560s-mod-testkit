@@ -38,17 +38,23 @@ public class SimAcSpawnFar1202Tests implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
-        if (System.getProperty("testkit.scenario", "").isBlank() || Scenario.skip(NAME)) {
+        onFloor(ctx, NAME, SimAcSpawnFar1202Tests::body);
+    }
+
+    /** {@code body} for the case {@code name} on this case's pinned mob floor, everything put back after. */
+    static void onFloor(ClientGameTestContext ctx, String name,
+                        java.util.function.BiConsumer<ClientGameTestContext, List<String>> body) {
+        if (System.getProperty("testkit.scenario", "").isBlank() || Scenario.skip(name)) {
             return;
         }
         ModUnderTest.require("killer560smod");
-        if (SimAcHypeHops1127Tests.legitGate(ctx, NAME)) {
+        if (SimAcHypeHops1127Tests.legitGate(ctx, name)) {
             return;
         }
         LogTap.install();
         ctx.waitTicks(40);
         if (SimMapTests.copyRoomsForOthers() < 20) {
-            Scenario.skipped(NAME, "needs real room captures and room database");
+            Scenario.skipped(name, "needs real room captures and room database");
             return;
         }
         Scenario.ensureRoomDatabase(ctx);
@@ -72,7 +78,7 @@ public class SimAcSpawnFar1202Tests implements FabricClientGameTest {
                 mc.options.entityDistanceScaling().set(0.5);
                 ModUnderTest.staticCall(SIM_MOBS, "setClearRoomsOnEntry", new Class<?>[]{boolean.class}, new Object[]{false});
             });
-            body(ctx, failures);
+            body.accept(ctx, failures);
         } catch (Throwable t) {
             failures.add("scenario threw: " + t);
             t.printStackTrace(System.out);
@@ -90,10 +96,11 @@ public class SimAcSpawnFar1202Tests implements FabricClientGameTest {
         if (!failures.isEmpty()) {
             throw new AssertionError(failures.size() + " problem(s): " + String.join("; ", failures));
         }
-        println("PASS");
+        System.out.println("[" + name + "] PASS");
     }
 
-    private static void body(ClientGameTestContext ctx, List<String> failures) {
+    /** Auto Clear on with a Hyperion and its AOTV in the bar, every wither door open; the spot he stands on. */
+    static Vec3 ready(ClientGameTestContext ctx) {
         ctx.waitTicks(40);
         SimAutoClearTests.setMode(ctx, "ANY_MOB_ROOM", "HYPERION");
         ctx.runOnClient(mc -> {
@@ -105,7 +112,11 @@ public class SimAcSpawnFar1202Tests implements FabricClientGameTest {
         // Every shut wither door open first: what this measures is the trip, not the keys (with them shut no room past the
         // first one is a far room he can go to, and only the Buttons key opened them for the rooms after it).
         println("wither doors opened: " + SimAutoClearTests.openShutDoors(ctx));
-        Vec3 home = ctx.computeOnClient(mc -> mc.player.position());
+        return ctx.computeOnClient(mc -> mc.player.position());
+    }
+
+    private static void body(ClientGameTestContext ctx, List<String> failures) {
+        Vec3 home = ready(ctx);
         int measured = 0;
         int noData = 0;
         boolean[] modeTrip = new boolean[MODES.length];
@@ -221,7 +232,7 @@ public class SimAcSpawnFar1202Tests implements FabricClientGameTest {
     }
 
     /** Every sim mob gone, then him back on the start spot with the Aspect of the Void in hand. */
-    private static void place(ClientGameTestContext ctx, Vec3 at) {
+    static void place(ClientGameTestContext ctx, Vec3 at) {
         ctx.runOnClient(mc -> {
             ModUnderTest.staticCall(SIM_MOBS, "clear", new Class<?>[]{Minecraft.class}, new Object[]{mc});
             UUID me = mc.player.getUUID();
@@ -278,14 +289,14 @@ public class SimAcSpawnFar1202Tests implements FabricClientGameTest {
         ctx.waitTicks(10);
     }
 
-    private static int[] tiles(String name) {
+    static int[] tiles(String name) {
         Object layout = ModUnderTest.staticCall(LAYOUT, "capture");
         return (int[]) ModUnderTest.call(layout, "tiles", new Class<?>[]{int.class},
                 new Object[]{SimAutoClear1020Tests.roomIndex(layout, name)});
     }
 
     @SuppressWarnings("unchecked")
-    private static List<AABB> boxes(String name) {
+    static List<AABB> boxes(String name) {
         Object layout = ModUnderTest.staticCall(LAYOUT, "capture");
         int[] cr = (int[]) ModUnderTest.call(layout, "clayRotation", new Class<?>[]{int.class},
                 new Object[]{SimAutoClear1020Tests.roomIndex(layout, name)});
@@ -302,11 +313,11 @@ public class SimAcSpawnFar1202Tests implements FabricClientGameTest {
         }
     }
 
-    private static BlockPos center(int tile) {
+    static BlockPos center(int tile) {
         return (BlockPos) ModUnderTest.staticCall(LAYOUT, "cellCenter", new Class<?>[]{int.class}, new Object[]{tile});
     }
 
-    private static boolean inside(int[] tiles, Vec3 p) {
+    static boolean inside(int[] tiles, Vec3 p) {
         for (int t : tiles) {
             BlockPos c = center(t);
             if (Math.abs(p.x - c.getX() - 0.5) <= 15.5 && Math.abs(p.z - c.getZ() - 0.5) <= 15.5) {

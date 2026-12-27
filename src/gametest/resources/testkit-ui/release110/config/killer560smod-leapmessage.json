@@ -1,0 +1,6 @@
+{
+  "enabled": true,
+  "cringeEnabled": true,
+  "leapingToEnabled": true,
+  "customMessage": "On my way to {name}"
+}
