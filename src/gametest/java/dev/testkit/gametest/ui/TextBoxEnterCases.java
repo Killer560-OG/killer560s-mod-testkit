@@ -75,19 +75,7 @@ final class TextBoxEnterCases {
             menu(c, deny, root, stats);
             screens(c, root, stats);
         } finally {
-            c.onClient((Minecraft mc) -> {
-                McCompat.setScreen(mc, null);
-                return null;
-            });
-            restore(root, before);
-            c.onClient(mc -> {
-                try {
-                    Mod.staticCall("profiles.ProfileManager", "reloadAllConfigs");
-                } catch (Throwable t) {
-                    c.note("reloadAllConfigs after the walk: " + UiCase.describe(t));
-                }
-                return null;
-            });
+            putBack(c, root, before);
         }
         c.check(streamer(c) == streamerBefore, "the walk left Streamer Mode " + (streamerBefore ? "off" : "on"));
         c.note("text boxes seen " + stats[0] + ", typed + Enter + saved on disk " + stats[1] + ", search boxes left alone "
@@ -173,6 +161,8 @@ final class TextBoxEnterCases {
      * row, or directly above it. Search boxes are not settings.
      */
     static void boxLabels(UiCase c, Deny deny) throws Exception {
+        Path root = c.onClient(mc -> (Path) Mod.staticCall("util.ModPaths", "root"));
+        Map<Path, byte[]> before = snapshot(root);
         List<String> bare = new ArrayList<>();
         int[] seen = {0};
         List<String> audit = new ArrayList<>();
@@ -215,10 +205,7 @@ final class TextBoxEnterCases {
                 }
             }
         } finally {
-            c.onClient((Minecraft mc) -> {
-                McCompat.setScreen(mc, null);
-                return null;
-            });
+            putBack(c, root, before);
         }
         c.note("audited boxes: " + audit);
         c.note("settings boxes checked " + seen[0] + ", without a label " + bare.size());
@@ -543,15 +530,7 @@ final class TextBoxEnterCases {
             c.check("almost".equals(saved), "the pause did not apply the message: '" + saved + "'");
             c.check(containing(root, snapshot(root), "almost") != null, "the message is not on disk");
         } finally {
-            c.onClient(mc -> {
-                McCompat.setScreen(mc, null);
-                return null;
-            });
-            restore(root, before);
-            c.onClient(mc -> {
-                Mod.staticCall("profiles.ProfileManager", "reloadAllConfigs");
-                return null;
-            });
+            putBack(c, root, before);
         }
     }
 
@@ -724,6 +703,23 @@ final class TextBoxEnterCases {
                 Files.write(e.getKey(), e.getValue());
             }
         }
+    }
+
+    /** Closes the menu and puts every setting a walk changed back, on disk and in memory: the cases after it run in the same client. */
+    private static void putBack(UiCase c, Path root, Map<Path, byte[]> before) throws IOException {
+        c.onClient((Minecraft mc) -> {
+            McCompat.setScreen(mc, null);
+            return null;
+        });
+        restore(root, before);
+        c.onClient(mc -> {
+            try {
+                Mod.staticCall("profiles.ProfileManager", "reloadAllConfigs");
+            } catch (Throwable t) {
+                c.problem("reloadAllConfigs after the walk: " + UiCase.describe(t));
+            }
+            return null;
+        });
     }
 
     private interface Body<T> {

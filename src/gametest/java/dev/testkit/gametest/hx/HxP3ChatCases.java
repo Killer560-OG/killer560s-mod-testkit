@@ -401,7 +401,7 @@ final class HxP3ChatCases {
         List<String[]> out = new ArrayList<>();
         out.add(new String[]{"BOSS", "§4[BOSS] Maxor§c: §cWELL WELL WELL LOOK WHO'S HERE!"});
         out.add(new String[]{"BOSS", "[BOSS] The Watcher: This guy looks like a fighter."});
-        out.add(new String[]{"BOSS", "[BOSS] Goldor: You have done it, you destroyed the factory…"});
+        out.add(new String[]{"BOSS", "[BOSS] Goldor: You have done it, you destroyed the factory..."});
         out.add(new String[]{"BOSS", "[BOSS] The Professor: I was burdened with terrible news recently..."});
         out.add(new String[]{"BOSS", "[BOSS] Scream Livid: I respect you for making it to here, but I'll be your undoing."});
         out.add(new String[]{"BOSS", "[BOSS] Necron: Finally, I heard so much about you."});
