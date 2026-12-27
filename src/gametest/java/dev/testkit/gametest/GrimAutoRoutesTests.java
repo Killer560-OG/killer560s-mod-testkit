@@ -334,6 +334,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 s.test("62-argrim-1129-usenode", c -> caseUseNodeAttack(c, false, false));
                 s.test("62-argrim-1129-usenode-same-attack", c -> caseUseNodeAttack(c, false, true));
                 s.test("62-argrim-1129-handnode-same-attack", c -> caseUseNodeAttack(c, true, true));
+                s.test("62-argrim-1225-handnode-mobuse", GrimAutoRoutesTests::caseHandNodeMobUse);
             }
             // iw-campaign-1027: Inventory Walk on while a route sprints him and he clicks in his inventory, then closes it.
             s.test("62-argrim-1027-invwalk", GrimAutoRoutesTests::caseInvWalk);
@@ -10580,6 +10581,48 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             noteFlags(c, s);
         } finally {
             ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(AR_CONFIG), "setLegitMode", false));
+        }
+    }
+
+    /**
+     * 62-argrim-1225-handnode-mobuse (holduse-others-1225): the empty-hand lever node walked onto with a mob in his
+     * crosshair, his right click on it two ticks in three: the node's block click and his entity click never share a tick.
+     */
+    private static void caseHandNodeMobUse(Session c) {
+        ClientGameTestContext ctx = c.ctx();
+        trapRoom(ctx, false);
+        resetRoutes(ctx);
+        arena(ctx, false);
+        dev.testkit.gametest.hx.HisUse h = null;
+        try {
+            setBlocks(ctx, Map.of(new int[]{14, F + 1, 14}, "minecraft:stone",
+                    new int[]{13, F + 1, 14}, "minecraft:lever[face=wall,facing=west,powered=false]"));
+            JsonObject use = node("USE_ITEM", 10, 14, -90f, 0f);
+            use.addProperty("start", true);
+            writeRoute(ctx, List.of(use));
+            ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(7));
+            tpRel(ctx, 7.5, 14.5, -90f, 0f);
+            ctx.waitTicks(6);
+            double[] z = ctx.computeOnClient(mc -> {
+                Object frame = ModUnderTest.staticCall(FRAME, "current");
+                Vec3 a = (Vec3) ModUnderTest.staticCall(COORDS, "toReal", new Class<?>[]{frame.getClass(), Vec3.class},
+                        new Object[]{frame, new Vec3(12.1, F, 14.5)});
+                return new double[]{a.x, a.y, a.z};
+            });
+            c.server().command(String.format(Locale.ROOT, "summon zombie %.3f %.3f %.3f"
+                    + " {NoAI:1b,Invulnerable:1b,Silent:1b,Tags:[\"sametick\"]}", z[0], z[1], z[2]));
+            ctx.waitTicks(5);
+            h = dev.testkit.gametest.hx.HisUse.pattern(c, "AA.");
+            walkOnto(ctx, 7.5, 14.5, 10, 14);
+            ctx.waitTicks(20);
+            check(String.valueOf(blockState(ctx, 13, F + 1, 14)).contains("powered=true"), "the empty-hand node did not flip the lever");
+            h.judge("Auto Routes empty-hand node", "use_item_on", 1);
+        } finally {
+            if (h != null) {
+                h.stop();
+            }
+            c.server().command("kill @e[tag=sametick]");
+            resetRoutes(ctx);
         }
     }
 
