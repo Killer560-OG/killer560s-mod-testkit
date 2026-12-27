@@ -224,6 +224,7 @@ final class HxCarry1213Cases {
     private static void dropdowns(Session c) {
         try (Settings set = new Settings(c).with(CFG, "Enabled", true)) {
             clear(c);
+            hub(c); // the run cases leave their dungeon up, and its tab list fills the party again within 10 ticks
             c.onClient(mc -> Mod.staticCall("leapmenu.PartyTracker", "clearParty"));
             openMenu(c);
             List<AbstractWidget> dds = dropdownWidgets(c);

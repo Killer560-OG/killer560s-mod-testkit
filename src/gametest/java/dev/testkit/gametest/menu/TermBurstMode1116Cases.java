@@ -115,7 +115,8 @@ final class TermBurstMode1116Cases {
         return ticks;
     }
 
-    private static void prepare(Session c, SameTick.Act act) {
+    /** What {@link SameTick} needs in his hand and in front of him for {@code act}. */
+    static void prepare(Session c, SameTick.Act act) {
         // Hotbar slots 0 and 1 hold sticks (his use, his swap); hotbar 9 (the menu's last slot) stays empty for his click.
         c.server().command("clear @a");
         c.server().command("item replace entity @a hotbar.0 with minecraft:stick");
@@ -129,6 +130,24 @@ final class TermBurstMode1116Cases {
             c.server().command("execute as @a at @s run summon armor_stand ^ ^ ^2 {Tags:[\"tbm1116\"],NoGravity:1b,Invulnerable:1b}");
         }
         c.ctx().waitTicks(5);
+    }
+
+    /**
+     * With a menu up vanilla handles no attack key, so his attack goes straight to gameMode: the swing-hit he lands on the
+     * stand of {@link #prepare} in every tick a screen is open (SameTick marks the attack packet as his). At the START of the
+     * tick, where vanilla's key handling attacks (before the move): sent after the move it drew Post. Ends with
+     * {@code TermBurst1111Cases.perTick = null}.
+     */
+    static void attackWhileOpen() {
+        TermBurst1111Cases.hook();
+        TermBurst1111Cases.perTick = () -> {
+            var mc = net.minecraft.client.Minecraft.getInstance();
+            if (dev.testkit.compat.McCompat.screen(mc) == null) return;
+            if (mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult eh) {
+                mc.gameMode.attack(mc.player, eh.getEntity());
+                dev.testkit.compat.McCompat.swingArm(mc.player);
+            }
+        };
     }
 
     static void run(Session c, TerminalCases.Spec spec, int size, int delay, SameTick.Act act) throws Exception {
@@ -152,20 +171,7 @@ final class TermBurstMode1116Cases {
             WireCapture.start();
             if (act != null) {
                 st[0] = c.onClient(mc -> SameTick.start(act, 1, p -> p instanceof ServerboundContainerClickPacket, 0, 1));
-                if (act == SameTick.Act.ATTACK) {
-                    // With a menu up vanilla handles no attack key, so his attack goes straight to gameMode: the swing-hit he
-                    // lands on the stand in the tick the screen is still open (SameTick marks the attack packet as his). At the
-                    // START of the tick, where vanilla's key handling attacks (before the move): sent after the move it drew Post.
-                    TermBurst1111Cases.hook();
-                    TermBurst1111Cases.perTick = () -> {
-                        var mc = net.minecraft.client.Minecraft.getInstance();
-                        if (dev.testkit.compat.McCompat.screen(mc) == null) return;
-                        if (mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult eh) {
-                            mc.gameMode.attack(mc.player, eh.getEntity());
-                            dev.testkit.compat.McCompat.swingArm(mc.player);
-                        }
-                    };
-                }
+                if (act == SameTick.Act.ATTACK) attackWhileOpen();
             }
             if (stall) {
                 TermBurst1111Cases.hook();

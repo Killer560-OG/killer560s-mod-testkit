@@ -130,7 +130,7 @@ public class SimAcSceptrePace1127Tests implements FabricClientGameTest {
         ctx.waitFor(mc -> mc.level != null, 2400);
         Scenario.awaitSimBuild(ctx, before);
         ctx.waitTicks(80);
-        SimAutoClearTests.awaitFloorChunks(ctx);
+        FloorChunks.await(ctx);
         println("MAP CODE: " + ctx.computeOnClient(mc -> String.valueOf(ModUnderTest.staticCall(SIM_STATE, "mapCode"))));
         AtomicReference<Boolean> given = new AtomicReference<>();
         ctx.runOnClient(mc -> {

@@ -15,6 +15,7 @@ import net.minecraft.world.phys.Vec3;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
@@ -29,7 +30,8 @@ import java.util.function.Consumer;
  * gives up. He is put in a mob room that has a secret chest, the clear starts, and he clicks the chest by hand with an
  * empty hand (as Secret Aura would under it). The case needs: the rule's "grabbed" line; {@code clearRoom}'s onDone between
  * 3 s and 3 s + 20 ticks after the click, never onGiveUp; then, 30 s after the click, the "may come back" line,
- * {@code clearedInItsEyes} false, and {@code drainReturns} giving the room once and then nothing (bounded).
+ * {@code clearedInItsEyes} false, and {@code drainReturns} giving the room once and then nothing (bounded). While the room
+ * stands among the ones Auto Clear left at a last death and the map may still clear, none of that happens.
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class SimChestClearTests implements FabricClientGameTest {
@@ -151,7 +153,7 @@ public class SimChestClearTests implements FabricClientGameTest {
         ctx.waitFor(mc -> mc.level != null);
         Scenario.awaitSimBuild(ctx, before);
         ctx.waitTicks(80);
-        SimAutoClearTests.awaitFloorChunks(ctx);
+        FloorChunks.await(ctx);
         // Loadout: the AOTV for the map's trips, a Hyperion, an empty hand on slot 4 for the chest click.
         AtomicReference<Boolean> given = new AtomicReference<>();
         ctx.runOnClient(mc -> {
@@ -343,12 +345,22 @@ public class SimChestClearTests implements FabricClientGameTest {
 
         // ---- 30 s after the chest: it may be come back to, once ----
         long m2 = LogTap.mark();
+        // First with the room left at a last death and the map still inside its time to clear it: nothing is handed back.
+        while (clock[0] - clickAt < 30 * 20 - 20) {
+            ctx.waitTicks(10);
+            clock[0] += 10;
+        }
+        leftAtItsLastDeath(ctx, target);
         while (clock[0] - clickAt < 30 * 20 + 20) {
             ctx.waitTicks(10);
             clock[0] += 10;
         }
-        boolean eyes = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(RULE, "clearedInItsEyes",
-                new Class<?>[]{String.class}, new Object[]{target}));
+        if (!countsAsCleared(ctx, target)) {
+            failures.add("the rule handed " + target + " back while the map still had its time to clear it after a last death");
+        }
+        ctx.waitTicks(40);   // the map's 60 ticks are over, and nobody asked Auto Clear for the room meanwhile
+        clock[0] += 40;
+        boolean eyes = countsAsCleared(ctx, target);
         @SuppressWarnings("unchecked")
         List<String> first = ctx.computeOnClient(mc -> (List<String>) ModUnderTest.staticCall(RULE, "drainReturns"));
         @SuppressWarnings("unchecked")
@@ -371,6 +383,20 @@ public class SimChestClearTests implements FabricClientGameTest {
         if (!first.equals(List.of(target)) || !second.isEmpty()) {
             failures.add("the come-back was not handed out exactly once (" + first + ", then " + second + ")");
         }
+    }
+
+    /** What the rule says of the room now (it decides when it is asked). */
+    private static boolean countsAsCleared(ClientGameTestContext ctx, String room) {
+        return ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(RULE, "clearedInItsEyes",
+                new Class<?>[]{String.class}, new Object[]{room}));
+    }
+
+    /** As if Auto Clear left the room at its last death on this tick: the map has 60 ticks to clear it. */
+    @SuppressWarnings("unchecked")
+    private static void leftAtItsLastDeath(ClientGameTestContext ctx, String room) {
+        ctx.runOnClient(mc -> ((Map<String, long[]>) dev.testkit.gametest.mod.Mod.field(AUTO, "handedBack")).put(room, new long[]{
+                ((Number) ModUnderTest.staticCall("com.killer560.hub.livemap.autoclear.ClearExecutor", "clientTick")).longValue(),
+                ((Number) ModUnderTest.staticCall("com.killer560.hub.util.ServerLag", "mark")).longValue()}));
     }
 
     /** The live map's room name under {@code p}, or null. */

@@ -3,7 +3,10 @@ package dev.testkit.mixin;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 
+import dev.testkit.harness.ClientChain;
+import dev.testkit.harness.FixedWaits;
 import dev.testkit.harness.ModGate;
+import dev.testkit.harness.Speed;
 import dev.testkit.harness.SuiteVerdict;
 
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -13,6 +16,7 @@ import net.fabricmc.fabric.impl.client.gametest.FabricClientGameTestRunner;
 import net.minecraft.client.gui.screens.TitleScreen;
 
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -40,9 +44,11 @@ public class MixinClientGameTestRunner {
                     target = "Lnet/fabricmc/fabric/api/client/gametest/v1/FabricClientGameTest;runTest(Lnet/fabricmc/fabric/api/client/gametest/v1/context/ClientGameTestContext;)V"))
     private static void testkit$keepGoing(FabricClientGameTest test, ClientGameTestContext context,
                                           Operation<Void> original) {
+        ClientChain.before(context);
         SuiteVerdict.beginTest();
         // A @RequiresMod class whose mod is absent runs with the gate shut: its scenarios become SKIP rows.
         ModGate.begin(test.getClass());
+        Speed.begin(test.getClass().getSimpleName());
         try {
             original.call(test, context);
         } catch (Throwable failure) {
@@ -65,6 +71,7 @@ public class MixinClientGameTestRunner {
             context.setScreen(TitleScreen::new);
             context.waitTicks(10);
         } finally {
+            Speed.end();
             ModGate.end();
         }
     }
@@ -73,8 +80,18 @@ public class MixinClientGameTestRunner {
     private static void testkit$verdict(List<?> tests, CallbackInfo ci) {
         String summary = SuiteVerdict.finish();
         System.out.println(summary);
+        FixedWaits.print();
+        boolean again = ClientChain.next();
         if (SuiteVerdict.anyFailed()) {
             throw new AssertionError(summary);
         }
+        if (again) {
+            lambda$start$0(tests);
+        }
+    }
+
+    @Shadow
+    private static void lambda$start$0(List<?> tests) {
+        throw new AssertionError();
     }
 }

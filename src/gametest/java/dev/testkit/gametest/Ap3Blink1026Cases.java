@@ -2,6 +2,7 @@ package dev.testkit.gametest;
 
 import dev.testkit.gametest.hx.Session;
 import dev.testkit.gametest.mod.Mod;
+import dev.testkit.harness.WireCapture;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 
 import java.util.ArrayList;
@@ -31,6 +32,7 @@ import static dev.testkit.gametest.SimKit.logSince;
  *   <li>1026-ap3-blink-max: charge with no number banks the Charge Ticks setting (20); release with no number fires all 20.</li>
  *   <li>1026-ap3-blink-split: charge 10, release 4, release 6: two shots, 4 then 6 ticks, the bank 6 between them and the
  *       charge over after; a third release with nothing banked fires nothing and says why.</li>
+ *   <li>1225-ap3-blink-split-stall: the same with a silent server just before the first release: he waits on its node.</li>
  *   <li>1026-ap3-blink-off: Blink switched off: see Ap3BlinkOff1109Cases (the nodes are invisible).</li>
  * </ul>
  */
@@ -51,6 +53,9 @@ final class Ap3Blink1026Cases {
         s.test("1205-ap3-blink-hypcap-20", c -> hypCap(c, 20));
         s.test("1205-ap3-blink-hypcap-max", c -> hypCap(c, 0));
         s.test("1026-ap3-blink-split", c -> chargeRelease(c, 10, new int[]{4, 6}, true));
+        // The connection goes silent for half a second just before the first release: AP3 must hold him on its node until the
+        // bank is covered again. Longer than any gap Charge takes for jitter (400 ms); with the bank's 300 ms under Grim's 1000.
+        s.test("1225-ap3-blink-split-stall", c -> chargeRelease(c, 6, new int[]{2, 4}, true, 500L));
         // 1026-ap3-blink-off: Blink off now makes the node invisible (killer560 2026-11-09), see Ap3BlinkOff1109Cases.
         s.test("1026-ap3-blink-off", c -> Ap3BlinkOff1109Cases.run(c));
         // killer560, 2026-10-27: "the blink should always be saved through leaps and teleports and stuff like that"; the
@@ -209,6 +214,7 @@ final class Ap3Blink1026Cases {
             c.check(s != null && s.banked() == 20, "the charge node never banked 20: " + (s == null ? "-" : s.banked()));
             double z2 = z + 12;
             long shots0 = s.shots();
+            WireCapture.start();
             c.server().command(String.format(Locale.ROOT, "tp @p %.2f %d %.2f -90 0", LANE_X0 + 0.5, Ap3RuntimeTests.FLOOR + 1, z2));
             for (int t = 0; t < 20; t++) {
                 ctx.waitTick();
@@ -277,6 +283,7 @@ final class Ap3Blink1026Cases {
             ctx.waitTicks(4);
             ctx.getInput().releaseKey(o -> o.keyUp);
             ctx.waitTicks(60);
+            shotOnWire(c, 20, 6);
             int ticks = onClient(ctx, mc -> ((Number) Mod.staticCall(CHARGE, "lastReleaseTicks")).intValue());
             double[] client = onClient(ctx, mc -> new double[]{mc.player.getX(), mc.player.getY(), mc.player.getZ()});
             double[] srv1 = BlinkTests.serverPos(c.server(), ctx, BlinkTests.playerName(ctx));
@@ -302,9 +309,23 @@ final class Ap3Blink1026Cases {
         }
     }
 
+    /**
+     * Since {@code WireCapture.start()} the leap's confirm went out behind {@code answers} or more held ping answers, and its
+     * shot went out whole: {@code ticks} or more tick ends at once.
+     */
+    private static void shotOnWire(Session c, int ticks, int answers) {
+        WireCapture.stop();
+        List<WireCapture.Sent> sent = WireCapture.snapshot();
+        List<BlinkTests.WireShot> shots = BlinkTests.wireShots(sent);
+        List<Integer> held = BlinkTests.heldAtTeleports(sent);
+        c.note("wire: " + shots + ", answers behind each confirm " + held);
+        c.check(BlinkTests.keptTeleports(sent, answers) >= 1, "no teleport behind " + answers + " held answers on the wire: " + held);
+        c.check(shots.stream().anyMatch(w -> w.ticks() >= ticks), "no shot of " + ticks + " tick(s) on the wire: " + shots);
+    }
+
     /** One tick's reading, taken between client ticks. */
     private record Sample(int t, double x, double y, double z, String active, int banked, long shots, long shotTicks,
-                          boolean charging, String owner, long oldestAnswerMs) {
+                          boolean charging, String owner, long oldestAnswerMs, boolean releaseWaiting) {
     }
 
     private static Sample sample(ClientGameTestContext ctx, int t) {
@@ -317,7 +338,8 @@ final class Ap3Blink1026Cases {
                     ((Number) Mod.staticCall(CHARGE, "shotTicks")).longValue(),
                     (Boolean) Mod.staticCall(CHARGE, "isActive"),
                     (String) Mod.staticCall(CHARGE, "owner"),
-                    ((Number) Mod.staticCall(CHARGE, "oldestAnswerAgeMs")).longValue());
+                    ((Number) Mod.staticCall(CHARGE, "oldestAnswerAgeMs")).longValue(),
+                    (Boolean) Mod.field(EXEC_SHORT, "releaseWaiting"));
         });
     }
 
@@ -362,6 +384,11 @@ final class Ap3Blink1026Cases {
     }
 
     private static void chargeRelease(Session c, int chargeTicks, int[] releases, boolean keyBound) {
+        chargeRelease(c, chargeTicks, releases, keyBound, 0L);
+    }
+
+    /** {@code stallMs}: the connection holds everything that long, 3 blocks before the first release (0: no stall). */
+    private static void chargeRelease(Session c, int chargeTicks, int[] releases, boolean keyBound, long stallMs) {
         ClientGameTestContext ctx = c.ctx();
         double z = Ap3RuntimeTests.lane();
         c.server().command("attribute @p minecraft:movement_speed base set 0.10");
@@ -408,6 +435,7 @@ final class Ap3Blink1026Cases {
         long mark = LogTap.mark();
         long shots0 = onClient(ctx, mc -> ((Number) Mod.staticCall(CHARGE, "shots")).longValue());
         long setback0 = onClient(ctx, mc -> ((Number) Mod.staticCall(CHARGE, "shotsSetBack")).longValue());
+        long stalls0 = onClient(ctx, mc -> ((Number) Mod.staticCall(CHARGE, "stallsSeen")).longValue());
         List<Sample> samples = new ArrayList<>();
         try {
             Ap3RuntimeTests.walkIntoRun(c, z, run, chain.toArray());
@@ -417,10 +445,15 @@ final class Ap3Blink1026Cases {
                 chargeTarget = Math.min(chargeTarget, hypLimit);
             }
             boolean done = false;
+            boolean stallDue = stallMs > 0;
             for (; t < 400 && !done; t++) {
                 ctx.waitTick();
                 Sample s = sample(ctx, t);
                 samples.add(s);
+                if (stallDue && s.banked() == chargeTarget && s.x() > cx + 5) {
+                    stallDue = false;
+                    ctx.runOnClient(mc -> dev.testkit.harness.LagSpike.start(stallMs));
+                }
                 done = "STOP".equals(s.active()) || (!(Boolean) onClient(ctx, mc -> (Boolean) dev.testkit.gametest.ModUnderTest
                         .staticCall(Ap3RuntimeTests.EXEC, "isRunning")) && t > 20);
             }
@@ -478,7 +511,7 @@ final class Ap3Blink1026Cases {
                 }
             }
             c.note("oldest waiting ping answer while running charged: " + oldest + " ms (delay " + delay + " ms)");
-            c.check(oldest <= delay + 300, "a ping answer waited " + oldest + " ms while he ran charged (delay " + delay + ")");
+            c.check(oldest <= delay + 300 + stallMs, "a ping answer waited " + oldest + " ms while he ran charged (delay " + delay + ")");
 
             // ---- the releases: one shot each, of exactly the asked ticks, 1 tick's step times that
             List<Integer> shotIdx = new ArrayList<>();
@@ -492,14 +525,25 @@ final class Ap3Blink1026Cases {
             c.check(shots == releases.length, "expected " + releases.length + " shot(s), saw " + shots);
             // ap3grp2-1110: under server lag Charge sends its held answers early and the bank is no longer covered; AP3
             // then holds him on the node until it is, so the shot fires from a standstill (k2, 26.3: "no server ping for
-            // 172 ms"). That release cannot show a running step; it must still run exactly the asked ticks.
-            boolean heldForCover = !logSince(mark, "holds on the node until it is").isEmpty();
-            if (heldForCover) {
-                c.note("server lag: AP3 held him on the node until the kept bank was covered - step checks skipped");
-            }
+            // 172 ms"). That release cannot show a running step; it must still run exactly the asked ticks. Read from AP3's
+            // own state, not its log text: the line was reworded and the exception never applied again.
+            long stalls = onClient(ctx, mc -> ((Number) Mod.staticCall(CHARGE, "stallsSeen")).longValue()) - stalls0;
             int bankLeft = chargeTarget;
             for (int r = 0; r < releases.length && r < shotIdx.size(); r++) {
                 int i = shotIdx.get(r);
+                int heldTicks = 0;
+                for (Sample w : samples.subList(r == 0 ? 0 : shotIdx.get(r - 1), i)) {
+                    heldTicks += w.releaseWaiting() ? 1 : 0;
+                }
+                boolean heldForCover = heldTicks > 0;
+                if (heldForCover) {
+                    c.note("release " + (r + 1) + ": AP3 held him on the node " + heldTicks + " tick(s) until the kept bank was "
+                            + "covered (" + stalls + " server stall(s) seen) - its running step is not judged");
+                    c.check(stalls > 0, "AP3 held him on release " + (r + 1) + "'s node for " + heldTicks
+                            + " tick(s) and the server never stalled");
+                }
+                c.check(stallMs == 0 || r > 0 || heldForCover, "the server was silent for " + stallMs + " ms right before release 1 "
+                        + "and AP3 did not hold him on its node (" + stalls + " stall(s) seen)");
                 Sample a = samples.get(i - 2);
                 Sample b = samples.get(i - 1);
                 Sample s = samples.get(i);
@@ -557,11 +601,6 @@ final class Ap3Blink1026Cases {
         }
     }
 
-    /**
-     * 1026-ap3-blink-leap: Blink Charge 10 banks 10, then he leaps (a server teleport 12 blocks away and AP3 stopping
-     * "you leapt"). The charge survives with its bank (handed back to his key, cap 10); a later chain's Blink Release 10
-     * fires 10 after the leap and the server moves him. GrimAC's flags on that shot are recorded (his decision).
-     */
     /**
      * 1201-ap3-blink-leap-end / -chain-end (blink-release-path-1201, his 26.3 2026-12-01 14:55): Blink Charge 10 banks, then
      * AP3 stops (a leap, or the chain ending) with NO later Blink Release in the chain. The charge must end and every held
@@ -655,6 +694,11 @@ final class Ap3Blink1026Cases {
         }
     }
 
+    /**
+     * 1026-ap3-blink-leap: Blink Charge 10 banks 10, then he leaps (a server teleport 12 blocks away and AP3 stopping
+     * "you leapt"). The charge survives with its bank (handed back to his key, cap 10); a later chain's Blink Release 10
+     * fires 10 after the leap, whole on the wire, the server moves him and GrimAC says nothing.
+     */
     private static void chargeLeapRelease(Session c) {
         ClientGameTestContext ctx = c.ctx();
         double z = Ap3RuntimeTests.lane();
@@ -695,6 +739,7 @@ final class Ap3Blink1026Cases {
             c.note("charged: bank " + s.banked() + ", owner " + s.owner() + ", active " + s.active());
             // The leap: a server teleport 12 blocks across, and AP3 stopping as it does on "you leapt".
             double z2 = z + 12;
+            WireCapture.start();
             c.server().command(String.format(Locale.ROOT, "tp @p %.2f %d %.2f -90 0", LANE_X0 + 0.5, Ap3RuntimeTests.FLOOR + 1, z2));
             ctx.waitTicks(3);
             onClient(ctx, mc -> {
@@ -726,6 +771,7 @@ final class Ap3Blink1026Cases {
                 }
             }
             ctx.waitTicks(20);
+            shotOnWire(c, 10, 4);
             int ticks = onClient(ctx, mc -> ((Number) Mod.staticCall(CHARGE, "lastReleaseTicks")).intValue());
             double[] srv1 = BlinkTests.serverPos(c.server(), ctx, BlinkTests.playerName(ctx));
             double serverMoved = Math.hypot(srv1[0] - srv0[0], srv1[2] - srv0[2]);
