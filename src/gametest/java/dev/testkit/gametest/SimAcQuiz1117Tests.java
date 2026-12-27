@@ -96,6 +96,16 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
     private static final String GO = "1223-sim-acquiz-go";
     /** {@link #SECRET} with Leave Rooms Early's Quiz toggle off: it stays at the Quiz through every countdown. */
     private static final String STAY = "1225-sim-acquiz-stay";
+    /**
+     * quiz-leave-on-press-1225: {@link #GO} with everything from the server {@link #PRESS_DELAY_MS} late, as on Hypixel: the first
+     * warp follows the press itself (3 ticks after a click with the same item), not Oruo's line, which origin waited for.
+     */
+    private static final String PRESS = "1227-sim-acquiz-press";
+    private static final int PRESS_DELAY_MS = 200;
+    /** The same floor with the first press on each question refused without a word: it goes back, presses again and all three count. */
+    private static final String LOST = "1227-sim-acquiz-lostpress";
+    private static final int LOST_LATE_BOUND = 400;
+    private static final String SIM_QUIZ = "com.killer560.hub.roomsim.puzzles.SimQuizPuzzle";
     /** Ticks from an answer's click to the first warp away, allowed for the exits of {@link #GO} (origin: 3 for one or two warps, 6 for more). */
     private static final int GO_BOUND = 4;
     private static final int OFFSPOT_BOUND = 160;
@@ -110,7 +120,7 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
     private static final String EARLY_PIN = "MC2:CxUEUXVpeghFbnRyYW5jZQZDaGFpbnMFRmFpcnkFTW9zc3kLU2NhZmZvbGRpbmcGTXVzZXVtCUxvbmcgSGFsbANEaXAFQmxvb2QFRmxhZ3MDUGl0C1ByaXNvbiBDZWxsBEhhbGwITmV3IFRyYXAPU21hbGwgV2F0ZXJmYWxsB0J1dHRvbnMMSGlnaGVyIEJsYXplCU92ZXJncm93bgpSYWlsIFRyYWNrBFpvZGQAEgMAAAAADAAADAAADAAADAAADAAADAAADAABAAAADQEBAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAABAAAAEQEAEQEAEQEBAAAADgIBAAAACwIACwIACwIAAAAAEAMAEQEAEQEAEQEAAAAAAAAAAAAACwIACwIACwIAAAAAAAAAEQEAEQEAEQEAAAAAAQIBAAAACwIACwIACwIBAAAADwMBAAAAAAABAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAEwIAAAAAFQEAAAAABQAABQAABQAABQAABQAABQAABQABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAABAAAAFAEAAAAACAEBAAAABwEABwEABwEBAAAABgMAAAAABAAAAAAAAAABAAAAAAAABwEABwEABwEAAAAAAAAAAAABAAAACgIDAAAACQMAAAAABwEABwEABwEAAAAAAgAEAAAAAwA";
 
     private static boolean isReturn(String name) {
-        return name.equals(RETURN) || name.equals(RETURN_PARTY) || name.equals(GO) || PINS.containsKey(name);
+        return name.equals(RETURN) || name.equals(RETURN_PARTY) || name.equals(GO) || name.equals(PRESS) || name.equals(LOST) || PINS.containsKey(name);
     }
     private static final Pattern GAP_START = Pattern.compile("\\[AutoSecret\\] Quiz: (-?\\d+) tick\\(s\\) until question \\d opens; (?:clearing|doing)");
     private static final Pattern GAP_ROOM = Pattern.compile("(?:clearing|doing) (.+?) meanwhile \\(");
@@ -151,14 +161,18 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
         boolean offSpot = !Scenario.skip(OFFSPOT);
         boolean go = !Scenario.skip(GO);
         boolean stay = !Scenario.skip(STAY);
+        boolean press = !Scenario.skip(PRESS);
+        boolean lost = !Scenario.skip(LOST);
         if (!gap && !wait && !secret && !routes && !ret && !retParty && !pinParty && !pinRet && !pocket && !early && !noWait && !batch && !quizIce
-                && !offSpot && !mate && !anchor && !go && !stay) {
+                && !offSpot && !mate && !anchor && !go && !stay && !press && !lost) {
             return;
         }
         if (!dev.testkit.gametest.mod.Mod.isCheat()) {
             if (gap) Scenario.skipped(GAP, "Auto Clear is cheat build only");
             if (go) Scenario.skipped(GO, "Auto Secret is cheat build only");
             if (stay) Scenario.skipped(STAY, "Auto Secret is cheat build only");
+            if (press) Scenario.skipped(PRESS, "Auto Secret is cheat build only");
+            if (lost) Scenario.skipped(LOST, "Auto Secret is cheat build only");
             if (mate) Scenario.skipped(MATE, "Auto Clear is cheat build only");
             if (wait) Scenario.skipped(WAIT, "Auto Clear is cheat build only");
             if (secret) Scenario.skipped(SECRET, "Auto Clear is cheat build only");
@@ -185,6 +199,8 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
             if (gap) Scenario.skipped(GAP, "needs real room captures and room database");
             if (go) Scenario.skipped(GO, "needs real room captures and room database");
             if (stay) Scenario.skipped(STAY, "needs real room captures and room database");
+            if (press) Scenario.skipped(PRESS, "needs real room captures and room database");
+            if (lost) Scenario.skipped(LOST, "needs real room captures and room database");
             if (mate) Scenario.skipped(MATE, "needs real room captures and room database");
             if (wait) Scenario.skipped(WAIT, "needs real room captures and room database");
             if (secret) Scenario.skipped(SECRET, "needs real room captures and room database");
@@ -263,6 +279,12 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
             if (stay) {
                 one(ctx, STAY, true);
             }
+            if (press) {
+                one(ctx, PRESS, true);
+            }
+            if (lost) {
+                one(ctx, LOST, true);
+            }
         } finally {
             ctx.runOnClient(mc -> mc.options.renderDistance().set(renderBefore));
         }
@@ -272,7 +294,7 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
         List<String> failures = new ArrayList<>();
         String before = System.getProperty("testkit.mobfloorCode", "");
         String pin = name.equals(EARLY) ? EARLY_PIN : PINS.get(name.equals(POCKET) || name.equals(NOWAIT) || name.equals(BATCH) || name.equals(ANCHOR) ? PIN_PARTY
-                : name.equals(GO) ? PIN_RETURN : name);
+                : name.equals(GO) || name.equals(PRESS) || name.equals(LOST) ? PIN_RETURN : name);
         boolean pinned = pin != null && before.isBlank();
         if (pinned) {
             System.setProperty("testkit.mobfloorCode", pin);
@@ -744,9 +766,13 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
         boolean secret = name.equals(SECRET) || name.equals(STAY) || name.equals(ROUTES) || isReturn(name) || name.equals(EARLY);
         int routedGaps = 0;
         String driver = secret ? AS : AUTO;
-        if (name.equals(GO)) {
+        if (name.equals(GO) || name.equals(PRESS)) {
             ctx.runOnClient(mc -> tapOn());
         }
+        if (name.equals(PRESS)) {
+            ctx.runOnClient(mc -> dev.testkit.harness.Latency.install(PRESS_DELAY_MS));
+        }
+        Loser loser = new Loser();
         if (secret) {
             if (!Boolean.TRUE.equals(ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS, "startAutopilot")))) {
                 failures.add("Auto Secret refused to start");
@@ -755,7 +781,7 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
         } else {
             ctx.runOnClient(mc -> ModUnderTest.staticCall(AUTO, "start"));
         }
-        int minutes = Integer.getInteger("testkit.mobfloorMinutes", 12);
+        int minutes = name.equals(LOST) ? 4 : Integer.getInteger("testkit.mobfloorMinutes", 12);
         int ticks = 0;
         int quizDoneAt = -1;
         long quizMark = -1;
@@ -772,6 +798,9 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
             }
             boolean busy = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(driver, secret ? "isRunning" : "isBusy"));
             started |= busy;
+            if (name.equals(LOST)) {
+                ctx.runOnClient(mc -> loser.step());
+            }
             if (name.equals(PIN_PARTY) && !stranded && inPocket(ctx)) {
                 stranded = true;   // acquizlate3-1123: the 11-23 run ended a Dragon clear in the pocket no way leaves
                 println(name, "in the Dragon pocket -63,-22,-175 at t=" + ticks / 20 + "s");
@@ -797,7 +826,9 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
                     away.add(here);
                 }
             }
-            if (quizDoneAt < 0 && ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(QUIZ_STATE, "done"))) {
+            // Counted from Oruo's line, not from the press before it.
+            if (quizDoneAt < 0 && ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(QUIZ_STATE, "done")
+                    && (Boolean) ModUnderTest.staticCall(SIM_QUIZ, "isQuizComplete"))) {
                 quizDoneAt = ticks;
                 quizLog = LogTap.since(quizMark);
                 if (!withMobs || secret) {
@@ -812,9 +843,12 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
                         ctx.computeOnClient(mc -> String.valueOf(ModUnderTest.staticCall(AUTO, "status")))));
             }
         }
-        if (name.equals(GO)) {
+        if (name.equals(GO) || name.equals(PRESS)) {
             ctx.waitTicks(20);   // the exit after the last answer
             ctx.runOnClient(mc -> tapOff());
+        }
+        if (name.equals(PRESS)) {
+            ctx.runOnClient(mc -> dev.testkit.harness.Latency.remove());
         }
         boolean stillBusy = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(driver, secret ? "isRunning" : "isBusy"));
         int idle = secret ? ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(AS, "quizIdleTicks"))
@@ -913,8 +947,26 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
             early(name, log, failures);
             return;
         }
-        if (name.equals(GO)) {
+        if (name.equals(GO) || name.equals(PRESS)) {
             go(name, failures);
+            return;
+        }
+        if (name.equals(LOST)) {
+            long reopened = log.stream().filter(l -> l.contains("- it is open again")).count();
+            for (String l : log) {
+                if (l.contains("its last step got no answer") || l.contains("- it is open again")) {
+                    println(name, "  " + l);
+                }
+            }
+            println(name, "RESULT " + loser.lost + " press(es) refused, " + reopened + " question(s) opened again, answers " + late);
+            if (loser.lost < 3 || reopened < 3) {
+                failures.add(loser.lost + " press(es) lost and " + reopened + " question(s) opened again, want 3 of each");
+            }
+            for (int q = 0; q < lateTicks.size(); q++) {
+                if (lateTicks.get(q) > LOST_LATE_BOUND) {
+                    failures.add("question " + (q + 1) + " answered " + lateTicks.get(q) + " tick(s) after it opened (bound " + LOST_LATE_BOUND + ")");
+                }
+            }
             return;
         }
         if (isReturn(name)) {
@@ -1003,6 +1055,34 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
             }
             if (idle < 100) {
                 failures.add("it waited only " + idle + " tick(s) at the Quiz with nothing else to do (want the locks, 100+)");
+            }
+        }
+    }
+
+    /** {@link #LOST}: holds each question shut on the sim's side until one press on it was refused. */
+    private static final class Loser {
+        private int lost;
+        private int question;
+        private int refused;
+        private long opens = -1;
+
+        void step() {
+            int now = (Integer) ModUnderTest.staticCall(SIM_QUIZ, "oruoRefused");
+            if (opens >= 0) {
+                if (now > refused) {
+                    dev.testkit.gametest.mod.Mod.setField("roomsim.puzzles.SimQuizPuzzle", "oruoOpenAt", opens);
+                    opens = -1;
+                    lost++;
+                }
+                return;
+            }
+            int q = (Integer) ModUnderTest.staticCall(QUIZ_STATE, "question");
+            long at = (Long) ModUnderTest.staticCall(SIM_QUIZ, "oruoOpenAt");
+            if (q > question && q <= 3 && at > 0 && (Boolean) ModUnderTest.staticCall(QUIZ_STATE, "awaitingAnswer")) {
+                question = q;
+                refused = now;
+                opens = at;
+                dev.testkit.gametest.mod.Mod.setField("roomsim.puzzles.SimQuizPuzzle", "oruoOpenAt", Long.MAX_VALUE / 2);
             }
         }
     }
