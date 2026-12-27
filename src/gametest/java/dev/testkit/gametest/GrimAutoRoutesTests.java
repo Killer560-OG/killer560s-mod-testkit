@@ -2481,11 +2481,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 return l;
             });
             long uses = wire.stream().filter(x -> x.type().equals("minecraft:use_item")).count();
-            int warps = delta(before, "etherwarps");
-            c.note(label + ": use_item on the wire " + uses + ", server etherwarps " + warps + ", "
+            int warps = serverWarps(before, mark);
+            c.note(label + ": use_item on the wire " + uses + ", server warps " + warps + ", "
                     + String.join(" | ", LogTap.since(mark).stream().filter(l -> l.contains("walk gap in")).toList()));
             check(logHas(mark, "walk gap in"), label + ": no walk-gap warp was logged");
-            check(warps >= goals.length, label + ": the server made " + warps + " etherwarp(s), expected " + goals.length);
+            check(warps >= goals.length, label + ": the server made " + warps + " warp(s), expected " + goals.length);
             if (act != null) {
                 dev.testkit.gametest.SameTick.judge(c, st, label, dev.testkit.gametest.SameTick.Expect.ACTED);
                 st = null;
@@ -16684,11 +16684,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             check(landed != null, "the map warp did not bring him to the start node (24,10) - at " + relPos(ctx));
             check(planned >= 2, "the map planned " + planned + " warp(s) across the wall, expected 2 or more");
             check(mapUses == planned, "the map sent " + mapUses + " use(s) for " + planned + " planned warp(s)");
-            check(delta(before, "etherwarps") == uses.size(), "client sent " + uses.size() + " use(s), the server made "
-                    + delta(before, "etherwarps") + " etherwarp(s)");
-            for (Sample x : uses) {
-                check(x.shift(), "a warp's use went out on tick " + x.tick() + " without the server having the sneak");
-            }
+            check(serverWarps(before, m) == uses.size(), "client sent " + uses.size() + " use(s), the server made "
+                    + serverWarps(before, m) + " warp(s)");
+            checkSneaks(uses, m);
             check(screen.contains("InteractiveMapScreen"), "the map screen did not stay open: " + screen);
             if (runWhileOpen) {
                 check(landed2 != null, "Run While Map Open: the START node's etherwarp did not fire under the map (at "
@@ -17257,16 +17255,14 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                         + " unidentified cell(s) after the route");
                 // Those cells are empty arena: the harness's ability server leaves some warps toward them unanswered
                 // (2026-10-06, "warp 1 never landed"), so here only the route's own warps must all have been server warps.
-                check(delta(before, "etherwarps") >= planned + 1, "the server made " + delta(before, "etherwarps")
-                        + " etherwarp(s), fewer than the " + (planned + 1) + " the trip and the route needed");
+                check(serverWarps(before, m) >= planned + 1, "the server made " + serverWarps(before, m)
+                        + " warp(s), fewer than the " + (planned + 1) + " the trip and the route needed");
             } else {
                 check(uses.size() == planned + 1, "sent " + uses.size() + " use(s) for " + planned + " map warp(s) + 1 route warp");
-                check(delta(before, "etherwarps") == uses.size(), "client sent " + uses.size() + " use(s), the server made "
-                        + delta(before, "etherwarps") + " etherwarp(s)");
+                check(serverWarps(before, m) == uses.size(), "client sent " + uses.size() + " use(s), the server made "
+                        + serverWarps(before, m) + " warp(s)");
             }
-            for (Sample x : uses) {
-                check(x.shift(), "a warp's use went out on tick " + x.tick() + " without the server having the sneak");
-            }
+            checkSneaks(uses, m);
             // GrimAC Post flags these only when a transaction answer happens to follow them before the next tick packet;
             // the trace's record of what went out between two ticks is the same fault without the luck.
             List<String> outside = PacketTrace.sentOutsideTick();
@@ -18459,6 +18455,23 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
 
     private static int delta(JsonObject before, String key) {
         return stats().get(key).getAsInt() - before.get(key).getAsInt();
+    }
+
+    /** The mod's own plain (no sneak) teleports logged since {@code mark}: its short hops use one when it lands just as well. */
+    private static int plainWarps(long mark) {
+        return (int) LogTap.since(mark).stream().filter(l -> l.contains("[Path] Warp: plain teleport onto")).count();
+    }
+
+    /** Server-made warps: etherwarps, plus the transmissions the mod's plain teleports account for (never his own). */
+    private static int serverWarps(JsonObject before, long mark) {
+        return delta(before, "etherwarps") + Math.min(delta(before, "transmissions"), plainWarps(mark));
+    }
+
+    /** Every use went out sneaking, except exactly as many as the mod logged as plain teleports. */
+    private static void checkSneaks(List<Sample> uses, long mark) {
+        List<Sample> bare = uses.stream().filter(x -> !x.shift()).toList();
+        check(bare.size() == plainWarps(mark), bare.size() + " warp use(s) went out without the server having the sneak (first on tick "
+                + (bare.isEmpty() ? -1 : bare.get(0).tick()) + "), the mod logged " + plainWarps(mark) + " plain teleport(s)");
     }
 
     private static float lookYaw;
