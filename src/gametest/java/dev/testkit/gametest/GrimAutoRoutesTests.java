@@ -6558,7 +6558,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         }
     }
 
-private static final String AUTO_WATER = "com.killer560.hub.autopuzzles.AutoWater";
+    private static final String AUTO_WATER = "com.killer560.hub.autopuzzles.AutoWater";
     private static final String PUZZLE_UTIL = "com.killer560.hub.autopuzzles.AutoPuzzleUtil";
     private static volatile LeverChain leverChain;
     private static boolean leverHooked;
