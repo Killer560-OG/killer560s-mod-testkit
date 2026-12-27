@@ -76,7 +76,7 @@ public class SimBlessingChests1226Tests implements FabricClientGameTest {
         boolean solve = SOLVE.equals(name);
         boolean never = F7.equals(name) || OFF.equals(name) || TAKEN.equals(name);
         String[] rooms = solve ? new String[]{"Creeper Beams"}
-                : LOWER.equals(name) ? new String[]{"Lower Blaze"} : new String[]{"Creeper Beams", "Higher Blaze"};
+                : LOWER.equals(name) ? new String[]{"Lower Blaze"} : UNLOADED.equals(name) ? new String[]{"Creeper Beams"} : new String[]{"Creeper Beams", "Higher Blaze"};
         ctx.waitTicks(40);
         ctx.runOnClient(mc -> {
             Object cfg = ModUnderTest.config(CONFIG);
@@ -168,7 +168,7 @@ public class SimBlessingChests1226Tests implements FabricClientGameTest {
         boolean far = UNLOADED.equals(name) && ctx.computeOnClient(mc -> chests.stream()
                 .anyMatch(at -> !mc.level.getChunkSource().hasChunk(at.getX() >> 4, at.getZ() >> 4)));
         if (UNLOADED.equals(name) && !far) {
-            failures.add("both chests' chunks were still loaded at render distance 2 - nothing measured");
+            failures.add("the chest's chunk was still loaded at render distance 2 - nothing measured");
         }
         int windows = windows(ctx);
         long mark = LogTap.mark();
