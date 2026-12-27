@@ -69,8 +69,13 @@ final class HxStray1125Cases {
         return c.hx().call("dungeon.stats").getAsJsonObject().get("etherwarps").getAsInt();
     }
 
-    private static int sends(Session c) {
-        return c.onClient(mc -> ((List<?>) Mod.staticCall(CE, "hopSendTicks")).size());
+    /** The tick of the newest hop sent, -1 for none. Not a count: the mod keeps the last 200, so after a hop-heavy case in
+     *  the same client the size stays 200 for good. */
+    private static long lastSend(Session c) {
+        return c.onClient(mc -> {
+            List<?> l = (List<?>) Mod.staticCall(CE, "hopSendTicks");
+            return l.isEmpty() ? -1L : (Long) l.get(l.size() - 1);
+        });
     }
 
     /** The map's etherwarp nodes from {@code from}, one per block (each lands on the block's top + 1.05), client thread. */
@@ -411,7 +416,7 @@ final class HxStray1125Cases {
     private static double[] airHop(Session c, double d) {
         standAt(c, XA, Y, ZA);
         int warps0 = warps(c);
-        int sends0 = sends(c);
+        long sent0 = lastSend(c);
         c.server().command(String.format(Locale.ROOT, "tp @p %.2f %.2f %.2f -90 0", XA, Y + 12, ZA));
         c.ctx().waitTicks(10);   // falling ~0.7 a tick by now
         BlockPos block = floor(XA + d, ZA);
@@ -424,7 +429,7 @@ final class HxStray1125Cases {
         double sentY = 0;
         for (int i = 0; i < 20 && airborne < 0; i++) {
             c.ctx().waitTick();
-            if (sends(c) > sends0) {
+            if (lastSend(c) > sent0) {
                 airborne = c.onClient(mc -> mc.player.onGround() ? 0.0 : 1.0);
                 sentY = c.onClient(mc -> mc.player.position().y);
             }

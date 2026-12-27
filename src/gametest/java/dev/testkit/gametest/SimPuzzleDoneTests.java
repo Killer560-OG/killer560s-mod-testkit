@@ -16,7 +16,8 @@ import java.util.Locale;
  * bound: 5 ticks where nothing follows the solve (the client
  * learns of a Creeper Beams pair or a board from the server's block updates 2-4 ticks after the sim's own flag), more where the auto still has a step of its own after it (the reward
  * chest, the walk out, the secret) - those bounds are the step, not a wait. Not vacuous: it fails if the sim never says
- * solved or the activity never goes quiet.
+ * solved or the activity never goes quiet, and if the sim says "PUZZLE SOLVED!" for a puzzle Hypixel says nothing of (every
+ * one but Tic Tac Toe and Three Weirdos).
  */
 public final class SimPuzzleDoneTests {
 
@@ -92,6 +93,9 @@ public final class SimPuzzleDoneTests {
             }
             if (chat < 0 && "Three Weirdos".equals(room)) {
                 return "the sim sent no \"PUZZLE SOLVED! <name> wasn't fooled by <NPC>! Good job!\" line";
+            }
+            if (chat >= 0 && !"Three Weirdos".equals(room) && !"Tic Tac Toe".equals(room)) {
+                return "the sim sent a PUZZLE SOLVED line Hypixel never sends for " + room + ": " + chatLine;
             }
             if (idle < 0) {
                 return "AutoPuzzleActivity still read working 20 s after the solve";

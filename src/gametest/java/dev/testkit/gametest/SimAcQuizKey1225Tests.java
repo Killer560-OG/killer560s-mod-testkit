@@ -172,8 +172,10 @@ public class SimAcQuizKey1225Tests implements FabricClientGameTest {
         back.push(Mod.with(AS, "BloodRush", Mod.enumValue(AS + "$BloodRush", "NONE")));
         back.push(Mod.with(AS, "InstaClear", true));
         back.push(Mod.with(AS, "BadRoomsInsta", false));
-        back.push(Mod.with(AS, "TicTacToeGaps", true));
-        back.push(Mod.with(AS, "LeavePuzzleWaits", true));
+        back.push(Mod.with(AS, "LeaveRoomsEarly", true));
+        back.push(Mod.with(AS, "LeaveTicTacToe", true));
+        back.push(Mod.with(AS, "LeaveWaterBoard", true));
+        back.push(Mod.with(AS, "LeaveQuiz", true));
         back.push(Mod.with(AS, "DoPuzzles", true));
         back.push(Mod.with(AS, "QuizFirst", !ice));
         back.push(Mod.with(AS, "IceFillFirst", ice));
