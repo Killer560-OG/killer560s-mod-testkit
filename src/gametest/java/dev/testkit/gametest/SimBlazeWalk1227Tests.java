@@ -84,16 +84,18 @@ public final class SimBlazeWalk1227Tests implements FabricClientGameTest {
                     net.minecraft.client.player.LocalPlayer.class}, new Object[]{mc, mc.player});
             @SuppressWarnings("unchecked")
             BlockPos first = ((List<BlockPos>) Mod.field(BLAZE, "standSpots")).get(0);
-            return List.of(first.above(7), first.above(7).east(4), first.above(7).west(4));
+            return List.of(first.above(7), first.above(7).east(6), first.above(7).west(6));
         });
         ctx.runOnClient(mc -> mc.getSingleplayerServer().execute(() -> {
             var level = mc.getSingleplayerServer().overworld();
             for (BlockPos at : sealed) {
-                for (BlockPos p : BlockPos.betweenClosed(at.offset(-1, 0, -1), at.offset(1, 3, 1))) {
-                    level.setBlockAndUpdate(p, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+                // A closed room with a floor of its own to warp about in: the planner searches for it in full.
+                for (BlockPos p : BlockPos.betweenClosed(at.offset(-2, 0, -2), at.offset(2, 3, 2))) {
+                    boolean inside = p.getY() > at.getY() && p.getY() < at.getY() + 3
+                            && Math.abs(p.getX() - at.getX()) < 2 && Math.abs(p.getZ() - at.getZ()) < 2;
+                    level.setBlockAndUpdate(p, (inside ? net.minecraft.world.level.block.Blocks.AIR
+                            : net.minecraft.world.level.block.Blocks.STONE).defaultBlockState());
                 }
-                level.setBlockAndUpdate(at.above(1), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
-                level.setBlockAndUpdate(at.above(2), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
             }
         }));
         ctx.waitTicks(40);
@@ -104,6 +106,9 @@ public final class SimBlazeWalk1227Tests implements FabricClientGameTest {
             spots.addAll((List<BlockPos>) Mod.field(BLAZE, "standSpots"));
             Mod.setField(BLAZE, "standSpots", spots);
             Mod.setField(BLAZE, "standIdx", 0);
+            // The last shot's sneak lets go as the real hand-off to the secret does it.
+            ModUnderTest.staticCall(Mod.ROOT + "autopuzzles.AutoReposition", "releaseSneak",
+                    new Class<?>[]{net.minecraft.client.Minecraft.class}, new Object[]{mc});
             Mod.setField(BLAZE, "walkIssued", false);
             Mod.setField(BLAZE, "secretLegStartMs", System.currentTimeMillis());
             Class<?> stage = Mod.field(BLAZE, "secretStage").getClass();
