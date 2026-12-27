@@ -161,6 +161,61 @@ public final class SimTrapLeave1225Tests {
         }
     }
 
+    /** New Trap and Old Trap draw no route nodes while their route plays; the room next door still draws its own. */
+    @dev.testkit.harness.RequiresMod("killer560smod")
+    public static final class NoNodes implements FabricClientGameTest {
+        private static long[] drawStats(ClientGameTestContext c) {
+            return c.computeOnClient(mc -> (long[]) ModUnderTest.staticCall("com.killer560.hub.autoroutes.AutoRoutesRenderer",
+                    "renderStats", new Class<?>[0], new Object[0]));
+        }
+
+        @Override
+        public void runTest(ClientGameTestContext ctx) {
+            run(ctx, "1226-sim-trap-nonodes", (failures, name) -> {
+                for (String of : new String[]{"New Trap", "Old Trap"}) {
+                    SimTrapRoutes1121Tests.oneFloor(ctx, failures, of, of.equals("New Trap") ? 0 : 90, (c, f, trap, r, tag, north) -> {
+                        c.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autoroutes.AutoRoutesConfig"),
+                                "setShowNodeNumbers", true));
+                        if (trap.equals("New Trap")) {
+                            String own = c.computeOnClient(mc -> SimNewTrapHisRoute1205Tests.install());
+                            if (!own.startsWith("ok")) {
+                                f.add(tag + ": could not install his New Trap route (" + own + ")");
+                            }
+                        }
+                        SimTrapPrePlan1130Tests.setSpeed(c, 288);
+                        Watch w = new Watch(trap);
+                        long[] before = drawStats(c);
+                        playAlone(c, w);
+                        long[] in = drawStats(c);
+                        // The room next door, with a route of its own, must still draw.
+                        SimTrapRoutes1121Tests.standOnTile(c, SimTrapRoutes1121Tests.NX, SimTrapRoutes1121Tests.NZ, 0, 0);
+                        c.waitTicks(20);
+                        JsonObject other = c.computeOnClient(mc -> SimAutoSecretTests.readRooms(mc).stream()
+                                .filter(room -> room.name().equals(north)).findFirst()
+                                .map(room -> SimApFix1123Tests.spreadRoute(room, "1226-nonodes", 2, 0, -1)).orElse(null));
+                        long[] outBefore = null;
+                        if (other != null) {
+                            SimAutoSecretTests.writeRoutes(c, Map.of(north, other));
+                            outBefore = drawStats(c);
+                            c.waitTicks(60);
+                        }
+                        long[] after = drawStats(c);
+                        String res = String.format(Locale.ROOT, "%s: walked out after %d ticks, in the trap %d route frames, %d nodes, %d labels;"
+                                        + " in %s %d frames, %d nodes", tag, w.exitTicks(), in[3] - before[3], in[4] - before[4],
+                                in[9] - before[9], north, outBefore == null ? -1 : after[3] - outBefore[3],
+                                outBefore == null ? -1 : after[4] - outBefore[4]);
+                        println(name, res);
+                        if (w.exitTicks() < 0 || in[3] != before[3] || in[4] != before[4] || in[9] != before[9]
+                                || outBefore == null || after[4] <= outBefore[4]) {
+                            f.add(res);
+                        }
+                        SimAutoSecretTests.writeRoutes(c, Map.of());
+                    });
+                }
+            });
+        }
+    }
+
     interface Body {
         void run(List<String> failures, String name);
     }
