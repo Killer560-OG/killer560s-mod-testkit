@@ -167,7 +167,7 @@ final class SimAp3Trace1112 {
             });
         }
         realBreaker = realBurst = verify = s4Alone = true;
-        noRotate = name.equals(S4NOROT);
+        noRotate = done; // AP3 routes assume Secret Aura No Rotate: a turning aura waits out a held walk and misses the lever
         verifyTrace = "s4blink1203";
         s4Ping = !termWalk; // his 40 ms ping, put on in route() once begin() has the connection
         if (alignIn) {
@@ -270,11 +270,12 @@ final class SimAp3Trace1112 {
             int high = -1, low = -1, leap = -1;
             for (int i = 0; i < log.size(); i++) {
                 String l = log.get(i);
-                if (high < 0 && l.contains("[SecretAura] click sent: kind=bossLever pos=86,128,46")) high = i;
-                if (low < 0 && l.contains("[SecretAura] click sent: kind=bossLever pos=84,121,34")) low = i;
+                if (high < 0 && (l.contains("[SecretAura] click sent: kind=bossLever pos=86,128,46") || l.contains("[LeverAura] flick sent: lever 86, 128, 46 "))) high = i;
+                if (low < 0 && (l.contains("[SecretAura] click sent: kind=bossLever pos=84,121,34") || l.contains("[LeverAura] flick sent: lever 84, 121, 34 "))) low = i;
                 if (leap < 0 && l.contains("[FastLeap] Leap started")) leap = i;
             }
-            boolean turned = log.stream().anyMatch(l -> l.contains("[SecretAura] click held: body turning first") && l.contains("bossLever@84,121,34"));
+            boolean turned = log.stream().anyMatch(l -> l.contains("[SecretAura] click held: body turning first") && l.contains("bossLever@84,121,34")
+                    || l.contains("[LeverAura] flick held: lever 84, 121, 34 waits for a one-packet look"));
             System.out.println("[" + name + "] wall shot " + wallShot + ", high lever click at log line " + high + ", low " + low + ", leap " + leap + ", low lever waited on a turn " + turned);
             SimBossTests.expect(f, "no phase gate held in S4", log.stream().noneMatch(l -> l.contains("phase gate:") && l.contains("holds for")), true);
             SimBossTests.expect(f, "the wall charge was released from the wall and crossed it", wallShot, true);
