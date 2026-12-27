@@ -328,35 +328,51 @@ final class Phone1226Cases {
             say(to, String.valueOf(Mod.field(Mod.staticCall(PhoneKit.APP, "pair"), "code")).replace("-", ""));
             boolean finished = false;
             StringBuilder other = new StringBuilder();
-            try (BufferedReader from = new BufferedReader(new InputStreamReader(node.getInputStream(), StandardCharsets.UTF_8))) {
-                for (String l; (l = from.readLine()) != null; ) {
-                    if (l.startsWith("PASS  ")) {
-                        c.check(l.substring(6), true, "");
-                    } else if (l.startsWith("FAIL  ")) {
-                        c.check(l.substring(6), false, "");
-                    } else if (l.startsWith("DIGITS ")) {
-                        String digits = l.substring(7);
-                        PhoneKit.waitFor(ctx, () -> state().equals("DIGITS"), 200);
-                        ctx.runOnClient(mc -> Mod.staticCall(PhoneKit.APP, "typeDigits", digits));
-                    } else if (l.startsWith("SYNC ")) {
-                        switch (l.substring(5)) {
-                            case "paired" -> {
-                                wait(() -> paired().size() == 1);
-                                c.eq("the game has one device", 1, paired().size());
-                            }
-                            case "named" -> c.eq("renamed in the game", "Pocket", Mod.field(paired().getFirst(), "name"));
-                            case "let in" -> c.eq("the game has two devices", 2, paired().size());
-                            default -> {
-                                wait(() -> paired().size() == 1);
-                                c.eq("the game has one device again", 1, paired().size());
-                            }
+            // Read beside the test thread: the client only ticks while this thread lets it.
+            java.util.concurrent.LinkedBlockingQueue<String> lines = new java.util.concurrent.LinkedBlockingQueue<>();
+            Thread reader = new Thread(() -> {
+                try (BufferedReader from = new BufferedReader(new InputStreamReader(running.getInputStream(), StandardCharsets.UTF_8))) {
+                    from.lines().forEach(lines::add);
+                } catch (IOException | java.io.UncheckedIOException ignored) {
+                    // the process was ended
+                }
+                lines.add("END");
+            });
+            reader.setDaemon(true);
+            reader.start();
+            while (true) {
+                String l = lines.poll();
+                if (l == null) {
+                    ctx.waitTick();
+                    continue;
+                }
+                if (l.equals("END")) break;
+                if (l.startsWith("PASS  ")) {
+                    c.check(l.substring(6), true, "");
+                } else if (l.startsWith("FAIL  ")) {
+                    c.check(l.substring(6), false, "");
+                } else if (l.startsWith("DIGITS ")) {
+                    String digits = l.substring(7);
+                    PhoneKit.waitFor(ctx, () -> state().equals("DIGITS"), 200);
+                    ctx.runOnClient(mc -> Mod.staticCall(PhoneKit.APP, "typeDigits", digits));
+                } else if (l.startsWith("SYNC ")) {
+                    switch (l.substring(5)) {
+                        case "paired" -> {
+                            wait(() -> paired().size() == 1);
+                            c.eq("the game has one device", 1, paired().size());
                         }
-                        say(to, "ok");
-                    } else if (l.endsWith(" failed") && l.contains(" checks, ")) {
-                        finished = true;
-                    } else if (other.length() < 2000) {
-                        other.append(l).append(" | ");
+                        case "named" -> c.eq("renamed in the game", "Pocket", Mod.field(paired().getFirst(), "name"));
+                        case "let in" -> c.eq("the game has two devices", 2, paired().size());
+                        default -> {
+                            wait(() -> paired().size() == 1);
+                            c.eq("the game has one device again", 1, paired().size());
+                        }
                     }
+                    say(to, "ok");
+                } else if (l.endsWith(" failed") && l.contains(" checks, ")) {
+                    finished = true;
+                } else if (other.length() < 2000) {
+                    other.append(l).append(" | ");
                 }
             }
             c.check("the client ran to its end", finished, other.toString());
