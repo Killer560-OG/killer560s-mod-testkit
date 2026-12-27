@@ -3,6 +3,7 @@ package dev.testkit.gametest;
 import dev.testkit.compat.McCompat;
 import dev.testkit.gametest.mod.Mod;
 
+import dev.testkit.harness.FrameClock;
 import dev.testkit.harness.Report;
 import dev.testkit.harness.SuiteVerdict;
 
@@ -1065,6 +1066,29 @@ public final class SimPuzzleSolveTests {
 
         private SolveExtra caseExtra;
 
+        /** "Working" ticks between the auto going on and the watch: a fast auto does it all while the approach waits. */
+        private static final java.util.concurrent.atomic.AtomicInteger EARLY_WORKING =
+                new java.util.concurrent.atomic.AtomicInteger();
+        private static volatile boolean countEarly;
+        private static boolean earlyHooked;
+
+        private static void countEarlyWorking(ClientGameTestContext ctx) {
+            ctx.runOnClient(mc -> {
+                EARLY_WORKING.set(0);
+                countEarly = true;
+                if (earlyHooked) {
+                    return;
+                }
+                earlyHooked = true;
+                net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(c -> {
+                    if (countEarly && (Boolean) ModUnderTest.staticCall(
+                            "com.killer560.hub.autopuzzles.AutoPuzzleActivity", "isWorking")) {
+                        EARLY_WORKING.incrementAndGet();
+                    }
+                });
+            });
+        }
+
         /** Boulder only: started by a (faked) Interactive Map arrival on the doorway spot, as the autopilot starts it. */
         boolean mapDoor() {
             return false;
@@ -1220,6 +1244,7 @@ public final class SimPuzzleSolveTests {
                     caseExtra.end();
                 }
                 BlazeMiss.disarm();
+                BoulderWatch.record(false);
                 dev.testkit.harness.HypixelTileRegister.reset();
                 if (rotation() >= 0) {
                     ctx.runOnClient(mc -> ModUnderTest.staticCall(BUILDER, "setSingleRoomRotationForTest",
@@ -1454,6 +1479,7 @@ public final class SimPuzzleSolveTests {
             if (caseExtra != null) {
                 caseExtra.beforeAutoOn(ctx);
             }
+            countEarlyWorking(ctx);
             ctx.runOnClient(mc -> configure(true, true));
             if (atMapDoor) {
                 // Stands in for the Interactive Map's path ending here: ClearExecutor moves these three when a path ends
@@ -1597,7 +1623,8 @@ public final class SimPuzzleSolveTests {
             int solvedAt = -1;
             // Ticks the mod's AutoPuzzleActivity read "working" (2026-10-14): what Auto Routes / Auto Secret / Auto Clear
             // hold under. A solve the auto did must have raised it, or those holds never happen for this puzzle.
-            int workingTicks = 0;
+            countEarly = false;
+            int workingTicks = EARLY_WORKING.get();
             double[] startPos = ctx.computeOnClient(mc -> new double[]{mc.player.getX(), mc.player.getY(),
                     mc.player.getZ()});
             double travelled = 0;
@@ -3271,6 +3298,8 @@ public final class SimPuzzleSolveTests {
         /** {nanoTime, yaw, pitch} of every RENDER FRAME while recording, read after the mod's own frame step. */
         private static final List<double[]> FRAMES = java.util.Collections.synchronizedList(new ArrayList<>());
         private static volatile boolean recording = false;
+        /** Frames each tick of the recording draws on any PC: Secret Aura's run turns 2 degrees or more in only about 9 ticks. */
+        private static final int FRAMES_A_TICK = 3;
         private static boolean hooked = false;
         /** The auto's per-tick steps {fromYaw, fromPitch, toYaw, toPitch, startNanos, drawNanos}, one per tick. */
         private final List<double[]> steps = new ArrayList<>();
@@ -3316,9 +3345,14 @@ public final class SimPuzzleSolveTests {
             FRAMES.clear();
         }
 
+        private static void record(boolean on) {
+            recording = on;
+            FrameClock.waitForFrames(on ? FRAMES_A_TICK : 0);
+        }
+
         /** Every render frame's rotation step, and the per-tick steps resampled at 60 and 144 fps. Null on a pass. */
         private String smoothness() {
-            recording = false;
+            record(false);
             List<double[]> f;
             synchronized (FRAMES) {
                 f = new ArrayList<>(FRAMES);
@@ -3451,7 +3485,7 @@ public final class SimPuzzleSolveTests {
             if (s == null) {
                 return;
             }
-            recording = !finished;
+            record(!finished);
             if (stepApi && !finished) {
                 try {
                     double[] st = ctx.computeOnClient(mc -> (double[]) ModUnderTest.staticCall(

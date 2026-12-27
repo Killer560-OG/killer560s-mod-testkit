@@ -395,7 +395,10 @@ final class HxRejoin1111Cases {
         for (boolean ended : new boolean[]{true, false}) {
             String how = ended ? "after its end: " : "left half way: ";
             // Off around the tracked run, whatever an earlier case of this client left on.
-            try (Settings off = new Settings(c).with(SPLIT_CFG, "Enabled", false).with(SCORE_CFG, "Enabled", false)) {
+            try (Settings off = new Settings(c).with(SPLIT_CFG, "Enabled", false).with(SCORE_CFG, "Enabled", false)
+                    // A map with Extra Info wants the estimate too.
+                    .with("livemap.LiveMapConfig", "Enabled", false)
+                    .with("livemap.LiveMapConfig", "InteractiveMapEnabled", false)) {
                 pad(c);
                 try (Settings on = settings(c)) {
                     armRun(c);

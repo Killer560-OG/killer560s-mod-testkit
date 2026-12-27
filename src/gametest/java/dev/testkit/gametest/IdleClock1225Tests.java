@@ -5,11 +5,17 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 
 import java.util.ArrayList;
+import java.util.Hashtable;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+
+import javax.naming.Context;
+import javax.naming.NamingException;
+import javax.naming.directory.InitialDirContext;
 
 /**
  * "1225-logic-idle-clock": the clock of a listed test class (docs/speed.md) leaves out the waiting and nothing else.
@@ -53,6 +59,13 @@ public class IdleClock1225Tests implements FabricClientGameTest {
         }
         List<String> problems = new ArrayList<>();
         boolean fast = Speed.fast();
+        // The first DNS lookup starts a thread that waits in Windows for an address change from then on.
+        try {
+            new InitialDirContext(new Hashtable<>(Map.of(Context.INITIAL_CONTEXT_FACTORY, "com.sun.jndi.dns.DnsContextFactory",
+                    Context.PROVIDER_URL, "dns:"))).close();
+        } catch (NamingException e) {
+            System.out.println("[" + NAME + "] no DNS thread: " + e);
+        }
         Span start = Span.now();
         ctx.waitTicks(40);
         Span ticks = Span.since(start);
