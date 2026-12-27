@@ -52,7 +52,7 @@ public final class SimTttLever1225Tests {
     // ---- the room as the servers have it --------------------------------------------------------------------------
 
     /** The secret built into the sim's room, and what he did to it. Counters are written on the server thread. */
-    private static final class Secret {
+    static final class Secret {
         /** Null in the layout with no lever to flick. */
         BlockPos lever;
         BlockPos chest;
@@ -69,7 +69,7 @@ public final class SimTttLever1225Tests {
     }
 
     private static final double SHOWS_WITHIN = 7.5;
-    private static volatile Secret secret;
+    static volatile Secret secret;
     private static boolean hooked;
 
     private static void hook() {
@@ -140,7 +140,7 @@ public final class SimTttLever1225Tests {
     }
 
     /** Builds the layout on the server thread and waits for it. {@code locked}: behind the door; else at the database's spot, air until he is near. */
-    private static Secret build(ClientGameTestContext ctx, boolean locked) {
+    static Secret build(ClientGameTestContext ctx, boolean locked) {
         hook();
         AtomicReference<Secret> built = new AtomicReference<>();
         AtomicReference<String> failed = new AtomicReference<>();
