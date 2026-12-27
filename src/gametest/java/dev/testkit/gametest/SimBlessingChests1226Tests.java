@@ -155,7 +155,7 @@ public class SimBlessingChests1226Tests implements FabricClientGameTest {
         var chain = PacketTrace.tap;
         PacketTrace.tap = p -> {
             if (chain != null) chain.accept(p);
-            if (p instanceof ServerboundUseItemOnPacket u) used.add(u.hitResult().getBlockPos().immutable());
+            if (p instanceof ServerboundUseItemOnPacket u) used.add(dev.testkit.compat.McPackets.useItemOnHitResult(u).getBlockPos().immutable());
         };
         int windows = windows(ctx);
         long mark = LogTap.mark();
