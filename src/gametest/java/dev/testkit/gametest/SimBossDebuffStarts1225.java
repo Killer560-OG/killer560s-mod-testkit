@@ -155,7 +155,11 @@ final class SimBossDebuffStarts1225 {
     /** Dead, and gone 20 ticks after that, so it can be called again. */
     private static void killed(ClientGameTestContext ctx, Object dragon) {
         if (SimBossTests.until(ctx, "the dragon", mc -> SimBossTests.dragonIn(mc, dragon) != null, 160)) {
-            SimBossTests.serverRun(ctx, s -> ModUnderTest.staticCall(FIGHT, "testHit", new Class<?>[]{String.class}, new Object[]{"dragon"}));
+            SimBossTests.serverRun(ctx, s -> {
+                // The sim ends P5 once all five are dead at once: the next one stays counted as alive.
+                ((boolean[]) value(hidden(FIGHT, "dragonDead")))[(((Enum<?>) dragon).ordinal() + 1) % 5] = false;
+                ModUnderTest.staticCall(FIGHT, "testHit", new Class<?>[]{String.class}, new Object[]{"dragon"});
+            });
         }
         ctx.waitTicks(30);
     }
