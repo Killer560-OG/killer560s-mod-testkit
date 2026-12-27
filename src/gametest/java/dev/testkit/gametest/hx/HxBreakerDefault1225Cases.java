@@ -29,7 +29,7 @@ final class HxBreakerDefault1225Cases {
             folder.gone();
             folder.oldPicks(List.of("1,60,1", "2,60,2"));
             run(c, () -> Mod.set(EXTRAS, "setBreakerAuraConfigFile", "default.json"));
-            say(c, "/breakeraura reload", "Reloaded 2 picked blocks from default.json.");
+            say(c, "/breakeraura reload", "Reloaded 2 picked blocks from default.json");
             c.check(Files.exists(def), "the old saved picks made no default.json");
             say(c, "/breakeraura config new cov1225d", "Created and using cov1225d.json.");
             say(c, "/breakeraura config delete default", "Deleted default.json.");

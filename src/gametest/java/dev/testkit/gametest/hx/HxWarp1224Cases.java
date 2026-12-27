@@ -136,6 +136,8 @@ final class HxWarp1224Cases {
             BlockPos b3 = HxStray1125Cases.floor(XA + 24, ZA);
             int warps0 = HxStray1125Cases.warps(c);
             int corr0 = count(c, "serverCorrections");
+            // No maximum known from an earlier case: the mod would count what a second gives back, and here the test says when.
+            c.onClient(mc -> Mod.staticCall(STATS, "resetManaReading"));
             c.hx().call("dungeon.manaRefuse", "nth", 2);
             c.onClient(mc -> {
                 HxStray1125Cases.run(mc, HxStray1125Cases.nodes(mc.player.position(), b1, b2, b3));
@@ -196,7 +198,9 @@ final class HxWarp1224Cases {
             int foreign0 = count(c, "foreignLandings");
             boolean started = c.onClient(mc -> {
                 mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
-                return (Boolean) Mod.staticCall(CE, "etherDirectFast", block, (Runnable) () -> { });
+                boolean direct = (Boolean) Mod.staticCall(CE, "etherDirectFast", block, (Runnable) () -> { });
+                Mod.staticCall(CE, "setExternalOwner", true);   // a path nobody owns is dropped while the Interactive Map is off
+                return direct;
             });
             c.ctx().waitTicks(80);
             Vec3 end = c.onClient(mc -> mc.player.position());
