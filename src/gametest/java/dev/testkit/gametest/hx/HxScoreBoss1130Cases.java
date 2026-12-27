@@ -25,7 +25,8 @@ final class HxScoreBoss1130Cases {
     }
 
     private static void boss(Session c, String cleared) {
-        c.hx().sidebar("§e§lSKYBLOCK", "§711/30/26 §8m11HX", "", " §7⏣ §cThe Catac§combs §7(F7)", "", "Time Elapsed: §a01m 53s",
+        // The server id of HxTemplates' dungeon sidebar: another one is another run, which resets the calculator mid-case.
+        c.hx().sidebar("§e§lSKYBLOCK", "§710/04/26 §8m12AB", "", " §7⏣ §cThe Catac§combs §7(F7)", "", "Time Elapsed: §a01m 53s",
                 cleared, "", "§ewww.hypixel.net");
     }
 
