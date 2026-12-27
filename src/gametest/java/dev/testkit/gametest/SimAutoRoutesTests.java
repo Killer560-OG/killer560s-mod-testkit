@@ -1263,7 +1263,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
      * killer560 (2026-10-06): "if it steps on an ar breaker node and it doesn't have enough charges then it should wait
      * to break until it does." A start breaker node of eight picked blocks, six standing and two already air (air needs no
      * charge), with an etherwarp stacked on its tile. The sim breaker is drained to 0 just before he steps on; the sim,
-     * like Hypixel, gives back 2 a second. While short: no dig packet, one chat line, the route still running. Once the
+     * at its party rate, gives back 6 a second. While short: no dig packet, one chat line, the route still running. Once the
      * item shows 6: all six digs on ONE tick, every block broken, and the stacked etherwarp goes after it (the route
      * carries on). Second pass: drained again, a fresh strafe key while it waits stops the route with nothing sent.
      */
@@ -1340,9 +1340,9 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 + loreDrained + ")");
         check(waitLine >= 0, "no 'waiting for N breaker charges (have M)' chat line");
         check(logHas(m, "6 block(s) standing in reach"), "the wait did not count six standing blocks (two picks are air)");
-        // Draining to 0 and stepping on, 6 charges need ~60 ticks at 2 a second: a node that waited sent nothing for
-        // most of that. Main sent what it had at once (or stopped at 0) - both fail here.
-        check(firstDig >= 30, "the first dig went out on sample " + firstDig + " - it did not wait for charges");
+        // 6 charges are three recharges of 2, three a second: 14 ticks at the soonest from empty, and sampling starts
+        // before the drain. A node that sends what it has at once digs within a few ticks.
+        check(firstDig >= 14, "the first dig went out on sample " + firstDig + " - it did not wait for charges");
         // Mod gridexp-1102 removed Multi Break (GrimAC MultiBreak): then the six go one a tick from the ready tick.
         boolean hasMulti = ctx.computeOnClient(mc -> ModUnderTest.hasMultiBreak())
                 && !ctx.computeOnClient(mc -> ModUnderTest.multiBreakOneATick()); // the old burst kind only
@@ -1369,7 +1369,9 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         drainCharges(ctx, 0);
         waitFor(ctx, 20, () -> loreCharges(ctx) >= 0 && loreCharges(ctx) <= 1);
         tpRel(ctx, 13.5, 20.5, 0f, 0f);
-        ctx.waitTicks(10);
+        ctx.waitTicks(3);
+        int atKey = simCharges(ctx);
+        check(atKey < 6, "pass 2: already " + atKey + " charges when the key was to go down");
         boolean waiting = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(EXECUTOR, "isRunning"));
         ctx.getInput().holdKey(options -> options.keyLeft);
         ctx.waitTicks(3);
@@ -12883,6 +12885,9 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             int[] last = targets[targets.length - 1];
             JsonObject arrival = node("PATH", last[0], last[2], 0f, 0f);
             arrival.addProperty("y", oy);
+            // Off the start node first: a case before can leave him on it, the load then starts the route, writeRoute
+            // stops it, and the node stays latched through the teleport back onto it.
+            tpRel(ctx, 13.5, 17.5, 0f, 0f);
             writeRoute(ctx, List.of(start, arrival));
             // Looking down at the floor: the chest click's look, which the first warp must turn away from.
             ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(0));
