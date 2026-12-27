@@ -92,7 +92,9 @@ final class BazaarFlipLogicCases {
         c.check("sold, forged", !sold.matcher("Guild > Bob: You sold Box of Seeds x62 for 4,761,600 Coins!").matches());
         Pattern limit = Mod.pattern("bazaarflip.BazaarFlipNpcLimit", "LIMIT_LINE");
         c.check("limit line", limit.matcher(
-                "You have reached the daily limit of coins you can earn by selling items to NPCs!").matches());
+                "You've reached the daily limit of coins you may earn from NPC shops.").matches());
+        c.check("limit, forged", !limit.matcher(
+                "[MVP+] Bob: You've reached the daily limit of coins you may earn from NPC shops.").matches());
         c.check("limit, player", !limit.matcher("[MVP+] Bob: daily selling limit reached lol").matches());
         c.check("limit, party", !limit.matcher("Party > [VIP] Bob: you hit the daily sell limit").matches());
         c.check("limit, an ordinary sale", !limit.matcher("You sold Box of Seeds x62 for 4,761,600 Coins!").matches());

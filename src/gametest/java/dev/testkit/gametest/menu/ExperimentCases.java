@@ -144,7 +144,8 @@ final class ExperimentCases {
                 "Power VI at 9 should stay the open tile through the powerup and the armed click - " + p.line());
         c.check(p.claims().contains(S5 + "*@11+13"), "the Instant Find should claim Sharpness V at 11+13 - " + p.line());
         c.check(plainClaim(p, P6, 9, 12), "Power VI should be completed as a plain turn, 9 then 12 - " + p.line());
-        c.check(p.claims().size() == 3 && p.used() == 6, "expected all three pairs in 6 clicks - " + p.line());
+        c.check(p.claims().size() == 3 && p.used() == 5, "expected all three pairs for 5 clicks, the powerup's being free - "
+                + p.line());
         c.check(powerupReclicks(p, 10).isEmpty(), "the face-up powerup was clicked again - " + p.line());
     }
 
@@ -445,13 +446,13 @@ final class ExperimentCases {
     /**
      * 1222 (killer560, 2026-12-22: "why is superpairs claiming things in the most recent one even though it hasent
      * discovered all the new things yet?"). His Grand board and settings ("Every Pair", the skips, T7 Drops First,
-     * Explore Before Claiming on) and his 16 clicks - 17 here, since Hx charges a click for turning a powerup over and
-     * Hypixel did not. With 5 clicks left it knew the 27k and 18k pairs, four bigger singles (78k, 46k, 41k, 38k) and
-     * eight tiles it had never seen; it took the two small pairs and spent the last click on a new tile nothing could
-     * be done with. Explore Before Claiming now explores one more turn first, the singles being worth more per unknown
-     * tile (203k over 8) than the 18k pair that turn costs: on this layout it finds the 78k's partner and ends with
-     * 87k + 78k where his run had 87k + 27k + 18k. With the switch off the play is his log's, click for click. With the
-     * amounts turned round (70k and 60k pairs, singles of 8k-12k) the turn is not worth a pair and both are taken.
+     * Explore Before Claiming on) and his 16 clicks (17 sent: the Instant Find is free). With 5 clicks left it knew the
+     * 27k and 18k pairs, four bigger singles (78k, 46k, 41k, 38k) and eight tiles it had never seen; it took the two
+     * small pairs and spent the last click on a new tile nothing could be done with. Explore Before Claiming now
+     * explores one more turn first, the singles being worth more per unknown tile (203k over 8) than the 18k pair that
+     * turn costs: on this layout it finds the 78k's partner and ends with 87k + 78k where his run had 87k + 27k + 18k.
+     * With the switch off the play is his log's, click for click. With the amounts turned round (70k and 60k pairs,
+     * singles of 8k-12k) the turn is not worth a pair and both are taken.
      */
     static void exploreTurn(Session c) throws Exception {
         if (!MenuKit.cheat()) {
@@ -459,13 +460,13 @@ final class ExperimentCases {
             return;
         }
         com.google.gson.JsonArray his = grand1222(18, 87, 46, 27, 78, 41, 38, 45);
-        Played on = play(c, his, 17, false, true, true, true, true, null);
-        Played off = play(c, his, 17, false, true, true, true, false, null);
-        Played poor = play(c, grand1222(60, 87, 10, 70, 12, 9, 8, 11), 17, false, true, true, true, true, null);
+        Played on = play(c, his, 16, false, true, true, true, true, null);
+        Played off = play(c, his, 16, false, true, true, true, false, null);
+        Played poor = play(c, grand1222(60, 87, 10, 70, 12, 9, 8, 11), 16, false, true, true, true, true, null);
         c.note("Explore Before Claiming on: " + on.line());
         c.note("off: " + off.line());
         c.note("on, small singles: " + poor.line());
-        c.check(on.used() == 17 && off.used() == 17 && poor.used() == 17, "a board left clicks unused - on " + on.used()
+        c.check(on.used() == 16 && off.used() == 16 && poor.used() == 16, "a board left clicks unused - on " + on.used()
                 + ", off " + off.used() + ", small singles " + poor.used());
         c.check(on.names().equals(List.of(exp(87) + "*", exp(78))),
                 "on: expected the Instant Find's 87k, then the 78k found by one more exploring turn - got " + on.line());
@@ -487,7 +488,7 @@ final class ExperimentCases {
             return;
         }
         InventoryCases.clearInv(c);
-        Played p = play(c, grand1222(18, 87, 46, 27, 78, 41, 38, 45), 17, false, true, true, true, true, held);
+        Played p = play(c, grand1222(18, 87, 46, 27, 78, 41, 38, 45), 16, false, true, true, true, true, held);
         c.note(p.line());
         c.check(p.names().equals(List.of(exp(87) + "*", exp(78))), "expected 87k then 78k with his clicks going in - got " + p.line());
     }
@@ -596,13 +597,12 @@ final class ExperimentCases {
         List<String> notes = new ArrayList<>();
         // grand, guardian, name the powerup's matched click must land on, clicks. Skipped kinds are last priority, not
         // forbidden (mod edcc9549, killer560: "if it reaches the end with clicks left then it can collect those"): with
-        // 80 clicks every pair is claimed and a skipped pair only after every money pair; with 14 the clicks run out
-        // first (the Instant Find's Titanic and Power VI), and no skipped pair is claimed. 12, not 14, since the
-        // powerup no longer costs an activation click (2026-10-05): with 14 the counting already says no money is
-        // left after Power VI, and the Grand is rightly taken with the last two.
+        // 80 clicks every pair is claimed and a skipped pair only after every money pair; with 11 the clicks run out
+        // first (the Instant Find's Titanic and Power VI), and no skipped pair is claimed. With 13 the counting already
+        // says no money is left after Power VI, and the Grand is rightly taken with the last two.
         Object[][] runs = {
                 {false, false, GRAND, 80}, {true, false, GUARDIAN, 80}, {false, true, GRAND, 80}, {true, true, TITANIC, 80},
-                {true, true, TITANIC, 12}};
+                {true, true, TITANIC, 11}};
         for (Object[] run : runs) {
             boolean skipGrand = (Boolean) run[0];
             boolean skipGuardian = (Boolean) run[1];
@@ -889,15 +889,17 @@ final class ExperimentCases {
 
     /**
      * 2778-menu-exp-superpairs-highlight-switch (mod sweep-fix-1021, item 5; killer560, 2026-10-21): the Superpairs
-     * highlights follow Auto E-Table's Auto-Solve Superpairs switch. On a live board, with the solver on and the bot
-     * not running: switch on, the highlight path draws frames; switch off, it draws none and the skip path counts them
-     * instead. A legit jar has no switch, so there the highlights draw either way.
+     * highlights follow Auto E-Table's Auto-Solve Superpairs switch. On a live board, with the solver and Auto E-Table on
+     * (not armed): switch on, the highlight path draws frames; switch off, it draws none and the skip path counts them
+     * instead. With Auto E-Table off that switch is not shown, so the highlights draw again (tooltip-truth-1223). A legit
+     * jar has neither, so there they draw either way.
      */
     static void superpairsHighlightSwitch(Session c) throws Exception {
         MenuKit.reset(c);
         boolean cheat = c.onClient(mc -> (Boolean) Mod.field("BuildVariant", "CHEAT_FEATURES_ENABLED"));
         try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
-            cfg.set(CONFIG, "Enabled", true).set(CONFIG, "AutonomousMode", false).set(CONFIG, "SuperpairsEnabled", true);
+            cfg.set(CONFIG, "Enabled", true).set(CONFIG, "AutonomousMode", true).set(CONFIG, "SuperpairsEnabled", true);
+            c.ctx().runOnClient(mc -> Mod.setField(FEATURE, "armed", false));
             JsonObject st = c.hx().call("menu.experiment", "game", "SUPERPAIRS", "seed", 29, "pairs", 3, "clicks", 20)
                     .getAsJsonObject();
             MenuKit.awaitScreen(c, st.get("title").getAsString(), 100);
@@ -923,6 +925,13 @@ final class ExperimentCases {
             if (cheat) {
                 c.check(drawnOff == 0, "switch off, yet the Superpairs highlights drew " + drawnOff + " frame(s)");
                 c.check(hiddenOff > 0, "switch off, the skip path never ran (the board was not being drawn?)");
+                c.onClient(mc -> Mod.call(Mod.cfg(CONFIG), "setAutonomousMode", false));
+                c.ctx().waitTicks(2);
+                long drawn2 = frames(c, "superpairsHighlightFrames");
+                c.ctx().waitTicks(20);
+                long parentOff = frames(c, "superpairsHighlightFrames") - drawn2;
+                c.check(parentOff > 0, "Auto E-Table off, yet its hidden Auto-Solve Superpairs switch still hides the highlights");
+                c.note("Auto E-Table off with the switch off: drew " + parentOff + " highlight frame(s)");
             } else {
                 c.check(drawnOff > 0, "legit jar (no switch): the highlights must still draw, drew " + drawnOff);
             }
