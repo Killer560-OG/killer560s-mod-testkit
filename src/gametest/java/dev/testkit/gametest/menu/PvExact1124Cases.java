@@ -900,10 +900,10 @@ final class PvExact1124Cases {
         c.ctx().runOnClient(mc -> {
             try {
                 Class<?> repo = Class.forName("com.killer560.hub.itembrowser.SkyblockItemRepository", true, s.getClass().getClassLoader());
-                java.lang.reflect.Method parse = repo.getDeclaredMethod("parseHypixelItems", com.google.gson.JsonObject.class);
+                java.lang.reflect.Method parse = repo.getDeclaredMethod("parseHypixelItems", com.google.gson.JsonArray.class);
                 parse.setAccessible(true);
                 Object entry = ((List<?>) parse.invoke(null, com.google.gson.JsonParser.parseString("{\"items\":[{\"id\":\"STATION_BARN_SKIN\","
-                        + "\"name\":\"Station Barn Skin\",\"material\":\"SKULL_ITEM\",\"category\":\"COSMETIC\"}]}").getAsJsonObject())).get(0);
+                        + "\"name\":\"Station Barn Skin\",\"material\":\"SKULL_ITEM\",\"category\":\"COSMETIC\"}]}").getAsJsonObject().getAsJsonArray("items"))).get(0);
                 repo.getMethod("findById", String.class).invoke(null, "STATION_BARN_SKIN"); // the disk cache loads first
                 java.lang.reflect.Field by = repo.getDeclaredField("byId");
                 by.setAccessible(true);
