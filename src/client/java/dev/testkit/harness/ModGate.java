@@ -49,6 +49,11 @@ public final class ModGate {
         testClass = null;
     }
 
+    static synchronized void reset() {
+        end();
+        skipped.clear();
+    }
+
     /** The required mod that is not loaded for the running class, or null when the class may run. */
     public static String missing() {
         return missing;
