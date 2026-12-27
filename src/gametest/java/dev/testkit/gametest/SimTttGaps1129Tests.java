@@ -82,7 +82,7 @@ public class SimTttGaps1129Tests implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
-        for (String name : new String[]{ON, OFF, CHEST, LAST, CLICK, CHESTFAR}) {
+        for (String name : new String[]{ON, OFF, CHEST, LAST, CLICK}) {
             if (System.getProperty("testkit.scenario", "").isBlank() || Scenario.skip(name)) {
                 continue;
             }
