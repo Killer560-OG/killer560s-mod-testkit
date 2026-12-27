@@ -164,7 +164,8 @@ final class HxPartyFloor1104Cases {
                 c.check(answer.equals(want), chat[0] + ": /" + answer + ", want /" + want);
             }
             c.ctx().waitTicks(20);
-            c.check(count(c, "gc ") == 1 && count(c, "cc ") == 1 && count(c, "msg ") == 1 && count(c, "pc ") == 0,
+            c.check(commandsStarting(c, "gc ").size() == 1 && commandsStarting(c, "cc ").size() == 1
+                            && commandsStarting(c, "msg ").size() == 1 && commandsStarting(c, "pc ").isEmpty(),
                     "one answer each, in its own chat: " + c.commands());
         }
     }

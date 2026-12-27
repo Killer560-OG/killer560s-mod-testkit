@@ -251,7 +251,7 @@ final class HxCover2Sends1223Cases {
             clearChat(c);
             int before = c.commands().size();
             type(c, "/p HxTwinName");
-            awaitChat(c, "Two players are named HxTwinName");
+            awaitChat(c, "Two players are named"); // the name in it is colored
             c.ctx().waitTicks(10);
             c.check(c.commands().size() == before, "a name two players have was sent anyway: "
                     + c.commands().subList(before, c.commands().size()));
@@ -415,7 +415,8 @@ final class HxCover2Sends1223Cases {
                 c.ctx().waitTicks(2);
                 c.ctx().getInput().releaseKey(McKeys.nat(K1));
                 c.ctx().getInput().releaseKey(McKeys.nat(K2));
-                c.ctx().waitTicks(4);
+                // An even round length kept every key press on the ticks between his every-other-tick attack.
+                c.ctx().waitTicks(4 + i % 2);
                 if (i % 2 == 1) {
                     sticks(c);
                 }

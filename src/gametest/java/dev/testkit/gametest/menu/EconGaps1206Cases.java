@@ -67,7 +67,8 @@ final class EconGaps1206Cases {
     }
 
     private static List<String> chat(long mark, String needle) {
-        return LogTap.since(mark).stream().filter(l -> l.contains("[CHAT]") && l.contains(needle)).toList();
+        // Not the case's own notes: they quote the chat lines back into the same log.
+        return LogTap.since(mark).stream().filter(l -> l.contains("[CHAT]") && !l.contains("[STDOUT]") && l.contains(needle)).toList();
     }
 
     private static void neverReachedServer(Session c, String root) {

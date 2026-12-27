@@ -521,7 +521,8 @@ final class ExperimentCases {
             for (int i = 0; i < limits.length; i++) {
                 try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
                     cfg.set(CONFIG, "SuperpairsSkipValueCoins", limits[i]);
-                    Played p = play(c, board(book(S5), book(P6), book(S5), book(g5), book(P6), book(g5)), 30, false, false, false,
+                    // Power VI's pair is known before Growth V shows, with no turned card left to spend on it.
+                    Played p = play(c, board(book(S5), book(P6), book(S5), book(P6), book(g5), book(g5)), 30, false, false, false,
                             null, true, null);
                     c.note("limit " + (long) limits[i] + ": " + p.line());
                     c.check(p.claims().size() == 3 && p.names().get(0).equals(first.get(i)), "limit " + (long) limits[i]

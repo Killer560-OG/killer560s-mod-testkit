@@ -50,13 +50,22 @@ final class HxCovCommands1206Cases {
         c.hx().chat("§9Party §8> §b[MVP§c+§b] " + who + "§f: " + text);
     }
 
-    /** Party Commands on, the Party channel on and every named command on, restored on close. */
+    /** A guild line: a party line would itself prove membership (the party tracker learns members from party chat). */
+    private static void guild(Session c, String who, String text) {
+        c.hx().chat("§2Guild > §b[MVP§c+§b] " + who + "§f: " + text);
+    }
+
+    /** Party Commands on, the Party and Guild channels on and every named command on, restored on close. */
     private static Settings partyOn(Session c, String... commands) {
         Object cfg = c.onClient(mc -> Mod.cfg(PC));
         Object partyCh = c.onClient(mc -> Mod.enumValue(PC + "$Channel", "PARTY"));
         boolean wasCh = c.onClient(mc -> (Boolean) Mod.call(cfg, "isChannelOn", partyCh));
+        Object guildCh = c.onClient(mc -> Mod.enumValue(PC + "$Channel", "GUILD"));
+        boolean wasGuild = c.onClient(mc -> (Boolean) Mod.call(cfg, "isChannelOn", guildCh));
+        c.hx().stub(null, "gc");
         Settings set = new Settings(c).with(PC, "Enabled", true)
-                .custom(() -> Mod.call(cfg, "setChannelOn", partyCh, true), () -> Mod.call(cfg, "setChannelOn", partyCh, wasCh));
+                .custom(() -> Mod.call(cfg, "setChannelOn", partyCh, true), () -> Mod.call(cfg, "setChannelOn", partyCh, wasCh))
+                .custom(() -> Mod.call(cfg, "setChannelOn", guildCh, true), () -> Mod.call(cfg, "setChannelOn", guildCh, wasGuild));
         for (String name : commands) {
             Object cmd = c.onClient(mc -> Mod.enumValue(PC + "$Command", name));
             boolean was = c.onClient(mc -> (Boolean) Mod.call(cfg, "isOn", cmd));
@@ -103,7 +112,13 @@ final class HxCovCommands1206Cases {
     /** Types {@code line}, waits for the mod screen {@code simpleName} and closes it. */
     private static void typeExpectScreen(Session c, String line, String simpleName) {
         c.ctx().runOnClient(mc -> McCompat.setScreen(mc, null));
-        type(c, line);
+        // A real Enter press runs inside a client task, so a command's client.execute runs after the chat screen closed.
+        c.ctx().runOnClient(mc -> mc.schedule(() -> {
+            net.minecraft.client.gui.screens.ChatScreen chat = new net.minecraft.client.gui.screens.ChatScreen("", false);
+            McCompat.setScreen(mc, chat);
+            chat.handleChatInput(line, true);
+            McCompat.setScreen(mc, null);
+        }));
         c.waitUntil(line + " -> " + simpleName, mc -> McCompat.screen(mc) != null
                 && McCompat.screen(mc).getClass().getSimpleName().equals(simpleName), 40);
         c.ctx().runOnClient(mc -> McCompat.setScreen(mc, null));
@@ -162,9 +177,12 @@ final class HxCovCommands1206Cases {
             c.check(help.contains("!fps") || help.contains("fps"), "!help does not list fps: /" + help);
             // A stranger gets no reply at all.
             int all = c.commands().size();
-            party(c, "HxStranger", "!fps");
+            guild(c, "HxStranger", "!fps");
             c.ctx().waitTicks(30);
             c.check(c.commands().size() == all, "a stranger's !fps was answered: " + c.commands().subList(all, c.commands().size()));
+            // The same line from a teammate is answered there, so the silence above is the gate and not a dead channel.
+            guild(c, "HxMateA", "!fps");
+            c.waitUntil("a teammate's !fps in guild -> /gc", mc -> !commandsStarting(c, "gc Current FPS").isEmpty(), 80);
             // !location reads the tab's Area line; your own party line is answered like anyone's.
             hub(c);
             c.waitUntil("an Area line in the tab", mc -> {
@@ -183,8 +201,8 @@ final class HxCovCommands1206Cases {
             c.check(!(Boolean) c.onClient(mc -> Mod.staticCall("leapmenu.PartyTracker", "knownNotLeader")),
                     "premise: the client is known not to lead the party");
             int all = c.commands().size();
-            party(c, "HxStranger", "!kick HxMateB");
-            party(c, "HxStranger", "!allinvite");
+            guild(c, "HxStranger", "!kick HxMateB");
+            guild(c, "HxStranger", "!allinvite");
             c.ctx().waitTicks(30);
             c.check(c.commands().size() == all, "a stranger's party command ran: " + c.commands().subList(all, c.commands().size()));
 
@@ -471,7 +489,10 @@ final class HxCovCommands1206Cases {
         hub(c);
         c.ctx().runOnClient(mc -> Mod.staticCall(rp, "reset"));
         try (Settings off = new Settings(c).with("reparty.RepartyConfig", "Enabled", false)) {
-            typeExpectChat(c, "/rp", "Reparty is off");
+            // Off: the command is not the mod's, so it goes to the server like any other (fcb6c11108).
+            c.hx().stub(null, "rp");
+            type(c, "/rp");
+            c.waitUntil("/rp goes to the server while Reparty is off", mc -> c.commands().contains("rp"), 40);
             c.ctx().waitTicks(20);
             c.check(commandsStarting(c, "party list").isEmpty(), "/rp ran while Reparty is off: " + c.commands());
         }
@@ -483,7 +504,7 @@ final class HxCovCommands1206Cases {
                 c.ctx().runOnClient(mc -> Mod.staticCall(rp, "reset"));
                 c.ctx().waitTicks(5);
             }
-            c.note("/rp while off said so and sent nothing; /rp and /reparty each started the job (/party list)");
+            c.note("/rp while off went to the server and started nothing; /rp and /reparty each started the job (/party list)");
         } finally {
             c.ctx().runOnClient(mc -> Mod.staticCall(rp, "reset"));
         }
