@@ -1251,16 +1251,18 @@ final class AutoDebuff1222Cases {
     private static void goes(Minecraft mc, Wire w) {
         double x = mc.player.getX();
         boolean held = (Boolean) Mod.staticCall("util.ViewFreeze", "isHeld");
-        if (x < 76) {
+        // Aimed until he is there: with his look held the keys move him to the nearest 45 degrees only, so a hand steers on.
+        if (w.thereAt[1] == -99) {
             float at = held ? (Float) Mod.staticCall("util.ViewFreeze", "viewYaw") : mc.player.getYRot();
             double off = Mth.wrapDegrees(Math.toDegrees(Math.atan2(SPOTS[1][1] + 0.5 - mc.player.getZ(), SPOTS[1][0] + 0.5 - x)) - 90 - at);
             float to = at + (float) (Math.rint(off / mouseCount()) * mouseCount());
             if (held) Mod.staticCall("util.ViewFreeze", "look", to, 0f);
             else mc.player.setYRot(to);
         }
-        mc.options.keyUp.setDown(x < 81 && w.thereAt[1] == -99);
-        mc.options.keySprint.setDown(x < 81);
-        if (x < 80) mc.options.keyJump.setDown(x < 76); // from there on the jump is the feature's
+        boolean going = w.thereAt[1] == -99 && x < 85;
+        mc.options.keyUp.setDown(going);
+        mc.options.keySprint.setDown(going);
+        if (x < 80) mc.options.keyJump.setDown(x > 72 && x < 76); // only for the step: in the air he is far slower; after it the jump is the feature's
         if (x > (human ? 55 : 41) && x < 71) { // a hand takes that long to turn back
             w.late++;
             w.lateHeld += held ? 1 : 0;
