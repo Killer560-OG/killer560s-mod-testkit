@@ -207,6 +207,11 @@ final class SsMessages1223Cases {
             c.check(starts(c) == 0 && sent(c) == 0, "with chat open: " + starts(c) + " start presses, " + sent(c) + " reset lines");
             tap(c, RESTART);
             inputRound1(c);
+            // Under a server stall round 1 can be up before the burst's last click has gone out.
+            for (int i = 0; i < 40 && c.hx().events(since, "use_block").size() < 3; i++) {
+                c.ctx().waitTick();
+            }
+            c.ctx().waitTicks(10); // and a click too many has time to arrive
             int uses = c.hx().events(since, "use_block").size();
             c.check(starts(c) == 1 && uses == 3, "the key's burst: the server started " + starts(c) + " time(s) from " + uses
                     + " clicks, want 1 from 3");

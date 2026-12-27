@@ -85,12 +85,18 @@ final class Ap3CrouchGrim1203Cases {
     private static volatile Consumer<Packet<?>> prevTap;
     /** Client thread: pings answered since the newest arm, its count, arms seen, arms that landed on a held sneak. */
     private static int pings, count, arms, rearmed;
+    /** Client ticks with a ping while the sneak was out at the server, and the hold's wire trace (p ping, . tick end). */
+    private static int pinged;
+    private static boolean pingThisTick;
+    private static final StringBuilder wire = new StringBuilder();
     private static volatile long logMark;
     private static final List<String> holds = new ArrayList<>();
     private static final List<String> badHolds = new ArrayList<>();
     private static final Consumer<Packet<?>> tap = p -> {
         if (p instanceof ServerboundPongPacket pong && pong.getId() != 0) {
             pings++;
+            pingThisTick = true;
+            wire.append('p');
         } else if (p instanceof ServerboundClientTickEndPacket) {
             List<String> fired = LogTap.since(logMark).stream().filter(l -> l.contains("[AP3]") && l.contains(": crouch ")).toList();
             if (fired.size() > arms) {
@@ -101,18 +107,32 @@ final class Ap3CrouchGrim1203Cases {
                 String l = fired.get(arms - 1);
                 count = Integer.parseInt(l.substring(l.indexOf(": crouch ") + 9).split(" ")[0]);
                 pings = 0;
+                pinged = 0;
+                wire.setLength(0);
+                wire.append('A');
             }
+            if (pingThisTick && lastShift) {
+                pinged++;
+            }
+            pingThisTick = false;
+            wire.append('.');
         }
         if (p instanceof ServerboundPlayerInputPacket i) {
             boolean sh = i.input().shift();
+            if (sh != lastShift) {
+                wire.append(sh ? 'S' : 's');
+            }
             if (sh && !lastShift) {
                 shiftOn++;
             }
             if (!sh && lastShift && count > 0) {
-                String hold = "node " + arms + " crouch " + count + " ended after " + pings + " ping(s)";
+                int ticks = pinged + (pingThisTick ? 1 : 0);
+                String hold = "node " + arms + " crouch " + count + " ended after " + pings + " ping(s), " + ticks
+                        + " pinged tick(s) sneaking [" + wire + "]";
                 holds.add(hold);
-                // One more is allowed: with under 15 pings a second the clock counts on the client tick, one ping later.
-                if (pings < count || pings > count + 1) {
+                // AP3 counts a ping only once the sneak is out, and once a client tick while a stall has it on the client
+                // clock: never fewer pings than asked, never more than one pinged tick past it.
+                if (pings < count || ticks > count + 1) {
                     badHolds.add(hold);
                 }
                 count = 0;
