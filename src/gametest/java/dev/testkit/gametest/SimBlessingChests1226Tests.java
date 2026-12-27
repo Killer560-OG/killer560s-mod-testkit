@@ -137,9 +137,12 @@ public class SimBlessingChests1226Tests implements FabricClientGameTest {
                 var server = mc.getSingleplayerServer();
                 server.execute(() -> {
                     for (BlockPos at : chests) {
-                        for (int y = 0; y < 60; y++) {
+                        for (int y = -69; y < 60; y++) {
                             if (server.overworld().getBlockState(at.above(y)).is(Blocks.CHEST)) {
-                                server.overworld().blockEvent(at.above(y), Blocks.CHEST, 1, 1);
+                                // Sent straight: a block event only reaches players within 64 blocks.
+                                server.getPlayerList().getPlayers().forEach(sp -> sp.connection.send(
+                                        new net.minecraft.network.protocol.game.ClientboundBlockEventPacket(
+                                                at.above(y), Blocks.CHEST, 1, 1)));
                             }
                         }
                     }
@@ -162,7 +165,7 @@ public class SimBlessingChests1226Tests implements FabricClientGameTest {
             if (p instanceof ServerboundUseItemOnPacket u) used.add(u.hitResult().getBlockPos().immutable());
         };
         boolean far = UNLOADED.equals(name) && ctx.computeOnClient(mc -> chests.stream()
-                .anyMatch(at -> !mc.level.hasChunk(at.getX() >> 4, at.getZ() >> 4)));
+                .anyMatch(at -> !mc.level.getChunkSource().hasChunk(at.getX() >> 4, at.getZ() >> 4)));
         if (UNLOADED.equals(name) && !far) {
             failures.add("both chests' chunks were still loaded at render distance 2 - nothing measured");
         }
@@ -212,7 +215,7 @@ public class SimBlessingChests1226Tests implements FabricClientGameTest {
             failures.add(opened + " chest window(s) from the server, wanted " + rooms.length);
         }
         long clicked = used.stream().filter(p -> ctx.computeOnClient(mc -> mc.level.getBlockState(p).is(Blocks.CHEST)
-                || !mc.level.hasChunk(p.getX() >> 4, p.getZ() >> 4))).count();
+                || !mc.level.getChunkSource().hasChunk(p.getX() >> 4, p.getZ() >> 4))).count();
         if (clicked < rooms.length) {
             failures.add("a use went out on only " + clicked + " chest(s): " + used);
         }
