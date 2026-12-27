@@ -47,6 +47,7 @@ final class HxDungeonCases {
         doorKeys(s);
         architect(s);
         autoGfsUnknown(s);
+        s.test("1223-hx-gfs-second-item", HxDungeonCases::gfsSecond); // registers /gfs: after the case that needs none
         quiz(s);
         liveMap(s);
         interop(s);
@@ -915,7 +916,6 @@ final class HxDungeonCases {
     // ---- 115 architect ------------------------------------------------------------------------------------------
 
     private static void architect(Session s) {
-        s.test("1223-hx-gfs-second-item", HxDungeonCases::gfsSecond);
         s.test("115-hx-architect-draft", c -> {
             String self = self(c);
             boolean cheat = Mod.isCheat();
