@@ -9,16 +9,19 @@ import dev.testkit.gametest.mod.Mod;
 import net.minecraft.client.player.RemotePlayer;
 import net.minecraft.world.entity.Entity;
 
+import java.util.List;
 import java.util.UUID;
 
 /**
  * Mod branch relicleap-1213: in P5 the Leap Counter runs the relic counter, then a mage counter expecting 1; every
  * counter has its own switch; a built-in "Mage Leap" Posmsg ring (radius 3, off) sits on the mage leap spot.
+ * 1225-boss-leapcounter-dead: a teammate who leapt and then died leaves the count.
  */
 final class RelicMageLeap1213Cases {
 
     private static final String LT = "leapcounter.LeapTracker";
     private static final String CFG = "leapcounter.LeapCounterConfig";
+    private static final String PT = "leapmenu.PartyTracker";
     private static final double MX = 80.127, MZ = 99.343;
     private static final int ID = 912130;
 
@@ -29,6 +32,7 @@ final class RelicMageLeap1213Cases {
         s.test("1213-boss-relicmage-sequence", RelicMageLeap1213Cases::sequence);
         s.test("1213-boss-relicmage-switches", RelicMageLeap1213Cases::switches);
         s.test("1213-boss-relicmage-posmsg", RelicMageLeap1213Cases::posmsg);
+        s.test("1225-boss-leapcounter-dead", RelicMageLeap1213Cases::deadMate);
     }
 
     private static void arena(Session c) {
@@ -125,6 +129,46 @@ final class RelicMageLeap1213Cases {
             on(c, "MAGE", false);
             c.onClient(mc -> Mod.call(Mod.cfg(CFG), "setCountRelic", relic));
             c.hx().sidebarClear();
+        }
+    }
+
+    /** The party of four in the tab list; the first teammate's class text, or DEAD. */
+    private static void party(Session c, String first) {
+        String self = c.onClient(mc -> mc.player.getGameProfile().name());
+        c.hx().tab(List.of("[120] " + self + " (Archer L)", "[110] TkRelic0 (" + first + ")", "[100] TkRelic1 (Tank XX)",
+                "[90] TkRelic2 (Berserk X)"), null, null);
+        c.waitUntil("three teammates, the first " + first, mc -> ((List<?>) Mod.staticCall(PT, "teammates")).size() == 3
+                && (Boolean) Mod.staticCall(PT, "isDead", "TkRelic0") == first.equals("DEAD"), 100);
+    }
+
+    /** Two of three leapt and one of them dies: one is still to come, so nothing is complete until he leaps. */
+    private static void deadMate(Session c) throws Exception {
+        arena(c);
+        TerminalAuraCases.tp(c, 55.5, 6, 76.5, 0f);
+        int relic = c.onClient(mc -> (Integer) Mod.call(Mod.cfg(CFG), "getCountRelic"));
+        try (AutoCloseable enabled = c.onClient(mc -> Mod.with(CFG, "Enabled", true));
+             AutoCloseable hud = c.onClient(mc -> Mod.with(CFG, "Hud", true))) {
+            c.onClient(mc -> Mod.call(Mod.cfg(CFG), "setCountRelic", 4));
+            party(c, "Mage XL");
+            expect(c, "RELIC 0/3");
+            leapTo(c, 0, 55.5, 76.5);
+            leapTo(c, 1, 55.5, 76.5);
+            expect(c, "RELIC 2/3");
+            party(c, "DEAD");
+            expect(c, "RELIC 1/2");
+            c.check(!c.onClient(mc -> (Boolean) Mod.staticCall(LT, "isComplete")), "complete with one living teammate still to leap");
+            String line = c.onClient(mc -> (String) Mod.staticCall("leapcounter.LeapCounterFeature", "hudText"));
+            c.check(line != null && line.startsWith("§e1§7/§b2"), "HUD line: " + line);
+            leapTo(c, 2, 55.5, 76.5);
+            expect(c, "RELIC 2/2");
+            c.check(c.onClient(mc -> (Boolean) Mod.staticCall(LT, "isComplete")), "not complete with every living teammate here");
+        } finally {
+            removeMates(c);
+            c.onClient(mc -> Mod.call(Mod.cfg(CFG), "setCountRelic", relic));
+            c.hx().tabClear();
+            c.hx().sidebarClear();
+            c.ctx().waitTicks(20);
+            c.onClient(mc -> Mod.staticCall(PT, "clearParty"));
         }
     }
 

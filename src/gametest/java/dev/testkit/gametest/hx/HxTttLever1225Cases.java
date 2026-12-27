@@ -364,7 +364,9 @@ final class HxTttLever1225Cases {
                         c.ctx().waitTicks(1);
                         met += gate != null && gate.equals(heldBy(c)) ? 1 : 0;
                     }
-                    c.ctx().waitTicks(bot ? 24 : 8); // -both: past the second a clicked lever is left alone, or the next round starts in it
+                    // -both and -tp: past the second a clicked lever is left alone. The next round starts in it otherwise, and the teleport
+                    // sent at that round's start goes out before the aura wants the lever.
+                    c.ctx().waitTicks(bot || act == SameTick.Act.TP ? 24 : 8);
                     for (int t = 0; bot && t < 40 && !c.onClient(mc -> mc.level.getBlockState(lever()).getValue(LeverBlock.POWERED)); t++) {
                         c.ctx().waitTicks(1); // the answer, or the next round starts with it still to come
                     }

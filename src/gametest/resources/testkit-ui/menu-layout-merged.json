@@ -43,6 +43,7 @@
     "gui.tab.ProfitTrackerTab": "Misc > Profit Tracker",
     "gui.tab.RelicHelpersTab": "Dungeons > Relics",
     "gui.tab.RoomNameTab": "Dungeons > Current Room Name",
+    "gui.tab.ClassRemindersTab": "Dungeons > Class Reminders",
     "gui.tab.ItemQualityTab": "Dungeons > Item Quality",
     "gui.tab.IcedMobsTab": "Dungeons > Iced Mob Boxes",
     "gui.tab.AutoCloseChestTab": "Dungeons > Auto Close Chest",
@@ -81,6 +82,7 @@
     "gui.tab.CustomCommandsTab": "Chat > Custom Commands",
     "gui.tab.WatcherHelperTab": "Dungeons > Watcher Helper",
     "gui.tab.CarryTrackerTab": "Dungeons > Carry Tracker",
+    "gui.tab.LagCostTab": "Dungeons > Lag Cost",
     "gui.tab.TeammateLedgerTab": "Dungeons > Teammate Ledger",
     "gui.tab.MissingEnchantsTab": "Items > Missing Enchants",
     "gui.tab.ChatInGuiTab": "Chat > Chat In Menus",
@@ -243,7 +245,7 @@
     {
       "owner": "(unscoped)",
       "key": "copy chat",
-      "text": "Shift or Ctrl + left-click copies a whole chat message; right-click copies one line. A plain click works as before.",
+      "text": "Hold Shift or Ctrl and left-click to copy a whole chat message, or right-click to copy one line. A plain click works as before.",
       "why": "chat-batch a64924b9: Copy Chat takes Shift or Ctrl and copies whole messages; rewritten again: 1c10b812 2026-10-20 Settings sweep: hover text, missing tooltips, spelling, dead code"
     },
     {
@@ -314,7 +316,7 @@
     {
       "owner": "Copy Chat",
       "key": "copy chat",
-      "text": "Shift or Ctrl + left-click copies a whole chat message; right-click copies one line. A plain click works as before.",
+      "text": "Hold Shift or Ctrl and left-click to copy a whole chat message, or right-click to copy one line. A plain click works as before.",
       "why": "chat-batch a64924b9: Copy Chat takes Shift or Ctrl and copies whole messages; rewritten again: 1c10b812 2026-10-20 Settings sweep: hover text, missing tooltips, spelling, dead code"
     },
     {
@@ -417,13 +419,13 @@
     {
       "owner": "(unscoped)",
       "key": "inventory search",
-      "text": "Press Ctrl+F in any inventory to search; matching slots are filled red. Type a sum (5k*3, 2s+10) to use it as a calculator.",
+      "text": "Press Ctrl+F in any inventory to search; matching slots are marked in the Highlight Color (red by default). Type a sum (5k*3, 2s+10) to use it as a calculator.",
       "why": "item-ui 882f7d02: red slot fill, calculator, item browser uses the bottom search bar (killer560 2026-10-11)"
     },
     {
       "owner": "Inventory Search",
       "key": "inventory search",
-      "text": "Press Ctrl+F in any inventory to search; matching slots are filled red. Type a sum (5k*3, 2s+10) to use it as a calculator.",
+      "text": "Press Ctrl+F in any inventory to search; matching slots are marked in the Highlight Color (red by default). Type a sum (5k*3, 2s+10) to use it as a calculator.",
       "why": "item-ui 882f7d02: red slot fill, calculator, item browser uses the bottom search bar (killer560 2026-10-11)"
     },
     {
@@ -507,7 +509,7 @@
     {
       "owner": "Croesus / Chest Profit",
       "key": "highlight runs",
-      "text": "Marks each run in the Croesus menu by what is left in it: solid orange unclaimed, solid magenta worth a Dungeon Chest Key, outlines for runs with nothing to do.",
+      "text": "Marks each run in the Croesus menu by what is left in it: orange unclaimed, magenta with a key mark worth a Dungeon Chest Key, a teal outline not looked at yet, a gray-blue outline nothing left worth a key, a dark fill key already used.",
       "why": "croesus-ui 79dd7ecc / croesus-key: Highlight Runs behind the items, then by chest-key state (killer560, 2026-10-12); croesus-colors 2026-10-12: magenta / cyan / blue-border palette; croesus-colors2 2026-10-13: action states solid, quiet states recede, no \"?\" mark; croesus-outline 5802c253 2026-10-13: muted teal/blue full outlines; rewritten again: d49e8398 2026-10-20 Menu text: missing hovers, one-sentence hovers, label spelling outside gui/"
     },
     {
@@ -591,7 +593,7 @@
     {
       "owner": "Dungeon Map",
       "key": "darken unexplored",
-      "text": "How much darker unopened rooms are drawn, 0 to 0.9 (0 by default). On Funny Map, every room your hotbar map has not opened yet; at 0 Funny Map draws them in their own color, the same before and after the run starts.",
+      "text": "How much darker unopened rooms are drawn, 0 to 0.9 (0 by default). On Funny Map (cheat build), every room your hotbar map has not opened yet; at 0 Funny Map draws them in their own color, the same before and after the run starts.",
       "why": "mapcolor-1102 (killer560 2026-11-02): Funny Map keeps room colors; before: map-overhaul-1015; rewritten: 1c10b812 2026-10-20 Settings sweep: hover text, missing tooltips, spelling, dead code"
     },
     {
@@ -816,7 +818,7 @@
       "owner": "Cosmetics",
       "key": "share if supporter",
       "to": "Player Cosmetics",
-      "text": "Automatically shares your display name, your own player size and your Play as Mob choice with other players who have this mod.",
+      "text": "For supporters: shares your display name, your own player size (0.5x-2x) and your Play as Mob choice with other players who have this mod. The size goes along with a name, trail or mob, never on its own.",
       "why": "Cosmetics is the Player Cosmetics card (menu-a); its hover rewritten since"
     },
     {
@@ -854,7 +856,7 @@
       "owner": "General",
       "key": "auto join skyblock",
       "to": "Auto Join Skyblock",
-      "text": "Joins SkyBlock automatically once when you connect to Hypixel, unless you send a command first. Leaving SkyBlock afterwards does not rejoin it.",
+      "text": "Joins SkyBlock automatically once when you connect to Hypixel, unless you send a command first. Leaving SkyBlock afterward does not rejoin it.",
       "why": "General is the Auto Join Skyblock card (menu-a); hover rewritten: d49e8398 2026-10-20 Menu text: missing hovers, one-sentence hovers, label spelling outside gui/"
     },
     {
@@ -885,7 +887,7 @@
     {
       "owner": "Mod & HUD",
       "key": "hud scale",
-      "text": "Scales everything this mod draws at once, 5% to 300%: HUD elements, this menu and the mod's other screens.",
+      "text": "Scales the HUD elements this mod draws, 5% to 300%. This menu and the mod's other screens follow it only from 50% up, and never past what fits your window.",
       "why": "hover rewritten: d49e8398 2026-10-20 Menu text: missing hovers, one-sentence hovers, label spelling outside gui/"
     },
     {
@@ -929,7 +931,7 @@
       "key": "mod enabled",
       "to": "Spotify Lyrics",
       "renamed": "send lyrics to chat",
-      "text": "Posts the song you are playing on Spotify, or its lyrics, to the chat you pick.",
+      "text": "Posts the song you are playing on Spotify, or its lyrics, to the chat you pick. The lyrics are looked up on lrclib.net by artist, title, album and length.",
       "why": "39a02560 (2026-10-20): Spotify Lyrics, \"Mod Enabled\" is now Send Lyrics To Chat"
     },
     {
@@ -996,7 +998,7 @@
     {
       "owner": "Player Cosmetics",
       "key": "share if supporter",
-      "text": "Automatically shares your display name, your own player size and your Play as Mob choice with other players who have this mod.",
+      "text": "For supporters: shares your display name, your own player size (0.5x-2x) and your Play as Mob choice with other players who have this mod. The size goes along with a name, trail or mob, never on its own.",
       "why": "412's fixture row: 73a70ba3 Play as Mob (supporters share their mob choice too)"
     },
     {
@@ -1258,7 +1260,7 @@
       "key": "trigger bot",
       "variant": "cheat",
       "to": "Auto Arrow Align",
-      "text": "Clicks blood mobs and Arrow Align frames for you once your crosshair is on them (cheat build only).",
+      "text": "Clicks an Arrow Align frame for you once your crosshair is on it (cheat build only).",
       "why": "i4split-1202 (killer560 2026-12-02): Trigger Bot and Aura moved out of Arrow Align into the cheat-only Auto Arrow Align tab"
     },
     {

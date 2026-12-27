@@ -40,6 +40,9 @@ import java.util.regex.Pattern;
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class SimPlannerGapsTests implements FabricClientGameTest {
+    /** Ticks {@link #buildFloor} waits for the floor graph to report warm. */
+    static int warmWaitTicks = 6000;
+
 
     private static final String GAPS = "404-sim-planner-gaps";
     private static final String CRACKS = "404-sim-planner-cracks";
@@ -281,7 +284,7 @@ public class SimPlannerGapsTests implements FabricClientGameTest {
         ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(LIVE_MAP_CONFIG), "setInteractiveMapEnabled", true));
         String warm = null;
         String quick = null;
-        for (int i = 0; i < 6000 && warm == null; i++) {   // a busy PC needs minutes
+        for (int i = 0; i < warmWaitTicks && warm == null; i++) {
             ctx.waitTicks(1);
             for (String l : LogTap.since(markGo)) {
                 Matcher q = QUICK_WARM.matcher(l);
@@ -295,7 +298,7 @@ public class SimPlannerGapsTests implements FabricClientGameTest {
             }
         }
         println(name, "quick graph: " + quick);
-        println(name, "full graph: " + (warm == null ? "NOT warm after 5 min" : warm));
+        println(name, "full graph: " + (warm == null ? "NOT warm in time" : warm));
         if (warm == null) {
             StringBuilder seen = new StringBuilder();
             for (String l : LogTap.since(markGo)) {
@@ -303,7 +306,7 @@ public class SimPlannerGapsTests implements FabricClientGameTest {
                     seen.append(" | ").append(l.replaceAll("^.*\\[Path\\]", "[Path]"));
                 }
             }
-            throw new AssertionError("the floor graph never reported warm (3,000+ nodes) in 5 min; graph lines since the build:"
+            throw new AssertionError("the floor graph never reported warm (3,000+ nodes) in " + warmWaitTicks / 20 + " s; graph lines since the build:"
                     + (seen.length() == 0 ? " none" : seen));
         }
     }
