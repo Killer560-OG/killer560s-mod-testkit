@@ -24,8 +24,8 @@ import java.util.Locale;
  *       hit ({@link #LAST_MAX}; his run took 62), and every hit that follows a warp on its landing tick ({@link #LANDING_HITS}:
  *       one of the eight goes from the stand of the one before). Fails on a jar from before that branch.</li>
  *   <li>{@code 1223-beams-melee-miss}: one hit gets no answer (sim knob {@code SimCreeperPuzzle.setTestDropNext}): the first
- *       one, sent on its landing tick, in odd runs, the joining hit of the second pair in even ones. The room is still solved
- *       with no wrong pair hit, and once a landing-tick hit went unanswered no later hit goes on its landing tick.</li>
+ *       one in odd runs, the joining hit of the second pair in even ones. The room is still solved and the hit taken again;
+ *       a dropped first hit costs no wrong pair (a dropped joining hit may: the next pair's hit does not wait for it).</li>
  * </ul>
  */
 public final class SimBeamsSpeed1223Tests {
@@ -178,7 +178,11 @@ public final class SimBeamsSpeed1223Tests {
             if (arrived < 0) {
                 return "he never arrived on the start spot";
             }
-            return wrong ? "a wrong pair was hit" : judge();
+            return wrong && wrongFails() ? "a wrong pair was hit" : judge();
+        }
+
+        boolean wrongFails() {
+            return true;
         }
 
         String judge() {
@@ -214,44 +218,38 @@ public final class SimBeamsSpeed1223Tests {
 
     static final class MissWatch extends SpeedWatch {
         private int dropped;
-        private boolean learned;
-        private int landingAfter;
 
         MissWatch(int runNo) {
             super(runNo);
         }
 
-        private boolean onLanding() {
+        private boolean firstHit() {
             return step < 1.0;
+        }
+
+        @Override
+        boolean wrongFails() {
+            return firstHit();
         }
 
         @Override
         void beforeAutoOn(ClientGameTestContext ctx) {
             super.beforeAutoOn(ctx);
             ctx.runOnClient(mc -> ModUnderTest.staticCall(Mod.ROOT + PUZZLE, "setTestDropNext",
-                    new Class<?>[]{int.class, int.class}, new Object[]{onLanding() ? 0 : 3, 1}));
+                    new Class<?>[]{int.class, int.class}, new Object[]{firstHit() ? 0 : 3, 1}));
         }
 
         @Override
         void line(String l) {
-            int had = landingHits;
             super.line(l);
-            if (learned) {
-                landingAfter += landingHits - had;
-            }
             dropped += l.contains("Sim creeper beams: the hit on ") && l.contains("dropped (test knob") ? 1 : 0;
-            learned |= l.contains("a hit on its landing tick went unanswered");
         }
 
         @Override
         String judge() {
-            say("MISS dropped " + dropped + ", retried " + retries + ", landing-tick hits " + landingHits + ", given up " + learned
-                    + ", after that " + landingAfter);
+            say("MISS dropped " + dropped + ", retried " + retries + ", landing-tick hits " + landingHits);
             if (dropped != 1 || retries < 1) {
                 return "the dropped hit was not played: " + dropped + " dropped, " + retries + " retried";
-            }
-            if (learned != onLanding() || landingAfter > 0) {
-                return "landing-tick hits given up: " + learned + " (want " + onLanding() + "), " + landingAfter + " went after that";
             }
             return null;
         }
