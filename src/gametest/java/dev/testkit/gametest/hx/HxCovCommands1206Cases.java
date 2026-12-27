@@ -81,6 +81,8 @@ final class HxCovCommands1206Cases {
         c.waitUntil(who + "'s " + line + " -> a /" + prefix + "... command at the server",
                 mc -> commandsStarting(c, prefix).size() > before, 80);
         List<String> now = commandsStarting(c, prefix);
+        // Vanilla kicks a player for spamming when commands come faster than one a second.
+        c.ctx().waitTicks(20);
         return now.get(now.size() - 1);
     }
 
@@ -94,7 +96,8 @@ final class HxCovCommands1206Cases {
         return c.onClient(mc -> {
             int n = 0;
             for (GuiMessage g : (List<GuiMessage>) Mod.field(McCompat.chat(mc), "allMessages")) {
-                if (g.content().getString().contains(needle)) {
+                // Lines carry raw color codes between the words.
+                if (net.minecraft.ChatFormatting.stripFormatting(g.content().getString()).contains(needle)) {
                     n++;
                 }
             }
@@ -431,7 +434,9 @@ final class HxCovCommands1206Cases {
             Mod.setField("social.FriendsListSync", "lastCommandAtMs", 0L);
             type(c, "/flcustom remove CovFriend1206");
             c.waitUntil("/flcustom remove -> /f remove", mc -> c.commands().contains("f remove CovFriend1206"), 40);
-            typeExpectChat(c, "/flcustom cov1206bogus", "Unknown option \"cov1206bogus\"");
+            // Other subcommands are Hypixel's (accept, best, list...), so they go on to the server as /fl.
+            type(c, "/flcustom cov1206bogus");
+            c.waitUntil("/flcustom cov1206bogus -> /fl cov1206bogus", mc -> c.commands().contains("fl cov1206bogus"), 40);
             c.ctx().runOnClient(mc -> Mod.call(fl, "setEnabled", true));
             typeExpectScreen(c, "/fl", "FriendsListScreen");
             typeExpectScreen(c, "/bf", "BestFriendsScreen");
@@ -456,7 +461,7 @@ final class HxCovCommands1206Cases {
         } else {
             c.check(!Mod.isCheat(), "/streamermode is not registered on a cheat jar");
         }
-        c.note("/fl forwarded while off and opened the list while on; /flcustom opened, added, spaced, removed, refused a bad option; /bf opened; /streamermode "
+        c.note("/fl forwarded while off and opened the list while on; /flcustom opened, added, spaced, removed, passed another option to the server; /bf opened; /streamermode "
                 + (streamer ? "flipped and back" : "absent (legit)"));
     }
 
