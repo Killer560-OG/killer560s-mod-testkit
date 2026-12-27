@@ -68,6 +68,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxHudCases.register(s);
                     HxBatCases.register(s); // 521-523, the Murkbat bat bonus (own block)
                     HxScoreChatDone1126Cases.register(s);
+                    HxPuzzleDone1226Cases.register(s); // 1226-hx-puzzledone-* (puzzle-instant-score-1226)
                     // Mod Chat + Party Commands (571-580, branch nt-modchat-party), before the hostile case that
                     // deliberately pollutes party state.
                     HxModChatPartyCases.register(s);
