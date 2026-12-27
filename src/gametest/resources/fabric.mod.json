@@ -565,6 +565,7 @@
 			"dev.testkit.gametest.SimPuzzleSolveTests$ThreeWeirdos",
 			"dev.testkit.gametest.SimWeirdosReachTests",
 			"dev.testkit.gametest.SimWeirdosReachTests$Charge",
+			"dev.testkit.gametest.SimWeirdosReachTests$Ahead",
 			"dev.testkit.gametest.SimPuzzleSolveTests$WaterBoard",
 			"dev.testkit.gametest.SimPuzzleSolveTests$TeleportMaze",
 			"dev.testkit.gametest.SimPuzzleSolveTests$TeleportMazeBudget",

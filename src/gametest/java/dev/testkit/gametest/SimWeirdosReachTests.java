@@ -1,6 +1,7 @@
 package dev.testkit.gametest;
 
 import dev.testkit.compat.McCompat;
+import dev.testkit.harness.Latency;
 import dev.testkit.harness.PacketWatch;
 import dev.testkit.harness.Report;
 import dev.testkit.harness.SuiteVerdict;
@@ -62,6 +63,32 @@ public class SimWeirdosReachTests implements FabricClientGameTest {
             }
         }
     }
+
+    /**
+     * 1227-solve-weirdos-ahead: every line comes back {@link #AHEAD_MS} late, and each weirdo holds the reward once. When the
+     * one talked to last has it, two lines rule their chests out while the third is still on its way: its chest is clicked then.
+     */
+    public static final class Ahead extends SimWeirdosReachTests {
+        @Override
+        public void runTest(ClientGameTestContext ctx) {
+            String was = NAME;
+            NAME = "1227-solve-weirdos-ahead";
+            ahead = true;
+            aheadClicks = 0;
+            try {
+                super.runTest(ctx);
+            } finally {
+                Latency.remove();
+                ahead = false;
+                NAME = was;
+            }
+        }
+    }
+    private static final int AHEAD_MS = 200;
+    private static boolean ahead;
+    /** Which weirdo has the reward in this case, and how many cases clicked the third chest before its line. */
+    private static int rewardAt;
+    private static int aheadClicks;
     private static final String BUILDER = "com.killer560.hub.roomsim.SimBuilder";
     private static final String SIM_ITEMS = "com.killer560.hub.roomsim.SimItems";
     private static final String LIVE_MAP = "com.killer560.hub.livemap.LiveMapFeature";
@@ -110,7 +137,7 @@ public class SimWeirdosReachTests implements FabricClientGameTest {
                 "getWeirdosDelayMs", new Class<?>[]{}, new Object[]{}));
         say("Chest Open Delay as the config has it: " + chestDelay + " ms");
         chestDelayTicks = (chestDelay + 49) / 50;
-        int[] turns = rotations && !charge ? new int[]{0, 90, 180, 270} : new int[]{0};
+        int[] turns = ahead ? new int[]{0, 1, 2} : rotations && !charge ? new int[]{0, 90, 180, 270} : new int[]{0};
         say(rotations ? "rooms built at 0, 90, 180 and 270 (SimBuilder.setSingleRoomRotationForTest)"
                 : "this jar has no SimBuilder.setSingleRoomRotationForTest - rotation 0 only");
         long mark0 = LogTap.mark();
@@ -120,11 +147,12 @@ public class SimWeirdosReachTests implements FabricClientGameTest {
         int cases = 0;
         try {
             for (int turn : turns) {
-                for (Start start : charge ? new Start[]{Start.IMAP, Start.ONE_IN_REACH} : Start.values()) {
-                    String c = "rot " + turn + " " + start.name().toLowerCase(Locale.ROOT);
+                for (Start start : ahead ? new Start[]{Start.IMAP} : charge ? new Start[]{Start.IMAP, Start.ONE_IN_REACH} : Start.values()) {
+                    rewardAt = turn;
+                    String c = (ahead ? "reward at " : "rot ") + turn + " " + start.name().toLowerCase(Locale.ROOT);
                     String r;
                     try {
-                        r = playCase(ctx, c, turn, start, rotations);
+                        r = playCase(ctx, c, ahead ? 0 : turn, start, rotations);
                     } catch (AssertionError | RuntimeException e) {
                         r = "FAIL - " + String.valueOf(e.getMessage()).lines().findFirst().orElse("");
                     } finally {
@@ -161,7 +189,9 @@ public class SimWeirdosReachTests implements FabricClientGameTest {
         System.out.println(sb);
         if (cases == 0) {
             bad.add("no case ran");
-        } else if (moved == 0) {
+        } else if (ahead && aheadClicks == 0) {
+            bad.add("no third chest was clicked on two wrong lines before its own weirdo's line was back");
+        } else if (moved == 0 && !ahead) {
             bad.add("no case had the auto move itself - nothing here tested the reposition");
         }
         String verdict = bad.isEmpty() ? "PASS - " + cases + " case(s), " + moved + " with a move of the auto's own"
@@ -252,6 +282,18 @@ public class SimWeirdosReachTests implements FabricClientGameTest {
             }
         }
         long watchMark = LogTap.mark();
+        if (ahead) {
+            ctx.runOnClient(mc -> {
+                try {
+                    var reward = Class.forName(WEIRDOS).getDeclaredField("correctIndex");
+                    reward.setAccessible(true);
+                    reward.setInt(null, rewardAt);
+                } catch (ReflectiveOperationException e) {
+                    throw new AssertionError("no SimQuizPuzzle.correctIndex to choose the reward with", e);
+                }
+                Latency.install(AHEAD_MS);
+            });
+        }
         ctx.runOnClient(mc -> configure(true));
         int solvedAt = -1;
         int failedAt = -1;
@@ -301,7 +343,18 @@ public class SimWeirdosReachTests implements FabricClientGameTest {
         }
         ctx.runOnClient(mc -> PacketWatch.stop());
         ctx.runOnClient(mc -> configure(false));
+        if (ahead) {
+            ctx.runOnClient(mc -> Latency.remove());
+            ctx.waitTicks(10);
+        }
         List<String> log = LogTap.since(watchMark);
+        boolean refused = false;
+        for (String l : log) {
+            if (l.contains("Weirdos: click sent") && l.contains("2 wrong known, heard 2 of 3, talked 3 of 3")) {
+                aheadClicks++;
+            }
+            refused |= l.contains("refused the chest");
+        }
         int waits = 0;
         boolean movedLine = false;
         String lastWait = null;
@@ -325,6 +378,9 @@ public class SimWeirdosReachTests implements FabricClientGameTest {
         }
         // ---- verdict --------------------------------------------------------------------------------------
         List<String> problems = new ArrayList<>();
+        if (refused) {
+            problems.add("the chest was refused: clicked before all three were talked to");
+        }
         if (failedAt > 0) {
             problems.add(String.format(Locale.ROOT, "the sim marked the room FAILED at %.2fs", failedAt / 20.0));
         }
@@ -336,7 +392,7 @@ public class SimWeirdosReachTests implements FabricClientGameTest {
         }
         if (talkTicks.size() < 3) {
             problems.add("only " + talkTicks.size() + " interact(s) sent - not all three weirdos were talked to");
-        } else if (solvedAt > 0 && solvedAt - talkTicks.get(talkTicks.size() - 1)[0] > CHEST_AFTER_TALK) {
+        } else if (solvedAt > 0 && solvedAt - talkTicks.get(talkTicks.size() - 1)[0] > CHEST_AFTER_TALK + (ahead ? AHEAD_MS / 50 : 0)) {
             // The third weirdo's line comes back a tick after the talk, the click on the chest it names goes the tick
             // after that (a turn tick when the reported look is elsewhere), and the sim marks it solved on the click.
             problems.add("the chest went " + (solvedAt - talkTicks.get(talkTicks.size() - 1)[0])
