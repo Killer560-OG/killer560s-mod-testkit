@@ -310,7 +310,7 @@ public class SimMobFloorTests implements FabricClientGameTest {
             ctx.waitTicks(5);
             placed = LogTap.since(mark0).stream().filter(l -> l.contains("[Sim] live mobs placed:")).findFirst().orElse(null);
         }
-        SimAutoClearTests.awaitFloorChunks(ctx);
+        FloorChunks.await(ctx);
         List<String> log0 = LogTap.since(mark0);
         String planLine = log0.stream().filter(l -> l.contains("[Sim] floor with mobs: path")).findFirst().orElse(null);
         boolean starting = log0.stream().anyMatch(l -> l.contains("[CHAT]") && l.trim().endsWith("Starting in 1 second."));
@@ -727,8 +727,12 @@ public class SimMobFloorTests implements FabricClientGameTest {
 
     /** AOTV in slot 0, the Spirit Sceptre in slot 1, slot 8 left empty for the door clicks. */
     static void giveLoadout(ClientGameTestContext ctx) {
+        giveItems(ctx, "ASPECT_OF_THE_VOID", "BAT_WAND");
+    }
+
+    /** His inventory emptied and {@code ids} in the hotbar from its first slot on, the first one held. */
+    static void giveItems(ClientGameTestContext ctx, String... ids) {
         AtomicReference<Boolean> given = new AtomicReference<>();
-        String[] ids = {"ASPECT_OF_THE_VOID", "BAT_WAND"};
         ctx.runOnClient(mc -> {
             var server = mc.getSingleplayerServer();
             UUID uuid = mc.player.getUUID();

@@ -263,7 +263,7 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
             ctx.waitFor(mc -> mc.level != null);
             Scenario.awaitSimBuild(ctx, before);
             ctx.waitTicks(80);
-            SimAutoClearTests.awaitFloorChunks(ctx);
+            FloorChunks.await(ctx);
             rooms = SimAutoClearTests.floor(ctx);
             s = pick(ctx, rooms);
             println(label + ": floor " + attempt + " - " + rooms.size() + " rooms; setup " + s);

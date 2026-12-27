@@ -458,6 +458,14 @@ public final class ShareExtra1211Cases {
             double each = ns / 200_000.0;
             c.note(String.format("offer with no active wish: %.1f ns each", each));
             c.check("each offer costs under 200 ns (one boolean read)", each < 200, String.format("%.1f ns", each));
+            // A dungeon map's pixels are 21,848 characters with no @ in them: the email search took 1 to 5 s of CPU on one.
+            String pixels = Base64.getEncoder().encodeToString(new byte[128 * 128]);
+            long t0 = System.nanoTime();
+            c.eq("a dungeon map holds nothing blocked", null, Mod.staticCall("shareextra.ShareBlocklist", "value", pixels, null));
+            double ms = (System.nanoTime() - t0) / 1e6;
+            c.check("and is checked in under 100 ms", ms < 100, String.format("%.1f ms", ms));
+            c.eq("an email inside a long text is still found", "an email",
+                    Mod.staticCall("shareextra.ShareBlocklist", "value", pixels.substring(0, 2_000) + " a@b.com " + pixels.substring(0, 2_000), null));
         }
     }
 

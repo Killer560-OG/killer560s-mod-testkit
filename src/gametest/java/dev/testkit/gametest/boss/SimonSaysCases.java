@@ -399,7 +399,7 @@ final class SimonSaysCases {
                 c.hx().call("dungeon.fly", "on", true);
             }
             last[0] = sample(mc, g) + " grimHolds " + grimHolds(c, floor);
-            boolean ok = mc.level.hasChunk(floor.getX() >> 4, floor.getZ() >> 4) && !mc.level.getBlockState(floor).isAir()
+            boolean ok = mc.level.getChunkSource().hasChunk(floor.getX() >> 4, floor.getZ() >> 4) && !mc.level.getBlockState(floor).isAir()
                     && grimHolds(c, floor) && Math.abs(p.getY() - y) < 1e-6
                     && (fly ? Math.abs(p.getDeltaMovement().y) < 1e-6 : p.onGround())
                     && (!g.get("grim").getAsBoolean() || Math.abs(g.get("y").getAsDouble() - y) < 1e-6
@@ -435,7 +435,7 @@ final class SimonSaysCases {
         var p = mc.player;
         return "client y " + String.format("%.5f", p.getY()) + " dy " + String.format("%.6f", p.getDeltaMovement().y)
                 + " ground " + p.onGround() + " fly " + p.getAbilities().flying
-                + " chunk " + mc.level.hasChunk(p.getBlockX() >> 4, p.getBlockZ() >> 4) + " | grim " + grim;
+                + " chunk " + mc.level.getChunkSource().hasChunk(p.getBlockX() >> 4, p.getBlockZ() >> 4) + " | grim " + grim;
     }
 
     /**

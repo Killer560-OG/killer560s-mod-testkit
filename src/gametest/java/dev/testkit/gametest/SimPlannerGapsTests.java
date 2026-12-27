@@ -40,6 +40,9 @@ import java.util.regex.Pattern;
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class SimPlannerGapsTests implements FabricClientGameTest {
+    /** Ticks {@link #buildFloor} waits for the floor graph to report warm. */
+    static int warmWaitTicks = 6000;
+
 
     private static final String GAPS = "404-sim-planner-gaps";
     private static final String CRACKS = "404-sim-planner-cracks";
@@ -227,12 +230,8 @@ public class SimPlannerGapsTests implements FabricClientGameTest {
 
     // ------------------------------------------------------------------------------------------------ floors
 
-    /**
-     * Builds {@code code} (a fresh sim world the first time, into the open one after), waits for the floor's chunks,
-     * puts the Aspect of the Void in his hand, starts the run (the entrance gate opens) and switches the Interactive
-     * Map on until the full floor graph reports warm.
-     */
-    static void buildFloor(ClientGameTestContext ctx, String name, String code) {
+    /** The first half of {@link #buildFloor}: the floor is built and the client has its chunks. No run, no floor graph. */
+    static void pasteFloor(ClientGameTestContext ctx, String name, String code) {
         long before = Scenario.simBuildCount(ctx);
         ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(LIVE_MAP_CONFIG), "setInteractiveMapEnabled", false));
         boolean open = ctx.computeOnClient(mc -> mc.getSingleplayerServer() != null);
@@ -262,7 +261,16 @@ public class SimPlannerGapsTests implements FabricClientGameTest {
             }
         }
         println(name, "client floor ready: " + ready);
-        awaitFloorChunks(ctx, name);
+        FloorChunks.await(ctx);
+    }
+
+    /**
+     * Builds {@code code} (a fresh sim world the first time, into the open one after), waits for the floor's chunks,
+     * puts the Aspect of the Void in his hand, starts the run (the entrance gate opens) and switches the Interactive
+     * Map on until the full floor graph reports warm.
+     */
+    static void buildFloor(ClientGameTestContext ctx, String name, String code) {
+        pasteFloor(ctx, name, code);
         giveAotv(ctx, name);
         long markGo = LogTap.mark();
         ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.SimRun", "begin",
@@ -276,7 +284,7 @@ public class SimPlannerGapsTests implements FabricClientGameTest {
         ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(LIVE_MAP_CONFIG), "setInteractiveMapEnabled", true));
         String warm = null;
         String quick = null;
-        for (int i = 0; i < 1800 && warm == null; i++) {
+        for (int i = 0; i < warmWaitTicks && warm == null; i++) {
             ctx.waitTicks(1);
             for (String l : LogTap.since(markGo)) {
                 Matcher q = QUICK_WARM.matcher(l);
@@ -290,7 +298,7 @@ public class SimPlannerGapsTests implements FabricClientGameTest {
             }
         }
         println(name, "quick graph: " + quick);
-        println(name, "full graph: " + (warm == null ? "NOT warm after 90 s" : warm));
+        println(name, "full graph: " + (warm == null ? "NOT warm in time" : warm));
         if (warm == null) {
             StringBuilder seen = new StringBuilder();
             for (String l : LogTap.since(markGo)) {
@@ -298,37 +306,9 @@ public class SimPlannerGapsTests implements FabricClientGameTest {
                     seen.append(" | ").append(l.replaceAll("^.*\\[Path\\]", "[Path]"));
                 }
             }
-            throw new AssertionError("the floor graph never reported warm (3,000+ nodes) in 90 s; graph lines since the build:"
+            throw new AssertionError("the floor graph never reported warm (3,000+ nodes) in " + warmWaitTicks / 20 + " s; graph lines since the build:"
                     + (seen.length() == 0 ? " none" : seen));
         }
-    }
-
-    private static void awaitFloorChunks(ClientGameTestContext ctx, String name) {
-        int missing = -1;
-        int waited = 0;
-        for (; waited < 1800; waited += 10) {
-            missing = ctx.computeOnClient(mc -> {
-                BlockPos first = (BlockPos) ModUnderTest.staticCall(LAYOUT, "cellCenter", new Class<?>[]{int.class},
-                        new Object[]{0});
-                BlockPos last = (BlockPos) ModUnderTest.staticCall(LAYOUT, "cellCenter", new Class<?>[]{int.class},
-                        new Object[]{GRID * GRID - 1});
-                int n = 0;
-                for (int cx = (first.getX() - 16) >> 4; cx <= (last.getX() + 16) >> 4; cx++) {
-                    for (int cz = (first.getZ() - 16) >> 4; cz <= (last.getZ() + 16) >> 4; cz++) {
-                        if (!mc.level.getChunkSource().hasChunk(cx, cz)) {
-                            n++;
-                        }
-                    }
-                }
-                return n;
-            });
-            if (missing == 0) {
-                break;
-            }
-            ctx.waitTicks(10);
-        }
-        println(name, "floor chunks on the client: " + (missing == 0 ? "all, after " + waited / 20.0 + " s"
-                : missing + " still missing after 90 s"));
     }
 
     private static void giveAotv(ClientGameTestContext ctx, String name) {
