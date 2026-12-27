@@ -34,11 +34,14 @@ general rules in short form, docs/LESSONS-CASES.md their full wording.
   Streamer Mode in memory.
 - New mod Screen / chat-opened screen (onlineisland-tf1116): a new Screen class needs an allow-screens.json entry or
   305-ui-smoke-screens fails.
-- A new UiSuite case needs its name in one of UiSuite's case arrays (the any(...) list that sets anyWorld), not just a
-  UiCase.run line: named alone it otherwise runs nothing and the run reports 0 rows (s4fast-1205:
-  1205-ui-bugreport-content ran only beside 1122-ui-bugreport-*). Fix: add it to the same array as its neighbors.
+- A new UiSuite case needs its name in one of UiSuite's case arrays (add it to its neighbors' array), not just a UiCase.run
+  line. Named alone it would open no world and run nothing, so `UiCase.run` fails a case that is in none.
+- A case that reads the server's command list (`c.commands()`, `c.hx().commands(head)`) waits for the SERVER first
+  (`HxKit.awaitCommand`). A wait on the mod's own flag or counter ends while the packet is still on its way: 1104-logic-core-dead
+  read `[]` in three lanes. `KM_HX_LAG_MS=100` makes such a race fail every time.
 - The menu search cases (1102-ui-search-queries) take their queries from EffectsSearchCases.QUERIES: add a real query
-  there whenever he reports one that found nothing.
+  there whenever he reports one that found nothing. It judges a key by the bytes it allocates, which load cannot
+  change: a red there is a search doing more work per key, or a menu that grew.
 
 ## Clicks and presses
 

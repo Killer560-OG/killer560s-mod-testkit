@@ -22,7 +22,7 @@ import static dev.testkit.gametest.hx.HxKit.*;
  *       right click every tick (the drill's slot goes out inside his next use, ahead of it); attack: his left click on a
  *       zombie every other tick; swap: his scroll 4/5 every other tick (only one slot change can leave per tick, so the
  *       two are apart).</li>
- *   <li>1105-same-autoult-&lt;idle|use|attack|swap&gt;: Auto Ult (Wish on Clear as a Healer, freed by Hypixel's "Used Wish!"
+ *   <li>1105-same-autoult-&lt;idle|use|attack|swap&gt;: Auto Ult (Wish on Clear as a Healer, freed by Hypixel's "Your Wish healed ..."
  *       + ready lines) sends DROP_ITEM eight times; the server drops one of his 64 sticks for each. use: his right click
  *       every tick (the drop goes first, at START; GrimAC PacketOrderG flags a drop AFTER a use / attack / dig in one
  *       tick); attack: ActionGate holds the drop a tick behind his queued left click (apart); swap: his scroll every tick.</li>
@@ -250,7 +250,7 @@ final class HxSameTick1105Cases {
                     && a.getAction() == ServerboundPlayerActionPacket.Action.DROP_ITEM);
             for (int i = 0; i < 8; i++) {
                 int want = base + i + 1;
-                c.hx().chat("Used Wish!");
+                c.hx().chat("Your Wish healed you for 1,234 health and granted you an absorption shield with 5,678 health!");
                 c.hx().chat("Wish is ready to use! Press DROP to activate it!");
                 c.waitUntil("Wish " + (i + 1), mc -> (Integer) Mod.staticCall(ULT, "wishesSent") >= want, 60);
                 // Past ChatObserver's 250 ms de-dupe of a repeated line, and the stick gone before its 40-tick pickup delay.

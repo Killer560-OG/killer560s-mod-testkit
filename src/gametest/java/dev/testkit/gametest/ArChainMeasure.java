@@ -122,6 +122,18 @@ final class ArChainMeasure {
             return ticks.size() + " use tick(s), gaps " + gaps + ", packets per use " + perUse.stream().distinct().toList();
         }
 
+        /** The uses after the first: a quick crypt or bat node sends that one itself, before the held key takes over. */
+        Held afterFirst() {
+            return ticks.size() < 2 ? new Held(List.of(), List.of(), List.of())
+                    : new Held(ticks.subList(1, ticks.size()), gaps.subList(1, gaps.size()), perUse.subList(1, perUse.size()));
+        }
+
+        /** The first use is one use_item sent at the start of a tick, four ticks before the held key's first (whose packets
+         *  leave later in their tick, so they land one bucket further). */
+        boolean firstIsBare() {
+            return !perUse.isEmpty() && perUse.get(0).equals("use_item") && !gaps.isEmpty() && gaps.get(0) == 5;
+        }
+
         /** True when every gap is {@code period} (vanilla: rightClickDelay 4). */
         boolean every(int period) {
             return !gaps.isEmpty() && gaps.stream().allMatch(g -> g == period);

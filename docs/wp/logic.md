@@ -32,8 +32,8 @@ if it captures the forger), `channel`, `hostileExempt` {ref: reason}, `parsedAsI
 ## Lessons
 
 - An `ItemStack` cannot be built at the title screen in 26.1.2: `new ItemStack(item, n)` throws "Components not bound
-  yet" (item components bind when a world's registries load). 354 and 357 run inside a throwaway
-  `ctx.worldBuilder().create()` world; everything else stays at the title screen.
+  yet" (item components bind when a world's registries load). LogicSuite's `inWorld` block runs such cases in a
+  throwaway `ctx.worldBuilder().create()` world; everything else stays at the title screen.
 - Fixture citations drift with the mod: f40ec89 moved AutoMeowFeature's quoted chat shapes from line 88 to 107, and
   "the line exists and is not blank" still passed. 351 now also requires the cited line to compile a pattern, name a
   cited field, or share a 3+ letter word with the payload.

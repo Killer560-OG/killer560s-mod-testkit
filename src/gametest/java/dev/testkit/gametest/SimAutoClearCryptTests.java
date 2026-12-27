@@ -157,7 +157,7 @@ public class SimAutoClearCryptTests implements FabricClientGameTest {
         ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(0));
 
         // ---- the premise: a crypt stands in the client's world, one starred zombie, an uncleared mob room ----
-        int tombBefore = princeBlocks(ctx);
+        int tombBefore = SimKit.tombBlocks(ctx, "CRYPT");
         println("premise: he stands at " + ctx.computeOnClient(mc -> mc.player.position()) + "; " + tombBefore
                 + " crypt block(s) standing");
         if (tombBefore < 1) {
@@ -233,7 +233,7 @@ public class SimAutoClearCryptTests implements FabricClientGameTest {
                 fellAt = i;
             }
         }
-        int tombAfter = princeBlocks(ctx);
+        int tombAfter = SimKit.tombBlocks(ctx, "CRYPT");
         SimAutoClearTests.Room roomAfter = room(ctx);
         println("prince: " + r + "; onDone=" + done.get() + " onGiveUp=" + gaveUp.get() + "; log lines: boom " + boomAt
                 + ", opened " + openedAt + ", fell " + fellAt + "; crypt blocks " + tombBefore + " -> " + tombAfter
@@ -261,24 +261,6 @@ public class SimAutoClearCryptTests implements FabricClientGameTest {
             }
         }
         return null;
-    }
-
-    /** Blocks of every prince tomb the mod's own CryptScanner reads within 40 blocks of him. */
-    private static int princeBlocks(ClientGameTestContext ctx) {
-        return ctx.computeOnClient(mc -> {
-            int x = mc.player.getBlockX();
-            int z = mc.player.getBlockZ();
-            List<?> found = (List<?>) ModUnderTest.staticCall("com.killer560.hub.secretwaypoints.CryptScanner", "scan",
-                    new Class<?>[]{net.minecraft.world.level.Level.class, int[].class},
-                    new Object[]{mc.level, new int[]{x - 40, z - 40, x + 40, z + 40}});
-            int n = 0;
-            for (Object f : found) {
-                if ("CRYPT".equals(String.valueOf(ModUnderTest.call(f, "type", new Class<?>[]{}, new Object[]{})))) {
-                    n += ((List<?>) ModUnderTest.call(f, "blocks", new Class<?>[]{}, new Object[]{})).size();
-                }
-            }
-            return n;
-        });
     }
 
     static void println(String s) {
