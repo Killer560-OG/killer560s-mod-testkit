@@ -89,6 +89,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxPingAutomationCases.register(s);
                     // Per-trigger-bot delays (797-798, branch nt-trigger-delays), own block.
                     HxTriggerDelayCases.register(s);
+                    HxHisUse1225Cases.register(s); // holduse-others-1225
                     HxDoorAura1213Cases.register(s); // dooraura-1213
                     HxChestLockedCases.register(s); // chestwp-1212
                     HxTttLever1225Cases.register(s);
@@ -253,6 +254,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxPreSneak1223Cases.register(s);
                     HxQuizPress1129Cases.register(s);
                     // Auto Water Board lever clicks (the board recovery sends many) with his use / swap / attack in their ticks (1129-same-waterlever-*, mod waterboard-fail-1129).
+                    HxBreakerDefault1225Cases.register(s);
                     HxWaterLever1129Cases.register(s);
                     // Auto Restart Failed Puzzles: the draft swap and use with his use / dig / teleport / scroll in their ticks (1127-same-puzzlerestart-*, mod blazefail-restart-1127pm).
                     HxPuzzleRestart1127Cases.register(s);
@@ -273,6 +275,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxBeamsMelee1223Cases.register(s);
                     // ShortWalk crouches the step a full key would overshoot at speed 0.6 (1216-hx-shortwalk-highspeed, 1216-same-shortwalk-crouch-*, mod blazewalk-crouch-1216).
                     HxShortWalkCrouch1216Cases.register(s);
+                    HxStepAfterTp1226Cases.register(s); // 1226-hx-step-* (step-after-tp-1226)
                     // Powder chests he dug with no line, beside another player's, far, island lapse, section update (1113-chestmiss-*, mod chestmiss-1113).
                     s.register20(HxChestMiss1113Cases::register);
                     // Swap To Drill On Pigeon and Auto Ult, idle and with his use / attack / swap in their ticks (1105-same-*, grimgapC-1105).
@@ -367,6 +370,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxQolPort1126Cases.register(s);
                     HxRemindMenu1213Cases.register(s); // 1213-hx-remind-menu, -hud (mod remind-menu-1213)
                     HxSecretsNeeded1202Cases.register(s); // 1202-hx-secretsneeded-early (mod secretsneeded-early-1202)
+                    HxCover1225Cases.register(s); // 1225-hx-* (fullusage-cover-1225: /breakeraura, score party lines)
                     HxMapInfo1225Cases.register(s); // 1225-hx-mapinfo-* (mod mapinfo-slow-1225)
                 });
     }
