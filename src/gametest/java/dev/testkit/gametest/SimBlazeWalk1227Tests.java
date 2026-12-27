@@ -97,13 +97,23 @@ public final class SimBlazeWalk1227Tests implements FabricClientGameTest {
             }
         }));
         ctx.waitTicks(40);
-        long start = LogTap.mark();
+        // What the last shot's cooldown does with the spots: the search ahead (the origin jar has none for more than one).
         ctx.runOnClient(mc -> {
             @SuppressWarnings("unchecked")
             List<BlockPos> spots = new java.util.ArrayList<>(sealed);
             spots.addAll((List<BlockPos>) Mod.field(BLAZE, "standSpots"));
             Mod.setField(BLAZE, "standSpots", spots);
             Mod.setField(BLAZE, "standIdx", 0);
+            try {
+                ModUnderTest.staticCall(Mod.ROOT + BLAZE, "findStandSpot",
+                        new Class<?>[]{net.minecraft.client.player.LocalPlayer.class}, new Object[]{mc.player});
+            } catch (AssertionError | RuntimeException origin) {
+                System.out.println("[" + NAME + "] no search ahead over the spots: " + origin.getMessage());
+            }
+        });
+        ctx.waitTicks(10);
+        long start = LogTap.mark();
+        ctx.runOnClient(mc -> {
             // The last shot's sneak lets go as the real hand-off to the secret does it.
             ModUnderTest.staticCall(Mod.ROOT + "autopuzzles.AutoReposition", "releaseSneak",
                     new Class<?>[]{net.minecraft.client.Minecraft.class}, new Object[]{mc});
