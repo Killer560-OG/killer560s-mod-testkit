@@ -211,6 +211,8 @@
 			"dev.testkit.gametest.SimOldTrapExit1225Tests",
 			"dev.testkit.gametest.SimBoulderPullback1224Tests",
 			"dev.testkit.gametest.SimAsDomeNoWay1128Tests",
+			"dev.testkit.gametest.SimAsUnsneakEnd1223Tests",
+			"dev.testkit.gametest.SimAsUnsneakEnd1223Tests$EndChest",
 			"dev.testkit.gametest.SimApDomeGate1129Tests",
 			"dev.testkit.gametest.SimAcWandered1126Tests",
 			"dev.testkit.gametest.SimAcGiveUp1127Tests",
