@@ -208,9 +208,18 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 dev.testkit.gametest.SameTick.Act act = (dev.testkit.gametest.SameTick.Act) bc[1];
                 boolean second = "-second".equals(bc[0]);
                 s.test("62-argrim-1127-beamseye" + bc[0], dev.testkit.gametest.mod.Mod.isCheat()
-                        ? c -> caseBeamsEye(c, act, second)
+                        ? c -> caseBeamsEye(c, act, second, 0)
+                        : c -> c.note("legit jar: the puzzle autos are cheat-only, nothing to judge"));
+                // ttt-reposition-standeye-1226: the sneak already two ticks old when the warp may first go (a click gap), and
+                // the server still casts it standing. 62-argrim-1226-oldsneak, 62-argrim-1226-oldsneak-same-use,
+                // 62-argrim-1226-oldsneak-same-attack, 62-argrim-1226-oldsneak-same-swap, 62-argrim-1226-oldsneak-same-tp,
+                // 62-argrim-1226-oldsneak-second.
+                s.test("62-argrim-1226-oldsneak" + bc[0], dev.testkit.gametest.mod.Mod.isCheat()
+                        ? c -> caseBeamsEye(c, act, second, 2)
                         : c -> c.note("legit jar: the puzzle autos are cheat-only, nothing to judge"));
             }
+            s.test("62-argrim-1226-elsewhere", dev.testkit.gametest.mod.Mod.isCheat() ? GrimAutoRoutesTests::caseElsewhere
+                    : c -> c.note("legit jar: the puzzle autos are cheat-only, nothing to judge"));
 
             // water-refusedwarps-1223: Auto Water Board's lever clicks with the warps between them, three ticks after each click.
             // Written out for a ready line's preflight: 62-argrim-1223-leverwarp-same-use, 62-argrim-1223-leverwarp-same-attack,
@@ -6436,7 +6445,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
      * is the harness's verdict. A run is played again (twice at most) when the server cast a use from the standing eye that
      * the wire shows two or more tick ends behind its sneak: a hitch put both into neighboring server ticks.
      */
-    private static void caseBeamsEye(Session c, dev.testkit.gametest.SameTick.Act act, boolean second) {
+    private static void caseBeamsEye(Session c, dev.testkit.gametest.SameTick.Act act, boolean second, int pre) {
         ClientGameTestContext ctx = c.ctx();
         resetRoutes(ctx);
         arena(ctx, false);
@@ -6458,7 +6467,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         }
         BlockPos spot = ctx.computeOnClient(mc -> real(ModUnderTest.staticCall(FRAME, "current"), 14, F - 1, 6));
         BlockPos back = ctx.computeOnClient(mc -> real(ModUnderTest.staticCall(FRAME, "current"), 6, F - 1, 6));
-        session.hx().call("dungeon.standingEye", "fresh", true);
+        session.hx().call("dungeon.standingEye", "fresh", true, "ticks", pre > 0 ? 2 : 1);
         java.util.function.Consumer<net.minecraft.network.protocol.Packet<?>> prev = dev.testkit.harness.PacketTrace.tap;
         dev.testkit.gametest.SameTick st = null;
         StringBuilder notes = new StringBuilder();
@@ -6487,6 +6496,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     // An attack holds the auto's use back and turns his body to what he looks at: with one in every tick no warp ever goes.
                     st = ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act, act == dev.testkit.gametest.SameTick.Act.ATTACK ? 5 : 1,
                             p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 0, 4));
+                }
+                if (pre > 0) {
+                    ctx.getInput().holdKey(o -> o.keyShift);
+                    ctx.waitTicks(pre);
                 }
                 Object repo = beamsNew();
                 boolean started = beamsStartInTick(ctx, repo, spot);
@@ -6535,7 +6548,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     resent += l.contains("sending the use again") ? 1 : 0;
                 }
                 boolean missed = act != dev.testkit.gametest.SameTick.Act.USE && !yielded && landed == null || offSecond != null || resent > 0 && act == null;
-                if (missed && hitches < 2 && delta(before, "standingEyeCast") > 0 && gap.least() >= 2) {
+                if (missed && hitches < 2 && delta(before, "standingEyeCast") > 0 && gap.least() >= (pre > 0 ? 3 : 2)) {
                     hitches++;
                     c.note("run " + i + " once more: the server cast a use from the standing eye that went " + gap.gaps + " tick end(s) behind its sneak");
                     i--;
@@ -6566,6 +6579,68 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             ctx.runOnClient(mc -> dev.testkit.harness.PacketTrace.tap = prev);
             session.server().command("kill @e[type=minecraft:zombie]");
             session.hx().call("dungeon.standingEye", "fresh", false);
+            ctx.getInput().releaseKey(o -> o.keyShift);
+            ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(3));
+        }
+    }
+
+    /**
+     * ttt-reposition-standeye-1226: a puzzle warp the server casts somewhere else (here from the standing eye) is given up as
+     * soon as he is moved, not after the 42 tick landing timeout, and the next one from there lands.
+     */
+    private static void caseElsewhere(Session c) {
+        ClientGameTestContext ctx = c.ctx();
+        resetRoutes(ctx);
+        arena(ctx, false);
+        if (!beamsHooked) {
+            beamsHooked = true;
+            ClientTickEvents.START_CLIENT_TICK.register(mc -> {
+                Object[] p = beamsPending;
+                if (p != null && mc.player != null) {
+                    beamsPending = null;
+                    beamsRepo = p[0];
+                    beamsStarted = beamsStart(p[0], mc, (BlockPos) p[1]);
+                    return;
+                }
+                Object r = beamsRepo;
+                if (r != null && mc.player != null && beamsActive(r)) {
+                    beamsCall(r, "tick", mc);
+                }
+            });
+        }
+        BlockPos spot = ctx.computeOnClient(mc -> real(ModUnderTest.staticCall(FRAME, "current"), 14, F - 1, 6));
+        try {
+            ctx.getInput().releaseKey(o -> o.keyShift);
+            ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(0));
+            ensureInRoom(ctx);
+            tpRel(ctx, 6.5, 6.5, 0f, 0f);
+            ctx.waitTicks(6);
+            session.hx().call("dungeon.standingEye", "warps", 1);
+            JsonObject before = stats();
+            long m = LogTap.mark();
+            Object repo = beamsNew();
+            check(beamsStartInTick(ctx, repo, spot), "AutoReposition did not start onto " + spot.toShortString());
+            Vec3 from = relPos(ctx);
+            int moved = -1;
+            int given = -1;
+            for (int i = 0; i < 80 && given < 0; i++) {
+                ctx.waitTicks(1);
+                if (moved < 0 && relPos(ctx).distanceTo(from) > 1.0) moved = i;
+                if (!ctx.computeOnClient(mc -> beamsActive(repo))) given = i;
+            }
+            check(delta(before, "standingEyeCast") == 1 && moved >= 0, "nothing tested: the server did not cast the warp off its spot, at " + relPos(ctx));
+            check(relPos(ctx).distanceTo(new Vec3(14.5, relPos(ctx).y, 6.5)) > 1.0, "nothing tested: he landed on the spot");
+            check(given >= 0 && given - moved <= 3, "the reposition still waited " + (given < 0 ? "after 80" : String.valueOf(given - moved)) + " ticks after the server put him elsewhere");
+            check(LogTap.since(m).stream().anyMatch(l -> l.contains("landed elsewhere")), "no 'landed elsewhere' line");
+            Object again = beamsNew();
+            check(beamsStartInTick(ctx, again, spot), "the second reposition did not start");
+            check(waitLanded(ctx, 14, 6, 80) != null, "the second warp did not land on the spot, at " + relPos(ctx));
+            c.note("elsewhere: given up " + (given - moved) + " tick(s) after the move");
+            noteFlags(c, List.of());
+        } finally {
+            beamsPending = null;
+            beamsRepo = null;
+            session.hx().call("dungeon.standingEye", "warps", 0);
             ctx.getInput().releaseKey(o -> o.keyShift);
             ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(3));
         }
