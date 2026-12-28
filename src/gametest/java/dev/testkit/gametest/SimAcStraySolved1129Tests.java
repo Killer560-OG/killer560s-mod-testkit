@@ -200,7 +200,26 @@ public class SimAcStraySolved1129Tests implements FabricClientGameTest {
         return cleared;
     }
 
+    /**
+     * Auto Clear kills a mob of mob room {@code a} first: a room he fought in holds no leftovers of its own, so what stands
+     * in it afterwards can be a neighbor's (in one marked cleared with nothing seen dying it never is).
+     */
+    static void fightIn(ClientGameTestContext ctx, String a, BlockPos at) {
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_ROOM_STATE, "clearRoom", new Class<?>[]{String.class},
+                new Object[]{a}));
+        UUID[] first = spawn(ctx, a, at);
+        ctx.waitTicks(10);
+        Outcome o = clear(ctx, a, t -> { });
+        for (int i = 0; i < 40 && !isCleared(ctx, a); i++) {
+            ctx.waitTicks(1);
+        }
+        println(a + " fought in first: " + (first == null ? "no zombie, " : "") + o);
+    }
+
     private static void deepPart(ClientGameTestContext ctx, List<String> failures, Pair p) {
+        if (p.aMob()) {
+            fightIn(ctx, p.a(), p.deep());
+        }
         ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_ROOM_STATE, "markCleared", new Class<?>[]{String.class},
                 new Object[]{p.a()}));
         UUID[] zombie = spawn(ctx, p.b(), p.in());
