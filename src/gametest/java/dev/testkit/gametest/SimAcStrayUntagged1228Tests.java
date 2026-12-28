@@ -2,6 +2,7 @@ package dev.testkit.gametest;
 
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 
@@ -15,15 +16,14 @@ import java.util.concurrent.atomic.AtomicReference;
  * Dome as its own in the tick of its last death, with no star tag of it in view, then called itself done and left. On an F7
  * sim floor: a mob room B with an open door to a mob room A he fought in (so what wanders into it is not A's). B's second
  * zombie stands 20 blocks into A, seen there by the clear, then loses its star tag; B's first then dies. Asserted: the stray
- * is counted as B's, B is not called done while it lives (the "still alive" hold line), Auto Clear goes to it, and B ends
- * once it dies.
+ * is counted as B's, B is not called done while it lives (the "still alive" hold line), Auto Clear goes to it (its tag shows
+ * again that near), kills it and ends B.
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class SimAcStrayUntagged1228Tests implements FabricClientGameTest {
 
     private static final String NAME = "1228-sim-ac-stray-untagged";
     private static final String AUTO = SimAcLooking1127.AUTO;
-    private static final int LOOK_TICKS = 100;
     private static final int NEAR = 10;
 
     @Override
@@ -52,7 +52,8 @@ public class SimAcStrayUntagged1228Tests implements FabricClientGameTest {
         ctx.waitTicks(10);
         AtomicReference<String> done = new AtomicReference<>();
         AtomicReference<String> gaveUp = new AtomicReference<>();
-        int[] at = {-1, -1, -1};   // tag gone, own released, own died
+        AtomicReference<Component> tag = new AtomicReference<>();
+        int[] at = {-1, -1, -1, -1};   // tag gone, own released, own died, stray reached (its tag shows again)
         double[] near = {Double.MAX_VALUE};
         boolean[] early = {false};
         boolean[] seen = {false};
@@ -67,13 +68,14 @@ public class SimAcStrayUntagged1228Tests implements FabricClientGameTest {
                             SimBloodRushTests.onServer(ctx, (level, sp) -> {
                                 Entity stand = level.getEntity(stray[1]);
                                 if (stand != null) {
-                                    stand.discard();
+                                    tag.set(stand.getCustomName());
+                                    stand.setCustomName(null);
                                 }
                                 return null;
                             });
                         }
                     } else if (at[1] < 0) {
-                        if (!ctx.computeOnClient(mc -> SimAcLooking1127.aliveOnClient(mc, stray[1]))) {
+                        if (t - at[0] >= 5) {
                             at[1] = t;
                             SimAcStrayNeighbor1206Tests.invulnerable(ctx, own[0], false, null);
                         }
@@ -81,22 +83,30 @@ public class SimAcStrayUntagged1228Tests implements FabricClientGameTest {
                         if (!ctx.computeOnClient(mc -> SimAcLooking1127.aliveOnClient(mc, own[0]))) {
                             at[2] = t;
                         }
-                    } else if (t - at[2] <= LOOK_TICKS) {
+                    } else if (at[3] < 0) {
                         early[0] |= done.get() != null || gaveUp.get() != null;
                         near[0] = Math.min(near[0], ctx.computeOnClient(mc -> mc.player.position()
                                 .distanceTo(Vec3.atBottomCenterOf(p.deep()))));
-                        if (t - at[2] == LOOK_TICKS) {
+                        if (near[0] <= NEAR) {   // near enough for its tag, as on Hypixel
+                            at[3] = t;
+                            SimBloodRushTests.onServer(ctx, (level, sp) -> {
+                                Entity stand = level.getEntity(stray[1]);
+                                if (stand != null) {
+                                    stand.setCustomName(tag.get());
+                                }
+                                return null;
+                            });
                             SimAcStrayNeighbor1206Tests.invulnerable(ctx, stray[0], false, null);
-                            SimAcLooking1127.kill(ctx, stray[0]);
                         }
                     }
                 });
+        boolean strayDead = !ctx.computeOnClient(mc -> SimAcLooking1127.aliveOnClient(mc, stray[0]));
         List<String> log = LogTap.since(mark);
         boolean taken = log.stream().anyMatch(l -> l.contains("counts as " + p.b() + "'s mob (wandered out)"));
         boolean held = log.stream().anyMatch(l -> l.contains(p.b() + ": not left at a death yet") && l.contains("still alive"));
         String line = String.format(Locale.US, "%s with its stray in %s: seen %s, tag gone at %d, own died at %d, taken %s, held %s,"
-                        + " came within %.1f, done early %s, end onDone=%s onGiveUp=%s, %d use(s)", p.b(), p.a(), seen[0], at[1],
-                at[2], taken, held, near[0], early[0], done.get(), gaveUp.get(), r.uses);
+                        + " came within %.1f, done early %s, stray dead %s, end onDone=%s onGiveUp=%s, %d use(s)", p.b(), p.a(), seen[0], at[1],
+                at[2], taken, held, near[0], early[0], strayDead, done.get(), gaveUp.get(), r.uses);
         System.out.println("[" + NAME + "] " + line);
         if (!seen[0] || at[2] < 0 || r.uses == 0) {
             failures.add("setup: the case did not act: " + line);
@@ -110,6 +120,9 @@ public class SimAcStrayUntagged1228Tests implements FabricClientGameTest {
         }
         if (near[0] > NEAR) {
             failures.add("Auto Clear did not go to the stray: " + line);
+        }
+        if (!strayDead || done.get() == null) {
+            failures.add("the stray was not killed and " + p.b() + " ended: " + line);
         }
     }
 
