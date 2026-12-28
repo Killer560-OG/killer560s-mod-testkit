@@ -501,7 +501,7 @@ public class SimMissedSecrets1226Tests implements FabricClientGameTest {
         }
         if (go < 0 || go < taken) {
             failures.add("the green room trip did not start after the chest (chest line " + taken + ", trip line " + go + ")");
-        } else if (log.subList(go, log.size()).stream().anyMatch(l -> l.contains("[MissedSecrets]")
+        } else if (log.subList(go, log.size()).stream().anyMatch(l -> l.contains("[MissedSecrets] Bridges:") // a trip line; the route outcome record is not one
                 || l.contains("back to Bridges") || l.contains("target Bridges"))) {
             failures.add("he turned back toward the chest after setting off for the green room");
         }
