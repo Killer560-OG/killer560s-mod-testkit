@@ -68,6 +68,13 @@ final class CrystalLeap1112Cases {
         return c.onClient(mc -> mc.player.getName().getString());
     }
 
+    /** A Spirit Leap menu with MATE's head on slot 13. */
+    static JsonObject menu() {
+        JsonObject spec = Fixtures.byId("menus.spirit-leap").payload().getAsJsonObject().deepCopy();
+        spec.getAsJsonObject("slots").getAsJsonObject("13").addProperty("name", "§a" + MATE);
+        return spec;
+    }
+
     /** F7 boss, P1 height, the leap in slot 0, a Spirit Leap menu with MATE's head answering the use. */
     static AutoCloseable setUp(Session c, String leapMode, boolean foe) {
         c.hx().sidebar("SKYBLOCK", "The Catac§combs §7(F7)");
@@ -76,9 +83,9 @@ final class CrystalLeap1112Cases {
         TerminalAuraCases.tp(c, X + 0.5, Y, Z + 0.5, 270f);
         c.waitUntil("Floor7Tracker.inF7Boss", mc -> Boolean.TRUE.equals(Mod.staticCall("fastleap.Floor7Tracker", "inF7Boss")), 100);
         c.hx().give(0, Fixtures.byId("items.spirit-leap").payload().getAsJsonObject().get("stack").getAsString());
-        JsonObject spec = Fixtures.byId("menus.spirit-leap").payload().getAsJsonObject().deepCopy();
-        spec.getAsJsonObject("slots").getAsJsonObject("13").addProperty("name", "§a" + MATE);
-        c.hx().call("menu.onUse", "id", "SPIRIT_LEAP", "menu", spec);
+        c.hx().call("menu.onUse", "id", "SPIRIT_LEAP", "menu", menu());
+        // the roster of an earlier case's party stays until a world change, and these mates are not in it
+        c.onClient(mc -> Mod.staticCall("fastleap.Teammates", "clear"));
         if (foe) {
             c.server().command(String.format(Locale.ROOT, "testkit spawn %s %.1f %d %.1f", FOE, X + 1.5, Y, Z + 0.5));
             c.server().sync(20);
@@ -344,9 +351,7 @@ final class CrystalLeap1112Cases {
                 c.ctx().waitTicks(4);
             }
             if (act.equals("click")) { // the leap menu is open already; his click lands in the same tick
-                JsonObject shown = Fixtures.byId("menus.spirit-leap").payload().getAsJsonObject().deepCopy();
-                shown.getAsJsonObject("slots").getAsJsonObject("13").addProperty("name", "§a" + MATE);
-                c.hx().call("menu.show", shown);
+                c.hx().call("menu.show", menu());
                 c.waitUntil("a menu", mc -> mc.player.containerMenu != mc.player.inventoryMenu, 60);
                 c.ctx().waitTicks(5);
             }

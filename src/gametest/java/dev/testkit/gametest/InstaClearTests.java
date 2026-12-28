@@ -63,6 +63,7 @@ public class InstaClearTests implements FabricClientGameTest {
         } else {
             runCase(ctx, KILL_VISIT, InstaClearTests::killVisitCase, failed);
         }
+        runCase(ctx, "361-logic-insta-clear-midas", InstaClearTests::logicMidasCase, failed);
         // Not by skip("98-sim-insta-clear"): that name is contained in the -live case's, so the filter
         // "98-sim-insta-clear-live" would not select it, but "98-sim-insta-clear" selects both.
         runCase(ctx, "98-sim-insta-clear", InstaClearTests::simCase, failed);
@@ -209,6 +210,41 @@ public class InstaClearTests implements FabricClientGameTest {
             throw new AssertionError("insta-clear logic:\n    " + String.join("\n    ", problems));
         }
         System.out.println("[361-logic-insta-clear] PASS - rule, threshold, readout, persistence and bad-file safety");
+    }
+
+    /** King Midas never insta clears: successes already in a store for it are ignored, and it is no bad room. */
+    private static void logicMidasCase(ClientGameTestContext ctx) {
+        String name = "361-logic-insta-clear-midas";
+        List<String> problems = new ArrayList<>();
+        Path file;
+        try {
+            file = Files.createTempDirectory("insta-clear-midas").resolve("insta-clear.json");
+        } catch (java.io.IOException e) {
+            throw new AssertionError("no temp dir", e);
+        }
+        String key = "from=0,-1;land=15,68,3";
+        try {
+            ctx.runOnClient(mc -> call("testUseFile", new Class<?>[]{String.class}, file.toString()));
+            ctx.runOnClient(mc -> {
+                for (String room : new String[]{"King Midas", "Logic Room"}) {
+                    add(room, key, "INSTA", 2000);
+                    add(room, key, "INSTA", 2000);
+                }
+            });
+            check(problems, "the control room with the same two successes is known", known(ctx, "Logic Room", key));
+            check(problems, "King Midas is not known", !known(ctx, "King Midas", key));
+            check(problems, "King Midas has no known entry", knownEntries(ctx, "King Midas").isEmpty());
+            boolean bad = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(
+                    "com.killer560.hub.autosecret.BadRooms", "is", new Class<?>[]{String.class, int.class, String.class},
+                    new Object[]{"King Midas", 4, "CHAMPION"}));
+            check(problems, "King Midas is never a bad room to insta clear", !bad);
+        } finally {
+            ctx.runOnClient(mc -> call("testUseFile", new Class<?>[]{String.class}, (Object) null));
+        }
+        if (!problems.isEmpty()) {
+            throw new AssertionError("insta-clear King Midas:\n    " + String.join("\n    ", problems));
+        }
+        System.out.println("[" + name + "] PASS - King Midas entries are ignored");
     }
 
     // ================================================================================================ logic, v2
@@ -543,7 +579,7 @@ public class InstaClearTests implements FabricClientGameTest {
                 check(problems, "B's starred stands were seen (got " + f[3] + ")", Integer.parseInt(f[3]) >= 1);
             }
             ctx.runOnClient(mc -> force(rb.name, MAP_CLEARED));
-            ctx.waitTicks(10);
+            ctx.waitTicks(40);
             String lastB = lastFor(ctx, rb.name);
             System.out.println("[" + name + "] B closed: " + lastB);
             check(problems, "B closed as INSTA with stars alive at the flip",
@@ -590,7 +626,7 @@ public class InstaClearTests implements FabricClientGameTest {
                     check(problems, "the second entry on the same block has the same key", key.equals(keyC1));
                 }
                 ctx.runOnClient(mc -> force(rc.name, MAP_CLEARED));
-                ctx.waitTicks(10);
+                ctx.waitTicks(40);
                 String lc = lastFor(ctx, rc.name);
                 check(problems, "C run " + run + " closed INSTA (" + lc + ")",
                         lc != null && lc.startsWith(rc.name + "|") && lc.contains("\"outcome\":\"INSTA\""));
@@ -623,6 +659,24 @@ public class InstaClearTests implements FabricClientGameTest {
             check(problems, "D: stars killed before the flip closes KILLED with kills > 0",
                     killed > 0 && ld != null && ld.startsWith(rd.name + "|") && ld.contains("\"outcome\":\"KILLED\"")
                             && !ld.contains("\"kills\":0") && ld.contains("\"aliveAtFlip\":0"));
+
+            // ---- 3b. the map flips on our kill while the dead mob's stand is still up -> KILLED, never INSTA
+            ctx.runOnClient(mc -> force(rd.name, MAP_UNOPENED));
+            placeAt(ctx, centreX(ra), centreZ(ra));
+            ctx.waitTicks(10);
+            placeAt(ctx, centreX(rd) + 1, centreZ(rd) + 1);
+            int lagSpawned = spawnStarred(ctx, rd, 2);
+            ctx.waitTicks(20);
+            ctx.runOnClient(mc -> force(rd.name, MAP_CLEARED));
+            ctx.waitTicks(4);
+            int lagKilled = killStarredNear(ctx, rd);
+            ctx.waitTicks(50);
+            String lag = lastFor(ctx, rd.name);
+            System.out.println("[" + name + "] D flip before the stands went (" + lagSpawned + " spawned, " + lagKilled
+                    + " killed): " + lag);
+            check(problems, "D: a flip with the killed mobs' stands still up closes KILLED with alive at flip > 0",
+                    lagKilled > 0 && lag != null && lag.contains("\"outcome\":\"KILLED\"")
+                            && !lag.contains("\"aliveAtFlip\":0") && !lag.contains("\"aliveAtFlip\":-1"));
 
             // ---- 4. TELEPORT A -> E (a room or more skipped), never flips -> NO_CLEAR after the 6 s window
             placeAt(ctx, centreX(ra), centreZ(ra));
@@ -690,9 +744,6 @@ public class InstaClearTests implements FabricClientGameTest {
     private static final String LIVE_MAP_CONFIG = "com.killer560.hub.livemap.LiveMapConfig";
     private static final String CLEAR_UTILS = "com.killer560.hub.livemap.autoclear.AutoClearUtils";
     private static final String EXECUTOR = "com.killer560.hub.livemap.autoclear.ClearExecutor";
-    /** The FULL graph, not the quick one: a press while the full warm-up runs plans room by room, which varies. */
-    private static final java.util.regex.Pattern WARM =
-            java.util.regex.Pattern.compile("\\[Path\\] floor graph warm: (\\d+) node");
     /**
      * The F7 this case runs on (98-sim-insta-clear-live), pinned 2026-10-06 from a passing run: map path S=End -> T=Dome,
      * 9 tiles apart, and both paths land in 4+ rooms on the way. null plans a random one. See liveCase.
@@ -919,22 +970,11 @@ public class InstaClearTests implements FabricClientGameTest {
                 lz != null && lz.contains("\"outcome\":\"NO_STARS\""));
 
         // ---- 5. the Interactive Map: warm its floor graph -----------------------------------------------------
-        long warmMark = LogTap.mark();
         Object mapCfg = ctx.computeOnClient(mc -> ModUnderTest.config(LIVE_MAP_CONFIG));
         ctx.runOnClient(mc -> ModUnderTest.set(mapCfg, "setInteractiveMapEnabled", true));
-        String warmLine = null;
-        for (int i = 0; i < 1800 && warmLine == null; i++) {
-            ctx.waitTicks(1);
-            for (String l : LogTap.since(warmMark)) {
-                java.util.regex.Matcher m = WARM.matcher(l);
-                if (m.find() && Integer.parseInt(m.group(1)) >= 3000) {
-                    warmLine = l;
-                }
-            }
-        }
-        System.out.println("[" + name + "] graph: " + (warmLine == null ? "NOT warm after 90 s"
-                : warmLine.replaceAll("^.*\\[Path\\]", "[Path]")));
-        if (warmLine == null) {
+        int nodes = SimPlannerGapsTests.awaitFloorGraph(ctx, 3000, 1800);
+        System.out.println("[" + name + "] graph: " + (nodes >= 3000 ? nodes + " node(s) warm" : "NOT warm (" + nodes + ")"));
+        if (nodes < 3000) {
             throw new AssertionError("the Interactive Map's floor graph never warmed - the map cases cannot run");
         }
 
@@ -989,7 +1029,7 @@ public class InstaClearTests implements FabricClientGameTest {
             problems.add("arriving in T opened no observation");
         }
         ctx.runOnClient(mc -> force(t.name, MAP_CLEARED));
-        ctx.waitTicks(10);
+        ctx.waitTicks(40);
         String lt = lastFor(ctx, t.name);
         System.out.println("[" + name + "] T (" + spawnedT + " starred, flipped on arrival): " + lt);
         check(problems, "T: INSTA, recorded as etherwarp by interactivemap (" + lt + ")", lt != null
