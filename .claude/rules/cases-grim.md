@@ -201,7 +201,7 @@ experimental-checks config. 62-argrim: docs/argrim.md. 63-ap3: docs/ap3.md.
 - Close a `SameTick` before `stopSampling`: left open, the next start crashes the test client with a StackOverflowError
   (rlfc-noway-b, run rlfc-nowayb-t1, 2026-11-28).
 - A clean same-tick case proves nothing until the note shows SHARED (or his input) in the feature's own packet's tick
-  (autoi4stun-sametick-1223: three cases passed for ten days 58 ticks apart). Arm on a value taken in this case, never on
+  (autoi4stun-sametick-1223: three cases passed for nine days 58 ticks apart). Arm on a value taken in this case, never on
   a boss-line clock alone (`ticksSinceStormDeath` still counts the case before's); count the feature's one packet, not its
   class (Auto i4's own shots end in releases and go out as right clicks too); assert `inputMet() > 0` beside SHARE.
 - Vanilla drops his attack and use clicks in the tick a drawn bow is released, so no wire carries both: judge
