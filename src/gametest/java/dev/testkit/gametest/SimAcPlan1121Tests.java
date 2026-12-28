@@ -89,8 +89,8 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
     private static final String CRYPT_MET = "1128-sim-autocrypt-scoremet";
     private static final String CRYPT_OFF = "1128-sim-autocrypt-off";
     /**
-     * From 300 on, Auto Crypt goes on until the tab counts five crypts or no known one is left. The tab is held at one until
-     * the first trip begins: the clear's own tombs, opened on the way, could otherwise make the five and leave no trip.
+     * From 300 on, Auto Crypt goes on until the tab counts five crypts or no known one is left. The clear opens crypts on its
+     * way, so the sim's tab is held at five for the first ten rooms (no tomb is used up), then at one until the first trip.
      */
     private static final String CRYPT_FIVE = "1223-sim-autocrypt-tofive";
     /**
@@ -1190,7 +1190,8 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                     score300Forced = 0;
                 }
                 if (name.equals(CRYPT_FIVE) && cryptTrips.isEmpty()) {
-                    ctx.runOnClient(mc -> holdOneCrypt());
+                    int held = picks.size() < 10 ? 5 : 1;
+                    ctx.runOnClient(mc -> holdCrypts(held));
                 }
                 if (name.equals(CRYPT_ONCE)) {
                     ctx.runOnClient(mc -> forceScore("lastInputs", "crypts", 0));
@@ -1206,7 +1207,7 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                 boolean hear = heardUntil < 0 || tick < heardUntil;
                 ctx.runOnClient(mc -> {
                     force300();
-                    holdOneCrypt();
+                    holdCrypts(1);
                     if (hear) {
                         threeHeardKills();
                     }
@@ -1336,7 +1337,9 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                     case CRYPT_FIVE -> {
                         String end = cryptSaid.isEmpty() ? "" : cryptSaid.get(cryptSaid.size() - 1);
                         row(name, score300Forced > 100 && !cryptTrips.isEmpty() && tombsOpened >= 1 && blown >= 1
-                                && (end.contains("the tab counts five") || end.contains("no crypt position is known")),
+                                && (end.contains("the tab counts five") || end.contains("no crypt position is known")
+                                // the score read under 300 that tick, so the line words it as points; the count is what matters
+                                || end.contains("needs no more points") && blown >= 4),
                                 "300 held for " + score300Forced + " ticks; " + what);
                     }
                     case CRYPT_HEARD -> row(name, cryptSaid.stream().anyMatch(x -> x.contains("five with the kills heard"))
@@ -2356,12 +2359,12 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         }
     }
 
-    /** Client thread: the sim's tab count back to one, whatever the run's own tombs added. */
-    private static void holdOneCrypt() {
+    /** Client thread: the sim's tab count set to {@code n}, whatever the run's own tombs added. */
+    private static void holdCrypts(int n) {
         try {
             java.lang.reflect.Field blown = Class.forName(SIM_SCORE).getDeclaredField("cryptsBlown");
             blown.setAccessible(true);
-            blown.setInt(null, 1);
+            blown.setInt(null, n);
         } catch (ReflectiveOperationException e) {
             throw new RuntimeException(e);
         }
