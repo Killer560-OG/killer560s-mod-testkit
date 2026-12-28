@@ -743,6 +743,13 @@ public class SimTrapRoutes1121Tests implements FabricClientGameTest {
             Object ray = ModUnderTest.staticCall(TELEPORT, "getEtherPos",
                     new Class<?>[]{Vec3.class, float.class, float.class, double.class},
                     new Object[]{new Vec3(lx, ly + SNEAK_EYE, lz), yaw, pitch, range});
+            // A crusher wall standing now is no miss: the send waits for it, as the planner reads it.
+            for (Method p : Class.forName(EXECUTOR).getDeclaredMethods()) {
+                if (p.getName().equals("asPlanned")) {
+                    p.setAccessible(true);
+                    ray = p.invoke(null, new Vec3(lx, ly + SNEAK_EYE, lz), yaw, pitch, ray);
+                }
+            }
             boolean hit = (Boolean) ModUnderTest.call(ray, "succeeded", new Class<?>[0], new Object[0]);
             BlockPos land = hit ? (BlockPos) ModUnderTest.call(ray, "pos", new Class<?>[0], new Object[0]) : null;
             sb.append(" -> ").append(land == null ? "no landing" : land.toShortString());

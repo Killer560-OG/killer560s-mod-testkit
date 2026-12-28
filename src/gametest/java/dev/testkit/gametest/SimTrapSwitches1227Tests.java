@@ -103,7 +103,7 @@ public class SimTrapSwitches1227Tests implements FabricClientGameTest {
                     + ", other " + (builtIn(other) != null);
         });
         ctx.waitTicks(40);
-        boolean busy = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(EXECUTOR, "isBusy"));
+        boolean busy = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(EXECUTOR, "isRunning"));
         System.out.println("[" + NAME + "] " + tag + " off: " + off + ", busy " + busy);
         if (!off.equals("path false, played false, warp false, other true") || busy) {
             failures.add(tag + ": " + trap + " off should be left alone, got " + off + ", busy " + busy);

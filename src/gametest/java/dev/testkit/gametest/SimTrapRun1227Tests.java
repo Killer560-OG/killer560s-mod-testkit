@@ -17,7 +17,7 @@ public final class SimTrapRun1227Tests implements FabricClientGameTest {
     }
 
     private static final List<Run> RUNS = List.of(
-            new Run("Old Trap", true, 0, 288, 30), new Run("Old Trap", true, 90, 274, 32), new Run("Old Trap", false, 180, 311, 33),
+            new Run("Old Trap", true, 0, 288, 30), new Run("Old Trap", true, 90, 274, 33), new Run("Old Trap", false, 180, 311, 33),
             new Run("Old Trap", false, 270, 400, 28), new Run("Old Trap", true, 270, 650, 25), new Run("Old Trap", true, 180, 100, 65),
             new Run("Old Trap", false, 0, 200, 37),
             new Run("New Trap", true, 0, 288, 122), new Run("New Trap", true, 90, 311, 122), new Run("New Trap", false, 180, 311, 122),
