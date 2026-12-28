@@ -16087,6 +16087,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         String autoCfg = "com.killer560.hub.autoclear.AutoClearConfig";
         boolean tp = act == dev.testkit.gametest.SameTick.Act.TP;
         boolean hits = act == dev.testkit.gametest.SameTick.Act.ATTACK;   // a husk kept on him, under his crosshair
+        boolean swap = act == dev.testkit.gametest.SameTick.Act.SWAP;
         resetRoutes(ctx);
         arena(ctx, false);
         clearStarred(c);
@@ -16160,6 +16161,12 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     if (!tp) {
                         cut.run();
                         his[0] = true;   // SameTick asks after this phase: his action goes in the tick the walk ends in
+                        if (swap) {
+                            // His hotbar key, handled after the feature's own swap at START: a slot written here instead is
+                            // overwritten by that swap before any packet goes.
+                            var o = net.minecraft.client.Minecraft.getInstance().options;
+                            net.minecraft.client.KeyMapping.click(o.keyHotbarSlots[7].getDefaultKey());
+                        }
                     }
                 }
             };
@@ -16173,7 +16180,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     }
                 };
             }
-            return tp || act == null ? null : dev.testkit.gametest.SameTick.start(act, Integer.MAX_VALUE,
+            return tp || swap || act == null ? null : dev.testkit.gametest.SameTick.start(act, Integer.MAX_VALUE,
                     p -> p instanceof net.minecraft.network.protocol.game.ServerboundPlayerInputPacket
                             || p instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket
                             || p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 7, 8)
