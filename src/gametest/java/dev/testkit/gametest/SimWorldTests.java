@@ -1256,22 +1256,31 @@ public class SimWorldTests implements FabricClientGameTest {
         List<BlockPos> ends = new ArrayList<>();
         for (int cx : new int[]{21, 54}) {
             BlockPos found = null;
+            int floorY = cx > 50 ? 52 : 51; // the far end's walkway is one block higher
             for (int[] d : new int[][]{{0, 0}, {0, 1}, {0, -1}, {1, 0}, {-1, 0}, {0, 2}, {0, -2}, {0, 3}, {0, -3}}) {
-                BlockPos floor = capW(ctx, "Bridges", cx + d[0], 51, 15 + d[1]);
+                BlockPos floor = capW(ctx, "Bridges", cx + d[0], floorY, 15 + d[1]);
                 if (found == null && onServer(ctx, (level, sp) -> level.getBlockState(floor).isCollisionShapeFullBlock(level, floor)
                         && level.getBlockState(floor.above()).isAir() && level.getBlockState(floor.above(2)).isAir())) {
                     found = floor;
                 }
             }
-            check(found != null, "no floor to stand on near capture " + cx + ",51,15");
+            check(found != null, "no floor to stand on near capture " + cx + ",15");
             ends.add(found);
         }
         BlockPos start = ends.get(0);
         onServer(ctx, (level, sp) -> {
+            sp.getInventory().setItem(0, (net.minecraft.world.item.ItemStack) ModUnderTest.staticCall(SIM_ITEMS, "build",
+                    new Class<?>[]{String.class}, new Object[]{"ASPECT_OF_THE_VOID"}));
             sp.teleportTo(start.getX() + 0.5, start.getY() + 1, start.getZ() + 0.5);
             return 0;
         });
         ctx.waitTicks(20);
+        ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(0));
+        ctx.runOnClient(mc -> { // the executor drops any path while Interactive Map is off
+            Object map = ModUnderTest.config("com.killer560.hub.livemap.LiveMapConfig");
+            ModUnderTest.set(map, "setEnabled", true);
+            ModUnderTest.set(map, "setInteractiveMapEnabled", true);
+        });
         long m = LogTap.mark();
         String field = "com.killer560.hub.crushers.CrusherField";
         String executor = "com.killer560.hub.livemap.autoclear.ClearExecutor";
@@ -1301,6 +1310,8 @@ public class SimWorldTests implements FabricClientGameTest {
         for (String l : LogTap.since(m)) {
             check(!l.contains("The Crusher hit you for"), "a trip was crushed");
         }
+        ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config("com.killer560.hub.livemap.LiveMapConfig"),
+                "setInteractiveMapEnabled", false));
     }
 
     private void caseLeverDoors(ClientGameTestContext ctx, String c, String room, int[][][] rules) {
