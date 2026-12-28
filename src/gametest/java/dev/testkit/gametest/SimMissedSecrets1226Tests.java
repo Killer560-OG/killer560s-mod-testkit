@@ -6,6 +6,9 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
@@ -311,6 +314,36 @@ public class SimMissedSecrets1226Tests implements FabricClientGameTest {
     /** His Bridges route (autoroutes.json, 12-27). */
     private static final String BRIDGES_ROUTE_1227 = "{\"nodes\":[{\"type\":\"ETHERWARP\",\"x\":55.5,\"y\":59.0,\"z\":28.5,\"yaw\":172.139282,\"pitch\":15.579375,\"at\":0,\"start\":true,\"awaitEnabled\":true,\"await\":\"SECRET\",\"amount\":1,\"landing\":\"54.500000 58.050000 20.500000\"},{\"type\":\"DUNGEON_BREAKER\",\"x\":54.5,\"y\":58.0,\"z\":20.5,\"yaw\":168.061768,\"pitch\":58.937447,\"at\":0,\"blocks\":[\"54 57 19\",\"53 56 19\",\"53 57 19\",\"54 56 19\",\"53 56 18\",\"53 55 19\",\"53 55 18\",\"54 55 19\"]},{\"type\":\"ETHERWARP\",\"x\":52.5,\"y\":52.0,\"z\":16.5,\"yaw\":-20.968414,\"pitch\":-50.136463,\"at\":0,\"awaitEnabled\":true,\"await\":\"SECRET\",\"amount\":2,\"landing\":\"53.500000 58.050000 20.500000\"},{\"type\":\"PATH\",\"x\":53.5,\"y\":58.0,\"z\":20.5,\"yaw\":36.497559,\"pitch\":11.794393,\"at\":0,\"pair\":1,\"planFrom\":\"53.500000 58.000000 20.500000\",\"planTo\":\"5.500000 81.000000 16.500000\",\"planBreakers\":105664870,\"hops\":[\"53.500000 58.000000 20.500000 56.309933 19.827028 50 57 22 50.500000 58.050000 22.500000\",\"50.500000 58.050000 22.500000 84.697182 -49.313145 43 68 23 43.500000 69.050000 23.500000\",\"43.500000 69.050000 23.500000 111.501434 -52.739239 30 88 18 30.500000 89.050000 18.500000\",\"30.500000 89.050000 18.500000 94.573921 20.445904 5 80 16 5.500000 81.050000 16.500000\"]},{\"type\":\"PATH\",\"x\":5.5,\"y\":81.0,\"z\":16.5,\"yaw\":-98.815849,\"pitch\":22.277227,\"at\":0,\"pair\":1,\"pairEnd\":true},{\"type\":\"PATH\",\"x\":5.5,\"y\":81.0,\"z\":16.5,\"yaw\":-96.874557,\"pitch\":-14.80362,\"at\":0,\"pair\":2,\"awaitEnabled\":true,\"await\":\"SECRET\",\"amount\":1,\"planFrom\":\"5.500000 81.000000 16.500000\",\"planTo\":\"46.500000 93.000000 4.500000\",\"planBreakers\":105664870,\"hops\":[\"5.500000 81.000000 16.500000 -92.489555 -3.355996 51 84 14 51.500000 85.050000 14.500000\",\"51.500000 85.050000 14.500000 154.472961 -28.041466 46 92 4 46.500000 93.050000 4.500000\"]},{\"type\":\"PATH\",\"x\":46.5,\"y\":93.0,\"z\":4.5,\"yaw\":175.308746,\"pitch\":-57.579319,\"at\":0,\"pair\":2,\"pairEnd\":true},{\"type\":\"DUNGEON_BREAKER\",\"x\":46.5,\"y\":93.0,\"z\":4.5,\"yaw\":-37.211945,\"pitch\":83.593491,\"at\":0,\"blocks\":[\"46 92 5\"]},{\"type\":\"BAT\",\"x\":46.5,\"y\":93.0,\"z\":4.5,\"yaw\":-12.427582,\"pitch\":90.0,\"at\":0,\"awaitEnabled\":true,\"await\":\"SECRET\",\"amount\":1},{\"type\":\"PATH\",\"x\":46.5,\"y\":93.0,\"z\":4.5,\"yaw\":-13.915924,\"pitch\":69.162292,\"at\":0,\"pair\":3,\"planFrom\":\"46.500000 93.000000 4.500000\",\"planTo\":\"51.500000 81.000000 16.500000\",\"planBreakers\":-1019348623,\"hops\":[\"46.500000 93.000000 4.500000 -18.434948 64.567490 48 80 10 48.500000 81.050000 10.500000\",\"48.500000 81.050000 10.500000 -24.304550 11.224161 51 80 16 51.500000 81.050000 16.500000\"]},{\"type\":\"PATH\",\"x\":51.5,\"y\":81.0,\"z\":16.5,\"yaw\":-93.127716,\"pitch\":83.464195,\"at\":0,\"pair\":3,\"pairEnd\":true},{\"type\":\"DUNGEON_BREAKER\",\"x\":51.5,\"y\":81.0,\"z\":16.5,\"yaw\":-88.856384,\"pitch\":19.591917,\"at\":0,\"blocks\":[\"52 82 16\",\"52 81 16\",\"53 82 16\",\"53 81 16\",\"54 82 16\",\"55 81 16\",\"55 82 16\",\"54 81 16\"]},{\"type\":\"ETHERWARP\",\"x\":51.5,\"y\":81.0,\"z\":16.5,\"yaw\":-89.31015,\"pitch\":19.332996,\"at\":0,\"landing\":\"55.500000 81.050000 16.500000\"},{\"type\":\"ETHERWARP\",\"x\":55.5,\"y\":81.0,\"z\":16.5,\"yaw\":89.881683,\"pitch\":12.214493,\"at\":0,\"awaitEnabled\":true,\"await\":\"SECRET\",\"amount\":1,\"landing\":\"49.500000 81.050000 16.500000\"},{\"type\":\"PATH\",\"x\":54.5,\"y\":58.0,\"z\":20.5,\"yaw\":161.977875,\"pitch\":82.97905,\"at\":0,\"pair\":4,\"planFrom\":\"54.500000 58.000000 20.500000\",\"planTo\":\"52.500000 52.000000 16.500000\",\"planBreakers\":-1128850443,\"hops\":[\"54.500000 58.000000 20.500000 155.308441 56.740917 52 51 16 52.500000 52.050000 16.500000\"]},{\"type\":\"PATH\",\"x\":52.5,\"y\":52.0,\"z\":16.5,\"yaw\":147.935181,\"pitch\":75.92527,\"at\":0,\"pair\":4,\"pairEnd\":true}],\"pathNote\":\"recorded movement - edit the nodes above, not this\",\"path\":\"\"}";
 
+    /**
+     * The sim rolls one of Bridges' two secret chests as the floor's mimic. On the one node #6 waits for, with no Kill
+     * Mimic, the wait lets go, the node counts as missed and the route is run again: not what these cases are about.
+     */
+    private static void noMimic(ClientGameTestContext ctx, String name) {
+        String sim = "com.killer560.hub.roomsim.SimMimic";
+        ctx.runOnClient(mc -> mc.getSingleplayerServer().execute(() -> {
+            BlockPos at = (BlockPos) ModUnderTest.staticCall(sim, "chosen");
+            if (at == null) {
+                return;
+            }
+            System.out.println("[" + name + "] the sim's mimic at " + at.toShortString() + " is made a plain chest");
+            dev.testkit.gametest.mod.Mod.setField(sim, "mimic", null);
+            @SuppressWarnings("unchecked")
+            var pending = (Map<BlockPos, BlockState>) dev.testkit.gametest.mod.Mod.field(
+                    "com.killer560.hub.roomsim.SimSecretItems", "PENDING_CHESTS");
+            pending.computeIfPresent(at, (p, s) -> plain(s));
+            var level = mc.getSingleplayerServer().overworld();
+            if (level.getBlockState(at).is(Blocks.TRAPPED_CHEST)) {
+                level.setBlockAndUpdate(at, plain(level.getBlockState(at)));
+            }
+        }));
+        ctx.waitTicks(5);
+    }
+
+    private static BlockState plain(BlockState chest) {
+        return chest.is(Blocks.TRAPPED_CHEST)
+                ? Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING, chest.getValue(ChestBlock.FACING)) : chest;
+    }
+
     private static Object bridgesRoom() {
         for (Object r : (List<?>) ModUnderTest.staticCall("com.killer560.hub.livemap.RoomStatus", "rooms")) {
             if ("Bridges".equals(get(r, "name"))) {
@@ -363,6 +396,7 @@ public class SimMissedSecrets1226Tests implements FabricClientGameTest {
     private static void bridges(ClientGameTestContext ctx, String name, List<String> failures) {
         SimAutopilotTests.writeRoutes(ctx,
                 Map.of("Bridges", JsonParser.parseString(BRIDGES_ROUTE_1227).getAsJsonObject()));
+        noMimic(ctx, name);
         ctx.runOnClient(mc -> {
             ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autoclosechest.AutoCloseChestConfig"), "setEnabled", true);
             ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autoclosechest.AutoCloseChestConfig"), "setAuto", true);

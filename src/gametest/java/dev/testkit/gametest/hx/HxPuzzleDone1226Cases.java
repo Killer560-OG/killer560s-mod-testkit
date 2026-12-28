@@ -28,6 +28,7 @@ final class HxPuzzleDone1226Cases {
     private static final String CFG = "scorecalc.ScoreCalculatorConfig";
     private static final String MAP = "livemap.LiveMapFeature";
     private static final String DONE_CLASS = "dungeon.PuzzleDone";
+    private static final String SCANNER = "livemap.DungeonMapScanner";
     private static final String OPEN = "§r§e✦";
     private static final String DONE = "§r§a✔";
     private static final int ROOMS = 10;
@@ -61,6 +62,8 @@ final class HxPuzzleDone1226Cases {
         nothing(c, puzzles, "with one blaze left");
         kill(c, 1);
         counted(c, puzzles, "higher or lower", "Lower Blaze");
+        // a blaze room has a secret: white, not green
+        c.check(mapState(c) == state(c, "STATE_CLEARED"), "the done blaze room is not the white check: " + mapState(c));
         tab(c, "template", "dungeon", "rooms", ROOMS + 1, "puzzles", rows(OPEN, OPEN));
         c.ctx().waitTicks(25);
         same(c, puzzles, "Completed Rooms caught up");
@@ -131,6 +134,26 @@ final class HxPuzzleDone1226Cases {
         nothing(c, puzzles, "with three pairs joined");
         set(c, PAIRS[3], "prismarine");
         counted(c, puzzles, "creeper beams", "Creeper Beams");
+        // no secret there: straight to green, also while the map item still says white
+        c.check(mapState(c) == state(c, "STATE_GREEN"), "the done beams room is not green: " + mapState(c));
+        int white = c.onClient(mc -> {
+            int[] states = (int[]) Mod.field(SCANNER, "states");
+            try {
+                java.lang.reflect.Field calibrated = Mod.cls(SCANNER).getDeclaredField("calibrated");
+                calibrated.setAccessible(true);
+                boolean was = calibrated.getBoolean(null);
+                int before = states[0];
+                calibrated.setBoolean(null, true);
+                states[0] = (Integer) Mod.field(SCANNER, "STATE_CLEARED");
+                int out = (Integer) Mod.staticCall(SCANNER, "stateAt", 0);
+                states[0] = before;
+                calibrated.setBoolean(null, was);
+                return out;
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError(e);
+            }
+        });
+        c.check(white == state(c, "STATE_GREEN"), "a white beams room on the map item is not shown green: " + white);
         tab(c, "template", "dungeon", "rooms", ROOMS + 1, "puzzles", rows(OPEN, DONE));
         c.ctx().waitTicks(25);
         same(c, puzzles, "the tab list caught up");
@@ -154,6 +177,14 @@ final class HxPuzzleDone1226Cases {
 
     private static boolean cleared(Session c) {
         return c.onClient(mc -> (Boolean) Mod.staticCall(MAP, "isRoomCleared", 0));
+    }
+
+    private static int mapState(Session c) {
+        return c.onClient(mc -> (Integer) Mod.staticCall(SCANNER, "stateAt", 0));
+    }
+
+    private static int state(Session c, String name) {
+        return c.onClient(mc -> (Integer) Mod.field(SCANNER, name));
     }
 
     private static void nothing(Session c, int puzzles, String when) {

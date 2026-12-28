@@ -218,11 +218,12 @@ public class SimAcQuizDoor1223Tests implements FabricClientGameTest {
         int backAt = -1;
         int clearedAt = -1;
         int atDoor = 0;
-        boolean done = false;
+        int doneAt = -1;
         long seen = LogTap.mark();
         ctx.runOnClient(mc -> Mod.staticCall(AUTO, "start"));
         int t = 0;
-        for (; t < 2400 && !done; t++) {
+        // QuizState is done on the press, a tick or more before the sim says the last answer arrived: wait for that line.
+        for (; t < 2400 && (doneAt < 0 || late.size() < 3 && t < doneAt + 60); t++) {
             ctx.waitTicks(1);
             if (t % 20 == 0) {
                 drawKeys(ctx);
@@ -253,7 +254,9 @@ public class SimAcQuizDoor1223Tests implements FabricClientGameTest {
             }
             seen = upTo;
             atDoor += ctx.computeOnClient(mc -> String.valueOf(Mod.staticCall(AUTO, "hudAction")).contains("no key")) ? 1 : 0;
-            done = ctx.computeOnClient(mc -> (Boolean) Mod.staticCall("puzzlesolvers.QuizState", "done"));
+            if (doneAt < 0 && ctx.computeOnClient(mc -> (Boolean) Mod.staticCall("puzzlesolvers.QuizState", "done"))) {
+                doneAt = t;
+            }
         }
         int idle = ctx.computeOnClient(mc -> (Integer) Mod.staticCall(AUTO, "quizIdleTicks"));
         facts.add("over at " + t + "; ticks each answer came after its question opened: " + late + "; stood at the Quiz " + idle
