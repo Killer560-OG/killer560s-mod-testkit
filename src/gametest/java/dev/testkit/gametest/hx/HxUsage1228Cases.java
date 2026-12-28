@@ -230,6 +230,13 @@ final class HxUsage1228Cases {
         Mod.assertHealthy(mark);
     }
 
+    /** The scheduled poll, off the test thread as in the game: what takes its answer asks for the client. */
+    private static Object poll(String fetcher, String feature) {
+        Object taker = Mod.field(feature, "ON_FETCHED");
+        return java.util.concurrent.CompletableFuture.supplyAsync(() -> Mod.staticCall(fetcher, "fetchOnce", taker, false))
+                .orTimeout(20, java.util.concurrent.TimeUnit.SECONDS).join();
+    }
+
     private static void supporters(Session c) throws Exception {
         Mod.Mark mark = Mod.mark();
         String fetcher = "supporters.SupportersFetcher", feature = "supporters.SupportersFeature";
@@ -244,11 +251,11 @@ final class HxUsage1228Cases {
             c.waitUntil("the whole list", mc -> (Boolean) Mod.staticCall(feature, "isSupporter", who), 100);
             c.check(relay.got.equals(List.of("GET /supporters ")), "a refresh asked " + relay.got);
             relay.status = 304;
-            Object ok = Mod.staticCall(fetcher, "fetchOnce", Mod.field(feature, "ON_FETCHED"), false);
+            Object ok = poll(fetcher, feature);
             c.check(Boolean.TRUE.equals(ok) && relay.got.get(1).equals("GET /supporters?v=77 "), "the poll asked " + relay.got);
             c.check((Boolean) Mod.staticCall(feature, "isSupporter", who), "\"unchanged\" lost the list");
             relay.status = 500;
-            c.check(Boolean.FALSE.equals(Mod.staticCall(fetcher, "fetchOnce", Mod.field(feature, "ON_FETCHED"), false)), "a 500 counted as a good answer");
+            c.check(Boolean.FALSE.equals(poll(fetcher, feature)), "a 500 counted as a good answer");
             c.check((Boolean) Mod.staticCall(feature, "isSupporter", who), "a failed poll lost the list");
         } finally {
             Mod.setField(feature, "byUuid", byUuid);
