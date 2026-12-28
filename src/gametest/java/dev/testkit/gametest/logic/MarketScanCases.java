@@ -146,7 +146,7 @@ final class MarketScanCases {
         Object errorBefore = Mod.field(shared, "lastError");
         Path cache = (Path) Mod.field(API, "CACHE_PATH");
         byte[] cacheBefore = Files.exists(cache) ? Files.readAllBytes(cache) : null;
-        boolean older = StabBoot1223Cases.field(API, "wholeScanMs") == null; // the scan is never shared there
+        boolean older = FeedLoopCases.field(API, "wholeScanMs") == null; // the scan is never shared there
         List<JsonObject> pages = pages();
         int all = pages.stream().mapToInt(p -> p.getAsJsonArray("auctions").size()).sum();
         Map<String, Long> want = lowest(pages);
@@ -296,9 +296,9 @@ final class MarketScanCases {
     /** One refresh of the market prices that is due; how many auction pages it asked Hypixel for (the game is offline: the first fails). */
     private static int refresh(Object shared, String page, String how) throws InterruptedException {
         Mod.setField(shared, "lastRefreshedAtMs", 0L);
-        StabBoot1223Cases.forgetAsked();
+        FeedLoopCases.forgetAsked();
         Mod.call(shared, how);
-        StabBoot1223Cases.await(() -> !(Boolean) Mod.call(shared, "isRefreshing"), 20_000);
-        return StabBoot1223Cases.asked(page);
+        FeedLoopCases.await(() -> !(Boolean) Mod.call(shared, "isRefreshing"), 20_000);
+        return FeedLoopCases.asked(page);
     }
 }
