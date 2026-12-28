@@ -115,9 +115,9 @@ public final class SimBlazePierce1227Tests {
                         int[] n = (int[]) ModUnderTest.staticCall(PIERCE, "judgeTableForTest",
                                 new Class<?>[]{List.class, int[].class, boolean.class, boolean.class},
                                 new Object[]{all, cr, higher, side});
-                        out.append(String.format("%s: %d of %d lines hold in order, %d swapped; ",
-                                side ? "Terminator" : "one arrow", n[0], n[2], n[1]));
-                        if (n[0] < 5 || !side && n[0] * 2 < n[2] || n[1] != 0) {
+                        out.append(String.format("%s: %d of %d lines hold in order, %d swapped, %d warps short; ",
+                                side ? "Terminator" : "one arrow", n[0], n[2], n[1], n[3]));
+                        if (n[0] < 5 || !side && n[0] * 2 < n[2] || n[1] != 0 || n[3] != 0) {
                             bad = "the piercing lines do not hold in this room: " + out;
                         }
                     }
