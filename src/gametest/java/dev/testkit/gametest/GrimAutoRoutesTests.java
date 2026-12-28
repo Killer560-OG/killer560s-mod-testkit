@@ -15041,7 +15041,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             ctx.runOnClient(mc -> {
                 dev.testkit.gametest.mod.Mod.setField(hooks, "secretRunning", wasRunning);
                 if (start) {
-                    armForStart(false);
+                    armForStart(null);
                 }
                 dev.testkit.gametest.mod.Mod.staticCall(stats, "resetManaReading");
                 if (route) {
@@ -15142,15 +15142,20 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         }
     }
 
-    /** Client thread. Origin before manawarps-1228 has no such hook: nothing is armed there, and no hold comes. */
-    private static void armForStart(boolean on) {
+    /** Client thread; null puts the mod's own hook back. An older jar has no such hook: nothing is armed there, and no hold comes. */
+    private static void armForStart(Boolean on) {
         try {
+            if (armedHook == null) {
+                armedHook = dev.testkit.gametest.mod.Mod.field("util.AutoHooks", "armedForStart");
+            }
             dev.testkit.gametest.mod.Mod.setField("util.AutoHooks", "armedForStart",
-                    (java.util.function.BooleanSupplier) () -> on);
+                    on == null ? armedHook : (java.util.function.BooleanSupplier) () -> on);
         } catch (AssertionError | RuntimeException e) {
             // none on this jar
         }
     }
+
+    private static Object armedHook;
 
     /** His right click in the next tick, where vanilla reads it: one sent after client_tick_end is GrimAC "Post". */
     private static void idleUseNextTick() {
