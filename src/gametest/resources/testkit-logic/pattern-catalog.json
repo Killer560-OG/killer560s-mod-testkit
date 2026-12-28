@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-28T14:10:01",
- "modSource": "batchb",
- "modGitSha": "94dc0eedbb4ae8caf9cf43dcbbbc941ece23cfa9",
+ "generatedAt": "2026-12-28T15:00:14",
+ "modSource": "batch",
+ "modGitSha": "ba21e6e1fc3799002c00e339a59db884a349b0a9",
  "modSourceDirty": false,
  "count": 1125,
  "byKind": {
@@ -5395,7 +5395,7 @@
    "field": "COUNTDOWN",
    "index": null,
    "file": "src/main/java/com/killer560/hub/kitcheck/KitCheckFeature.java",
-   "line": 29,
+   "line": 28,
    "regex": "Starting in ([1-5]) seconds?\\.",
    "flags": null,
    "kind": "field",

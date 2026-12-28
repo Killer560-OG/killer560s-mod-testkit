@@ -22,6 +22,7 @@ final class HideDependentsCases {
     }
 
     private static final String[] TABLE = {
+        "ArrowPoisonTab||Warn When Taking Out A Bow|Warn Below;Warning Sound",
         "AutoAcceptInvitesTab||Auto Accept Invites|*",
         "AutoChocolateFactoryTab||Buy Best Upgrade|Upgrade Delay",
         "AutoLividTab||Armor Swap|Loadout",
