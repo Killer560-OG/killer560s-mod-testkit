@@ -63,7 +63,7 @@ public class PhonePortTests implements FabricClientGameTest {
             endings();
             failed();
             log();
-            dev.testkit.harness.Report.caseFinished(NAME, "PASS", "n/a (no server)", "17 rows of odd routers and endings, a strict phone network, strangers and a flood", java.util.List.of(), java.util.List.of());
+            dev.testkit.harness.Report.caseFinished(NAME, "PASS", "n/a (no server)", "25 rows of odd routers and endings, a strict phone network, strangers and a flood", java.util.List.of(), java.util.List.of());
             System.out.println("[" + NAME + "] PASS");
         } catch (java.io.IOException e) {
             throw new AssertionError(e);
@@ -296,9 +296,11 @@ public class PhonePortTests implements FabricClientGameTest {
             bad.add(what);
             System.out.println("[" + NAME + "] row FAILED: " + what + ": " + e.getMessage() + "; open " + gw.holes + ", notes " + noted());
         } finally {
-            gw.noLease = gw.hide = gw.refuse = gw.silent = false;
+            gw.noLease = gw.hide = gw.refuse = gw.silent = gw.eero = gw.stuck = gw.mute = gw.permanentOnly = false;
+            gw.taken = 0;
             gw.cut = gw.least = gw.slowAdd = gw.slowDelete = 0;
             gw.words = "";
+            gw.ahead = 0;
             Mod.staticCall(PORT, "closeAny");
             within(() -> open() == null, 20_000);
             gw.holes.clear();
@@ -308,6 +310,13 @@ public class PhonePortTests implements FabricClientGameTest {
                 // the next row says so
             }
         }
+    }
+
+    private void eero(String what, Row r) {
+        row("eero: " + what, () -> {
+            gw.eero = true;
+            r.run();
+        });
     }
 
     /** Another game with a port half asked for: ended in good order, or killed. */
@@ -421,6 +430,66 @@ public class PhonePortTests implements FabricClientGameTest {
             gw.words = " for " + FakeGateway.EXTERNAL_IP;
             String s = ask();
             check(s.equals("it refused (error 718)"), "the number alone: " + s);
+        });
+        eero("a free port, and its whole life", () -> {
+            String s = ask();
+            check(s.equals("open") && gw.holes.size() == 1, "open: " + s);
+            renew();
+            check(open() != null && gw.holes.size() == 1, "renewed");
+            letGo();
+            check(nothingLeft(5000), "closed, no port and no note stay");
+        });
+        eero("a lease that counts down", () -> {
+            check(ask().equals("open"), "open first");
+            int port = gw.holes.keySet().iterator().next();
+            gw.ahead = 90_000;
+            check(gw.hole(port) != null, "30 s left");
+            renew();
+            gw.ahead = 121_000;
+            check(gw.hole(port) != null && open() != null, "renewed in time, open past the first end");
+            gw.ahead = 0;
+            letGo();
+            check(nothingLeft(5000), "closed");
+        });
+        eero("a lease that reads 0", () -> {
+            gw.noLease = true;
+            String s = ask();
+            check(s.contains("for good") && gw.actions().getLast().startsWith("GetSpecific"), "refused: " + s);
+            check(nothingLeft(5000), "taken away again");
+        });
+        eero("a taken port", () -> {
+            gw.taken = 1;
+            String s = ask();
+            check(s.equals("open") && gw.holes.size() == 2, "the next one: " + s);
+            letGo();
+            check(within(() -> gw.holes.size() == 1 && noted() == 0, 5000) && gw.holes.values().iterator().next().name().equals("someone else"), "the other's stays");
+        });
+        eero("a refusal", () -> {
+            gw.refuse = true;
+            long before = gw.actions().stream().filter(a -> a.startsWith("AddPortMapping")).count();
+            String s = ask();
+            check(s.equals("it refused (error 718)") && gw.actions().stream().filter(a -> a.startsWith("AddPortMapping")).count() == before + 4, "four ports tried: " + s);
+            check(nothingLeft(5000), "no port and no note stay");
+        });
+        eero("only for good", () -> {
+            gw.permanentOnly = true;
+            String s = ask();
+            check(s.contains("for good"), "refused: " + s);
+            check(nothingLeft(5000), "no port and no note stay");
+        });
+        eero("a port it does not close", () -> {
+            check(ask().equals("open"), "open first");
+            gw.stuck = true;
+            Mod.staticCall(PORT, "closeAny");
+            check(within(() -> open() == null, 8000) && gw.holes.size() == 1 && noted() == 1, "not taken for closed: the note stays");
+            gw.stuck = false;
+            check(nothingLeft(40_000), "closed at the next look");
+        });
+        eero("a fault without a number to a port it opened", () -> {
+            gw.mute = true;
+            String s = ask();
+            check(!s.equals("open"), "not used: " + s);
+            check(nothingLeft(40_000), "taken away again");
         });
         row("a request held back for a minute", () -> {
             PhoneKit phone = PhoneKit.attach(ctx, false, false);

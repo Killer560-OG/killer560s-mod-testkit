@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-28T16:38:29",
+ "generatedAt": "2026-12-28T17:10:51",
  "modSource": "phone-port-1228",
- "modGitSha": "3eb9ccc3bc61b0ec462a4435d59e3169d4b1c34c",
+ "modGitSha": "ccc1724f17729c6d878453ffa33b8f802fa48d66",
  "modSourceDirty": false,
  "count": 1131,
  "byKind": {

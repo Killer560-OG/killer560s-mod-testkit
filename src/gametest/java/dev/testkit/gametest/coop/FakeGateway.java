@@ -43,6 +43,9 @@ public final class FakeGateway {
     public volatile boolean hide;
     /** How long opening and closing a port take, in ms; the answer to whoever gave up comes to nothing, the port does not. */
     public volatile int slowAdd, slowDelete;
+    /** {@code eero}: every error comes with HTTP 200, as an eero sends them. {@code stuck}: closes no port. {@code mute}: opens the port and answers
+     *  with a fault that has no number. */
+    public volatile boolean eero, stuck, mute;
     /** What a refusal says beside its number. */
     public volatile String words = "";
     public volatile int taken;
@@ -114,14 +117,14 @@ public final class FakeGateway {
                 return;
             }
             if (action.equals("AddPortMapping") && permanentOnly && !tag(body, "NewLeaseDuration").equals("0")) {
-                reply(ex, 500, "<s:Envelope><s:Body><s:Fault><detail><UPnPError><errorCode>725</errorCode>"
-                        + "<errorDescription>OnlyPermanentLeasesSupported</errorDescription></UPnPError></detail></s:Fault></s:Body></s:Envelope>");
+                error(ex, 725, "OnlyPermanentLeasesSupported");
             } else if (action.equals("AddPortMapping") && refuse) {
-                reply(ex, 500, "<s:Envelope><s:Body><s:Fault><detail><UPnPError><errorCode>718</errorCode>"
-                        + "<errorDescription>ConflictInMappingEntry" + words + "</errorDescription></UPnPError></detail></s:Fault></s:Body></s:Envelope>");
+                error(ex, 718, "ConflictInMappingEntry" + words);
             } else if (action.equals("GetExternalIPAddress")) {
                 reply(ex, 200, "<s:Envelope><s:Body><u:GetExternalIPAddressResponse><NewExternalIPAddress>" + externalIp
                         + "</NewExternalIPAddress></u:GetExternalIPAddressResponse></s:Body></s:Envelope>");
+            } else if (action.equals("DeletePortMapping") && stuck) {
+                error(ex, 501, "ActionFailed");
             } else {
                 reply(ex, 200, "<s:Envelope><s:Body/></s:Envelope>");
             }
@@ -181,10 +184,15 @@ public final class FakeGateway {
                 holes.put(port, new Hole(tag(body, "NewInternalClient"), Integer.parseInt(tag(body, "NewInternalPort")), cut == 0 ? name : name.substring(0, Math.min(cut, name.length())),
                         lease == 0 || noLease ? 0 : now() + lease * 1000L));
                 if (h == null && forward != null) open(port, forward);
-                reply(ex, 200, "<s:Envelope><s:Body/></s:Envelope>");
+                if (mute) reply(ex, 200, "<s:Envelope><s:Body> <s:Fault> <faultcode>s:Server</faultcode> </s:Fault> </s:Body></s:Envelope>");
+                else reply(ex, 200, "<s:Envelope><s:Body/></s:Envelope>");
             }
             default -> {
                 nap(slowDelete);
+                if (stuck) {
+                    error(ex, 501, "ActionFailed");
+                    return;
+                }
                 holes.remove(port);
                 reply(ex, 200, "<s:Envelope><s:Body/></s:Envelope>");
             }
@@ -199,9 +207,12 @@ public final class FakeGateway {
         }
     }
 
-    private static void error(com.sun.net.httpserver.HttpExchange ex, int code, String text) throws IOException {
-        reply(ex, 500, "<s:Envelope><s:Body><s:Fault><detail><UPnPError><errorCode>" + code + "</errorCode><errorDescription>" + text
-                + "</errorDescription></UPnPError></detail></s:Fault></s:Body></s:Envelope>");
+    private void error(com.sun.net.httpserver.HttpExchange ex, int code, String text) throws IOException {
+        // Word for word what an eero Pro says.
+        reply(ex, eero ? 200 : 500, "<?xml version=\"1.0\"?>\n<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\""
+                + " s:encodingStyle=\"http://schemas.xmlsoap.org/soap/encoding/\">\n<s:Body>\n<s:Fault>\n<faultcode>s:Client</faultcode>\n"
+                + "<faultstring>UPnPError</faultstring>\n<detail>\n<UPnPError xmlns=\"urn:schemas-upnp-org:control-1-0\">\n<errorCode>" + code
+                + "</errorCode>\n<errorDescription>" + text + "</errorDescription>\n</UPnPError>\n</detail>\n</s:Fault>\n</s:Body>\n</s:Envelope>\n");
     }
 
     /** Passes packets on while the port is held open. */
