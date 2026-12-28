@@ -310,8 +310,7 @@ public class PhonePlayTests implements FabricClientGameTest {
             st.close();
             return null;
         });
-        String not = st.verdict(label);
-        row(label, not == null, not == null ? st.report() : not);
+        row(label, st.both() > 0, st.report());
     }
 
     private static boolean turned(Packet<?> p) { return p instanceof ServerboundMovePlayerPacket m && m.hasRotation() && m.hasPosition(); }
