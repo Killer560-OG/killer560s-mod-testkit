@@ -229,6 +229,13 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             s.test("62-argrim-1213-mapcycler", dev.testkit.gametest.mod.Mod.isCheat() ? GrimAutoRoutesTests::caseMapCycler
                     : c -> c.note("SKIP: Map Cycler is cheat-only"));
             s.test("62-argrim-walk", GrimAutoRoutesTests::caseWalk);
+            if (dev.testkit.gametest.mod.Mod.isCheat()) s.test("62-argrim-1226-newtrapup", c -> caseNewTrapUp(c, null, false));
+            if (dev.testkit.gametest.mod.Mod.isCheat()) s.test("62-argrim-1226-newtrapup-same-use", c -> caseNewTrapUp(c, dev.testkit.gametest.SameTick.Act.USE, false));
+            if (dev.testkit.gametest.mod.Mod.isCheat()) s.test("62-argrim-1226-newtrapup-same-attack", c -> caseNewTrapUp(c, dev.testkit.gametest.SameTick.Act.ATTACK, false));
+            if (dev.testkit.gametest.mod.Mod.isCheat()) s.test("62-argrim-1226-newtrapup-same-swap", c -> caseNewTrapUp(c, dev.testkit.gametest.SameTick.Act.SWAP, false));
+            if (dev.testkit.gametest.mod.Mod.isCheat()) s.test("62-argrim-1226-newtrapup-same-click", c -> caseNewTrapUp(c, dev.testkit.gametest.SameTick.Act.OPEN_CLICK, false));
+            if (dev.testkit.gametest.mod.Mod.isCheat()) s.test("62-argrim-1226-newtrapup-same-tp", c -> caseNewTrapUp(c, dev.testkit.gametest.SameTick.Act.TP, false));
+            if (dev.testkit.gametest.mod.Mod.isCheat()) s.test("62-argrim-1226-newtrapup-same-again", c -> caseNewTrapUp(c, null, true));
             if (dev.testkit.gametest.mod.Mod.isCheat()) s.test("62-argrim-1110-terrain", GrimAutoRoutesTests::caseTerrain);
             // mod doc-routes-1101 (to-do Doc "AUTO ROUTES TRAP RELATED NODES"): in a trap room a walk node turns the body
             // onto its yaw before it walks, like AP3; any node takes a w<n> l<n> box there and only there.
@@ -1935,6 +1942,147 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             noteFlags(c, s);
         } finally {
             trapRoom(ctx, false);
+            resetRoutes(ctx);
+        }
+    }
+
+    /**
+     * newtrap-faster-1226: Auto Trap's bundled New Trap entry walk on the real server, in the pasted room: from the new
+     * landing a step up the stairs its saved walk goes to the throw spot. No pearl is given: the throw and what follows are
+     * unchanged, and a vanilla pearl in a pasted room flags on any jar.
+     */
+    private static void caseNewTrapUp(Session c, dev.testkit.gametest.SameTick.Act act, boolean again) {
+        ClientGameTestContext ctx = c.ctx();
+        resetRoutes(ctx);
+        Hx hx = c.hx();
+        String autoTrap = "com.killer560.hub.autotrap.AutoTrap";
+        boolean was = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(autoTrap, "isEnabledRaw"));
+        // His click under the walk's W and sprint is MultiActionsC from his own click (see caseTrapExit).
+        boolean ownClickFlags = false;
+        if (act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK) {
+            arena(ctx, false);
+            trapRoom(ctx, true);
+            ownClickFlags = trapControl(c, act, "MultiActionsC");
+            trapRoom(ctx, false);
+        }
+        dev.testkit.gametest.SameTick st = null;
+        try {
+            paste(ctx, hx, "New Trap");
+            standInRoom(hx);
+            scanAfresh(ctx, hx);
+            check(waitFor(ctx, 300, () -> frameIs(ctx, "New Trap")), "New Trap was not identified: " + frameString(ctx));
+            c.server().command("clear @p minecraft:ender_pearl");
+            double[] at = ctx.computeOnClient(mc -> {
+                ModUnderTest.staticCall(autoTrap, "setEnabled", new Class<?>[]{boolean.class}, new Object[]{true});
+                Object frame = ModUnderTest.staticCall(FRAME, "current");
+                // the route's own start, so the case runs on a jar with another landing
+                Object route = ModUnderTest.call(ModUnderTest.staticCall(STORE, "getInstance"), "forRoom",
+                        new Class<?>[]{String.class}, new Object[]{"New Trap"});
+                Object first = ModUnderTest.call(route, "startNode", new Class<?>[]{}, new Object[]{});
+                Vec3 rel = (Vec3) ModUnderTest.call(first, "relativePos", new Class<?>[]{}, new Object[]{});
+                Vec3 v = (Vec3) ModUnderTest.staticCall(COORDS, "toReal", new Class<?>[]{frame.getClass(), double.class,
+                        double.class, double.class}, new Object[]{frame, rel.x, rel.y, rel.z});
+                float yaw = (Float) ModUnderTest.staticCall(COORDS, "toRealYaw", new Class<?>[]{frame.getClass(), float.class},
+                        new Object[]{frame, -90f});
+                return new double[]{v.x, v.y, v.z, yaw};
+            });
+            ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(7));
+            ctx.waitTicks(5);
+            if (act != null) {
+                st = ctx.computeOnClient(mc -> {
+                    dev.testkit.gametest.SameTick t = dev.testkit.gametest.SameTick.start(act,
+                            act == dev.testkit.gametest.SameTick.Act.ATTACK ? 3 : 1,
+                            p -> p instanceof net.minecraft.network.protocol.game.ServerboundPlayerInputPacket
+                                    || p instanceof net.minecraft.network.protocol.game.ServerboundMovePlayerPacket, 7, 8)
+                            .armedBy(() -> (Boolean) ModUnderTest.staticCall(EXECUTOR, "isRunning"));
+                    if (act != dev.testkit.gametest.SameTick.Act.ATTACK) {
+                        t.allow(4);
+                    }
+                    return t;
+                });
+                ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.start());
+            }
+            for (int run = 1; run <= (again ? 2 : 1); run++) {
+                if (run == 2) {
+                    ctx.runOnClient(mc -> {
+                        ModUnderTest.staticCall(EXECUTOR, "stop", new Class<?>[]{String.class}, new Object[]{"test: second run"});
+                        mc.player.getInventory().setSelectedSlot(7);
+                    });
+                    ctx.waitTicks(20);
+                }
+                forgetRunMemory(ctx);
+                long m = LogTap.mark();
+                ctx.runOnClient(mc -> ModUnderTest.staticCall(autoTrap, "setEnabled", new Class<?>[]{boolean.class},
+                        new Object[]{false}));
+                lookYaw = (float) at[3];
+                lookPitch = 0f;
+                hx.call("dungeon.tp", "x", at[0], "y", at[1], "z", at[2], "yaw", (float) at[3], "pitch", 0f);
+                ctx.waitTicks(20);
+                startSampling(ctx);
+                ctx.runOnClient(mc -> ModUnderTest.staticCall(autoTrap, "setEnabled", new Class<?>[]{boolean.class},
+                        new Object[]{true}));
+                if (act == dev.testkit.gametest.SameTick.Act.TP) {
+                    check(waitFor(ctx, 60, () -> ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(EXECUTOR,
+                            "isRunning"))), "the route never started");
+                    ctx.waitTicks(3);
+                    hx.call("dungeon.tp", "x", (double) ctx.computeOnClient(mc -> mc.player.getX()), "y",
+                            (double) ctx.computeOnClient(mc -> mc.player.getY()), "z",
+                            (double) ctx.computeOnClient(mc -> mc.player.getZ()), "yaw", lookYaw, "pitch", 0f);
+                }
+                if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
+                    // his target stands 1.6 along the client's view, as in trapControl
+                    for (int t = 0; t < 120 && !logHas(m, "walk ends at"); t++) {
+                        double[] z = ctx.computeOnClient(mc -> {
+                            float vy = (Float) ModUnderTest.staticCall("com.killer560.hub.util.ViewFreeze", "viewYaw");
+                            double yr = Math.toRadians(Float.isNaN(vy) ? mc.player.getYRot() : vy);
+                            return new double[]{mc.player.getX() - Math.sin(yr) * 1.6, mc.player.getY(),
+                                    mc.player.getZ() + Math.cos(yr) * 1.6};
+                        });
+                        c.server().command(t == 0
+                                ? String.format(Locale.ROOT, "summon zombie %.3f %.3f %.3f"
+                                + " {NoAI:1b,Invulnerable:1b,Silent:1b,Tags:[\"sametick\"]}", z[0], z[1], z[2])
+                                : String.format(Locale.ROOT, "tp @e[tag=sametick] %.3f %.3f %.3f", z[0], z[1], z[2]));
+                        ctx.waitTick();
+                    }
+                    c.server().command("kill @e[tag=sametick]");
+                }
+                boolean ended = waitFor(ctx, 300, () -> logHas(m, "walk ends at") || logHas(m, "refused after"));
+                Vec3 end = relPos(ctx);
+                ctx.runOnClient(mc -> ModUnderTest.staticCall(EXECUTOR, "stop", new Class<?>[]{String.class},
+                        new Object[]{"test: at the throw spot"}));
+                List<Sample> s = stopSampling(ctx);
+                c.note(String.format(Locale.ROOT, "run %d: walk ended %s at rel (%.2f, %.2f); saved walk used %s; %s", run,
+                        ended, end.x, end.z, logHas(m, "using the saved"), logLine(m, "walk ends at")));
+                if (ownClickFlags) {
+                    Scenario.acceptedFlag = l -> l.contains("MultiActionsC");
+                }
+                noteFlags(c, s);
+                // a teleport of the test's own in mid walk ends the saved walk
+                if (act != dev.testkit.gametest.SameTick.Act.TP) {
+                    check(logHas(m, "using the saved"), "the entry did not play the saved walk");
+                    check(ended && Math.hypot(end.x - 26.5, end.z - 28.5) < 0.5, String.format(Locale.ROOT,
+                            "the walk did not end on the throw spot (ended %s, rel %.2f, %.2f)", ended, end.x, end.z));
+                } else {
+                    check(logHas(m, "using the saved"), "the entry walk never started");
+                }
+            }
+            if (st != null) {
+                dev.testkit.gametest.SameTick.judge(c, st, "newtrapup " + act, dev.testkit.gametest.SameTick.Expect.ACTED);
+                st = null;
+            }
+        } finally {
+            dev.testkit.gametest.SameTick open = st;
+            if (open != null) {
+                ctx.runOnClient(mc -> open.close());
+            }
+            if (act != null) {
+                ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.stop());
+            }
+            ctx.runOnClient(mc -> {
+                McCompat.setScreen(mc, null);
+                ModUnderTest.staticCall(autoTrap, "setEnabled", new Class<?>[]{boolean.class}, new Object[]{was});
+            });
+            c.server().command("kill @e[tag=sametick]");
             resetRoutes(ctx);
         }
     }
