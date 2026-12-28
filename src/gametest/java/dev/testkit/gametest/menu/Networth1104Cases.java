@@ -32,6 +32,8 @@ import java.util.UUID;
  *       calls cosmetic (networth-cosmetic-1222); the setting survives a save and load.</li>
  *   <li>1104-menu-storage-pricetip: hovering an item in the Storage Overlay's inventory panel draws the Est. Item Value
  *       line exactly once.</li>
+ *   <li>1216-networth-worn-once (audit-pv-1216): the worn armor that {@code SbProfile.fillWornSet} shows in the equipped
+ *       wardrobe column is priced once, under Armor, not again under Wardrobe; a real wardrobe set still counts.</li>
  * </ol>
  */
 final class Networth1104Cases {
@@ -52,6 +54,7 @@ final class Networth1104Cases {
         MenuSuite.test(s, "1104-networth-cosmetic", Networth1104Cases::cosmetic);
         MenuSuite.test(s, "1104-menu-storage-pricetip", Networth1104Cases::storageTip);
         MenuSuite.test(s, "1118-networth-pricing-soulbound", Networth1104Cases::pricingSoulbound);
+        MenuSuite.test(s, "1216-networth-worn-once", Networth1104Cases::wornOnce);
     }
 
     private static double total(Object itemValue) {
@@ -300,6 +303,44 @@ final class Networth1104Cases {
             });
             PriceTooltipCases.shift(null);
             ItemCases.clear(c, 0, 1, 2, 3, 4);
+        }
+    }
+
+    // ---- 1216-networth-worn-once -------------------------------------------------------------------------------------
+
+    @SuppressWarnings("unchecked")
+    static void wornOnce(Session c) throws Exception {
+        try (MenuKit.Cfg cfg = new MenuKit.Cfg(c); PriceTooltipCases.Fake fake = PriceTooltipCases.loadPrices(c, cfg)) {
+            ItemStack hype = PriceTooltipCases.give(c, 0, PriceTooltipCases.HYPERION);
+            List<ItemStack> armor = List.of(hype.copy(), hype.copy(), hype.copy(), hype.copy());
+            // Wardrobe page 1: set 1 (the worn one) empty as the API leaves it, set 2 a real stored set.
+            List<ItemStack> page = new ArrayList<>(java.util.Collections.nCopies(36, ItemStack.EMPTY));
+            for (int row = 0; row < 4; row++) page.set(row * 9 + 1, hype.copy());
+            List<List<ItemStack>> wardrobe = (List<List<ItemStack>>) c.onClient(mc ->
+                    Mod.staticCall("profileviewer.data.SbProfile", "fillWornSet", List.of(page), 1, armor));
+            long filled = wardrobe.get(0).stream().filter(st -> !st.isEmpty()).count();
+            c.check(filled == 8, "fillWornSet did not show the worn set in column 1 next to set 2: " + filled + " pieces");
+            Object r = c.onClient(mc -> {
+                Object profiles = Mod.staticCall("profileviewer.data.SbProfile", "parseAll",
+                        JsonParser.parseString(PURSE_ONLY).getAsJsonObject(), UUID.fromString("00000000-0000-0000-0000-000000000001"));
+                Object p = ((List<?>) profiles).get(0);
+                try {
+                    Object inv = Mod.cls("profileviewer.data.SbProfile$Inventories").getDeclaredConstructors()[0].newInstance(
+                            List.of(), armor, List.of(), List.of(), List.of(), wardrobe, 1, List.of(), List.of(), List.of(), List.of(), List.of());
+                    return Mod.staticCall(NW, "calculate", p, inv, null, Map.of(), null, Mod.enumValue(PRICING, "ITEM_VALUE"));
+                } catch (ReflectiveOperationException e) {
+                    throw new AssertionError(e);
+                }
+            });
+            long arm = cat(r, "ALL", "Armor");
+            long ward = cat(r, "ALL", "Wardrobe");
+            c.note("Armor " + arm + ", Wardrobe " + ward + ", total " + total(r, "ALL"));
+            c.check(arm == 4 * 5_900_000L, "Armor " + arm + ", expected the four worn pieces at 5,900,000");
+            c.check(ward == 4 * 5_900_000L, "Wardrobe " + ward + ", expected only stored set 2 (23,600,000), not the worn set again");
+            c.check(total(r, "ALL") == 123_456L + 8 * 5_900_000L, "total " + total(r, "ALL") + ", expected purse + 8 pieces");
+        } finally {
+            PriceTooltipCases.shift(null);
+            ItemCases.clear(c, 0);
         }
     }
 

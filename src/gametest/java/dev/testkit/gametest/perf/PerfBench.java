@@ -13,6 +13,7 @@ import dev.testkit.harness.FrameClock;
 
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 
+import net.minecraft.client.InactivityFpsLimit;
 import net.minecraft.client.Minecraft;
 
 import java.lang.management.ManagementFactory;
@@ -291,6 +292,8 @@ final class PerfBench {
         return ctx.computeOnClient(mc -> {
             mc.options.enableVsync().set(false);
             mc.options.framerateLimit().set(260);
+            // a minute without input and vanilla draws 30 frames a second: such a round does not compare to one without
+            mc.options.inactivityFpsLimit().set(InactivityFpsLimit.MINIMIZED);
             mc.options.renderDistance().set(8);
             mc.options.guiScale().set(2);
             mc.options.fov().set(70);
@@ -489,7 +492,7 @@ final class PerfBench {
             Mod.staticCall("perfprobe.PerfProbe", "reset");
             alloc[0] = threadAllocated();
             alloc[1] = System.nanoTime();
-            FrameClock.start(ticks * 100); // an idle gametest loop can render 40+ frames a tick
+            FrameClock.start(ticks * 400); // a full buffer would count too few frames; an idle loop has drawn 100 a tick
             EventSpan.start();
         });
         ctx.waitTicks(ticks);
