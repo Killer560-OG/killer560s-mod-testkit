@@ -34,7 +34,7 @@ import java.util.Locale;
 final class HxStray1125Cases {
 
     private static final String CE = "livemap.autoclear.ClearExecutor";
-    private static final String AOTV = "minecraft:diamond_shovel[custom_data={id:\"ASPECT_OF_THE_VOID\",ethermerge:1,"
+    static final String AOTV = "minecraft:diamond_shovel[custom_data={id:\"ASPECT_OF_THE_VOID\",ethermerge:1,"
             + "tuned_transmission:4},unbreakable={}]";
     /** The floor's top (blocks at y 150) and the area: x -470..-430, z -440..-400. */
     static final double Y = 151;
