@@ -82,10 +82,10 @@ public final class SimBlazePierce1227Tests {
         }
 
         @Override
-        void end() {
+        void end(ClientGameTestContext ctx) {
             attackSpeed(null, -1);
             if (terror) {
-                armor("NONE");
+                ctx.runOnClient(mc -> armor("NONE"));
             }
         }
 
