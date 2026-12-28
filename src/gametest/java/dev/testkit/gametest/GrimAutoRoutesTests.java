@@ -16399,6 +16399,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     private static volatile Runnable cutTick;
     private static boolean cutHooked;
 
+    private static boolean cutWarm;
+
     /**
      * Auto Clear walks to a mob; the fourth walk tick or later, sprinting with forward held, that walk is made one into the
      * key room {@link #room} the map shows by now ({@code KeyRooms.entered}), and trips are cheap again. The next START ends
@@ -16430,6 +16432,20 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         tpRel(ctx, 6.5, 15.5, -90f, 0f);
         ctx.waitTicks(10);
         Vec3 at = relFeet(ctx, 24.5, 15.5);
+        if (!cutWarm) {
+            // The first clear of a client cuts its planner's scan short on time and can pick a block no walk reaches.
+            cutWarm = true;
+            c.hx().call("dungeon.starred", "x", at.x, "y", at.y, "z", at.z);
+            ctx.waitTicks(20);
+            ctx.runOnClient(mc -> ModUnderTest.staticCall(auto, "clearRoom", new Class<?>[]{String.class, Runnable.class,
+                    java.util.function.Consumer.class}, new Object[]{room, (Runnable) () -> { },
+                    (java.util.function.Consumer<String>) why -> { }}));
+            waitFor(ctx, 600, () -> !ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(auto, "isBusy")));
+            ctx.runOnClient(mc -> ModUnderTest.staticCall(auto, "cancel"));
+            clearStarred(c);
+            tpRel(ctx, 6.5, 15.5, -90f, 0f);
+            ctx.waitTicks(10);
+        }
         JsonObject mob = c.hx().call("dungeon.starred", "x", at.x, "y", at.y, "z", at.z).getAsJsonObject();
         ctx.waitTicks(20);
         if (hits) {
@@ -20398,6 +20414,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             boolean waiting = waitFor(ctx, 600, () -> logHas(m, "reach - waiting for the pickup")
                     || !ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AC, "isBusy")));
             if (waiting && logHas(m, "reach - waiting for the pickup")) {
+                walkForTest(ctx, true);   // a warp gets him back to the key, and Auto Clear walks only where none does
                 session.hx().call("dungeon.tp", "x", start.x, "y", start.y, "z", start.z, "yaw", lookYaw, "pitch", 0f);
                 c.hx().call("dungeon.felKeySet", "id", key.get("stand").getAsString(), "value", 6.0);
                 setBack = true;
@@ -20410,6 +20427,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             dev.testkit.gametest.SameTick.judge(c, st, "keywalk " + act, dev.testkit.gametest.SameTick.Expect.ACTED);
         }
         List<Sample> s = stopSampling(ctx);
+        walkForTest(ctx, false);
         ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(AC_CFG), "setEnabled", false));
         String zState = c.hx().call("dungeon.alive", "id", zombie.get("mob").getAsString(), "stand",
                 zombie.get("stand").getAsString()).getAsString();
