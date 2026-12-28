@@ -368,7 +368,7 @@ public class SimMissedSecrets1226Tests implements FabricClientGameTest {
             var uuid = mc.player.getUUID();
             server.execute(() -> {
                 var inv = server.getPlayerList().getPlayer(uuid).getInventory();
-                String[] ids = {"ASPECT_OF_THE_VOID", "SUPERBOOM_TNT", "DUNGEONBREAKER", "BAT_WAND"};
+                String[] ids = {"ASPECT_OF_THE_VOID", "SUPERBOOM_TNT", "DUNGEONBREAKER", "HYPERION"};
                 for (int i = 0; i < ids.length; i++) {
                     inv.setItem(i, (ItemStack) ModUnderTest.staticCall(SIM_ITEMS, "build", new Class<?>[]{String.class},
                             new Object[]{ids[i]}));
