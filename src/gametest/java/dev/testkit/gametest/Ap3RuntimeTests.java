@@ -64,10 +64,13 @@ public class Ap3RuntimeTests implements FabricClientGameTest {
     static final int LANE_X0 = 0;
     private static final int LANE_LEN = 48;
     private static final int LANE_DZ = 8;
-    /** Lanes built up front; lane() builds more past it, since it must never wrap. With 32 the 33rd lane (1018-ap3-run-centre) went
+    /** Lanes built up front and each time lane() comes within {@link #LANES_AHEAD} of the end: all 240 a full group uses took 15 to
+     *  35 s of every run, however few cases it had. It must never wrap: with 32 lanes the 33rd (1018-ap3-run-centre) went
      *  back to lane 0, a 248-block teleport into chunks the client no longer had - it fell into them, the server put
      *  it back, and about one run in four Grim set back the case's own hand walk (Simulation .150944, before AP3 ran). */
-    private static final int LANES = 240;
+    private static final int LANES = 24;
+    /** Cases reach past their own lane (a release node 40 blocks on, a leap 12). */
+    private static final int LANES_AHEAD = 8;
     private static final String WAND = "AP3_TEST_WAND";
 
     private static int nextLane;
@@ -81,7 +84,9 @@ public class Ap3RuntimeTests implements FabricClientGameTest {
             // First: it reconnects, which is why it cannot follow anything that relies on this world's state.
             s.test("63-ap3-cmdtree", Ap3RuntimeTests::caseCommandTree);
             s.test("63-ap3-look-walk", Ap3RuntimeTests::caseLookWalk);
+            s.test("63-ap3-1226-step-walk", Ap3RuntimeTests::caseStepAfterTp);
             s.test("63-ap3-look-queued", Ap3RuntimeTests::caseLookQueued);
+            s.test("63-ap3-path-speedup", Ap3RuntimeTests::casePathSpeedUp);
             s.test("63-ap3-use-walk", c -> caseUse(c, "63-ap3-use-walk", false, false));
             s.test("63-ap3-use-swap", c -> caseUse(c, "63-ap3-use-swap", true, false));
             s.test("63-ap3-use-on-block", c -> caseUse(c, "63-ap3-use-on-block", false, true));
@@ -470,9 +475,9 @@ public class Ap3RuntimeTests implements FabricClientGameTest {
 
     /** A fresh lane: z of its center line. A group that outgrows the floor gets more of it, never a reused lane. */
     static double lane() {
-        if (nextLane >= builtLanes) {
+        if (nextLane + LANES_AHEAD >= builtLanes) {
             int from = builtLanes * LANE_DZ + 5;
-            builtLanes += 24;
+            builtLanes += LANES;
             floor(session, TestMap.on(session.server()), from, builtLanes * LANE_DZ + 4).build();
         }
         return nextLane++ * LANE_DZ + 0.5;
@@ -687,6 +692,92 @@ public class Ap3RuntimeTests implements FabricClientGameTest {
         if (carried < 1.5) {
             throw new AssertionError(String.format(Locale.ROOT,
                     "the LOOK ended the run: only %.2f blocks in the 12 ticks after it (a held run keeps going)", carried));
+        }
+    }
+
+    /**
+     * 63-ap3-1226-step-walk (mod step-after-tp-1226): a held walk, and the server puts him flush against slabs in its way.
+     * GrimAC refuses a step up in the first position packet after a teleport: silent, and over the slabs he goes.
+     */
+    private static void caseStepAfterTp(Session c) {
+        ClientGameTestContext ctx = c.ctx();
+        double z = lane();
+        int bz = (int) Math.floor(z);
+        String slabs = String.format(Locale.ROOT, "fill %d %d %d %d %d %d ", LANE_X0 + 15, FLOOR + 1, bz - 2, LANE_X0 + 16,
+                FLOOR + 1, bz + 2);
+        c.server().command(slabs + "minecraft:smooth_stone_slab");
+        try {
+            Object run = runNode(z);
+            Object stop = node("STOP", LANE_X0 + 24.0, z, -90f, 0f, 2.0, 3.0);
+            walkIntoRun(c, z, run, stop);
+            boolean sent = false;
+            double top = 0;
+            for (int t = 0; t < 120; t++) {
+                double[] p = onClient(ctx, mc -> new double[]{mc.player.getX(), mc.player.getY(), mc.player.getZ()});
+                if (!sent && p[0] > LANE_X0 + 11.0) {
+                    c.server().command(String.format(Locale.ROOT, "tp @p %.3f %d %.3f", LANE_X0 + 15 - 0.32, FLOOR + 1, p[2]));
+                    sent = true;
+                }
+                top = Math.max(top, p[1]);
+                ctx.waitTick();
+            }
+            double end = onClient(ctx, mc -> mc.player.getX());
+            ctx.waitTicks(10);
+            String res = String.format(Locale.ROOT, "teleported %s, ended %.2f along the lane, top y %.2f, GrimAC %s", sent,
+                    end - LANE_X0, top - FLOOR, c.scenario().flags());
+            c.note(res);
+            if (!sent || end < LANE_X0 + 20 || top < FLOOR + 1.49 || !c.scenario().flags().isEmpty()) {
+                throw new AssertionError(res);
+            }
+        } finally {
+            c.server().command(slabs + "minecraft:air");
+        }
+    }
+
+    /**
+     * 63-ap3-path-speedup (mod trapspeed-1225): he gets much faster (274 to 400) ten ticks into a two-node Path route. The
+     * route is planned again for the new speed that tick: he never stands, is never "lost", and ends on the last node.
+     */
+    private static void casePathSpeedUp(Session c) {
+        ClientGameTestContext ctx = c.ctx();
+        double z = lane();
+        Object from = node("PATH", LANE_X0 + 3.0, z, -90f, 0f, 1.0, 3.0);
+        Object to = node("PATH", LANE_X0 + 44.0, z, -90f, 0f, 1.0, 3.0);
+        set(from, "pathStart", true);
+        set(to, "pathIndex", 2);
+        set(to, "pathEnd", true);
+        c.server().command("attribute @p minecraft:movement_speed base set 0.274");
+        try {
+            ctx.waitTicks(5);
+            long mark = LogTap.mark();
+            walkIntoRun(c, z, from, to);
+            int moving = 0;
+            int fasterAt = -1;
+            int stood = 0;
+            int arrived = -1;
+            double x = onClient(ctx, mc -> mc.player.getX());
+            for (int t = 0; t < 400 && arrived < 0; t++) {
+                ctx.waitTick();
+                double now = onClient(ctx, mc -> mc.player.getX());
+                moving += now - x > 0.3 ? 1 : 0;
+                stood += fasterAt >= 0 && now < LANE_X0 + 40 && now - x < 0.05 ? 1 : 0;
+                if (fasterAt < 0 && moving == 10) {
+                    fasterAt = t;
+                    c.server().command("attribute @p minecraft:movement_speed base set 0.4");
+                }
+                arrived = now > LANE_X0 + 43.0 ? t : -1;
+                x = now;
+            }
+            List<String> said = LogTap.since(mark).stream().filter(l -> l.contains("[AP3 route]")
+                    && (l.contains("movement speed") || l.contains("off the plan") || l.contains("planned "))).toList();
+            String res = "faster at tick " + fasterAt + ", at the last node " + (arrived < 0 ? "never" : (arrived - fasterAt) + " ticks later")
+                    + ", stood " + stood + " tick(s) | " + String.join(" | ", said);
+            c.note(res);
+            if (fasterAt < 0 || arrived < 0 || arrived - fasterAt > 45 || stood > 0 || said.stream().anyMatch(l -> l.contains("lost"))) {
+                throw new AssertionError(res);
+            }
+        } finally {
+            c.server().command("attribute @p minecraft:movement_speed base set 0.1");
         }
     }
 

@@ -31,6 +31,23 @@ final class SimKit {
         return ctx.computeOnClient(mc -> ModUnderTest.call(target, method, new Class<?>[]{}, new Object[]{}));
     }
 
+    /** Every etherwarp trip inside a room costs Auto Clear {@code ticks} (0: its own prices), and what its run learned is gone. */
+    static void pinTripPrice(ClientGameTestContext ctx, int ticks) {
+        ctx.runOnClient(mc -> {
+            if (dev.testkit.gametest.mod.Mod.has("livemap.autoclear.TripPrice")) {
+                dev.testkit.gametest.mod.Mod.staticCall("livemap.autoclear.TripPrice", "newRun");
+                dev.testkit.gametest.mod.Mod.staticCall("livemap.autoclear.TripPrice", "testTicks", ticks);
+                return;
+            }
+            for (String f : new String[]{"tripMean", "tripMeanAt"}) {   // a jar before ac-tripcost-1223
+                java.util.Arrays.fill((double[]) dev.testkit.gametest.mod.Mod.field("autoclear.AutoClearFeature", f), ticks);
+            }
+            for (String f : new String[]{"tripSeen", "tripSeenAt"}) {
+                java.util.Arrays.fill((int[]) dev.testkit.gametest.mod.Mod.field("autoclear.AutoClearFeature", f), ticks > 0 ? 1 : 0);
+            }
+        });
+    }
+
     static boolean chatSeen(long mark, String text) {
         for (String l : LogTap.since(mark)) {
             if (l.contains("[CHAT]") && l.contains(text)) {

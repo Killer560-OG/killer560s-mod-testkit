@@ -44,7 +44,8 @@ public class SimImapGapTests implements FabricClientGameTest {
     static final String DOOR = "853-sim-imapgap-door";
     static final String POSITION = "854-sim-imapgap-position";
     static final String DOOR_CAM = "857-sim-imapgap-doorcam";
-    private static final String[] CASES = {HOVER, POSITION, CLICK, DOOR, DOOR_CAM};
+    static final String DOUBLE = "1225-sim-imapgap-double";
+    private static final String[] CASES = {HOVER, POSITION, CLICK, DOOR, DOOR_CAM, DOUBLE};
 
     private static final String LIVE = "com.killer560.hub.livemap.LiveMapFeature";
     private static final String FEATURE = "com.killer560.hub.livemap.InteractiveMapFeature";
@@ -104,6 +105,7 @@ public class SimImapGapTests implements FabricClientGameTest {
                         case CLICK -> caseClick(ctx, f);
                         case DOOR -> caseDoor(ctx, f);
                         case DOOR_CAM -> caseDoorCam(ctx, f);
+                        case DOUBLE -> caseDouble(ctx, f);
                         default -> { }
                     }
                 } catch (Throwable t) {
@@ -784,6 +786,146 @@ public class SimImapGapTests implements FabricClientGameTest {
         } finally {
             ctx.runOnClient(mc -> ModUnderTest.set(cfg, "setFaceDoorOnArrival", before));
         }
+    }
+
+    // ============================================================================================ 1225 double press
+
+    /**
+     * Double-Press Secrets on with Retarget Mid-Path off: the second press on a room goes to its start node (the first
+     * press's own path is what is in flight), and two presses on another room while a path runs leave that path alone.
+     */
+    private static void caseDouble(ClientGameTestContext ctx, List<String> f) {
+        Object cfg = ctx.computeOnClient(mc -> ModUnderTest.config("com.killer560.hub.livemap.LiveMapConfig"));
+        boolean retarget = (Boolean) read(ctx, cfg, "isMapRetargetMidPath");
+        boolean dbl = (Boolean) read(ctx, cfg, "isMapDoublePressStartNode");
+        int window = (Integer) read(ctx, cfg, "getMapDoublePressMs");
+        presses(ctx, cfg, false, true, 1000);
+        try {
+            Group a = room(ctx, "Waterfall", -1, -1);
+            if (a == null) {
+                f.add("no room 40-120 blocks away");
+                return;
+            }
+            Vec3 from = ctx.computeOnClient(mc -> mc.player.position());
+            long mark = LogTap.mark();
+            press(ctx, a.main());
+            ctx.waitTicks(2);
+            boolean busy = moving(ctx);
+            press(ctx, a.main());
+            Vec3 end = settle(ctx);
+            List<String> log = LogTap.since(mark);
+            long refused = count(log, "Already pathing");
+            long start = count(log, "Start-node warp to");
+            System.out.println(String.format(Locale.US, "[%s] %s pressed twice: a path in flight at the second press %s, refused"
+                    + " %d time(s), start node asked for %d time(s), from %s to %s", DOUBLE, a.name(), busy, refused, start,
+                    fmt(from), fmt(end)));
+            if (!busy) {
+                f.add("setup: the first press started no path, so the second was no press mid-path");
+            }
+            if (refused > 0) {
+                f.add("the second press was refused as already pathing");
+            }
+            if (start == 0) {
+                f.add("the second press did not ask for the room's start node");
+            }
+            if (!inside(ctx, a, end)) {
+                f.add("the trip did not end in " + a.name() + " (at " + fmt(end) + ")");
+            }
+
+            Group b = room(ctx, "Atlas", a.main(), -1);
+            Group other = b == null ? null : room(ctx, "", a.main(), b.main());
+            if (other == null) {
+                f.add("no two more rooms 40-120 blocks away");
+                return;
+            }
+            mark = LogTap.mark();
+            press(ctx, b.main());
+            ctx.waitTicks(1);
+            press(ctx, other.main());
+            press(ctx, other.main());
+            end = settle(ctx);
+            log = LogTap.since(mark);
+            refused = count(log, "Already pathing");
+            System.out.println(String.format(Locale.US, "[%s] on the way to %s, %s pressed twice: refused %d time(s), start node"
+                    + " asked for %d time(s), ended %s", DOUBLE, b.name(), other.name(), refused,
+                    count(log, "Start-node warp to"), fmt(end)));
+            if (refused != 2 || count(log, "Start-node warp to") > 0) {
+                f.add("two presses on another room mid-path were refused " + refused + " time(s), not twice");
+            }
+            if (!inside(ctx, b, end)) {
+                f.add("the presses on " + other.name() + " changed the trip to " + b.name() + " (at " + fmt(end) + ")");
+            }
+        } finally {
+            presses(ctx, cfg, retarget, dbl, window);
+        }
+    }
+
+    private static Object read(ClientGameTestContext ctx, Object cfg, String getter) {
+        return ctx.computeOnClient(mc -> ModUnderTest.call(cfg, getter, new Class<?>[]{}, new Object[]{}));
+    }
+
+    private static void presses(ClientGameTestContext ctx, Object cfg, boolean retarget, boolean dbl, int window) {
+        ctx.runOnClient(mc -> {
+            ModUnderTest.set(cfg, "setMapRetargetMidPath", retarget);
+            ModUnderTest.set(cfg, "setMapDoublePressStartNode", dbl);
+            ModUnderTest.call(cfg, "setMapDoublePressMs", new Class<?>[]{int.class}, new Object[]{window});
+        });
+    }
+
+    private static void press(ClientGameTestContext ctx, int cell) {
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(FEATURE, "onMapPress", new Class<?>[]{int.class}, new Object[]{cell}));
+    }
+
+    private static boolean moving(ClientGameTestContext ctx) {
+        return ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(EXECUTOR, "isBusy", new Class<?>[]{}, new Object[]{})
+                || (Boolean) ModUnderTest.staticCall(FEATURE, "isSteering", new Class<?>[]{}, new Object[]{}));
+    }
+
+    /** Waits until no path and no waiting map goal is left for 15 ticks. */
+    private static Vec3 settle(ClientGameTestContext ctx) {
+        int still = 0;
+        for (int i = 0; i < 600 && still < 15; i++) {
+            ctx.waitTicks(1);
+            still = moving(ctx) ? 0 : still + 1;
+        }
+        return ctx.computeOnClient(mc -> mc.player.position());
+    }
+
+    private static long count(List<String> log, String text) {
+        return log.stream().filter(l -> l.contains(text)).count();
+    }
+
+    /** {@code wanted}, else the nearest ordinary room 40-120 blocks away; never one of the two rooms given by main tile. */
+    private static Group room(ClientGameTestContext ctx, String wanted, int not, int nor) {
+        List<String> avoid = List.of("?", "Boulder", "Blood", "Entrance", "Fairy", "New Trap", "Old Trap", "Trap");
+        Vec3 at = ctx.computeOnClient(mc -> mc.player.position());
+        Group best = null;
+        double bestD = 120;
+        for (Group g : groups(ctx)) {
+            if (g.main() == not || g.main() == nor || avoid.contains(g.name()) || inside(ctx, g, at)) {
+                continue;
+            }
+            if (g.name().equals(wanted)) {
+                return g;
+            }
+            BlockPos c = cellCentre(ctx, g.main());
+            double d = Math.hypot(c.getX() - at.x, c.getZ() - at.z);
+            if (d >= 40 && d < bestD) {
+                best = g;
+                bestD = d;
+            }
+        }
+        return best;
+    }
+
+    private static boolean inside(ClientGameTestContext ctx, Group g, Vec3 at) {
+        for (int tile : g.tiles()) {
+            BlockPos c = cellCentre(ctx, tile);
+            if (Math.abs(at.x - (c.getX() + 0.5)) <= 16 && Math.abs(at.z - (c.getZ() + 0.5)) <= 16) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** An open door (or a locked one) of {@code type} 25-70 blocks away, or -1. */

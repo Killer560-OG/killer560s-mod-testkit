@@ -99,6 +99,7 @@ def machinePrismInstances = configPath("prismInstances", "")
 def machineRoomsInstance = testkitConfig("roomsInstance", "26.3 Mod Only Test")
 def machineSimInstance = testkitConfig("simInstance", "Map Logger")
 def machineWindowScreen = testkitConfig("windowScreen", "auto")
+def machineSpeed = testkitConfig("speed", "1")
 
 repositories {
 	// Cloud command framework — GrimAC's Fabric build expects it as a separate mod rather than bundling it.
@@ -160,6 +161,21 @@ if (!testmodCompatDir.directory) {
 			+ "${testmodCompatDir}. Copy the nearest src/testmod/mc*/java and fix what moved.")
 }
 sourceSets.testmod.java.srcDir testmodCompatDir
+
+// The clock of a client that runs test classes faster than 20 ticks a second (docs/speed.md): a Java agent, on the client
+// only with speed= above 1. The classes are compile-only here, so the agent's copy is the one everybody meets.
+sourceSets {
+	timewarp
+}
+dependencies {
+	clientCompileOnly sourceSets.timewarp.output
+}
+tasks.register("timewarpJar", Jar) {
+	from sourceSets.timewarp.output
+	archiveBaseName = "testkit-timewarp"
+	destinationDirectory = layout.buildDirectory.dir("timewarp")
+	manifest.attributes("Premain-Class": "dev.testkit.warp.WarpAgent", "Boot-Class-Path": archiveFileName.get())
+}
 
 tasks.register("testmodJar", Jar) {
 	from sourceSets.testmod.output
@@ -419,6 +435,26 @@ tasks.register("prepareTestServer") {
 			props.text = props.text.replaceAll(/(?m)^white-list=true\s*$/, "white-list=false")
 			logger.lifecycle("Test server white-list turned off (26.3 writes it on)")
 		}
+		// One flat world for every run: 20 blocks of stone up to y 60, a fixed seed, no water, grass or animals. On the random normal
+		// world a few runs got a hill, a spring or a herd in a case's lane. The air below costs a new chunk nothing, stone does.
+		// Values are escaped the way the server writes them back. A copied save (TestServer.seedWorldFrom) keeps its own terrain.
+		def world = [
+			"level-type"         : "minecraft\\:flat",
+			"generator-settings" : '{"layers"\\:[{"block"\\:"minecraft\\:air","height"\\:105},{"block"\\:"minecraft\\:stone","height"\\:20}],"biome"\\:"minecraft\\:plains"}',
+			"level-seed"         : "560",
+			"generate-structures": "false"
+		]
+		def oldProps = props.text
+		def flatProps = oldProps
+		world.each { key, value ->
+			def line = "${key}=${value}".toString()
+			def at = /(?m)^${key}=.*$/
+			flatProps = flatProps =~ at ? flatProps.replaceAll(at, java.util.regex.Matcher.quoteReplacement(line)) : flatProps + line + "\n"
+		}
+		if (flatProps != oldProps) {
+			props.text = flatProps
+			logger.lifecycle("Test server world set to flat stone")
+		}
 		// The port (-Pport, a pinned one, or the one picked above): patched in place, so every other line the server
 		// has written stays as it is. A -Pport pins it (port-pinned.txt); a picked one is marked port-auto.txt.
 		if (requestedPort != null) {
@@ -557,6 +593,11 @@ tasks.register("writeTestServerLaunch") {
 		// filled memory and the client gate (free RAM >= 6 GB) starved for hours (2026-11-10). -PtestServerXmx overrides.
 		if (!jvm.any { it.startsWith("-Xmx") }) {
 			jvm.add("-Xmx" + (project.findProperty("testServerXmx") ?: "4G"))
+		}
+		// The quick compiler only. The optimizing one spends some 45 CPU seconds on every start, more than it saves a
+		// server that lives for minutes, and a test machine runs several at once.
+		if (!jvm.any { it.startsWith("-XX:TieredStopAtLevel") }) {
+			jvm.add("-XX:TieredStopAtLevel=1")
 		}
 		// Joined with NUL, which TestServer.split() splits on, and not a space: on Windows loom passes the
 		// dev-launch flags in an @argfile whose path can contain spaces, and a space-joined list comes back as
@@ -734,12 +775,13 @@ tasks.matching { it.name == "runClientGameTest" }.configureEach {
 	// -PfullclearNoTraps=true plans floors without a trap room.
 	// 131e-sim-ac-1020: -PacCode=<map code> replays the floor a first run printed.
 	// 1020-sim-ac-speed: -PacsCodes=<file> (one map code a line) or -PacsRuns=N fresh floors, -PacsMobs=N live starred mobs
-	// a tile, -PacsHp=H their health, -PacsWalk=true walking, -PacsHype=true a Hyperion too, -PacsMinutes=M a floor's limit.
+	// a tile, -PacsHp=H their health, -PacsWalk=true walking, -PacsHype=true a Hyperion too, -PacsMinutes=M a floor's limit,
+	// -PacsPing=N every answer of the server N ms late.
 	// 1020-sim-300: -Pfullclear300=true (set by the scenario itself), -PfullclearLive=N live mobs a tile instead of the
 	// testkit's own placement, -PfullclearLiveHp=H.
 	// 1104-sim-spawnload: -PspawnloadReps=N rounds (default 3).
 	["fullclearRuns", "fullclearCode", "fullclearOut", "fullclearMobs", "fullclearCodes", "fullclearPlan", "fullclearNoTraps", "acCode",
-	 "acsCodes", "acsRuns", "acsMobs", "acsHp", "acsWalk", "acsHype", "acsHypeWeapon", "acsWeapon", "acsMinutes", "fullclearLive",
+	 "acsCodes", "acsRuns", "acsMobs", "acsHp", "acsWalk", "acsHype", "acsHypeWeapon", "acsWeapon", "acsMinutes", "acsPing", "fullclearLive",
 	 "fullclearLiveHp", "fullclearEntity", "fullclearReveal", "fullclearPredict", "mobfloorCode", "mobfloorWeapon", "mobfloorMinutes", "fullclearMobFloor", "spawnloadReps", "doorPin", "acpFloors", "acpModes"].each { k ->
 		if (project.hasProperty(k)) {
 			systemProperty "testkit.${k}", project.property(k)
@@ -891,6 +933,11 @@ tasks.matching { it.name == "runClientGameTest" }.configureEach {
 	// 10-11.6 GB on 2026-11-21, pushed his game into the page file and froze it for up to 9.9 s. A client that needs
 	// more now ends with an OutOfMemoryError (a failed run) instead. -PclientXmx=8G overrides; clientJvmArgs comes later and wins.
 	jvmArgs("-Xmx" + (project.findProperty("clientXmx") ?: "5G"), "-XX:+ExitOnOutOfMemoryError")
+	if (machineSpeed != "1") {
+		dependsOn "timewarpJar"
+		def agent = tasks.named("timewarpJar").flatMap { it.archiveFile }.get().asFile
+		jvmArgs("-javaagent:${agent}", "-Dtestkit.speed=${machineSpeed}")
+	}
 	if (project.hasProperty("clientJvmArgs")) {
 		jvmArgs(project.property("clientJvmArgs").toString().trim().split(/\s+|@@/) as List)
 	}
@@ -973,11 +1020,17 @@ tasks.matching { it.name == "runClientGameTest" }.configureEach {
 		systemProperty "killer560.test.noExternalOpen", "true"
 	}
 	systemProperty "testkit.quiet", noQuiet ? "false" : "true"
+	// A settings save lets the game go on after 50 ms and finishes on another thread. Cases read the file right after a save, so
+	// here the save waits as long as it takes; 1223-ui-settings-slow-disk sets the real 50 ms itself.
+	systemProperty "killer560.test.settingsWaitMs", "10000"
 	// The mod's unreleased main menu pictures (Green's TARGET scene, gradient C) show only in killer560's Title Screen GUI
 	// instance or with this property (mod MainMenuScenes.previewScenes, 2026-10-16); 1651-1653 check those pictures.
 	systemProperty "killer560smod.previewScenes", "true"
 	// Interactive Map tile clicks also plan without the center preference and log it (95 asserts the warps match).
 	systemProperty "killer560.test.checkFewest", "true"
+	// The mod writes its render-thread log lines on a thread of their own; cases read a line the moment it is logged.
+	// 1224-logic-logwrite-slowdisk switches it back.
+	systemProperty "killer560.test.logInline", "true"
 	// The mod menu's animations are instant (as with Animations: Off) unless a case drives their clock: the lockstep
 	// renders one frame per tick as fast as it can, and many cases read the very frame after a click (its text, its
 	// pixels). 1590-1596 drive the clock themselves (gui.MenuAnim.setClockForTest) and get the real durations.
