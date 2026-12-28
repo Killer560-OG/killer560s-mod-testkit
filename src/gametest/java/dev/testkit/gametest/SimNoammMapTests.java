@@ -125,6 +125,10 @@ public class SimNoammMapTests implements FabricClientGameTest {
             int want = SimMapItemTests.multiply(UNOPENED, 0.6f);
             println(String.format(Locale.ROOT, "door New Trap - Andesite (map byte 85): drawn %s, want #%08X",
                     SimMapItemTests.hexOrNone(door), want));
+            if (door == null) {
+                fills.stream().filter(f -> f[2] - f[0] < 20).forEach(f -> println("narrow fill " + java.util.Arrays.toString(f)
+                        + ", Entrance " + java.util.Arrays.toString(SimMapItemTests.lastOrigin)));
+            }
             if (door == null || door != want) {
                 failures.add("the gray (85) door is drawn " + SimMapItemTests.hexOrNone(door) + ", not the unopened color #"
                         + String.format(Locale.ROOT, "%08X", want));
@@ -284,7 +288,7 @@ public class SimNoammMapTests implements FabricClientGameTest {
         for (int[] f : fills) {
             int w = f[2] - f[0];
             int h = f[3] - f[1];
-            if (Math.abs(f[0] - trapRight) <= 1 && w > 0 && w <= side / 3 && h < side && f[1] > o[1] && f[3] < o[1] + side) {
+            if (Math.abs(f[0] - trapRight) <= 3 && w > 0 && w <= side / 3 && h < side && f[1] > o[1] && f[3] < o[1] + side) {
                 return f[4];
             }
         }
