@@ -1246,10 +1246,12 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     long w0 = c.ctx().computeOnClient(mc -> ((Number) ModUnderTest.staticCall(
                             "com.killer560.hub.pathfinding.ShortWalk", "walksStarted")).longValue());
                     acTripPrice = 300;
+                    walkForTest(c.ctx(), true);
                     try {
                         caseAutoClearHype(c, dev.testkit.gametest.SameTick.Act.OPEN_CLICK, false, false, true, "- walking (");
                     } finally {
                         acTripPrice = 0;
+                        walkForTest(c.ctx(), false);
                     }
                     long walks = c.ctx().computeOnClient(mc -> ((Number) ModUnderTest.staticCall(
                             "com.killer560.hub.pathfinding.ShortWalk", "walksStarted")).longValue()) - w0;
@@ -1288,6 +1290,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             }
             // simmobs2-1101: a sleeping Fel woken by an etherwarp, and by the forced walk after a setback;
             // a dropped Wither Key fetched by an etherwarp trip, and by the forced walk after a setback.
+            s.test("62-argrim-1227-acpost", c -> caseAcPost(c, null));
+            s.test("62-argrim-1227-same-acpost-use", c -> caseAcPost(c, dev.testkit.gametest.SameTick.Act.USE_CLICK));
+            s.test("62-argrim-1227-same-acpost-swap", c -> caseAcPost(c, dev.testkit.gametest.SameTick.Act.SWAP));
             s.test("62-argrim-1102-acfel", c -> caseAutoClearFel(c, false));
             s.test("62-argrim-1102-acfelwalk", c -> caseAutoClearFel(c, true));
             s.test("62-argrim-1102-ackey", c -> caseAutoClearKey(c, false));
@@ -16177,9 +16182,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         // 600 ticks, the cast never reached; 11-27 run). The same-tick part is the cast on arrival beside his click.
         acArmLine = act == dev.testkit.gametest.SameTick.Act.USE_CLICK ? "ended - in reach of" : null;
         acHitHusk = act == dev.testkit.gametest.SameTick.Act.ATTACK;
+        walkForTest(c.ctx(), true);
         try {
             caseAutoClearHype(c, act, second, false, true, "- walking (");
         } finally {
+            walkForTest(c.ctx(), false);
             acTripPrice = 0;
             acArmLine = null;
             acHitHusk = false;
@@ -18568,6 +18575,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             ModUnderTest.set(ModUnderTest.config(cfgName), "setMissedSecrets", true);
         });
         dev.testkit.gametest.SameTick st = null;
+        if (kind.equals("walk")) {
+            noWarpForTest(ctx, true);
+        }
         try {
             tpRel(ctx, 6.5 + 18, 10.5, 0f, 0f);
             ctx.waitTicks(5);
@@ -18638,6 +18648,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     + dev.testkit.harness.UseRotationWatch.violations());
             noteFlags(c, s);
         } finally {
+            noWarpForTest(ctx, false);
             if (st != null) {
                 dev.testkit.gametest.SameTick open = st;
                 ctx.runOnClient(mc -> open.close());
@@ -19704,7 +19715,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         c.ctx().waitTicks(5);
     }
 
-    /** Auto Clear on, Hyperion with hops, keys picked up, Walk When Faster on (the forced walks need it). */
+    /** Auto Clear on, Hyperion with hops, keys picked up, Walk When Stuck on (the forced walks need it). */
     private static void autoClearHyperion(ClientGameTestContext ctx) {
         ctx.runOnClient(mc -> {
             Object cfg = ModUnderTest.config(AC_CFG);
@@ -19715,6 +19726,99 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             Object hype = ModUnderTest.enumValue(AC_CFG + "$Weapon", "HYPERION");
             ModUnderTest.call(cfg, "setWeapon", new Class<?>[]{hype.getClass()}, new Object[]{hype});
         });
+    }
+
+    /** Every Auto Clear move reads as one no etherwarp makes (a jar without the hook walks on price). */
+    private static void noWarpForTest(ClientGameTestContext ctx, boolean on) {
+        ctx.runOnClient(mc -> {
+            try {
+                dev.testkit.gametest.mod.Mod.setField("com.killer560.hub.autosecret.SecretFetch", "noWarpForTest", on);
+            } catch (Throwable ignored) {
+            }
+        });
+    }
+
+    private static void walkForTest(ClientGameTestContext ctx, boolean on) {
+        ctx.runOnClient(mc -> {
+            try {
+                ModUnderTest.staticCall(AC, "walkForTest", new Class<?>[]{boolean.class}, new Object[]{on});
+            } catch (Throwable ignored) {
+            }
+        });
+    }
+
+    /**
+     * 62-argrim-1227-*acpost* (ac-bridges-chambers-1227, his 12-27 Chambers): a Wither Impact left him with a post in his
+     * feet block, no warp left it, and five trips in a row failed there before the room was given up. Auto Clear must walk
+     * out and then warp to the mobs. His {@code act} goes in the ticks from the walk's start.
+     */
+    private static void caseAcPost(Session c, dev.testkit.gametest.SameTick.Act act) {
+        ClientGameTestContext ctx = c.ctx();
+        resetRoutes(ctx);
+        arena(ctx, false);
+        clearStarred(c);
+        autoClearHyperion(ctx);
+        ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(AC_CFG), "setHyperionHops", false));
+        Map<int[], String> post = new LinkedHashMap<>();
+        Map<int[], String> gone = new LinkedHashMap<>();
+        for (int y = F; y <= F + 2; y++) {
+            post.put(new int[]{6, y, 20}, "minecraft:oak_fence");
+            gone.put(new int[]{6, y, 20}, "minecraft:air");
+        }
+        dev.testkit.gametest.SameTick st = null;
+        try {
+            setBlocks(ctx, post);
+            tpRel(ctx, 6.7, 20.93, 0f, 0f);
+            // His own items: the walk out leaves his hand alone, so an empty one sends nothing for his click.
+            c.server().command("item replace entity @a hotbar.7 with stick");
+            c.server().command("item replace entity @a hotbar.8 with stick");
+            ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(7));
+            ctx.waitTicks(5);
+            for (double[] sp : new double[][]{{18.5, 15.5}, {21.5, 23.5}}) {
+                Vec3 at = relFeet(ctx, sp[0], sp[1]);
+                c.hx().call("dungeon.starred", "x", at.x, "y", at.y, "z", at.z);
+            }
+            ctx.waitTicks(20);
+            long m = LogTap.mark();
+            startSampling(ctx);
+            st = act == null ? null : ctx.computeOnClient(mc -> {
+                dev.testkit.gametest.SameTick t = dev.testkit.gametest.SameTick.start(act, 1,
+                        p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket
+                                || p instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket, 7, 8)
+                        .armedBy(() -> logHas(m, "walking out to"));
+                t.allow(NOWAY_ACT_TICKS);
+                return t;
+            });
+            var ends = startClear(ctx);
+            boolean finished = waitFor(ctx, 600, () -> {
+                return ends.get(0).get() != null || ends.get(1).get() != null;
+            });
+            ctx.waitTicks(10);
+            if (st != null) {
+                dev.testkit.gametest.SameTick his = st;
+                ctx.runOnClient(mc -> his.close());
+            }
+            List<Sample> s = stopSampling(ctx);
+            printTrace("acpost", s);
+            printAutoClear(m);
+            check(logHas(m, "walking out to"), "Auto Clear never walked out of the post's block (finished " + finished
+                    + ", gave up " + ends.get(1).get() + ")");
+            check(ends.get(0).get() != null, "the room was not cleared after the walk out: gave up " + ends.get(1).get());
+            if (st != null) {
+                dev.testkit.gametest.SameTick.judge(c, st, "acpost " + act, dev.testkit.gametest.SameTick.Expect.ACTED);
+            }
+            check(dev.testkit.harness.UseRotationWatch.violations().isEmpty(), "two looks before one movement packet: "
+                    + dev.testkit.harness.UseRotationWatch.violations());
+            noteFlags(c, s);
+        } finally {
+            if (st != null) {
+                dev.testkit.gametest.SameTick open = st;
+                ctx.runOnClient(mc -> open.close());
+            }
+            ctx.runOnClient(mc -> ModUnderTest.staticCall(AC, "cancel"));
+            setBlocks(ctx, gone);
+            clearStarred(c);
+        }
     }
 
     private static void setArWeapon(ClientGameTestContext ctx, String setter, String weapon) {
