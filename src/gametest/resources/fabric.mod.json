@@ -349,6 +349,7 @@
 			"dev.testkit.gametest.SimAcYellow1205Tests",
 			"dev.testkit.gametest.SimAcBloodFirst1118Tests",
 			"dev.testkit.gametest.SimAcRushFirst1223Tests",
+			"dev.testkit.gametest.SimRushFloorStart1228Tests",
 			"dev.testkit.gametest.SimAcQuizDoor1223Tests",
 			"dev.testkit.gametest.SimAcQuizPuzzleGap1225Tests",
       "dev.testkit.gametest.SimApCharges1226Tests",
