@@ -1,0 +1,275 @@
+package dev.testkit.gametest;
+
+import dev.testkit.gametest.logic.LayoutGuess1222Cases;
+import dev.testkit.gametest.mod.Mod;
+import dev.testkit.harness.Report;
+
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.state.gui.GuiRenderState;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * 1227-sim-predict-look (predict-look-1227): a guess looks like the map it extends. On the floor of 1222's picture, with
+ * names and the Wither Door Outline on: every guessed room tile is its whole square in a lightly dimmed type color with
+ * nothing translucent on it, every guessed door has a real door's rectangle and a dimmed door color (a wither door with
+ * its frame), the guessed Blood Room is labeled "Blood", and a real door and a real room keep those same rectangles at
+ * full color. Screenshots: the guess, the corner opened, half the floor opened.
+ */
+@dev.testkit.harness.RequiresMod("killer560smod")
+public class SimPredictLook1227Tests implements FabricClientGameTest {
+
+    static final String CASE = "1227-sim-predict-look";
+    private static final String PL = "livemap.PredictedLayout";
+    private static final String MAP = "livemap.LiveMapConfig";
+    private static final String PCFG = "livemap.predict.PredictiveRoomsConfig";
+    private static final String PAINTER = "livemap.MapPainter";
+    private static final String[] TYPES = {"ENTRANCE", "NORMAL", "PUZZLE", "TRAP", "CHAMPION", "BLOOD", "FAIRY", "RARE"};
+    private static final int CORNER = 120;
+
+    @Override
+    public void runTest(ClientGameTestContext ctx) {
+        if (Scenario.skip(CASE)) {
+            return;
+        }
+        LogTap.install();
+        if (!SimLayoutGuess1222Tests.loadRooms(ctx)) {
+            Scenario.skipped(CASE, "needs real room captures and room database");
+            return;
+        }
+        List<AutoCloseable> restore = new ArrayList<>();
+        List<String> failures = new ArrayList<>();
+        int[] window = ctx.computeOnClient(mc -> new int[]{mc.getWindow().getScreenWidth(), mc.getWindow().getScreenHeight()});
+        try {
+            ctx.getInput().resizeWindow(1280, 720);
+            ctx.runOnClient(mc -> {
+                int scale = mc.options.guiScale().get();
+                restore.add(0, () -> mc.options.guiScale().set(scale));
+                mc.options.guiScale().set(4);
+                restore.add(0, Mod.with("hud.HudConfig", "AutoScale", false));
+                restore.add(0, Mod.with("mapping.MappingConfig", "ExtraInfoEnabled", false));
+                restore.add(0, Mod.with("autopuzzles.AutoPuzzlesConfig", "AutoPuzzlesMasterEnabled", false));
+                restore.add(0, Mod.with(MAP, "Enabled", true));
+                restore.add(0, Mod.with(MAP, "RoomLabels", 4));
+                restore.add(0, Mod.with(MAP, "ColourByType", true));
+                restore.add(0, Mod.with(MAP, "FunnyMap", false));
+                restore.add(0, Mod.with(MAP, "WitherDoorOutline", true));
+                restore.add(0, Mod.with(PCFG, "Enabled", false));
+                restore.add(0, Mod.with(PCFG, "SpecialGuess", true));
+                restore.add(0, Mod.with(PCFG, "LayoutGuess", true));
+                restore.add(0, LayoutGuess1222Cases.puzzles(2)::run);
+            });
+            body(ctx, failures);
+        } catch (Throwable t) {
+            failures.add("scenario threw: " + t);
+            t.printStackTrace(System.out);
+        } finally {
+            ctx.runOnClient(mc -> {
+                for (AutoCloseable r : restore) {
+                    try {
+                        r.close();
+                    } catch (Exception e) {
+                        println("restore failed: " + e);
+                    }
+                }
+            });
+            ctx.getInput().resizeWindow(window[0], window[1]);
+            SimAutoClearSpeedTests.leave(ctx);
+        }
+        println(failures.isEmpty() ? "PASS" : "FAIL: " + String.join("; ", failures));
+        if (!failures.isEmpty()) {
+            throw new AssertionError(failures.size() + " problem(s): " + String.join("; ", failures));
+        }
+    }
+
+    private static void body(ClientGameTestContext ctx, List<String> failures) {
+        if (!SimLayoutGuess1222Tests.scene(ctx)) {
+            failures.add("the painted map was not read");
+            return;
+        }
+        int waited = 0;
+        while (waited < 200 && !ctx.computeOnClient(mc -> (Boolean) Mod.call(Mod.staticCall(PL, "current"), "any"))) {
+            ctx.waitTicks(1);
+            waited++;
+        }
+        ctx.waitTicks(10);
+        List<String> texts = new ArrayList<>();
+        List<int[]> fills = draw(ctx, texts);
+        screenshot(ctx, "guess");
+        String plan = ctx.computeOnClient(mc -> (String) Mod.staticCall(PL, "testPlan"));
+        println("plan " + plan);
+
+        int hidden = 0;
+        for (int t = 0; t < 36; t++) {
+            int idx = t / 6 * 2 * 11 + t % 6 * 2;
+            if (idx == CORNER || !ctx.computeOnClient(mc -> (Boolean) Mod.staticCall(PL, "drawsAt", idx))) {
+                continue; // the corner is the split special room
+            }
+            hidden++;
+            int[] sq = rect(ctx, t % 6 * 20, t / 6 * 20, 16, 16);
+            List<int[]> on = on(fills, sq);
+            if (on.stream().noneMatch(f -> covers(f, sq) && dimmedType(ctx, f[4]))) {
+                failures.add("guessed tile " + t + " is not its whole square in a lightly dimmed type color: " + show(on));
+            }
+            if (on.stream().anyMatch(f -> (f[4] >>> 24) != 0xFF)) {
+                failures.add("guessed tile " + t + " has something of its own drawn over it: " + show(on));
+            }
+        }
+        println(hidden + " guessed tile(s) checked");
+        if (hidden < 20) {
+            failures.add("only " + hidden + " guessed tiles");
+        }
+
+        int doors = 0;
+        int wither = 0;
+        for (String part : plan.split(";")) {
+            if (!part.startsWith("door ")) {
+                continue;
+            }
+            String[] n = part.substring(5).split("[,-]");
+            int[] sq = door(ctx, Integer.parseInt(n[0]), Integer.parseInt(n[1]), Integer.parseInt(n[2]), Integer.parseInt(n[3]));
+            List<int[]> exact = fills.stream().filter(f -> Arrays.equals(Arrays.copyOf(f, 4), sq)).toList();
+            if (exact.stream().anyMatch(f -> dimmedDoor(ctx, f[4]))) {
+                doors++;
+                wither += exact.stream().anyMatch(f -> dimmed(f[4], color(ctx, "getColorWitherDoor"))) ? 1 : 0;
+            } else {
+                failures.add(part + " has no dimmed door on a real door's rectangle " + Arrays.toString(sq) + ": " + show(on(fills, sq)));
+            }
+        }
+        long frame = fills.stream().filter(f -> dimmed(f[4], color(ctx, "drawnWitherDoorOutlineColor"))).count();
+        println(doors + " guessed door(s), " + wither + " wither, " + frame + " frame fill(s)");
+        if (doors < 8 || wither < 1 || frame < 4) {
+            failures.add("too few guessed doors: " + doors + ", " + wither + " wither, " + frame + " frame fill(s)");
+        }
+        println("texts " + texts);
+        if (texts.stream().noneMatch("Blood"::equals)) {
+            failures.add("the guessed Blood Room has no \"Blood\" label: " + texts);
+        }
+
+        // the real wither door of this frame: Cathedral (1,3 in tiles 2,3) to the Library
+        int[] real = door(ctx, 3, 3, 4, 3);
+        if (fills.stream().noneMatch(f -> Arrays.equals(Arrays.copyOf(f, 4), real))) {
+            failures.add("the real wither door is not on " + Arrays.toString(real) + ": " + show(on(fills, real)));
+        }
+
+        SimLayoutGuess1222Tests.showMap(ctx, LayoutGuess1222Cases.OPENED);
+        ctx.waitTicks(40);
+        int[] corner = rect(ctx, 100, 100, 16, 16);
+        List<int[]> opened = draw(ctx, new ArrayList<>());
+        int puzzle = ctx.computeOnClient(mc -> (Integer) Mod.staticCall(PAINTER, "typeColor", "PUZZLE", Mod.cfg(MAP)));
+        if (on(opened, corner).stream().noneMatch(f -> f[4] == puzzle && covers(f, corner))) {
+            failures.add("the opened corner is not the real puzzle room on the same square: " + show(on(opened, corner)));
+        }
+        screenshot(ctx, "opened");
+        SimLayoutGuess1222Tests.showMap(ctx, SimLayoutGuess1222Tests.HALF);
+        ctx.waitTicks(60);
+        screenshot(ctx, "half");
+    }
+
+    /** The HUD map as {@link SimMapItemTests#extract} draws it, its texts added to {@code texts}. */
+    private static List<int[]> draw(ClientGameTestContext ctx, List<String> texts) {
+        return ctx.computeOnClient(mc -> {
+            GuiRenderState state = new GuiRenderState();
+            GuiGraphicsExtractor g = new GuiGraphicsExtractor(mc, state, -1, -1);
+            g.pose().pushMatrix();
+            try {
+                g.pose().translate(20, 20);
+                g.pose().scale(2f, 2f);
+                Mod.cls("hud.HudElement").getMethod("render", GuiGraphicsExtractor.class, int.class, int.class)
+                        .invoke(Mod.staticCall("hud.HudElementRegistry", "byId", "live_map"), g, 0, 0);
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError("render of live_map threw: " + e.getCause(), e);
+            } finally {
+                g.pose().popMatrix();
+            }
+            state.forEachText(t -> texts.add(TextRuns.string(t)));
+            return SimMapItemTests.quads(state);
+        });
+    }
+
+    /** A rectangle in map units, in {@link #draw}'s frame. */
+    private static int[] rect(ClientGameTestContext ctx, int x, int y, int w, int h) {
+        return ctx.computeOnClient(mc -> {
+            float ppu = ((Number) Mod.get(MAP, "getRoomPx")).floatValue() / 16f;
+            float margin = ((float[]) Mod.staticCall("livemap.LiveMapHudElement", "testFrame"))[1];
+            int[] units = {x, y, x + w, y + h};
+            return Arrays.stream(units).map(u -> 20 + 2 * Math.round(margin + u * ppu)).toArray();
+        });
+    }
+
+    /** The real door rectangle ({@code MapPainter.doorUnits}) between two tiles. */
+    private static int[] door(ClientGameTestContext ctx, int c0, int r0, int c1, int r1) {
+        float[] u = ctx.computeOnClient(mc -> (float[]) Mod.staticCall(PAINTER, "doorUnits", c0 + c1, r0 + r1));
+        return rect(ctx, (int) u[0], (int) u[1], (int) u[2], (int) u[3]);
+    }
+
+    private static int color(ClientGameTestContext ctx, String getter) {
+        return ctx.computeOnClient(mc -> (Integer) Mod.call(Mod.cfg(MAP), getter));
+    }
+
+    /** {@code fill} is {@code real} dimmed as a guess is: between 66% and 80%. */
+    static boolean dimmed(int fill, int real) {
+        for (int i = 0; i <= 100; i++) {
+            if (fill == SimMapItemTests.multiply(real, 0.66f + 0.14f * (i / 100f))) {
+                return true;
+            }
+        }
+        // the sure value is a float, so a channel can land one step off the sampled ones
+        for (int shift = 0; shift <= 16; shift += 8) {
+            int f = fill >> shift & 0xFF;
+            int r = real >> shift & 0xFF;
+            if (f < Math.round(r * 0.66f) || f > Math.round(r * 0.80f)) {
+                return false;
+            }
+        }
+        return (fill >>> 24) == (real >>> 24) && (real & 0xFFFFFF) != 0;
+    }
+
+    static boolean dimmedType(ClientGameTestContext ctx, int fill) {
+        return Arrays.stream(TYPES).anyMatch(type -> dimmed(fill,
+                ctx.computeOnClient(mc -> (Integer) Mod.staticCall(PAINTER, "typeColor", type, Mod.cfg(MAP)))));
+    }
+
+    static boolean dimmedDoor(ClientGameTestContext ctx, int fill) {
+        return dimmedType(ctx, fill) || dimmed(fill, color(ctx, "getColorWitherDoor"))
+                || dimmed(fill, ctx.computeOnClient(mc -> (Integer) Mod.call(Mod.cfg(MAP), "color",
+                        Mod.field("livemap.MapThemes", "BLOOD_DOOR"))));
+    }
+
+    /** A guessed door in any frame: a dimmed door color in a door's 6 by 4 proportion. */
+    static boolean guessedDoor(ClientGameTestContext ctx, int[] f) {
+        int w = f[2] - f[0];
+        int h = f[3] - f[1];
+        float ratio = Math.max(w, h) / (float) Math.max(1, Math.min(w, h));
+        return Math.min(w, h) > 2 && ratio > 1.3f && ratio < 1.75f && dimmedDoor(ctx, f[4]);
+    }
+
+    private static List<int[]> on(List<int[]> fills, int[] r) {
+        return fills.stream().filter(f -> f[0] < r[2] && f[2] > r[0] && f[1] < r[3] && f[3] > r[1]).toList();
+    }
+
+    private static boolean covers(int[] f, int[] r) {
+        return f[0] <= r[0] && f[1] <= r[1] && f[2] >= r[2] && f[3] >= r[3];
+    }
+
+    private static String show(List<int[]> fills) {
+        StringBuilder sb = new StringBuilder(fills.isEmpty() ? "none" : "");
+        for (int[] f : fills) {
+            sb.append(String.format(Locale.ROOT, "%d,%d-%d,%d#%08X ", f[0], f[1], f[2], f[3], f[4]));
+        }
+        return sb.toString().trim();
+    }
+
+    private static void screenshot(ClientGameTestContext ctx, String name) {
+        println("screenshot " + ctx.takeScreenshot(Report.fileName(CASE + "-" + name)));
+    }
+
+    private static void println(String line) {
+        System.out.println("[" + CASE + "] " + line);
+    }
+}
