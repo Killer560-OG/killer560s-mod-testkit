@@ -348,9 +348,10 @@ public final class SimWaterReplan1209Tests {
         private int most;
         /** The solver's card is off through the whole board. */
         private boolean cardOff;
-        /** The eye height the sim casts Auto Water Board's first warp from, NaN for its own: 1.62 lands it past the spot, one under the floor drops it. Then the tick to put it back. */
+        /** The eye height the sim casts Auto Water Board's first warp from, NaN for its own: one too high lands it past the spot, one under the floor drops it. Then the tick to put it back. */
         private double castEye = Double.NaN;
         private int castBack = -1;
+        private boolean castSet;
         private String doorsNow = "";
         /** Ticks from the board being read to a click being shown. */
         private int waited;
@@ -421,7 +422,7 @@ public final class SimWaterReplan1209Tests {
             long click = tickOf(log, "click detail");
             boolean refused = LogTap.since(mark).stream().anyMatch(l -> l.contains("[Sim] etherwarp refused"));
             boolean seen = log.stream().anyMatch(l -> l.contains(past ? " instead, " : "sending the use again"));
-            summary += "; the first warp " + (past ? "cast from the standing eye" : "dropped") + ": first lever " + (click - from) + " ticks after it was decided, seen " + seen;
+            summary += "; the first warp " + (past ? "cast from too high" : "dropped") + ": first lever " + (click - from) + " ticks after it was decided, seen " + seen;
             if (from < 0 || click < 0 || castBack < 0) return "no warp to a lever went out: the case did not act";
             if (!past && !refused) return "the sim did not drop the warp: the case did not act";
             if (click - from > 30) return "the first lever was clicked " + (click - from) + " ticks after its warp " + (past ? "landed past the spot" : "was dropped") + " (want 30 at most)";
@@ -460,7 +461,6 @@ public final class SimWaterReplan1209Tests {
                 optimizedBefore = ModUnderTest.getBoolean(cfg, "isOptimizedPath");
                 ModUnderTest.set(cfg, "setOptimizedPath", false);
             });
-            if (!Double.isNaN(castEye)) castEye(castEye);
             if (cardOff) {
                 ServerGates.watch();
                 return;
@@ -611,6 +611,11 @@ public final class SimWaterReplan1209Tests {
         void tick(ClientGameTestContext ctx, int t, int solvedAt, boolean container) {
             lastT = t;
             if (!Double.isNaN(castEye)) {
+                // Only now: the trip into the room warps with the sim's own eye.
+                if (!castSet && LogTap.since(mark).stream().anyMatch(l -> l.contains("Water: repositioning onto"))) {
+                    castSet = true;
+                    castEye(castEye);
+                }
                 if (castBack < 0 && LogTap.since(mark).stream().anyMatch(l -> l.contains("Water: warp sent onto"))) castBack = t + 2;
                 if (t == castBack) castEye(Double.NaN);
             }
@@ -1345,7 +1350,7 @@ public final class SimWaterReplan1209Tests {
         @Override
         SolveExtra extra() {
             Live live = (Live) super.extra();
-            live.castEye = 1.62;
+            live.castEye = 1.95; // on this short a warp the standing eye's 1.62 still hits the spot
             return live;
         }
     }
