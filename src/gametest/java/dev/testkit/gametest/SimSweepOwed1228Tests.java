@@ -85,7 +85,7 @@ public final class SimSweepOwed1228Tests implements FabricClientGameTest {
         String detail = "";
         try {
             if (floorBefore.isBlank()) {
-                System.setProperty("testkit.mobfloorCode", ctx.computeOnClient(mc -> openFloor()));
+                System.setProperty("testkit.mobfloorCode", SimAcBloodFirst1118Tests.FIXED_FLOOR);
             }
             ctx.runOnClient(mc -> {
                 mc.options.renderDistance().set(16);
@@ -136,6 +136,16 @@ public final class SimSweepOwed1228Tests implements FabricClientGameTest {
         List<String> problems = new ArrayList<>();
         SimMobFloorTests.buildMobFloor(ctx, problems, new ArrayList<>());
         check(ctx.computeOnClient(mc -> mc.level != null), "the floor did not load: " + problems);
+        // Every wither door open: a shut one decides the next room by its key.
+        int opened = ctx.computeOnClient(mc -> {
+            int n = 0;
+            for (int cell : (List<Integer>) ModUnderTest.staticCall("com.killer560.hub.roomsim.SimMobFloor", "witherDoorCellsForTest")) {
+                n += (Boolean) Mod.staticCall("roomsim.SimDoors", "openDoorAtCell", mc, cell) ? 1 : 0;
+            }
+            return n;
+        });
+        check(opened > 0, "no wither door of the floor opened");
+        ctx.waitTicks(60);
         List<SimAutopilotTests.Status> rooms = ctx.computeOnClient(SimAutopilotTests::readStatus);
         Map<String, JsonObject> routes = new HashMap<>();
         for (SimAutopilotTests.Status s : rooms) {
@@ -250,20 +260,6 @@ public final class SimSweepOwed1228Tests implements FabricClientGameTest {
                     + " did not go on from secret to secret: " + got);
         }
         return got;
-    }
-
-    /** The fixed floor with its wither doors as normal ones: every room is in reach from the start. */
-    private static String openFloor() {
-        String codes = "com.killer560.hub.roomsim.MapCode";
-        Object floor = ModUnderTest.staticCall(codes, "decode", new Class<?>[]{String.class},
-                new Object[]{SimAcBloodFirst1118Tests.FIXED_FLOOR});
-        int[] doors = (int[]) ModUnderTest.call(floor, "cellDoor", new Class<?>[]{}, new Object[]{});
-        int wither = (Integer) Mod.field("com.killer560.hub.livemap.DungeonLayout", "DOOR_WITHER");
-        int normal = (Integer) Mod.field("com.killer560.hub.livemap.DungeonLayout", "DOOR_NORMAL");
-        for (int i = 0; i < doors.length; i++) {
-            doors[i] = doors[i] == wither ? normal : doors[i];
-        }
-        return (String) ModUnderTest.staticCall(codes, "encodeDecoded", new Class<?>[]{floor.getClass()}, new Object[]{floor});
     }
 
     private static boolean mobRoom(int room) {
