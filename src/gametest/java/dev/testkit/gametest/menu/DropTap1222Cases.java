@@ -584,9 +584,10 @@ final class DropTap1222Cases {
                 Mod.call(cfgObj, "setScreenTitlePattern", Mod.field(CFG, "DEFAULT_SCREEN_TITLE_PATTERN"));
             });
             list(c, cfgObj, true);
-            c.ctx().runOnClient(mc -> Latency.install(100));
-            c.ctx().waitTicks(100); // a ping a second: the mod's median follows the new round trip
-            int visits = 10;
+            // The first answer has to be over 10 ticks away (the refused wait) for an early one to count against a later click.
+            c.ctx().runOnClient(mc -> Latency.install(700));
+            c.ctx().waitTicks(200); // a ping a second: the mod's median follows the new round trip
+            int visits = 5;
             int sold = c.events("sell.sold").size();
             List<String> results = new ArrayList<>();
             List<String> refused = new ArrayList<>();
