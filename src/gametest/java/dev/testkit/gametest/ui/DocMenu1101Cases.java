@@ -27,7 +27,7 @@ import java.util.List;
  *       Escape and Backspace both clear it (1129).</li>
  *   <li>etherwarp: one Etherwarp card (no Left Click Etherwarp card), its rows in order with no explanation lines and
  *       a tooltip on each, Works For the last legit rows, the cheat rows under it, Left Click Etherwarp last, the card's
- *       switch standing for both; Multi Warps gates Warps Per Tick and Aimed Warps; Dungeons Only stops ZPEW outside a
+ *       switch standing for both; Multi Warps gates its own rows; Dungeons Only stops ZPEW outside a
  *       dungeon; searching zpew finds the Zero Ping Etherwarp row.</li>
  *   <li>video browser: searching tiktok, tictok, yt, youtube and web finds Video Browser; its Auto Scroll row flips and
  *       saves the setting; the end-of-video watcher script is in the jar.</li>
@@ -347,7 +347,6 @@ final class DocMenu1101Cases {
         boolean wasOn = (Boolean) Mod.call(cfg, "isEnabled");
         boolean wasMulti = (Boolean) Mod.call(cfg, "isMultiWarps");
         boolean wasDungeons = (Boolean) Mod.call(cfg, "isDungeonsOnly");
-        int wasWpt = (Integer) Mod.call(cfg, "getWarpsPerTick");
         try {
             c.onClient(mc -> {
                 boolean lceCard = false;
@@ -384,7 +383,6 @@ final class DocMenu1101Cases {
                 Mod.call(cfg, "setEnabled", true);
                 Mod.call(cfg, "setMultiWarps", false);
                 Mod.call(cfg, "setDungeonsOnly", false);
-                Mod.call(cfg, "setWarpsPerTick", 3);
                 Screen s = open(mc);
                 Mod.call(s, "openFeature", tab);
                 List<String> l = new ArrayList<>();
@@ -414,8 +412,6 @@ final class DocMenu1101Cases {
                 }
                 c.check(cuts.indexOf("Zero Ping Etherwarp") == 0, "the first row is not Zero Ping Etherwarp: " + cuts);
                 c.check(cuts.contains("Dungeons Only"), "no Dungeons Only row: " + cuts);
-                c.check(!cuts.contains("Warps Per Tick") && !cuts.contains("Aimed Warps"),
-                        "Warps Per Tick / Aimed Warps show with Multi Warps off: " + cuts);
                 int works = cuts.indexOf("Works For");
                 int give = cuts.indexOf("Give Up After");
                 c.check(works > give && give > 0, "Works For is not after the settings: " + cuts);
@@ -439,8 +435,7 @@ final class DocMenu1101Cases {
                     Object master = Mod.field(s, "drawerMaster");
                     int parts = ((List<?>) Mod.call(master, "parts")).size();
                     c.check(parts == 3, "the Etherwarp switch stands for " + parts + " rows, want 3 (ZPEW, Multi Warps, Left Click)");
-                    c.check((Integer) Mod.call(cfg, "effectiveWarpsPerTick") == 1, "Warps Per Tick 3 applies with Multi Warps off");
-                    // Multi Warps on: the two rows come, and Warps Per Tick applies.
+                    // Multi Warps on: its rows come; his own warps have none.
                     for (AbstractWidget w : MenuACases.paneRows(s)) {
                         if (cut(ModScreenDriver.label(w)).equals("Multi Warps") && !(w instanceof StringWidget)) {
                             Mod.call(w, "press");
@@ -453,10 +448,12 @@ final class DocMenu1101Cases {
                     }
                     c.note("with Multi Warps pressed on: " + on);
                     c.check((Boolean) Mod.call(cfg, "isMultiWarps"), "pressing Multi Warps did not turn it on");
-                    c.check(on.contains("Warps Per Tick") && on.contains("Aimed Warps") && on.contains("Multi Warps For"),
-                            "Multi Warps on, but no Warps Per Tick / Aimed Warps / Multi Warps For rows: " + on);
-                    c.check((Integer) Mod.call(cfg, "effectiveWarpsPerTick") == 3, "Warps Per Tick 3 does not apply with "
-                            + "Multi Warps on");
+                    c.check(on.contains("Auto Charge") && on.contains("Multi Warps For")
+                            && !on.contains("Warps Per Tick") && !on.contains("Aimed Warps"),
+                            "Multi Warps on: wrong rows: " + on);
+                    int from = on.indexOf("Multi Warps For");
+                    c.check(from >= 0 && !on.subList(from, on.lastIndexOf("Left Click Etherwarp")).contains("Manual"),
+                            "Multi Warps For still has a Manual switch: " + on);
                     Mod.staticCall(ZP, "load");
                     c.check((Boolean) Mod.call(Mod.cfg(ZP), "isMultiWarps"), "Multi Warps did not survive a reload");
                 } else {
@@ -485,7 +482,6 @@ final class DocMenu1101Cases {
                 Mod.call(z, "setEnabled", wasOn);
                 Mod.call(z, "setMultiWarps", wasMulti);
                 Mod.call(z, "setDungeonsOnly", wasDungeons);
-                Mod.call(z, "setWarpsPerTick", wasWpt);
                 Mod.call(z, "save");
                 return null;
             });

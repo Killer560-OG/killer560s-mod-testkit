@@ -52,7 +52,7 @@ final class MasterSweepCases {
                 "Melody Keys", "Hide Completion Titles", "Hide Completion Chat"});
         PINNED.put("ZeroPingEtherwarpTab", new String[]{"!Zero Ping Etherwarp", "!Left Click Etherwarp"});
         // Mod menufix2-1102 (killer560 2026-11-02): Thorn Triggerbot folded into the Thorn card's cheat section.
-        PINNED.put("ThornTab", new String[]{"Spirit Bear HUD", "Overkill Chat", "Thorn Highlight", "Stun Spot Waypoints",
+        PINNED.put("ThornTab", new String[]{"Spirit Bear HUD", "Overkill Chat", "Overkill To Party", "Thorn Highlight", "Stun Spot Waypoints",
                 "!All Mobs Through Walls", "!Bats Through Walls", "!Thorn Triggerbot"});
         // Mod witheraim-1111: the Wither Aimbot has its own switch beside the triggerbot's in the same (cheat) tab.
         PINNED.put("GoldorTriggerbotTab", new String[]{"!Wither Boss Triggerbot", "!Wither Aimbot"});
@@ -60,7 +60,7 @@ final class MasterSweepCases {
 
     /** Rows that do nothing on their own, so they must not make a card read ON. */
     private static final Map<String, String[]> NOT_PARTS = Map.of(
-            "ThornTab", new String[]{"Show Overkill", "Overkill To Party"});
+            "ThornTab", new String[]{"Show Overkill"});
 
     // ---- 525 --------------------------------------------------------------------------------------------------------
 

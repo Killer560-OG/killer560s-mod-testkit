@@ -163,7 +163,6 @@ public class SimAutoClearTests implements FabricClientGameTest {
     }
 
     private static void body(ClientGameTestContext ctx, List<String> failures) {
-        long warmMark = LogTap.mark();
         // ---- a floor with a mob room on the blood rush and two off it --------------------------------------------
         List<Room> rooms = null;
         Room rush = null;
@@ -179,7 +178,7 @@ public class SimAutoClearTests implements FabricClientGameTest {
             ctx.waitFor(mc -> mc.level != null);
             Scenario.awaitSimBuild(ctx, before);
             ctx.waitTicks(80);
-            awaitFloorChunks(ctx);
+            FloorChunks.await(ctx);
             rooms = floor(ctx);
             off.clear();
             Vec3 me = ctx.computeOnClient(mc -> mc.player.position());
@@ -299,17 +298,7 @@ public class SimAutoClearTests implements FabricClientGameTest {
         // ends "no etherwarp path (4 tries)" with nothing moved (2026-11-04: three clients, the full graph came 28 s after
         // the floor on an idle PC and later still under load; 131 failed room, correction and door cases that way). Wait
         // up to 90 s for the full graph before the first case.
-        java.util.regex.Pattern warm = java.util.regex.Pattern.compile("\\[Path\\] floor graph warm: (\\d+) node");
-        boolean warmed = false;
-        for (int i = 0; i < 90 * 20 && !warmed; i += 20) {
-            for (String l : LogTap.since(warmMark)) {
-                java.util.regex.Matcher m = warm.matcher(l);
-                warmed |= m.find() && Integer.parseInt(m.group(1)) >= 3000;
-            }
-            if (!warmed) {
-                ctx.waitTicks(20);
-            }
-        }
+        boolean warmed = SimPlannerGapsTests.awaitFloorGraph(ctx, 3000, 90 * 20) >= 3000;
         println("floor graph " + (warmed ? "warm" : "NOT warm after 90 s - cases may plan room by room"));
 
         // ==== case 1: Blood Rush Split, Hyperion ====
@@ -1472,7 +1461,7 @@ public class SimAutoClearTests implements FabricClientGameTest {
      * correction, and the zombie must still die with onDone.
      */
     /** The server sets hotbar slot {@code slot} to the sim item {@code id}, or empties it for null. */
-    private static void setSlot(ClientGameTestContext ctx, int slot, String id) {
+    static void setSlot(ClientGameTestContext ctx, int slot, String id) {
         AtomicReference<Boolean> set = new AtomicReference<>();
         ctx.runOnClient(mc -> {
             var server = mc.getSingleplayerServer();
@@ -2331,34 +2320,6 @@ public class SimAutoClearTests implements FabricClientGameTest {
         });
         ctx.waitTicks(80);
         return opened;
-    }
-
-    static void awaitFloorChunks(ClientGameTestContext ctx) {
-        int missing = -1;
-        int waited = 0;
-        for (; waited < 1800; waited += 10) {
-            missing = ctx.computeOnClient(mc -> {
-                BlockPos first = (BlockPos) ModUnderTest.staticCall(LAYOUT, "cellCenter", new Class<?>[]{int.class},
-                        new Object[]{0});
-                BlockPos last = (BlockPos) ModUnderTest.staticCall(LAYOUT, "cellCenter", new Class<?>[]{int.class},
-                        new Object[]{GRID * GRID - 1});
-                int n = 0;
-                for (int cx = (first.getX() - 16) >> 4; cx <= (last.getX() + 16) >> 4; cx++) {
-                    for (int cz = (first.getZ() - 16) >> 4; cz <= (last.getZ() + 16) >> 4; cz++) {
-                        if (!mc.level.getChunkSource().hasChunk(cx, cz)) {
-                            n++;
-                        }
-                    }
-                }
-                return n;
-            });
-            if (missing == 0) {
-                break;
-            }
-            ctx.waitTicks(10);
-        }
-        println("floor chunks on the client: " + (missing == 0 ? "all, after " + waited / 20.0 + " s"
-                : missing + " still missing after 90 s"));
     }
 
     static void println(String s) {

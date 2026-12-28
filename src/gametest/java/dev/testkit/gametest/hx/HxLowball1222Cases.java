@@ -34,7 +34,7 @@ final class HxLowball1222Cases {
     private static final String HIGHLIGHT = "lowball.SellerHighlight";
     private static final String PURSE = "bazaarflip.BazaarFlipFeature";
     /** GLFW keypad 7 (pressed through McKeys.nat): bound to nothing in vanilla or the mod's defaults. */
-    private static final int KEY = 327;
+    static final int KEY = 327;
     private static final String LINE1 = "lowballing, purse {purse}, visit me";
     private static final String SENT1 = "lowballing, purse 512m, visit me";
     private static final String SENT1B = "lowballing, purse 45.3m, visit me";
@@ -66,19 +66,24 @@ final class HxLowball1222Cases {
     // ---- 1222-hx-lowball-ad-send ------------------------------------------------------------------------------------
 
     @SuppressWarnings("unchecked")
-    private static List<String> lines(Object cfg) {
+    static List<String> lines(Object cfg) {
         return (List<String>) Mod.call(cfg, "adLines");
     }
 
     private static void scoreboard(Session c, String purse) {
+        scoreboard(c, "m12AB", purse);
+    }
+
+    /** The hub's sidebar on server {@code id}, with no Purse line when {@code purse} is null. */
+    static void scoreboard(Session c, String id, String purse) {
         if (purse == null) {
-            c.hx().sidebar("§e§lSKYBLOCK", "§712/22/26 §8m12AB", "", " §7⏣ §bVillage", "", "§ewww.hypixel.net");
+            c.hx().sidebar("§e§lSKYBLOCK", "§712/22/26 §8" + id, "", " §7⏣ §bVillage", "", "§ewww.hypixel.net");
         } else {
-            c.hx().sidebar("§e§lSKYBLOCK", "§712/22/26 §8m12AB", "", " §7⏣ §bVillage", "", "Purse: §6" + purse, "", "§ewww.hypixel.net");
+            c.hx().sidebar("§e§lSKYBLOCK", "§712/22/26 §8" + id, "", " §7⏣ §bVillage", "", "Purse: §6" + purse, "", "§ewww.hypixel.net");
         }
     }
 
-    private static void press(Session c) {
+    static void press(Session c) {
         c.ctx().getInput().holdKeyFor(dev.testkit.compat.McKeys.nat(KEY), 3);
     }
 
@@ -99,7 +104,7 @@ final class HxLowball1222Cases {
 
     /** How many lines in the client's chat window hold {@code part}. */
     @SuppressWarnings("unchecked")
-    private static long said(Session c, String part) {
+    static long said(Session c, String part) {
         return c.onClient(mc -> ((List<GuiMessage>) Mod.field(McCompat.chat(mc), "allMessages")).stream()
                 .filter(g -> g.content().getString().contains(part)).count());
     }

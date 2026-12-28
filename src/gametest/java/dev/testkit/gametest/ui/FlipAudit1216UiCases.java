@@ -78,6 +78,13 @@ final class FlipAudit1216UiCases {
         } finally {
             c.onClient(mc -> Mod.staticCall(lim, "setSoldTodayForTest", 0.0));
             drain();
+            // The other game's 1M too: a save only takes this game's own coins back out, and the next case would count it.
+            Path p = pathOf(c, "NPC_SOLD");
+            JsonObject disk = read(p);
+            disk.addProperty("soldCoins", 0.0);
+            write(p, disk);
+            c.onClient(mc -> Mod.staticCall(lim, "onSold", 0.0));
+            drain();
         }
     }
 

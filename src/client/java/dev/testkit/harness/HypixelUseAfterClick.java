@@ -17,7 +17,7 @@ import net.minecraft.world.phys.Vec3;
  * use then traces {@link #TRACE} blocks from the eye along the look the server last HEARD - the last movement packet's;
  * a 1.8 use carries no rotation of its own - and when that ray meets a block while a verdict is stored, the use is taken as
  * the click's second half: it fires nothing, replays the verdict and clears it. A ray that meets nothing is a right click in
- * the air: it fires, and the verdict stays stored.
+ * the air: it fires, and the verdict stays stored. From {@link #EXPIRES} client tick ends on the click takes no use any more.
  *
  * <p>killer560's Mod Only Test log of a real run (2026-10-14 17:22-17:29): six Auto Routes etherwarps a tick after a chest
  * or lever click with the AOTV in hand did nothing ("no landing after 61 ticks", no chat line), every retry 3 s later
@@ -42,6 +42,16 @@ public final class HypixelUseAfterClick {
     public static final double CLICK_STORE_RANGE = 8.0;
 
     public static volatile boolean enabled;
+    /**
+     * A second rule, on its own switch (0 is off): the first use of an item is ignored when it comes fewer than this many client
+     * tick ends after a block click made with that item. killer560's logs, 11-15 to 12-23: Hypixel ignored 69 of 118 warps one
+     * tick end after Auto Water's lever click and 23 of 105 two after, 0 of 123 five or more after, and Auto Routes' at three
+     * hardly ever (6 of 393). Harsher here: every one is ignored.
+     */
+    public static volatile int sameItemGap;
+    /** Uses ignored for {@link #sameItemGap}, and the tick ends between each block click and the first use of its item after it. */
+    public static volatile int gapDropped;
+    private static final java.util.List<Integer> GAPS = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
     /** Block clicks stored, since the last {@link #reset}. */
     public static volatile int clicks;
     /** Uses taken as a stored (denied) click's second half and ignored. */
@@ -57,14 +67,34 @@ public final class HypixelUseAfterClick {
     private static boolean denied;
     private static int storedTick;
     private static BlockPos storedPos;
-    /** A client tick ended since the stored click: a use now is not that click's own second half. */
-    private static boolean movedSinceClick;
+    /** Client tick ends after which a stored click takes no use (his Hypixel logs, use-halfclick-turntick-1223: from the third
+     *  on 109 of 115 teleports fired with the heard look on a block, 95%, as with it on nothing). */
+    public static final int EXPIRES = 3;
+    /** Client tick ends since the stored click: with none, a use now is that click's own second half. */
+    private static int ticksSinceClick;
+    private static net.minecraft.world.item.Item clickItem;
+    private static int tickEnds;
 
     private HypixelUseAfterClick() {
     }
 
+    /** One of the two rules is on: the mixin feeds this class. */
+    public static boolean on() {
+        return enabled || sameItemGap > 0;
+    }
+
+    public static java.util.List<Integer> gaps() {
+        synchronized (GAPS) {
+            return java.util.List.copyOf(GAPS);
+        }
+    }
+
     public static void reset() {
         enabled = false;
+        sameItemGap = 0;
+        gapDropped = 0;
+        GAPS.clear();
+        clickItem = null;
         clicks = 0;
         dropped = 0;
         pairedSameTick = 0;
@@ -95,7 +125,13 @@ public final class HypixelUseAfterClick {
 
     /** Server thread: a block click arrived. */
     public static void onUseItemOn(ServerPlayer sp, ServerboundUseItemOnPacket packet) {
-        if (!enabled || sp == null) {
+        if (sp == null) {
+            return;
+        }
+        var held = sp.getItemInHand(dev.testkit.compat.McPackets.useItemOnHand(packet));
+        clickItem = held.isEmpty() ? null : held.getItem();
+        tickEnds = 0;
+        if (!enabled) {
             return;
         }
         BlockPos pos = dev.testkit.compat.McPackets.useItemOnHitResult(packet).getBlockPos();
@@ -109,17 +145,44 @@ public final class HypixelUseAfterClick {
         denied = !sp.getItemInHand(dev.testkit.compat.McPackets.useItemOnHand(packet)).isEmpty();
         storedTick = sp.level().getServer().getTickCount();
         storedPos = pos.immutable();
-        movedSinceClick = false;
+        ticksSinceClick = 0;
     }
 
     /** Server thread: a client tick ended (its tick-end packet arrived). */
     public static void onMove() {
-        movedSinceClick = true;
+        tickEnds++;
+        if (++ticksSinceClick >= EXPIRES) {
+            stored = false;
+        }
+    }
+
+    /** The {@link #sameItemGap} rule. A use in the click's own tick is the click's second half and is not judged. */
+    private static boolean tooSoon(ServerPlayer sp, ServerboundUseItemPacket packet) {
+        if (clickItem == null || !sp.getItemInHand(dev.testkit.compat.McPackets.useItemHand(packet)).is(clickItem)) {
+            return false;
+        }
+        clickItem = null;
+        if (sameItemGap <= 0 || tickEnds == 0) {
+            return false;
+        }
+        GAPS.add(tickEnds);
+        if (tickEnds >= sameItemGap) {
+            return false;
+        }
+        gapDropped++;
+        System.out.println("[HypixelUseAfterClick] use ignored - " + tickEnds + " tick end(s) after a block click with the same item");
+        return true;
     }
 
     /** Server thread: a use arrived (the player still has the heard look). True when it must be ignored. */
     public static boolean dropUse(ServerPlayer sp, ServerboundUseItemPacket packet) {
-        if (!enabled || sp == null || !stored) {
+        if (sp == null) {
+            return false;
+        }
+        if (tooSoon(sp, packet)) {
+            return true;
+        }
+        if (!enabled || !stored) {
             return false;
         }
         Vec3 eye = new Vec3(sp.getX(), sp.getY() + (sp.isShiftKeyDown() ? SNEAK_EYE : 1.62), sp.getZ());
@@ -132,7 +195,7 @@ public final class HypixelUseAfterClick {
         }
         stored = false;
         int gap = sp.level().getServer().getTickCount() - storedTick;
-        if (!movedSinceClick) {
+        if (ticksSinceClick == 0) {
             pairedSameTick++;
             return denied;
         }

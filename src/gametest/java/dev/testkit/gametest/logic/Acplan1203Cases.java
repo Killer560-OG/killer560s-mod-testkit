@@ -55,11 +55,7 @@ public final class Acplan1203Cases {
         cands.add(cand("SECRET", "A", 1.0, 1 + 0.5));
         cands.add(cand("SECRET", "B", 5.0, 2 + 3));
         cands.add(cand("SECRET", "C", 4.0, 3 + 3));
-        List<String> plan = new ArrayList<>();
-        for (Object o : (List<?>) Mod.staticCall(P, "skipPlan", cands, tr, 5.0)) {
-            plan.add(String.valueOf(o));
-        }
-        c.eq("plan for 5 secret score", "B", String.join(",", plan));
+        c.eq("plan for 5 secret score", "B", String.join(",", ApOrder1223Cases.plan(cands, tr, 5.0, Map.of())));
         // Need 4.5: two 2.5-point rooms for 1 s each beat one 5-point room for 2.1 s.
         List<Object> two = new ArrayList<>();
         for (String r : List.of("A", "B", "C")) {
@@ -68,18 +64,9 @@ public final class Acplan1203Cases {
         two.add(cand("SECRET", "A", 2.5, 1 + 1));
         two.add(cand("SECRET", "B", 2.5, 2 + 1));
         two.add(cand("SECRET", "C", 5.0, 3 + 2.1));
-        List<String> plan2 = new ArrayList<>();
-        for (Object o : (List<?>) Mod.staticCall(P, "skipPlan", two, tr, 4.5)) {
-            plan2.add(String.valueOf(o));
-        }
-        plan2.sort(String::compareTo);
-        c.eq("plan for 4.5 secret score", "A,B", String.join(",", plan2));
+        c.eq("plan for 4.5 secret score", "A,B", String.join(",", ApOrder1223Cases.plan(two, tr, 4.5, Map.of())));
         // Short of the need: every secret room.
-        List<String> plan3 = new ArrayList<>();
-        for (Object o : (List<?>) Mod.staticCall(P, "skipPlan", cands, tr, 20.0)) {
-            plan3.add(String.valueOf(o));
-        }
-        c.eq("rooms taken when they cannot cover the need", "3", String.valueOf(plan3.size()));
+        c.eq("rooms taken when they cannot cover the need", "3", String.valueOf(ApOrder1223Cases.plan(cands, tr, 20.0, Map.of()).size()));
     }
 
     static void bloodWay(LogicCase c) throws Exception {
@@ -114,28 +101,61 @@ public final class Acplan1203Cases {
         return pick.equals(names.get(0)) ? String.join(" > ", names) : "pick " + pick + " is not the tour's first";
     }
 
+    /**
+     * 1227-logic-ap-tripprice (ac-tripprice-1227, his 12-27 7:10 PM clear): Auto Charge rests while an automation runs on Hypixel, so
+     * no trip bursts. Priced as bursts all the same, every room was 0.43 s and three warps of mana away however far it was.
+     */
+    static void restingCharge(LogicCase c) throws Exception {
+        String charge = "blink.BlinkCharge";
+        Object cfg = Mod.cfg(ZP);
+        boolean mw = (Boolean) Mod.call(cfg, "isMultiWarps");
+        boolean auto = (Boolean) Mod.call(cfg, "isAutoCharge");
+        boolean ar = (Boolean) Mod.call(cfg, "getMultiWarpsForByName", "AUTO_ROUTES");
+        Object rest = Mod.field(charge, "autoRestTicks");
+        boolean sim = (Boolean) Mod.staticCall("secrets.DungeonState", "isRoomSim");
+        java.lang.reflect.Method trip = Mod.cls("autosecret.RunPlan").getDeclaredMethod("tripMana", double.class, double.class);
+        trip.setAccessible(true);
+        try {
+            Mod.call(cfg, "setMultiWarps", true);
+            Mod.call(cfg, "setAutoCharge", true);
+            Mod.call(cfg, "setMultiWarpsForByName", "AUTO_ROUTES", true);
+            Mod.staticCall("secrets.DungeonState", "setRoomSim", true);
+            Mod.setField(charge, "autoRestTicks", 0);
+            c.check("a charge that runs: 14 warps in bursts cost less than 5 one by one", away(14) < 12, away(14) + " ticks");
+            Mod.setField(charge, "autoRestTicks", 20);
+            c.eq("resting: 5 warps, one after the other", "12.0", String.valueOf(away(5)));
+            c.eq("resting: 14 warps", "26.4", String.format(java.util.Locale.US, "%.1f", away(14)));
+            c.eq("and 14 warps of mana", "1008", String.format(java.util.Locale.US, "%.0f", (Double) trip.invoke(null, away(14) / 20, 72.0)));
+        } finally {
+            Mod.setField(charge, "autoRestTicks", rest);
+            Mod.staticCall("secrets.DungeonState", "setRoomSim", sim);
+            Mod.call(cfg, "setMultiWarps", mw);
+            Mod.call(cfg, "setAutoCharge", auto);
+            Mod.call(cfg, "setMultiWarpsForByName", "AUTO_ROUTES", ar);
+        }
+    }
+
+    private static double away(int warps) {
+        return ((Number) Mod.staticCall("livemap.autoclear.TripPrice", "away", (double) warps, 0)).doubleValue();
+    }
+
     static void warpPace(LogicCase c) {
         Object cfg = Mod.cfg(ZP);
         boolean mw = (Boolean) Mod.call(cfg, "isMultiWarps");
-        boolean nb = (Boolean) Mod.call(cfg, "isNoBlink");
+        boolean auto = (Boolean) Mod.call(cfg, "isAutoCharge");
         boolean ar = (Boolean) Mod.call(cfg, "getMultiWarpsForByName", "AUTO_ROUTES");
-        boolean cheat = Mod.isCheat();
         try {
+            Mod.call(cfg, "setAutoCharge", false);
             Mod.call(cfg, "setMultiWarps", false);
             double off = ((Number) Mod.staticCall("livemap.autoclear.WarpPace", "ticks", 8, 2.0)).doubleValue();
             Mod.call(cfg, "setMultiWarps", true);
-            Mod.call(cfg, "setNoBlink", true);
             Mod.call(cfg, "setMultiWarpsForByName", "AUTO_ROUTES", true);
             double on = ((Number) Mod.staticCall("livemap.autoclear.WarpPace", "ticks", 8, 2.0)).doubleValue();
             c.eq("8 warps without Multi Warp", "16.0", String.valueOf(off));
-            c.eq("8 warps with Multi Warp No Blink", cheat ? "5.0" : "16.0", String.valueOf(on));
-            c.eq("1 warp with Multi Warp No Blink", "2.0",
-                    String.valueOf(((Number) Mod.staticCall("livemap.autoclear.WarpPace", "ticks", 1, 2.0)).doubleValue()));
-            c.eq("2 warps with Multi Warp No Blink", "4.0",
-                    String.valueOf(((Number) Mod.staticCall("livemap.autoclear.WarpPace", "ticks", 2, 2.0)).doubleValue()));
+            c.eq("8 warps with Multi Warp and no bank", "16.0", String.valueOf(on));
         } finally {
             Mod.call(cfg, "setMultiWarps", mw);
-            Mod.call(cfg, "setNoBlink", nb);
+            Mod.call(cfg, "setAutoCharge", auto);
             Mod.call(cfg, "setMultiWarpsForByName", "AUTO_ROUTES", ar);
         }
     }

@@ -31,6 +31,23 @@ final class SimKit {
         return ctx.computeOnClient(mc -> ModUnderTest.call(target, method, new Class<?>[]{}, new Object[]{}));
     }
 
+    /** Every etherwarp trip inside a room costs Auto Clear {@code ticks} (0: its own prices), and what its run learned is gone. */
+    static void pinTripPrice(ClientGameTestContext ctx, int ticks) {
+        ctx.runOnClient(mc -> {
+            if (dev.testkit.gametest.mod.Mod.has("livemap.autoclear.TripPrice")) {
+                dev.testkit.gametest.mod.Mod.staticCall("livemap.autoclear.TripPrice", "newRun");
+                dev.testkit.gametest.mod.Mod.staticCall("livemap.autoclear.TripPrice", "testTicks", ticks);
+                return;
+            }
+            for (String f : new String[]{"tripMean", "tripMeanAt"}) {   // a jar before ac-tripcost-1223
+                java.util.Arrays.fill((double[]) dev.testkit.gametest.mod.Mod.field("autoclear.AutoClearFeature", f), ticks);
+            }
+            for (String f : new String[]{"tripSeen", "tripSeenAt"}) {
+                java.util.Arrays.fill((int[]) dev.testkit.gametest.mod.Mod.field("autoclear.AutoClearFeature", f), ticks > 0 ? 1 : 0);
+            }
+        });
+    }
+
     static boolean chatSeen(long mark, String text) {
         for (String l : LogTap.since(mark)) {
             if (l.contains("[CHAT]") && l.contains(text)) {
@@ -180,6 +197,11 @@ final class SimKit {
     }
 
     static int princeBlocks(ClientGameTestContext ctx) {
+        return tombBlocks(ctx, "PRINCE");
+    }
+
+    /** Blocks of every tomb of {@code type} (PRINCE or CRYPT) the mod's own CryptScanner reads within 40 blocks of him. */
+    static int tombBlocks(ClientGameTestContext ctx, String type) {
         return ctx.computeOnClient(mc -> {
             int x = mc.player.getBlockX();
             int z = mc.player.getBlockZ();
@@ -188,7 +210,7 @@ final class SimKit {
                     new Object[]{mc.level, new int[]{x - 40, z - 40, x + 40, z + 40}});
             int n = 0;
             for (Object f : found) {
-                if ("PRINCE".equals(String.valueOf(ModUnderTest.call(f, "type", new Class<?>[]{}, new Object[]{})))) {
+                if (type.equals(String.valueOf(ModUnderTest.call(f, "type", new Class<?>[]{}, new Object[]{})))) {
                     n += ((List<?>) ModUnderTest.call(f, "blocks", new Class<?>[]{}, new Object[]{})).size();
                 }
             }

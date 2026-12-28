@@ -105,9 +105,9 @@
     "payload": {
       "stack": "minecraft:ender_pearl[custom_data={id:\"SPIRIT_LEAP\"},custom_name={text:\"Spirit Leap\",color:\"blue\",italic:false}]"
     },
-    "source": {"file": "src/main/java/com/killer560/hub/fastleap/LeapManager.java", "line": 951, "anchor": "String id"},
+    "source": {"file": "src/main/java/com/killer560/hub/util/ItemNbt.java", "line": 49, "anchor": "String id"},
     "verifiedBy": "regex",
-    "notes": "A leap item: custom_data.id SPIRIT_LEAP or INFINITE_SPIRIT_LEAP (:951)."
+    "notes": "A leap item: custom_data.id SPIRIT_LEAP or INFINITE_SPIRIT_LEAP (:49)."
   },
   {
     "id": "items.enchanted-diamond",

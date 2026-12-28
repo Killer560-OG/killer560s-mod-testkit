@@ -64,7 +64,7 @@ public class SimMapItemTests implements FabricClientGameTest {
     private static final float S = 2f;
     private static final int X0 = 20;
     private static final int Y0 = 20;
-    private static final int MAP_ID = 31337;
+    static final int MAP_ID = 31337;
 
     private static final int BLOOD = 0xFFFF0000;
     private static final int NORMAL = 0xFF794600;
@@ -491,6 +491,11 @@ public class SimMapItemTests implements FabricClientGameTest {
         } finally {
             g.pose().popMatrix();
         }
+        return quads(state);
+    }
+
+    /** Every filled rectangle of a render state: left, top, right, bottom, color. */
+    static List<int[]> quads(GuiRenderState state) {
         List<int[]> out = new ArrayList<>();
         state.forEachElement(el -> {
             List<Object> parts = new ArrayList<>();

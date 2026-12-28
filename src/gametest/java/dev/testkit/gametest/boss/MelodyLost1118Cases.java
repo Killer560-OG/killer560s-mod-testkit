@@ -258,13 +258,12 @@ final class MelodyLost1118Cases {
                 }
             }
             long lost = lostMs(c, 4);
-            List<String> pcs = new java.util.ArrayList<>();
-            for (var e : c.hx().events(head, "cmd")) {
-                String cmd = e.get("command").getAsString();
-                if (cmd.startsWith("pc ")) {
-                    pcs.add(cmd);
-                }
+            // The server hears the line a moment after the client sends it.
+            if (on) {
+                HxKit.awaitCommand(c, "pc Time lost to Melody", 40);
             }
+            c.ctx().waitTicks(5);
+            List<String> pcs = c.hx().commands(head).stream().filter(s -> s.startsWith("pc ")).toList();
             c.note("S4 lost " + lost + " ms; party lines " + pcs);
             c.check(lost >= 500 && lost <= 2000, "the feature did not measure S4: " + lost);
             if (on) {
