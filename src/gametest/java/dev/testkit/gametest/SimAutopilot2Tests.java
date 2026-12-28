@@ -556,7 +556,9 @@ public class SimAutopilot2Tests implements FabricClientGameTest {
             return;
         }
         Result r = run(ctx, "key", null);
-        boolean picked = r.log.stream().anyMatch(l -> l.contains("[Autopilot] ") && l.contains("pick KEY"));
+        // A far Wither Key waits until its door is next (witherkey-later-1227): the planner picks it, or the door step does.
+        boolean picked = r.log.stream().anyMatch(l -> l.contains("[Autopilot] ") && l.contains("pick KEY")
+                || l.contains("[AutoSecret] wither door at cell ") && l.contains("picking it up first"));
         boolean pickedUp = r.log.stream().anyMatch(l -> l.contains("[AutoSecret] key: picked up"));
         boolean chat = r.log.stream().anyMatch(l -> l.contains("has obtained Wither Key!"));
         boolean clicked = r.log.stream().anyMatch(l -> l.contains("clicked the wither door at")); // left or right: a left-click tap since 11-22
@@ -674,7 +676,10 @@ public class SimAutopilot2Tests implements FabricClientGameTest {
         Object layout = ModUnderTest.staticCall(LAYOUT, "capture");
         int id = (Integer) ModUnderTest.call(layout, "roomAtWorld", new Class<?>[]{double.class, double.class},
                 new Object[]{mc.player.getX(), mc.player.getZ()});
-        return room.equals(ModUnderTest.call(layout, "name", new Class<?>[]{int.class}, new Object[]{id}));
+        // The map gives the doorway's block to the room; the server refuses abilities only short of it.
+        return room.equals(ModUnderTest.call(layout, "name", new Class<?>[]{int.class}, new Object[]{id}))
+                && (Boolean) ModUnderTest.staticCall(LAYOUT, "inServerRoom", new Class<?>[]{double.class, double.class},
+                        new Object[]{mc.player.getX(), mc.player.getZ()});
     }
 
     /**

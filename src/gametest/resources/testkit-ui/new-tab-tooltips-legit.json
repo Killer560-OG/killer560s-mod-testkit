@@ -104,7 +104,7 @@
       "fairy souls": "Tracks which Fairy Souls you have found and guides you to the missing ones.",
       "friends list": "",
       "inventory hud": "Shows your main inventory as a HUD panel.",
-      "inventory search": "Press Ctrl+F in any inventory to search; matching slots are filled red. Type a sum (5k*3, 2s+10) to use it as a calculator.",
+      "inventory search": "Press Ctrl+F in any inventory to search; matching slots are marked in the Highlight Color (red by default). Type a sum (5k*3, 2s+10) to use it as a calculator.",
       "inventory theme": "",
       "item browser": "Shows a panel listing every Skyblock item beside your inventory. It filters by the Inventory Search bar at the bottom middle of the screen.",
       "item protection": "Turns on the guards that stop you losing your own gear.",
@@ -174,7 +174,7 @@
       "auction house browser": "One switch for the whole Auction House: the custom browser (its keybind or Open Auction House) and Hypixel's real Auction House menus drawn in its look, where every click is the same single click on Hypixel's menu."
     },
     "Auto Kick": {
-      "auto kick": "While you queue in Party Finder, warns about or kicks a joiner whose S+ time on the floor is slower than its limit.",
+      "auto kick": "While you queue in Party Finder, kicks a joiner whose time (the one Judge By picks) is slower than the floor's limit, or who has no such time. A failed lookup never kicks.",
       "kicks (or warns) once a floor's target time is missed - off until every per-floor target below is set.": ""
     },
     "Bazaar": {
@@ -252,7 +252,7 @@
       "custom names": "Opens the Name Changer: your own display name, its colors, and renames for other players.",
       "height": "Stretches your own player model up and down (0.5x-2x), in your own F5 view only.",
       "held item": "Opens Held Item Transform: the size, position and rotation of your first-person held item.",
-      "my size": "Your own player model's size (0.05x-2x); shared with other supporters while Share if Supporter is on.",
+      "my size": "Your own player model's size (0.05x-2x). While Share if Supporter is on, other players who have this mod see it too, at 0.5x or more.",
       "others' size": "Resizes every other player's model on your screen (0.05x-2x); never shared.",
       "player size": "Opens the player size settings: your own size, everyone else's, and your model's shape.",
       "reset": "Puts the size slider beside it back to 1.00x.",
@@ -372,7 +372,7 @@
       "inventory hud": "Shows your main inventory as a HUD panel."
     },
     "Inventory Search": {
-      "inventory search": "Press Ctrl+F in any inventory to search; matching slots are filled red. Type a sum (5k*3, 2s+10) to use it as a calculator."
+      "inventory search": "Press Ctrl+F in any inventory to search; matching slots are marked in the Highlight Color (red by default). Type a sum (5k*3, 2s+10) to use it as a calculator."
     },
     "Inventory Theme": {
       "hide potion effects": "Hides the potion effects panel beside the inventory and chest screens.",
@@ -452,7 +452,7 @@
       "p4 platform highlight": "F7/M7 only: boxes the platform you mine through to reach Necron."
     },
     "Party Commands": {
-      "party commands": "Turns on the Party Commands tab; each command still needs its own toggle."
+      "party commands": "Answers the ! commands that party or dungeon teammates and friends type. The ones that change the party need a teammate (or a friend's DM'd !invite), and most of those work only while you lead. Every command is on to begin with, and so is every chat but Guild and All Chat."
     },
     "Party Interop": {
       "cross-mod bridge": "Shares dungeon data both ways with users of Devonian, NoammAddons and Odin.",
@@ -538,7 +538,7 @@
       "room scoped": "Highlights every secret bat in the room you are in, however far away, instead of using Range. Starred mobs have no room or range limit.",
       "starred mob hitboxes": "Boxes starred mobs and secret bats, and highlights the F7/M7 wither boss.",
       "starred mobs": "Highlights starred mobs and minibosses during dungeon clear.",
-      "style": "How starred mobs and bats are highlighted: Outline Box, Filled Box, or Glow.",
+      "style": "How starred mobs and bats are highlighted: Outline, Fill, Fill + Outline or Glow.",
       "wither style": "Picks how the wither highlight is drawn: Glow Hitbox or Hitbox Fill.",
       "wither boss highlight": "Highlights the F7/M7 wither bosses at any range while you can see them."
     },
