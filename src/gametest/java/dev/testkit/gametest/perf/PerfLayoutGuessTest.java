@@ -10,7 +10,6 @@ import dev.testkit.gametest.perf.PerfBench.Switch;
 
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
-import net.minecraft.client.InactivityFpsLimit;
 
 import java.lang.management.ManagementFactory;
 import java.lang.management.ThreadInfo;
@@ -66,7 +65,6 @@ public class PerfLayoutGuessTest implements FabricClientGameTest {
         List<String> report = new ArrayList<>();
         List<String> failures = new ArrayList<>();
         Map<Switch, Boolean> defaults = new LinkedHashMap<>();
-        InactivityFpsLimit idle = ctx.computeOnClient(mc -> mc.options.inactivityFpsLimit().get());
         try {
             if (!SimLayoutGuess1222Tests.scene(ctx)) {
                 throw new AssertionError("[" + NAME + "] the mod's map did not read the painted map item");
@@ -81,13 +79,10 @@ public class PerfLayoutGuessTest implements FabricClientGameTest {
             Map<Switch, Boolean> on = PerfBench.allOff(all);
             on.replaceAll((s, v) -> s.label().equals("livemap.LiveMapConfig"));
             ctx.runOnClient(mc -> PerfBench.apply(on));
-            // a minute without input and vanilla draws 30 frames a second: such a round does not compare to one without
-            ctx.runOnClient(mc -> mc.options.inactivityFpsLimit().set(InactivityFpsLimit.MINIMIZED));
             sameMap(ctx, cal, report, failures);
             changingMap(ctx, cal, report, failures);
         } finally {
             try {
-                ctx.runOnClient(mc -> mc.options.inactivityFpsLimit().set(idle));
                 if (!defaults.isEmpty()) {
                     ctx.runOnClient(mc -> PerfBench.apply(defaults));
                 }
