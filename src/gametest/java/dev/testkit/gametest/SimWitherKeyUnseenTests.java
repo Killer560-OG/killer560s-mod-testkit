@@ -117,6 +117,14 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
      */
     private static final String LATER_AC = "1227-sim-ac-keylater";
     private static final String LATER_AP = "1227-sim-ap-keylater";
+    /**
+     * The same floor, Auto Clear. GIVEN: K's mob dies to no cast, so K is given up with the far key left; its door is next
+     * then, and the key is fetched, with no second go at K before or behind it. MATE: a teammate takes the left key while K's mob lives:
+     * no trip to a key that is gone, and the door is opened within {@link #MATE_TICKS} ticks of K's mob dying.
+     */
+    private static final String GIVEN = "1228-sim-ac-keylater-given";
+    private static final String MATE = "1228-sim-ac-keylater-mate";
+    private static final int MATE_TICKS = 160;
     private static final String TAG = "1122-witherkey-unseen";
     private static final String DUNGEON_STATE = "com.killer560.hub.secrets.DungeonState";
     private static final String SIM_STATE = "com.killer560.hub.roomsim.SimState";
@@ -151,6 +159,8 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
             if (Scenario.named(AP)) rows.put(AP, true);
             if (Scenario.named(LATER_AC)) rows.put(LATER_AC, false);
             if (Scenario.named(LATER_AP)) rows.put(LATER_AP, true);
+            if (Scenario.named(GIVEN)) rows.put(GIVEN, false);
+            if (Scenario.named(MATE)) rows.put(MATE, false);
             if (Scenario.named(RACE)) rows.put(RACE, true);
             if (Scenario.named(BK)) rows.put(BK, true);
             if (Scenario.named(GO)) rows.put(GO, true);
@@ -321,7 +331,8 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
         ctx.waitTicks(20);
 
         // ---- every mob room but X cleared (K too, so nothing walks into K for its own key; not for the later rows) ----
-        boolean later = label.equals(LATER_AC) || label.equals(LATER_AP);
+        boolean both = label.equals(GIVEN) || label.equals(MATE);
+        boolean later = both || label.equals(LATER_AC) || label.equals(LATER_AP);
         for (SimAutoClearTests.Room r : rooms) {
             if (r.mob() && !r.name().equals(setup.leaf()) && !(later && r.name().equals(setup.key()))) {
                 ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_ROOM_STATE, "markCleared",
@@ -436,6 +447,9 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
                     + " drop the key in off the way there)");
             return;
         }
+        if (both) {
+            hurtable(ctx, mobsInK.get(0).id(), false);
+        }
         long mark = LogTap.mark();
         ctx.runOnClient(mc -> {
             if (pilot) {
@@ -444,6 +458,10 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
                 ModUnderTest.staticCall(AUTO, "start");
             }
         });
+        if (both) {
+            keyLeftThen(ctx, failures, label, setup, mobsInK, placed, mark);
+            return;
+        }
         if (later) {
             keyLater(ctx, failures, label, setup, mobsInK, placed, pilot, mark);
             return;
@@ -1054,7 +1072,7 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
         List<String> way = ctx.computeOnClient(mc -> (List<String>) ModUnderTest.staticCall(KEY_ROOMS, "testRoomPath",
                 new Class<?>[]{String.class, String.class}, new Object[]{start, s.key()}));
         for (SimAutoClearTests.Room r : rooms) {
-            if (r.name().equals(s.key()) || r.name().equals(s.leaf()) || way.contains(r.name())
+            if (r.name().equals(s.key()) || r.name().equals(s.leaf()) || way.contains(r.name()) || r.name().endsWith("Trap") // (no warp out of one)
                     || !r.name().equals(start) && ctx.computeOnClient(mc -> ((List<?>) ModUnderTest.staticCall(KEY_ROOMS,
                     "testRoomPath", new Class<?>[]{String.class, String.class}, new Object[]{start, r.name()})).isEmpty())) {
                 continue;
@@ -1124,6 +1142,110 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
         }
         if (t >= CASE_TICKS) {
             failures.add(label + ": still running after " + CASE_TICKS + " ticks (stood somewhere)");
+        }
+    }
+
+    private static void hurtable(ClientGameTestContext ctx, UUID id, boolean on) {
+        ctx.runOnClient(mc -> mc.getSingleplayerServer().execute(() -> {
+            var e = mc.getSingleplayerServer().overworld().getEntity(id);
+            if (e != null) {
+                dev.testkit.compat.McEntities.setInvulnerable(e, !on);
+            }
+        }));
+        ctx.waitTicks(2);
+    }
+
+    /** A teammate picks the lying key up: its stand goes, the team holds one, and the server says who has it. */
+    private static void mateTakesKey(ClientGameTestContext ctx) {
+        ctx.runOnClient(mc -> mc.getSingleplayerServer().execute(() -> {
+            var server = mc.getSingleplayerServer();
+            Map<?, ?> dropped = (Map<?, ?>) dev.testkit.gametest.mod.Mod.field("roomsim.SimKeys", "DROPPED");
+            for (Object id : List.copyOf(dropped.keySet())) {
+                var stand = server.overworld().getEntity((UUID) id);
+                if (stand != null) {
+                    stand.discard();
+                }
+            }
+            dropped.clear();
+            dev.testkit.gametest.mod.Mod.setField("roomsim.SimKeys", "witherKeys", 1);
+            server.getPlayerList().broadcastSystemMessage(net.minecraft.network.chat.Component.literal(
+                    "[MVP+] HxMate has obtained Wither Key!"), false);
+        }));
+        ctx.waitTicks(2);
+    }
+
+    private static void keyLeftThen(ClientGameTestContext ctx, List<String> failures, String label, Setup s,
+                                    List<SimAutoClearTests.Placed> inK, List<SimAutoClearTests.Placed> inX, long mark) {
+        boolean mate = label.equals(MATE);
+        int gaveUpAt = -1;
+        int tripAt = -1;
+        int keyAt = -1;
+        int mateAt = -1;
+        int kDeadAt = -1;
+        int doorAt = -1;
+        int backAt = -1;
+        boolean xDead = false;
+        long seen = mark;
+        int t = 0;
+        for (; t < CASE_TICKS && !xDead; t++) {
+            ctx.waitTicks(1);
+            long upTo = LogTap.mark();
+            for (String l : LogTap.between(seen, upTo)) {
+                if (l.contains("[AutoClear]") || l.contains("Wither Key") || l.contains("WITHER door")) {
+                    println("  t=" + t + " " + l.replaceAll("^.*?(\\[AutoClear\\]|\\[CHAT\\])", "$1"));
+                }
+                if (l.contains("[AutoClear] gave up on " + s.key()) && gaveUpAt < 0) {
+                    gaveUpAt = t;
+                } else if (l.contains("[AutoClear] key: a Wither Key") && tripAt < 0) {
+                    tripAt = t;
+                } else if (l.contains("has obtained Wither Key!") && keyAt < 0) {
+                    keyAt = t;
+                } else if (l.contains("opened a WITHER door!") && doorAt < 0) {
+                    doorAt = t;
+                } else if (l.contains("[AutoClear] " + s.key() + " was given up on") && backAt < 0) {
+                    backAt = t;
+                }
+            }
+            seen = upTo;
+            if (mate && mateAt < 0 && t >= 20 && s.key().equals(ctx.computeOnClient(mc ->
+                    roomNameAt(mc.player.getX(), mc.player.getZ())))) {
+                mateAt = t;
+                mateTakesKey(ctx);
+                hurtable(ctx, inK.get(0).id(), true);
+                t += 4;
+            }
+            if (mateAt >= 0 && kDeadAt < 0 && "dead".equals(SimAutoClearTests.aliveReport(ctx, inK).get(inK.get(0).id()))) {
+                kDeadAt = t;
+            }
+            xDead = doorAt >= 0 && t % 5 == 0 && "dead".equals(SimAutoClearTests.aliveReport(ctx, inX).get(inX.get(0).id()));
+        }
+        println(label + ": " + t + " ticks; " + s.key() + " given up t=" + gaveUpAt + ", its mob dead t=" + kDeadAt
+                + "; teammate's pickup t=" + mateAt + "; key trip t=" + tripAt + ", key had t=" + keyAt + ", gone back to t="
+                + backAt + "; door open t=" + doorAt + "; X's mob dead " + xDead);
+        if (mate) {
+            if (mateAt < 0 || kDeadAt < 0) {
+                failures.add(label + ": the teammate never took the key, or K's mob never died: nothing was tested");
+            }
+            if (tripAt >= 0) {
+                failures.add(label + ": a trip went for the key at t=" + tripAt + " (the teammate's pickup t=" + mateAt + ")");
+            }
+            if (doorAt < 0 || doorAt - kDeadAt > MATE_TICKS) {
+                failures.add(label + ": the door opened at t=" + doorAt + ", want " + MATE_TICKS + " ticks from t=" + kDeadAt);
+            }
+        } else {
+            if (gaveUpAt < 0) {
+                failures.add(label + ": " + s.key() + " was never given up: nothing was tested");
+            } else if (tripAt < gaveUpAt || keyAt < tripAt) {
+                failures.add(label + ": the left key was not fetched once its door was next (trip t=" + tripAt + ", had t="
+                        + keyAt + ", given up t=" + gaveUpAt + ")");
+            }
+            if (backAt >= 0) {
+                failures.add(label + ": it went back to " + s.key() + " at t=" + backAt + " with the key lying in view, in hand"
+                        + " or just spent on the door");
+            }
+        }
+        if (doorAt < 0 || !xDead) {
+            failures.add(label + ": the wither door never opened or the mob behind it lives");
         }
     }
 
