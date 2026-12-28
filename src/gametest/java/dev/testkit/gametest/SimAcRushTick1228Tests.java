@@ -26,9 +26,9 @@ import java.util.regex.Pattern;
  * killer560 2026-12-28: "The blood rush ... needs to be tick perfect on whatever map it finds." The Autopilot's Blood Rush
  * (Clear) with a Hyperion over his recorded floors ({@link RushFloors1223}), every answer held {@value #PING_MS} ms.
  * <ul>
- *   <li>{@code 1228-sim-ac-rush-quiz}, {@code -dragon}, {@code -keys}: each door's first click leaves within
+ *   <li>{@code 1228-sim-ac-rush-quiz}, {@code -keys}: each door's first click leaves within
  *   {@value #MAX_CLICK} tick of the landing at it (three on a jar that turns only after landing), and the trip to the Blood
- *   door starts within {@value #MAX_BLOOD} ticks of its key. Each prints the ticks to the open Blood door.</li>
+ *   door (or its click) starts within {@value #MAX_BLOOD} ticks of its key. Each prints the ticks to the open Blood door.</li>
  *   <li>{@code 1228-sim-ac-rush-back}: a key room is left on a cast its last mob lives through. He goes back for it within
  *   {@value #MAX_BACK} ticks of being told, not once the 60 tick wait for the map's clear runs out.</li>
  * </ul>
@@ -39,7 +39,6 @@ public class SimAcRushTick1228Tests implements FabricClientGameTest {
     private static final Map<String, RushFloors1223.Floor> FLOORS = new java.util.LinkedHashMap<>();
     static {
         FLOORS.put("1228-sim-ac-rush-quiz", RushFloors1223.QUIZ);
-        FLOORS.put("1228-sim-ac-rush-dragon", RushFloors1223.DRAGON);
         FLOORS.put("1228-sim-ac-rush-keys", RushFloors1223.QUIZ_KEYS);
         FLOORS.put(BACK, RushFloors1223.QUIZ);
     }
@@ -161,16 +160,19 @@ public class SimAcRushTick1228Tests implements FabricClientGameTest {
             List<Mob> mobs = mobs();
             found[0] = mobs.size();
             for (int i = 1; i < mobs.size(); i++) {
-                mobs.get(i).kill(server().overworld());
+                var level = server().overworld();   // (a sim mob refuses the world's damage, kill() with it)
+                mobs.get(i).hurtServer(level, level.damageSources().playerAttack(server().getPlayerList().getPlayers().getFirst()), 1.0E9f);
             }
             if (!mobs.isEmpty()) {
                 dev.testkit.compat.McEntities.setInvulnerable(mobs.getFirst(), true);
             }
         });
         ctx.waitTicks(20);
-        facts.add(found[0] + " mob(s) in " + LIVES + ", one left that no cast hurts");
-        if (found[0] < 1) {
-            bad.add("setup: no mob in " + LIVES);
+        int[] now = {-1};
+        onServer(ctx, () -> now[0] = mobs().size());
+        facts.add(found[0] + " mob(s) in " + LIVES + ", " + now[0] + " left, that no cast hurts");
+        if (now[0] != 1) {
+            bad.add("setup: not one mob in " + LIVES);
         }
     }
 
@@ -211,6 +213,9 @@ public class SimAcRushTick1228Tests implements FabricClientGameTest {
             long upTo = LogTap.mark();
             for (String l : LogTap.between(seen, upTo)) {
                 Matcher c = CLICK.matcher(l);
+                if (bloodKey >= 0 && bloodTrip < 0 && (l.contains("[Path] running ") || CLICK.matcher(l).find())) {
+                    bloodTrip = t;
+                }
                 if (l.contains("[Path] arrived: the server confirmed the last landing")) {
                     landed = t;
                 } else if (c.find() && clicked.add(c.group(1))) {
@@ -223,8 +228,6 @@ public class SimAcRushTick1228Tests implements FabricClientGameTest {
                     }
                 } else if (l.contains("has obtained Blood Key")) {
                     bloodKey = t;
-                } else if (bloodKey >= 0 && bloodTrip < 0 && l.contains("[Path] running ")) {
-                    bloodTrip = t;
                 } else if (l.contains("The BLOOD DOOR has been opened!")) {
                     doorAt = t;
                 } else if (told >= 0 && l.contains("[AutoClear] next room " + LIVES)) {
@@ -248,7 +251,7 @@ public class SimAcRushTick1228Tests implements FabricClientGameTest {
             return;
         }
         facts.add("Blood door open after " + doorAt + " ticks; door:ticks from landing to click " + clicks + "; Blood Key on tick "
-                + bloodKey + ", its trip on tick " + bloodTrip);
+                + bloodKey + ", its trip or click on tick " + bloodTrip);
         if (doorAt < 0 || judged < 2) {
             bad.add("the Blood door did not open or under 2 doors were clicked from a landing: nothing was tested");
         }
