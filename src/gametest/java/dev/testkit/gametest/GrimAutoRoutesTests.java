@@ -3013,6 +3013,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         boolean ownClickFlags = act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK && trapControl(c, act, "MultiActionsC");
         // The pearl waits a tick for his own use, click or swap, and the aura for his click or swap: his every tick would hold them
         // for good, so these go every third tick, and what counts is that both went out and GrimAC stayed silent.
+        // His left click during the wait for the chest skips that wait: there it is judged beside the run itself.
+        boolean besideRun = old && act == dev.testkit.gametest.SameTick.Act.ATTACK;
         boolean spaced = act == dev.testkit.gametest.SameTick.Act.SWAP || act == dev.testkit.gametest.SameTick.Act.ATTACK
                 || !old && act == dev.testkit.gametest.SameTick.Act.USE;
         resetRoutes(ctx);
@@ -3102,7 +3104,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 long from = LogTap.mark();
                 if (act != null) {
                     st = ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act, spaced ? 3 : 1,
-                            p -> old ? p instanceof net.minecraft.network.protocol.game.ServerboundUseItemOnPacket
+                            p -> besideRun ? p instanceof net.minecraft.network.protocol.game.ServerboundMovePlayerPacket
+                                    : old ? p instanceof net.minecraft.network.protocol.game.ServerboundUseItemOnPacket
                                     : p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 7, 8)
                             .armedBy(() -> old && act != dev.testkit.gametest.SameTick.Act.USE ? logHas(from, "trap run: on to the chest")
                                     : (Boolean) ModUnderTest.staticCall(EXECUTOR, "isRunning")));
@@ -3137,10 +3140,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 return l;
             });
             long uses = wire.stream().filter(x -> x.type().equals(old ? "minecraft:use_item_on" : "minecraft:use_item")).count();
-            check(uses >= (again ? 2 : 1), label + ": " + uses + " " + (old ? "chest click" : "pearl use") + " packet(s) on the wire");
+            check(besideRun || uses >= (again ? 2 : 1), label + ": " + uses + " " + (old ? "chest click" : "pearl use") + " packet(s) on the wire");
             check(LogTap.since(first).stream().noneMatch(l -> l.contains("trap run: no further")), label + ": the run got stuck");
             if (act != null) {
-                dev.testkit.gametest.SameTick.judge(c, st, label, spaced || act == dev.testkit.gametest.SameTick.Act.TP
+                dev.testkit.gametest.SameTick.judge(c, st, label, spaced && !besideRun || act == dev.testkit.gametest.SameTick.Act.TP
                         ? dev.testkit.gametest.SameTick.Expect.ACTED : dev.testkit.gametest.SameTick.Expect.SHARE);
                 st = null;
             }
