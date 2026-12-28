@@ -115,7 +115,7 @@
       "auto chocolate factory": "Clicks for you while the Chocolate Factory menu is open (cheat build only).",
       "auto clear": "Cheat build: kills the starred mobs of the dungeon's mob rooms with your Hyperion or Spirit Sceptre (never melee). Switch on here, then start and stop it with the Clear Toggle Key or /autoclear. Stops when you move, jump or attack, in the boss, or when nothing is left; a server correction only warns you (chat and a sound) and it carries on.",
       "auto close chest": "Stops secret chest menus opening in dungeons; the loot is still collected (cheat build only).",
-      "auto dialogue": "Cheat build: clicks the first option in NPC dialogue, skipping anything that costs coins.",
+      "auto dialogue": "Cheat build: answers NPC dialogue with the only or green option (the first if none has a color), skipping anything that costs coins.",
       "auto door opener": "Cheat build: right-clicks a locked Wither or Blood door while you or a teammate holds its key, once every Retry Delay, until it opens.",
       "auto fairy souls": "Cheat build: walks the island route and clicks each Fairy Soul for you.",
       "auto gfs": "Runs /gfs to refill dungeon items from your sacks when you run low (cheat build only).",
@@ -264,7 +264,7 @@
       "auto close chest": "Stops secret chest menus opening in dungeons; the loot is still collected (cheat build only)."
     },
     "Auto Dialogue": {
-      "auto dialogue": "Cheat build: clicks the first option in NPC dialogue, skipping anything that costs coins."
+      "auto dialogue": "Cheat build: answers NPC dialogue with the only or green option (the first if none has a color), skipping anything that costs coins."
     },
     "Auto Door Opener": {
       "auto door opener": "Cheat build: right-clicks a locked Wither or Blood door while you or a teammate holds its key, once every Retry Delay, until it opens."

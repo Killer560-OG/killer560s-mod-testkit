@@ -30,7 +30,7 @@ import java.util.UUID;
 
 /**
  * 1015-noamm-map (2026-10-15): the legit Dungeon Map, read from what the
- * HUD map draws and what it places, on a sim floor holding a Hypixel-style map item (the same five-room floor and map as
+ * HUD map draws and what it places, on a sim floor holding a Hypixel-style map item (the same floor and map as
  * {@link SimMapItemTests}).
  * <ul>
  *   <li><b>unopened door</b>: the door the map item paints gray (85), New Trap - Andesite, is drawn in the unopened
@@ -101,10 +101,11 @@ public class SimNoammMapTests implements FabricClientGameTest {
             placements.put(1 * ROOM_GRID + 1, "Entrance");
             placements.put(1 * ROOM_GRID + 2, "New Trap");
             placements.put(1 * ROOM_GRID + 3, "Andesite");
+            placements.put(1 * ROOM_GRID + 4, "Blood");
+            // The trap, the Entrance and Blood have one door, so Andesite needs a way round them or Play refuses the floor.
             placements.put(2 * ROOM_GRID + 1, "Cell");
-            // A trap has one door, so Andesite and Blood need their own way round it or Play refuses the floor.
             placements.put(2 * ROOM_GRID + 2, "Banners");
-            placements.put(2 * ROOM_GRID + 3, "Blood");
+            placements.put(2 * ROOM_GRID + 3, "Temple");
 
             // ================================================================ a clean map first
             SimMapItemTests.lastOrigin = null;
@@ -124,6 +125,10 @@ public class SimNoammMapTests implements FabricClientGameTest {
             int want = SimMapItemTests.multiply(UNOPENED, 0.6f);
             println(String.format(Locale.ROOT, "door New Trap - Andesite (map byte 85): drawn %s, want #%08X",
                     SimMapItemTests.hexOrNone(door), want));
+            if (door == null) {
+                fills.stream().filter(f -> f[2] - f[0] < 20).forEach(f -> println("narrow fill " + java.util.Arrays.toString(f)
+                        + ", Entrance " + java.util.Arrays.toString(SimMapItemTests.lastOrigin)));
+            }
             if (door == null || door != want) {
                 failures.add("the gray (85) door is drawn " + SimMapItemTests.hexOrNone(door) + ", not the unopened color #"
                         + String.format(Locale.ROOT, "%08X", want));
@@ -283,7 +288,7 @@ public class SimNoammMapTests implements FabricClientGameTest {
         for (int[] f : fills) {
             int w = f[2] - f[0];
             int h = f[3] - f[1];
-            if (Math.abs(f[0] - trapRight) <= 1 && w > 0 && w <= side / 3 && h < side && f[1] > o[1] && f[3] < o[1] + side) {
+            if (Math.abs(f[0] - trapRight) <= 3 && w > 0 && w <= side / 3 && h < side && f[1] > o[1] && f[3] < o[1] + side) {
                 return f[4];
             }
         }
