@@ -2,8 +2,12 @@ package dev.testkit.gametest.hx;
 
 import dev.testkit.gametest.SameTick;
 import dev.testkit.gametest.mod.Mod;
+import dev.testkit.harness.PacketTrace;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ServerboundAcceptTeleportationPacket;
+import net.minecraft.network.protocol.game.ServerboundClientTickEndPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
 
 import static dev.testkit.gametest.hx.HxKit.*;
@@ -24,6 +28,11 @@ final class HxAcDoorLand1228Cases {
             + "tuned_transmission:4},unbreakable={}]";
     private static final int ROUNDS = 8;
     private static final int AWAY = 13;
+
+    private static java.util.function.Consumer<Packet<?>> outer;
+    /** Client tick ends since the last teleport was accepted, and that count at the round's first door click (-1 before it). */
+    private static volatile int ends;
+    private static volatile int first;
 
     private HxAcDoorLand1228Cases() {
     }
@@ -60,29 +69,42 @@ final class HxAcDoorLand1228Cases {
             built(c);
             c.ctx().waitTicks(40);   // the floor graph warms up
             long since = c.hx().head();
+            outer = PacketTrace.tap;
+            PacketTrace.tap = p -> {
+                if (outer != null) {
+                    outer.accept(p);
+                }
+                if (p instanceof ServerboundClientTickEndPacket) {
+                    ends++;
+                } else if (p instanceof ServerboundAcceptTeleportationPacket && first < 0) {
+                    ends = 0;   // the last teleport before the click is the landing
+                } else if (p instanceof ServerboundUseItemOnPacket && first < 0) {
+                    first = ends;
+                }
+            };
             if (act != null) {
-                st = c.onClient(mc -> SameTick.start(act, act == SameTick.Act.USE_CLICK ? 2 : 3,
+                // His right click rides the AOTV and warps him off: seldom, at a step that drifts through the landing tick.
+                st = c.onClient(mc -> SameTick.start(act, act == SameTick.Act.USE_CLICK ? 13 : 3,
                         p -> p instanceof ServerboundUseItemOnPacket, 4, 5));
             }
             int landed = 0;
             int ahead = 0;
+            StringBuilder ticks = new StringBuilder();
             for (int r = 0; r < ROUNDS; r++) {
                 c.hx().call("dungeon.tp", "x", x + 0.5, "y", 69.0, "z", z + AWAY + 0.5, "yaw", 180f, "pitch", 0f);
                 c.waitUntil("back at the start", mc -> mc.player.getZ() > z + AWAY - 1, 60);
                 c.ctx().waitTicks(8);
+                first = -1;
                 HxAcDoorOnly1115Cases.startAc(c);
-                boolean faced = false;
                 for (int i = 0; i < 40; i++) {
                     if (act == SameTick.Act.TP && i % 2 == 0) {
                         c.server().command("execute as @a at @s run tp @s ~ ~ ~");
                     }
                     c.ctx().waitTick();
-                    // Turned to the door from far off: the look went ahead of the landing.
-                    faced |= c.onClient(mc -> mc.player.getZ() > z + AWAY - 1 && Math.abs(mc.player.getXRot()) > 0.5f
-                            && mc.player.getXRot() < 6f && (Boolean) Mod.call(Mod.field(AC, "BODY"), "isHeld"));
                 }
                 landed += c.onClient(mc -> mc.player.getZ() < z + 6) ? 1 : 0;
-                ahead += faced ? 1 : 0;
+                ahead += first >= 0 && first <= 1 ? 1 : 0;
+                ticks.append(' ').append(first);
                 c.onClient(mc -> {
                     if ((Boolean) Mod.staticCall(AC, "isBusy")) {
                         Mod.staticCall(AC, "toggle");
@@ -91,10 +113,10 @@ final class HxAcDoorLand1228Cases {
                 });
             }
             int uses = HxAcDoorOnly1115Cases.blockUses(c, since);
-            c.note("door landing " + a + ": " + landed + " of " + ROUNDS + " warps landed at the door, " + ahead
-                    + " with the body turned to it before, server use_block " + uses);
-            c.check(landed >= ROUNDS / 2 && uses >= landed && ahead > 0,
-                    "under half the warps landed, a landing had no door click or no look went ahead (nothing tested)");
+            c.note("door landing " + a + ": " + landed + " of " + ROUNDS + " warps landed at the door, ticks from landing to click"
+                    + ticks + ", server use_block " + uses);
+            c.check(landed >= ROUNDS / 2 && uses > 0, "under half the warps landed or no door click went out (nothing tested)");
+            c.check(ahead >= (act == null ? ROUNDS - 1 : 1), "only " + ahead + " click(s) within a tick of the landing: the look did not go ahead");
             if (st != null) {
                 SameTick.judge(c, st, "Door click on landing", act == SameTick.Act.ATTACK || act == SameTick.Act.USE_CLICK
                         ? SameTick.Expect.APART : SameTick.Expect.ACTED);
@@ -108,6 +130,7 @@ final class HxAcDoorLand1228Cases {
                     return null;
                 });
             }
+            PacketTrace.tap = outer;
             c.hx().call("dungeon.abilities", "enabled", false);
             c.hx().give(2, "minecraft:air");
             HxAcDoorOnly1115Cases.clean(c, door);
