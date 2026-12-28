@@ -21,12 +21,15 @@ import java.util.Set;
  *   <li>1227-logic-ap-quizwaits: rooms on the way to the Quiz are left for the waits between its questions, behind a door too.</li>
  *   <li>1227-logic-ap-quizfill: a wait at the Quiz goes to a room that fits it, after question 1 and after question 2 (his 12-27
  *       22:51: "Quiz > Quiz > Mushroom > Bridges ..." and he stood through both); none that fits, or none open, says why.</li>
+ *   <li>1228-logic-ap-ttttail: the computer still has to answer the last square of Tic Tac Toe, so rooms are left for after the board
+ *       (his 12-28 7:44 run: the board second to last on every plan, 300 waited for "PUZZLE SOLVED").</li>
  *   <li>1227-logic-ap-missedorder: with Pick Up Missed Secrets on the same order, and the note for the log names both.</li>
  * </ul>
  * An origin jar knows neither key rooms nor the order under way, and its search has one start.
  */
 final class RoomOrder1227Cases {
     private static final String P = "autosecret.AutopilotPlanner";
+    private static final String TTT = "Tic Tac Toe";
 
     private RoomOrder1227Cases() {
     }
@@ -46,8 +49,8 @@ final class RoomOrder1227Cases {
         List<Object> cands = new ArrayList<>();
         for (String room : new java.util.TreeSet<>(at.keySet())) {
             cands.add(Mod.cls(P + "$Candidate").getConstructor(Mod.cls(P + "$Kind"), String.class, double.class, double.class, boolean.class,
-                    int.class).newInstance(Mod.enumValue(P + "$Kind", "Quiz".equals(room) ? "PUZZLE" : "CLEAR"), room, 4.0,
-                    Math.abs(at.get(room)) + ("Quiz".equals(room) ? 25.0 : 1.0), false, -1));
+                    int.class).newInstance(Mod.enumValue(P + "$Kind", "Quiz".equals(room) || TTT.equals(room) ? "PUZZLE" : "CLEAR"), room, 4.0,
+                    Math.abs(at.get(room)) + ("Quiz".equals(room) ? 25.0 : TTT.equals(room) ? 10.0 : 1.0), false, -1));
         }
         Object shape = Mod.cls(P + "$Shape").getConstructors()[0].newInstance(Map.of(), Map.of(), null);
         Object choice = Mod.staticCall(P, "chooseOrdered", true, cands, travel, false, 50_000_000L, shape);
@@ -92,6 +95,33 @@ final class RoomOrder1227Cases {
         }
     }
 
+
+    static void tttTail(LogicCase c) throws Exception {
+        Object cfg = Mod.cfg("autosecret.AutoSecretConfig");
+        boolean early = (Boolean) Mod.call(cfg, "isLeaveRoomsEarly");
+        boolean leave = (Boolean) Mod.call(cfg, "isLeaveTicTacToe");
+        try {
+            Mod.call(cfg, "setLeaveRoomsEarly", true);
+            for (int rooms = 4; rooms <= 8; rooms++) {
+                Map<String, Double> at = new java.util.HashMap<>();
+                StringBuilder line = new StringBuilder();
+                for (int i = 1; i <= rooms; i++) {
+                    at.put("R" + i, i * 0.8);
+                    line.append("R").append(i).append(' ');
+                }
+                at.put(TTT, (rooms + 1) * 0.8);
+                Mod.call(cfg, "setLeaveTicTacToe", true);
+                String order = order(at, Map.of(), null);
+                String after = order.substring(order.indexOf(TTT) + TTT.length()).trim();
+                c.check(rooms + " rooms on the way to the board: some are left for its waits", !after.isEmpty(), order);
+                Mod.call(cfg, "setLeaveTicTacToe", false);
+                c.eq(rooms + " rooms, standing through the board: it is last", line + TTT, order(at, Map.of(), null));
+            }
+        } finally {
+            Mod.call(cfg, "setLeaveRoomsEarly", early);
+            Mod.call(cfg, "setLeaveTicTacToe", leave);
+        }
+    }
 
     static void quizFill(LogicCase c) throws Exception {
         // Rooms in a line from the Quiz, seconds of trip and of work; 8,500 of 9,000 mana
@@ -248,7 +278,8 @@ final class RoomOrder1227Cases {
                 for (int j = 0; j < 7; j++) {
                     between[i][j] = Math.hypot(at[i][0] - at[j][0], at[i][1] - at[j][1]);
                 }
-                stops.add(stop.newInstance(i, 1.0, 0.0, List.of(), 4.0, -1, 0.0));
+                // an origin jar's stop has no tail
+                stops.add(stop.newInstance(java.util.Arrays.copyOf(new Object[]{i, 1.0, 0.0, List.of(), 4.0, -1, 0.0, 0.0}, stop.getParameterCount())));
             }
             Object p = plan.newInstance(stops, from, between, mana, null);
             double least = Double.MAX_VALUE;

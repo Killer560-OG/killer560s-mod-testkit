@@ -147,7 +147,7 @@ public class UiSuite implements FabricClientGameTest {
             "613-ui-hud-editor-settings", "614-ui-bars-editor", "615-ui-menu-hud-scale", "616-ui-menu-factor-math",
             "617-ui-profile-blank", "1223-ui-profile-blank-live-kept", "618-ui-profile-share", "1215-ui-config-module-folder",
             "1216-ui-audit-autotrap-shared", "1216-ui-audit-blank-locked", "1216-ui-audit-other-retired",
-            "1216-ui-audit-content-shared"};
+            "1216-ui-audit-content-shared", "1223-ui-stale-copy-once"};
     /** killer560's 2026-10-08 Chat Keybinds + Command Shortcuts merge ({@link ChatKeybindsMergeCases}); 623-625 are in the
      *  Hx session. Own block for merges. */
     static final String[] CHAT_KEYBINDS_MERGE_CASES = {"621-ui-chat-keybinds-merged-tab", "622-ui-chat-keybinds-migration"};
@@ -197,7 +197,7 @@ public class UiSuite implements FabricClientGameTest {
     /** killer560's 2026-10-15 Dungeon Map list (mod map-overhaul-1015, {@link MapOverhaulCases}). Own block for merges. */
     static final String[] MAP_OVERHAUL_CASES = {"1015-ui-switch-align", "1015-ui-map-tab", "1015-ui-map-themes",
             "1015-ui-door-key-style", "1216-ui-map-noamm-exact",
-            "1225-ui-map-bloodroom"};
+            "1225-ui-map-bloodroom", "1228-ui-map-shape"};
     /** The Option A mod menu (mod menu-a, {@link MenuACases}): shots, card switch, drawer, favorites, search, counts.
      *  Own block for merges. */
     static final String[] MENU_A_CASES = {"940-ui-menu-a-shots", "941-ui-menu-a-cards", "942-ui-menu-a-drawer",
@@ -338,7 +338,7 @@ public class UiSuite implements FabricClientGameTest {
             "1204-ui-p3leap-cycle", "1212-ui-autokick-stale-times", "1215-ui-iced-boxstyle", "1209-ui-predict-end-card",
             "1202-ui-accadv-costs", "1202-ui-accadv-options", "1202-ui-accadv-plan", "1214-ui-chat-show-price",
             "1214-ui-chat-show-scroll", "1222-ui-leak-caps", "1223-accbag-families", "1223-ui-profile-load-no-stall",
-            ProfileDataCases.HELD_BINDS};
+            "1223-ui-quiet-other-game", ProfileDataCases.HELD_BINDS};
     static final String DENY_CASE = "370-ui-deny";
     /** Every array with names of the world block: the world opens when the filter asks for a name in one of them. */
     private static final String[][] WORLD_LISTS = {
@@ -600,6 +600,7 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "1216-ui-audit-blank-locked", AuditData1216Cases::blankLocked);
                     UiCase.run(ctx, "1216-ui-audit-other-retired", AuditData1216Cases::otherRetired);
                     UiCase.run(ctx, "1216-ui-audit-content-shared", AuditData1216Cases::contentShared);
+                    UiCase.run(ctx, "1223-ui-stale-copy-once", StaleCopy1223Cases::once);
                     // ---- chat keybinds merge (621-622) ----
                     UiCase.run(ctx, "621-ui-chat-keybinds-merged-tab", ChatKeybindsMergeCases::mergedTab);
                     UiCase.run(ctx, "622-ui-chat-keybinds-migration", ChatKeybindsMergeCases::migration);
@@ -845,6 +846,7 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "1015-ui-door-key-style", MapOverhaulCases::doorKeyStyle);
                     UiCase.run(ctx, "1216-ui-map-noamm-exact", NoammMap1216Cases::exact);
                     UiCase.run(ctx, "1225-ui-map-bloodroom", BloodRoom1225Shot::shot);
+                    UiCase.run(ctx, "1228-ui-map-shape", MapShape1228Shot::shot);
                     // ---- Option A menu (940-949) ----
                     UiCase.run(ctx, "940-ui-menu-a-shots", MenuACases::shots);
                     UiCase.run(ctx, "941-ui-menu-a-cards", MenuACases::cards);
@@ -1105,6 +1107,7 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "1206-modules-hiders", EffectsSearchCases::modulesHiders);
                     UiCase.run(ctx, "1206-modules-libinventory", EffectsSearchCases::modulesLibInventory);
                     UiCase.run(ctx, "1206-modules-libmarket", EffectsSearchCases::modulesLibMarket);
+                    UiCase.run(ctx, "1223-ui-quiet-other-game", QuietLog1223Cases::otherGame);
                     UiCase.run(ctx, "1209-modules-cosmetics", EffectsSearchCases::modulesCosmetics);
                     UiCase.run(ctx, "1206-modules-ap3", EffectsSearchCases::modulesAp3);
                     UiCase.run(ctx, "1206-modules-blinkiw", EffectsSearchCases::modulesBlinkIw);

@@ -357,6 +357,8 @@ final class SimLeapSpots1117 {
     static void f7End(ClientGameTestContext ctx, List<String> f) {
         long mark = start(ctx, "P4", false);
         expect(f, "F7 (not Master Mode)", call(FIGHT, "master"), false);
+        expect(f, "Necron's ARGH came", SimBossTests.waitChat(ctx, mark, "[BOSS] Necron: ARGH!", 400), true);
+        SimBossTests.hitNecron(ctx);
         java.util.concurrent.atomic.AtomicBoolean p5 = new java.util.concurrent.atomic.AtomicBoolean();
         boolean done = SimBossTests.until(ctx, "the F7 fight ends after Necron", mc -> {
             String ph = String.valueOf(call(FIGHT, "phase"));

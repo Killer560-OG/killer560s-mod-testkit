@@ -232,7 +232,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             // acslow2-1115: an await Auto Secret drives with nothing in reach lets go after 40 ticks (his log: 243)
             "1115-acslow2-await",
             // ap-item-await-1130: an await by an item secret out of pickup reach goes at once, by one that never appears after 15 ticks
-            "1130-ar-item-below", "96-ar-1202-awaitfar", "1130-ar-item-absent",
+            "1130-ar-item-below", "96-ar-1202-awaitfar", "1130-ar-item-absent", "1228-ar-item-full",
             // awaitletgo-1203: an await with nothing countable in reach lets go in the same tick; an item by him still waits
             "1203-ar-awaitletgo", "1205-ar-pit-chest-await", "1225-ar-essence-await", "1225-ar-standeye-await",
             // ap-roomtimes-1223: a secret bat out of the range an await counts holds none
@@ -244,7 +244,9 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             // nolook-1225: a saved warp no look can land is replaced before the node fires
             "1225-ar-nolook-archway", "1225-ar-nolook-spider", "1225-ar-nolook-unloaded",
             // ac-worse-1227: the search for the replacement holds up no trip
-            "1227-ar-repair-aside"};
+            "1227-ar-repair-aside",
+            // warp-held-replan-1228: his Slime pair behind a BOOM, no way round until the wall is blown
+            "1228-ar-nolook-boom"};
 
     /** Relative feet height of the arena floor's top (the room's own spawn height). */
     private static int F;
@@ -495,6 +497,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "1115-acslow2-await" -> ArMainServerCases.acslow2AwaitNothing(ctx);
                         case "1130-ar-item-below" -> ArMainServerCases.itemBelow(ctx);
                         case "1130-ar-item-absent" -> ArMainServerCases.itemAbsent(ctx);
+                        case "1228-ar-item-full" -> ArMainServerCases.itemFull(ctx);
                         case "96-ar-1202-awaitfar" -> ArMainServerCases.awaitFar(ctx);
                         case "1203-ar-awaitletgo" -> ArMainServerCases.awaitLetGo(ctx);
                         case "1205-ar-pit-chest-await" -> ArMainServerCases.secretAwait(ctx, new int[]{11, F, 6}, false, 5);
@@ -509,6 +512,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "1225-ar-latehealth-bat" -> ArMainServerCases.lateHealthBat(ctx);
                         case "1225-ar-nolook-archway" -> caseNoLook(ctx, "Archway", NOLOOK_ARCHWAY, null);
                         case "1227-ar-repair-aside" -> caseRepairAside(ctx);
+                        case "1228-ar-nolook-boom" -> caseNoLookBoom(ctx);
                         case "1225-ar-nolook-spider" -> caseNoLook(ctx, "Spider", NOLOOK_SPIDER, null);
                         case "1225-ar-nolook-unloaded" -> caseNoLook(ctx, "Archway", NOLOOK_ARCHWAY, new int[]{55, 82, 16});
                         case "96-ar-1017-mimicaim" -> caseMimicAim(ctx);
@@ -8714,6 +8718,80 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             "{\"type\":\"PATH\",\"x\":25.5,\"y\":83.0,\"z\":29.5,\"yaw\":46.411072,\"pitch\":17.90897,\"at\":0,\"pair\":3,\"planFrom\":\"25.500000 83.000000 29.500000\",\"planTo\":\"22.500000 44.000000 47.500000\",\"planBreakers\":-379501469,\"hops\":[\"25.500000 83.000000 29.500000 46.145763 5.251046 15 82 39 15.500000 83.050000 39.500000\",\"15.500000 83.050000 39.500000 -61.220192 4.763280 29 82 47 29.500000 83.050000 47.500000\",\"29.500000 83.050000 47.500000 -81.869896 18.292461 57 74 51 57.500000 75.050000 51.500000\",\"57.500000 75.050000 51.500000 97.278091 42.621490 22 43 47 22.500000 44.050000 47.500000\"]}",
             "{\"type\":\"PATH\",\"x\":22.5,\"y\":44.0,\"z\":47.5,\"yaw\":97.279999,\"pitch\":42.619999,\"at\":0,\"pair\":3,\"pairEnd\":true}"};
 
+    private static final String[] NOLOOK_SLIME = {
+            "{\"type\":\"BOOM\",\"x\":8.5,\"y\":69.0,\"z\":12.5,\"yaw\":160.309799,\"pitch\":12.473152,\"at\":0,\"start\":true}",
+            "{\"type\":\"PATH\",\"x\":8.5,\"y\":69.0,\"z\":12.5,\"yaw\":130.671112,\"pitch\":89.805862,\"at\":0,\"pair\":3,"
+                    + "\"planFrom\":\"8.500000 69.000000 12.500000\",\"planTo\":\"3.500000 86.000000 10.500000\",\"planBreakers\":0,"
+                    + "\"hops\":[\"8.500000 69.000000 12.500000 -27.897270 -19.204065 17 76 29 17.500000 77.050000 29.500000\","
+                    + "\"17.500000 77.050000 29.500000 151.448608 11.588701 2 71 2 2.500000 72.050000 2.500000\","
+                    + "\"2.500000 72.050000 2.500000 -33.168423 -82.104538 3 86 4 3.500000 87.050000 4.500000\","
+                    + "\"3.500000 87.050000 4.500000 0.000000 21.388622 3 85 10 3.500000 86.050000 10.500000\"]}",
+            "{\"type\":\"PATH\",\"x\":3.5,\"y\":86.0,\"z\":10.5,\"yaw\":-133.48793,\"pitch\":15.385087,\"at\":0,\"pair\":3,\"pairEnd\":true}"};
+
+    /**
+     * His Slime pair holds a warp nothing lands, and the way round is behind the wall its BOOM blows: the way on is planned
+     * in the first held tick, and the next flight takes it with no hold.
+     */
+    private static void caseNoLookBoom(ClientGameTestContext ctx) {
+        String before = room;
+        room = "Slime";
+        try {
+            buildRoom(ctx, 0);
+            giveHotbar(ctx);
+            forgetRunMemory(ctx);
+            List<JsonObject> nodes = new ArrayList<>();
+            for (String n : NOLOOK_SLIME) {
+                nodes.add(JsonParser.parseString(n).getAsJsonObject());
+            }
+            // The block his hop 1 look met.
+            Map<int[], BlockState> wall = new LinkedHashMap<>();
+            wall.put(new int[]{9, 70, 14}, Blocks.STONE.defaultBlockState());
+            setBlocks(ctx, wall);
+            tpRelY(ctx, 10.5, 69.0, 10.5, 0f, 0f);
+            ctx.waitTicks(60);
+            long m = LogTap.mark();
+            writeRoute(ctx, nodes);
+            check(waitFor(ctx, 200, () -> logHas(m, "no other way found") || logHas(m, "warp(s) ready in place")),
+                    "premise: the saved warps were not judged dead");
+            check(!logHas(m, "warp(s) ready in place"), "premise: a way round was there before the boom");
+            for (int run = 1; run <= 2; run++) {
+                tpRelY(ctx, 10.5, 69.0, 10.5, 0f, 0f);
+                ctx.waitTicks(20);
+                int holds0 = counter(ctx, "aimHolds");
+                int replans0 = counter(ctx, "hopReplans");
+                long mf = LogTap.mark();
+                tpRelY(ctx, 8.5, 69.0, 12.5, 0f, 0f);
+                boolean there = waitFor(ctx, 300, () -> {
+                    Vec3 p = relPos(ctx);
+                    return Math.hypot(p.x - 3.5, p.z - 10.5) < 1.5 && Math.abs(p.y - 86.0) < 1.0;
+                });
+                for (String l : LogTap.since(mf)) {
+                    if (l.contains("RoutePlan") || l.contains("no look") || l.contains("use sent") || l.contains("Boom")
+                            || l.contains("PATH begins") || l.contains("planning")) {
+                        println("  " + l);
+                    }
+                }
+                int holds = counter(ctx, "aimHolds") - holds0;
+                int replans = counter(ctx, "hopReplans") - replans0;
+                println("RESULT slime run " + run + ": arrived=" + there + " holds=" + holds + " replans=" + replans);
+                check(logHas(mf, "PATH: flying"), "the path node never flew");
+                check(there, "run " + run + " did not arrive on the pair's end (at " + relPos(ctx) + ")");
+                if (run == 1) {
+                    check(holds == 1 && replans == 1, "premise: run 1 held " + holds + " time(s), replanned " + replans);
+                    check(logHas(mf, "for 1 tick(s) - planning the rest"), "the way on was not planned in the first held tick");
+                } else {
+                    check(holds == 0 && replans == 0, "run 2 held " + holds + " time(s), replanned " + replans);
+                }
+                stopRoute(ctx);
+                ctx.waitTicks(10);
+            }
+        } finally {
+            resetRoutes(ctx);
+            room = before;
+            buildRoom(ctx, 0);
+        }
+    }
+
     /**
      * Archway's dead saved warp is planned again while something else asks for the planner thread, the one every trip is searched
      * on: that must come first, and the replacement still be ready.
@@ -11729,6 +11807,77 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 driven(ctx, false);
                 stopRoute(ctx);
                 resetRoutes(ctx);
+            }
+        }
+
+        /**
+         * inv-full-route-1228: #2 awaits the item secret lying on its tile and his inventory has no room for it. Driven by
+         * Auto Secret or run by hand, #2 must warp on within 30 ticks with the item still there; with one slot free it is
+         * picked up and meets the await. Origin: waits for good ("being taken").
+         */
+        static void itemFull(ClientGameTestContext ctx) {
+            ctx.runOnClient(mc -> ModUnderTest.turnOff(CHEAT_CFG, "setSecretAuraEnabled"));
+            resetRoutes(ctx);
+            forgetRunMemory(ctx);
+            arena(ctx, false);
+            giveHotbar(ctx);
+            ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(3));
+            clearItems(ctx);
+            writeChain(ctx);
+            List<String> bad = new ArrayList<>();
+            try {
+                for (String how : new String[]{"driven", "by hand", "one slot free"}) {
+                    dropItem(ctx, 14, 6);
+                    itemSpot(ctx, 14, F, 6);
+                    int leave = "one slot free".equals(how) ? 1 : 0;
+                    serverRun(ctx, (server, sp) -> {
+                        var inv = sp.getInventory();
+                        int left = leave;
+                        for (int i = 35; i >= 0; i--) {
+                            if (inv.getItem(i).isEmpty() && left-- <= 0) {
+                                inv.setItem(i, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STICK));
+                            }
+                        }
+                    });
+                    ctx.waitTicks(5);
+                    driven(ctx, !"by hand".equals(how));
+                    forgetRunMemory(ctx);
+                    check(armChain(ctx), how + ": the route did not start");
+                    check(waitLanded(ctx, 14, 6, 60) != null, how + ": #1 never warped him onto #2");
+                    long t0 = ctx.computeOnClient(mc -> mc.level.getGameTime());
+                    long m = LogTap.mark();
+                    boolean warped = waitLanded(ctx, 14, 14, 80) != null;
+                    long waited = ctx.computeOnClient(mc -> mc.level.getGameTime()) - t0;
+                    boolean picked = logHas(m, "item picked up by you");
+                    for (String l : LogTap.since(m)) {
+                        if (l.contains("await") || l.contains("picked up")) {
+                            println("  " + l);
+                        }
+                    }
+                    println("item-full " + how + ": warped on " + warped + " after " + waited + " tick(s), picked up " + picked);
+                    if (!warped || waited > 30) {
+                        bad.add(how + ": #2 did not warp on within 30 ticks (" + warped + ", " + waited + ")");
+                    }
+                    if (picked != (leave == 1)) {
+                        bad.add(how + ": picked up " + picked + " with " + leave + " slot(s) free");
+                    }
+                    stopRoute(ctx);
+                    clearItems(ctx);
+                    serverRun(ctx, (server, sp) -> sp.getInventory().clearContent());
+                    ctx.waitTicks(3);
+                    giveHotbar(ctx);
+                    ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(3));
+                }
+                check(bad.isEmpty(), String.join("; ", bad));
+            } finally {
+                itemSpot(ctx, null);
+                driven(ctx, false);
+                stopRoute(ctx);
+                resetRoutes(ctx);
+                clearItems(ctx);
+                serverRun(ctx, (server, sp) -> sp.getInventory().clearContent());
+                ctx.waitTicks(3);
+                giveHotbar(ctx);
             }
         }
 
