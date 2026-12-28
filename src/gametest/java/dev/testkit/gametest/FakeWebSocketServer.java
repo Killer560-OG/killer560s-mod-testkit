@@ -157,6 +157,8 @@ public final class FakeWebSocketServer implements AutoCloseable {
                 }
                 if (op == 1) {
                     frames.add(new String(body, StandardCharsets.UTF_8));
+                } else if (op == 9) {
+                    write(s, 10, body);
                 } else if (op == 8) {
                     return;
                 }
