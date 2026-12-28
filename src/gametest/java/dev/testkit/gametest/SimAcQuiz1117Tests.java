@@ -712,11 +712,13 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
     }
 
     private static String roomHere(ClientGameTestContext ctx) {
-        return ctx.computeOnClient(mc -> {
-            Object layout = ModUnderTest.staticCall("com.killer560.hub.livemap.DungeonLayout", "capture");
-            int here = (Integer) ModUnderTest.call(layout, "currentRoom", new Class<?>[]{}, new Object[]{});
-            return here < 0 ? null : (String) ModUnderTest.call(layout, "name", new Class<?>[]{int.class}, new Object[]{here});
-        });
+        return ctx.computeOnClient(SimAcQuiz1117Tests::roomHere);
+    }
+
+    private static String roomHere(Minecraft mc) {
+        Object layout = ModUnderTest.staticCall("com.killer560.hub.livemap.DungeonLayout", "capture");
+        int here = (Integer) ModUnderTest.call(layout, "currentRoom", new Class<?>[]{}, new Object[]{});
+        return here < 0 ? null : (String) ModUnderTest.call(layout, "name", new Class<?>[]{int.class}, new Object[]{here});
     }
 
     private static void mate(ClientGameTestContext ctx, List<String> failures) {
@@ -819,7 +821,8 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
             }
             if (name.equals(STAY) && quizMark >= 0 && quizDoneAt < 0) {
                 // The mod's idle counter counts only countdowns it may leave in, so the room he stands in is judged.
-                String here = roomHere(ctx);
+                // Room and done flag are read in one tick: after the last answer he may leave within a tick or two.
+                String here = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(QUIZ_STATE, "done") ? null : roomHere(mc));
                 if ("Quiz".equals(here)) {
                     inQuiz += 5;
                 } else if (here != null) {
