@@ -235,7 +235,8 @@ final class SettingsWrite1223Cases {
         for (int i = 0; i < 300; i++) {
             for (StackTraceElement[] stack : Thread.getAllStackTraces().values()) {
                 for (StackTraceElement e : stack) {
-                    if (e.getMethodName().equals("writeAtomically")) {
+                    if (e.getClassName().endsWith(".SharedFile")
+                            && (e.getMethodName().equals("writeAtomically") || e.getMethodName().equals("replace"))) {
                         return true;
                     }
                 }
