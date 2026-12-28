@@ -65,6 +65,10 @@ public class PhonePlayTests implements FabricClientGameTest {
                 b = browser;
                 String no = b.connect(ctx, 6000);
                 check(no == null, no);
+                String log = java.nio.file.Files.readString(java.nio.file.Path.of("logs/latest.log"), java.nio.charset.StandardCharsets.UTF_8);
+                String tried = log.lines().filter(l -> l.contains("direct line try:")).reduce((a, z) -> z).orElse("");
+                check(tried.contains(": up after") && tried.contains("answer came, 1 later") && tried.contains(" srflx4;") && !tried.contains("203.0.113"),
+                        "the log's line about the try: " + tried);
                 b.js(ctx, "st={k:'s',n:0,h:0,x:0,y:0},quiet=false,setInterval(()=>{if(!quiet&&chan.s.readyState=='open'){st.n++;chan.s.send(JSON.stringify(st))}},40),1", 200);
                 watch(true);
                 moving();
