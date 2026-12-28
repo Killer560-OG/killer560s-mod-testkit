@@ -177,13 +177,15 @@ final class Ap3HiddenMenu1222Cases {
             // the pause: client ticks from the ask to the click with his input released, and the walk back right after it
             int from = asks.get(0).tick();
             int to = clicks.get(0).tick();
-            List<Integer> released = wire.stream().filter(p -> p.text().equals("input 0") && p.tick() >= from && p.tick() <= to)
+            // /pets leaves at the end of the client tick whose released input closed the wire tick before the ask's
+            int since = leap ? from : from - 1;
+            List<Integer> released = wire.stream().filter(p -> p.text().equals("input 0") && p.tick() >= since && p.tick() <= to)
                     .map(WireTicks.Sent::tick).toList();
             int resumed = released.isEmpty() ? -1 : wire.stream().filter(p -> p.is("input ") && !p.text().equals("input 0")
                     && p.tick() > released.get(0)).mapToInt(WireTicks.Sent::tick).findFirst().orElse(-1);
             c.note("input released on ticks " + released + ", walking again on " + resumed + ", click on " + to);
             if (!leap) {
-                c.check(released.size() == 1 && released.get(0) == from && resumed >= to,
+                c.check(released.size() == 1 && released.get(0) <= from && resumed >= to,
                         "want the walk stopped from the ask " + from + " through the click " + to + ": released " + released + ", resumed " + resumed);
             } else if (!"tp".equals(act)) {
                 if (late == 0) {
