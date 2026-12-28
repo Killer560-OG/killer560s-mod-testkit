@@ -43,13 +43,20 @@ public final class PortCrashChild {
             state.setAccessible(true);
             ready.setAccessible(true);
             Object p = ask.invoke(null);
+            Thread end = new Thread(() -> { // the way out in good order, whatever is still being asked
+                try {
+                    System.in.read();
+                } catch (java.io.IOException e) {
+                    // the same
+                }
+                System.exit(0);
+            });
+            end.start();
             ((CompletableFuture<?>) ready.get(p)).get(20, TimeUnit.SECONDS);
             System.out.println("PORT " + state.invoke(p));
         } catch (Throwable t) {
             t.printStackTrace(System.out);
             System.out.println("PORT failed");
         }
-        System.in.read(); // the way out in good order
-        System.exit(0);
     }
 }

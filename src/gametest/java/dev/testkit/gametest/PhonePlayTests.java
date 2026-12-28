@@ -275,6 +275,33 @@ public class PhonePlayTests implements FabricClientGameTest {
         rows.begin();
         WireCapture.start();
         key("chat");
+        key("cmd");
+        ctx.waitTicks(6);
+        boolean shut = on(mc -> McCompat.screen(mc) == null);
+        ctx.runOnClient(mc -> McCompat.setScreen(mc, new ChatScreen("", false)));
+        event("{k:'text',t:'/warp hub'}");
+        key("enter");
+        ctx.waitTicks(6);
+        boolean typed = WireCapture.snapshot().stream().anyMatch(s -> s.className().matches(".*ServerboundChat(Command\\w*)?Packet"));
+        key("esc");
+        boolean left = until(mc -> McCompat.screen(mc) == null, 20);
+        // Neither a key, a click nor a profile of the phone's switches it on.
+        Object cfg = Mod.staticCall(CFG, "getInstance");
+        boolean kept = ctx.computeOnClient(mc -> {
+            Mod.set(CFG, "setChat", true);
+            boolean set = (Boolean) Mod.get(CFG, "isChat");
+            Mod.setField(cfg, "chat", true);
+            Mod.call(cfg, "save");
+            Mod.setField(cfg, "chat", false);
+            Mod.staticCall(CFG, "load");
+            return !set && !(Boolean) Mod.get(CFG, "isChat");
+        });
+        row("chat with its switch off", shut && !typed && left && kept, "stayed shut " + shut + ", sent " + typed + ", left by Esc " + left + ", switch kept off " + kept);
+
+        rows.begin();
+        WireCapture.start();
+        Mod.setField(Mod.staticCall(CFG, "getInstance"), "chat", true);
+        key("chat");
         check(until(mc -> McCompat.screen(mc) instanceof ChatScreen, 20), "the chat did not open");
         boolean typing = PhoneKit.waitFor(ctx, () -> (told() & 3) == 3, 20);
         event("{k:'text',t:'hello from my phoneX'}");

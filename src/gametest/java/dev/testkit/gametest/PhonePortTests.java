@@ -55,6 +55,7 @@ public class PhonePortTests implements FabricClientGameTest {
             System.setProperty(TEST, "127.0.0.1:" + gw.ssdpPort());
             set("setPlay", true);
             offAndIdle();
+            careful();
             routers();
             FakeGateway.externalIp = lan.getHostAddress();
             gw.forward = lan;
@@ -135,6 +136,7 @@ public class PhonePortTests implements FabricClientGameTest {
     /** Asks for a port alone, and what the mod says of it. */
     private String ask() {
         Object p = Mod.staticCall(PORT, "ask");
+        check(p != null, "a port is asked for");
         within(((CompletableFuture<?>) Mod.field(p, "ready"))::isDone, 15_000);
         String s = (String) Mod.call(p, "state");
         if (!s.equals("open")) check(within(() -> open() == null, 5000), "let go of after: " + s);
@@ -155,7 +157,7 @@ public class PhonePortTests implements FabricClientGameTest {
         check(Mod.staticCall(PORT, "ask") == null, "a second one is not given");
         long until = e.getValue().until();
         pause(1500);
-        Mod.call(open(), "renew");
+        renew();
         check(gw.holes.size() == 1 && gw.holes.get(e.getKey()).until() > until, "renewed, the same port");
         int before = gw.holes.size();
         letGo();
@@ -164,7 +166,7 @@ public class PhonePortTests implements FabricClientGameTest {
         ask();
         int port = gw.holes.keySet().iterator().next();
         gw.holes.put(port, new FakeGateway.Hole("192.168.77.8", 4445, "taken over", 0));
-        Mod.call(open(), "renew");
+        renew();
         check(within(() -> open() == null, 5000) && gw.holes.get(port).name().equals("taken over"), "another device took it over: left alone");
         gw.holes.clear();
 
@@ -242,19 +244,197 @@ public class PhonePortTests implements FabricClientGameTest {
         gw.holes.put(port, h);
         gw.holes.put(port + 1, new FakeGateway.Hole(h.client(), h.inside(), "something else", 0));
         Path dir = ((Path) Mod.staticCall(PhoneKit.STORE, "library")).getParent();
-        String mark = h.name().substring(h.name().lastIndexOf(' ') + 1);
-        Path dead = dir.resolve("port-999999-1.txt"), other = dir.resolve("port-999998-1.txt");
+        Path dead = dir.resolve("port-999999-1-" + port + ".txt"), other = dir.resolve("port-999998-1-" + (port + 1) + ".txt");
         Files.createDirectories(dir);
-        Files.writeString(dead, port + " " + h.inside() + " " + h.client() + " " + mark);
-        Files.writeString(other, (port + 1) + " " + h.inside() + " " + h.client() + " " + mark);
+        Files.writeString(dead, port + " " + h.inside() + " " + h.client() + " " + h.name());
+        Files.writeString(other, (port + 1) + " " + h.inside() + " " + h.client() + " " + h.name());
         Mod.staticCall(PORT, "sweep");
         check(within(() -> !Files.exists(dead) && !Files.exists(other), 12_000) && !gw.holes.containsKey(port), "a crashed game's port is closed");
         check(gw.holes.containsKey(port + 1), "one that only looks like it stays");
         gw.holes.clear();
+        check(within(() -> noted() == 0, 40_000), "no note is left");
         int heard = gw.searches.get();
         Mod.staticCall(PORT, "sweep");
         pause(1000);
         check(gw.searches.get() == heard, "nothing left: the router is not asked");
+    }
+
+    /** The renewal, as if the phone had just come in by the port. */
+    private void renew() {
+        Object g = Mod.field(open(), "guard");
+        try {
+            Mod.setField(g, "heardAt", System.currentTimeMillis());
+        } catch (AssertionError e) {
+            // a jar before the port was tied to the phone
+        }
+        Mod.call(open(), "renew");
+    }
+
+    private static Path notes() { return ((Path) Mod.staticCall(PhoneKit.STORE, "library")).getParent(); }
+
+    private static long noted() {
+        try (var all = Files.list(notes())) {
+            return all.filter(f -> f.getFileName().toString().matches("port-.*\\.txt")).count();
+        } catch (java.io.IOException e) {
+            return 0;
+        }
+    }
+
+    private boolean nothingLeft(int ms) { return within(() -> gw.holes.isEmpty() && noted() == 0 && open() == null, ms); }
+
+    private interface Row { void run() throws Exception; }
+
+    private final java.util.List<String> bad = new java.util.ArrayList<>();
+
+    /** One way a router or a game misbehaves; the others are tried whatever comes of it. */
+    private void row(String what, Row r) {
+        try {
+            r.run();
+            System.out.println("[" + NAME + "] row ok: " + what);
+        } catch (Exception | AssertionError e) {
+            bad.add(what);
+            System.out.println("[" + NAME + "] row FAILED: " + what + ": " + e.getMessage() + "; open " + gw.holes + ", notes " + noted());
+        } finally {
+            gw.noLease = gw.hide = gw.refuse = gw.silent = false;
+            gw.cut = gw.least = gw.slowAdd = gw.slowDelete = 0;
+            gw.words = "";
+            Mod.staticCall(PORT, "closeAny");
+            within(() -> open() == null, 20_000);
+            gw.holes.clear();
+            try (var all = Files.list(notes())) {
+                for (Path f : all.filter(f -> f.getFileName().toString().matches("port-.*\\.txt")).toList()) Files.deleteIfExists(f);
+            } catch (java.io.IOException e) {
+                // the next row says so
+            }
+        }
+    }
+
+    /** Another game with a port half asked for: ended in good order, or killed. */
+    private void halfway(boolean kill) throws Exception {
+        gw.slowAdd = 2500;
+        long before = gw.actions().stream().filter(a -> a.startsWith("AddPortMapping")).count();
+        Process p = PortCrashChild.start(System.getProperty(TEST), (Path) Mod.staticCall("shared.SharedRecords", "root"));
+        try {
+            check(within(() -> gw.actions().stream().filter(a -> a.startsWith("AddPortMapping")).count() > before, 30_000) && gw.holes.isEmpty(), "asked for, not open yet");
+            if (kill) p.destroyForcibly();
+            else {
+                p.getOutputStream().write(10);
+                p.getOutputStream().flush();
+            }
+            check(within(() -> !p.isAlive(), 15_000), "the other game is gone");
+            pause(3000);
+            if (kill) {
+                check(gw.holes.size() == 1 && noted() == 1, "the port opened after its game died, and the note tells of it");
+                Mod.staticCall(PORT, "sweep");
+            }
+            check(nothingLeft(10_000), "no port and no note stay");
+        } finally {
+            p.destroyForcibly();
+        }
+    }
+
+    /** Routers that answer oddly, late or not at all, and endings at the worst moment. */
+    private void careful() {
+        for (boolean ignores : new boolean[]{false, true}) {
+            for (String how : new String[]{"cuts the description", "tells no lease time", "gives an hour at least"}) {
+                row("a router that " + how + (ignores ? " and ignores leases" : ""), () -> {
+                    gw.noLease = ignores;
+                    if (how.startsWith("cuts")) gw.cut = 12;
+                    else if (how.startsWith("tells")) gw.hide = true;
+                    else gw.least = 3600;
+                    String s = ask();
+                    if (gw.cut > 0 && !ignores) {
+                        check(s.equals("open") && gw.holes.size() == 1, "used all the same: " + s);
+                        renew();
+                        check(open() != null && gw.holes.size() == 1, "and renewed");
+                        letGo();
+                        check(nothingLeft(5000), "and closed");
+                        return;
+                    }
+                    check(nothingLeft(5000), "taken away at once: " + s);
+                    check(s.contains(gw.hide ? "does not say when" : ignores ? "for good" : "too long"), "it says why: " + s);
+                    check(("not used, " + s).equals(Mod.staticCall(PhoneKit.APP, "routerPort")), "the card says it too");
+                });
+            }
+        }
+        row("a renewal that comes back an hour long", () -> {
+            check(ask().equals("open"), "open first");
+            gw.least = 3600;
+            renew();
+            check(nothingLeft(5000), "closed");
+        });
+        row("the game closed while the router is still opening", () -> halfway(false));
+        row("the game killed while the router is still opening", () -> halfway(true));
+        row("switched off while the router is still opening", () -> {
+            gw.slowAdd = 2500;
+            Mod.staticCall(PORT, "ask");
+            check(within(() -> noted() == 1, 5000), "noted before it is open");
+            pause(500);
+            Mod.staticCall(PORT, "closeAny");
+            pause(3000);
+            check(nothingLeft(10_000), "no port and no note stay");
+        });
+        row("a router that opens it long after it was given up", () -> {
+            gw.slowAdd = 14_000;
+            String s = ask();
+            check(!s.equals("open") && noted() == 1, "given up, the note stays: " + s);
+            check(within(() -> !gw.holes.isEmpty(), 15_000), "it opens after all");
+            check(nothingLeft(40_000), "and is closed");
+        });
+        row("the filter died", () -> {
+            check(ask().equals("open"), "open first");
+            Mod.call(Mod.field(open(), "guard"), "close");
+            Mod.call(open(), "renew");
+            check(nothingLeft(5000), "not renewed, closed");
+        });
+        row("a phone that never comes in by it", () -> {
+            check(ask().equals("open"), "open first");
+            Mod.call(open(), "renew");
+            check(nothingLeft(5000), "not renewed, closed");
+        });
+        row("the router does not answer at the next start", () -> {
+            int port = 31_234;
+            gw.holes.put(port, new FakeGateway.Hole(lan.getHostAddress(), 4446, "killer560smod phone 01020304", 0));
+            Path f = notes().resolve("port-999997-1-" + port + ".txt"), old = notes().resolve("port-999996-1-31235.txt");
+            Files.writeString(f, port + " 4446 " + lan.getHostAddress() + " killer560smod phone 01020304");
+            Files.writeString(old, "31235 4446 " + lan.getHostAddress() + " killer560smod phone 01020304");
+            Files.setLastModifiedTime(old, java.nio.file.attribute.FileTime.fromMillis(System.currentTimeMillis() - 48 * 3_600_000L));
+            gw.silent = true;
+            Mod.staticCall(PORT, "sweep");
+            check(within(() -> !Files.exists(old), 14_000), "a note two days old goes");
+            pause(4000);
+            check(Files.exists(f) && gw.holes.size() == 1, "the other stays");
+            gw.silent = false;
+            check(nothingLeft(30_000), "and is settled once the router answers");
+        });
+        row("the phone tries again while a slow router still closes", () -> {
+            check(ask().equals("open"), "open first");
+            gw.slowDelete = 1500;
+            Mod.staticCall(PORT, "closeAny");
+            check(ask().equals("open") && gw.holes.size() == 1, "the second try has its own port");
+            letGo();
+            check(nothingLeft(8000), "closed");
+        });
+        row("a refusal with an address in its words", () -> {
+            gw.refuse = true;
+            gw.words = " for " + FakeGateway.EXTERNAL_IP;
+            String s = ask();
+            check(s.equals("it refused (error 718)"), "the number alone: " + s);
+        });
+        row("a request held back for a minute", () -> {
+            PhoneKit phone = PhoneKit.attach(ctx, false, false);
+            try {
+                int heard = gw.searches.get();
+                JsonObject o = PhoneKit.body("rtc", "n", 1);
+                o.addProperty("at", System.currentTimeMillis() - 60_000);
+                phone.say(o);
+                pause(4000);
+                check(gw.searches.get() == heard && phone.find(r -> PhoneKit.is(r, "rtc")) == null && open() == null, "nothing is opened for it");
+            } finally {
+                PhoneKit.clean(ctx);
+            }
+        });
+        if (!bad.isEmpty()) throw new AssertionError("[" + NAME + "] " + bad.size() + " rows failed: " + bad);
     }
 
     /** A game killed hard, twice: the next start closes the first one's port, the second one's lease runs out by itself. A third ends in good order. */

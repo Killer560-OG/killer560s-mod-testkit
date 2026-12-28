@@ -38,6 +38,13 @@ public final class FakeGateway {
     /** {@code noLease}: takes a lease and opens for good all the same. {@code vague}: does not say whether a port is taken. {@code taken}: how many
      *  asked ports belong to another device. */
     public volatile boolean noLease, vague;
+    /** {@code cut}: keeps so many letters of a description (0: all). {@code hide}: tells no lease time. {@code least}: no lease is shorter, in seconds. */
+    public volatile int cut, least;
+    public volatile boolean hide;
+    /** How long opening and closing a port take, in ms; the answer to whoever gave up comes to nothing, the port does not. */
+    public volatile int slowAdd, slowDelete;
+    /** What a refusal says beside its number. */
+    public volatile String words = "";
     public volatile int taken;
     /** Set: packets to an open port are really passed on, from this address, one door for each sender as a strict network has them. */
     public volatile InetAddress forward;
@@ -111,7 +118,7 @@ public final class FakeGateway {
                         + "<errorDescription>OnlyPermanentLeasesSupported</errorDescription></UPnPError></detail></s:Fault></s:Body></s:Envelope>");
             } else if (action.equals("AddPortMapping") && refuse) {
                 reply(ex, 500, "<s:Envelope><s:Body><s:Fault><detail><UPnPError><errorCode>718</errorCode>"
-                        + "<errorDescription>ConflictInMappingEntry</errorDescription></UPnPError></detail></s:Fault></s:Body></s:Envelope>");
+                        + "<errorDescription>ConflictInMappingEntry" + words + "</errorDescription></UPnPError></detail></s:Fault></s:Body></s:Envelope>");
             } else if (action.equals("GetExternalIPAddress")) {
                 reply(ex, 200, "<s:Envelope><s:Body><u:GetExternalIPAddressResponse><NewExternalIPAddress>" + externalIp
                         + "</NewExternalIPAddress></u:GetExternalIPAddressResponse></s:Body></s:Envelope>");
@@ -119,6 +126,12 @@ public final class FakeGateway {
                 reply(ex, 200, "<s:Envelope><s:Body/></s:Envelope>");
             }
         });
+        // Real ones answer the next question while they still open a port.
+        http.setExecutor(java.util.concurrent.Executors.newCachedThreadPool(r -> {
+            Thread w = new Thread(r, "testkit-fake-gateway");
+            w.setDaemon(true);
+            return w;
+        }));
         http.start();
         Thread t = new Thread(this::answer, "testkit-fake-gateway");
         t.setDaemon(true);
@@ -157,20 +170,32 @@ public final class FakeGateway {
                 }
                 if (h == null) error(ex, 714, "NoSuchEntryInArray");
                 else reply(ex, 200, "<s:Envelope><s:Body><u:R><NewInternalPort>" + h.inside + "</NewInternalPort><NewInternalClient>" + h.client
-                        + "</NewInternalClient><NewEnabled>1</NewEnabled><NewPortMappingDescription>" + h.name + "</NewPortMappingDescription><NewLeaseDuration>"
-                        + (h.until == 0 ? 0 : Math.max(1, (h.until - now()) / 1000)) + "</NewLeaseDuration></u:R></s:Body></s:Envelope>");
+                        + "</NewInternalClient><NewEnabled>1</NewEnabled><NewPortMappingDescription>" + h.name + "</NewPortMappingDescription>"
+                        + (hide ? "" : "<NewLeaseDuration>" + (h.until == 0 ? 0 : Math.max(1, (h.until - now()) / 1000)) + "</NewLeaseDuration>")
+                        + "</u:R></s:Body></s:Envelope>");
             }
             case "AddPortMapping" -> {
-                int lease = Integer.parseInt(tag(body, "NewLeaseDuration"));
-                holes.put(port, new Hole(tag(body, "NewInternalClient"), Integer.parseInt(tag(body, "NewInternalPort")), tag(body, "NewPortMappingDescription"),
+                nap(slowAdd);
+                int lease = Math.max(least, Integer.parseInt(tag(body, "NewLeaseDuration")));
+                String name = tag(body, "NewPortMappingDescription");
+                holes.put(port, new Hole(tag(body, "NewInternalClient"), Integer.parseInt(tag(body, "NewInternalPort")), cut == 0 ? name : name.substring(0, Math.min(cut, name.length())),
                         lease == 0 || noLease ? 0 : now() + lease * 1000L));
                 if (h == null && forward != null) open(port, forward);
                 reply(ex, 200, "<s:Envelope><s:Body/></s:Envelope>");
             }
             default -> {
+                nap(slowDelete);
                 holes.remove(port);
                 reply(ex, 200, "<s:Envelope><s:Body/></s:Envelope>");
             }
+        }
+    }
+
+    private static void nap(int ms) {
+        try {
+            Thread.sleep(ms);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
         }
     }
 
