@@ -325,7 +325,7 @@ final class Ap3Blink1026Cases {
 
     /** One tick's reading, taken between client ticks. */
     private record Sample(int t, double x, double y, double z, String active, int banked, long shots, long shotTicks,
-                          boolean charging, String owner, long oldestAnswerMs, boolean releaseWaiting) {
+                          boolean charging, String owner, long oldestAnswerMs, boolean releaseWaiting, long atMs) {
     }
 
     private static Sample sample(ClientGameTestContext ctx, int t) {
@@ -339,7 +339,7 @@ final class Ap3Blink1026Cases {
                     (Boolean) Mod.staticCall(CHARGE, "isActive"),
                     (String) Mod.staticCall(CHARGE, "owner"),
                     ((Number) Mod.staticCall(CHARGE, "oldestAnswerAgeMs")).longValue(),
-                    (Boolean) Mod.field(EXEC_SHORT, "releaseWaiting"));
+                    (Boolean) Mod.field(EXEC_SHORT, "releaseWaiting"), System.nanoTime() / 1_000_000L);
         });
     }
 
@@ -507,7 +507,16 @@ final class Ap3Blink1026Cases {
             long oldest = 0;
             for (Sample s : samples) {
                 if (s.t() >= chargeEnd.t() && s.charging()) {
-                    oldest = Math.max(oldest, s.oldestAnswerMs());
+                    // Answers leave only from the client thread: time it stood still inside the answer's age is not the delay's.
+                    long stood = 0;
+                    for (int i = samples.indexOf(s); i > 0 && samples.get(i).atMs() > s.atMs() - s.oldestAnswerMs(); i--) {
+                        long gap = samples.get(i).atMs() - samples.get(i - 1).atMs();
+                        stood += gap > 100 ? gap - 50 : 0;
+                    }
+                    if (stood > 0 && s.oldestAnswerMs() > delay + 300) {
+                        c.note("a " + s.oldestAnswerMs() + " ms old answer: the client stood still " + stood + " ms of that");
+                    }
+                    oldest = Math.max(oldest, s.oldestAnswerMs() - stood);
                 }
             }
             c.note("oldest waiting ping answer while running charged: " + oldest + " ms (delay " + delay + " ms)");
@@ -553,6 +562,8 @@ final class Ap3Blink1026Cases {
                 double moved = s.x() - b.x();
                 // The shot's ticks plus the tick's own move: want + 1 steps at a steady run.
                 double expect = (want + 1) * step;
+                // Still speeding up at the release (sprinting, under full speed): the shot's ticks may run up to full sprint.
+                double most = (want + 1) * (step > 0.26 ? Math.max(step, 0.2806) : step);
                 c.note(String.format(Locale.ROOT, "release %d (asked %s): %d tick(s) ran, bank %d -> %d; step before %.5f, the "
                                 + "shot tick moved %.5f along x (expected %.5f = %d x step), z drift %.5f", r + 1,
                         releases[r] > 0 ? String.valueOf(releases[r]) : "all", ran, b.banked(), s.banked(), step, moved, expect,
@@ -562,7 +573,7 @@ final class Ap3Blink1026Cases {
                         + " -> " + s.banked() + ", expected " + bankLeft + " -> " + (bankLeft - want));
                 c.check(heldForCover || step > 0.15, String.format(Locale.ROOT, "he was not running when release %d fired "
                         + "(step %.4f)", r + 1, step));
-                c.check(heldForCover || Math.abs(moved - expect) <= 0.03 * expect, String.format(Locale.ROOT, "release %d moved %.4f in its tick, "
+                c.check(heldForCover || moved >= 0.97 * expect && moved <= 1.03 * most, String.format(Locale.ROOT, "release %d moved %.4f in its tick, "
                         + "expected %.4f (%d ticks of %.4f)", r + 1, moved, expect, want + 1, step));
                 bankLeft -= want;
             }

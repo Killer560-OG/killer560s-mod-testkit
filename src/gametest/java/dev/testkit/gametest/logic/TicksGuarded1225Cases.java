@@ -35,7 +35,7 @@ final class TicksGuarded1225Cases {
     }
 
     /** The listener the mod registered: with a 95-perf case in the run, PerfProbe holds each one behind a proxy. */
-    private static Object registered(Object handler) throws Exception {
+    static Object registered(Object handler) throws Exception {
         if (!Proxy.isProxyClass(handler.getClass())) {
             return handler;
         }
