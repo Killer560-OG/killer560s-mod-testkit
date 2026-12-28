@@ -125,7 +125,10 @@ final class WitherDragonsP5Cases {
                 dev.testkit.compat.McCompat.clearChatAndToasts(mc);
                 return null;
             });
-            int before = c.onClient(mc -> ((List<?>) Mod.field(dev.testkit.compat.McCompat.chat(mc), "allMessages")).size());
+            int before = c.onClient(mc -> {
+                ((List<?>) Mod.field(dev.testkit.compat.McCompat.chat(mc), "allMessages")).clear();   // the chat keeps 100 lines, so count from an empty one
+                return 0;
+            });
             c.hx().chat("☠ Defeated Maxor, Storm, Goldor, and Necron in 04m 41s");
             c.ctx().waitTicks(20);   // the summary prints 10 ticks after the end line
             List<String> chat = chatSince(c, before);
