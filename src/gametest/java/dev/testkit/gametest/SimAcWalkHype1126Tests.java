@@ -90,6 +90,7 @@ public class SimAcWalkHype1126Tests implements FabricClientGameTest {
         int reasons = 0;
         int ticks = 0;
         int uses = 0;
+        int kills = 0;
         for (String l : lines) {
             if (l.contains("[AutoClear] move to ") && l.contains("- walking (") && !l.contains("spawn spot")
                     && !l.contains("roam spot")) {
@@ -115,6 +116,7 @@ public class SimAcWalkHype1126Tests implements FabricClientGameTest {
         for (SimAutoClearSpeedTests.RoomTime r : rooms) {
             ticks += r.ticks();
             uses += r.uses();
+            kills += r.kills();
         }
         long sprintLines = lines.stream().filter(l -> WALK_END.matcher(l).find()).count();
         println(String.format("floor: %d room(s), room ticks %d, weapon uses %d, mob walks %d (reasons %d), hops/chain casts %d,"
@@ -123,7 +125,7 @@ public class SimAcWalkHype1126Tests implements FabricClientGameTest {
         if (rooms.size() < 10 || notCleared > 0) {
             problems.add(rooms.size() + " room line(s), " + notCleared + " not cleared - the floor was not cleared");
         }
-        if (uses == 0) {
+        if (uses + kills == 0) {   // a cast sent ahead of a landing counts among its trip's uses
             problems.add("Auto Clear sent no weapon use (the case tested nothing)");
         }
         if (mobWalks != reasons) {

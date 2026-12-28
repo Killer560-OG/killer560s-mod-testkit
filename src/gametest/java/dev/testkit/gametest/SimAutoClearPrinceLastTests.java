@@ -26,11 +26,18 @@ import static dev.testkit.gametest.SimKit.starred;
  * ({@code princeNow}); the next visit opens the tomb, switches to the Crypt Weapon for the prince and the prince falls.
  * Origin has no hold: part 1 opens the tomb at once. ac-cleared-loop-1224: with the prince dead the room left for last is
  * no longer offered, and a tomb step on a cleared room he is not in is a map trip, never handed to Auto Clear from afar.
+ * 1227-sim-ac-prince-last-300 (solo-keepgoing-1227): the same with the calculator reading 305 and Auto Crypt off. A later
+ * death takes points back, so the prince's point is still wanted; the old 300 gate left his tomb alone for good.
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class SimAutoClearPrinceLastTests implements FabricClientGameTest {
 
     private static final String NAME = "1203-sim-ac-prince-last";
+    private static final String NAME_300 = "1227-sim-ac-prince-last-300";
+    /** While set, the calculator reads 305 at the end of every client tick (after its own update). */
+    private static volatile boolean at300;
+    private static boolean at300Registered;
+    private static int forced;
     private static final String ROOM = "Chambers";
     private static final String SIM_STATE = "com.killer560.hub.roomsim.SimState";
     private static final String SIM_MOBS = "com.killer560.hub.roomsim.SimMobs";
@@ -43,23 +50,28 @@ public class SimAutoClearPrinceLastTests implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
-        if (System.getProperty("testkit.scenario", "").isBlank() || Scenario.skip(NAME)) {
+        run(ctx, NAME, false);
+        run(ctx, NAME_300, true);
+    }
+
+    private static void run(ClientGameTestContext ctx, String name, boolean past300) {
+        if (System.getProperty("testkit.scenario", "").isBlank() || Scenario.skip(name)) {
             return;
         }
         if (!dev.testkit.gametest.mod.Mod.isCheat()) { // Auto Clear is cheat build only
-            Scenario.skipped(NAME, "Auto Clear is cheat build only");
+            Scenario.skipped(name, "Auto Clear is cheat build only");
             return;
         }
         ModUnderTest.require("killer560smod");
         if (!dev.testkit.gametest.mod.Mod.isCheat()) {
-            Scenario.skipped(NAME, "legit jar: no Auto Clear");
+            Scenario.skipped(name, "legit jar: no Auto Clear");
             return;
         }
         LogTap.install();
         ctx.waitTicks(40);
         ctx.runOnClient(mc -> ModUnderTest.turnOff("com.killer560.hub.auction.AuctionConfig", "setAhEnabled"));
         if (SimMapTests.copyRoomsForOthers() < 20) {
-            Scenario.skipped(NAME, "needs real room captures and room database");
+            Scenario.skipped(name, "needs real room captures and room database");
             return;
         }
         Scenario.ensureRoomDatabase(ctx);
@@ -78,12 +90,26 @@ public class SimAutoClearPrinceLastTests implements FabricClientGameTest {
         ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_MOBS, "setClearRoomsOnEntry", new Class<?>[]{boolean.class},
                 new Object[]{false}));
         List<String> failures = new ArrayList<>();
+        if (past300 && !at300Registered) {
+            at300Registered = true;
+            net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+                if (at300 && SimAcPlan1121Tests.forceScore("lastResult", "total", 305)) {
+                    forced++;
+                }
+            });
+        }
+        forced = 0;
+        at300 = past300;
         try {
             body(ctx, failures);
+            if (past300 && forced == 0) {
+                failures.add("the calculator never read 305 - nothing tested");
+            }
         } catch (Throwable t) {
             failures.add("scenario threw: " + t);
             t.printStackTrace(System.out);
         } finally {
+            at300 = false;
             ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_MOBS, "setClearRoomsOnEntry", new Class<?>[]{boolean.class},
                     new Object[]{true}));
             ctx.runOnClient(mc -> ModUnderTest.staticCall(AUTO, "cancel"));
@@ -104,7 +130,7 @@ public class SimAutoClearPrinceLastTests implements FabricClientGameTest {
         if (!failures.isEmpty()) {
             throw new AssertionError(failures.size() + " problem(s): " + String.join("; ", failures));
         }
-        System.out.println("[" + NAME + "] PASS");
+        System.out.println("[" + name + "] PASS");
     }
 
     private static void body(ClientGameTestContext ctx, List<String> failures) {

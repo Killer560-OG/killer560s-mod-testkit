@@ -125,6 +125,7 @@ public class BreakerAuraTests implements FabricClientGameTest {
             sameTickRun(ctx, "1110-fhb-breaker-obs-" + a.name().toLowerCase(Locale.ROOT).replace('_', '-'), a, sz);
             sz -= 30;
         }
+        obsidianLetGoRun(ctx, "1225-breaker-obs-letgo", -120);
         for (SameTick.Act a : new SameTick.Act[]{SameTick.Act.USE, SameTick.Act.SWAP, SameTick.Act.ATTACK}) {
             sameTickRun(ctx, "1110-fhb-breaker-autoswap-" + a.name().toLowerCase(Locale.ROOT), a, sz);
             sz -= 30;
@@ -1816,6 +1817,91 @@ public class BreakerAuraTests implements FabricClientGameTest {
         } else {
             Scenario.run(ctx, name, build, body);
         }
+    }
+
+    /**
+     * Three times he scrolls off the breaker in the middle of an obsidian dig and right clicks with the new item. The aura
+     * lets the dig go at the next tick's START (ABORT_DESTROY_BLOCK), so his click must not follow it in that server tick
+     * (GrimAC PacketOrderI); it still has to reach the server each time.
+     */
+    private void obsidianLetGoRun(ClientGameTestContext ctx, String name, int cz) {
+        if (Scenario.skip(name)) {
+            return;
+        }
+        if (!dev.testkit.gametest.mod.Mod.isCheat()) {
+            Scenario.skipped(name, "legit jar (Breaker Aura is cheat-only)");
+            return;
+        }
+        ModUnderTest.require(MOD_ID);
+        int cx = -60;
+        int rounds = 3;
+        BlockPos pick = new BlockPos(cx, SURFACE_Y + 2, cz - 2);
+        Scenario.run(ctx, name,
+                (server, scenario) -> TestMap.on(server)
+                        .platform(cx, SURFACE_Y - 1, cz, 6)
+                        .catchFloor(120)
+                        .survival()
+                        .clearInventory()
+                        .command("item replace entity @p hotbar.0 with minecraft:netherite_pickaxe[enchantments={\"minecraft:efficiency\":5},"
+                                + "custom_data={id:\"DUNGEONBREAKER\"},unbreakable={},lore=[{text:\"Charges: 5000/5000\",italic:false}]]")
+                        .command("item replace entity @p hotbar.1 with stick")
+                        .command("effect give @p minecraft:haste 99999 4 true")
+                        .fill(pick.getX(), pick.getY(), pick.getZ(), pick.getX(), pick.getY(), pick.getZ(), "obsidian")
+                        .spawn(cx + 0.5, cz + 0.5, 90f, 0f).build(),
+                (server, scenario) -> {
+                    scenario.assertDetectorWorks();
+                    ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(0));
+                    ctx.waitTicks(5);
+                    boolean[] started = {false};
+                    int[] ticks = {0};
+                    int[] round = {0};
+                    java.util.function.Predicate<net.minecraft.network.protocol.Packet<?>> letGo = p -> {
+                        if (!(p instanceof net.minecraft.network.protocol.game.ServerboundPlayerActionPacket a) || !pick.equals(a.getPos())) {
+                            return false;
+                        }
+                        started[0] |= a.getAction() == net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK;
+                        return a.getAction() == net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action.ABORT_DESTROY_BLOCK;
+                    };
+                    SameTick st = ctx.computeOnClient(mc -> SameTick.start(SameTick.Act.USE_KEY, Integer.MAX_VALUE, letGo, 1, 1).forceWhen(() -> {
+                        if (!started[0]) {
+                            return false;
+                        }
+                        ticks[0]++;
+                        if (ticks[0] == 14 && round[0] < rounds) { // the breaker back in hand: the aura starts the dig again
+                            started[0] = false;
+                            ticks[0] = 0;
+                            net.minecraft.client.Minecraft.getInstance().player.getInventory().setSelectedSlot(0);
+                        }
+                        if (ticks[0] != 4) {
+                            return false;
+                        }
+                        round[0]++;
+                        net.minecraft.client.Minecraft.getInstance().player.getInventory().setSelectedSlot(1);
+                        return true;
+                    }));
+                    try {
+                        configure(ctx, scenario, true, List.of(pick));
+                        for (int i = 0; i < 200 && !(round[0] == rounds && ticks[0] > 10); i++) {
+                            ctx.waitTicks(1);
+                        }
+                    } finally {
+                        ctx.runOnClient(mc -> st.close());
+                        unconfigure(ctx);
+                    }
+                    scenario.log(name + ": " + round[0] + " let-go(s) of the dig, " + st.report());
+                    if (round[0] < rounds || st.featureWindows() < rounds) {
+                        throw new AssertionError("the aura let its obsidian dig go " + st.featureWindows() + " time(s) of " + rounds
+                                + " - nothing tested (" + st.report() + ")");
+                    }
+                    if (st.both() != 0) {
+                        throw new AssertionError("his right click followed the ABORT in one server tick " + st.both() + " time(s) ("
+                                + st.report() + ")");
+                    }
+                    if (st.playerWindows() < rounds) {
+                        throw new AssertionError("only " + st.playerWindows() + " of his " + rounds + " right clicks reached the server ("
+                                + st.report() + ")");
+                    }
+                });
     }
 
     private void sameTickRun(ClientGameTestContext ctx, String name, SameTick.Act act, int cz, boolean burst) {

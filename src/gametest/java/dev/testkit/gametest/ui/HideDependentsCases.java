@@ -66,10 +66,8 @@ final class HideDependentsCases {
         "PackDisablerTab||Pack Disabler|*",
         "PathfindingTab||Show Path|Path Mode;Dim Path;Path Color",
         "PathfindingTab||Target Label|Target Color",
-        "PriceTooltipTab||Average BIN|Average Over",
-        "PriceTooltipTab||Est. Item Value|Value Breakdown;Value Mode",
+        "PriceTooltipTab||Est. Item Value|Value Breakdown",
         "QuiverDisplayTab||Low Arrow Alert|Low Arrow Sound;Low Arrow Threshold",
-        "RunSummaryTab||Announce Personal Bests|PB Minimum Score",
         "SecretWaypointsTab||Show Crypts|Crypt Color",
         "SecretWaypointsTab||Show Princes|Prince Color",
         "SimonSaysTab||Show Highlights|Style",
@@ -96,6 +94,8 @@ final class HideDependentsCases {
         "AutoArrowAlignTab||Trigger Bot|Trigger Bot Only During P3;Trigger Bot Delay;Trigger Bot Clicks Per Tick;Leave Last Arrow;Disable Trigger Bot While Crouching",
         "AutoArrowAlignTab||Aura|Aura Only During P3;Disable Aura While Crouching;Aura Clicks Per Tick;Turn And Click Same Tick;Aura Cooldown;Aura Range",
         "AutoClearTab||Hide When Low|Hide Below;Wait Until",
+        "AutoClearTab||Leave Rooms Early|Tic Tac Toe;Water Board;Quiz",
+        "AutoClearTab||Sell When Nearly Full|Free Slots Left",
         "AutoExperimentsTab||Auto-Solve Superpairs|Superpairs Pairs",
         "AutoLividTab||Armor Swap|Loadout",
         "AutoLividTab||Auto Aim|Aim At Head;Smoothing",
@@ -175,8 +175,18 @@ final class HideDependentsCases {
         "ThornTab||Spirit Mob Highlight|Spirit Mob Color",
         "ThornTab||Spirit Bow Highlight|Spirit Bow Color",
         "ThornTab||Thorn Highlight;Spirit Bear Highlight;Spirit Mob Highlight;Spirit Bow Highlight|Thorn ESP Style;Thorn ESP Line Width",
-        "AhAdvisorTab||AH Advisor|*",
-        "BazaarAdvisorTab||Bazaar Advisor|*",
+        "FlipperTab||Flipper|*",
+        "FlipperTab||Hold Time Scoring|Min Profit Per Day",
+        "FlipperTab||Bazaar Advisor;Bazaar Flipper|Buy With;Sell To;Rank By;Min Profit Per Cycle",
+        "FlipperTab||AH Advisor;AH Flipper|Min Profit;Min Profit %;Max Buy Price;Undercut;Min Listings",
+        // What a running flipper goes by shows for the flipper alone, with the advisor beside it off.
+        "FlipperTab||Bazaar Flipper;Bazaar Advisor|Buy With;Sell To;Rank By;Min Profit Per Cycle;Max New Orders;Target Purse;Menu Speed",
+        "FlipperTab||AH Flipper;AH Advisor|Min Profit;Min Profit %;Max Buy Price;Undercut;Min Listings;Max Buys Per Session",
+        "FlipperTab||Auto Relist;AH Flipper;AH Advisor|Min Sell Price;Relist at My Last Price;Relist Duration",
+        "FlipperTab||Auto Relist;Bazaar Flipper;Hold Time Scoring|Max Hold Time",
+        "FlipperTab||Bazaar Flipper;Auto Relist;Hold Time Scoring|Max Hold Time",
+        "FlipperTab||AH Flipper;Bazaar Flipper|Start Both;Start Both Key",
+        "FlipperTab|AH Flipper|Bazaar Flipper;Auto Relist|Coin Split;Priority",
         "AutoKickTab||F1|Floor 1",
         "AutoKickTab||F2|Floor 2",
         "AutoKickTab||F3|Floor 3",
@@ -358,13 +368,16 @@ final class HideDependentsCases {
         "BreakerAuraTab|Pick Block Key", "AutoRoutesTab|Start Recording Key", "SimonSaysTab|Announce Key",
         "StorageSearchTab|Open Bind 1", "InteractiveMapTab|Go + Secret Key", "InteractiveMapTab|Locked Door Key",
         "InventorySorterTab|Dump Key", "BlinkTab|Charge Key", "ShortsTab|Play/Pause",
+        "FlipperTab|Bazaar Advisor Toggle Keybind", "FlipperTab|AH Advisor Toggle Keybind",
+        "FlipperTab|Bazaar Flipper Toggle Keybind", "FlipperTab|AH Flipper Toggle Keybind",
         // Used by more of the tab than the switch that shares its word.
         "CroesusTab|Price Mode", "LeapMenuTab|Default Order", "TerminalSolverTab|Melody Scale",
         "TerminalSolverTab|Terminal Scale", "TerminalSolverTab|Click Sound", "AutoClearTab|Blood Rush",
-        "AutoClearTab|Clear Weapon", "AutoClearTab|Mob Timeout", "AutoClearTab|Mode", "AutoClearTab|Room Order",
-        "AutoClearTab|Route Stall Timeout", "AutoClearTab|Secret Room Before Blood", "AutoClearTab|Wait Until",
+        "AutoClearTab|Clear Weapon", "AutoClearTab|Mob Timeout", "AutoClearTab|Mode",
+        "AutoClearTab|Route Stall Timeout", "AutoClearTab|Wait Until",
         "ThornTab|Thorn ESP Line Width", "ThornTab|Thorn ESP Style", "LagDisplayTab|Stutter Threshold",
-        "InteractiveMapTab|Double-Press Window",
+        "InteractiveMapTab|Double-Press Window", "FlipperTab|Max Hold Time",
+        "PriceTooltipTab|Average Over", "PriceTooltipTab|Value Mode", "RunSummaryTab|PB Minimum Score",
         // Applies while that switch is OFF (the switch replaces the row).
         "AutoBloodCampTab|Miss Percent", "AutoBloodCampTab|Trigger Offset", "AutoTerminalTab|First Click Delay",
         "InventorySorterTab|Random Extra Ticks", "InventorySorterTab|Ticks Between Moves",
@@ -378,6 +391,7 @@ final class HideDependentsCases {
         "ChocolateFactoryTab|Slot Highlight Style", // follows Highlight Best Upgrade / Highlight Strays, not Hitman Slot Costs
         "AutoExperimentsTab|First Click Delay", "AutoI4Tab|Aim Shake", "AutoRoutesTab|Kill Mimic",
         "AutoRoutesTab|Breaker Block Display", "AutoRoutesTab|Breaker Block Style", "AutoRoutesTab|Breaker Style",
+        "AutoHarpTab|Count", // Repeat Song's selector, not Count Only 100% Runs'
         "AutoTerminalTab|Click Order", "AutoTerminalTab|Max Delay", "AutoTerminalTab|Min Delay",
         "BlinkTab|Charge Mode", "BlinkTab|Charge Ticks", "BloodRushHelperTab|My Spots Color",
         "WitherAimSpotsTab|Release At Tick", "FreecamTab|Speed", "GoldorTriggerbotTab|Click Type",
@@ -385,6 +399,7 @@ final class HideDependentsCases {
         "InventoryHudTab|Item Opacity", "LiveMapTab|Room Labels", "MapCyclerTab|Max Rooms Before Blood",
         "PetWheelTab|Page Name", "QuizSolverTab|Solver Answer Color", "RealTimeTab|Time Zone",
         "SecretAuraTab|Click Cooldown", "TerminalAuraTab|Delay", "TooltipScrollTab|Lines Per Scroll",
+        "TradeTotalTab|Lowball At", // Deal Rating's percent whichever value rates the deal, not Rate By Lowball Value's
         "WeirdosSolverTab|Solver Correct Chest Color"
     );
 

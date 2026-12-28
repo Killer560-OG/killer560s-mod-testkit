@@ -157,7 +157,7 @@ public class SimAutoClear1020Tests implements FabricClientGameTest {
         ctx.waitFor(mc -> mc.level != null, 2400);
         Scenario.awaitSimBuild(ctx, before);
         ctx.waitTicks(80);
-        SimAutoClearTests.awaitFloorChunks(ctx);
+        FloorChunks.await(ctx);
         String mapCode = ctx.computeOnClient(mc -> String.valueOf(ModUnderTest.staticCall(SIM_STATE, "mapCode")));
         println("MAP CODE: " + mapCode);
         SUMMARY.add("jar " + (isNew ? "NEW" : "OLD") + ", map code " + mapCode);

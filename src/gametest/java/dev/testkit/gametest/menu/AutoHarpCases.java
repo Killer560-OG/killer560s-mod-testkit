@@ -316,6 +316,7 @@ final class AutoHarpCases {
             c.ctx().waitTicks(2); // a stop left over from the case before is said (or logged) before the window is emptied
             // The chat window keeps 100 lines: emptied, so every line in it afterwards was written during this song.
             c.ctx().runOnClient(mc -> dev.testkit.compat.McCompat.chat(mc).clearMessages(false));
+            long mark = dev.testkit.gametest.LogTap.mark();
             c.hx().call("menu.harp", spec(0, "[]"));
             MenuKit.awaitScreen(c, "Harp - Test", 100);
             boolean playing = false;
@@ -344,6 +345,10 @@ final class AutoHarpCases {
                     "the feature did not start with the song and stop with the menu: playing " + playing + " then " + stillPlaying);
             c.check(said.stream().noneMatch(l -> l.toLowerCase(Locale.ROOT).contains("harp")),
                     "Auto Melody's Harp wrote in chat: " + said);
+            // logspam-1223: a line for every note was 5700 of killer560's log lines in a week; the song's end says how many.
+            List<String> logged = dev.testkit.gametest.LogTap.since(mark).stream().filter(l -> l.contains("[Auto Harp]")).toList();
+            c.check(logged.size() == 2 && logged.get(1).contains("Stopped: " + NOTES + " notes clicked"),
+                    "a song of " + NOTES + " notes logged " + logged.size() + " line(s): " + logged);
         } finally {
             set(c, cfg, "enabled", false);
             MenuKit.reset(c);

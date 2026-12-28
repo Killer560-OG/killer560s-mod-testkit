@@ -20,6 +20,7 @@ import static dev.testkit.gametest.SimBossTests.println;
 import static dev.testkit.gametest.SimBossTests.serverRun;
 import static dev.testkit.gametest.SimBossTests.start;
 import static dev.testkit.gametest.SimBossTests.tp;
+import static dev.testkit.gametest.SimBossTests.until;
 
 /**
  * Wither Aim Spots' built-in boss shots (lbaim-1213, killer560 2026-12-13: Last Breath spots for Storm's high crush under the purple
@@ -542,6 +543,7 @@ final class SimBossShots1213 {
         start(ctx, "P2", false);
         try {
             tp(ctx, 93.5, 164.5, 94.5, 0f, 0f);
+            until(ctx, "the spot's slab on the client", mc -> mc.level.getBlockState(new BlockPos(93, 164, 94)).toString().contains("slab"), 100);
             Class<?> player = Class.forName("net.minecraft.world.entity.player.Player");
             AABB[] boxes = ctx.computeOnClient(mc -> {
                 AABB a = (AABB) ModUnderTest.staticCall(RENDER, "standBox",
