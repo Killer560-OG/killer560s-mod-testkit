@@ -116,23 +116,31 @@ public class SimGreenRoom1227Tests implements FabricClientGameTest {
         }
         ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_SCORE, "creditRoomSecrets", new Class<?>[]{String.class, int.class},
                 new Object[]{"test", ModUnderTest.staticCall(SIM_SCORE, "secretsTotal")}));
-        // The blood door open, as at the end of his run: the Autopilot then has no door left to go to.
-        BlockPos blood = ctx.computeOnClient(mc -> {
+        // Every wither and blood door open, as at the end of his run: the way to the Entrance is clear.
+        List<BlockPos> doors = ctx.computeOnClient(mc -> {
             Object layout = ModUnderTest.staticCall(LAYOUT, "capture");
-            int idx = (Integer) ModUnderTest.call(layout, "bloodDoor", new Class<?>[]{}, new Object[]{});
-            return idx < 0 ? null : (BlockPos) ModUnderTest.staticCall(LAYOUT, "doorBlock", new Class<?>[]{int.class},
-                    new Object[]{idx});
+            List<BlockPos> out = new ArrayList<>();
+            for (int idx = 0; idx < 121; idx++) {
+                if ((Boolean) ModUnderTest.staticCall("com.killer560.hub.livemap.HeldMap", "isDoorCell",
+                        new Class<?>[]{int.class}, new Object[]{idx}) && (Integer) ModUnderTest.call(layout, "doorType",
+                        new Class<?>[]{int.class}, new Object[]{idx}) % 4 >= 2) {
+                    out.add((BlockPos) ModUnderTest.staticCall(LAYOUT, "doorBlock", new Class<?>[]{int.class},
+                            new Object[]{idx}));
+                }
+            }
+            return out;
         });
-        if (blood != null) {
-            ctx.runOnClient(mc -> {
-                var server = mc.getSingleplayerServer();
-                server.execute(() -> {
-                    for (BlockPos p : BlockPos.betweenClosed(blood.offset(-1, 0, -1), blood.offset(1, 3, 1))) {
+        ctx.runOnClient(mc -> {
+            var server = mc.getSingleplayerServer();
+            server.execute(() -> {
+                for (BlockPos door : doors) {
+                    for (BlockPos p : BlockPos.betweenClosed(door.offset(-1, 0, -1), door.offset(1, 3, 1))) {
                         server.overworld().setBlockAndUpdate(p, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
                     }
-                });
+                }
             });
-        }
+        });
+        facts.append(doors.size()).append(" door(s) opened; ");
         int gx = (int) Math.round((bridges.x + 185) / 32.0);
         int gz = (int) Math.round((bridges.z + 185) / 32.0);
         String in = null;
