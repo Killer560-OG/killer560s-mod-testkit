@@ -491,6 +491,11 @@ public class SimMapItemTests implements FabricClientGameTest {
         } finally {
             g.pose().popMatrix();
         }
+        return quads(state);
+    }
+
+    /** Every filled rectangle of a render state: left, top, right, bottom, color. */
+    static List<int[]> quads(GuiRenderState state) {
         List<int[]> out = new ArrayList<>();
         state.forEachElement(el -> {
             List<Object> parts = new ArrayList<>();

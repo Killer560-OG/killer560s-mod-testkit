@@ -9,9 +9,8 @@ import static dev.testkit.gametest.hx.HxKit.*;
 /**
  * quizminions-1129: his 11-29 run asked "How many unique minions are there?" with 71 / 64 / 68 offered; the bundled "61 Minions" matched
  * none, the solver said nothing for ~4 s and a click on 71 failed the Quiz. Now an option line set that matches no answer
- * reads "No known answer" ({@code QuizSolverFeature.noKnownAnswer}, which the Autopilot turns into leaving the Quiz to the
- * player), and when Oruo calls the clicked option correct the answer is learned (killer560smod-quizsolver-learned.txt) and
- * the same question highlights it the next time.
+ * reads "No known answer" ({@code QuizSolverFeature.noKnownAnswer}) while Auto Quiz is off, and when Oruo calls the clicked
+ * option correct the answer is learned (killer560smod-quizsolver-learned.txt) and the same question highlights it the next time.
  * Names: 1129-hx-quiz-minions-learn.
  */
 final class HxQuizMinions1129Cases {

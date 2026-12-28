@@ -92,10 +92,12 @@ final class HxExperiments {
         // is the second click of a turn the first click is still up but then the next click is treated with either
         // the insta find from the powerup or if it just more clicks then its basically a free space. If you do a
         // powerup into a powerup it is the same deal, if you get an insta find into an insta find then your next two
-        // clicks are insta finds." So turning one over costs a click and never touches the turn; an Instant Find arms
-        // the next click (armed counts, they stack): that tile and its partner are claimed - closing the turn if the
-        // partner is the turn's open tile. A powerup turned over by an armed click leaves it armed. Covered tiles read
-        // "Next button is instantly rewarded!" while armed (the mod's SUPERPAIRS_HIDDEN_PATTERN lists that text).
+        // clicks are insta finds." So turning one over never touches the turn; an Instant Find arms the next click
+        // (armed counts, they stack): that tile and its partner are claimed - closing the turn if the partner is the
+        // turn's open tile. A powerup turned over by an armed click leaves it armed. Covered tiles read "Next button is
+        // instantly rewarded!" while armed (the mod's SUPERPAIRS_HIDDEN_PATTERN lists that text). "Remaining Clicks" in
+        // 23 games of his logs: an Instant Find is free (22 of 22), "Gained +3 Clicks" pays for its own click, so it
+        // adds 2 (14 of 14).
         final java.util.Map<Integer, Integer> powerups = new java.util.HashMap<>();   // tile index -> +clicks (0 = Instant Find)
         int armed;
         int powerupsRevealed;
@@ -256,10 +258,10 @@ final class HxExperiments {
                         if (clicksKind) {
                             int amount = t.has("amount") ? t.get("amount").getAsInt() : 3;
                             powerups.put(faces.size(), amount);
-                            faces.add(new String[] {"minecraft:clock", "Gained +" + amount + " Clicks", "Instant powerup!"});
+                            faces.add(new String[] {"minecraft:feather", "Gained +" + amount + " Clicks", "Instant powerup!"});
                         } else {
                             powerups.put(faces.size(), 0);
-                            faces.add(new String[] {"minecraft:nether_star", "Instant Find", "Powerup for next click!"});
+                            faces.add(new String[] {"minecraft:diamond", "Instant Find", "Powerup for next click!"});
                         }
                     } else {
                         faces.add(new String[] {t.get("item").getAsString(), t.get("name").getAsString()});
@@ -458,25 +460,21 @@ final class HxExperiments {
                     return;     // a face-up tile, filler, or a click while a missed pair is still up: nothing happens
                 }
                 if (s.powerups.containsKey(idx)) {
-                    // A powerup: shown, a click spent, the turn untouched (its open tile stays up).
+                    // A powerup: shown, the turn untouched (its open tile stays up).
                     String[] pf = s.faces.get(idx);
                     menu.items().setItem(slot, HxMenus.named(server, pf[0], pf[1], pf[2]));
                     s.matched[slot] = true;
                     s.powerupsRevealed++;
-                    s.remainingClicks--;
                     int bonus = s.powerups.get(idx);
                     if (bonus == 0) {
-                        s.armed++;
+                        s.armed++;   // free
                     } else {
-                        s.remainingClicks += bonus;
+                        s.remainingClicks += bonus - 1;
                     }
                     for (int t : s.tiles) {
                         s.cover(server, menu, t);
                     }
                     menu.items().setItem(4, HxMenus.named(server, "minecraft:book", "Remaining Clicks: " + s.remainingClicks));
-                    if (s.remainingClicks <= 0) {
-                        over(server, menu, player, s, "out of clicks");
-                    }
                     return;
                 }
                 if (s.armed > 0) {
