@@ -27,7 +27,7 @@ import java.util.Map;
  * own {@code MapPainter.unexploredFill}/{@code unopenedFill} from the live config (tkdebt-1101), and the case still
  * checks the meaning: Blood reads red, Cell is not Blood's color, no "?" on Blood.
  *
- * <p>The sim floor of 1015-sim-map-item-only (Entrance, New Trap, Andesite, Cell, Blood) and its Hypixel-style map item,
+ * <p>A sim floor (Entrance, Banners, Andesite, Cell, Blood) with 1015-sim-map-item-only's Hypixel-style map item,
  * plus a Blood room painted as an unopened gray square below Andesite with a red (color 18) door between them. Read from
  * what the Dungeon Map HUD draws: the Blood fill must equal the unopened gray exactly (Darken Unexplored 0.4 would make
  * it 0.6 of that), it carries no mark fills of its own, and Andesite - an ordinary unopened room - is still darkened.
@@ -87,15 +87,15 @@ public class SimMapBloodTests implements FabricClientGameTest {
             // Not a trap (one door): Andesite and Blood must stay reachable, and Blood a dead end behind the red door.
             placements.put(1 * ROOM_GRID + 2, "Banners");
             placements.put(1 * ROOM_GRID + 3, "Andesite");
-            placements.put(2 * ROOM_GRID + 1, "Cell");
+            placements.put(2 * ROOM_GRID + 2, "Cell");      // below Banners: the Entrance has one door
             placements.put(2 * ROOM_GRID + 3, "Blood");
             SimMapItemTests.build(ctx, placements);
             ctx.waitTicks(20);
 
             byte[] px = SimMapItemTests.paintMap();
             SimMapItemTests.room(px, 3, 1, 63);              // Andesite opened: the room the red door is reached from
-            SimMapItemTests.room(px, 1, 2, 85);              // Cell: an ordinary unopened room, with a plain door to it
-            int[] e = SimMapItemTests.origin(1, 1);
+            SimMapItemTests.room(px, 2, 2, 85);              // Cell: an ordinary unopened room, with a plain door to it
+            int[] e = SimMapItemTests.origin(2, 1);
             for (int y = 16; y < 20; y++) {
                 for (int x = 5; x <= 10; x++) {
                     SimMapItemTests.set(px, e[0] + x, e[1] + y, 63);
@@ -173,7 +173,7 @@ public class SimMapBloodTests implements FabricClientGameTest {
             }
         }
         Integer andesite = SimMapItemTests.colourAt(rooms, 3, 1);
-        Integer cell = SimMapItemTests.colourAt(rooms, 1, 2);
+        Integer cell = SimMapItemTests.colourAt(rooms, 2, 2);
         int marks = 0;
         for (int[] f : every) {
             int w = f[2] - f[0];
