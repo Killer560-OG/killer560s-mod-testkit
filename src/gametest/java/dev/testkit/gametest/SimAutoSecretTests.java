@@ -693,6 +693,8 @@ public class SimAutoSecretTests implements FabricClientGameTest {
                     + again + ")");
             return;
         }
+        // At 100% it carries on for any puzzle room not done yet, which the sim floor's are: count them as done.
+        ctx.runOnClient(mc -> puzzlesDone(mc));
         long mark2 = LogTap.mark();
         ctx.runOnClient(mc -> {
             int total = (Integer) ModUnderTest.staticCall(SIM_SCORE, "secretsTotal");
@@ -885,6 +887,19 @@ public class SimAutoSecretTests implements FabricClientGameTest {
             }
         }
         return bloods == 1 ? found : null;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void puzzlesDone(Minecraft mc) {
+        try {
+            java.lang.reflect.Field done = Class.forName(AS).getDeclaredField("puzzlesDone");
+            done.setAccessible(true);
+            for (Object r : (List<Object>) ModUnderTest.staticCall(ROOM_STATUS, "rooms")) {
+                ((java.util.Collection<Object>) done.get(null)).add(ModUnderTest.call(r, "name", new Class<?>[0], new Object[0]));
+            }
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError("AutoSecretFeature.puzzlesDone: " + e);
+        }
     }
 
     /** Every room the mod's RoomStatus lists, with reachability from where he stands. Client thread. */
