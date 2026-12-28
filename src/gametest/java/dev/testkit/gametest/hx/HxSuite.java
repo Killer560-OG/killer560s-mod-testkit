@@ -247,6 +247,7 @@ public class HxSuite implements FabricClientGameTest {
                     // Highlight Optimal Blocks: practical picks and every tree of the kind last broken (mod optimal-blocks-reachable-1124).
                     s.register20(HxSweepReach1124Cases::register);
                     HxKitCheck1124Cases.register(s);
+                    HxArrowPoison1225Cases.register(s); // 1225-hx-arrow-poison (mod arrowpoison-1225)
                     // Crystal Hollows Map HUD (1104-chmap-hud, mod chhud-1104).
                     s.register20(HxChMapHud1104Cases::register);
                     // Structure Scanner: every loaded chunk once, named waypoints (1104-chscan-scan, mod chscan-1104).
