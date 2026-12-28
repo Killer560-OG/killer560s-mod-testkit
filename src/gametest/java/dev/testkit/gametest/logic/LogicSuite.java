@@ -39,9 +39,13 @@ import java.util.Map;
  *                              AutoUpdateCases; they run on the TEST thread (the installer cases wait seconds)
  * 991..993-logic-reboot-*     /reboot's launcher detection and its relauncher process (RebootCases), TEST thread
  * 1223-logic-settings-survive-exit a setting changed right before a crash or a quit is on the disk (SettingsExit1223Cases), TEST thread
+ * 1225-logic-save-whole       data files take the old file's place whole (SaveDurable1225Cases), TEST thread
+ * 1225-logic-save-flushed     what is saved is on the disk itself before it counts, never on the game's thread (same class)
+ * 1225-logic-data-badentry    one damaged AP3 plan or a file open elsewhere costs nothing else (same class)
  * 1223-logic-profile-work-survives-exit a Profiles page button that was at its files when the game crashed got done (same class)
  * 1224-ui-feature-page, -shots  Home's Modules card and Add More Modules of a picked jar (FeaturePage1224Cases), TEST thread
  * 1222-logic-picked-no-mainmenu a jar picked without Main Menu draws the mod's buttons (PickedDraw1222Cases), TEST thread
+ * 1223-logic-luck-accounts    How Lucky Are You's chest bonuses stay with their account (LuckAccounts1223Cases), TEST thread
  * 1222-logic-picked-links      every class links with only what its module requires (PickedLinks1222Cases), TEST thread
  * 1222-logic-picked-calls      features on a jar picked without a module they used to call (PickedCalls1222Cases), TEST
  *                              thread: it opens and closes a singleplayer world
@@ -71,6 +75,7 @@ public class LogicSuite implements FabricClientGameTest {
         PickedJarCases.run(ctx);
         FeaturePage1224Cases.run(ctx);
         PickedDraw1222Cases.run(ctx);
+        LogicCase.runOffClient(ctx, "1223-logic-luck-accounts", c -> LuckAccounts1223Cases.accounts(ctx, c));
         PickedLinks1222Cases.run(ctx);
         PickedCalls1222Cases.run(ctx);
         LogicCase.run(ctx, PlainLanding1225Cases.NAME, PlainLanding1225Cases::casts);
@@ -160,6 +165,9 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.run(ctx, "1210-logic-heapshrink-guard", HeapShrinkCases::guard);
         LogicCase.runOffClient(ctx, SettingsExit1223Cases.NAME, SettingsExit1223Cases::run);
         LogicCase.runOffClient(ctx, SettingsExit1223Cases.PAGE, SettingsExit1223Cases::page);
+        LogicCase.runOffClient(ctx, "1225-logic-save-whole", SaveDurable1225Cases::whole);
+        LogicCase.runOffClient(ctx, "1225-logic-save-flushed", c -> SaveDurable1225Cases.flushed(ctx, c));
+        LogicCase.runOffClient(ctx, "1225-logic-data-badentry", SaveDurable1225Cases::badEntry);
         LogicCase.run(ctx, "1224-logic-logwrite-slowdisk", LogWrite1224Cases::slowDisk);
         LogicCase.run(ctx, "1116-logic-autocorrect-exhaustive", AutoCorrectCases::exhaustive);
         LogicCase.run(ctx, "1121-logic-cmdtypo-short", AutoCorrectCases::shortExtraLetter);
@@ -488,6 +496,7 @@ public class LogicSuite implements FabricClientGameTest {
             () -> {
                 LogicCase.run(ctx, "354-logic-terminals", SolverCases::terminals);
                 LogicCase.run(ctx, "357-logic-items-ap3-routes", DomainCases::itemsAp3Routes);
+                LogicCase.run(ctx, "1225-logic-fragged-items", FraggedItems1225Cases::fragged);
                 LogicCase.run(ctx, "1129-logic-trap-missing-item", TrapItem1129Cases::missingItem);
                 LogicCase.run(ctx, "362-logic-boss-timers", BossTimerCases::bossTimers);
                 LogicCase.run(ctx, "1201-logic-i4-solver", I4Solver1201Cases::solver);

@@ -119,6 +119,7 @@ public class SimAutoCryptPrince1225Tests implements FabricClientGameTest {
     private static void sim(ClientGameTestContext ctx, String name) {
         boolean routesBefore = ctx.computeOnClient(mc -> (Boolean) get(AR_CONFIG, "isEnabled"));
         Object modeBefore = ctx.computeOnClient(mc -> get(AS_CONFIG, "getMode"));
+        boolean leaveBefore = ctx.computeOnClient(mc -> (Boolean) get(AS_CONFIG, "isLeaveRoomsEarly"));
         Integer render = SimTrapRoutes1121Tests.setUp(ctx, name);
         if (render == null) {
             return;
@@ -144,6 +145,7 @@ public class SimAutoCryptPrince1225Tests implements FabricClientGameTest {
             ctx.runOnClient(mc -> {
                 stop();
                 configure(false, false, "SOLO_300");
+                ModUnderTest.set(ModUnderTest.config(AS_CONFIG), "setLeaveRoomsEarly", leaveBefore);
                 ModUnderTest.set(ModUnderTest.config(AS_CONFIG), "setDoPuzzles", true);
                 paul("AUTO");
                 ModUnderTest.set(ModUnderTest.config(PUZ_CONFIG), "setAutoTicTacToeEnabled", false);
@@ -197,7 +199,7 @@ public class SimAutoCryptPrince1225Tests implements FabricClientGameTest {
             return "";
         }
         ctx.runOnClient(mc -> configure(true, true, "SECRET_THEN_CLEAR"));
-        List<Line> log = run(ctx, GAP, "", 3000, false, failures, l -> cleared(l, rooms) && at(l, 0, "TicTacToe: game over") >= 0
+        List<Line> log = run(ctx, GAP, "", 3000, false, failures, l -> cleared(l, rooms) && boardDone(l)
                 && at(l, 0, PRINCE_FELL) >= 0);
         int out = at(log, 0, "- Leaves meanwhile");
         int back = out < 0 ? -1 : at(log, out, "Tic Tac Toe gap: Leaves done - back to the board");
@@ -210,12 +212,17 @@ public class SimAutoCryptPrince1225Tests implements FabricClientGameTest {
         } else if (dead < out || dead > back) {
             failures.add("the gap for Leaves left its Prince alive (he died at tick " + log.get(dead).tick() + ")");
         }
-        if (at(log, 0, "TicTacToe: game over") < 0) {
+        if (!boardDone(log)) {
             failures.add("Tic Tac Toe was never done");
         }
         everyRoom(log, rooms, "", failures);
         return clear < 0 || dead < 0 ? "" : "he died " + (log.get(dead).tick() - log.get(clear).tick())
                 + " tick(s) after his room was cleared, back at the board from tick " + (back < 0 ? -1 : log.get(back).tick());
+    }
+
+    /** The solver's line or the auto's: the auto logs none when the game ended on a reply that came while he was away. */
+    private static boolean boardDone(List<Line> log) {
+        return at(log, 0, "TicTacToeSolver] game over") >= 0 || at(log, 0, "TicTacToe: game over") >= 0;
     }
 
     /** Four rooms are left to clear and Flags, done long ago in its corner, has the Prince; no point is missing. */
