@@ -31,9 +31,27 @@ final class BlockList1227Cases {
     private static final String SW = "killswitch.Switch";
 
     /** "TabClass/Row label" that cannot be blocked alone, so its feature is blocked instead. */
-    static final Set<String> NOT_ALONE = Set.of();
+    static final Map<String, String> NOT_ALONE = Map.ofEntries(
+            Map.entry("RuneDisablerTab/* Rune", "ON there means the rune is shown"),
+            Map.entry("PosmsgTab/Enabled", "one per message"),
+            Map.entry("DvdTab/Background", "one per logo"),
+            Map.entry("DvdTab/Change color on corner hit", "one per logo"),
+            Map.entry("DvdTab/Change color on any wall hit", "one per logo"),
+            Map.entry("Ap3Tab/Force Dungeon", "kept in no setting, off at every start"),
+            Map.entry("ShortsTab/Edit Window", "kept in no setting, off at every start"),
+            Map.entry("LeftClickSecretsTab/*", "Secret Triggerbot shares these"),
+            Map.entry("SecretAuraTab/Trigger *", "Left Click Secrets shares these"),
+            Map.entry("LeapMenuTab/Show Map During Clear", "it is one of the leap styles"),
+            Map.entry("AutoRoutesTab/Start From Start Node Only", "Legit Mode decides it too"),
+            Map.entry("AutoRoutesTab/Start On Predicted Landing", "Legit Mode decides it too"));
     /** Cards with no switch to block. */
-    static final Set<String> NO_SWITCH = Set.of();
+    static final Set<String> NO_SWITCH = Set.of("DiscordLinkTab", "ProfilesTab");
+
+    /** The entry of {@link #NOT_ALONE} a row falls under, or null. */
+    private static String notAlone(String key) {
+        return NOT_ALONE.keySet().stream().filter(k -> key.matches(java.util.regex.Pattern.quote(k).replace("*", "\\E.*\\Q")))
+                .findFirst().orElse(null);
+    }
 
     private BlockList1227Cases() {
     }
@@ -142,15 +160,15 @@ final class BlockList1227Cases {
         if (of == null && !Modifier.isStatic(f.getModifiers())) {
             return id + ": several features share this class";
         }
-        boolean raw = f.getBoolean(of);
+        Object raw = f.get(of);
         try {
-            f.setBoolean(of, true);
+            f.set(of, true);
             Row on = row(tab, label, n);
             Map<Path, String> before = of == null ? null : saved(of);
-            return blocked(tab, label, n, sw, id, on != null && on.on, () -> !f.getBoolean(of) ? ": a click changed the player's own value"
+            return blocked(tab, label, n, sw, id, on != null && on.on, () -> !Boolean.TRUE.equals(f.get(of)) ? ": a click changed the player's own value"
                     : before != null && !before.equals(saved(of)) ? ": the settings file changes while blocked" : null);
         } finally {
-            f.setBoolean(of, raw);
+            f.set(of, raw);
         }
     }
 
@@ -201,7 +219,7 @@ final class BlockList1227Cases {
     private static void coverage(Session c) throws Exception {
         JsonArray catalog = new JsonArray();
         List<String> gaps = new ArrayList<>();
-        Set<String> unused = new TreeSet<>(NOT_ALONE);
+        Set<String> unused = new TreeSet<>(NOT_ALONE.keySet());
         unused.addAll(NO_SWITCH);
         int[] ok = new int[1];
         List<Object> tabs = c.onClient(mc -> new ArrayList<Object>((List<?>) Mod.staticCall("gui.ModScreen", "allLeaves")));
@@ -216,7 +234,7 @@ final class BlockList1227Cases {
                 long switches = found.stream().filter(r -> Mod.call(r, "shows") != null && (!master || (Boolean) Mod.call(r, "master"))).count();
                 card.addProperty("switches", switches);
                 card.addProperty("protects", ((Set<?>) Mod.field(KS, "PROTECTS")).contains(id));
-                if (switches == 0 && !unused.remove(id) && !NO_SWITCH.contains(id)) {
+                if (switches == 0 && !card.get("protects").getAsBoolean() && !unused.remove(id) && !NO_SWITCH.contains(id)) {
                     gaps.add(id + ": the card has no switch that can be blocked");
                 }
                 Set<String> settings = new java.util.TreeSet<>();
@@ -250,8 +268,12 @@ final class BlockList1227Cases {
                         settings.add(label);
                         ok[0]++;
                     } else {
-                        refused.addProperty(label, "it shares its switch or keeps none of its own");
-                        if (!unused.remove(key) && !NOT_ALONE.contains(key)) {
+                        String known = notAlone(key);
+                        if (known != null) {
+                            unused.remove(known);
+                        }
+                        refused.addProperty(label, known == null ? "it keeps no switch of its own" : NOT_ALONE.get(known));
+                        if (known == null && !card.get("protects").getAsBoolean()) {
                             gaps.add(key + ": " + fault[0]);
                         }
                     }

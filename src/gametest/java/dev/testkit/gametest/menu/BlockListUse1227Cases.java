@@ -129,7 +129,8 @@ final class BlockListUse1227Cases {
 
     /** Takes a list as the network check does (off the game's thread) and waits for it to be applied. */
     private static String take(Session c, byte[] file, boolean save) {
-        String said = (String) Mod.staticCall(KS, "take", file, save);
+        String said = java.util.concurrent.CompletableFuture
+                .supplyAsync(() -> (String) Mod.staticCall(KS, "take", file, save)).join();
         c.ctx().waitTicks(3);
         return said;
     }
@@ -261,7 +262,7 @@ final class BlockListUse1227Cases {
             c.ctx().waitTicks(4);
             c.check(c.onClient(mc -> (Boolean) Mod.staticCall("freecam.FreecamFeature", "isActive")), "premise: Freecam is not flying");
             take(c, file(KEY, PREFIX, json(1_000_002, entry("w", "InventoryWalkTab", null, DEV), entry("f", "FreecamTab", null, DEV),
-                    entry("b", "BazaarAdvisorTab", null, DEV))), false);
+                    entry("b", "FlipperTab", "Bazaar Advisor", DEV))), false);
             c.ctx().waitTicks(2);
             double off = c.onClient(mc -> mc.gameRenderer.mainCamera().position().distanceTo(mc.player.getEyePosition()));
             c.check(!c.onClient(mc -> (Boolean) Mod.staticCall("freecam.FreecamFeature", "isActive")), "Freecam still flies");
@@ -297,7 +298,7 @@ final class BlockListUse1227Cases {
     private static void signed(Session c) throws Exception {
         c.ctx().runOnClient(mc -> Mod.set(BAZAAR, "setEnabled", true));
         try {
-            String blocks = entry("b", "BazaarAdvisorTab", null, DEV);
+            String blocks = entry("b", "FlipperTab", "Bazaar Advisor", DEV);
             byte[] good = file(KEY, PREFIX, json(1_000_005, blocks));
             List<String> bad = new ArrayList<>();
             for (Object[] t : new Object[][]{{"another key", file(newKey(), PREFIX, json(1_000_005, blocks))},
@@ -311,26 +312,26 @@ final class BlockListUse1227Cases {
             }
             c.check(bad.isEmpty(), "taken although not a signed list: " + bad);
 
-            take(c, file(KEY, PREFIX, json(1_000_006, entry("r", "BazaarAdvisorTab", null, ""),
-                    entry("mc", "BazaarAdvisorTab", null, DEV + ",\"minecraft\":[\"1.8.9\"]"),
-                    entry("old", "BazaarAdvisorTab", null, DEV + ",\"to\":1000"),
-                    entry("no", "NoSuchTab", null, DEV), entry("no2", "BazaarAdvisorTab", "No Such Row", DEV),
+            take(c, file(KEY, PREFIX, json(1_000_006, entry("r", "FlipperTab", "Bazaar Advisor", ""),
+                    entry("mc", "FlipperTab", "Bazaar Advisor", DEV + ",\"minecraft\":[\"1.8.9\"]"),
+                    entry("old", "FlipperTab", "Bazaar Advisor", DEV + ",\"to\":1000"),
+                    entry("no", "NoSuchTab", null, DEV), entry("no2", "FlipperTab", "No Such Row", DEV),
                     "{\"id\":\"x\"}", "7")), false);
             c.check(is(c, BAZAAR, "isEnabledRaw"), "an entry for a release, another Minecraft or an older version blocked this build");
 
-            c.check("taken".equals(take(c, file(KEY, PREFIX, json(1_000_007, entry("b", "BazaarAdvisorTab", null, DEV + ",\"value\":true"))), true)),
+            c.check("taken".equals(take(c, file(KEY, PREFIX, json(1_000_007, entry("b", "FlipperTab", "Bazaar Advisor", DEV + ",\"value\":true"))), true)),
                     "a list with an unknown field was not taken");
             c.check(!is(c, BAZAAR, "isEnabledRaw") && raw(c, BAZAAR, "enabled"), "not blocked, or the player's value changed");
             c.check("old".equals(take(c, file(KEY, PREFIX, json(1_000_006)), true)) && !is(c, BAZAAR, "isEnabledRaw"), "an older list replaced a newer one");
 
             forget(c);
             c.check(is(c, BAZAAR, "isEnabledRaw"), "premise: a fresh start");
-            Mod.staticCall(KS, "loadSaved");
+            java.util.concurrent.CompletableFuture.runAsync(() -> Mod.staticCall(KS, "loadSaved")).join();
             c.ctx().waitTicks(3);
             c.check(!is(c, BAZAAR, "isEnabledRaw"), "a start with no network did not use the saved list");
             forget(c);
-            Files.writeString(savedList(), Files.readString(savedList()).replace("BazaarAdvisorTab", "FreecamTab"));
-            Mod.staticCall(KS, "loadSaved");
+            Files.writeString(savedList(), Files.readString(savedList()).replace("FlipperTab", "FreecamTab"));
+            java.util.concurrent.CompletableFuture.runAsync(() -> Mod.staticCall(KS, "loadSaved")).join();
             c.ctx().waitTicks(3);
             c.check(is(c, BAZAAR, "isEnabledRaw") && ((Map<?, ?>) Mod.field(KS, "BLOCKED")).isEmpty(), "a changed saved list was used");
             c.note("6 files that are not signed lists refused, older number refused, the saved list used without network");
