@@ -23,6 +23,7 @@ import java.util.Map;
  * 356-logic-score-blessings    ScoreCalculator tables/worked runs/S+ sufficiency, roman numeral parsers
  * 357-logic-items-ap3-routes   ItemIdentity + every skyblockId reader, AP3 push sizes and store precision, routes JSON
  * 358-logic-mapcode-floorlayout MapCode round trip/fuzz, SimFloorLayout helpers and seeded determinism
+ * 1224-logic-sim-sealedcut      the sim's last-resort doorway is never cut into a closed-off corner of a room
  * 359-logic-bazaar-party       Bazaar flip sizing/book direction/ranking, party-command authorization
  * 2775-logic-bazaarflip        cut Instant Buy titles, Bought/You sold/NPC-limit lines, Buy up to, the amount sign,
  *                              typed Target Purse, the scan's NPC-limit cap (BazaarFlipLogicCases)
@@ -105,6 +106,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.run(ctx, "355-logic-experiments-puzzles", SolverCases::experimentsAndPuzzles);
         LogicCase.run(ctx, "356-logic-score-blessings", DomainCases::scoreAndBlessings);
         LogicCase.run(ctx, "358-logic-mapcode-floorlayout", DomainCases::mapCodeAndLayout);
+        LogicCase.run(ctx, "1224-logic-sim-sealedcut", DomainCases::sealedCuts);
         LogicCase.run(ctx, "359-logic-bazaar-party", DomainCases::bazaarAndParty);
         LogicCase.run(ctx, "2775-logic-bazaarflip", BazaarFlipLogicCases::run);
         LogicCase.run(ctx, "2797-logic-flip-1101", Flip1101LogicCases::run);
@@ -261,6 +263,7 @@ public class LogicSuite implements FabricClientGameTest {
         TripFirst1224Cases.ctx = ctx;
         LogicCase.runOffClient(ctx, "1224-logic-ac-tripqueue", TripFirst1224Cases::tripQueue);
         LogicCase.runOffClient(ctx, "1227-logic-ac-tileahead", TripFirst1224Cases::tileAhead);
+        LogicCase.runOffClient(ctx, "1223-logic-denick-self", Denick1213Cases::self);
         ManaResetCases.ctx = ctx;
         LogicCase.runOffClient(ctx, "2776-logic-mana-world-reset", ManaResetCases::worldReset);
         LogicCase.runOffClient(ctx, "1202-logic-mana-lore-cost", ManaResetCases::loreCost);
@@ -351,6 +354,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.runOffClient(ctx, "1227-logic-ap-ordersearch", RoomOrder1227Cases::search);
         LogicCase.runOffClient(ctx, "1227-logic-ap-quizwaits", RoomOrder1227Cases::quizWaits);
         LogicCase.runOffClient(ctx, "1227-logic-ap-quizfill", RoomOrder1227Cases::quizFill);
+        LogicCase.runOffClient(ctx, "1228-logic-ap-ttttail", RoomOrder1227Cases::tttTail);
         LogicCase.run(ctx, "1227-logic-ap-doorprice", RoomOrder1227Cases::doorPrice);
         LogicCase.run(ctx, "1227-logic-ap-missedorder", RoomOrder1227Cases::missedOrder);
         LogicCase.runOffClient(ctx, "1208-logic-icepath-hitbox-config", IcePathHitbox1208Cases::config);
