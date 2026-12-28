@@ -336,7 +336,7 @@ public final class ShareExtra1211Cases {
                 c.eq("two dupes now", 2, count("dupes"));
                 List<Call> up = s.to("/share/upload");
                 JsonObject sent = up.isEmpty() ? null : up.get(up.size() - 1).lines().get(0);
-                c.check("the map went up without its dedupeKey", sent != null && !sent.has("dedupeKey") && sent.has("pixels"),
+                c.check("the map went up without its dedupeKey", sent != null && !sent.has("dedupeKey") && sent.has("pixelsGz"),
                         String.valueOf(sent == null ? null : sent.keySet()));
             } else {
                 c.note("no dungeon map in this jar: map dedupe not checked");
@@ -477,14 +477,34 @@ public final class ShareExtra1211Cases {
         c.check("the dungeon-map collector is registered", (Boolean) Mod.staticCall(MAP, "hookedForTest"),
                 String.valueOf(Mod.staticCall(FEATURE, "collectorsForTest")));
         List<?> fields = (List<?>) Mod.staticCall(MAP, "fieldsForTest");
-        for (String f : new String[] {"floor", "pixels", "rooms", "predicted", "dedupeKey", "roomSize", "cornerX", "cornerZ"}) {
+        for (String f : new String[] {"floor", "pixelsGz", "rooms", "predicted", "dedupeKey", "roomSize", "cornerX", "cornerZ"}) {
             c.check("the map item has " + f, fields.contains(f), fields.toString());
         }
         JsonObject o = JsonParser.parseString((String) Mod.staticCall(MAP, "itemForTest", 5, "F7")).getAsJsonObject();
-        c.eq("the pixels are the 128x128 map", 128 * 128, Base64.getDecoder().decode(o.get("pixels").getAsString()).length);
+        c.eq("the pixels are the 128x128 map", 128 * 128,
+                new GZIPInputStream(new ByteArrayInputStream(Base64.getDecoder().decode(o.get("pixelsGz").getAsString()))).readAllBytes().length);
         String all = o.toString().toLowerCase();
         c.check("no player name or uuid field", !all.contains("\"name\":\"" + ctx.computeOnClient(mc -> mc.getUser().getName()).toLowerCase()),
                 all.length() > 300 ? all.substring(0, 300) : all);
+    }
+
+    /** A day's maps all wait for the next upload: unpacked pictures filled the 512 KB queue after about twenty. */
+    static void mapQueue(LogicCase c) throws Exception {
+        if (!Mod.has(MAP)) {
+            c.note("this jar has no dungeon map module: nothing to check");
+            return;
+        }
+        try (Stub s = new Stub()) {
+            s.serve(list(TEST_COLLECTOR, 300));
+            c.eq("active", TEST_COLLECTOR, fetch());
+            Mod.staticCall(FEATURE, "setDayForTest", 5000);
+            for (int i = 0; i < 60; i++) {
+                offer((String) Mod.staticCall(MAP, "itemForTest", i, "F7"));
+            }
+            c.eq("all sixty maps were taken", 60, count("collected"));
+            c.eq("none found the queue full", 0, count("full"));
+            c.eq("fifty-nine wait for tomorrow", 59, count("pending"));
+        }
     }
 
     static void register(ClientGameTestContext c) {
@@ -500,5 +520,6 @@ public final class ShareExtra1211Cases {
         LogicCase.runOffClient(c, "1211-logic-shareextra-delete", ShareExtra1211Cases::delete);
         LogicCase.runOffClient(c, "1211-logic-shareextra-perf", ShareExtra1211Cases::perf);
         LogicCase.runOffClient(c, "1211-logic-shareextra-map", ShareExtra1211Cases::map);
+        LogicCase.runOffClient(c, "1227-logic-shareextra-mapqueue", ShareExtra1211Cases::mapQueue);
     }
 }
