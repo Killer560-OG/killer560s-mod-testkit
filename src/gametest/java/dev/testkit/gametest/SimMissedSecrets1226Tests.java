@@ -528,7 +528,7 @@ public class SimMissedSecrets1226Tests implements FabricClientGameTest {
                 }
                 if (log.stream().anyMatch(l -> l.contains("[MissedSecrets] Archway: item") && l.contains("taken,"))
                         || log.stream().anyMatch(l -> DEAR.equals(name) && l.contains("item 10,85,27 left - about"))
-                        || log.stream().anyMatch(l -> FULL.equals(name) && l.contains("the inventory is full"))
+                        || log.stream().anyMatch(l -> FULL.equals(name) && l.contains("10,85,27 left - the inventory is full"))
                         || log.stream().anyMatch(l -> OFF.equals(name) && l.contains("route Archway finished"))
                         && t > 600) {
                     break;
