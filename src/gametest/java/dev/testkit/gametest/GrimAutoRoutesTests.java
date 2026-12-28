@@ -6019,13 +6019,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     }
 
     /**
-     * zpew-blockhalf-taken-1222: his lever click with the Dungeon Breaker in hand is unpaired, and the route's next warp, a tick
-     * or two later (after a click with its own item it waits until a click takes no use any more), looks at a block in reach
-     * that takes a right click for itself, sneaking or not: a button on the target block's face
-     * (another look onto that block misses it), or a chest that is the target (every look meets it). The warp's block half
-     * used to go to it: the button was pressed or the chest opened, and the use after it fired nothing. Now no click of the
-     * route goes to it and the warp lands, after another look or a look into the air. {@code act}: his own action in the tick
-     * of the warp's use.
+     * zpew-blockhalf-taken-1222: his lever click with the Aspect of the Void is unpaired, and the route's next warp, three ticks
+     * later, looks at a block in reach that takes a right click for itself, sneaking or not: a button on the target block's
+     * face, or a chest that is the target. The warp's block half used to go to it: the button was pressed or the chest opened,
+     * and the use after it fired nothing (three alpha warps, clicks 7 to 85 ticks old). A click that old takes no use, so the
+     * use goes alone, in its own tick, and lands. {@code act}: his own action in the tick of the warp's use.
      */
     private static void caseHalfTaken(Session c, boolean chest, dev.testkit.gametest.SameTick.Act act) {
         ClientGameTestContext ctx = c.ctx();
@@ -6083,7 +6081,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     + relPos(ctx) + ")");
             ctx.waitTicks(10);
             ctx.runOnClient(mc -> {
-                mc.player.getInventory().setSelectedSlot(2);
+                mc.player.getInventory().setSelectedSlot(0);
                 BlockPos lever = real(ModUnderTest.staticCall(FRAME, "current"), 8, F, 8);
                 Vec3 eye = mc.player.getEyePosition();
                 double dx = lever.getX() + 0.5 - eye.x;
@@ -6096,16 +6094,19 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             ctx.waitTicks(3);
             check(!logHas(mark, "secrets met"), label + ": the await was met before the click");
             JsonObject before = stats();
-            int airTurns = rightClickCount(ctx, "airTurns");
-            int reaims = rightClickCount(ctx, "reaims");
             startSampling(ctx);
             long m = LogTap.mark();
             boolean tp = act == dev.testkit.gametest.SameTick.Act.TP;
+            // Right behind the warp's use, in its server tick: ahead of it his own use would pair the click.
+            boolean behind = act == dev.testkit.gametest.SameTick.Act.USE || act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK;
             if (act != null && !tp) {
                 st = ctx.computeOnClient(mc -> {
                     dev.testkit.gametest.SameTick t = dev.testkit.gametest.SameTick.start(act, 1,
                             p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 6, 7);
-                    t.allow(6);
+                    if (behind) {
+                        t.behindFeature();
+                    }
+                    t.allow(behind ? 1 : 6);
                     return t;
                 });
             }
@@ -6158,15 +6159,19 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             }
             double taken = delta(before, "clicksTaken");
             long halves = wire.stream().filter(x -> x.type().equals("minecraft:use_item_on")).count() - 1;
-            int turned = rightClickCount(ctx, "airTurns") - airTurns;
-            int reaimed = rightClickCount(ctx, "reaims") - reaims;
+            boolean blockRay = LogTap.since(m).stream().anyMatch(l -> l.contains("[RightClick] use seq")
+                    && l.contains("| unpaired block click at") && l.contains("server ray meets ")
+                    && !l.contains("server ray meets nothing"));
             c.note(String.format(Locale.ROOT, "%s: clicks a block took %.0f (his lever's is one), uses dropped with one %.0f, block "
-                    + "halves of the route %d, looks into the air %d, re-aims %d, server etherwarps %.0f, landed %s", label, taken,
-                    (double) delta(before, "usesTaken"), halves, turned, reaimed, (double) delta(before, "etherwarps"), landed));
+                    + "halves of the route %d, a use went with the click stored and a block in the ray %s, server etherwarps %.0f, "
+                    + "landed %s", label, taken, (double) delta(before, "usesTaken"), halves, blockRay,
+                    (double) delta(before, "etherwarps"), landed));
             check(logHas(m, "lever at") && logHas(m, "secrets met"), label + ": the lever click did not meet the await");
             check(taken == 1, label + ": the server's blocks took " + taken + " click(s), expected his lever click alone - the "
                     + "warp's block half went to the " + (chest ? "chest" : "button"));
             check(delta(before, "usesTaken") == 0, label + ": a use was dropped with a click a block took");
+            check(halves == 0, label + ": the route clicked a block for a click three ticks old (" + halves + " time(s))");
+            check(delta(before, "etherwarps") >= 1, label + ": the server made no etherwarp");
             boolean his = act == dev.testkit.gametest.SameTick.Act.USE || act == dev.testkit.gametest.SameTick.Act.SWAP;
             if (!his) {
                 check(landed, label + ": the warp did not land on its block (at " + relPos(ctx) + ")");
@@ -6174,30 +6179,16 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             if (act == null) {
                 check(delta(before, "etherwarps") == 1, label + ": the server made " + delta(before, "etherwarps")
                         + " etherwarp(s), expected 1");
-                check(chest ? halves == 0 && turned >= 1 : halves <= 1 && reaimed >= 1, label + ": " + halves + " block half(s), "
-                        + turned + " look(s) into the air and " + reaimed + " re-aim(s), expected " + (chest ? "no half and a look "
-                        + "into the air" : "a re-aim and at most one half, beside the button"));
-            } else if (!his) {
-                check(turned + reaimed >= 1, label + ": the warp needed no other look - it did not come while the click takes a use");
+                check(blockRay, label + ": no use went with the lever click stored and a block in the server's ray - nothing tested");
             }
             if (st != null) {
-                dev.testkit.gametest.SameTick.judge(c, st, label, dev.testkit.gametest.SameTick.Expect.ACTED);
+                dev.testkit.gametest.SameTick.judge(c, st, label, behind ? dev.testkit.gametest.SameTick.Expect.SHARE
+                        : dev.testkit.gametest.SameTick.Expect.ACTED);
             }
             noteFlags(c, s);
         } finally {
             c.hx().call("dungeon.blockClicks", "on", false);
         }
-    }
-
-    /** One of {@code util/RightClick}'s counters, 0 on a jar without it. */
-    private static int rightClickCount(ClientGameTestContext ctx, String name) {
-        return ctx.computeOnClient(mc -> {
-            try {
-                return (Integer) ModUnderTest.staticCall("com.killer560.hub.util.RightClick", name, new Class<?>[]{}, new Object[]{});
-            } catch (AssertionError older) {
-                return 0;
-            }
-        });
     }
 
     private static void caseClickWarp(Session c) {
@@ -6277,8 +6268,12 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     || acted.contains("acted 2 tick(s)") || acted.contains("acted 3 tick(s)")),
                     label + ": the warp went more than 3 ticks after the click: " + acted);
             if (near) {
-                check(logHas(m, "sent the block half of the right click first"), label + ": the near warp did not send the "
-                        + "click on its block first (vanilla's two-packet right click)");
+                // The click is three ticks old by then and takes no use on Hypixel: the use goes alone.
+                check(LogTap.since(m).stream().anyMatch(l -> l.contains("[RightClick] use seq") && l.contains("| unpaired block click at")
+                        && l.contains("server ray meets ") && !l.contains("server ray meets nothing")), label + ": no use went with the "
+                        + "lever click stored and a block in the server's ray - nothing tested");
+                check(!logHas(m, "sent the block half of the right click first"), label + ": the near warp clicked its block for a "
+                        + "click three ticks old");
             }
         }
     }
