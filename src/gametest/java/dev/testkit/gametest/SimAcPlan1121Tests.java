@@ -1787,7 +1787,8 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
             int need = drawLost ? min - 1 : min;
             System.out.println("[" + name + "] armed " + armList.size() + " " + armList + "; insta cleared " + instaAt.size()
                     + " " + instaSeq + " in " + lastTick + " ticks: " + seq);
-            row(name, instaAt.size() >= need, "armed " + armList.size() + ", insta cleared " + instaAt.size() + " "
+            boolean midas = instaLines.stream().anyMatch(l -> l.contains("insta clear King Midas"));
+            row(name, instaAt.size() >= need && !midas, (midas ? "King Midas was priced as an insta clear; " : "") + "armed " + armList.size() + ", insta cleared " + instaAt.size() + " "
                     + instaSeq + " (" + need + " needed" + (drawLost ? ": the sim showed the first pick " + first
                     + " before the first warp landed" : "") + "), " + lastTick + " ticks");
             return;
@@ -2328,7 +2329,7 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
     }
 
     /** Client thread: one number of a record the Score Calculator holds, replaced in a copy. @return true if set. */
-    private static boolean forceScore(String field, String part, int value) {
+    static boolean forceScore(String field, String part, int value) {
         try {
             java.lang.reflect.Field last = Class.forName("com.killer560.hub.scorecalc.ScoreCalculatorFeature").getDeclaredField(field);
             last.setAccessible(true);

@@ -1133,6 +1133,15 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 s.test("62-argrim-1128-same-castahead-tp", c -> caseCastAhead(c, dev.testkit.gametest.SameTick.Act.TP, false, false));
                 s.test("62-argrim-1128-same-castahead-second", c -> caseCastAhead(c, null, true, false));
                 s.test("62-argrim-1128-castahead-stall", c -> caseCastAhead(c, null, false, true));
+                // roomclear-perfect-1228: right after the cast ahead the next trip goes too, from the landing still in flight; his
+                // action goes in from the first such tick and in every one of them.
+                s.test("62-argrim-1228-goonahead", c -> caseGoOnAhead(c, null, false));
+                s.test("62-argrim-1228-same-goonahead-use", c -> caseGoOnAhead(c, dev.testkit.gametest.SameTick.Act.USE_CLICK, false));
+                s.test("62-argrim-1228-same-goonahead-openclick", c -> caseGoOnAhead(c, dev.testkit.gametest.SameTick.Act.OPEN_CLICK, false));
+                s.test("62-argrim-1228-same-goonahead-attack", c -> caseGoOnAhead(c, dev.testkit.gametest.SameTick.Act.ATTACK, false));
+                s.test("62-argrim-1228-same-goonahead-swap", c -> caseGoOnAhead(c, dev.testkit.gametest.SameTick.Act.SWAP, false));
+                s.test("62-argrim-1228-same-goonahead-tp", c -> caseGoOnAhead(c, dev.testkit.gametest.SameTick.Act.TP, false));
+                s.test("62-argrim-1228-same-goonahead-second", c -> caseGoOnAhead(c, null, true));
                 // mana-hand-1223: the trip row with the bar on NOT ENOUGH MANA half the time, so its hops wait with the Hyperion in
                 // hand and go with the Aspect of the Void back in their own tick; his action lands in the ticks of both swaps.
                 // idlehand-1225: while an automation waits, only the server holds the Hyperion when it sizes a second's mana.
@@ -14711,6 +14720,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         ClientGameTestContext ctx = c.ctx();
         int s0 = acCount(ctx, hand, "swaps");
         int[] seen = {s0};
+        long log = LogTap.mark();
         ctx.runOnClient(mc -> dev.testkit.gametest.hx.HxManaBar.run(true));
         acForce = s0 < 0 ? null : () -> {
             int n = (Integer) ModUnderTest.staticCall(hand, "swaps");
@@ -14727,6 +14737,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         int swaps = acCount(ctx, hand, "swaps") - s0;
         c.note("waits for mana with the Hyperion in hand: " + swaps + " (ticks shared " + dev.testkit.gametest.SameTick.lastBoth() + ")");
         check(s0 < 0 || swaps > 0, "no hop waited for mana with the Hyperion in hand (the swap was not tested)");
+        checkWaitSaid(c, log, "trip warp");
     }
 
     /**
@@ -14737,6 +14748,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         String hand = "com.killer560.hub.playerstats.ManaHand";
         ClientGameTestContext ctx = c.ctx();
         int s0 = acCount(ctx, hand, "swaps");
+        long log = LogTap.mark();
         ctx.runOnClient(mc -> dev.testkit.gametest.hx.HxManaBar.runFrom(() -> (Boolean) ModUnderTest.staticCall(EXECUTOR, "isRunning")));
         try {
             caseChainSame(c, act);
@@ -14746,6 +14758,14 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         int swaps = acCount(ctx, hand, "swaps") - s0;
         c.note("route warps that waited for mana with the Hyperion in hand: " + swaps);
         check(s0 < 0 || swaps > 0, "no route warp waited for mana with the Hyperion in hand (the swap was not tested)");
+        checkWaitSaid(c, log, "route warp");
+    }
+
+    /** mod slowtrip-1228: each wait for mana is one log line with its length; without it a trip's wait showed nowhere. */
+    private static void checkWaitSaid(Session c, long log, String use) {
+        List<String> said = LogTap.since(log).stream().filter(l -> l.contains("[Mana] " + use + " waited ")).toList();
+        c.note("mana waits said: " + said.size() + (said.isEmpty() ? "" : ", the first: " + said.get(0)));
+        check(!said.isEmpty(), "no log line said how long a " + use + " waited for mana");
     }
 
     /**
@@ -14910,6 +14930,51 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         c.note("mobs left to a cast " + left + ", of them found standing " + (acCount(ctx, auto, "castSurvivors") - s0)
                 + (act == null ? "" : ", ticks that carried his " + act + " and a packet of Auto Clear's " + shared));
         check(left > 0, "no mob was left to a cast (nothing tested)");
+        if (act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK || act == dev.testkit.gametest.SameTick.Act.TP) {
+            // (as in the 1128 rows: Auto Clear yields its tick to his click, attack and hotbar key)
+            check(shared > 0, "no server tick carried both his " + act + " and a packet of Auto Clear's (nothing tested)");
+        }
+    }
+
+    /**
+     * 62-argrim-1228-*goonahead* (mod roomclear-perfect-1228): the trip row with every answer 150 ms late, so after a cast
+     * ahead the next warp goes out from a landing the server has not answered. His action as in {@link #caseCastLeave}.
+     */
+    private static void caseGoOnAhead(Session c, dev.testkit.gametest.SameTick.Act act, boolean second) {
+        String auto = "com.killer560.hub.autoclear.AutoClearFeature";
+        ClientGameTestContext ctx = c.ctx();
+        int t0 = acCount(ctx, auto, "tripsAhead");
+        check(t0 >= 0, "a jar that starts no trip from a landing in flight (nothing to test)");
+        int[] seen = {t0, t0, 0};
+        acForce = () -> {
+            int n = (Integer) ModUnderTest.staticCall(auto, "tripsAhead");
+            boolean now = n > seen[0];
+            seen[0] = n;
+            return now;
+        };
+        if (act == dev.testkit.gametest.SameTick.Act.TP) {
+            acEachTick = () -> {
+                int n = acCount(ctx, auto, "tripsAhead");
+                seen[2] = n > seen[1] ? 4 : seen[2] - 1;
+                seen[1] = n;
+                if (seen[2] > 0) {
+                    c.server().command("execute as @a at @s run tp @s ~ ~ ~");
+                }
+            };
+        }
+        ZpewCampaignTests.latency(ctx, 150);
+        try {
+            caseAutoClearHype(c, act, second, false, true, "from the landing in flight");
+        } finally {
+            acForce = null;
+            acEachTick = null;
+            ZpewCampaignTests.latency(ctx, 0);
+        }
+        int trips = acCount(ctx, auto, "tripsAhead") - t0;
+        int shared = dev.testkit.gametest.SameTick.lastBoth();
+        c.note("trips from a landing in flight " + trips + (act == null ? "" : ", ticks that carried his " + act
+                + " and a packet of Auto Clear's " + shared));
+        check(trips > 0, "no trip started from a landing in flight (nothing tested)");
         if (act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK || act == dev.testkit.gametest.SameTick.Act.TP) {
             // (as in the 1128 rows: Auto Clear yields its tick to his click, attack and hotbar key)
             check(shared > 0, "no server tick carried both his " + act + " and a packet of Auto Clear's (nothing tested)");

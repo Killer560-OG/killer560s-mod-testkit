@@ -1,5 +1,7 @@
 package dev.testkit.gametest;
 
+import dev.testkit.harness.Latency;
+
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -36,8 +38,12 @@ import java.util.List;
  *       where it would land - after the client cast. The warp lands on the stone (or nowhere), the cast sent ahead goes
  *       off where the server has him, and the trip must be planned again from there: at most one correction a trial (no
  *       rubber-band loop), a cast ahead on at least one wrong landing, and the floor still cleared.</li>
+ *   <li><b>1228-sim-ac-goonahead</b> (mod roomclear-perfect-1228): after a cast ahead that is trusted to kill its mobs the
+ *       next trip in the room starts from that landing, before its answer (the server's packets come 100 ms late). Asserts the floor cleared with no correction, at
+ *       least {@link #MIN_TRIPS_AHEAD} such trips ({@code tripsAhead}) and as many warps on the tick after a cast ahead. Prints
+ *       the gaps from cast to next warp and the room ticks (origin has no such trip and no one-tick gap: FAIL).</li>
  * </ul>
- * Both give their own PASS row on a legit jar (Auto Clear refuses to start there).
+ * All give their own PASS row on a legit jar (Auto Clear refuses to start there).
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class SimAcCastAhead1128Tests implements FabricClientGameTest {
@@ -46,6 +52,14 @@ public class SimAcCastAhead1128Tests implements FabricClientGameTest {
     private static final String BLOCKED = "1128-sim-ac-castahead-blocked";
     private static final String AUTO = "com.killer560.hub.autoclear.AutoClearFeature";
     private static final String EXEC = "com.killer560.hub.livemap.autoclear.ClearExecutor";
+    private static final String GO_ON = "1228-sim-ac-goonahead";
+    private static final int MIN_TRIPS_AHEAD = 5;
+    /** The sim answers a warp inside the tick; a real landing comes 2 to 3 ticks after its use. */
+    private static final int LAG_MS = 100;
+    private static boolean lagWanted;
+    private static final int[] NEXT_WARP = new int[6];
+    private static int castsSeen;
+    private static long castTick = -1;
     private static final int MIN_AHEAD = 15;
     private static final int MIN_ONE_TICK_PCT = 60;
     private static final int MAX_TRIALS = 4;
@@ -87,6 +101,9 @@ public class SimAcCastAhead1128Tests implements FabricClientGameTest {
         if (!Scenario.skip(BLOCKED)) {
             run(ctx, BLOCKED, true);
         }
+        if (!Scenario.skip(GO_ON)) {
+            run(ctx, GO_ON, false);
+        }
     }
 
     private void run(ClientGameTestContext ctx, String name, boolean blocked) {
@@ -122,12 +139,16 @@ public class SimAcCastAhead1128Tests implements FabricClientGameTest {
         }
         int renderBefore = ctx.computeOnClient(mc -> mc.options.renderDistance().get());
         int ahead0 = count(ctx, AUTO, "castsAhead");
+        int trips0 = count(ctx, AUTO, "tripsAhead");
         int uses0 = count(ctx, EXEC, "usesAhead");
         int corr0 = count(ctx, EXEC, "serverCorrections");
         long m = LogTap.mark();
         ctx.runOnClient(mc -> {
             mc.options.renderDistance().set(16);
             java.util.Arrays.fill(GAPS, 0);
+            java.util.Arrays.fill(NEXT_WARP, 0);
+            castsSeen = counter(AUTO, "castsAhead");
+            castTick = -1;
             gapTrips = 0;
             gapTicks = 0;
             lastPress = Long.MIN_VALUE;
@@ -141,6 +162,7 @@ public class SimAcCastAhead1128Tests implements FabricClientGameTest {
             aheadSoon = false;
             nextTrialAt = 4;
             trialsOn = blocked;
+            lagWanted = name.equals(GO_ON);
             probing = true;
         });
         List<SimAutoClearSpeedTests.RoomTime> rooms = new ArrayList<>();
@@ -151,6 +173,8 @@ public class SimAcCastAhead1128Tests implements FabricClientGameTest {
             ctx.runOnClient(mc -> {
                 probing = false;
                 wantTrial = false;
+                lagWanted = false;
+                Latency.remove();
             });
             SimAutoClearSpeedTests.leave(ctx);
             ctx.runOnClient(mc -> mc.options.renderDistance().set(renderBefore));
@@ -173,6 +197,14 @@ public class SimAcCastAhead1128Tests implements FabricClientGameTest {
                 + " 2:" + g[2] + " 3:" + g[3] + " 4:" + g[4] + " 5+:" + g[5] + "; casts ahead " + ahead0 + " -> " + ahead
                 + ", uses ahead " + uses0 + " -> " + uses + ", corrections " + corr);
         println(name, "RESULT room ticks " + total + " over " + rooms.size() + " rooms");
+        int tripsAhead = count(ctx, AUTO, "tripsAhead") - trips0;
+        int[] w = ctx.computeOnClient(mc -> NEXT_WARP.clone());
+        println(name, "RESULT trips from a landing in flight " + (trips0 < 0 ? "none (no counter)" : tripsAhead)
+                + "; cast ahead to next warp, ticks 1:" + w[1] + " 2:" + w[2] + " 3:" + w[3] + " 4:" + w[4] + " 5+:" + w[5]);
+        if (name.equals(GO_ON) && (trips0 < 0 || tripsAhead < MIN_TRIPS_AHEAD || w[1] < MIN_TRIPS_AHEAD)) {
+            problems.add("trips from a landing in flight " + (trips0 < 0 ? "none" : tripsAhead) + ", warps on the tick after a"
+                    + " cast ahead " + w[1] + ", want at least " + MIN_TRIPS_AHEAD + " of each");
+        }
         long notCleared = rooms.stream().filter(r -> !r.cleared()).count();
         if (rooms.size() < 10 || notCleared > 0) {
             problems.add(rooms.size() + " room line(s), " + notCleared + " not cleared - the floor was not cleared");
@@ -304,6 +336,10 @@ public class SimAcCastAhead1128Tests implements FabricClientGameTest {
         if (!probing || mc.player == null) {
             return;
         }
+        if (lagWanted && (Boolean) ModUnderTest.staticCall("com.killer560.hub.roomsim.SimRun", "isRunning")) {
+            lagWanted = false;
+            Latency.install(LAG_MS);
+        }
         long tick;
         long press;
         List<Long> hops;
@@ -325,6 +361,14 @@ public class SimAcCastAhead1128Tests implements FabricClientGameTest {
             }
             lastPress = press;
         }
+        int casts = counter(AUTO, "castsAhead");
+        if (casts > castsSeen) {
+            castTick = tick;
+        } else if (castTick >= 0 && lastHop > castTick) {
+            NEXT_WARP[(int) Math.min(5, lastHop - castTick)]++;
+            castTick = -1;
+        }
+        castsSeen = casts;
         if (trialsOn) {
             trial(tick);
         }
