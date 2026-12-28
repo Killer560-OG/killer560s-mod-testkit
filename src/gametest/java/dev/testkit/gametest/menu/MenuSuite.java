@@ -358,6 +358,7 @@ public class MenuSuite implements FabricClientGameTest {
                     ScoreAlerts1209MenuCases.register(s);   // 1209-menu-scorealerts-sections (scorealerts-1209)
                     Autopilot1126MenuCases.register(s);
                     HideLow1129MenuCases.register(s);   // 1129-menu-autopilot-hidelow (ac-hide-low-1129)
+                    SellFull1223MenuCases.register(s);   // 1223-menu-autopilot-sellfull (ac-autosell-full-1223)
                     DvdSearch1216Cases.register(s);   // 1216-menu-dvd-search-off (dvdsearch-1216)
                     SearchOffSwitch1212Cases.register(s);   // 1212-menu-search-offswitch
                     // ---- 1124-menu-gaps-colors-*: the missing color and line-width rows ----
