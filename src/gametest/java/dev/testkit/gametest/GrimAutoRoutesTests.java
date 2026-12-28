@@ -1270,6 +1270,13 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 s.test("62-argrim-1126-walk-swap", c -> caseAcWalk(c, dev.testkit.gametest.SameTick.Act.SWAP, false));
                 s.test("62-argrim-1126-walk-tp", c -> caseAcWalk(c, dev.testkit.gametest.SameTick.Act.TP, false));
                 s.test("62-argrim-1126-walk-second", c -> caseAcWalk(c, null, true));
+                // keyroom-walkin-1228: a walk into a key room ends mid stride because the map shows the room, and the first warp
+                // is set up in that tick, with his own action in it.
+                s.test("62-argrim-1228-keywalkcut", c -> caseKeyWalkCut(c, null));
+                s.test("62-argrim-1228-keywalkcut-same-use", c -> caseKeyWalkCut(c, dev.testkit.gametest.SameTick.Act.USE_CLICK));
+                s.test("62-argrim-1228-keywalkcut-same-attack", c -> caseKeyWalkCut(c, dev.testkit.gametest.SameTick.Act.ATTACK));
+                s.test("62-argrim-1228-keywalkcut-same-swap", c -> caseKeyWalkCut(c, dev.testkit.gametest.SameTick.Act.SWAP));
+                s.test("62-argrim-1228-keywalkcut-same-tp", c -> caseKeyWalkCut(c, dev.testkit.gametest.SameTick.Act.TP));
                 // ac-own-hyperion-look-1222: his own right click during that walk goes where HE looks, not along the walk's
                 // body (walk yaw, pitch 90); with each action of his, and a second clear, in the same server tick.
                 s.test("62-argrim-1222-owncast", c -> caseOwnCast(c, null, false, false));
@@ -16252,6 +16259,218 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         check(walks > 0, "Auto Clear never walked (the walk row tested nothing)");
         check(sprinted * 2 >= walked, "sprinting on only " + sprinted + " of " + walked + " walk ticks");
         check(ready > 0, "the Hyperion was never readied during a walk (the swap and turn this row tests never went)");
+    }
+
+    /** {@link #caseKeyWalkCut}'s moment: nanos of the tick the walk is cut before, 0 until then. */
+    private static volatile long cutAt;
+    private static volatile Runnable cutTick;
+    private static boolean cutHooked;
+
+    /**
+     * Auto Clear walks to a mob; the fourth walk tick or later, sprinting with forward held, that walk is made one into the
+     * key room {@link #room} the map shows by now ({@code KeyRooms.entered}), and trips are cheap again. The next START ends
+     * the walk ("the map shows") and the clear goes on by etherwarp from the same tick. {@code act}: his action in that
+     * server tick. TP: the walk is cut as his teleport answer goes out, so the answer is in the tick. On the wire: the tick
+     * the walk ends carries his packet and the feature's (the keys let go, its slot or its look), and an etherwarp follows.
+     */
+    private static void caseKeyWalkCut(Session c, dev.testkit.gametest.SameTick.Act act) {
+        ClientGameTestContext ctx = c.ctx();
+        String auto = "com.killer560.hub.autoclear.AutoClearFeature";
+        String autoCfg = "com.killer560.hub.autoclear.AutoClearConfig";
+        boolean tp = act == dev.testkit.gametest.SameTick.Act.TP;
+        boolean hits = act == dev.testkit.gametest.SameTick.Act.ATTACK;   // a husk kept on him, under his crosshair
+        boolean swap = act == dev.testkit.gametest.SameTick.Act.SWAP;
+        resetRoutes(ctx);
+        arena(ctx, false);
+        clearStarred(c);
+        ctx.runOnClient(mc -> {
+            Object cfg = ModUnderTest.config(autoCfg);
+            ModUnderTest.set(cfg, "setEnabled", true);
+            ModUnderTest.set(cfg, "setHyperionHops", false);
+            ModUnderTest.call(cfg, "setWeapon", new Class<?>[]{ModUnderTest.enumValue(autoCfg + "$Weapon", "HYPERION")
+                    .getClass()}, new Object[]{ModUnderTest.enumValue(autoCfg + "$Weapon", "HYPERION")});
+            mc.player.getInventory().setSelectedSlot(4);
+        });
+        acDeterministic(ctx, false);
+        SimKit.pinTripPrice(ctx, 300);   // Auto Clear walks
+        tpRel(ctx, 6.5, 15.5, -90f, 0f);
+        ctx.waitTicks(10);
+        Vec3 at = relFeet(ctx, 24.5, 15.5);
+        JsonObject mob = c.hx().call("dungeon.starred", "x", at.x, "y", at.y, "z", at.z).getAsJsonObject();
+        ctx.waitTicks(20);
+        if (hits) {
+            acHitHusk = true;
+            c.server().command(hitTarget());
+            acHitHusk = false;
+            ctx.waitTicks(2);
+        }
+        JsonObject before = stats();
+        long m = LogTap.mark();
+        boolean[] near = {false};   // the next chance cuts the walk
+        String[] how = {""};
+        int[] seen = {-1, 0};       // walkReadyTicks, walk ticks
+        Runnable cut = () -> {
+            var mc = net.minecraft.client.Minecraft.getInstance();
+            how[0] = "sprinting " + mc.player.isSprinting() + ", forward " + mc.player.input.keyPresses.forward()
+                    + ", on the ground " + mc.player.onGround();
+            @SuppressWarnings("unchecked")
+            java.util.Set<String> stood = (java.util.Set<String>) dev.testkit.gametest.mod.Mod.field("autoclear.KeyRooms", "STOOD_IN");
+            stood.add(room);
+            for (Object[] f : new Object[][]{{"walkForMob", false}, {"walkForKeyRoom", 0}, {"walkOutKey", null}, {"walkWhat", room},
+                    {"walkDoneAt", (java.util.function.Predicate<Vec3>) v -> false}}) {
+                dev.testkit.gametest.mod.Mod.setField("autoclear.AutoClearFeature", (String) f[0], f[1]);
+            }
+            dev.testkit.gametest.mod.Mod.staticCall("livemap.autoclear.TripPrice", "newRun");
+            dev.testkit.gametest.mod.Mod.staticCall("livemap.autoclear.TripPrice", "testTicks", 1);
+            try {
+                Thread.sleep(5);   // the tick end sent just before is on the wire (netty's thread) ahead of cutAt
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            cutAt = System.nanoTime();
+        };
+        java.util.concurrent.atomic.AtomicReference<String> done = new java.util.concurrent.atomic.AtomicReference<>();
+        java.util.concurrent.atomic.AtomicReference<String> gaveUp = new java.util.concurrent.atomic.AtomicReference<>();
+        boolean[] his = {false};
+        cutAt = 0;
+        startSampling(ctx);
+        java.util.function.Consumer<net.minecraft.network.protocol.Packet<?>> prevTap = ctx.computeOnClient(mc -> PacketTrace.tap);
+        dev.testkit.gametest.SameTick st = ctx.computeOnClient(mc -> {
+            if (!cutHooked) {
+                cutHooked = true;
+                var first = net.minecraft.resources.Identifier.parse("testkit:keywalkcut");
+                ClientTickEvents.END_CLIENT_TICK.addPhaseOrdering(first, net.fabricmc.fabric.api.event.Event.DEFAULT_PHASE);
+                ClientTickEvents.END_CLIENT_TICK.register(first, x -> {
+                    Runnable r = cutTick;
+                    if (r != null) r.run();
+                });
+            }
+            cutTick = () -> {
+                his[0] = false;
+                var p = net.minecraft.client.Minecraft.getInstance().player;
+                if (cutAt != 0 || p == null) return;
+                int r = ((Number) ModUnderTest.staticCall(auto, "walkReadyTicks")).intValue();
+                seen[1] += seen[0] >= 0 && r > seen[0] ? 1 : 0;
+                seen[0] = r;
+                if (seen[1] >= 4 && p.isSprinting() && p.onGround() && p.input.keyPresses.forward()
+                        && (!hits || net.minecraft.client.Minecraft.getInstance().hitResult instanceof net.minecraft.world.phys.EntityHitResult)) {
+                    near[0] = true;
+                    if (!tp) {
+                        cut.run();
+                        his[0] = true;   // SameTick asks after this phase: his action goes in the tick the walk ends in
+                    }
+                }
+            };
+            dev.testkit.harness.WireCapture.describe = GrimAutoRoutesTests::cutText;
+            dev.testkit.harness.WireCapture.start();
+            if (tp) {
+                PacketTrace.tap = p -> {
+                    if (prevTap != null) prevTap.accept(p);
+                    if (near[0] && cutAt == 0 && p instanceof net.minecraft.network.protocol.game.ServerboundAcceptTeleportationPacket) {
+                        cut.run();
+                    }
+                };
+            }
+            if (tp || act == null) {
+                return null;
+            }
+            var his1 = dev.testkit.gametest.SameTick.start(act, Integer.MAX_VALUE,
+                    p -> p instanceof net.minecraft.network.protocol.game.ServerboundPlayerInputPacket
+                            || p instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket
+                            || p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 7, 8)
+                    .forceWhen(() -> his[0]);
+            // A slot of his set between ticks is overwritten by the feature's own swap before any packet goes, so his goes
+            // right behind the feature's, in the same server tick.
+            return swap ? his1.behindFeature() : his1;
+        });
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(auto, "clearRoom", new Class<?>[]{String.class, Runnable.class,
+                java.util.function.Consumer.class}, new Object[]{room, (Runnable) () -> done.set("done"),
+                (java.util.function.Consumer<String>) gaveUp::set}));
+        int[] tps = {12};
+        boolean finished = waitFor(ctx, 600, () -> {
+            if (tp && near[0] && cutAt == 0 && tps[0]-- > 0) {
+                c.server().command("execute as @a at @s run tp @s ~ ~ ~");
+            }
+            if (hits) {
+                c.server().command("execute as @e[tag=achypehit] at @a[limit=1] run tp @s ~ ~-1.5 ~");
+            }
+            return !ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(auto, "isBusy"));
+        });
+        if (hits) {
+            c.server().command("kill @e[tag=achypehit]");
+        }
+        if (!finished) {
+            ctx.runOnClient(mc -> ModUnderTest.staticCall(auto, "cancel"));
+        }
+        ctx.waitTicks(5);
+        List<dev.testkit.harness.WireCapture.Sent> sent = dev.testkit.harness.WireCapture.snapshot();
+        ctx.runOnClient(mc -> {
+            cutTick = null;
+            if (st != null) st.close();
+            PacketTrace.tap = prevTap;
+            dev.testkit.harness.WireCapture.stop();
+            dev.testkit.harness.WireCapture.describe = null;
+        });
+        List<Sample> s = stopSampling(ctx);
+        ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(autoCfg), "setEnabled", false));
+        SimKit.pinTripPrice(ctx, 0);
+        String state = c.hx().call("dungeon.alive", "id", mob.get("mob").getAsString(), "stand",
+                mob.get("stand").getAsString()).getAsString();
+        for (String l : LogTap.since(m)) {
+            if (l.contains("[AutoClear]") || l.contains("[RightClick]")) {
+                println("  " + l.replaceAll("^.*?\\[(AutoClear|RightClick)\\]", "[$1]"));
+            }
+        }
+        printTrace("keywalkcut", s);
+        noteFlags(c, s);
+        // Server ticks from the cut on: the first is the one the walk ends in, the one with the first use its warp's.
+        List<List<String>> wire = new ArrayList<>();
+        List<String> open = new ArrayList<>();
+        for (var x : sent) {
+            if (!x.text().equals("END")) {
+                if (!x.text().equals("-")) open.add(x.text());
+                continue;
+            }
+            if (cutAt != 0 && x.nanos() > cutAt && wire.size() < 8) {
+                wire.add(open);
+            }
+            open = new ArrayList<>();
+        }
+        println("  keywalkcut wire from the tick the walk ends in: " + wire);
+        c.note("walk tick " + seen[1] + " cut " + how[0] + "; wire " + wire.subList(0, Math.min(4, wire.size())) + "; etherwarps "
+                + delta(before, "etherwarps") + ", mob " + state + (gaveUp.get() == null ? "" : ", gave up: " + gaveUp.get()));
+        check(cutAt != 0, "the walk was never cut (nothing tested): " + seen[1] + " walk tick(s)");
+        check(how[0].startsWith("sprinting true, forward true"), "he did not sprint forward as the walk was cut: " + how[0]);
+        check(logHas(m, "[AutoClear] key room: the map shows " + room + " at "), "the walk did not end because the map shows the room");
+        check(delta(before, "etherwarps") > 0, "no etherwarp followed the walk");
+        List<String> tick = wire.isEmpty() ? List.of() : wire.get(0);
+        check(tick.stream().anyMatch(x -> x.startsWith("INPUT") || x.startsWith("SLOT") && !x.equals("SLOT7") && !x.equals("SLOT8")
+                || x.startsWith("LOOK")), "the tick the walk ended in carried nothing of the feature's: " + tick);
+        if (act != null) {
+            String want = tp ? "ACCEPT" : switch (act) {
+                case USE_CLICK -> "USE";
+                case ATTACK -> "ATTACK";
+                default -> "SLOT7";
+            };
+            check(tick.contains(want), "his " + act + " is not in the server tick the walk ended in: " + wire);
+        }
+        check(!"alive".equals(state), "the mob is still alive");
+    }
+
+    private static String cutText(Object p) {
+        if (p instanceof net.minecraft.network.protocol.game.ServerboundClientTickEndPacket) return "END";
+        if (p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket) return "USE";
+        if (p instanceof net.minecraft.network.protocol.game.ServerboundUseItemOnPacket) return "USEON";
+        if (p instanceof net.minecraft.network.protocol.game.ServerboundAttackPacket) return "ATTACK";
+        if (p instanceof net.minecraft.network.protocol.game.ServerboundAcceptTeleportationPacket) return "ACCEPT";
+        if (p instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket h) return "SLOT" + h.getSlot();
+        if (p instanceof net.minecraft.network.protocol.game.ServerboundPlayerInputPacket i) {
+            return "INPUT" + (i.input().forward() ? "+W" : "") + (i.input().shift() ? "+SHIFT" : "") + (i.input().sprint() ? "+SPRINT" : "");
+        }
+        if (p instanceof net.minecraft.network.protocol.game.ServerboundMovePlayerPacket m) {
+            return m.hasRotation() ? String.format(Locale.ROOT, "LOOK %.1f %.1f", m.getYRot(0f), m.getXRot(0f)) : "MOVE";
+        }
+        return "-";
     }
 
     /** One right click of his, put into one walk tick of Auto Clear: when it went in, and where his camera and the body were. */
