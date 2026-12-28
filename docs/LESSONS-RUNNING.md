@@ -291,10 +291,12 @@ a later one replaced says "Superseded", or "Since <job>" with what holds now.
   the freeze watcher did not catch with TESTKIT_HUNG_POLLS=60 (ship1101e zpew 26.3, 2026-11-02). If a run's client log
   has no `[STDOUT]` line a few minutes after "Room library", jstack it; on that pair kill the client's PID and rerun.
   Since lanedoctor-1115 and starthang-1120 the script relaunches such a run once by itself.
-- After a sim scenario FAILS with its world open (80-sim-playable's room fidelity flapped on Temple 65-66 until the
-  mod's SimBuildAudit sampling fix, simhunt-1216), the runner's keep-going `disconnectWithProgressScreen` deadlocks
-  against the integrated server parked in the gametest `postRunTasks` (jstack, 2026-10-15): "Test client has stopped
-  responding" and every scenario after it is lost until the deadline. Kill only that client's PID and re-run the rest.
+- A test that throws with its sim world open no longer hangs the run (flake-simfail-hang-1226): the runner leaves the
+  integrated server with `disconnectWithSavingScreen`. Close an integrated world from a test only with that call (or
+  `disconnectFromWorld`): Fabric defers the two-argument `disconnect` behind a `runOnClient` task, while
+  `disconnectWithProgressScreen` goes past it, waits for the server inside the task and deadlocks against it parked in
+  the gametest `postRunTasks` ("Test client has stopped responding", everything after it lost until the watchdog).
+  `mc.execute` from inside `runOnClient` runs inline on the render thread and defers nothing.
 - A UI run can pass every case and then hang closing its singleplayer world: Render thread in `IntegratedServer.halt` ->
   `executeBlocking` (from the gametest's deferDisconnect), Server thread parked in the gametest
   `ThreadingImpl.enterPhase` Phaser; the run log only says "Test client has stopped responding - watching it" and no

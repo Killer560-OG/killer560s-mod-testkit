@@ -190,7 +190,7 @@ final class SharedLoss1222Cases {
         Field handlers = ClientLifecycleEvents.CLIENT_STOPPING.getClass().getDeclaredField("handlers");
         handlers.setAccessible(true);
         for (Object h : (Object[]) handlers.get(ClientLifecycleEvents.CLIENT_STOPPING)) {
-            if (h.getClass().getName().startsWith(Mod.ROOT + "chocolatefactory.")) { // only this feature's: the client goes on
+            if (TicksGuarded1225Cases.registered(h).getClass().getName().startsWith(Mod.ROOT + "chocolatefactory.")) { // only this feature's: the client goes on
                 ((ClientLifecycleEvents.ClientStopping) h).onClientStopping(Minecraft.getInstance());
             }
         }
