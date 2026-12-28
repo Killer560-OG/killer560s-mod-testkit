@@ -1,5 +1,7 @@
 package dev.testkit.gametest;
 
+import dev.testkit.harness.Latency;
+
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -37,7 +39,7 @@ import java.util.List;
  *       off where the server has him, and the trip must be planned again from there: at most one correction a trial (no
  *       rubber-band loop), a cast ahead on at least one wrong landing, and the floor still cleared.</li>
  *   <li><b>1228-sim-ac-goonahead</b> (mod roomclear-perfect-1228): after a cast ahead that is trusted to kill its mobs the
- *       next trip in the room starts from that landing, before its answer. Asserts the floor cleared with no correction, at
+ *       next trip in the room starts from that landing, before its answer (the server's packets come 100 ms late). Asserts the floor cleared with no correction, at
  *       least {@link #MIN_TRIPS_AHEAD} such trips ({@code tripsAhead}) and as many warps on the tick after a cast ahead. Prints
  *       the gaps from cast to next warp and the room ticks (origin has no such trip and no one-tick gap: FAIL).</li>
  * </ul>
@@ -52,6 +54,9 @@ public class SimAcCastAhead1128Tests implements FabricClientGameTest {
     private static final String EXEC = "com.killer560.hub.livemap.autoclear.ClearExecutor";
     private static final String GO_ON = "1228-sim-ac-goonahead";
     private static final int MIN_TRIPS_AHEAD = 5;
+    /** The sim answers a warp inside the tick; a real landing comes 2 to 3 ticks after its use. */
+    private static final int LAG_MS = 100;
+    private static boolean lagWanted;
     private static final int[] NEXT_WARP = new int[6];
     private static int castsSeen;
     private static long castTick = -1;
@@ -157,6 +162,7 @@ public class SimAcCastAhead1128Tests implements FabricClientGameTest {
             aheadSoon = false;
             nextTrialAt = 4;
             trialsOn = blocked;
+            lagWanted = name.equals(GO_ON);
             probing = true;
         });
         List<SimAutoClearSpeedTests.RoomTime> rooms = new ArrayList<>();
@@ -167,6 +173,8 @@ public class SimAcCastAhead1128Tests implements FabricClientGameTest {
             ctx.runOnClient(mc -> {
                 probing = false;
                 wantTrial = false;
+                lagWanted = false;
+                Latency.remove();
             });
             SimAutoClearSpeedTests.leave(ctx);
             ctx.runOnClient(mc -> mc.options.renderDistance().set(renderBefore));
@@ -327,6 +335,10 @@ public class SimAcCastAhead1128Tests implements FabricClientGameTest {
     private static void probe(Minecraft mc) {
         if (!probing || mc.player == null) {
             return;
+        }
+        if (lagWanted && (Boolean) ModUnderTest.staticCall("com.killer560.hub.roomsim.SimRun", "isRunning")) {
+            lagWanted = false;
+            Latency.install(LAG_MS);
         }
         long tick;
         long press;
