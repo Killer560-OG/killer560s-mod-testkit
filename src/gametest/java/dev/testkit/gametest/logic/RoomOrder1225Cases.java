@@ -25,6 +25,8 @@ import java.util.function.Predicate;
  *   <li>1225-logic-ap-trapmana: a trap room is not left undone for a pile of secrets he has no mana for (trap-late-1225).</li>
  *   <li>1225-logic-ap-stay: he takes the secrets of the room he has just cleared instead of leaving for routes a hair quicker and coming back,
  *       a route that missed some included; one that takes seconds more than others is still left, and none is taken once 300 needs none.</li>
+ *   <li>1227-logic-ap-shortplan: routes that reach the score are all weighed when the cheapest ones are short only by crypts past the cap, and a
+ *       floor whose routes do not reach it says so instead of printing Double.MAX_VALUE seconds (workplan-max-1227).</li>
  *   <li>1225-logic-quizgap-plan: a countdown goes to a short puzzle next door, not to a far room that lies on a later way.</li>
  * </ul>
  */
@@ -237,6 +239,33 @@ final class RoomOrder1225Cases {
         all.add(here);
         Function<String, Double> want = undone -> undone == null ? need : Double.NaN;
         return (Set<?>) Mod.call(Mod.staticCall(P, "workPlan", all, List.of(), travel, want, Map.of(), 4, "Flags", secret), "take");
+    }
+
+    static void shortPlan(LogicCase c) throws Exception {
+        // Three quick rooms give mostly crypts, none of which the bonus still counts; only the three slow rooms (more than one round of the search adds) reach the score with them.
+        Map<String, double[]> at = new LinkedHashMap<>();
+        List<Object> all = new ArrayList<>();
+        Object[][] rooms = {{"Crypts A", 10, 1.0, 5}, {"Crypts B", 5, 1.0, 5}, {"Crypts C", 5, 1.0, 5}, {"Slow A", 2, 30.0, 0}, {"Slow B", 2, 30.0, 0},
+                {"Slow C", 2, 30.0, 0}};
+        for (Object[] r : rooms) {
+            at.put((String) r[0], new double[]{1, 0});
+            all.add(Mod.cls(P + "$Candidate").getConstructor(Mod.cls(P + "$Kind"), String.class, double.class, double.class, boolean.class,
+                    int.class, boolean.class, int.class).newInstance(Mod.enumValue(P + "$Kind", "SECRET"), r[0], ((Integer) r[1]).doubleValue(),
+                    r[2], false, -1, false, r[3]));
+        }
+        Function<String, Double> need = undone -> undone == null ? 10.0 : Double.NaN;
+        Object travel = travel(at, MAX, Set.of());
+        Object plan = Mod.staticCall(P, "workPlan", all, List.of(), travel, need, Map.of(), 0, null, 1.0);
+        Set<?> take = (Set<?>) Mod.call(plan, "take");
+        c.check("the rooms that reach the score are taken", take.containsAll(List.of("Crypts A", "Slow A", "Slow B", "Slow C")),
+                take.toString());
+        String why = (String) Mod.call(plan, "why");
+        c.check("and the plan has a real time", why.matches("10\\.0 secret score in \\d{1,3}\\.\\d s"), why);
+        Object none = Mod.staticCall(P, "workPlan", all, List.of(), travel, (Function<String, Double>) undone -> undone == null ? 40.0 : Double.NaN,
+                Map.of(), 0, null, 1.0);
+        c.eq("a score out of reach: every room is taken", "6", String.valueOf(((Set<?>) Mod.call(none, "take")).size()));
+        String said = (String) Mod.call(none, "why");
+        c.eq("and the line says so", "40.0 secret score, more than the secrets known and expected so far give", said);
     }
 
     static void quizGap(LogicCase c) throws Exception {
