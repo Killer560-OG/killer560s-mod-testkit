@@ -67,10 +67,8 @@ final class HideDependentsCases {
         "PackDisablerTab||Pack Disabler|*",
         "PathfindingTab||Show Path|Path Mode;Dim Path;Path Color",
         "PathfindingTab||Target Label|Target Color",
-        "PriceTooltipTab||Average BIN|Average Over",
-        "PriceTooltipTab||Est. Item Value|Value Breakdown;Value Mode",
+        "PriceTooltipTab||Est. Item Value|Value Breakdown",
         "QuiverDisplayTab||Low Arrow Alert|Low Arrow Sound;Low Arrow Threshold",
-        "RunSummaryTab||Announce Personal Bests|PB Minimum Score",
         "SecretWaypointsTab||Show Crypts|Crypt Color",
         "SecretWaypointsTab||Show Princes|Prince Color",
         "SimonSaysTab||Show Highlights|Style",
@@ -97,6 +95,8 @@ final class HideDependentsCases {
         "AutoArrowAlignTab||Trigger Bot|Trigger Bot Only During P3;Trigger Bot Delay;Trigger Bot Clicks Per Tick;Leave Last Arrow;Disable Trigger Bot While Crouching",
         "AutoArrowAlignTab||Aura|Aura Only During P3;Disable Aura While Crouching;Aura Clicks Per Tick;Turn And Click Same Tick;Aura Cooldown;Aura Range",
         "AutoClearTab||Hide When Low|Hide Below;Wait Until",
+        "AutoClearTab||Leave Rooms Early|Tic Tac Toe;Water Board;Quiz",
+        "AutoClearTab||Sell When Nearly Full|Free Slots Left",
         "AutoExperimentsTab||Auto-Solve Superpairs|Superpairs Pairs",
         "AutoLividTab||Armor Swap|Loadout",
         "AutoLividTab||Auto Aim|Aim At Head;Smoothing",
@@ -374,10 +374,11 @@ final class HideDependentsCases {
         // Used by more of the tab than the switch that shares its word.
         "CroesusTab|Price Mode", "LeapMenuTab|Default Order", "TerminalSolverTab|Melody Scale",
         "TerminalSolverTab|Terminal Scale", "TerminalSolverTab|Click Sound", "AutoClearTab|Blood Rush",
-        "AutoClearTab|Clear Weapon", "AutoClearTab|Mob Timeout", "AutoClearTab|Mode", "AutoClearTab|Room Order",
-        "AutoClearTab|Route Stall Timeout", "AutoClearTab|Secret Room Before Blood", "AutoClearTab|Wait Until",
+        "AutoClearTab|Clear Weapon", "AutoClearTab|Mob Timeout", "AutoClearTab|Mode",
+        "AutoClearTab|Route Stall Timeout", "AutoClearTab|Wait Until",
         "ThornTab|Thorn ESP Line Width", "ThornTab|Thorn ESP Style", "LagDisplayTab|Stutter Threshold",
         "InteractiveMapTab|Double-Press Window", "FlipperTab|Max Hold Time",
+        "PriceTooltipTab|Average Over", "PriceTooltipTab|Value Mode", "RunSummaryTab|PB Minimum Score",
         // Applies while that switch is OFF (the switch replaces the row).
         "AutoBloodCampTab|Miss Percent", "AutoBloodCampTab|Trigger Offset", "AutoTerminalTab|First Click Delay",
         "InventorySorterTab|Random Extra Ticks", "InventorySorterTab|Ticks Between Moves",
@@ -391,6 +392,7 @@ final class HideDependentsCases {
         "ChocolateFactoryTab|Slot Highlight Style", // follows Highlight Best Upgrade / Highlight Strays, not Hitman Slot Costs
         "AutoExperimentsTab|First Click Delay", "AutoI4Tab|Aim Shake", "AutoRoutesTab|Kill Mimic",
         "AutoRoutesTab|Breaker Block Display", "AutoRoutesTab|Breaker Block Style", "AutoRoutesTab|Breaker Style",
+        "AutoHarpTab|Count", // Repeat Song's selector, not Count Only 100% Runs'
         "AutoTerminalTab|Click Order", "AutoTerminalTab|Max Delay", "AutoTerminalTab|Min Delay",
         "BlinkTab|Charge Mode", "BlinkTab|Charge Ticks", "BloodRushHelperTab|My Spots Color",
         "WitherAimSpotsTab|Release At Tick", "FreecamTab|Speed", "GoldorTriggerbotTab|Click Type",
@@ -398,6 +400,7 @@ final class HideDependentsCases {
         "InventoryHudTab|Item Opacity", "LiveMapTab|Room Labels", "MapCyclerTab|Max Rooms Before Blood",
         "PetWheelTab|Page Name", "QuizSolverTab|Solver Answer Color", "RealTimeTab|Time Zone",
         "SecretAuraTab|Click Cooldown", "TerminalAuraTab|Delay", "TooltipScrollTab|Lines Per Scroll",
+        "TradeTotalTab|Lowball At", // Deal Rating's percent whichever value rates the deal, not Rate By Lowball Value's
         "WeirdosSolverTab|Solver Correct Chest Color"
     );
 

@@ -131,7 +131,6 @@ public class SimBoulderPullback1224Tests implements FabricClientGameTest {
         Object z = ModUnderTest.config(ZPEW);
         ModUnderTest.set(z, "setEnabled", on);
         ModUnderTest.set(z, "setMultiWarps", on);
-        ModUnderTest.set(z, "setNoBlink", on);
         ModUnderTest.call(z, "setMultiWarpsForByName", new Class<?>[]{String.class, boolean.class},
                 new Object[]{"INTERACTIVE_MAP", on});
     }

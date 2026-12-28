@@ -46,10 +46,11 @@ public final class ShareSiteCases {
     private ShareSiteCases() {
     }
 
-    /** The stub relay: records "METHOD path auth" and each POST body; answers 200 {ok:true}. */
+    /** The stub relay: records "METHOD path auth" and each POST body; answers 200 {@link #answer}. */
     public static final class Stub implements AutoCloseable {
         public final List<String> calls = new CopyOnWriteArrayList<>();
         public final List<JsonObject> bodies = new CopyOnWriteArrayList<>();
+        volatile String answer = "{\"ok\":true}";
         final HttpServer server;
         final String before;
 
@@ -64,7 +65,7 @@ public final class ShareSiteCases {
                     if (!body.isBlank()) {
                         bodies.add(JsonParser.parseString(body).getAsJsonObject());
                     }
-                    byte[] b = "{\"ok\":true}".getBytes(StandardCharsets.UTF_8);
+                    byte[] b = answer.getBytes(StandardCharsets.UTF_8);
                     ex.getResponseHeaders().add("Content-Type", "application/json");
                     ex.sendResponseHeaders(200, b.length);
                     ex.getResponseBody().write(b);
