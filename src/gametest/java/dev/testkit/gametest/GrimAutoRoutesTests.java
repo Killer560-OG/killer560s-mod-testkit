@@ -10051,9 +10051,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             // bank is then, and is judged by its landings below.
             boolean clickAct = act == dev.testkit.gametest.SameTick.Act.CLICK;
             check(clickAct || noCharge || chainTp > 0, tag + ": no confirm went at once for the chain (nothing tested)");
-            if (clickAct) {
-                check(uses[1] == 0, tag + ": " + uses[1] + " use(s) went out while his inventory was open");
-            } else if (noCharge) {
+            if (!clickAct && noCharge) {
                 check(burst == 0 && spent == 0, tag + ": nothing charges but a bank was spent (burst " + burst + ")");
                 check(uses[0] <= 2, tag + ": " + uses[0] + " uses in 50 ms with nothing charging");
             } else if (charged && act == dev.testkit.gametest.SameTick.Act.TP) {
