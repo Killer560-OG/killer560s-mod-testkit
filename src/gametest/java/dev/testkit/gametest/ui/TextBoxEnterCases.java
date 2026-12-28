@@ -161,8 +161,6 @@ final class TextBoxEnterCases {
      * row, or directly above it. Search boxes are not settings.
      */
     static void boxLabels(UiCase c, Deny deny) throws Exception {
-        Path root = c.onClient(mc -> (Path) Mod.staticCall("util.ModPaths", "root"));
-        Map<Path, byte[]> before = snapshot(root);
         List<String> bare = new ArrayList<>();
         int[] seen = {0};
         List<String> audit = new ArrayList<>();
@@ -730,23 +728,6 @@ final class TextBoxEnterCases {
                 Files.write(e.getKey(), e.getValue());
             }
         }
-    }
-
-    /** Closes the menu and puts every setting a walk changed back, on disk and in memory: the cases after it run in the same client. */
-    private static void putBack(UiCase c, Path root, Map<Path, byte[]> before) throws IOException {
-        c.onClient((Minecraft mc) -> {
-            McCompat.setScreen(mc, null);
-            return null;
-        });
-        restore(root, before);
-        c.onClient(mc -> {
-            try {
-                Mod.staticCall("profiles.ProfileManager", "reloadAllConfigs");
-            } catch (Throwable t) {
-                c.problem("reloadAllConfigs after the walk: " + UiCase.describe(t));
-            }
-            return null;
-        });
     }
 
     private interface Body<T> {
