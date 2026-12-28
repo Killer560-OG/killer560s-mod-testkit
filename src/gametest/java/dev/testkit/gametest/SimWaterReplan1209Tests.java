@@ -344,6 +344,10 @@ public final class SimWaterReplan1209Tests {
         /** Auto Charge banks his still ticks through the board; what it had banked before the auto went on. */
         private boolean charge;
         private long banked0;
+        /** Auto Water Board on one of Hypixel's boards with Optimized Solutions off: the most ticks from the water to the last door, 0 for no such case. */
+        private int most;
+        /** The solver's card is off through the whole board. */
+        private boolean cardOff;
         private String doorsNow = "";
         /** Ticks from the board being read to a click being shown. */
         private int waited;
@@ -414,6 +418,14 @@ public final class SimWaterReplan1209Tests {
             });
             ctx.waitTicks(3);
             if (real >= 0) writeMaze(ctx);
+            if (most > 0) ctx.runOnClient(mc -> {
+                optimizedBefore = ModUnderTest.getBoolean(cfg, "isOptimizedPath");
+                ModUnderTest.set(cfg, "setOptimizedPath", false);
+            });
+            if (cardOff) {
+                ServerGates.watch();
+                return;
+            }
             // 10 minutes without a key the client draws 10 frames a second, and with a tick a frame everything runs at half speed.
             ctx.runOnClient(mc -> mc.getFramerateLimitTracker().onInputReceived());
             if (precision >= 0 || real >= 0) ServerGates.watch(); // the board is built: its gates only move for clicks from here on
@@ -883,7 +895,7 @@ public final class SimWaterReplan1209Tests {
         void end() {
             ModUnderTest.staticCall(SIM, "clearForTest");
             if (reactionBefore >= 0) setReaction(reactionBefore);
-            if (precision >= 0) {
+            if (precision >= 0 || most > 0) {
                 Object cfg = ModUnderTest.config("com.killer560.hub.puzzlesolvers.WaterSolverConfig");
                 ModUnderTest.set(cfg, "setOptimizedPath", optimizedBefore);
                 if (precisionBefore >= 0) ModUnderTest.set(cfg, "setPrecisionTicks", precisionBefore);
@@ -991,6 +1003,7 @@ public final class SimWaterReplan1209Tests {
                     + (lastDoor - openedTick) + " (the solver said by " + (finish < 0 ? "nothing" : finish - openedTick) + ")";
             if (!read.contains("] board " + real + " ")) return "the solver did not read Hypixel's board " + real + " with wool " + slots + ": " + read;
             if (!read.contains("-> bundled lever times")) return "Hypixel's board " + real + " with wool " + slots + " had nothing to click for " + waited + " ticks: its clicks were worked out instead of bundled";
+            if (most > 0 && took > most) return "Auto Water Board had the doors open " + took + " ticks after the water with Optimized Solutions off (want " + most + " at most)";
             if (searches > 0) return "the clicks were worked out again " + searches + " time(s) on a board nothing went wrong on";
             if (solvedAt < 0) return null; // the general verdict names it
             if (finish != openedTick + planned && Math.abs(finish - openedTick - planned) > 20) return "the solver said the last door opens " + (finish - openedTick) + " ticks after the water and its log " + planned;
@@ -1228,6 +1241,36 @@ public final class SimWaterReplan1209Tests {
     /** "93-solve-waterboard-real3-1223" */
     public static final class Real3 extends Real {
         public Real3() { super(3, "134", 270); }
+    }
+
+    /** Hypixel's board {@code real} with Auto Water Board on and Optimized Solutions off, the solver's card on or off: its fastest clicks all the same. */
+    private abstract static class Fast extends Case {
+        private final int most;
+        private final boolean cardOff;
+
+        Fast(String slug, int real, String slots, int most, boolean cardOff) {
+            super(slug, -1, real, slots, Mistake.NONE, 60, false, false, -1, -1);
+            this.most = most;
+            this.cardOff = cardOff;
+        }
+
+        @Override
+        SolveExtra extra() {
+            Live live = (Live) super.extra();
+            live.most = most;
+            live.cardOff = cardOff;
+            return live;
+        }
+    }
+
+    /** "93-solve-waterboard-fastauto1227": the usual clicks take 213 ticks here, the fast ones 175. */
+    public static final class FastAuto extends Fast {
+        public FastAuto() { super("waterboard-fastauto1227", 0, "124", 180, false); }
+    }
+
+    /** "93-solve-waterboard-fastautocardoff1227" */
+    public static final class FastAutoCardOff extends Fast {
+        public FastAutoCardOff() { super("waterboard-fastautocardoff1227", 0, "124", 180, true); }
     }
 
     /** "93-solve-waterboard-model1209a" */
