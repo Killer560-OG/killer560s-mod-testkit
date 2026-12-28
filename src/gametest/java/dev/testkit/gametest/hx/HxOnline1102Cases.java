@@ -21,15 +21,15 @@ import static dev.testkit.gametest.hx.HxKit.*;
 /**
  * Online Count (mod onlinecount-1102, killer560 2026-11-02: "/online ... shows how many people using the mod are online
  * ... and what island they are on"; then "i want no specific player data from them just if they are on an island").
- * The mod's {@code onlinecount.OnlinePresence} sends {@code POST /presence} once a minute while on Hypixel (the Session
+ * The mod's {@code onlinecount.OnlinePresence} sends {@code POST /presence} every five minutes while no socket is up (the Session
  * labels its connection {@code mc.hypixel.net}). Here the heartbeat is turned on ({@code killer560.test.presence}, off in
  * every other gametest), its interval cut to {@link #INTERVAL} ms ({@code killer560.test.presenceIntervalMs}) and its
  * {@code presence-relay} service pointed at an in-process stub relay on 32400-32499; every case asserts what the STUB
  * received, so a heartbeat that never left cannot pass.
  * <ul>
- *   <li>1102-online-payload: on the Hub fixture three beats arrive, each EXACTLY {session, location}, location "Hub", one
+ *   <li>1102-online-payload: on the Hub fixture three beats arrive, each EXACTLY {session, location, slow}, location "Hub", one
  *       session id (32 hex, not the player's UUID or name, and neither appears anywhere in a body), 3-4.5 s apart; the
- *       shipped interval constant is 60 s; moving to the Dwarven Mines tab sends that island; the location rule on its
+ *       shipped interval constant is 5 min; moving to the Dwarven Mines tab sends that island; the location rule on its
  *       own (floor first, Area line, "Skyblock", "Hypixel (not Skyblock)", formatting codes and odd characters removed).</li>
  *   <li>1102-online-dungeon: the F7 dungeon fixture sends "Catacombs F7"; a sim dungeon (DungeonState's room-sim flag, what
  *       the sim sets) sends "Catacombs M7"; off Skyblock (a non-SKYBLOCK sidebar, no Area line) sends
@@ -39,6 +39,7 @@ import static dev.testkit.gametest.hx.HxKit.*;
  *   <li>1102-online-gate: turning the harness switch off sends exactly one "Offline" (the leave beat) and then
  *       nothing for 5 s.</li>
  * </ul>
+ * This is the way of a game without a sim-invite socket (none connects in these cases); the socket is HxUsage1228Cases.
  * Nothing here moves the player or clicks; the Session's GrimAC check covers the rest.
  */
 final class HxOnline1102Cases {
@@ -97,7 +98,7 @@ final class HxOnline1102Cases {
             from = stub.beats.size();
             c.hx().chat("§cYou were spawned in Limbo.");
             Beat limbo = awaitLocation(c, stub, from, "Limbo", 400);
-            c.check(json(limbo).keySet().equals(Set.of("session", "location")), "limbo body keys: " + limbo.body());
+            c.check(json(limbo).keySet().equals(Set.of("session", "location", "slow")), "limbo body keys: " + limbo.body());
             // Leaving (a new world) ends it.
             c.scenario().toTitle();
             c.scenario().join();
@@ -156,7 +157,7 @@ final class HxOnline1102Cases {
 
     // ---- 1104-online-menu (presmenu-1104: "/online doesnt work if someone is just on the start screen") -------------------
 
-    /** Title screen sends "Main Menu"; joining Hypixel switches to the island; leaving sends Offline then Main Menu. */
+    /** Title screen sends "Main Menu"; joining Hypixel switches to the island, leaving switches back. */
     private static void menu(Session c) throws Exception {
         Mod.Mark mark = Mod.mark();
         try (Stub stub = new Stub()) {
@@ -167,25 +168,20 @@ final class HxOnline1102Cases {
             c.scenario().toTitle();
             c.check(c.onClient(mc -> mc.level == null && mc.getConnection() == null), "not on the title screen");
             Beat menu = awaitLocation(c, stub, from, "Main Menu", 600);
-            c.check(json(menu).keySet().equals(Set.of("session", "location")), "menu body keys: " + menu.body());
+            c.check(json(menu).keySet().equals(Set.of("session", "location", "slow")), "menu body keys: " + menu.body());
             c.check(json(menu).get("session").getAsString().equals(Mod.staticCall(P, "sessionForTest")), "menu session differs");
-            List<Beat> left = stub.since(from);
-            c.check(left.stream().anyMatch(b -> "Offline".equals(location(b))), "no Offline on leaving: " + left);
-            c.check(left.indexOf(menu) > left.stream().filter(b -> "Offline".equals(location(b))).mapToInt(left::indexOf).findFirst().orElse(99),
-                    "Main Menu did not follow Offline");
             c.note("menu beat: " + menu.body());
-            // Joining Hypixel again switches to the island, and the 10 s relay floor holds across the switch.
+            // Joining Hypixel again switches to the island, and the interval holds across the switch.
             from = stub.beats.size();
             c.scenario().join();
             hub(c);
             Beat back = awaitLocation(c, stub, from, "Hub", 800);
             Beat lastMenu = stub.since(from).stream().filter(b -> "Main Menu".equals(location(b))).reduce((x, y) -> y).orElse(null);
             c.check(lastMenu == null || back.at() - lastMenu.at() >= 2500, "Hub beat came too soon after a menu beat");
-            // Leaving again: Offline then Main Menu.
+            // Leaving again.
             from = stub.beats.size();
             c.scenario().toTitle();
             awaitLocation(c, stub, from, "Main Menu", 600);
-            c.check(stub.since(from).stream().anyMatch(b -> "Offline".equals(location(b))), "no Offline on the second leave");
             c.check(stub.wrong.isEmpty(), "the stub saw other requests: " + stub.wrong);
             c.scenario().join();
         } finally {
@@ -209,7 +205,7 @@ final class HxOnline1102Cases {
             dev.testkit.gametest.Scenario.labelServerAs("example.org");
             c.scenario().join();
             Beat other = awaitLocation(c, stub, from, "Other Server", 800);
-            c.check(json(other).keySet().equals(Set.of("session", "location")), "other-server body keys: " + other.body());
+            c.check(json(other).keySet().equals(Set.of("session", "location", "slow")), "other-server body keys: " + other.body());
             c.check(stub.since(from).stream().noneMatch(b -> "Hub".equals(location(b)) && b.at() > other.at()), "an island beat followed off Hypixel");
             c.note("other-server beat: " + other.body());
             from = stub.beats.size();
@@ -326,7 +322,7 @@ final class HxOnline1102Cases {
             String session = null;
             for (Beat b : hubs) {
                 JsonObject o = json(b);
-                c.check(o.keySet().equals(Set.of("session", "location")), "body keys are " + o.keySet() + ": " + b.body());
+                c.check(o.keySet().equals(Set.of("session", "location", "slow")), "body keys are " + o.keySet() + ": " + b.body());
                 String sid = o.get("session").getAsString();
                 c.check(sid.matches("[0-9a-f]{32}"), "session is not 32 hex: " + sid);
                 c.check(session == null || session.equals(sid), "the session id changed: " + session + " -> " + sid);
@@ -343,7 +339,7 @@ final class HxOnline1102Cases {
                 c.check(gap >= INTERVAL - 100 && gap <= INTERVAL + 1500, "beat " + i + " came " + gap + " ms after the last (interval " + INTERVAL + ")");
             }
             long shipped = Mod.cls(P).getField("INTERVAL_MS").getLong(null);
-            c.check(shipped == 60_000L, "the shipped interval is " + shipped + " ms, not 60 s");
+            c.check(shipped == 300_000L, "the shipped interval is " + shipped + " ms, not 5 min");
             c.check(stub.wrong.isEmpty(), "the stub saw other requests: " + stub.wrong);
             c.note("bodies: " + hubs.get(0).body() + "; gaps " + (hubs.size() > 1 ? hubs.get(1).at() - hubs.get(0).at() : -1) + " ms");
 
@@ -400,7 +396,7 @@ final class HxOnline1102Cases {
             Beat other = awaitLocation(c, stub, from, "Bed Wars (Solo)", 400);
             c.note("off Skyblock beat: " + other.body());
             for (Beat b : stub.beats) {
-                c.check(json(b).keySet().equals(Set.of("session", "location")), "body keys are " + json(b).keySet());
+                c.check(json(b).keySet().equals(Set.of("session", "location", "slow")), "body keys are " + json(b).keySet());
             }
         } finally {
             off();

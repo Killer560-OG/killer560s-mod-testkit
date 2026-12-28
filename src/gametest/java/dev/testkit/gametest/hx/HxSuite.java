@@ -319,6 +319,8 @@ public class HxSuite implements FabricClientGameTest {
                     HxDiag1102Cases.register(s);
                     // Online Count heartbeat against a stub relay (1102-online-*, mod onlinecount-1102), own block.
                     HxOnline1102Cases.register(s);
+                    // The count, the safety list and the supporter list without polling, spread reconnects (1228-usage-*).
+                    HxUsage1228Cases.register(s);
                     // How Lucky Are You / Full RNG Tracker (1101-luck-*, mod branch doc-rng-1101), own block.
                     HxLuckCases.register(s);
                     // Every-drop coverage: mob/sea creature kills, Looting, slayer level, RNG Meter, Kuudra, Nucleus,
