@@ -35,9 +35,12 @@ final class LightGold1224Cases {
                         Mod.call(Mod.cfg(AURA), "setBreakerAuraEnabled", true);
                         return null;
                     });
-                    check(c, theme, "Breaker Aura config value", tab(c, "BreakerAuraTab"), "Choose Breaker Aura Config");
+                    Screen breaker = tab(c, "BreakerAuraTab");
+                    turnOn(c, breaker); // the setter alone is not saved, so opening the menu may have read it back off
+                    check(c, theme, "Breaker Aura config value", breaker, "Choose Breaker Aura Config");
                     c.onClient(mc -> {
                         Mod.call(Mod.cfg(AURA), "setBreakerAuraEnabled", aura);
+                        Mod.call(Mod.cfg(AURA), "save");
                         return null;
                     });
                 }
@@ -74,6 +77,20 @@ final class LightGold1224Cases {
             } catch (Exception e) {
                 throw new AssertionError(e);
             }
+        });
+    }
+
+    /** Presses the OFF banner's button, when the drawer has one. */
+    private static void turnOn(UiCase c, Screen s) {
+        c.ticks(5);
+        c.onClient(mc -> {
+            for (var child : java.util.List.copyOf(s.children())) {
+                if (child instanceof AbstractWidget w && ModScreenDriver.label(w).equals("Turn on")) {
+                    MenuACases.press(s, w.getX() + w.getWidth() / 2.0, w.getY() + w.getHeight() / 2.0);
+                    break;
+                }
+            }
+            return null;
         });
     }
 
