@@ -84,6 +84,7 @@ public class Ap3RuntimeTests implements FabricClientGameTest {
             // First: it reconnects, which is why it cannot follow anything that relies on this world's state.
             s.test("63-ap3-cmdtree", Ap3RuntimeTests::caseCommandTree);
             s.test("63-ap3-look-walk", Ap3RuntimeTests::caseLookWalk);
+            s.test("63-ap3-1226-step-walk", Ap3RuntimeTests::caseStepAfterTp);
             s.test("63-ap3-look-queued", Ap3RuntimeTests::caseLookQueued);
             s.test("63-ap3-path-speedup", Ap3RuntimeTests::casePathSpeedUp);
             s.test("63-ap3-use-walk", c -> caseUse(c, "63-ap3-use-walk", false, false));
@@ -690,6 +691,45 @@ public class Ap3RuntimeTests implements FabricClientGameTest {
         if (carried < 1.5) {
             throw new AssertionError(String.format(Locale.ROOT,
                     "the LOOK ended the run: only %.2f blocks in the 12 ticks after it (a held run keeps going)", carried));
+        }
+    }
+
+    /**
+     * 63-ap3-1226-step-walk (mod step-after-tp-1226): a held walk, and the server puts him flush against slabs in its way.
+     * GrimAC refuses a step up in the first position packet after a teleport: silent, and over the slabs he goes.
+     */
+    private static void caseStepAfterTp(Session c) {
+        ClientGameTestContext ctx = c.ctx();
+        double z = lane();
+        int bz = (int) Math.floor(z);
+        String slabs = String.format(Locale.ROOT, "fill %d %d %d %d %d %d ", LANE_X0 + 15, FLOOR + 1, bz - 2, LANE_X0 + 16,
+                FLOOR + 1, bz + 2);
+        c.server().command(slabs + "minecraft:smooth_stone_slab");
+        try {
+            Object run = runNode(z);
+            Object stop = node("STOP", LANE_X0 + 24.0, z, -90f, 0f, 2.0, 3.0);
+            walkIntoRun(c, z, run, stop);
+            boolean sent = false;
+            double top = 0;
+            for (int t = 0; t < 120; t++) {
+                double[] p = onClient(ctx, mc -> new double[]{mc.player.getX(), mc.player.getY(), mc.player.getZ()});
+                if (!sent && p[0] > LANE_X0 + 11.0) {
+                    c.server().command(String.format(Locale.ROOT, "tp @p %.3f %d %.3f", LANE_X0 + 15 - 0.32, FLOOR + 1, p[2]));
+                    sent = true;
+                }
+                top = Math.max(top, p[1]);
+                ctx.waitTick();
+            }
+            double end = onClient(ctx, mc -> mc.player.getX());
+            ctx.waitTicks(10);
+            String res = String.format(Locale.ROOT, "teleported %s, ended %.2f along the lane, top y %.2f, GrimAC %s", sent,
+                    end - LANE_X0, top - FLOOR, c.scenario().flags());
+            c.note(res);
+            if (!sent || end < LANE_X0 + 20 || top < FLOOR + 1.49 || !c.scenario().flags().isEmpty()) {
+                throw new AssertionError(res);
+            }
+        } finally {
+            c.server().command(slabs + "minecraft:air");
         }
     }
 

@@ -13,6 +13,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket;
 import net.minecraft.network.protocol.game.ClientboundTakeItemEntityPacket;
+import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -443,7 +444,13 @@ final class HxMapInfo1225Cases {
     }
 
     private static void click(Session c, BlockPos pos) {
-        on(c, mc -> mc.player.lookAt(EntityAnchorArgument.Anchor.EYES, Vec3.atBottomCenterOf(pos).add(0, 0.25, 0)));
+        // An earlier case can leave the yaw past a full turn. lookAt wraps it back, a jump no mouse makes (GrimAC AimModulo360):
+        // turn there the short way from where he faces.
+        on(c, mc -> {
+            float from = mc.player.getYRot();
+            mc.player.lookAt(EntityAnchorArgument.Anchor.EYES, Vec3.atBottomCenterOf(pos).add(0, 0.25, 0));
+            mc.player.setYRot(from + Mth.wrapDegrees(mc.player.getYRot() - from));
+        });
         c.ctx().waitTicks(5);
         on(c, mc -> {
             if (!(mc.player.pick(6.0, 1.0f, false) instanceof BlockHitResult hit) || !hit.getBlockPos().equals(pos)) {

@@ -283,7 +283,8 @@ public class SimAcStraySolved1129Tests implements FabricClientGameTest {
     private static Pair pick(ClientGameTestContext ctx, List<SimAutoClearTests.Room> mobRooms, Set<String> used,
                              boolean aMustBeMob) {
         for (SimAutoClearTests.Room room : mobRooms) {
-            if (used.contains(room.name()) || aMustBeMob && (room.name().equals("King Midas")
+            // B is done at its last death only when nothing else holds it: King Midas waits for Midas, a key room for its key.
+            if (used.contains(room.name()) || (room.name().equals("King Midas")
                     || ctx.computeOnClient(mc -> SimAcLooking1127.guarded(room.name())))) {
                 continue;
             }
