@@ -73,13 +73,15 @@ final class HxTemplates {
                 lines.add(" §7⏣ §cThe Catac§combs §7(" + floor + ")");
                 if (template.equals("queue")) {
                     lines.add("§fQueue: §a" + str(a, "queue", "1/5"));
-                }
-                lines.add("");
-                lines.add("Keys: §c■ §c✗ §6■ §a" + str(a, "keys", "0x"));
-                lines.add("Time Elapsed: §a" + str(a, "time", "01m 23s"));
-                lines.add("Cleared: §c" + integer(a, "cleared", 12) + "% §8(" + integer(a, "score", 31) + ")");
-                if (a.has("room")) {
-                    lines.add("Room: " + a.get("room").getAsString());
+                } else {
+                    // Run lines only: the mod holds the floor while they show (F3/M3 Guardians have no floor line).
+                    lines.add("");
+                    lines.add("Keys: §c■ §c✗ §6■ §a" + str(a, "keys", "0x"));
+                    lines.add("Time Elapsed: §a" + str(a, "time", "01m 23s"));
+                    lines.add("Cleared: §c" + integer(a, "cleared", 12) + "% §8(" + integer(a, "score", 31) + ")");
+                    if (a.has("room")) {
+                        lines.add("Room: " + a.get("room").getAsString());
+                    }
                 }
             }
             case "hub" -> lines.add(" §7⏣ §b" + str(a, "area", "Village"));

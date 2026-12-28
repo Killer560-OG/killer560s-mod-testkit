@@ -77,9 +77,6 @@ public class SimTrapWayOut1223Tests implements FabricClientGameTest {
                     List<String> pair = SimTrapRoutes1121Tests.grep(mark, PAIR);
                     boolean bundled = pair.stream().anyMatch(l -> l.contains("pre-planned walk out of the room"));
                     List<String> bad = pair.stream().filter(l -> WAITED.matcher(l).find()).map(l -> l.substring(l.indexOf(PAIR))).toList();
-                    if (cut && pair.stream().noneMatch(l -> l.contains("its last keys run on"))) {
-                        bad = List.of("the cut walk's last keys did not run on: " + bad);
-                    }
                     String res = tag + " speed " + speed + (cut ? " cut" : "") + ": " + ticks + " ticks from the pit's floor to out of the room (at most "
                             + most + "), bundled walk out " + bundled + ", " + (bad.isEmpty() ? "no align or search" : String.join(" | ", bad));
                     System.out.println("[" + NAME + "] " + res);

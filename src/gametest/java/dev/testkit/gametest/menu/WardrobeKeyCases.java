@@ -30,6 +30,9 @@ import java.util.List;
  *   <li>1374: an opened wardrobe page is searchable (armor only) and never enters the Storage Overlay's cache.</li>
  *   <li>1375: the Storage Overlay drops a wardrobe page (and its custom name) an older version saved, from memory and
  *       from the file, draws only Ender Chest pages and backpacks, and opening the wardrobe adds no panel.</li>
+ *   <li>1376: a loadout that offers "click to equip" stays open until the server says it is on (killer560: keep that
+ *       wait), sends nothing else meanwhile, and closes once the equip line comes.</li>
+ *   <li>1377: HIS click in the menu in every tick while that close goes out.</li>
  * </ul>
  */
 final class WardrobeKeyCases {
@@ -57,6 +60,8 @@ final class WardrobeKeyCases {
         MenuSuite.test(s, "1373-menu-wardrobe-armorsets", WardrobeKeyCases::armorSets);
         MenuSuite.test(s, "1374-menu-wardrobe-armor-cache", WardrobeKeyCases::armorCache);
         MenuSuite.test(s, "1375-menu-storageoverlay-no-wardrobe", WardrobeKeyCases::overlayNoWardrobe);
+        MenuSuite.test(s, "1376-menu-loadout-autoclose-waits", WardrobeKeyCases::loadoutWaits);
+        MenuSuite.test(s, "1377-menu-loadout-same-autoclose", WardrobeKeyCases::loadoutSameTick);
     }
 
     // ---- fixtures ------------------------------------------------------------------------------------------------
@@ -240,6 +245,64 @@ final class WardrobeKeyCases {
             c.check(closes.get(closes.size() - 1).get("tick").getAsLong()
                     > c.events("container.click").get(before).get("tick").getAsLong(), "close not after the click");
             c.note("off: stayed open; on: closed after the equip line");
+        });
+    }
+
+    private static JsonObject equippableLoadout() {
+        JsonObject menu = MenuKit.menu("menus.loadout");
+        menu.add("on", MenuKit.obj("{}"));
+        menu.add("slots", MenuKit.obj("{\"14\":{\"item\":\"minecraft:diamond_helmet\",\"name\":\"Loadout 1\","
+                + "\"lore\":[\"§eLeft-click to equip!\",\"§eRight-click to edit!\"]}}"));
+        return menu;
+    }
+
+    private static void refuseClicks(Session c, boolean on) {
+        c.hx().call("click.refuse", "on", on, "input", "PICKUP", "delayTicks", 0);
+    }
+
+    static void loadoutWaits(Session c) throws Exception {
+        with(c, LCFG, "loadouts", true, "ONLY_IN_MENU", s -> {
+            try {
+                refuseClicks(c, true);
+                open(c, equippableLoadout());
+                key(c, 1);
+                c.waitUntil("the loadout's click", mc -> clicks(c) == 1, 40);
+                c.ctx().waitTicks(30);
+                c.check(c.events("container.close").isEmpty(), "the menu closed before the server answered the click");
+                c.hx().call("chat", "text", "§aYou equipped Loadout 1!");
+                awaitClosed(c);
+                c.check(clicks(c) == 1 && sent(c, "loadouts") == 0, "more than one click went out: " + c.commands());
+                c.note("open 30 ticks without an answer, closed after the equip line");
+            } finally {
+                refuseClicks(c, false);
+            }
+        });
+    }
+
+    static void loadoutSameTick(Session c) throws Exception {
+        with(c, LCFG, "loadouts", true, "ONLY_IN_MENU", s -> {
+            SameTick st = null;
+            try {
+                JsonObject menu = equippableLoadout();
+                menu.add("on", MenuKit.obj("{\"14\":{\"chat\":\"§aYou equipped Loadout 1!\"}}"));
+                st = c.onClient(mc -> SameTick.start(SameTick.Act.SCREEN_CLICK, 1,
+                        p -> p instanceof ServerboundContainerClickPacket || p instanceof ServerboundContainerClosePacket, 4, 5));
+                open(c, menu);
+                key(c, 1);
+                awaitClosed(c);
+                c.check(c.events("container.click").stream().anyMatch(e -> e.get("slot").getAsInt() == 14),
+                        "the loadout was never clicked: " + c.events("container.click"));
+                SameTick.judge(c, st, "loadout auto close", SameTick.Expect.SHARE);
+                st = null;
+            } finally {
+                if (st != null) {
+                    SameTick left = st;
+                    c.onClient(mc -> {
+                        left.close();
+                        return null;
+                    });
+                }
+            }
         });
     }
 

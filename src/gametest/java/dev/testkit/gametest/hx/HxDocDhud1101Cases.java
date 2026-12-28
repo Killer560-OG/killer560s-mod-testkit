@@ -96,6 +96,10 @@ final class HxDocDhud1101Cases {
             dungeon(c, "crypts", 5, "secrets", 60, "secretsPercent", "100.0", "rooms", 25);
             sidebar(c, "template", "dungeon", "floor", "F7", "time", "05m 10s", "cleared", 100);
             freshRun(c);
+            run(c, () -> { // an earlier case's puzzles and its own 300 stay until a new run
+                Mod.setField(F, "puzzleCount", 0);
+                Mod.setField(F, "said300", false);
+            });
             c.waitUntil("300 reached with the calculator off", mc -> (Boolean) Mod.field(F, "said300"), 200);
             c.ctx().waitTicks(10);
             c.note("said300 with Score Calculator OFF and 300 Title ON");

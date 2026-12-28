@@ -76,13 +76,17 @@ public class SimTrapExit1202Tests implements FabricClientGameTest {
                 && l.contains("align") && !l.contains("no align") && !l.contains("saved walk's start")).count();
         long ranOut = lines.stream().filter(l -> l.contains("[TrapWalk] " + pair + " in " + trap) && l.contains("no align")).count();
         long exitFired = lines.stream().filter(l -> l.contains("[AutoRoutes] trap exit: ran on out")).count();
+        // Or the pair's own walk had him out of the room, and Auto Trap ended the route there: nothing is left to run on
+        long outInPair = lines.stream().filter(l -> l.contains("[TrapWalk] " + pair + " in " + trap + ": walk stopped")
+                && l.contains("(left the trap room)")).count();
         boolean left = lines.stream().anyMatch(l -> l.contains("[AutoTrap] left " + trap));
         // Old Trap's last node is a walk out of the room; New Trap's bundled route ends at the doorway tile (1121 judges it by its whole run)
         boolean wantLeft = trap.equals("Old Trap");
         String res = tag + " exit pair " + pair + ": walk ends " + walked + ", align lines " + aligned + ", ran on out "
-                + ranOut + ", exit node fired " + exitFired + ", left the room " + left;
+                + ranOut + ", exit node fired " + exitFired + ", out within the pair " + outInPair + ", left the room " + left;
         System.out.println("[" + NAME + "] " + res);
-        if (failures.size() == before && (walked != 1 || aligned != 0 || ranOut != 1 || exitFired != 1 || wantLeft && !left)) {
+        if (failures.size() == before && (aligned != 0 || wantLeft && !left
+                || !(walked == 1 && ranOut == 1 && exitFired == 1 && outInPair == 0 || walked == 0 && ranOut == 0 && outInPair == 1 && left))) {
             failures.add(res);
         }
     }

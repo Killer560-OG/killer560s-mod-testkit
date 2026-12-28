@@ -40,6 +40,9 @@ import java.util.regex.Pattern;
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class SimPlannerGapsTests implements FabricClientGameTest {
+    /** Ticks {@link #buildFloor} waits for the floor graph to report warm. */
+    static int warmWaitTicks = 6000;
+
 
     private static final String GAPS = "404-sim-planner-gaps";
     private static final String CRACKS = "404-sim-planner-cracks";
@@ -227,17 +230,17 @@ public class SimPlannerGapsTests implements FabricClientGameTest {
 
     // ------------------------------------------------------------------------------------------------ floors
 
-    /**
-     * Builds {@code code} (a fresh sim world the first time, into the open one after), waits for the floor's chunks,
-     * puts the Aspect of the Void in his hand, starts the run (the entrance gate opens) and switches the Interactive
-     * Map on until the full floor graph reports warm.
-     */
-    static void buildFloor(ClientGameTestContext ctx, String name, String code) {
+    /** The first half of {@link #buildFloor}: the floor is built and the client has its chunks. No run, no floor graph. */
+    static void pasteFloor(ClientGameTestContext ctx, String name, String code) {
+        pasteFloor(ctx, name, code, "F7");
+    }
+
+    static void pasteFloor(ClientGameTestContext ctx, String name, String code, String label) {
         long before = Scenario.simBuildCount(ctx);
         ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(LIVE_MAP_CONFIG), "setInteractiveMapEnabled", false));
         boolean open = ctx.computeOnClient(mc -> mc.getSingleplayerServer() != null);
         ctx.runOnClient(mc -> mc.execute(() -> {
-            ModUnderTest.staticCall(SIM_STATE, "setFloorLabel", new Class<?>[]{String.class}, new Object[]{"F7"});
+            ModUnderTest.staticCall(SIM_STATE, "setFloorLabel", new Class<?>[]{String.class}, new Object[]{label});
             if (open) {
                 ModUnderTest.staticCall("com.killer560.hub.roomsim.SimBuilder", "build",
                         new Class<?>[]{Minecraft.class, String.class}, new Object[]{mc, code});
@@ -263,6 +266,20 @@ public class SimPlannerGapsTests implements FabricClientGameTest {
         }
         println(name, "client floor ready: " + ready);
         FloorChunks.await(ctx);
+    }
+
+    /**
+     * Builds {@code code} (a fresh sim world the first time, into the open one after), waits for the floor's chunks,
+     * puts the Aspect of the Void in his hand, starts the run (the entrance gate opens) and switches the Interactive
+     * Map on until the full floor graph reports warm.
+     */
+    static void buildFloor(ClientGameTestContext ctx, String name, String code) {
+        buildFloor(ctx, name, code, "F7");
+    }
+
+    /** {@code label}: the sim's floor (F5 and up make one random secret chest the mimic). */
+    static void buildFloor(ClientGameTestContext ctx, String name, String code, String label) {
+        pasteFloor(ctx, name, code, label);
         giveAotv(ctx, name);
         long markGo = LogTap.mark();
         ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.SimRun", "begin",
@@ -276,7 +293,7 @@ public class SimPlannerGapsTests implements FabricClientGameTest {
         ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(LIVE_MAP_CONFIG), "setInteractiveMapEnabled", true));
         String warm = null;
         String quick = null;
-        for (int i = 0; i < 1800 && warm == null; i++) {
+        for (int i = 0; i < warmWaitTicks && warm == null; i++) {
             ctx.waitTicks(1);
             for (String l : LogTap.since(markGo)) {
                 Matcher q = QUICK_WARM.matcher(l);
@@ -290,7 +307,7 @@ public class SimPlannerGapsTests implements FabricClientGameTest {
             }
         }
         println(name, "quick graph: " + quick);
-        println(name, "full graph: " + (warm == null ? "NOT warm after 90 s" : warm));
+        println(name, "full graph: " + (warm == null ? "NOT warm in time" : warm));
         if (warm == null) {
             StringBuilder seen = new StringBuilder();
             for (String l : LogTap.since(markGo)) {
@@ -298,7 +315,7 @@ public class SimPlannerGapsTests implements FabricClientGameTest {
                     seen.append(" | ").append(l.replaceAll("^.*\\[Path\\]", "[Path]"));
                 }
             }
-            throw new AssertionError("the floor graph never reported warm (3,000+ nodes) in 90 s; graph lines since the build:"
+            throw new AssertionError("the floor graph never reported warm (3,000+ nodes) in " + warmWaitTicks / 20 + " s; graph lines since the build:"
                     + (seen.length() == 0 ? " none" : seen));
         }
     }

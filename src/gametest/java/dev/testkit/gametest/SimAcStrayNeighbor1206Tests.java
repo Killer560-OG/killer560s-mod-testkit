@@ -13,10 +13,14 @@ import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * <b>1206-sim-ac-stray-neighbor</b>: a room B is left at its last death only after its starred mob standing in a done
- * neighbor A is killed. B holds one starred zombie; a second stands 20 blocks into A, cleared on the map. The first is
- * kept alive until B's spawn spots are spent and the second is seen, so the leave-at-last-death check is the first
- * thing that runs when it dies. Asserted: the hold line "a starred mob of the room stands in a neighbor", the stray
- * counted as B's and dead, and B done only after it. A jar that leaves at the last death ends B with the stray alive.
+ * neighbor A is killed. B holds one starred zombie; a second stands 20 blocks into A, cleared on the map (a mob room A by
+ * killing its own mob first: what still stands there is another room's). B's spawn spots are set spent and its tiles seen
+ * (in a long room one can stay out of range for as long as he stands at the zombie), and the first is kept alive until the
+ * second is seen, so the leave-at-last-death check is the first thing that runs when it dies. The held zombie is marked
+ * as one that lived through a cast: otherwise Auto Clear counts it dead the moment a Wither Impact reaches it, takes the
+ * stray early (or leaves B) while it still stands. Asserted: the stray counted
+ * as B's in the tick of that death, with no look in between, and dead before B is done. A jar that leaves at the last
+ * death ends B with the stray alive.
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class SimAcStrayNeighbor1206Tests implements FabricClientGameTest {
@@ -25,6 +29,8 @@ public class SimAcStrayNeighbor1206Tests implements FabricClientGameTest {
     private static final String AUTO = "com.killer560.hub.autoclear.AutoClearFeature";
     private static final String HOLD = "not left at a death yet - a starred mob of the room stands in a neighbor";
     private static final int RELEASE_BY = 300;
+    /** The death's own decision takes the stray; one tick for the client's own look at the death. */
+    private static final int MAX_TAKEN_AFTER_DEATH = 2;
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
@@ -32,8 +38,16 @@ public class SimAcStrayNeighbor1206Tests implements FabricClientGameTest {
     }
 
     private static void part(ClientGameTestContext ctx, List<String> failures, SimAcStraySolved1129Tests.Pair p) {
-        ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.SimRoomState", "markCleared",
-                new Class<?>[]{String.class}, new Object[]{p.a()}));
+        roomState(ctx, p.aMob() ? "clearRoom" : "markCleared", p.a());
+        if (p.aMob()) {
+            UUID[] first = SimAcStraySolved1129Tests.spawn(ctx, p.a(), p.deep());
+            ctx.waitTicks(10);
+            SimAcStraySolved1129Tests.Outcome a = SimAcStraySolved1129Tests.clear(ctx, p.a(), t -> { });
+            for (int i = 0; i < 40 && !SimAcStraySolved1129Tests.isCleared(ctx, p.a()); i++) {
+                ctx.waitTicks(1);
+            }
+            println(p.a() + " fought in first: " + (first == null ? "no zombie, " : "") + a);
+        }
         UUID[] own = SimAcStraySolved1129Tests.spawn(ctx, p.b(), p.in());
         UUID[] stray = SimAcStraySolved1129Tests.spawn(ctx, p.b(), p.in());
         if (own == null || stray == null) {
@@ -42,6 +56,7 @@ public class SimAcStrayNeighbor1206Tests implements FabricClientGameTest {
         }
         SimAutoClear1020Tests.moveMob(ctx, stray, Vec3.atBottomCenterOf(p.deep()));
         int strayId = invulnerable(ctx, own[0], true, stray[0]);
+        int ownId = invulnerable(ctx, own[0], true, own[0]);
         ctx.waitTicks(10);
         if (!SimAcStraySolved1129Tests.isCleared(ctx, p.a())) {
             failures.add("setup: " + p.a() + " does not read done on the map, so the case proves nothing");
@@ -50,13 +65,27 @@ public class SimAcStrayNeighbor1206Tests implements FabricClientGameTest {
                 + p.deep().toShortString() + " in the done " + p.a());
         int[] released = {-1};
         String[] why = {"never"};
+        int[] died = {-1};
+        int[] took = {-1};
         long mark = LogTap.mark();
         SimAcStraySolved1129Tests.Outcome o = SimAcStraySolved1129Tests.clear(ctx, p.b(), t -> {
-            // premise: every tile of B counts as seen, or a long room is held on sight before the stray check
-            ctx.runOnClient(mc -> allTilesSeen());
+            // premise: every tile of B counts as seen and every spawn spot as spent, or a long room is held on those
+            // before the stray check
+            ctx.runOnClient(mc -> {
+                allTilesSeen();
+                allSpotsSpent();
+            });
             if (released[0] >= 0) {
+                if (died[0] < 0 && !ctx.computeOnClient(mc -> SimAcLooking1127.aliveOnClient(mc, own[0]))) {
+                    died[0] = t;
+                }
+                if (took[0] < 0 && LogTap.since(mark).stream().anyMatch(l ->
+                        l.contains("counts as " + p.b() + "'s mob (wandered out)"))) {
+                    took[0] = t;
+                }
                 return;
             }
+            ctx.runOnClient(mc -> livedThroughCast(ownId));
             String wait = t < 10 ? "first ticks" : ctx.computeOnClient(mc -> notReady(strayId));
             if (wait == null || t >= RELEASE_BY) {
                 released[0] = t;
@@ -83,7 +112,8 @@ public class SimAcStrayNeighbor1206Tests implements FabricClientGameTest {
             }
         }
         String line = "own zombie " + alive.get(own[0]) + ", stray " + alive.get(stray[0]) + ", released at tick "
-                + released[0] + " (" + why[0] + "), hold line " + hold + ", another hold first " + otherHold
+                + released[0] + " (" + why[0] + "), died at " + died[0] + ", stray taken at " + took[0] + ", hold line " + hold
+                + ", another hold first " + otherHold
                 + ", done line " + done + ", " + o;
         println(line);
         if (!"ready".equals(why[0])) {
@@ -92,18 +122,23 @@ public class SimAcStrayNeighbor1206Tests implements FabricClientGameTest {
         if (!"dead".equals(alive.get(own[0])) || o.r.uses == 0) {
             failures.add("Auto Clear did not kill the room's own zombie (the case did not act): " + line);
         }
-        if (hold < 0) {
-            failures.add("no '" + HOLD + "' line: the room was not held at its last death for the stray: " + line);
+        if (hold >= 0) {
+            failures.add("held at its last death instead of going for the stray in the same tick: " + line);
         }
         if (!o.took) {
             failures.add("no 'counts as " + p.b() + "'s mob (wandered out)' line: " + line);
+        } else if (died[0] < 0 || took[0] - died[0] > MAX_TAKEN_AFTER_DEATH) {
+            failures.add("the stray was taken " + (took[0] - died[0]) + " ticks after the death (want at most "
+                    + MAX_TAKEN_AFTER_DEATH + "): " + line);
         }
         if (!"dead".equals(alive.get(stray[0])) || o.done == null) {
             failures.add("the stray in the done " + p.a() + " was not killed before " + p.b() + " ended: " + line);
         }
-        if (hold >= 0 && done >= 0 && done < hold) {
-            failures.add(p.b() + " was called done before the hold for its stray: " + line);
-        }
+    }
+
+    private static void roomState(ClientGameTestContext ctx, String method, String room) {
+        ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.SimRoomState", method,
+                new Class<?>[]{String.class}, new Object[]{room}));
     }
 
     /** Sets the server zombie (in)vulnerable; returns the entity id of {@code idOf} (or -1). */
@@ -127,12 +162,12 @@ public class SimAcStrayNeighbor1206Tests implements FabricClientGameTest {
     private static String notReady(int strayId) {
         try {
             Class<?> ac = Class.forName(AUTO);
-            Map<?, ?> timing = (Map<?, ?>) field(ac, "spotEmptySince");
+            Collection<?> timing = timing(ac);
             Collection<?> spots = (Collection<?>) field(ac, "roomSpots");
             Collection<?> spent = (Collection<?>) field(ac, "spotsSeen");
             Object seen = ((Map<?, ?>) field(ac, "seenMobs")).get(strayId);
             if (!timing.isEmpty()) {
-                return timing.size() + " spawn spot(s) still being timed";
+                return timing.size() + " spawn spot(s) not judged yet";
             }
             if (!spent.containsAll(spots)) {
                 return "a spawn spot is not spent yet (" + spent.size() + " of " + spots.size() + ")";
@@ -148,6 +183,15 @@ public class SimAcStrayNeighbor1206Tests implements FabricClientGameTest {
         }
     }
 
+    /** The spots in range not judged yet (a jar before 1223 kept them with their times). */
+    private static Collection<?> timing(Class<?> ac) throws ReflectiveOperationException {
+        try {
+            return (Collection<?>) field(ac, "spotsWaiting");
+        } catch (NoSuchFieldException e) {
+            return ((Map<?, ?>) field(ac, "spotEmptySince")).keySet();
+        }
+    }
+
     private static void allTilesSeen() {
         try {
             var f = Class.forName(AUTO).getDeclaredField("roomSightMask");
@@ -155,6 +199,25 @@ public class SimAcStrayNeighbor1206Tests implements FabricClientGameTest {
             f.setInt(null, -1);
         } catch (ReflectiveOperationException e) {
             throw new AssertionError("Auto Clear's sight mask could not be set: " + e, e);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void allSpotsSpent() {
+        try {
+            Class<?> ac = Class.forName(AUTO);
+            ((Collection<Object>) field(ac, "spotsSeen")).addAll((Collection<?>) field(ac, "roomSpots"));
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError("Auto Clear's spawn spots could not be set: " + e, e);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void livedThroughCast(int id) {
+        try {
+            ((Collection<Object>) field(Class.forName(AUTO), "castLived")).add(id);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError("Auto Clear's cast survivors could not be set: " + e, e);
         }
     }
 
