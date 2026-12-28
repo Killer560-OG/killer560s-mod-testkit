@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-28T10:00:20",
+ "generatedAt": "2026-12-28T10:42:57",
  "modSource": "batch",
- "modGitSha": "a6d305a281aa4fa7c2e5ad4d83523d039dd74443",
+ "modGitSha": "ffa769a175beb90999606e95d1e39a8953b4015b",
  "modSourceDirty": false,
  "count": 1124,
  "byKind": {
@@ -8455,7 +8455,7 @@
    "field": "INTELLIGENCE",
    "index": null,
    "file": "src/main/java/com/killer560/hub/playerstats/ManaHand.java",
-   "line": 34,
+   "line": 35,
    "regex": "^Intelligence: \\+(\\d[\\d,]*)",
    "flags": null,
    "kind": "field",

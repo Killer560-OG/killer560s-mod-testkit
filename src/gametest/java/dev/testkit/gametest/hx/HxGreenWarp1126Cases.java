@@ -22,6 +22,8 @@ import static dev.testkit.gametest.hx.HxKit.*;
  *       him, a hotbar scroll, an inventory click or the server's teleport accept in the warp's ticks; GrimAC (default and
  *       experimental checkouts) silent, both on the wire, and at least 3 warps landed (the server's own count).</li>
  * </ul>
+ * 1228-hx-greenwarp-armedhand (manawarps-1228): the armed Autopilot has the server hold a Hyperion at a full bar, its door warps
+ * still go with the AOTV, and the sword is held again behind them.
  * Names: 1126-hx-greenwarp-same-idle, 1126-hx-greenwarp-same-use, 1126-hx-greenwarp-same-attack,
  * 1126-hx-greenwarp-same-swap, 1126-hx-greenwarp-same-click, 1126-hx-greenwarp-same-tp.
  * <p>
@@ -48,6 +50,7 @@ final class HxGreenWarp1126Cases {
             s.test("1126-hx-greenwarp-same-" + a, c -> same(c, a, false));
             s.test("1126-hx-firsttrip-gate-same-" + a, c -> same(c, a, true));
         }
+        s.test("1228-hx-greenwarp-armedhand", HxGreenWarp1126Cases::armedHand);
     }
 
     /** The floor; returns the two stands (feet blocks) 10 apart. */
@@ -120,6 +123,74 @@ final class HxGreenWarp1126Cases {
 
     static boolean feature(Packet<?> p) {
         return p instanceof ServerboundUseItemPacket || p instanceof ServerboundPlayerInputPacket in && in.input().shift();
+    }
+
+    private static void armedHand(Session c) {
+        if (!Mod.isCheat()) {
+            c.skipLegit("legit jar: Dungeons Autopilot is cheat-only");
+            return;
+        }
+        final int sword = 6;
+        try {
+            BlockPos[] ends = stage(c, false);
+            c.hx().give(sword, "minecraft:iron_sword[custom_data={id:\"HYPERION\"},unbreakable={}]");
+            c.ctx().waitTicks(5);
+            c.onClient(mc -> {
+                wireOn(mc);
+                return null;
+            });
+            int warped = 0;
+            for (int leg = 0; leg < 6; leg++) {
+                go(c, ends[leg % 2]);
+                for (int i = 0; i < 40; i++) {
+                    c.onClient(mc -> {
+                        HxManaBar.lore(mc);
+                        HxStray1125Cases.bar(mc, "\u00a7c900/900\u2764     \u00a7b9,000/9,000\u270e Mana");
+                        return null;
+                    });
+                    c.ctx().waitTick();
+                }
+                warped += "warped".equals(result(c)) ? 1 : 0;
+            }
+            int holds = 0, uses = 0, wrong = 0, behind = 0;
+            int slot = -1;
+            boolean held = false;
+            java.util.List<String> w;
+            synchronized (WIRE) {
+                w = new java.util.ArrayList<>(WIRE);
+            }
+            for (String s : w) {
+                if (s.contains(">carried ")) {
+                    slot = Integer.parseInt(s.replaceAll(".*>carried (\\d+).*", "$1"));
+                    if (slot == sword) {
+                        holds++;
+                        held = true;
+                    }
+                } else if (s.contains(">use_item ")) {
+                    uses++;
+                    wrong += slot == sword ? 1 : 0;
+                    behind += held ? 1 : 0;
+                    held = false;
+                }
+            }
+            c.note("legs warped " + warped + ", holds " + holds + ", warps sent " + uses + ", behind a hold " + behind
+                    + ", last slot the server heard " + slot);
+            if (warped < 3 || holds < 3 || wrong > 0) {
+                dumpWire(c);
+            }
+            c.check(warped >= 3, "only " + warped + " leg(s) ended warped");
+            c.check(holds >= 3 && slot == sword, "the armed Autopilot did not have the sword held: " + holds + " hold(s), last slot " + slot);
+            c.check(behind >= 1, "no warp went out behind a hold");
+            c.check(wrong == 0, wrong + " warp use(s) went out with the sword in the server's hand");
+        } finally {
+            c.onClient(mc -> {
+                wireOff();
+                Mod.staticCall("playerstats.PlayerStatsFeature", "resetManaReading");
+                return null;
+            });
+            clean(c);
+            c.hx().give(sword, "minecraft:air");
+        }
     }
 
     private static void same(Session c, String a, boolean gate) {
