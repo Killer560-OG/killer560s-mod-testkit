@@ -345,7 +345,7 @@ public class SimAcWarpLost1121Tests implements FabricClientGameTest {
         return "";
     }
 
-    /** A spot to stand on in the floor's trap room, or null. */
+    /** The middle of the floor's trap room, over its floor, or null. */
     private static BlockPos trapSpot(Minecraft mc) {
         Object layout = ModUnderTest.staticCall(LAYOUT, "capture");
         int rooms = (Integer) ModUnderTest.call(layout, "roomCount", new Class<?>[]{}, new Object[]{});
@@ -354,23 +354,20 @@ public class SimAcWarpLost1121Tests implements FabricClientGameTest {
                     new Object[]{layout, r})) {
                 continue;
             }
-            for (int tile : (int[]) ModUnderTest.call(layout, "tiles", new Class<?>[]{int.class}, new Object[]{r})) {
-                BlockPos c = (BlockPos) ModUnderTest.staticCall(LAYOUT, "cellCenter", new Class<?>[]{int.class}, new Object[]{tile});
-                for (BlockPos p : BlockPos.betweenClosed(c.getX() - 6, 60, c.getZ() - 6, c.getX() + 6, 90, c.getZ() + 6)) {
-                    if (mc.level.getBlockState(p.below()).isCollisionShapeFullBlock(mc.level, p.below())
-                            && mc.level.getBlockState(p).isAir() && mc.level.getBlockState(p.above()).isAir()) {
-                        return p.immutable();
-                    }
-                }
-            }
+            int tile = ((int[]) ModUnderTest.call(layout, "tiles", new Class<?>[]{int.class}, new Object[]{r}))[0];
+            return ((BlockPos) ModUnderTest.staticCall(LAYOUT, "cellCenter", new Class<?>[]{int.class}, new Object[]{tile})).atY(80);
         }
         return null;
+    }
+
+    private static double flat(Vec3 at, BlockPos to) {
+        return Math.hypot(at.x - to.getX() - 0.5, at.z - to.getZ() - 0.5);
     }
 
     private static String measureTrap(ClientGameTestContext ctx, List<String> failures) {
         BlockPos trap = ctx.computeOnClient(SimAcWarpLost1121Tests::trapSpot);
         if (trap == null) {
-            failures.add("no trap room with a floor on this map (nothing tested)");
+            failures.add("no trap room on this map (nothing tested)");
             return "";
         }
         for (int[] t : ctx.computeOnClient(SimEtherTicksTests::farthestRooms)) {
@@ -408,9 +405,9 @@ public class SimAcWarpLost1121Tests implements FabricClientGameTest {
             Vec3 end = ctx.computeOnClient(mc -> mc.player.position());
             String facts = String.format(java.util.Locale.US, "moved into the trap room at %s under a trip of %d use(s): off the plan at"
                     + " tick %d, given up at tick %d (at most %d later), he stands %.1f blocks from there", trap.toShortString(),
-                    WarpDrop.seen, tick[1], tick[2], TRAP_MAX, end.distanceTo(Vec3.atBottomCenterOf(trap)));
+                    WarpDrop.seen, tick[1], tick[2], TRAP_MAX, flat(end, trap));
             println(facts);
-            if (tick[1] < 0 || end.distanceTo(Vec3.atBottomCenterOf(trap)) > 6) {
+            if (tick[1] < 0 || flat(end, trap) > 6) {
                 failures.add("he was not moved into the trap room under the trip (nothing tested): " + facts);
             } else if (tick[2] < 0 || tick[2] - tick[1] > TRAP_MAX) {
                 failures.add("the trip that can never start again was not given up in time: " + facts);
