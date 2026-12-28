@@ -14068,6 +14068,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         ctx.runOnClient(mc -> {
             ModUnderTest.call(ModUnderTest.config(AR_CONFIG), "setCryptWeapon", new Class<?>[]{enumClass("CryptWeapon")},
                     new Object[]{ModUnderTest.enumValue(AR_CONFIG + "$CryptWeapon", "HYPERION")});
+            ModUnderTest.set(ModUnderTest.config(AR_CONFIG), "setCryptAttackTicks", 100);
             mc.player.getInventory().setSelectedSlot(3);
         });
         JsonObject crypt = node("CRYPT", 14, 14, 0f, 10f);
@@ -14082,13 +14083,22 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         ctx.runOnClient(mc -> net.minecraft.client.KeyMapping.click(mc.options.keyHotbarSlots[7].getDefaultKey()));
         ctx.waitTicks(3);
         int picked = ctx.computeOnClient(mc -> mc.player.getInventory().getSelectedSlot());
+        ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.start());
+        ctx.waitTicks(12); // three repeats of a held use
+        long his = ctx.computeOnClient(mc -> {
+            long n = dev.testkit.harness.WireCapture.snapshot().stream().filter(x -> x.type().contains("use_item")).count();
+            dev.testkit.harness.WireCapture.stop();
+            return n;
+        });
         c.hx().chat("A Prince falls. +1 Bonus Score");
         boolean done = waitFor(ctx, 40, () -> logHas(m, "CRYPT: 1 kill(s)"));
         ctx.waitTicks(10);
         int end = ctx.computeOnClient(mc -> mc.player.getInventory().getSelectedSlot());
         List<Sample> s = stopSampling(ctx);
-        c.note("crypt node in slot " + (weapon + 1) + ", he picked slot " + (picked + 1) + ", ends on slot " + (end + 1));
+        c.note("crypt node in slot " + (weapon + 1) + ", he picked slot " + (picked + 1) + ", use packets with his item " + his
+                + ", ends on slot " + (end + 1));
         check(weapon == 4 && picked == 7, "want the Hyperion's slot 5 in hand and then his 8 (nothing tested): " + (weapon + 1) + ", " + (picked + 1));
+        check(his == 0, "the crypt node went on using what he picked (" + his + " use packets)");
         check(done, "the crypt node did not finish on the prince kill");
         check(end == 7, "the crypt node took him off the slot he picked (holding slot " + (end + 1) + ")");
         noteFlags(c, s);
@@ -14453,7 +14463,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 check(s2.done() > 0 && s2.playerWindows() > 0 && s2.featureWindows() > 0, act
                         + ": his action or the node's use never reached the wire - nothing tested (" + rep + ")");
                 check(act == dev.testkit.gametest.SameTick.Act.SWAP ? s2.both() == 0 : s2.both() > 0, act + (act == dev.testkit.gametest.SameTick.Act.SWAP
-                        ? ": his swap shared a server tick with the node's use (PacketOrderE) (" : ": no server tick carried both his action and the node's use (") + rep + ")");
+                        ? ": his swap went out after the node's use in one server tick (PacketOrderE) (" : ": no server tick carried both his action and the node's use (") + rep + ")");
             }
             check(logHas(m, "out of order - firing"), "#1 was not fired as an out-of-order step ("
                     + LogTap.since(m).stream().filter(l -> l.contains("AutoRoutes")).limit(6).toList() + ")");
