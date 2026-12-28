@@ -103,8 +103,10 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
      * King Midas' altar), and the second half needs one still missing then.
      */
     private static final String CRYPT_HEARD = "1227-sim-autocrypt-heardkill";
+    /** Five crypts counted before the start: the Autopilot's routes pass their CRYPT node in the tick they reach it. */
+    private static final String CRYPT_COUNTED = "1228-sim-autocrypt-counted";
     private static final List<String> CRYPT_CASES = List.of(CRYPT_KILL, CRYPT_COVER, CRYPT_MET, CRYPT_OFF, CRYPT_FIVE, CRYPT_ONCE,
-            CRYPT_HEARD);
+            CRYPT_HEARD, CRYPT_COUNTED);
     private static final String CRYPT_LOGIC = "1128-logic-autocrypt";
     private static final Pattern CRYPT_GO = Pattern.compile("\\[Autopilot\\] Auto Crypt: going for a tomb in (.+?) \\(");
     private static final Pattern CRYPT_END = Pattern.compile("\\[Autopilot\\] Auto Crypt: tomb trip in .+? (done|not reached) - tab crypts (-?\\d+) -> (-?\\d+)");
@@ -324,7 +326,7 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         }
         for (String n : new String[]{SOLO, PARTY_ON, PARTY_OFF, CLEAR_THEN, SAVE_OFF, INSTA, INSTA_AP, COST_ALL, COST_BIG, BADROOMS,
                 COST_QUIZ, COST_ICE, COST_BLOOD, ICE_SOLVER, MAPWAIT, QUIZ_TOMBS, MID300, NEED, CHESTBLOOD, MW_FLOORS, SOLO_BLOOD,
-                TRIP_WAIT, ICE_LAST, CRYPT_KILL, CRYPT_COVER, CRYPT_MET, CRYPT_OFF, CRYPT_FIVE, CRYPT_ONCE, CRYPT_HEARD}) {
+                TRIP_WAIT, ICE_LAST, CRYPT_KILL, CRYPT_COVER, CRYPT_MET, CRYPT_OFF, CRYPT_FIVE, CRYPT_ONCE, CRYPT_HEARD, CRYPT_COUNTED}) {
             if (!System.getProperty("testkit.scenario", "").isBlank() && !Scenario.skip(n)) {
                 sims.add(n);
             }
@@ -674,6 +676,17 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                 }
             }
         }
+        if (name.equals(CRYPT_COUNTED)) {
+            for (JsonObject r : routes.values()) {
+                com.google.gson.JsonArray nodes = r.getAsJsonArray("nodes");
+                for (String type : new String[]{"CRYPT", "ROTATE"}) {
+                    JsonObject more = nodes.get(0).getAsJsonObject().deepCopy();
+                    more.addProperty("type", type);
+                    more.remove("start");
+                    nodes.add(more);
+                }
+            }
+        }
         boolean cryptCase = CRYPT_CASES.contains(name);
         if (cryptCase || name.equals(QUIZ_TOMBS)) {
             // A Superboom in the first free hotbar slot (the last one when none is free).
@@ -707,6 +720,14 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
             }
         }
         SimAutopilotTests.writeRoutes(ctx, routes);
+        if (name.equals(CRYPT_COUNTED)) {
+            ctx.runOnClient(mc -> {
+                for (int i = 0; i < 5; i++) {
+                    ModUnderTest.staticCall(SIM_SCORE, "cryptBlown");
+                }
+            });
+            ctx.waitTicks(40);   // the calculator reads the count about once a second
+        }
         boolean party = name.equals(PARTY_ON) || name.equals(PARTY_OFF);
         ctx.runOnClient(mc -> {
             // The Dungeons Autopilot settings (apmenu-1121). A jar from before them runs Solo and Party Secrets on the
@@ -890,6 +911,10 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         int cryptBooms = 0;                               // the sim's superboom lines after the first trip began
         int tombsOpened = 0;                              // Auto Clear's "tomb at .. opened" lines after the first trip began
         int coverTick = -1;                               // tick the planner first said the routes give the crypts
+        int countSkips = 0;                               // crypt nodes passed over with five counted
+        int countRan = 0;
+        int cryptBegan = -1;
+        int sameTick = 0;
         int tripsWhileCovered = 0;
         boolean covered = false;
         int cryptEndTick = -1;
@@ -1024,6 +1049,17 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                 if (goalTick < 0 && ((name.equals(COST_ICE) || name.equals(ICE_SOLVER)) && l.contains("[AutoSecret] Ice Fill first:")
                         || name.equals(COST_BLOOD) && l.contains("[Autopilot] the blood door"))) {
                     goalTick = tick;
+                }
+                if (name.equals(CRYPT_COUNTED) && l.contains("[AutoRoutes] Node #")) {
+                    Matcher nb = java.util.regex.Pattern.compile("Node #\\d (CRYPT|ROTATE) begins.*run tick (\\d+)").matcher(l);
+                    if (nb.find() && nb.group(1).equals("CRYPT")) {
+                        cryptBegan = Integer.parseInt(nb.group(2));
+                    } else if (nb.find(0) && cryptBegan >= 0) {
+                        sameTick += Integer.parseInt(nb.group(2)) == cryptBegan ? 1 : 0;
+                        cryptBegan = -1;
+                    }
+                    countSkips += l.contains("CRYPT: the tab counts every crypt that scores") ? 1 : 0;
+                    countRan += l.contains("CRYPT PREP") ? 1 : 0;
                 }
                 Matcher rd = ROUTE_DONE.matcher(l);
                 if (rd.find()) {
@@ -1225,6 +1261,9 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
             if (name.equals(HERE) && planEnd >= 0) {
                 break;   // the sweep after the plan is not this case
             }
+            if (name.equals(CRYPT_COUNTED) && routesDone.size() >= 3) {
+                break;
+            }
             if (name.equals(CRYPT_COVER) && coverTick >= 0 && !routesDone.isEmpty() && tick >= coverTick + 100) {
                 break;   // the planner left the crypts to the routes, and a route went: enough
             }
@@ -1265,6 +1304,9 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         lastPicks = picks;
         lastTick = tick;
         switch (name) {
+            case CRYPT_COUNTED -> row(name, countSkips >= 2 && countRan == 0 && sameTick == countSkips, countSkips
+                    + " crypt node(s) passed over, " + countRan + " that attacked, " + sameTick + " with the next node in the"
+                    + " same tick; " + did);
             case CRYPT_KILL, CRYPT_COVER, CRYPT_MET, CRYPT_OFF, CRYPT_FIVE, CRYPT_ONCE, CRYPT_HEARD -> {
                 int blown = ctx.computeOnClient(mc -> (int) ModUnderTest.staticCall(SIM_SCORE, "cryptsBlown")) - blownBefore;
                 String what = cryptTrips.size() + " crypt trip(s) " + cryptTrips + ", ended " + cryptEnds + ", Auto Clear opened "

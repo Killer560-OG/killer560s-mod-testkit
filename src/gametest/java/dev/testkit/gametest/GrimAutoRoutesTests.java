@@ -944,6 +944,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             s.test("62-argrim-1222-rhythm-secret-13", c -> caseSecretAuraSame(c, dev.testkit.gametest.SameTick.Act.ATTACK, 0, 1, 3));
             s.test("62-argrim-crypt", GrimAutoRoutesTests::caseCrypt);
             s.test("62-argrim-1227-cryptmana", GrimAutoRoutesTests::caseCryptMana);
+            s.test("62-argrim-1228-cryptmanaleave", GrimAutoRoutesTests::caseCryptManaLeave);
             s.test("62-argrim-1015-cryptaim", GrimAutoRoutesTests::caseCryptAim); // crypt-aim-1015
             // mineslever-1202 (written out for a ready line's preflight): 62-argrim-1202-cryptlever,
             // 62-argrim-1202-cryptlever-same-useclick, 62-argrim-1202-cryptlever-same-dig, 62-argrim-1202-cryptlever-same-swap,
@@ -12866,7 +12867,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             long m = LogTap.mark();
             walkOnto(ctx, 14.5, 11.5, 14, 14);
             check(waitFor(ctx, 40, () -> logHas(m, "CRYPT acted")), "the crypt node never used its weapon");
-            for (int i = 0; i < 5; i++) {
+            for (int i = 0; i < 3; i++) {
                 ctx.waitTicks(10);
                 actionBar(ctx, "§c900/900❤     §c§lNOT ENOUGH MANA");
             }
@@ -12876,13 +12877,104 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             ctx.waitTicks(5);
             c.hx().chat("A Prince falls. +1 Bonus Score");
             check(waitFor(ctx, 40, () -> logHas(m, "CRYPT: 1 kill(s)")), "the node did not end on the kill after the mana came back");
-            c.note("crypt: held 50 ticks on NOT ENOUGH MANA past its 20 tick attack time, then ended on the kill");
+            c.note("crypt: held 30 ticks on NOT ENOUGH MANA past its 20 tick attack time, then ended on the kill");
         } finally {
             ctx.runOnClient(mc -> {
                 ModUnderTest.set(ModUnderTest.config(AR_CONFIG), "setCryptAttackTicks", 30);
                 ModUnderTest.staticCall("com.killer560.hub.playerstats.PlayerStatsFeature", "resetManaReading");
             });
         }
+    }
+
+    /**
+     * 62-argrim-1228-cryptmanaleave: a crypt node without mana (20 s attack time) leaves it: at its 40 tick limit while the
+     * bar hides the figure, early when the figure and a 1000 maximum put the cast past the limit. One pulse off, and that
+     * pulse late on the bar, it waits, casts and ends on the kill. The warp behind it goes once the mana is back. Started
+     * again, the given up node is passed over and the warp begins in the start's own tick.
+     */
+    private static void caseCryptManaLeave(Session c) {
+        ClientGameTestContext ctx = c.ctx();
+        resetRoutes(ctx);
+        arena(ctx, false);
+        ctx.runOnClient(mc -> {
+            ModUnderTest.call(ModUnderTest.config(AR_CONFIG), "setCryptWeapon", new Class<?>[]{enumClass("CryptWeapon")},
+                    new Object[]{ModUnderTest.enumValue(AR_CONFIG + "$CryptWeapon", "HYPERION")});
+            ModUnderTest.set(ModUnderTest.config(AR_CONFIG), "setCryptAttackTicks", 200);
+        });
+        String stats = "com.killer560.hub.playerstats.PlayerStatsFeature";
+        try {
+            List<String> took = new ArrayList<>();
+            for (String arm : new String[]{"hidden", "far", "near"}) {
+                JsonObject crypt = node("CRYPT", 14, 14, 0f, 10f);
+                crypt.addProperty("start", true);
+                writeRoute(ctx, List.of(crypt, ew(14, 14, 20, 20, false)));
+                forgetRunMemory(ctx);
+                tpRel(ctx, 14.5, 8.5, 0f, 0f);
+                ctx.runOnClient(mc -> {
+                    ModUnderTest.staticCall(stats, "resetManaReading");
+                    mc.player.getInventory().setSelectedSlot(3);
+                });
+                long cost = ctx.computeOnClient(mc -> (Long) ModUnderTest.staticCall(stats, "abilityCost",
+                        new Class<?>[]{net.minecraft.world.item.ItemStack.class, boolean.class},
+                        new Object[]{mc.player.getInventory().getItem(4), false}));
+                long need = cost > 0 ? cost : 50;
+                check(need <= 1000, "the cast costs " + need);
+                String bar = arm.equals("hidden") ? "§c900/900❤     §c§lNOT ENOUGH MANA"
+                        : "§c900/900❤     §b" + (arm.equals("far") ? 0 : need - 10) + "/1000✎ Mana";
+                if (arm.equals("near")) {
+                    actionBar(ctx, "§c900/900❤     §b" + (need - 30) + "/1000✎ Mana");
+                }
+                actionBar(ctx, bar);
+                long m = LogTap.mark();
+                walkOnto(ctx, 14.5, 11.5, 14, 14);
+                check(waitFor(ctx, 40, () -> logHas(m, "CRYPT acted")), arm + ": the crypt node never used its weapon");
+                int t = 0;
+                while (t < (arm.equals("near") ? 28 : 60) && !logHas(m, "CRYPT: still no mana")) {
+                    if (t % 10 == 9) {
+                        actionBar(ctx, bar);
+                    }
+                    ctx.waitTicks(1);
+                    t++;
+                }
+                if (arm.equals("near")) {
+                    check(!logHas(m, "CRYPT: still no mana"), "near: left after " + t + " ticks with the cast one pulse off");
+                    check(logHas(m, "not enough mana for the cast"), "near: the node never saw the mana was short");
+                    int uses = weaponUses(ctx);
+                    actionBar(ctx, "§c900/900❤     §b" + (need + 10) + "/1000✎ Mana");
+                    check(waitFor(ctx, 10, () -> weaponUses(ctx) > uses), "near: no cast once the pulse paid for it");
+                    c.hx().chat("A Prince falls. +1 Bonus Score");
+                    check(waitFor(ctx, 40, () -> logHas(m, "CRYPT: 1 kill(s)")), "near: the node did not end on the kill");
+                } else {
+                    check(logHas(m, "CRYPT: still no mana"), arm + ": still standing " + t + " ticks on");
+                    check(arm.equals("hidden") ? t >= 28 : t <= 24, arm + ": left after " + t + " ticks");
+                }
+                actionBar(ctx, "§c900/900❤     §b1000/1000✎ Mana");
+                check(waitFor(ctx, 60, () -> logHas(m, "ETHERWARP acted")), arm + ": the warp behind the node never went");
+                ctx.waitTicks(20);
+                took.add(arm + " " + t);
+                if (arm.equals("far")) {
+                    tpRel(ctx, 14.5, 8.5, 0f, 0f);
+                    long again = LogTap.mark();
+                    walkOnto(ctx, 14.5, 11.5, 14, 14);
+                    check(waitFor(ctx, 40, () -> logHas(again, "ETHERWARP begins")), "again: the warp never began");
+                    check(logHas(again, "CRYPT: given up on earlier this run"), "again: the crypt node was not passed over");
+                    check(logHas(again, "goes this same tick (stacked #2 ETHERWARP) at tick 0"),
+                            "again: the warp did not begin in the tick the route started");
+                    check(waitFor(ctx, 60, () -> logHas(again, "ETHERWARP acted")), "again: the warp never went");
+                    ctx.waitTicks(20);
+                }
+            }
+            c.note("crypt without mana, ticks until left or checked: " + took + " (a 200 tick attack time)");
+        } finally {
+            ctx.runOnClient(mc -> {
+                ModUnderTest.set(ModUnderTest.config(AR_CONFIG), "setCryptAttackTicks", 30);
+                ModUnderTest.staticCall(stats, "resetManaReading");
+            });
+        }
+    }
+
+    private static int weaponUses(ClientGameTestContext ctx) {
+        return ctx.computeOnClient(mc -> (Integer) dev.testkit.gametest.mod.Mod.field("autoroutes.AwaitEvents", "weaponUses"));
     }
 
     private static void actionBar(ClientGameTestContext ctx, String text) {
