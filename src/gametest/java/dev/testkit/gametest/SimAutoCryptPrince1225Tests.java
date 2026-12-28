@@ -364,7 +364,7 @@ public class SimAutoCryptPrince1225Tests implements FabricClientGameTest {
         SimMobFloorTests.giveItems(ctx, "ASPECT_OF_THE_VOID", "BAT_WAND", "HYPERION", "SUPERBOOM_TNT", "DUNGEONBREAKER",
                 "ENDER_PEARL");
         for (SimAutoClearTests.Room r : SimAutoClearTests.floor(ctx)) {
-            if (r.mob() && !rooms.contains(r.name())) {
+            if ((r.mob() || !walled && "TRAP".equalsIgnoreCase(r.type())) && !rooms.contains(r.name())) {
                 ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM + "SimRoomState", "markCleared",
                         new Class<?>[]{String.class}, new Object[]{r.name()}));
             }
@@ -399,8 +399,8 @@ public class SimAutoCryptPrince1225Tests implements FabricClientGameTest {
             failures.add("the Prince's tomb could not be walled in");
             return "";
         }
-        if (!"Entrance".equals(stand(ctx, "Entrance", 5, 3))) {
-            failures.add("no way to stand in the Entrance");
+        if (walled ? !"Entrance".equals(stand(ctx, "Entrance", 5, 3)) : !standBehind(ctx, name, "Slabs", "Flags")) {
+            failures.add("no way to stand at the start");
             return "";
         }
         List<Line> log = run(ctx, name, "", walled ? 3600 : 2400, false, failures, l -> {
@@ -439,6 +439,31 @@ public class SimAutoCryptPrince1225Tests implements FabricClientGameTest {
         }
         return "Slabs cleared at line " + slabs + ", Prince fell at " + dead + ", first crypt opening at " + opening
                 + ", sim crypts " + blown;
+    }
+
+    /**
+     * Starts him in the room that has {@code near} most on the way to {@code far}: from the Entrance the two orders are about
+     * as long, and with the Prince taken first nothing is left to open a spare crypt before he dies.
+     */
+    private static boolean standBehind(ClientGameTestContext ctx, String name, String near, String far) {
+        List<SimAutoClearTests.Room> floor = SimAutoClearTests.floor(ctx);
+        SimAutoClearTests.Room a = floor.stream().filter(r -> r.name().equals(near)).findFirst().orElseThrow();
+        SimAutoClearTests.Room b = floor.stream().filter(r -> r.name().equals(far)).findFirst().orElseThrow();
+        BlockPos zero = ctx.computeOnClient(mc -> (BlockPos) ModUnderTest.staticCall(LAYOUT, "cellCenter",
+                new Class<?>[]{int.class}, new Object[]{0}));
+        List<SimAutoClearTests.Room> starts = new java.util.ArrayList<>(floor.stream()
+                .filter(r -> r.mob() && !r.name().equals(near) && !r.name().equals(far)).toList());
+        starts.sort(java.util.Comparator.comparingDouble((SimAutoClearTests.Room r) ->
+                Math.hypot(r.x() - a.x(), r.z() - a.z()) - Math.hypot(r.x() - b.x(), r.z() - b.z())));
+        for (SimAutoClearTests.Room r : starts) {
+            if (r.name().equals(stand(ctx, r.name(), Math.round((r.x() - zero.getX()) / 32f),
+                    Math.round((r.z() - zero.getZ()) / 32f)))) {
+                println(name, "start in " + r.name() + " at " + r.x() + "," + r.z() + " (" + near + " " + a.x() + ","
+                        + a.z() + ", " + far + " " + b.x() + "," + b.z() + ")");
+                return true;
+            }
+        }
+        return false;
     }
 
     private static void paul(String mode) {
