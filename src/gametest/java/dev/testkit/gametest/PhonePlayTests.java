@@ -265,7 +265,7 @@ public class PhonePlayTests implements FabricClientGameTest {
         String got = on(mc -> item(mc, 9) + " " + item(mc, 20) + " " + item(mc, 21) + " " + item(mc, 37));
         key("esc");
         boolean closed = until(mc -> McCompat.screen(mc) == null, 20);
-        row("inventory by touch", menuTold && carried && still && closed && got.startsWith("- minecraft:dirt*1 minecraft:dirt*15 -"),
+        row("inventory by touch", menuTold && carried && still && closed && got.equals("minecraft:stone*32 minecraft:dirt*1 minecraft:dirt*15 -"),
                 got + ", carried " + carried + ", stood still " + still + ", told " + menuTold);
 
         rows.begin();
@@ -293,9 +293,15 @@ public class PhonePlayTests implements FabricClientGameTest {
 
     private void same(String label, SameTick.Act act, int every, Predicate<Packet<?>> phone, int ticks, Step step) {
         rows.begin();
-        SameTick st = on(mc -> SameTick.start(act, every, phone, 4, 5));
+        int[] step0 = {0};
+        SameTick st = on(mc -> {
+            SameTick t = SameTick.start(act, every, phone, 4, 5);
+            if (act == SameTick.Act.KEY_OPEN_CLICK) t.armedBy(() -> step0[0] > 15 && mc.options.keyUp.isDown());
+            return t;
+        });
         for (int i = 0; i < ticks; i++) {
             step.run(i);
+            step0[0] = i;
             ctx.waitTick();
         }
         hold(0);
@@ -304,7 +310,8 @@ public class PhonePlayTests implements FabricClientGameTest {
             st.close();
             return null;
         });
-        row(label, st.both() > 0, st.report());
+        String not = st.verdict(label);
+        row(label, not == null, not == null ? st.report() : not);
     }
 
     private static boolean turned(Packet<?> p) { return p instanceof ServerboundMovePlayerPacket m && m.hasRotation() && m.hasPosition(); }
@@ -313,7 +320,7 @@ public class PhonePlayTests implements FabricClientGameTest {
 
     private void sameTick() {
         kit();
-        for (SameTick.Act act : new SameTick.Act[]{SameTick.Act.USE_CLICK, SameTick.Act.SWAP, SameTick.Act.OPEN_CLICK}) {
+        for (SameTick.Act act : new SameTick.Act[]{SameTick.Act.USE_CLICK, SameTick.Act.SWAP, SameTick.Act.KEY_OPEN_CLICK}) {
             home(0);
             key("s5");
             ctx.waitTicks(4);
@@ -322,6 +329,20 @@ public class PhonePlayTests implements FabricClientGameTest {
                 js("st.x+=60");
             });
         }
+        // Without the phone: his own walk with a menu opened and clicked in one tick's end flags too, which no real key press can do.
+        home(0);
+        rows.begin();
+        ctx.getInput().holdKey((net.minecraft.client.Options o) -> o.keyUp);
+        ctx.waitTicks(10);
+        SameTick alone = on(mc -> SameTick.start(SameTick.Act.OPEN_CLICK, 2, p -> p instanceof ServerboundMovePlayerPacket m && m.hasPosition(), 4, 5));
+        ctx.waitTicks(20);
+        ctx.getInput().releaseKey((net.minecraft.client.Options o) -> o.keyUp);
+        on(mc -> {
+            alone.close();
+            return null;
+        });
+        rows.end("control: no phone, his OPEN_CLICK", alone.playerWindows() > 0, alone.report(), "MultiActionsC");
+        ctx.waitTicks(70);
         home(0);
         key("s5");
         ctx.waitTicks(4);
