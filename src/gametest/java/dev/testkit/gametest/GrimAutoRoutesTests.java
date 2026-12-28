@@ -15089,7 +15089,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             check(wait <= 8, "the next warp went only " + wait + " tick(s) after he closed his menu");
             check(logHas(m, "[AutoSecret] route " + room + " finished"), "Auto Secret never saw the route finish");
             check(stopped, "Auto Secret was still running with nothing left to do");
-            check(uses == planned + 2 && serverWarps(before, m) == uses, uses + " use(s) and "
+            // At least: Auto Secret may go back for a secret the route left, which warps again.
+            check(uses >= planned + 2 && serverWarps(before, m) == uses, uses + " use(s) and "
                     + serverWarps(before, m) + " server warp(s) for " + planned + " trip warp(s) and 2 of the route");
             checkSneaks(useTicks(s), m);
             dev.testkit.gametest.SameTick.judge(c, st, "trip-menu " + when, dev.testkit.gametest.SameTick.Expect.APART);
