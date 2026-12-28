@@ -19246,11 +19246,15 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         println("a case before this one left him outside " + room + " (frame " + frameString(ctx) + "): placing him back");
         if (room.equals(pasted)) {
             session.hx().call("dungeon.tp", "x", CENTRE + 0.5, "y", (double) F, "z", CENTRE + 3.5, "yaw", 0f, "pitch", 0f);
-        } else {
-            paste(ctx, session.hx(), room);
-            standInRoom(session.hx());
-            scanAfresh(ctx, session.hx());
+            if (waitFor(ctx, 100, () -> frameIsRoom(ctx))) {
+                ctx.waitTicks(5);
+                return;
+            }
+            println("the pasted room is not read again: pasting it afresh");
         }
+        paste(ctx, session.hx(), room);
+        standInRoom(session.hx());
+        scanAfresh(ctx, session.hx());
         if (!waitFor(ctx, 300, () -> frameIsRoom(ctx))) {
             throw new AssertionError("could not put him back in " + room + ": frame " + frameString(ctx));
         }
