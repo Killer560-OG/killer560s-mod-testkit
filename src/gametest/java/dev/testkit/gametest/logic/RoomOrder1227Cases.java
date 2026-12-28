@@ -19,7 +19,9 @@ import java.util.Set;
  *   <li>1227-logic-ap-ordersearch: over 150 random floors of seven rooms the planned order costs next to nothing over the best of all 5,040.</li>
  *   <li>1227-logic-ap-doorprice: a trip through a shut wither door is priced as the way alone: the door is opened once in any order.</li>
  *   <li>1227-logic-ap-quizwaits: rooms on the way to the Quiz are left for the waits between its questions, behind a door too.</li>
- *   <li>1227-logic-ap-missedorder: with Pick Up Missed Secrets on, none of that: the order as before, a door priced on the trip.</li>
+ *   <li>1227-logic-ap-quizfill: a wait at the Quiz goes to a room that fits it, after question 1 and after question 2 (his 12-27
+ *       22:51: "Quiz > Quiz > Mushroom > Bridges ..." and he stood through both); none that fits, or none open, says why.</li>
+ *   <li>1227-logic-ap-missedorder: with Pick Up Missed Secrets on the same order, and the note for the log names both.</li>
  * </ul>
  * An origin jar knows neither key rooms nor the order under way, and its search has one start.
  */
@@ -90,6 +92,48 @@ final class RoomOrder1227Cases {
         }
     }
 
+
+    static void quizFill(LogicCase c) throws Exception {
+        // Rooms in a line from the Quiz, seconds of trip and of work; 8,500 of 9,000 mana
+        String[] names = {"Mushroom", "Bridges", "Raccoon", "Pit", "Dino Site", "Redstone Crypt"};
+        double[][] at = {{1.0, 0.2}, {2.2, -0.2}, {3.0, 0.1}, {4.2, -0.1}, {5.4, 0.0}, {6.4, -0.1}};
+        double[] work = {0.5, 0.6, 0.9, 1.3, 1.0, 1.3};
+        String two = fill(c, names, at, work, new double[]{7, 7}, true);
+        c.check("after question 1 the wait goes to a room", !two.startsWith("stay"), two);
+        String one = fill(c, names, at, work, new double[]{5.2}, true);
+        c.check("and after question 2", !one.startsWith("stay"), one);
+        String brief = fill(c, names, at, work, new double[]{0.5}, true);
+        c.check("a wait no trip fits: stays and says so", brief.startsWith("stay") && brief.contains("no trip fits the 0.5 s"), brief);
+        String shut = fill(c, names, at, work, new double[]{7, 7}, false);
+        c.check("no room open: stays and says so", shut.startsWith("stay") && shut.contains("no room is open to him"), shut);
+    }
+
+    /** "pick | why" of the plan's wait at the Quiz, "stay" for no room. */
+    private static String fill(LogicCase c, String[] names, double[][] at, double[] work, double[] waits, boolean open) throws Exception {
+        Object mana = Mod.cls(P + "$Mana").getDeclaredConstructors()[0].newInstance(8_500.0, 9_000.0, 72.0, Set.of());
+        Map<String, double[]> where = new java.util.HashMap<>(Map.of("Quiz", new double[2]));
+        List<Object> cands = new ArrayList<>();
+        for (int i = 0; i < names.length; i++) {
+            where.put(names[i], at[i]);
+            cands.add(Mod.cls(P + "$Candidate").getConstructor(Mod.cls(P + "$Kind"), String.class, double.class, double.class, boolean.class,
+                    int.class).newInstance(Mod.enumValue(P + "$Kind", "CLEAR"), names[i], 4.0, Math.hypot(at[i][0], at[i][1]) + work[i], false, -1));
+        }
+        Object travel = java.lang.reflect.Proxy.newProxyInstance(RoomOrder1227Cases.class.getClassLoader(),
+                new Class<?>[]{Mod.cls(P + "$ManaTravel")}, (proxy, m, args) -> switch (m.getName()) {
+                    case "fromHere" -> Math.hypot(where.get((String) args[0])[0], where.get((String) args[0])[1]);
+                    case "between" -> Math.hypot(where.get((String) args[0])[0] - where.get((String) args[1])[0],
+                            where.get((String) args[0])[1] - where.get((String) args[1])[1]);
+                    case "mana" -> mana;
+                    default -> null;
+                });
+        java.util.function.Predicate<String> can = r -> open;
+        Object choice = Mod.staticCall(P, "inWait", cands, travel, "Quiz", waits, 13.9, can);
+        Object pick = Mod.call(choice, "pick");
+        String said = (pick == null ? "stay" : Mod.call(pick, "room")) + " | " + Mod.call(choice, "why");
+        c.note(said);
+        return said;
+    }
+
     static void missedOrder(LogicCase c) throws Exception {
         Object cfg = Mod.cfg("autosecret.AutoSecretConfig");
         boolean missed = (Boolean) Mod.call(cfg, "isMissedSecrets");
@@ -102,13 +146,18 @@ final class RoomOrder1227Cases {
             Mod.call(cfg, "setLeaveRoomsEarly", true);
             Mod.call(cfg, "setLeaveQuiz", true);
             Mod.call(cfg, "setMissedSecrets", true);
-            c.eq("on: no key rooms", "Behind Near Key", order(close, Map.of("Behind", "Key"), null));
-            c.eq("on: no Quiz waits", "A B C Quiz", order(quiz, Map.of(), null));
-            c.eq("on: no order under way", "A B C Quiz", order(quiz, Map.of(), stays));
-            prices(c, "4.5");
-            Mod.call(cfg, "setMissedSecrets", false);
-            c.eq("off: after its key room", "Near Key Behind", order(close, Map.of("Behind", "Key"), null));
+            c.eq("on: after its key room", "Near Key Behind", order(close, Map.of("Behind", "Key"), null));
+            c.eq("on: the order under way stays", String.join(" ", stays), order(quiz, Map.of(), stays));
             prices(c, "3.0");
+            String on = order(quiz, Map.of(), null);
+            String note = String.valueOf(Mod.field(P, "compared"));
+            c.check("on: rooms kept for the Quiz's waits", !on.equals("A B C Quiz"), on);
+            c.check("the note names the order used, both prices and the first stop they part at",
+                    note.matches("new order used, new [0-9.]+ s, plain [0-9.]+ s; stop [0-9]+: new \\w+, plain \\w+"), note);
+            order(Map.of("A", 1.0), Map.of(), null);
+            c.eq("one order: no note", "null", String.valueOf(Mod.field(P, "compared")));
+            Mod.call(cfg, "setMissedSecrets", false);
+            c.eq("off: the same", on, order(quiz, Map.of(), null));
         } finally {
             Mod.call(cfg, "setMissedSecrets", missed);
             Mod.call(cfg, "setLeaveRoomsEarly", early);
@@ -206,7 +255,7 @@ final class RoomOrder1227Cases {
             for (int[] order : all) {
                 least = Math.min(least, (Double) cost.invoke(p, (Object) order));
             }
-            Object[] args = best.getParameterCount() == 0 ? new Object[0] : new Object[]{null, true};
+            Object[] args = java.util.Arrays.copyOf(new Object[]{null, true}, best.getParameterCount());
             double more = (Double) cost.invoke(p, best.invoke(p, args)) - least;
             over += more / 150;
             missed += more > 0.01 ? 1 : 0;
