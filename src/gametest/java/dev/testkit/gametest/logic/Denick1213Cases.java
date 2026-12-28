@@ -42,6 +42,8 @@ import java.util.function.Consumer;
  *       though the fake Mojang would call every name real; a version-3 fake tab row is never looked at.</li>
  *   <li>1214-logic-denick-ownskin (denicker-ownskin-1214): 30 players whose signed skin blob names their own UUID and name
  *       are decided real within 3 ticks with no lookup; a blob naming another account, or an unsigned one, is looked up.</li>
+ *   <li>1223-logic-denick-self (denick-self-1223): the Security Hall quest puts a copy of the player in the tab, his own name
+ *       under a random version-4 UUID with no account. He is not called nicked; a real nick beside the copy still is.</li>
  * </ul>
  */
 final class Denick1213Cases {
@@ -234,6 +236,45 @@ final class Denick1213Cases {
             restore("killer560.net.mojang", oldMojang);
             restore("killer560.net.minecraftservices", oldServices);
             server.stop(0);
+        }
+    }
+
+    static void self(LogicCase c) throws Exception {
+        List<UUID> checked = new CopyOnWriteArrayList<>();
+        List<String> lines = new CopyOnWriteArrayList<>();
+        Object oldSink = Mod.staticField(F, "sink"), oldCheck = Mod.staticField(F, "check"), oldTextures = Mod.staticField(F, "texturesLookup");
+        Class<?> check = Mod.cls(F + "$Check");
+        try (TestSingleplayerContext sp = ctx.worldBuilder().create()) {
+            ctx.waitTicks(10);
+            ctx.runOnClient(mc -> {
+                Mod.staticCall(F, "resetForTest");
+                Mod.setField(F, "sink", (Consumer<String>) lines::add);
+                Mod.setField(F, "texturesLookup", (BiConsumer<String, Consumer<String>>) (name, done) -> { });
+                Mod.setField(F, "check", Proxy.newProxyInstance(check.getClassLoader(), new Class<?>[]{check}, (p, m, a) -> {
+                    checked.add((UUID) a[0]);
+                    @SuppressWarnings("unchecked") Consumer<Boolean> done = (Consumer<Boolean>) a[2];
+                    done.accept(false); // neither the copy's UUID nor the nick's is an account
+                    return null;
+                }));
+                Mod.set(CFG, "setEnabled", true);
+            });
+            ctx.waitTicks(45);
+            String me = ctx.computeOnClient(mc -> mc.player.getGameProfile().name());
+            ctx.runOnClient(mc -> tab(mc.getConnection()).put(v4(700), new PlayerInfo(new GameProfile(v4(700), me), false)));
+            join(701, 1, "Nk");
+            ctx.waitTicks(45);
+            c.eq("control: the nick beside him is announced", 1L, lines.stream().filter(l -> l.endsWith("detected: Nk701")).count());
+            c.check("his own copy is not called nicked", lines.stream().noneMatch(l -> l.contains(me)), "" + lines);
+            c.check("nor looked up", !checked.contains(v4(700)), "" + checked);
+            leaveAll(range(700, 2));
+        } finally {
+            ctx.runOnClient(mc -> {
+                Mod.set(CFG, "setEnabled", false);
+                Mod.setField(F, "sink", oldSink);
+                Mod.setField(F, "check", oldCheck);
+                Mod.setField(F, "texturesLookup", oldTextures);
+                Mod.staticCall(F, "resetForTest");
+            });
         }
     }
 
