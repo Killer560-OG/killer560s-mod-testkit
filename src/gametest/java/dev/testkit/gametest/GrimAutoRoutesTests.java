@@ -11320,7 +11320,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         long mark = LogTap.mark();
         writeRoute(ctx, List.of(w));
         warpOnto(ctx, 6.5, 10.5, 6, 6);
-        check(waitFor(ctx, 60, () -> logHas(mark, "Node #1 AWAIT begins")), label + ": the await node never began (at "
+        check(waitFor(ctx, 60, () -> logHas(mark, "Node #1 WALK begins")), label + ": the await node never began (at "
                 + relPos(ctx) + ")");
         ctx.waitTicks(10);
         ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(held));
@@ -11423,8 +11423,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         writeRoute(ctx, List.of(ew(6, 6, 14, 6, true), w));
         try {
             startSampling(ctx);
-            noSwapAura(ctx);
             warpOnto(ctx, 6.5, 10.5, 6, 6);
+            noSwapAura(ctx);   // after it: its own clicks on the floor are not the aura's
+            long aura = LogTap.mark();
             check(waitFor(ctx, 100, () -> logHas(m, "secrets met")), "noswap two: the wait was never met (at " + relPos(ctx) + ")");
             check(waitFor(ctx, 40, () -> waitLanded(ctx, 22, 6, 0) != null), "noswap two: the warp behind the clicks never "
                     + "landed (at " + relPos(ctx) + ")");
@@ -11455,7 +11456,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 gap += wire.get(i).type().equals("minecraft:client_tick_end") ? 1 : 0;
                 warped = wire.get(i).type().equals("minecraft:use_item");
             }
-            List<String> shift = LogTap.since(m).stream().filter(l -> l.contains("[RightClick] block click")).toList();
+            List<String> shift = LogTap.since(aura).stream().filter(l -> l.contains("[RightClick] block click")).toList();
             c.note("noswap two: hotbar packets before the first click " + before + ", between the clicks " + between
                     + ", warp " + gap + " tick(s) after the second; " + shift.size() + " click line(s)");
             check(before == 0, "noswap two: a hotbar packet went before the first click");
