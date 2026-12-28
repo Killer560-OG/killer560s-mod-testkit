@@ -7347,7 +7347,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             check(delta(before, "standingEyeCast") == 1 && moved >= 0, "nothing tested: the server did not cast the warp off its spot, at " + relPos(ctx));
             check(relPos(ctx).distanceTo(new Vec3(14.5, relPos(ctx).y, 6.5)) > 1.0, "nothing tested: he landed on the spot");
             check(given >= 0 && given - moved <= 3, "the reposition still waited " + (given < 0 ? "after 80" : String.valueOf(given - moved)) + " ticks after the server put him elsewhere");
-            check(LogTap.since(m).stream().anyMatch(l -> l.contains("landed elsewhere")), "no 'landed elsewhere' line");
+            check(LogTap.since(m).stream().anyMatch(l -> l.contains("[AutoPuzzles]") && l.contains("landed at") && l.contains("instead")), "no landed-elsewhere line");
             Object again = beamsNew();
             check(beamsStartInTick(ctx, again, spot), "the second reposition did not start");
             check(waitLanded(ctx, 14, 6, 80) != null, "the second warp did not land on the spot, at " + relPos(ctx));
