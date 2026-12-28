@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import dev.testkit.harness.Latency;
 
 /**
  * The 2026-10-16 speed round (mod branch puzzles-speed-1016, killer560: "Boulder pathfinder needs to be faster and blaze
@@ -873,6 +874,138 @@ public final class SimPuzzleSpeedTests {
         @Override
         String summary() {
             return "three fails, restart counter +" + (handFirst ? "2 (first by hand)" : "3") + ": " + String.join(", ", log);
+        }
+    }
+
+    /**
+     * 93-solve-lowerblaze-failvolley (mod blaze-rest-1226): a volley shot just before a Blaze fail lands after the
+     * Architect's First Draft reset the room and fails it again, before the client has seen the draft used up (200 ms of
+     * latency holds that back). The second fail must restart the room again; the first fail told three times must count
+     * once. A mod before the fix drops the second fail and the blazes never come back.
+     */
+    public static final class LowerBlazeFailVolley extends BlazeSpeedBase {
+        public LowerBlazeFailVolley() {
+            super("lowerblaze-failvolley", "Lower Blaze");
+        }
+
+        @Override
+        SolveExtra extra() {
+            return new FailVolley();
+        }
+    }
+
+    static final class FailVolley extends SolveExtra {
+        private static final String BLAZE = "com.killer560.hub.roomsim.puzzles.SimBlazePuzzle";
+        /** 0 fail, 1 waiting for the server's reset, 2 waiting for the second restart and the solver. */
+        private int phase;
+        private int phaseAt;
+        private int before;
+        private long mark;
+        private boolean told;
+        private boolean wiped;
+        private int doneAt = -1;
+        private String bad;
+        private String seen = "";
+
+        private static int restarts(ClientGameTestContext ctx) {
+            return ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(FailX3.RESTART, "restartsForTest"));
+        }
+
+        private static void kill(ClientGameTestContext ctx) {
+            ctx.runOnClient(mc -> ModUnderTest.staticCall(BLAZE, "killLastDueForTest"));
+        }
+
+        @Override
+        boolean failExpected() {
+            return true;
+        }
+
+        @Override
+        boolean endsWhenSatisfied() {
+            return true;
+        }
+
+        @Override
+        void configure(Object auto, Object cheat) {
+            Object cfg = ModUnderTest.config(FailX3.ARCHITECT);
+            ModUnderTest.set(cfg, "setAutoGet", false);
+            ModUnderTest.set(cfg, "setClickMessage", false);
+            ModUnderTest.set(cfg, "setAutoRestart", doneAt < 0);
+        }
+
+        private void end(ClientGameTestContext ctx, int t, String why) {
+            bad = why;
+            doneAt = t;
+            ctx.runOnClient(mc -> Latency.remove());
+        }
+
+        @Override
+        void tick(ClientGameTestContext ctx, int t, int solvedAt, boolean container) {
+            if (doneAt >= 0 || t < 10) {
+                return;
+            }
+            int blazes = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(BLAZE, "spawnedCount"));
+            if (phase == 0) {
+                before = restarts(ctx);
+                mark = LogTap.mark();
+                ctx.runOnClient(mc -> Latency.install(200));
+                kill(ctx);
+                phase = 1;
+                phaseAt = t;
+            } else if (phase == 1) {
+                boolean pending = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(FailX3.RESTART, "pending",
+                        new Class<?>[]{String.class}, new Object[]{"Lower Blaze"}));
+                if (pending && !told) {
+                    told = true; // the same fail, told twice more in the tick he first hears it
+                    ctx.runOnClient(mc -> {
+                        for (int i = 0; i < 2; i++) {
+                            ModUnderTest.staticCall(FailX3.ACTIVITY, "simFailed", new Class<?>[]{String.class},
+                                    new Object[]{"Lower Blaze"});
+                        }
+                    });
+                }
+                wiped |= blazes == 0;
+                if (wiped && blazes >= 10) {
+                    if (restarts(ctx) != before || !pending) {
+                        end(ctx, t, "the client had finished its restart when the server's reset was seen - nothing tested");
+                        return;
+                    }
+                    kill(ctx); // the volley from before the fail lands now
+                    phase = 2;
+                    phaseAt = t;
+                } else if (t - phaseAt > 300) {
+                    end(ctx, t, "no reset in 15 s after the first fail");
+                }
+            } else {
+                int v = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(FailX3.SOLVER, "visibleCountForTest"));
+                if (restarts(ctx) >= before + 2 && v >= 1) {
+                    long fails = LogTap.since(mark).stream().filter(l -> l.contains("he failed the puzzle in")).count();
+                    seen = "two restarts, " + fails + " fails counted, the solver draws " + v + " after " + (t - phaseAt) + " ticks";
+                    end(ctx, t, fails == 2 ? null : "the two fails were counted " + fails + " times");
+                } else if (t - phaseAt > 200) {
+                    end(ctx, t, "10 s after the second fail: " + (restarts(ctx) - before) + " restart(s), want 2, and the solver"
+                            + " draws " + v + " blazes - the second fail was dropped");
+                }
+            }
+        }
+
+        @Override
+        boolean satisfied() {
+            return doneAt >= 0;
+        }
+
+        @Override
+        String verdict(ClientGameTestContext ctx, int solvedAt) {
+            ctx.runOnClient(mc -> Latency.remove());
+            if (doneAt < 0) {
+                return "only reached phase " + phase;
+            }
+            return bad;
+        }
+
+        @Override
+        String summary() {
+            return seen;
         }
     }
 

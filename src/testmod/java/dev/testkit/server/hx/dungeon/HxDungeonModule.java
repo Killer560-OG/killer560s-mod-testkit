@@ -73,6 +73,17 @@ public final class HxDungeonModule implements HxModule {
             HxAbilities.setNpcLook(args != null && args.has("on") && args.get("on").getAsBoolean());
             return null;
         });
+        HxBridge.register("dungeon.blockCasts", (server, args) -> {
+            HxAbilities.setBlockCasts(args != null && args.has("on") && args.get("on").getAsBoolean());
+            return null;
+        });
+        HxBridge.register("dungeon.answers", (server, args) -> {
+            HxAbilities.setAnswers(args != null && args.has("refuse") ? args.get("refuse").getAsString() : "",
+                    args != null && args.has("lose") ? args.get("lose").getAsInt() : 0,
+                    args != null && args.has("blockHalf") && args.get("blockHalf").getAsBoolean(),
+                    args != null && args.has("ackLeadMs") ? args.get("ackLeadMs").getAsInt() : -1);
+            return null;
+        });
         HxBridge.register("dungeon.standingEye", (server, args) -> {
             HxAbilities.setStandingEyeWarps(args != null && args.has("warps") ? args.get("warps").getAsInt() : 0);
             HxAbilities.setStandingFresh(args != null && args.has("fresh") && args.get("fresh").getAsBoolean(),
@@ -99,6 +110,11 @@ public final class HxDungeonModule implements HxModule {
             HxAbilities.setBodyTicks(args.get("ticks").getAsInt());
             return null;
         });
+        // {on}: Hypixel main's rule for several uses in one client tick (HxOneLook). Answers the uses dropped so far; no args only reads.
+        HxBridge.register("dungeon.oneLook", (server, args) -> new JsonPrimitive(args != null && args.has("on")
+                ? HxOneLook.set(args.get("on").getAsBoolean()) : HxOneLook.dropped()));
+        // {on}: GrimAC flags as always but lets every packet through and sets nobody back (MixinGrimPass).
+        HxBridge.register("dungeon.grimPass", (server, args) -> new JsonPrimitive(HxOneLook.grimPass = args.get("on").getAsBoolean()));
         HxBridge.register("dungeon.reset", (server, args) -> {
             HxAbilities.resetStats();
             return null;

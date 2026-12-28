@@ -18,7 +18,9 @@ import java.util.List;
  */
 final class PvJoinCases {
 
-    static final String[] CASES = {"1104-ui-pvjoin-link", "1104-ui-pvjoin-forged", "1104-ui-pvjoin-off", "1108-ui-pvjoin-whole"};
+    /** The last one is {@link LeakCaps1222Cases}: it needs the same world, and rides this list to be selectable. */
+    static final String[] CASES = {"1104-ui-pvjoin-link", "1104-ui-pvjoin-forged", "1104-ui-pvjoin-off", "1108-ui-pvjoin-whole",
+            LeakCaps1222Cases.CASE};
 
     private static final String CFG = "dungeonqueue.DungeonQueueConfig";
     private static final String PF = "Party Finder > Zedname joined the dungeon group! (Mage Level 40)";
