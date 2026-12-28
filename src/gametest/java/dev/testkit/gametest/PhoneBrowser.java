@@ -142,6 +142,7 @@ public final class PhoneBrowser implements AutoCloseable {
         for (int i = 0; i < of; i++) {
             phone.say(PhoneKit.body("rtc", "n", 1, "i", i, "of", of, "sdp", sdp.substring(i * 1000, Math.min(sdp.length(), i * 1000 + 1000))));
         }
+        phone.say(PhoneKit.body("rtc", "n", 1, "sdp", "", "ice", "candidate:1 1 udp 1 203.0.113.9 9 typ srflx raddr 0.0.0.0 rport 0", "mid", "0", "line", 0));
         return PhoneKit.waitFor(ctx, () -> up, ticks) ? null : "the line never came up";
     }
 
