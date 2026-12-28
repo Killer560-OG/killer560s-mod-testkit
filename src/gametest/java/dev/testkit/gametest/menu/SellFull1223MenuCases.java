@@ -14,6 +14,9 @@ import java.util.List;
  * OFF on a fresh config, with its Free Slots Left slider right under it only while it is ON (the menu search scan finds it
  * while it is OFF), reading 2 by default and holding to 1-5; both values save and load back. An origin jar has no row: FAIL.
  * Legit jar: the tab builds nothing.
+ * <p>
+ * 1227-menu-autopilot-sellstart (mod sell-at-start-1227): the Sell at Run Start switch, OFF on a fresh config, right under
+ * Sell When Nearly Full while that is OFF and under its slider while it is ON, its own value, saved and loaded back.
  */
 final class SellFull1223MenuCases {
 
@@ -27,6 +30,7 @@ final class SellFull1223MenuCases {
 
     static void register(Session s) {
         MenuSuite.test(s, "1223-menu-autopilot-sellfull", SellFull1223MenuCases::sellFull);
+        MenuSuite.test(s, "1227-menu-autopilot-sellstart", SellFull1223MenuCases::sellStart);
     }
 
     private static List<String> labels(Session c, boolean scan) {
@@ -59,6 +63,44 @@ final class SellFull1223MenuCases {
 
     private static Object get(Session c, String getter) {
         return c.onClient(mc -> Mod.get(AS, getter));
+    }
+
+    static void sellStart(Session c) throws Exception {
+        if (!MenuKit.cheat()) {
+            c.check(labels(c, false).isEmpty(), "the legit jar's Dungeons Autopilot tab should build nothing");
+            return;
+        }
+        Path file = c.onClient(mc -> (Path) Mod.staticCall("util.ModPaths", "config", "killer560smod-autosecret.json"));
+        byte[] was = Files.exists(file) ? Files.readAllBytes(file) : null;
+        try {
+            Files.deleteIfExists(file);
+            c.ctx().runOnClient(mc -> Mod.staticCall(AS, "load"));
+            List<String> off = labels(c, false);
+            int sw = at(off, SWITCH);
+            int start = at(off, "Sell at Run Start:");
+            c.check(start >= 0 && off.get(start).contains("OFF"), "a Sell at Run Start switch reading OFF: " + off);
+            c.check(start == sw + 1, "right under Sell When Nearly Full (" + sw + ", " + start + "): " + off);
+            c.ctx().runOnClient(mc -> Mod.set(AS, "setSellWhenFull", true));
+            List<String> on = labels(c, false);
+            c.check(at(on, "Sell at Run Start:") == at(on, SLOTS) + 1, "under the slider while Nearly Full is ON: " + on);
+            c.ctx().runOnClient(mc -> {
+                Mod.set(AS, "setSellWhenFull", false);
+                Mod.set(AS, "setSellAtRunStart", true);
+                Mod.call(Mod.cfg(AS), "save");
+                Mod.set(AS, "setSellAtRunStart", false);
+                Mod.staticCall(AS, "load");
+            });
+            c.check(Files.readString(file, StandardCharsets.UTF_8).contains("\"sellAtRunStart\": true"), "not saved");
+            c.check(Boolean.TRUE.equals(get(c, "isSellAtRunStart")) && Boolean.FALSE.equals(get(c, "isSellWhenFull")),
+                    "Sell at Run Start should load back on its own");
+        } finally {
+            if (was != null) {
+                Files.write(file, was);
+            } else {
+                Files.deleteIfExists(file);
+            }
+            c.ctx().runOnClient(mc -> Mod.staticCall(AS, "load"));
+        }
     }
 
     static void sellFull(Session c) throws Exception {

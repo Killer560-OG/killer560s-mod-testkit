@@ -225,7 +225,7 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
                 if (!String.valueOf(e.getMessage()).contains("never reported warm")) {
                     throw e;
                 }
-                println(name, "NOTE " + e.getMessage() + " - going on (a second floor in one client, or a loaded PC)");
+                println(name, "NOTE " + e.getMessage() + " - going on (a floor too small for the count, or a loaded PC)");
             }
             body.accept(failures);
         } catch (Throwable t) {

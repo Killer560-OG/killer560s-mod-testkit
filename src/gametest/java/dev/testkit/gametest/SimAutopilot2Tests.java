@@ -551,7 +551,9 @@ public class SimAutopilot2Tests implements FabricClientGameTest {
             return;
         }
         Result r = run(ctx, "key", null);
-        boolean picked = r.log.stream().anyMatch(l -> l.contains("[Autopilot] ") && l.contains("pick KEY"));
+        // A far Wither Key waits until its door is next (witherkey-later-1227): the planner picks it, or the door step does.
+        boolean picked = r.log.stream().anyMatch(l -> l.contains("[Autopilot] ") && l.contains("pick KEY")
+                || l.contains("[AutoSecret] wither door at cell ") && l.contains("picking it up first"));
         boolean pickedUp = r.log.stream().anyMatch(l -> l.contains("[AutoSecret] key: picked up"));
         boolean chat = r.log.stream().anyMatch(l -> l.contains("has obtained Wither Key!"));
         boolean clicked = r.log.stream().anyMatch(l -> l.contains("clicked the wither door at")); // left or right: a left-click tap since 11-22
