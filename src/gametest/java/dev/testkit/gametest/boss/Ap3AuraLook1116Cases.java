@@ -346,16 +346,22 @@ final class Ap3AuraLook1116Cases {
      * sent. Any GrimAC flag fails the case.
      */
     private static void attackWalk(Session c) {
-        int turns0 = c.onClient(mc -> (Integer) Mod.staticCall("util.HandDigAim", "turns"));
+        int turns0 = c.onClient(mc -> (Integer) Mod.staticCall("util.HandDigAim", "entityTurns"));
         int waits0 = c.onClient(mc -> (Integer) Mod.staticCall("util.HandDigAim", "waits"));
         Walk w = walk(c, false, SameTick.Act.ATTACK, new ArrayList<>());
         c.server().command("kill @e[tag=aalook1116]");
         long attacks = WireCapture.snapshot().stream()
                 .filter(x -> "interact".equals(x.text()) || x.text().contains("Attack")).count();
-        int turns = c.onClient(mc -> (Integer) Mod.staticCall("util.HandDigAim", "turns")) - turns0;
+        int turns = c.onClient(mc -> (Integer) Mod.staticCall("util.HandDigAim", "entityTurns")) - turns0;
         int waits = c.onClient(mc -> (Integer) Mod.staticCall("util.HandDigAim", "waits")) - waits0;
         c.note("his attacks on the wire " + attacks + ", body aimed for " + turns + ", not sent " + waits + ", AP3 ticks "
                 + w.apTicks());
+        List<String> wire = WireCapture.snapshot().stream().map(x -> x.text()).toList();
+        for (int n = 0; n < wire.size(); n++) { // the looks each attack is judged by
+            if (wire.get(n).contains("Attack")) {
+                c.note("wire at attack " + n + ": " + wire.subList(Math.max(0, n - 6), Math.min(wire.size(), n + 5)));
+            }
+        }
         c.check(w.apTicks() > 20 && !w.ticks().isEmpty(), "the AP3 walk never ran (" + w.apTicks() + " ticks)");
         double[] last = w.ticks().get(w.ticks().size() - 1);
         c.check(Math.abs(last[0] + 0.4) < 1.0 && Math.abs(last[2] - 77.8) < 1.0, String.format(Locale.ROOT,
