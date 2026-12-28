@@ -15270,7 +15270,6 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             resetRoutes(ctx);
             arena(ctx, false);
             giveHotbar(ctx);
-            ringHeight(ctx, 0.1f);
             try {
                 List<JsonObject> nodes = pathOntoSlab(ctx);
                 JsonObject end = node("UNSNEAK", 12, 6, 0f, 0f);
@@ -15293,7 +15292,6 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 check(over > 0.2, String.format(Locale.ROOT, "the unsneak waited for the fall onto the slab: he was %.2f over it", over));
                 standsAtTheEnd(s, spot, "slab");
             } finally {
-                ringHeight(ctx, 1.0f);
                 setBlocks(ctx, Map.of(new int[]{12, F, 6}, Blocks.AIR.defaultBlockState()));
                 resetRoutes(ctx);
             }
