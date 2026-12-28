@@ -220,6 +220,7 @@
 			"dev.testkit.gametest.SimTrapLeave1225Tests$GiveUp",
 			"dev.testkit.gametest.SimTrapLeave1225Tests$NoNodes",
 			"dev.testkit.gametest.SimOldTrapExit1225Tests",
+			"dev.testkit.gametest.SimTrapRun1227Tests",
 			"dev.testkit.gametest.SimBoulderPullback1224Tests",
 			"dev.testkit.gametest.SimAsDomeNoWay1128Tests",
 			"dev.testkit.gametest.SimAsUnsneakEnd1223Tests",

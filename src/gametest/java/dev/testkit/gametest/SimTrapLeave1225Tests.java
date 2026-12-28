@@ -299,6 +299,9 @@ public final class SimTrapLeave1225Tests {
         private long seen = LogTap.mark();
         int tick = -1;
         int awaitAt = -1;
+        int landAt = -1;
+        /** The room's own chest is taken by Secret Aura: nothing is counted for him, and all is noted from the landing on. */
+        boolean real;
         int secretAt = -1;
         int walkAt = -1;
         int gainAt = -1;
@@ -458,6 +461,13 @@ public final class SimTrapLeave1225Tests {
             at.add(mc.player.position());
             jumps.add(mc.player.input.keyPresses.jump());
             for (String l : LogTap.since(seen)) {
+                if (landAt < 0 && l.contains("Start-node warp landed")) {
+                    landAt = tick;
+                    walkAt = real ? tick : walkAt;
+                }
+                if (real && secretAt < 0 && landAt >= 0 && l.contains("Sim secret counted: ")) {
+                    secretAt = tick;
+                }
                 if (awaitAt < 0 && l.contains(awaitNode) && l.contains(" begins: player (")) {
                     awaitAt = tick;
                 }
@@ -473,12 +483,12 @@ public final class SimTrapLeave1225Tests {
                 refused += walkAt >= 0 && l.contains("cannot use abilities in this room") ? 1 : 0;
                 left |= l.contains("[AutoTrap] left " + trap);
                 if (walkAt >= 0 && said.size() < 60 && (l.contains("[TrapWalk]") || l.contains("[AutoTrap]") || l.contains("[AutoSecret]")
-                        || l.contains("[AutoRoutes] Node #"))) {
+                        || l.contains("[AutoRoutes] Node #") || real && (l.contains("[AutoRoutes]") || l.contains("Sim secret")))) {
                     said.add("t" + (tick - walkAt) + " " + l.substring(Math.max(0, l.indexOf('['))));
                 }
             }
             seen = LogTap.mark();
-            if (awaitAt >= 0 && secretAt < 0 && walkAt < 0 && tick >= awaitAt + 10) {
+            if (!real && awaitAt >= 0 && secretAt < 0 && walkAt < 0 && tick >= awaitAt + 10) {
                 // The sim's trap places no secret: one is counted through AwaitEvents' own click path.
                 BlockPos lever = mc.player.blockPosition().above(4);
                 mc.level.setBlock(lever, Blocks.LEVER.defaultBlockState(), 3);
