@@ -23,7 +23,7 @@ public class SimMissedSecrets1226Tests implements FabricClientGameTest {
     static final String OFF = "1226-sim-missed-off";
 
     static final String DEAR = "1226-sim-missed-dear";
-    /** goback-1227: Bridges with his route, which skips the far chest (rel 41,52,21). */
+    /** Bridges with his route, which skips the far chest (rel 41,52,21): left until nothing else is, then fetched. */
     static final String BRIDGES = "1227-sim-missed-bridges";
     static final String RESTART = "1227-sim-missed-restart";
     static final String PLAN = "1226-logic-missed-planner";
@@ -408,6 +408,9 @@ public class SimMissedSecrets1226Tests implements FabricClientGameTest {
                 failures.add("switched off, the chest the route skips was opened");
                 return;
             }
+            if (log.stream().anyMatch(l -> l.contains("for chest 41,52,21") || l.contains("chest held for last"))) {
+                failures.add("switched off, a trip to the chest was made");
+            }
             String off = ctx.computeOnClient(mc -> goBack());
             if (off != null) {
                 failures.add("switched off, it would still go back for the chest no node has (" + off + ")");
@@ -415,8 +418,8 @@ public class SimMissedSecrets1226Tests implements FabricClientGameTest {
             ctx.runOnClient(mc -> switchOn(true));
             String on = ctx.computeOnClient(mc -> goBack());
             System.out.println("[" + name + "] go-back with the switch off: " + off + ", on: " + on);
-            if (!"1 secret(s), 0 node(s)".equals(on)) {
-                failures.add("switched on, the go-back is not the chest on its own: " + on);
+            if (on != null) {
+                failures.add("switched on, the chest is weighed as a go-back before nothing else is left: " + on);
             }
             ctx.waitTicks(20);
             log = run(ctx, name, 2400, l -> l.stream().anyMatch(x -> x.contains("chest 41,52,21 taken")), failures);
@@ -425,9 +428,22 @@ public class SimMissedSecrets1226Tests implements FabricClientGameTest {
             }
         }
         ctx.waitTicks(10);
+        int held = first(log, "chest held for last"), trip = first(log, "for chest 41,52,21");
+        if (held < 0 || trip < held) {
+            failures.add("the far chest was not left for last (held-for-last line " + held + ", first trip line " + trip + ")");
+        }
         if (!opened(ctx, chest) || log.stream().noneMatch(l -> l.contains("[MissedSecrets] Bridges: chest 41,52,21 taken"))) {
             failures.add("the chest the route skips was not opened");
         }
+    }
+
+    private static int first(List<String> log, String part) {
+        for (int i = 0; i < log.size(); i++) {
+            if (log.get(i).contains(part)) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     /** What a sweep from 300 would go back to Bridges for, or null. */
