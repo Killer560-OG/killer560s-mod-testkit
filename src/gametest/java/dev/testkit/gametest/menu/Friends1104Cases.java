@@ -43,6 +43,7 @@ final class Friends1104Cases {
         MenuSuite.test(s, "1212-menu-fl-sync-once", Friends1104Cases::syncOnce);
         MenuSuite.test(s, "1212-menu-lfg-catches-up", Friends1104Cases::lfgCatchesUp);
         MenuSuite.test(s, "1212-menu-friends-partial-sync", Friends1104Cases::partialSync);
+        MenuSuite.test(s, "1222-menu-fl-forward", Friends1104Cases::flForward);
     }
 
     /** A sync that stopped part-way must not drop the friends it never reached, or their notes. */
@@ -311,6 +312,32 @@ final class Friends1104Cases {
             } finally {
                 PacketTrace.stop();
                 resetSync(c);
+            }
+        }
+    }
+
+    /** With the custom list on, a subcommand it does not have (accept, list, best) still reaches the server as typed, once. */
+    static void flForward(Session c) throws Exception {
+        List<String> typed = List.of("fl accept HxPalA", "fl list 2", "fl best");
+        List<String> sent = new CopyOnWriteArrayList<>();
+        try (SocialCases.Env env = new SocialCases.Env(c)) {
+            boolean was = c.onClient(mc -> (Boolean) Mod.call(Mod.cfg(CFG), "isEnabled"));
+            PacketTrace.tap = p -> {
+                if (p instanceof ServerboundChatCommandPacket cmd) {
+                    sent.add(cmd.command());
+                }
+            };
+            try {
+                c.ctx().runOnClient(mc -> Mod.call(Mod.cfg(CFG), "setEnabled", true));
+                c.ctx().waitTicks(2);
+                for (String line : typed) {
+                    c.ctx().runOnClient(mc -> mc.player.connection.sendCommand(line));
+                    c.ctx().waitTicks(3);
+                }
+                c.check(sent.equals(typed), "typed " + typed + ", the server got " + sent);
+            } finally {
+                PacketTrace.stop();
+                c.ctx().runOnClient(mc -> Mod.call(Mod.cfg(CFG), "setEnabled", was));
             }
         }
     }

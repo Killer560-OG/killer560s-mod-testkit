@@ -134,7 +134,7 @@ final class HxBeamsExit1129Cases {
                 && a.getAction() == ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK;
     }
 
-    private static List<Object> path(net.minecraft.client.Minecraft mc, Vec3 at, BlockPos block) {
+    static List<Object> path(net.minecraft.client.Minecraft mc, Vec3 at, BlockPos block) {
         try {
             Class<?> ether = Class.forName("com.killer560.hub.livemap.autoclear.ClearNode$EtherNode");
             Class<?> tu = Class.forName("com.killer560.hub.livemap.autoclear.TeleportUtils");
@@ -164,7 +164,7 @@ final class HxBeamsExit1129Cases {
         });
     }
 
-    private static int warps(Session c) {
+    static int warps(Session c) {
         return c.hx().call("dungeon.stats").getAsJsonObject().get("etherwarps").getAsInt();
     }
 

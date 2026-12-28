@@ -32,9 +32,13 @@ import java.util.List;
  *       differently (an icon draws only the trim's color).</li>
  *   <li>1101-menu-customitems-skins: Wither Goggles' skins found for a starred / fragged / reforged copy (by id and by
  *       name alone), a skin applied through the Skin list sets the drawn head texture, Clear Skin takes it off.</li>
+ *   <li>1222-menu-customitems-skins-new: the skins of Hypixel's 2026-12 patch (Cursed Skull, Polar Bear Lord) and the
+ *       thirteen older ones the table lacked are rows; each new one is offered for its helmet and draws on its head.</li>
  *   <li>1101-menu-customitems-picker: the Customize Custom Item page shows the applied item again on reopen, and Clear
  *       takes it off the item.</li>
  *   <li>1101-menu-colorpicker-dyes: the color picker's Hypixel Dyes button sets the item's color, Clear Dye resets it.</li>
+ *   <li>1222-menu-dyes-twilight-brass: Twilight Dye is in the Dyes list and both of its colors land on the item, Copper
+ *       Dye reads Brass Dye, the list is in name order.</li>
  *   <li>1101-menu-name-color-shadow: your name in exactly the picked color (a non-chat color is no longer snapped), the
  *       preview following a pick, Text Shadow giving every letter a shadow.</li>
  *   <li>1101-menu-objecthider-witherborn: the Witherborn wither (Invul 800) hidden and its client particles dropped; a
@@ -55,8 +59,10 @@ final class DocItems1101Cases {
     static void register(Session s) {
         MenuSuite.test(s, "1101-menu-customitems-rows", loud(DocItems1101Cases::rows));
         MenuSuite.test(s, "1101-menu-customitems-skins", loud(DocItems1101Cases::skins));
+        MenuSuite.test(s, "1222-menu-customitems-skins-new", loud(DocItems1101Cases::skinsNew));
         MenuSuite.test(s, "1101-menu-customitems-picker", loud(DocItems1101Cases::picker));
         MenuSuite.test(s, "1101-menu-colorpicker-dyes", loud(DocItems1101Cases::dyes));
+        MenuSuite.test(s, "1222-menu-dyes-twilight-brass", loud(DocItems1101Cases::dyesTwilight));
         MenuSuite.test(s, "1101-menu-name-color-shadow", loud(DocItems1101Cases::nameColour));
         MenuSuite.test(s, "1101-menu-objecthider-witherborn", loud(DocItems1101Cases::witherborn));
         MenuSuite.test(s, "1101-menu-modtag-styles", loud(DocItems1101Cases::modTag));
@@ -392,6 +398,162 @@ final class DocItems1101Cases {
         }
     }
 
+    // ---- 1222-menu-customitems-skins-new ---------------------------------------------------------------------------
+
+    /**
+     * The skin table after Hypixel's 2026-12 patch (mod customitems-skins-1222): the two new skins (Cursed Skull for the
+     * Helmet of Divan, Polar Bear Lord for the Magma Lord Helmet) and the thirteen older ones the table lacked are rows
+     * with their item and a head texture; no row's item carries Hypixel's fragged glyph; three older rows name the item
+     * the table had missed. Each new skin is offered for its helmet (plain and reforged), is drawn as a row of the Skin
+     * list, and picking it there puts its own texture on the head; a fragged helmet still finds its skins.
+     */
+    static void skinsNew(Session c) throws Exception {
+        try (AutoCloseable on = Mod.with(ADC, "Enabled", true); AutoCloseable gate = gateOff()) {
+            Mod.call(Mod.cfg(ADC), "clear");
+            List<?> all = (List<?>) Mod.staticCall("armourdye.ItemSkins", "all");
+            java.util.Map<String, Object> byId = new java.util.HashMap<>();
+            List<String> glyph = new ArrayList<>();
+            for (Object s : all) {
+                byId.put((String) Mod.call(s, "id"), s);
+                for (Object t : (List<?>) Mod.call(s, "targets")) {
+                    if (((String) t).chars().anyMatch(ch -> ch >= 0xE000 && ch <= 0xF8FF)) {
+                        glyph.add(Mod.call(s, "id") + " -> " + t);
+                    }
+                }
+            }
+            // id, name, an item it applies to. The first two came with the patch.
+            String[][] rows = {
+                    {"DIVAN_CURSED_SKULL", "Cursed Skull Skin", "Helmet of Divan"},
+                    {"MAGMA_LORD_POLAR_LORD", "Polar Bear Lord Skin", "Magma Lord Helmet"},
+                    {"CANDY_CANE_SUPERIOR_DRAGON", "Candy Cane Superior Dragon Skin", "Superior Dragon Helmet"},
+                    {"CLOVER_CROWN", "Clover Crown Skin", "Crown of Avarice"},
+                    {"ELECTRIC_SORROW", "Electric Sorrow Helmet Skin", "Sorrow Helmet"},
+                    {"FINAL_DESTINATION_ATLAS", "Atlas Skin", "Final Destination Helmet"},
+                    {"GLOSSY_MINERAL_SLIMEY", "Slimey Skin", "Glossy Mineral Helmet"},
+                    {"HELIANTHUS_MUTATED", "Mutated Helianthus Helmet Skin", "Helianthus Helmet"},
+                    {"HELIX_ELVEN", "Elven Helix Helmet Skin", "Helix Helmet"},
+                    {"REAPER_MASK_TRIBAL_ORC", "Tribal Orc Reaper Mask Skin", "Reaper Mask"},
+                    {"SHADOW_ASSASSIN_HOT_HEAD", "Hot Head Skin", "Shadow Assassin Helmet"},
+                    {"WITHER_GOGGLES_ECLIPSED_SPECTRE", "Eclipsed Spectre Wither Goggles Skin", "Wither Goggles"},
+                    {"WITHER_GOGGLES_KAUSON", "Kauson Wither Goggles Skin", "Shadow Goggles"},
+                    {"WITHER_GOGGLES_LAGOON_SPECTRE", "Lagoon Spectre Wither Goggles Skin", "Wither Goggles"},
+                    {"WITHER_GOGGLES_MIDNIGHT_SPECTRE", "Midnight Spectre Wither Goggles Skin", "Wither Goggles"},
+                    // Older rows whose lore names one more item now, or whose item the table had missed.
+                    {"MASTIFF_PUPPY", "Puppy Skin", "Wolfhound Helmet"},
+                    {"TARANTULA_REDBACK", "Redback Skin", "Primordial Helmet"},
+                    {"UNSTABLE_BABY", "Baby Skin", "Unstable Dragon Helmet"}};
+            List<String> wrong = new ArrayList<>();
+            for (String[] r : rows) {
+                Object s = byId.get(r[0]);
+                if (s == null) {
+                    wrong.add(r[0] + " (no row)");
+                } else if (!r[1].equals(Mod.call(s, "name")) || !((List<?>) Mod.call(s, "targets")).contains(r[2])
+                        || ((String) Mod.call(s, "texture")).length() < 100) {
+                    wrong.add(r[0] + " (" + Mod.call(s, "name") + " for " + Mod.call(s, "targets") + ")");
+                }
+            }
+            c.note(all.size() + " skins in the table; rows of this patch missing or wrong: " + wrong);
+            c.check(wrong.isEmpty(), wrong.size() + " skin rows are missing or wrong: " + wrong);
+            c.check(glyph.isEmpty(), "skin rows name an item with Hypixel's fragged glyph in it: " + glyph);
+
+            // A fragged helmet (Hypixel's glyph in front of its name) finds its skins by the plain item name.
+            c.onClient(mc -> {
+                mc.player.getInventory().setItem(11, sbItem(Items.PLAYER_HEAD, "STARRED_SHADOW_ASSASSIN_HELMET", "1222-skin-11",
+                        "\uE068 Ancient Shadow Assassin Helmet ✪✪✪✪✪"));
+                return null;
+            });
+            List<String> fragged = c.onClient(mc -> skinNames((List<?>) Mod.staticCall("armourdye.ItemSkins", "forItem",
+                    mc.player.getInventory().getItem(11))));
+            c.note("skins for a fragged Shadow Assassin Helmet: " + fragged);
+            c.check(fragged.contains("Hot Head Skin") && fragged.size() >= 6, "fragged Shadow Assassin Helmet skins " + fragged);
+
+            // What a helmet is offered: by its name alone, and as the reforged copy a player holds.
+            Object[][] helmets = {
+                    {9, "DIVAN_HELMET", "Helmet of Divan", "§6Jaded Helmet of Divan", "DIVAN_CURSED_SKULL"},
+                    {10, "MAGMA_LORD_HELMET", "Magma Lord Helmet", "§6Ancient Magma Lord Helmet", "MAGMA_LORD_POLAR_LORD"}};
+            for (Object[] h : helmets) {
+                int slot = (Integer) h[0];
+                Object skin = byId.get((String) h[4]);
+                String name = (String) Mod.call(skin, "name");
+                String texture = (String) Mod.call(skin, "texture");
+                List<String> plain = skinNames((List<?>) Mod.staticCall("armourdye.ItemSkins", "forNames", null,
+                        Mod.staticCall("armourdye.ItemSkins", "baseName", (String) h[2])));
+                List<String> held = skinNames((List<?>) Mod.staticCall("armourdye.ItemSkins", "forNames", null,
+                        Mod.staticCall("armourdye.ItemSkins", "baseName", (String) h[3])));
+                c.note(h[2] + " skins by name: " + plain + "; for '" + h[3] + "': " + held);
+                c.check(plain.contains(name) && held.contains(name), h[2] + " is not offered " + name + ": " + plain + " / " + held);
+
+                c.onClient(mc -> {
+                    mc.player.getInventory().setItem(slot, sbItem(Items.PLAYER_HEAD, (String) h[1], "1222-skin-" + slot,
+                            ((String) h[3]).replaceAll("§.", "")));
+                    return null;
+                });
+                List<String> forItem = c.onClient(mc -> skinNames((List<?>) Mod.staticCall("armourdye.ItemSkins", "forItem",
+                        mc.player.getInventory().getItem(slot))));
+                c.check(forItem.contains(name), "the " + h[2] + " in the inventory is not offered " + name + ": " + forItem);
+
+                Screen main = openOn(c, slot);
+                press(c, c.onClient(mc -> button(main, "Customize Custom Color")));
+                Screen page = screen(c);
+                AbstractWidget row = c.onClient(mc -> button(page, "Skin:"));
+                c.check(row.getMessage().getString().equals("Skin: None") && row.active, "Skin row " + row.getMessage().getString());
+                press(c, row);
+                Screen list = screen(c);
+                c.check(list != null && list.getClass().getSimpleName().equals("HypixelSkinScreen"), "the skin list did not open");
+                // Wheel down to the skin's row, read what the list draws, then click the row.
+                int at = c.onClient(mc -> {
+                    int idx = skinNames((List<?>) Mod.field(list, "shown")).indexOf(name);
+                    int px = (Integer) Mod.field(list, "panelX");
+                    int listY = (Integer) Mod.field(list, "listY");
+                    for (int i = 0; i < idx && (Integer) Mod.field(list, "scroll") + (Integer) Mod.field(list, "rows") <= idx; i++) {
+                        list.mouseScrolled(px + 30, listY + 10, 0, -1);
+                    }
+                    return idx < 0 ? -1 : idx - (Integer) Mod.field(list, "scroll");
+                });
+                List<String> drawn = c.onClient(mc -> {
+                    List<String> out = new ArrayList<>();
+                    for (Object[] run : ScreenSweepCases.runs(mc, list)) {
+                        out.add(((String) run[0]).strip());
+                    }
+                    return out;
+                });
+                c.check(at >= 0 && drawn.contains(name), "the Skin list does not draw a row for " + name + ": " + drawn);
+                c.onClient(mc -> {
+                    int px = (Integer) Mod.field(list, "panelX");
+                    int listY = (Integer) Mod.field(list, "listY");
+                    list.mouseClicked(new net.minecraft.client.input.MouseButtonEvent(px + 30, listY + at * 20 + 10,
+                            new net.minecraft.client.input.MouseButtonInfo(dev.testkit.compat.McKeys.mouse(0), 0)), false);
+                    return null;
+                });
+                c.ctx().waitTicks(3);
+                Object entry = c.onClient(mc -> Mod.call(main, "entry"));
+                String picked = entry == null ? null : (String) Mod.field(entry, "skinName");
+                String head = c.onClient(mc -> {
+                    var prof = mc.player.getInventory().getItem(slot).get(DataComponents.PROFILE);
+                    return prof == null ? null : prof.partialProfile().properties().get("textures").iterator().next().value();
+                });
+                c.note(h[2] + ": picked " + picked + ", head draws the skin's texture " + texture.equals(head));
+                c.check(name.equals(picked) && texture.equals(head),
+                        "picking " + name + " left skin " + picked + " and a head that is " + (head == null ? "plain" : "another texture"));
+                c.check(screen(c) == page, "picking a skin did not return to the page");
+                c.onClient(mc -> {
+                    Mod.call(page, "rebuildWidgets");
+                    return null;
+                });
+                String label = c.onClient(mc -> button(page, "Skin:").getMessage().getString());
+                c.check(label.equals("Skin: " + name), "Skin row reads " + label);
+                shot(c, ((String) h[4]).toLowerCase(java.util.Locale.ROOT));
+                press(c, c.onClient(mc -> button(page, "Clear Skin")));
+                c.check(c.onClient(mc -> Mod.call(main, "entry")) == null, "Clear Skin left an entry");
+                close(c);
+            }
+        } finally {
+            close(c);
+            Mod.call(Mod.cfg(ADC), "clear");
+            Mod.call(Mod.cfg(ADC), "save");
+        }
+    }
+
     private static List<String> skinNames(List<?> skins) {
         List<String> out = new ArrayList<>();
         for (Object s : skins) {
@@ -603,6 +765,101 @@ final class DocItems1101Cases {
             press(c, c.onClient(mc -> button(dyeList2, "Clear Dye")));
             int cleared = c.onClient(mc -> DyedItemColor.getOrDefault(mc.player.getInventory().getItem(9), 0xFF123456));
             c.check(cleared == 0xFF123456, "Clear Dye left " + Integer.toHexString(cleared));
+        } finally {
+            close(c);
+            Mod.call(Mod.cfg(ADC), "clear");
+            Mod.call(Mod.cfg(ADC), "save");
+        }
+    }
+
+    // ---- 1222-menu-dyes-twilight-brass ----------------------------------------------------------------------------
+
+    /**
+     * The Dyes list after Hypixel's 2026-12 patch (mod customitems-dyes-1222): Twilight Dye is a row, animated, and each
+     * of its two colors lands on the item (left click the first, right click the second); the dye Hypixel renamed reads
+     * Brass Dye, under its old id and color, and nothing reads Copper Dye; the rows are in name order.
+     */
+    static void dyesTwilight(Session c) throws Exception {
+        try (AutoCloseable on = Mod.with(ADC, "Enabled", true); AutoCloseable gate = gateOff()) {
+            Mod.call(Mod.cfg(ADC), "clear");
+            List<?> all = (List<?>) Mod.staticCall("armourdye.HypixelDyes", "all");
+            List<String> names = new ArrayList<>();
+            for (Object d : all) {
+                names.add((String) Mod.call(d, "name"));
+            }
+            int twilight = names.indexOf("Twilight Dye");
+            int brass = names.indexOf("Brass Dye");
+            c.note(all.size() + " dyes, Twilight Dye at row " + twilight + ", Brass Dye at row " + brass);
+            c.check(twilight >= 0, "no Twilight Dye in the Dyes list: " + names);
+            Object tw = all.get(twilight);
+            c.check("DYE_TWILIGHT".equals(Mod.call(tw, "id")) && (Integer) Mod.call(tw, "from") == 0x1B1F6C
+                    && (Integer) Mod.call(tw, "to") == 0x1D216F && (Boolean) Mod.call(tw, "animated"), "Twilight Dye row " + tw);
+            c.check(brass >= 0 && "DYE_COPPER".equals(Mod.call(all.get(brass), "id"))
+                    && (Integer) Mod.call(all.get(brass), "from") == 0xB87333
+                    && !(Boolean) Mod.call(all.get(brass), "animated"), "Brass Dye row " + (brass < 0 ? "missing" : all.get(brass)));
+            c.check(!names.contains("Copper Dye"), "the list still names Copper Dye");
+            List<String> sorted = new ArrayList<>(names);
+            java.util.Collections.sort(sorted);
+            c.check(names.equals(sorted) && new java.util.HashSet<>(names).size() == names.size(),
+                    "the Dyes list is not in name order, or names a dye twice: " + names);
+
+            c.onClient(mc -> {
+                mc.player.getInventory().setItem(9, sbItem(Items.LEATHER_CHESTPLATE, "TK_PLATE5", "1222-dyes", "Storm's Chestplate"));
+                return null;
+            });
+            Screen main = openOn(c, 9);
+            press(c, c.onClient(mc -> button(main, "Customize Custom Color")));
+            Screen page = screen(c);
+            press(c, c.onClient(mc -> button(page, "Color:")));
+            Screen picker = screen(c);
+            c.check(picker != null && picker.getClass().getSimpleName().equals("ColorPickerScreen"), "picker did not open");
+
+            // Each pick: open the list, wheel down to the row, read what it draws, click it with that button.
+            Object[][] picks = {
+                    {twilight, 0, 0xFF1B1F6C, "Twilight Dye (animated)"},
+                    {twilight, 1, 0xFF1D216F, "Twilight Dye (animated)"},
+                    {brass, 0, 0xFFB87333, "Brass Dye"}};
+            for (Object[] p : picks) {
+                int row = (Integer) p[0];
+                int mouse = (Integer) p[1];
+                int want = (Integer) p[2];
+                press(c, c.onClient(mc -> button(picker, "Hypixel Dyes")));
+                Screen dyeList = screen(c);
+                c.check(dyeList != null && dyeList.getClass().getSimpleName().equals("DyePickerScreen"), "dye list did not open");
+                List<String> drawn = c.onClient(mc -> {
+                    int px = (Integer) Mod.field(dyeList, "panelX");
+                    int listY = (Integer) Mod.field(dyeList, "listY");
+                    for (int i = 0; i < all.size()
+                            && (Integer) Mod.field(dyeList, "scroll") + (Integer) Mod.field(dyeList, "rows") <= row; i++) {
+                        dyeList.mouseScrolled(px + 40, listY + 9, 0, -1);
+                    }
+                    List<String> out = new ArrayList<>();
+                    for (Object[] run : ScreenSweepCases.runs(mc, dyeList)) {
+                        out.add((String) run[0]);
+                    }
+                    return out;
+                });
+                c.check(drawn.contains((String) p[3]) && !drawn.contains("Copper Dye"),
+                        "the list does not draw '" + p[3] + "' with its row in view: " + drawn);
+                c.onClient(mc -> {
+                    int px = (Integer) Mod.field(dyeList, "panelX");
+                    int listY = (Integer) Mod.field(dyeList, "listY");
+                    int at = row - (Integer) Mod.field(dyeList, "scroll");
+                    dyeList.mouseClicked(new net.minecraft.client.input.MouseButtonEvent(px + 40, listY + at * 18 + 9,
+                            new net.minecraft.client.input.MouseButtonInfo(dev.testkit.compat.McKeys.mouse(mouse), 0)), false);
+                    return null;
+                });
+                c.ctx().waitTicks(3);
+                Screen backTo = screen(c);
+                int pickerArgb = c.onClient(mc -> (Integer) Mod.call(picker, "currentArgb"));
+                int itemColour = c.onClient(mc -> DyedItemColor.getOrDefault(mc.player.getInventory().getItem(9), 0xFF123456));
+                c.note(p[3] + " with mouse button " + mouse + ": picker " + Integer.toHexString(pickerArgb) + ", item "
+                        + Integer.toHexString(itemColour) + ", want " + Integer.toHexString(want));
+                c.check(backTo == picker && pickerArgb == want && itemColour == want,
+                        p[3] + " (mouse button " + mouse + ") gave picker " + Integer.toHexString(pickerArgb) + " and item "
+                                + Integer.toHexString(itemColour) + ", not " + Integer.toHexString(want));
+            }
+            shot(c, "twilight");
         } finally {
             close(c);
             Mod.call(Mod.cfg(ADC), "clear");

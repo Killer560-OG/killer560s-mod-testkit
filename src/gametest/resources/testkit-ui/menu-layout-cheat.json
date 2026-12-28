@@ -360,14 +360,14 @@
       "auto clear": "Cheat build: kills the starred mobs of the dungeon's mob rooms with your Hyperion or Spirit Sceptre (never melee). Switch on here, then start and stop it with the Clear Toggle Key or /autoclear. Stops when you move, jump or attack, in the boss, or when nothing is left; a server correction only warns you (chat and a sound) and it carries on.",
       "auto correct": "Fixes common typing mistakes in the chat messages you send.",
       "auto dialogue": "Cheat build: clicks the first option in NPC dialogue, skipping anything that costs coins.",
-      "auto door opener": "Cheat build: right-clicks a locked Wither or Blood door once when you or a teammate picks up its key.",
+      "auto door opener": "Cheat build: right-clicks a locked Wither or Blood door while you or a teammate holds its key, once every Retry Delay, until it opens.",
       "auto experimentation table": "",
       "auto fairy souls": "Cheat build: walks the island route and clicks each Fairy Soul for you.",
       "auto gfs": "Runs /gfs to refill dungeon items from your sacks when you run low (cheat build only).",
-      "auto mask": "Cheat build: puts on your next death item (Phoenix, then the mask in Order) after Storm dies.",
+      "auto mask": "Cheat build: puts on your next death item (Phoenix, then the mask in Order) after Storm dies. Uses the Auto Mask tab's Phoenix Route and Swap Step Delay.",
       "auto melody's harp": "Plays any song you open in Melody's Harp by itself, to the end (cheat build only).",
       "auto meow": "Replies with a random cat line when a chat message says meow, purr, nya or mew.",
-      "auto puzzles": "Cheat build only. Solves dungeon puzzle rooms for you; each puzzle's solver must also be on.",
+      "auto puzzles": "Cheat build only. Solves dungeon puzzle rooms for you; each puzzle's solver must also be on, except for Auto Water Board.",
       "auto routes": "Cheat build: records what you do in a dungeon room and replays it when you land on its start node.",
       "auto sell": "Sells items on your sell list automatically while a sell screen is open; start it with /autosell start.",
       "auto simon says": "",
@@ -398,7 +398,7 @@
       "crosshair preview": "Your crosshair at its real in-game size. Click for another background, right click to go back; the strip below previews movement spread, recoil and target colors.",
       "custom crosshair": "Replaces the vanilla crosshair with the one you design here (both builds).",
       "custom scoreboard": "Replaces the sidebar with a custom styled scoreboard.",
-      "display options": "Borderless fullscreen, fullbright, Pack Disabler and the Amber main menu theme.",
+      "display options": "Borderless fullscreen, keeping the mouse in menus, Fullbright, the pause menu's icons and the Swap Accounts colors.",
       "door keys": "Circles the ground a dropped Wither or Blood Key can be picked up from (its 0.27.2 range).",
       "dot": "",
       "dungeon breaker": "",
@@ -498,7 +498,7 @@
       "vanilla": "",
       "video browser": "Shows YouTube Shorts in a small window pinned over Minecraft (Windows only).",
       "visibility": "",
-      "voice to text": "Turns your speech into text and sends it to party or guild chat, by Push To Talk or Open Mic.",
+      "voice to text": "Turns your speech into text and sends it to the chat you pick (party, all, guild, co-op or Mod Chat), by Push To Talk or Open Mic.",
       "waypoint routes": "Shows ordered waypoint routes for the current Skyblock area.",
       "window layout": "",
       "wither doors": "",
@@ -549,7 +549,7 @@
       "prevent misclicks": "Blocks right-clicks on an Arrow Align frame that already points the right way.",
       "solve time": "Posts how long Arrow Align took in chat when you finish.",
       "solver": "Shows the solution for this puzzle or device.",
-      "trigger bot": "Clicks blood mobs and Arrow Align frames for you once your crosshair is on them (cheat build only)."
+      "trigger bot": "Clicks an Arrow Align frame for you once your crosshair is on it (cheat build only)."
     },
     "Auction House": {
       "auction house browser": "Turns on the custom Auction House browser, opened with /killer560 ah or a keybind."
@@ -595,7 +595,7 @@
       "auto dialogue": "Cheat build: clicks the first option in NPC dialogue, skipping anything that costs coins."
     },
     "Auto Door Opener": {
-      "auto door opener": "Cheat build: right-clicks a locked Wither or Blood door once when you or a teammate picks up its key."
+      "auto door opener": "Cheat build: right-clicks a locked Wither or Blood door while you or a teammate holds its key, once every Retry Delay, until it opens."
     },
     "Auto Experimentation Table": {
       "auto e-table": ""
@@ -615,7 +615,7 @@
       "auto gfs": "Runs /gfs to refill dungeon items from your sacks when you run low (cheat build only)."
     },
     "Auto Kick": {
-      "auto kick": "While you queue in Party Finder, warns about or kicks a joiner whose S+ time on the floor is slower than its limit.",
+      "auto kick": "While you queue in Party Finder, kicks a joiner whose time (the one Judge By picks) is slower than the floor's limit, or who has no such time. A failed lookup never kicks.",
       "kicks (or warns) once a floor's target time is missed - off until every per-floor target below is set.": ""
     },
     "Auto Melody's Harp": {
@@ -773,7 +773,7 @@
       "custom names": "Opens the Name Changer: your own display name, its colors, and renames for other players.",
       "height": "Stretches your own player model up and down (0.5x-2x), in your own F5 view only.",
       "held item": "Opens Held Item Transform: the size, position and rotation of your first-person held item.",
-      "my size": "Your own player model's size (0.05x-2x); shared with other supporters while Share if Supporter is on.",
+      "my size": "Your own player model's size (0.05x-2x). While Share if Supporter is on, other players who have this mod see it too, at 0.5x or more.",
       "others' size": "Resizes every other player's model on your screen (0.05x-2x); never shared.",
       "player size": "Opens the player size settings: your own size, everyone else's, and your model's shape.",
       "reset": "Puts the size slider beside it back to 1.00x.",
@@ -840,7 +840,7 @@
       "room scoped": "Highlights every secret bat in the room you are in, however far away, instead of using Range. Starred mobs have no room or range limit.",
       "starred mob hitboxes": "Boxes starred mobs and secret bats, and highlights the F7/M7 wither boss.",
       "starred mobs": "Highlights starred mobs and minibosses during dungeon clear.",
-      "style": "How starred mobs and bats are highlighted: Outline Box, Filled Box, or Glow.",
+      "style": "How starred mobs and bats are highlighted: Outline, Fill, Fill + Outline or Glow.",
       "wither esp": "",
       "wither style": "How the wither highlight is drawn: Glow Hitbox or Hitbox Fill.",
       "wither boss highlight": "Highlights the F7/M7 wither bosses at any range while you can see them."
@@ -894,7 +894,7 @@
       "etherwarp waypoints": "Use /ew waypoint add [name] to mark the block you stand on with a box.",
       "no waypoints saved for the room you're standing in.": "",
       "style": "How Simon Says highlights are drawn: filled, outline, or both.",
-      "through walls": "Cheat build: draws starred mob and bat boxes through blocks."
+      "through walls": "Draws your /ew waypoint boxes through blocks. Off: you see a box only where nothing is in front of it."
     },
     "Experiments": {
       "click protection": "Blocks clicks on the wrong Chronomatron or Ultrasequencer slot; hold Shift to click anyway.",
@@ -1132,8 +1132,8 @@
       "hud scale": "Scales everything this mod draws at once, 5% to 300%: every HUD element (multiplying its own size, so per-element sizes are kept), this menu and the mod's other screens, its reskinned menus and its popups. Menus follow it between 50% and 300% and never grow past what fits the window. Saved with profiles.",
       "join discord": "Opens the mod's Discord server invite in your browser.",
       "mod": "",
-      "notify me of updates": "Tells you when you join a world if a newer release of the mod exists.",
-      "skyblock only": "Pauses every feature while you're not on Hypixel Skyblock or p3sim."
+      "notify me of updates": "Tells you once per launch, when you join a world, if a newer release of the mod exists.",
+      "skyblock only": "Pauses the Skyblock features while you're not on Hypixel Skyblock or p3sim. General ones such as the chat features, Zoom, Freecam and the Profile Viewer keep working."
     },
     "Mod Chat": {
       "mod chat": "A private chat with other mod users; send with /killer560 chat <message>."
@@ -1205,7 +1205,7 @@
       "p4 platform highlight": "F7/M7 only: boxes the platform you mine through to reach Necron."
     },
     "Party Commands": {
-      "party commands": "Turns on the Party Commands tab; each command still needs its own toggle."
+      "party commands": "Answers the ! commands that party or dungeon teammates and friends type. The ones that change the party need a teammate (or a friend's DM'd !invite), and most of those work only while you lead. Every command is on to begin with, and so is every chat but Guild and All Chat."
     },
     "Party Interop": {
       "cross-mod bridge": "Shares dungeon data both ways with users of Devonian, NoammAddons and Odin.",
@@ -1365,7 +1365,7 @@
     },
     "Storage Overlay": {
       "columns": "How many storage panels sit side by side.",
-      "overlay theme": "Amber (the original dark look), Dark (neutral grays) or Light, for the grid and the relocated inventory.",
+      "overlay theme": "The overlay's own look for the grid and the relocated inventory: Menu Theme (the default, follows the mod menu), Amber (the original dark look), Dark (neutral grays) or Light. A Menu Theme row below that is not on Default wins over it.",
       "scale": "Resizes the whole storage overlay, grid and inventory panel together.",
       "storage overlay enabled": "Shows all your Ender Chest pages and backpacks in a grid beside the menu."
     },
@@ -1390,7 +1390,7 @@
       "hide completion titles": "Hides the terminal completion title and subtitle on screen.",
       "highlight scale": "Size of the terminal solver visuals, 50-500%.",
       "label text color": "Color of the small label drawn on highlighted slots.",
-      "melody": "Detects the Melody terminal so Custom GUI and Auto Terminals can handle it.",
+      "melody": "Detects the Melody terminal so Custom GUI (and Auto Terminals, cheat build) can handle it.",
       "melody button color": "Color of the real buttons you click in Melody's Custom GUI.",
       "melody endpoint color": "Color of Melody's two fixed track endpoint panes in Custom GUI.",
       "melody keys": "Press 1-3 (1-4 on an old 4-row board) to click Melody's row buttons instead of using the mouse.",
@@ -1511,7 +1511,7 @@
       "video browser": "Shows YouTube Shorts in a small window pinned over Minecraft (Windows only)."
     },
     "Voice To Text": {
-      "voice to text": "Turns your speech into text and sends it to party or guild chat, by Push To Talk or Open Mic."
+      "voice to text": "Turns your speech into text and sends it to the chat you pick (party, all, guild, co-op or Mod Chat), by Push To Talk or Open Mic."
     },
     "Water Board Solver": {
       "water board solver": "Shows a countdown above each Water Board lever for when to flip it."

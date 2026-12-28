@@ -144,13 +144,13 @@ final class ScreenshotEdit1126Cases {
         c.onClient(mc -> ModScreenDriver.press(w));
     }
 
-    /** Types {@code name} over the name box's text and presses Enter in it. */
-    private static void enterName(UiCase c, Screen s, Object box, String name) {
+    /** Types {@code name} into the editor's name box and presses Enter, which commits it (the box has no button). */
+    private static void typeName(UiCase c, Screen editor, Object box, String name) {
         c.onClient(mc -> {
-            Mod.call(s, "setFocused", box);
-            Mod.call(box, "setFocused", true);
             Mod.call(box, "setValue", name);
-            MenuACases.key(s, InputConstants.KEY_RETURN, 0);
+            Mod.call(editor, "setFocused", box);
+            Mod.call(box, "setFocused", true);
+            MenuACases.key(editor, InputConstants.KEY_RETURN, 0);
             return null;
         });
     }
@@ -531,17 +531,17 @@ final class ScreenshotEdit1126Cases {
             ImageIO.write(orig, "png", other.toFile());
             Object box = Mod.field(e3, "nameBox");
             for (String bad : new String[]{"a?b", "x/y", "", "con\"x"}) {
-                enterName(c, e3, box, bad);
+                typeName(c, e3, box, bad);
                 c.ticks(4);
                 c.check(Files.isRegularFile(synth), "a refused name \"" + bad + "\" moved the file");
                 c.check(((String) Mod.call(e3, "statusText")).length() > 0 && !((String) Mod.call(e3, "statusText")).startsWith("Renamed"), "no reason shown for \"" + bad + "\": " + Mod.call(e3, "statusText"));
             }
-            enterName(c, e3, box, "k560-test-1126-other");
+            typeName(c, e3, box, "k560-test-1126-other");
             waitIdle(c, e3, "the refused rename");
             c.check(((String) Mod.call(e3, "statusText")).contains("already exists") && Files.isRegularFile(synth) && Files.isRegularFile(other),
                     "an existing name was not refused: " + Mod.call(e3, "statusText"));
             String renamed = "k560-test-1126-renamed";
-            enterName(c, e3, box, renamed);
+            typeName(c, e3, box, renamed);
             waitUntil(c, () -> Files.isRegularFile(dir.resolve(renamed + ".png")), 200, "the renamed file");
             Path moved = dir.resolve(renamed + ".png");
             made.add(moved);

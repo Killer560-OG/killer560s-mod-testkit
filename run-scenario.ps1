@@ -25,6 +25,8 @@
 #   -Minecraft <ver>     26.3 (default) or 26.2. Passes -Pminecraft_version and picks that version's jar. When it is
 #                        not given and -ModUnderTest is, it is read from the jar's fabric.mod.json (depends.minecraft);
 #                        a jar whose range excludes the run's version is refused, because loader would only refuse it later.
+#   -TimeoutSeconds <n>  deadline of the whole run. Not given: twice the known time of the listed cases (caseSecs in
+#                        testkit.properties) plus 180 s start-up, never under 240 (tools/deadline.ps1). Printed either way.
 #   -NoMod               run WITHOUT any mod (no -PmodUnderTest): a baseline, e.g. for 65-smoke-join-fingerprint.
 #   -ProgressMinutes <n> no-progress watchdog (default 20, env TESTKIT_PROGRESS_MINUTES, 0 = off): once a client exists, a
 #                        run whose client log gets no test-thread line for n minutes is killed (whole process tree) and
@@ -59,6 +61,12 @@ if ($ModUnderTest -and (Test-Path 'C:\Users\Hunter\km-scripts\runtimegate.ps1') 
 $here = $PSScriptRoot
 . (Join-Path $here "tools/testkit-config.ps1")
 $cfg = Get-TestkitConfig $here
+if (-not $PSBoundParameters.ContainsKey('TimeoutSeconds') -and $Scenario -ne "") {
+    . (Join-Path $here "tools/deadline.ps1")
+    $derived = Get-DerivedDeadline $Scenario $cfg.caseSecs
+    $TimeoutSeconds = $derived.Seconds
+    Write-Host "Deadline $TimeoutSeconds s from the case list: $($derived.CaseSeconds) s of cases ($($derived.Timed) timed, $($derived.Untimed) assumed) x2 + 180, at least 240"
+}
 
 if ($NoMod) {
     $ModUnderTest = ""
@@ -295,109 +303,38 @@ function Test-NewProgress {
 # The directory and the screen come from testkit.properties (windowSlotsDir, windowScreen).
 $slotDir = $cfg.windowSlotsDir
 $mySlot = -1
+. (Join-Path $PSScriptRoot "tools/window-slots.ps1")
 if ($Window -eq "" -or $Window -eq "auto") {
     $screen = Resolve-TestkitScreen $cfg.windowScreen
     if ($null -eq $screen) { $Window = "off" }
-}
-
-function Get-LiveSlots {
-    $live = @()
-    foreach ($f in Get-ChildItem -Path $slotDir -Filter "slot-*.txt" -ErrorAction SilentlyContinue) {
-        $owner = 0
-        try { $owner = [int]((Get-Content -Path $f.FullName -ErrorAction Stop | Select-Object -First 1)) } catch {}
-        if ($owner -gt 0 -and (Get-Process -Id $owner -ErrorAction SilentlyContinue)) {
-            $live += [int]($f.BaseName.Substring(5))
+    elseif ($screen.Hidden) { Write-Host "Window screen: $($screen.From)"; $hidden = $true; $Window = "off" }
+    else {
+        if ($screen.From -ne "configured") { Write-Host "Window screen: $($screen.From)" }
+        $mySlot = Request-Slot $slotDir
+        if ($mySlot -ge 0) {
+            $Window = Get-SlotTile $slotDir $mySlot $screen
+            Write-Host "Window slot $mySlot -> $Window"
+        } else {
+            $Window = ""
         }
     }
-    return @($live | Sort-Object)
-}
-
-function Get-SlotTile([int]$slot) {
-    $live = @(Get-LiveSlots)
-    if ($live -notcontains $slot) { $live = @($live + $slot | Sort-Object) }
-    $n = $live.Count
-    if ($n -le 4 -and ($live | Measure-Object -Maximum).Maximum -lt 4) {
-        $col = $slot % 2
-        $row = [math]::Floor($slot / 2)
-        $w = [int]($screen.W / 2)
-        $h = [int]($screen.H / 2)
-    } else {
-        $cols = [int][math]::Ceiling([math]::Sqrt($n))
-        $rows = [int][math]::Ceiling($n / $cols)
-        $idx = [array]::IndexOf($live, $slot)
-        $col = $idx % $cols
-        $row = [math]::Floor($idx / $cols)
-        $w = [int]($screen.W / $cols)
-        $h = [int]($screen.H / $rows)
-    }
-    return "$($screen.X + $col * $w),$($screen.Y + $row * $h),$w,$h"
-}
-
-if ($Window -eq "" -or $Window -eq "auto") {
-    New-Item -ItemType Directory -Force -Path $slotDir | Out-Null
-    for ($i = 0; $i -lt 16 -and $mySlot -lt 0; $i++) {
-        $f = "$slotDir/slot-$i.txt"
-        if (Test-Path $f) {
-            if (@(Get-LiveSlots) -contains $i) { continue }
-            Remove-Item -Path $f -Force -ErrorAction SilentlyContinue
-        }
-        try {
-            # CreateNew is atomic: two runs starting together cannot both take the same slot.
-            $fs = [System.IO.File]::Open($f, 'CreateNew', 'Write')
-            $bytes = [System.Text.Encoding]::ASCII.GetBytes("$PID")
-            $fs.Write($bytes, 0, $bytes.Length)
-            $fs.Close()
-            $mySlot = $i
-        } catch {}
-    }
-    if ($mySlot -ge 0) {
-        $Window = Get-SlotTile $mySlot
-        Write-Host "Window slot $mySlot -> $Window"
-    } else {
-        $Window = ""
-    }
-}
-
-if ($mySlot -ge 0) { Add-Type -TypeDefinition @'
-using System;
-using System.Runtime.InteropServices;
-public class WinSlot {
-  [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
-  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
-  public struct RECT { public int Left, Top, Right, Bottom; }
-}
-'@
 }
 
 # Keeps this run's client on its tile as other runs start and finish: compares the window's real rectangle with the
 # tile this slot should have now, and moves it when they differ (no focus change, no raise).
+$script:windowProblem = ""
 function Sync-SlotWindow {
     if ($mySlot -lt 0) { return }
-    $t = (Get-SlotTile $mySlot).Split(",") | ForEach-Object { [int]$_ }
+    $t = [int[]](Get-SlotTile $slotDir $mySlot $screen).Split(",")
     foreach ($c in Get-WatchedClient) {
         $p = Get-Process -Id $c.ProcessId -ErrorAction SilentlyContinue
-        if (-not $p -or $p.MainWindowHandle -eq 0) { continue }
-        $r = New-Object WinSlot+RECT
-        [WinSlot]::GetWindowRect($p.MainWindowHandle, [ref]$r) | Out-Null
-        if ([math]::Abs($r.Left - $t[0]) -gt 2 -or [math]::Abs($r.Top - $t[1]) -gt 2 -or
-                [math]::Abs(($r.Right - $r.Left) - $t[2]) -gt 2 -or [math]::Abs(($r.Bottom - $r.Top) - $t[3]) -gt 2) {
-            # HWND_BOTTOM, SWP_NOACTIVATE: the client goes behind whatever is open on the monitor, and takes no focus.
-            # SWP_ASYNCWINDOWPOS (0x4000), goldfix-1104: a plain SetWindowPos sends the move to the window's own thread and
-            # WAITS for it, so a hung client (render thread stuck) blocked this whole watch loop forever the first time
-            # another run moved the tiles - no deadline, no freeze kill (a forced hang sat 22 min past its 2 min
-            # watchdog until the backstop; the likely cause of gate-1104c's two-hour 26.2 hang).
-            [WinSlot]::SetWindowPos($p.MainWindowHandle, [IntPtr]::new(1), $t[0], $t[1], $t[2], $t[3], 0x4010) | Out-Null
-        }
+        if (-not $p -or $p.MainWindowHandle -eq 0 -or (Test-WindowAt $p.MainWindowHandle $t)) { continue }
+        $problem = Move-TestWindow $p.MainWindowHandle $t
+        if ($problem -and $problem -ne $script:windowProblem) { Write-Host $problem; $script:windowProblem = $problem }
     }
 }
 
-function Release-Slot {
-    if ($mySlot -lt 0) { return }
-    $f = "$slotDir/slot-$mySlot.txt"
-    $owner = ""
-    try { $owner = (Get-Content -Path $f -ErrorAction Stop | Select-Object -First 1) } catch {}
-    if ($owner -eq "$PID") { Remove-Item -Path $f -Force -ErrorAction SilentlyContinue }
-}
+function Release-Slot { Clear-Slot $slotDir $mySlot }
 
 # Ends this checkout's clients and servers with one look for both.
 function Stop-TestJavas([string]$why) {
@@ -461,7 +398,7 @@ function Get-RunStamp([switch]$Inputs) {
     $texts = @($launchSpec, "$here/build/testserver-launch.properties") + @(Get-ChildItem "$here/build/loom-cache/argFiles" -File | ForEach-Object { $_.FullName })
     $jars = @($texts | ForEach-Object { [regex]::Matches(([IO.File]::ReadAllText($_) -replace '\\\\', '\' -replace '\\:', ':'), '[A-Za-z]:\\[^;"\r\n]+?\.jar') } |
         ForEach-Object { $_.Value } | Sort-Object -Unique)
-    $s["compiled classes"] = Get-Listing @("classes", "resources", "libs", "testmod" | ForEach-Object { "$here/build/$_" })
+    $s["compiled classes"] = Get-Listing @("classes", "resources", "libs", "testmod", "timewarp" | ForEach-Object { "$here/build/$_" })
     $s["class path"] = Get-Listing $jars
     $s["run files"] = Get-Listing ($texts + @("$here/build/run/clientGameTest", "$here/build/testkit-fixtures", "$here/.gradle/loom-cache/launch.cfg"))
     $s["test server"] = Get-Listing @("mods", "eula.txt", "server.properties", "port-auto.txt", "port-pinned.txt", "config/GrimAC/config.yml" |

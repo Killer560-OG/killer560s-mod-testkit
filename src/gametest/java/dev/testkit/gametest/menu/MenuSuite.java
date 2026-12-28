@@ -148,6 +148,14 @@ public class MenuSuite implements FabricClientGameTest {
                 && Math.abs(mc.player.getY() - SPAWN_Y) < 1e-3 && Math.abs(mc.player.getX() - SPAWN_X) < 0.5, 100);
     }
 
+    /**
+     * The server puts him on the platform, {@code dz} blocks off its middle. After a jump of over 4 blocks the mod's gate holds
+     * every automated click for 6 ticks: one every 4 ticks, to 5 and -5 in turn, holds them all. End with 0.
+     */
+    static void stand(Session c, double dz) {
+        c.server().command("tp @a " + SPAWN_X + " " + SPAWN_Y + " " + (SPAWN_Z + dz));
+    }
+
     static boolean selected(String name) {
         String only = System.getenv("TESTKIT_MENU_ONLY");
         if (only == null || only.isBlank()) {
@@ -183,6 +191,7 @@ public class MenuSuite implements FabricClientGameTest {
                     TermFeatACases.register(s); // 1108: terminal sounds, click path, click order, queue terms
                     TermAutoNoSolver1124Cases.register(s); // 1124: Auto Terminals with the solver off
                     TermBurst1111Cases.register(s); // 1111-menu-term-burst-*: Auto Terminals Burst Finish (termburst-1111)
+                    TermNumbersGui1216Cases.register(s); // 1216-menu-term-numbers-gui-order (puzsim-1216c)
                     TermPlus1112Cases.register(s); // 1112-term-*: loaded gate, stall net, Burst Size sweep (termplus-1112)
                     TermBurstMode1116Cases.register(s); // 1116-term-bmode-*: Auto Terminals Mode: Burst (termburstonly-1116)
                     TermCameraDrift1218Cases.register(s); // 1218-menu-term-drift-*, 1218-same-termdrift-*: Auto Terminals Camera Drift (autoterms-cone-1218)
@@ -216,11 +225,16 @@ public class MenuSuite implements FabricClientGameTest {
                     PvCoop1214Cases.register(s); // 1214-menu-pv-coop-socials
                     PvList1202Cases.register(s); // 1202-menu-pvlist-*: Bank row shapes, no stripe flicker (pvlist-1202)
                     PvPanorama1124Cases.register(s); // 1124-menu-pvexact-neupano: NEU Classic's panorama (pv-styles-exact-1124k)
+                    MenuSuite.test(s, "1225-menu-lag-cost", c -> IslandCard1225.check(c, "gui.tab.LagCostTab", "Lag Cost", "Dungeons", "lagcost.LagCost"));
                     HotmTree1118Cases.register(s); // 1118-menu-hotmtree: the HOTM perk tree (hotmtree-1118)
                     AnvilCases.register(s);
                     s.register20(InvisibugTracer1125Cases::register); // 1125-menu-invisibug-tracer (invibug-tracer-1125)
                     EnderNode1128Cases.register(s); // 1128-menu-endernode-switches (endernode-1128)
                     RuneDisabler1222Cases.register(s); // 1222-menu-rune-disabler (rune-disabler-1222)
+                    MenuSuite.test(s, "1225-menu-class-reminders", c -> IslandCard1225.check(c, "gui.tab.ClassRemindersTab", "Class Reminders",
+                            "Dungeons", "classreminders.ClassReminders", "Reminder Sound: ON", "Wish Ready: ON", "Wish For Maxor (F7/M7 P1): ON",
+                            "Wish For Goldor (F7/M7 P3): ON", "Wish For Livid (F5/M5): ON", "Wish For The Giants (F6/M6): ON", "Castle of Stone Ready: ON",
+                            "Castle of Stone For Maxor (F7/M7 P1): ON", "Castle of Stone For The Giants (F6/M6): ON"));
                     BoxStyle1214Cases.register(s); // 1214-menu-boxstyle-* (outline-sweep-1214)
                     BazaarReskinCases.register(s);
                     PolishMenuCases.register(s); // 472, polish
@@ -344,7 +358,11 @@ public class MenuSuite implements FabricClientGameTest {
                     ScoreAlerts1209MenuCases.register(s);   // 1209-menu-scorealerts-sections (scorealerts-1209)
                     Autopilot1126MenuCases.register(s);
                     HideLow1129MenuCases.register(s);   // 1129-menu-autopilot-hidelow (ac-hide-low-1129)
+                    SellFull1223MenuCases.register(s);   // 1223-menu-autopilot-sellfull (ac-autosell-full-1223)
                     DvdSearch1216Cases.register(s);   // 1216-menu-dvd-search-off (dvdsearch-1216)
+                    BlockList1227Cases.register(s);   // 1227-menu-blocklist-* (feature-killswitch-1227)
+                    BlockListUse1227Cases.register(s);
+                    SearchOffSwitch1212Cases.register(s);   // 1212-menu-search-offswitch
                     // ---- 1124-menu-gaps-colors-*: the missing color and line-width rows ----
                     GapsColors1124Cases.register(s);
                     P4Style1129Cases.register(s);

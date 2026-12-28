@@ -167,9 +167,11 @@ public final class Session {
                     List<String> quiet = ctx.computeOnClient(mc -> Quiet.apply());
                     System.out.println("[" + name + "] QUIET profile: " + quiet.size() + " switch(es) off");
                 }
+                leaveDungeon(ctx);
                 setup.build(server, session);
                 ctx.waitTicks(40);
                 body.run(session);
+                leaveDungeon(ctx);
                 if (session.passed + session.failed == 0) {
                     server.mark(); // with cases, each one's end re-marks (below): a flag after the last case reaches the control's check
                 }
@@ -198,6 +200,20 @@ public final class Session {
             }
             Coverage.currentCase("");
         }
+    }
+
+    /** The mod's forced dungeon flags outlive a world change: one left on keeps every later case in the dungeon. */
+    private static void leaveDungeon(ClientGameTestContext ctx) {
+        if (!ModUnderTest.loaded("killer560smod")) {
+            return;
+        }
+        ctx.runOnClient(mc -> {
+            Mod.staticCall("secrets.DungeonState", "simBossEnds");
+            Mod.staticCall("secrets.DungeonState", "setRoomSim", false);
+            if ((Boolean) Mod.staticCall("secrets.DungeonState", "isSimOverrideActive")) {
+                Mod.staticCall("secrets.DungeonState", "toggleSimOverride");
+            }
+        });
     }
 
     /**
@@ -351,6 +367,9 @@ public final class Session {
                 System.out.println("[" + caseName + "] no screenshot: " + shotFailed);
             }
             SuiteVerdict.failCase(caseName, t);
+            // A kept run log holds only the client's output: say here what the server did to him while the case ran.
+            server.since().stream().filter(l -> SERVER_SAID.matcher(l).find()).limit(12)
+                    .forEach(l -> System.out.println("[" + caseName + "] server: " + l));
             Report.caseFinished(caseName, "FAIL", "", t.getClass().getSimpleName() + ": " + t.getMessage(),
                     server.since(), LogTap.since(logMark));
         } finally {
@@ -358,10 +377,15 @@ public final class Session {
                 ctx.runOnClient(mc -> dev.testkit.harness.Latency.remove());
             }
             currentCase = null;
+            LogTap.EXPECTED_ERRORS.clear();
             server.mark(); // sessionend-simflag-1123: nothing a case already judged is judged again; later flags are the session's
             Coverage.currentCase(name);
         }
     }
+
+    /** Server lines that say why he was moved, held up or dropped. */
+    private static final java.util.regex.Pattern SERVER_SAID = java.util.regex.Pattern.compile(
+            "moved too quickly|moved wrongly|Can't keep up|lost connection|Disconnecting|Grim \\S{1,3} \\S+ failed|Exception");
 
     // ---- selection -------------------------------------------------------------------------------------------
 

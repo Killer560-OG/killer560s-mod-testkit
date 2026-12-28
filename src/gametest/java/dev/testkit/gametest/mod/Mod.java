@@ -119,7 +119,8 @@ public final class Mod {
         String getter = findMethod(target.getClass(), "is" + property, 0) != null ? "is" + property : "get" + property;
         Object old = call(target, getter);
         call(target, "set" + property, value);
-        return () -> call(target, "set" + property, old);
+        // On the config object of that moment: a case that calls the config's load() has put a new one in place.
+        return () -> call(cfg(configClass), "set" + property, old);
     }
 
     // ---- members ----------------------------------------------------------------------------------------------

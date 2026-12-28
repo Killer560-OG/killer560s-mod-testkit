@@ -38,8 +38,9 @@ import java.util.Locale;
  *   <li>1222-logic-layout-guess-idle: one guess is worked out when the map changes and none over 40000 more ticks, which
  *       allocate nothing, nor when the map item is read again unchanged; the shared layout answers type, confidence (1
  *       for a known room) and the Blood Room pick; the corner turns into the real room when the map shows it.</li>
- *   <li>1222-logic-layout-guess-draw: the guessed corner is split into the special rooms it can be, the likeliest the
- *       widest, each darker than a real one, inside a thin outline in the menu theme's color; no shown room is painted
+ *   <li>1222-logic-layout-guess-draw: with 2 puzzles on the tab list the guessed corner is split into the special rooms
+ *       it can be, the likeliest the widest, each a little darker than a real one, with no outline;
+ *       with no count there it is the puzzle alone (the others are less than half as likely); no shown room is painted
  *       over; nothing once the map shows the room or with the switch off.</li>
  *   <li>1222-logic-layout-guess-scan (cheat): the scanned trap room replaces the wrong puzzle guess, in the view and,
  *       with Funny Map on, through the shared layout and the painter; the unscanned rest stays guessed.</li>
@@ -53,6 +54,7 @@ public final class LayoutGuess1222Cases {
 
     private static final String PL = "livemap.PredictedLayout";
     private static final String LMF = "livemap.LiveMapFeature";
+    private static final String SRG = "livemap.SpecialRoomGuess";
     private static final List<String> SPECIAL = List.of("PUZZLE", "TRAP", "CHAMPION");
     /** Grid cells: the corner tile 5,5, a Cathedral tile and the Entrance. */
     private static final int CORNER = 120;
@@ -223,12 +225,10 @@ public final class LayoutGuess1222Cases {
             Object layout = poll(false);
             String type = String.valueOf(Mod.call(layout, "type", CORNER));
             List<String> kinds = kinds(layout);
-            int outline = (Integer) Mod.staticCall("gui.ThemeAccent", "accent", 0xFFCC6600) & 0x00FFFFFF | 0xC0000000;
             List<int[]> all = fills(saved[0]);
             List<int[]> corner = on(all, CORNER_RECT);
-            List<int[]> strips = new ArrayList<>(corner);
-            strips.removeIf(f -> f[4] == outline && (f[2] - f[0] == 1 || f[3] - f[1] == 1));
-            c.check("his corner can be more than one special room, " + type + " the likeliest",
+            List<int[]> strips = corner;
+            c.check("2 puzzles, one open: his corner can be more than one special room, " + type + " the likeliest",
                     kinds.size() > 1 && kinds.contains(type), kinds.toString());
             boolean joined = strips.size() == kinds.size();
             boolean dark = joined;
@@ -247,8 +247,8 @@ public final class LayoutGuess1222Cases {
             c.check("... each in its own color, darker than a real room of that kind", joined && dark, show(strips));
             int[] own = joined ? strips.get(kinds.indexOf(type)) : CORNER_RECT;
             c.check("... the likeliest the widest", joined && own[2] - own[0] == widest, kinds + ": " + show(strips));
-            c.check("... inside a thin outline in the menu theme's color on its four sides, and nothing else",
-                    corner.size() - strips.size() == 4, show(corner));
+            c.check("... with no outline or anything else of its own over it", corner.stream().allMatch(f -> f[4] >>> 24 == 0xFF),
+                    show(corner));
             List<int[]> over = new ArrayList<>();
             over.addAll(on(all, 40, 60, 76, 96)); // Cathedral
             over.addAll(on(all, 80, 60, 116, 96)); // Grand Library
@@ -263,7 +263,14 @@ public final class LayoutGuess1222Cases {
             c.check("the map shows the corner room: its guess is gone at once", shown.isEmpty(), show(shown));
 
             Mod.staticCall(LMF, "testLoadMapColors", (Object) SHOT);
-            poll(false);
+            puzzles(-1);
+            List<String> alone = kinds(poll(false));
+            List<int[]> one = on(fills(saved[0]), CORNER_RECT);
+            c.check("no puzzle count on the tab list: the trap and the miniboss are less than half as likely, the whole corner"
+                    + " is one strip in the puzzle's color", alone.equals(List.of("PUZZLE")) && one.size() == 1
+                    && one.get(0)[0] == CORNER_RECT[0] && one.get(0)[2] == CORNER_RECT[2] && darker(one.get(0)[4],
+                    (Integer) Mod.staticCall("livemap.MapPainter", "typeColor", "PUZZLE", saved[0])), alone + ": " + show(one));
+
             Mod.call(saved[1], "setLayoutGuess", false);
             List<int[]> off = fills(saved[0]);
             c.check("the switch off: nothing is drawn", off.isEmpty(), off.size() + " fill(s)");
@@ -407,13 +414,14 @@ public final class LayoutGuess1222Cases {
         return out;
     }
 
-    /** Funny Map off, the switch on, the Skyblock gate out of the way, guesses worked out at once on F7 and none
-     *  remembered from an earlier case. Answers {LiveMapConfig, PredictiveRoomsConfig, the three values to put back}. */
+    /** Funny Map off, the switch on, the Skyblock gate out of the way, 2 puzzles on the tab list, guesses worked out at
+     *  once on F7 and none remembered from an earlier case. Answers {LiveMapConfig, PredictiveRoomsConfig, the three values
+     *  to put back, what puts the puzzle count back}. */
     private static Object[] begin() {
         Object lm = Mod.staticCall("livemap.LiveMapConfig", "getInstance");
         Object pc = Mod.staticCall("livemap.predict.PredictiveRoomsConfig", "getInstance");
         Object[] saved = {lm, pc, Mod.call(lm, "isFunnyMapRaw"), Mod.call(pc, "isLayoutGuessRaw"),
-                Mod.staticCall("util.SkyblockGate", "isEnabled")};
+                Mod.staticCall("util.SkyblockGate", "isEnabled"), puzzles(2)};
         Mod.staticCall("util.SkyblockGate", "setEnabled", false);
         Mod.call(lm, "setFunnyMap", false);
         reset();
@@ -431,6 +439,23 @@ public final class LayoutGuess1222Cases {
         Mod.call(saved[0], "setFunnyMap", saved[2]);
         Mod.call(saved[1], "setLayoutGuess", saved[3]);
         Mod.staticCall("util.SkyblockGate", "setEnabled", saved[4]);
+        ((Runnable) saved[5]).run();
+    }
+
+    /** "Puzzles: (count)" on the tab list, as if read this second; -1: no such line. The mod keeps the last count it read, so
+     *  a case that does not set it guesses with the one an earlier case left. The answer puts the old count back. */
+    public static Runnable puzzles(int count) {
+        Object oldCount = Mod.field(SRG, "puzzleCount");
+        Object oldRows = Mod.field(SRG, "puzzleRows");
+        Object oldRead = Mod.field(SRG, "puzzleReadMs");
+        Mod.setField(SRG, "puzzleCount", count);
+        Mod.setField(SRG, "puzzleRows", "");
+        Mod.setField(SRG, "puzzleReadMs", Long.MAX_VALUE / 2);
+        return () -> {
+            Mod.setField(SRG, "puzzleCount", oldCount);
+            Mod.setField(SRG, "puzzleRows", oldRows);
+            Mod.setField(SRG, "puzzleReadMs", oldRead);
+        };
     }
 
     /** No scanned floor and no map item. */
