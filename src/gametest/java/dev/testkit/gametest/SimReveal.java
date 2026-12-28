@@ -37,10 +37,6 @@ final class SimReveal {
         return wasGrid[idx].toString().startsWith("DOOR");
     }
 
-    boolean isRoom(int idx) {
-        return wasGrid[idx].toString().equals("ROOM");
-    }
-
     void hide(int idx) {
         if (hidden.add(idx)) {
             grid[idx] = unknown;
