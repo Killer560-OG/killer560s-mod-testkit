@@ -3011,10 +3011,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         String label = (old ? "trapchest" : "trappearl") + (act == null ? "" : " " + act) + (again ? " again" : "");
         String cheat = "com.killer560.hub.cheatutils.CheatUtilsConfig";
         boolean ownClickFlags = act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK && trapControl(c, act, "MultiActionsC");
-        // The pearl waits a tick for his own use, click or swap, and the aura for his swap: his every tick would hold them
+        // The pearl waits a tick for his own use, click or swap, and the aura for his click or swap: his every tick would hold them
         // for good, so these go every third tick, and what counts is that both went out and GrimAC stayed silent.
-        boolean spaced = act == dev.testkit.gametest.SameTick.Act.SWAP || !old && (act == dev.testkit.gametest.SameTick.Act.USE
-                || act == dev.testkit.gametest.SameTick.Act.ATTACK);
+        boolean spaced = act == dev.testkit.gametest.SameTick.Act.SWAP || act == dev.testkit.gametest.SameTick.Act.ATTACK
+                || !old && act == dev.testkit.gametest.SameTick.Act.USE;
         resetRoutes(ctx);
         arena(ctx, false);
         c.server().command("effect give @a minecraft:resistance 120 4 true");
@@ -3068,6 +3068,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     blocks.put(new int[]{4, F + 2, 9}, "minecraft:chest[facing=north]");
                 } else {
                     for (int z = 4; z <= 8; z++) {
+                        for (int x = 13; x <= 24; x++) {
+                            for (int y = F + 9; y <= F + 17; y++) {
+                                blocks.put(new int[]{x, y, z}, "minecraft:air"); // the room's own ceiling
+                            }
+                        }
                         for (int x = 15; x <= 24; x++) {
                             blocks.put(new int[]{x, F + 18, z}, "minecraft:stone");
                             if (x >= 20) {
