@@ -32,6 +32,10 @@ import java.util.regex.Pattern;
  *   <li>1225-sim-autocrypt-prince-far: 300 is reached, his tomb was seen early and its chunk is long gone from the client: the
  *   run goes for him first.</li>
  *   <li>1225-sim-autocrypt-noprince: a floor without one: no word of a Prince, and no slower than without Auto Crypt.</li>
+ *   <li>1228-sim-autocrypt-spare-prince: the tab counts four crypts and the Prince, still to come, makes five: the crypt
+ *   tombs beside the room cleared on the way to him stay shut.</li>
+ *   <li>1228-sim-autocrypt-spare-unreach: the same with his tomb walled into bedrock: once he is given up a crypt is opened
+ *   after all.</li>
  * </ul>
  * The first five FAIL on a jar that leaves him for last (no Prince in its plans); the last holds there too.
  */
@@ -43,6 +47,9 @@ public class SimAutoCryptPrince1225Tests implements FabricClientGameTest {
     private static final String AWAY = "1225-sim-autocrypt-prince-away";
     private static final String FAR = "1225-sim-autocrypt-prince-far";
     private static final String NONE = "1225-sim-autocrypt-noprince";
+    private static final String SPARE = "1228-sim-autocrypt-spare-prince";
+    private static final String UNREACH = "1228-sim-autocrypt-spare-unreach";
+    private static final String CRYPT_OPENING = "[AutoClear] Prince: crypt of ";
     /**
      * 1223-sim-tttgaps-last's floor with Cathedral for Flags, and Leaves, its one room with a Prince, where New Trap was: the
      * sim's trap has no secret, so a run that goes there stands at its route's await for good, and a room on the wither path
@@ -76,7 +83,7 @@ public class SimAutoCryptPrince1225Tests implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
-        for (String name : List.of(LOGIC, VISIT, GAP, AWAY, FAR, NONE)) {
+        for (String name : List.of(LOGIC, VISIT, GAP, AWAY, FAR, NONE, SPARE, UNREACH)) {
             if (System.getProperty("testkit.scenario", "").isBlank() || Scenario.skip(name)) {
                 continue;
             }
@@ -126,6 +133,8 @@ public class SimAutoCryptPrince1225Tests implements FabricClientGameTest {
                 case GAP -> gap(ctx, failures);
                 case AWAY -> away(ctx, failures);
                 case FAR -> far(ctx, failures);
+                case SPARE -> spare(ctx, failures, false);
+                case UNREACH -> spare(ctx, failures, true);
                 default -> none(ctx, failures);
             };
         } catch (Throwable t) {
@@ -136,6 +145,7 @@ public class SimAutoCryptPrince1225Tests implements FabricClientGameTest {
                 stop();
                 configure(false, false, "SOLO_300");
                 ModUnderTest.set(ModUnderTest.config(AS_CONFIG), "setDoPuzzles", true);
+                paul("AUTO");
                 ModUnderTest.set(ModUnderTest.config(PUZ_CONFIG), "setAutoTicTacToeEnabled", false);
                 ModUnderTest.set(ModUnderTest.config(AC_CONFIG), "setEnabled", false);
                 ModUnderTest.set(ModUnderTest.config(AR_CONFIG), "setEnabled", routesBefore);
@@ -330,6 +340,153 @@ public class SimAutoCryptPrince1225Tests implements FabricClientGameTest {
             failures.add("with Auto Crypt on the same rooms took " + took[2] + " tick(s), without " + took[1]);
         }
         return "on " + took[0] + ", off " + took[1] + ", on again " + took[2] + " tick(s)";
+    }
+
+    /**
+     * Slabs is left to clear with crypt tombs beside it, Flags (cleared) has the Prince, the tab counts four crypts and the
+     * secrets found leave no point short with him and the crypt he counts as, one short without them.
+     */
+    private static String spare(ClientGameTestContext ctx, List<String> failures, boolean walled) {
+        String name = walled ? UNREACH : SPARE;
+        Set<String> rooms = Set.of("Slabs");
+        bareFloor(ctx, SimAcBloodFirst1118Tests.FIXED_FLOOR);
+        if (!Set.of("Flags").equals(princeRooms(ctx))) {
+            failures.add("the floor's Princes are in " + princeRooms(ctx) + ", not in Flags alone");
+            return "";
+        }
+        SimMobFloorTests.giveItems(ctx, "ASPECT_OF_THE_VOID", "BAT_WAND", "HYPERION", "SUPERBOOM_TNT", "DUNGEONBREAKER",
+                "ENDER_PEARL");
+        for (SimAutoClearTests.Room r : SimAutoClearTests.floor(ctx)) {
+            if (r.mob() && !rooms.contains(r.name())) {
+                ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM + "SimRoomState", "markCleared",
+                        new Class<?>[]{String.class}, new Object[]{r.name()}));
+            }
+        }
+        ctx.runOnClient(mc -> {
+            paul("FORCE_OFF");
+            ModUnderTest.staticCall(SIM + "SimScore", "creditRoomSecrets", new Class<?>[]{String.class, int.class},
+                    new Object[]{"test", ((Integer) score("secretsTotal") * 35 + 39) / 40});
+            fourCrypts();
+        });
+        SimAutoClearTests.setMode(ctx, "ANY_MOB_ROOM", "SPIRIT_SCEPTRE");
+        ctx.waitTicks(40);
+        ctx.runOnClient(mc -> configure(true, false, "SOLO_300"));
+        // His tomb is read before the start, so the first plan counts on him.
+        BlockPos tomb = ctx.computeOnClient(mc -> (BlockPos) ModUnderTest.staticCall(SIM + "SimPrince", "position"));
+        if (tomb == null || !"Flags".equals(stand(ctx, "Flags", 0, 0))) {
+            failures.add("no Prince on the floor, or no way to stand in Flags");
+            return "";
+        }
+        long mark = LogTap.mark();
+        boolean read = false;
+        for (int i = 0; i < 400 && !read; i++) {
+            ctx.waitTicks(1);
+            ctx.computeOnClient(SimAutoCryptPrince1225Tests::readTombs);
+            read = LogTap.since(mark).stream().anyMatch(l -> l.contains("a Prince's tomb in Flags"));
+        }
+        if (!read) {
+            failures.add("the Prince's tomb was never read");
+            return "";
+        }
+        if (walled && !wallIn(ctx)) {
+            failures.add("the Prince's tomb could not be walled in");
+            return "";
+        }
+        if (!"Entrance".equals(stand(ctx, "Entrance", 5, 3))) {
+            failures.add("no way to stand in the Entrance");
+            return "";
+        }
+        List<Line> log = run(ctx, name, "", walled ? 3600 : 2400, false, failures, l -> {
+            int given = at(l, 0, "is still alive");
+            return cleared(l, rooms) && (walled ? given >= 0 && at(l, given, CRYPT_OPENING) >= 0
+                    && ctx.computeOnClient(mc -> (Integer) score("cryptsBlown")) >= 5 : at(l, 0, PRINCE_FELL) >= 0);
+        });
+        int blown = ctx.computeOnClient(mc -> (Integer) score("cryptsBlown"));
+        int slabs = at(log, 0, "[Sim] room cleared: Slabs (");
+        int dead = at(log, 0, PRINCE_FELL);
+        int opening = at(log, 0, CRYPT_OPENING);
+        everyRoom(log, rooms, "", failures);
+        if (walled) {
+            int given = at(log, 0, "is still alive");
+            if (dead >= 0) {
+                failures.add("the walled in Prince fell");
+            } else if (given < 0) {
+                failures.add("the Prince was never tried and given up");
+            } else if (opening >= 0 && opening < given) {
+                failures.add("a crypt was opened while he was still to come: " + strip(log.get(opening).text()));
+            } else if (opening < 0 || blown != 5) {
+                failures.add("after he was given up no fifth crypt was opened (count " + blown + ")");
+            }
+        } else {
+            if (opening >= 0) {
+                failures.add("a spare crypt was opened: " + strip(log.get(opening).text()));
+            }
+            if (dead < 0) {
+                failures.add("the Prince of Flags was never killed");
+            } else if (slabs < 0 || dead < slabs) {
+                failures.add("he did not clear Slabs before the Prince died: the case could not act");
+            }
+            if (blown != 5) {
+                failures.add("the sim counts " + blown + " crypts, not 5");
+            }
+        }
+        return "Slabs cleared at line " + slabs + ", Prince fell at " + dead + ", first crypt opening at " + opening
+                + ", sim crypts " + blown;
+    }
+
+    private static void paul(String mode) {
+        Object v = ModUnderTest.enumValue(SCORE_CONFIG + "$PaulMode", mode);
+        ModUnderTest.call(ModUnderTest.config(SCORE_CONFIG), "setPaulMode", new Class<?>[]{v.getClass()}, new Object[]{v});
+    }
+
+    /** Client thread: the sim's tab counts four crypts from here on, and every one blown after adds to it. */
+    private static void fourCrypts() {
+        try {
+            var blown = cls(SIM + "SimScore").getDeclaredField("cryptsBlown");
+            blown.setAccessible(true);
+            blown.setInt(null, 4);
+        } catch (ReflectiveOperationException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    /** Bedrock in place of everything within four blocks of the Prince's tomb but the tomb itself. */
+    private static boolean wallIn(ClientGameTestContext ctx) {
+        java.util.concurrent.atomic.AtomicReference<Boolean> done = new java.util.concurrent.atomic.AtomicReference<>();
+        ctx.runOnClient(mc -> {
+            BlockPos p = mc.player.blockPosition();
+            Set<BlockPos> tomb = new LinkedHashSet<>();
+            for (Object f : (List<?>) ModUnderTest.staticCall("com.killer560.hub.secretwaypoints.CryptScanner", "scan",
+                    new Class<?>[]{net.minecraft.world.level.Level.class, int[].class},
+                    new Object[]{mc.level, new int[]{p.getX() - 40, p.getZ() - 40, p.getX() + 40, p.getZ() + 40}})) {
+                if ("PRINCE".equals(String.valueOf(ModUnderTest.call(f, "type", new Class<?>[0], new Object[0])))) {
+                    for (Object b : (List<?>) ModUnderTest.call(f, "blocks", new Class<?>[0], new Object[0])) {
+                        tomb.add((BlockPos) b);
+                    }
+                }
+            }
+            if (tomb.isEmpty()) {
+                done.set(false);
+                return;
+            }
+            var server = mc.getSingleplayerServer();
+            var dimension = mc.level.dimension();
+            server.execute(() -> {
+                var level = server.getLevel(dimension);
+                var box = net.minecraft.world.level.levelgen.structure.BoundingBox.encapsulatingPositions(tomb)
+                        .orElseThrow().inflatedBy(4);
+                for (BlockPos b : BlockPos.betweenClosed(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(),
+                        box.maxZ())) {
+                    if (!tomb.contains(b)) {
+                        level.setBlock(b, net.minecraft.world.level.block.Blocks.BEDROCK.defaultBlockState(), 2);
+                    }
+                }
+                done.set(true);
+            });
+        });
+        ctx.waitFor(mc -> done.get() != null, 200);
+        ctx.waitTicks(10);
+        return done.get();
     }
 
     // ---- the planner --------------------------------------------------------------------------------------------------
