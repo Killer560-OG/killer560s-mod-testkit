@@ -340,15 +340,24 @@ public class SimLayoutGuess1222Tests implements FabricClientGameTest {
             return SimMapItemTests.quads(state);
         });
         screenshot(ctx, "interactive");
+        // the same screen without the switch: a real door the map darkens reads like a guessed one, so only a difference counts
+        ctx.runOnClient(mc -> Mod.set(PCFG, "setLayoutGuess", false));
+        ctx.waitTicks(5);
+        List<int[]> plain = ctx.computeOnClient(mc -> {
+            GuiRenderState state = new GuiRenderState();
+            McCompat.screen(mc).extractRenderState(new GuiGraphicsExtractor(mc, state, -1, -1), -1, -1, 0f);
+            return SimMapItemTests.quads(state);
+        });
+        ctx.runOnClient(mc -> Mod.set(PCFG, "setLayoutGuess", true));
         ctx.runOnClient(mc -> McCompat.setScreen(mc, null));
         ctx.waitTicks(2);
         println("guessed doors: Stream Safe " + doors(ctx, safe) + ", Interactive Map " + doors(ctx, screen));
         if (doors(ctx, safe) < 8) {
             failures.add("no guessed floor on the map with Stream Safe on");
         }
-        if (screen.isEmpty() || doors(ctx, screen) != 0) {
+        if (screen.isEmpty() || screen.size() != plain.size() || doors(ctx, screen) != doors(ctx, plain)) {
             failures.add("the sim's Interactive Map paints a guess over its full floor or was not drawn: " + screen.size()
-                    + " fill(s), " + doors(ctx, screen) + " guessed door(s)");
+                    + " fill(s) with the switch on, " + plain.size() + " with it off");
         }
     }
 
