@@ -15076,7 +15076,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             int uses = useTicks(s).size();
             String line = String.format(Locale.ROOT, "trip-menu %s: open %d ticks (still open %s), %d warp(s) under it, at %s as he "
                             + "closed it; the next warp %d tick(s) after his close; %d use(s), server etherwarps %d; given up: %s",
-                    when, MENU_TICKS, open, under, at, wait, uses, delta(before, "etherwarps"), gaveUp);
+                    when, MENU_TICKS, open, under, at, wait, uses, serverWarps(before, m), gaveUp);
             println(line);
             c.note(line);
             check(open, "his menu was not open to the end - nothing tested");
@@ -15089,11 +15089,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             check(wait <= 8, "the next warp went only " + wait + " tick(s) after he closed his menu");
             check(logHas(m, "[AutoSecret] route " + room + " finished"), "Auto Secret never saw the route finish");
             check(stopped, "Auto Secret was still running with nothing left to do");
-            check(uses == planned + 2 && delta(before, "etherwarps") == uses, uses + " use(s) and "
-                    + delta(before, "etherwarps") + " server etherwarp(s) for " + planned + " trip warp(s) and 2 of the route");
-            for (Sample x : useTicks(s)) {
-                check(x.shift(), "a warp's use went out on tick " + x.tick() + " without the server having the sneak");
-            }
+            check(uses == planned + 2 && serverWarps(before, m) == uses, uses + " use(s) and "
+                    + serverWarps(before, m) + " server warp(s) for " + planned + " trip warp(s) and 2 of the route");
+            checkSneaks(useTicks(s), m);
             dev.testkit.gametest.SameTick.judge(c, st, "trip-menu " + when, dev.testkit.gametest.SameTick.Expect.APART);
         } finally {
             dev.testkit.harness.PacketWatch.stop();
