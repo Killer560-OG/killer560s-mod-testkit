@@ -165,6 +165,10 @@ measure a layout, the bookkeeping) are in .claude/rules/cases-ui.md.
   2" on the cold open: count the client's own packet); "drawn within the last 500 ms" (899: the 2560x1440 screenshot
   took longer; use "drawn since the scene was set up"); and two console `data get` reads assumed to land inside a 5-tick
   Blink hold (each is a round trip of a tick or more: check the hold was still running when the answer came).
+- **A case that judges single frames needs frames, not time** (flake-boulderline-1225, 2026-12-25): a loaded PC draws one
+  frame a tick, so Auto Boulder's nine ticks of turning gave nine frames, one under the ten 93-solve-boulderline-1202
+  wants. `FrameClock.waitForFrames(3)` holds each tick back until three frames were drawn, 0 ends it.
+  `-PclientJvmArgs=-Dtestkit.maxFps=20` makes any PC that slow, to prove such a case.
 - A key test hook flipped TRUE then FALSE then TRUE with only one tick between reads as ONE press: the feature's tick
   never saw the key up. BlinkTests.pressCharge waits a tick after letting go (1025-blink-charge-arm's "second press" did
   nothing).
@@ -302,6 +306,9 @@ measure a layout, the bookkeeping) are in .claude/rules/cases-ui.md.
 - `System.out.printf` does NOT reach the gametest log - only `println` does. Scenario 82 printed its PASS line and
   silently dropped every per-floor number behind it, so the run "passed" with nothing to read. Use
   `System.out.println(String.format(...))`.
+- `/playsound` and the plugin's `sound` send an UNREGISTERED sound: on the client `getRegisteredName()` is "[unregistered]",
+  while Hypixel's sounds are registered. A feature that goes by that name hears nothing (Auto Creeper Beams, all of
+  1223-hx-beamsmelee-same-* on their first run): use `hx().call("sound", "id", .., "registered", true, ..)`.
 - `c.server().command("playsound ... @p ~ ~ ~ ...")` runs at the console's position (world origin): "The sound is too
   far away to be heard" and the client gets nothing. Use `execute at @p run playsound ...` (1101-ap3-crystal-*,
   2026-11-01). To prove a sound did or did not PLAY, read `harness/SoundProbe.count("minecraft:<id>")` (every sound

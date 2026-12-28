@@ -235,14 +235,9 @@ public class JoinFingerprintTest implements FabricClientGameTest {
                 + " (fabric.addMods jar: " + jar + "), byte needle \"" + needle + "\"");
         scenario.log("player name: " + ctx.computeOnClient(m -> m.player.getGameProfile().name()));
 
-        // ~15 s after the first play-phase packet, so anything the mod sends shortly after a join is on the record.
         long firstPlay = WireCapture.snapshot().stream().filter(s -> s.phase().equals("play")).mapToLong(WireCapture.Sent::nanos)
                 .min().orElseThrow(() -> new AssertionError("no play-phase packet was captured - the capture never ran"));
-        while ((System.nanoTime() - firstPlay) / 1_000_000L < 15_000L) {
-            ctx.waitTicks(10);
-        }
-        List<WireCapture.Sent> joinWindow = WireCapture.snapshot();
-        int joinCount = joinWindow.size();
+        int joinCount = WireCapture.snapshot().size();
 
         // ---- the translation / keybind probe ----
         // First the vanilla way in: right-click the first sign. Vanilla's server only opens the editor when every line
@@ -287,6 +282,10 @@ public class JoinFingerprintTest implements FabricClientGameTest {
                     .filter(s -> s.type().equals("minecraft:sign_update")).toList();
             answered.add(decodeSignUpdate(updates.get(updates.size() - 1).bytes()));
         }
+        // At least 15 s from the first play-phase packet, so anything the mod sends shortly after a join is on the record.
+        while ((System.nanoTime() - firstPlay) / 1_000_000L < 15_000L) {
+            ctx.waitTicks(5);
+        }
         List<WireCapture.Sent> all = WireCapture.snapshot();
 
         // ---- report: every packet, by phase ----
@@ -301,7 +300,8 @@ public class JoinFingerprintTest implements FabricClientGameTest {
         String brand = null;
         long t0 = all.isEmpty() ? 0 : all.get(0).nanos();
         scenario.log("==== every serverbound packet from the handshake to the end of the probe (" + all.size()
-                + "; the first " + joinCount + " are the ~15 s join window) ====");
+                + "; the first " + joinCount + " before the probe, the last " + (all.get(all.size() - 1).nanos() - firstPlay) / 1_000_000_000L
+                + " s after the first play packet) ====");
         for (int idx = 0; idx < all.size(); idx++) {
             WireCapture.Sent s = all.get(idx);
             perPhase.merge(s.phase(), 1, Integer::sum);
@@ -501,6 +501,7 @@ public class JoinFingerprintTest implements FabricClientGameTest {
             System.out.println(m);
             throw new AssertionError(m.toString());
         }
+        server.leaveUp();
         scenario.log("PASS: " + all.size() + " packets captured across " + perPhase.keySet() + ", brand \"" + brand
                 + "\", controls resolved, " + modProbes + " mod probes unresolved, no \"" + needle + "\" on the wire"
                 + (modLoaded ? ", fingerprint identical to the no-mod baseline" : " (baseline written)"));

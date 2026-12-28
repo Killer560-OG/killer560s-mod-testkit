@@ -275,6 +275,15 @@ final class FlipHub1216Cases {
             c.ctx().runOnClient(mc -> Mod.call(hub(), "setMaxHoldHours", 48));
             String capped = c.onClient(mc -> verdict(true, "BIG", 20_000_000.0, 72.0));
             c.check(capped.startsWith("false "), "Max Hold Time 2 Days let a 3 day flip through: " + capped);
+            // Both flippers hold a bought flip at its cost for Max Hold Time, but only while its row shows.
+            String held = c.onClient(mc -> {
+                Object on = Mod.staticCall("ahflip.AhRelistMacro", "cutLossHours");
+                Mod.call(hub(), "setHoldScoring", false);
+                Object off = Mod.staticCall("ahflip.AhRelistMacro", "cutLossHours");
+                Mod.call(hub(), "setHoldScoring", true);
+                return on + " " + off;
+            });
+            c.check(held.equals("48.0 72.0"), "hours at cost with Hold Time Scoring on, then off: " + held);
             c.ctx().runOnClient(mc -> Mod.call(hub(), "setMaxHoldHours", 0));
 
             // History: three flips of this item took an hour each, the market says three days.

@@ -414,6 +414,7 @@ public class SimMapWarpTests implements FabricClientGameTest {
         String depthNote = null;
         int checkWarps = -1;
         int checkDepth = -1;
+        boolean checkFragile = false;
         for (String l : LogTap.since(mark)) {
             Matcher m = PLANNED.matcher(l);
             if (m.find()) {
@@ -427,6 +428,7 @@ public class SimMapWarpTests implements FabricClientGameTest {
                     if (c.find()) {
                         checkWarps = Integer.parseInt(c.group(1));
                         checkDepth = Integer.parseInt(c.group(2));
+                        checkFragile = c.group(3) != null;
                     }
                 }
             }
@@ -503,8 +505,13 @@ public class SimMapWarpTests implements FabricClientGameTest {
             } else if (!warps.trim().matches("\\d+") || Integer.parseInt(warps.trim()) > checkWarps) {
                 // More warps than the no-preference plan is the bug; FEWER (13 vs 14 on 26.2, 2026-10-06) only means the
                 // no-preference search is not perfectly minimal itself, and the centered plan is fine.
-                failures.add(label + ": " + warps + " warp(s), but the fewest without the center preference is "
-                        + checkWarps + " - landing nearer the center must never cost a warp");
+                String more = label + ": " + warps + " warp(s), but the fewest without the center preference is " + checkWarps;
+                // A plan with a hop that lands only at its exact aim is no yardstick: the mod flies the longer one whose hops hold.
+                if (checkFragile || depthNote.contains("left out: a hop of it holds only at its exact aim")) {
+                    println("  " + more + " with a hop that holds only at its exact aim - not counted");
+                } else {
+                    failures.add(more + " - landing nearer the center must never cost a warp");
+                }
             }
         }
         if (noRoomRoute && travelled < 1) {
@@ -567,7 +574,7 @@ public class SimMapWarpTests implements FabricClientGameTest {
             + " (-?[0-9.]+), (-?[0-9.]+)\\) to BlockPos\\{x=(-?\\d+), y=(-?\\d+), z=(-?\\d+)\\}");
     /** The mod's [check] plan of the same click without the center preference (killer560.test.checkFewest). */
     private static final Pattern CHECK_FEWEST = Pattern.compile("\\[check\\] without the cent(?:re|er) preference: (\\d+)"
-            + " warp\\(s\\), landing (\\d+) block");
+            + " warp\\(s\\), landing (\\d+) block\\(s\\) from the tile cent(?:re|er)(, ONE STILL FRAGILE)?");
     private static final List<String> DEPTHS = new ArrayList<>();
     private static final boolean[] FULL_WARM_BEFORE_PAUSE = {false};
     private static final boolean[] QUICK_NOT_WARM = {false};

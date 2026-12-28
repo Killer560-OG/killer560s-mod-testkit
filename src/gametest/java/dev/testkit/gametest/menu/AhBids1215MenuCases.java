@@ -29,6 +29,8 @@ import java.util.Map;
  *       Manage Auctions.</li>
  *   <li>1215-menu-ahbids-timed: Auto Relist ON with nothing known to do: nothing runs until the timed look at Your Bids
  *       is due, then it collects a won entry.</li>
+ *   <li>1224-menu-ahbids-moved: the server moves him for 3 s from the moment Your Bids opens, so the mod's gate holds every
+ *       click. The won flip is still collected in that cycle; it used to give up once 30 held tries were counted as clicks.</li>
  *   <li>1215-menu-ahbids-same-{click,swap,use}: the claim case with his own container click, hotbar swap or right click
  *       in the ticks of the automated clicks (SameTick); the harness fails any GrimAC flag.</li>
  * </ul>
@@ -45,6 +47,7 @@ final class AhBids1215MenuCases {
     static void register(Session s) {
         MenuSuite.test(s, "1215-menu-ahbids-claim", c -> claim(c, null));
         MenuSuite.test(s, "1215-menu-ahbids-timed", AhBids1215MenuCases::timed);
+        MenuSuite.test(s, "1224-menu-ahbids-moved", AhBids1215MenuCases::moved);
         MenuSuite.test(s, "1215-menu-ahbids-same-click", c -> claim(c, SameTick.Act.SCREEN_CLICK));
         MenuSuite.test(s, "1215-menu-ahbids-same-swap", c -> claim(c, SameTick.Act.SWAP));
         MenuSuite.test(s, "1215-menu-ahbids-same-use", c -> claim(c, SameTick.Act.USE));
@@ -180,6 +183,52 @@ final class AhBids1215MenuCases {
                 });
             }
             cleanup(c, gate);
+        }
+    }
+
+    static void moved(Session c) throws Exception {
+        if (legit(c)) {
+            return;
+        }
+        MenuKit.reset(c);
+        c.server().command("clear @a");
+        boolean gate = c.onClient(mc -> (Boolean) Mod.staticCall("util.SkyblockGate", "isEnabled"));
+        try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
+            String flip = Relist1102MenuCases.stack(KEY);
+            JsonObject none = bidsPage(Map.of(), Map.of());
+            JsonObject won = FlipCroesusCases.item(flip, "§fPaper", "§7Seller: §bAlice", "§7Buy it now: §61,000 coins", "", "§eClick to inspect!");
+            JsonObject bids = bidsPage(Map.of(10, won), Map.of(10, FlipCroesusCases.open(view(flip, "Paper",
+                    Relist1102MenuCases.mainMenu(none, none)))));
+            c.hx().call("menu.onCommand", Hx.args("name", "ah", "menu", Relist1102MenuCases.mainMenu(bids, none)));
+
+            cfg.set(CFG, "MaxBuyPrice", 1L).set(CFG, "AutoRelist", false).set(CFG, "FlipperEnabled", true);
+            c.ctx().runOnClient(mc -> {
+                Mod.staticCall("util.SkyblockGate", "setEnabled", false);
+                Mod.staticCall(MACRO, "resetForTest");
+                Mod.staticCall(MACRO, "noteBoughtForTest", KEY, "Paper");
+            });
+            for (int i = 0; i < 1200 && !FlipCroesusCases.clicksOn(c, "Auction House").contains(13); i++) {
+                c.ctx().waitTicks(1);
+            }
+            for (int i = 0; i < 64; i++) {
+                if (i % 4 == 0) {
+                    MenuSuite.stand(c, i % 8 == 0 ? 5 : -5);
+                }
+                c.ctx().waitTicks(1);
+            }
+            List<Integer> meanwhile = FlipCroesusCases.clicksOn(c, "Your Bids");
+            c.check(meanwhile.isEmpty(), "premise: clicked " + meanwhile + " on Your Bids while he was being moved");
+            waitDone(c, 1200);
+            String status = Relist1102MenuCases.status(c);
+            c.note("moved for 64 ticks: " + status + "; clicks " + FlipCroesusCases.allClicks(c));
+            c.check(status.startsWith("0|1|false|IDLE|") && status.endsWith("claimed 1, listed 0"), "the server moved him for 3 s as"
+                    + " Your Bids opened, and the cycle ended with " + status);
+            c.check(FlipCroesusCases.clicksOn(c, "Your Bids").equals(List.of(10)), "clicks on Your Bids "
+                    + FlipCroesusCases.clicksOn(c, "Your Bids") + ", want the won flip once");
+            c.check(c.onClient(mc -> mc.player.getInventory().countItem(Items.PAPER)) == 1, "the flip is not in the inventory");
+        } finally {
+            cleanup(c, gate);
+            MenuSuite.stand(c, 0);
         }
     }
 

@@ -47,8 +47,10 @@ final class HxDungeonCases {
         doorKeys(s);
         architect(s);
         autoGfsUnknown(s);
+        s.test("1223-hx-gfs-second-item", HxDungeonCases::gfsSecond); // registers /gfs: after the case that needs none
         quiz(s);
         liveMap(s);
+        mapShare(s);
         interop(s);
         teammates(s);
     }
@@ -942,6 +944,51 @@ final class HxDungeonCases {
         });
     }
 
+    /**
+     * Hypixel's answer to one /gfs lets the next item be asked for at once; until it answers nothing goes out. All of it runs
+     * inside the 5 s a request may stay unanswered, so the timeout cannot be what let the later ones through.
+     */
+    private static void gfsSecond(Session c) {
+        String GFS = "gfs.LegitGfs";
+        String SACKS = "util.SackCommands";
+        boolean was = c.onClient(mc -> (Boolean) Mod.staticCall(GFS, "isEnabled"));
+        try {
+            hub(c);
+            c.hx().stub(null, "gfs");
+            c.hx().give(4, "minecraft:air");
+            run(c, () -> {
+                Mod.staticCall(GFS, "setEnabled", true);
+                Mod.staticCall(SACKS, "answered");
+            });
+            c.ctx().waitTicks(5);
+            type(c, "/k gfs pearl");
+            long at = System.currentTimeMillis();
+            awaitCommand(c, "gfs ender_pearl 16", 40);
+            c.hx().chat("Moved over to the Dungeon Hub.");
+            c.ctx().waitTicks(3);
+            type(c, "/k gfs boom");
+            c.waitUntil("the refusal line", mc -> ((java.util.List<net.minecraft.client.multiplayer.chat.GuiMessage>) Mod.field(dev.testkit.compat.McCompat.chat(mc), "allMessages"))
+                    .stream().anyMatch(g -> g.content().getString().contains("Can't refill Superboom TNT here")), 60);
+            c.check(commandsStarting(c, "gfs").size() == 1, "before Hypixel answered the server saw " + commandsStarting(c, "gfs"));
+            c.hx().chat("Moved 16 Ender Pearl from your Sacks to your inventory.");
+            c.ctx().waitTicks(3);
+            type(c, "/k gfs boom");
+            awaitCommand(c, "gfs superboom_tnt 64", 20);
+            c.hx().chat("You have no Superboom TNT in your Sacks!");
+            c.ctx().waitTicks(3);
+            type(c, "/k gfs leap");
+            awaitCommand(c, "gfs spirit_leap 16", 20);
+            long took = System.currentTimeMillis() - at;
+            c.check(took < 4800, "premise: the three requests took " + took + " ms, want them inside the 5 s timeout");
+            c.note(commandsStarting(c, "gfs") + " in " + took + " ms");
+        } finally {
+            run(c, () -> {
+                Mod.staticCall(GFS, "setEnabled", was);
+                Mod.staticCall(SACKS, "answered");
+            });
+        }
+    }
+
     // ---- 115 Auto GFS on a server with no /gfs --------------------------------------------------------------------
 
     /**
@@ -1056,6 +1103,33 @@ final class HxDungeonCases {
                 c.check(k1 == 3, "door cell kind " + k1 + " (3 = door)");
                 c.note("noise map not calibrated; entrance+room+door map -> calibrated, cell0 room, cell1 door, cell2 cleared room");
             } finally {
+                c.hx().call("give", "slot", 8, "stack", "minecraft:air");
+            }
+        });
+    }
+
+    /** Share Extra Data's map item from a map item really held, and none from one that was a sim floor's. */
+    private static void mapShare(Session s) {
+        s.test("1227-hx-mapshare-item", c -> {
+            try (Settings set = new Settings(c).with("livemap.LiveMapConfig", "Enabled", true)) {
+                dungeon(c);
+                run(c, () -> Mod.staticCall("livemap.DungeonMapScanner", "reset"));
+                c.hx().call("surface.map", "id", 9011, "rects", List.of(
+                        List.of(5, 5, 16, 16, 30), List.of(25, 5, 16, 16, 63), List.of(21, 11, 4, 4, 63)));
+                c.hx().give(8, "minecraft:filled_map[map_id=9011]");
+                c.waitUntil("DungeonMapScanner.isCalibrated()",
+                        mc -> (Boolean) Mod.staticCall("livemap.DungeonMapScanner", "isCalibrated"), 80);
+                c.ctx().waitTicks(10);
+                List<?> items = c.onClient(mc -> (List<?>) Mod.staticCall("livemap.MapShareCollector", "collectForTest"));
+                c.check(items.size() == 1, "one item from the held map, got " + items.size());
+                String item = (String) items.get(0);
+                c.check(item.contains("\"pixelsGz\"") && item.length() < 8000, "the picture goes packed; item of " + item.length() + " characters");
+                run(c, () -> Mod.staticCall("livemap.DungeonMapScanner", "markSimForTest"));
+                int sim = c.onClient(mc -> ((List<?>) Mod.staticCall("livemap.MapShareCollector", "collectForTest")).size());
+                c.check(sim == 0, "a sim floor's map was copied");
+                c.note("real map -> 1 packed item of " + item.length() + " characters; sim map -> none");
+            } finally {
+                run(c, () -> Mod.staticCall("livemap.DungeonMapScanner", "reset"));
                 c.hx().call("give", "slot", 8, "stack", "minecraft:air");
             }
         });
