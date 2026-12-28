@@ -647,6 +647,7 @@
 			"dev.testkit.gametest.perf.AutoIdleBenchTest",
 			"dev.testkit.gametest.perf.ArRenderBenchTest",
 			"dev.testkit.gametest.perf.PerfGateTest",
+			"dev.testkit.gametest.perf.PhoneViewPerfTest",
 			"dev.testkit.gametest.perf.PerfFixesTest",
 			"dev.testkit.gametest.perf.NametagPerfBenchTest",
 			"dev.testkit.gametest.perf.MixinBenchTest",
