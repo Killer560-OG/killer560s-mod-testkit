@@ -47,7 +47,9 @@ final class HxCursorStay1225Cases {
         c.ctx().waitTicks(2);
         menu(c, "Page 1");
         c.ctx().waitTicks(2);
-        middle = mouse(c);
+        if (middle == null) { // the first page, with the card off: with it on, a page soon after the last one keeps the old spot
+            middle = mouse(c);
+        }
         double[] at = c.onClient(mc -> new double[]{mc.getWindow().getScreenWidth() / 2 + 77, mc.getWindow().getScreenHeight() / 2 - 41});
         c.ctx().getInput().setCursorPos(at[0], at[1]);
         c.ctx().waitTicks(2);
@@ -86,6 +88,7 @@ final class HxCursorStay1225Cases {
 
     private static void cursor(Session c) {
         Object cfg = Mod.field(F, "CFG");
+        middle = null;
         try {
             hub(c);
             run(c, () -> Mod.call(cfg, "setEnabled", false));
