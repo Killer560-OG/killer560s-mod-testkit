@@ -251,7 +251,7 @@ public class SimAsDomeNoWay1128Tests implements FabricClientGameTest {
                     }
                 }
             }
-            if (!aura && clicked < 0 && routeEnd >= 0 && now - routeEnd >= LEVER_AFTER_TICKS) {
+            if (!aura && clicked < 0 && routeEnd >= 0 && now - routeEnd >= LEVER_AFTER_TICKS && firstFail >= 0) {
                 String click = ctx.computeOnClient(mc -> click(mc, lever));
                 clicked = now;
                 println(label + ": lever click at tick " + now + " (" + (now - routeEnd) + " after the route's end): " + click);

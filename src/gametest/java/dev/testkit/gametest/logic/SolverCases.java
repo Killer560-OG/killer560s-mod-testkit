@@ -279,6 +279,16 @@ final class SolverCases {
         c.eq("chronomatron stale foil replays the first note", 30, Mod.call(tie, "chronomatronNextClickSlot"));
         c.eq("chronomatron stale foil loses to the lit tile", 32, Mod.call(tie, "chronomatronFollowingClickSlot"));
 
+        // logspam-1223: High and Grand light a tile three slots tall, and every reveal warned of two tiles (slots 14 and 32).
+        long mark = dev.testkit.gametest.LogTap.mark();
+        Object tall = R.construct(EXP);
+        Mod.call(tall, "select", "Chronomatron (High)");
+        Mod.call(tall, "observe", List.of(cell(49, "minecraft:clock", 1, false, "Timer"), cell(14, "minecraft:blue_terracotta", 1, true, "Note"),
+                cell(23, "minecraft:blue_terracotta", 1, true, "Note"), cell(32, "minecraft:blue_terracotta", 1, true, "Note")), false, 0L);
+        c.eq("chronomatron three-slot tile is one note", 14, Mod.call(tall, "chronomatronNextClickSlot"));
+        c.eq("chronomatron warnings for one three-slot tile", 0L, dev.testkit.gametest.LogTap.since(mark).stream()
+                .filter(l -> l.contains("different tiles foiled")).count());
+
         // Ultrasequencer: numbers shown under glowstone give the order (count - 1 -> slot).
         Object ultra = R.construct(EXP);
         Mod.call(ultra, "select", "Ultrasequencer (Supreme)");
