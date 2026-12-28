@@ -932,6 +932,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             s.test("62-argrim-1222-rhythm-secret-10", c -> caseSecretAuraSame(c, dev.testkit.gametest.SameTick.Act.ATTACK, 0, 2, 0));
             s.test("62-argrim-1222-rhythm-secret-13", c -> caseSecretAuraSame(c, dev.testkit.gametest.SameTick.Act.ATTACK, 0, 1, 3));
             s.test("62-argrim-crypt", GrimAutoRoutesTests::caseCrypt);
+            s.test("62-argrim-1227-cryptmana", GrimAutoRoutesTests::caseCryptMana);
             s.test("62-argrim-1015-cryptaim", GrimAutoRoutesTests::caseCryptAim); // crypt-aim-1015
             // mineslever-1202 (written out for a ready line's preflight): 62-argrim-1202-cryptlever,
             // 62-argrim-1202-cryptlever-same-useclick, 62-argrim-1202-cryptlever-same-dig, 62-argrim-1202-cryptlever-same-swap,
@@ -12607,6 +12608,54 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
      * it starts its uses must come at the cadence of a held right click, packet for packet: the control first holds the real
      * use key with the Hyperion, looking straight down, and the node's use ticks are compared with it.
      */
+    /**
+     * 62-argrim-1227-cryptmana: the action bar reads NOT ENOUGH MANA as a Hyperion crypt node starts, so no cast goes off.
+     * Its attack time (20 ticks) does not run while that lasts; mana back and the prince's line, it ends on the kill.
+     */
+    private static void caseCryptMana(Session c) {
+        ClientGameTestContext ctx = c.ctx();
+        resetRoutes(ctx);
+        arena(ctx, false);
+        ctx.runOnClient(mc -> {
+            ModUnderTest.call(ModUnderTest.config(AR_CONFIG), "setCryptWeapon", new Class<?>[]{enumClass("CryptWeapon")},
+                    new Object[]{ModUnderTest.enumValue(AR_CONFIG + "$CryptWeapon", "HYPERION")});
+            ModUnderTest.set(ModUnderTest.config(AR_CONFIG), "setCryptAttackTicks", 20);
+        });
+        try {
+            JsonObject crypt = node("CRYPT", 14, 14, 0f, 10f);
+            crypt.addProperty("start", true);
+            writeRoute(ctx, List.of(crypt));
+            forgetRunMemory(ctx);
+            ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(3));
+            actionBar(ctx, "§c900/900❤     §c§lNOT ENOUGH MANA");
+            long m = LogTap.mark();
+            walkOnto(ctx, 14.5, 11.5, 14, 14);
+            check(waitFor(ctx, 40, () -> logHas(m, "CRYPT acted")), "the crypt node never used its weapon");
+            for (int i = 0; i < 5; i++) {
+                ctx.waitTicks(10);
+                actionBar(ctx, "§c900/900❤     §c§lNOT ENOUGH MANA");
+            }
+            check(logHas(m, "not enough mana for the cast"), "the node never saw the mana was short");
+            check(!logHas(m, "attack time (20 tick(s)) up"), "the node gave up while no cast could go off");
+            actionBar(ctx, "§c900/900❤     §b900/900✎ Mana");
+            ctx.waitTicks(5);
+            c.hx().chat("A Prince falls. +1 Bonus Score");
+            check(waitFor(ctx, 40, () -> logHas(m, "CRYPT: 1 kill(s)")), "the node did not end on the kill after the mana came back");
+            c.note("crypt: held 50 ticks on NOT ENOUGH MANA past its 20 tick attack time, then ended on the kill");
+        } finally {
+            ctx.runOnClient(mc -> {
+                ModUnderTest.set(ModUnderTest.config(AR_CONFIG), "setCryptAttackTicks", 30);
+                ModUnderTest.staticCall("com.killer560.hub.playerstats.PlayerStatsFeature", "resetManaReading");
+            });
+        }
+    }
+
+    private static void actionBar(ClientGameTestContext ctx, String text) {
+        ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.playerstats.PlayerStatsFeature", "onActionBar",
+                new Class<?>[]{net.minecraft.network.chat.Component.class},
+                new Object[]{net.minecraft.network.chat.Component.literal(text)}));
+    }
+
     private static void caseCrypt(Session c) {
         ClientGameTestContext ctx = c.ctx();
         resetRoutes(ctx);
