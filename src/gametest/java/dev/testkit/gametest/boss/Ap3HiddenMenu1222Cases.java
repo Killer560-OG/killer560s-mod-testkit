@@ -196,13 +196,18 @@ final class Ap3HiddenMenu1222Cases {
                 }
             }
             String his = act == null ? null : switch (act) {
-                case "use" -> "use_item 5";
                 case "attack" -> "swing";
                 case "swap" -> "swap ";
                 case "click" -> "click ";
                 default -> null;
             };
-            if (his != null) {
+            if ("use".equals(act)) {
+                // a leap drains the use key until it ends, so his right click cannot leave in the click's tick: the swap
+                // pressed with it shows the press did land there
+                c.check(!WireTicks.shared(wire, p -> p.is("swap 5"), p -> p.is("click ") && p.text().endsWith(" " + slot)).isEmpty(),
+                        "his use was not pressed in the click's tick (nothing tested): " + WireTicks.show(wire, to));
+                c.check(wire.stream().noneMatch(p -> p.is("use_item 5")), "the leap let his use out: " + WireTicks.show(wire, to));
+            } else if (his != null) {
                 Set<Integer> both = WireTicks.shared(wire, p -> (p.is(his) || "attack".equals(act) && p.is("punch"))
                                 && !(p.is("click ") && p.text().endsWith(" " + slot)),
                         p -> p.is("click ") && p.text().endsWith(" " + slot));
