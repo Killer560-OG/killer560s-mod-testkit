@@ -16244,7 +16244,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             mc.player.getInventory().setSelectedSlot(4);
         });
         acDeterministic(ctx, false);
-        SimKit.pinTripPrice(ctx, 300);   // Auto Clear walks
+        SimKit.pinTripPrice(ctx, 300);
+        walkForTest(ctx, true);   // Auto Clear walks
         tpRel(ctx, 6.5, 15.5, -90f, 0f);
         ctx.waitTicks(10);
         Vec3 at = relFeet(ctx, 24.5, 15.5);
@@ -16272,6 +16273,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     {"walkDoneAt", (java.util.function.Predicate<Vec3>) v -> false}}) {
                 dev.testkit.gametest.mod.Mod.setField("autoclear.AutoClearFeature", (String) f[0], f[1]);
             }
+            dev.testkit.gametest.mod.Mod.staticCall("autoclear.AutoClearFeature", "walkForTest", false);
             dev.testkit.gametest.mod.Mod.staticCall("livemap.autoclear.TripPrice", "newRun");
             dev.testkit.gametest.mod.Mod.staticCall("livemap.autoclear.TripPrice", "testTicks", 1);
             try {
@@ -16366,6 +16368,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         List<Sample> s = stopSampling(ctx);
         ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(autoCfg), "setEnabled", false));
         SimKit.pinTripPrice(ctx, 0);
+        walkForTest(ctx, false);
         String state = c.hx().call("dungeon.alive", "id", mob.get("mob").getAsString(), "stand",
                 mob.get("stand").getAsString()).getAsString();
         for (String l : LogTap.since(m)) {
@@ -16619,7 +16622,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             mc.player.getInventory().setSelectedSlot(4);
         });
         acDeterministic(ctx, false);
-        SimKit.pinTripPrice(ctx, 300); // every etherwarp trip priced out: Auto Clear walks
+        SimKit.pinTripPrice(ctx, 300);
+        walkForTest(ctx, true);   // Auto Clear walks
         // The walk goes along +x; he looks along +z, into the air (or at the floor two blocks ahead of him).
         tpRel(ctx, 6.5, 15.5, 8f, onBlock ? 50f : -4f);
         ctx.waitTicks(10);
@@ -16674,6 +16678,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         List<Sample> s = stopSampling(ctx);
         ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(autoCfg), "setEnabled", false));
         SimKit.pinTripPrice(ctx, 0);
+        walkForTest(ctx, false);
         if (swap) {
             c.server().command("item replace entity @a hotbar.3 from entity @a[limit=1] inventory.26");
             c.server().command("item replace entity @a inventory.26 with air");
@@ -20055,11 +20060,19 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
 
     /** Starts clearRoom on the session's room; returns {done, gaveUp}. */
     private static List<java.util.concurrent.atomic.AtomicReference<String>> startClear(ClientGameTestContext ctx) {
+        return startClear(ctx, () -> { });
+    }
+
+    /** {@code then} runs in the same client task, right after the start. */
+    private static List<java.util.concurrent.atomic.AtomicReference<String>> startClear(ClientGameTestContext ctx, Runnable then) {
         java.util.concurrent.atomic.AtomicReference<String> done = new java.util.concurrent.atomic.AtomicReference<>();
         java.util.concurrent.atomic.AtomicReference<String> gaveUp = new java.util.concurrent.atomic.AtomicReference<>();
-        ctx.runOnClient(mc -> ModUnderTest.staticCall(AC, "clearRoom", new Class<?>[]{String.class, Runnable.class,
-                java.util.function.Consumer.class}, new Object[]{room, (Runnable) () -> done.set("done"),
-                (java.util.function.Consumer<String>) gaveUp::set}));
+        ctx.runOnClient(mc -> {
+            ModUnderTest.staticCall(AC, "clearRoom", new Class<?>[]{String.class, Runnable.class,
+                    java.util.function.Consumer.class}, new Object[]{room, (Runnable) () -> done.set("done"),
+                    (java.util.function.Consumer<String>) gaveUp::set});
+            then.run();
+        });
         return List.of(done, gaveUp);
     }
 
@@ -20219,7 +20232,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             c.server().command(hitTarget());   // his attack lands on something, so it goes out
             ctx.waitTicks(2);
         }
-        var ends = startClear(ctx);
+        // A Wither Key out of pickup range is only gone for when a door wants it (or in a Blood Rush): this clear is told one does.
+        var ends = startClear(ctx, () -> dev.testkit.gametest.mod.Mod.setField("autoclear.AutoClearFeature", "keyAnyRange", true));
         boolean setBack = false;
         boolean sawWalk = false;   // read at once: his use every tick fills the log tap
         if (walk) {
