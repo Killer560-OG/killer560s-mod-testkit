@@ -31,16 +31,20 @@ import java.util.regex.Pattern;
  *   door (or its click) starts within {@value #MAX_BLOOD} ticks of its key. Each prints the ticks to the open Blood door.</li>
  *   <li>{@code 1228-sim-ac-rush-back}: a key room is left on a cast its last mob lives through. He has its key within
  *   {@value #MAX_BACK} ticks of being told, not once the 60 tick wait for the map's clear runs out.</li>
+ *   <li>{@code 1228-sim-ac-rush-pair}: no warp or cast behind an opened door is held back by the door's click: the mod
+ *   no longer counts it as one that could take them. Prints the ticks from each click to the first cast.</li>
  * </ul>
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class SimAcRushTick1228Tests implements FabricClientGameTest {
     private static final String BACK = "1228-sim-ac-rush-back";
+    private static final String PAIR = "1228-sim-ac-rush-pair";
     private static final Map<String, RushFloors1223.Floor> FLOORS = new java.util.LinkedHashMap<>();
     static {
         FLOORS.put("1228-sim-ac-rush-quiz", RushFloors1223.QUIZ);
         FLOORS.put("1228-sim-ac-rush-keys", RushFloors1223.QUIZ_KEYS);
         FLOORS.put(BACK, RushFloors1223.QUIZ);
+        FLOORS.put(PAIR, RushFloors1223.QUIZ_KEYS);
     }
     private static final int PING_MS = 80;
     private static final int MAX_CLICK = 1;
@@ -202,11 +206,15 @@ public class SimAcRushTick1228Tests implements FabricClientGameTest {
         int doorAt = -1;
         int told = -1;
         int backAt = -1;
+        List<Integer> openUses = new ArrayList<>();
+        List<Integer> toCast = new ArrayList<>();
+        int doorClick = -1;
         int lived0 = SimAcHopTurn1128Tests.counter(ctx, "castSurvivors");
         long seen = LogTap.mark();
         ctx.runOnClient(mc -> Mod.staticCall(DA, "setOn", true));
         int t = 0;
         for (; t < 4000 && doorAt < 0 && backAt < 0; t++) {
+            boolean counted = ctx.computeOnClient(mc -> (Boolean) Mod.staticCall("util.RightClick", "unpaired"));
             ctx.waitTicks(1);
             if (t % 20 == 0) {
                 ctx.runOnClient(mc -> SimAcBloodFirst1118Tests.drawKeys(mc.getSingleplayerServer()));
@@ -214,6 +222,18 @@ public class SimAcRushTick1228Tests implements FabricClientGameTest {
             long upTo = LogTap.mark();
             for (String l : LogTap.between(seen, upTo)) {
                 Matcher c = CLICK.matcher(l);
+                if (CLICK.matcher(l).find()) {
+                    doorClick = t;
+                    openUses.add(0);
+                } else if (doorClick >= 0 && l.contains("[RightClick] use seq ") && !l.contains("with DUNGEONBREAKER")) {
+                    if (counted) {
+                        openUses.set(openUses.size() - 1, openUses.getLast() + 1);
+                    }
+                    if (l.contains("with HYPERION")) {
+                        toCast.add(t - doorClick);
+                        doorClick = -1;
+                    }
+                }
                 if (bloodKey >= 0 && bloodTrip < 0 && (l.contains("[Path] running ") || CLICK.matcher(l).find())) {
                     bloodTrip = t;
                 }
@@ -256,6 +276,16 @@ public class SimAcRushTick1228Tests implements FabricClientGameTest {
         }
         facts.add("Blood door open after " + doorAt + " ticks; door:ticks from landing to click " + clicks + "; Blood Key on tick "
                 + bloodKey + ", its trip or click on tick " + bloodTrip);
+        if (name.equals(PAIR)) {
+            facts.add("door click to first cast " + toCast + " ticks, uses before it with that click still counted " + openUses);
+            if (doorAt < 0 || toCast.size() < 2) {
+                bad.add("the Blood door did not open or under 2 doors led to a cast: nothing was tested");
+            }
+            if (openUses.stream().anyMatch(n -> n > 0)) {
+                bad.add("warps or casts left with the door's click still counted: " + openUses);
+            }
+            return;
+        }
         if (doorAt < 0 || judged < 2) {
             bad.add("the Blood door did not open or under 2 doors were clicked from a landing: nothing was tested");
         }
