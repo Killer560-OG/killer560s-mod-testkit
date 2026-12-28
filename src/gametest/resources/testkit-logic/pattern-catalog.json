@@ -1,17 +1,17 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-28T13:44:51",
- "modSource": "batch",
- "modGitSha": "3a5d3337fadbb134f10e49dfda2c21be5627f407",
+ "generatedAt": "2026-12-28T14:14:54",
+ "modSource": "phone-port-1228",
+ "modGitSha": "c663a20c7876ba456c0fe57b2fdbab24c35cdbe3",
  "modSourceDirty": false,
- "count": 1125,
+ "count": 1130,
  "byKind": {
-  "dynamic": 14,
+  "dynamic": 18,
   "element": 63,
   "field": 1000,
-  "local": 48
+  "local": 49
  },
- "unresolved": 181,
+ "unresolved": 185,
  "patterns": [
   {
    "id": "abilitycooldown.AbilityCooldownState#ABILITY_USE",
@@ -8438,16 +8438,76 @@
    "expr": "\"^\\\\[Lvl (\\\\d+)]\\\\s*(.*)$\""
   },
   {
-   "id": "phonelink.PhoneApp$Link@398",
+   "id": "phonelink.PhoneApp$Link@401",
    "cls": "phonelink.PhoneApp$Link",
    "field": null,
    "index": null,
    "file": "src/main/java/com/killer560/hub/phonelink/PhoneApp.java",
-   "line": 398,
+   "line": 401,
    "regex": "(\\d{1,3}) s$",
    "flags": null,
    "kind": "local",
    "expr": "\"(\\\\d{1,3}) s$\""
+  },
+  {
+   "id": "phonelink.PhonePort@118",
+   "cls": "phonelink.PhonePort",
+   "field": null,
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/phonelink/PhonePort.java",
+   "line": 118,
+   "regex": null,
+   "flags": null,
+   "kind": "dynamic",
+   "expr": "\"(?m)^a=candidate:\\\\S+ 1 udp \\\\d+ \" + Pattern.quote(lan.getHostAddress()) + \" \\\\d+ typ host.*\\\\R\""
+  },
+  {
+   "id": "phonelink.PhonePort@126",
+   "cls": "phonelink.PhonePort",
+   "field": null,
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/phonelink/PhonePort.java",
+   "line": 126,
+   "regex": null,
+   "flags": null,
+   "kind": "dynamic",
+   "expr": "\"(?m)^a=candidate:\\\\S+ 1 udp \\\\d+ \" + Pattern.quote(lan.getHostAddress()) + \" (\\\\d+) typ host\""
+  },
+  {
+   "id": "phonelink.PhonePort@136",
+   "cls": "phonelink.PhonePort",
+   "field": null,
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/phonelink/PhonePort.java",
+   "line": 136,
+   "regex": null,
+   "flags": null,
+   "kind": "dynamic",
+   "expr": "\"(?m)^a=\" + name + \":(\\\\S+)\""
+  },
+  {
+   "id": "phonelink.PhonePort@167",
+   "cls": "phonelink.PhonePort",
+   "field": null,
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/phonelink/PhonePort.java",
+   "line": 167,
+   "regex": null,
+   "flags": null,
+   "kind": "dynamic",
+   "expr": "\"(?m)^\\\\s*0\\\\.0\\\\.0\\\\.0\\\\s+0\\\\.0\\\\.0\\\\.0\\\\s+([\\\\d.]+)\\\\s+\" + Pattern.quote(lan.getHostAddress()) + \"\\\\s\""
+  },
+  {
+   "id": "phonelink.PhonePort@347",
+   "cls": "phonelink.PhonePort",
+   "field": null,
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/phonelink/PhonePort.java",
+   "line": 347,
+   "regex": "port-(\\d+)-(\\d+)\\.txt",
+   "flags": null,
+   "kind": "local",
+   "expr": "\"port-(\\\\d+)-(\\\\d+)\\\\.txt\""
   },
   {
    "id": "players.PlayerNames#VALID_NAME",
@@ -9576,30 +9636,6 @@
    "flags": null,
    "kind": "field",
    "expr": "\"[0-9a-f]{32}\""
-  },
-  {
-   "id": "roomsim.SimUpnp#LOCATION",
-   "cls": "roomsim.SimUpnp",
-   "field": "LOCATION",
-   "index": null,
-   "file": "src/main/java/com/killer560/hub/roomsim/SimUpnp.java",
-   "line": 53,
-   "regex": "(?im)^location:\\s*(\\S+)\\s*$",
-   "flags": null,
-   "kind": "field",
-   "expr": "\"(?im)^location:\\\\s*(\\\\S+)\\\\s*$\""
-  },
-  {
-   "id": "roomsim.SimUpnp@410",
-   "cls": "roomsim.SimUpnp",
-   "field": null,
-   "index": null,
-   "file": "src/main/java/com/killer560/hub/roomsim/SimUpnp.java",
-   "line": 410,
-   "regex": null,
-   "flags": null,
-   "kind": "dynamic",
-   "expr": "\"<(?:\\\\w+:)?\" + tag + \">([^<]*)</\""
   },
   {
    "id": "routes.SkyblockArea#AREA_PATTERN",
@@ -13224,6 +13260,30 @@
    "flags": null,
    "kind": "field",
    "expr": "\"^(\\\\d{1,15}(?:\\\\.\\\\d{1,6})?)([kmb]?)$\""
+  },
+  {
+   "id": "util.Igd#LOCATION",
+   "cls": "util.Igd",
+   "field": "LOCATION",
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/util/Igd.java",
+   "line": 38,
+   "regex": "(?im)^location:\\s*(\\S+)\\s*$",
+   "flags": null,
+   "kind": "field",
+   "expr": "\"(?im)^location:\\\\s*(\\\\S+)\\\\s*$\""
+  },
+  {
+   "id": "util.Igd@114",
+   "cls": "util.Igd",
+   "field": null,
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/util/Igd.java",
+   "line": 114,
+   "regex": null,
+   "flags": null,
+   "kind": "dynamic",
+   "expr": "\"<(?:\\\\w+:)?\" + tag + \"(?:\\\\s[^>]*)?>([^<]*)</\""
   },
   {
    "id": "util.MenuTitles#TRADE",
