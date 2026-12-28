@@ -19,7 +19,6 @@ final class TicksGuarded1225Cases {
     private static final Map<String, String> BARE = Map.ofEntries(
             Map.entry("ModBoot", "Chest Windows' tick, the start-up has its own guard"),
             Map.entry("ap3.Ap3Feature", "gives his held clicks back; switched off, it would hold them for good"),
-            Map.entry("bazaaradvisor.BazaarAdvisorFeature", "still to be done, its lines are being changed"),
             Map.entry("commandshortcuts.CommandShortcutsFeature", "catches its own"),
             Map.entry("livemap.autoclear.ClearExecutor", "counts ticks"),
             Map.entry("menuthemes.ThemeMusic", "catches its own"),
