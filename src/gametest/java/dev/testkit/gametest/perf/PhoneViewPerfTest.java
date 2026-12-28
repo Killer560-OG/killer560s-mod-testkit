@@ -43,7 +43,7 @@ public class PhoneViewPerfTest implements FabricClientGameTest {
                 Mod.set("phonelink.PhoneConfig", "setPlay", true);
             });
             PhoneKit phone = PhoneKit.attach(ctx, false, false);
-            try (PhoneBrowser b = new PhoneBrowser(phone)) {
+            try (PhoneBrowser b = new PhoneBrowser(phone, true)) {
                 String no = b.connect(ctx, 6000);
                 if (no != null) throw new AssertionError(no);
                 report.add("window " + ctx.computeOnClient(mc -> mc.getWindow().getWidth() + "x" + mc.getWindow().getHeight()));
@@ -82,17 +82,20 @@ public class PhoneViewPerfTest implements FabricClientGameTest {
         PhoneKit.waitFor(ctx, () -> (Boolean) Mod.staticCall(VIEW, "running") == on, 400);
     }
 
+    private static final String[] MODES = {"nobody   ", "watched  ", "undecoded"};
+
+    /** In turns: nobody watches; the browser on this PC shows the pictures; it gets them and drops them undecoded, as with a phone elsewhere. */
     private static String rounds(ClientGameTestContext ctx, PhoneBrowser b, int fps, List<String> report) {
-        int rounds = Integer.getInteger("testkit.bench.rounds", 10), ticks = Integer.getInteger("testkit.bench.ticks", 200);
-        double[] cost = new double[rounds];
-        double onAll = 0, offAll = 0, onTail = 0, offTail = 0;
+        int rounds = Integer.getInteger("testkit.bench.rounds", 15), ticks = Integer.getInteger("testkit.bench.ticks", 120);
+        double[][] wall = new double[3][rounds], tail = new double[3][rounds];
         String wrong = "";
         for (int r = 0; r < rounds; r++) {
-            double[] mean = new double[2], tail = new double[2];
-            for (int k = 0; k < 2; k++) {
-                boolean on = (k + r) % 2 == 0;
-                watch(ctx, b, on, fps);
-                ctx.waitTicks(40);
+            for (int k = 0; k < 3; k++) {
+                int mode = (r % 2 == 0 ? k + r : 2 * r + 2 - k) % 3;
+                b.js(ctx, "window.blind=" + (mode == 2) + ",unseen", 200);
+                watch(ctx, b, mode > 0, fps);
+                ctx.waitTicks(30);
+                int unseen = unseen(ctx, b);
                 long[] before = counts(ctx);
                 long t = System.nanoTime();
                 long f0 = FrameClock.frameCount();
@@ -105,28 +108,39 @@ public class PhoneViewPerfTest implements FabricClientGameTest {
                     return FrameClock.frameSamples();
                 });
                 long[] after = counts(ctx);
+                unseen = unseen(ctx, b) - unseen;
                 FrameClock.Stats s = FrameClock.stats(got, got.length);
-                double wall = sec * 1000 / frames;
-                mean[on ? 1 : 0] = wall;
-                tail[on ? 1 : 0] = s.p99();
-                report.add(String.format(Locale.ROOT, "%d fps round %d %s wall %.3f ms a frame (%.0f fps), render thread %s; pictures %d (%.1f a second), left out %d, %.3f ms of the render thread a picture",
-                        fps, r + 1, on ? "WATCHED" : "nobody ", wall, 1000 / wall, s.line(), after[0] - before[0], (after[0] - before[0]) / sec, after[1] - before[1],
-                        after[0] == before[0] ? 0 : (after[2] - before[2]) / 1e6 / (after[0] - before[0])));
+                long pictures = after[0] - before[0];
+                wall[mode][r] = sec * 1000 / frames;
+                tail[mode][r] = s.p99();
+                report.add(String.format(Locale.ROOT, "%d fps round %d %s wall %.3f ms a frame (%.0f fps), render thread %s; pictures %d (%.1f a second), left out %d, undecoded %d, %.3f ms of the render thread a picture",
+                        fps, r + 1, MODES[mode], wall[mode][r], 1000 / wall[mode][r], s.line(), pictures, pictures / sec, after[1] - before[1], unseen,
+                        pictures == 0 ? 0 : (after[2] - before[2]) / 1e6 / pictures));
                 System.out.println("[" + NAME + "] " + report.get(report.size() - 1));
-                if (on && after[0] - before[0] < sec * fps / 3) wrong += "only " + (after[0] - before[0]) + " pictures in " + sec + " s; ";
-                if (!on && after[0] != before[0]) wrong += "pictures were taken with nobody watching; ";
+                if (mode > 0 && pictures < sec * fps / 3) wrong += "only " + pictures + " pictures in " + sec + " s; ";
+                if (mode == 0 && pictures != 0) wrong += "pictures were taken with nobody watching; ";
+                if (mode == 2 && unseen < sec * fps / 3) wrong += "only " + unseen + " pictures reached the browser undecoded; ";
             }
-            cost[r] = 100 * (mean[1] / mean[0] - 1);
-            onAll += mean[1];
-            offAll += mean[0];
-            onTail += tail[1];
-            offTail += tail[0];
         }
-        Arrays.sort(cost);
-        double median = (cost[(rounds - 1) / 2] + cost[rounds / 2]) / 2;
-        report.add(String.format(Locale.ROOT, "%d fps COST: median %+.2f%% a frame (rounds %s), all rounds %+.2f%%; p99 frame %.2f ms watched, %.2f ms not; browser %s",
-                fps, median, Arrays.toString(Arrays.stream(cost).mapToObj(c -> String.format(Locale.ROOT, "%+.2f", c)).toArray()), 100 * (onAll / offAll - 1),
-                onTail / rounds, offTail / rounds, b.js(ctx, "await stats()", 2000)));
+        for (int mode = 1; mode < 3; mode++) {
+            double[] added = new double[rounds], cost = new double[rounds];
+            for (int r = 0; r < rounds; r++) {
+                added[r] = wall[mode][r] - wall[0][r];
+                cost[r] = 100 * (wall[mode][r] / wall[0][r] - 1);
+            }
+            report.add(String.format(Locale.ROOT, "%d fps COST %s: median %+.3f ms a frame, %+.2f%% (middle half %+.2f to %+.2f); p99 frame %.2f ms, %.2f ms with nobody; frame with nobody %.3f ms",
+                    fps, MODES[mode].strip(), at(added, 0.5), at(cost, 0.5), at(cost, 0.25), at(cost, 0.75), at(tail[mode], 0.5), at(tail[0], 0.5), at(wall[0], 0.5)));
+        }
+        b.js(ctx, "window.blind=false,1", 200);
+        report.add(fps + " fps browser " + b.js(ctx, "await stats()", 2000));
         return wrong;
+    }
+
+    private static int unseen(ClientGameTestContext ctx, PhoneBrowser b) { return Integer.parseInt(b.js(ctx, "unseen", 200)); }
+
+    private static double at(double[] v, double part) {
+        double[] s = v.clone();
+        Arrays.sort(s);
+        return s[(int) Math.round((s.length - 1) * part)];
     }
 }

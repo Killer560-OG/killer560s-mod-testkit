@@ -35,7 +35,10 @@ public final class PhoneBrowser implements AutoCloseable {
 
     public static boolean here() { return Files.isRegularFile(CHROME); }
 
-    public PhoneBrowser(PhoneKit phone) throws IOException {
+    public PhoneBrowser(PhoneKit phone) throws IOException { this(phone, false); }
+
+    /** @param blindable {@code window.blind=true} in the page then drops every picture before it is decoded: the cost without a phone on this PC */
+    public PhoneBrowser(PhoneKit phone, boolean blindable) throws IOException {
         this.phone = phone;
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.setExecutor(java.util.concurrent.Executors.newCachedThreadPool(r -> {
@@ -63,7 +66,7 @@ public final class PhoneBrowser implements AutoCloseable {
             got.add(JsonParser.parseString(b).getAsJsonObject());
             return "";
         });
-        serve("/", b -> PAGE);
+        serve("/", b -> blindable ? PAGE.replace("new RTCPeerConnection()", "new RTCPeerConnection({encodedInsertableStreams:true})").replace("pc.ontrack=e=>{", "pc.ontrack=e=>{" + BLIND) : PAGE);
         server.start();
         profile = Files.createTempDirectory("k560-phone-");
         chrome = new ProcessBuilder(CHROME.toString(), "--headless=new", "--mute-audio", "--no-first-run", "--user-data-dir=" + profile,
@@ -153,6 +156,9 @@ public final class PhoneBrowser implements AutoCloseable {
             // a temporary folder
         }
     }
+
+    private static final String BLIND = "const q=e.receiver.createEncodedStreams();window.unseen=0;q.readable.pipeThrough(new TransformStream("
+            + "{transform(f,k){if(window.blind)unseen++;else k.enqueue(f)}})).pipeTo(q.writable);";
 
     /** The clock the game draws ({@code PhoneClockScreen}) is read back out of the picture: 24 squares of 1/40 of its width. */
     private static final String PAGE = """
