@@ -27,6 +27,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.function.DoubleSupplier;
 
 /**
  * "1227-logic-idle-clock-work": which threads in a native call hold the clock of a listed test class (docs/speed.md). For Java they
@@ -49,6 +50,8 @@ public class IdleClockWork1227Tests implements FabricClientGameTest {
     private final List<String> problems = new ArrayList<>();
     private volatile boolean stop;
     private volatile long sink;
+    private volatile long lastLine;
+    private volatile long silentNanos;
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
@@ -84,13 +87,13 @@ public class IdleClockWork1227Tests implements FabricClientGameTest {
             // It waits for its input, so it says nothing until it is ended.
             quiet = new ProcessBuilder("findstr.exe", "x").redirectErrorStream(true).start();
             read(threads, quiet);
-            ticks(ctx, CLIENTS + " idle HttpClients and a quiet child process", false, 1);
+            ticks(ctx, CLIENTS + " idle HttpClients and a quiet child process", false, () -> 1);
 
             CompletableFuture<?> owed = clients.getFirst().sendAsync(HttpRequest.newBuilder(at.resolve("/slow")).build(), HttpResponse.BodyHandlers.discarding());
-            ticks(ctx, "an answer owed to one of the HttpClients", true, 1);
+            ticks(ctx, "an answer owed to one of the HttpClients", true, () -> 1);
             answer.countDown();
             owed.get(30, TimeUnit.SECONDS);
-            ticks(ctx, "the same once it is there", false, 1);
+            ticks(ctx, "the same once it is there", false, () -> 1);
 
             try (Socket asks = new Socket(silent.getInetAddress(), silent.getLocalPort()); Socket other = silent.accept()) {
                 threads.execute(() -> {
@@ -100,7 +103,7 @@ public class IdleClockWork1227Tests implements FabricClientGameTest {
                         // closed below
                     }
                 });
-                ticks(ctx, "an answer owed over a socket", true, 1);
+                ticks(ctx, "an answer owed over a socket", true, () -> 1);
                 other.shutdownOutput();
             }
             Path file = Files.createTempFile("idle-clock", ".bin");
@@ -121,7 +124,10 @@ public class IdleClockWork1227Tests implements FabricClientGameTest {
 
             loud = new ProcessBuilder("cmd.exe", "/d", "/c", "for /L %i in (1,1,10000000) do @echo line %i").redirectErrorStream(true).start();
             read(threads, loud).await(30, TimeUnit.SECONDS);
-            ticks(ctx, "a child process that talks all the time", true, 1.6);
+            long quietBefore = silent();
+            long pc = Speed.pcNanos();
+            // On a full PC it falls silent for a while and the clock may go on: then nothing is asked of it.
+            ticks(ctx, "a child process that talks all the time", true, () -> (silent() - quietBefore) * 20 > Speed.pcNanos() - pc ? 1000 : 1.3);
         } catch (Exception e) {
             throw new AssertionError(NAME + ": " + e, e);
         } finally {
@@ -146,12 +152,24 @@ public class IdleClockWork1227Tests implements FabricClientGameTest {
         System.out.println("[" + NAME + "] PASS");
     }
 
+    /** For how long the child read last said nothing, in pauses of more than 5 ms. */
+    private long silent() {
+        long pause = Speed.pcNanos() - lastLine;
+        return silentNanos + (pause > 5_000_000 ? pause : 0);
+    }
+
     /** Reads what a child process says until it ends. Open once it has said something. */
-    private static CountDownLatch read(ExecutorService threads, Process child) {
+    private CountDownLatch read(ExecutorService threads, Process child) {
         CountDownLatch talks = new CountDownLatch(1);
         threads.execute(() -> {
             try (BufferedReader in = child.inputReader()) {
+                lastLine = Speed.pcNanos();
                 while (in.readLine() != null) {
+                    long now = Speed.pcNanos();
+                    if (now - lastLine > 5_000_000) {
+                        silentNanos += now - lastLine;
+                    }
+                    lastLine = now;
                     talks.countDown();
                 }
             } catch (IOException e) {
@@ -180,13 +198,13 @@ public class IdleClockWork1227Tests implements FabricClientGameTest {
         if (!began.await(30, TimeUnit.SECONDS)) {
             problems.add(what + " never began");
         }
-        ticks(ctx, what, true, 1);
+        ticks(ctx, what, true, () -> 1);
         stop = true;
         ended.await(30, TimeUnit.SECONDS);
     }
 
     /** 20 ticks. Those that are held may go by {@code most} times as fast as on the PC's clock. */
-    private void ticks(ClientGameTestContext ctx, String what, boolean held, double most) {
+    private void ticks(ClientGameTestContext ctx, String what, boolean held, DoubleSupplier most) {
         long pc = Speed.pcNanos();
         long shown = System.nanoTime();
         ctx.waitTicks(20);
@@ -194,7 +212,7 @@ public class IdleClockWork1227Tests implements FabricClientGameTest {
         double shownMillis = (System.nanoTime() - shown) / 1e6;
         String span = String.format(Locale.ROOT, "20 ticks were %.1f ms, %.1f on the PC", shownMillis, pcMillis);
         System.out.println("[" + NAME + "] " + what + ": " + span);
-        if (held && shownMillis > pcMillis * most + 1) {
+        if (held && shownMillis > pcMillis * most.getAsDouble() + 1) {
             problems.add(what + " did not hold the clock: " + span);
         } else if (!held && Speed.fast() && pcMillis > shownMillis * 0.9) {
             problems.add(what + " held the clock: " + span + ", busy: " + Speed.held());

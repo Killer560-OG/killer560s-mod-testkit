@@ -222,8 +222,15 @@ public final class TimeWarp {
             LOOKS.put(thread, new Look(thread, now + LOOK_NANOS));
             return false;
         }
-        if (now >= look.next) {
-            long bytes = Bytes.of(thread);
+        if (now < look.next && !look.away) {
+            return false;
+        }
+        long bytes = Bytes.of(thread);
+        if (now < look.next && bytes != look.bytes) { // it went on since: its next look is as far off as a new thread's
+            look.away = false;
+            look.bytes = bytes;
+            look.next = now + LOOK_NANOS;
+        } else if (now >= look.next) {
             StackTraceElement[] stack = thread.getStackTrace();
             boolean socket = socket(stack);
             look.asked = !socket || bytes != look.bytes ? 0 : look.asked == 0 ? now : look.asked;
