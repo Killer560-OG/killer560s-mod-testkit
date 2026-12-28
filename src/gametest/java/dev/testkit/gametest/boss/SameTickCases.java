@@ -62,7 +62,7 @@ final class SameTickCases {
             s.test("1225-same-arrowaura-" + n, c -> arrowAura(c, a));
         }
         s.test("1225-same-termaura-drop", c -> termAura(c, SameTick.Act.DROP, true));
-        s.test("1225-same-termaura-noturn-drop", c -> termAura(c, SameTick.Act.DROP, false));
+        s.test("1225-same-termaura-noturn-drop", c -> termAura(c, SameTick.Act.DROP, false, 2)); // pressing before the aura is switched on
     }
 
     /**
