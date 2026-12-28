@@ -436,6 +436,8 @@
 			"dev.testkit.gametest.SimWaterDoors1213Tests$Plan124",
 			"dev.testkit.gametest.SimWaterDoors1213Tests$Plan024",
 			"dev.testkit.gametest.SimWaterDoors1213Tests$Plan014",
+			"dev.testkit.gametest.SimWaterWool1227Tests$Warp",
+			"dev.testkit.gametest.SimWaterWool1227Tests$Hold",
 			"dev.testkit.gametest.SimWaterReplan1209Tests$ModelA",
 			"dev.testkit.gametest.SimWaterReplan1209Tests$ModelB",
 			"dev.testkit.gametest.SimWaterReplan1209Tests$ModelC",
