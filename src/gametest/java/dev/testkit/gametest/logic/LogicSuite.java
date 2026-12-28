@@ -50,6 +50,7 @@ import java.util.Map;
  *                              (ManaResetCases), TEST thread: it opens and closes a singleplayer world
  * 1224-logic-ac-tripfirst      a trip right after a door opened does not wait for the whole floor graph (TripFirst1224Cases)
  * 1224-logic-ac-tripqueue      a trip goes before jobs queued on the planner thread, TEST thread: opens a singleplayer world
+ * 1227-logic-ac-tileahead      a trip does not wait for a tile searched ahead of time that it does not go to (TripFirst1224Cases)
  * 1225-logic-ac-cachewait      a trip does not wait for the rest of a search worked out ahead of time (TripFirst1224Cases)
  * </pre>
  *
@@ -256,6 +257,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.runOffClient(ctx, "1225-logic-ac-cachewait", TripFirst1224Cases::cacheWait);
         TripFirst1224Cases.ctx = ctx;
         LogicCase.runOffClient(ctx, "1224-logic-ac-tripqueue", TripFirst1224Cases::tripQueue);
+        LogicCase.runOffClient(ctx, "1227-logic-ac-tileahead", TripFirst1224Cases::tileAhead);
         ManaResetCases.ctx = ctx;
         LogicCase.runOffClient(ctx, "2776-logic-mana-world-reset", ManaResetCases::worldReset);
         LogicCase.runOffClient(ctx, "1202-logic-mana-lore-cost", ManaResetCases::loreCost);
@@ -293,6 +295,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.runOffClient(ctx, "1126-logic-autopilot-skipplan", Autopilot1126Cases::skipPlan);
         LogicCase.runOffClient(ctx, "1203-logic-acplan-cover", Acplan1203Cases::cover);
         LogicCase.runOffClient(ctx, "1203-logic-acplan-warppace", Acplan1203Cases::warpPace);
+        LogicCase.runOffClient(ctx, "1227-logic-ap-tripprice", Acplan1203Cases::restingCharge);
         LogicCase.runOffClient(ctx, "1203-logic-ap-bloodway", Acplan1203Cases::bloodWay);
         LogicCase.runOffClient(ctx, "1203-logic-ap-icefill-after", Acplan1203Cases::iceFillAfter);
         LogicCase.runOffClient(ctx, "1126-logic-roomcost", InstaCost1126Cases::roomCost);
@@ -340,6 +343,13 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.runOffClient(ctx, "1225-logic-quizgap-plan", RoomOrder1225Cases::quizGap);
         LogicCase.runOffClient(ctx, "1227-logic-ap-shortplan", RoomOrder1225Cases::shortPlan);
         LogicCase.runOffClient(ctx, "1226-logic-ap-charges", ChargeOrder1226Cases::charges);
+        LogicCase.runOffClient(ctx, "1227-logic-ap-keyroom", RoomOrder1227Cases::keyRoom);
+        LogicCase.runOffClient(ctx, "1227-logic-ap-keporder", RoomOrder1227Cases::kept);
+        LogicCase.runOffClient(ctx, "1227-logic-ap-ordersearch", RoomOrder1227Cases::search);
+        LogicCase.runOffClient(ctx, "1227-logic-ap-quizwaits", RoomOrder1227Cases::quizWaits);
+        LogicCase.runOffClient(ctx, "1227-logic-ap-quizfill", RoomOrder1227Cases::quizFill);
+        LogicCase.run(ctx, "1227-logic-ap-doorprice", RoomOrder1227Cases::doorPrice);
+        LogicCase.run(ctx, "1227-logic-ap-missedorder", RoomOrder1227Cases::missedOrder);
         LogicCase.runOffClient(ctx, "1208-logic-icepath-hitbox-config", IcePathHitbox1208Cases::config);
         LogicCase.runOffClient(ctx, "1209-logic-icepath-hitbox-style", IcePathHitbox1208Cases::style);
         LogicCase.runOffClient(ctx, "1208-logic-icepath-clip", IcePathClip1208Cases::clip);
@@ -364,6 +374,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.runOffClient(ctx, "1201-logic-acplay-quiz", AcPlay1201Cases::quiz);
         LogicCase.runOffClient(ctx, "1203-logic-quizserver", QuizServer1203Cases::quizServer);
         LogicCase.run(ctx, "1203-logic-quizlearn", QuizServer1203Cases::learnFlow);
+        LogicCase.run(ctx, "1227-logic-quiz-likely-leave", QuizServer1203Cases::likelyLeave);
         LogicCase.run(ctx, "1214-logic-quizremote", QuizServer1203Cases::remote);
         LogicCase.runOffClient(ctx, "1216-logic-quiz-learned-boot", QuizServer1203Cases::learnedBoot);
         LogicCase.run(ctx, "1223-logic-quiz-nomatch", QuizLearn1223Cases::noMatch);

@@ -38,6 +38,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxDungeonCases.register(s);
                     HxTimerbugs1216Cases.register(s);
                     HxAcDoorOnly1115Cases.register(s);
+                    HxAcDoorLand1228Cases.register(s);
                     HxDoorPrime1122Cases.register(s);
                     HxBloodDoor1223Cases.register(s);
                     HxStandEye1123Cases.register(s);
@@ -62,8 +63,10 @@ public class HxSuite implements FabricClientGameTest {
                     HxQuizLearn1223Cases.register(s);
                     HxLeaveWaits1129Cases.register(s); // Leave Rooms Early same-tick warps (ac-puzzle-interleave-1129)
                     HxWaterLeave1223Cases.register(s); // off at Water Board's last lever, back for its chest (ap-water-gap-1223)
+                    HxToggleRest1224Cases.register(s); // features' keys with Minecraft's controls on Toggle
                     HxMapSettle1225Cases.register(s); // a puzzle click right after a map trip (aclt-puzzlesettle-1225)
                     HxHideLow1129Cases.register(s);   // 1129-hx-hidelow-same-* (ac-hide-low-1129)
+                    HxSellFull1223Cases.register(s);   // 1223-hx-sellfull-* (ac-autosell-full-1223)
                     HxSocialCases.register(s);
                     HxThornParty1223Cases.register(s); // thorn-overkill-party-1223
                     HxHudCases.register(s);
@@ -94,6 +97,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxDoorAura1213Cases.register(s); // dooraura-1213
                     HxChestLockedCases.register(s); // chestwp-1212
                     HxTttLever1225Cases.register(s);
+                    HxWeirdos4TickCases.register(s); // weirdos-4tick-1227
                     HxTttLeave1226Cases.register(s);
                     HxFlagHuntB1110Cases.register(s);
                     // Secret Aura after a teleport landing (tickledger-1127), own block.
