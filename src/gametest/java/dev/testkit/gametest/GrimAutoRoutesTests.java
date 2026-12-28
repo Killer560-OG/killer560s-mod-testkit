@@ -14711,6 +14711,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         ClientGameTestContext ctx = c.ctx();
         int s0 = acCount(ctx, hand, "swaps");
         int[] seen = {s0};
+        long log = LogTap.mark();
         ctx.runOnClient(mc -> dev.testkit.gametest.hx.HxManaBar.run(true));
         acForce = s0 < 0 ? null : () -> {
             int n = (Integer) ModUnderTest.staticCall(hand, "swaps");
@@ -14727,6 +14728,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         int swaps = acCount(ctx, hand, "swaps") - s0;
         c.note("waits for mana with the Hyperion in hand: " + swaps + " (ticks shared " + dev.testkit.gametest.SameTick.lastBoth() + ")");
         check(s0 < 0 || swaps > 0, "no hop waited for mana with the Hyperion in hand (the swap was not tested)");
+        checkWaitSaid(c, log, "trip warp");
     }
 
     /**
@@ -14737,6 +14739,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         String hand = "com.killer560.hub.playerstats.ManaHand";
         ClientGameTestContext ctx = c.ctx();
         int s0 = acCount(ctx, hand, "swaps");
+        long log = LogTap.mark();
         ctx.runOnClient(mc -> dev.testkit.gametest.hx.HxManaBar.runFrom(() -> (Boolean) ModUnderTest.staticCall(EXECUTOR, "isRunning")));
         try {
             caseChainSame(c, act);
@@ -14746,6 +14749,14 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         int swaps = acCount(ctx, hand, "swaps") - s0;
         c.note("route warps that waited for mana with the Hyperion in hand: " + swaps);
         check(s0 < 0 || swaps > 0, "no route warp waited for mana with the Hyperion in hand (the swap was not tested)");
+        checkWaitSaid(c, log, "route warp");
+    }
+
+    /** mod slowtrip-1228: each wait for mana is one log line with its length; without it a trip's wait showed nowhere. */
+    private static void checkWaitSaid(Session c, long log, String use) {
+        List<String> said = LogTap.since(log).stream().filter(l -> l.contains("[Mana] " + use + " waited ")).toList();
+        c.note("mana waits said: " + said.size() + (said.isEmpty() ? "" : ", the first: " + said.get(0)));
+        check(!said.isEmpty(), "no log line said how long a " + use + " waited for mana");
     }
 
     /**
