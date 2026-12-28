@@ -61,6 +61,8 @@ import java.util.function.Consumer;
  *       {@link #REST_MAX} ticks or less on average before the next slide (older jars shoot it and take longer); Auto Clear's melee does
  *       not take it for a mob. 1223-icepath-miss: the first hit does nothing and is sent again, and after the third slide no hit works:
  *       two tries, then the shortbow finishes the room.</li>
+ *   <li>1227-exit-icepath-stay (mod ac-worse-1227): the silverfish stands at the exit for three ticks before it is taken away and the
+ *       chest unlocks, as on Hypixel: the chest is not clicked before that, never answers "That chest is locked!", and he leaves on it.
  *   <li>1225-icepath-sword, -mixed, -bow, -refused (mod icepath-sword-1225): at {@link #HIS_SPEED} Attack Speed, 9 ticks between hits, and
  *       with a Spirit Shortbow, 14 ticks between shots. -sword: one hit a slide, never inside the 9 ticks, no shot, in {@link #SWORD_MAX}
  *       ticks from the first slide to the last (a jar that shoots waits for its bow after the short slides). -mixed is -miss, and in -bow no
@@ -106,6 +108,7 @@ public class SimChestExit1223Tests implements FabricClientGameTest {
             new Case("1225-icepath-mixed", "Ice Path", "setAutoIcePathEnabled", "IcePathSolverConfig", "SimIcePathPuzzle", 1, 0),
             new Case("1225-icepath-bow", "Ice Path", "setAutoIcePathEnabled", "IcePathSolverConfig", "SimIcePathPuzzle", 1, 0),
             new Case("1225-icepath-refused", "Ice Path", "setAutoIcePathEnabled", "IcePathSolverConfig", "SimIcePathPuzzle", 1, 0),
+            new Case("1227-exit-icepath-stay", "Ice Path", "setAutoIcePathEnabled", "IcePathSolverConfig", "SimIcePathPuzzle", 1, 0),
             new Case("1223-lostexit-higherblaze", "Higher Blaze", "setAutoBlazeEnabled", "BlazeSolverConfig", "SimBlazePuzzle", 1, 1),
             new Case("1223-lostexit-icepath", "Ice Path", "setAutoIcePathEnabled", "IcePathSolverConfig", "SimIcePathPuzzle", 1, 1),
             new Case("1223-lostexit-icefill", "Ice Fill", "setAutoIceFillEnabled", "IceFillSolverConfig", "SimIceFillPuzzle", 2, 1),
@@ -422,6 +425,17 @@ public class SimChestExit1223Tests implements FabricClientGameTest {
         }
         if (shoves != null) {
             shoves.judge(label, sent, log, failures);
+        }
+        if (c.name.endsWith("-stay")) {
+            boolean stays = java.util.Arrays.stream(Mod.cls(ICE).getDeclaredFields()).anyMatch(f -> f.getName().equals("EXIT_STAY"));
+            long locked = log.stream().filter(l -> l.contains("That chest is locked!")).count();
+            long gone = log.stream().filter(l -> l.contains("[AutoIcePath] solved: fish=gone")).count();
+            println(label, "RESULT the silverfish stays at the exit " + stays + "; " + locked + " locked line(s); " + gone
+                    + " time(s) solved with it gone");
+            if (!stays || gone != 1 || locked != 0) {
+                failures.add("the reward chest was not waited for: stays " + stays + ", " + locked + " locked line(s), solved with the"
+                        + " silverfish gone " + gone + " time(s)");
+            }
         }
         if (c.lost > 0 || shoves != null) {
             return;

@@ -36,7 +36,7 @@ final class HxDoorAura1213Cases {
         }
     }
 
-    private static HxKit.Settings settings(Session c, int retryMs) {
+    static HxKit.Settings settings(Session c, int retryMs) {
         Object modeWas = c.onClient(mc -> Mod.call(Mod.cfg(DOOR_CFG), "getAutoDoorMode"));
         Object cwdWas = c.onClient(mc -> Mod.call(Mod.field(CWD, "CFG"), "isEnabledRaw"));
         HxKit.Settings on = new HxKit.Settings(c).with(DOOR_CFG, "AutoDoorEnabled", true)
@@ -51,7 +51,7 @@ final class HxDoorAura1213Cases {
     }
 
     /** Builds the door, puts him {@code dz} blocks in front of it and waits until Door Helpers has it as locked. */
-    private static void door(Session c, double dz, float yaw, float pitch) {
+    static void door(Session c, double dz, float yaw, float pitch) {
         HxTriggerDelayCases.buildDoor(c);
         tp(c, dz, yaw, pitch);
         c.waitUntil("the client to have the door", mc -> mc.level.getBlockState(new BlockPos(DX, 73, DZ))

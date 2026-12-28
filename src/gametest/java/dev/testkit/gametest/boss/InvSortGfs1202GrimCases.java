@@ -95,6 +95,11 @@ final class InvSortGfs1202GrimCases {
                 st.behindFeature();
             }
             st.allow(10);
+            if (a == SameTick.Act.SWAP) {
+                // His swap at the end of a tick goes out with the next one, and the sorter fetches on its first tick: he has to be
+                // swapping already, or no swap of his can ever share the /gfs tick.
+                c.ctx().waitTicks(2);
+            }
             c.check(c.onClient(mc -> (Boolean) Mod.staticCall(EXEC, "start", layout)), "start returned false");
             c.waitUntil("the sorter's /gfs", mc -> c.hx().commands(since).stream().anyMatch(x -> x.startsWith("gfs ender_pearl 5")), 120);
             c.hx().chat("You have no Ender Pearl in your Sacks!");
