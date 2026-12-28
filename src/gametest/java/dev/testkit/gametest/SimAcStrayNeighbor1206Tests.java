@@ -142,7 +142,7 @@ public class SimAcStrayNeighbor1206Tests implements FabricClientGameTest {
     }
 
     /** Sets the server zombie (in)vulnerable; returns the entity id of {@code idOf} (or -1). */
-    private static int invulnerable(ClientGameTestContext ctx, UUID mob, boolean on, UUID idOf) {
+    static int invulnerable(ClientGameTestContext ctx, UUID mob, boolean on, UUID idOf) {
         AtomicReference<Integer> id = new AtomicReference<>();
         ctx.runOnClient(mc -> {
             var server = mc.getSingleplayerServer();
@@ -159,7 +159,7 @@ public class SimAcStrayNeighbor1206Tests implements FabricClientGameTest {
 
     /** Null once the leave-at-last-death check has nothing else to hold on: the room's spawn spots are spent and the
      *  stray is seen (not lost). Reads Auto Clear's own state. Client thread. */
-    private static String notReady(int strayId) {
+    static String notReady(int strayId) {
         try {
             Class<?> ac = Class.forName(AUTO);
             Collection<?> timing = timing(ac);
@@ -213,7 +213,7 @@ public class SimAcStrayNeighbor1206Tests implements FabricClientGameTest {
     }
 
     @SuppressWarnings("unchecked")
-    private static void livedThroughCast(int id) {
+    static void livedThroughCast(int id) {
         try {
             ((Collection<Object>) field(Class.forName(AUTO), "castLived")).add(id);
         } catch (ReflectiveOperationException e) {
