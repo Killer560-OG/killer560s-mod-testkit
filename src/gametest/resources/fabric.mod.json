@@ -497,6 +497,8 @@
 			"dev.testkit.gametest.SimWaterReplan1209Tests$FastAuto1",
 			"dev.testkit.gametest.SimWaterReplan1209Tests$FastAuto2",
 			"dev.testkit.gametest.SimWaterReplan1209Tests$FastAuto3",
+			"dev.testkit.gametest.SimWaterReplan1209Tests$WarpPast",
+			"dev.testkit.gametest.SimWaterReplan1209Tests$WarpDrop",
 			"dev.testkit.gametest.WaterOneFlow1222LogicTests",
 			"dev.testkit.gametest.WaterOneFlow1222LogicTests$Reaction",
 			"dev.testkit.gametest.WaterPrecision1222LogicTests",
