@@ -12879,8 +12879,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
 
     /**
      * 62-argrim-1228-cryptmanaleave: a crypt node without mana (20 s attack time) leaves it: at its 40 tick limit while the
-     * bar hides the figure, early when the figure and a 1000 maximum put the cast past the limit, and not early when it is
-     * one pulse off. The warp behind it goes once the mana is back.
+     * bar hides the figure, early when the figure and a 1000 maximum put the cast past the limit. One pulse off, and that
+     * pulse late on the bar, it waits, casts and ends on the kill. The warp behind it goes once the mana is back. Started
+     * again, the given up node is passed over and the warp begins in the start's own tick.
      */
     private static void caseCryptManaLeave(Session c) {
         ClientGameTestContext ctx = c.ctx();
@@ -12911,12 +12912,15 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 check(need <= 1000, "the cast costs " + need);
                 String bar = arm.equals("hidden") ? "§c900/900❤     §c§lNOT ENOUGH MANA"
                         : "§c900/900❤     §b" + (arm.equals("far") ? 0 : need - 10) + "/1000✎ Mana";
+                if (arm.equals("near")) {
+                    actionBar(ctx, "§c900/900❤     §b" + (need - 30) + "/1000✎ Mana");
+                }
                 actionBar(ctx, bar);
                 long m = LogTap.mark();
                 walkOnto(ctx, 14.5, 11.5, 14, 14);
                 check(waitFor(ctx, 40, () -> logHas(m, "CRYPT acted")), arm + ": the crypt node never used its weapon");
                 int t = 0;
-                while (t < 60 && !logHas(m, "CRYPT: still no mana")) {
+                while (t < (arm.equals("near") ? 28 : 60) && !logHas(m, "CRYPT: still no mana")) {
                     if (t % 10 == 9) {
                         actionBar(ctx, bar);
                     }
@@ -12924,7 +12928,13 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     t++;
                 }
                 if (arm.equals("near")) {
-                    check(t >= 28, "near: left after " + t + " ticks with the cast one pulse off");
+                    check(!logHas(m, "CRYPT: still no mana"), "near: left after " + t + " ticks with the cast one pulse off");
+                    check(logHas(m, "not enough mana for the cast"), "near: the node never saw the mana was short");
+                    int uses = weaponUses(ctx);
+                    actionBar(ctx, "§c900/900❤     §b" + (need + 10) + "/1000✎ Mana");
+                    check(waitFor(ctx, 10, () -> weaponUses(ctx) > uses), "near: no cast once the pulse paid for it");
+                    c.hx().chat("A Prince falls. +1 Bonus Score");
+                    check(waitFor(ctx, 40, () -> logHas(m, "CRYPT: 1 kill(s)")), "near: the node did not end on the kill");
                 } else {
                     check(logHas(m, "CRYPT: still no mana"), arm + ": still standing " + t + " ticks on");
                     check(arm.equals("hidden") ? t >= 28 : t <= 24, arm + ": left after " + t + " ticks");
@@ -12933,6 +12943,17 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 check(waitFor(ctx, 60, () -> logHas(m, "ETHERWARP acted")), arm + ": the warp behind the node never went");
                 ctx.waitTicks(20);
                 took.add(arm + " " + t);
+                if (arm.equals("far")) {
+                    tpRel(ctx, 14.5, 8.5, 0f, 0f);
+                    long again = LogTap.mark();
+                    walkOnto(ctx, 14.5, 11.5, 14, 14);
+                    check(waitFor(ctx, 40, () -> logHas(again, "ETHERWARP begins")), "again: the warp never began");
+                    check(logHas(again, "CRYPT: given up on earlier this run"), "again: the crypt node was not passed over");
+                    check(logHas(again, "goes this same tick (stacked #2 ETHERWARP) at tick 0"),
+                            "again: the warp did not begin in the tick the route started");
+                    check(waitFor(ctx, 60, () -> logHas(again, "ETHERWARP acted")), "again: the warp never went");
+                    ctx.waitTicks(20);
+                }
             }
             c.note("crypt without mana, ticks until left or checked: " + took + " (a 200 tick attack time)");
         } finally {
@@ -12941,6 +12962,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 ModUnderTest.staticCall(stats, "resetManaReading");
             });
         }
+    }
+
+    private static int weaponUses(ClientGameTestContext ctx) {
+        return ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall("com.killer560.hub.autoroutes.AwaitEvents",
+                "weaponUses"));
     }
 
     private static void actionBar(ClientGameTestContext ctx, String text) {
