@@ -191,6 +191,7 @@ public class MenuSuite implements FabricClientGameTest {
                     TermFeatACases.register(s); // 1108: terminal sounds, click path, click order, queue terms
                     TermAutoNoSolver1124Cases.register(s); // 1124: Auto Terminals with the solver off
                     TermBurst1111Cases.register(s); // 1111-menu-term-burst-*: Auto Terminals Burst Finish (termburst-1111)
+                    TermNumbersGui1216Cases.register(s); // 1216-menu-term-numbers-gui-order (puzsim-1216c)
                     TermPlus1112Cases.register(s); // 1112-term-*: loaded gate, stall net, Burst Size sweep (termplus-1112)
                     TermBurstMode1116Cases.register(s); // 1116-term-bmode-*: Auto Terminals Mode: Burst (termburstonly-1116)
                     TermCameraDrift1218Cases.register(s); // 1218-menu-term-drift-*, 1218-same-termdrift-*: Auto Terminals Camera Drift (autoterms-cone-1218)
@@ -359,6 +360,8 @@ public class MenuSuite implements FabricClientGameTest {
                     HideLow1129MenuCases.register(s);   // 1129-menu-autopilot-hidelow (ac-hide-low-1129)
                     SellFull1223MenuCases.register(s);   // 1223-menu-autopilot-sellfull (ac-autosell-full-1223)
                     DvdSearch1216Cases.register(s);   // 1216-menu-dvd-search-off (dvdsearch-1216)
+                    BlockList1227Cases.register(s);   // 1227-menu-blocklist-* (feature-killswitch-1227)
+                    BlockListUse1227Cases.register(s);
                     SearchOffSwitch1212Cases.register(s);   // 1212-menu-search-offswitch
                     // ---- 1124-menu-gaps-colors-*: the missing color and line-width rows ----
                     GapsColors1124Cases.register(s);
