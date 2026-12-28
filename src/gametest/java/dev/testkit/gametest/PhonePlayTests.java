@@ -45,6 +45,7 @@ public class PhonePlayTests implements FabricClientGameTest {
     private TestServer server;
     private Rows rows;
     private PhoneBrowser b;
+    private PhoneKit phone;
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
@@ -60,7 +61,7 @@ public class PhonePlayTests implements FabricClientGameTest {
             rows = new Rows(ctx, server, s);
             WireCapture.describe = p -> p instanceof ServerboundChatPacket m ? "chat:" + m.message() : p instanceof ServerboundSetCarriedItemPacket c ? "slot:" + c.getSlot() : "";
             ctx.runOnClient(mc -> Mod.set(CFG, "setPlay", true));
-            PhoneKit phone = PhoneKit.attach(ctx, false, false);
+            phone = PhoneKit.attach(ctx, false, false);
             try (PhoneBrowser browser = new PhoneBrowser(phone)) {
                 b = browser;
                 String no = b.connect(ctx, 6000);
@@ -84,6 +85,7 @@ public class PhonePlayTests implements FabricClientGameTest {
                 PhoneKit.clean(ctx);
                 ctx.runOnClient(mc -> {
                     Mod.set(CFG, "setPlay", false);
+                    Mod.call(Mod.staticCall(CFG, "getInstance"), "save");
                     McCompat.setScreen(mc, null);
                     Mod.staticCall("util.SkyblockGate", "setEnabled", gate);
                 });
@@ -285,22 +287,23 @@ public class PhonePlayTests implements FabricClientGameTest {
         boolean typed = WireCapture.snapshot().stream().anyMatch(s -> s.className().matches(".*ServerboundChat(Command\\w*)?Packet"));
         key("esc");
         boolean left = until(mc -> McCompat.screen(mc) == null, 20);
-        // Neither a key, a click nor a profile of the phone's switches it on.
-        Object cfg = Mod.staticCall(CFG, "getInstance");
+        // Neither a key nor a click of the phone's switches it on.
         boolean kept = ctx.computeOnClient(mc -> {
             Mod.set(CFG, "setChat", true);
-            boolean set = (Boolean) Mod.get(CFG, "isChat");
-            Mod.setField(cfg, "chat", true);
-            Mod.call(cfg, "save");
-            Mod.setField(cfg, "chat", false);
-            Mod.staticCall(CFG, "load");
-            return !set && !(Boolean) Mod.get(CFG, "isChat");
+            return !(Boolean) Mod.get(CFG, "isChat");
         });
         row("chat with its switch off", shut && !typed && left && kept, "stayed shut " + shut + ", sent " + typed + ", left by Esc " + left + ", switch kept off " + kept);
+        chatKeybind(false);
+        profile();
+        rows.begin();
+        letIn();
 
         rows.begin();
         WireCapture.start();
         Mod.setField(Mod.staticCall(CFG, "getInstance"), "chat", true);
+        chatKeybind(true);
+        rows.begin();
+        WireCapture.start();
         key("chat");
         check(until(mc -> McCompat.screen(mc) instanceof ChatScreen, 20), "the chat did not open");
         boolean typing = PhoneKit.waitFor(ctx, () -> (told() & 3) == 3, 20);
@@ -318,6 +321,120 @@ public class PhonePlayTests implements FabricClientGameTest {
         ctx.waitTicks(5);
         key("esc");
         row("the mod's menu", mod && until(mc -> McCompat.screen(mc) == null, 40), "opened " + mod);
+    }
+
+    private static final String KB = "commandkeybinds.CommandKeybindsConfig", PM = "profiles.ProfileManager", FILE = "killer560smod-phonelink.json", KB_FILE = "killer560smod-commandkeybinds.json";
+
+    private static void bind(Object kb) {
+        Mod.call(kb, "addBind");
+        java.util.List<?> all = (java.util.List<?>) Mod.call(kb, "binds");
+        Object one = all.get(all.size() - 1);
+        Mod.setField(one, "key", -100); // the left mouse button
+        Mod.setField(one, "text", "from a bind");
+        Mod.setField(one, "enabled", true);
+    }
+
+    /** A Chat Keybind on the button the phone digs with. */
+    private void chatKeybind(boolean allowed) {
+        rows.begin();
+        ctx.runOnClient(mc -> {
+            Object kb = Mod.cfg(KB);
+            Mod.call(kb, "setEnabled", true);
+            bind(kb);
+        });
+        ctx.waitTicks(3);
+        WireCapture.start();
+        hold(ATTACK);
+        ctx.waitTicks(12);
+        hold(0);
+        ctx.waitTicks(6);
+        long sent = WireCapture.snapshot().stream().map(WireCapture.Sent::text).filter("chat:from a bind"::equals).count();
+        boolean swung = WireCapture.snapshot().stream().anyMatch(s -> s.className().contains("Swing") || s.className().contains("PlayerAction") || s.className().contains("Punch"));
+        ctx.runOnClient(mc -> {
+            Object kb = Mod.cfg(KB);
+            ((java.util.List<?>) Mod.call(kb, "binds")).clear();
+            Mod.call(kb, "setEnabled", false);
+        });
+        row("Chat Keybind with chat " + (allowed ? "on" : "off"), swung && sent == (allowed ? 1 : 0), "pressed " + swung + ", sent " + sent);
+    }
+
+    /** A profile that holds the phone's switches, all on, applied while the phone plays; and one that comes as a zip. */
+    private void profile() {
+        rows.begin();
+        String name = "phone test", from = "phone import";
+        String[] got = ctx.computeOnClient(mc -> {
+            try {
+                Object cfg = Mod.staticCall(CFG, "getInstance");
+                Mod.call(cfg, "save");
+                Object kb = Mod.cfg(KB);
+                Mod.call(kb, "setEnabled", true);
+                Mod.call(kb, "save");
+                Mod.staticCall("shared.SharedWriter", "drainSettings", 10_000L);
+                String saved = ok(Mod.staticCall(PM, "saveCurrentAsProfile", name));
+                java.nio.file.Path dir = ((java.nio.file.Path) Mod.field(PM, "PROFILES_DIR"));
+                String on = "{\"enabled\":true,\"control\":true,\"chat\":true,\"play\":true,\"port\":true}";
+                boolean had = java.nio.file.Files.exists(dir.resolve(name).resolve(FILE));
+                java.nio.file.Files.writeString(dir.resolve(name).resolve(FILE), on);
+                Mod.call(kb, "setEnabled", false);
+                Mod.call(kb, "save");
+                Mod.staticCall("shared.SharedWriter", "drainSettings", 10_000L);
+                String applied = ok(Mod.staticCall(PM, "applyProfile", name));
+                String kept = "" + Mod.call(Mod.cfg(KB), "isEnabledRaw");
+                String live = java.nio.file.Files.readString((java.nio.file.Path) Mod.field(CFG, "FILE"));
+                Mod.staticCall(CFG, "load"); // the next start
+                String after = "";
+                for (String s : new String[]{"isControl", "isChat", "isPort"}) after += Mod.get(CFG, s) + " ";
+                java.nio.file.Path zip = java.nio.file.Path.of("phone-test.zip").toAbsolutePath();
+                try (var z = new java.util.zip.ZipOutputStream(java.nio.file.Files.newOutputStream(zip))) {
+                    for (String f : new String[]{FILE, KB_FILE}) {
+                        z.putNextEntry(new java.util.zip.ZipEntry(f));
+                        z.write(f.equals(FILE) ? on.getBytes() : java.nio.file.Files.readAllBytes(dir.resolve(name).resolve(f)));
+                        z.closeEntry();
+                    }
+                }
+                String imported = ok(Mod.staticCall(PM, "importProfile", zip.toString(), from));
+                boolean other = java.nio.file.Files.exists(dir.resolve(from).resolve(KB_FILE)), came = java.nio.file.Files.exists(dir.resolve(from).resolve(FILE));
+                java.nio.file.Files.delete(zip);
+                java.nio.file.Files.writeString(dir.resolve(name).resolve(FILE), on);
+                String exported = ok(Mod.staticCall(PM, "exportProfile", name));
+                boolean out = false;
+                java.nio.file.Path made = ((java.nio.file.Path) Mod.staticCall(PM, "shareFolder")).resolve(name + ".zip");
+                try (var z = new java.util.zip.ZipFile(made.toFile())) {
+                    out = z.getEntry(FILE) != null;
+                }
+                java.nio.file.Files.delete(made);
+                return new String[]{saved + applied + imported + exported, kept, after.trim(), "" + (had || came || out), "" + other, live.replaceAll("\\s+", "")};
+            } catch (java.io.IOException e) {
+                throw new AssertionError(e);
+            } finally {
+                Mod.staticCall(PM, "deleteProfile", from);
+                Mod.staticCall(PM, "deleteProfile", name);
+                Mod.call(Mod.cfg(KB), "setEnabled", false);
+                Mod.staticCall("util.SkyblockGate", "setEnabled", false);
+            }
+        });
+        row("a profile with the phone's switches on", got[0].equals("okokokok") && got[1].equals("true") && got[2].equals("false false false") && got[3].equals("false")
+                && got[4].equals("true") && watched(), "calls " + got[0] + ", its other settings came " + got[1] + ", after a restart control, chat, port " + got[2] + ", carried by a profile " + got[3]
+                + ", the rest of a zip came " + got[4] + ", on the disk " + got[5]);
+    }
+
+    private static String ok(Object result) { return (Boolean) Mod.call(result, "success") ? "ok" : String.valueOf(Mod.call(result, "message")); }
+
+    /** The app of a phone that plays lets nobody in. */
+    private void letIn() {
+        String crypto = "phonelink.PhoneCrypto";
+        Object pair = Mod.staticCall(crypto, "keyPair");
+        JsonObject o = PhoneKit.body("dev.add", "id", 77, "pub", (String) Mod.staticCall(crypto, "b64", (Object) (byte[]) Mod.staticCall(crypto, "rawPublic", pair)),
+                "n", (String) Mod.staticCall(crypto, "b64", (Object) new byte[16]), "name", "Stranger");
+        int before = ((java.util.List<?>) Mod.staticCall(PhoneKit.APP, "paired")).size();
+        phone.say(o);
+        String[] code = {null};
+        PhoneKit.waitFor(ctx, () -> {
+            for (var all : java.util.List.of(b.got, phone.got)) for (JsonObject r : all) if (PhoneKit.is(r, "result") && r.get("id").getAsLong() == 77) code[0] = r.get("code").getAsString();
+            return code[0] != null;
+        }, 100);
+        int after = ((java.util.List<?>) Mod.staticCall(PhoneKit.APP, "paired")).size();
+        row("letting in another device", "refused".equals(code[0]) && after == before, code[0] + ", devices " + before + " to " + after);
     }
 
     private interface Step { void run(int i); }

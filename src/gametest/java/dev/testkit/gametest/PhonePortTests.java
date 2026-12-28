@@ -63,6 +63,7 @@ public class PhonePortTests implements FabricClientGameTest {
             endings();
             failed();
             log();
+            dev.testkit.harness.Report.caseFinished(NAME, "PASS", "n/a (no server)", "17 rows of odd routers and endings, a strict phone network, strangers and a flood", java.util.List.of(), java.util.List.of());
             System.out.println("[" + NAME + "] PASS");
         } catch (java.io.IOException e) {
             throw new AssertionError(e);
