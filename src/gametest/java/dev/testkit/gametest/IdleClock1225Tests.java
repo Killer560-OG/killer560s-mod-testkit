@@ -72,12 +72,7 @@ public class IdleClock1225Tests implements FabricClientGameTest {
         System.out.println("[" + NAME + "] 40 ticks: " + ticks + (fast ? "" : ", no fast clock in this run"));
         if (Math.abs(ticks.shown / 1e6 - 2000) > 150) problems.add("40 ticks were " + ticks + " (want 2000)");
         if (fast && ticks.pc > ticks.shown * 0.9) {
-            problems.add("40 ticks were not faster: " + ticks);
-            Thread.getAllStackTraces().forEach((thread, stack) -> {
-                if (thread.getState() == Thread.State.RUNNABLE) {
-                    System.out.println("[" + NAME + "] runs: " + thread.getName() + (stack.length == 0 ? "" : " in " + stack[0]));
-                }
-            });
+            problems.add("40 ticks were not faster: " + ticks + ", busy: " + Speed.held());
         }
 
         CompletableFuture<Span> search = CompletableFuture.supplyAsync(() -> compute(200));
