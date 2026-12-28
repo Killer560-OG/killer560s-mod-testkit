@@ -45,7 +45,7 @@ execution policy refuses it. No configuration file is needed for any of it.
 Every run starts **a real Minecraft window** and a dedicated server process. The clients are **muted** (every sound
 category is written to 0 before each run; never pass `-PtestVolume` unless someone asked to hear one). Windows are
 placed borderless on the configured screen (`windowScreen`: by default the first monitor that is not your primary one,
-else your primary one) - one run fills a quadrant, four concurrent runs get a quadrant each, more get a finer grid.
+else your primary one; a configured rectangle that is on no monitor falls back the same way) - one run fills a quadrant, four concurrent runs get a quadrant each, more get a finer grid.
 Do not click into them while a run is going. A client that stops responding for ~16 s, or a run past its deadline, is
 killed automatically, and only clients whose command line contains this checkout's path are ever touched.
 
@@ -84,7 +84,7 @@ the environment variable. `.\doctor.ps1` prints every resolved value and where i
 | `modRepo` | `TESTKIT_MOD_REPO` | the GitHub repo | where get-mod.ps1 clones from |
 | `prismInstances` | `TESTKIT_PRISM_INSTANCES` | none | a PrismLauncher `instances` folder with killer560s-mod room captures (sim scenarios) |
 | `roomsInstance` / `simInstance` | `TESTKIT_ROOMS_INSTANCE` / `TESTKIT_SIM_INSTANCE` | `26.3 Mod Only Test` / `Map Logger` | which instance's captures |
-| `windowScreen` | `TESTKIT_WINDOW_SCREEN` | `auto` | `auto`, `off`, or `x,y,w,h` |
+| `windowScreen` | `TESTKIT_WINDOW_SCREEN` | `auto` | `auto`, `off`, or `x,y,w,h`; a direct `gradlew runClientGameTest` claims a slot like `run-scenario.ps1` |
 | `windowSlotsDir` | `TESTKIT_WINDOW_SLOTS_DIR` | `<jarsDir>\.window-slots` | screen slots shared by concurrent runs |
 | `shardsDir` / `worktreesDir` | `TESTKIT_SHARDS_DIR` / `TESTKIT_WORKTREES_DIR` | `..\<checkout>-shards` / `-wt` | worktrees of run-sharded / parallel-suite |
 

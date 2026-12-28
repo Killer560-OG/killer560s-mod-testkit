@@ -30,6 +30,11 @@ public final class HxManaBar {
         }
     }
 
+    /** Client thread. The mana lore of every warp sword in the hotbar. */
+    public static void lore(Minecraft mc) {
+        HxStray1125Cases.manaLore(mc);
+    }
+
     /** Client thread. The bar says nothing before {@code when} holds, and runs out in that tick. */
     public static void runFrom(BooleanSupplier when) {
         run(true);

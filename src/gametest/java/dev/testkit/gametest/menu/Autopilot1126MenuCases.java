@@ -18,7 +18,7 @@ import java.util.List;
 /**
  * 1126-menu-autopilot-order (mod autopilot-menu-1126, killer560 2026-11-26): the Dungeons Autopilot tab has no status
  * line; its Order rows read Clear Room Before Secreting, Allow Insta Clearing, Do Puzzles, Ice Fill First, Quiz First, Skip
- * Unnecessary Secrets, Face Door on Arrival, Predict Doors, Auto Crypt, Save Room Before Blood, Intentionally Insta Clear Bad
+ * Unnecessary Secrets, Face Door on Arrival, Auto Crypt, Save Room Before Blood, Intentionally Insta Clear Bad
  * Rooms, Leave Rooms Early with its Tic Tac Toe, Water Board and Quiz toggles, in that order, and none of the rows they took
  * the place of; each toggle sets its own puzzle; One-Tap Warp shows only with the Spirit Sceptre and keeps its value while
  * hidden. An old file: Insta Clear First's value stays as Allow Insta Clearing, Room Before Blood reads as Save Room Before
@@ -37,6 +37,7 @@ final class Autopilot1126MenuCases {
 
     static void register(Session s) {
         MenuSuite.test(s, "1126-menu-autopilot-order", Autopilot1126MenuCases::order);
+        MenuSuite.test(s, "1228-menu-ap-stcpuzzles", Autopilot1126MenuCases::stcPuzzles);
         MenuSuite.test(s, "1126-menu-autopilot-autoenable", Autopilot1126MenuCases::autoEnable);
     }
 
@@ -273,6 +274,37 @@ final class Autopilot1126MenuCases {
         });
     }
 
+    /** The row shows only in Secret Then Clear with Do Puzzles on. */
+    static void stcPuzzles(Session c) throws Exception {
+        if (!MenuKit.cheat()) {
+            c.check(labels(c, false).isEmpty(), "the legit jar's Dungeons Autopilot tab should build nothing");
+            return;
+        }
+        Object mode = c.onClient(mc -> Mod.get(AS, "getMode"));
+        Object puzzles = c.onClient(mc -> Mod.get(AS, "isDoPuzzles"));
+        try {
+            c.ctx().runOnClient(mc -> {
+                Mod.set(AS, "setMode", Mod.enumValue(AS + "$Mode", "SECRET_THEN_CLEAR"));
+                Mod.set(AS, "setDoPuzzles", true);
+            });
+            List<String> on = labels(c, false);
+            c.check(at(on, "Puzzles With Secrets") > at(on, "Do Puzzles"), "the row should be under Do Puzzles: " + on);
+            c.ctx().runOnClient(mc -> Mod.set(AS, "setDoPuzzles", false));
+            c.check(at(labels(c, false), "Puzzles With Secrets") < 0, "hidden with Do Puzzles off");
+            c.ctx().runOnClient(mc -> {
+                Mod.set(AS, "setDoPuzzles", true);
+                Mod.set(AS, "setMode", Mod.enumValue(AS + "$Mode", "SOLO_300"));
+            });
+            c.check(at(labels(c, false), "Puzzles With Secrets") < 0, "hidden in Solo 300");
+            c.check(at(labels(c, true), "Puzzles With Secrets") >= 0, "the menu search scan should still find it");
+        } finally {
+            c.ctx().runOnClient(mc -> {
+                Mod.set(AS, "setMode", mode);
+                Mod.set(AS, "setDoPuzzles", puzzles);
+            });
+        }
+    }
+
     static void order(Session c) throws Exception {
         if (!MenuKit.cheat()) {
             List<String> l = labels(c, false);
@@ -289,8 +321,9 @@ final class Autopilot1126MenuCases {
             List<String> l = labels(c, false);
             c.note("tab: " + l);
             String[] order = {"Clear Room Before Secreting", "Allow Insta Clearing", "Do Puzzles",
-                    "Ice Fill First", "Quiz First", "Skip Unnecessary Secrets", "Face Door on Arrival", "Predict Doors", "Auto Crypt",
-                    "Save Room Before Blood", "Intentionally Insta Clear Bad Rooms", "Leave Rooms Early", "Tic Tac Toe:", "Water Board:",
+                    "Ice Fill First", "Quiz First", "Skip Unnecessary Secrets", "Face Door on Arrival", "Auto Crypt",
+                    "Save Room Before Blood", "Intentionally Insta Clear Bad Rooms",
+                    "Grab Blessing Chests In M7", "Leave Rooms Early", "Tic Tac Toe:", "Water Board:",
                     "Quiz:"};
             int last = -1;
             for (String o : order) {

@@ -28,7 +28,7 @@ import java.util.Map;
  *   <li>1130-same-quickdrop-click: his container click in every client tick while Quick Drop throws (Grim, both configs).</li>
  *   <li>1203-menu-quickdrop-books (quickdrop-books-1203): a book is listed by its enchant and tier, so only that book goes.</li>
  *   <li>1203-menu-quickdrop-key: the select key over a book in his inventory puts ENCHANTMENT_ULTIMATE_WISE_5 on the one Auto Sell
- *       list (Quick Drop has none of its own), shown as "Ultimate Wise 5", and Quick Drop then throws that book only.</li>
+ *       list (Quick Drop has none of its own), shown as "Ultimate Wise 5", and Quick Drop then throws that book only; with both switches off the key does nothing.</li>
  *   <li>1203-menu-quickdrop-migrate: an old saved Quick Drop list (dropIdentities) folds into the Auto Sell list on load and is not written back.</li>
  *   <li>1203-same-quickdrop-books: his click in every tick while a listed book is thrown (Grim, both configs).</li>
  *   <li>1214-menu-quickdrop-doubletap: "cannot drop items yet", then "double tap": the stack put back is pressed again and goes.
@@ -436,6 +436,11 @@ final class QuickDrop1130Cases {
             });
             c.ctx().getInput().setCursorPos(g[0] * g[2], g[1] * g[2]);
             c.ctx().waitTicks(6);
+            // With Auto Sell and Quick Drop both off nothing uses the list, so the key is not taken (tooltip-truth-1223).
+            c.ctx().runOnClient(mc -> Mod.call(cfgObj, "setQuickDropEnabled", false));
+            boolean off = c.onClient(mc -> (Boolean) Mod.staticCall("autosell.AutoSellToggleKey", "handle", McCompat.screen(mc), 59));
+            c.check(!off, "the toggle key acted with Auto Sell and Quick Drop off");
+            c.ctx().runOnClient(mc -> Mod.call(cfgObj, "setQuickDropEnabled", true));
             boolean took = c.onClient(mc -> (Boolean) Mod.staticCall("autosell.AutoSellToggleKey", "handle", McCompat.screen(mc), 59));
             c.check(took, "the toggle key did nothing over the book");
             boolean onSell = c.onClient(mc -> ((java.util.Set<?>) Mod.call(cfgObj, "getSellIdentities")).contains(WISE5));

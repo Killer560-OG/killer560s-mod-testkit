@@ -31,6 +31,7 @@ import java.util.Locale;
 public class SimBeamsExit1129Tests implements FabricClientGameTest {
 
     static final String NAME = "1129-sim-beams-exit";
+    private static final String EXECUTOR = "com.killer560.hub.livemap.autoclear.ClearExecutor";
     static final String NAME_MISS = "1129-sim-beams-exit-miss";
     /**
      * trap-beams-again-1129 (killer560 11-29 ~11:40 PM: "creeper beams still didnt insta tp down and out"): his last hit
@@ -61,6 +62,32 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
             {25, 79, 21, 4, 75, 9}};
     private static volatile int airLifts;
 
+    /**
+     * beams-order-1226: {@link #NAME} with every path search handing back 60 ms late (ClearExecutor.testLateSearch), as on a
+     * loaded PC, where the exit went on its fifth tick: the trip's path is searched while the trip still waits for its kill
+     * plan, not after it. Same bound.
+     */
+    static final String NAME_SLOW = "1226-sim-beams-exit-slowsearch";
+
+    /**
+     * falseclear-1227 (killer560 12-27: 9 s at a wither door with no key): {@link #AIR_MISS}, and the clear stopped to go back to the
+     * puzzle is not remembered as done: Auto Clear is sent to that room again.
+     */
+    static final String CUT_CLEAR = "1227-sim-ap-cut-clear";
+    /**
+     * Beams' west door is a wither door, no key anywhere. Long Hall, its starred mobs alive, is remembered as cleared, everything else on
+     * this side is done: he goes back to it instead of waiting at the door.
+     */
+    static final String DOOR_REOPEN = "1227-sim-ap-door-reopen";
+
+    private static boolean air(String name) {
+        return name.startsWith("1225-") || CUT_CLEAR.equals(name) || DOOR_REOPEN.equals(name);
+    }
+
+    private static boolean airMiss(String name) {
+        return AIR_MISS.equals(name) || CUT_CLEAR.equals(name);
+    }
+
     /** What the client saw as the last hit went, before the autopilot decided: the fall under him and the mobs. */
     private record AtHit(double drop, List<Vec3> mobs) {
     }
@@ -88,10 +115,10 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext ctx) {
         List<String> failed = new ArrayList<>();
-        for (String name : new String[]{NAME, NAME_MISS, NAME_FAR, AIR_CLEAR, AIR_SECRET, AIR_PUZZLE, AIR_MISS}) {
+        for (String name : new String[]{NAME, NAME_MISS, NAME_FAR, NAME_SLOW, AIR_CLEAR, AIR_SECRET, AIR_PUZZLE, AIR_MISS, CUT_CLEAR, DOOR_REOPEN}) {
             if (!Scenario.skip(name)) {
                 try {
-                    one(ctx, name, NAME_MISS.equals(name) || AIR_MISS.equals(name));
+                    one(ctx, name, NAME_MISS.equals(name) || airMiss(name));
                 } catch (AssertionError e) {
                     failed.add(name + ": " + e.getMessage());
                 }
@@ -103,6 +130,39 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
     }
 
     private static void one(ClientGameTestContext ctx, String name, boolean miss) {
+        if (DOOR_REOPEN.equals(name)) {
+            int warmWait = SimPlannerGapsTests.warmWaitTicks;
+            SimPlannerGapsTests.warmWaitTicks = 200;   // this side of the wither door has too few nodes for its count
+            try {
+                onFloor(ctx, name, () -> floorCode(false, ROOM, null, true), failures -> doorReopen(ctx, name, failures), () -> { });
+            } finally {
+                SimPlannerGapsTests.warmWaitTicks = warmWait;
+            }
+            return;
+        }
+        onFloor(ctx, name, () -> floorCode(NAME_FAR.equals(name), AIR_PUZZLE.equals(name), ROOM), failures -> {
+            if (AIR_CLEAR.equals(name) || airMiss(name)) {
+                SimAcGhostMob1223Tests.give(ctx, "ASPECT_OF_THE_VOID", "HYPERION");
+                SimAutoClearTests.setMode(ctx, "ANY_MOB_ROOM", "HYPERION");
+            } else if (AIR_SECRET.equals(name)) {
+                route(ctx, name, "Long Hall");
+            }
+            body(ctx, name, miss, failures);
+        }, () -> {
+            tapOff();
+            LogTap.onModLine = null;
+            ctx.runOnClient(mc -> {
+                setDropLast(0);
+                SimBeamsLayouts1226Tests.liveOrder(false);
+                ModUnderTest.staticCall(EXECUTOR, "testLateSearch", new Class<?>[]{boolean.class}, new Object[]{false});
+                puzzles(false);
+            });
+        });
+    }
+
+    /** The floor of {@code code} in the sim with Dungeon Autopilot set up (it does puzzles and clears rooms), {@code body} on it, all put back. */
+    static void onFloor(ClientGameTestContext ctx, String name, java.util.function.Supplier<String> code,
+                        java.util.function.Consumer<List<String>> body, Runnable cleanup) {
         if (!dev.testkit.gametest.mod.Mod.isCheat()) {
             Scenario.skipped(name, "Dungeon Autopilot and Auto Beams are cheat build only");
             return;
@@ -119,7 +179,7 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
         ctx.runOnClient(mc -> ModUnderTest.staticCall(ROOM_LIBRARY, "forceReload"));
         ctx.waitFor(mc -> (Boolean) ModUnderTest.staticCall(ROOM_LIBRARY, "isReady"));
         int renderBefore = ctx.computeOnClient(mc -> mc.options.renderDistance().get());
-        boolean air = name.startsWith("1225-");
+        boolean air = air(name);
         boolean routes = AIR_SECRET.equals(name);
         boolean clears = !routes && !AIR_PUZZLE.equals(name);
         Object ac = ModUnderTest.config(AC_CONFIG);
@@ -157,38 +217,28 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
         });
         List<String> failures = new ArrayList<>();
         try {
-            String code = ctx.computeOnClient(mc -> floorCode(NAME_FAR.equals(name), AIR_PUZZLE.equals(name)));
-            println(name, "floor code " + code);
+            String floor = ctx.computeOnClient(mc -> code.get());
+            println(name, "floor code " + floor);
             try {
-                SimPlannerGapsTests.buildFloor(ctx, name, code);
+                SimPlannerGapsTests.buildFloor(ctx, name, floor);
             } catch (AssertionError e) {
                 if (!String.valueOf(e.getMessage()).contains("never reported warm")) {
                     throw e;
                 }
-                println(name, "NOTE " + e.getMessage() + " - going on (a second floor in one client, or a loaded PC)");
+                println(name, "NOTE " + e.getMessage() + " - going on (a floor too small for the count, or a loaded PC)");
             }
-            if (air && clears) {
-                SimAcGhostMob1223Tests.give(ctx, "ASPECT_OF_THE_VOID", "HYPERION");
-                SimAutoClearTests.setMode(ctx, "ANY_MOB_ROOM", "HYPERION");
-            }
-            if (routes) {
-                route(ctx, name, "Long Hall");
-            }
-            body(ctx, name, miss, failures);
+            body.accept(failures);
         } catch (Throwable t) {
             failures.add("scenario threw: " + t);
             t.printStackTrace(System.out);
         } finally {
             String routesWas = routesBefore;
-            tapOff();
-            LogTap.onModLine = null;
+            cleanup.run();
             ctx.runOnClient(mc -> {
                 if ((Boolean) ModUnderTest.staticCall(AS, "isRunning")) {
                     ModUnderTest.staticCall(AS, "stop", new Class<?>[]{String.class, boolean.class},
                             new Object[]{"test over", true});
                 }
-                setDropLast(0);
-                puzzles(false);
                 ModUnderTest.set(ac, "setEnabled", false);
                 ModUnderTest.set(ar, "setEnabled", (Boolean) before[2]);
                 ModUnderTest.call(ac, "setMode", new Class<?>[]{before[0].getClass()}, new Object[]{before[0]});
@@ -237,16 +287,26 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
 
     /** 1128-sim-ac-dome-lever's floor (big enough for the floor graph to warm), Creeper Beams where the Dome was. */
     static String floorCode() {
-        return floorCode(false, false);
+        return floorCode(false, false, ROOM);
     }
 
     /**
-     * {@code far}: Fairy and Long Hall change places, so the room next door has no mobs to clear. {@code puzzle}: Three
-     * Weirdos where Fairy was, a second puzzle for the autopilot to go to.
+     * {@code puzzle} in the last cell. {@code far}: Fairy and Long Hall change places, so the room next door has no mobs to
+     * clear. {@code weirdos}: Three Weirdos where Fairy was, a second puzzle for the autopilot to go to.
      */
-    static String floorCode(boolean far, boolean puzzle) {
-        String[] names = far ? new String[]{"Entrance", "Pirate", "Beams", "Dueces", "Long Hall", "Fairy", ROOM}
-                : new String[]{"Entrance", "Pirate", "Beams", "Dueces", puzzle ? WEIRDOS : "Fairy", "Long Hall", ROOM};
+    static String floorCode(boolean far, boolean weirdos, String puzzle) {
+        return floorCode(far, puzzle, weirdos ? WEIRDOS : null);
+    }
+
+    /** {@code second}: another puzzle where Fairy was, or null. */
+    static String floorCode(boolean far, String puzzle, String second) {
+        return floorCode(far, puzzle, second, false);
+    }
+
+    /** {@code wither}: the door between Beams and Dueces is a wither door. */
+    private static String floorCode(boolean far, String puzzle, String second, boolean wither) {
+        String[] names = far ? new String[]{"Entrance", "Pirate", "Beams", "Dueces", "Long Hall", "Fairy", puzzle}
+                : new String[]{"Entrance", "Pirate", "Beams", "Dueces", second != null ? second : "Fairy", "Long Hall", puzzle};
         int cells = GRID * GRID;
         int[] room = new int[cells];
         int[] door = new int[cells];
@@ -261,13 +321,13 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
         for (int[] r : rooms) {
             rot[r[1] * GRID + r[0]] = r[2] == 1 ? pirateRot : 0;
         }
-        rot[8 * GRID + 6] = eastDoorRotation(ROOM); // its one doorway onto Long Hall, or the room has no way out
-        if (puzzle) {
-            rot[6 * GRID + 4] = eastDoorRotation(WEIRDOS);
+        rot[8 * GRID + 6] = eastDoorRotation(puzzle); // its one doorway onto Long Hall, or the room has no way out
+        if (second != null) {
+            rot[6 * GRID + 4] = eastDoorRotation(second);
         }
         door[7 * GRID + 10] = 4;
         door[6 * GRID + 9] = 1;
-        door[6 * GRID + 7] = 1;
+        door[6 * GRID + 7] = wither ? 2 : 1;
         door[6 * GRID + 5] = 1;
         door[7 * GRID + 8] = 1;
         door[8 * GRID + 7] = 1;
@@ -334,7 +394,7 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
             failures.add("the puzzle was solved before the autopilot started - nothing to measure");
             return;
         }
-        boolean air = name.startsWith("1225-");
+        boolean air = air(name);
         if (air) {
             lightHisPairs(ctx);
         }
@@ -347,6 +407,11 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
                 ModUnderTest.set(ModUnderTest.config(PUZZLES), "setAutoWeirdosEnabled", true);
             }
             setDropLast(miss ? 1 : 0);
+            ModUnderTest.staticCall(EXECUTOR, "testLateSearch", new Class<?>[]{boolean.class},
+                    new Object[]{NAME_SLOW.equals(name)});
+            if (air) {
+                SimBeamsLayouts1226Tests.liveOrder(true);   // the hit order ends on the ground: these are about a last hit in the air
+            }
         });
         ctx.waitTicks(10);
         boolean far = NAME_FAR.equals(name);
@@ -398,7 +463,7 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
             if (solvedAt < 0 && complete(ctx)) {
                 solvedAt = t;
             }
-            if (solvedAt >= 0 && t - solvedAt >= 80) {
+            if (solvedAt >= 0 && t - solvedAt >= (CUT_CLEAR.equals(name) ? 300 : 80)) {
                 break;
             }
             if (!(Boolean) ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS, "isRunning"))) {
@@ -490,6 +555,9 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
         if (miss && !back) {
             failures.add("the last hit was dropped but the autopilot never came back for it");
         }
+        if (CUT_CLEAR.equals(name)) {
+            cutClear(name, log, failures);
+        }
         if (far) {
             String clear = log.stream().filter(l -> l.contains("[AutoSecret] autopilot: clear ")).findFirst().orElse("none");
             java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\((\\d+) room\\(s\\) away\\)").matcher(clear);
@@ -509,6 +577,90 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
         }
         if (ROOM.equals(endRoom)) {
             failures.add("he was still in " + ROOM + " 80 ticks after the solve");
+        }
+    }
+
+    /** The room whose clear was stopped to go back to the puzzle is cleared later, and was never called done before that. */
+    private static void cutClear(String name, List<String> log, List<String> failures) {
+        java.util.regex.Pattern sent = java.util.regex.Pattern.compile("\\[AutoSecret\\] autopilot: clear (.+?) \\(");
+        String cut = null;
+        int back = -1;
+        int again = -1;
+        int done = -1;
+        for (int i = 0; i < log.size(); i++) {
+            java.util.regex.Matcher m = sent.matcher(log.get(i));
+            if (back < 0 && log.get(i).contains("got no answer - going back to it")) {
+                back = i;
+            } else if (m.find() && back < 0) {
+                cut = m.group(1);
+            } else if (back >= 0 && again < 0 && m.reset().find() && m.group(1).equals(cut)) {
+                again = i;
+            } else if (back >= 0 && again < 0 && log.get(i).contains("[Autopilot] done CLEAR " + cut + " ")) {
+                done = i;
+            }
+        }
+        boolean cleared = cut != null && log.subList(0, Math.max(back, 0)).toString().contains("room cleared: " + cut);
+        println(name, "cut short: " + cut + " (cleared by then " + cleared + "), went back at line " + back + ", sent again at line "
+                + again + ", called done at line " + done);
+        if (cut == null || back < 0 || cleared) {
+            failures.add("no clear was cut short - nothing measured");
+        } else if (done >= 0 || again < 0) {
+            failures.add(cut + ", its clear cut short, " + (done >= 0 ? "was called done" : "was never gone to again"));
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void doorReopen(ClientGameTestContext ctx, String name, List<String> failures) {
+        String left = "Long Hall";
+        SimAcGhostMob1223Tests.give(ctx, "ASPECT_OF_THE_VOID", "HYPERION");
+        SimAutoClearTests.setMode(ctx, "ANY_MOB_ROOM", "HYPERION");
+        ctx.runOnClient(mc -> {
+            ModUnderTest.set(ModUnderTest.config(AS_CONFIG), "setDoPuzzles", false);
+            for (String done : new String[]{"Pirate", "Beams"}) {
+                ModUnderTest.staticCall("com.killer560.hub.roomsim.SimRoomState", "markCleared", new Class<?>[]{String.class},
+                        new Object[]{done});
+            }
+        });
+        ctx.waitTicks(40);
+        boolean clearedAtStart = SimAcStraySolved1129Tests.isCleared(ctx, left);
+        long mark = LogTap.mark();
+        boolean started = ctx.computeOnClient(mc -> {
+            boolean ok = (Boolean) ModUnderTest.staticCall(AS, "startAutopilot");
+            try {
+                var f = Class.forName(AS).getDeclaredField("clearsDone");
+                f.setAccessible(true);
+                ((java.util.Set<String>) f.get(null)).add(left);
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError(e);
+            }
+            return ok;
+        });
+        int wait = -1;
+        int sent = -1;
+        int t = 0;
+        for (; t < 600 && sent < 0 && (wait < 0 || t - wait < 80); t++) {
+            ctx.waitTicks(1);
+            for (String l : LogTap.since(mark)) {
+                wait = wait < 0 && l.contains("waiting at the wither door") ? t : wait;
+                sent = sent < 0 && l.contains("[AutoSecret] autopilot: clear " + left + " (") ? t : sent;
+            }
+        }
+        for (; sent >= 0 && t < 1200 && !SimAcStraySolved1129Tests.isCleared(ctx, left); t++) {
+            ctx.waitTicks(1);
+        }
+        for (String l : LogTap.since(mark)) {
+            if (l.contains("[AutoSecret]") || l.contains("[Autopilot]")) {
+                println(name, "  log: " + l.substring(0, Math.min(l.length(), 260)));
+            }
+        }
+        boolean cleared = SimAcStraySolved1129Tests.isCleared(ctx, left);
+        println(name, "started " + started + ", " + left + " cleared at the start " + clearedAtStart + "; waited at the door at tick " + wait
+                + ", sent to " + left + " at tick " + sent + ", cleared " + cleared + " at tick " + t);
+        if (!started || clearedAtStart) {
+            failures.add("setup: the autopilot did not start, or " + left + " was cleared already");
+        } else if (wait >= 0 || sent < 0 || !cleared) {
+            failures.add("he " + (wait >= 0 ? "waited at the wither door with no key" : "was not sent to " + left) + " while " + left
+                    + " still had its starred mobs (cleared at the end: " + cleared + ")");
         }
     }
 
@@ -640,7 +792,7 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
     }
 
     /** Auto Puzzles: master, pathing and reposition, and only Auto Creeper Beams on Melee (+ its solver). */
-    private static void puzzles(boolean on) {
+    static void puzzles(boolean on) {
         Object auto = ModUnderTest.config(PUZZLES);
         for (String s : new String[]{"setAutoQuizEnabled", "setAutoWeirdosEnabled", "setAutoBlazeEnabled",
                 "setAutoIcePathEnabled", "setAutoWaterEnabled", "setAutoTicTacToeEnabled", "setAutoIceFillEnabled",
@@ -721,9 +873,10 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
         return me != null && me.onGround();
     }
 
-    private static double[] at(String end) {
+    /** The position of an "end x y z" row, null for any other. */
+    static double[] at(String end) {
         String[] f = end.split(" ");
-        return f.length < 4 ? null : new double[]{Double.parseDouble(f[1]), Double.parseDouble(f[2]), Double.parseDouble(f[3])};
+        return f.length < 4 || !"end".equals(f[0]) ? null : new double[]{Double.parseDouble(f[1]), Double.parseDouble(f[2]), Double.parseDouble(f[3])};
     }
 
     private static void println(String name, String s) {

@@ -165,6 +165,10 @@ measure a layout, the bookkeeping) are in .claude/rules/cases-ui.md.
   2" on the cold open: count the client's own packet); "drawn within the last 500 ms" (899: the 2560x1440 screenshot
   took longer; use "drawn since the scene was set up"); and two console `data get` reads assumed to land inside a 5-tick
   Blink hold (each is a round trip of a tick or more: check the hold was still running when the answer came).
+- **A case that judges single frames needs frames, not time** (flake-boulderline-1225, 2026-12-25): a loaded PC draws one
+  frame a tick, so Auto Boulder's nine ticks of turning gave nine frames, one under the ten 93-solve-boulderline-1202
+  wants. `FrameClock.waitForFrames(3)` holds each tick back until three frames were drawn, 0 ends it.
+  `-PclientJvmArgs=-Dtestkit.maxFps=20` makes any PC that slow, to prove such a case.
 - A key test hook flipped TRUE then FALSE then TRUE with only one tick between reads as ONE press: the feature's tick
   never saw the key up. BlinkTests.pressCharge waits a tick after letting go (1025-blink-charge-arm's "second press" did
   nothing).
