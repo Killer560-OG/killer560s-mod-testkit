@@ -1273,6 +1273,26 @@ public final class SimWaterReplan1209Tests {
         public FastAutoCardOff() { super("waterboard-fastautocardoff1227", 0, "124", 180, true); }
     }
 
+    /** "93-solve-waterboard-warpauto0-1227": the clicks a walk allows take 205 ticks here, those made for the auto's warps 179. */
+    public static final class FastAuto0 extends Fast {
+        public FastAuto0() { super("waterboard-warpauto0-1227", 0, "013", 184, false); }
+    }
+
+    /** "93-solve-waterboard-warpauto1-1227": the clicks a walk allows take 221 ticks here, those made for the auto's warps 205. */
+    public static final class FastAuto1 extends Fast {
+        public FastAuto1() { super("waterboard-warpauto1-1227", 1, "234", 210, false); }
+    }
+
+    /** "93-solve-waterboard-warpauto2-1227": the clicks a walk allows take 211 ticks here, those made for the auto's warps 195. */
+    public static final class FastAuto2 extends Fast {
+        public FastAuto2() { super("waterboard-warpauto2-1227", 2, "123", 200, false); }
+    }
+
+    /** "93-solve-waterboard-warpauto3-1227": the clicks a walk allows take 205 ticks here, those made for the auto's warps 190. */
+    public static final class FastAuto3 extends Fast {
+        public FastAuto3() { super("waterboard-warpauto3-1227", 3, "124", 195, false); }
+    }
+
     /** "93-solve-waterboard-model1209a" */
     public static final class ModelA extends Case {
         public ModelA() { super("waterboard-model1209a", "023", Mistake.NONE, 60); }
