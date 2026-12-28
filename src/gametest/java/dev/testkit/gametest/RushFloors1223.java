@@ -63,8 +63,8 @@ public final class RushFloors1223 {
             "3N 15N 17N 19E 21N 27W 29W 35N 37W 45W 47W 53N 55B 63N 65N 79N 93N 97N 113N 115N");
 
     /**
-     * A recorded floor of his whose Deathmite holds the only Wither Key 8 blocks off and 4 down from where its last mob
-     * dies: the key trip's stand counts as "already there". Rotations are his log's ("?" is picked by the doors).
+     * A recorded floor of his. The sim puts a mob of its Deathmite inside the walled-in house in the room's first tile, so
+     * the room's Wither Key drops where nothing leads. Rotations are his log's ("?" is picked by the doors).
      */
     public static final Floor FAR_KEY = new Floor(List.of(
             "Pit|NORMAL|90|10,21,32,43,54,65,76", "Blood|NORMAL|?|66", "Atlas|NORMAL|0|90,91,92,101,102,103,112,113,114",

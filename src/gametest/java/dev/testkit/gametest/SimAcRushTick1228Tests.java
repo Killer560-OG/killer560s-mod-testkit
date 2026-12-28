@@ -8,9 +8,11 @@ import dev.testkit.harness.SuiteVerdict;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 
 import java.util.ArrayDeque;
@@ -31,8 +33,8 @@ import java.util.regex.Pattern;
  *   door (or its click) starts within {@value #MAX_BLOOD} ticks of its key. Each prints the ticks to the open Blood door.</li>
  *   <li>{@code 1228-sim-ac-rush-back}: a key room is left on a cast its last mob lives through. He has its key within
  *   {@value #MAX_BACK} ticks of being told, not once the 60 tick wait for the map's clear runs out.</li>
- *   <li>{@code 1228-sim-ac-rush-farkey}: the only Wither Key lies where the planner calls a stand out of its reach "already
- *   there". It is picked up all the same and the Blood door opens.</li>
+ *   <li>{@code 1228-sim-ac-rush-farkey}: the only Wither Key lies in a walled-in house. The wall goes once he has left the
+ *   key twice (a teammate's Superboom): he still gets it, within {@value #MAX_AGAIN} ticks, and the Blood door opens.</li>
  * </ul>
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
@@ -50,6 +52,11 @@ public class SimAcRushTick1228Tests implements FabricClientGameTest {
     private static final int MAX_CLICK = 1;
     private static final int MAX_BLOOD = 2;
     private static final int MAX_BACK = 12;
+    /** The longest wait between two tries for a left key (320), and one try. */
+    private static final int MAX_AGAIN = 400;
+    /** The house's wall and stairs between the stand he gets to and the key. */
+    private static final BlockPos WALL_FROM = new BlockPos(-122, -30, -126);
+    private static final BlockPos WALL_TO = new BlockPos(-118, -27, -125);
     private static final String AS = "autosecret.AutoSecretConfig";
     private static final String AC = "autoclear.AutoClearConfig";
     private static final String DA = "autosecret.DungeonsAutopilot";
@@ -206,7 +213,10 @@ public class SimAcRushTick1228Tests implements FabricClientGameTest {
         int doorAt = -1;
         int told = -1;
         int backAt = -1;
-        int stoodOff = -1;
+        int left = 0;
+        int leftAt = -1;
+        int openedAt = -1;
+        int farKeyAt = -1;
         int lived0 = SimAcHopTurn1128Tests.counter(ctx, "castSurvivors");
         long seen = LogTap.mark();
         ctx.runOnClient(mc -> Mod.staticCall(DA, "setOn", true));
@@ -227,8 +237,11 @@ public class SimAcRushTick1228Tests implements FabricClientGameTest {
                 }
                 if (l.contains("[Path] arrived: the server confirmed the last landing")) {
                     landed = t;
-                } else if (stoodOff < 0 && l.contains("[AutoClear] key: the trip ended out of reach")) {
-                    stoodOff = t;
+                } else if (l.contains("[AutoClear] key: ") && l.contains("leaving it")) {
+                    left++;
+                    leftAt = t;
+                } else if (openedAt >= 0 && farKeyAt < 0 && l.contains("has obtained Wither Key")) {
+                    farKeyAt = t;
                 } else if (c.find() && clicked.add(c.group(1))) {
                     // A door he already stood at when its key came has no landing to be judged by.
                     int gap = landed < 0 ? 999 : t - landed;
@@ -246,6 +259,15 @@ public class SimAcRushTick1228Tests implements FabricClientGameTest {
                 }
             }
             seen = upTo;
+            if (name.equals(FAR_KEY) && openedAt < 0 && left >= 2 && t - leftAt > 60) {
+                openedAt = t;
+                onServer(ctx, () -> BlockPos.betweenClosed(WALL_FROM, WALL_TO).forEach(b ->
+                        server().overworld().setBlockAndUpdate(b, Blocks.AIR.defaultBlockState())));
+                t += 2;
+            }
+            if (openedAt >= 0 && farKeyAt < 0 && t - openedAt > MAX_AGAIN) {
+                break;
+            }
             if (name.equals(BACK) && told < 0 && SimAcHopTurn1128Tests.counter(ctx, "castSurvivors") > lived0) {
                 told = t;
                 onServer(ctx, () -> mobs().forEach(m -> dev.testkit.compat.McEntities.setInvulnerable(m, false)));
@@ -264,9 +286,12 @@ public class SimAcRushTick1228Tests implements FabricClientGameTest {
         facts.add("Blood door open after " + doorAt + " ticks; door:ticks from landing to click " + clicks + "; Blood Key on tick "
                 + bloodKey + ", its trip or click on tick " + bloodTrip);
         if (name.equals(FAR_KEY)) {
-            facts.add("a key trip ended out of the key's reach on tick " + stoodOff);
-            if (stoodOff < 0) {
-                bad.add("no key trip ended out of its key's reach: nothing was tested");
+            facts.add("the walled-in key left " + left + " time(s), the wall gone on tick " + openedAt + ", the key in hand on tick "
+                    + farKeyAt);
+            if (openedAt < 0) {
+                bad.add("the key was not left twice: nothing was tested");
+            } else if (farKeyAt < 0) {
+                bad.add("the key was given up: not picked up within " + MAX_AGAIN + " ticks of its wall going");
             }
             if (doorAt < 0) {
                 bad.add("the Blood door never opened");
