@@ -19,7 +19,7 @@ import java.util.Set;
  *   <li>1227-logic-ap-ordersearch: over 150 random floors of seven rooms the planned order costs next to nothing over the best of all 5,040.</li>
  *   <li>1227-logic-ap-doorprice: a trip through a shut wither door is priced as the way alone: the door is opened once in any order.</li>
  *   <li>1227-logic-ap-quizwaits: rooms on the way to the Quiz are left for the waits between its questions, behind a door too.</li>
- *   <li>1227-logic-ap-missedorder: with Pick Up Missed Secrets on, none of that: the order as before, a door priced on the trip.</li>
+ *   <li>1227-logic-ap-missedorder: with Pick Up Missed Secrets on the same order, and the note for the log names both.</li>
  * </ul>
  * An origin jar knows neither key rooms nor the order under way, and its search has one start.
  */
@@ -102,13 +102,18 @@ final class RoomOrder1227Cases {
             Mod.call(cfg, "setLeaveRoomsEarly", true);
             Mod.call(cfg, "setLeaveQuiz", true);
             Mod.call(cfg, "setMissedSecrets", true);
-            c.eq("on: no key rooms", "Behind Near Key", order(close, Map.of("Behind", "Key"), null));
-            c.eq("on: no Quiz waits", "A B C Quiz", order(quiz, Map.of(), null));
-            c.eq("on: no order under way", "A B C Quiz", order(quiz, Map.of(), stays));
-            prices(c, "4.5");
-            Mod.call(cfg, "setMissedSecrets", false);
-            c.eq("off: after its key room", "Near Key Behind", order(close, Map.of("Behind", "Key"), null));
+            c.eq("on: after its key room", "Near Key Behind", order(close, Map.of("Behind", "Key"), null));
+            c.eq("on: the order under way stays", String.join(" ", stays), order(quiz, Map.of(), stays));
             prices(c, "3.0");
+            String on = order(quiz, Map.of(), null);
+            String note = String.valueOf(Mod.field(P, "compared"));
+            c.check("on: rooms kept for the Quiz's waits", !on.equals("A B C Quiz"), on);
+            c.check("the note names the order used, both prices and the first stop they part at",
+                    note.matches("new order used, new [0-9.]+ s, plain [0-9.]+ s; stop [0-9]+: new \\w+, plain \\w+"), note);
+            order(Map.of("A", 1.0), Map.of(), null);
+            c.eq("one order: no note", "null", String.valueOf(Mod.field(P, "compared")));
+            Mod.call(cfg, "setMissedSecrets", false);
+            c.eq("off: the same", on, order(quiz, Map.of(), null));
         } finally {
             Mod.call(cfg, "setMissedSecrets", missed);
             Mod.call(cfg, "setLeaveRoomsEarly", early);
@@ -206,7 +211,7 @@ final class RoomOrder1227Cases {
             for (int[] order : all) {
                 least = Math.min(least, (Double) cost.invoke(p, (Object) order));
             }
-            Object[] args = best.getParameterCount() == 0 ? new Object[0] : new Object[]{null, true};
+            Object[] args = java.util.Arrays.copyOf(new Object[]{null, true}, best.getParameterCount());
             double more = (Double) cost.invoke(p, best.invoke(p, args)) - least;
             over += more / 150;
             missed += more > 0.01 ? 1 : 0;
