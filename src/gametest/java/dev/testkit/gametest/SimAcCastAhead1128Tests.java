@@ -156,7 +156,6 @@ public class SimAcCastAhead1128Tests implements FabricClientGameTest {
         int trips0 = count(ctx, AUTO, "tripsAhead");
         int uses0 = count(ctx, EXEC, "usesAhead");
         int corr0 = count(ctx, EXEC, "serverCorrections");
-        long mark = LogTap.mark();
         long m = LogTap.mark();
         ctx.runOnClient(mc -> {
             mc.options.renderDistance().set(16);
@@ -226,10 +225,15 @@ public class SimAcCastAhead1128Tests implements FabricClientGameTest {
                     + " cast ahead " + w[1] + ", want at least " + MIN_TRIPS_AHEAD + " of each");
         }
         if (name.equals(GO_ON)) {
-            long again = LogTap.since(mark).stream().filter(SimAcCastAhead1128Tests::searchedAgain).count();
+            long again = LogTap.since(m).stream().filter(SimAcCastAhead1128Tests::searchedAgain).count();
             println(name, "RESULT paths searched ahead and thrown away for a trip to the same block " + again);
             if (again > 0) {
                 problems.add(again + " path(s) searched ahead were searched again for a trip to the same block");
+            }
+            int across = castsAcross(LogTap.since(m));
+            println(name, "RESULT casts across that waited for a landing its cast had already gone ahead of " + across);
+            if (across > 1) {   // 4 or 5 before roomkill-worst-1228, 0 since
+                problems.add(across + " casts across waited for the landing where one warp reaches the same mobs");
             }
         }
         long notCleared = rooms.stream().filter(r -> !r.cleared()).count();
@@ -411,6 +415,23 @@ public class SimAcCastAhead1128Tests implements FabricClientGameTest {
         if (trialsOn) {
             trial(tick);
         }
+    }
+
+    /** Casts across that were the next move after a cast ahead trusted to kill all it reached. */
+    private static int castsAcross(List<String> log) {
+        int n = 0;
+        boolean left = false;
+        for (String l : log) {
+            if (l.contains("left to the Wither Impact just sent - going on")) {
+                left = true;
+            } else if (l.contains("[AutoClear] etherwarp toward ") || l.contains("room time: ")) {
+                left = false;
+            } else if (l.contains("[AutoClear] Wither Impact (room plan) toward ")) {
+                n += left ? 1 : 0;
+                left = false;
+            }
+        }
+        return n;
     }
 
     private static boolean searchedAgain(String l) {

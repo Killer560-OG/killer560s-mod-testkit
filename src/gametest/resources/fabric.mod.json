@@ -171,7 +171,6 @@
 			"dev.testkit.gametest.SimAutoClear1020Tests",
 			"dev.testkit.gametest.SimAcRoamUnseen1127",
 			"dev.testkit.gametest.SimAcHopTurn1128Tests",
-			"dev.testkit.gametest.SimAcStepAhead1228Tests",
 			"dev.testkit.gametest.SimAcImpactAnswer1223Tests",
 			"dev.testkit.gametest.SimAcCastSpend1225Tests",
 			"dev.testkit.gametest.SimAcCastLeave1223Tests",
