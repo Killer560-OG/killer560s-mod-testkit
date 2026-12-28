@@ -373,6 +373,7 @@ public class MenuSuite implements FabricClientGameTest {
                     // ---- 1104-menu-friends-* friendsfilter-1104: area drop-down and /pv on the friends list ----
                     Friends1104Cases.register(s);
                     BfScroll1130Cases.register(s);
+                    FeedLoopMenuCases.register(s); // 1223-menu-feeds: price downloads only for what is on (stab-boot2-1223)
                 });
     }
 }
