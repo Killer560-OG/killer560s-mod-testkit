@@ -20,6 +20,7 @@ import io.netty.channel.ChannelInboundHandlerAdapter;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientboundContainerSetContentPacket;
@@ -28,6 +29,7 @@ import net.minecraft.network.protocol.game.ServerboundAcceptTeleportationPacket;
 import net.minecraft.network.protocol.game.ServerboundChatCommandPacket;
 import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
 import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerInputPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
 import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.item.ItemStack;
@@ -60,6 +62,18 @@ import static dev.testkit.gametest.hx.HxKit.*;
  *       answers back ({@link AnswerHold}), so Auto Sell is through before the last one: the close has to wait for it.</li>
  *   <li>1223-hx-sellfull-modmenu: with the mod's settings menu open the sale runs as with no screen.</li>
  * </ul>
+ * Sell at Run Start (mod sell-at-start-1227), Dungeons Autopilot really armed in a dungeon that has not started:
+ * <ul>
+ *   <li>1227-hx-sellstart-walk: free slots to spare, the list is sold once and the walk to the door sends no movement
+ *       before the close; arming again, or a reconnect to the same server, sells nothing; another server sells once; OFF
+ *       sells nothing. A jar without the feature fails.</li>
+ *   <li>1227-hx-sellstart-nothing: nothing of the list on him, no menu, the walk goes.</li>
+ *   <li>1227-hx-sellstart-screen: his inventory open is waited for and never closed.</li>
+ *   <li>1227-hx-sellstart-begin: the run starts mid sale; the menu is closed before the Autopilot leaves ARMED or a key
+ *       goes out, and it is not opened again.</li>
+ *   <li>1227-hx-sellstart-same-{use,attack,swap,click,tp}: the same sale begun by the armed Autopilot beside his own
+ *       actions; -same-second: switched off and on in the tick the command is out: one command, closed.</li>
+ * </ul>
  */
 final class HxSellFull1223Cases {
 
@@ -81,7 +95,15 @@ final class HxSellFull1223Cases {
     static void register(Session s) {
         s.test("1223-hx-sellfull-ask", HxSellFull1223Cases::ask);
         for (String a : new String[]{"idle", "use", "attack", "swap", "click", "tp", "warp", "impact"}) {
-            s.test("1223-hx-sellfull-same-" + a, c -> same(c, a));
+            s.test("1223-hx-sellfull-same-" + a, c -> same(c, a, false));
+        }
+        s.test("1227-hx-sellstart-walk", HxSellFull1223Cases::startWalk);
+        s.test("1227-hx-sellstart-nothing", HxSellFull1223Cases::startNothing);
+        s.test("1227-hx-sellstart-screen", HxSellFull1223Cases::startScreen);
+        s.test("1227-hx-sellstart-begin", HxSellFull1223Cases::startBegin);
+        s.test("1227-hx-sellstart-same-second", HxSellFull1223Cases::startSecond);
+        for (String a : new String[]{"use", "attack", "swap", "click", "tp"}) {
+            s.test("1227-hx-sellstart-same-" + a, c -> same(c, a, true));
         }
         // Last: after the settings menu the same- cases' own clicks and keys no longer go in.
         s.test("1223-hx-sellfull-modmenu", HxSellFull1223Cases::modMenu);
@@ -467,6 +489,258 @@ final class HxSellFull1223Cases {
         assertAsked(c, asked + 2, 10, "/trades unanswered");
     }
 
+    // ---- Sell at Run Start (sell-at-start-1227) ------------------------------------------------------------------------
+
+    private static final String PILOT = "autosecret.DungeonsAutopilot";
+    private static final String GRS = "autosecret.GreenRoomStart";
+    private static final BlockPos DOOR_FRONT = new BlockPos(-414, 151, -420);
+
+    /** Sell at Run Start on (Nearly Full off), the run not started, the Autopilot off. */
+    private static void atStart(Session c) {
+        Mod.setField("witherdoors.WitherDoorsFeature", "mortLevel", null);
+        pilot(c, false);
+        c.onClient(mc -> {
+            Mod.set(AS, "setSellWhenFull", false);
+            Mod.set(AS, "setSellAtRunStart", true);
+            return null;
+        });
+        newDungeon(c);
+    }
+
+    private static void startClean(Session c) {
+        pilot(c, false);
+        c.onClient(mc -> {
+            McCompat.setScreen(mc, null);
+            Mod.set(AS, "setSellAtRunStart", false);
+            Mod.staticCall(GRS, "testGoal", (Object) null);
+            return null;
+        });
+        Mod.setField("witherdoors.WitherDoorsFeature", "mortLevel", null);
+    }
+
+    private static void pilot(Session c, boolean on) {
+        c.onClient(mc -> {
+            Mod.staticCall(PILOT, "setOn", on);
+            return null;
+        });
+    }
+
+    /** A dungeon the mod has not sold in: a new world, and not the server of the last run start sale. */
+    private static void newDungeon(Session c) {
+        newRun(c);
+        c.onClient(mc -> {
+            Mod.setField(SELL, "startServer", null);
+            return null;
+        });
+    }
+
+    /** Arms the Autopilot with the walk's goal ahead of him; {@code wire} gets "trades", "click", "close" and "move". */
+    private static void armWalk(Session c) {
+        c.onClient(mc -> {
+            Mod.staticCall(GRS, "testGoal", DOOR_FRONT);
+            Mod.staticCall(PILOT, "setOn", true);
+            return null;
+        });
+    }
+
+    private static java.util.function.Consumer<Packet<?>> tap(Session c, List<String> wire) {
+        return c.onClient(mc -> {
+            var old = PacketTrace.tap;
+            PacketTrace.tap = p -> {
+                if (old != null) {
+                    old.accept(p);
+                }
+                if (feature(p)) {
+                    wire.add(p instanceof ServerboundChatCommandPacket ? "trades"
+                            : p instanceof ServerboundContainerClosePacket ? "close" : "click");
+                } else if (p instanceof ServerboundPlayerInputPacket in && (in.input().forward() || in.input().backward()
+                        || in.input().left() || in.input().right() || in.input().jump())) {
+                    wire.add("move");
+                }
+            };
+            return old;
+        });
+    }
+
+    private static void untap(Session c, java.util.function.Consumer<Packet<?>> old) {
+        c.onClient(mc -> {
+            PacketTrace.tap = old;
+            return null;
+        });
+    }
+
+    private static String walk(Session c) {
+        return c.onClient(mc -> String.valueOf(Mod.staticCall(GRS, "result")));
+    }
+
+    private static void awaitArrival(Session c) {
+        c.waitUntil("the walk to the door's front to end", mc -> "arrived".equals(String.valueOf(Mod.staticCall(GRS, "result"))), 300);
+    }
+
+    static void startWalk(Session c) {
+        if (!Mod.isCheat()) {
+            c.skipLegit("legit jar: Sell at Run Start is cheat-only (Dungeons Autopilot)");
+            return;
+        }
+        List<String> wire = Collections.synchronizedList(new ArrayList<>());
+        var old = tap(c, wire);
+        try {
+            stage(c);
+            atStart(c);
+            fill(c, 3, 20);
+            wire.clear();
+            armWalk(c);
+            awaitArrival(c);
+            List<String> first = new ArrayList<>(wire);
+            c.note("armed: " + first);
+            c.check(asked(c) == 1 && soldEvents(c) == 3, "want one /trades and three stacks sold with 20 slots free, got "
+                    + asked(c) + " and " + soldEvents(c));
+            c.check(first.indexOf("close") > first.indexOf("trades") && first.indexOf("move") > first.indexOf("close"),
+                    "the walk has to start after the menu is closed: " + first);
+            c.check(c.onClient(mc -> McCompat.screen(mc) == null && mc.player.getInventory().getItem(0).is(Items.EMERALD)),
+                    "a menu is left open, or the never-sell stack left him");
+
+            pilot(c, false);
+            fill(c, 2, 20);
+            pilot(c, true);
+            assertAsked(c, 1, 40, "armed a second time in the same dungeon");
+            c.check(c.onClient(mc -> Mod.staticCall("secrets.DungeonRun", "server")) != null, "premise: no server id read");
+            pilot(c, false);
+            newRun(c);
+            pilot(c, true);
+            assertAsked(c, 1, 40, "a reconnect to the same server");
+            pilot(c, false);
+            newDungeon(c);
+            int sales = count(c, "sales");
+            pilot(c, true);
+            awaitSale(c, sales, "the next dungeon");
+            c.check(asked(c) == 2 && soldEvents(c) == 5, "the next dungeon should sell the two stacks, got " + asked(c)
+                    + " /trades and " + soldEvents(c));
+            pilot(c, false);
+            c.onClient(mc -> {
+                Mod.set(AS, "setSellAtRunStart", false);
+                return null;
+            });
+            newDungeon(c);
+            fill(c, 2, 20);
+            pilot(c, true);
+            assertAsked(c, 2, 40, "Sell at Run Start is OFF");
+        } finally {
+            untap(c, old);
+            startClean(c);
+            clean(c);
+        }
+    }
+
+    static void startNothing(Session c) {
+        if (!Mod.isCheat()) {
+            c.skipLegit("legit jar: Sell at Run Start is cheat-only (Dungeons Autopilot)");
+            return;
+        }
+        try {
+            stage(c);
+            atStart(c);
+            fill(c, 0, 20);
+            armWalk(c);
+            awaitArrival(c);
+            assertAsked(c, 0, 20, "nothing to sell");
+            c.check(c.onClient(mc -> McCompat.screen(mc) == null), "a menu opened");
+        } finally {
+            startClean(c);
+            clean(c);
+        }
+    }
+
+    static void startScreen(Session c) {
+        if (!Mod.isCheat()) {
+            c.skipLegit("legit jar: Sell at Run Start is cheat-only (Dungeons Autopilot)");
+            return;
+        }
+        try {
+            stage(c);
+            atStart(c);
+            fill(c, 3, 20);
+            c.onClient(mc -> {
+                McCompat.setScreen(mc, new InventoryScreen(mc.player));
+                return null;
+            });
+            armWalk(c);
+            assertAsked(c, 0, 60, "his inventory is open");
+            c.check(c.onClient(mc -> McCompat.screen(mc) instanceof InventoryScreen), "his inventory was closed");
+            int sales = count(c, "sales");
+            c.onClient(mc -> {
+                McCompat.setScreen(mc, null);
+                return null;
+            });
+            awaitSale(c, sales, "after his inventory");
+            c.check(asked(c) == 1 && soldEvents(c) == 3, "want one sale of three stacks, got " + asked(c) + " and " + soldEvents(c));
+            awaitArrival(c);
+        } finally {
+            startClean(c);
+            clean(c);
+        }
+    }
+
+    static void startBegin(Session c) {
+        if (!Mod.isCheat()) {
+            c.skipLegit("legit jar: Sell at Run Start is cheat-only (Dungeons Autopilot)");
+            return;
+        }
+        List<String> wire = Collections.synchronizedList(new ArrayList<>());
+        var old = tap(c, wire);
+        int[] pace = pace(c);
+        try {
+            stage(c);
+            atStart(c);
+            setPace(c, 10, 10);
+            fill(c, 3, 20);
+            wire.clear();
+            armWalk(c);
+            c.waitUntil("the first stack sold", mc -> soldEvents(c) == 1, 120);
+            c.check("ARMED".equals(c.onClient(mc -> String.valueOf(Mod.field(PILOT, "phase")))), "premise: not ARMED");
+            c.hx().chat("[NPC] Mort: Here, I found this map when I first entered the dungeon.");
+            c.waitUntil("the Autopilot to leave ARMED", mc -> !"ARMED".equals(String.valueOf(Mod.field(PILOT, "phase"))), 40);
+            List<String> then = new ArrayList<>(wire);
+            boolean shut = c.onClient(mc -> McCompat.screen(mc) == null && mc.player.containerMenu == mc.player.inventoryMenu);
+            c.note("run start: " + then);
+            c.check(shut && then.contains("close"), "the Autopilot started with the Trades menu open: " + then);
+            c.check(then.indexOf("move") < 0 || then.indexOf("move") > then.indexOf("close"), "a key went out before the close: " + then);
+            assertAsked(c, 1, 60, "after the run started");
+            c.check(soldEvents(c) < 3 && c.onClient(mc -> space(mc, "listed")) >= 1, "the whole list was sold: the start cut nothing");
+        } finally {
+            untap(c, old);
+            setPace(c, pace[0], pace[1]);
+            startClean(c);
+            clean(c);
+        }
+    }
+
+    static void startSecond(Session c) {
+        if (!Mod.isCheat()) {
+            c.skipLegit("legit jar: Sell at Run Start is cheat-only (Dungeons Autopilot)");
+            return;
+        }
+        try {
+            stage(c);
+            atStart(c);
+            fill(c, 3, 20);
+            pilot(c, true);
+            c.waitUntil("the command out", mc -> "OPEN".equals(state()), 80);
+            c.onClient(mc -> {
+                Mod.staticCall(PILOT, "setOn", false);
+                Mod.staticCall(PILOT, "setOn", true);
+                return null;
+            });
+            c.waitUntil("the canceled menu closed", mc -> McCompat.screen(mc) == null && "IDLE".equals(state()), 80);
+            assertAsked(c, 1, 60, "switched off and on in the command's tick");
+            c.check(c.onClient(mc -> McCompat.screen(mc) == null && mc.player.containerMenu == mc.player.inventoryMenu),
+                    "a menu is open");
+        } finally {
+            startClean(c);
+            clean(c);
+        }
+    }
+
     // ---- same tick -----------------------------------------------------------------------------------------------------
 
     private static boolean feature(Packet<?> p) {
@@ -501,7 +775,7 @@ final class HxSellFull1223Cases {
         }
     }
 
-    private static void same(Session c, String a) {
+    private static void same(Session c, String a, boolean atStart) {
         if (!Mod.isCheat()) {
             c.skipLegit("legit jar: Sell When Nearly Full is cheat-only (Dungeons Autopilot)");
             return;
@@ -523,6 +797,9 @@ final class HxSellFull1223Cases {
         int[] pace = pace(c);
         try {
             stage(c);
+            if (atStart) {
+                atStart(c);
+            }
             if (flight) {
                 // 3 ticks between sales: each answer has arrived (100 ms) by the next click, which lets it go.
                 setPace(c, 2, 2);
@@ -576,7 +853,7 @@ final class HxSellFull1223Cases {
                         HxSellFull1223Cases::feature, 4, 5).forceWhen(when));
             }
             for (int n = 0; n < SALES; n++) {
-                sale(c, a, flight, n, casts, wire, hold);
+                sale(c, a, flight, atStart, n, casts, wire, hold);
             }
             int sold = count(c, "sold") - soldBefore;
             int served = soldEvents(c) - servedBefore;
@@ -615,12 +892,16 @@ final class HxSellFull1223Cases {
                 return null;
             });
             setPace(c, pace[0], pace[1]);
+            if (atStart) {
+                startClean(c);
+            }
             clean(c);
         }
     }
 
     /** One sale of three stacks where he stands; for a warp he looks the other way every second time, so each one has room. */
-    private static void sale(Session c, String a, boolean flight, int n, Casts casts, List<String> wire, AnswerHold hold) {
+    private static void sale(Session c, String a, boolean flight, boolean atStart, int n, Casts casts, List<String> wire,
+            AnswerHold hold) {
         for (int i = 9; i < 12; i++) {
             c.hx().call("give", "slot", i, "stack", listed(), "count", 16);
         }
@@ -642,15 +923,23 @@ final class HxSellFull1223Cases {
             hold.sale();
         }
         int sales = count(c, "sales");
-        c.check(c.onClient(mc -> (Boolean) Mod.staticCall(SELL, "testSellHere")), "sale " + (n + 1) + " did not begin");
+        if (atStart) {
+            newDungeon(c);
+            pilot(c, true);
+        } else {
+            c.check(c.onClient(mc -> (Boolean) Mod.staticCall(SELL, "testSellHere")), "sale " + (n + 1) + " did not begin");
+        }
         for (int i = 0; i < SALE_TICKS && (count(c, "sales") == sales || !"IDLE".equals(c.onClient(mc -> state()))); i++) {
-            if (a.equals("tp") && i % 5 == 0) {
+            if (a.equals("tp") && i % (atStart ? 7 : 5) == 0) {
                 c.server().command("execute as @a at @s run tp @s ~ ~ ~");
             }
             c.ctx().waitTick();
         }
         c.check(count(c, "sales") == sales + 1, "sale " + (n + 1) + " did not end within " + SALE_TICKS + " ticks (state "
                 + c.onClient(mc -> state()) + ", wire " + wire + ")");
+        if (atStart) {
+            pilot(c, false);
+        }
         c.ctx().waitTicks(8);
     }
 
