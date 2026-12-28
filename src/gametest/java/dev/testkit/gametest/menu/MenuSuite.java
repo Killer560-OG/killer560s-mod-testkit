@@ -191,6 +191,7 @@ public class MenuSuite implements FabricClientGameTest {
                     TermFeatACases.register(s); // 1108: terminal sounds, click path, click order, queue terms
                     TermAutoNoSolver1124Cases.register(s); // 1124: Auto Terminals with the solver off
                     TermBurst1111Cases.register(s); // 1111-menu-term-burst-*: Auto Terminals Burst Finish (termburst-1111)
+                    TermNumbersGui1216Cases.register(s); // 1216-menu-term-numbers-gui-order (puzsim-1216c)
                     TermPlus1112Cases.register(s); // 1112-term-*: loaded gate, stall net, Burst Size sweep (termplus-1112)
                     TermBurstMode1116Cases.register(s); // 1116-term-bmode-*: Auto Terminals Mode: Burst (termburstonly-1116)
                     TermCameraDrift1218Cases.register(s); // 1218-menu-term-drift-*, 1218-same-termdrift-*: Auto Terminals Camera Drift (autoterms-cone-1218)

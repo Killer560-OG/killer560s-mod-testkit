@@ -261,6 +261,7 @@ public final class HxAbilities {
         JsonObject o = new JsonObject();
         o.addProperty("etherwarps", etherwarps);
         o.addProperty("etherwarpMisses", etherwarpMisses);
+        o.addProperty("warpEchoes", warpEchoes);
         o.addProperty("transmissions", transmissions);
         o.addProperty("sneakLagMisses", sneakLagMisses);
         o.addProperty("standingEyeCast", standingEyeCast);
@@ -295,6 +296,8 @@ public final class HxAbilities {
         standingEyeCast = 0;
         standingEyeWarps = 0;
         manaRefuse = 0;
+        warpEcho = false;
+        warpEchoes = 0;
         clicksTaken = 0;
         usesTaken = 0;
         npcDropped = 0;
@@ -544,6 +547,10 @@ public final class HxAbilities {
         double standY = hit.getY() + Math.max(1.0, Math.ceil(top));
         teleport(sp, hit.getX() + 0.5, standY + ETHERWARP_LANDING_OFFSET, hit.getZ() + 0.5);
         etherwarps++;
+        if (warpEcho) {
+            warpEchoes++;
+            teleport(sp, hit.getX() + 0.5, standY + ETHERWARP_LANDING_OFFSET, hit.getZ() + 0.5);
+        }
     }
 
     /** {@code TeleportUtils.traverseVoxels(level, ..., etherwarp=true)}: the first solid block with feet and head room. */
@@ -760,6 +767,14 @@ public final class HxAbilities {
 
     /** warp-corrections-1224: the nth etherwarp from now is refused for mana (no teleport, the action bar says so); 0 = off. */
     private static int manaRefuse;
+
+    /** samespot-1225: every etherwarp landing is followed at once by a second position packet to the same spot. */
+    private static boolean warpEcho;
+    private static int warpEchoes;
+
+    static void setWarpEcho(boolean on) {
+        warpEcho = on;
+    }
 
     static void setManaRefuse(int nth) {
         manaRefuse = nth;
