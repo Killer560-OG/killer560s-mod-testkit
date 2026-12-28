@@ -15028,6 +15028,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             JsonObject before = stats();
             long m = LogTap.mark();
             startSampling(ctx);
+            dev.testkit.harness.PacketWatch.start(); // itemUses() counts only while a watch runs
             if (!route) {
                 openHisMenu(ctx, when.equals("inv"));
             }
@@ -15097,6 +15098,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             }
             dev.testkit.gametest.SameTick.judge(c, st, "trip-menu " + when, dev.testkit.gametest.SameTick.Expect.APART);
         } finally {
+            dev.testkit.harness.PacketWatch.stop();
             ZpewCampaignTests.latency(ctx, 0);
             dev.testkit.gametest.SameTick his = st;
             ctx.runOnClient(mc -> {
