@@ -150,10 +150,14 @@ final class HxJoinerStats1225Cases {
         Object cfg = c.onClient(mc -> Mod.field(JOINER, "CFG"));
         Object ak = c.onClient(mc -> Mod.cfg(AK_CFG));
         boolean gate = c.onClient(mc -> (Boolean) Mod.staticCall("util.SkyblockGate", "isEnabled"));
+        Object viewer = c.onClient(mc -> Mod.cfg("profileviewer.ProfileViewerConfig"));
+        boolean viewing = c.onClient(mc -> (Boolean) Mod.call(viewer, "isEnabled"));
         Object source = c.onClient(mc -> Mod.call(ak, "getFloorSource"));
         Object queue = c.onClient(mc -> Mod.call(ak, "getQueueFloor"));
         return new Settings(c).custom(() -> {
             Mod.staticCall("util.SkyblockGate", "setEnabled", false);
+            Mod.call(viewer, "setEnabled", true); // [PV] is only offered while /pv is ours
+            Mod.staticCall("profileviewer.ProfileViewerFeature", "syncCommand");
             Mod.call(cfg, "setEnabled", enabled);
             Mod.call(cfg, "set", "kickButton", kick);
             floor(floor);
@@ -162,6 +166,8 @@ final class HxJoinerStats1225Cases {
             Mod.call(ak, "setFloorSource", source);
             Mod.call(ak, "setQueueFloor", queue);
             Mod.staticCall("util.SkyblockGate", "setEnabled", gate);
+            Mod.call(viewer, "setEnabled", viewing);
+            Mod.staticCall("profileviewer.ProfileViewerFeature", "syncCommand");
         });
     }
 
