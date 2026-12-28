@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-28T10:42:57",
+ "generatedAt": "2026-12-28T11:00:54",
  "modSource": "batch",
- "modGitSha": "ffa769a175beb90999606e95d1e39a8953b4015b",
+ "modGitSha": "b49a992fbb56d22508ee272fe9407ef921b35b00",
  "modSourceDirty": false,
  "count": 1124,
  "byKind": {
