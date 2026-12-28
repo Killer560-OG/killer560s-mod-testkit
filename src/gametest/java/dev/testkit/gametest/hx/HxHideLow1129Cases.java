@@ -85,7 +85,7 @@ final class HxHideLow1129Cases {
         }
         BlockPos door = (BlockPos) Mod.staticCall("livemap.DungeonLayout", "doorBlock", 1);
         // Behind him (he faces -x), 1.5 blocks from his eye to its box: every hit turns the body right round.
-        c.server().command(String.format(java.util.Locale.ROOT, "summon minecraft:husk %.2f 69 %.2f {NoAI:1b,Silent:1b,"
+        c.server().command(String.format(java.util.Locale.ROOT, "summon minecraft:husk %.2f 69 %.2f {NoAI:1b,Silent:1b,Invulnerable:1b,"
                 + "PersistenceRequired:1b,Health:1000f,attributes:[{id:\"minecraft:max_health\",base:1000}],"
                 + "Tags:[\"sametick\"]}", door.getX() + 2.3, door.getZ() + 0.5));
         c.waitUntil("the husk beside him on the client", mc -> husk(mc) != null, 200);
