@@ -820,6 +820,17 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 s.test("62-argrim-1127-ar-await-sneak", GrimAutoRoutesTests::caseAwaitSneak);
                 // clickitem-1223: the aura clicks with the Dungeon Breaker, so the warp goes two ticks after the click, not three.
                 s.test("62-argrim-1223-clickitem", GrimAutoRoutesTests::caseClickItem);
+                // aura-noswap-1227: with no use of the item in hand right behind it, a chest or lever click leaves it in hand.
+                s.test("62-argrim-1227-noswap-lever", c -> caseNoSwap(c, false, null));
+                s.test("62-argrim-1227-noswap-chest", c -> caseNoSwap(c, true, null));
+                s.test("62-argrim-1227-noswap-two", GrimAutoRoutesTests::caseNoSwapTwo);
+                for (dev.testkit.gametest.SameTick.Act a : new dev.testkit.gametest.SameTick.Act[]{
+                        dev.testkit.gametest.SameTick.Act.USE, dev.testkit.gametest.SameTick.Act.OPEN_CLICK,
+                        dev.testkit.gametest.SameTick.Act.ATTACK, dev.testkit.gametest.SameTick.Act.SWAP,
+                        dev.testkit.gametest.SameTick.Act.TP}) {
+                    s.test("62-argrim-1227-noswap-same-" + a.name().toLowerCase(Locale.ROOT).replace("_", ""),
+                            c -> caseNoSwap(c, false, a));
+                }
                 // ar-confirm-1129: Secret Aura on before the landing; its click no longer waits out Click Cooldown in range.
                 s.test("62-argrim-1129-await-click", c -> caseAwaitClick(c, false, null, 250));
                 s.test("62-argrim-1129-his100-await-click", c -> caseAwaitClick(c, false, null, 100)); // his Click Cooldown
@@ -932,6 +943,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             s.test("62-argrim-1222-rhythm-secret-10", c -> caseSecretAuraSame(c, dev.testkit.gametest.SameTick.Act.ATTACK, 0, 2, 0));
             s.test("62-argrim-1222-rhythm-secret-13", c -> caseSecretAuraSame(c, dev.testkit.gametest.SameTick.Act.ATTACK, 0, 1, 3));
             s.test("62-argrim-crypt", GrimAutoRoutesTests::caseCrypt);
+            s.test("62-argrim-1227-cryptmana", GrimAutoRoutesTests::caseCryptMana);
             s.test("62-argrim-1015-cryptaim", GrimAutoRoutesTests::caseCryptAim); // crypt-aim-1015
             // mineslever-1202 (written out for a ready line's preflight): 62-argrim-1202-cryptlever,
             // 62-argrim-1202-cryptlever-same-useclick, 62-argrim-1202-cryptlever-same-dig, 62-argrim-1202-cryptlever-same-swap,
@@ -1223,6 +1235,16 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 s.test("62-argrim-1126-walk-swap", c -> caseAcWalk(c, dev.testkit.gametest.SameTick.Act.SWAP, false));
                 s.test("62-argrim-1126-walk-tp", c -> caseAcWalk(c, dev.testkit.gametest.SameTick.Act.TP, false));
                 s.test("62-argrim-1126-walk-second", c -> caseAcWalk(c, null, true));
+                // ac-own-hyperion-look-1222: his own right click during that walk goes where HE looks, not along the walk's
+                // body (walk yaw, pitch 90); with each action of his, and a second clear, in the same server tick.
+                s.test("62-argrim-1222-owncast", c -> caseOwnCast(c, null, false, false));
+                s.test("62-argrim-1222-owncast-block", c -> caseOwnCast(c, null, false, true));
+                s.test("62-argrim-1222-owncast-use", c -> caseOwnCast(c, dev.testkit.gametest.SameTick.Act.USE_KEY, false, false));
+                s.test("62-argrim-1222-owncast-attack", c -> caseOwnCast(c, dev.testkit.gametest.SameTick.Act.ATTACK, false, false));
+                s.test("62-argrim-1222-owncast-swap", c -> caseOwnCast(c, dev.testkit.gametest.SameTick.Act.SWAP, false, false));
+                s.test("62-argrim-1222-owncast-openclick", c -> caseOwnCast(c, dev.testkit.gametest.SameTick.Act.OPEN_CLICK, false, false));
+                s.test("62-argrim-1222-owncast-tp", c -> caseOwnCast(c, dev.testkit.gametest.SameTick.Act.TP, false, false));
+                s.test("62-argrim-1222-owncast-second", c -> caseOwnCast(c, null, true, false));
                 s.test("62-argrim-1122-planprobe", GrimAutoRoutesTests::casePlanProbe);
                 // acnohype-1125: the server rewrites the Hyperion's slot with another item until Auto Clear reaches for it, and
                 // for 3 ticks more (as GrimAC's resync of a refused block click did in f2-q1-def-2); Auto Clear waits for it
@@ -11254,6 +11276,211 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
 
     private static boolean clickItemCase;
 
+    private static void noSwapAura(ClientGameTestContext ctx) {
+        ctx.runOnClient(mc -> {
+            dev.testkit.harness.WireCapture.start();
+            Object cfg = ModUnderTest.config("com.killer560.hub.cheatutils.CheatUtilsConfig");
+            ModUnderTest.set(cfg, "setAuraLevers", true);
+            ModUnderTest.set(cfg, "setAuraChests", true);
+            ModUnderTest.set(cfg, "setAuraPauseWhileSneaking", false);
+            ModUnderTest.call(cfg, "setAuraPauseHolding", new Class<?>[]{String.class}, new Object[]{""});
+            ModUnderTest.set(cfg, "setSecretAuraEnabled", true);
+        });
+    }
+
+    private static void noSwapReset(ClientGameTestContext ctx) {
+        resetRoutes(ctx);
+        arena(ctx, false);
+        ctx.runOnClient(mc -> {
+            ModUnderTest.turnOff("com.killer560.hub.cheatutils.CheatUtilsConfig", "setSecretAuraEnabled");
+            ModUnderTest.staticCall("com.killer560.hub.cheatutils.SecretAuraFeature", "reset",
+                    new Class<?>[]{String.class}, new Object[]{"testkit noswap"});
+        });
+    }
+
+    private static void noSwapDone(ClientGameTestContext ctx) {
+        ctx.runOnClient(mc -> {
+            dev.testkit.harness.WireCapture.stop();
+            ModUnderTest.turnOff("com.killer560.hub.cheatutils.CheatUtilsConfig", "setSecretAuraEnabled");
+            McCompat.setScreen(mc, null);
+        });
+        resetRoutes(ctx);
+    }
+
+    /**
+     * A route that ends on its wait, the AOTV held: nothing uses the item behind the click, so the aura leaves it in hand.
+     * On the wire: the click, no hotbar packet, no use; the lever flips (or the chest opens) and he does not move. With
+     * {@code act} his own action goes into the click's tick.
+     */
+    private static void caseNoSwap(Session c, boolean chest, dev.testkit.gametest.SameTick.Act act) {
+        ClientGameTestContext ctx = c.ctx();
+        String label = "noswap" + (chest ? " chest" : "") + (act == null ? "" : " same " + act);
+        boolean stick = act == dev.testkit.gametest.SameTick.Act.USE; // his use with the AOTV would be a warp of its own
+        int held = stick ? 7 : 0;
+        noSwapReset(ctx);
+        c.server().command("item replace entity @a hotbar.7 with stick");
+        c.server().command("item replace entity @a hotbar.8 with stick");
+        setBlocks(ctx, Map.of(new int[]{8, F, 7}, chest ? "minecraft:chest[facing=north]"
+                : "minecraft:lever[face=floor,facing=north,powered=false]"));
+        tpRel(ctx, 6.5, 10.5, 180f, 0f);
+        JsonObject w = node("ROTATE", 6, 6, 180f, 0f);
+        w.addProperty("start", true);
+        w.addProperty("awaitEnabled", true);
+        w.addProperty("await", "SECRET");
+        w.addProperty("amount", 1);
+        long mark = LogTap.mark();
+        writeRoute(ctx, List.of(w));
+        warpOnto(ctx, 6.5, 10.5, 6, 6);
+        check(waitFor(ctx, 60, () -> logHas(mark, "Node #1 ROTATE begins")), label + ": the await node never began (at "
+                + relPos(ctx) + ")");
+        ctx.waitTicks(10);
+        ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(held));
+        if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
+            double[] z = ctx.computeOnClient(mc -> {
+                Vec3 v = mc.player.position();
+                Vec3 look = mc.player.getViewVector(1f);
+                return new double[]{v.x + look.x, v.y, v.z + look.z};
+            });
+            c.server().command("summon zombie " + z[0] + " " + z[1] + " " + z[2]
+                    + " {NoAI:1b,Invulnerable:1b,Silent:1b,Tags:[\"sametick\"]}");
+        }
+        ctx.waitTicks(5);
+        dev.testkit.gametest.SameTick st = null;
+        try {
+            startSampling(ctx);
+            long m = LogTap.mark();
+            // A left click skips the route's wait, so the ATTACK row judges the click alone.
+            boolean skips = act == dev.testkit.gametest.SameTick.Act.ATTACK;
+            if (act != null) {
+                st = noSwapTick(ctx, act);
+            }
+            noSwapAura(ctx);
+            if (act == dev.testkit.gametest.SameTick.Act.TP) {
+                // Sent as the aura turns to it: the teleport's settle then holds the click, so the two can only be apart.
+                check(waitFor(ctx, 60, () -> logHas(m, "chosen: kind=")), label + ": the aura never chose the block");
+                for (int i = 0; i < 5; i++) {
+                    c.server().command("execute as @a at @s run tp @s ~ ~ ~");
+                    ctx.waitTicks(1);
+                }
+            }
+            check(waitFor(ctx, 80, () -> skips ? dev.testkit.harness.WireCapture.snapshot().stream()
+                    .anyMatch(x -> x.type().equals("minecraft:use_item_on")) : logHas(m, "secrets met")),
+                    label + ": " + (skips ? "the aura's click never went out" : "the wait was never met"));
+            ctx.waitTicks(10);
+            dev.testkit.gametest.SameTick his = st;
+            if (his != null) {
+                ctx.runOnClient(mc -> his.close());
+            }
+            List<Sample> s = stopSampling(ctx);
+            printTrace(label, s);
+            List<dev.testkit.harness.WireCapture.Sent> wire = dev.testkit.harness.WireCapture.snapshot();
+            long clicks = wire.stream().filter(x -> x.type().equals("minecraft:use_item_on")).count();
+            long swaps = wire.stream().filter(x -> x.type().equals("minecraft:set_carried_item")).count();
+            long uses = wire.stream().filter(x -> x.type().equals("minecraft:use_item")).count();
+            c.note(label + ": clicks " + clicks + ", hotbar packets " + swaps + ", uses " + uses);
+            check(clicks >= 1, label + ": no click on the wire (nothing tested)");
+            if (chest) {
+                check(logHas(m, "click sent: kind=chest"), label + ": the chest was never clicked");
+            } else {
+                check(String.valueOf(blockState(ctx, 8, F, 7)).contains("powered=true"), label + ": the lever did not flip");
+            }
+            // SWAP, ATTACK and USE rows send packets of his own; the slot line in the log is the aura's in every row.
+            check(!logHas(m, "held=Dungeonbreaker"), label + ": the aura swapped for a click nothing follows");
+            if (act == null || act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK || act == dev.testkit.gametest.SameTick.Act.TP) {
+                check(swaps == 0 && uses == 0, label + ": " + swaps + " hotbar packet(s) and " + uses + " use(s) around the click");
+            }
+            if (st != null) {
+                dev.testkit.gametest.SameTick.judge(c, st, label, act == dev.testkit.gametest.SameTick.Act.TP
+                        ? dev.testkit.gametest.SameTick.Expect.APART : awaitClickWants(act));
+                st = null;
+            }
+            noteFlags(c, s);
+        } finally {
+            dev.testkit.gametest.SameTick open = st;
+            if (open != null) {
+                ctx.runOnClient(mc -> open.close());
+            }
+            if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
+                c.server().command("kill @e[tag=sametick]");
+            }
+            noSwapDone(ctx);
+            setBlocks(ctx, Map.of(new int[]{8, F, 7}, "minecraft:air"));
+        }
+    }
+
+    private static dev.testkit.gametest.SameTick noSwapTick(ClientGameTestContext ctx, dev.testkit.gametest.SameTick.Act act) {
+        return ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act, act == dev.testkit.gametest.SameTick.Act.ATTACK ? 3 : 1,
+                p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemOnPacket, 0, 7));
+    }
+
+    /**
+     * A warp node that waits for two levers, reached by a warp, so the sneak is down. The first click is followed by another,
+     * not by the warp: it goes crouched with the AOTV, no hotbar packet, no warp. The second meets the wait with the warp right
+     * behind it: that one goes from the Dungeon Breaker, and the warp is no later for it (2 ticks at most).
+     */
+    private static void caseNoSwapTwo(Session c) {
+        ClientGameTestContext ctx = c.ctx();
+        noSwapReset(ctx);
+        setBlocks(ctx, Map.of(new int[]{16, F, 7}, "minecraft:lever[face=floor,facing=north,powered=false]",
+                new int[]{16, F, 5}, "minecraft:lever[face=floor,facing=north,powered=false]"));
+        tpRel(ctx, 6.5, 10.5, 180f, 0f);
+        JsonObject w = ew(14, 6, 22, 6, false);
+        w.addProperty("awaitEnabled", true);
+        w.addProperty("await", "SECRET");
+        w.addProperty("amount", 2);
+        long m = LogTap.mark();
+        writeRoute(ctx, List.of(ew(6, 6, 14, 6, true), w));
+        try {
+            startSampling(ctx);
+            warpOnto(ctx, 6.5, 10.5, 6, 6);
+            noSwapAura(ctx);   // after it: its own clicks on the floor are not the aura's
+            long aura = LogTap.mark();
+            check(waitFor(ctx, 100, () -> logHas(m, "secrets met")), "noswap two: the wait was never met (at " + relPos(ctx) + ")");
+            check(waitFor(ctx, 40, () -> waitLanded(ctx, 22, 6, 0) != null), "noswap two: the warp behind the clicks never "
+                    + "landed (at " + relPos(ctx) + ")");
+            ctx.waitTicks(5);
+            List<Sample> s = stopSampling(ctx);
+            printTrace("noswap two", s);
+            List<dev.testkit.harness.WireCapture.Sent> wire = dev.testkit.harness.WireCapture.snapshot();
+            List<Integer> clicks = new ArrayList<>();
+            for (int i = 0; i < wire.size(); i++) {
+                if (wire.get(i).type().equals("minecraft:use_item_on")) {
+                    clicks.add(i);
+                }
+            }
+            check(clicks.size() == 2, "noswap two: " + clicks.size() + " block clicks on the wire, not 2");
+            int before = 0;
+            for (int i = clicks.get(0) - 1; i >= 0 && !wire.get(i).type().equals("minecraft:use_item"); i--) {
+                before += wire.get(i).type().equals("minecraft:set_carried_item") ? 1 : 0;
+            }
+            int between = 0;
+            int warps = 0;
+            for (int i = clicks.get(0); i < clicks.get(1); i++) {
+                between += wire.get(i).type().equals("minecraft:set_carried_item") ? 1 : 0;
+                warps += wire.get(i).type().equals("minecraft:use_item") ? 1 : 0;
+            }
+            int gap = 0;
+            boolean warped = false;
+            for (int i = clicks.get(1); i < wire.size() && !warped; i++) {
+                gap += wire.get(i).type().equals("minecraft:client_tick_end") ? 1 : 0;
+                warped = wire.get(i).type().equals("minecraft:use_item");
+            }
+            List<String> shift = LogTap.since(aura).stream().filter(l -> l.contains("[RightClick] block click")).toList();
+            c.note("noswap two: hotbar packets before the first click " + before + ", between the clicks " + between
+                    + ", warp " + gap + " tick(s) after the second; " + shift.size() + " click line(s)");
+            check(before == 0, "noswap two: a hotbar packet went before the first click");
+            check(warps == 0, "noswap two: a use went between the two clicks");
+            check(!shift.isEmpty() && shift.get(0).contains("shift true"), "noswap two: the first click was not crouched: "
+                    + shift);
+            check(between == 1, "noswap two: the second click did not take the other slot (" + between + " hotbar packet(s))");
+            check(warped && gap <= 2, "noswap two: the warp went " + gap + " tick(s) after the second click (2 at most)");
+            noteFlags(c, s);
+        } finally {
+            noSwapDone(ctx);
+            setBlocks(ctx, Map.of(new int[]{16, F, 7}, "minecraft:air", new int[]{16, F, 5}, "minecraft:air"));
+        }
+    }
+
     /** How far above the floor {@link #waitLanded} looks for him (a case with a raised landing sets it). */
     private static int landUp;
 
@@ -12607,6 +12834,54 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
      * it starts its uses must come at the cadence of a held right click, packet for packet: the control first holds the real
      * use key with the Hyperion, looking straight down, and the node's use ticks are compared with it.
      */
+    /**
+     * 62-argrim-1227-cryptmana: the action bar reads NOT ENOUGH MANA as a Hyperion crypt node starts, so no cast goes off.
+     * Its attack time (20 ticks) does not run while that lasts; mana back and the prince's line, it ends on the kill.
+     */
+    private static void caseCryptMana(Session c) {
+        ClientGameTestContext ctx = c.ctx();
+        resetRoutes(ctx);
+        arena(ctx, false);
+        ctx.runOnClient(mc -> {
+            ModUnderTest.call(ModUnderTest.config(AR_CONFIG), "setCryptWeapon", new Class<?>[]{enumClass("CryptWeapon")},
+                    new Object[]{ModUnderTest.enumValue(AR_CONFIG + "$CryptWeapon", "HYPERION")});
+            ModUnderTest.set(ModUnderTest.config(AR_CONFIG), "setCryptAttackTicks", 20);
+        });
+        try {
+            JsonObject crypt = node("CRYPT", 14, 14, 0f, 10f);
+            crypt.addProperty("start", true);
+            writeRoute(ctx, List.of(crypt));
+            forgetRunMemory(ctx);
+            ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(3));
+            actionBar(ctx, "§c900/900❤     §c§lNOT ENOUGH MANA");
+            long m = LogTap.mark();
+            walkOnto(ctx, 14.5, 11.5, 14, 14);
+            check(waitFor(ctx, 40, () -> logHas(m, "CRYPT acted")), "the crypt node never used its weapon");
+            for (int i = 0; i < 5; i++) {
+                ctx.waitTicks(10);
+                actionBar(ctx, "§c900/900❤     §c§lNOT ENOUGH MANA");
+            }
+            check(logHas(m, "not enough mana for the cast"), "the node never saw the mana was short");
+            check(!logHas(m, "attack time (20 tick(s)) up"), "the node gave up while no cast could go off");
+            actionBar(ctx, "§c900/900❤     §b900/900✎ Mana");
+            ctx.waitTicks(5);
+            c.hx().chat("A Prince falls. +1 Bonus Score");
+            check(waitFor(ctx, 40, () -> logHas(m, "CRYPT: 1 kill(s)")), "the node did not end on the kill after the mana came back");
+            c.note("crypt: held 50 ticks on NOT ENOUGH MANA past its 20 tick attack time, then ended on the kill");
+        } finally {
+            ctx.runOnClient(mc -> {
+                ModUnderTest.set(ModUnderTest.config(AR_CONFIG), "setCryptAttackTicks", 30);
+                ModUnderTest.staticCall("com.killer560.hub.playerstats.PlayerStatsFeature", "resetManaReading");
+            });
+        }
+    }
+
+    private static void actionBar(ClientGameTestContext ctx, String text) {
+        ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.playerstats.PlayerStatsFeature", "onActionBar",
+                new Class<?>[]{net.minecraft.network.chat.Component.class},
+                new Object[]{net.minecraft.network.chat.Component.literal(text)}));
+    }
+
     private static void caseCrypt(Session c) {
         ClientGameTestContext ctx = c.ctx();
         resetRoutes(ctx);
@@ -15427,6 +15702,318 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         check(walks > 0, "Auto Clear never walked (the walk row tested nothing)");
         check(sprinted * 2 >= walked, "sprinting on only " + sprinted + " of " + walked + " walk ticks");
         check(ready > 0, "the Hyperion was never readied during a walk (the swap and turn this row tests never went)");
+    }
+
+    /** One right click of his, put into one walk tick of Auto Clear: when it went in, and where his camera and the body were. */
+    private static final class OwnCast {
+        private static final net.minecraft.resources.Identifier FIRST = net.minecraft.resources.Identifier.parse("testkit:owncast_first");
+        private static final net.minecraft.resources.Identifier LAST = net.minecraft.resources.Identifier.parse("testkit:owncast_last");
+        private static final dev.testkit.gametest.SameTick.Act TP = dev.testkit.gametest.SameTick.Act.TP;
+        private static boolean hooked;
+        private static OwnCast now;
+
+        private final dev.testkit.gametest.SameTick.Act act;
+        private final boolean onBlock;
+        private final Runnable again;
+        private java.util.function.Consumer<net.minecraft.network.protocol.Packet<?>> prevTap;
+        private long ready = -1;
+        private int walked;
+        /** His click goes in at this tick's end (SameTick reads it too: its action goes in ahead of the press). */
+        private boolean due;
+        private volatile boolean armed;
+        private volatile long pressedAt;
+        private volatile int tick;
+        private volatile float viewYaw;
+        private volatile float viewPitch;
+        private volatile float bodyYaw;
+        private volatile float bodyPitch;
+        private volatile Vec3 from = Vec3.ZERO;
+
+        OwnCast(dev.testkit.gametest.SameTick.Act act, boolean onBlock, Runnable again) {
+            this.act = act;
+            this.onBlock = onBlock;
+            this.again = again;
+        }
+
+        void start() {
+            if (!hooked) {
+                hooked = true;
+                var mid = net.fabricmc.fabric.api.event.Event.DEFAULT_PHASE;
+                ClientTickEvents.END_CLIENT_TICK.addPhaseOrdering(FIRST, mid);
+                ClientTickEvents.END_CLIENT_TICK.addPhaseOrdering(mid, LAST);
+                ClientTickEvents.END_CLIENT_TICK.register(FIRST, mc -> {
+                    if (now != null) now.decide(mc);
+                });
+                // Behind SameTick: OPEN_CLICK's screen releases every key and drops the queued clicks.
+                ClientTickEvents.END_CLIENT_TICK.register(LAST, mc -> {
+                    if (now != null && now.due) now.press(mc);
+                });
+            }
+            prevTap = PacketTrace.tap;
+            var prev = prevTap;
+            PacketTrace.tap = p -> {
+                if (prev != null) prev.accept(p);
+                // TP: the server's teleport is answered between two ticks; his press right behind it shares its server tick.
+                if (act == TP && armed && pressedAt == 0
+                        && p instanceof net.minecraft.network.protocol.game.ServerboundAcceptTeleportationPacket) {
+                    press(net.minecraft.client.Minecraft.getInstance());
+                }
+            };
+            now = this;
+            dev.testkit.harness.WireCapture.describe = OwnCast::text;
+            dev.testkit.harness.WireCapture.start();
+        }
+
+        void stop() {
+            now = null;
+            PacketTrace.tap = prevTap;
+            dev.testkit.harness.WireCapture.stop();
+            dev.testkit.harness.WireCapture.describe = null;
+        }
+
+        /** The fourth walk tick with the Hyperion readied: the body looks down along the walk, his camera is elsewhere. */
+        private void decide(net.minecraft.client.Minecraft mc) {
+            due = false;
+            if (pressedAt != 0 || mc.player == null) {
+                return;
+            }
+            long r = ((Number) ModUnderTest.staticCall("com.killer560.hub.autoclear.AutoClearFeature", "walkReadyTicks")).longValue();
+            boolean walking = ready >= 0 && r > ready;
+            ready = r;
+            if (!walking) {
+                return;
+            }
+            walked++;
+            var p = mc.player;
+            boolean held = p.getXRot() > 80f && p.getViewXRot(1f) < 60f
+                    && Math.abs(net.minecraft.util.Mth.wrapDegrees(p.getViewYRot(1f) - p.getYRot())) > 45f;
+            var type = mc.hitResult == null ? net.minecraft.world.phys.HitResult.Type.MISS : mc.hitResult.getType();
+            if (walked >= 4 && held && type == (onBlock ? net.minecraft.world.phys.HitResult.Type.BLOCK
+                    : net.minecraft.world.phys.HitResult.Type.MISS)) {
+                armed = true;
+                due = act != TP;
+            }
+        }
+
+        private void press(net.minecraft.client.Minecraft mc) {
+            due = false;
+            var p = mc.player;
+            viewYaw = p.getViewYRot(1f);
+            viewPitch = p.getViewXRot(1f);
+            bodyYaw = p.getYRot();
+            bodyPitch = p.getXRot();
+            from = p.position();
+            tick = PacketTrace.tickCount();
+            pressedAt = System.nanoTime();
+            for (int i = act == dev.testkit.gametest.SameTick.Act.USE_KEY ? 2 : 1; i > 0; i--) {
+                net.minecraft.client.KeyMapping.click(mc.options.keyUse.getDefaultKey());
+            }
+            if (again != null) {
+                again.run();
+            }
+        }
+
+        private static String text(Object p) {
+            if (p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket u) {
+                return String.format(Locale.ROOT, "USE %.2f %.2f", dev.testkit.compat.McPackets.useItemYRot(u),
+                        dev.testkit.compat.McPackets.useItemXRot(u));
+            }
+            if (p instanceof net.minecraft.network.protocol.game.ServerboundMovePlayerPacket m) {
+                return m.hasRotation() ? String.format(Locale.ROOT, "MOVE %.2f %.2f", m.getYRot(0f), m.getXRot(0f)) : "MOVE";
+            }
+            if (p instanceof net.minecraft.network.protocol.game.ServerboundUseItemOnPacket) return "USEON";
+            if (p instanceof net.minecraft.network.protocol.game.ServerboundAcceptTeleportationPacket) return "ACCEPT";
+            if (p instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket h) return "SLOT" + h.getSlot();
+            if (p instanceof net.minecraft.network.protocol.game.ServerboundContainerClickPacket) return "CLICK";
+            if (p instanceof net.minecraft.network.protocol.game.ServerboundClientTickEndPacket) return "END";
+            return dev.testkit.compat.McPackets.isSwing(p) ? "SWING" : "-";
+        }
+
+        /** A server tick's packets (up to its movement packet, a teleport's echo aside) and the look the server had heard before it. */
+        private record Tick(List<String> packets, String heard) {
+        }
+
+        /** The server tick his click went out in, or null. */
+        Tick hisTick(List<dev.testkit.harness.WireCapture.Sent> sent) {
+            List<String> w = new ArrayList<>();
+            String heard = "";
+            String last = "";
+            boolean his = false;
+            boolean echo = false;
+            boolean moved = false;
+            for (var x : sent) {
+                String t = x.text();
+                if (!t.equals("-")) {
+                    w.add(t);
+                }
+                his |= t.startsWith("USE ") && x.nanos() > pressedAt;
+                if (t.startsWith("MOVE ")) {
+                    last = t;
+                }
+                boolean move = t.startsWith("MOVE") && !echo;
+                // A teleport's own move echo is the packet right behind its accept, when the client sends one at all.
+                echo = t.equals("ACCEPT");
+                boolean end = t.equals("END");
+                if (move || end && !moved) {
+                    if (his) {
+                        return new Tick(List.copyOf(w), heard);
+                    }
+                    w.clear();
+                    heard = last;
+                }
+                moved = move || moved && !end;
+            }
+            return null;
+        }
+
+        /** Whether a "USE yaw pitch" / "MOVE yaw pitch" carries the look his camera had. */
+        boolean hisView(String t) {
+            String[] f = t.split(" ");
+            return f.length == 3 && Math.abs(net.minecraft.util.Mth.wrapDegrees(Float.parseFloat(f[1]) - viewYaw)) < 0.6f
+                    && Math.abs(Float.parseFloat(f[2]) - viewPitch) < 0.6f;
+        }
+    }
+
+    /**
+     * His own right click while Auto Clear walks to a mob (ac-own-hyperion-look-1222): the walk holds his camera, the body
+     * faces the walk and looks straight down for the cast on arrival, and his click must still go where HE looks. One press
+     * goes into one walk tick (two for USE_KEY), with {@code act} or a second clearRoom in that same server tick. Judged on the wire:
+     * his use_item and the movement packet behind it carry his view, and no use_item_on goes out on another heard look
+     * ({@code onBlock}, his crosshair on the floor: Hypixel casts a block click along the look it last heard). Then he is
+     * dashed along his look, with no "server correction" for it, and Auto Clear clears the room from there.
+     */
+    private static void caseOwnCast(Session c, dev.testkit.gametest.SameTick.Act act, boolean second, boolean onBlock) {
+        ClientGameTestContext ctx = c.ctx();
+        resetRoutes(ctx);
+        arena(ctx, false);
+        clearStarred(c);
+        String auto = "com.killer560.hub.autoclear.AutoClearFeature";
+        String autoCfg = "com.killer560.hub.autoclear.AutoClearConfig";
+        ctx.runOnClient(mc -> {
+            Object cfg = ModUnderTest.config(autoCfg);
+            ModUnderTest.set(cfg, "setEnabled", true);
+            ModUnderTest.set(cfg, "setHyperionHops", false);
+            ModUnderTest.call(cfg, "setWeapon", new Class<?>[]{ModUnderTest.enumValue(autoCfg + "$Weapon", "HYPERION")
+                    .getClass()}, new Object[]{ModUnderTest.enumValue(autoCfg + "$Weapon", "HYPERION")});
+            mc.player.getInventory().setSelectedSlot(4);
+        });
+        acDeterministic(ctx, false);
+        SimKit.pinTripPrice(ctx, 300); // every etherwarp trip priced out: Auto Clear walks
+        // The walk goes along +x; he looks along +z, into the air (or at the floor two blocks ahead of him).
+        tpRel(ctx, 6.5, 15.5, 8f, onBlock ? 50f : -4f);
+        ctx.waitTicks(10);
+        Vec3 at = ctx.computeOnClient(mc -> {
+            Object frame = ModUnderTest.staticCall(FRAME, "current");
+            return (Vec3) ModUnderTest.staticCall(COORDS, "toReal", new Class<?>[]{frame.getClass(), double.class,
+                    double.class, double.class}, new Object[]{frame, 24.5, (double) F, 15.5});
+        });
+        JsonObject mob = c.hx().call("dungeon.starred", "x", at.x, "y", at.y, "z", at.z).getAsJsonObject();
+        ctx.waitTicks(20);
+        // His swap moves to the other slot: a second Hyperion there, so the click behind it still casts and dashes him.
+        boolean swap = act == dev.testkit.gametest.SameTick.Act.SWAP;
+        if (swap) {
+            c.server().command("item replace entity @a inventory.26 from entity @a[limit=1] hotbar.3");
+            c.server().command("item replace entity @a hotbar.3 from entity @a[limit=1] hotbar.4");
+            ctx.waitTicks(5);
+        }
+        JsonObject before = stats();
+        java.util.concurrent.atomic.AtomicReference<String> done = new java.util.concurrent.atomic.AtomicReference<>();
+        java.util.concurrent.atomic.AtomicReference<String> gaveUp = new java.util.concurrent.atomic.AtomicReference<>();
+        Runnable clear = () -> ModUnderTest.staticCall(auto, "clearRoom", new Class<?>[]{String.class, Runnable.class,
+                java.util.function.Consumer.class}, new Object[]{room, (Runnable) () -> done.set("done"),
+                (java.util.function.Consumer<String>) gaveUp::set});
+        long m = LogTap.mark();
+        startSampling(ctx);
+        OwnCast o = new OwnCast(act, onBlock, second ? clear : null);
+        ctx.runOnClient(mc -> o.start());
+        dev.testkit.gametest.SameTick st = act == dev.testkit.gametest.SameTick.Act.ATTACK || act == dev.testkit.gametest.SameTick.Act.SWAP
+                || act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK
+                ? ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act, Integer.MAX_VALUE,
+                        p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 3, 4)
+                        .digAnywhereWhen(() -> true).forceWhen(() -> o.due)) : null;
+        ctx.runOnClient(mc -> clear.run());
+        int[] tps = {12};
+        boolean finished = waitFor(ctx, 600, () -> {
+            if (act == OwnCast.TP && o.armed && o.pressedAt == 0 && tps[0]-- > 0) {
+                c.server().command("execute as @a at @s run tp @s ~ ~ ~");
+            }
+            return !ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(auto, "isBusy"));
+        });
+        if (!finished) {
+            ctx.runOnClient(mc -> ModUnderTest.staticCall(auto, "cancel"));
+        }
+        ctx.waitTicks(5);
+        List<dev.testkit.harness.WireCapture.Sent> sent = dev.testkit.harness.WireCapture.snapshot();
+        ctx.runOnClient(mc -> {
+            if (st != null) {
+                st.close();
+            }
+            o.stop();
+        });
+        List<Sample> s = stopSampling(ctx);
+        ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(autoCfg), "setEnabled", false));
+        SimKit.pinTripPrice(ctx, 0);
+        if (swap) {
+            c.server().command("item replace entity @a hotbar.3 from entity @a[limit=1] inventory.26");
+            c.server().command("item replace entity @a inventory.26 with air");
+        }
+        String state = c.hx().call("dungeon.alive", "id", mob.get("mob").getAsString(), "stand",
+                mob.get("stand").getAsString()).getAsString();
+        for (String l : LogTap.since(m)) {
+            if (l.contains("[AutoClear]") || l.contains("[HandDigAim]")) {
+                println("  " + l.replaceAll("^.*?\\[(AutoClear|HandDigAim)\\]", "[$1]"));
+            }
+        }
+        printTrace("owncast", s);
+        noteFlags(c, s);
+        check(o.pressedAt != 0, "his click never went in (nothing tested): " + o.walked + " walk tick(s) with the Hyperion ready");
+        OwnCast.Tick t = o.hisTick(sent);
+        println("  owncast wire: " + sent.stream().filter(x -> Math.abs(x.nanos() - o.pressedAt) < 120_000_000L && !x.text().equals("-"))
+                .map(x -> String.format(Locale.ROOT, "%+.1f %s", (x.nanos() - o.pressedAt) / 1e6, x.text())).collect(java.util.stream.Collectors.joining(", ")));
+        check(t != null, "his click never reached the wire (nothing tested)");
+        Vec3 ahead = Vec3.directionFromRotation(0f, o.viewYaw);
+        double along = 0;
+        for (Sample x : s) {
+            if (x.tick() >= o.tick && x.tick() <= o.tick + 20) {
+                along = Math.max(along, x.pos().subtract(o.from).dot(ahead));
+            }
+        }
+        String view = String.format(Locale.ROOT, "%.2f / %.2f", o.viewYaw, o.viewPitch);
+        c.note(String.format(Locale.ROOT, "walk tick %d, he looked at %s, the walk's body at %.2f / %.2f, the server had heard [%s];"
+                + " his server tick %s; %.1f blocks along his look within 20 ticks; wither impacts %d, transmissions %d; room %s%s, mob %s",
+                o.walked, view, o.bodyYaw, o.bodyPitch, t.heard(), t.packets(), along, delta(before, "witherImpacts"),
+                delta(before, "transmissions"), done.get() == null ? "not cleared" : "cleared",
+                gaveUp.get() == null ? "" : " (gave up: " + gaveUp.get() + ")", state));
+        List<String> uses = t.packets().stream().filter(x -> x.startsWith("USE ")).toList();
+        for (String u : uses) {
+            check(o.hisView(u), "his right click went out at " + u.substring(4) + " while he looked at " + view);
+        }
+        check(!t.packets().contains("USEON") || o.hisView(t.heard()), "his click sent a use_item_on while the server had last heard ["
+                + t.heard() + "] and he looked at " + view + ": Hypixel casts a block click along the look it last heard");
+        String move = t.packets().get(t.packets().size() - 1);
+        check(o.hisView(move), "the movement packet of his click's tick was [" + move + "], he looked at " + view + " (GrimAC BadPacketsJ)");
+        if (act != null) {
+            String his = switch (act) {
+                case USE_KEY -> "USE ";
+                case ATTACK -> "SWING";
+                case SWAP -> "SLOT";
+                case OPEN_CLICK -> "CLICK";
+                case TP -> "ACCEPT";
+                default -> throw new AssertionError(act);
+            };
+            // His container click while the walk moves him is held for the walk's keyless tick (Stop To Click,
+            // MultiActionsC), so it can never share his use's server tick: it must still go out, behind it.
+            long n = act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK
+                    ? sent.stream().filter(x -> x.nanos() > o.pressedAt && x.text().equals(his)).count()
+                    : t.packets().stream().filter(x -> x.startsWith(his)).count();
+            check(n >= (act == dev.testkit.gametest.SameTick.Act.USE_KEY ? 2 : 1), "his " + act
+                    + " did not go out in his click's server tick (nothing tested): " + t.packets());
+        }
+        check(onBlock || along >= 5, String.format(Locale.ROOT, "his click moved him only %.1f blocks along his look", along));
+        check(!logHas(m, "[AutoClear] server correction"), "Auto Clear took his own click's teleport for a server correction");
+        check(finished && done.get() != null && gaveUp.get() == null, "Auto Clear did not carry on: finished " + finished
+                + ", gave up " + gaveUp.get());
+        check(!state.contains("alive"), "the starred mob is " + state + " after the clear");
     }
 
     /** Walks started, walk ticks, sprint ticks and Hyperion-ready ticks so far; {-1,..} on a jar without the counters (origin). */
@@ -19246,11 +19833,15 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         println("a case before this one left him outside " + room + " (frame " + frameString(ctx) + "): placing him back");
         if (room.equals(pasted)) {
             session.hx().call("dungeon.tp", "x", CENTRE + 0.5, "y", (double) F, "z", CENTRE + 3.5, "yaw", 0f, "pitch", 0f);
-        } else {
-            paste(ctx, session.hx(), room);
-            standInRoom(session.hx());
-            scanAfresh(ctx, session.hx());
+            if (waitFor(ctx, 100, () -> frameIsRoom(ctx))) {
+                ctx.waitTicks(5);
+                return;
+            }
+            println("the pasted room is not read again: pasting it afresh");
         }
+        paste(ctx, session.hx(), room);
+        standInRoom(session.hx());
+        scanAfresh(ctx, session.hx());
         if (!waitFor(ctx, 300, () -> frameIsRoom(ctx))) {
             throw new AssertionError("could not put him back in " + room + ": frame " + frameString(ctx));
         }
