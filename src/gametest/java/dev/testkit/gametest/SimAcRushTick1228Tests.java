@@ -31,8 +31,8 @@ import java.util.regex.Pattern;
  *   door (or its click) starts within {@value #MAX_BLOOD} ticks of its key. Each prints the ticks to the open Blood door.</li>
  *   <li>{@code 1228-sim-ac-rush-back}: a key room is left on a cast its last mob lives through. He has its key within
  *   {@value #MAX_BACK} ticks of being told, not once the 60 tick wait for the map's clear runs out.</li>
- *   <li>{@code 1228-sim-ac-rush-pair}: each door click is paired (by a Dungeon Breaker use) before the door is out of the
- *   way, so no warp or cast behind it leaves with that click still open. Prints the ticks from each click to the first cast.</li>
+ *   <li>{@code 1228-sim-ac-rush-pair}: no warp or cast behind an opened door is held back by the door's click: the mod
+ *   no longer counts it as one that could take them. Prints the ticks from each click to the first cast.</li>
  * </ul>
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
@@ -106,9 +106,6 @@ public class SimAcRushTick1228Tests implements FabricClientGameTest {
                 return;
             }
             SimAutoClearTests.setSlot(ctx, 3, "HYPERION");
-            if (name.equals(PAIR)) {
-                SimAutoClearTests.setSlot(ctx, 7, "DUNGEONBREAKER");
-            }
             SimAutoClearTests.setMode(ctx, "ANY_MOB_ROOM", "HYPERION");
             ctx.waitFor(mc -> (Boolean) Mod.staticCall("roomsim.SimRun", "hasStarted"), 600);
             if (name.equals(BACK)) {
@@ -217,6 +214,7 @@ public class SimAcRushTick1228Tests implements FabricClientGameTest {
         ctx.runOnClient(mc -> Mod.staticCall(DA, "setOn", true));
         int t = 0;
         for (; t < 4000 && doorAt < 0 && backAt < 0; t++) {
+            boolean counted = ctx.computeOnClient(mc -> (Boolean) Mod.staticCall("util.RightClick", "unpaired"));
             ctx.waitTicks(1);
             if (t % 20 == 0) {
                 ctx.runOnClient(mc -> SimAcBloodFirst1118Tests.drawKeys(mc.getSingleplayerServer()));
@@ -228,7 +226,7 @@ public class SimAcRushTick1228Tests implements FabricClientGameTest {
                     doorClick = t;
                     openUses.add(0);
                 } else if (doorClick >= 0 && l.contains("[RightClick] use seq ") && !l.contains("with DUNGEONBREAKER")) {
-                    if (l.contains("| unpaired block click at ")) {
+                    if (counted) {
                         openUses.set(openUses.size() - 1, openUses.getLast() + 1);
                     }
                     if (l.contains("with HYPERION")) {
@@ -279,12 +277,12 @@ public class SimAcRushTick1228Tests implements FabricClientGameTest {
         facts.add("Blood door open after " + doorAt + " ticks; door:ticks from landing to click " + clicks + "; Blood Key on tick "
                 + bloodKey + ", its trip or click on tick " + bloodTrip);
         if (name.equals(PAIR)) {
-            facts.add("door click to first cast " + toCast + " ticks, uses before it with the click still open " + openUses);
+            facts.add("door click to first cast " + toCast + " ticks, uses before it with that click still counted " + openUses);
             if (doorAt < 0 || toCast.size() < 2) {
                 bad.add("the Blood door did not open or under 2 doors led to a cast: nothing was tested");
             }
             if (openUses.stream().anyMatch(n -> n > 0)) {
-                bad.add("warps or casts left with the door's click still open: " + openUses);
+                bad.add("warps or casts left with the door's click still counted: " + openUses);
             }
             return;
         }

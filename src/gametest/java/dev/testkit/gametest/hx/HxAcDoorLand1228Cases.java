@@ -9,7 +9,6 @@ import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ServerboundAcceptTeleportationPacket;
 import net.minecraft.network.protocol.game.ServerboundClientTickEndPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
-import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
 
 import static dev.testkit.gametest.hx.HxKit.*;
 
@@ -21,15 +20,12 @@ import static dev.testkit.gametest.hx.HxKit.*;
  *   <li>1228-ac-doorland-same-&lt;idle|use|attack|swap|tp&gt;: nothing, his right click, a left click on a zombie, a hotbar
  *       scroll or a server teleport in those ticks. GrimAC (default and experimental) must stay silent, the click and his
  *       action must both reach the wire.</li>
- *   <li>1228-ac-doorpair-same-&lt;same names&gt;: the same with a Dungeon Breaker on the hotbar, his action met with the bare
- *       breaker use that pairs the door click while the door still stands.</li>
  * </ul>
  */
 final class HxAcDoorLand1228Cases {
     private static final String AC = HxAcDoorOnly1115Cases.AC;
     private static final String AOTV = "minecraft:diamond_shovel[custom_data={id:\"ASPECT_OF_THE_VOID\",ethermerge:1,"
             + "tuned_transmission:4},unbreakable={}]";
-    private static final String BREAKER = "minecraft:diamond_pickaxe[custom_data={id:\"DUNGEONBREAKER\"},unbreakable={}]";
     private static final int ROUNDS = 8;
     private static final int AWAY = 13;
 
@@ -43,12 +39,11 @@ final class HxAcDoorLand1228Cases {
 
     static void register(Session s) {
         for (String a : new String[]{"idle", "use", "attack", "swap", "tp"}) {
-            s.test("1228-ac-doorland-same-" + a, c -> same(c, a, false));
-            s.test("1228-ac-doorpair-same-" + a, c -> same(c, a, true));
+            s.test("1228-ac-doorland-same-" + a, c -> same(c, a));
         }
     }
 
-    private static void same(Session c, String a, boolean pair) {
+    private static void same(Session c, String a) {
         if (!Mod.isCheat()) {
             c.skipLegit("legit jar: Auto Clear Door Only is cheat-only");
             return;
@@ -74,10 +69,6 @@ final class HxAcDoorLand1228Cases {
                         + "{width:4f,height:4f,response:true,Tags:[\"sametick\"]}", x - 0.5, z + 0.5));
             }
             c.hx().give(2, AOTV);
-            if (pair) {
-                c.hx().give(3, BREAKER);
-            }
-            int spent0 = c.onClient(mc -> (Integer) Mod.staticCall("util.RightClick", "storedClicksSpent"));
             c.hx().call("dungeon.abilities", "enabled", true);
             built(c);
             c.ctx().waitTicks(40);   // the floor graph warms up
@@ -98,9 +89,7 @@ final class HxAcDoorLand1228Cases {
             if (act != null) {
                 // His right click rides the AOTV and warps him off: seldom, at a step that drifts through the landing tick.
                 st = c.onClient(mc -> SameTick.start(act, act == SameTick.Act.USE_CLICK ? 13 : 3,
-                        pair ? p -> p instanceof ServerboundUseItemPacket
-                                && net.minecraft.client.Minecraft.getInstance().player.getInventory().getSelectedSlot() == 3
-                                : p -> p instanceof ServerboundUseItemOnPacket, 4, 5));
+                        p -> p instanceof ServerboundUseItemOnPacket, 4, 5));
             }
             int landed = 0;
             int ahead = 0;
@@ -131,14 +120,9 @@ final class HxAcDoorLand1228Cases {
             c.note("door landing " + a + ": " + landed + " of " + ROUNDS + " warps landed at the door, ticks from landing to click"
                     + ticks + ", server use_block " + uses);
             c.check(landed >= ROUNDS / 2 && uses > 0, "under half the warps landed or no door click went out (nothing tested)");
-            if (pair) {
-                int spent = c.onClient(mc -> (Integer) Mod.staticCall("util.RightClick", "storedClicksSpent")) - spent0;
-                c.note("door clicks paired by the breaker: " + spent);
-                c.check(spent >= (act == null ? ROUNDS - 1 : 2), "only " + spent + " door click(s) paired");
-            }
             c.check(ahead >= (act == null ? ROUNDS - 1 : 1), "only " + ahead + " click(s) within a tick of the landing: the look did not go ahead");
             if (st != null) {
-                SameTick.judge(c, st, pair ? "Door click pairing" : "Door click on landing", act == SameTick.Act.ATTACK || act == SameTick.Act.USE_CLICK
+                SameTick.judge(c, st, "Door click on landing", act == SameTick.Act.ATTACK || act == SameTick.Act.USE_CLICK
                         ? SameTick.Expect.APART : SameTick.Expect.ACTED);
                 st = null;
             }
@@ -153,7 +137,6 @@ final class HxAcDoorLand1228Cases {
             PacketTrace.tap = outer;
             c.hx().call("dungeon.abilities", "enabled", false);
             c.hx().give(2, "minecraft:air");
-            c.hx().give(3, "minecraft:air");
             HxAcDoorOnly1115Cases.clean(c, door);
         }
     }
