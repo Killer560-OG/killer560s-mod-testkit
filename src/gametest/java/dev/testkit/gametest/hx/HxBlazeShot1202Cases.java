@@ -24,6 +24,10 @@ import java.util.Locale;
  * left click on a zombie ahead, his scroll, a server teleport every 5 ticks, his inventory opened, clicked and closed right
  * behind every other shot, the auto ticked twice in a tick. At least 8 shots must go out, his action must reach the wire and
  * GrimAC must say nothing (default and experimental checkouts).
+ * <p>
+ * 1227-same-blazepierce-&lt;the same six&gt; (mod blaze-pierce-1227): a one-arrow shortbow with Piercing, each due stand with a
+ * second one behind it in the line of fire, and the plan's step handed to the auto (its table knows only the real room), so
+ * every shot is a piercing one through the auto's own aim check, gate and use.
  */
 final class HxBlazeShot1202Cases {
 
@@ -44,18 +48,26 @@ final class HxBlazeShot1202Cases {
     private static volatile boolean foreignMenu;
     private static volatile List<Entity> due = List.of();
     private static volatile Entity behind;
+    /** The stand behind each of {@link #due} for the piercing cases, empty for the others. */
+    private static volatile List<Entity> seconds = List.of();
     private static boolean hooked;
 
     private HxBlazeShot1202Cases() {
     }
 
     static void register(Session s) {
-        s.test("1202-same-blazeshot-use", c -> same(c, SameTick.Act.USE, false));
-        s.test("1202-same-blazeshot-attack", c -> same(c, SameTick.Act.ATTACK, false));
-        s.test("1202-same-blazeshot-swap", c -> same(c, SameTick.Act.SWAP, false));
-        s.test("1202-same-blazeshot-tp", c -> same(c, SameTick.Act.TP, false));
-        s.test("1202-same-blazeshot-click", c -> same(c, SameTick.Act.OPEN_CLICK, false));
-        s.test("1202-same-blazeshot-twice", c -> same(c, SameTick.Act.USE, true));
+        s.test("1202-same-blazeshot-use", c -> same(c, SameTick.Act.USE, false, false));
+        s.test("1202-same-blazeshot-attack", c -> same(c, SameTick.Act.ATTACK, false, false));
+        s.test("1202-same-blazeshot-swap", c -> same(c, SameTick.Act.SWAP, false, false));
+        s.test("1202-same-blazeshot-tp", c -> same(c, SameTick.Act.TP, false, false));
+        s.test("1202-same-blazeshot-click", c -> same(c, SameTick.Act.OPEN_CLICK, false, false));
+        s.test("1202-same-blazeshot-twice", c -> same(c, SameTick.Act.USE, true, false));
+        s.test("1227-same-blazepierce-use", c -> same(c, SameTick.Act.USE, false, true));
+        s.test("1227-same-blazepierce-attack", c -> same(c, SameTick.Act.ATTACK, false, true));
+        s.test("1227-same-blazepierce-swap", c -> same(c, SameTick.Act.SWAP, false, true));
+        s.test("1227-same-blazepierce-tp", c -> same(c, SameTick.Act.TP, false, true));
+        s.test("1227-same-blazepierce-click", c -> same(c, SameTick.Act.OPEN_CLICK, false, true));
+        s.test("1227-same-blazepierce-twice", c -> same(c, SameTick.Act.USE, true, true));
         s.test("1208-blaze-reset-draft", HxBlazeShot1202Cases::resetDraft);
     }
 
@@ -75,7 +87,12 @@ final class HxBlazeShot1202Cases {
 
     /** One tick of the auto in its room. @return whether a volley left the bow */
     private static boolean tickAuto(Minecraft mc) {
-        Mod.setField(SOLVER, "orderedBlazes", new ArrayList<>(List.of(due.get(shots % due.size()), behind)));
+        int n = shots % due.size();
+        Mod.setField(SOLVER, "orderedBlazes", new ArrayList<>(seconds.isEmpty() ? List.of(due.get(n), behind)
+                : List.of(due.get(n), seconds.get(n), behind)));
+        if (!seconds.isEmpty()) {
+            handStep(mc, List.of(due.get(n), seconds.get(n), behind));
+        }
         Mod.setField(SOLVER, "settled", true);
         Object before = Mod.field(BLAZE, "lastShotTick");
         Mod.setField(BLAZE, "wasInRoom", true);
@@ -84,6 +101,43 @@ final class HxBlazeShot1202Cases {
         // The mod's own dispatcher ticks the auto with no room at END; seen as "was in the room" it would reset it.
         Mod.setField(BLAZE, "wasInRoom", false);
         return !before.equals(Mod.field(BLAZE, "lastShotTick"));
+    }
+
+    /** Hands Auto Blaze "pierce these two from here", as the room's plan would, with the first aim that holds. */
+    private static void handStep(Minecraft mc, List<Entity> left) {
+        try {
+            String pkg = "com.killer560.hub.autopuzzles.BlazePierce";
+            Class<?> line = Class.forName(pkg + "$Line"), step = Class.forName(pkg + "$Step");
+            var newLine = line.getDeclaredConstructor(int.class, int.class, int.class, int.class, float.class, float.class);
+            var newStep = step.getDeclaredConstructor(net.minecraft.core.BlockPos.class, boolean.class, line, float.class, long.class);
+            newLine.setAccessible(true);
+            newStep.setAccessible(true);
+            var eye = mc.player.getEyePosition();
+            var at = left.get(0).position().subtract(eye);
+            float yaw = (float) Math.toDegrees(Math.atan2(-at.x, at.z));
+            Float pitch = null;
+            for (float p = -20f; p <= 10f && pitch == null; p += 0.5f) {
+                if ((Boolean) ModUnderTest.staticCall(pkg, "holds", new Class<?>[]{Minecraft.class,
+                                net.minecraft.client.player.LocalPlayer.class, net.minecraft.world.phys.Vec3.class, float.class,
+                                float.class, List.class, boolean.class}, new Object[]{mc, mc.player, eye, yaw, p, left, false})) {
+                    pitch = p;
+                }
+            }
+            if (pitch == null) {
+                return;
+            }
+            Object l = newLine.newInstance(0, 1, 0, 3, yaw, pitch);
+            Object s = newStep.newInstance(mc.player.blockPosition().below(), true, l, yaw, 1L);
+            Mod.setField("autopuzzles.BlazePierce", "planned", s);
+            Mod.setField("autopuzzles.BlazePierce", "plannedFor", List.of(left.get(0).getId(), left.size(), mc.player.blockPosition()));
+            Mod.setField("autopuzzles.BlazePierce", "fails", 0); // these stands never die
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError("the piercing step could not be built", e);
+        }
+    }
+
+    private static int piercingShots() {
+        return ((int[]) Mod.staticCall("autopuzzles.BlazePierce", "testProbe"))[1];
     }
 
     private static void hook() {
@@ -137,7 +191,7 @@ final class HxBlazeShot1202Cases {
         });
     }
 
-    private static void same(Session c, SameTick.Act act, boolean two) throws Exception {
+    private static void same(Session c, SameTick.Act act, boolean two, boolean pierce) throws Exception {
         if (!Mod.isCheat()) {
             c.skipLegit("legit jar: Auto Blaze is cheat-only");
             return;
@@ -164,15 +218,20 @@ final class HxBlazeShot1202Cases {
              AutoCloseable m = Mod.with(PUZZLES, "AutoPuzzlesMasterEnabled", true);
              AutoCloseable a = Mod.with(PUZZLES, "AutoBlazeEnabled", true);
              AutoCloseable b = Mod.with(PUZZLES, "AutoBlazeSecretEnabled", false);
+             AutoCloseable warps = Mod.with(PUZZLES, "EtherwarpReposition", pierce);
              AutoCloseable d = Mod.with("puzzlesolvers.BlazeSolverConfig", "Enabled", true)) {
             c.hx().give(4, "minecraft:stick");
             c.hx().give(5, "minecraft:stick");
-            c.hx().give(BOW_SLOT, "minecraft:paper[custom_data={id:\"TERMINATOR\"},lore=[{text:\"Shortbow: Instantly shoots!\"}]]");
-            c.server().command("item replace entity @p armor.chest with " + TERROR.formatted("chestplate", "CHESTPLATE"));
-            c.server().command("item replace entity @p armor.legs with " + TERROR.formatted("leggings", "LEGGINGS"));
-            String[] names = {"hydra_a", "hydra_b", "hydra_c"};
-            double[][] off = {{-0.4, 2.8, 14}, {0.4, 2.8, 14}, {0, 2.8, -20}};
-            for (int i = 0; i < 3; i++) {
+            c.hx().give(BOW_SLOT, "minecraft:paper[custom_data={id:\"" + (pierce ? "MACHINE_GUN_BOW\",enchantments:{piercing:1}"
+                    : "TERMINATOR\"") + "},lore=[{text:\"Shortbow: Instantly shoots!\"}]]");
+            if (!pierce) {
+                c.server().command("item replace entity @p armor.chest with " + TERROR.formatted("chestplate", "CHESTPLATE"));
+                c.server().command("item replace entity @p armor.legs with " + TERROR.formatted("leggings", "LEGGINGS"));
+            }
+            String[] names = {"hydra_a", "hydra_b", "hydra_c", "hydra_d", "hydra_e"};
+            double[][] off = pierce ? new double[][]{{-0.4, 2.8, 8}, {0.4, 2.8, 8}, {0, 2.8, -20}, {-0.6, 2.8, 12}, {0.6, 2.8, 12}}
+                    : new double[][]{{-0.4, 2.8, 14}, {0.4, 2.8, 14}, {0, 2.8, -20}};
+            for (int i = 0; i < off.length; i++) {
                 c.server().command(String.format(Locale.ROOT, "summon armor_stand %.2f %.2f %.2f {Marker:1b,NoGravity:1b,"
                                 + "Invisible:1b,Tags:[\"hydra\"],CustomName:\"%s\"}", at[0] + off[i][0], at[1] + off[i][1],
                         at[2] + off[i][2], names[i]));
@@ -186,14 +245,20 @@ final class HxBlazeShot1202Cases {
                         == net.minecraft.world.level.GameType.SURVIVAL, 100);
             }
             c.waitUntil("the bow and the armor", mc -> !mc.player.getInventory().getItem(BOW_SLOT).isEmpty()
-                    && (Integer) Mod.staticCall("i4sensors.TerrorAim", "pieces", mc.player) == 2, 100);
-            for (int i = 0; i < 100 && stand(c, "hydra_c") == null; i++) {
+                    && (Integer) Mod.staticCall("i4sensors.TerrorAim", "pieces", mc.player) == (pierce ? 0 : 2), 100);
+            for (int i = 0; i < 100 && stand(c, names[off.length - 1]) == null; i++) {
                 c.ctx().waitTicks(1);
             }
             Entity one = stand(c, "hydra_a"), other = stand(c, "hydra_b"), back = stand(c, "hydra_c");
             c.check(one != null && other != null && back != null, "a name stand never reached the client");
             due = List.of(one, other);
             behind = back;
+            if (pierce) {
+                Entity farOne = stand(c, "hydra_d"), farTwo = stand(c, "hydra_e");
+                c.check(farOne != null && farTwo != null, "a second stand never reached the client");
+                seconds = List.of(farOne, farTwo);
+            }
+            int piercedBefore = pierce ? c.onClient(mc -> piercingShots()) : 0;
             c.onClient(mc -> {
                 mc.player.getInventory().setSelectedSlot(4);
                 return null;
@@ -226,6 +291,11 @@ final class HxBlazeShot1202Cases {
             c.ctx().waitTicks(3);
             int served = c.hx().events(since, "use_item").size();
             c.note(shots + " volley(s), server use_item " + served + (two ? ", two in one tick " + secondShots : ""));
+            if (pierce) {
+                int pierced = c.onClient(mc -> piercingShots()) - piercedBefore;
+                c.note(pierced + " of them through two blazes");
+                c.check(pierced >= 8, "only " + pierced + " of " + shots + " shots were piercing ones");
+            }
             c.check(shots >= 8, "Auto Blaze shot " + shots + " time(s) in 160 ticks (want 8+): nothing to judge");
             // A teleport pending on the server discards a use; every other case's uses must all arrive.
             c.check(served >= (act == SameTick.Act.TP ? 1 : shots), "the server took " + served + " use_item of " + shots);
@@ -284,6 +354,7 @@ final class HxBlazeShot1202Cases {
                 c.hx().give(s, "minecraft:air");
             }
             due = List.of();
+            seconds = List.of();
             c.ctx().waitTicks(5);
         }
     }

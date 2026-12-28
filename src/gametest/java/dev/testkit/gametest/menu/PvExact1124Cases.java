@@ -895,10 +895,30 @@ final class PvExact1124Cases {
             + "\"active_commissions\":{\"adventurer\":{\"position\":1,\"status\":\"STARTED\",\"requirement\":[{\"original_item\":\"WHEAT\","
             + "\"original_amount\":64,\"item\":\"WHEAT\",\"amount\":32}]}},"
             + "\"composter_data\":{\"organic_matter\":1000,\"fuel_units\":2000,\"compost_items\":3,\"last_save\":0,\"upgrades\":{\"speed\":2}},"
-            + "\"unlocked_plots_ids\":[\"beginner_1\"],\"selected_barn_skin\":\"default_1\",\"greenhouse_slots\":[{},{}]}";
+            + "\"unlocked_plots_ids\":[\"beginner_1\"],\"selected_barn_skin\":\"station\",\"greenhouse_slots\":[{},{}]}";
 
     /** SkyBlockPV's Farming page: Information, Visitors, Visitor Queue, Contests, Chips and Crop, all from the seeded garden. */
     private static void farming(Session c, Screen s, Object pages, Object m, List<String> bad, String style) throws Exception {
+        // A bought barn skin is in no bundled table: its row comes from Hypixel's item list, seeded here.
+        c.ctx().runOnClient(mc -> {
+            try {
+                Class<?> repo = Class.forName("com.killer560.hub.itembrowser.SkyblockItemRepository", true, s.getClass().getClassLoader());
+                java.lang.reflect.Method parse = repo.getDeclaredMethod("parseHypixelItems", com.google.gson.JsonArray.class);
+                parse.setAccessible(true);
+                Object entry = ((List<?>) parse.invoke(null, com.google.gson.JsonParser.parseString("{\"items\":[{\"id\":\"STATION_BARN_SKIN\","
+                        + "\"name\":\"Station Barn Skin\",\"material\":\"SKULL_ITEM\",\"category\":\"COSMETIC\"}]}").getAsJsonObject().getAsJsonArray("items"))).get(0);
+                repo.getMethod("findById", String.class).invoke(null, "STATION_BARN_SKIN"); // the disk cache loads first
+                java.lang.reflect.Field by = repo.getDeclaredField("byId");
+                by.setAccessible(true);
+                @SuppressWarnings("unchecked")
+                Map<String, Object> old = (Map<String, Object>) by.get(null);
+                Map<String, Object> seeded = new java.util.HashMap<>(old);
+                seeded.put("STATION_BARN_SKIN", entry);
+                by.set(null, seeded);
+            } catch (ReflectiveOperationException e) {
+                throw new RuntimeException(e);
+            }
+        });
         c.ctx().runOnClient(mc -> {
             try {
                 java.lang.reflect.Field ef = s.getClass().getDeclaredField("extraPages");
@@ -970,7 +990,8 @@ final class PvExact1124Cases {
         List<?>[] plotTips = (List<?>[]) Mod.field(f, "plotTips");
         String p11 = plotTips[11] == null ? "none" : text(plotTips[11]), p7 = plotTips[7] == null ? "none" : text(plotTips[7]),
                 p12 = plotTips[12] == null ? "none" : text(plotTips[12]);
-        PvStyle1104Cases.look(bad, p11.equals("§aPlot§7 - §b2") && p7.startsWith("§ePlot§7 - §b1|") && p7.endsWith("§8 x2") && !p12.startsWith("§c"),
+        PvStyle1104Cases.look(bad, p11.equals("§aPlot§7 - §b2") && p7.startsWith("§ePlot§7 - §b1|") && p7.endsWith("§8 x2") && p12.contains("Station Barn Skin")
+                && !((net.minecraft.world.item.ItemStack[]) Mod.field(f, "plots"))[12].is(net.minecraft.world.item.Items.BARRIER),
                 style + ": plots " + p11 + " / " + p7 + " / barn " + p12);
         // The forge slot click: a reminder kept under its slot's id (the slot fields filled here, the fixture has no forge).
         long end = System.currentTimeMillis() + 3_600_000;
