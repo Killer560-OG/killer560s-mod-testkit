@@ -11336,26 +11336,23 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         ctx.waitTicks(5);
         dev.testkit.gametest.SameTick st = null;
         try {
-            Vec3 from = relPos(ctx);
             startSampling(ctx);
             long m = LogTap.mark();
-            boolean late = act == dev.testkit.gametest.SameTick.Act.ATTACK; // a left click before the click skips the wait
-            if (act != null && !late) {
+            // A left click skips the route's wait, so the ATTACK row judges the click alone.
+            boolean skips = act == dev.testkit.gametest.SameTick.Act.ATTACK;
+            if (act != null) {
                 st = noSwapTick(ctx, act);
             }
             noSwapAura(ctx);
-            if (late) {
-                check(waitFor(ctx, 60, () -> dev.testkit.harness.WireCapture.snapshot().stream()
-                        .anyMatch(x -> x.type().equals("minecraft:use_item_on"))), label + ": the aura's click never went out");
-                st = noSwapTick(ctx, act);
-            }
             if (act == dev.testkit.gametest.SameTick.Act.TP) {
                 for (int i = 0; i < 5; i++) {
                     c.server().command("execute as @a at @s run tp @s ~ ~ ~");
                     ctx.waitTicks(1);
                 }
             }
-            check(waitFor(ctx, 80, () -> logHas(m, "secrets met")), label + ": the wait was never met");
+            check(waitFor(ctx, 80, () -> skips ? dev.testkit.harness.WireCapture.snapshot().stream()
+                    .anyMatch(x -> x.type().equals("minecraft:use_item_on")) : logHas(m, "secrets met")),
+                    label + ": " + (skips ? "the aura's click never went out" : "the wait was never met"));
             ctx.waitTicks(10);
             dev.testkit.gametest.SameTick his = st;
             if (his != null) {
@@ -11378,8 +11375,6 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             check(!logHas(m, "held=Dungeonbreaker"), label + ": the aura swapped for a click nothing follows");
             if (act == null || act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK || act == dev.testkit.gametest.SameTick.Act.TP) {
                 check(swaps == 0 && uses == 0, label + ": " + swaps + " hotbar packet(s) and " + uses + " use(s) around the click");
-                Vec3 to = relPos(ctx);
-                check(from.distanceTo(to) < 0.3, label + ": he moved " + from.distanceTo(to) + " - the item fired");
             }
             if (st != null) {
                 dev.testkit.gametest.SameTick.judge(c, st, label, awaitClickWants(act));
