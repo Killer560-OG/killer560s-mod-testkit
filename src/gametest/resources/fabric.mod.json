@@ -624,6 +624,7 @@
 			"dev.testkit.gametest.SimBeamsMeleeTests$Hold",
 			"dev.testkit.gametest.SimBeamsSpeed1223Tests$Speed",
 			"dev.testkit.gametest.SimBeamsSpeed1223Tests$Miss",
+			"dev.testkit.gametest.SimBeamsLayouts1226Tests$Layouts",
 			"dev.testkit.gametest.GrimBeamsMeleeTests",
 			"dev.testkit.gametest.GrimDefend1129Tests",
 			"dev.testkit.gametest.SimPuzzleSolveTests$Summary",
