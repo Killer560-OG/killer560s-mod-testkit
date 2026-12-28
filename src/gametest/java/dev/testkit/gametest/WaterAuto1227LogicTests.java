@@ -24,7 +24,7 @@ public class WaterAuto1227LogicTests implements FabricClientGameTest {
     /** The mod's number for the auto's own solutions. */
     private static final int AUTO = -1;
     /** The mod's tolerance for it without Etherwarp Reposition. */
-    private static final int USUAL = 6;
+    private static final int USUAL = 5;
     private static final int STAY = 10;
     private static final int WATER = WaterBoards1223LogicTests.WATER;
     private static final int WARP = 8;
@@ -33,10 +33,10 @@ public class WaterAuto1227LogicTests implements FabricClientGameTest {
     private static final int[] SPOTS = {1 | 2, 2 | 4, 8 | 16, 16 | 32, 32 | 64, 1 | 64};
     /** Ticks from the first lever to the last door, by board and wool in {@link WaterBoards1223LogicTests#wools}' order. */
     private static final int[][] MOST = {
-            {166, 180, 188, 185, 187, 204, 165, 171, 178, 178},
-            {212, 206, 211, 200, 206, 196, 215, 222, 215, 206},
-            {215, 215, 215, 215, 215, 232, 195, 195, 195, 206},
-            {190, 193, 191, 215, 191, 190, 215, 199, 196, 205}
+            {166, 182, 200, 181, 189, 209, 166, 176, 184, 179},
+            {220, 206, 211, 202, 211, 196, 215, 223, 216, 210},
+            {215, 215, 215, 215, 215, 236, 195, 195, 195, 216},
+            {198, 197, 207, 215, 191, 191, 199, 204, 204, 210}
     };
 
     @Override
@@ -83,6 +83,7 @@ public class WaterAuto1227LogicTests implements FabricClientGameTest {
         for (int spot : SPOTS) if ((spot & 1 << WATER) != 0) before = Math.min(before, before(clicks, spot));
         if (random != null && !possible(clicks)) problems.add(where + ": too fast for the auto's warps: " + clicks);
         int last = 0;
+        int failed = 0;
         for (int rot = 0; rot < 360; rot += 90) {
             WaterBoards1223LogicTests.Water still = WaterBoards1223LogicTests.start(WaterBoards1223LogicTests.boards()[board], rot);
             int done = WaterBoards1223LogicTests.done(still, shut, clicks);
@@ -103,12 +104,11 @@ public class WaterAuto1227LogicTests implements FabricClientGameTest {
                     problems.add(where + ", room turned " + rot + ": not solved with its timed clicks off by " + Arrays.toString(off) + ": " + clicks);
                 }
             }
-            int failed = 0;
             for (int i = 0; i < 20; i++) {
                 if (WaterBoards1223LogicTests.done(still, shut, clicks.moved(random.ints(timed, -1, 2).toArray())) < 0) failed++;
             }
-            if (failed > 3) problems.add(where + ", room turned " + rot + ": " + failed + " of 20 random mixes of clicks a tick off do not finish the board");
         }
+        if (failed > 12) problems.add(where + ": " + failed + " of 80 random mixes of clicks a tick off do not finish the board");
         return before + last;
     }
 

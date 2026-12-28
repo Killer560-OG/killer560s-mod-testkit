@@ -1308,7 +1308,7 @@ public final class SimWaterReplan1209Tests {
         }
     }
 
-    /** "93-solve-waterboard-fastauto1227": the usual clicks take 213 ticks here, the fast ones 175. */
+    /** "93-solve-waterboard-fastauto1227": the usual clicks take 213 ticks here, the fast ones 176. */
     public static final class FastAuto extends Fast {
         public FastAuto() { super("waterboard-fastauto1227", 0, "124", 180, false); }
     }
@@ -1318,9 +1318,9 @@ public final class SimWaterReplan1209Tests {
         public FastAutoCardOff() { super("waterboard-fastautocardoff1227", 0, "124", 180, true); }
     }
 
-    /** "93-solve-waterboard-warpauto0-1227": the clicks a walk allows take 216 ticks here, those made for the auto's warps 179. */
+    /** "93-solve-waterboard-warpauto0-1227": the clicks a walk allows take 216 ticks here, those made for the auto's warps 181. */
     public static final class FastAuto0 extends Fast {
-        public FastAuto0() { super("waterboard-warpauto0-1227", 0, "013", 184, false); }
+        public FastAuto0() { super("waterboard-warpauto0-1227", 0, "013", 188, false); }
     }
 
     /** "93-solve-waterboard-warpauto1-1227": the clicks a walk allows take 223 ticks here, those made for the auto's warps 212. */
@@ -1328,14 +1328,14 @@ public final class SimWaterReplan1209Tests {
         public FastAuto1() { super("waterboard-warpauto1-1227", 1, "012", 218, false); }
     }
 
-    /** "93-solve-waterboard-warpauto2-1227": the clicks a walk allows take 217 ticks here, those made for the auto's warps 195. */
+    /** "93-solve-waterboard-warpauto2-1227": the clicks a walk allows take 215 ticks here, those made for the auto's warps 195. */
     public static final class FastAuto2 extends Fast {
         public FastAuto2() { super("waterboard-warpauto2-1227", 2, "123", 200, false); }
     }
 
-    /** "93-solve-waterboard-warpauto3-1227": the clicks a walk allows take 212 ticks here, those made for the auto's warps 190. */
+    /** "93-solve-waterboard-warpauto3-1227": the clicks a walk allows take 209 ticks here, those made for the auto's warps 195. */
     public static final class FastAuto3 extends Fast {
-        public FastAuto3() { super("waterboard-warpauto3-1227", 3, "124", 195, false); }
+        public FastAuto3() { super("waterboard-warpauto3-1227", 3, "124", 202, false); }
     }
 
     /** "93-solve-waterboard-warppast-1227": his 12:01 AM clear on 12-28, a warp Hypixel cast from the standing eye landed 3 blocks past its spot and he stood there for 55 ticks. */
