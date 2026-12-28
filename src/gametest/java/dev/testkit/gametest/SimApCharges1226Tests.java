@@ -31,8 +31,8 @@ import java.util.regex.Pattern;
  *   <li>1226-sim-ap-charges: Duncan goes first and the charges come back meanwhile, so Beams breaks its blocks with at most
  *       {@link #MOST_WAIT} ticks of waiting. The origin goes to Beams first and stands there.</li>
  *   <li>1226-sim-ap-charges-far: first the plan alone with both rooms never sent to the client (a render distance of 2 from before the
- *       world opens, Interactive Map and Chunk Cache off), which must already put Duncan first; then the run above on a fresh floor.
- *       A map trip through chunks the sim never sent ends short, so the run itself cannot start from there.</li>
+ *       world opens, Interactive Map and Chunk Cache off), which must already put Duncan first; then the run above from there.
+ *       A warp into chunks not sent yet can fail once; the trip is then tried again.</li>
  * </ul>
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
@@ -55,6 +55,8 @@ public class SimApCharges1226Tests implements FabricClientGameTest {
 
     /** Read off the floor with its chunks there; room coordinates, so they hold for the same floor out of sight. */
     private Map<String, JsonObject> routes;
+    /** Each route's start node in the world, by room. */
+    private final Map<String, Vec3> stand = new HashMap<>();
     private List<BlockPos> dug = List.of();
     private String bad;
 
@@ -212,6 +214,7 @@ public class SimApCharges1226Tests implements FabricClientGameTest {
                 continue;
             }
             JsonObject node = route.getAsJsonArray("nodes").get(0).getAsJsonObject();
+            stand.put(s.name(), ctx.computeOnClient(mc -> real(frame(mc, s.id(), s.name()), node)));
             if (s.name().equals(HOLDS)) {
                 node.addProperty("awaitEnabled", true);
                 node.addProperty("await", "DELAY");
@@ -242,11 +245,15 @@ public class SimApCharges1226Tests implements FabricClientGameTest {
         }
     }
 
+    private static Vec3 real(Object frame, JsonObject node) {
+        return (Vec3) Mod.staticCall(COORDS, "toReal", frame, node.get("x").getAsDouble(), node.get("y").getAsDouble(),
+                node.get("z").getAsDouble());
+    }
+
     /** Full blocks a breaker may break, within 4.2 of the standing and the sneaking eye, nearest first, never the one he stands on. */
     private List<BlockPos> inReach(Minecraft mc, int id, JsonObject node) {
         Object frame = frame(mc, id, BREAKS);
-        Vec3 feet = (Vec3) Mod.staticCall(COORDS, "toReal", frame, node.get("x").getAsDouble(), node.get("y").getAsDouble(),
-                node.get("z").getAsDouble());
+        Vec3 feet = real(frame, node);
         BlockPos stand = BlockPos.containing(feet.x, feet.y - 0.5, feet.z);
         List<BlockPos> all = new ArrayList<>();
         for (BlockPos b : BlockPos.betweenClosed(stand.offset(-4, -4, -4), stand.offset(4, 6, 4))) {
@@ -335,11 +342,6 @@ public class SimApCharges1226Tests implements FabricClientGameTest {
                 if (l.contains("[Autopilot]") && p.find()) {
                     String room = p.group(2);
                     picks.add(p.group(1) + " " + room + " at " + t);
-                    Integer n = unfound.remove(room);
-                    if (n != null) {
-                        // The route stands in for finding them: the room's secrets count from now on.
-                        ctx.runOnClient(mc -> Mod.staticCall("roomsim.SimScore", "creditRoomSecrets", room, n));
-                    }
                 } else if (w.find()) {
                     waited += Integer.parseInt(w.group(1));
                 } else if (l.contains("[Autopilot] done SECRET ")) {
@@ -351,6 +353,14 @@ public class SimApCharges1226Tests implements FabricClientGameTest {
                 }
             }
             seen = upTo;
+            Vec3 me = ctx.computeOnClient(mc -> mc.player.position());
+            for (String room : List.copyOf(unfound.keySet())) {
+                if (me.distanceTo(stand.get(room)) < 2) {
+                    // The route stands in for finding them, from when he gets there: a trip that failed on the way is picked again.
+                    int n = unfound.remove(room);
+                    ctx.runOnClient(mc -> Mod.staticCall("roomsim.SimScore", "creditRoomSecrets", room, n));
+                }
+            }
             broken = Math.max(broken, ctx.computeOnClient(mc -> (int) dug.stream().filter(b -> mc.level.getBlockState(b).isAir()).count()));
         }
         facts.add(0, "started with " + charges + " charge(s), " + loaded + " on the client; picks " + picks + "; waited " + waited
