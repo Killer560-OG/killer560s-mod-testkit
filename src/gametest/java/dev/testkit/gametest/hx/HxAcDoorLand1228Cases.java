@@ -10,9 +10,8 @@ import static dev.testkit.gametest.hx.HxKit.*;
 
 /**
  * SAME-TICK GRIM CASES for the door click on the landing tick (bloodrush-perfect-1228, cheat jar only): while the trip's last
- * warp is in flight Auto Clear turns the body to the door, so its click goes out as the landing is confirmed. The Hx server
- * has no dungeon map to plan the trip from, so the case starts the warp to the stand and hands Auto Clear the trip
- * ({@code phase}), {@value #ROUNDS} times from {@value #AWAY} blocks off.
+ * warp is in flight Auto Clear turns the body to the door, so its click goes out as the landing is confirmed. Auto
+ * Clear is started {@value #ROUNDS} times from {@value #AWAY} blocks off and warps to the door by itself.
  * <ul>
  *   <li>1228-ac-doorland-same-&lt;idle|use|attack|swap|tp&gt;: nothing, his right click, a left click on a zombie, a hotbar
  *       scroll or a server teleport in those ticks. GrimAC (default and experimental) must stay silent, the click and his
@@ -20,9 +19,9 @@ import static dev.testkit.gametest.hx.HxKit.*;
  * </ul>
  */
 final class HxAcDoorLand1228Cases {
-    private static final String CE = "livemap.autoclear.ClearExecutor";
     private static final String AC = HxAcDoorOnly1115Cases.AC;
-    private static final String AOTV = "minecraft:diamond_shovel[custom_data={id:\"ASPECT_OF_THE_VOID\"},item_name=\"Aspect of the Void\"]";
+    private static final String AOTV = "minecraft:diamond_shovel[custom_data={id:\"ASPECT_OF_THE_VOID\",ethermerge:1,"
+            + "tuned_transmission:4},unbreakable={}]";
     private static final int ROUNDS = 8;
     private static final int AWAY = 13;
 
@@ -57,7 +56,9 @@ final class HxAcDoorLand1228Cases {
             c.server().command(String.format("fill %d 67 %d %d 68 %d stone", x - 3, z, x + 3, z + AWAY + 3));
             c.server().command(String.format("fill %d 69 %d %d 74 %d air", x - 3, z + 1, x + 3, z + AWAY + 3));
             c.hx().give(2, AOTV);
+            c.hx().call("dungeon.abilities", "enabled", true);
             built(c);
+            c.ctx().waitTicks(40);   // the floor graph warms up
             long since = c.hx().head();
             if (act != null) {
                 st = c.onClient(mc -> SameTick.start(act, act == SameTick.Act.USE_CLICK ? 2 : 3,
@@ -70,12 +71,6 @@ final class HxAcDoorLand1228Cases {
                 c.waitUntil("back at the start", mc -> mc.player.getZ() > z + AWAY - 1, 60);
                 c.ctx().waitTicks(8);
                 HxAcDoorOnly1115Cases.startAc(c);
-                c.ctx().waitTicks(3);   // it takes the door as its target and finds no map to plan a trip from
-                c.onClient(mc -> {
-                    Mod.staticCall(CE, "etherPathFast", new BlockPos(x, 68, z + 3), null);
-                    Mod.setField(AC, "phase", Mod.enumValue(AC + "$Phase", "TRAVEL"));
-                    return null;
-                });
                 boolean faced = false;
                 for (int i = 0; i < 40; i++) {
                     if (act == SameTick.Act.TP && i % 2 == 0) {
@@ -98,7 +93,8 @@ final class HxAcDoorLand1228Cases {
             int uses = HxAcDoorOnly1115Cases.blockUses(c, since);
             c.note("door landing " + a + ": " + landed + " of " + ROUNDS + " warps landed at the door, " + ahead
                     + " with the body turned to it before, server use_block " + uses);
-            c.check(landed >= ROUNDS / 2 && uses >= landed, "under half the warps landed or a landing had no door click (nothing tested)");
+            c.check(landed >= ROUNDS / 2 && uses >= landed && ahead > 0,
+                    "under half the warps landed, a landing had no door click or no look went ahead (nothing tested)");
             if (st != null) {
                 SameTick.judge(c, st, "Door click on landing", act == SameTick.Act.ATTACK || act == SameTick.Act.USE_CLICK
                         ? SameTick.Expect.APART : SameTick.Expect.ACTED);
@@ -112,6 +108,7 @@ final class HxAcDoorLand1228Cases {
                     return null;
                 });
             }
+            c.hx().call("dungeon.abilities", "enabled", false);
             c.hx().give(2, "minecraft:air");
             HxAcDoorOnly1115Cases.clean(c, door);
         }

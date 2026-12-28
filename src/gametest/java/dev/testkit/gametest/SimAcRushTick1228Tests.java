@@ -29,7 +29,7 @@ import java.util.regex.Pattern;
  *   <li>{@code 1228-sim-ac-rush-quiz}, {@code -keys}: each door's first click leaves within
  *   {@value #MAX_CLICK} tick of the landing at it (three on a jar that turns only after landing), and the trip to the Blood
  *   door (or its click) starts within {@value #MAX_BLOOD} ticks of its key. Each prints the ticks to the open Blood door.</li>
- *   <li>{@code 1228-sim-ac-rush-back}: a key room is left on a cast its last mob lives through. He goes back for it within
+ *   <li>{@code 1228-sim-ac-rush-back}: a key room is left on a cast its last mob lives through. He has its key within
  *   {@value #MAX_BACK} ticks of being told, not once the 60 tick wait for the map's clear runs out.</li>
  * </ul>
  */
@@ -45,7 +45,7 @@ public class SimAcRushTick1228Tests implements FabricClientGameTest {
     private static final int PING_MS = 80;
     private static final int MAX_CLICK = 1;
     private static final int MAX_BLOOD = 2;
-    private static final int MAX_BACK = 6;
+    private static final int MAX_BACK = 12;
     private static final String AS = "autosecret.AutoSecretConfig";
     private static final String AC = "autoclear.AutoClearConfig";
     private static final String DA = "autosecret.DungeonsAutopilot";
@@ -194,6 +194,7 @@ public class SimAcRushTick1228Tests implements FabricClientGameTest {
         List<String> clicks = new ArrayList<>();
         java.util.Set<String> clicked = new java.util.HashSet<>();
         int landed = -1;
+        int unmade = -1;
         int slow = 0;
         int judged = 0;
         int bloodKey = -1;
@@ -216,13 +217,16 @@ public class SimAcRushTick1228Tests implements FabricClientGameTest {
                 if (bloodKey >= 0 && bloodTrip < 0 && (l.contains("[Path] running ") || CLICK.matcher(l).find())) {
                     bloodTrip = t;
                 }
+                if (l.contains("has no mobs yet - clicking once it does")) {
+                    unmade = t;   // Hypixel makes them on a 10 tick check; a door opened before it loses the key
+                }
                 if (l.contains("[Path] arrived: the server confirmed the last landing")) {
                     landed = t;
                 } else if (c.find() && clicked.add(c.group(1))) {
                     // A door he already stood at when its key came has no landing to be judged by.
                     int gap = landed < 0 ? 999 : t - landed;
-                    clicks.add(c.group(1) + ":" + gap);
-                    if (gap <= 10) {
+                    clicks.add(c.group(1) + ":" + gap + (unmade >= Math.max(landed, 0) ? " (waited for the room's mobs)" : ""));
+                    if (gap <= 10 && unmade < landed) {
                         judged++;
                         slow += gap > MAX_CLICK ? 1 : 0;
                     }
@@ -230,7 +234,7 @@ public class SimAcRushTick1228Tests implements FabricClientGameTest {
                     bloodKey = t;
                 } else if (l.contains("The BLOOD DOOR has been opened!")) {
                     doorAt = t;
-                } else if (told >= 0 && l.contains("[AutoClear] next room " + LIVES)) {
+                } else if (told >= 0 && l.contains("[AutoClear] key: a key was picked up in " + LIVES)) {
                     backAt = t;
                 }
             }
@@ -242,11 +246,11 @@ public class SimAcRushTick1228Tests implements FabricClientGameTest {
             }
         }
         if (name.equals(BACK)) {
-            facts.add("told the mob lived on tick " + told + ", " + LIVES + " picked again on tick " + backAt);
+            facts.add("told the mob lived on tick " + told + ", its key in hand on tick " + backAt);
             if (told < 0) {
                 bad.add("no mob lived through a cast it was left to: nothing was tested");
             } else if (backAt < 0 || backAt - told > MAX_BACK) {
-                bad.add("the room was picked again " + (backAt < 0 ? "never" : backAt - told + " ticks later") + ", want " + MAX_BACK);
+                bad.add("its key came " + (backAt < 0 ? "never" : backAt - told + " ticks later") + ", want " + MAX_BACK);
             }
             return;
         }
