@@ -1230,7 +1230,18 @@ final class SimAp3Trace1112 {
                 pl.input.hasForwardImpulse() ? "1" : "0", triggerTime(pl), pl.minorHorizontalCollision ? "M" : "-");
     }
 
+    /** {@link #routeRaw} sets 45 Strafe: left on, later cases' AP3 walks send a look 45 degrees off the walk. */
     private static void route(ClientGameTestContext ctx, List<String> f, String[] p) throws Exception {
+        boolean strafeWas = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.call(ModUnderTest.config(Ap3RuntimeTests.CONFIG),
+                "isStrafe45", new Class<?>[]{}, new Object[]{}));
+        try {
+            routeRaw(ctx, f, p);
+        } finally {
+            ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(Ap3RuntimeTests.CONFIG), "setStrafe45", strafeWas));
+        }
+    }
+
+    private static void routeRaw(ClientGameTestContext ctx, List<String> f, String[] p) throws Exception {
         String name = p[1];
         Path route = routeOverride != null ? routeOverride : DIR.resolve(name + ".json");
         boolean strafe = !"0".equals(opt(p, "strafe", "1"));
