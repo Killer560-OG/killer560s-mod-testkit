@@ -20,6 +20,11 @@ abstract class SolveExtra {
     void end() {
     }
 
+    /** For what must be put back on the client thread. */
+    void end(ClientGameTestContext ctx) {
+        end();
+    }
+
     /** Client thread, inside the room's configure, with the auto-puzzles and cheat-utils configs. */
     void configure(Object auto, Object cheat) {
     }
