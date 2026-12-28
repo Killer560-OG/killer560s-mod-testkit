@@ -18,8 +18,9 @@ import java.util.Locale;
  * 1227-sim-predict-look (predict-look-1227): a guess looks like the map it extends. On the floor of 1222's picture, with
  * names and the Wither Door Outline on: every guessed room tile is its whole square in a lightly dimmed type color with
  * nothing translucent on it, every guessed door has a real door's rectangle and a dimmed door color (a wither door with
- * its frame), the guessed Blood Room is labeled "Blood", and a real door and a real room keep those same rectangles at
- * full color. Screenshots: the guess, the corner opened, half the floor opened.
+ * its frame), and a real door and a real room keep those same rectangles. With a blood door the map shows into a room it
+ * does not, that room is drawn dimmed red and labeled "Blood". Screenshots: the guess, the blood door, the corner opened,
+ * half the floor opened.
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class SimPredictLook1227Tests implements FabricClientGameTest {
@@ -31,6 +32,14 @@ public class SimPredictLook1227Tests implements FabricClientGameTest {
     private static final String PAINTER = "livemap.MapPainter";
     private static final String[] TYPES = {"ENTRANCE", "NORMAL", "PUZZLE", "TRAP", "CHAMPION", "BLOOD", "FAIRY", "RARE"};
     private static final int CORNER = 120;
+    /** 1222's picture with a blood door under the top right tile, which only the Blood Room can be behind. */
+    private static final String[] BLOOD_DOOR = with(LayoutGuess1222Cases.SHOT, 1, "          B");
+
+    private static String[] with(String[] rows, int row, String text) {
+        String[] out = rows.clone();
+        out[row] = text;
+        return out;
+    }
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
@@ -116,7 +125,7 @@ public class SimPredictLook1227Tests implements FabricClientGameTest {
             if (on.stream().noneMatch(f -> covers(f, sq) && dimmedType(ctx, f[4]))) {
                 failures.add("guessed tile " + t + " is not its whole square in a lightly dimmed type color: " + show(on));
             }
-            if (on.stream().anyMatch(f -> (f[4] >>> 24) != 0xFF)) {
+            if (on.stream().anyMatch(f -> (f[4] >>> 24) != 0xFF && !background(ctx, f))) {
                 failures.add("guessed tile " + t + " has something of its own drawn over it: " + show(on));
             }
         }
@@ -146,15 +155,24 @@ public class SimPredictLook1227Tests implements FabricClientGameTest {
         if (doors < 8 || wither < 1 || frame < 4) {
             failures.add("too few guessed doors: " + doors + ", " + wither + " wither, " + frame + " frame fill(s)");
         }
-        println("texts " + texts);
-        if (texts.stream().noneMatch("Blood"::equals)) {
-            failures.add("the guessed Blood Room has no \"Blood\" label: " + texts);
-        }
-
-        // the real wither door of this frame: Cathedral (1,3 in tiles 2,3) to the Library
-        int[] real = door(ctx, 3, 3, 4, 3);
+        // the real wither door of this frame: the Cathedral to the Library
+        int[] real = door(ctx, 3, 4, 4, 4);
         if (fills.stream().noneMatch(f -> Arrays.equals(Arrays.copyOf(f, 4), real))) {
             failures.add("the real wither door is not on " + Arrays.toString(real) + ": " + show(on(fills, real)));
+        }
+
+        SimLayoutGuess1222Tests.showMap(ctx, BLOOD_DOOR);
+        ctx.waitTicks(60);
+        texts.clear();
+        List<int[]> behind = draw(ctx, texts);
+        screenshot(ctx, "blood");
+        int[] bloodRoom = rect(ctx, 100, 0, 16, 16);
+        if (on(behind, bloodRoom).stream().noneMatch(f -> covers(f, bloodRoom) && dimmed(f[4], color(ctx, "getColorBlood")))) {
+            failures.add("the room behind the blood door is not drawn dimmed red: " + show(on(behind, bloodRoom)));
+        }
+        println("texts " + texts);
+        if (texts.stream().filter("Blood"::equals).count() != 1) {
+            failures.add("the guessed Blood Room has not one \"Blood\" label: " + texts);
         }
 
         SimLayoutGuess1222Tests.showMap(ctx, LayoutGuess1222Cases.OPENED);
@@ -169,6 +187,15 @@ public class SimPredictLook1227Tests implements FabricClientGameTest {
         SimLayoutGuess1222Tests.showMap(ctx, SimLayoutGuess1222Tests.HALF);
         ctx.waitTicks(60);
         screenshot(ctx, "half");
+    }
+
+    /** The map's own background (LiveMapHudElement.paintMap): the one fill over its whole frame, under everything. */
+    private static boolean background(ClientGameTestContext ctx, int[] f) {
+        return ctx.computeOnClient(mc -> {
+            int end = 20 + 2 * Math.round(((float[]) Mod.staticCall("livemap.LiveMapHudElement", "testFrame"))[0]);
+            return f[0] == 20 && f[1] == 20 && f[2] == end && f[3] == end
+                    && f[4] == (Integer) Mod.call(Mod.cfg(MAP), "getMapBackground");
+        });
     }
 
     /** The HUD map as {@link SimMapItemTests#extract} draws it, its texts added to {@code texts}. */

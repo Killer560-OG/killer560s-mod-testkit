@@ -427,6 +427,7 @@ public class SimLayoutGuess1222Tests implements FabricClientGameTest {
                     case 'E' -> 30;
                     case '?' -> 85;
                     case 'W' -> 119;
+                    case 'B' -> 18; // the blood door
                     case 'D' -> room ? 0 : besideUnopened(rows, x, z) ? 85 : 63;
                     default -> 0;
                 };
