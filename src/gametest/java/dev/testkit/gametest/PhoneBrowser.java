@@ -97,9 +97,40 @@ public final class PhoneBrowser implements AutoCloseable {
 
     /** Offer, answer and the line. @return null, or what went wrong */
     public String connect(ClientGameTestContext ctx, int ticks) {
+        Path lib = (Path) dev.testkit.gametest.mod.Mod.staticCall(PhoneKit.STORE, "library");
+        copy(KEPT, lib);
+        // The client is offline but for this one host, and only when no run on this PC has fetched the library yet. The mod checks it.
+        System.setProperty(MAVEN, "https://repo1.maven.org");
+        try {
+            return line(ctx, ticks);
+        } finally {
+            System.clearProperty(MAVEN);
+            copy(lib, KEPT);
+        }
+    }
+
+    private static final String MAVEN = "killer560.net.maven-central";
+    private static final Path KEPT = Path.of(System.getProperty("java.io.tmpdir"), "killer560-testkit-rtc");
+
+    private static void copy(Path from, Path to) {
+        try {
+            if (!Files.isDirectory(from)) return;
+            Files.createDirectories(to);
+            try (var all = Files.list(from)) {
+                for (Path f : all.toList()) {
+                    Path t = to.resolve(f.getFileName());
+                    if (f.toString().matches(".*\\.(jar|dll)") && !Files.exists(t)) Files.copy(f, t);
+                }
+            }
+        } catch (IOException e) {
+            System.out.println("[phonebrowser] " + e);
+        }
+    }
+
+    private String line(ClientGameTestContext ctx, int ticks) {
         JsonObject want = PhoneKit.body("rtc", "n", 1);
         phone.say(want);
-        PhoneKit.waitFor(ctx, () -> phone.find(o -> PhoneKit.is(o, "rtc") && o.has("sdp")) != null, ticks);
+        PhoneKit.waitFor(ctx, () -> phone.find(o -> PhoneKit.is(o, "rtc") && (o.has("sdp") || "nolib".equals(o.has("code") ? o.get("code").getAsString() : ""))) != null, ticks);
         JsonObject offer = phone.find(o -> PhoneKit.is(o, "rtc") && o.has("sdp"));
         if (offer == null) return "no offer: " + phone.got.stream().filter(o -> PhoneKit.is(o, "rtc")).toList();
         String sdp = js(ctx, "await answer(" + offer.get("sdp") + ")", ticks);
