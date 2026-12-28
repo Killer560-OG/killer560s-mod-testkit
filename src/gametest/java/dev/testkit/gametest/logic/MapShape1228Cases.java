@@ -166,7 +166,7 @@ public final class MapShape1228Cases {
             load(floor("        a#", "        =", "        a"), ROOMS, his);
             c.eq("a wall was read in between: not drawn", two, room(CORNER));
             load(floor("        a", "        =", "        a"), ROOMS, his);
-            String[] item = floor("        NDN", "        s", "        N");
+            String[] item = floor("        rdr", "        s", "        r");
             Mod.staticCall(LMF, "testLoadMap", (Object) item);
             c.eq("the dungeon map shows a door in between: not drawn", two, room(CORNER));
             load(floor("        a", "        =", "        a"), ROOMS, his, new int[]{SOUTH, -10, -136, 0});

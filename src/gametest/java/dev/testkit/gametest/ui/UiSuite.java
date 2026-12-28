@@ -197,7 +197,7 @@ public class UiSuite implements FabricClientGameTest {
     /** killer560's 2026-10-15 Dungeon Map list (mod map-overhaul-1015, {@link MapOverhaulCases}). Own block for merges. */
     static final String[] MAP_OVERHAUL_CASES = {"1015-ui-switch-align", "1015-ui-map-tab", "1015-ui-map-themes",
             "1015-ui-door-key-style", "1216-ui-map-noamm-exact",
-            "1225-ui-map-bloodroom"};
+            "1225-ui-map-bloodroom", "1228-ui-map-shape"};
     /** The Option A mod menu (mod menu-a, {@link MenuACases}): shots, card switch, drawer, favorites, search, counts.
      *  Own block for merges. */
     static final String[] MENU_A_CASES = {"940-ui-menu-a-shots", "941-ui-menu-a-cards", "942-ui-menu-a-drawer",
