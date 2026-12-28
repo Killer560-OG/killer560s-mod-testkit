@@ -545,7 +545,10 @@ public class LogicSuite implements FabricClientGameTest {
                 LogicCase.run(ctx, "1206-logic-abilitycd-lines", HudGaps1206Cases::abilityLines);
             },
                 // Real auctions at the title screen: the closed world leaves the item components bound.
-                () -> LogicCase.run(ctx, "1223-logic-feeds-idle", FeedLoopCases::feedsIdle));
+                () -> {
+                    LogicCase.run(ctx, "1223-logic-feeds-idle", FeedLoopCases::feedsIdle);
+                    LogicCase.runOffClient(ctx, "1223-logic-market-scan", MarketScanCases::marketScan);
+                });
         double s = (System.nanoTime() - t0) / 1e9;
         System.out.println(String.format(java.util.Locale.ROOT, "[logic] suite took %.1f s (budget 60 s)", s));
         if (s > 60) {
