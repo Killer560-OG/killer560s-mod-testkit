@@ -31,6 +31,7 @@ import java.util.Locale;
 public class SimBeamsExit1129Tests implements FabricClientGameTest {
 
     static final String NAME = "1129-sim-beams-exit";
+    private static final String EXECUTOR = "com.killer560.hub.livemap.autoclear.ClearExecutor";
     static final String NAME_MISS = "1129-sim-beams-exit-miss";
     /**
      * trap-beams-again-1129 (killer560 11-29 ~11:40 PM: "creeper beams still didnt insta tp down and out"): his last hit
@@ -61,6 +62,13 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
             {25, 79, 21, 4, 75, 9}};
     private static volatile int airLifts;
 
+    /**
+     * beams-order-1226: {@link #NAME} with every path search handing back 60 ms late (ClearExecutor.testLateSearch), as on a
+     * loaded PC, where the exit went on its fifth tick: the trip's path is searched while the trip still waits for its kill
+     * plan, not after it. Same bound.
+     */
+    static final String NAME_SLOW = "1226-sim-beams-exit-slowsearch";
+
     /** What the client saw as the last hit went, before the autopilot decided: the fall under him and the mobs. */
     private record AtHit(double drop, List<Vec3> mobs) {
     }
@@ -88,7 +96,7 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext ctx) {
         List<String> failed = new ArrayList<>();
-        for (String name : new String[]{NAME, NAME_MISS, NAME_FAR, AIR_CLEAR, AIR_SECRET, AIR_PUZZLE, AIR_MISS}) {
+        for (String name : new String[]{NAME, NAME_MISS, NAME_FAR, NAME_SLOW, AIR_CLEAR, AIR_SECRET, AIR_PUZZLE, AIR_MISS}) {
             if (!Scenario.skip(name)) {
                 try {
                     one(ctx, name, NAME_MISS.equals(name) || AIR_MISS.equals(name));
@@ -116,6 +124,8 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
             LogTap.onModLine = null;
             ctx.runOnClient(mc -> {
                 setDropLast(0);
+                SimBeamsLayouts1226Tests.liveOrder(false);
+                ModUnderTest.staticCall(EXECUTOR, "testLateSearch", new Class<?>[]{boolean.class}, new Object[]{false});
                 puzzles(false);
             });
         });
@@ -363,6 +373,11 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
                 ModUnderTest.set(ModUnderTest.config(PUZZLES), "setAutoWeirdosEnabled", true);
             }
             setDropLast(miss ? 1 : 0);
+            ModUnderTest.staticCall(EXECUTOR, "testLateSearch", new Class<?>[]{boolean.class},
+                    new Object[]{NAME_SLOW.equals(name)});
+            if (air) {
+                SimBeamsLayouts1226Tests.liveOrder(true);   // the hit order ends on the ground: these are about a last hit in the air
+            }
         });
         ctx.waitTicks(10);
         boolean far = NAME_FAR.equals(name);
