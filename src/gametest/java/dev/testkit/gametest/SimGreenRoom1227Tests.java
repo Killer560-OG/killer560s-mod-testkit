@@ -162,7 +162,7 @@ public class SimGreenRoom1227Tests implements FabricClientGameTest {
             Object none = ModUnderTest.enumValue(AS_CONFIG + "$BloodRush", "NONE");
             ModUnderTest.call(as, "setBloodRush", new Class<?>[]{none.getClass()}, new Object[]{none});
             for (String off : new String[]{"setBloodFirst", "setDoPuzzles", "setQuizFirst", "setIceFillFirst",
-                    "setInstaClear", "setPredictDoors", "setAutoCrypt"}) {
+                    "setInstaClear", "setAutoCrypt"}) {
                 ModUnderTest.set(as, off, false);
             }
             ModUnderTest.set(as, "setChatFeedback", true);
