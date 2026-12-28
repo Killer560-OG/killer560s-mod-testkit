@@ -282,7 +282,10 @@ public class SimAutopilot2Tests implements FabricClientGameTest {
         String captured = ctx.computeOnClient(mc -> (String) ModUnderTest.staticCall(AUTO_TRAP, "capture",
                 new Class<?>[]{String.class, classOf(AUTO_TRAP + "$Mode")},
                 new Object[]{trapName, ModUnderTest.enumValue(AUTO_TRAP + "$Mode", "FULL")}));
-        writeRoutes(ctx, Map.of(otherName, route(ctx, other, standIn(ctx, other))));
+        // The other room gets its route only once he stands in the trap: with it from the start the planner may tour that
+        // room first (the floor is random), and nothing is left to carry on to.
+        Map<String, JsonObject> later = Map.of(otherName, route(ctx, other, standIn(ctx, other)));
+        writeRoutes(ctx, Map.of());
         // The mode defaults to Just Cleared since 11-22 (bundled routes; Old Trap's starts with a BOOM this player has no
         // Superboom for): Party plays the selected mode, so select the Full Trap slot the capture just filled.
         ctx.runOnClient(mc -> ModUnderTest.staticCall(AUTO_TRAP, "setSelectedMode", new Class<?>[]{String.class,
@@ -297,7 +300,7 @@ public class SimAutopilot2Tests implements FabricClientGameTest {
             failures.add("trap: Auto Trap has no usable route after the capture (" + captured + ")");
             return;
         }
-        Result r = run(ctx, "trap", trapName);
+        Result r = run(ctx, "trap", trapName, later);
         int trapPick = -1;
         int left = -1;
         int otherDone = -1;
@@ -553,7 +556,9 @@ public class SimAutopilot2Tests implements FabricClientGameTest {
             return;
         }
         Result r = run(ctx, "key", null);
-        boolean picked = r.log.stream().anyMatch(l -> l.contains("[Autopilot] ") && l.contains("pick KEY"));
+        // A far Wither Key waits until its door is next (witherkey-later-1227): the planner picks it, or the door step does.
+        boolean picked = r.log.stream().anyMatch(l -> l.contains("[Autopilot] ") && l.contains("pick KEY")
+                || l.contains("[AutoSecret] wither door at cell ") && l.contains("picking it up first"));
         boolean pickedUp = r.log.stream().anyMatch(l -> l.contains("[AutoSecret] key: picked up"));
         boolean chat = r.log.stream().anyMatch(l -> l.contains("has obtained Wither Key!"));
         boolean clicked = r.log.stream().anyMatch(l -> l.contains("clicked the wither door at")); // left or right: a left-click tap since 11-22
@@ -671,7 +676,10 @@ public class SimAutopilot2Tests implements FabricClientGameTest {
         Object layout = ModUnderTest.staticCall(LAYOUT, "capture");
         int id = (Integer) ModUnderTest.call(layout, "roomAtWorld", new Class<?>[]{double.class, double.class},
                 new Object[]{mc.player.getX(), mc.player.getZ()});
-        return room.equals(ModUnderTest.call(layout, "name", new Class<?>[]{int.class}, new Object[]{id}));
+        // The map gives the doorway's block to the room; the server refuses abilities only short of it.
+        return room.equals(ModUnderTest.call(layout, "name", new Class<?>[]{int.class}, new Object[]{id}))
+                && (Boolean) ModUnderTest.staticCall(LAYOUT, "inServerRoom", new Class<?>[]{double.class, double.class},
+                        new Object[]{mc.player.getX(), mc.player.getZ()});
     }
 
     /**
@@ -680,6 +688,12 @@ public class SimAutopilot2Tests implements FabricClientGameTest {
      * from there; the tick it lands he is already somewhere else).
      */
     private static Result run(ClientGameTestContext ctx, String label, String trapRoom) {
+        return run(ctx, label, trapRoom, null);
+    }
+
+    /** {@code insideRoutes} replaces the route file the first time he stands inside {@code trapRoom}. */
+    private static Result run(ClientGameTestContext ctx, String label, String trapRoom,
+                              Map<String, JsonObject> insideRoutes) {
         ground(ctx);
         Result r = new Result();
         long mark = LogTap.mark();
@@ -718,6 +732,10 @@ public class SimAutopilot2Tests implements FabricClientGameTest {
                 usesBefore = uses;
                 wasInside = ctx.computeOnClient(mc -> standsIn(mc, trapRoom));
                 r.ticksInside += wasInside ? 1 : 0;
+                if (wasInside && insideRoutes != null) {
+                    writeRoutes(ctx, insideRoutes);
+                    insideRoutes = null;
+                }
             }
             if (!(Boolean) ctx.computeOnClient(mc -> ModUnderTest.staticCall(AS, "isRunning"))) {
                 r.finished = true;

@@ -45,6 +45,7 @@ public class BossSuite implements FabricClientGameTest {
                     ArrowLeaveLast1208Cases.register(s);
                     // Frame-to-tick clicks proven clean on GrimAC (831-835, branch nt-grim-post), own block.
                     GrimTickCases.register(s);
+                    I4PreventToggle1224Cases.register(s); // Prevent Inputs with Minecraft's Sneak on Toggle
                     // Lever Aura CPS (846, branch nt-aura-2), own block.
                     LeverAuraCpsCases.register(s);
                     SliderUnits1118Cases.register(s);
@@ -56,6 +57,7 @@ public class BossSuite implements FabricClientGameTest {
                     SsTimerTargetCases.register(s);
                     // M7 P5 Relic Triggerbot and Relic Look (1025-boss-relic-*, branch relic-1025), own block.
                     RelicCases.register(s);
+                    RelicSwitches1225Cases.register(s); // the same two with their sub-switches off (1225-boss-relic-*)
                     // Quiz and relic wrong-click blockers (1090-1091, branch clickguards-1025), own block.
                     ClickGuardCases.register(s);
                     // AP3 run beside the Lights levers: no backwards step under the aura's turns (1026, ap3-backwards-1026).
@@ -86,6 +88,8 @@ public class BossSuite implements FabricClientGameTest {
                     QueueLeap1119Cases.register(s); // queueleap-1119
                     // His own use / attack / hotbar swap in the same tick as each P3 aura's packet (1105-same-*, grimsame-1105).
                     SameTickCases.register(s);
+                    HisUse1225Cases.register(s); // his right click beside a feature's click (MultiActionsF)
+                    AuraClickRhythmCases.register(s); // his left clicks at 10 a second and more beside an aura (turnfirst-settle-starve-1222)
                     TermTrigger1216Cases.register(s); // Terminal Triggerbot same-tick + retry (audit-boss2-1216 #4)
                     I4Stun1213Cases.register(s); // Auto Stun Goldor same-tick Grim cases
                     I4Release1214Cases.register(s); // Auto i4 release same-tick Grim cases
@@ -106,12 +110,15 @@ public class BossSuite implements FabricClientGameTest {
                     Ap3HandoverGrim1203Cases.register(s); // ap3r1-sprint-1203 (align -> RUN hand-over under a stale sprint echo, same-tick use/swap/attack/tp/click)
                     Ap3R3GrimCases.register(s); // AP3 route 3 with the real Breaker Aura (1203-boss-ap3r3-*, ap3r3-grim-1203)
                     Ap3LeverTurn1115Cases.register(s); // ap3leverturn-1115
+                    Ap3LeapLever1222Cases.register(s); // an AP3 Leap node lets a waiting section lever click out first (1222-ap3-leaplever-*)
                     LeverAllP3Cases.register(s); // leveraura-allp3-1130
                     Ap3AuraLook1116Cases.register(s); // ap3auralook-1116
+                    Ap3HiddenMenu1222Cases.register(s); // a hidden leap or pets menu clicked while AP3 drives (1222-ap3-fastleap-*, 1222-ap3-petwheel-*)
                     LeverReach1130Cases.register(s); // leverreach-1130
                     TermCloseCases.register(s); // mod lines wait out a terminal opening (1111-termclose-*, termclose-1111)
                     MelodyProgressNow1124Cases.register(s); // melodyprogress-now-1124 / melodycustom-1124
                     InvSortGfs1202GrimCases.register(s); // Inventory Sorter /gfs same-tick Grim cases (1202-invsort-gfs-same-*, invsort-gfs-1202)
+                    CovGap1223Cases.register(s); // P3 Nav, Discord presence lines, Motion Blur, update check (1223-boss-*, covgap-smallfeatures-1223)
                 });
     }
 }

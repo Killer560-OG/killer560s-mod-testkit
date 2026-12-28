@@ -77,6 +77,8 @@ public class SimTrapRoutes1121Tests implements FabricClientGameTest {
     private static final List<String> SUMMARY = new ArrayList<>();
     /** newtrap-corner-1129: most ticks from breaker #4 to #6 firing in the chest corner. */
     private static final int CORNER_TICKS = 60;
+    /** Old Trap at speed 100: most ticks from its secret to outside when he goes straight out by the door, past the last nodes. */
+    private static final int OLD_OUT_TICKS = 42;
     /** trap-preplan-1130: most ticks from 10 blocks into the fall through #6's hole to leaving New Trap. */
     private static final int PIT_EXIT_TICKS = Integer.getInteger("testkit.pitExitTicks", 1000);
     private static final long LAG_MS = System.getenv("TESTKIT_TRAP_LAG_MS") == null ? 0
@@ -431,6 +433,7 @@ public class SimTrapRoutes1121Tests implements FabricClientGameTest {
         int fallAt = -1;
         boolean holeAtFall = false;
         int leftAt = -1;
+        int secretAt = -1;
         int completeAt = -1;
         for (int t = 0; t < 1400 && !done; t++) {
             ctx.waitTicks(1);
@@ -515,6 +518,7 @@ public class SimTrapRoutes1121Tests implements FabricClientGameTest {
                         mc.level.setBlock(lever, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
                         return new Object[]{solid};
                     });
+                    secretAt = t;
                     waitVerdict = "waited " + (t - n6At) + " ticks at #" + awaitNode + ", block unbroken " + st[0] + ", #" + (awaitNode + 1) + " begun " + seven;
                     if ((newTrap && !(Boolean) st[0]) || seven) {
                         failures.add(tag + ": node #" + awaitNode + " did not wait for its secret (" + waitVerdict + ")");
@@ -532,7 +536,8 @@ public class SimTrapRoutes1121Tests implements FabricClientGameTest {
             boolean left = lines.stream().anyMatch(l -> l.contains("[AutoTrap] left " + trap));
             // trap-preplan-1130: New Trap's last node lies past its door, so leaving the room after #7 ends its route
             done |= c > completionsBefore || (left && lines.stream().anyMatch(l -> l.contains("Node " + lastNodeTag)
-                    || l.contains("Node " + lastNodeTag.trim() + " ") || (newTrap && l.contains("Node #7 "))));
+                    || l.contains("Node " + lastNodeTag.trim() + " ") || (newTrap && l.contains("Node #7 "))))
+                    || !newTrap && left && secretAt >= 0;
         }
         ctx.waitTicks(10);
         List<String> lines = LogTap.since(mark);
@@ -614,14 +619,18 @@ public class SimTrapRoutes1121Tests implements FabricClientGameTest {
         // world-axis scan) and the motionless mob pushed him every tick; it now stands under the middle of the lid.
         if (!newTrap && lines.stream().anyMatch(l -> l.contains("Node #1 ") && l.contains(" begins: player ("))) {
             // oldtrap-default-1123: Old Trap's route (no pearl) must wait for its secret at #4, then its last node (a walk) runs him out of the trap room
-            String run = "await " + waitVerdict + ", last node began " + lastBegan + ", left the trap room " + leftTrap;
+            int outTicks = secretAt < 0 || leftAt < 0 ? -1 : leftAt - secretAt;
+            String run = "await " + waitVerdict + ", last node began " + lastBegan + ", left the trap room " + leftTrap
+                    + ", out " + outTicks + " ticks after the secret";
             println(tag + " route run: " + run);
             SUMMARY.add(tag + " route: " + run);
             if (waitVerdict == null) {
                 failures.add(tag + ": Old Trap never reached node #4 and its await (" + run + ")");
             }
-            if (!lastBegan || !leftTrap) {
-                failures.add(tag + ": Old Trap's route did not reach its last node and walk out of the room (" + run + ")");
+            // oldtrap-exit-1225: #5 and #6 stand in the room and only lead through its door, so he runs straight out by it and
+            // the route ends as he is outside, before #6 could begin; then he must be out as fast as that way takes.
+            if (!leftTrap || !lastBegan && outTicks > OLD_OUT_TICKS) {
+                failures.add(tag + ": Old Trap's route neither reached its last node nor ran straight out of the room (" + run + ")");
             }
         }
         boolean sent = lines.stream().anyMatch(l -> l.contains("[Path] running "));

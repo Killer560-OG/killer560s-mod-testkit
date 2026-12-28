@@ -191,6 +191,17 @@ public final class HxPrimitives implements HxModule {
         HxBridge.register("entity.move", HxPrimitives::entityMove);
         HxBridge.register("entity.nudge", HxPrimitives::entityNudge);
         HxBridge.register("entity.teleport", HxPrimitives::entityTeleport);
+        // The longest time between two server tick ends, in ms, since the last call: a case tells a stalled server from a slow mod.
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(srv -> {
+            long now = System.nanoTime();
+            longestTick = lastTickEnd == 0 ? 0 : Math.max(longestTick, now - lastTickEnd);
+            lastTickEnd = now;
+        });
+        HxBridge.register("server.stall", (srv, args) -> {
+            long ms = longestTick / 1_000_000L;
+            longestTick = 0;
+            return new JsonPrimitive(ms);
+        });
         HxBridge.register("server.tick", (srv, args) -> new JsonPrimitive(srv.getTickCount()));
         HxBridge.register("frame", HxPrimitives::frame);
         HxBridge.register("menu.open", HxPrimitives::menuOpen);
@@ -202,6 +213,10 @@ public final class HxPrimitives implements HxModule {
         HxBridge.register("cmd.stub", HxPrimitives::cmdStub);
         HxClickRefusals.register();
     }
+
+    /** Server thread: when the last tick ended, and the longest gap between two ends since {@code server.stall} was asked. */
+    private static long lastTickEnd;
+    private static long longestTick;
 
     // ---- text and targets --------------------------------------------------------------------------------
 
@@ -377,7 +392,10 @@ public final class HxPrimitives implements HxModule {
     private static JsonElement sound(MinecraftServer s, JsonObject a) {
         ServerPlayer p = player(s, a);
         Identifier id = Identifier.parse(a.get("id").getAsString());
-        Holder<SoundEvent> holder = Holder.direct(SoundEvent.createVariableRangeEvent(id));
+        // A direct sound has no registered name on the client; Hypixel's have one.
+        Holder<SoundEvent> holder = a.has("registered")
+                ? BuiltInRegistries.SOUND_EVENT.wrapAsHolder(BuiltInRegistries.SOUND_EVENT.getValue(id))
+                : Holder.direct(SoundEvent.createVariableRangeEvent(id));
         SoundSource source = SoundSource.valueOf(a.has("source")
                 ? a.get("source").getAsString().toUpperCase(java.util.Locale.ROOT) : "MASTER");
         // Optional x/y/z: a block's sound is played at its center (a lever click, a chest), the default at the player.

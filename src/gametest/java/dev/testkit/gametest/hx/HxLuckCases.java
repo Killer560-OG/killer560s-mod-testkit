@@ -386,6 +386,7 @@ final class HxLuckCases {
     private static void share(Session c) {
         Object cfg = c.onClient(mc -> cfg());
         Object mu = c.onClient(mc -> Mod.staticCall(MUC, "getInstance"));
+        boolean on0 = c.onClient(mc -> (Boolean) Mod.call(cfg, "isEnabled"));
         boolean share0 = c.onClient(mc -> (Boolean) Mod.call(cfg, "isShareMyLuck"));
         boolean muShare0 = c.onClient(mc -> (Boolean) Mod.call(mu, "isShare"));
         boolean see0 = c.onClient(mc -> (Boolean) Mod.call(mu, "isSeeOthers"));
@@ -400,7 +401,14 @@ final class HxLuckCases {
             });
             c.ctx().waitTicks(60);
             c.check(sent.isEmpty(), "Share My Luck sent with Show Me As A Mod User off: " + sent);
-            c.ctx().runOnClient(mc -> Mod.call(mu, "setShare", true));
+            // The card's own switch off hides the Share My Luck row, so nothing may go out (tooltip-truth-1223).
+            c.ctx().runOnClient(mc -> {
+                Mod.call(cfg, "setEnabled", false);
+                Mod.call(mu, "setShare", true);
+            });
+            c.ctx().waitTicks(60);
+            c.check(sent.isEmpty(), "Share My Luck sent with How Lucky Are You off: " + sent);
+            c.ctx().runOnClient(mc -> Mod.call(cfg, "setEnabled", true));
             c.waitUntil("a luck.v1 packet was handed to the relay", mc -> !sent.isEmpty(), 80);
             c.note("sent: " + sent.get(0));
             c.check(sent.get(0).startsWith("luck.v1={\"luck\":"), "unexpected packet " + sent.get(0));
@@ -427,6 +435,7 @@ final class HxLuckCases {
         } finally {
             c.ctx().runOnClient(mc -> {
                 Mod.setField(SHARE, "testSender", null);
+                Mod.call(cfg, "setEnabled", on0);
                 Mod.call(cfg, "setShareMyLuck", share0);
                 Mod.call(mu, "setShare", muShare0);
                 Mod.call(mu, "setSeeOthers", see0);

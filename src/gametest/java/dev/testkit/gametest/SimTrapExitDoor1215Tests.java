@@ -69,6 +69,13 @@ public class SimTrapExitDoor1215Tests implements FabricClientGameTest {
         System.out.println("[" + NAME + "] PASS");
     }
 
+    /** Past the server's own edge of the trap's tile (30 across), where abilities work again; the map gives a door's row to one of its rooms. */
+    private static boolean outside(Vec3 p) {
+        double x0 = -200 + 32 * SimTrapRoutes1121Tests.TRAP_X;
+        double z0 = -200 + 32 * SimTrapRoutes1121Tests.TRAP_Z;
+        return p.x < x0 || p.x > x0 + 30 || p.z < z0 || p.z > z0 + 30;
+    }
+
     private static double flat(Vec3 a, Vec3 b) {
         return Math.hypot(a.x - b.x, a.z - b.z);
     }
@@ -166,9 +173,9 @@ public class SimTrapExitDoor1215Tests implements FabricClientGameTest {
             }
         }
         final Vec3 aim = target;
-        boolean pastDoor = aim != null && flat(aim, nextCenter) < flat(trapCenter, nextCenter)
-                && ctx.computeOnClient(mc -> (Integer) ModUnderTest.call(ModUnderTest.staticCall(LAYOUT, "capture"), "roomAtWorld",
-                new Class<?>[]{double.class, double.class}, new Object[]{aim.x, aim.z})) != trapRoom;
+        boolean pastDoor = aim != null && flat(aim, nextCenter) < flat(trapCenter, nextCenter) && outside(aim);
+        Vec3 end = ctx.computeOnClient(mc -> mc.player.position());
+        boolean byDoor = outside(end) && flat(end, nextCenter) < flat(trapCenter, nextCenter);
         int exitTicks = landedAt < 0 || leftAt < 0 ? -1 : leftAt - landedAt;
         String res = String.format(java.util.Locale.US, "secret counted at %d, landed at %d (%.1f from the start node), exit target %s"
                         + " past the door %s, nearest to the start node after landing %.1f, left the room after %d ticks, ends in %s",
@@ -185,7 +192,7 @@ public class SimTrapExitDoor1215Tests implements FabricClientGameTest {
         if (newTrap && nearestStart < startAtLanding - 1.5) {
             failures.add(tag + ": he ran back toward the start node after the landing (" + res + ")");
         }
-        if (exitTicks < 0 || exitTicks > (newTrap ? MAX_NEW : MAX_OLD) || !north.equals(endRoom)) {
+        if (exitTicks < 0 || exitTicks > (newTrap ? MAX_NEW : MAX_OLD) || !byDoor) {
             failures.add(tag + ": he did not leave by the door into " + north + " within " + (newTrap ? MAX_NEW : MAX_OLD)
                     + " ticks of the landing (" + res + ")");
         }
