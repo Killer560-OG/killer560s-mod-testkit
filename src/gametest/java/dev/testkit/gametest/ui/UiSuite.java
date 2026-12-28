@@ -845,6 +845,7 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "1015-ui-door-key-style", MapOverhaulCases::doorKeyStyle);
                     UiCase.run(ctx, "1216-ui-map-noamm-exact", NoammMap1216Cases::exact);
                     UiCase.run(ctx, "1225-ui-map-bloodroom", BloodRoom1225Shot::shot);
+                    UiCase.run(ctx, "1228-ui-map-shape", MapShape1228Shot::shot);
                     // ---- Option A menu (940-949) ----
                     UiCase.run(ctx, "940-ui-menu-a-shots", MenuACases::shots);
                     UiCase.run(ctx, "941-ui-menu-a-cards", MenuACases::cards);
