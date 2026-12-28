@@ -71,6 +71,10 @@ import static dev.testkit.gametest.hx.HxKit.*;
  *   <li>1227-hx-sellstart-screen: his inventory open is waited for and never closed.</li>
  *   <li>1227-hx-sellstart-begin: the run starts mid sale; the menu is closed before the Autopilot leaves ARMED or a key
  *       goes out, and it is not opened again.</li>
+ *   <li>1227-hx-sellstart-countdown: a list too long for the countdown: it stops, closes and walks before Mort, the rest
+ *       is kept. -kitcheck: the same with Kit Check reporting on the countdown line in the middle of the sale.</li>
+ *   <li>1227-hx-sellstart-readyup: a Ready Up (or class) menu is waited for and never closed; one that opens over the
+ *       sale gets no click and no close. No feature of the mod opens or clicks those menus.</li>
  *   <li>1227-hx-sellstart-same-{use,attack,swap,click,tp}: the same sale begun by the armed Autopilot beside his own
  *       actions; -same-second: switched off and on in the tick the command is out: one command, closed.</li>
  * </ul>
@@ -102,6 +106,9 @@ final class HxSellFull1223Cases {
         s.test("1227-hx-sellstart-screen", HxSellFull1223Cases::startScreen);
         s.test("1227-hx-sellstart-begin", HxSellFull1223Cases::startBegin);
         s.test("1227-hx-sellstart-same-second", HxSellFull1223Cases::startSecond);
+        s.test("1227-hx-sellstart-countdown", c -> startCountdown(c, false));
+        s.test("1227-hx-sellstart-kitcheck", c -> startCountdown(c, true));
+        s.test("1227-hx-sellstart-readyup", HxSellFull1223Cases::startReadyUp);
         for (String a : new String[]{"use", "attack", "swap", "click", "tp"}) {
             s.test("1227-hx-sellstart-same-" + a, c -> same(c, a, true));
         }
@@ -736,6 +743,114 @@ final class HxSellFull1223Cases {
             c.check(c.onClient(mc -> McCompat.screen(mc) == null && mc.player.containerMenu == mc.player.inventoryMenu),
                     "a menu is open");
         } finally {
+            startClean(c);
+            clean(c);
+        }
+    }
+
+    private static void startCountdown(Session c, boolean kit) {
+        if (!Mod.isCheat()) {
+            c.skipLegit("legit jar: Sell at Run Start is cheat-only (Dungeons Autopilot)");
+            return;
+        }
+        String cfg = "kitcheck.KitCheckConfig";
+        String check = "kitcheck.KitCheckFeature";
+        List<String> wire = Collections.synchronizedList(new ArrayList<>());
+        var old = tap(c, wire);
+        int[] pace = pace(c);
+        try (Settings set = new Settings(c).with(cfg, "Enabled", kit).with(cfg, "Leaps", 4).with(cfg, "Boom", 0)
+                .with(cfg, "Decoys", 0).with(cfg, "Arrows", 0).with(cfg, "GodPotion", false).with(cfg, "Cookie", false)) {
+            stage(c);
+            atStart(c);
+            setPace(c, 10, 10);
+            fill(c, 20, 8);
+            wire.clear();
+            armWalk(c);
+            c.waitUntil("the first stack sold", mc -> soldEvents(c) == 1, 120);
+            long mark = LogTap.mark();
+            int checks = c.onClient(mc -> {
+                Mod.staticCall(check, "resetForTest");
+                return (Integer) Mod.staticCall(check, "checks");
+            });
+            for (int secs = 4; secs > 0; secs--) {
+                c.hx().chat("Starting in " + secs + (secs == 1 ? " second." : " seconds."));
+                if (secs == 4 && kit) {
+                    c.waitUntil("Kit Check's report", mc -> (Integer) Mod.staticCall(check, "checks") == checks + 1, 20);
+                    c.check("SELL".equals(c.onClient(mc -> state())), "premise: Kit Check did not run during the sale");
+                    c.check(!logLines(mark, "[CHAT]", "Spirit Leap 0/4").isEmpty(), "Kit Check did not report the short kit");
+                    c.ctx().waitTicks(19);
+                } else {
+                    c.ctx().waitTicks(20);
+                }
+            }
+            String walk = walk(c);
+            List<String> then = new ArrayList<>(wire);
+            int sold = soldEvents(c);
+            c.note("by Mort: " + sold + " of 20 sold, walk " + walk + "; " + then);
+            c.check("arrived".equals(walk), "the walk was not at the door by the start: " + walk);
+            c.check(c.onClient(mc -> McCompat.screen(mc) == null && mc.player.containerMenu == mc.player.inventoryMenu),
+                    "the Trades menu is still open at the start");
+            c.check(sold >= 2 && sold < 20, "want some stacks sold and some left, got " + sold);
+            c.check(then.indexOf("move") > then.indexOf("close") && then.lastIndexOf("click") < then.indexOf("close"),
+                    "want clicks, the close, then the walk: " + then);
+            c.check(c.onClient(mc -> space(mc, "listed")) == 20 - soldEvents(c), "a sold stack stayed with him (ghost)");
+            c.hx().chat("[NPC] Mort: Here, I found this map when I first entered the dungeon.");
+            c.waitUntil("the Autopilot to leave ARMED", mc -> !"ARMED".equals(String.valueOf(Mod.field(PILOT, "phase"))), 40);
+            assertAsked(c, 1, 20, "after the start");
+        } finally {
+            untap(c, old);
+            setPace(c, pace[0], pace[1]);
+            startClean(c);
+            clean(c);
+        }
+    }
+
+    static void startReadyUp(Session c) {
+        if (!Mod.isCheat()) {
+            c.skipLegit("legit jar: Sell at Run Start is cheat-only (Dungeons Autopilot)");
+            return;
+        }
+        JsonObject ready = menu(false);
+        ready.addProperty("title", "Ready Up");
+        BooleanSupplier shown = () -> McCompat.screen(Minecraft.getInstance()) != null
+                && McCompat.screen(Minecraft.getInstance()).getTitle().getString().contains("Ready Up");
+        List<String> wire = Collections.synchronizedList(new ArrayList<>());
+        var old = tap(c, wire);
+        int[] pace = pace(c);
+        try {
+            stage(c);
+            atStart(c);
+            fill(c, 3, 20);
+            c.hx().call("menu.show", ready);
+            c.waitUntil("his Ready Up menu", mc -> shown.getAsBoolean(), 40);
+            wire.clear();
+            armWalk(c);
+            assertAsked(c, 0, 60, "his Ready Up menu is open");
+            c.check(c.onClient(mc -> shown.getAsBoolean()) && wire.isEmpty(), "his menu was closed or clicked: " + wire);
+            int sales = count(c, "sales");
+            c.hx().call("menu.close");
+            awaitSale(c, sales, "after his Ready Up menu");
+            c.check(asked(c) == 1 && soldEvents(c) == 3, "want one sale of three stacks, got " + asked(c) + " and " + soldEvents(c));
+            awaitArrival(c);
+
+            pilot(c, false);
+            newDungeon(c);
+            setPace(c, 10, 10);
+            fill(c, 3, 20);
+            pilot(c, true);
+            c.waitUntil("the first stack of the second sale", mc -> soldEvents(c) == 4, 120);
+            c.hx().call("menu.show", ready);
+            c.waitUntil("Ready Up over the Trades menu", mc -> shown.getAsBoolean(), 40);
+            int at = wire.size();
+            c.ctx().waitTicks(40);
+            c.check(c.onClient(mc -> shown.getAsBoolean()), "his Ready Up menu was closed");
+            c.check(wire.subList(at, wire.size()).stream().noneMatch(w -> w.equals("click") || w.equals("close")),
+                    "clicked or closed his menu: " + wire.subList(at, wire.size()));
+            c.check("IDLE".equals(c.onClient(mc -> state())), "the sale is still going under his menu");
+        } finally {
+            untap(c, old);
+            c.hx().call("menu.close");
+            setPace(c, pace[0], pace[1]);
             startClean(c);
             clean(c);
         }
