@@ -130,6 +130,32 @@ public final class ModBoardsCases {
         Mod.staticCall("shared.SharedWriter", "drain", 5_000L);
     }
 
+    /** A time the relay keeps for a check by staff: the player is told once, nothing is sent again; a normal one says nothing. */
+    static void waits(LogicCase c) throws Exception {
+        try (ShareSiteCases.Stub stub = new ShareSiteCases.Stub()) {
+            begin(stub);
+            try {
+                long mark = dev.testkit.gametest.LogTap.mark();
+                java.util.function.LongSupplier told = () -> dev.testkit.gametest.LogTap.since(mark).stream()
+                        .filter(l -> l.contains("[CHAT]") && l.contains("waiting for a check by staff")).count();
+                stub.answer = "{\"ok\":true,\"stored\":true,\"status\":\"approved\"}";
+                run("F7", 400_000L, 5, true);
+                c.check("a normal time is uploaded", waitFor(() -> count(stub) == 1, 10_000), stub.calls.toString());
+                settle();
+                ctx.waitTicks(10);
+                c.eq("and says nothing", 0L, told.getAsLong());
+                stub.answer = "{\"ok\":true,\"stored\":true,\"status\":\"pending\"}";
+                run("F7", 200_000L, 5, true);
+                c.check("a time that waits: told", waitFor(() -> told.getAsLong() == 1, 10_000), stub.calls.toString());
+                c.check("for its board by name", dev.testkit.gametest.LogTap.since(mark).stream().anyMatch(l -> l.contains("Your F7 time is far ahead")), "");
+                noneLate(c, stub, 2);
+                c.eq("told once", 1L, told.getAsLong());
+            } finally {
+                end();
+            }
+        }
+    }
+
     static void boards(LogicCase c) throws Exception {
         try (ShareSiteCases.Stub stub = new ShareSiteCases.Stub()) {
             begin(stub);

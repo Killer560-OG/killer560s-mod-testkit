@@ -183,6 +183,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.runOffClient(ctx, "1119-logic-sharesite-off", ShareSiteCases::off);
         ModBoardsCases.ctx = ctx;
         LogicCase.runOffClient(ctx, "1120-logic-modboards", ModBoardsCases::boards);
+        LogicCase.runOffClient(ctx, "1228-logic-board-waits", ModBoardsCases::waits);
         LogicCase.runOffClient(ctx, "1123-logic-p3board", ModBoardsCases::p3Board);
         LogicCase.runOffClient(ctx, "1126-logic-share-fields", ModBoardsCases::fields);
         LogicCase.runOffClient(ctx, "1126-logic-share-sim", ModBoardsCases::sim);
