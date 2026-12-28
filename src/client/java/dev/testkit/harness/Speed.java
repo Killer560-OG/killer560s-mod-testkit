@@ -35,7 +35,7 @@ public final class Speed {
             running = testClass;
             real = System.nanoTime();
             shown = TimeWarp.nanoTime();
-            TimeWarp.held();
+            TimeWarp.forget();
             TimeWarp.skip(true);
         }
     }
@@ -90,12 +90,16 @@ public final class Speed {
     public static void real() {
         if (running != null) {
             TimeWarp.skip(false);
-            String held = TimeWarp.held().entrySet().stream().sorted(Map.Entry.<String, Long>comparingByValue().reversed()).limit(6)
-                    .map(e -> String.format(Locale.ROOT, "%s %.1f", e.getKey(), e.getValue() / 1e9)).collect(Collectors.joining(", "));
             System.out.println(String.format(Locale.ROOT, "[speed] %s: %.1f s of ticks in %.1f s, busy: %s", running,
-                    (TimeWarp.nanoTime() - shown) / 1e9, (System.nanoTime() - real) / 1e9, held));
+                    (TimeWarp.nanoTime() - shown) / 1e9, (System.nanoTime() - real) / 1e9, held()));
             running = null;
         }
+    }
+
+    /** The threads that kept the clock at the PC's pace longest since the class began, with their seconds. */
+    public static String held() {
+        return TimeWarp.held().entrySet().stream().sorted(Map.Entry.<String, Long>comparingByValue().reversed()).limit(6)
+                .map(e -> String.format(Locale.ROOT, "%s %.1f", e.getKey(), e.getValue() / 1e9)).collect(Collectors.joining(", "));
     }
 
     private static List<String> listed() {

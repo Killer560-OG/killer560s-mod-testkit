@@ -72,7 +72,9 @@ final class HxMenuSpec {
 
     static HxChestMenu open(MinecraftServer server, ServerPlayer player, JsonObject spec) {
         int rows = spec.has("rows") ? spec.get("rows").getAsInt() : 6;
-        List<ItemStack> items = items(server, spec, rows);
+        // "late": the items come that many server ticks behind the window, as a slow Hypixel menu fills
+        int late = spec.has("late") ? spec.get("late").getAsInt() : 0;
+        List<ItemStack> items = items(server, late > 0 ? new JsonObject() : spec, rows);
         // Hypixel's Create BIN Auction after its price sign: the item he put in is still in the item slot.
         if (spec.has("keepListed") && spec.get("keepListed").getAsBoolean() && spec.has("listSlot")) {
             ItemStack kept = LISTED.get(player.getUUID());
@@ -82,7 +84,18 @@ final class HxMenuSpec {
             }
         }
         Component title = HxPrimitives.text(server, spec, "title");
-        return HxMenus.open(player, rows, title, items, SCRIPT, new State(spec.deepCopy()));
+        HxChestMenu menu = HxMenus.open(player, rows, title, items, SCRIPT, new State(spec.deepCopy()));
+        if (late > 0) {
+            HxMenus.laterBy(late, () -> {
+                if (HxMenus.current(player) == menu) {
+                    List<ItemStack> filled = items(server, spec, rows);
+                    for (int i = 0; i < filled.size(); i++) {
+                        menu.setItem(i, filled.get(i));
+                    }
+                }
+            });
+        }
+        return menu;
     }
 
     static List<ItemStack> items(MinecraftServer server, JsonObject spec, int rows) {
