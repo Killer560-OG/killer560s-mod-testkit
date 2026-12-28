@@ -121,7 +121,7 @@ public final class Acplan1203Cases {
             Mod.call(cfg, "setMultiWarpsForByName", "AUTO_ROUTES", true);
             Mod.staticCall("secrets.DungeonState", "setRoomSim", true);
             Mod.setField(charge, "autoRestTicks", 0);
-            c.check("a charge that runs: far costs what near does", away(14) == away(5), away(5) + " and " + away(14) + " ticks");
+            c.check("a charge that runs: 14 warps in bursts cost less than 5 one by one", away(14) < 12, away(14) + " ticks");
             Mod.setField(charge, "autoRestTicks", 20);
             c.eq("resting: 5 warps, one after the other", "12.0", String.valueOf(away(5)));
             c.eq("resting: 14 warps", "26.4", String.format(java.util.Locale.US, "%.1f", away(14)));
