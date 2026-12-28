@@ -325,7 +325,8 @@ public class PhonePlayTests implements FabricClientGameTest {
             home(0);
             key("s5");
             ctx.waitTicks(4);
-            same("walk and turn + his " + act, act, 2, PhonePlayTests::turned, 40, i -> {
+            // The turn goes out every second tick (each step waits for the browser): a swap every second tick could miss all of them.
+            same("walk and turn + his " + act, act, act == SameTick.Act.SWAP ? 1 : 2, PhonePlayTests::turned, 40, i -> {
                 if (i == 0) hold(FWD | SPRINT);
                 js("st.x+=60");
             });
