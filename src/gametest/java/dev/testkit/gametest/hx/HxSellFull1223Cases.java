@@ -61,6 +61,10 @@ import static dev.testkit.gametest.hx.HxKit.*;
  *       GrimAC silent on the default and the experimental config, every stack sold. The last two also hold the server's
  *       answers back ({@link AnswerHold}), so Auto Sell is through before the last one: the close has to wait for it.</li>
  *   <li>1223-hx-sellfull-modmenu: with the mod's settings menu open the sale runs as with no screen.</li>
+ *   <li>1228-hx-sellfull-full: no slot free with a zombie in sight sells at once (two free still waits).</li>
+ *   <li>1228-hx-sellfull-room: it sells while there is still room for the next room's item secrets.</li>
+ *   <li>1228-hx-sellfull-wait: a long wait (the Quiz's countdown) sells already at 10 free slots; a short one does not.</li>
+ *   <li>1228-hx-sellfull-pace: its visit clicks at Auto Sell's Min wait, never the random slower ticks.</li>
  * </ul>
  * Sell at Run Start (mod sell-at-start-1227), Dungeons Autopilot really armed in a dungeon that has not started:
  * <ul>
@@ -112,6 +116,10 @@ final class HxSellFull1223Cases {
         for (String a : new String[]{"use", "attack", "swap", "click", "tp"}) {
             s.test("1227-hx-sellstart-same-" + a, c -> same(c, a, true));
         }
+        s.test("1228-hx-sellfull-full", HxSellFull1223Cases::full);
+        s.test("1228-hx-sellfull-room", HxSellFull1223Cases::room);
+        s.test("1228-hx-sellfull-wait", HxSellFull1223Cases::quizWait);
+        s.test("1228-hx-sellfull-pace", HxSellFull1223Cases::minPace);
         // Last: after the settings menu the same- cases' own clicks and keys no longer go in.
         s.test("1223-hx-sellfull-modmenu", HxSellFull1223Cases::modMenu);
     }
@@ -348,6 +356,140 @@ final class HxSellFull1223Cases {
             noMenu(c);
         } finally {
             setPace(c, pace[0], pace[1]);
+            clean(c);
+        }
+    }
+
+    private static void stage1228(Session c) {
+        stage(c);
+        newRun(c);
+        c.onClient(mc -> {
+            Mod.set(AS, "setSellWhenFull", true);
+            Mod.set(AS, "setSellFreeSlots", 2);
+            return null;
+        });
+    }
+
+    private static void zombie(Session c) {
+        c.server().command("summon minecraft:zombie -414.5 151 -419.5 {NoAI:1b,Silent:1b,PersistenceRequired:1b,Tags:[\"sametick\"]}");
+        c.waitUntil("the zombie on the client", mc -> zombies(mc) == 1, 60);
+    }
+
+    static void full(Session c) {
+        if (!Mod.isCheat()) {
+            c.skipLegit("legit jar: Sell When Nearly Full is cheat-only (Dungeons Autopilot)");
+            return;
+        }
+        try {
+            stage1228(c);
+            zombie(c);
+            fill(c, 3, 2);
+            c.check(!step(c), "two free slots and a zombie in sight: the step was held to sell");
+            fill(c, 3, 0);
+            int sales = count(c, "sales");
+            c.check(step(c), "no free slot and a zombie in sight: nothing is sold, so nothing more can be picked up");
+            awaitSale(c, sales, "full, a zombie in sight");
+            c.check(soldEvents(c) == 3, "want three stacks sold, got " + soldEvents(c));
+        } finally {
+            clean(c);
+        }
+    }
+
+    static void room(Session c) {
+        if (!Mod.isCheat()) {
+            c.skipLegit("legit jar: Sell When Nearly Full is cheat-only (Dungeons Autopilot)");
+            return;
+        }
+        try {
+            stage1228(c);
+            c.onClient(mc -> {
+                Mod.set(AS, "setSellFreeSlots", 1);
+                return null;
+            });
+            String found = null;
+            int items = 0;
+            for (String r : new String[]{"Overgrown Chains", "Archway", "Cathedral", "Spider", "Admin", "Museum", "Quartz Knight",
+                    "Deathmite", "Chains", "Pit", "Mines", "Gravel", "Raccoon", "Buttons", "Supertall", "Dino Dig Site"}) {
+                int n = c.onClient(mc -> (Integer) Mod.staticCall(SELL, "itemsIn", r));
+                if (n > items) {
+                    found = r;
+                    items = n;
+                }
+            }
+            c.note("next room " + found + " with " + items + " item secret(s)");
+            c.check(items >= 2, "premise: no listed room has two item secrets");
+            String name = found;
+            c.onClient(mc -> {
+                Mod.staticCall(SELL, "nextRoomForTest", name);
+                return null;
+            });
+            fill(c, 3, items + 1);
+            c.check(!step(c), "room for all " + items + " item secret(s) and one more: the step was held");
+            fill(c, 3, items);
+            int sales = count(c, "sales");
+            c.check(step(c), items + " free slot(s) before " + name + ": not sold");
+            awaitSale(c, sales, "before " + name);
+        } finally {
+            c.onClient(mc -> {
+                if (Mod.has(SELL)) {
+                    try {
+                        Mod.staticCall(SELL, "nextRoomForTest", (Object) null);
+                    } catch (Throwable ignored) {
+                        // origin jar
+                    }
+                }
+                return null;
+            });
+            clean(c);
+        }
+    }
+
+    private static boolean holdsWait(Session c, long left) {
+        return c.onClient(mc -> (Boolean) Mod.staticCall(SELL, "holdsWait", mc, left));
+    }
+
+    static void quizWait(Session c) {
+        if (!Mod.isCheat()) {
+            c.skipLegit("legit jar: Sell When Nearly Full is cheat-only (Dungeons Autopilot)");
+            return;
+        }
+        try {
+            stage1228(c);
+            fill(c, 3, 8);
+            c.check(!holdsWait(c, 60), "a 60 tick wait: too short for a sale, one began");
+            fill(c, 3, 14);
+            c.check(!holdsWait(c, 220), "14 free slots: nothing to sell for yet");
+            fill(c, 3, 8);
+            int sales = count(c, "sales");
+            c.check(holdsWait(c, 220), "a 220 tick wait with 8 free slots: not sold");
+            awaitSale(c, sales, "in a wait");
+            c.check(soldEvents(c) == 3, "want three stacks sold, got " + soldEvents(c));
+        } finally {
+            clean(c);
+        }
+    }
+
+    static void minPace(Session c) {
+        if (!Mod.isCheat()) {
+            c.skipLegit("legit jar: Sell When Nearly Full is cheat-only (Dungeons Autopilot)");
+            return;
+        }
+        int[] was = pace(c);
+        try {
+            stage1228(c);
+            setPace(c, 1, 10);
+            fill(c, 8, 2);
+            int sales = count(c, "sales");
+            c.check(step(c), "two free slots: the step was not held");
+            int ticks = 0;
+            while (count(c, "sales") == sales && ticks < SALE_TICKS) {
+                c.ctx().waitTick();
+                ticks++;
+            }
+            c.note("eight stacks sold in " + ticks + " tick(s) with Auto Sell at 1-10 ticks between items");
+            c.check(soldEvents(c) == 8 && ticks <= 32, "want eight stacks within 32 ticks, got " + soldEvents(c) + " in " + ticks);
+        } finally {
+            setPace(c, was[0], was[1]);
             clean(c);
         }
     }
