@@ -132,7 +132,8 @@ public class SimTrapAllSpeeds1201Tests implements FabricClientGameTest {
                 if (p.played.isEmpty()) {
                     failures.add(p.key() + ": no walk was played in the sim - the sweep never acted");
                 }
-                if (p.table != 601) {
+                // newtrap-faster-1226: New Trap's shorter entry walk has none for 680..700 (plans live there)
+                if (p.table != (p.key().equals("New Trap:1>2") ? 580 : 601)) {
                     failures.add(p.key() + ": the table covers " + p.table + " of 601 speeds");
                 }
                 failures.addAll(p.failed);
@@ -358,6 +359,7 @@ public class SimTrapAllSpeeds1201Tests implements FabricClientGameTest {
 
     private static void play(ClientGameTestContext ctx, Pair p, String tag, int speed, int trapRoom, Object route,
                              Object frame, List<Object> ns, boolean outside) {
+        outside |= speed >= 680 && p.key().equals("New Trap:1>2");   // none in the table there: plans live
         String id = tag + " " + p.key() + " speed " + speed;
         SimTrapPrePlan1130Tests.setSpeed(ctx, speed);
         // A Just Cleared route runs in a cleared room: a sim mob standing on the path pushes him off the planned walk.
