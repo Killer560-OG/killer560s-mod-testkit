@@ -15588,7 +15588,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 case TP -> "ACCEPT";
                 default -> throw new AssertionError(act);
             };
-            long n = t.packets().stream().filter(x -> x.startsWith(his)).count();
+            // His container click while the walk moves him is held for the walk's keyless tick (Stop To Click,
+            // MultiActionsC), so it can never share his use's server tick: it must still go out, behind it.
+            long n = act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK
+                    ? sent.stream().filter(x -> x.nanos() > o.pressedAt && x.text().equals(his)).count()
+                    : t.packets().stream().filter(x -> x.startsWith(his)).count();
             check(n >= (act == dev.testkit.gametest.SameTick.Act.USE_KEY ? 2 : 1), "his " + act
                     + " did not go out in his click's server tick (nothing tested): " + t.packets());
         }
