@@ -88,7 +88,10 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
     private static final String CRYPT_COVER = "1128-sim-autocrypt-routescover";
     private static final String CRYPT_MET = "1128-sim-autocrypt-scoremet";
     private static final String CRYPT_OFF = "1128-sim-autocrypt-off";
-    /** From 300 on, Auto Crypt goes on until the tab counts five crypts or no known one is left. */
+    /**
+     * From 300 on, Auto Crypt goes on until the tab counts five crypts or no known one is left. The tab is held at one until
+     * the first trip begins: the clear's own tombs, opened on the way, could otherwise make the five and leave no trip.
+     */
     private static final String CRYPT_FIVE = "1223-sim-autocrypt-tofive";
     /**
      * As in his 11:42 AM run of 2026-12-25 the tab counts five crypts and the score's own count is behind (held at 0 here): a trip
@@ -1185,6 +1188,9 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                     pushTick = tick;
                     ctx.runOnClient(mc -> push300(name.equals(CRYPT_ONCE), 0));
                     score300Forced = 0;
+                }
+                if (name.equals(CRYPT_FIVE) && cryptTrips.isEmpty()) {
+                    ctx.runOnClient(mc -> holdOneCrypt());
                 }
                 if (name.equals(CRYPT_ONCE)) {
                     ctx.runOnClient(mc -> forceScore("lastInputs", "crypts", 0));
