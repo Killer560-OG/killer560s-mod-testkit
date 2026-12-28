@@ -261,6 +261,7 @@ public class LogicSuite implements FabricClientGameTest {
         TripFirst1224Cases.ctx = ctx;
         LogicCase.runOffClient(ctx, "1224-logic-ac-tripqueue", TripFirst1224Cases::tripQueue);
         LogicCase.runOffClient(ctx, "1227-logic-ac-tileahead", TripFirst1224Cases::tileAhead);
+        LogicCase.runOffClient(ctx, "1223-logic-denick-self", Denick1213Cases::self);
         ManaResetCases.ctx = ctx;
         LogicCase.runOffClient(ctx, "2776-logic-mana-world-reset", ManaResetCases::worldReset);
         LogicCase.runOffClient(ctx, "1202-logic-mana-lore-cost", ManaResetCases::loreCost);
@@ -351,6 +352,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.runOffClient(ctx, "1227-logic-ap-ordersearch", RoomOrder1227Cases::search);
         LogicCase.runOffClient(ctx, "1227-logic-ap-quizwaits", RoomOrder1227Cases::quizWaits);
         LogicCase.runOffClient(ctx, "1227-logic-ap-quizfill", RoomOrder1227Cases::quizFill);
+        LogicCase.runOffClient(ctx, "1228-logic-ap-ttttail", RoomOrder1227Cases::tttTail);
         LogicCase.run(ctx, "1227-logic-ap-doorprice", RoomOrder1227Cases::doorPrice);
         LogicCase.run(ctx, "1227-logic-ap-missedorder", RoomOrder1227Cases::missedOrder);
         LogicCase.runOffClient(ctx, "1208-logic-icepath-hitbox-config", IcePathHitbox1208Cases::config);
