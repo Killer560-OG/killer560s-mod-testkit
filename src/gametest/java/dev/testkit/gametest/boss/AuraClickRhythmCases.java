@@ -154,7 +154,7 @@ final class AuraClickRhythmCases {
             }
             click(c, null);
             int went = c.onClient(mc -> clicks);
-            List<List<String>> wire = serverTicks(WireCapture.snapshot());
+            List<List<String>> wire = dev.testkit.gametest.hx.HisUse.ticks(WireCapture.snapshot());
             String hisAct = also == null ? null : switch (also) {
                 case SWAP -> "set_carried_item";
                 case OPEN_CLICK -> "container_click";
@@ -256,31 +256,5 @@ final class AuraClickRhythmCases {
         String[] f = move.split(" ");
         return f.length == 3 && (Math.abs(Mth.wrapDegrees(Float.parseFloat(f[1]) - yaw)) > 1f
                 || Math.abs(Float.parseFloat(f[2]) - pitch) > 1f);
-    }
-
-    /** Whether a movement packet follows each teleport accept (26.2); 26.3's accept carries the position and look itself. */
-    private static final boolean ECHO = java.util.Arrays.stream(
-            net.minecraft.network.protocol.game.ServerboundAcceptTeleportationPacket.class.getDeclaredFields())
-            .filter(f -> !java.lang.reflect.Modifier.isStatic(f.getModifiers())).count() == 1;
-
-    /** GrimAC's ticks: each up to its movement packet (a teleport's echo aside), or to the tick end when there was none. */
-    private static List<List<String>> serverTicks(List<WireCapture.Sent> sent) {
-        List<List<String>> out = new ArrayList<>();
-        List<String> w = new ArrayList<>();
-        boolean echo = false;
-        boolean moved = false;
-        for (WireCapture.Sent x : sent) {
-            String t = x.text();
-            w.add(t);
-            boolean move = t.startsWith("move") && !echo;
-            echo = ECHO && t.equals("accept_teleportation") || echo && !t.startsWith("move");
-            boolean end = t.equals("client_tick_end");
-            if (move || end && !moved) {
-                out.add(w);
-                w = new ArrayList<>();
-            }
-            moved = move || moved && !end;
-        }
-        return out;
     }
 }

@@ -338,6 +338,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.runOffClient(ctx, "1225-logic-ap-trapmana", RoomOrder1225Cases::trapMana);
         LogicCase.runOffClient(ctx, "1225-logic-ap-stay", RoomOrder1225Cases::stay);
         LogicCase.runOffClient(ctx, "1225-logic-quizgap-plan", RoomOrder1225Cases::quizGap);
+        LogicCase.runOffClient(ctx, "1227-logic-ap-shortplan", RoomOrder1225Cases::shortPlan);
         LogicCase.runOffClient(ctx, "1226-logic-ap-charges", ChargeOrder1226Cases::charges);
         LogicCase.runOffClient(ctx, "1208-logic-icepath-hitbox-config", IcePathHitbox1208Cases::config);
         LogicCase.runOffClient(ctx, "1209-logic-icepath-hitbox-style", IcePathHitbox1208Cases::style);
@@ -410,6 +411,7 @@ public class LogicSuite implements FabricClientGameTest {
         }
         LogicCase.runOffClient(ctx, "1202-logic-twoautos-counts", TwoAutos1202Cases::counts);
         LogicCase.run(ctx, "1104-logic-leapcore", LeapCore1104Cases::leapCore);
+        LogicCase.run(ctx, "1225-logic-ss-eta", SsEta1225Cases::eta);
         LogicCase.run(ctx, "1104-logic-leapcore-suppress", LeapCore1104Cases::suppress);
         LogicCase.run(ctx, "1125-logic-leapclassmode", LeapClassMode1125Cases::classMode);
         LogicCase.run(ctx, "1105-logic-mapinfer-pit", MapInfer1105Cases::pit);
@@ -428,6 +430,8 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.run(ctx, "1222-logic-layout-guess-live", LayoutGuess1222Cases::live);
         LogicCase.run(ctx, "1222-logic-layout-guess-idle", LayoutGuess1222Cases::idle);
         LogicCase.run(ctx, "1222-logic-layout-guess-draw", LayoutGuess1222Cases::draw);
+        LogicCase.run(ctx, "1226-logic-layout-rules", LayoutLearn1226Cases::rules);
+        LogicCase.runOffClient(ctx, "1226-logic-layout-learn", c -> LayoutLearn1226Cases.learn(ctx, c));
         if (dev.testkit.gametest.mod.Mod.isCheat()) {
             LogicCase.run(ctx, "1222-logic-layout-guess-scan", LayoutGuess1222Cases::scan);
             LogicCase.run(ctx, "1222-logic-layout-guess-plan", LayoutGuess1222Cases::plan);
