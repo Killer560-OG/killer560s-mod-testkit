@@ -432,6 +432,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             }
             s.test("62-argrim-breaker", GrimAutoRoutesTests::caseBreaker);
             s.test("62-argrim-1013-breakerfall", GrimAutoRoutesTests::caseBreakerFall); // ar breaker linger (2026-10-13)
+            s.test("62-argrim-1216-same-linger-use", GrimAutoRoutesTests::caseLingerSameUse); // audit-ap3b-1216 #1
             // newtrap-fall-1127: a breaker node digs the block under him and a column 9 blocks lower, with a real round trip.
             s.test("62-argrim-1127-breakerfall-lag", c -> caseBreakerFallLag(c, 150, 0));
             s.test("62-argrim-1127-breakerfall-stall", c -> caseBreakerFallLag(c, 100, 350));
@@ -5484,6 +5485,64 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         check(logHas(m, "block(s) broken") && logHas(m, "Breaker linger"), "nothing was mined after the node finished");
         check(gone, "the pillar was not all broken");
         noteFlags(c, s);
+    }
+
+    private static volatile boolean lingerInject;
+    private static boolean lingerHooked;
+    private static int lingerInjTick;
+    private static int lingerUses;
+    private static List<String> lingerHits = List.of();
+
+    /**
+     * audit-ap3b-1216 #1 (mod ab2-linger-1216): the breaker linger runs outside the route tick's PacketOrderE hold, so a
+     * use that left earlier in this server tick (another feature's START handler ahead of Auto Routes, a click between
+     * ticks) followed by the linger's swap to the Dungeon Breaker is the order experimental GrimAC flags.
+     * caseBreakerFall's pillar; once the route has ended and the linger mines, every 2nd tick at START ahead of the mod's
+     * handlers the slot moves off the breaker and a use goes out.
+     * On the wire no set_carried_item may follow a use inside one server tick, the linger must still mine the pillar, and
+     * GrimAC (default and experimental by the checkout's config) must stay silent.
+     */
+    private static void caseLingerSameUse(Session c) {
+        ClientGameTestContext ctx = c.ctx();
+        ctx.runOnClient(mc -> {
+            if (lingerHooked) return;
+            lingerHooked = true;
+            net.minecraft.resources.Identifier early = net.minecraft.resources.Identifier.parse("testkit:linger_early");
+            ClientTickEvents.START_CLIENT_TICK.addPhaseOrdering(early, net.fabricmc.fabric.api.event.Event.DEFAULT_PHASE);
+            ClientTickEvents.START_CLIENT_TICK.register(early, m -> {
+                if (!lingerInject || m.player == null || m.gameMode == null) return;
+                boolean lingering;
+                try {
+                    java.lang.reflect.Field f = Class.forName(EXECUTOR).getDeclaredField("lingerNode");
+                    f.setAccessible(true);
+                    lingering = f.get(null) != null && !(Boolean) ModUnderTest.staticCall(EXECUTOR, "isRunning");
+                } catch (ReflectiveOperationException e) {
+                    lingering = false;
+                }
+                if (!lingering || ++lingerInjTick % 2 != 0) return;
+                m.player.getInventory().setSelectedSlot(3);
+                m.gameMode.useItem(m.player, InteractionHand.MAIN_HAND);
+            });
+        });
+        long m = LogTap.mark();
+        OrderEWatch[] w = new OrderEWatch[1];
+        try {
+            lingerInjTick = 0;
+            ctx.runOnClient(mc -> w[0] = OrderEWatch.start());
+            lingerInject = true;
+            caseBreakerFall(c);
+        } finally {
+            lingerInject = false;
+            ctx.runOnClient(mc -> {
+                if (w[0] != null) lingerHits = w[0].stop();
+            });
+        }
+        lingerUses = w[0].uses();
+        c.note(String.format(Locale.ROOT, "linger same-tick: %d use(s) on the wire, swaps after a use in one server tick %s,"
+                + " hold lines %s", lingerUses, lingerHits, logHas(m, "swapping next tick")));
+        check(lingerUses > 0, "no use went in while the linger mined (nothing tested)");
+        check(lingerHits.isEmpty(), "hotbar swap(s) followed a use inside one server tick (PacketOrderE): " + lingerHits);
+        check(logHas(m, "Breaker linger: a use_item already went out"), "the linger never had to hold its swap (nothing tested)");
     }
 
     /**
