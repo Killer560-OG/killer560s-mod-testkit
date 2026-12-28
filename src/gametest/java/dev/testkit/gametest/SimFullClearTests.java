@@ -55,16 +55,11 @@ public class SimFullClearTests implements FabricClientGameTest {
 
     /**
      * -PfullclearReveal=N: the mod's map holds only cells within N chunks of where he has been, as on Hypixel where a cell
-     * is read when its chunk comes (the sim publishes the whole floor). -PfullclearPredict=true|false sets Predict Doors.
+     * is read when its chunk comes (the sim publishes the whole floor).
      */
-    private static void revealAndPredict(ClientGameTestContext ctx) {
-        String predict = System.getProperty("testkit.fullclearPredict", "");
+    private static void revealNearOnly(ClientGameTestContext ctx) {
         int chunks = Integer.getInteger("testkit.fullclearReveal", 0);
         ctx.runOnClient(mc -> {
-            if (!predict.isBlank()) {
-                ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autosecret.AutoSecretConfig"), "setPredictDoors",
-                        Boolean.parseBoolean(predict));
-            }
             if (chunks <= 0) {
                 return;
             }
@@ -574,7 +569,7 @@ public class SimFullClearTests implements FabricClientGameTest {
             }
         }
         long mark = LogTap.mark();
-        revealAndPredict(ctx);
+        revealNearOnly(ctx);
         Boolean started = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS, mode300 ? "startAutopilot" : "start"));
         revealRun = Boolean.TRUE.equals(started);
         if (!Boolean.TRUE.equals(started)) {
