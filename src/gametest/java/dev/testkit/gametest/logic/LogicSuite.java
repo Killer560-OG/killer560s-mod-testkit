@@ -38,6 +38,8 @@ import java.util.Map;
  * 776..786-logic-autoupdate-*  Auto Update against a fake GitHub (asset choice, checksum, same hash, gates, installer):
  *                              AutoUpdateCases; they run on the TEST thread (the installer cases wait seconds)
  * 991..993-logic-reboot-*     /reboot's launcher detection and its relauncher process (RebootCases), TEST thread
+ * 1222-logic-stabboot-*        one broken part never takes the rest down and the log names it: ModBoot's steps, HUD elements,
+ *                              chat readers (StabBoot1222Cases); 1223-logic-hud-layers the same for HUD layers (StabBoot1223Cases)
  * 1223-logic-settings-survive-exit a setting changed right before a crash or a quit is on the disk (SettingsExit1223Cases), TEST thread
  * 1223-logic-profile-work-survives-exit a Profiles page button that was at its files when the game crashed got done (same class)
  * 1224-ui-feature-page, -shots  Home's Modules card and Add More Modules of a picked jar (FeaturePage1224Cases), TEST thread
@@ -158,6 +160,10 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.run(ctx, "1105-discordlink-payload", CrashReportCases::discordPayload);
         LogicCase.run(ctx, "1110-logic-crashguard-shutdown", CrashReportCases::crashguardShutdown);
         LogicCase.run(ctx, "1210-logic-heapshrink-guard", HeapShrinkCases::guard);
+        LogicCase.runBreaking(ctx, "1222-logic-stabboot-parts", StabBoot1222Cases::parts);
+        LogicCase.runBreaking(ctx, "1222-logic-stabboot-hud", StabBoot1222Cases::hud);
+        LogicCase.runBreaking(ctx, "1222-logic-stabboot-chat", StabBoot1222Cases::chat);
+        LogicCase.runBreaking(ctx, "1223-logic-hud-layers", StabBoot1223Cases::hudLayers);
         LogicCase.runOffClient(ctx, SettingsExit1223Cases.NAME, SettingsExit1223Cases::run);
         LogicCase.runOffClient(ctx, SettingsExit1223Cases.PAGE, SettingsExit1223Cases::page);
         LogicCase.run(ctx, "1224-logic-logwrite-slowdisk", LogWrite1224Cases::slowDisk);
