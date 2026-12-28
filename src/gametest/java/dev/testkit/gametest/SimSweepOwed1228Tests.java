@@ -85,7 +85,7 @@ public final class SimSweepOwed1228Tests implements FabricClientGameTest {
         String detail = "";
         try {
             if (floorBefore.isBlank()) {
-                System.setProperty("testkit.mobfloorCode", SimAcBloodFirst1118Tests.FIXED_FLOOR);
+                System.setProperty("testkit.mobfloorCode", ctx.computeOnClient(mc -> openFloor()));
             }
             ctx.runOnClient(mc -> {
                 mc.options.renderDistance().set(16);
@@ -177,7 +177,7 @@ public final class SimSweepOwed1228Tests implements FabricClientGameTest {
         });
         ctx.waitTicks(40);   // the tab line the score reads
 
-        // The mob room with a route farthest from him: a sweep by travel alone leaves it for last.
+        // The mob room farthest from him: a sweep by travel alone leaves it for last.
         double[] me = ctx.computeOnClient(mc -> new double[]{mc.player.getX(), mc.player.getZ()});
         Map<String, Boolean> cleared = SimAutopilotTests.cleared(ctx);
         String owed = null;
@@ -250,6 +250,20 @@ public final class SimSweepOwed1228Tests implements FabricClientGameTest {
                     + " did not go on from secret to secret: " + got);
         }
         return got;
+    }
+
+    /** The fixed floor with its wither doors as normal ones: every room is in reach from the start. */
+    private static String openFloor() {
+        String codes = "com.killer560.hub.roomsim.MapCode";
+        Object floor = ModUnderTest.staticCall(codes, "decode", new Class<?>[]{String.class},
+                new Object[]{SimAcBloodFirst1118Tests.FIXED_FLOOR});
+        int[] doors = (int[]) ModUnderTest.call(floor, "cellDoor", new Class<?>[]{}, new Object[]{});
+        int wither = (Integer) Mod.field("com.killer560.hub.livemap.DungeonLayout", "DOOR_WITHER");
+        int normal = (Integer) Mod.field("com.killer560.hub.livemap.DungeonLayout", "DOOR_NORMAL");
+        for (int i = 0; i < doors.length; i++) {
+            doors[i] = doors[i] == wither ? normal : doors[i];
+        }
+        return (String) ModUnderTest.staticCall(codes, "encodeDecoded", new Class<?>[]{floor.getClass()}, new Object[]{floor});
     }
 
     private static boolean mobRoom(int room) {
