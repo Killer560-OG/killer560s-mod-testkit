@@ -26,7 +26,7 @@ final class PvNumbers1223Cases {
     }
 
     private static Method helper(String name, Class<?>... args) throws ReflectiveOperationException {
-        Method m = Mod.cls("profileviewer.screen.SbpvPages").getDeclaredMethod(name, args);
+        Method m = Mod.cls("profileviewer.screen.PvNumbers").getDeclaredMethod(name, args);
         m.setAccessible(true);
         return m;
     }
