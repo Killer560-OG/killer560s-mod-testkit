@@ -29,7 +29,17 @@ final class LightGold1224Cases {
                     return null;
                 });
                 if (Mod.isCheat()) {
+                    // On: the card greys an OFF feature's rows, so no value there has its own color.
+                    boolean aura = c.onClient(mc -> (Boolean) Mod.call(Mod.cfg(AURA), "isBreakerAuraEnabledRaw"));
+                    c.onClient(mc -> {
+                        Mod.call(Mod.cfg(AURA), "setBreakerAuraEnabled", true);
+                        return null;
+                    });
                     check(c, theme, "Breaker Aura config value", tab(c, "BreakerAuraTab"), "Choose Breaker Aura Config");
+                    c.onClient(mc -> {
+                        Mod.call(Mod.cfg(AURA), "setBreakerAuraEnabled", aura);
+                        return null;
+                    });
                 }
                 check(c, theme, "Position Messages name", tab(c, "PosmsgTab"), " - ");
                 Screen croesus = c.onClient(mc -> {
@@ -52,6 +62,8 @@ final class LightGold1224Cases {
             });
         }
     }
+
+    private static final String AURA = "cheatutils.CheatUtilsConfig";
 
     private static Screen tab(UiCase c, String id) {
         return c.onClient(mc -> {
