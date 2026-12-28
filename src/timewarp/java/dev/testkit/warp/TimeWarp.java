@@ -1,5 +1,6 @@
 package dev.testkit.warp;
 
+import java.lang.management.ManagementFactory;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -21,6 +22,7 @@ import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.LockSupport;
+import java.util.function.LongSupplier;
 
 /**
  * The clock of a test client that leaves out the waiting. {@link WarpAgent} points the game's, the mod's and the cases' calls of
@@ -52,16 +54,20 @@ public final class TimeWarp {
     /** Always "running" for the JVM: its own threads. */
     private static final Set<String> OUTSIDE = Set.of("Reference Handler", "Signal Dispatcher", "Attach Listener", "Notification Thread",
             "VirtualThread-unblocker");
-    /** Calls of the JDK in which a thread waits for the network or another process, though its state says it runs. */
-    private static final Set<String> AWAY = Set.of("sun.nio.ch.WEPoll.wait", "sun.nio.ch.Net.poll", "sun.nio.ch.Net.pollConnect",
-            "sun.nio.ch.Net.accept", "sun.net.dns.ResolverConfigurationImpl.notifyAddrChange0",
-            "sun.nio.ch.SocketDispatcher.read0", "sun.nio.ch.Iocp.getQueuedCompletionStatus",
+    /** Calls of the JDK in which a thread waits, though its state says it runs, for whatever comes: a selector, another process, the system. */
+    private static final Set<String> AWAY = Set.of("sun.nio.ch.WEPoll.wait", "sun.nio.ch.Net.accept",
+            "sun.net.dns.ResolverConfigurationImpl.notifyAddrChange0", "sun.nio.ch.Iocp.getQueuedCompletionStatus",
             "sun.nio.ch.WindowsSelectorImpl$SubSelector.poll0", "sun.nio.fs.WindowsNativeDispatcher.GetQueuedCompletionStatus0",
             "java.lang.ProcessHandleImpl.waitForProcessExit0", "java.lang.ProcessImpl.waitForInterruptibly",
             "java.lang.ProcessImpl.waitForTimeoutInterruptibly");
+    /** And those in which it waits for the other end of one socket. */
+    private static final Set<String> SOCKET = Set.of("sun.nio.ch.Net.poll", "sun.nio.ch.Net.pollConnect", "sun.nio.ch.SocketDispatcher.read0",
+            "sun.nio.ch.DatagramChannelImpl.receive0");
+    /** A socket's answer is work somebody waits for. One that stays away for this long is a connection kept open. */
+    private static final long ANSWER_NANOS = 10_000_000_000L;
     /** These two compute, or wait for the graphics card, which is as long on this clock as on the PC's. */
     private static final Set<String> GAME = Set.of("Render thread", "Server thread");
-    /** A thread that holds the clock alone for this long has its stack looked at, and again after as long: a look takes some 50 us. */
+    /** A running thread has its stack looked at this often, from this long after it was first seen: a look takes some 50 us. */
     private static final long LOOK_NANOS = 5_000_000;
 
     private static final Set<Wait> WAITS = ConcurrentHashMap.newKeySet();
@@ -70,10 +76,8 @@ public final class TimeWarp {
     private static final Thread CLOCK = daemon(TimeWarp::run, "testkit-clock");
     private static final ThreadGroup ALL = root(Thread.currentThread().getThreadGroup());
     private static Thread[] threads = new Thread[128];
-    /** The thread that held the clock at the last look and since when, and those found in an AWAY call, to when that ends. The clock's thread only. */
-    private static Thread holder;
-    private static long since;
-    private static final Map<Thread, Long> LEFT = new WeakHashMap<>();
+    /** The clock's thread only. */
+    private static final Map<Thread, Look> LOOKS = new WeakHashMap<>();
     private static volatile boolean skipping;
     private static volatile long ahead;
 
@@ -100,11 +104,13 @@ public final class TimeWarp {
         LockSupport.unpark(CLOCK);
     }
 
-    /** What kept the clock at the PC's pace since the last call: thread names without their numbers, to nanoseconds. */
+    /** What kept the clock at the PC's pace since {@link #forget}: thread names without their numbers, to nanoseconds. */
     public static Map<String, Long> held() {
-        Map<String, Long> held = Map.copyOf(HELD);
+        return Map.copyOf(HELD);
+    }
+
+    public static void forget() {
         HELD.clear();
-        return held;
     }
 
     private static void run() {
@@ -163,18 +169,23 @@ public final class TimeWarp {
             count = ALL.enumerate(threads, true);
         }
         long now = System.nanoTime();
+        String busy = null;
         for (int i = 0; i < count; i++) {
             Thread thread = threads[i];
             boolean runs = thread.getState() == Thread.State.RUNNABLE;
-            if (thread != CLOCK && (runs ? !OUTSIDE.contains(thread.getName()) && !away(thread, now) : Handed.over(thread))) {
-                if (thread != holder) {
-                    holder = thread;
-                    since = now;
+            boolean game = GAME.contains(thread.getName());
+            if (thread != CLOCK && (runs ? game || !OUTSIDE.contains(thread.getName()) && !away(thread, now) : busy == null && Handed.over(thread))) {
+                if (busy == null) {
+                    busy = thread.getName().replaceAll("[-#]?\\d+", "") + (runs ? "" : " (handed over)");
                 }
-                return thread.getName().replaceAll("[-#]?\\d+", runs ? "" : " (handed over)");
+                if (game) {
+                    break; // the others are only gone through to look at them all at once
+                }
             }
         }
-        holder = null;
+        if (busy != null) {
+            return busy;
+        }
         for (Wait wait : WAITS) {
             if (wait.rung) {
                 return "waking";
@@ -183,20 +194,89 @@ public final class TimeWarp {
         return null;
     }
 
-    /** Whether a running thread only waits for something outside the client. One without a Java stack is the system's own, attached to the JVM. */
+    /** What the last look at a running thread found. */
+    private static final class Look {
+        long next;
+        boolean away;
+        /** All it ever allocated, which goes on as soon as it does anything with what it waited for. */
+        long bytes = -1;
+        /** Since when it waits for a socket, 0 when it does not. */
+        long asked;
+        /** The requests its HttpClient has no whole answer to yet, null when it is no HttpClient's. */
+        final LongSupplier owed;
+
+        Look(Thread thread, long next) {
+            this.next = next;
+            this.owed = Handed.owed(thread);
+        }
+    }
+
+    /**
+     * Whether a running thread only waits in a native call for something outside the client, and did all the time since the look before.
+     * One without a Java stack is the system's own, attached to the JVM. A read or write of a file is none of these waits, and neither
+     * is a selector whose HttpClient is owed an answer.
+     */
     private static boolean away(Thread thread, long now) {
-        Long left = LEFT.get(thread);
-        if (left == null ? thread != holder || now - since < LOOK_NANOS || GAME.contains(thread.getName()) : now < left) {
-            return left != null;
+        Look look = LOOKS.get(thread);
+        if (look == null) {
+            LOOKS.put(thread, new Look(thread, now + LOOK_NANOS));
+            return false;
         }
-        StackTraceElement[] stack = thread.getStackTrace();
-        if (stack.length == 0 || AWAY.contains(stack[0].getClassName() + "." + stack[0].getMethodName())) {
-            LEFT.put(thread, now + LOOK_NANOS);
-            return true;
+        if (now < look.next && !look.away) {
+            return false;
         }
-        LEFT.remove(thread);
-        since = now;
+        long bytes = Bytes.of(thread);
+        if (now < look.next && bytes != look.bytes) { // it went on since: its next look is as far off as a new thread's
+            look.away = false;
+            look.bytes = bytes;
+            look.next = now + LOOK_NANOS;
+        } else if (now >= look.next) {
+            StackTraceElement[] stack = thread.getStackTrace();
+            boolean socket = socket(stack);
+            look.asked = !socket || bytes != look.bytes ? 0 : look.asked == 0 ? now : look.asked;
+            look.away = bytes == look.bytes && (socket ? now - look.asked > ANSWER_NANOS : waits(stack));
+            look.bytes = bytes;
+            look.next = now + LOOK_NANOS;
+        }
+        return look.away && (look.owed == null || look.owed.getAsLong() <= 0);
+    }
+
+    private static boolean waits(StackTraceElement[] stack) {
+        return stack.length == 0 || AWAY.contains(call(stack[0])) || accepts(stack)
+                // The pipe from a child process. Any other read of this kind is a file's.
+                || call(stack[0]).startsWith("java.io.FileInputStream.read") && within(stack, "java.lang.Process$PipeInputStream", "read");
+    }
+
+    private static boolean socket(StackTraceElement[] stack) {
+        return stack.length > 0 && SOCKET.contains(call(stack[0])) && !accepts(stack);
+    }
+
+    /** A server's wait for the next connection, which with a time limit is the same call as a wait for an answer. */
+    private static boolean accepts(StackTraceElement[] stack) {
+        return SOCKET.contains(call(stack[0])) && (within(stack, "sun.nio.ch.NioSocketImpl", "accept")
+                || within(stack, "sun.nio.ch.ServerSocketChannelImpl", "accept"));
+    }
+
+    private static String call(StackTraceElement at) {
+        return at.getClassName() + "." + at.getMethodName();
+    }
+
+    private static boolean within(StackTraceElement[] stack, String type, String method) {
+        for (int i = 1; i < Math.min(stack.length, 8); i++) {
+            if (stack[i].getMethodName().equals(method) && stack[i].getClassName().equals(type)) {
+                return true;
+            }
+        }
         return false;
+    }
+
+    /** Loaded at the first look, not while the JVM starts. */
+    private static final class Bytes {
+        private static final com.sun.management.ThreadMXBean JVM = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
+
+        static long of(Thread thread) {
+            return JVM.getThreadAllocatedBytes(thread.threadId());
+        }
     }
 
     private static boolean jump() {

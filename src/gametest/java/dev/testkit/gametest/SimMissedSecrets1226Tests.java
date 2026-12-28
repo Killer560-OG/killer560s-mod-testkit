@@ -6,6 +6,9 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
@@ -23,7 +26,12 @@ public class SimMissedSecrets1226Tests implements FabricClientGameTest {
     static final String OFF = "1226-sim-missed-off";
 
     static final String DEAR = "1226-sim-missed-dear";
+    /** Bridges with his route, which skips the far chest (rel 41,52,21): left until nothing else is, then fetched. */
+    static final String BRIDGES = "1227-sim-missed-bridges";
+    static final String RESTART = "1227-sim-missed-restart";
     static final String PLAN = "1226-logic-missed-planner";
+    /** inv-full-route-1228: ON with no room in his inventory: the item is left at once, not waited out twice. */
+    static final String FULL = "1228-sim-missed-full";
     private static final String PLANNER = "com.killer560.hub.autosecret.AutopilotPlanner";
 
     /**
@@ -169,7 +177,7 @@ public class SimMissedSecrets1226Tests implements FabricClientGameTest {
                 first = e;
             }
         }
-        for (String name : new String[]{ON, OFF, DEAR}) {
+        for (String name : new String[]{ON, OFF, DEAR, BRIDGES, RESTART, FULL}) {
             try {
                 one(ctx, name);
             } catch (AssertionError e) {
@@ -215,8 +223,21 @@ public class SimMissedSecrets1226Tests implements FabricClientGameTest {
         String routesBefore = null;
         try {
             routesBefore = java.nio.file.Files.exists(routesFile) ? java.nio.file.Files.readString(routesFile) : null;
-            SimPlannerGapsTests.buildFloor(ctx, name, SimPlannerGapsTests.GAPS_FLOOR_CODE);
-            body(ctx, name, failures);
+            if (BRIDGES.equals(name) || RESTART.equals(name)) {
+                // Not buildFloor: two rooms never reach the floor graph size it waits for.
+                SimPlannerGapsTests.pasteFloor(ctx, name, ctx.computeOnClient(mc -> bridgesFloor()));
+                ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.SimRun", "begin",
+                        new Class<?>[]{net.minecraft.client.Minecraft.class, BlockPos.class},
+                        new Object[]{mc, ModUnderTest.staticCall("com.killer560.hub.roomsim.SimBuilder", "entranceDoor")}));
+                ctx.waitFor(mc -> (Boolean) ModUnderTest.staticCall("com.killer560.hub.roomsim.SimRun", "isRunning"), 400);
+                ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config("com.killer560.hub.livemap.LiveMapConfig"),
+                        "setInteractiveMapEnabled", true));
+                ctx.waitTicks(200);
+                bridges(ctx, name, failures);
+            } else {
+                SimPlannerGapsTests.buildFloor(ctx, name, SimPlannerGapsTests.GAPS_FLOOR_CODE);
+                body(ctx, name, failures);
+            }
         } catch (Throwable t) {
             failures.add("scenario threw: " + t);
             t.printStackTrace(System.out);
@@ -269,6 +290,214 @@ public class SimMissedSecrets1226Tests implements FabricClientGameTest {
         }
     }
 
+    /** The entrance and Bridges (two cells long) behind one door. */
+    private static String bridgesFloor() {
+        int[] room = new int[121];
+        java.util.Arrays.fill(room, -1);
+        room[0] = 0;
+        room[2] = 1;
+        room[3] = 1;
+        room[4] = 1;
+        int[] door = new int[121];
+        door[1] = 1;
+        try {
+            Class<?> decoded = cls("com.killer560.hub.roomsim.MapCode$Decoded");
+            Object d = decoded.getConstructor(String[].class, int[].class, int[].class, int[].class)
+                    .newInstance(new String[]{"Entrance", "Bridges"}, room, door, new int[121]);
+            return (String) ModUnderTest.staticCall("com.killer560.hub.roomsim.MapCode", "encodeDecoded",
+                    new Class<?>[]{decoded}, new Object[]{d});
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    /** His Bridges route (autoroutes.json, 12-27). */
+    private static final String BRIDGES_ROUTE_1227 = "{\"nodes\":[{\"type\":\"ETHERWARP\",\"x\":55.5,\"y\":59.0,\"z\":28.5,\"yaw\":172.139282,\"pitch\":15.579375,\"at\":0,\"start\":true,\"awaitEnabled\":true,\"await\":\"SECRET\",\"amount\":1,\"landing\":\"54.500000 58.050000 20.500000\"},{\"type\":\"DUNGEON_BREAKER\",\"x\":54.5,\"y\":58.0,\"z\":20.5,\"yaw\":168.061768,\"pitch\":58.937447,\"at\":0,\"blocks\":[\"54 57 19\",\"53 56 19\",\"53 57 19\",\"54 56 19\",\"53 56 18\",\"53 55 19\",\"53 55 18\",\"54 55 19\"]},{\"type\":\"ETHERWARP\",\"x\":52.5,\"y\":52.0,\"z\":16.5,\"yaw\":-20.968414,\"pitch\":-50.136463,\"at\":0,\"awaitEnabled\":true,\"await\":\"SECRET\",\"amount\":2,\"landing\":\"53.500000 58.050000 20.500000\"},{\"type\":\"PATH\",\"x\":53.5,\"y\":58.0,\"z\":20.5,\"yaw\":36.497559,\"pitch\":11.794393,\"at\":0,\"pair\":1,\"planFrom\":\"53.500000 58.000000 20.500000\",\"planTo\":\"5.500000 81.000000 16.500000\",\"planBreakers\":105664870,\"hops\":[\"53.500000 58.000000 20.500000 56.309933 19.827028 50 57 22 50.500000 58.050000 22.500000\",\"50.500000 58.050000 22.500000 84.697182 -49.313145 43 68 23 43.500000 69.050000 23.500000\",\"43.500000 69.050000 23.500000 111.501434 -52.739239 30 88 18 30.500000 89.050000 18.500000\",\"30.500000 89.050000 18.500000 94.573921 20.445904 5 80 16 5.500000 81.050000 16.500000\"]},{\"type\":\"PATH\",\"x\":5.5,\"y\":81.0,\"z\":16.5,\"yaw\":-98.815849,\"pitch\":22.277227,\"at\":0,\"pair\":1,\"pairEnd\":true},{\"type\":\"PATH\",\"x\":5.5,\"y\":81.0,\"z\":16.5,\"yaw\":-96.874557,\"pitch\":-14.80362,\"at\":0,\"pair\":2,\"awaitEnabled\":true,\"await\":\"SECRET\",\"amount\":1,\"planFrom\":\"5.500000 81.000000 16.500000\",\"planTo\":\"46.500000 93.000000 4.500000\",\"planBreakers\":105664870,\"hops\":[\"5.500000 81.000000 16.500000 -92.489555 -3.355996 51 84 14 51.500000 85.050000 14.500000\",\"51.500000 85.050000 14.500000 154.472961 -28.041466 46 92 4 46.500000 93.050000 4.500000\"]},{\"type\":\"PATH\",\"x\":46.5,\"y\":93.0,\"z\":4.5,\"yaw\":175.308746,\"pitch\":-57.579319,\"at\":0,\"pair\":2,\"pairEnd\":true},{\"type\":\"DUNGEON_BREAKER\",\"x\":46.5,\"y\":93.0,\"z\":4.5,\"yaw\":-37.211945,\"pitch\":83.593491,\"at\":0,\"blocks\":[\"46 92 5\"]},{\"type\":\"BAT\",\"x\":46.5,\"y\":93.0,\"z\":4.5,\"yaw\":-12.427582,\"pitch\":90.0,\"at\":0,\"awaitEnabled\":true,\"await\":\"SECRET\",\"amount\":1},{\"type\":\"PATH\",\"x\":46.5,\"y\":93.0,\"z\":4.5,\"yaw\":-13.915924,\"pitch\":69.162292,\"at\":0,\"pair\":3,\"planFrom\":\"46.500000 93.000000 4.500000\",\"planTo\":\"51.500000 81.000000 16.500000\",\"planBreakers\":-1019348623,\"hops\":[\"46.500000 93.000000 4.500000 -18.434948 64.567490 48 80 10 48.500000 81.050000 10.500000\",\"48.500000 81.050000 10.500000 -24.304550 11.224161 51 80 16 51.500000 81.050000 16.500000\"]},{\"type\":\"PATH\",\"x\":51.5,\"y\":81.0,\"z\":16.5,\"yaw\":-93.127716,\"pitch\":83.464195,\"at\":0,\"pair\":3,\"pairEnd\":true},{\"type\":\"DUNGEON_BREAKER\",\"x\":51.5,\"y\":81.0,\"z\":16.5,\"yaw\":-88.856384,\"pitch\":19.591917,\"at\":0,\"blocks\":[\"52 82 16\",\"52 81 16\",\"53 82 16\",\"53 81 16\",\"54 82 16\",\"55 81 16\",\"55 82 16\",\"54 81 16\"]},{\"type\":\"ETHERWARP\",\"x\":51.5,\"y\":81.0,\"z\":16.5,\"yaw\":-89.31015,\"pitch\":19.332996,\"at\":0,\"landing\":\"55.500000 81.050000 16.500000\"},{\"type\":\"ETHERWARP\",\"x\":55.5,\"y\":81.0,\"z\":16.5,\"yaw\":89.881683,\"pitch\":12.214493,\"at\":0,\"awaitEnabled\":true,\"await\":\"SECRET\",\"amount\":1,\"landing\":\"49.500000 81.050000 16.500000\"},{\"type\":\"PATH\",\"x\":54.5,\"y\":58.0,\"z\":20.5,\"yaw\":161.977875,\"pitch\":82.97905,\"at\":0,\"pair\":4,\"planFrom\":\"54.500000 58.000000 20.500000\",\"planTo\":\"52.500000 52.000000 16.500000\",\"planBreakers\":-1128850443,\"hops\":[\"54.500000 58.000000 20.500000 155.308441 56.740917 52 51 16 52.500000 52.050000 16.500000\"]},{\"type\":\"PATH\",\"x\":52.5,\"y\":52.0,\"z\":16.5,\"yaw\":147.935181,\"pitch\":75.92527,\"at\":0,\"pair\":4,\"pairEnd\":true}],\"pathNote\":\"recorded movement - edit the nodes above, not this\",\"path\":\"\"}";
+
+    /**
+     * The sim rolls one of Bridges' two secret chests as the floor's mimic. On the one node #6 waits for, with no Kill
+     * Mimic, the wait lets go, the node counts as missed and the route is run again: not what these cases are about.
+     */
+    private static void noMimic(ClientGameTestContext ctx, String name) {
+        String sim = "com.killer560.hub.roomsim.SimMimic";
+        ctx.runOnClient(mc -> mc.getSingleplayerServer().execute(() -> {
+            BlockPos at = (BlockPos) ModUnderTest.staticCall(sim, "chosen");
+            if (at == null) {
+                return;
+            }
+            System.out.println("[" + name + "] the sim's mimic at " + at.toShortString() + " is made a plain chest");
+            dev.testkit.gametest.mod.Mod.setField(sim, "mimic", null);
+            @SuppressWarnings("unchecked")
+            var pending = (Map<BlockPos, BlockState>) dev.testkit.gametest.mod.Mod.field(
+                    "com.killer560.hub.roomsim.SimSecretItems", "PENDING_CHESTS");
+            pending.computeIfPresent(at, (p, s) -> plain(s));
+            var level = mc.getSingleplayerServer().overworld();
+            if (level.getBlockState(at).is(Blocks.TRAPPED_CHEST)) {
+                level.setBlockAndUpdate(at, plain(level.getBlockState(at)));
+            }
+        }));
+        ctx.waitTicks(5);
+    }
+
+    private static BlockState plain(BlockState chest) {
+        return chest.is(Blocks.TRAPPED_CHEST)
+                ? Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING, chest.getValue(ChestBlock.FACING)) : chest;
+    }
+
+    private static Object bridgesRoom() {
+        for (Object r : (List<?>) ModUnderTest.staticCall("com.killer560.hub.livemap.RoomStatus", "rooms")) {
+            if ("Bridges".equals(get(r, "name"))) {
+                return r;
+            }
+        }
+        return null;
+    }
+
+    private static BlockPos real(ClientGameTestContext ctx, BlockPos rel) {
+        return ctx.computeOnClient(mc -> {
+            Object frame = ModUnderTest.staticCall(COORDS + "$Frame", "current");
+            return (BlockPos) ModUnderTest.staticCall(COORDS, "toRealBlock",
+                    new Class<?>[]{frame.getClass(), BlockPos.class}, new Object[]{frame, rel});
+        });
+    }
+
+    private static boolean opened(ClientGameTestContext ctx, BlockPos chest) {
+        return ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(
+                "com.killer560.hub.cheatutils.SecretAuraFeature", "isDone", new Class<?>[]{BlockPos.class},
+                new Object[]{chest}));
+    }
+
+    /** Starts the Autopilot and runs it until {@code done} (on the client) or it stops; the log since. */
+    private static List<String> run(ClientGameTestContext ctx, String name, int ticks,
+                                    java.util.function.Predicate<List<String>> done, List<String> failures) {
+        long mark = LogTap.mark();
+        if (!Boolean.TRUE.equals(ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS, "startAutopilot")))) {
+            failures.add("Dungeon Autopilot refused to start");
+            return List.of();
+        }
+        for (int t = 0; t < ticks; t++) {
+            ctx.waitTicks(1);
+            if (t % 20 == 19 && done.test(LogTap.since(mark))) {
+                break;
+            }
+            if (!(Boolean) ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS, "isRunning"))) {
+                break;
+            }
+        }
+        List<String> log = LogTap.since(mark);
+        for (String l : log) {
+            if (l.contains("[MissedSecrets]") || l.contains("[AutoSecret]")) {
+                System.out.println("[" + name + "]   " + l.substring(0, Math.min(230, l.length())));
+            }
+        }
+        return log;
+    }
+
+    private static void bridges(ClientGameTestContext ctx, String name, List<String> failures) {
+        SimAutopilotTests.writeRoutes(ctx,
+                Map.of("Bridges", JsonParser.parseString(BRIDGES_ROUTE_1227).getAsJsonObject()));
+        noMimic(ctx, name);
+        ctx.runOnClient(mc -> {
+            ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autoclosechest.AutoCloseChestConfig"), "setEnabled", true);
+            ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autoclosechest.AutoCloseChestConfig"), "setAuto", true);
+            var server = mc.getSingleplayerServer();
+            var uuid = mc.player.getUUID();
+            server.execute(() -> {
+                var inv = server.getPlayerList().getPlayer(uuid).getInventory();
+                String[] ids = {"ASPECT_OF_THE_VOID", "SUPERBOOM_TNT", "DUNGEONBREAKER", "HYPERION"};
+                for (int i = 0; i < ids.length; i++) {
+                    inv.setItem(i, (ItemStack) ModUnderTest.staticCall(SIM_ITEMS, "build", new Class<?>[]{String.class},
+                            new Object[]{ids[i]}));
+                }
+            });
+        });
+        ctx.waitTicks(10);
+        SimAutopilotTests.Status status = null;
+        for (SimAutopilotTests.Status s : ctx.computeOnClient(SimAutopilotTests::readStatus)) {
+            if (s.name().equals("Bridges")) {
+                status = s;
+            }
+        }
+        BlockPos stand = status == null ? null : SimAutopilotTests.standOf(ctx, status);
+        if (stand == null || !SimPlannerGapsTests.place(ctx, new Vec3(stand.getX() + 0.5, stand.getY() + 1.0,
+                stand.getZ() + 0.5))) {
+            failures.add("Bridges is not on the floor, or he cannot be put in it - not a reproduction");
+            return;
+        }
+        ctx.waitTicks(20);
+        BlockPos chest = real(ctx, new BlockPos(41, 52, 21));
+        System.out.println("[" + name + "] the skipped chest is at " + chest.toShortString());
+        boolean restart = RESTART.equals(name);
+        ctx.runOnClient(mc -> switchOn(!restart));
+        SimAutopilotTests.setMode(ctx, "SOLO", false);
+        List<String> log = run(ctx, name, 2400, l -> l.stream().anyMatch(x -> x.contains("route Bridges finished"))
+                && (restart || l.stream().anyMatch(x -> x.contains("[MissedSecrets] Bridges: chest 41,52,21 taken"))), failures);
+        if (log.stream().noneMatch(l -> l.contains("route Bridges finished"))) {
+            failures.add("his Bridges route did not run to its end - not a reproduction");
+            return;
+        }
+        if (restart) {
+            ctx.waitTicks(80);   // the route's outcome is recorded 2 s after it ends
+            ctx.runOnClient(mc -> ModUnderTest.staticCall(AS, "stop", new Class<?>[]{String.class, boolean.class},
+                    new Object[]{"restart", true}));
+            if (opened(ctx, chest)) {
+                failures.add("switched off, the chest the route skips was opened");
+                return;
+            }
+            if (log.stream().anyMatch(l -> l.contains("for chest 41,52,21") || l.contains("chest held for last"))) {
+                failures.add("switched off, a trip to the chest was made");
+            }
+            String off = ctx.computeOnClient(mc -> goBack());
+            if (off != null) {
+                failures.add("switched off, it would still go back for the chest no node has (" + off + ")");
+            }
+            ctx.runOnClient(mc -> switchOn(true));
+            String on = ctx.computeOnClient(mc -> goBack());
+            System.out.println("[" + name + "] go-back with the switch off: " + off + ", on: " + on);
+            if (on != null) {
+                failures.add("switched on, the chest is weighed as a go-back before nothing else is left: " + on);
+            }
+            ctx.waitTicks(20);
+            log = run(ctx, name, 2400, l -> l.stream().anyMatch(x -> x.contains("chest 41,52,21 taken")), failures);
+            if (log.stream().anyMatch(l -> l.contains("route Bridges started"))) {
+                failures.add("restarted, it ran the whole route again for the one chest");
+            }
+        }
+        ctx.waitTicks(10);
+        int held = first(log, "chest held for last"), trip = first(log, "for chest 41,52,21");
+        if (held < 0 || trip < held) {
+            failures.add("the far chest was not left for last (held-for-last line " + held + ", first trip line " + trip + ")");
+        }
+        if (!opened(ctx, chest) || log.stream().noneMatch(l -> l.contains("[MissedSecrets] Bridges: chest 41,52,21 taken"))) {
+            failures.add("the chest the route skips was not opened");
+        }
+    }
+
+    private static int first(List<String> log, String part) {
+        for (int i = 0; i < log.size(); i++) {
+            if (log.get(i).contains(part)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /** What a sweep from 300 would go back to Bridges for, or null. */
+    private static String goBack() {
+        String score = "com.killer560.hub.autosecret.AutopilotScore";
+        dev.testkit.gametest.mod.Mod.staticCall(score, "setSweep", true);
+        dev.testkit.gametest.mod.Mod.setField(AS, "pilot", true);
+        try {
+            Object room = bridgesRoom();
+            Object gb = room == null ? "no Bridges on the map" : dev.testkit.gametest.mod.Mod.staticCall(AS, "goBackNodes", room);
+            return gb == null ? null : gb instanceof String t ? t
+                    : get(gb, "missing") + " secret(s), " + ((List<?>) get(gb, "nodes")).size() + " node(s)";
+        } finally {
+            dev.testkit.gametest.mod.Mod.staticCall(score, "setSweep", false);
+            dev.testkit.gametest.mod.Mod.setField(AS, "pilot", false);
+        }
+    }
+
     private static void body(ClientGameTestContext ctx, String name, List<String> failures) {
         JsonObject route = JsonParser.parseString(HIS_ROUTE).getAsJsonObject();
         SimAutopilotTests.writeRoutes(ctx, Map.of("Archway", route));
@@ -285,6 +514,21 @@ public class SimMissedSecrets1226Tests implements FabricClientGameTest {
             });
         });
         ctx.waitTicks(10);
+        if (FULL.equals(name)) {
+            ctx.runOnClient(mc -> {
+                var server = mc.getSingleplayerServer();
+                var uuid = mc.player.getUUID();
+                server.execute(() -> {
+                    var inv = server.getPlayerList().getPlayer(uuid).getInventory();
+                    for (int i = 0; i < 36; i++) {
+                        if (inv.getItem(i).isEmpty()) {
+                            inv.setItem(i, new ItemStack(net.minecraft.world.item.Items.STICK));
+                        }
+                    }
+                });
+            });
+            ctx.waitTicks(10);
+        }
         SimAutopilotTests.Status arch = null;
         for (SimAutopilotTests.Status s : ctx.computeOnClient(SimAutopilotTests::readStatus)) {
             if (s.name().equals("Archway")) {
@@ -334,6 +578,7 @@ public class SimMissedSecrets1226Tests implements FabricClientGameTest {
                 }
                 if (log.stream().anyMatch(l -> l.contains("[MissedSecrets] Archway: item") && l.contains("taken,"))
                         || log.stream().anyMatch(l -> DEAR.equals(name) && l.contains("item 10,85,27 left - about"))
+                        || log.stream().anyMatch(l -> FULL.equals(name) && l.contains("10,85,27 left - the inventory is full"))
                         || log.stream().anyMatch(l -> OFF.equals(name) && l.contains("route Archway finished"))
                         && t > 600) {
                     break;
@@ -358,6 +603,15 @@ public class SimMissedSecrets1226Tests implements FabricClientGameTest {
         if (OFF.equals(name)) {
             if (steps > 0 || taken) {
                 failures.add("switched off, it still took " + steps + " step(s) toward the item");
+            }
+            return;
+        }
+        if (FULL.equals(name)) {
+            if (taken || log.stream().noneMatch(l -> l.contains("10,85,27 left - the inventory is full"))) {
+                failures.add("the item was not given up for the full inventory (" + steps + " step(s), taken " + taken + ")");
+            }
+            if (log.stream().anyMatch(l -> l.contains("item 10,85,27 not taken after"))) {
+                failures.add("it waited out an item that could not come");
             }
             return;
         }
