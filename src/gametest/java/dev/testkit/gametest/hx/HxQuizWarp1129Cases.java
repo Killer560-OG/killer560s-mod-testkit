@@ -149,9 +149,10 @@ final class HxQuizWarp1129Cases {
     private static volatile BlockPos leaveButton;
     private static volatile BlockPos leaveGoal;
     private static volatile int pressed;
-    private static int tickNo;
-    private static int pressTick = -1;
-    /** Ticks from each press to the first AOTV use after it. */
+    /** Tick ends on the wire so far: what the server counts the gap by (a hop goes at a tick's START, before our own hook there). */
+    private static volatile int tickEnds;
+    private static volatile int pressedAt = -1;
+    /** Tick ends from each press to the first AOTV use after it. */
     private static final java.util.List<Integer> GAPS = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
     private static boolean hooked;
 
@@ -163,12 +164,11 @@ final class HxQuizWarp1129Cases {
         if (!hooked) {
             hooked = true;
             net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.START_CLIENT_TICK.register(mc -> {
-                tickNo++;
                 if (leaveButton != null && mc.player != null
                         && (Boolean) Mod.staticCall("autopuzzles.AutoPuzzlesFeature", "quizPressForTest", leaveButton)) {
                     leaveButton = null;
                     pressed++;
-                    pressTick = tickNo;
+                    pressedAt = tickEnds;
                     Mod.staticCall(CE, "setExternalOwner", true);
                     Mod.staticCall(CE, "etherPathExact", leaveGoal, null);
                 }
@@ -189,14 +189,15 @@ final class HxQuizWarp1129Cases {
             long since = c.hx().head();
             c.onClient(mc -> {
                 pressed = 0;
-                pressTick = -1;
+                pressedAt = -1;
                 GAPS.clear();
                 dev.testkit.harness.PacketTrace.tap = p -> {
                     if (before != null) before.accept(p);
-                    if (p instanceof ServerboundUseItemPacket && pressTick >= 0 && mc.player != null
+                    if (p instanceof net.minecraft.network.protocol.game.ServerboundClientTickEndPacket) tickEnds++;
+                    if (p instanceof ServerboundUseItemPacket && pressedAt >= 0 && mc.player != null
                             && mc.player.getMainHandItem().is(net.minecraft.world.item.Items.DIAMOND_SHOVEL)) {
-                        GAPS.add(tickNo - pressTick);
-                        pressTick = -1;
+                        GAPS.add(tickEnds - pressedAt);
+                        pressedAt = -1;
                     }
                 };
                 return null;
@@ -225,7 +226,7 @@ final class HxQuizWarp1129Cases {
             int landed = warps(c) - warps0;
             int served = c.hx().events(since, "use_block").size();
             c.note("quiz leave: " + pressed + " press(es), server use_block " + served + ", " + landed
-                    + " warp(s) landed, ticks from press to warp " + GAPS);
+                    + " warp(s) landed, tick ends from press to warp " + GAPS);
             c.check(pressed >= 5 && served >= 5 && landed >= 5, pressed + " press(es), " + served + " on the server, " + landed
                     + " warp(s) landed: want 5 of each");
             c.check(GAPS.stream().filter(g -> g <= 4).count() * 2 >= GAPS.size() && GAPS.stream().allMatch(g -> g >= 2),

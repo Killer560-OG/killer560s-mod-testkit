@@ -907,7 +907,8 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
                 late.add("Q" + m.group(1) + " +" + by);
             }
         }
-        if (secret && !baseline && (name.equals(ROUTES) || isReturn(name))) {
+        // LOST is about refused presses: whether a round trip fits its countdowns is up to when he gets there, and it has its own proof.
+        if (secret && !baseline && !name.equals(LOST) && (name.equals(ROUTES) || isReturn(name))) {
             // The route feature must have acted before anything else is judged (a run with Auto Routes off tests nothing route-related).
             if (LogTap.since(mark).stream().anyMatch(l -> l.contains("Auto Routes is off - no secret routes"))) {
                 failures.add("Auto Routes was off: no route could run");
