@@ -15138,7 +15138,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     /** Client thread. Origin before manawarps-1228 has no such hook: nothing is armed there, and no hold comes. */
     private static void armForStart(boolean on) {
         try {
-            dev.testkit.gametest.mod.Mod.setField("autoclear.ClearHooks", "armedForStart",
+            dev.testkit.gametest.mod.Mod.setField("util.AutoHooks", "armedForStart",
                     (java.util.function.BooleanSupplier) () -> on);
         } catch (AssertionError | RuntimeException e) {
             // none on this jar
