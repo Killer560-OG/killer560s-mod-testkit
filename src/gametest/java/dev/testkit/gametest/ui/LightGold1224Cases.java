@@ -44,7 +44,21 @@ final class LightGold1224Cases {
                         return null;
                     });
                 }
-                check(c, theme, "Position Messages name", tab(c, "PosmsgTab"), " - ");
+                // Posmsg is off by default and lists its waypoints only while on; the name row reads "name §8- where".
+                Object posmsg = c.onClient(mc -> Mod.cfg("posmsg.PosmsgConfig"));
+                boolean on = c.onClient(mc -> (Boolean) Mod.call(posmsg, "isEnabledRaw"));
+                c.onClient(mc -> {
+                    Mod.call(posmsg, "setEnabled", true);
+                    return null;
+                });
+                Screen names = tab(c, "PosmsgTab");
+                press(c, names, "Turn on");
+                check(c, theme, "Position Messages name", names, "§8- ");
+                c.onClient(mc -> {
+                    Mod.call(posmsg, "setEnabled", on);
+                    Mod.call(posmsg, "save");
+                    return null;
+                });
                 Screen croesus = c.onClient(mc -> {
                     try {
                         Screen s = (Screen) Mod.cls("croesus.CroesusTrackerScreen").getConstructor(Screen.class)
