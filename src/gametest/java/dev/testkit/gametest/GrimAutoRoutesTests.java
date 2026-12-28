@@ -12965,8 +12965,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     }
 
     private static int weaponUses(ClientGameTestContext ctx) {
-        return ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall("com.killer560.hub.autoroutes.AwaitEvents",
-                "weaponUses"));
+        return ctx.computeOnClient(mc -> (Integer) dev.testkit.gametest.mod.Mod.field("autoroutes.AwaitEvents", "weaponUses"));
     }
 
     private static void actionBar(ClientGameTestContext ctx, String text) {
