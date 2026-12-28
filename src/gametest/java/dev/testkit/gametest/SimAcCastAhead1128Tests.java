@@ -156,6 +156,7 @@ public class SimAcCastAhead1128Tests implements FabricClientGameTest {
         int trips0 = count(ctx, AUTO, "tripsAhead");
         int uses0 = count(ctx, EXEC, "usesAhead");
         int corr0 = count(ctx, EXEC, "serverCorrections");
+        long mark = LogTap.mark();
         long m = LogTap.mark();
         ctx.runOnClient(mc -> {
             mc.options.renderDistance().set(16);
@@ -223,6 +224,13 @@ public class SimAcCastAhead1128Tests implements FabricClientGameTest {
         if (name.equals(GO_ON) && (trips0 < 0 || tripsAhead < MIN_TRIPS_AHEAD || w[1] < MIN_TRIPS_AHEAD)) {
             problems.add("trips from a landing in flight " + (trips0 < 0 ? "none" : tripsAhead) + ", warps on the tick after a"
                     + " cast ahead " + w[1] + ", want at least " + MIN_TRIPS_AHEAD + " of each");
+        }
+        if (name.equals(GO_ON)) {
+            long again = LogTap.since(mark).stream().filter(SimAcCastAhead1128Tests::searchedAgain).count();
+            println(name, "RESULT paths searched ahead and thrown away for a trip to the same block " + again);
+            if (again > 0) {
+                problems.add(again + " path(s) searched ahead were searched again for a trip to the same block");
+            }
         }
         long notCleared = rooms.stream().filter(r -> !r.cleared()).count();
         if (rooms.size() < 10 || notCleared > 0) {
@@ -403,6 +411,11 @@ public class SimAcCastAhead1128Tests implements FabricClientGameTest {
         if (trialsOn) {
             trial(tick);
         }
+    }
+
+    private static boolean searchedAgain(String l) {
+        String[] p = l.split("the path planned ahead was for | - this trip goes to |: searching");
+        return p.length > 2 && p[1].equals(p[2]);
     }
 
     /** Tells the mod of a click on the block under him in the tick a mob trip's last warp went out. */
