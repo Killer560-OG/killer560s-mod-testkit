@@ -240,6 +240,9 @@ public class SimNoway1224Tests implements FabricClientGameTest {
                     new Object[]{mc, mob, k});
         });
         ctx.waitTicks(10);
+        // The first search's mob is dead, so the sim checked the room off again; only now, with a live one, does it stay off.
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(state, "clearRoom", new Class<?>[]{String.class}, new Object[]{room}));
+        ctx.waitTicks(40);
         long mark = LogTap.mark();
         ctx.runOnClient(mc -> ModUnderTest.staticCall(AUTO, "clearRoom",
                 new Class<?>[]{String.class, Runnable.class, Consumer.class},
