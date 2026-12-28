@@ -690,23 +690,29 @@ tasks.matching { it.name == "runClientGameTest" }.configureEach {
 		}
 	}
 
+	// The client reads its tile from this file as it creates its window (MixinPlacedWindow); the placer writes it.
+	def windowRectFile = file("build/test-window.rect")
+	systemProperty "testkit.windowRectFile", windowRectFile.absolutePath
 	doFirst {
-		// Default: windowScreen from the machine configuration ("auto" lets the placer pick the monitor itself).
+		windowRectFile.delete()
+		// -PtestWindow=x,y,w,h (run-scenario.ps1's slot tile) is used as is; without it the placer claims a screen slot
+		// on windowScreen from the machine configuration.
 		def where = (project.findProperty("testWindow") ?: machineWindowScreen).toString().trim()
-		if (where != "off") {
-			def p = where.split(",")
-			def script = file("place-test-window.ps1")
-			if (script.exists() && (p.length == 4 || where == "auto")) {
-				// conhost --headless: the client has no console of its own, so a bare powershell would flash a window (cmdwindows-1119); no output is read
-				def cmd = ["conhost.exe", "--headless", "powershell", "-NoProfile", "-WindowStyle", "Hidden", "-File", script.absolutePath]
-				if (p.length == 4) {
-					cmd += ["-X", p[0], "-Y", p[1], "-Width", p[2], "-Height", p[3]]
-				}
-				// This checkout's root; the script anchors it with a trailing slash so a sibling
-				// checkout's client is never "a leftover" of this one.
-				cmd += ["-Marker", rootDir.absolutePath.replace('\\', '/')]
-				new ProcessBuilder(cmd).directory(script.parentFile).start()
-				logger.lifecycle("Test window will be moved to ${where}")
+		def script = file("place-test-window.ps1")
+		if (where != "off" && script.exists()) {
+			// conhost --headless: the client has no console of its own, so a bare powershell would flash a window (cmdwindows-1119)
+			def cmd = ["conhost.exe", "--headless", "powershell", "-NoProfile", "-WindowStyle", "Hidden", "-File", script.absolutePath]
+			def p = (project.findProperty("testWindow") ?: "").toString().split(",")
+			if (p.length == 4) {
+				cmd += ["-X", p[0], "-Y", p[1], "-Width", p[2], "-Height", p[3]]
+			}
+			// This checkout's root; the script anchors it with a trailing slash so a sibling
+			// checkout's client is never "a leftover" of this one.
+			cmd += ["-Marker", rootDir.absolutePath.replace('\\', '/')]
+			// Waited for: this first process only closes leftovers and starts the real mover detached. conhost ends its
+			// programs when Java closes the input pipe, so it must be done before this object can be collected.
+			if (!new ProcessBuilder(cmd).directory(script.parentFile).start().waitFor(30, java.util.concurrent.TimeUnit.SECONDS)) {
+				logger.warn("Test window placer did not start within 30 s")
 			}
 		}
 	}
