@@ -159,6 +159,7 @@ final class HxArrowPoison1225Cases {
             c.ctx().waitTicks(12);
             line(c, "");
             takeOut(c, "in the hub with Only In Dungeons ON", "", true);
+            hold(c, 1); // a bow already in hand is warned about as soon as the line comes back
             run(c, () -> Mod.call(cfg, "set", "dungeonsOnly", false));
             newRun(c);
             c.ctx().waitTicks(12);
