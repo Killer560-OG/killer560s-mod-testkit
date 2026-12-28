@@ -299,7 +299,9 @@ public class PhonePlayTests implements FabricClientGameTest {
             if (act == SameTick.Act.KEY_OPEN_CLICK) t.armedBy(() -> step0[0] > 15 && mc.options.keyUp.isDown());
             return t;
         });
-        for (int i = 0; i < ticks; i++) {
+        // Until his action and the phone's met in three server ticks: a turn of chance alone left some runs with none.
+        int want = act == SameTick.Act.KEY_OPEN_CLICK ? 1 : 3;
+        for (int i = 0; i < ticks || i < ticks * 5 && st.both() < want; i++) {
             step.run(i);
             step0[0] = i;
             ctx.waitTick();
@@ -366,7 +368,7 @@ public class PhonePlayTests implements FabricClientGameTest {
         rows.end("open the inventory", true, "", null);
         // His click is on hotbar slot 9, the phone's on the dirt.
         same("inventory click + his CLICK", SameTick.Act.CLICK, 1, p -> p instanceof ServerboundContainerClickPacket c && c.slotNum() < 40, 40, i -> {
-            if (i % 8 == 0) tapSlot(9 + i / 8, 0, false);
+            if (i % 8 == 0) tapSlot(9 + i / 8 % 27, 0, false);
         });
         key("esc");
         until(mc -> McCompat.screen(mc) == null, 20);
