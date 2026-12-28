@@ -63,7 +63,7 @@ final class LightGold1224Cases {
         }
     }
 
-    private static final String AURA = "cheatutils.CheatUtilsConfig";
+    private static final String AURA = "dungeonextras.DungeonExtrasConfig";
 
     private static Screen tab(UiCase c, String id) {
         return c.onClient(mc -> {
