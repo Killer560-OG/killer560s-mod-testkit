@@ -16,7 +16,8 @@ import java.util.regex.Pattern;
  * <ul>
  *   <li>1228-sim-ap-stcpuzzles-on: Puzzles With Secrets on: Ice Fill is solved before any clear starts, then a clear starts.</li>
  *   <li>1228-sim-ap-stcpuzzles-off: off: the puzzle is planned with the clears, as before.</li>
- *   <li>1228-sim-ap-stcpuzzles-stuck: on, with a puzzle that never finishes (its solver off): a clear starts all the same.</li>
+ *   <li>1228-sim-ap-stcpuzzles-stuck: on, with a puzzle that never finishes (Auto Ice Fill refuses the solver's Alternate Path): it is
+ *   given up and a clear starts all the same.</li>
  * </ul>
  */
 public class SimStcPuzzles1228Tests implements FabricClientGameTest {
@@ -25,6 +26,7 @@ public class SimStcPuzzles1228Tests implements FabricClientGameTest {
     private static final String STUCK = "1228-sim-ap-stcpuzzles-stuck";
     private static final String CFG = "autosecret.AutoSecretConfig";
     private static final String FILLED = "Sim ice fill: fill crossed";
+    private static Object optimized;
     private static final Pattern CLEAR = Pattern.compile("\\[AutoSecret\\] .*clear .+ room\\(s\\) away\\) - Auto Clear");
 
     @Override
@@ -59,8 +61,8 @@ public class SimStcPuzzles1228Tests implements FabricClientGameTest {
         int renderBefore = ctx.computeOnClient(mc -> mc.options.renderDistance().get());
         ctx.runOnClient(mc -> mc.options.renderDistance().set(16));
         Object mode = ctx.computeOnClient(mc -> Mod.get(CFG, "getMode"));
-        Object wait = ctx.computeOnClient(mc -> Mod.get(CFG, "getPuzzleWaitSeconds"));
         Object insta = ctx.computeOnClient(mc -> Mod.get(CFG, "isInstaClear"));
+        optimized = ctx.computeOnClient(mc -> Mod.get("puzzlesolvers.IceFillSolverConfig", "isOptimizedPath"));
         List<String> failures = new ArrayList<>();
         try {
             for (String n : names) {
@@ -70,10 +72,9 @@ public class SimStcPuzzles1228Tests implements FabricClientGameTest {
             ctx.runOnClient(mc -> {
                 mc.options.renderDistance().set(renderBefore);
                 Mod.set(CFG, "setMode", mode);
-                Mod.set(CFG, "setPuzzleWaitSeconds", wait);
                 Mod.set(CFG, "setInstaClear", insta);
                 Mod.set(CFG, "setPuzzlesWithSecrets", false);
-                Mod.set("puzzlesolvers.IceFillSolverConfig", "setEnabled", true);
+                Mod.set("puzzlesolvers.IceFillSolverConfig", "setOptimizedPath", optimized);
                 Mod.call(Mod.cfg(CFG), "save");
             });
         }
@@ -88,7 +89,7 @@ public class SimStcPuzzles1228Tests implements FabricClientGameTest {
         pins.put(0, "Entrance");
         pins.put(2, "Ice Fill");
         boolean ran = false;
-        for (int attempt = 0; attempt < 6 && !ran; attempt++) {
+        for (int attempt = 0; attempt < 24 && !ran; attempt++) {
             fails.clear();
             if (!SimAp1126Tests.build(ctx, name, pins, "floor E0 I2", fails)) {
                 continue;
@@ -122,8 +123,8 @@ public class SimStcPuzzles1228Tests implements FabricClientGameTest {
             Mod.set(CFG, "setInstaClear", false);
             Mod.set(CFG, "setMode", Mod.enumValue(CFG + "$Mode", "SECRET_THEN_CLEAR"));
             Mod.set(CFG, "setPuzzlesWithSecrets", !off);
-            Mod.set(CFG, "setPuzzleWaitSeconds", stuck ? 10 : 60);
-            Mod.set("puzzlesolvers.IceFillSolverConfig", "setEnabled", !stuck);
+            // The solver stays on, so the puzzle is still planned; Auto Ice Fill will not walk its Alternate Path.
+            Mod.set("puzzlesolvers.IceFillSolverConfig", "setOptimizedPath", stuck);
             ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autoroutes.AutoRoutesConfig"), "setEnabled", false);
         });
         ctx.waitTicks(10);
@@ -167,6 +168,9 @@ public class SimStcPuzzles1228Tests implements FabricClientGameTest {
         }
         if (puzzleAt < 0 || clearAt < 0 || clearAt < puzzleAt) {
             fails.add("the puzzle should start first and a clear after it: " + seen);
+        }
+        if (stuck && log.stream().noneMatch(l -> l.contains("[AutoSecret] puzzle Ice Fill: not finished in time"))) {
+            fails.add("the stuck puzzle was never given up: " + seen);
         }
         if (stuck ? filledAt >= 0 : filledAt < 0 || clearAt < filledAt) {
             fails.add(stuck ? "the puzzle was not meant to finish: " + seen : "a clear started before the puzzle was done: " + seen);
