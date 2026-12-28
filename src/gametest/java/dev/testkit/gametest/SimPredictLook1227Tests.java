@@ -122,7 +122,7 @@ public class SimPredictLook1227Tests implements FabricClientGameTest {
             hidden++;
             int[] sq = rect(ctx, t % 6 * 20, t / 6 * 20, 16, 16);
             List<int[]> on = on(fills, sq);
-            if (on.stream().noneMatch(f -> covers(f, sq) && dimmedType(ctx, f[4]))) {
+            if (on.stream().noneMatch(f -> covers(f, sq) && dimmedType(ctx, f[4])) && !slashed(ctx, fills, sq)) {
                 failures.add("guessed tile " + t + " is not its whole square in a lightly dimmed type color: " + show(on));
             }
             if (on.stream().anyMatch(f -> (f[4] >>> 24) != 0xFF && !background(ctx, f))) {
@@ -209,6 +209,57 @@ public class SimPredictLook1227Tests implements FabricClientGameTest {
         SimLayoutGuess1222Tests.showMap(ctx, SimLayoutGuess1222Tests.HALF);
         ctx.waitTicks(60);
         screenshot(ctx, "half");
+        // both puzzles of this floor are found here: the slashes left are trap and miniboss only
+        List<int[]> late = draw(ctx, new ArrayList<>());
+        int marked = 0;
+        for (int t = 0; t < 36; t++) {
+            int idx = t / 6 * 2 * 11 + t % 6 * 2;
+            int[] sq = rect(ctx, t % 6 * 20, t / 6 * 20, 16, 16);
+            if (ctx.computeOnClient(mc -> (Boolean) Mod.staticCall(PL, "drawsAt", idx)) && slashed(ctx, late, sq)) {
+                marked++;
+                if (inside(late, sq).stream().anyMatch(f -> dimmed(f[4], typeColor(ctx, "PUZZLE")))) {
+                    failures.add("tile " + t + " still slashes puzzle with both puzzles found: " + show(inside(late, sq)));
+                }
+            }
+        }
+        println(marked + " slashed tile(s) with half the floor open");
+        if (marked == 0) {
+            failures.add("no guessed room has slashes");
+        }
+        // chances in LayoutGuesser's order: normal, puzzle, trap, miniboss, blood, fairy, rare, entrance
+        String[][] kinds = {{"60 20 10 10", ""}, {"45 25 15 15", "3 2 1"}, {"10 0 45 45", "3 2"}, {"10 2 88 0", "2"}, {"5 90 3 2", "1"}};
+        for (String[] r : kinds) {
+            float[] chance = new float[8];
+            String[] parts = r[0].split(" ");
+            for (int i = 0; i < parts.length; i++) {
+                chance[i] = Integer.parseInt(parts[i]) / 100f;
+            }
+            int[] got = ctx.computeOnClient(mc -> (int[]) Mod.staticCall(PL, "undecided", (Object) chance));
+            String text = Arrays.stream(got).mapToObj(Integer::toString).collect(java.util.stream.Collectors.joining(" "));
+            if (!text.equals(r[1])) {
+                failures.add("undecided(" + r[0] + ") = [" + text + "], want [" + r[1] + "]");
+            }
+        }
+    }
+
+    private static int typeColor(ClientGameTestContext ctx, String type) {
+        return ctx.computeOnClient(mc -> (Integer) Mod.staticCall(PAINTER, "typeColor", type, Mod.cfg(MAP)));
+    }
+
+    private static List<int[]> inside(List<int[]> fills, int[] sq) {
+        return fills.stream().filter(f -> f[0] >= sq[0] && f[1] >= sq[1] && f[2] <= sq[2] && f[3] <= sq[3]).toList();
+    }
+
+    /** The square is made of dimmed pieces of at least two special colors, on a slant: a row of it changes color. */
+    private static boolean slashed(ClientGameTestContext ctx, List<int[]> fills, int[] sq) {
+        List<int[]> in = inside(fills, sq);
+        long area = in.stream().mapToLong(f -> (long) (f[2] - f[0]) * (f[3] - f[1])).sum();
+        long colors = Arrays.stream(new String[]{"PUZZLE", "TRAP", "CHAMPION"}).filter(type -> {
+            int real = typeColor(ctx, type);
+            return in.stream().anyMatch(f -> dimmed(f[4], real));
+        }).count();
+        return area == (long) (sq[2] - sq[0]) * (sq[3] - sq[1]) && colors >= 2
+                && in.stream().allMatch(f -> f[3] - f[1] < (sq[3] - sq[1]) / 2);
     }
 
     /** The map's own background (LiveMapHudElement.paintMap): the one fill over its whole frame, under everything. */
