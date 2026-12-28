@@ -161,6 +161,12 @@ public class SimPredictLook1227Tests implements FabricClientGameTest {
             failures.add("the real wither door is not on " + Arrays.toString(real) + ": " + show(on(fills, real)));
         }
 
+        // this floor's pick is a long shot (about 1 in 3)
+        println("texts " + texts);
+        if (!texts.contains("Blood?") || texts.contains("Blood")) {
+            failures.add("the unsure Blood Room is not labeled \"Blood?\": " + texts);
+        }
+
         SimLayoutGuess1222Tests.showMap(ctx, BLOOD_DOOR);
         ctx.waitTicks(60);
         texts.clear();
@@ -171,8 +177,24 @@ public class SimPredictLook1227Tests implements FabricClientGameTest {
             failures.add("the room behind the blood door is not drawn dimmed red: " + show(on(behind, bloodRoom)));
         }
         println("texts " + texts);
-        if (texts.stream().filter("Blood"::equals).count() != 1) {
-            failures.add("the guessed Blood Room has not one \"Blood\" label: " + texts);
+        if (texts.stream().filter("Blood"::equals).count() != 1 || texts.contains("Blood?")) {
+            failures.add("the sure Blood Room has not one \"Blood\" label: " + texts);
+        }
+        // the same pick at a low chance again: it stays "Blood", and the rule lets go only when the pick moves
+        SimLayoutGuess1222Tests.showMap(ctx, LayoutGuess1222Cases.SHOT);
+        ctx.waitTicks(60);
+        texts.clear();
+        draw(ctx, texts);
+        println("texts " + texts);
+        if (!texts.contains("Blood") || texts.contains("Blood?")) {
+            failures.add("the same pick did not stay \"Blood\": " + texts);
+        }
+        int[][] rule = {{-1, 5, 34, -1}, {-1, 5, 79, -1}, {-1, 5, 80, 5}, {5, 5, 34, 5}, {5, 7, 34, -1}, {5, 7, 90, 7}, {5, -1, 0, -1}};
+        for (int[] r : rule) {
+            int got = ctx.computeOnClient(mc -> (Integer) Mod.staticCall("livemap.PredictedLayout", "sureBlood", r[0], r[1], r[2] / 100f));
+            if (got != r[3]) {
+                failures.add("sureBlood(" + r[0] + ", " + r[1] + ", " + r[2] + "%) = " + got + ", want " + r[3]);
+            }
         }
 
         SimLayoutGuess1222Tests.showMap(ctx, LayoutGuess1222Cases.OPENED);
