@@ -1072,7 +1072,7 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
         List<String> way = ctx.computeOnClient(mc -> (List<String>) ModUnderTest.staticCall(KEY_ROOMS, "testRoomPath",
                 new Class<?>[]{String.class, String.class}, new Object[]{start, s.key()}));
         for (SimAutoClearTests.Room r : rooms) {
-            if (r.name().equals(s.key()) || r.name().equals(s.leaf()) || way.contains(r.name())
+            if (r.name().equals(s.key()) || r.name().equals(s.leaf()) || way.contains(r.name()) || r.name().endsWith("Trap") // (no warp out of one)
                     || !r.name().equals(start) && ctx.computeOnClient(mc -> ((List<?>) ModUnderTest.staticCall(KEY_ROOMS,
                     "testRoomPath", new Class<?>[]{String.class, String.class}, new Object[]{start, r.name()})).isEmpty())) {
                 continue;
