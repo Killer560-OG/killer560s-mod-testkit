@@ -686,6 +686,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         check(digs >= 2, "only " + digs + " player_action packet(s) for two breaker blocks");
 
         // ---- use at (10,20) facing -Z with the AOTV in hand (Instant Transmission) ----
+        // The breaker's route is still running, and a node added under a running route is only latched.
+        cmd(ctx, "/ar stop");
         ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(0));
         tpRel(ctx, 10.5, 20.5, 180f, 0f);
         ctx.waitTicks(5);
@@ -803,8 +805,14 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         for (String t : new String[]{"Node #3 ETHERWARP acted 0 tick", "Node #5 WALK acted 0 tick"}) {
             check(logHas(mark, t), "missing \"" + t + "\" - an action took longer than its firing tick");
         }
-        check(logHas(mark, "Node #1 ETHERWARP acted 0 tick") || logHas(mark, "Node #1 ETHERWARP acted 1 tick"),
-                "the first etherwarp took more than one tick");
+        // No look lands this floor block from both eye heights, so #1's use waits until the sneak is 3 ticks old: sooner,
+        // Hypixel may cast from the standing eye and overshoot.
+        int sneakTick = before.stream().filter(Sample::shift).mapToInt(Sample::tick).findFirst().orElse(-1);
+        int useTick = useTicks(before).stream().mapToInt(Sample::tick).findFirst().orElse(-1);
+        println("first etherwarp: sneak on tick " + sneakTick + ", use on tick " + useTick);
+        check(sneakTick >= 0 && useTick - sneakTick == 3, "the first etherwarp's use went " + (useTick - sneakTick)
+                + " tick(s) after its sneak (sneak " + sneakTick + ", use " + useTick + "), expected 3");
+        check(logHas(mark, "from both the standing and the crouched eye"), "the first etherwarp waited for another reason");
         check(logHasAll(mark, "Node #3 ETHERWARP acted 0 tick(s)", "sneak already held"),
                 "the sneak was not held from #1 through the stack into #3");
         // ---- sneak: down every tick from #1's use to #3's use, up for the walk ----
