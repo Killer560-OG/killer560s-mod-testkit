@@ -316,10 +316,17 @@ public class SimAcWarpLost1121Tests implements FabricClientGameTest {
             long spike = dev.testkit.harness.LagSpike.releasedAt() - dev.testkit.harness.LagSpike.startedAt();
             long seen = SimServerLagTests.lagLongest(ctx);
             int after = slowestLanding(ctx);
-            backTo(ctx, start, yaw);
-            WarpDrop.arm(hops);
-            WarpDrop.unanswered = true;
-            Flight lost = fly(ctx, t);
+            Flight lost;
+            int tries = 0;
+            do {   // the background search may have found a shorter way since: then the last warp of that one is the lost one
+                backTo(ctx, start, yaw);
+                WarpDrop.arm(hops);
+                WarpDrop.unanswered = true;
+                lost = fly(ctx, t);
+                if (WarpDrop.dropped == 0 && WarpDrop.seen > 0) {
+                    hops = WarpDrop.seen;
+                }
+            } while (WarpDrop.dropped == 0 && ++tries < 3);   // the ring holds five trips' landings: the stalled one's is still in it
             int retry = lost.wire.size() > hops ? lost.wire.get(hops) - lost.wire.get(hops - 1) : -1;
             String facts = String.format(java.util.Locale.US, "%d hop(s); stall of %d ms (%d ms measured), its flight ended %.1f blocks"
                     + " from the clean end; slowest recent landing %d tick(s) before it, %d after; then use %d unanswered (%d dropped):"
