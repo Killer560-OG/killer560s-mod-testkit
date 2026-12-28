@@ -314,6 +314,7 @@
 			"dev.testkit.gametest.SimAcQuiz1117Tests",
 			"dev.testkit.gametest.SimAp1126Tests",
 			"dev.testkit.gametest.SimApRoomPick1130Tests",
+			"dev.testkit.gametest.SimStcPuzzles1228Tests",
 
 			"dev.testkit.gametest.SimApAutoEnable1126Tests",
 			"dev.testkit.gametest.SimTttGaps1129Tests",
