@@ -117,6 +117,19 @@ final class SimAp3Trace1112 {
         ModUnderTest.staticCall("com.killer560.hub.leveraura.P3SectionTracker", "setSection", new Class<?>[]{int.class}, new Object[]{s});
     }
 
+    /** The auras {@link #begin} switched on: left on, Secret Aura aims through every later case's walk. */
+    static void aurasOff(ClientGameTestContext ctx) {
+        ctx.runOnClient(mc -> {
+            Object cu = ModUnderTest.config("com.killer560.hub.cheatutils.CheatUtilsConfig");
+            Object la = ModUnderTest.config("com.killer560.hub.leveraura.LeverAuraConfig");
+            for (String s : new String[]{"setSecretAuraEnabled", "setAuraLevers", "setAuraBossLevers", "setAuraNoRotate"}) {
+                ModUnderTest.set(cu, s, false);
+            }
+            ModUnderTest.set(la, "setSectionLevers", false);
+            ModUnderTest.set(la, "setSectionLeversEarly", false);
+        });
+    }
+
     static void runS4Blink(ClientGameTestContext ctx, List<String> f, String name, String start) throws Exception {
         boolean alignIn = name.equals(S4ALIGNIN); // s4lava-1204: he warps in at his live landing; its Fast Align crosses the jump node's box
         // zeeks's sim (ping 0): his wall Run holds for the phase, so the first shot lands him on the terminal and a slow Melody opens there.
@@ -203,6 +216,7 @@ final class SimAp3Trace1112 {
             }
             verifyTrace = null;
             realBreaker = realBurst = verify = s4Alone = s4Ping = false;
+            aurasOff(ctx);
             if (noRotate) {
                 noRotate = false;
                 ctx.runOnClient(mc -> ModUnderTest.call(ModUnderTest.staticCall("com.killer560.hub.cheatutils.CheatUtilsConfig", "getInstance"),
