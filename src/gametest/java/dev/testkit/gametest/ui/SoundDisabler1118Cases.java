@@ -301,7 +301,7 @@ final class SoundDisabler1118Cases {
             press(c, "Reset all");
             int still = c.onClient(mc -> (Integer) Mod.call(Mod.cfg(CFG), "soundCount"));
             c.check(still == 1, "the first Reset all click cleared the list (" + still + " left): it needs a confirming second click");
-            press(c, "Click again");
+            press(c, "Sure?");
             int left = c.onClient(mc -> (Integer) Mod.call(Mod.cfg(CFG), "soundCount"));
             c.check(left == 0, "Reset all after the second click left " + left + " changed sound(s)");
             c.check(listed(c).isEmpty(), "Changed only still lists " + listed(c) + " after Reset all");

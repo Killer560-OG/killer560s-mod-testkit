@@ -102,7 +102,7 @@ final class OnlineLook1222Cases {
     private record Icon(Box box, Object model) {
     }
 
-    private record Button(String label, Box box, boolean primary) {
+    private record Button(String label, Box box, boolean primary, boolean chip) {
     }
 
     /** A row as drawn: which row of the reply it is, its name, its count and its symbol (null: none on its line). */
@@ -751,7 +751,9 @@ final class OnlineLook1222Cases {
                 if (w.visible) {
                     buttons.add(new Button(net.minecraft.ChatFormatting.stripFormatting(w.getMessage().getString()),
                             new Box(w.getX(), w.getY(), w.getX() + w.getWidth(), w.getY() + w.getHeight()),
-                            Mod.cls("gui.SettingsButtonWidget").isInstance(w) && (Boolean) Mod.field(w, "primary")));
+                            Mod.cls("gui.SettingsButtonWidget").isInstance(w) && (Boolean) Mod.field(w, "primary"),
+                            Mod.cls("gui.SettingsButtonWidget").isInstance(w)
+                                    && Boolean.FALSE.equals(Mod.call(w, "toggleState"))));
                 }
             }
             Box panel = null;
@@ -841,7 +843,8 @@ final class OnlineLook1222Cases {
         double y = (b.y0 + b.y1) / 2 + 0.5;
         double row = ((int) (y * pic.scale) + 0.5) / pic.scale;
         double t = (row - (b.y0 + 2)) / Math.max(1, b.y1 - b.y0 - 4);
-        return new int[]{pic.at(b.x0 + 4.5, y), button.primary ? mix(look.primaryTop, look.primaryBottom, t)
+        // A tab that is not chosen is a recessed chip, not a raised button.
+        return new int[]{pic.at(b.x0 + 4.5, y), button.chip ? color("PILL_BG") : button.primary ? mix(look.primaryTop, look.primaryBottom, t)
                 : mix(look.buttonTop, look.buttonBottom, t)};
     }
 

@@ -403,7 +403,15 @@ final class SocialCases {
                         break;
                     }
                 }
-                if (drawn == null) {
+                int colon = label.indexOf(": ");
+                if (drawn == null && colon > 0) {
+                    // A setting's name and its value are two runs: both must be there, inside the button.
+                    for (String half : new String[]{label.substring(0, colon + 1), label.substring(colon + 2)}) {
+                        if (texts.stream().noneMatch(t -> t.s().equals(half) && t.inside(r, 2))) {
+                            out.add("label not drawn: " + label + " (" + half + ")");
+                        }
+                    }
+                } else if (drawn == null) {
                     out.add("label not drawn: " + label);
                 } else if (!drawn.inside(r, 2)) {
                     out.add("label outside its box: " + drawn + " in " + str(r));
