@@ -167,6 +167,13 @@ public class SimNoway1224Tests implements FabricClientGameTest {
             dig.remove(p.below());
         }
         place(ctx, dig);
+        // A roof over platform and corridor: open sky reads as outside the rooms, and a trip from there never gets the
+        // locked-door answer.
+        Map<BlockPos, BlockState> roof = new LinkedHashMap<>();
+        for (BlockPos p : dig.keySet()) {
+            roof.put(new BlockPos(p.getX(), floor + 9, p.getZ()), Blocks.BARRIER.defaultBlockState());
+        }
+        place(ctx, roof);
         Map<BlockPos, BlockState> box = new LinkedHashMap<>();
         int x0 = tomb.blocks().stream().mapToInt(BlockPos::getX).min().orElseThrow() - 6;
         int x1 = tomb.blocks().stream().mapToInt(BlockPos::getX).max().orElseThrow() + 6;
