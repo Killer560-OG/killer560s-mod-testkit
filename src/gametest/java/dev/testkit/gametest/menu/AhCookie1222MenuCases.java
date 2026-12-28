@@ -37,6 +37,8 @@ import java.util.regex.Pattern;
  *   <li>1222-menu-bzflip-cookie-refused: the Bazaar Flipper's /bz is answered by the refusal. It stops and says why
  *       (it sent /bz once more, then stopped on "the Bazaar menu never opened"). The next session, with the buff,
  *       still sends an unanswered /bz a second time.</li>
+ *   <li>1223-menu-ahrelist-between-songs (relist-harp-1223): the timed look comes due while his harp is open, three songs in a
+ *       row with 1.5 s between them. No /ah goes out between two songs; once he has had no menu open for 5 s, one does.</li>
  * </ul>
  */
 final class AhCookie1222MenuCases {
@@ -57,6 +59,7 @@ final class AhCookie1222MenuCases {
         MenuSuite.test(s, "1222-menu-ahrelist-cookie-refused", AhCookie1222MenuCases::refused);
         MenuSuite.test(s, "1222-menu-ahrelist-foreign-menu", AhCookie1222MenuCases::foreignMenu);
         MenuSuite.test(s, "1222-menu-ahrelist-world-wait", AhCookie1222MenuCases::worldWait);
+        MenuSuite.test(s, "1223-menu-ahrelist-between-songs", AhCookie1222MenuCases::betweenSongs);
         MenuSuite.test(s, "1222-menu-bzflip-cookie-refused", AhCookie1222MenuCases::flipperRefused);
     }
 
@@ -307,6 +310,34 @@ final class AhCookie1222MenuCases {
 
     /** Hypixel's "You may only use this command after 4s on the server!". */
     private static final long SERVER_WAIT_MS = 4_000L;
+
+    static void betweenSongs(Session c) throws Exception {
+        if (legit(c)) {
+            return;
+        }
+        MenuKit.reset(c);
+        boolean gate = c.onClient(mc -> (Boolean) Mod.staticCall("util.SkyblockGate", "isEnabled"));
+        try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
+            setUp(c, cfg, bareMain(), BazaarV3Cases.COOKIE_ON);
+            JsonObject harp = FlipCroesusCases.menu(HARP, 6,
+                    Map.of(37, FlipCroesusCases.item("minecraft:white_wool", "§dC")), Map.of());
+            for (int song = 1; song <= 3; song++) {
+                c.hx().call("menu.show", harp);
+                c.waitUntil("his harp on the client", mc -> title(mc).equals(HARP), 60);
+                look(c);
+                c.ctx().waitTicks(20);
+                c.ctx().runOnClient(mc -> mc.player.closeContainer());
+                c.ctx().waitTicks(30);
+                c.check(ah(c) == 0, "/ah went out right after his song " + song + ", before the next: " + c.commands());
+            }
+            awaitFirstAh(c); // he is done: the look still comes
+            waitDone(c, 400);
+            c.check(ah(c) == 1, "a second /ah: " + c.commands());
+            c.note("no /ah in three gaps between songs, one after the last; " + Relist1102MenuCases.status(c));
+        } finally {
+            cleanup(c, gate);
+        }
+    }
 
     static void worldWait(Session c) throws Exception {
         if (legit(c)) {

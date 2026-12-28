@@ -29,6 +29,8 @@ final class HxModChatDm1213Cases {
         s.test("1213-hx-modchat-leftparty", HxModChatDm1213Cases::leftParty);
         s.test("1213-hx-modchat-stranger-cmd", HxModChatDm1213Cases::strangerCommand);
         s.test("1213-hx-modchat-muted", HxModChatDm1213Cases::muted);
+        s.test("1228-hx-modchat-ignore", HxModChatDm1213Cases::ignore);
+        s.test("1228-hx-modchat-hidden", HxModChatDm1213Cases::hidden);
     }
 
     /** No party, Mod Chat at its defaults: /kc msg goes to the DM socket only, replies, failures and hostile input. */
@@ -257,6 +259,76 @@ final class HxModChatDm1213Cases {
                     "an unmuted line also went to Mod Chat: " + m.chats());
             c.note("Mod Chat got " + m.chats());
             m.close(c);
+        }
+    }
+
+    private static boolean shown(long mark, String text) {
+        return LogTap.since(mark).stream().anyMatch(l -> l.contains("[CHAT]") && l.contains(text));
+    }
+
+    /** /kc ignore hides a player's lines and private messages, survives a restart of the list, and is no word stolen from a message. */
+    private static void ignore(Session c) throws Exception {
+        String ign = "modchat.ModChatIgnore";
+        java.nio.file.Path file = c.onClient(mc -> (java.nio.file.Path) Mod.staticCall(ign, "path"));
+        byte[] his = java.nio.file.Files.exists(file) ? java.nio.file.Files.readAllBytes(file) : null;
+        try (Settings s = HxSpotifyDocCases.noData(new Settings(c)).with(MC, "Enabled", true).with(MC, "LogToChat", true)) {
+            java.nio.file.Files.deleteIfExists(file);
+            run(c, () -> Mod.setField(ign, "names", null));
+            c.waitUntil("the Mod Chat socket wanted", mc -> (Boolean) Mod.field(DM, "wanted"), 100);
+            FakeDm fake = FakeDm.install(c);
+            long mark = LogTap.mark();
+            fake.chat("HxNoisy", "before 1228");
+            c.waitUntil("a line before ignoring", mc -> shown(mark, "HxNoisy: before 1228"), 40);
+            type(c, "/kc ignore HxNoisy");
+            c.waitUntil("ignored", mc -> shown(mark, "HxNoisy is ignored in Mod Chat"), 40);
+            c.check(java.nio.file.Files.readString(file).contains("HxNoisy"), "the ignored player is not in " + file);
+            run(c, () -> Mod.setField(ign, "names", null)); // as after a restart: read from the file again
+            fake.chat("HXNOISY", "hidden 1228");
+            fake.deliver("{\"type\":\"dm\",\"from\":\"HxNoisy\",\"text\":\"hidden dm 1228\"}");
+            fake.chat("HxCalm", "others 1228");
+            c.waitUntil("another player's line", mc -> shown(mark, "HxCalm: others 1228"), 40);
+            c.check(!shown(mark, "hidden 1228") && !shown(mark, "hidden dm 1228"), "an ignored player was shown");
+            type(c, "/kc ignore");
+            c.waitUntil("the list", mc -> shown(mark, "You ignore: HxNoisy."), 40);
+            type(c, "/kc ignore " + HxKit.self(c));
+            c.waitUntil("not yourself", mc -> shown(mark, "You cannot ignore yourself."), 40);
+            type(c, "/kc ignore him he is new 1228");
+            c.waitUntil("a message that starts with the word", mc -> fake.chats().contains("ignore him he is new 1228"), 40);
+            type(c, "/kc unignore hxnoisy");
+            c.waitUntil("unignored", mc -> shown(mark, "is no longer ignored."), 40);
+            fake.chat("HxNoisy", "back 1228");
+            c.waitUntil("their line again", mc -> shown(mark, "HxNoisy: back 1228"), 40);
+            c.check(fake.chats().size() == 1, "a command went out as a message: " + fake.chats());
+            c.note("ignored over a re-read of the list, any case, chat and private; unignore brings the lines back");
+            fake.close(c);
+        } finally {
+            if (his == null) java.nio.file.Files.deleteIfExists(file);
+            else java.nio.file.Files.write(file, his);
+            run(c, () -> Mod.setField(ign, "names", null));
+        }
+    }
+
+    /** Lines with a listed word are not shown, honest ones that contain its letters are; the answer "muted" has its own text. */
+    private static void hidden(Session c) throws Exception {
+        try (Settings s = HxSpotifyDocCases.noData(new Settings(c)).with(MC, "Enabled", true).with(MC, "LogToChat", true)) {
+            c.waitUntil("the Mod Chat socket wanted", mc -> (Boolean) Mod.field(DM, "wanted"), 100);
+            FakeDm fake = FakeDm.install(c);
+            long mark = LogTap.mark();
+            String[] bad = {"you cracker 12281", "CR4CKERS!! 12282", "c r a c k e r 12283", "craaacker, 12284"};
+            String[] good = {"greetings from Pakistan 12291", "a spicy, suspicious raccoon 12292", "shenanigans in Niger and Nigeria 12293",
+                    "firecrackers in a cocoon 12294", "the con of S+ is F 7 4 5 12295", "chinchilla 12296"};
+            for (String b : bad) fake.chat("HxTalker", b);
+            for (String g : good) fake.chat("HxTalker", g);
+            c.waitUntil("every honest line", mc -> java.util.Arrays.stream(good).allMatch(g -> shown(mark, g)), 60);
+            for (String b : bad) c.check(!shown(mark, b), "shown: " + b);
+            fake.chat(HxKit.self(c), bad[0]);
+            c.waitUntil("you are told about your own", mc -> shown(mark, "That line has a word Mod Chat hides"), 40);
+            run(c, () -> Mod.setField(DM, "slowSaidMs", 0L));
+            fake.deliver("{\"type\":\"chat-fail\",\"reason\":\"muted\"}");
+            c.waitUntil("the muted line", mc -> shown(mark, "Staff muted you in Mod Chat."), 40);
+            c.check(!shown(mark, "Slow down"), "a mute reads as a rate limit");
+            c.note(bad.length + " hidden, " + good.length + " honest shown");
+            fake.close(c);
         }
     }
 
