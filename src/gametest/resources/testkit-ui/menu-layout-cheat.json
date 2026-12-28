@@ -367,7 +367,7 @@
       "auto mask": "Cheat build: puts on your next death item (Phoenix, then the mask in Order) after Storm dies. Uses the Auto Mask tab's Phoenix Route and Swap Step Delay.",
       "auto melody's harp": "Plays any song you open in Melody's Harp by itself, to the end (cheat build only).",
       "auto meow": "Replies with a random cat line when a chat message says meow, purr, nya or mew.",
-      "auto puzzles": "Cheat build only. Solves dungeon puzzle rooms for you; each puzzle's solver must also be on.",
+      "auto puzzles": "Cheat build only. Solves dungeon puzzle rooms for you; each puzzle's solver must also be on, except for Auto Water Board.",
       "auto routes": "Cheat build: records what you do in a dungeon room and replays it when you land on its start node.",
       "auto sell": "Sells items on your sell list automatically while a sell screen is open; start it with /autosell start.",
       "auto simon says": "",

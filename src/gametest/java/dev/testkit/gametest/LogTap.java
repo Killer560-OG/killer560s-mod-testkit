@@ -34,7 +34,7 @@ public final class LogTap {
     public static volatile java.util.function.Consumer<String> onModLine;
     /**
      * Parts of ERROR lines the running case causes on purpose (a planted fault the mod must report): {@link #modErrorsSince}
-     * leaves out a line holding one. {@code UiCase.run} empties it when the case ends.
+     * leaves out a line holding one. {@code UiCase.run} and {@code Session} empty it when the case ends.
      */
     public static final java.util.Set<String> EXPECTED_ERRORS = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private static long seq;
