@@ -86,9 +86,12 @@ public class Ap3RuntimeTests implements FabricClientGameTest {
             s.test("63-ap3-look-walk", Ap3RuntimeTests::caseLookWalk);
             s.test("63-ap3-1226-step-walk", Ap3RuntimeTests::caseStepAfterTp);
             s.test("63-ap3-look-queued", Ap3RuntimeTests::caseLookQueued);
-            s.test("63-ap3-path-speedup", c -> casePathSpeed(c, 0.274, 0.4, 400));
-            s.test("63-ap3-path-speeddown", c -> casePathSpeed(c, 0.4, 0.274, 400));
-            s.test("63-ap3-path-speedup-slow", c -> casePathSpeed(c, 0.274, 0.4, 2000));
+            s.test("63-ap3-path-speedup", c -> casePathSpeed(c, 0.274, 0.4, 400, null));
+            s.test("63-ap3-path-speeddown", c -> casePathSpeed(c, 0.4, 0.274, 400, null));
+            s.test("63-ap3-path-speedup-slow", c -> casePathSpeed(c, 0.274, 0.4, 2000, null));
+            // His own right click or scroll in every tick of it, so also in the one the new plan's keys and yaw take over.
+            s.test("63-ap3-path-speedup-use", c -> casePathSpeed(c, 0.274, 0.4, 400, SameTick.Act.USE));
+            s.test("63-ap3-path-speedup-swap", c -> casePathSpeed(c, 0.274, 0.4, 400, SameTick.Act.SWAP));
             s.test("63-ap3-use-walk", c -> caseUse(c, "63-ap3-use-walk", false, false));
             s.test("63-ap3-use-swap", c -> caseUse(c, "63-ap3-use-swap", true, false));
             s.test("63-ap3-use-on-block", c -> caseUse(c, "63-ap3-use-on-block", false, true));
@@ -741,7 +744,7 @@ public class Ap3RuntimeTests implements FabricClientGameTest {
      * on the last node, not past it. {@code beam} 2000: every re-plan uses up its 300 ms, as on a loaded PC, so it lands late
      * or unfinished.
      */
-    private static void casePathSpeed(Session c, double before, double after, int beam) {
+    private static void casePathSpeed(Session c, double before, double after, int beam, SameTick.Act act) {
         ClientGameTestContext ctx = c.ctx();
         double z = lane();
         Object from = node("PATH", LANE_X0 + 3.0, z, -90f, 0f, 1.0, 3.0);
@@ -752,10 +755,16 @@ public class Ap3RuntimeTests implements FabricClientGameTest {
         c.server().command("attribute @p minecraft:movement_speed base set " + before);
         Object cfg = ModUnderTest.staticCall(P + "Ap3Config", "getInstance");
         int hisBeam = (Integer) ModUnderTest.call(cfg, "getRouteBeam", new Class<?>[0], new Object[0]);
+        SameTick his = null;
         try {
             ctx.waitTicks(5);
+            if (act != null) {
+                Ap3SameTick1105Cases.rods(c);
+            }
             long mark = LogTap.mark();
             walkIntoRun(c, z, from, to);
+            his = act == null ? null : Ap3SameTick1105Cases.start(c, act, p -> p instanceof ServerboundMovePlayerPacket
+                    && Boolean.TRUE.equals(ModUnderTest.staticCall(EXEC, "isRunning")));
             int moving = 0;
             int changedAt = -1;
             int stood = 0;
@@ -775,6 +784,12 @@ public class Ap3RuntimeTests implements FabricClientGameTest {
                 arrived = there ? t : -1;
                 x = now;
             }
+            Ap3SameTick1105Cases.close(c, his);
+            if (his != null) {
+                c.note(his.report());
+                String why = his.verdict("Path at a new speed");
+                c.check(why == null, why);
+            }
             ctx.waitTicks(30);
             double end = onClient(ctx, mc -> mc.player.getX());
             boolean onNode = onClient(ctx, mc -> contains(to, mc.player.position()));
@@ -790,6 +805,8 @@ public class Ap3RuntimeTests implements FabricClientGameTest {
                 throw new AssertionError(res);
             }
         } finally {
+            Ap3SameTick1105Cases.close(c, his);
+            c.server().command("clear @p minecraft:blaze_rod");
             ModUnderTest.call(cfg, "setRouteBeam", new Class<?>[]{int.class}, new Object[]{hisBeam});
             c.server().command("attribute @p minecraft:movement_speed base set 0.1");
         }

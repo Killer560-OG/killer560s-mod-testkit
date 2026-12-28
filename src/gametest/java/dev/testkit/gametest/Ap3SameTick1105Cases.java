@@ -72,7 +72,7 @@ final class Ap3SameTick1105Cases {
     }
 
     /** Two blaze rods in slots 8 and 9 (his hand: a use that passes, sends use_item and no swing), slot 8 held. */
-    private static void rods(Session c) {
+    static void rods(Session c) {
         c.server().command("item replace entity @p hotbar." + ROD_A + " with minecraft:blaze_rod");
         c.server().command("item replace entity @p hotbar." + ROD_B + " with minecraft:blaze_rod");
         c.ctx().waitTicks(3);
@@ -92,14 +92,14 @@ final class Ap3SameTick1105Cases {
         return Boolean.TRUE.equals(Mod.field("ap3.Ap3Executor", "actFired"));
     }
 
-    private static SameTick start(Session c, SameTick.Act act, Predicate<Packet<?>> feature) {
+    static SameTick start(Session c, SameTick.Act act, Predicate<Packet<?>> feature) {
         // A left click every tick would hold AP3's act for good (ActionGate gives his queued click the tick), and so would a
         // right click every tick (the act's hotbar change waits out his use: PacketOrderE): every other tick, a 10 cps click.
         return onClient(c.ctx(), mc -> SameTick.start(act, act == SameTick.Act.DIG || act == SameTick.Act.USE_KEY ? 2 : 1,
                 feature, ROD_A, ROD_B));
     }
 
-    private static void close(Session c, SameTick st) {
+    static void close(Session c, SameTick st) {
         if (st != null) {
             onClient(c.ctx(), mc -> {
                 st.close();
