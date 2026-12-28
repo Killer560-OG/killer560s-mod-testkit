@@ -912,7 +912,9 @@ final class AutoDebuff1222Cases {
             int hit = 0;
             int asked = 0;      // mask swaps
             double top = FLOOR;
-            for (int i = 0; i < 420 && !(!two && came == 1 && w.age >= kind.ticks()); i++) {
+            // His use key takes ticks of the hand Human Mode locks: the same three Wither Impacts need the dragon longer.
+            int stay = kind.ticks() + (human && kind == Kind.WALK && act == SameTick.Act.USE_KEY ? 15 : 0);
+            for (int i = 0; i < 420 && !(!two && came == 1 && w.age >= stay); i++) {
                 int left = c.onClient(mc -> left());
                 if (act == SameTick.Act.TP) {
                     boolean near = !nearTp && left <= 5;
