@@ -240,14 +240,14 @@ public final class SimBlazePierce1227Tests {
     /** 93-solve-lowerblaze-nopierce */
     public static final class LowerNoPierce extends Room {
         public LowerNoPierce() {
-            super("lowerblaze-nopierce", false, "MACHINE_GUN_BOW", false, false, false, 1227L, 100, 0);
+            super("lowerblaze-nopierce", false, "MACHINE_GUN_BOW", false, false, false, 1227L, 100, 72);
         }
     }
 
     /** 93-solve-higherblaze-nopierce */
     public static final class HigherNoPierce extends Room {
         public HigherNoPierce() {
-            super("higherblaze-nopierce", true, "MACHINE_GUN_BOW", false, false, false, 1227L, 100, 0);
+            super("higherblaze-nopierce", true, "MACHINE_GUN_BOW", false, false, false, 1227L, 100, 75);
         }
     }
 
