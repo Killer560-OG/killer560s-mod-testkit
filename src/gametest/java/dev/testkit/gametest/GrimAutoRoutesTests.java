@@ -6183,8 +6183,19 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 check(blockRay, label + ": no use went with the lever click stored and a block in the server's ray - nothing tested");
             }
             if (st != null) {
-                dev.testkit.gametest.SameTick.judge(c, st, label, behind ? dev.testkit.gametest.SameTick.Expect.SHARE
-                        : dev.testkit.gametest.SameTick.Expect.ACTED);
+                boolean click = act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK;
+                dev.testkit.gametest.SameTick.judge(c, st, label, click ? dev.testkit.gametest.SameTick.Expect.INPUT
+                        : behind ? dev.testkit.gametest.SameTick.Expect.SHARE : dev.testkit.gametest.SameTick.Expect.ACTED);
+                if (click) {
+                    // Clicked in the use's tick, while the server still hears the warp's sneak (GrimAC MultiActionsC): the mod
+                    // holds the click until he stands, so it must reach the server behind the use, a tick end and an input between.
+                    List<String> types = wire.stream().map(x -> x.type().replace("minecraft:", "")).toList();
+                    int use = types.indexOf("use_item");
+                    int sent = types.indexOf("container_click");
+                    check(use >= 0 && sent > use && types.subList(use, sent).contains("client_tick_end")
+                            && types.subList(use, sent).contains("player_input"), label + ": his click did not go out behind the "
+                            + "warp's use and the sneak's release (use at " + use + ", click at " + sent + "): " + types);
+                }
             }
             noteFlags(c, s);
         } finally {
