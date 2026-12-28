@@ -398,6 +398,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.runOffClient(ctx, "1201-logic-acstall-noland", AcStall1201nCases::noLandRegion);
         LogicCase.runOffClient(ctx, "1201-logic-acstall-missrepeat", AcStall1201nCases::missRepeatSpot);
         LogicCase.run(ctx, "1228-logic-ac-keyretry", AcKeyRetry1228Cases::pace);
+        LogicCase.run(ctx, "1228-logic-ac-coldskip", AcColdSkip1228Cases::coldTrip);
         LogicCase.run(ctx, "1202-logic-ap-doorpath", LastRoom1202Cases::doorPath);
         LogicCase.runOffClient(ctx, "1202-logic-ap-instapick", LastRoom1202Cases::instaPick);
         LogicCase.runOffClient(ctx, "1202-logic-ap-instaroute", LastRoom1202Cases::instaRoute);
