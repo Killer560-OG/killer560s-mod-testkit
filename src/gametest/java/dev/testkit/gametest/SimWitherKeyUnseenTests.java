@@ -109,6 +109,14 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
         }
         return sum;
     }
+    /**
+     * witherkey-later-1227: a Wither Key lies out of pickup range, no key held. Room K (before the wither door) still has a
+     * mob, so the next room needs no door: no trip to the key until K's mob is dead; then the door is next and the key is
+     * fetched, the door opened and X cleared. RACE is the other half: X's own key lands out of range with no door left to
+     * open, and is left lying.
+     */
+    private static final String LATER_AC = "1227-sim-ac-keylater";
+    private static final String LATER_AP = "1227-sim-ap-keylater";
     private static final String TAG = "1122-witherkey-unseen";
     private static final String DUNGEON_STATE = "com.killer560.hub.secrets.DungeonState";
     private static final String SIM_STATE = "com.killer560.hub.roomsim.SimState";
@@ -141,6 +149,8 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
         if (!System.getProperty("testkit.scenario", "").isBlank()) {
             if (Scenario.named(AC)) rows.put(AC, false);
             if (Scenario.named(AP)) rows.put(AP, true);
+            if (Scenario.named(LATER_AC)) rows.put(LATER_AC, false);
+            if (Scenario.named(LATER_AP)) rows.put(LATER_AP, true);
             if (Scenario.named(RACE)) rows.put(RACE, true);
             if (Scenario.named(BK)) rows.put(BK, true);
             if (Scenario.named(GO)) rows.put(GO, true);
@@ -310,9 +320,10 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
         }
         ctx.waitTicks(20);
 
-        // ---- every mob room but X cleared (K too, so nothing walks into K for its own key) ----
+        // ---- every mob room but X cleared (K too, so nothing walks into K for its own key; not for the later rows) ----
+        boolean later = label.equals(LATER_AC) || label.equals(LATER_AP);
         for (SimAutoClearTests.Room r : rooms) {
-            if (r.mob() && !r.name().equals(setup.leaf())) {
+            if (r.mob() && !r.name().equals(setup.leaf()) && !(later && r.name().equals(setup.key()))) {
                 ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_ROOM_STATE, "markCleared",
                         new Class<?>[]{String.class}, new Object[]{r.name()}));
             }
@@ -324,6 +335,8 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
         SimAutoClearTests.Room roomX = rooms.stream().filter(x -> x.name().equals(setup.leaf())).findFirst().orElseThrow();
         List<SimAutoClearTests.Placed> placed = SimAutoClearTests.spawnIn(ctx, roomX, 1, false);
         ctx.waitTicks(30);
+        List<SimAutoClearTests.Placed> mobsInK = !later ? List.of()
+                : SimAutoClearTests.spawnIn(ctx, find(rooms, setup.key()), 1, false);
         // X entered through D from K: the sim shows X on the map only 8-15 server ticks after he stands in K (Hypixel's
         // 392-756 ms), stamps that tick and the first key click on D, and insta clears X when D opens before it shows.
         boolean armed = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(SIM_KEY_ROOM, "armForTest",
@@ -353,7 +366,7 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
         // ---- a Wither Key for the team ----
         long keyMark = LogTap.mark();
         // The STOP row has no Wither Key anywhere.
-        boolean haveKey = label.equals(STOP);
+        boolean haveKey = label.equals(STOP) || later;
         if (!haveKey) {
             ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_KEYS, "drop", new Class<?>[]{Minecraft.class, Vec3.class,
                     boolean.class}, new Object[]{mc, mc.player.position(), false}));
@@ -374,7 +387,7 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
             ModUnderTest.set(cfg, "setHyperionHops", true);
             // The race row leaves the key to the Autopilot: with Auto Clear's own pickup on, a clear that runs on past the
             // drop (random floor) takes the key itself and the row never reaches the decision it judges (lane 11-22).
-            ModUnderTest.set(cfg, "setPickUpKeys", !label.equals(RACE));
+            ModUnderTest.set(cfg, "setPickUpKeys", true);
             ModUnderTest.set(cfg, "setWalkWhenFaster", false);
         });
         SimAutoClearTests.setMode(ctx, "ANY_MOB_ROOM", "HYPERION");
@@ -418,6 +431,11 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
             SimDoorFace1213.run(ctx, failures, label, setup, pilot);
             return;
         }
+        if (later && (mobsInK.size() != 1 || !dropKeyAway(ctx, rooms, setup))) {
+            failures.add(label + ": the premise failed (" + mobsInK.size() + " mob(s) in " + setup.key() + ", or no room to"
+                    + " drop the key in off the way there)");
+            return;
+        }
         long mark = LogTap.mark();
         ctx.runOnClient(mc -> {
             if (pilot) {
@@ -426,6 +444,10 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
                 ModUnderTest.staticCall(AUTO, "start");
             }
         });
+        if (later) {
+            keyLater(ctx, failures, label, setup, mobsInK, placed, pilot, mark);
+            return;
+        }
         if (label.equals(STOP)) {
             keyLostStop(ctx, failures, label, setup, mark);
             return;
@@ -645,24 +667,28 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
                 }
             }
             int pick = indexOf(lines, "pick KEY Wither Key");
+            long lying = ctx.computeOnClient(mc -> ((List<?>) ModUnderTest.staticCall("com.killer560.hub.doorkeys.DungeonKeys",
+                    "known", new Class<?>[]{Minecraft.class}, new Object[]{mc})).stream()
+                    .filter(k -> !(Boolean) ModUnderTest.call(k, "blood", new Class<?>[0], new Object[0])).count());
             // Only a blood trip after the drop leaves the key behind: on a floor whose blood door is already reachable the
             // Autopilot may open it before X ("blood any time"), and the key must still be picked afterward (keyroom-insta-1202).
             int drop = indexOf(lines, "last starred mob died");
             int after = drop < 0 ? -1 : indexOf(lines.subList(drop, lines.size()), "going to the blood door");
             int bloodTrip = after < 0 ? -1 : drop + after;
             if (race) {
-                println(label + ": pick KEY wither line " + pick + ", going to the blood door line " + bloodTrip);
-                if (pick < 0 && indexOf(lines, "has obtained Wither Key!") >= 0
-                        && indexOf(lines, "has obtained Wither Key!") < bloodTrip) {
-                    failures.add(label + ": the premise failed (the key was picked up by standing near it before any decision)");
-                } else if (pick < 0) {
-                    failures.add(label + ": the Wither Key that dropped in the tick its room cleared was never picked as a target");
-                } else if (bloodTrip >= 0 && bloodTrip < pick) {
-                    failures.add(label + ": it went to the blood door (line " + bloodTrip + ") before picking the key (line "
-                            + pick + ")");
-                }
-                if (indexOf(lines, "has obtained Wither Key!") < 0) {
-                    failures.add(label + ": the Wither Key was never obtained");
+                println(label + ": pick KEY wither line " + pick + ", going to the blood door line " + bloodTrip
+                        + ", wither keys lying " + lying);
+                if (drop < 0) {
+                    failures.add(label + ": the premise failed (X's last starred mob never died)");
+                } else if (pick >= 0 || indexOf(lines, "key: going for the wither") >= 0
+                        || indexOf(lines, "key: a Wither Key") >= 0) {
+                    failures.add(label + ": it went for the far Wither Key with no wither door left to open");
+                } else if (indexOf(lines, "has obtained Wither Key!") >= 0) {
+                    failures.add(label + ": the premise failed (the key was picked up by standing near it)");
+                } else if (lying != 1) {
+                    failures.add(label + ": " + lying + " Wither Key(s) lying at the end, not the one dropped");
+                } else if (ticks >= CASE_TICKS) {
+                    failures.add(label + ": still running after " + CASE_TICKS + " ticks");
                 }
             } else {
                 boolean waited = indexOf(lines, "no blood key") >= 0;
@@ -778,16 +804,8 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
         if (!keyDropped) {
             failures.add(label + ": " + setup.leaf() + "'s Wither Key never dropped");
         }
-        if (pilot && keysAfter < 1) {
-            String miss = label + ": " + setup.leaf() + "'s Wither Key dropped but was not picked up (obtained " + keysAfter + ")";
-            if (timed) {
-                // The door row judges the door alone: Auto Secret can decide in the tick the key drops and leave it
-                // behind (acrev-door-1122 run 4), the pickup's own bug.
-                println(miss + " - recorded only, the pickup race is covered by ap-keyrace-1122");
-            } else {
-                failures.add(miss);
-            }
-        }
+        // X's key drops with no wither door left to open: it is left lying unless it fell in range (keyrace row).
+        println(label + ": " + setup.leaf() + "'s Wither Key obtained " + keysAfter + " time(s)");
     }
 
     /** {@link #PREOPEN}: the shut door's coal round cell {@code cell} turned to barrier, as an opening door stands, and the
@@ -1028,6 +1046,85 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
             }
         }
         return null;
+    }
+
+    /** A Wither Key in a room other than K and X, off the way to K, 10 to 38 blocks from him. */
+    private static boolean dropKeyAway(ClientGameTestContext ctx, List<SimAutoClearTests.Room> rooms, Setup s) {
+        String start = ctx.computeOnClient(mc -> roomNameAt(mc.player.getX(), mc.player.getZ()));
+        List<String> way = ctx.computeOnClient(mc -> (List<String>) ModUnderTest.staticCall(KEY_ROOMS, "testRoomPath",
+                new Class<?>[]{String.class, String.class}, new Object[]{start, s.key()}));
+        for (SimAutoClearTests.Room r : rooms) {
+            if (r.name().equals(s.key()) || r.name().equals(s.leaf()) || way.contains(r.name())
+                    || !r.name().equals(start) && ctx.computeOnClient(mc -> ((List<?>) ModUnderTest.staticCall(KEY_ROOMS,
+                    "testRoomPath", new Class<?>[]{String.class, String.class}, new Object[]{start, r.name()})).isEmpty())) {
+                continue;
+            }
+            Vec3 at = ctx.computeOnClient(mc -> {
+                int y = ((BlockPos) ModUnderTest.staticCall(LAYOUT, "cellCenter", new Class<?>[]{int.class},
+                        new Object[]{0})).getY();
+                BlockPos c = new BlockPos(r.x(), y, r.z());
+                BlockPos on = (BlockPos) ModUnderTest.staticCall("com.killer560.hub.livemap.autoclear.TeleportUtils",
+                        "etherwarpableInTile", new Class<?>[]{BlockPos.class, Vec3.class},
+                        new Object[]{c, Vec3.atCenterOf(c)});
+                return on == null ? null : new Vec3(on.getX() + 0.5, on.getY() + 1.0, on.getZ() + 0.5);
+            });
+            double d = at == null ? 0 : ctx.computeOnClient(mc -> mc.player.position().distanceTo(at));
+            if (d < 10 || d > 38) {
+                continue;
+            }
+            println("key dropped in " + r.name() + " at " + BlockPos.containing(at).toShortString() + ", "
+                    + Math.round(d) + " blocks from him in " + start);
+            ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_KEYS, "drop", new Class<?>[]{Minecraft.class, Vec3.class,
+                    boolean.class}, new Object[]{mc, at, false}));
+            ctx.waitTicks(20);
+            return true;
+        }
+        return false;
+    }
+
+    private static void keyLater(ClientGameTestContext ctx, List<String> failures, String label, Setup s,
+                                 List<SimAutoClearTests.Placed> inK, List<SimAutoClearTests.Placed> inX, boolean pilot,
+                                 long mark) {
+        boolean kAliveAtTrip = false;
+        int tripAt = -1;
+        int t = 0;
+        for (; t < CASE_TICKS; t++) {
+            ctx.waitTicks(1);
+            List<String> lines = LogTap.since(mark);
+            if (tripAt < 0 && (indexOf(lines, "key: a Wither Key") >= 0 || indexOf(lines, "key: going for the wither") >= 0)) {
+                tripAt = t;
+                kAliveAtTrip = !"dead".equals(SimAutoClearTests.aliveReport(ctx, inK).get(inK.get(0).id()));
+            }
+            if (t > 40 && !ctx.computeOnClient(mc -> pilot ? (Boolean) ModUnderTest.staticCall(PILOT, "isOn")
+                    : (Boolean) ModUnderTest.staticCall(AUTO, "isBusy"))) {
+                break;
+            }
+        }
+        List<String> lines = LogTap.since(mark);
+        for (String l : lines) {
+            if (l.contains("[AutoClear]") || l.contains("[AutoSecret]") || l.contains("[Autopilot]")
+                    || l.contains("[Keys]") || l.contains("Wither Key") || l.contains("WITHER door")) {
+                println("  log: " + l.replaceAll("^.*?(\\[AutoClear\\]|\\[AutoSecret\\]|\\[Autopilot\\]|\\[Keys\\]|\\[CHAT\\])",
+                        "$1"));
+            }
+        }
+        Map<UUID, String> x = SimAutoClearTests.aliveReport(ctx, inX);
+        println(label + ": " + t + " ticks; key trip at t=" + tripAt + ", " + s.key() + "'s mob alive then " + kAliveAtTrip
+                + "; X's mob " + x);
+        if (tripAt < 0) {
+            failures.add(label + ": no trip went for the key with the wither door the only way on");
+        } else if (kAliveAtTrip) {
+            failures.add(label + ": it went for the key before " + s.key() + " (no door needed) was cleared");
+        }
+        if (indexOf(lines, "has obtained Wither Key!") < 0 || indexOf(lines, "opened a WITHER door") < 0) {
+            failures.add(label + ": the key was not obtained or the wither door not opened");
+        }
+        if (!"dead".equals(x.get(inX.get(0).id()))) {
+            failures.add(label + ": the mob behind the door is " + x.get(inX.get(0).id()));
+        }
+        if (t >= CASE_TICKS) {
+            failures.add(label + ": still running after " + CASE_TICKS + " ticks (stood somewhere)");
+        }
     }
 
     private static int indexOf(List<String> lines, String part) {
