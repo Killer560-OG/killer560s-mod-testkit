@@ -2084,10 +2084,10 @@
    "index": null,
    "file": "src/main/java/com/killer560/hub/bugreport/BugReportFeature.java",
    "line": 500,
-   "regex": "(\\[ChatObserver] \\w+ threw on \").*",
+   "regex": "(\\[ChatObserver] \\S+ threw on \").*",
    "flags": null,
    "kind": "field",
-   "expr": "\"(\\\\[ChatObserver] \\\\w+ threw on \\\").*\""
+   "expr": "\"(\\\\[ChatObserver] \\\\S+ threw on \\\").*\""
   },
   {
    "id": "bugreport.BugReportFeature#LOG_LINE_START",
