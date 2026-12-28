@@ -63,6 +63,8 @@ public class SimKeyRoomTests implements FabricClientGameTest {
     private static final int CASE_TICKS = 3600;
     /** The last phase: the key room handed over (clearRoom, as Auto Secret and Autopilot do) instead of a whole clear. */
     private static boolean handover;
+    /** The handover's key lies out of pickup range: left for the door, not walked to. */
+    private static boolean handoverFar;
 
     /** The rooms of one case: the leaf behind the wither door, the key room in front of it, an unguarded one. */
     record Setup(String leaf, String key, String other, int door) {
@@ -70,6 +72,32 @@ public class SimKeyRoomTests implements FabricClientGameTest {
 
     /** 1216-sim-ac-keyledge: he starts on a pillar near the key room's door, with no way down on foot. */
     private static boolean ledge;
+    /** 1228-sim-ac-keyroom-shownwalk: the map shows the key room as discovered while he walks toward its door. */
+    private static boolean shown;
+
+    /** Only the shown phase, as its own case {@code name}. */
+    static void runShown(ClientGameTestContext ctx, String name) {
+        shown = true;
+        try {
+            run(ctx, name, false);
+        } finally {
+            shown = false;
+        }
+    }
+
+    /** The sim's armed room {@code name} reads as discovered from now on, as Hypixel's map item does. */
+    private static void showOnMap(String name) {
+        try {
+            var armed = dev.testkit.gametest.mod.Mod.cls("roomsim.SimKeyRoom").getDeclaredField("ARMED");
+            armed.setAccessible(true);
+            Object room = ((Map<?, ?>) armed.get(null)).get(name.toLowerCase(Locale.ROOT));
+            var discovered = room.getClass().getDeclaredField("discovered");
+            discovered.setAccessible(true);
+            discovered.setBoolean(room, true);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
+    }
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
@@ -117,6 +145,8 @@ public class SimKeyRoomTests implements FabricClientGameTest {
             if (ledgeOnly) {
                 ledge = true;
                 withRetry(ctx, failures, "ledge", true);
+            } else if (shown) {
+                withRetry(ctx, failures, "shown", true);
             } else {
             withRetry(ctx, failures, "control", false);
             withRetry(ctx, failures, "keyroom", true);
@@ -127,7 +157,8 @@ public class SimKeyRoomTests implements FabricClientGameTest {
             ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_KEY_ROOM, "clearLagForTest", new Class<?>[]{int.class},
                     new Object[]{5}));
             withRetry(ctx, failures, "handover", true);
-            // The key lying 6 blocks off (Auto Clear sees it first and walks to it); the clear trails by 40 ticks.
+            // The key lying 6 blocks off (left lying, fetched when its door is next); the clear trails by 40 ticks.
+            handoverFar = true;
             ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_KEY_ROOM, "dropFarForTest", new Class<?>[]{double.class},
                     new Object[]{6.0}));
             ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_KEY_ROOM, "clearLagForTest", new Class<?>[]{int.class},
@@ -140,6 +171,7 @@ public class SimKeyRoomTests implements FabricClientGameTest {
         } finally {
             ledge = false;
             handover = false;
+            handoverFar = false;
             ctx.runOnClient(mc -> ModUnderTest.staticCall(KEY_ROOMS, "testSetEnabled", new Class<?>[]{boolean.class},
                     new Object[]{true}));
             ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_KEY_ROOM, "dropFarForTest", new Class<?>[]{double.class},
@@ -324,14 +356,28 @@ public class SimKeyRoomTests implements FabricClientGameTest {
         }
         int pickedAt = -1;
         int leftAt = -1;
+        int droppedAt = -1;
         boolean finished = false;
         int ticks = 0;
         int waitingSince = -1;
+        int shownAt = -1;
         for (int t = 0; t < CASE_TICKS; t++) {
             ctx.waitTicks(1);
             ticks = t + 1;
+            if (shown && shownAt < 0) {
+                for (String l : LogTap.since(mark)) {
+                    if (l.contains("[AutoClear] key room: walking into " + setup.key() + " ")) {
+                        shownAt = t;
+                        ctx.runOnClient(mc -> showOnMap(setup.key()));
+                        break;
+                    }
+                }
+            }
             if (handover) {
                 for (String l : LogTap.since(mark)) {
+                    if (droppedAt < 0 && l.contains("its Wither Key drops at")) {
+                        droppedAt = t;
+                    }
                     if (pickedAt < 0 && (l.contains("[AutoClear] key: Wither Key #") && l.contains("picked up")
                             || l.contains("[AutoClear] key: a key was picked up in "))) {
                         pickedAt = t;
@@ -368,6 +414,17 @@ public class SimKeyRoomTests implements FabricClientGameTest {
             ctx.runOnClient(mc -> ModUnderTest.staticCall(AUTO, "cancel"));
         }
         PacketWatch.stop();
+        if (handoverFar) {
+            println("handover-far: key dropped at tick " + droppedAt + ", picked up at " + pickedAt + ", room left at "
+                    + leftAt);
+            if (droppedAt < 0 || leftAt < 0 || leftAt - droppedAt > 2 || pickedAt >= 0) {
+                failures.add("handover-far: the key room was not left on the drop with its far key lying (drop "
+                        + droppedAt + ", picked " + pickedAt + ", left " + leftAt + ")");
+                return;
+            }
+            fetchedForDoor(ctx, failures);
+            return;
+        }
         if (handover) {
             println("handover: key picked up at tick " + pickedAt + ", room left at tick " + leftAt);
             if (pickedAt < 0) {
@@ -400,7 +457,9 @@ public class SimKeyRoomTests implements FabricClientGameTest {
         boolean dropped = false;
         boolean noFootWay = false;
         boolean gaveUp = false;
+        boolean walkCut = false;
         for (String l : LogTap.since(mark)) {
+            walkCut |= l.contains("[AutoClear] key room: the map shows " + setup.key() + " at ");
             noFootWay |= l.contains("[AutoClear] key room: no way on foot from") && l.contains(setup.key());
             gaveUp |= l.contains("the key room " + setup.key() + " cannot be walked into");
             if (l.contains("[AutoClear]") || l.contains("Sim key room") || l.contains("Wither Key") || l.contains("WITHER door")
@@ -456,11 +515,20 @@ public class SimKeyRoomTests implements FabricClientGameTest {
             return;
         }
         // (a) never warped into, not insta cleared
-        if (!"walk".equals(enteredBy) || lost || insta) {
+        if (shown) {
+            println("shown: the map showed " + setup.key() + " at tick " + shownAt + ", the walk ended there " + walkCut
+                    + ", entered by " + enteredBy);
+            if (shownAt < 0 || !walkCut) {
+                failures.add("shown: he walked on although the map showed " + setup.key() + " (shown at tick " + shownAt + ")");
+            }
+            if (lost || insta) {
+                failures.add("shown: " + setup.key() + " was insta cleared, its key is lost");
+            }
+        } else if (!"walk".equals(enteredBy) || lost || insta) {
             failures.add("keyroom: " + setup.key() + " was entered by " + enteredBy + (lost || insta ? " and insta cleared -"
                     + " the key is lost" : ""));
         }
-        if (!onFoot || !keyWalk || walkIns < 1) {
+        if (!shown && !onFoot || !keyWalk || walkIns < 1) {
             failures.add("keyroom: no walk into " + setup.key() + " (sim on foot " + onFoot + ", walk line " + keyWalk
                     + ", walk-ins " + walkIns + ")");
         }
@@ -513,6 +581,28 @@ public class SimKeyRoomTests implements FabricClientGameTest {
      * and a third mob room O whose room path from him does not cross K or X. Null when the floor has none.
      */
     @SuppressWarnings("unchecked")
+    /** The key the handover left lying is fetched by the next run, and opens the door it is for. */
+    private static void fetchedForDoor(ClientGameTestContext ctx, List<String> failures) {
+        ctx.waitTicks(100);   // the map shows the key room cleared first: only the door sends him back
+        long mark = LogTap.mark();
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(AUTO, "start"));
+        boolean picked = false;
+        boolean opened = false;
+        for (int t = 0; t < CASE_TICKS && !(picked && opened); t++) {
+            ctx.waitTicks(1);
+            for (String l : LogTap.since(mark)) {
+                picked |= l.contains("[AutoClear] key: Wither Key #") && l.contains("picked up");
+                opened |= l.contains("the server took the key");
+            }
+        }
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(AUTO, "cancel"));
+        println("handover-far: the left key fetched " + picked + ", its door opened " + opened);
+        if (!picked || !opened) {
+            failures.add("handover-far: the key left lying was not fetched for its door (picked " + picked
+                    + ", opened " + opened + ")");
+        }
+    }
+
     private static Setup pick(ClientGameTestContext ctx, List<SimAutoClearTests.Room> rooms) {
         List<String> pairs = ctx.computeOnClient(mc -> (List<String>) ModUnderTest.staticCall(KEY_ROOMS, "testLeafPairs"));
         String here = ctx.computeOnClient(mc -> {

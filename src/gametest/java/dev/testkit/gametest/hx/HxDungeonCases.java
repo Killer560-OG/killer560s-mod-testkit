@@ -38,6 +38,7 @@ final class HxDungeonCases {
         runSummaryStart(s);
         shareSite(s);
         shareSiteNotice(s);
+        s.test("1228-hx-board-waits", dev.testkit.gametest.logic.ModBoardsCases::waits);
         rngMeter(s);
         blessings(s);
         classColors(s);
@@ -47,6 +48,7 @@ final class HxDungeonCases {
         doorKeys(s);
         architect(s);
         autoGfsUnknown(s);
+        s.test("1223-hx-gfs-second-item", HxDungeonCases::gfsSecond); // registers /gfs: after the case that needs none
         quiz(s);
         liveMap(s);
         mapShare(s);
@@ -941,6 +943,51 @@ final class HxDungeonCases {
                 }
             }
         });
+    }
+
+    /**
+     * Hypixel's answer to one /gfs lets the next item be asked for at once; until it answers nothing goes out. All of it runs
+     * inside the 5 s a request may stay unanswered, so the timeout cannot be what let the later ones through.
+     */
+    private static void gfsSecond(Session c) {
+        String GFS = "gfs.LegitGfs";
+        String SACKS = "util.SackCommands";
+        boolean was = c.onClient(mc -> (Boolean) Mod.staticCall(GFS, "isEnabled"));
+        try {
+            hub(c);
+            c.hx().stub(null, "gfs");
+            c.hx().give(4, "minecraft:air");
+            run(c, () -> {
+                Mod.staticCall(GFS, "setEnabled", true);
+                Mod.staticCall(SACKS, "answered");
+            });
+            c.ctx().waitTicks(5);
+            type(c, "/k gfs pearl");
+            long at = System.currentTimeMillis();
+            awaitCommand(c, "gfs ender_pearl 16", 40);
+            c.hx().chat("Moved over to the Dungeon Hub.");
+            c.ctx().waitTicks(3);
+            type(c, "/k gfs boom");
+            c.waitUntil("the refusal line", mc -> ((java.util.List<net.minecraft.client.multiplayer.chat.GuiMessage>) Mod.field(dev.testkit.compat.McCompat.chat(mc), "allMessages"))
+                    .stream().anyMatch(g -> g.content().getString().contains("Can't refill Superboom TNT here")), 60);
+            c.check(commandsStarting(c, "gfs").size() == 1, "before Hypixel answered the server saw " + commandsStarting(c, "gfs"));
+            c.hx().chat("Moved 16 Ender Pearl from your Sacks to your inventory.");
+            c.ctx().waitTicks(3);
+            type(c, "/k gfs boom");
+            awaitCommand(c, "gfs superboom_tnt 64", 20);
+            c.hx().chat("You have no Superboom TNT in your Sacks!");
+            c.ctx().waitTicks(3);
+            type(c, "/k gfs leap");
+            awaitCommand(c, "gfs spirit_leap 16", 20);
+            long took = System.currentTimeMillis() - at;
+            c.check(took < 4800, "premise: the three requests took " + took + " ms, want them inside the 5 s timeout");
+            c.note(commandsStarting(c, "gfs") + " in " + took + " ms");
+        } finally {
+            run(c, () -> {
+                Mod.staticCall(GFS, "setEnabled", was);
+                Mod.staticCall(SACKS, "answered");
+            });
+        }
     }
 
     // ---- 115 Auto GFS on a server with no /gfs --------------------------------------------------------------------

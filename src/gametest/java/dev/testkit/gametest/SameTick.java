@@ -49,13 +49,15 @@ import java.util.function.Predicate;
  *   <li>{@link Act#USE_CLICK} (argrim-planuse-exp-1125): his right click pressed at END (START actors see it queued), sent
  *       at the next START LATE as vanilla's {@code startUseItem} on that tick's own pick, so its packets are his. Use it,
  *       not USE, where his crosshair may be on a block: USE's bare use_item before a block click is PacketOrderN.</li>
+ *   <li>{@link Act#USE_FIRST}: USE's right click, sent only by {@link #injectNow}: the case puts it ahead of the
+ *       feature's packets in the tick (a hotbar swap behind it is PacketOrderE).</li>
  * </ul>
  * Packets sent while the player's action runs (or, for SWAP / ATTACK / DIG, the packet vanilla sends for it next tick)
  * are his; a teleport accept is marked (T) and is neither. Everything else matching the case's predicate is the feature's.
  */
 public final class SameTick implements AutoCloseable {
 
-    public enum Act { USE, ATTACK, DIG, SWAP, CLICK, SCREEN_CLICK, TP, DIG_HELD, USE_KEY, OPEN_CLICK, CLOSE, USE_CLICK, KEY_OPEN_CLICK, MOVE, HOTBAR_USE }
+    public enum Act { USE, ATTACK, DIG, SWAP, CLICK, SCREEN_CLICK, TP, DIG_HELD, USE_KEY, OPEN_CLICK, CLOSE, USE_CLICK, KEY_OPEN_CLICK, MOVE, USE_FIRST, HOTBAR_USE }
 
     private static final Identifier EARLY = Identifier.parse("testkit:sametick_early");
     private static final Identifier LATE = Identifier.parse("testkit:sametick_late");
@@ -135,7 +137,7 @@ public final class SameTick implements AutoCloseable {
             };
             ClientTickEvents.END_CLIENT_TICK.register(mc -> {
                 SameTick s = active;
-                if (s != null && s.act != Act.USE && !s.behindFeature) s.inject(mc);
+                if (s != null && s.act != Act.USE && s.act != Act.USE_FIRST && !s.behindFeature) s.inject(mc);
             });
         }
         SameTick s = new SameTick(act, every, feature, slotA, slotB);
@@ -200,7 +202,7 @@ public final class SameTick implements AutoCloseable {
         injecting = true;
         try {
             switch (act) {
-                case USE -> {
+                case USE, USE_FIRST -> {
                     // A stick's use passes, so vanilla sends the use_item and no swing. Its crosshair is the one from before
                     // this tick's pick, and a block under it gets no use_item_on: see USE_CLICK.
                     injectHit = hitType(mc);

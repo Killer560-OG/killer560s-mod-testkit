@@ -386,11 +386,11 @@ public final class SimPuzzleDoneTests {
      * Autopilot's PUZZLE_WAIT, leaves within 5 s of being switched on; it used to stand until the puzzle timeout (45 s+).
      * Cases 93-solve-higherblaze-noreposition and 93-solve-creeperbeams-noreposition.
      */
-    static final class LeaveNoReposition extends SolveExtra {
+    static class LeaveNoReposition extends SolveExtra {
         private final String room;
         private String armWhy = "not armed";
-        private long seen;
-        private int left = -1;
+        long seen;
+        int left = -1;
         private String leftLine = "";
         private String waited = "";
 
@@ -460,6 +460,97 @@ public final class SimPuzzleDoneTests {
             String line = "NOREPOSITION " + room + ": left t=" + left + " [" + leftLine + "] after [" + waited + "]";
             SimPuzzleSpeedTests.say(name, line);
             return line;
+        }
+    }
+
+    /**
+     * As {@link LeaveNoReposition}, but the auto acts before it has to wait: he stands on the silverfish's cell, so Auto Ice
+     * Path shoots once and cannot follow the fish (pathing off too). Its free camera stayed held, so it read as working for
+     * as long as he stood there, and Auto Secret, Auto Clear and Auto Routes held for an auto that only waited for him.
+     */
+    static final class LeaveAfterShot extends LeaveNoReposition {
+        private static final int WATCHED = 40;
+        private boolean shot;
+        private int after;
+        private int working;
+
+        LeaveAfterShot() {
+            super("Ice Path");
+        }
+
+        @Override
+        void configure(Object auto, Object cheat) {
+            super.configure(auto, cheat);
+            ModUnderTest.set(auto, "setAutoPuzzlePathingEnabled", false);
+        }
+
+        @Override
+        void beforeAutoOn(ClientGameTestContext ctx) {
+            double[] cell = ctx.computeOnClient(mc -> {
+                String solver = "com.killer560.hub.puzzlesolvers.IcePathSolverFeature";
+                List<?> path = (List<?>) ModUnderTest.staticCall(solver, "getPath");
+                if (!(ModUnderTest.staticCall(solver, "getSilverfish") instanceof net.minecraft.world.entity.Entity fish)
+                        || path.isEmpty()) {
+                    return null;
+                }
+                double ice = ((net.minecraft.world.phys.Vec3) path.get(0)).y;
+                return new double[]{fish.getBlockX() + 0.5, Math.floor(ice) + 1, fish.getBlockZ() + 0.5};
+            });
+            SimPuzzleSolveTests.teleport(ctx, name, cell, "on the silverfish's cell");
+            super.beforeAutoOn(ctx);
+        }
+
+        @Override
+        void tick(ClientGameTestContext ctx, int t, int solvedAt, boolean container) {
+            for (String l : LogTap.since(seen)) {
+                shot |= l.contains("[AutoIcePath] hit 1 from");
+            }
+            boolean gone = left >= 0;
+            super.tick(ctx, t, solvedAt, container);
+            if (gone) {
+                after++;
+                if (ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(
+                        "com.killer560.hub.autopuzzles.AutoPuzzleActivity", "isWorking"))) {
+                    working++;
+                }
+            }
+        }
+
+        @Override
+        boolean satisfied() {
+            return after >= WATCHED;
+        }
+
+        @Override
+        String verdict(ClientGameTestContext ctx, int solvedAt) {
+            String bad = super.verdict(ctx, solvedAt);
+            if (bad != null) {
+                return bad;
+            }
+            if (!shot) {
+                return "Auto Ice Path never shot, so it never took the camera and nothing was tested";
+            }
+            return working == 0 ? null : "Auto Ice Path still read as working on " + working + " of " + after
+                    + " ticks after Auto Secret left it: all other automation holds for it";
+        }
+
+        @Override
+        String summary() {
+            return super.summary() + ", working on " + working + " of " + after + " ticks after that";
+        }
+    }
+
+    /** Ice Path with Etherwarp Reposition off, after its first shot (see {@link LeaveAfterShot}): 93-solve-icepath-noreposition. */
+    public static final class IcePathNoReposition extends SimPuzzleSolveTests.Base {
+        public IcePathNoReposition() {
+            super(new SimPuzzleSolveTests.Spec("icepath-noreposition", "Ice Path", "setAutoIcePathEnabled",
+                    "isAutoIcePathEnabled", "IcePathSolverConfig", "SimIcePathPuzzle", SimPuzzleSolveTests.TERM_SLOT, false, 60,
+                    SimPuzzleSolveTests.Approach.NONE, "IcePathSolverFeature.getPath", "IcePathSolverFeature.getSilverfish"));
+        }
+
+        @Override
+        SolveExtra extra() {
+            return new LeaveAfterShot();
         }
     }
 

@@ -11,6 +11,8 @@ import java.util.concurrent.ForkJoinWorkerThread;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.LongSupplier;
 
 /**
  * Whether a waiting pool thread has a task it has not begun. When the PC is full a woken thread gets its turn 10 to 30 ms later,
@@ -46,6 +48,23 @@ final class Handed {
     private static Field open(Field field) {
         field.setAccessible(true);
         return field;
+    }
+
+    /** What the JDK's HttpClient whose selector this thread runs is still owed, web sockets left out: they stay open. Null for any other thread. */
+    static LongSupplier owed(Thread thread) {
+        try {
+            Object holder = HOLDER.get(thread);
+            Object task = holder == null ? null : TASK.get(holder);
+            if (task == null || !task.getClass().getName().equals("jdk.internal.net.http.HttpClientImpl$SelectorManager")) {
+                return null;
+            }
+            Object client = open(task.getClass().getDeclaredField("owner")).get(task);
+            AtomicLong all = (AtomicLong) open(client.getClass().getDeclaredField("pendingOperationCount")).get(client);
+            AtomicLong sockets = (AtomicLong) open(client.getClass().getDeclaredField("pendingWebSocketCount")).get(client);
+            return () -> all.get() - sockets.get();
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     static boolean over(Thread thread) {

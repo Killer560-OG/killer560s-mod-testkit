@@ -17,7 +17,7 @@ import net.minecraft.world.phys.Vec3;
  * use then traces {@link #TRACE} blocks from the eye along the look the server last HEARD - the last movement packet's;
  * a 1.8 use carries no rotation of its own - and when that ray meets a block while a verdict is stored, the use is taken as
  * the click's second half: it fires nothing, replays the verdict and clears it. A ray that meets nothing is a right click in
- * the air: it fires, and the verdict stays stored.
+ * the air: it fires, and the verdict stays stored. From {@link #EXPIRES} client tick ends on the click takes no use any more.
  *
  * <p>killer560's Mod Only Test log of a real run (2026-10-14 17:22-17:29): six Auto Routes etherwarps a tick after a chest
  * or lever click with the AOTV in hand did nothing ("no landing after 61 ticks", no chat line), every retry 3 s later
@@ -67,8 +67,11 @@ public final class HypixelUseAfterClick {
     private static boolean denied;
     private static int storedTick;
     private static BlockPos storedPos;
-    /** A client tick ended since the stored click: a use now is not that click's own second half. */
-    private static boolean movedSinceClick;
+    /** Client tick ends after which a stored click takes no use (his Hypixel logs, use-halfclick-turntick-1223: from the third
+     *  on 109 of 115 teleports fired with the heard look on a block, 95%, as with it on nothing). */
+    public static final int EXPIRES = 3;
+    /** Client tick ends since the stored click: with none, a use now is that click's own second half. */
+    private static int ticksSinceClick;
     private static net.minecraft.world.item.Item clickItem;
     private static int tickEnds;
 
@@ -142,13 +145,15 @@ public final class HypixelUseAfterClick {
         denied = !sp.getItemInHand(dev.testkit.compat.McPackets.useItemOnHand(packet)).isEmpty();
         storedTick = sp.level().getServer().getTickCount();
         storedPos = pos.immutable();
-        movedSinceClick = false;
+        ticksSinceClick = 0;
     }
 
     /** Server thread: a client tick ended (its tick-end packet arrived). */
     public static void onMove() {
-        movedSinceClick = true;
         tickEnds++;
+        if (++ticksSinceClick >= EXPIRES) {
+            stored = false;
+        }
     }
 
     /** The {@link #sameItemGap} rule. A use in the click's own tick is the click's second half and is not judged. */
@@ -190,7 +195,7 @@ public final class HypixelUseAfterClick {
         }
         stored = false;
         int gap = sp.level().getServer().getTickCount() - storedTick;
-        if (!movedSinceClick) {
+        if (ticksSinceClick == 0) {
             pairedSameTick++;
             return denied;
         }
