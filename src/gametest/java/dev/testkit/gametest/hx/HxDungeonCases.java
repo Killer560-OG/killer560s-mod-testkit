@@ -38,6 +38,7 @@ final class HxDungeonCases {
         runSummaryStart(s);
         shareSite(s);
         shareSiteNotice(s);
+        s.test("1228-hx-board-waits", dev.testkit.gametest.logic.ModBoardsCases::waits);
         rngMeter(s);
         blessings(s);
         classColors(s);
