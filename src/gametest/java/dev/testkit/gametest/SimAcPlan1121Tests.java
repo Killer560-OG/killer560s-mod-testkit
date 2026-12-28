@@ -1747,7 +1747,8 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
             int need = drawLost ? min - 1 : min;
             System.out.println("[" + name + "] armed " + armList.size() + " " + armList + "; insta cleared " + instaAt.size()
                     + " " + instaSeq + " in " + lastTick + " ticks: " + seq);
-            row(name, instaAt.size() >= need, "armed " + armList.size() + ", insta cleared " + instaAt.size() + " "
+            boolean midas = instaLines.stream().anyMatch(l -> l.contains("insta clear King Midas"));
+            row(name, instaAt.size() >= need && !midas, (midas ? "King Midas was priced as an insta clear; " : "") + "armed " + armList.size() + ", insta cleared " + instaAt.size() + " "
                     + instaSeq + " (" + need + " needed" + (drawLost ? ": the sim showed the first pick " + first
                     + " before the first warp landed" : "") + "), " + lastTick + " ticks");
             return;
