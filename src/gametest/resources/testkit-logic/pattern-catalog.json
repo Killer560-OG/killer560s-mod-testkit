@@ -1,14 +1,14 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-28T00:55:03",
+ "generatedAt": "2026-12-28T02:55:41",
  "modSource": "batch",
- "modGitSha": "0e012c1979d3bb03de491aa92dbedc4e8f62cf6a",
+ "modGitSha": "42788f844162ea2797c40d7619e10fdc5e25b890",
  "modSourceDirty": false,
- "count": 1120,
+ "count": 1121,
  "byKind": {
   "dynamic": 14,
   "element": 63,
-  "field": 996,
+  "field": 997,
   "local": 47
  },
  "unresolved": 180,
@@ -1020,6 +1020,18 @@
    "flags": null,
    "kind": "field",
    "expr": "\"\\\\d{1,3}(?:\\\\.\\\\d{1,3})?|\\\\.\\\\d{1,3}\""
+  },
+  {
+   "id": "autosecret.GreenRoomStart#COUNTDOWN",
+   "cls": "autosecret.GreenRoomStart",
+   "field": "COUNTDOWN",
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/autosecret/GreenRoomStart.java",
+   "line": 89,
+   "regex": "Starting in ([1-5]) seconds?\\.",
+   "flags": null,
+   "kind": "field",
+   "expr": "\"Starting in ([1-5]) seconds?\\\\.\""
   },
   {
    "id": "autosecret.InstaClearTracker#ZERO_HEALTH",
