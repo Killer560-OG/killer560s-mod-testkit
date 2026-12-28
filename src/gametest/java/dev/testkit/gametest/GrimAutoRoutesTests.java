@@ -450,6 +450,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             }
             s.test("62-argrim-breaker", GrimAutoRoutesTests::caseBreaker);
             s.test("62-argrim-1013-breakerfall", GrimAutoRoutesTests::caseBreakerFall); // ar breaker linger (2026-10-13)
+            s.test("62-argrim-1216-same-linger-use", GrimAutoRoutesTests::caseLingerSameUse); // audit-ap3b-1216 #1
             // newtrap-fall-1127: a breaker node digs the block under him and a column 9 blocks lower, with a real round trip.
             s.test("62-argrim-1127-breakerfall-lag", c -> caseBreakerFallLag(c, 150, 0));
             s.test("62-argrim-1127-breakerfall-stall", c -> caseBreakerFallLag(c, 100, 350));
@@ -1205,6 +1206,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 }
                 for (String act : new String[] {"use", "attack", "swap", "openclick", "tp", "second"}) {
                     s.test("62-argrim-1227-same-puzzlehand-" + act, c -> caseIdleHand(c, act, false, "puzzle"));
+                }
+                // manawarps-1228: an auto armed before the run's start has the sword held at a full bar until the first use.
+                s.test("62-argrim-1228-starthand", c -> caseIdleHand(c, null, false, "start"));
+                for (String act : new String[] {"use", "attack", "dig", "swap", "openclick", "tp", "second"}) {
+                    s.test("62-argrim-1228-same-starthand-" + act, c -> caseIdleHand(c, act, false, "start"));
                 }
                 s.test("62-argrim-1223-manahand", c -> caseManaHand(c, null, false));
                 s.test("62-argrim-1223-same-manahand-use", c -> caseManaHand(c, dev.testkit.gametest.SameTick.Act.USE_CLICK, false));
@@ -5701,6 +5707,64 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         check(logHas(m, "block(s) broken") && logHas(m, "Breaker linger"), "nothing was mined after the node finished");
         check(gone, "the pillar was not all broken");
         noteFlags(c, s);
+    }
+
+    private static volatile boolean lingerInject;
+    private static boolean lingerHooked;
+    private static int lingerInjTick;
+    private static int lingerUses;
+    private static List<String> lingerHits = List.of();
+
+    /**
+     * audit-ap3b-1216 #1 (mod ab2-linger-1216): the breaker linger runs outside the route tick's PacketOrderE hold, so a
+     * use that left earlier in this server tick (another feature's START handler ahead of Auto Routes, a click between
+     * ticks) followed by the linger's swap to the Dungeon Breaker is the order experimental GrimAC flags.
+     * caseBreakerFall's pillar; once the route has ended and the linger mines, every 2nd tick at START ahead of the mod's
+     * handlers the slot moves off the breaker and a use goes out.
+     * On the wire no set_carried_item may follow a use inside one server tick, the linger must still mine the pillar, and
+     * GrimAC (default and experimental by the checkout's config) must stay silent.
+     */
+    private static void caseLingerSameUse(Session c) {
+        ClientGameTestContext ctx = c.ctx();
+        ctx.runOnClient(mc -> {
+            if (lingerHooked) return;
+            lingerHooked = true;
+            net.minecraft.resources.Identifier early = net.minecraft.resources.Identifier.parse("testkit:linger_early");
+            ClientTickEvents.START_CLIENT_TICK.addPhaseOrdering(early, net.fabricmc.fabric.api.event.Event.DEFAULT_PHASE);
+            ClientTickEvents.START_CLIENT_TICK.register(early, m -> {
+                if (!lingerInject || m.player == null || m.gameMode == null) return;
+                boolean lingering;
+                try {
+                    java.lang.reflect.Field f = Class.forName(EXECUTOR).getDeclaredField("lingerNode");
+                    f.setAccessible(true);
+                    lingering = f.get(null) != null && !(Boolean) ModUnderTest.staticCall(EXECUTOR, "isRunning");
+                } catch (ReflectiveOperationException e) {
+                    lingering = false;
+                }
+                if (!lingering || ++lingerInjTick % 2 != 0) return;
+                m.player.getInventory().setSelectedSlot(3);
+                m.gameMode.useItem(m.player, InteractionHand.MAIN_HAND);
+            });
+        });
+        long m = LogTap.mark();
+        OrderEWatch[] w = new OrderEWatch[1];
+        try {
+            lingerInjTick = 0;
+            ctx.runOnClient(mc -> w[0] = OrderEWatch.start());
+            lingerInject = true;
+            caseBreakerFall(c);
+        } finally {
+            lingerInject = false;
+            ctx.runOnClient(mc -> {
+                if (w[0] != null) lingerHits = w[0].stop();
+            });
+        }
+        lingerUses = w[0].uses();
+        c.note(String.format(Locale.ROOT, "linger same-tick: %d use(s) on the wire, swaps after a use in one server tick %s,"
+                + " hold lines %s", lingerUses, lingerHits, logHas(m, "swapping next tick")));
+        check(lingerUses > 0, "no use went in while the linger mined (nothing tested)");
+        check(lingerHits.isEmpty(), "hotbar swap(s) followed a use inside one server tick (PacketOrderE): " + lingerHits);
+        check(logHas(m, "Breaker linger: a use_item already went out"), "the linger never had to hold its swap (nothing tested)");
     }
 
     /**
@@ -15030,15 +15094,16 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     /**
      * {@code kind}: "breaker" a Dungeonbreaker (no ability) lies in hand instead of the Aspect; "puzzle" nothing clears and an
      * auto puzzle is what runs; "timing" he uses the Aspect 900 ms ahead of every line, so only a hold begun after that and
-     * ahead of the server's read (650 ms before the line) counts.
+     * ahead of the server's read (650 ms before the line) counts; "start" an auto is armed before the run at a full bar, whose
+     * maximum follows the slot the server holds and cuts the mana off, and the start then raises the Aspect's maximum.
      */
     private static void caseIdleHand(Session c, String act, boolean route, String kind) {
-        boolean breaker = kind.equals("breaker"), puzzle = kind.equals("puzzle"), timing = kind.equals("timing");
+        boolean breaker = kind.equals("breaker"), puzzle = kind.equals("puzzle"), timing = kind.equals("timing"), start = kind.equals("start");
         boolean skips = route && "attack".equals(act);
         final int aotv = 2, hype = 4, stick = 7, low = 7526, high = 9494;
         int lowPulse = (int) Math.round(low * 0.022);
         int highPulse = (int) Math.round(high * 0.022);
-        int pulses = act == null ? 10 : 12;
+        int pulses = act == null && !start ? 10 : 12;
         ClientGameTestContext ctx = c.ctx();
         String hand = "com.killer560.hub.playerstats.ManaHand";
         String stats = "playerstats.PlayerStatsFeature";
@@ -15073,7 +15138,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         int i0 = acCount(ctx, hand, "idles");
         Object wasRunning = ctx.computeOnClient(mc -> dev.testkit.gametest.mod.Mod.field(hooks, "secretRunning"));
         int[] server = {aotv};          // the slot the server holds, from the wire
-        int[] model = {0, low, 1000};   // tick, maximum at the sampling moment, mana
+        int[] model = {0, low, start ? low : 1000};   // tick, maximum at the sampling moment, mana
+        int[] cap = {low};              // the Aspect's maximum
         int[] last = {i0, 0, -1, 0};    // holds seen, holds acted on, ticks until a later act, acts done
         boolean[] on = {true};
         boolean[] secondHeld = {false};
@@ -15091,7 +15157,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     ? "slot " + s.getSlot() : p.getClass().getSimpleName();
             ctx.runOnClient(mc -> {
                 mc.player.getInventory().setSelectedSlot(aotv);
-                dev.testkit.gametest.mod.Mod.setField(hooks, "secretRunning", (java.util.function.BooleanSupplier) () -> !route && !puzzle);
+                dev.testkit.gametest.mod.Mod.setField(hooks, "secretRunning", (java.util.function.BooleanSupplier) () -> !route && !puzzle && !start);
+                if (start) {
+                    armForStart(true);
+                }
                 if (!idleBarHooked) {
                     idleBarHooked = true;
                     net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(m -> {
@@ -15110,6 +15179,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     return;
                 }
                 dev.testkit.gametest.hx.HxManaBar.lore(client);
+                if (start) {
+                    model[2] = Math.min(model[2], server[0] == hype ? high : cap[0]);
+                }
                 // A real click lands between ticks, ahead of the route's tick: one queued at the head of handleKeybinds is
                 // vanilla's in that same call and the route never sees it. So it goes in as the hold's own tick ends.
                 if (skips && acCount(client, hand) > last[0]) {
@@ -15131,6 +15203,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 if (at == 0) {
                     if (model[0] > 1) {
                         model[2] += (int) Math.round(model[1] * 0.022);
+                        if (start) {
+                            model[2] = Math.min(model[2], server[0] == hype ? high : cap[0]);
+                        }
                     }
                     ModUnderTest.staticCall("com.killer560.hub.playerstats.PlayerStatsFeature", "onActionBar",
                             new Class<?>[]{net.minecraft.network.chat.Component.class}, new Object[]{
@@ -15184,8 +15259,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             for (int i = 0; i < ticks; i++) {
                 ctx.waitTick();
                 if ("tp".equals(act) || "drop".equals(act)) // Teleports have left a run with no more holds (rare, not reproduced on demand): say what the mod saw.
-                if ("tp".equals(act) && server[0] != 4 && (Long) ctx.computeOnClient(mc -> (Long) dev.testkit.gametest.mod.Mod.staticCall(stats, "msToManaPulse")) < 120) c.note("dbg " + ctx.computeOnClient(mc -> dev.testkit.gametest.mod.Mod.field(hand, "lastMiss") + " ms=" + dev.testkit.gametest.mod.Mod.staticCall(stats, "msToManaPulse") + " idles=" + acCount(mc, hand) + " srv=" + server[0] + " sel=" + mc.player.getInventory().getSelectedSlot() + " sp=" + dev.testkit.gametest.mod.Mod.staticCall(hand, "spending") + " shownSlot=" + dev.testkit.gametest.mod.Mod.field("com.killer560.hub.util.HotbarSelect", "shownSlot") + " inTick=" + dev.testkit.gametest.mod.Mod.field("com.killer560.hub.util.HotbarSelect", "inTick") + " pulses=" + dev.testkit.gametest.mod.Mod.field(hand, "pulses") + " last=" + dev.testkit.gametest.mod.Mod.field(hand, "lastShown") + " wh=" + dev.testkit.gametest.mod.Mod.field(hand, "wasHeld")));
-                if ("tp".equals(act)) {
+                if (start && "tp".equals(act) && i % 3 == 0) {
+                    c.server().command("execute as @p at @s run tp @s ~ ~ ~");
+                } else if ("tp".equals(act) && server[0] != 4 && (Long) ctx.computeOnClient(mc -> (Long) dev.testkit.gametest.mod.Mod.staticCall(stats, "msToManaPulse")) < 120) c.note("dbg " + ctx.computeOnClient(mc -> dev.testkit.gametest.mod.Mod.field(hand, "lastMiss") + " ms=" + dev.testkit.gametest.mod.Mod.staticCall(stats, "msToManaPulse") + " idles=" + acCount(mc, hand) + " srv=" + server[0] + " sel=" + mc.player.getInventory().getSelectedSlot() + " sp=" + dev.testkit.gametest.mod.Mod.staticCall(hand, "spending") + " shownSlot=" + dev.testkit.gametest.mod.Mod.field("com.killer560.hub.util.HotbarSelect", "shownSlot") + " inTick=" + dev.testkit.gametest.mod.Mod.field("com.killer560.hub.util.HotbarSelect", "inTick") + " pulses=" + dev.testkit.gametest.mod.Mod.field(hand, "pulses") + " last=" + dev.testkit.gametest.mod.Mod.field(hand, "lastShown") + " wh=" + dev.testkit.gametest.mod.Mod.field(hand, "wasHeld")));
+                if (!start && "tp".equals(act)) {
                     long ms = ctx.computeOnClient(mc -> (Long) dev.testkit.gametest.mod.Mod.staticCall(stats, "msToManaPulse"));
                     if (ms >= 0 && (ms < 250 || ms > 950)) {
                         c.server().command("execute as @p at @s run tp @s ~ ~ ~");
@@ -15198,6 +15275,23 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     ctx.waitTicks(4);
                     i += 4;
                 }
+            }
+            int before = model[2];
+            if (start && act == null) {
+                // The run starts: the armed auto goes in the same tick, and its first use comes ten ticks later.
+                ctx.runOnClient(mc -> {
+                    cap[0] = low * 9301 / 8347;
+                    armForStart(false);
+                    dev.testkit.gametest.mod.Mod.setField(hooks, "secretRunning", (java.util.function.BooleanSupplier) () -> true);
+                });
+                ctx.waitTicks(10);
+                c.check(server[0] == hype, "the start let go of the sword ahead of the first use: slot " + server[0]);
+                ctx.runOnClient(mc -> idleUseNextTick());
+                ctx.waitTicks(3);
+                c.note("mana " + before + " of " + high + " before the start, " + model[2] + " behind the first use (the Aspect alone "
+                        + low + ")");
+                c.check(before > cap[0], "the bar never filled past the Aspect's: " + before);
+                c.check(model[2] >= cap[0], "the first use did not start from the raised maximum: " + model[2] + " of " + cap[0]);
             }
             ctx.runOnClient(mc -> {
                 on[0] = false;
@@ -15292,7 +15386,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             c.check(holds >= least && slotTicks >= least, "the server was not told the Hyperion's slot: " + holds + " holds, " + slotTicks + " ticks");
             if (act == null) {
                 c.check(!puzzle || holds >= 1, "no hold while the puzzle ran");
-                c.check(gain >= counted * lowPulse + (counted - 2) * (highPulse - lowPulse),
+                c.check(start || gain >= counted * lowPulse + (counted - 2) * (highPulse - lowPulse),
                         "no more mana came in: " + gain + " over " + counted + " pulses");
                 c.check(shown == aotv, "the hand shown here moved: slot " + shown);
                 if (kind.isEmpty()) {   // the run's one line, once nothing of it runs
@@ -15330,6 +15424,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             dev.testkit.harness.PacketTrace.tap = prev;
             ctx.runOnClient(mc -> {
                 dev.testkit.gametest.mod.Mod.setField(hooks, "secretRunning", wasRunning);
+                if (start) {
+                    armForStart(null);
+                }
                 dev.testkit.gametest.mod.Mod.staticCall(stats, "resetManaReading");
                 if (route) {
                     ModUnderTest.staticCall(EXECUTOR, "stop", new Class<?>[]{String.class}, new Object[]{"test"});
@@ -15428,6 +15525,21 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             giveHotbar(ctx, c.hx(), c);
         }
     }
+
+    /** Client thread; null puts the mod's own hook back. An older jar has no such hook: nothing is armed there, and no hold comes. */
+    private static void armForStart(Boolean on) {
+        try {
+            if (armedHook == null) {
+                armedHook = dev.testkit.gametest.mod.Mod.field("util.AutoHooks", "armedForStart");
+            }
+            dev.testkit.gametest.mod.Mod.setField("util.AutoHooks", "armedForStart",
+                    on == null ? armedHook : (java.util.function.BooleanSupplier) () -> on);
+        } catch (AssertionError | RuntimeException e) {
+            // none on this jar
+        }
+    }
+
+    private static Object armedHook;
 
     /** His right click in the next tick, where vanilla reads it: one sent after client_tick_end is GrimAC "Post". */
     private static void idleUseNextTick() {
