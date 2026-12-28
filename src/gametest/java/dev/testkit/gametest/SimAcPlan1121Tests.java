@@ -995,6 +995,12 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                             : l.contains("BLOOD_FIRST"))) {
                         onTheWay.add(r);
                     }
+                    // Picked through a wither door, the line keeps no reason: its route starting with the flip pending is
+                    // the planner's insta clear of that room (Quiz cases; "before the goal" is judged by the flip's tick).
+                    if (quizCase(name) && goalTick < 0
+                            && l.contains("[Autopilot] insta clear: " + r + " starts with its route")) {
+                        onTheWay.add(r);
+                    }
                 }
                 if (goalTick < 0 && ((name.equals(COST_ICE) || name.equals(ICE_SOLVER)) && l.contains("[AutoSecret] Ice Fill first:")
                         || name.equals(COST_BLOOD) && l.contains("[Autopilot] the blood door"))) {

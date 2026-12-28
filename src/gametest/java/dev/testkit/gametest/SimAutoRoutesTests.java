@@ -237,8 +237,12 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             "1203-ar-awaitletgo", "1205-ar-pit-chest-await", "1225-ar-essence-await", "1225-ar-standeye-await",
             // ap-roomtimes-1223: a secret bat out of the range an await counts holds none
             "1224-ar-await-batfar",
+            // ar-unsneak-node-1223: /ar add unsneak; a node in the middle of a route; his Chains and Pit routes with one at the end
+            "1223-ar-unsneak-add", "1223-ar-unsneak-mid", "1224-ar-unsneak-slab", "1223-ar-unsneak-chains", "1223-ar-unsneak-pit",
             // awaitbat-latehealth-1225: a secret bat whose health comes after the bat is counted, and gone it holds no BAT node
-            "1225-ar-latehealth-bat"};
+            "1225-ar-latehealth-bat",
+            // nolook-1225: a saved warp no look can land is replaced before the node fires
+            "1225-ar-nolook-archway", "1225-ar-nolook-spider", "1225-ar-nolook-unloaded"};
 
     /** Relative feet height of the arena floor's top (the room's own spawn height). */
     private static int F;
@@ -495,7 +499,15 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "1225-ar-essence-await" -> ArMainServerCases.secretAwait(ctx, new int[]{11, F, 9}, true, 2);
                         case "1225-ar-standeye-await" -> ArMainServerCases.secretAwait(ctx, new int[]{17, F + 5, 7}, false, 0);
                         case "1224-ar-await-batfar" -> ArMainServerCases.awaitBatFar(ctx);
+                        case "1223-ar-unsneak-add" -> ArUnsneakCases.add(ctx);
+                        case "1223-ar-unsneak-mid" -> ArUnsneakCases.mid(ctx);
+                        case "1224-ar-unsneak-slab" -> ArUnsneakCases.slab(ctx);
+                        case "1223-ar-unsneak-chains" -> ArUnsneakCases.route(ctx, "Chains", ArUnsneakCases.CHAINS_ROUTE, new int[]{17, 86, 14});
+                        case "1223-ar-unsneak-pit" -> ArUnsneakCases.route(ctx, "Pit", ArUnsneakCases.PIT_ROUTE, new int[]{113, 92, 28});
                         case "1225-ar-latehealth-bat" -> ArMainServerCases.lateHealthBat(ctx);
+                        case "1225-ar-nolook-archway" -> caseNoLook(ctx, "Archway", NOLOOK_ARCHWAY, null);
+                        case "1225-ar-nolook-spider" -> caseNoLook(ctx, "Spider", NOLOOK_SPIDER, null);
+                        case "1225-ar-nolook-unloaded" -> caseNoLook(ctx, "Archway", NOLOOK_ARCHWAY, new int[]{55, 82, 16});
                         case "96-ar-1017-mimicaim" -> caseMimicAim(ctx);
                         case "96-ar-1015-cryptaim" -> caseCryptAim(ctx);
                         case "96-ar-1225-cryptagain" -> caseCryptRoom(ctx, "Buttons", 41.5, 83.688, 57.5, 131.686f,
@@ -1263,7 +1275,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
      * killer560 (2026-10-06): "if it steps on an ar breaker node and it doesn't have enough charges then it should wait
      * to break until it does." A start breaker node of eight picked blocks, six standing and two already air (air needs no
      * charge), with an etherwarp stacked on its tile. The sim breaker is drained to 0 just before he steps on; the sim,
-     * like Hypixel, gives back 2 a second. While short: no dig packet, one chat line, the route still running. Once the
+     * at its party rate, gives back 6 a second. While short: no dig packet, one chat line, the route still running. Once the
      * item shows 6: all six digs on ONE tick, every block broken, and the stacked etherwarp goes after it (the route
      * carries on). Second pass: drained again, a fresh strafe key while it waits stops the route with nothing sent.
      */
@@ -1340,9 +1352,9 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 + loreDrained + ")");
         check(waitLine >= 0, "no 'waiting for N breaker charges (have M)' chat line");
         check(logHas(m, "6 block(s) standing in reach"), "the wait did not count six standing blocks (two picks are air)");
-        // Draining to 0 and stepping on, 6 charges need ~60 ticks at 2 a second: a node that waited sent nothing for
-        // most of that. Main sent what it had at once (or stopped at 0) - both fail here.
-        check(firstDig >= 30, "the first dig went out on sample " + firstDig + " - it did not wait for charges");
+        // 6 charges are three recharges of 2, three a second: 14 ticks at the soonest from empty, and sampling starts
+        // before the drain. A node that sends what it has at once digs within a few ticks.
+        check(firstDig >= 14, "the first dig went out on sample " + firstDig + " - it did not wait for charges");
         // Mod gridexp-1102 removed Multi Break (GrimAC MultiBreak): then the six go one a tick from the ready tick.
         boolean hasMulti = ctx.computeOnClient(mc -> ModUnderTest.hasMultiBreak())
                 && !ctx.computeOnClient(mc -> ModUnderTest.multiBreakOneATick()); // the old burst kind only
@@ -1369,7 +1381,9 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         drainCharges(ctx, 0);
         waitFor(ctx, 20, () -> loreCharges(ctx) >= 0 && loreCharges(ctx) <= 1);
         tpRel(ctx, 13.5, 20.5, 0f, 0f);
-        ctx.waitTicks(10);
+        ctx.waitTicks(3);
+        int atKey = simCharges(ctx);
+        check(atKey < 6, "pass 2: already " + atKey + " charges when the key was to go down");
         boolean waiting = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(EXECUTOR, "isRunning"));
         ctx.getInput().holdKey(options -> options.keyLeft);
         ctx.waitTicks(3);
@@ -6072,10 +6086,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         ctx.runOnClient(mc -> ModUnderTest.call(ModUnderTest.config(AR_CONFIG), "setHeight", new Class<?>[]{float.class}, new Object[]{height}));
     }
 
-    private void lowBlockRuns(ClientGameTestContext ctx) {
-        resetRoutes(ctx);
-        arena(ctx, false);
-        giveHotbar(ctx);
+    /** A slab in the arena at (12, F, 6), and a path of one warp from (6, F, 6) onto it, as its two nodes. */
+    private static List<JsonObject> pathOntoSlab(ClientGameTestContext ctx) {
         setBlocks(ctx, Map.of(new int[]{12, F, 6}, Blocks.SMOOTH_STONE_SLAB.defaultBlockState()));
         JsonObject first = node("PATH", 6, 6, 0f, 0f);
         first.addProperty("start", true);
@@ -6088,12 +6100,21 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         first.addProperty("planBreakers", 0);
         JsonObject arrival = node("PATH", 12, 6, 0f, 0f);
         arrival.addProperty("y", F + 0.5);
+        return new ArrayList<>(List.of(first, arrival));
+    }
+
+    private void lowBlockRuns(ClientGameTestContext ctx) {
+        resetRoutes(ctx);
+        arena(ctx, false);
+        giveHotbar(ctx);
+        List<JsonObject> nodes = pathOntoSlab(ctx);
         JsonObject second = ew(12, 6, 18, 6, false);
         second.addProperty("y", F + 0.5);
         second.addProperty("awaitEnabled", true);
         second.addProperty("await", "DELAY");
         second.addProperty("amount", 0);
-        writeRoute(ctx, List.of(first, arrival, second));
+        nodes.add(second);
+        writeRoute(ctx, nodes);
         List<String> bad = new ArrayList<>();
         for (boolean lid : new boolean[]{false, true}) {
             if (lid) {
@@ -8551,7 +8572,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
     }
 
     /** AOTV slot 0, Superboom slot 1, Dungeon Breaker slot 2, empty slot 3 (selected). */
-    private static void giveHotbar(ClientGameTestContext ctx) {
+    static void giveHotbar(ClientGameTestContext ctx) {
         AtomicReference<Boolean> given = new AtomicReference<>();
         ctx.runOnClient(mc -> {
             var server = mc.getSingleplayerServer();
@@ -8678,6 +8699,145 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             o.addProperty("start", true);
         }
         return o;
+    }
+
+    // His three pairs as saved (12-25): each holds a warp no look from its own spot can land.
+    private static final String[] NOLOOK_ARCHWAY = {
+            "{\"type\":\"DUNGEON_BREAKER\",\"x\":4.5,\"y\":69.0,\"z\":13.5,\"yaw\":178.220993,\"pitch\":7.490318,\"at\":0,\"blocks\":[\"4 70 12\",\"4 70 11\",\"4 70 10\",\"4 70 9\",\"3 70 10\",\"3 70 11\",\"3 69 10\",\"4 69 9\",\"4 69 10\",\"3 69 11\",\"4 69 11\",\"4 69 12\"],\"start\":true}",
+            "{\"type\":\"PATH\",\"x\":3.5,\"y\":69.0,\"z\":2.5,\"yaw\":-3.429277,\"pitch\":-1.634248,\"at\":0,\"pair\":1,\"planFrom\":\"3.500000 69.000000 2.500000\",\"planTo\":\"54.500000 90.000000 13.500000\",\"planBreakers\":950766592,\"hops\":[\"3.500000 69.000000 2.500000 -4.085617 6.604100 4 68 13 4.500000 69.050000 13.500000\",\"4.500000 69.050000 13.500000 -73.446884 4.112017 22 68 18 22.500000 69.050000 18.500000\",\"22.500000 69.050000 18.500000 -91.909149 4.476547 52 67 17 52.500000 68.050000 17.500000\",\"52.500000 68.050000 17.500000 -109.281891 -78.298286 55 82 16 55.500000 83.050000 16.500000\",\"55.500000 83.050000 16.500000 161.565048 -60.764473 54 89 13 54.500000 90.050000 13.500000\"]}",
+            "{\"type\":\"PATH\",\"x\":54.5,\"y\":90.0,\"z\":13.5,\"yaw\":-62.185181,\"pitch\":61.526035,\"at\":0,\"pair\":1,\"pairEnd\":true}"};
+    private static final String[] NOLOOK_SPIDER = {
+            "{\"type\":\"DUNGEON_BREAKER\",\"x\":13.5,\"y\":83.0,\"z\":51.5,\"yaw\":58.82251,\"pitch\":13.573441,\"at\":0,\"blocks\":[\"13 84 52\",\"13 83 52\",\"13 83 53\",\"13 84 53\"],\"start\":true}",
+            "{\"type\":\"DUNGEON_BREAKER\",\"x\":19.5,\"y\":92.0,\"z\":33.5,\"yaw\":-60.710358,\"pitch\":79.710907,\"at\":0,\"blocks\":[\"20 93 33\",\"20 92 33\"]}",
+            "{\"type\":\"DUNGEON_BREAKER\",\"x\":24.5,\"y\":92.0,\"z\":34.5,\"yaw\":19.272949,\"pitch\":13.573845,\"at\":0,\"blocks\":[\"24 92 35\",\"24 93 36\",\"24 92 36\",\"25 93 36\",\"25 92 36\",\"25 93 37\",\"25 92 37\",\"25 93 35\",\"25 92 35\",\"25 91 37\",\"26 91 37\",\"26 90 37\",\"26 89 36\",\"26 90 38\",\"26 89 37\",\"26 90 36\",\"26 89 35\"]}",
+            "{\"type\":\"PATH\",\"x\":25.5,\"y\":83.0,\"z\":29.5,\"yaw\":46.411072,\"pitch\":17.90897,\"at\":0,\"pair\":3,\"planFrom\":\"25.500000 83.000000 29.500000\",\"planTo\":\"22.500000 44.000000 47.500000\",\"planBreakers\":-379501469,\"hops\":[\"25.500000 83.000000 29.500000 46.145763 5.251046 15 82 39 15.500000 83.050000 39.500000\",\"15.500000 83.050000 39.500000 -61.220192 4.763280 29 82 47 29.500000 83.050000 47.500000\",\"29.500000 83.050000 47.500000 -81.869896 18.292461 57 74 51 57.500000 75.050000 51.500000\",\"57.500000 75.050000 51.500000 97.278091 42.621490 22 43 47 22.500000 44.050000 47.500000\"]}",
+            "{\"type\":\"PATH\",\"x\":22.5,\"y\":44.0,\"z\":47.5,\"yaw\":97.279999,\"pitch\":42.619999,\"at\":0,\"pair\":3,\"pairEnd\":true}"};
+
+    /**
+     * A saved warp no look can land is replaced before the path node fires: no hold, no replan on the spot, the file
+     * left as it was. {@code unloaded}: the dead warp's chunk is not on the client when the route loads - nothing may be
+     * judged or planned through unknown air; once it is back the node's own start repairs it.
+     */
+    private static void caseNoLook(ClientGameTestContext ctx, String name, String[] pair, int[] deadBlock) {
+        String before = room;
+        room = name;
+        int render = ctx.computeOnClient(mc -> mc.options.renderDistance().get());
+        try {
+            buildRoom(ctx, 0);
+            giveHotbar(ctx);
+            ctx.runOnClient(mc -> {
+                ModUnderTest.set(ModUnderTest.config(AR_CONFIG), "setStartFromStartNodeOnly", false);
+                if (deadBlock != null) {
+                    ModUnderTest.turnOff("com.killer560.hub.chunkcache.ChunkCacheConfig", "setEnabled");
+                    ModUnderTest.turnOff("com.killer560.hub.livemap.LiveMapConfig", "setKeepChunksLoaded");
+                    ModUnderTest.turnOff("com.killer560.hub.livemap.LiveMapConfig", "setInteractiveMapEnabled");
+                }
+            });
+            List<JsonObject> nodes = new ArrayList<>();
+            for (String n : pair) {
+                nodes.add(JsonParser.parseString(n).getAsJsonObject());
+            }
+            Map<int[], BlockState> picked = new LinkedHashMap<>();
+            for (JsonObject n : nodes) {
+                if (n.has("blocks")) {
+                    for (var b : n.getAsJsonArray("blocks")) {
+                        String[] p = b.getAsString().split(" ");
+                        picked.put(new int[]{Integer.parseInt(p[0]), Integer.parseInt(p[1]), Integer.parseInt(p[2])},
+                                Blocks.AIR.defaultBlockState());
+                    }
+                }
+            }
+            JsonObject source = nodes.get(nodes.size() - 2);
+            JsonObject end = nodes.get(nodes.size() - 1);
+            double[] at = {end.get("x").getAsDouble(), end.get("y").getAsDouble(), end.get("z").getAsDouble()};
+            setBlocks(ctx, picked);
+            // Away from every node: the load must not start the route.
+            tpRelY(ctx, source.get("x").getAsDouble() + 2.0, source.get("y").getAsDouble(),
+                    source.get("z").getAsDouble() + 2.0, 0f, 0f);
+            ctx.waitTicks(60);
+            int[] chunk = null;
+            if (deadBlock != null) {
+                chunk = ctx.computeOnClient(mc -> {
+                    BlockPos p = real(ModUnderTest.staticCall(FRAME, "current"), deadBlock[0], deadBlock[1], deadBlock[2]);
+                    return new int[]{p.getX() >> 4, p.getZ() >> 4};
+                });
+                forgetChunk(ctx, chunk[0], chunk[1]);
+            }
+            long m = LogTap.mark();
+            writeRoute(ctx, nodes);
+            ctx.waitTicks(40);
+            boolean ready = false;
+            if (chunk != null) {
+                check(!logHas(m, "no look can land"), "a warp over an unloaded chunk was judged");
+                resendChunk(ctx, chunk[0], chunk[1]);
+            } else {
+                // Judged after the flight: a jar without the repair must fail on the hop it cannot land.
+                ready = waitFor(ctx, 60, () -> logHas(m, "warp(s) ready in place"));
+            }
+            int holds0 = counter(ctx, "aimHolds");
+            int replans0 = counter(ctx, "hopReplans");
+            long mf = LogTap.mark();
+            tpRelY(ctx, source.get("x").getAsDouble(), source.get("y").getAsDouble(), source.get("z").getAsDouble(),
+                    0f, 0f);
+            boolean there = waitFor(ctx, 300, () -> {
+                Vec3 p = relPos(ctx);
+                return Math.hypot(p.x - at[0], p.z - at[2]) < 1.5 && Math.abs(p.y - at[1]) < 1.0;
+            });
+            for (String l : LogTap.since(m)) {
+                if (l.contains("RoutePlan") || l.contains("no look") || l.contains("repaired warp")) {
+                    println("  " + l);
+                }
+            }
+            int holds = counter(ctx, "aimHolds") - holds0;
+            int replans = counter(ctx, "hopReplans") - replans0;
+            println(name + ": arrived=" + there + " holds=" + holds + " replans=" + replans);
+            check(logHas(mf, "PATH: flying"), "the path node never flew");
+            check(there, "did not arrive on the pair's end (at " + relPos(ctx) + ")");
+            if (chunk == null) {
+                check(holds == 0 && replans == 0, "the flight held " + holds + " time(s), replanned " + replans);
+                check(ready, "the dead warp was not replaced when the route loaded");
+                check(logHas(mf, "repaired warp(s)"), "the replaced warps were not the ones flown");
+            }
+            String saved = fileNodes(ctx).get(nodes.size() - 2).getAsJsonObject().get("hops").toString();
+            check(saved.equals(source.get("hops").toString()), "his saved warps were rewritten: " + saved);
+        } finally {
+            ctx.runOnClient(mc -> {
+                mc.options.renderDistance().set(render);
+                ModUnderTest.set(ModUnderTest.config(AR_CONFIG), "setStartFromStartNodeOnly", true);
+                ModUnderTest.set(ModUnderTest.config("com.killer560.hub.livemap.LiveMapConfig"),
+                        "setInteractiveMapEnabled", true);
+            });
+            resetRoutes(ctx);
+            room = before;
+            buildRoom(ctx, 0);
+        }
+    }
+
+    private static int counter(ClientGameTestContext ctx, String method) {
+        return ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(EXECUTOR, method));
+    }
+
+    private static void forgetChunk(ClientGameTestContext ctx, int cx, int cz) {
+        ctx.runOnClient(mc -> mc.getConnection().handleForgetLevelChunk(
+                new net.minecraft.network.protocol.game.ClientboundForgetLevelChunkPacket(
+                        new net.minecraft.world.level.ChunkPos(cx, cz))));
+        ctx.waitTicks(2);
+    }
+
+    private static void resendChunk(ClientGameTestContext ctx, int cx, int cz) {
+        AtomicReference<net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket> packet =
+                new AtomicReference<>();
+        ctx.runOnClient(mc -> {
+            var server = mc.getSingleplayerServer();
+            server.execute(() -> {
+                var level = server.overworld();
+                packet.set(new net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket(
+                        level.getChunk(cx, cz), level.getLightEngine(), null, null));
+            });
+        });
+        ctx.waitFor(mc -> packet.get() != null, 200);
+        ctx.runOnClient(mc -> mc.getConnection().handleLevelChunkWithLight(packet.get()));
+        ctx.waitTicks(20);
     }
 
     private static void writeRoute(ClientGameTestContext ctx, List<JsonObject> nodes) {
@@ -12905,6 +13065,9 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             int[] last = targets[targets.length - 1];
             JsonObject arrival = node("PATH", last[0], last[2], 0f, 0f);
             arrival.addProperty("y", oy);
+            // Off the start node first: a case before can leave him on it, the load then starts the route, writeRoute
+            // stops it, and the node stays latched through the teleport back onto it.
+            tpRel(ctx, 13.5, 17.5, 0f, 0f);
             writeRoute(ctx, List.of(start, arrival));
             // Looking down at the floor: the chest click's look, which the first warp must turn away from.
             ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(0));
@@ -14710,6 +14873,394 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
 
         private static String fmt(double d) {
             return String.format(Locale.US, "%.2f", d);
+        }
+    }
+
+    // ============================================================================================ ar-unsneak-node-1223
+
+    /** The UNSNEAK node: made by command, key and editor, in the middle of a route, and on the last spot of his two routes. */
+    static final class ArUnsneakCases {
+
+        private ArUnsneakCases() {
+        }
+
+        /** killer560's Chains route, exact (his 26.3 file, 2026-12-23): #5 ends the path, #6 is the unsneak on its spot. */
+        static final String CHAINS_ROUTE = "[\n" + """
+                {"type":"BOOM","x":18.5,"y":69.0,"z":7.5,"yaw":176.813049,"pitch":56.413692,"at":0,"start":true},
+                {"type":"PATH","x":18.5,"y":69.0,"z":7.5,"yaw":176.813049,"pitch":56.413692,"at":0,"pair":1,"planFrom":"18.500000 69.000000 7.500000","planTo":"27.500000 69.000000 8.500000","planBreakers":0,"hops":["18.500000 69.000000 7.500000 -158.198593 13.571768 20 68 2 20.500000 69.050000 2.500000","20.500000 69.050000 2.500000 -75.963760 9.297503 28 68 4 28.500000 69.050000 4.500000","28.500000 69.050000 4.500000 14.036247 18.129642 27 68 8 27.500000 69.050000 8.500000"]},
+                {"type":"PATH","x":27.5,"y":69.0,"z":8.5,"yaw":166.848572,"pitch":90.0,"at":0,"pair":1,"pairEnd":true},
+                {"type":"PATH","x":27.5,"y":69.0,"z":8.5,"yaw":166.848572,"pitch":90.0,"at":0,"pair":2,"awaitEnabled":true,"await":"SECRET","amount":1,"planFrom":"27.500000 69.000000 8.500000","planTo":"18.500000 80.000000 13.500000","planBreakers":0,"hops":["27.500000 69.000000 8.500000 172.593079 14.457721 26 68 3 26.500000 69.050000 3.500000","26.500000 69.050000 3.500000 85.130890 10.145710 19 68 4 19.500000 69.050000 4.500000","19.500000 69.050000 4.500000 7.431412 -46.126125 18 79 13 18.500000 80.050000 13.500000"]},
+                {"type":"PATH","x":18.5,"y":80.0,"z":13.5,"yaw":105.759521,"pitch":87.670372,"at":0,"pair":2,"pairEnd":true},
+                {"type":"UNSNEAK","x":18.5,"y":80.0,"z":13.5,"yaw":0.0,"pitch":0.0,"at":0}
+                """ + "]";
+
+        /** His Pit route, exact: #14 ends the path, #15 is the unsneak on its spot. */
+        static final String PIT_ROUTE = "[\n" + """
+                {"type":"BOOM","x":9.5,"y":76.0,"z":21.5,"yaw":33.708,"pitch":23.138,"at":0,"start":true},
+                {"type":"ETHERWARP","x":9.5,"y":76.0,"z":21.5,"yaw":23.010653,"pitch":11.114412,"at":0,"landing":"6.500000 76.050000 27.500000"},
+                {"type":"BAT","x":6.5,"y":76.0,"z":27.5,"yaw":0.0,"pitch":0.0,"at":0,"awaitEnabled":true,"await":"SECRET","amount":1},
+                {"type":"ETHERWARP","x":6.5,"y":76.0,"z":27.5,"yaw":-148.495728,"pitch":10.135765,"at":0,"awaitEnabled":true,"await":"SECRET","amount":1,"landing":"10.500000 76.050000 21.500000"},
+                {"type":"ETHERWARP","x":10.5,"y":76.0,"z":21.5,"yaw":156.370621,"pitch":13.832078,"at":0,"landing":"3.500000 73.050000 5.500000"},
+                {"type":"DUNGEON_BREAKER","x":3.5,"y":73.0,"z":5.5,"yaw":0.0,"pitch":0.0,"at":0,"blocks":["4 72 5","4 71 5","4 70 5"]},
+                {"type":"ETHERWARP","x":3.5,"y":73.0,"z":5.5,"yaw":-90.0,"pitch":67.659355,"at":0,"landing":"6.500000 67.050000 5.500000"},
+                {"type":"ETHERWARP","x":6.5,"y":67.0,"z":5.5,"yaw":114.623566,"pitch":32.004642,"at":0,"awaitEnabled":true,"await":"SECRET","amount":1,"landing":"1.500000 65.050000 3.500000"},
+                {"type":"ETHERWARP","x":1.5,"y":65.0,"z":3.5,"yaw":-27.92359,"pitch":-81.103241,"at":0,"landing":"2.500000 74.050000 4.500000"},
+                {"type":"ETHERWARP","x":2.5,"y":74.0,"z":4.5,"yaw":-90.0,"pitch":-14.671751,"at":0,"landing":"24.500000 82.050000 4.500000"},
+                {"type":"ETHERWARP","x":24.5,"y":82.0,"z":4.5,"yaw":6.050758,"pitch":-40.07346,"at":0,"landing":"23.500000 88.050000 9.500000"},
+                {"type":"ETHERWARP","x":23.5,"y":88.0,"z":9.5,"yaw":-90.0,"pitch":10.203974,"at":0,"awaitEnabled":true,"await":"SECRET","amount":1,"landing":"58.500000 83.050000 9.500000"},
+                {"type":"PATH","x":58.5,"y":83.0,"z":9.5,"yaw":-73.698555,"pitch":-2.23232,"at":0,"pair":1,"planFrom":"58.500000 83.000000 9.500000","planTo":"114.500000 87.000000 26.500000","planBreakers":6990690,"hops":["58.500000 83.000000 9.500000 -112.619865 10.033120 70 81 4 70.500000 82.050000 4.500000","70.500000 82.050000 4.500000 -63.746902 -4.235652 114 86 26 114.500000 87.050000 26.500000"]},
+                {"type":"PATH","x":114.5,"y":87.0,"z":26.5,"yaw":14.410767,"pitch":-60.231647,"at":0,"pair":1,"pairEnd":true},
+                {"type":"UNSNEAK","x":114.5,"y":87.0,"z":26.5,"yaw":0.0,"pitch":0.0,"at":0}
+                """ + "]";
+
+        /**
+         * {@code 1223-ar-unsneak-add}: /ar add unsneak and unshift (with start and await:n) write UNSNEAK nodes; tab completion,
+         * the unknown-type line and /ar's help name them; the Add Unsneak Node key adds one; the editor's Type button reaches it.
+         */
+        static void add(ClientGameTestContext ctx) {
+            resetRoutes(ctx);
+            arena(ctx, false);
+            giveHotbar(ctx);
+            List<String> types = ctx.computeOnClient(mc -> suggest(mc, "ar add "));
+            List<String> after = ctx.computeOnClient(mc -> suggest(mc, "ar add unsneak "));
+            println("unsneak add: 'ar add ' completes to " + types + ", 'ar add unsneak ' to " + after);
+            tpRel(ctx, 6.4, 6.6, 0f, 0f);
+            cmd(ctx, "/ar add unsneak");
+            ctx.waitTicks(3);
+            tpRel(ctx, 10.5, 6.5, 0f, 0f);
+            cmd(ctx, "/ar add unshift start await:2");
+            ctx.waitTicks(3);
+            cmd(ctx, "/ar stop");
+            JsonArray nodes = fileNodes(ctx);
+            println("unsneak add: file " + nodes);
+            check(nodes.size() == 2 && unsneak(nodes, 0) && unsneak(nodes, 1), "/ar add unsneak and unshift wrote " + nodes);
+            JsonObject a = nodes.get(0).getAsJsonObject();
+            JsonObject b = nodes.get(1).getAsJsonObject();
+            checkSnapped(a, 6, 6);
+            check(!a.has("start") && !a.has("awaitEnabled"), "a plain unsneak node carries a start or an await: " + a);
+            check(b.has("start") && b.has("awaitEnabled") && b.get("amount").getAsInt() == 2, "start await:2 saved " + b);
+            check(types.contains("unsneak") && types.contains("unshift"), "/ar add does not complete unsneak and unshift: " + types);
+            check(after.contains("start") && after.contains("await:"), "after unsneak the completion offers " + after);
+
+            long m = LogTap.mark();
+            cmd(ctx, "/ar add hop");
+            cmd(ctx, "/ar");
+            ctx.waitTicks(3);
+            check(logHasAll(m, "Unknown node type", "unsneak"), "the unknown-type line does not name unsneak");
+            check(logHasAll(m, "Types:", "unsneak"), "/ar's help does not name unsneak among the types");
+            check(logHasAll(m, "/ar add unsneak", "Add Unsneak Node"), "/ar's help has no /ar add unsneak line");
+            check(fileNodes(ctx).size() == 2, "a refused /ar add still added a node");
+
+            tpRel(ctx, 14.5, 6.5, 0f, 0f);
+            ctx.waitTicks(5);
+            ctx.runOnClient(mc -> ModUnderTest.call(ModUnderTest.config(AR_CONFIG), "setKeybind",
+                    new Class<?>[]{String.class, int.class}, new Object[]{"add_unsneak", ArNodesCases.JUMP_KEY}));
+            try {
+                ctx.getInput().holdKeyFor(dev.testkit.compat.McKeys.nat(ArNodesCases.JUMP_KEY), 3);
+                boolean added = waitFor(ctx, 40, () -> fileNodes(ctx).size() == 3);
+                check(added && unsneak(fileNodes(ctx), 2), "the Add Unsneak Node key did not add one: " + fileNodes(ctx));
+            } finally {
+                ctx.runOnClient(mc -> ModUnderTest.call(ModUnderTest.config(AR_CONFIG), "setKeybind",
+                        new Class<?>[]{String.class, int.class}, new Object[]{"add_unsneak", -1}));
+            }
+
+            tpRel(ctx, 18.5, 6.5, 0f, 0f);
+            cmd(ctx, "/ar add walk");
+            cmd(ctx, "/ar stop");
+            openEditor(ctx, 4);
+            List<String> seen = new ArrayList<>();
+            for (int i = 0; i < 14 && !seen.contains("Type: Unsneak"); i++) {
+                press(ctx, "Type: ");
+                labels(ctx).stream().filter(l -> l.startsWith("Type: ")).forEach(seen::add);
+            }
+            println("unsneak add: the editor's Type button went through " + seen);
+            check(seen.contains("Type: Unsneak"), "the editor's Type button never reaches Unsneak: " + seen);
+            press(ctx, "Done");
+            ctx.waitTicks(3);
+            check(unsneak(fileNodes(ctx), 3), "the editor did not save node 4 as an unsneak: " + fileNodes(ctx));
+            cmd(ctx, "/ar stop");
+            resetRoutes(ctx);
+        }
+
+        private static boolean unsneak(JsonArray nodes, int i) {
+            return nodes.size() > i && "UNSNEAK".equals(nodes.get(i).getAsJsonObject().get("type").getAsString());
+        }
+
+        /**
+         * {@code 1223-ar-unsneak-mid}: a warp, an UNSNEAK on its landing, a warp from there, an UNSNEAK on the last landing. The
+         * server must hear the sneak let go at the first and pressed again before the second warp's use, which lands; after the
+         * last landing the sneak goes up within a tick and stays up. Run without the two nodes first, for the ticks they cost.
+         */
+        static void mid(ClientGameTestContext ctx) {
+            if (!dev.testkit.gametest.mod.Mod.isCheat()) {
+                caseSkip = "Auto Routes fires nodes only in a cheat build";
+                return;
+            }
+            resetRoutes(ctx);
+            arena(ctx, false);
+            giveHotbar(ctx);
+            int[] gap = new int[2];
+            int fresh = -1;
+            int again = -1;
+            for (int pass = 0; pass < 2; pass++) {
+                boolean with = pass == 1;
+                forgetRunMemory(ctx);
+                List<JsonObject> n = new ArrayList<>();
+                n.add(ew(6, 6, 12, 6, true));
+                if (with) {
+                    n.add(node("UNSNEAK", 12, 6, 0f, 0f));
+                }
+                n.add(ew(12, 6, 18, 6, false));
+                if (with) {
+                    n.add(node("UNSNEAK", 18, 6, 0f, 0f));
+                }
+                writeRoute(ctx, n);
+                ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(3));
+                tpRel(ctx, 4.5, 6.5, -90f, 0f);
+                ctx.waitTicks(10);
+                Vec3 middle = Vec3.atBottomCenterOf(realNow(ctx, 12, F, 6));
+                Vec3 last = Vec3.atBottomCenterOf(realNow(ctx, 18, F, 6));
+                long m = LogTap.mark();
+                startSampling(ctx);
+                tpRel(ctx, 6.5, 6.5, -90f, 0f);
+                boolean landed = waitLanded(ctx, 18, 6, 100) != null;
+                ctx.waitTicks(25);
+                List<Sample> s = stopSampling(ctx);
+                String label = with ? "with the unsneak nodes" : "without them";
+                int at = firstAt(s, middle, 0);
+                List<Integer> uses = new ArrayList<>();
+                for (int i = 0; i < s.size(); i++) {
+                    if (s.get(i).out().contains("use_item")) {
+                        uses.add(i);
+                    }
+                }
+                println("unsneak mid, " + label + ": landed on the first spot at sample " + at + ", uses at " + uses + ", sneak heard from "
+                        + "the landing on " + sneaks(s, at) + ", acted: " + acted(m));
+                check(landed && at >= 0 && uses.size() == 2, label + ": the route did not make its two warps (landed " + landed
+                        + ", uses " + uses + ")");
+                check(s.get(uses.get(0)).shift() && s.get(uses.get(1)).shift(), label + ": a warp's use went out standing");
+                gap[pass] = uses.get(1) - uses.get(0);   // a chain's next use goes before the landing reaches the client
+                if (with) {
+                    boolean stood = false;
+                    for (int i = uses.get(0) + 1; i < uses.get(1); i++) {
+                        stood |= !s.get(i).shift();
+                    }
+                    check(stood, "the unsneak in the middle never reached the server: the sneak it heard was " + sneaks(s, uses.get(0)));
+                    check(logHas(m, "Node #2 UNSNEAK acted 0 tick(s)") && logHas(m, "Node #4 UNSNEAK acted 0 tick(s)"),
+                            "the two unsneak nodes did not act at once: " + acted(m));
+                    fresh = actedAfter(m, "Node #1 ETHERWARP");
+                    again = actedAfter(m, "Node #3 ETHERWARP");
+                    standsAtTheEnd(s, last, label);
+                }
+            }
+            println("unsneak mid: from one use to the next " + gap[0] + " tick(s) without the node, " + gap[1] + " with it; the first warp"
+                    + " went " + fresh + " tick(s) after its node fired, the one behind the unsneak " + again);
+            // Both sneak from standing; the shift-up has one tick of its own before the second does.
+            check(fresh >= 0 && again >= 0 && again <= fresh + 1, "the warp behind the unsneak went " + again + " ticks after its node"
+                    + " fired, the route's first one " + fresh + ": want one tick more at most");
+            resetRoutes(ctx);
+        }
+
+        /**
+         * {@code 1224-ar-unsneak-slab}: the UNSNEAK on the slab a path's last warp goes to acts from the landing, 0.55 over it, and
+         * not once he has fallen onto it. At the default ring height, as {@code 96-ar-1223-lowblock}.
+         */
+        static void slab(ClientGameTestContext ctx) {
+            if (!dev.testkit.gametest.mod.Mod.isCheat()) {
+                caseSkip = "Auto Routes fires nodes only in a cheat build";
+                return;
+            }
+            resetRoutes(ctx);
+            arena(ctx, false);
+            giveHotbar(ctx);
+            ringHeight(ctx, 0.1f);
+            try {
+                List<JsonObject> nodes = pathOntoSlab(ctx);
+                JsonObject end = node("UNSNEAK", 12, 6, 0f, 0f);
+                end.addProperty("y", F + 0.5);
+                nodes.add(end);
+                writeRoute(ctx, nodes);
+                tpRel(ctx, 4.5, 10.5, 0f, 0f);
+                ctx.waitTicks(10);
+                Vec3 spot = Vec3.atBottomCenterOf(realNow(ctx, 12, F, 6)).add(0, 0.5, 0);
+                long m = LogTap.mark();
+                startSampling(ctx);
+                tpRel(ctx, 6.5, 6.5, -90f, 0f);
+                boolean acts = waitFor(ctx, 120, () -> logHas(m, "Node #3 UNSNEAK acted"));
+                double over = ctx.computeOnClient(mc -> mc.player.getY()) - spot.y;
+                ctx.waitTicks(25);
+                List<Sample> s = stopSampling(ctx);
+                println("RESULT unsneak slab: acted " + acts + " with him " + String.format(Locale.ROOT, "%.2f", over)
+                        + " over the slab, sneak heard from the landing on " + sneaks(s, firstAt(s, spot, 0)) + ", " + acted(m));
+                check(acts, "the unsneak on the slab never acted");
+                check(over > 0.2, String.format(Locale.ROOT, "the unsneak waited for the fall onto the slab: he was %.2f over it", over));
+                standsAtTheEnd(s, spot, "slab");
+            } finally {
+                ringHeight(ctx, 1.0f);
+                setBlocks(ctx, Map.of(new int[]{12, F, 6}, Blocks.AIR.defaultBlockState()));
+                resetRoutes(ctx);
+            }
+        }
+
+        /** The ticks from {@code node}'s firing to its act in the log since {@code mark}, or -1. */
+        private static int actedAfter(long mark, String node) {
+            java.util.regex.Pattern p = java.util.regex.Pattern.compile(java.util.regex.Pattern.quote(node) + " acted (\\d+) tick");
+            return LogTap.since(mark).stream().map(p::matcher).filter(java.util.regex.Matcher::find)
+                    .mapToInt(x -> Integer.parseInt(x.group(1))).findFirst().orElse(-1);
+        }
+
+        /**
+         * {@code 1223-ar-unsneak-chains} / {@code -pit}: his exact route in the sim's real room, with Secret Aura at his settings
+         * (4.5 blocks, paused while sneaking), first without its last node and then as saved. The UNSNEAK acts the tick it fires,
+         * the server hears the shift go up on the landing's tick or the next and no other sneak after it, he stands on the block
+         * he landed on, the chain is no later than without the node, and the aura opens the chest at the end.
+         */
+        static void route(ClientGameTestContext ctx, String name, String json, int[] chest) {
+            if (!dev.testkit.gametest.mod.Mod.isCheat()) {
+                caseSkip = "Auto Routes fires nodes only in a cheat build";
+                return;
+            }
+            String saved = room;
+            resetRoutes(ctx);
+            floorLabel(ctx, "F4");   // no mimic there: a trapped chest is no secret click and the route would wait for its kill
+            int[] up = new int[2];
+            int[] length = new int[2];
+            try {
+                room = name;
+                for (int pass = 0; pass < 2; pass++) {
+                    boolean with = pass == 1;
+                    String label = name + (with ? " as saved" : " without its unsneak");
+                    forgetRunMemory(ctx);
+                    buildRoom(ctx, 0);
+                    giveHotbar(ctx);
+                    giveSlot(ctx, 4, "BAT_WAND");
+                    setArEnum(ctx, "setBatWeapon", "CryptWeapon", "SPIRIT_SCEPTRE");
+                    ctx.runOnClient(mc -> hisAura());
+                    List<JsonObject> nodes = new ArrayList<>();
+                    for (JsonElement e : JsonParser.parseString(json).getAsJsonArray()) {
+                        nodes.add(e.getAsJsonObject());
+                    }
+                    int count = nodes.size();
+                    JsonObject first = nodes.get(0);
+                    JsonObject end = nodes.get(count - 1);
+                    check("UNSNEAK".equals(end.get("type").getAsString()), "the saved route's last node is no unsneak: " + end);
+                    if (!with) {
+                        nodes.remove(count - 1);
+                    }
+                    writeRoute(ctx, nodes);
+                    ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(0));
+                    Vec3 last = Vec3.atBottomCenterOf(realNow(ctx, (int) Math.floor(end.get("x").getAsDouble()),
+                            (int) Math.round(end.get("y").getAsDouble()), (int) Math.floor(end.get("z").getAsDouble())));
+                    BlockPos box = realNow(ctx, chest[0], chest[1], chest[2]);
+                    String boxAt = "pos=" + box.getX() + "," + box.getY() + "," + box.getZ();
+                    long m = LogTap.mark();
+                    startSampling(ctx);
+                    tpRelY(ctx, first.get("x").getAsDouble(), first.get("y").getAsDouble(), first.get("z").getAsDouble(),
+                            first.get("yaw").getAsFloat(), first.get("pitch").getAsFloat());
+                    boolean complete = waitFor(ctx, 1200, () -> logHas(m, "Route \"" + name + "\" complete") || logHas(m, "Stopped"))
+                            && logHas(m, "Route \"" + name + "\" complete");
+                    boolean opened = waitFor(ctx, 40, () -> logHasAll(m, "[SecretAura] click sent", boxAt));
+                    ctx.waitTicks(20);
+                    List<Sample> s = stopSampling(ctx);
+                    for (String l : LogTap.since(m)) {
+                        if (!l.contains("[STDOUT]") && (l.contains("[AutoRoutes]") && (l.contains("acted") || l.contains("await")
+                                || l.contains("complete") || l.contains("Stopped") || l.contains("released") || l.contains("again"))
+                                || l.contains("[SecretAura] click sent"))) {
+                            println(label + " log: " + l);
+                        }
+                    }
+                    check(complete, label + ": the route did not run to its end (at " + relPos(ctx) + ")");
+                    int land = firstAt(s, last, 0);
+                    println(label + ": landed at sample " + land + " of " + s.size() + ", sneak heard from there on " + sneaks(s, land)
+                            + ", end chest " + boxAt + " opened " + opened);
+                    up[pass] = standsAtTheEnd(s, last, label);
+                    length[pass] = land;
+                    if (with) {
+                        check(logHas(m, "Node #" + count + " UNSNEAK acted 0 tick(s)"), label + ": #" + count + " did not act the tick it "
+                                + "fired: " + acted(m));
+                        check(opened, label + ": Secret Aura never opened the chest at the route's end (" + boxAt + ")");
+                    }
+                }
+                println(name + ": the sneak went up " + up[0] + " tick(s) after the last landing without the node, " + up[1] + " with it; the "
+                        + "last landing at tick " + length[0] + " and " + length[1]);
+                check(up[1] <= up[0], name + ": with the unsneak node the sneak went up " + (up[1] - up[0]) + " tick(s) later");
+            } finally {
+                try {
+                    stopRoute(ctx);
+                } catch (Throwable ignored) {
+                    // the rebuild below matters more
+                }
+                ctx.runOnClient(mc -> {
+                    ModUnderTest.turnOff(CHEAT_CFG, "setSecretAuraEnabled");
+                    ModUnderTest.turnOff("com.killer560.hub.autoclosechest.AutoCloseChestConfig", "setEnabled");
+                });
+                setArEnum(ctx, "setBatWeapon", "CryptWeapon", "HYPERION");
+                forgetRunMemory(ctx);
+                resetRoutes(ctx);
+                room = saved;
+                floorLabel(ctx, "F7");
+                buildRoom(ctx, 0);
+            }
+        }
+
+        static void floorLabel(ClientGameTestContext ctx, String label) {
+            ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_STATE, "setFloorLabel", new Class<?>[]{String.class}, new Object[]{label}));
+        }
+
+        /** Secret Aura and Auto Close Chest as he plays: 4.5 blocks, chests, levers and essence, paused while he sneaks. */
+        static void hisAura() {
+            Object cfg = ModUnderTest.config(CHEAT_CFG);
+            for (String on : new String[]{"setAuraChests", "setAuraLevers", "setAuraEssence", "setAuraPauseWhileSneaking",
+                    "setSecretAuraEnabled"}) {
+                ModUnderTest.set(cfg, on, true);
+            }
+            ModUnderTest.set(cfg, "setAuraRange", 4.5);
+            ModUnderTest.set(cfg, "setAuraSkullRange", 4.5);
+            ModUnderTest.call(cfg, "setAuraPauseHolding", new Class<?>[]{String.class}, new Object[]{""});
+            Object close = ModUnderTest.config("com.killer560.hub.autoclosechest.AutoCloseChestConfig");
+            ModUnderTest.set(close, "setEnabled", true);
+            ModUnderTest.set(close, "setAuto", true);
+        }
+
+        /** The first sample at or after {@code from} with him on {@code spot}, or -1. */
+        private static int firstAt(List<Sample> s, Vec3 spot, int from) {
+            for (int i = Math.max(0, from); i < s.size(); i++) {
+                if (s.get(i).pos().distanceTo(spot) < 0.6) {
+                    return i;
+                }
+            }
+            return -1;
+        }
+
+        /** From his landing on {@code last}: the shift up within a tick, none after it, and he stays there. @return the ticks it took */
+        private static int standsAtTheEnd(List<Sample> s, Vec3 last, String label) {
+            int land = firstAt(s, last, 0);
+            check(land >= 0, label + ": he never landed on the route's last spot " + last);
+            int up = land;
+            while (up < s.size() && s.get(up).shift()) {
+                up++;
+            }
+            check(up - land <= 1, label + ": the server heard the sneak go up " + (up - land) + " tick(s) after the landing: " + sneaks(s, land));
+            check(s.size() - up >= 20, label + ": only " + (s.size() - up) + " tick(s) sampled after the sneak went up");
+            for (int i = up; i < s.size(); i++) {
+                check(!s.get(i).shift(), label + ": something sneaked again " + (i - up) + " tick(s) after the unsneak: " + sneaks(s, land));
+                check(s.get(i).pos().distanceTo(last) < 0.6, label + ": he left the block he landed on, at " + s.get(i).pos());
+            }
+            return up - land;
+        }
+
+        /** The sneak the server heard per tick from sample {@code from}: S held, . up. */
+        private static String sneaks(List<Sample> s, int from) {
+            StringBuilder b = new StringBuilder();
+            for (int i = Math.max(0, from); i < s.size() && b.length() < 60; i++) {
+                b.append(s.get(i).shift() ? 'S' : '.');
+            }
+            return b.toString();
+        }
+
+        private static String acted(long mark) {
+            return LogTap.since(mark).stream().filter(l -> l.contains("[AutoRoutes] Node #") && l.contains(" acted "))
+                    .map(l -> l.replaceAll("^.*?Node ", "")).toList().toString();
         }
     }
 
