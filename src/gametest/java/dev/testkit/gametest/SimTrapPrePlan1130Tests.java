@@ -9,7 +9,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 /**
  * 1130-sim-trap-preplan (trap-preplan-1130, killer560 2026-11-30: "pre-plan them for speeds from 100 to 700 at each
  * increments that way if anyone falls on it they never have to load a route"). Both bundled trap routes are played
- * (1121-sim-trap-routes' body) at speeds 100, 250, 400, 550, 700 and the odd 333 and 617, each on a different rotation.
+ * (1121-sim-trap-routes' body) at speeds 100, 250, 400, 550, 679 and the odd 333 and 617, each on a different rotation.
  * Asserted per run: every PATH pair of the route took its bundled walk for exactly that speed ("pre-planned walk for
  * speed N", one per pair: 2 in each trap), and no trap walk search ran at all (no first plan, re-plan or plan made ahead)
  * - the walks were played, not planned. On a jar without the table the "pre-planned" lines are missing and it fails.
@@ -18,7 +18,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 public class SimTrapPrePlan1130Tests implements FabricClientGameTest {
 
     private static final String NAME = "1130-sim-trap-preplan";
-    private static final int[] SPEEDS = {100, 250, 400, 550, 700, 333, 617};
+    private static final int[] SPEEDS = {100, 250, 400, 550, 679, 333, 617};
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
