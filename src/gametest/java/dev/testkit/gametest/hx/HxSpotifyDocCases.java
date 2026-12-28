@@ -1092,9 +1092,8 @@ final class HxSpotifyDocCases {
                 String url = (String) Mod.staticCall("relay.RelayEndpoint", "normalise",
                         Mod.call(Mod.cfg("modchat.ModChatConfig"), "getRelayUrl"));
                 Object tok = newRecord("relay.RelayAuth$Token", mine, System.currentTimeMillis() + 3_600_000L);
-                Mod.setField("relay.RelayClient", "token", tok);
-                Mod.setField("relay.RelayClient", "tokenUrl", url);
-                Mod.setField("relay.RelayClient", "tokenAccount", mc.getUser().getProfileId().toString());
+                Mod.setField("relay.RelayCalls", "cachedToken", tok);
+                Mod.setField("relay.RelayCalls", "cachedTokenKey", url + "|" + mc.getUser().getProfileId());
                 Mod.setField(SH, "testNowPlaying", Mod.staticCall("spotify.NowPlaying", "track", "Artist", "Title"));
                 Mod.setField(SH, "testSnapshot", snap);
                 Mod.setField(SLF, "testNowMs", base0 + 4_600);
@@ -1283,9 +1282,8 @@ final class HxSpotifyDocCases {
             String mine = token(self, selfName);
             c.onClient(mc -> {
                 String url = (String) Mod.staticCall("relay.RelayEndpoint", "normalise", Mod.call(Mod.cfg("modchat.ModChatConfig"), "getRelayUrl"));
-                Mod.setField("relay.RelayClient", "token", newRecord("relay.RelayAuth$Token", mine, System.currentTimeMillis() + 3_600_000L));
-                Mod.setField("relay.RelayClient", "tokenUrl", url);
-                Mod.setField("relay.RelayClient", "tokenAccount", mc.getUser().getProfileId().toString());
+                Mod.setField("relay.RelayCalls", "cachedToken", newRecord("relay.RelayAuth$Token", mine, System.currentTimeMillis() + 3_600_000L));
+                Mod.setField("relay.RelayCalls", "cachedTokenKey", url + "|" + mc.getUser().getProfileId());
                 Mod.staticCall(RS, "clear");
                 return null;
             });
