@@ -165,8 +165,8 @@ public class GrimBoulderClick1225Tests implements FabricClientGameTest {
             problems.add(String.format(Locale.ROOT, "lifted %.2f over the roof", top));
         }
         if (st != null) {
-            // The aura waits out his queued attack or swap (ActionGate); on the way out nothing waits.
-            String v = st.verdict(what, at == At.CLICK && (act == SameTick.Act.ATTACK || act == SameTick.Act.SWAP));
+            // The aura waits out his queued attack (ActionGate); a slot moved between ticks leaves ahead of its use, vanilla's own order; on the way out nothing waits.
+            String v = st.verdict(what, at == At.CLICK && act == SameTick.Act.ATTACK);
             if (v != null && !(act == SameTick.Act.KEY_OPEN_CLICK && st.both() > 0)) {
                 problems.add(v);
             }

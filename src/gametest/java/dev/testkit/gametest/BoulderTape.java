@@ -39,6 +39,8 @@ final class BoulderTape {
     int lastClick = -1;
     int out = -1;
     int lastOut = -1;
+    /** Ticks without forward after the last run out began: a held close keeps his keys up. */
+    int stood;
     int answered = -1;
     int back = -1;
     int end = -1;
@@ -116,6 +118,7 @@ final class BoulderTape {
             click = click < 0 ? tick : click;
             lastClick = tick;
             lastOut = -1;
+            stood = 0;
             clickTurn = Math.max(clickTurn, Math.abs(yaw - lastYaw));
         }
         lastYaw = yaw;
@@ -128,6 +131,9 @@ final class BoulderTape {
         }
         if (reached < 0 && Math.sqrt(new AABB(chest).distanceToSqr(mc.player.getEyePosition())) <= reach) {
             reached = tick;
+        }
+        if (lastOut >= 0 && back < 0 && !mc.options.keyUp.isDown()) {
+            stood++;
         }
         if (mc.options.keyUp.isDown() && ahead < -0.98 && click >= 0) {
             out = out < 0 ? tick : out;
@@ -152,6 +158,9 @@ final class BoulderTape {
         if (out > click + (answered <= click + 1 ? 2 : 1) || lastOut < 0 || lastOut > lastClick + (answered <= lastClick + 1 ? 2 : 1)) {
             bad += "; " + (out - click) + " and " + (lastOut - lastClick) + " ticks from a click to forward out";
         }
+        if (stood > 2) {
+            bad += "; " + stood + " ticks without forward on the way out";
+        }
         if (clickTurn > 0.01f) {
             bad += "; the body turned " + clickTurn + " deg in the click's own tick";
         }
@@ -161,8 +170,8 @@ final class BoulderTape {
     @Override
     public String toString() {
         return String.format(Locale.ROOT, "client ticks from the start: forward %d, in reach %d, click %d (of %d), out %d, last click %d, "
-                        + "out %d, back for it %d, answered %d, window closed %d, finished %d; turned %.2f deg in the click's tick", in - start, reached - start,
+                        + "out %d, back for it %d, answered %d, window closed %d, finished %d, stood %d; turned %.2f deg in the click's tick", in - start, reached - start,
                 click - start, clicks, out - start, lastClick - start, lastOut - start, back < 0 ? -1 : back - start, answered - start,
-                closed - start, end - start, clickTurn);
+                closed - start, end - start, stood, clickTurn);
     }
 }
