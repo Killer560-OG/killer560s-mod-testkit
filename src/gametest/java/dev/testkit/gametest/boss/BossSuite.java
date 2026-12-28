@@ -45,6 +45,7 @@ public class BossSuite implements FabricClientGameTest {
                     ArrowLeaveLast1208Cases.register(s);
                     // Frame-to-tick clicks proven clean on GrimAC (831-835, branch nt-grim-post), own block.
                     GrimTickCases.register(s);
+                    I4PreventToggle1224Cases.register(s); // Prevent Inputs with Minecraft's Sneak on Toggle
                     // Lever Aura CPS (846, branch nt-aura-2), own block.
                     LeverAuraCpsCases.register(s);
                     SliderUnits1118Cases.register(s);
@@ -112,6 +113,7 @@ public class BossSuite implements FabricClientGameTest {
                     Ap3LeapLever1222Cases.register(s); // an AP3 Leap node lets a waiting section lever click out first (1222-ap3-leaplever-*)
                     LeverAllP3Cases.register(s); // leveraura-allp3-1130
                     Ap3AuraLook1116Cases.register(s); // ap3auralook-1116
+                    Ap3HiddenMenu1222Cases.register(s); // a hidden leap or pets menu clicked while AP3 drives (1222-ap3-fastleap-*, 1222-ap3-petwheel-*)
                     LeverReach1130Cases.register(s); // leverreach-1130
                     TermCloseCases.register(s); // mod lines wait out a terminal opening (1111-termclose-*, termclose-1111)
                     MelodyProgressNow1124Cases.register(s); // melodyprogress-now-1124 / melodycustom-1124

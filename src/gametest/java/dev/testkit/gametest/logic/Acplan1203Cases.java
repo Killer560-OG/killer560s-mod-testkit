@@ -101,6 +101,44 @@ public final class Acplan1203Cases {
         return pick.equals(names.get(0)) ? String.join(" > ", names) : "pick " + pick + " is not the tour's first";
     }
 
+    /**
+     * 1227-logic-ap-tripprice (ac-tripprice-1227, his 12-27 7:10 PM clear): Auto Charge rests while an automation runs on Hypixel, so
+     * no trip bursts. Priced as bursts all the same, every room was 0.43 s and three warps of mana away however far it was.
+     */
+    static void restingCharge(LogicCase c) throws Exception {
+        String charge = "blink.BlinkCharge";
+        Object cfg = Mod.cfg(ZP);
+        boolean mw = (Boolean) Mod.call(cfg, "isMultiWarps");
+        boolean auto = (Boolean) Mod.call(cfg, "isAutoCharge");
+        boolean ar = (Boolean) Mod.call(cfg, "getMultiWarpsForByName", "AUTO_ROUTES");
+        Object rest = Mod.field(charge, "autoRestTicks");
+        boolean sim = (Boolean) Mod.staticCall("secrets.DungeonState", "isRoomSim");
+        java.lang.reflect.Method trip = Mod.cls("autosecret.RunPlan").getDeclaredMethod("tripMana", double.class, double.class);
+        trip.setAccessible(true);
+        try {
+            Mod.call(cfg, "setMultiWarps", true);
+            Mod.call(cfg, "setAutoCharge", true);
+            Mod.call(cfg, "setMultiWarpsForByName", "AUTO_ROUTES", true);
+            Mod.staticCall("secrets.DungeonState", "setRoomSim", true);
+            Mod.setField(charge, "autoRestTicks", 0);
+            c.check("a charge that runs: 14 warps in bursts cost less than 5 one by one", away(14) < 12, away(14) + " ticks");
+            Mod.setField(charge, "autoRestTicks", 20);
+            c.eq("resting: 5 warps, one after the other", "12.0", String.valueOf(away(5)));
+            c.eq("resting: 14 warps", "26.4", String.format(java.util.Locale.US, "%.1f", away(14)));
+            c.eq("and 14 warps of mana", "1008", String.format(java.util.Locale.US, "%.0f", (Double) trip.invoke(null, away(14) / 20, 72.0)));
+        } finally {
+            Mod.setField(charge, "autoRestTicks", rest);
+            Mod.staticCall("secrets.DungeonState", "setRoomSim", sim);
+            Mod.call(cfg, "setMultiWarps", mw);
+            Mod.call(cfg, "setAutoCharge", auto);
+            Mod.call(cfg, "setMultiWarpsForByName", "AUTO_ROUTES", ar);
+        }
+    }
+
+    private static double away(int warps) {
+        return ((Number) Mod.staticCall("livemap.autoclear.TripPrice", "away", (double) warps, 0)).doubleValue();
+    }
+
     static void warpPace(LogicCase c) {
         Object cfg = Mod.cfg(ZP);
         boolean mw = (Boolean) Mod.call(cfg, "isMultiWarps");

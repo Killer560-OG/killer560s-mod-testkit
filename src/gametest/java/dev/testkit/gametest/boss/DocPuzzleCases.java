@@ -71,6 +71,7 @@ final class DocPuzzleCases {
         s.test("1104-pz-beams-opening", DocPuzzleCases::beamsOpening);
         s.test("1101-pz-icefill", DocPuzzleCases::iceFill);
         s.test("1102-pz-icefill-flick", DocPuzzleCases::iceFillFlick);
+        s.test("1222-pz-icefill-airflick", DocPuzzleCases::iceFillAirFlick);
         s.test("1208-pz-icefill-route", DocPuzzleCases::iceFillRoute);
         s.test("1101-pz-tpmaze", DocPuzzleCases::teleportMaze);
         s.test("1101-ss-skip-relight", DocPuzzleCases::ssRelight);
@@ -860,6 +861,101 @@ final class DocPuzzleCases {
     }
 
     /**
+     * 1222-pz-icefill-airflick. A click with no block in reach is a bare use, and Hypixel warps it along the look the use
+     * carries (1118 of 1214 in his logs), not the one it heard. The next tile here is six blocks off (stone between, so it is
+     * still the next spot), a diagonal one beside it, both out of reach. Then the puzzle's own shape: the next tile touching
+     * him, and a flick from it out over the ice.
+     */
+    static void iceFillAirFlick(Session c) throws Exception {
+        List<AutoCloseable> undo = new ArrayList<>();
+        int y = 150;
+        int z = -620;
+        BlockPos next = new BlockPos(-614, y, z);
+        BlockPos diag = new BlockPos(-614, y, z + 1);
+        BlockPos touching = new BlockPos(-619, y, z);
+        try {
+            for (int x = -619; x <= -613; x++) {
+                c.server().command("setblock " + x + " " + y + " " + z + " minecraft:stone");
+                c.server().command("setblock " + x + " " + y + " " + (z + 1) + " minecraft:stone");
+            }
+            c.server().command("setblock -614 " + y + " " + z + " minecraft:ice");
+            c.server().command("setblock -614 " + y + " " + (z + 1) + " minecraft:ice");
+            c.server().command("setblock -620 " + y + " " + z + " minecraft:packed_ice");
+            c.server().command("give @p minecraft:diamond_shovel[minecraft:custom_data={ethermerge:1}]");
+            c.hx().call("dungeon.tp", "x", -619.5, "y", 151.0, "z", -619.5, "yaw", -90f, "pitch", 30f);
+            c.waitUntil("the tiles on the client", mc -> mc.level.getBlockState(next).is(Blocks.ICE)
+                    && mc.level.getBlockState(diag).is(Blocks.ICE)
+                    && mc.level.getBlockState(new BlockPos(-620, y, z)).is(Blocks.PACKED_ICE), 100);
+            inDungeon(c);
+            c.ctx().runOnClient(mc -> {
+                for (int i = 0; i < 9; i++) {
+                    if (mc.player.getInventory().getItem(i).is(net.minecraft.world.item.Items.DIAMOND_SHOVEL)) {
+                        mc.player.getInventory().setSelectedSlot(i);
+                    }
+                }
+            });
+            c.waitUntil("the shovel in hand", mc -> mc.player.getMainHandItem().is(net.minecraft.world.item.Items.DIAMOND_SHOVEL), 40);
+            undo.add(c.onClient(mc -> Mod.with(ICE_CFG, "Enabled", true)));
+            undo.add(c.onClient(mc -> Mod.with(ICE_CFG, "EtherwarpProtection", true)));
+            c.ctx().runOnClient(mc -> {
+                @SuppressWarnings("unchecked")
+                List<Vec3> path = (List<Vec3>) Mod.field(ICE, "currentPath");
+                path.clear();
+                path.add(new Vec3(-619.5, 151.1, -619.5));
+                path.add(new Vec3(-612.5, 151.1, -619.5));
+            });
+            ClickGuardCases.sneak(c, true);
+
+            Object[] onto = flickWarp(c, diag, next);
+            Object[] off = flickWarp(c, next, diag);
+            c.server().command("setblock -619 " + y + " " + z + " minecraft:ice");
+            c.waitUntil("the touching tile on the client", mc -> mc.level.getBlockState(touching).is(Blocks.ICE), 60);
+            Object[] out = flickWarp(c, touching, next);
+            Object[] in = flickWarp(c, next, touching);
+            ClickGuardCases.sneak(c, false);
+            String report = "in the air, heard on the diagonal tile and aimed at the next: " + str(onto) + "; heard on the next, aimed at "
+                    + "the diagonal: " + str(off) + "; from the touching next tile out over the ice: " + str(out)
+                    + "; from out there onto the touching next tile: " + str(in);
+            c.note(report);
+            System.out.println("[1222-pz-icefill-airflick] " + report);
+            for (Object[] f : List.of(onto, off, out, in)) {
+                c.check((Boolean) f[4], "the setup failed: the server had not heard the first look before the flick (" + f[3] + ")");
+            }
+            c.check(!(Boolean) onto[5] && !(Boolean) off[5] && !(Boolean) out[5] && (Boolean) in[5],
+                    "the setup failed: a block in reach under the crosshair " + onto[5] + " " + off[5] + " " + out[5] + " " + in[5]);
+            List<String> wrong = new ArrayList<>();
+            if ((Integer) onto[0] == 0 || (Integer) onto[2] != 0) {
+                wrong.add("a click in the air the server warps onto the next tile with (the use's own look) was dropped");
+            }
+            if ((Integer) off[0] != 0 || (Integer) off[2] != 1) {
+                wrong.add("a click in the air the server warps diagonally with (the use's own look) was sent");
+            }
+            if ((Integer) out[0] != 0 || (Integer) out[2] != 1) {
+                wrong.add("a click in the air that warps off the path was sent because the server had heard the next tile's look");
+            }
+            if ((Integer) in[0] != 0 || (Integer) in[2] != 1) {
+                wrong.add("a click on a block in reach the server warps off the path with (its heard look) was sent");
+            }
+            c.check(wrong.isEmpty(), wrong.toString());
+        } finally {
+            ClickGuardCases.sneak(c, false);
+            c.ctx().runOnClient(mc -> {
+                @SuppressWarnings("unchecked")
+                List<Vec3> path = (List<Vec3>) Mod.field(ICE, "currentPath");
+                path.clear();
+                Mod.setField(ICE, "inIceFill", false);
+            });
+            restore(c, undo);
+            for (int x = -620; x <= -613; x++) {
+                c.server().command("setblock " + x + " " + y + " " + z + " minecraft:stone");
+                c.server().command("setblock " + x + " " + y + " " + (z + 1) + " minecraft:stone");
+            }
+            c.server().command("clear @p minecraft:diamond_shovel");
+            c.hx().sidebarClear();
+        }
+    }
+
+    /**
      * 1208-pz-icefill-route. Etherwarp Protection on a 5x2 slab, the drawn path along z -620: the touching tile beside him
      * (off the line), the tile two ahead and a tile already used are dropped, no chat line is written, and five clicks onto
      * the next spot in one client task send ONE warp (the rest are judged from where the first puts him).
@@ -962,7 +1058,7 @@ final class DocPuzzleCases {
     /**
      * Aim at {@code heardTile} and let three ticks report it, then in ONE client task (no movement packet between) turn
      * onto {@code aimTile} and right click the way the use key does. Returns {packets sent, verdict, warps blocked, the
-     * heard look, whether the heard look was the heardTile aim}.
+     * heard look, whether the heard look was the heardTile aim, whether his crosshair was on a block in reach}.
      */
     private static Object[] flickWarp(Session c, BlockPos heardTile, BlockPos aimTile) throws Exception {
         float[] heardAim = c.onClient(mc -> {
@@ -986,7 +1082,12 @@ final class DocPuzzleCases {
                 Mod.setField(ICE, "pendFrom", null);
             } catch (RuntimeException | AssertionError ignored) {
             }
+            boolean onBlock;
             try {
+                Method pick = Minecraft.class.getDeclaredMethod("pick", float.class);
+                pick.setAccessible(true);
+                pick.invoke(mc, 1.0f); // the crosshair of this look, as the tick takes it before his keys
+                onBlock = mc.hitResult != null && mc.hitResult.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK;
                 Method m = Minecraft.class.getDeclaredMethod("startUseItem");
                 m.setAccessible(true);
                 m.invoke(mc);
@@ -995,14 +1096,14 @@ final class DocPuzzleCases {
             }
             String heardText = heard == null ? "none" : String.format(Locale.ROOT, "%.2f/%.2f (aim %.2f/%.2f)",
                     heard[0], heard[1], heardAim[0], heardAim[1]);
-            return new Object[]{blocked0, heardText, heardOk};
+            return new Object[]{blocked0, heardText, heardOk, onBlock};
         });
         c.ctx().waitTicks(3);
         return c.onClient(mc -> {
             PacketTrace.stop();
             int sent = PacketTrace.sent("use_item") + PacketTrace.sent("use_item_on");
             int blocked = (Integer) Mod.staticCall(ICE, "blockedWarps") - (Integer) r[0];
-            return new Object[]{sent, Mod.staticCall(ICE, "lastVerdict"), blocked, r[1], r[2]};
+            return new Object[]{sent, Mod.staticCall(ICE, "lastVerdict"), blocked, r[1], r[2], r[3]};
         });
     }
 

@@ -95,6 +95,7 @@ final class HideDependentsCases {
         "AutoArrowAlignTab||Aura|Aura Only During P3;Disable Aura While Crouching;Aura Clicks Per Tick;Turn And Click Same Tick;Aura Cooldown;Aura Range",
         "AutoClearTab||Hide When Low|Hide Below;Wait Until",
         "AutoClearTab||Leave Rooms Early|Tic Tac Toe;Water Board;Quiz",
+        "AutoClearTab||Sell When Nearly Full|Free Slots Left",
         "AutoExperimentsTab||Auto-Solve Superpairs|Superpairs Pairs",
         "AutoLividTab||Armor Swap|Loadout",
         "AutoLividTab||Auto Aim|Aim At Head;Smoothing",

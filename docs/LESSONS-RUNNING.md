@@ -247,6 +247,9 @@ a later one replaced says "Superseded", or "Since <job>" with what holds now.
   `.../killer560s-mod-testkit`, which is also the start of every sibling checkout (-pzA, -pzB, -wt/N), so one checkout's
   run moved or killed another's client (pzB's placer moved pzA's window, 2026-10-04). Both scripts now anchor the root
   with `/` and require `fabric.dli.env=client`. Older checkouts still carry the old placer.
+- `conhost --headless` ends every program in its console as soon as its input pipe closes (EOF, a NUL stdin, or Java collecting an unread `Process`).
+  The window mover died that way in most direct `gradlew` runs and the client stayed on the main monitor (testwindow-place-1227, 2026-12-27). Start anything that
+  must outlive its caller from a first process the caller waits for, with `CreateNoWindow`. run-scenario.ps1 windows are hidden unless `-ShowWindow`.
 - The gametest client is **java.exe**, not javaw.exe; matching javaw only left the freeze watcher and deadline cleanup
   working on an empty set while reporting success. The scripts match both, on the testkit path (see checkout markers).
 - A checkout's `run/testserver/world` written by a 26.3 server will not load on 26.2 ("IllegalStateException: Overworld

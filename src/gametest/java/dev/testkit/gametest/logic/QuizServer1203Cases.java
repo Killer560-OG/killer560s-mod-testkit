@@ -146,6 +146,22 @@ final class QuizServer1203Cases {
         }
     }
 
+    /** quiz-onetick2-1227: a likely answer that is no count is left on the press; a count waits for Oruo. */
+    static void likelyLeave(LogicCase c) {
+        String dragon = "Which of these is not a dragon in The End?";
+        ((Map<?, ?>) Mod.field(Q, "LEARNED_ALPHA")).remove(dragon);
+        ((Map<?, ?>) Mod.field(Q, "LEARNED_ALPHA")).remove(FAIRY);
+        Mod.staticCall(Q, "clearForNewQuestion");
+        quizRound(true, dragon, new String[] {"Wise Dragon", "Young Dragon", "Weak Dragon"});
+        c.check("alpha marks the dragon answer from the table", ((List<?>) Mod.field(Q, "triviaAnswers")).contains("Weak Dragon"),
+                String.valueOf(Mod.field(Q, "triviaAnswers")));
+        c.check("Auto Quiz may leave on its press", (Boolean) Mod.staticCall(Q, "answerProved"), "");
+        Mod.staticCall(Q, "clearForNewQuestion");
+        quizRound(true, FAIRY, new String[] {"295 Fairy Souls", "1 Fairy Souls", "2 Fairy Souls"});
+        c.check("a count not confirmed on alpha waits for Oruo", !(Boolean) Mod.staticCall(Q, "answerProved"), "");
+        Mod.staticCall(Q, "clearForNewQuestion");
+    }
+
     private static void quizRound(boolean alpha, String q, String[] opts) {
         Mod.staticCall(Q, "handleLine", "          Question #2", alpha);
         // A long question is centered with only a few spaces (his 12-03 alpha Quiz lost "...in Deep Caverns?" to the old ten-space test).
