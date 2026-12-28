@@ -29,7 +29,8 @@ import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
  *   <li>1225-hx-witherdoor-same-&lt;the same seven&gt; (doorwait-1225): the Autopilot at a wither door (coal). It picks its
  *       next work in the tick the barriers come, and a warp on this side of the door goes then, 5 or so ticks after the
  *       right click on it. This server has no rooms to pick from, so the case asks for that warp (two blocks along the
- *       floor, counted by the server) in the tick the feature reads the barriers. In -click the warp waits under his open
+ *       floor, counted by the server) in the tick the feature reads the barriers. It goes as an etherwarp, or as a plain
+ *       teleport once no block click of his can pair with it: each of those the mod sent must be a server transmission. In -click the warp waits under his open
  *       inventory and its sneak goes down as that closes, behind his last click there: both act, GrimAC decides.</li>
  * </ul>
  */
@@ -105,6 +106,8 @@ final class HxBloodDoor1223Cases {
             c.hx().give(AOTV_SLOT, blood ? AOTV : ETHER_AOTV);
             c.hx().call("dungeon.abilities", "enabled", !blood);
             int warps0 = HxLeaveWaits1129Cases.warps(c);
+            int transmissions0 = transmissions(c);
+            int plain0 = plainHops(c);
             door(c, lock, shut);
             c.ctx().waitTicks(10);
             BlockPos at = lock;
@@ -202,8 +205,11 @@ final class HxBloodDoor1223Cases {
             // Under his open inventory the prime yields, so there it need not be ready.
             c.check(primed > 0 || act == SameTick.Act.CLICK, "the next warp was never ready before the barriers:" + per);
             if (!blood) {
-                int landed = HxLeaveWaits1129Cases.warps(c) - warps0;
-                c.note("warps landed from the falling door: " + landed);
+                int plain = plainHops(c) - plain0;
+                int moved = transmissions(c) - transmissions0;   // his own use of the AOTV may add to these
+                c.check(moved >= plain, "the server made " + moved + " transmission(s) for " + plain + " plain teleport(s):" + per);
+                int landed = HxLeaveWaits1129Cases.warps(c) - warps0 + plain;
+                c.note("warps landed from the falling door: " + landed + " (" + plain + " as plain teleports)");
                 c.check(landed >= CYCLES - 2, "only " + landed + " warp(s) from the falling door landed on the server:" + per);
             }
             if (st != null) {
@@ -230,6 +236,14 @@ final class HxBloodDoor1223Cases {
             c.hx().give(AOTV_SLOT, "minecraft:air");
             HxAcDoorOnly1115Cases.clean(c, lock);
         }
+    }
+
+    private static int transmissions(Session c) {
+        return c.hx().call("dungeon.stats").getAsJsonObject().get("transmissions").getAsInt();
+    }
+
+    private static int plainHops(Session c) {
+        return c.onClient(mc -> (Integer) Mod.staticCall(CE, "plainHops"));
     }
 
     /** Auto Secret stands at the blood door now, as after its trip there. Client thread. */

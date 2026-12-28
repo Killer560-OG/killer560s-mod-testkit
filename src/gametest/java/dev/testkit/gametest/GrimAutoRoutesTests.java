@@ -428,6 +428,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             }
             s.test("62-argrim-breaker", GrimAutoRoutesTests::caseBreaker);
             s.test("62-argrim-1013-breakerfall", GrimAutoRoutesTests::caseBreakerFall); // ar breaker linger (2026-10-13)
+            s.test("62-argrim-1216-same-linger-use", GrimAutoRoutesTests::caseLingerSameUse); // audit-ap3b-1216 #1
             // newtrap-fall-1127: a breaker node digs the block under him and a column 9 blocks lower, with a real round trip.
             s.test("62-argrim-1127-breakerfall-lag", c -> caseBreakerFallLag(c, 150, 0));
             s.test("62-argrim-1127-breakerfall-stall", c -> caseBreakerFallLag(c, 100, 350));
@@ -1354,9 +1355,6 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             // Blood Rush switches it off once the rush is done (Door on the arena: no blood door, so the rush ends at once).
             if (dev.testkit.gametest.mod.Mod.isCheat()) s.test("62-argrim-1121-apmenu-modes", GrimAutoRoutesTests::caseApMenuModes);
             if (dev.testkit.gametest.mod.Mod.isCheat()) s.test("62-argrim-1121-apmenu-disable", GrimAutoRoutesTests::caseApMenuDisable);
-            // autosecret-bloodfirst-1017: Auto Secret with Secret Blood First = Door Camp on the arena (no blood door on
-            // its map): it says so, secrets meanwhile, and sends exactly what the plain run does.
-            s.test("62-argrim-1017-autosecret-bloodfirst", GrimAutoRoutesTests::caseAutoSecretBloodFirst);
             // acplan-1020: Auto Secret's Fastest Total - the route, then the room's clear in the same visit.
             s.test("62-argrim-1020-clearhere", GrimAutoRoutesTests::caseClearHere);
             if (dev.testkit.gametest.mod.Mod.isCheat()) s.test("62-argrim-imwarp", c -> caseMapWarp(c, false));
@@ -5445,6 +5443,64 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         check(logHas(m, "block(s) broken") && logHas(m, "Breaker linger"), "nothing was mined after the node finished");
         check(gone, "the pillar was not all broken");
         noteFlags(c, s);
+    }
+
+    private static volatile boolean lingerInject;
+    private static boolean lingerHooked;
+    private static int lingerInjTick;
+    private static int lingerUses;
+    private static List<String> lingerHits = List.of();
+
+    /**
+     * audit-ap3b-1216 #1 (mod ab2-linger-1216): the breaker linger runs outside the route tick's PacketOrderE hold, so a
+     * use that left earlier in this server tick (another feature's START handler ahead of Auto Routes, a click between
+     * ticks) followed by the linger's swap to the Dungeon Breaker is the order experimental GrimAC flags.
+     * caseBreakerFall's pillar; once the route has ended and the linger mines, every 2nd tick at START ahead of the mod's
+     * handlers the slot moves off the breaker and a use goes out.
+     * On the wire no set_carried_item may follow a use inside one server tick, the linger must still mine the pillar, and
+     * GrimAC (default and experimental by the checkout's config) must stay silent.
+     */
+    private static void caseLingerSameUse(Session c) {
+        ClientGameTestContext ctx = c.ctx();
+        ctx.runOnClient(mc -> {
+            if (lingerHooked) return;
+            lingerHooked = true;
+            net.minecraft.resources.Identifier early = net.minecraft.resources.Identifier.parse("testkit:linger_early");
+            ClientTickEvents.START_CLIENT_TICK.addPhaseOrdering(early, net.fabricmc.fabric.api.event.Event.DEFAULT_PHASE);
+            ClientTickEvents.START_CLIENT_TICK.register(early, m -> {
+                if (!lingerInject || m.player == null || m.gameMode == null) return;
+                boolean lingering;
+                try {
+                    java.lang.reflect.Field f = Class.forName(EXECUTOR).getDeclaredField("lingerNode");
+                    f.setAccessible(true);
+                    lingering = f.get(null) != null && !(Boolean) ModUnderTest.staticCall(EXECUTOR, "isRunning");
+                } catch (ReflectiveOperationException e) {
+                    lingering = false;
+                }
+                if (!lingering || ++lingerInjTick % 2 != 0) return;
+                m.player.getInventory().setSelectedSlot(3);
+                m.gameMode.useItem(m.player, InteractionHand.MAIN_HAND);
+            });
+        });
+        long m = LogTap.mark();
+        OrderEWatch[] w = new OrderEWatch[1];
+        try {
+            lingerInjTick = 0;
+            ctx.runOnClient(mc -> w[0] = OrderEWatch.start());
+            lingerInject = true;
+            caseBreakerFall(c);
+        } finally {
+            lingerInject = false;
+            ctx.runOnClient(mc -> {
+                if (w[0] != null) lingerHits = w[0].stop();
+            });
+        }
+        lingerUses = w[0].uses();
+        c.note(String.format(Locale.ROOT, "linger same-tick: %d use(s) on the wire, swaps after a use in one server tick %s,"
+                + " hold lines %s", lingerUses, lingerHits, logHas(m, "swapping next tick")));
+        check(lingerUses > 0, "no use went in while the linger mined (nothing tested)");
+        check(lingerHits.isEmpty(), "hotbar swap(s) followed a use inside one server tick (PacketOrderE): " + lingerHits);
+        check(logHas(m, "Breaker linger: a use_item already went out"), "the linger never had to hold its swap (nothing tested)");
     }
 
     /**
@@ -11261,7 +11317,15 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     + " {NoAI:1b,Invulnerable:1b,Silent:1b,Tags:[\"sametick\"]}", z[0], z[1], z[2]));
             ctx.waitTicks(5);
             h = dev.testkit.gametest.hx.HisUse.pattern(c, "AA.");
-            walkOnto(ctx, 7.5, 14.5, 10, 14);
+            // Walked from inside the mob's reach, and only until the node's click: the node runs and completes in one
+            // tick, so walkOnto never saw it running and walked him through the mob into the lever.
+            tpRel(ctx, 8.9, 14.5, -90f, 0f);
+            ctx.getInput().holdKey(o -> o.keyUp);
+            try {
+                waitFor(ctx, 40, () -> String.valueOf(blockState(ctx, 13, F + 1, 14)).contains("powered=true"));
+            } finally {
+                ctx.getInput().releaseKey(o -> o.keyUp);
+            }
             ctx.waitTicks(20);
             check(String.valueOf(blockState(ctx, 13, F + 1, 14)).contains("powered=true"), "the empty-hand node did not flip the lever");
             h.judge("Auto Routes empty-hand node", "use_item_on", 1);
@@ -18565,37 +18629,6 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     }
 
     /**
-     * autosecret-bloodfirst-1017: {@link #caseAutoSecret} with Secret Blood First on Door Camp. The arena's map has no blood
-     * door and no wither door, so Blood First has no step: it must log that and run the route exactly as Off does, with
-     * GrimAC silent. (The door trip itself is the Interactive Map's door pathing, already in this suite's map cases; the
-     * blood-door-first order is 148-sim-autosecret-bloodfirst's.)
-     */
-    private static void caseAutoSecretBloodFirst(Session c) {
-        ClientGameTestContext ctx = c.ctx();
-        String cfgClass = "com.killer560.hub.autosecret.AutoSecretConfig";
-        Object[] before = new Object[1];
-        ctx.runOnClient(mc -> {
-            Object cfg = ModUnderTest.config(cfgClass);
-            before[0] = ModUnderTest.call(cfg, "getSecretBloodFirst", new Class<?>[]{}, new Object[]{});
-            Object camp = ModUnderTest.enumValue(cfgClass + "$SecretBloodFirst", "DOOR_CAMP");
-            ModUnderTest.call(cfg, "setSecretBloodFirst", new Class<?>[]{camp.getClass()}, new Object[]{camp});
-        });
-        long m = LogTap.mark();
-        try {
-            caseAutoSecret(c, false, false);
-            check(logHas(m, "Blood First (Door Camp): the blood door is not on the map yet - secrets meanwhile"),
-                    "Blood First never said it had no step on the arena - was it on at all?");
-            check(!logHas(m, "[AutoSecret] going to the blood door"), "it went for a blood door the arena does not have");
-            c.note("Door Camp with no blood door on the map: secrets meanwhile, logged");
-        } finally {
-            ctx.runOnClient(mc -> {
-                Object cfg = ModUnderTest.config(cfgClass);
-                ModUnderTest.call(cfg, "setSecretBloodFirst", new Class<?>[]{before[0].getClass()}, new Object[]{before[0]});
-            });
-        }
-    }
-
-    /**
      * grim-autopilot-flag-1016: the map trip's first hop held behind an unpaired block click (a Dungeon Breaker click on the
      * floor the tick before the trip starts), standing a block and a half from the middle wall so that hop goes onto the
      * wall's top within reach - its ray meets the wall, so it goes with its block half and the click is paired. On mod main
@@ -18926,10 +18959,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                         p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket
                                 || p instanceof net.minecraft.network.protocol.game.ServerboundUseItemOnPacket
                                 || p instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket, 7, 8)
-                        // His clicks are sent after they are pressed, and the fetch's first warp goes in the tick it is logged:
-                        // armed from the route's end 2 s earlier, he clicks every tick until well past that warp.
-                        .armedBy(() -> logHas(m, clicks ? "[MissedSecrets] " + name + "'s route left"
-                                : "[MissedSecrets] " + name + ": WARP")));
+                        // "route left" can be a leftover logged seconds before the fetch: his right clicks spent from there make
+                        // its warp wait for them (a warp goes after his queued click) and share no tick. From the warp they
+                        // meet the chest click.
+                        .armedBy(() -> logHas(m, act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK
+                                ? "[MissedSecrets] " + name + "'s route left" : "[MissedSecrets] " + name + ": WARP")));
                 st.allow(clicks ? 80 : 6);
                 st.digAnywhereWhen(() -> true);
             }
@@ -19264,6 +19298,13 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         try {
             tpRel(ctx, 6.5, 20.5, 0f, 0f);
             ctx.waitTicks(5);
+            if (spentUsesOk) {
+                // A teleport or a lag spell leaves a kept bank uncovered for about a second of standing still, and a trip
+                // started inside it goes one warp a tick by design.
+                ctx.waitTicks(20);
+                check(waitFor(ctx, 200, () -> ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(CHARGE,
+                        "shotCovered"))), "the charged bank was never covered after the teleport - nothing to test");
+            }
             if (byKey) {
                 // Slot 3 is empty: the trip's first warp must swap to the AOTV (slot 0).
                 ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(3));

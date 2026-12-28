@@ -54,7 +54,10 @@ final class SellDrop1204Cases {
     }
 
     private static int chatCount(Session c) {
-        return c.onClient(mc -> ((List<?>) Mod.field(dev.testkit.compat.McCompat.chat(mc), "allMessages")).size());
+        return c.onClient(mc -> {
+            ((List<?>) Mod.field(dev.testkit.compat.McCompat.chat(mc), "allMessages")).clear();   // the chat keeps 100 lines, so count from an empty one
+            return 0;
+        });
     }
 
     private static List<String> chatSince(Session c, int before) {
