@@ -49,7 +49,8 @@ final class Ap3Stairs1026Cases {
         s.test("1026-ap3-lava-beside", c -> lavaBeside(c, false));
         s.test("1216-ap3-align-sprint-echo", c -> lavaBeside(c, true));
         s.test("1026-ap3-lava-inside", Ap3Stairs1026Cases::lavaInside);
-        s.test("1026-ap3-leapgate-click", Ap3Stairs1026Cases::leapGateClick);
+        s.test("1026-ap3-leapgate-click", c -> leapGateClick(c, false));
+        s.test("1224-ap3-leapgate-toggle", c -> leapGateClick(c, true)); // Minecraft's Attack on Toggle
     }
 
     // ------------------------------------------------------------------------------------------------- leap gate click
@@ -59,7 +60,8 @@ final class Ap3Stairs1026Cases {
      * Stop with leapcounter:3 holds a Walk; with 0 leaps counted his real left click (the attack key, pressed through the
      * game's own input) opens the gate, the Walk runs after it, and no swing or dig packet goes out for that click.
      */
-    private static void leapGateClick(Session c) {
+    private static void leapGateClick(Session c, boolean toggle) {
+        boolean toggleWas = onClient(c.ctx(), mc -> mc.options.toggleAttack().get());
         ClientGameTestContext ctx = c.ctx();
         double z = Ap3RuntimeTests.lane();
         double ax = LANE_X0 + 10.5;
@@ -97,6 +99,10 @@ final class Ap3Stairs1026Cases {
                 throw new AssertionError("the leapcounter:3 gate is not holding - nothing to click");
             }
             watching.set(true);
+            onClient(ctx, mc -> {
+                mc.options.toggleAttack().set(toggle);
+                return null;
+            });
             ctx.getInput().pressKey(o -> o.keyAttack);
             boolean released = false;
             double zEnd = z0;
@@ -113,6 +119,9 @@ final class Ap3Stairs1026Cases {
             for (String l : skip) {
                 c.note("  " + l);
             }
+            if (onClient(ctx, mc -> mc.options.keyAttack.isDown())) {
+                throw new AssertionError("the attack key was left down after the gate took the click");
+            }
             if (!released || skip.isEmpty()) {
                 throw new AssertionError("the left click did not open the leap gate");
             }
@@ -127,6 +136,11 @@ final class Ap3Stairs1026Cases {
             watching.set(false);
             dev.testkit.harness.PacketTrace.tap = old;
             onClient(ctx, mc -> {
+                mc.options.keyAttack.setDown(false);
+                if (mc.options.keyAttack.isDown()) {
+                    mc.options.keyAttack.setDown(true);
+                }
+                mc.options.toggleAttack().set(toggleWas);
                 Ap3RuntimeTests.staticCallStop();
                 return null;
             });

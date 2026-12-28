@@ -230,11 +230,8 @@ public class SimApDoorLeave1225Tests implements FabricClientGameTest {
             BlockPos stand = ctx.computeOnClient(mc -> (BlockPos) ModUnderTest.staticCall(
                     "com.killer560.hub.livemap.autoclear.TeleportUtils", "nearestEtherwarpablePlanned", new Class<?>[]{BlockPos.class},
                     new Object[]{ModUnderTest.staticCall(LAYOUT, "cellCenter", new Class<?>[]{int.class}, new Object[]{2})}));
-            long warm = LogTap.mark();
             SimAcLooking1127.teleport(ctx, stand.above());
-            for (int i = 0; i < 300 && !saw(warm, "floor graph warm: "); i++) {
-                ctx.waitTicks(1);
-            }
+            SimPlannerGapsTests.awaitFloorGraph(ctx, 0, 300);
             ctx.waitTicks(40);
         }
         long mark = LogTap.mark();
