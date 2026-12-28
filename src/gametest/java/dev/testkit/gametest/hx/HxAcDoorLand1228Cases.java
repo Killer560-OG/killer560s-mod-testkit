@@ -59,11 +59,15 @@ final class HxAcDoorLand1228Cases {
         SameTick st = null;
         try (Settings set = new Settings(c).with(HxAcDoorOnly1115Cases.CFG, "Enabled", true)
                 .with(HxAcDoorOnly1115Cases.CFG, "DoorOnly", true)) {
-            BlockPos d = door = HxAcDoorOnly1115Cases.stage(c, act == SameTick.Act.ATTACK);
+            BlockPos d = door = HxAcDoorOnly1115Cases.stage(c, false);
             int x = d.getX();
             int z = d.getZ();
             c.server().command(String.format("fill %d 67 %d %d 68 %d stone", x - 3, z, x + 3, z + AWAY + 3));
             c.server().command(String.format("fill %d 69 %d %d 74 %d air", x - 3, z + 1, x + 3, z + AWAY + 3));
+            if (act == SameTick.Act.ATTACK) {   // round the stand beside the door, so it is under his crosshair on any look
+                c.server().command(String.format(java.util.Locale.ROOT, "summon minecraft:interaction %.1f 69 %.1f "
+                        + "{width:4f,height:4f,response:true,Tags:[\"sametick\"]}", x - 0.5, z + 0.5));
+            }
             c.hx().give(2, AOTV);
             c.hx().call("dungeon.abilities", "enabled", true);
             built(c);
