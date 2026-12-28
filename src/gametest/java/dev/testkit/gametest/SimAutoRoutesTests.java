@@ -242,7 +242,9 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             // awaitbat-latehealth-1225: a secret bat whose health comes after the bat is counted, and gone it holds no BAT node
             "1225-ar-latehealth-bat",
             // nolook-1225: a saved warp no look can land is replaced before the node fires
-            "1225-ar-nolook-archway", "1225-ar-nolook-spider", "1225-ar-nolook-unloaded"};
+            "1225-ar-nolook-archway", "1225-ar-nolook-spider", "1225-ar-nolook-unloaded",
+            // ac-worse-1227: the search for the replacement holds up no trip
+            "1227-ar-repair-aside"};
 
     /** Relative feet height of the arena floor's top (the room's own spawn height). */
     private static int F;
@@ -506,6 +508,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "1223-ar-unsneak-pit" -> ArUnsneakCases.route(ctx, "Pit", ArUnsneakCases.PIT_ROUTE, new int[]{113, 92, 28});
                         case "1225-ar-latehealth-bat" -> ArMainServerCases.lateHealthBat(ctx);
                         case "1225-ar-nolook-archway" -> caseNoLook(ctx, "Archway", NOLOOK_ARCHWAY, null);
+                        case "1227-ar-repair-aside" -> caseRepairAside(ctx);
                         case "1225-ar-nolook-spider" -> caseNoLook(ctx, "Spider", NOLOOK_SPIDER, null);
                         case "1225-ar-nolook-unloaded" -> caseNoLook(ctx, "Archway", NOLOOK_ARCHWAY, new int[]{55, 82, 16});
                         case "96-ar-1017-mimicaim" -> caseMimicAim(ctx);
@@ -8710,6 +8713,73 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             "{\"type\":\"DUNGEON_BREAKER\",\"x\":24.5,\"y\":92.0,\"z\":34.5,\"yaw\":19.272949,\"pitch\":13.573845,\"at\":0,\"blocks\":[\"24 92 35\",\"24 93 36\",\"24 92 36\",\"25 93 36\",\"25 92 36\",\"25 93 37\",\"25 92 37\",\"25 93 35\",\"25 92 35\",\"25 91 37\",\"26 91 37\",\"26 90 37\",\"26 89 36\",\"26 90 38\",\"26 89 37\",\"26 90 36\",\"26 89 35\"]}",
             "{\"type\":\"PATH\",\"x\":25.5,\"y\":83.0,\"z\":29.5,\"yaw\":46.411072,\"pitch\":17.90897,\"at\":0,\"pair\":3,\"planFrom\":\"25.500000 83.000000 29.500000\",\"planTo\":\"22.500000 44.000000 47.500000\",\"planBreakers\":-379501469,\"hops\":[\"25.500000 83.000000 29.500000 46.145763 5.251046 15 82 39 15.500000 83.050000 39.500000\",\"15.500000 83.050000 39.500000 -61.220192 4.763280 29 82 47 29.500000 83.050000 47.500000\",\"29.500000 83.050000 47.500000 -81.869896 18.292461 57 74 51 57.500000 75.050000 51.500000\",\"57.500000 75.050000 51.500000 97.278091 42.621490 22 43 47 22.500000 44.050000 47.500000\"]}",
             "{\"type\":\"PATH\",\"x\":22.5,\"y\":44.0,\"z\":47.5,\"yaw\":97.279999,\"pitch\":42.619999,\"at\":0,\"pair\":3,\"pairEnd\":true}"};
+
+    /**
+     * Archway's dead saved warp is planned again while something else asks for the planner thread, the one every trip is searched
+     * on: that must come first, and the replacement still be ready.
+     */
+    private static void caseRepairAside(ClientGameTestContext ctx) {
+        String planner = "autoroutes.RoutePathPlanner";
+        String exec = "livemap.autoclear.ClearExecutor";
+        String before = room;
+        room = "Archway";
+        try {
+            buildRoom(ctx, 0);
+            giveHotbar(ctx);
+            List<JsonObject> nodes = new ArrayList<>();
+            for (String n : NOLOOK_ARCHWAY) {
+                nodes.add(JsonParser.parseString(n).getAsJsonObject());
+            }
+            Map<int[], BlockState> picked = new LinkedHashMap<>();
+            for (JsonObject n : nodes) {
+                if (n.has("blocks")) {
+                    for (var b : n.getAsJsonArray("blocks")) {
+                        String[] p = b.getAsString().split(" ");
+                        picked.put(new int[]{Integer.parseInt(p[0]), Integer.parseInt(p[1]), Integer.parseInt(p[2])},
+                                Blocks.AIR.defaultBlockState());
+                    }
+                }
+            }
+            JsonObject source = nodes.get(nodes.size() - 2);
+            setBlocks(ctx, picked);
+            tpRelY(ctx, source.get("x").getAsDouble() + 2.0, source.get("y").getAsDouble(),
+                    source.get("z").getAsDouble() + 2.0, 0f, 0f);
+            ctx.waitTicks(60);
+            long m = LogTap.mark();
+            writeRoute(ctx, nodes);
+            check(waitFor(ctx, 100, () -> logHas(m, "warp(s) ready in place")), "the dead warp was not replaced when the route loaded");
+            for (int i = 0; i < 3; i++) {
+                ctx.waitTicks(20);
+                long mark = LogTap.mark();
+                java.util.concurrent.atomic.AtomicReference<String> ran = new java.util.concurrent.atomic.AtomicReference<>();
+                ctx.runOnClient(mc -> {
+                    // The planner thread is busy until both are queued; then the trip's turn sees what ran before it.
+                    dev.testkit.gametest.mod.Mod.staticCall(exec, "onPlanner", (Runnable) () -> {
+                        try {
+                            Thread.sleep(50);
+                        } catch (InterruptedException e) {
+                            Thread.currentThread().interrupt();
+                        }
+                    });
+                    dev.testkit.gametest.mod.Mod.staticCall(planner, "forgetRepairs");
+                    Object route = dev.testkit.gametest.mod.Mod.staticCall("autoroutes.AutoRoutesFeature", "currentRoute");
+                    Object frame = dev.testkit.gametest.mod.Mod.staticCall("autoroutes.AutoRoutesFeature", "editableFrame");
+                    dev.testkit.gametest.mod.Mod.staticCall(planner, "repair", route, frame);
+                    dev.testkit.gametest.mod.Mod.staticCall(exec, "onPlanner", (Runnable) () ->
+                            ran.set(String.valueOf(dev.testkit.gametest.mod.Mod.field(exec, "ranWhat"))));
+                });
+                check(waitFor(ctx, 100, () -> logHas(mark, "no look can land")), "nothing was planned again");
+                check(waitFor(ctx, 200, () -> ran.get() != null), "the planner thread never came to the other plan");
+                println("RESULT before the other plan the planner thread ran: " + ran.get());
+                check(!ran.get().contains("RoutePathPlanner"), "a trip waited for the repair: " + ran.get());
+                check(waitFor(ctx, 100, () -> logHas(mark, "warp(s) ready in place")), "the dead warp was not replaced");
+            }
+        } finally {
+            resetRoutes(ctx);
+            room = before;
+            buildRoom(ctx, 0);
+        }
+    }
 
     /**
      * A saved warp no look can land is replaced before the path node fires: no hold, no replan on the spot, the file
