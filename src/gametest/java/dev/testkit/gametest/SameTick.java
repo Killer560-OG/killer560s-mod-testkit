@@ -85,6 +85,8 @@ public final class SameTick implements AutoCloseable {
     private String injectHit;
     /** USE_CLICK: his press queued at END, sent at the next START LATE. */
     private boolean clickQueued;
+    private volatile boolean ghostGuard = true;
+    private volatile int ghostSkips;
     private int tick;
     /** Injections still allowed; -1 (the default) is no limit. See {@link #allow}. */
     private volatile int left = -1;
@@ -326,6 +328,10 @@ public final class SameTick implements AutoCloseable {
             java.lang.reflect.Method pick = Minecraft.class.getDeclaredMethod("pick", float.class);
             pick.setAccessible(true);
             pick.invoke(mc, 1.0f);
+            if (ghostGuard && onUnconfirmedBlock(mc)) {
+                ghostSkips++;
+                return;
+            }
             injectHit = hitType(mc);
             java.lang.reflect.Method use = Minecraft.class.getDeclaredMethod("startUseItem");
             use.setAccessible(true);
@@ -635,6 +641,37 @@ public final class SameTick implements AutoCloseable {
     /** Only the next {@code n} injections go in (0: none until the next allow): his action around one moment. */
     public void allow(int n) {
         left = n;
+    }
+
+    /**
+     * USE_CLICK, on by default: his click is left out while his crosshair is on a block only his client has (one his own
+     * earlier click placed and the server has not answered yet, as the Superboom's TNT that the server refuses). GrimAC
+     * learns a placed block from the movement packet after the click, so a standing player's next click on it is judged
+     * against air (AirLiquidPlace) with or without the mod. {@code false} sends those clicks too.
+     */
+    public SameTick ghostGuard(boolean on) {
+        ghostGuard = on;
+        return this;
+    }
+
+    /** His clicks {@link #ghostGuard} left out. */
+    public int ghostSkips() {
+        return ghostSkips;
+    }
+
+    /** The block under his crosshair is a client prediction the server has not acknowledged yet. */
+    private static boolean onUnconfirmedBlock(Minecraft mc) throws ReflectiveOperationException {
+        if (mc.level == null || !(mc.hitResult instanceof net.minecraft.world.phys.BlockHitResult hit)
+                || hit.getType() != net.minecraft.world.phys.HitResult.Type.BLOCK) {
+            return false;
+        }
+        java.lang.reflect.Field handler = net.minecraft.client.multiplayer.ClientLevel.class
+                .getDeclaredField("blockStatePredictionHandler");
+        handler.setAccessible(true);
+        Object predictions = handler.get(mc.level);
+        java.lang.reflect.Field pending = predictions.getClass().getDeclaredField("serverVerifiedStates");
+        pending.setAccessible(true);
+        return ((java.util.Map<?, ?>) pending.get(predictions)).containsKey(hit.getBlockPos().asLong());
     }
 
     private volatile int freeEvery;

@@ -15,6 +15,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.List;
 import java.util.concurrent.CompletionStage;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
@@ -212,8 +213,9 @@ final class Phone1225Cases {
 
                 id = p.act("flip.set", "k", "ah.undercut", "v", to);
                 cid = p.cid(ctx, id);
-                long until = p.confirm(id).get("until").getAsLong();
-                while (System.currentTimeMillis() < until + 2500) ctx.waitTick();
+                long left = p.confirm(id).get("until").getAsLong() - System.currentTimeMillis();
+                c.check("a confirm waits 30 s", left > 25_000 && left <= 30_000, left + " ms");
+                runOut();
                 c.eq("a confirm nobody pressed runs out", "expired", p.code(ctx, id));
                 p.say(PhoneKit.body("confirm", "cid", cid));
                 ctx.waitTicks(5);
@@ -286,6 +288,32 @@ final class Phone1225Cases {
                 Mod.call(Mod.cfg(flipCfg), "save");
             });
             PhoneKit.clean(ctx);
+        }
+    }
+
+    /** Puts every waiting confirm's end in the past, on the feature's own thread: its once-a-second sweep does the rest. */
+    private static void runOut() {
+        try {
+            ((ExecutorService) Mod.staticField(PhoneKit.APP, "IO")).submit(() -> {
+                for (Object link : ((java.util.Map<?, ?>) Mod.staticField(PhoneKit.APP, "LINKS")).values()) {
+                    @SuppressWarnings("unchecked")
+                    java.util.Map<String, Object> confirms = (java.util.Map<String, Object>) Mod.field(link, "confirms");
+                    confirms.replaceAll((cid, was) -> endedNow(was));
+                }
+            }).get(5, TimeUnit.SECONDS);
+        } catch (Exception e) {
+            throw new AssertionError("could not end the confirms", e);
+        }
+    }
+
+    private static Object endedNow(Object confirm) {
+        try {
+            var make = confirm.getClass().getDeclaredConstructors()[0];
+            make.setAccessible(true);
+            return make.newInstance(Mod.field(confirm, "id"), Mod.field(confirm, "action"), Mod.field(confirm, "args"),
+                    System.currentTimeMillis() - 1);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
         }
     }
 
