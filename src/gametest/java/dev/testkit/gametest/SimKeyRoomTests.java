@@ -534,7 +534,7 @@ public class SimKeyRoomTests implements FabricClientGameTest {
     @SuppressWarnings("unchecked")
     /** The key the handover left lying is fetched by the next run, and opens the door it is for. */
     private static void fetchedForDoor(ClientGameTestContext ctx, List<String> failures) {
-        ctx.waitTicks(20);
+        ctx.waitTicks(100);   // the map shows the key room cleared first: only the door sends him back
         long mark = LogTap.mark();
         ctx.runOnClient(mc -> ModUnderTest.staticCall(AUTO, "start"));
         boolean picked = false;
