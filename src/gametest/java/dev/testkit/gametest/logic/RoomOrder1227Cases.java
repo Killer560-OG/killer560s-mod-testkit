@@ -17,6 +17,7 @@ import java.util.Set;
  *       between on the way there, and two rooms that name each other still give an order.</li>
  *   <li>1227-logic-ap-keporder: the order under way stays when another one saves a few tenths, and goes when one saves seconds.</li>
  *   <li>1227-logic-ap-ordersearch: over 150 random floors of seven rooms the planned order costs next to nothing over the best of all 5,040.</li>
+ *   <li>1227-logic-ap-doorprice: a trip through a shut wither door is priced as the way alone: the door is opened once in any order.</li>
  * </ul>
  * An origin jar knows neither key rooms nor the order under way, and its search has one start.
  */
@@ -63,6 +64,31 @@ final class RoomOrder1227Cases {
         c.eq("a key room that is not in the plan holds nothing back", "Behind Near Key", order(close, Map.of("Behind", "Gone"), null));
         c.eq("two rooms that name each other: still every room once", 3,
                 order(close, Map.of("Behind", "Key", "Key", "Behind"), null).split(" ").length);
+    }
+
+    static void doorPrice(LogicCase c) throws Exception {
+        String a = "autosecret.Autopilot";
+        String[] names = {"travelByKey", "laterTravel", "laterSites", "lastMatrix", "lastHere", "siteIndex", "siteList"};
+        Object[] values = {Map.of("Near", 1.0), Map.of("Past", 3.0), Map.of(), null, null, Map.of(), List.of()};
+        Object[] was = new Object[names.length];
+        for (int i = 0; i < names.length; i++) {
+            was[i] = Mod.field(a, names[i]);
+        }
+        try {
+            for (int i = 0; i < names.length; i++) {
+                Mod.setField(a, names[i], values[i]);
+            }
+            Object travel = Mod.staticCall(a, "tourTravel");
+            java.lang.reflect.Method here = Mod.cls(P + "$Travel").getMethod("fromHere", String.class);
+            java.lang.reflect.Method between = Mod.cls(P + "$Travel").getMethod("between", String.class, String.class);
+            c.eq("from here to the room behind the door", "3.0", String.valueOf(here.invoke(travel, "Past")));
+            c.eq("from a room on this side to it", "3.0", String.valueOf(between.invoke(travel, "Near", "Past")));
+            c.eq("and on this side", "1.0", String.valueOf(here.invoke(travel, "Near")));
+        } finally {
+            for (int i = 0; i < names.length; i++) {
+                Mod.setField(a, names[i], was[i]);
+            }
+        }
     }
 
     static void kept(LogicCase c) throws Exception {
