@@ -65,9 +65,9 @@
     "payload": {
       "stack": "minecraft:leather_chestplate[custom_data={id:\"STARRED_NECRON_CHESTPLATE\",upgrade_level:5}]"
     },
-    "source": {"file": "src/main/java/com/killer560/hub/armourdye/ArmourDye.java", "line": 381, "anchor": "id.startsWith(\"STARRED_\")"},
+    "source": {"file": "src/main/java/com/killer560/hub/util/ItemNbt.java", "line": 63, "anchor": "id.startsWith(\"STARRED_\")"},
     "verifiedBy": "regex",
-    "notes": "ArmourDye.identityOf strips STARRED_ (:267-270); upgrade_level makes it 'starred' for Item Protect (itemprotect/ItemProtect.java:107)."
+    "notes": "ArmourDye.identityOf strips STARRED_ through ItemNbt.baseId; upgrade_level makes it 'starred' for Item Protect (itemprotect/ItemProtect.java:107)."
   },
   {
     "id": "items.aotv-ethermerge-tuned3",
