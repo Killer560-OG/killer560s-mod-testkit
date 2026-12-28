@@ -91,6 +91,8 @@ final class HxWeirdos4TickCases {
     /** A late leg: the stands are sent after the auto is on; the first tick the client has one, -1 before. */
     private static boolean late;
     private static volatile boolean watching;
+    /** Before a late leg's stands are sent: listen, and whether a look sent then faced their side. */
+    private static volatile boolean unsent, facedUnsent;
     private static volatile int seenTick;
     private static final String CE = "livemap.autoclear.ClearExecutor";
     private static final String AOTV = "minecraft:diamond_shovel[custom_data={id:\"ASPECT_OF_THE_VOID\",ethermerge:1,"
@@ -210,6 +212,10 @@ final class HxWeirdos4TickCases {
         Leg l = leg;
         if (l == null) {
             return;
+        }
+        if (unsent && p instanceof net.minecraft.network.protocol.game.ServerboundMovePlayerPacket m && m.hasRotation()
+                && Math.abs(net.minecraft.util.Mth.wrapDegrees(m.getYRot(180f) - 180f)) >= 90f) {
+            facedUnsent = true;
         }
         if (p instanceof ServerboundPlayerInputPacket in) {
             if (shiftNow && !in.input().shift() && stoodTick < 0 && !armed) {
@@ -443,6 +449,8 @@ final class HxWeirdos4TickCases {
                 }
                 c.onClient(mc -> {
                     if (!crouch) {
+                        facedUnsent = false;
+                        unsent = late;
                         enable(true);
                         return null;
                     }
@@ -454,10 +462,9 @@ final class HxWeirdos4TickCases {
                     Mod.staticCall(CE, "etherPathExact", new BlockPos(px, y - 1, pz), null);
                     return null;
                 });
-                float turned = 180f;
                 if (late) {
                     c.ctx().waitTicks(8);
-                    turned = c.onClient(mc -> mc.player.getYRot());
+                    unsent = false;
                     summon(c, put);
                 }
                 boolean moved = false;
@@ -511,8 +518,9 @@ final class HxWeirdos4TickCases {
                     wrong = said.size() + " talks, want all three again after the lost one";
                 } else if (l.lost == 1 && refusals != 1) {
                     wrong = refusals + " refusals, want 1";
-                } else if (late && Math.abs(net.minecraft.util.Mth.wrapDegrees(turned - 180f)) < 90f) {
-                    wrong = "not turned toward a weirdo before the stands were sent (yaw " + turned + ")";
+                } else if (late && !facedUnsent) {
+                    // Read off the wire: a dig of his turns the body back to his view for its own tick.
+                    wrong = "no look toward a weirdo was sent before the stands were";
                 } else if (late && act == null && said.get(0)[0] != seenTick) {
                     wrong = "first talk " + (said.get(0)[0] - seenTick) + " tick(s) after the client had the stands";
                 } else if (act == null) {
