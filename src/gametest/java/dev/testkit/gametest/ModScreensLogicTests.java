@@ -67,6 +67,7 @@ public class ModScreensLogicTests implements FabricClientGameTest {
             Map.entry("autoroutes/RouteRecorder.java", List.of("McCompat.screen(client) == null && !AutoRoutesFeature.isEditMode()")), // records HIS actions
             Map.entry("autoclear/AutoClearFeature.java", List.of("boolean screen = McCompat.screen(client) != null;")), // his keys = takeover
             Map.entry("autosecret/AutoSecretFeature.java", List.of("if (McCompat.screen(client) != null) {")), // playerTookOver: his keys
+            Map.entry("autosecret/HideWhenLow.java", List.of("if (com.killer560.hub.compat.McCompat.screen(client) != null) {")), // hisClick: his use/attack click
             Map.entry("autopuzzles/AutoTeleportMaze.java", List.of("McCompat.screen(client) != null, visited")), // log text
             Map.entry("dungeonextras/BreakerAuraFeature.java", List.of("McCompat.screen(client) != null || client.player == null")), // pick key
             Map.entry("terminalaura/TerminalAuraFeature.java", List.of("return McCompat.screen(client) == null")), // his movement keys

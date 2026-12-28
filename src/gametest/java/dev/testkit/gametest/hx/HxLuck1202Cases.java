@@ -521,6 +521,10 @@ final class HxLuck1202Cases {
                 throw new AssertionError(e);
             }
             Mod.staticCall(CFG, "load");
+            // The chest bonuses are kept with the records, not in this file.
+            for (Object bucket : ((Map<?, ?>) Mod.field(LS, "PROFILES")).values()) {
+                ((Map<?, ?>) Mod.field(bucket, "levels")).keySet().removeAll(List.of("treasure", "bossLuck"));
+            }
         });
     }
 

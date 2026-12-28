@@ -53,11 +53,21 @@ import java.util.function.Predicate;
  *       feature's packets in the tick (a hotbar swap behind it is PacketOrderE).</li>
  * </ul>
  * Packets sent while the player's action runs (or, for SWAP / ATTACK / DIG, the packet vanilla sends for it next tick)
- * are his; a teleport accept is marked (T) and is neither. Everything else matching the case's predicate is the feature's.
+ * are his, except the {@link #NEVER_HIS} types; a teleport accept is marked (T) and is neither. Everything else matching the case's predicate is the feature's.
  */
 public final class SameTick implements AutoCloseable {
 
     public enum Act { USE, ATTACK, DIG, SWAP, CLICK, SCREEN_CLICK, TP, DIG_HELD, USE_KEY, OPEN_CLICK, CLOSE, USE_CLICK, KEY_OPEN_CLICK, MOVE, USE_FIRST, HOTBAR_USE }
+
+    /**
+     * Types no click, swap or screen action of his sends: vanilla sends them from the tick loop or in answer to the server.
+     * The mod can flush ones it held (Blink's pongs) inside his action, which proves nothing about where his click went.
+     */
+    private static final java.util.Set<String> NEVER_HIS = java.util.Set.of("pong", "keep_alive", "ping_request",
+            "chunk_batch_received", "client_tick_end", "move_player_pos", "move_player_pos_rot", "move_player_rot",
+            "move_player_status_only", "player_input", "player_loaded");
+    /** {@link #NEVER_HIS} packets that went out while his action ran, by type, for the report. */
+    private final java.util.Map<String, Integer> flushed = new java.util.TreeMap<>();
 
     private static final Identifier EARLY = Identifier.parse("testkit:sametick_early");
     private static final Identifier LATE = Identifier.parse("testkit:sametick_late");
@@ -435,7 +445,9 @@ public final class SameTick implements AutoCloseable {
             // MOVE: his own walking, a position packet that is not the echo of a teleport.
             boolean walk = act == Act.MOVE && p instanceof ServerboundMovePlayerPacket && !echo;
             if (walk) done++;
-            boolean mine = walk || (injecting && !accept && !carried) || (accept && act == Act.TP)
+            boolean never = injecting && NEVER_HIS.contains(name);
+            if (never) flushed.merge(name, 1, Integer::sum);
+            boolean mine = walk || (injecting && !never && !accept && !carried) || (accept && act == Act.TP)
                     || ((act == Act.SWAP || act == Act.HOTBAR_USE) && p instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket h
                     && (h.getSlot() == slotA || h.getSlot() == slotB))
                     || (act == Act.ATTACK && "attack".equals(name) && !feature.test(p))
@@ -721,7 +733,7 @@ public final class SameTick implements AutoCloseable {
         synchronized (window) {
             return act + ": his action x" + done + (armedAtOnce ? " (its start signal held from the first tick)" : "")
                     + ", feature ticks " + featureWindows + ", his ticks " + playerWindows + ", his input in a feature tick x" + inputMet
-                    + (inputMet > 0 ? " [" + inputMetWindow + "]" : "") + ", his after the feature's " + playerAfterFeature + ", SHARED " + both.size() + (both.isEmpty() ? " (the feature's first tick: " + firstFeature() + ", his first tick [" + firstPlayerWindow + "]; his ticks e.g. " + hisOnly + ")" : " e.g. [" + String.join("] [",
+                    + (inputMet > 0 ? " [" + inputMetWindow + "]" : "") + ", his after the feature's " + playerAfterFeature + (flushed.isEmpty() ? "" : ", not counted as his (flushed during it) " + flushed) + ", SHARED " + both.size() + (both.isEmpty() ? " (the feature's first tick: " + firstFeature() + ", his first tick [" + firstPlayerWindow + "]; his ticks e.g. " + hisOnly + ")" : " e.g. [" + String.join("] [",
                     both.subList(0, Math.min(3, both.size()))) + "]");
         }
     }
