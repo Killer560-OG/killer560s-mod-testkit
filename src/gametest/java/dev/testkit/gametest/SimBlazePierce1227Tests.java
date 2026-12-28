@@ -50,18 +50,21 @@ public final class SimBlazePierce1227Tests {
         private final boolean higher;
         /** The Attack Speed Auto Blaze reads (100 is what it takes when none is shown; 0 a shot every 10 ticks). */
         private final int speed;
+        /** Ticks the room took on the build without piercing shots: a Piercing bow must be done sooner. */
+        private final int before1227;
         private int[] before = new int[3];
         private int arrowsBefore;
         private String order = "";
         private String wrong;
         private String said = "";
 
-        Extra(String bow, boolean piercing, boolean judgeOrder, boolean higher, int speed) {
+        Extra(String bow, boolean piercing, boolean judgeOrder, boolean higher, int speed, int before1227) {
             this.bow = bow;
             this.piercing = piercing;
             this.judgeOrder = judgeOrder;
             this.higher = higher;
             this.speed = speed;
+            this.before1227 = before1227;
         }
 
         private static void attackSpeed(Object connection, int speed) {
@@ -146,6 +149,9 @@ public final class SimBlazePierce1227Tests {
             if (shots >= 10) {
                 return "a Piercing bow took one shot a blaze: " + said;
             }
+            if (solvedAt >= before1227) {
+                return "no faster than the " + before1227 + " ticks of one arrow a blaze: " + said;
+            }
             return killed < 1 || killed != fired ? "a piercing shot did not kill two: " + said : null;
         }
 
@@ -159,11 +165,11 @@ public final class SimBlazePierce1227Tests {
         private final Extra extra;
         private final long seed;
 
-        Room(String slug, boolean higher, String bow, boolean piercing, boolean judgeOrder, long seed, int speed) {
+        Room(String slug, boolean higher, String bow, boolean piercing, boolean judgeOrder, long seed, int speed, int before1227) {
             super(new SimPuzzleSolveTests.Spec(slug, higher ? "Higher Blaze" : "Lower Blaze", "setAutoBlazeEnabled",
                     "isAutoBlazeEnabled", "BlazeSolverConfig", "SimBlazePuzzle", 1, false, 75,
                     SimPuzzleSolveTests.Approach.NONE, "BlazeSolverFeature.getOrderedBlazes"));
-            this.extra = new Extra(bow, piercing, judgeOrder, higher, speed);
+            this.extra = new Extra(bow, piercing, judgeOrder, higher, speed, before1227);
             this.seed = seed;
         }
 
@@ -181,63 +187,63 @@ public final class SimBlazePierce1227Tests {
     /** 93-solve-lowerblaze-pierce */
     public static final class LowerPierce extends Room {
         public LowerPierce() {
-            super("lowerblaze-pierce", false, "MACHINE_GUN_BOW", true, false, 253L, 100);
+            super("lowerblaze-pierce", false, "MACHINE_GUN_BOW", true, false, 253L, 100, 81);
         }
     }
 
     /** 93-solve-higherblaze-pierce */
     public static final class HigherPierce extends Room {
         public HigherPierce() {
-            super("higherblaze-pierce", true, "MACHINE_GUN_BOW", true, false, 156L, 100);
+            super("higherblaze-pierce", true, "MACHINE_GUN_BOW", true, false, 156L, 100, 72);
         }
     }
 
     /** 93-solve-lowerblaze-pierceorder */
     public static final class LowerPierceOrder extends Room {
         public LowerPierceOrder() {
-            super("lowerblaze-pierceorder", false, "MACHINE_GUN_BOW", true, true, 261L, 100);
+            super("lowerblaze-pierceorder", false, "MACHINE_GUN_BOW", true, true, 261L, 100, 70);
         }
     }
 
     /** 93-solve-higherblaze-pierceorder */
     public static final class HigherPierceOrder extends Room {
         public HigherPierceOrder() {
-            super("higherblaze-pierceorder", true, "MACHINE_GUN_BOW", true, true, 235L, 100);
+            super("higherblaze-pierceorder", true, "MACHINE_GUN_BOW", true, true, 235L, 100, 70);
         }
     }
 
     /** 93-solve-lowerblaze-pierceterm */
     public static final class LowerPierceTerm extends Room {
         public LowerPierceTerm() {
-            super("lowerblaze-pierceterm", false, "TERMINATOR", true, false, 28L, 0);
+            super("lowerblaze-pierceterm", false, "TERMINATOR", true, false, 28L, 0, 102);
         }
     }
 
     /** 93-solve-lowerblaze-nopierce */
     public static final class LowerNoPierce extends Room {
         public LowerNoPierce() {
-            super("lowerblaze-nopierce", false, "MACHINE_GUN_BOW", false, false, 1227L, 100);
+            super("lowerblaze-nopierce", false, "MACHINE_GUN_BOW", false, false, 1227L, 100, 0);
         }
     }
 
     /** 93-solve-higherblaze-nopierce */
     public static final class HigherNoPierce extends Room {
         public HigherNoPierce() {
-            super("higherblaze-nopierce", true, "MACHINE_GUN_BOW", false, false, 1227L, 100);
+            super("higherblaze-nopierce", true, "MACHINE_GUN_BOW", false, false, 1227L, 100, 0);
         }
     }
 
     /** 93-solve-lowerblaze-pierceslow */
     public static final class LowerPierceSlow extends Room {
         public LowerPierceSlow() {
-            super("lowerblaze-pierceslow", false, "MACHINE_GUN_BOW", true, false, 94L, 0);
+            super("lowerblaze-pierceslow", false, "MACHINE_GUN_BOW", true, false, 94L, 0, 101);
         }
     }
 
     /** 93-solve-higherblaze-pierceslow */
     public static final class HigherPierceSlow extends Room {
         public HigherPierceSlow() {
-            super("higherblaze-pierceslow", true, "MACHINE_GUN_BOW", true, false, 156L, 0);
+            super("higherblaze-pierceslow", true, "MACHINE_GUN_BOW", true, false, 156L, 0, 100);
         }
     }
 }
