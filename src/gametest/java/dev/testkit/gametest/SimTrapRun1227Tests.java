@@ -17,12 +17,12 @@ public final class SimTrapRun1227Tests implements FabricClientGameTest {
     }
 
     private static final List<Run> RUNS = List.of(
-            new Run("Old Trap", true, 0, 288, 32), new Run("Old Trap", true, 90, 274, 33), new Run("Old Trap", false, 180, 311, 31),
-            new Run("Old Trap", false, 270, 400, 28), new Run("Old Trap", true, 270, 650, 25), new Run("Old Trap", true, 180, 100, 75),
-            new Run("Old Trap", false, 0, 200, 42),
-            new Run("New Trap", true, 0, 288, 95), new Run("New Trap", true, 90, 311, 95), new Run("New Trap", false, 180, 311, 95),
-            new Run("New Trap", true, 270, 311, 95), new Run("New Trap", false, 0, 400, 90), new Run("New Trap", true, 180, 500, 85),
-            new Run("New Trap", false, 90, 650, 85), new Run("New Trap", true, 90, 200, 120), new Run("New Trap", true, 270, 100, 190));
+            new Run("Old Trap", true, 0, 288, 30), new Run("Old Trap", true, 90, 274, 32), new Run("Old Trap", false, 180, 311, 33),
+            new Run("Old Trap", false, 270, 400, 28), new Run("Old Trap", true, 270, 650, 25), new Run("Old Trap", true, 180, 100, 65),
+            new Run("Old Trap", false, 0, 200, 37),
+            new Run("New Trap", true, 0, 288, 122), new Run("New Trap", true, 90, 311, 122), new Run("New Trap", false, 180, 311, 122),
+            new Run("New Trap", true, 270, 311, 122), new Run("New Trap", false, 0, 400, 113), new Run("New Trap", true, 180, 500, 112),
+            new Run("New Trap", false, 90, 650, 105), new Run("New Trap", true, 90, 200, 137), new Run("New Trap", true, 270, 100, 182));
 
     /** Sets Burst Multi Break. @return what it was */
     private static boolean burst(boolean on) {
