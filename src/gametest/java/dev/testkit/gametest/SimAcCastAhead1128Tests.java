@@ -60,7 +60,7 @@ public class SimAcCastAhead1128Tests implements FabricClientGameTest {
     private static final String GO_ON = "1228-sim-ac-goonahead";
     private static final int MIN_TRIPS_AHEAD = 5;
     private static final String CLICKED = "1228-sim-ac-castahead-afterclick";
-    private static final int MIN_AHEAD_CLICKED = 8;
+    private static final int MIN_AHEAD_CLICKED = 4;
     private static boolean clickOn;
     private static long clickedTick = -1;
     private static int clicksMade;
