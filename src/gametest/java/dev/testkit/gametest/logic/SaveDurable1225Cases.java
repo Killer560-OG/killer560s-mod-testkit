@@ -116,7 +116,8 @@ final class SaveDurable1225Cases {
                 jfr.dump(events);
             }
             List<RecordedEvent> forced = RecordingFile.readAllEvents(events).stream()
-                    .filter(e -> e.getString("path") != null && e.getString("path").contains(dir.getFileName().toString())).toList();
+                    .filter(e -> e.getEventType().getName().equals("jdk.FileForce") && e.getString("path") != null
+                            && e.getString("path").contains(dir.getFileName().toString())).toList();
             for (RecordedEvent e : forced) {
                 c.note(e.getString("path") + " by " + thread(e) + ", " + e.getDuration().toMillis() + " ms");
             }
