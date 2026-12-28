@@ -67,7 +67,9 @@ public class SimMobGround1228Tests implements FabricClientGameTest {
                 System.setProperty("testkit.mobfloorCode", code);
                 SimMobFloorTests.buildMobFloor(ctx, new ArrayList<>(), new ArrayList<>());
                 ctx.waitTicks(20);
-                Map<String, int[]> got = ctx.computeOnClient(mc -> onServer(mc, bad));
+                var asked = ctx.computeOnClient(mc -> onServer(mc, bad));
+                ctx.waitFor(mc -> asked.isDone(), 2400);
+                Map<String, int[]> got = asked.join();
                 for (Map.Entry<String, int[]> e : got.entrySet()) {
                     left.remove(e.getKey());
                     mobs += e.getValue()[0];
@@ -145,12 +147,49 @@ public class SimMobGround1228Tests implements FabricClientGameTest {
                 System.out.println("[" + CASE + "] FLOOR " + out.getLast());
             }
         }
-        System.out.println("[" + CASE + "] on no floor: " + left);
+        out.addAll(drawn(left));
+        return out;
+    }
+
+    /** The rooms the generator never picked, on drawn floors beside an Entrance. */
+    private static List<String> drawn(Set<String> left) {
+        String entrance = ((Map<?, ?>) Mod.staticCall("roomsim.SimFloorGen", "usableRooms")).keySet().stream()
+                .map(String::valueOf)
+                .filter(n -> "ENTRANCE".equalsIgnoreCase(String.valueOf(Mod.staticCall("roomsim.SimFloorGen", "typeOf", n))))
+                .findFirst().orElseThrow();
+        List<String> out = new ArrayList<>();
+        List<String> todo = new ArrayList<>(left);
+        while (!todo.isEmpty()) {
+            Map<Integer, String> map = new LinkedHashMap<>(Map.of(0, entrance));
+            Object plan = null;
+            for (var it = todo.iterator(); it.hasNext(); ) {
+                String name = it.next();
+                for (int slot = 1; slot < 36; slot++) {
+                    if (map.containsKey(slot)) {
+                        continue;
+                    }
+                    map.put(slot, name);
+                    Object p = Mod.staticCall("roomsim.SimFloorGen", "planExplicit", map, true);
+                    if (((Object[]) Mod.call(Mod.call(p, "decoded"), "nameTable")).length == map.size()) {
+                        plan = p;
+                        it.remove();
+                        break;
+                    }
+                    map.remove(slot);
+                }
+            }
+            if (plan == null) {
+                System.out.println("[" + CASE + "] on no floor: " + todo);
+                return out;
+            }
+            out.add((String) Mod.call(plan, "code"));
+            System.out.println("[" + CASE + "] FLOOR " + out.getLast());
+        }
         return out;
     }
 
     /** Room to {mobs, mobs shut in}; the shut-in ones go in {@code bad}. */
-    private static Map<String, int[]> onServer(Minecraft mc, Map<String, String> bad) {
+    private static java.util.concurrent.CompletableFuture<Map<String, int[]>> onServer(Minecraft mc, Map<String, String> bad) {
         return mc.getSingleplayerServer().submit(() -> {
             ServerLevel level = mc.getSingleplayerServer().overworld();
             Object layout = Mod.staticCall(LAYOUT, "current");
@@ -188,7 +227,7 @@ public class SimMobGround1228Tests implements FabricClientGameTest {
                 }
             });
             return out;
-        }).join();
+        });
     }
 
     /** Every block of room {@code r} a body can pass, joined through such blocks to one of its doorways. */
