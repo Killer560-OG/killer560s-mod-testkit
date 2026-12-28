@@ -14483,8 +14483,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     ModUnderTest.staticCall("com.killer560.hub.autopuzzles.AutoPuzzleActivity", "note",
                             new Class<?>[]{String.class}, new Object[]{"Water"});
                 }
-                if (timing && at == 2 && client.gameMode != null) {
-                    client.gameMode.useItem(client.player, net.minecraft.world.InteractionHand.MAIN_HAND);
+                if (timing && at == 2) {
+                    idleUseNextTick();
                 }
                 if (at == 7) {
                     model[1] = server[0] == hype ? high : low;
@@ -14740,7 +14740,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 dev.testkit.gametest.hx.HxManaBar.lore(client);
                 int at = model[0]++ % 20;
                 if (at == 2) {   // puts the Aspect back on the server: each second needs its own hold
-                    client.gameMode.useItem(client.player, net.minecraft.world.InteractionHand.MAIN_HAND);
+                    idleUseNextTick();
                 }
                 if (at == 0) {
                     model[1] = model[2] > 0 ? max * model[2] / 1000 : model[1] + 209;
@@ -14772,6 +14772,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         } finally {
             idleBar = null;
             ctx.runOnClient(mc -> {
+                dev.testkit.harness.KeybindHook.at = null;
                 dev.testkit.gametest.mod.Mod.setField(hooks, "secretRunning", wasRunning);
                 dev.testkit.gametest.mod.Mod.staticCall("playerstats.PlayerStatsFeature", "resetManaReading");
             });
@@ -14779,6 +14780,14 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             ctx.waitTicks(5);
             giveHotbar(ctx, c.hx(), c);
         }
+    }
+
+    /** His right click in the next tick, where vanilla reads it: one sent after client_tick_end is GrimAC "Post". */
+    private static void idleUseNextTick() {
+        dev.testkit.harness.KeybindHook.at = mc -> {
+            dev.testkit.harness.KeybindHook.at = null;
+            mc.gameMode.useItem(mc.player, net.minecraft.world.InteractionHand.MAIN_HAND);
+        };
     }
 
     private static boolean idleBarHooked;
