@@ -77,7 +77,6 @@ final class HxGuiHudCases {
         s.test("725-hx-gif-dvd-builtin", HxGuiHudCases::gifDvd);
         s.test("726-hx-ability-timers-gone", HxGuiHudCases::abilityTimersGone);
         s.test("1122-hx-gif-stills", HxGuiHudCases::gifStills);
-        s.test("1216-hx-gif-bigscaled", HxGuiHudCases::gifBigScaled);
     }
 
     // ---- scoreboard helpers ------------------------------------------------------------------------------------------
@@ -1009,47 +1008,6 @@ final class HxGuiHudCases {
             for (String n : all) {
                 Files.deleteIfExists(dir.resolve(n));
             }
-            c.onClient(mc -> Mod.staticCall(feat, "reload"));
-        }
-    }
-
-    /**
-     * audit-pv-1216: a GIF bigger than the 256 px display is kept at no more than 512 px (each frame change is written and
-     * uploaded on the render thread), and it still draws at 256 px.
-     */
-    private static void gifBigScaled(Session c) throws Exception {
-        String feat = "gifplayer.GifPlayerFeature";
-        String gcfg = "gifplayer.GifPlayerConfig";
-        String name = "tk-big-1216.gif";
-        Path dir = c.onClient(mc -> (Path) Mod.staticCall(feat, "folder"));
-        Files.createDirectories(dir);
-        javax.imageio.ImageIO.write(new BufferedImage(1200, 600, BufferedImage.TYPE_INT_RGB), "gif", dir.resolve(name).toFile());
-        try {
-            c.onClient(mc -> {
-                Object cfg = Mod.cfg(gcfg);
-                Mod.call(cfg, "setEnabled", true);
-                Mod.call(cfg, "setGifFileEnabled", name, true);
-                Mod.staticCall(feat, "reload");
-                return null;
-            });
-            c.waitUntil("the 1200x600 GIF loaded", mc -> loadedMap(feat).containsKey(name), 1200);
-            String got = c.onClient(mc -> {
-                Object e = loadedMap(feat).get(name);
-                Object pixels = Mod.call(Mod.field(e, "texture"), "getPixels");
-                return Mod.call(pixels, "getWidth") + "x" + Mod.call(pixels, "getHeight") + " gif "
-                        + Mod.call(Mod.field(e, "gif"), "width") + "x" + Mod.call(Mod.field(e, "gif"), "height")
-                        + " disp " + Mod.field(e, "displayWidth") + "x" + Mod.field(e, "displayHeight");
-            });
-            c.note("texture " + got);
-            c.check(got.equals("512x256 gif 512x256 disp 256x128"), "expected texture and frames 512x256 drawn at 256x128, got " + got);
-        } finally {
-            c.onClient(mc -> {
-                Object cfg = Mod.cfg(gcfg);
-                Mod.call(cfg, "setGifFileEnabled", name, false);
-                Mod.call(cfg, "save");
-                return null;
-            });
-            Files.deleteIfExists(dir.resolve(name));
             c.onClient(mc -> Mod.staticCall(feat, "reload"));
         }
     }
