@@ -20401,7 +20401,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 act == dev.testkit.gametest.SameTick.Act.ATTACK ? 3 : 1,
                 p -> p instanceof net.minecraft.network.protocol.game.ServerboundPlayerInputPacket
                         || (p instanceof net.minecraft.network.protocol.game.ServerboundMovePlayerPacket mp && mp.hasRotation()), 7, 8)
-                .armedBy(() -> logHas(m, "walking to it")));
+                .armedBy(() -> logHas(m, "server correction #")));
         if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
             c.server().command(hitTarget());   // his attack lands on something, so it goes out
             ctx.waitTicks(2);
@@ -20409,16 +20409,16 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         // A Wither Key out of pickup range is only gone for when a door wants it (or in a Blood Rush): this clear is told one does.
         var ends = startClear(ctx, () -> dev.testkit.gametest.mod.Mod.setField("autoclear.AutoClearFeature", "keyAnyRange", true));
         boolean setBack = false;
-        boolean sawWalk = false;   // read at once: his use every tick fills the log tap
+        boolean sawTrip = false;   // read at once: his use every tick fills the log tap
         if (walk) {
             boolean waiting = waitFor(ctx, 600, () -> logHas(m, "reach - waiting for the pickup")
                     || !ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AC, "isBusy")));
             if (waiting && logHas(m, "reach - waiting for the pickup")) {
-                walkForTest(ctx, true);   // a warp gets him back to the key, and Auto Clear walks only where none does
+                long back = LogTap.mark();   // a warp gets him back to the key: Auto Clear walks only where none does
                 session.hx().call("dungeon.tp", "x", start.x, "y", start.y, "z", start.z, "yaw", lookYaw, "pitch", 0f);
                 c.hx().call("dungeon.felKeySet", "id", key.get("stand").getAsString(), "value", 6.0);
                 setBack = true;
-                sawWalk = waitFor(ctx, 200, () -> logHas(m, "walking to it"));
+                sawTrip = waitFor(ctx, 200, () -> logHas(back, "[AutoClear] key: trip to Wither Key"));
             }
         }
         boolean finished = awaitClearEnd(ctx, 1200);
@@ -20427,7 +20427,6 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             dev.testkit.gametest.SameTick.judge(c, st, "keywalk " + act, dev.testkit.gametest.SameTick.Expect.ACTED);
         }
         List<Sample> s = stopSampling(ctx);
-        walkForTest(ctx, false);
         ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(AC_CFG), "setEnabled", false));
         String zState = c.hx().call("dungeon.alive", "id", zombie.get("mob").getAsString(), "stand",
                 zombie.get("stand").getAsString()).getAsString();
@@ -20448,8 +20447,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         check(!full || !"alive".equals(zState), "the starred zombie is still alive");
         if (walk) {
             check(setBack, "the setback was never sent (Auto Clear never waited at the key)");
-            check((sawWalk || logHas(m, "walking to it")) && walks > 0, "after the setback the key was not walked to (walks " + walks
-                    + ")");
+            check(sawTrip && walks == 0, "after the setback the key was not warped back to (trip " + sawTrip + ", walks " + walks + ")");
         }
         if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
             c.server().command("kill @e[tag=achypehit]");
@@ -20458,7 +20456,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         check(!full || finished && ends.get(0).get() != null && ends.get(1).get() == null, "clearRoom ended onDone="
                 + ends.get(0).get() + " onGiveUp=" + ends.get(1).get());
         c.note(c.name() + ": Wither Key taken " + String.format(Locale.ROOT, "%.1f", ks.get("takenAt").getAsDouble())
-                + " blocks off by " + (walk ? "a walk after a setback" : "an etherwarp trip") + ", zombie killed; walks "
+                + " blocks off by " + (walk ? "an etherwarp trip after a setback" : "an etherwarp trip") + ", zombie killed; walks "
                 + walks + ", etherwarps " + delta(before, "etherwarps"));
         noteFlags(c, s);
     }
