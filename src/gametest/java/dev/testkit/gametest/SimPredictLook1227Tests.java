@@ -35,6 +35,10 @@ public class SimPredictLook1227Tests implements FabricClientGameTest {
     /** 1222's picture with a blood door under the top right tile, which only the Blood Room can be behind. */
     private static final String[] BLOOD_DOOR = with(LayoutGuess1222Cases.SHOT, 1, "          B");
 
+    /** Late in the floor: one unshown tile is about as likely trap as miniboss, and puzzle no longer. */
+    private static final String[] LATE = {". . . . . .", "           ", ". . ? . . .", "    W     #", ". ?DN . .#P", "    W # # D",
+            ". ?#N=N#N=N", "    === ===", ". .#N=NWN=N", "    D # E D", ". . ? .#E#P"};
+
     private static String[] with(String[] rows, int row, String text) {
         String[] out = rows.clone();
         out[row] = text;
@@ -210,6 +214,9 @@ public class SimPredictLook1227Tests implements FabricClientGameTest {
         ctx.waitTicks(60);
         screenshot(ctx, "half");
         // both puzzles of this floor are found here: the slashes left are trap and miniboss only
+        SimLayoutGuess1222Tests.showMap(ctx, LATE);
+        ctx.waitTicks(60);
+        screenshot(ctx, "late");
         List<int[]> late = draw(ctx, new ArrayList<>());
         int marked = 0;
         for (int t = 0; t < 36; t++) {
