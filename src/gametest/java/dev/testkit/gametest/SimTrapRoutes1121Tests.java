@@ -177,7 +177,21 @@ public class SimTrapRoutes1121Tests implements FabricClientGameTest {
     /** Puts {@code route} in as Auto Trap's built-in path of {@code trap}, until the next reload. */
     @SuppressWarnings("unchecked")
     static void putBuiltIn(String trap, Object route) {
+        if (inStore()) { // a jar from before the built-in-only Auto Trap plays the store's route
+            ModUnderTest.call(ModUnderTest.staticCall("com.killer560.hub.autoroutes.RouteStore", "getInstance"), "put",
+                    new Class<?>[]{route.getClass()}, new Object[]{route});
+            return;
+        }
         ((java.util.Map<String, Object>) dev.testkit.gametest.mod.Mod.field(AUTO_TRAP, "bundled")).put(trap, route);
+    }
+
+    private static boolean inStore() {
+        try {
+            Class.forName(AUTO_TRAP + "$Mode");
+            return true;
+        } catch (ClassNotFoundException e) {
+            return false;
+        }
     }
 
     /** The shipped paths and the saved switches again. */

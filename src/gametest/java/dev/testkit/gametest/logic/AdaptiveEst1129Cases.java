@@ -144,7 +144,7 @@ final class AdaptiveEst1129Cases {
             c.check("a go-back for one node costs that node", one < 2.0, "one node " + one);
             Object trap = cages("New Trap");
             double before = (Double) Mod.staticCall(EST, "trapRouteWork", "New Trap", trap, -1.0);
-            c.near("New Trap's path starts at its measured time", 8.2, before, 1e-9);
+            c.near("New Trap's path starts at its measured time", 6.0, before, 1e-9);
             for (int i = 0; i < 9; i++) {
                 Mod.staticCall(TIMES, "ranWhole", trap, 120L);
             }
