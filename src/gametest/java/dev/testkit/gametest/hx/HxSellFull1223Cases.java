@@ -504,7 +504,7 @@ final class HxSellFull1223Cases {
 
     /** Sell at Run Start on (Nearly Full off), the run not started, the Autopilot off. */
     private static void atStart(Session c) {
-        Mod.setField("witherdoors.WitherDoorsFeature", "mortLevel", null);
+        forgetStart();
         pilot(c, false);
         c.onClient(mc -> {
             Mod.set(AS, "setSellWhenFull", false);
@@ -522,7 +522,16 @@ final class HxSellFull1223Cases {
             Mod.staticCall(GRS, "testGoal", (Object) null);
             return null;
         });
+        forgetStart();
+    }
+
+    /** A real dungeon is a new world; the fake one keeps it, so Mort's line and the countdown are forgotten by hand. */
+    private static void forgetStart() {
         Mod.setField("witherdoors.WitherDoorsFeature", "mortLevel", null);
+        if (Mod.has(GRS)) {
+            Mod.setField(GRS, "lastSecondLevel", 0);
+            Mod.setField(GRS, "countdownLevel", 0);
+        }
     }
 
     private static void pilot(Session c, boolean on) {
