@@ -60,6 +60,11 @@ final class HxPuzzleRestart1127Cases {
     private static volatile boolean foreignMenu;
     /** -click: the client tick of the newest draft use. */
     private static volatile int lastUseTick;
+    /** -usefirst: his use goes ahead of the step in the tick (null: not this case). */
+    private static volatile SameTick useFirst;
+    /** -usefirst: draft swaps on the wire, and those inside a GrimAC tick that already carried a use_item (PacketOrderE). */
+    private static volatile int wireSwaps;
+    private static volatile int swapsAfterUse;
 
     private HxPuzzleRestart1127Cases() {
     }
@@ -72,6 +77,9 @@ final class HxPuzzleRestart1127Cases {
         s.test("1127-same-puzzlerestart-click", c -> same(c, SameTick.Act.OPEN_CLICK, false));
         s.test("1127-same-puzzlerestart-swap", c -> same(c, SameTick.Act.SWAP, false));
         s.test("1127-same-puzzlerestart-twice", c -> same(c, SameTick.Act.SWAP, true));
+        // audit-puz3-swaporder (puzsim-1216c): his right click at END behind a movement packet (he jumps), then the
+        // step's swap at the next START: never a swap after a use inside one GrimAC tick.
+        s.test("1216-same-puzzlerestart-usefirst", c -> same(c, SameTick.Act.USE_FIRST, false));
         s.test("1209-same-puzzlerestart-pull", HxPuzzleRestart1127Cases::pull);
     }
 
@@ -198,6 +206,10 @@ final class HxPuzzleRestart1127Cases {
                     mc.player.getInventory().setSelectedSlot(4); // his scroll back; vanilla sends it this tick
                     return;
                 }
+                SameTick ahead = useFirst;
+                if (ahead != null) {
+                    ahead.injectNow(mc);
+                }
                 int first = step();
                 count(first);
                 if (first == 2) {
@@ -276,6 +288,29 @@ final class HxPuzzleRestart1127Cases {
                 clickAfterUse = click;
                 SameTick s = click ? null : SameTick.start(act, act == SameTick.Act.USE ? 1 : act == SameTick.Act.SWAP ? 3 : 2,
                         HxPuzzleRestart1127Cases::stepPacket, 4, 5);
+                if (act == SameTick.Act.USE_FIRST) {
+                    useFirst = s;
+                    wireSwaps = 0;
+                    swapsAfterUse = 0;
+                    boolean[] g = {false, false}; // a use_item in this GrimAC tick; a movement packet before its tick end
+                    java.util.function.Consumer<Packet<?>> prev = dev.testkit.harness.PacketTrace.tap;
+                    dev.testkit.harness.PacketTrace.tap = p -> {
+                        if (prev != null) prev.accept(p);
+                        if (p instanceof net.minecraft.network.protocol.game.ServerboundMovePlayerPacket) {
+                            g[0] = false;
+                            g[1] = true;
+                        } else if (p instanceof net.minecraft.network.protocol.game.ServerboundClientTickEndPacket) {
+                            if (!g[1]) g[0] = false;
+                            g[1] = false;
+                        } else if (p instanceof ServerboundUseItemPacket) {
+                            g[0] = true;
+                        } else if (p instanceof ServerboundSetCarriedItemPacket h && h.getSlot() == DRAFT_SLOT) {
+                            wireSwaps++;
+                            if (g[0]) swapsAfterUse++;
+                        }
+                    };
+                    mc.options.keyJump.setDown(true); // a movement packet every airborne tick, as when he moves
+                }
                 if (wire) {
                     java.util.function.Consumer<Packet<?>> prev = dev.testkit.harness.PacketTrace.tap;
                     dev.testkit.harness.PacketTrace.tap = p -> {
@@ -388,12 +423,22 @@ final class HxPuzzleRestart1127Cases {
                 // His use_item follows the step's packet in the same server tick; his dig is queued where the action gate
                 // sees it and his teleport accept lands on either side: both on the wire, GrimAC judges the tick.
                 SameTick.judge(c, st, "draft step", act == SameTick.Act.USE ? SameTick.Expect.SHARE : SameTick.Expect.ACTED);
+                if (act == SameTick.Act.USE_FIRST) {
+                    c.note("draft swaps on the wire " + wireSwaps + ", " + swapsAfterUse + " in a GrimAC tick that already carried a use_item");
+                    c.check(wireSwaps >= 3, "only " + wireSwaps + " draft swap(s) on the wire: nothing to judge");
+                    c.check(swapsAfterUse == 0, swapsAfterUse + " draft swap(s) went out after a use_item in the same GrimAC tick (PacketOrderE)");
+                }
             }
             st = null;
         } finally {
             driving = false;
             twice = false;
             clickAfterUse = false;
+            c.onClient(mc -> {
+                mc.options.keyJump.setDown(false);
+                useFirst = null;
+                return null;
+            });
             if (click) {
                 WireCapture.stop();
                 c.server().command("gamemode creative @p");
