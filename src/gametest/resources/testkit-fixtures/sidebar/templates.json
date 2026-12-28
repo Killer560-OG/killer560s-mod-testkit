@@ -11,11 +11,11 @@
   {
     "id": "sidebar.queue-f7",
     "kind": "sidebar",
-    "payload": {"title": "§e§lSKYBLOCK", "lines": ["§710/04/26 §8m12AB", "", " §7⏣ §cThe Catac§combs §7(F7)", "§fQueue: §a1/5", "", "Keys: §c■ §c✗ §6■ §a0x", "Time Elapsed: §a01m 23s", "Cleared: §c12% §8(31)", "", "§ewww.hypixel.net"]},
+    "payload": {"title": "§e§lSKYBLOCK", "lines": ["§710/04/26 §8m12AB", "", " §7⏣ §cThe Catac§combs §7(F7)", "§fQueue: §a1/5", "", "§ewww.hypixel.net"]},
     "source": {"file": "src/main/java/com/killer560/hub/secrets/DungeonState.java", "line": 343, "anchor": "java.util.regex.Pattern.compile(\"^Keys: \\\\S ([✗✓]) \\\\S (\\\\d{1,2})x$\");"},
     "matches": ["secrets.DungeonState#CATACOMBS_FLOOR_PATTERN"],
     "verifiedBy": "regex",
-    "notes": "Any sidebar text containing 'Queue' makes the floor null (DungeonState :227; class comment :25). The queue line's wording is a placeholder: only the word Queue is from the mod."
+    "notes": "Any sidebar text containing 'Queue' makes the floor null (DungeonState :227; class comment :25). The queue line's wording is a placeholder: only the word Queue is from the mod. No Keys, Time Elapsed or Cleared lines: the sidebar before a run has none (his recordings: 'Starting in:'), and with them the mod holds the floor."
   },
   {
     "id": "sidebar.hub",
