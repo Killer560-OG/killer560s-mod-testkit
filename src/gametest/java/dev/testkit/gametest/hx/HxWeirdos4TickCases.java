@@ -275,7 +275,7 @@ final class HxWeirdos4TickCases {
                 c.check(clickIds.size() == 3, clickIds.size() + " CLICK stands found");
                 if (!tapped) {
                     st = act == null ? null : c.onClient(mc -> SameTick.start(act,
-                            act == SameTick.Act.USE_CLICK || act == SameTick.Act.DIG ? 3 : 1, HxWeirdos4TickCases::feature,
+                            act == SameTick.Act.USE_CLICK ? 5 : act == SameTick.Act.DIG ? 3 : 1, HxWeirdos4TickCases::feature,
                             STICK_SLOT, STICK_SLOT + 1));
                     prevTap = PacketTrace.tap;
                     Consumer<Packet<?>> chain = prevTap;
@@ -346,7 +346,8 @@ final class HxWeirdos4TickCases {
             tapped = false;
             c.check(bad.isEmpty(), String.join("; ", bad));
             if (st != null) {
-                SameTick.judge(c, st, "weirdos " + a, act == SameTick.Act.TP ? SameTick.Expect.ACTED : SameTick.Expect.INPUT);
+                SameTick.judge(c, st, "weirdos " + a, act == SameTick.Act.SWAP || act == SameTick.Act.OPEN_CLICK ? SameTick.Expect.SHARE
+                        : SameTick.Expect.ACTED); // his own click or dig goes first: the auto waits that tick
                 st = null;
             }
         } finally {
