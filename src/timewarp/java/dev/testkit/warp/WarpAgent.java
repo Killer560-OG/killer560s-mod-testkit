@@ -52,6 +52,8 @@ public final class WarpAgent {
         System.setProperty("jdk.internal.httpclient.tcp.selector.useVirtualThreads", "never");
         Set<Module> own = Set.of(TimeWarp.class.getModule());
         jvm.redefineModule(Object.class.getModule(), Set.of(), Map.of(), Map.of("java.lang", own, "java.util.concurrent", own), Set.of(), Map.of());
+        ModuleLayer.boot().findModule("java.net.http").ifPresent(http ->
+                jvm.redefineModule(http, Set.of(), Map.of(), Map.of("jdk.internal.net.http", own), Set.of(), Map.of()));
         jvm.addTransformer(new ClassFileTransformer() {
             @Override
             public byte[] transform(ClassLoader loader, String name, Class<?> old, ProtectionDomain domain, byte[] code) {
