@@ -406,14 +406,16 @@ final class Ap3Stairs1026Cases {
         echoes++;
     }
 
-    /** Under load an align can have no tick the echo fits: staged again, a fourth miss fails. */
+    private static final String NO_ECHO_TICK = "no sprinting tick-exact align tick to land the echo on - nothing was tested";
+
+    /** Under load an align can have no tick the echo fits: staged again, a fourth miss fails. Any other failure stands. */
     private static void sprintEcho(Session c) {
         for (int attempt = 1; ; attempt++) {
             try {
                 lavaBeside(c, true);
                 return;
             } catch (AssertionError e) {
-                if (attempt >= 4 || echoes != 0) {
+                if (attempt >= 4 || !NO_ECHO_TICK.equals(e.getMessage())) {
                     throw e;
                 }
                 c.note("try " + attempt + ": no tick to land the echo on, staged again");
@@ -454,7 +456,7 @@ final class Ap3Stairs1026Cases {
                 c.note("sprint echoes injected " + echoes + " (" + echoState + "), put back " + logSince(mark, "put back to")
                         + ", hand-off lines " + lost);
                 if (echoes != 1) {
-                    throw new AssertionError("no sprinting tick-exact align tick to land the echo on - nothing was tested");
+                    throw new AssertionError(NO_ECHO_TICK);
                 }
                 if (!lost.isEmpty()) {
                     throw new AssertionError("the echo threw the tick-exact align off its plan: " + lost.get(0));
