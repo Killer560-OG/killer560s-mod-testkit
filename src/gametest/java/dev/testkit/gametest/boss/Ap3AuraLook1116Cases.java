@@ -402,7 +402,8 @@ final class Ap3AuraLook1116Cases {
         Object r1 = node("RUN", START_X, Y, START_Z, 0f, 1.0);
         Object r2 = node("RUN", -0.5, Y, 73.5, -25f, 1.0);
         Object r3 = node("RUN", 0.5, Y, 75.6, 25f, 1.0);
-        Object stop = node("STOP", -0.4, Y, 77.8, 25f, 1.2);
+        // For his attack the walk ends on a Fast Align in front of the stands: it steers the real yaw while his view stays on them.
+        Object stop = node(act == SameTick.Act.ATTACK ? "FAST_ALIGN" : "STOP", -0.4, Y, 77.8, 25f, 1.2);
         long since = c.hx().head();
         SameTick st = act == null ? null : c.onClient(mc -> SameTick.start(act, act == SameTick.Act.ATTACK ? 3 : 2,
                 p -> p instanceof ServerboundInteractPacket, 4, 5));
@@ -414,6 +415,7 @@ final class Ap3AuraLook1116Cases {
             return null;
         });
         int apTicks = 0;
+        int flagged = c.scenario().flags().size();
         boolean started = false;
         int interactsRunning = 0;
         int wireBefore = 0;
@@ -422,6 +424,11 @@ final class Ap3AuraLook1116Cases {
                 c.server().command("execute as @a at @s run tp @s ~ ~ ~");
             }
             c.ctx().waitTick();
+            if (act == SameTick.Act.ATTACK && c.scenario().flags().size() > flagged) {
+                flagged = c.scenario().flags().size();
+                List<String> wire = WireCapture.snapshot().stream().map(w -> w.text()).toList();
+                c.note("flag at walk tick " + t + ", wire before it: " + wire.subList(Math.max(0, wire.size() - 24), wire.size()));
+            }
             boolean run = c.onClient(mc -> (Boolean) Mod.staticCall(EXEC, "isRunning"));
             started |= run;
             if (run) {
