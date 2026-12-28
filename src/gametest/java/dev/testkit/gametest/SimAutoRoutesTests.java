@@ -232,7 +232,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             // acslow2-1115: an await Auto Secret drives with nothing in reach lets go after 40 ticks (his log: 243)
             "1115-acslow2-await",
             // ap-item-await-1130: an await by an item secret out of pickup reach goes at once, by one that never appears after 15 ticks
-            "1130-ar-item-below", "96-ar-1202-awaitfar", "1130-ar-item-absent",
+            "1130-ar-item-below", "96-ar-1202-awaitfar", "1130-ar-item-absent", "1228-ar-item-full",
             // awaitletgo-1203: an await with nothing countable in reach lets go in the same tick; an item by him still waits
             "1203-ar-awaitletgo", "1205-ar-pit-chest-await", "1225-ar-essence-await", "1225-ar-standeye-await",
             // ap-roomtimes-1223: a secret bat out of the range an await counts holds none
@@ -495,6 +495,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "1115-acslow2-await" -> ArMainServerCases.acslow2AwaitNothing(ctx);
                         case "1130-ar-item-below" -> ArMainServerCases.itemBelow(ctx);
                         case "1130-ar-item-absent" -> ArMainServerCases.itemAbsent(ctx);
+                        case "1228-ar-item-full" -> ArMainServerCases.itemFull(ctx);
                         case "96-ar-1202-awaitfar" -> ArMainServerCases.awaitFar(ctx);
                         case "1203-ar-awaitletgo" -> ArMainServerCases.awaitLetGo(ctx);
                         case "1205-ar-pit-chest-await" -> ArMainServerCases.secretAwait(ctx, new int[]{11, F, 6}, false, 5);
@@ -11724,6 +11725,77 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 driven(ctx, false);
                 stopRoute(ctx);
                 resetRoutes(ctx);
+            }
+        }
+
+        /**
+         * inv-full-route-1228: #2 awaits the item secret lying on its tile and his inventory has no room for it. Driven by
+         * Auto Secret or run by hand, #2 must warp on within 30 ticks with the item still there; with one slot free it is
+         * picked up and meets the await. Origin: waits for good ("being taken").
+         */
+        static void itemFull(ClientGameTestContext ctx) {
+            ctx.runOnClient(mc -> ModUnderTest.turnOff(CHEAT_CFG, "setSecretAuraEnabled"));
+            resetRoutes(ctx);
+            forgetRunMemory(ctx);
+            arena(ctx, false);
+            giveHotbar(ctx);
+            ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(3));
+            clearItems(ctx);
+            writeChain(ctx);
+            List<String> bad = new ArrayList<>();
+            try {
+                for (String how : new String[]{"driven", "by hand", "one slot free"}) {
+                    dropItem(ctx, 14, 6);
+                    itemSpot(ctx, 14, F, 6);
+                    int leave = "one slot free".equals(how) ? 1 : 0;
+                    serverRun(ctx, (server, sp) -> {
+                        var inv = sp.getInventory();
+                        int left = leave;
+                        for (int i = 35; i >= 0; i--) {
+                            if (inv.getItem(i).isEmpty() && left-- <= 0) {
+                                inv.setItem(i, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STICK));
+                            }
+                        }
+                    });
+                    ctx.waitTicks(5);
+                    driven(ctx, !"by hand".equals(how));
+                    forgetRunMemory(ctx);
+                    check(armChain(ctx), how + ": the route did not start");
+                    check(waitLanded(ctx, 14, 6, 60) != null, how + ": #1 never warped him onto #2");
+                    long t0 = ctx.computeOnClient(mc -> mc.level.getGameTime());
+                    long m = LogTap.mark();
+                    boolean warped = waitLanded(ctx, 14, 14, 80) != null;
+                    long waited = ctx.computeOnClient(mc -> mc.level.getGameTime()) - t0;
+                    boolean picked = logHas(m, "item picked up by you");
+                    for (String l : LogTap.since(m)) {
+                        if (l.contains("await") || l.contains("picked up")) {
+                            println("  " + l);
+                        }
+                    }
+                    println("item-full " + how + ": warped on " + warped + " after " + waited + " tick(s), picked up " + picked);
+                    if (!warped || waited > 30) {
+                        bad.add(how + ": #2 did not warp on within 30 ticks (" + warped + ", " + waited + ")");
+                    }
+                    if (picked != (leave == 1)) {
+                        bad.add(how + ": picked up " + picked + " with " + leave + " slot(s) free");
+                    }
+                    stopRoute(ctx);
+                    clearItems(ctx);
+                    serverRun(ctx, (server, sp) -> sp.getInventory().clearContent());
+                    ctx.waitTicks(3);
+                    giveHotbar(ctx);
+                    ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(3));
+                }
+                check(bad.isEmpty(), String.join("; ", bad));
+            } finally {
+                itemSpot(ctx, null);
+                driven(ctx, false);
+                stopRoute(ctx);
+                resetRoutes(ctx);
+                clearItems(ctx);
+                serverRun(ctx, (server, sp) -> sp.getInventory().clearContent());
+                ctx.waitTicks(3);
+                giveHotbar(ctx);
             }
         }
 

@@ -27,6 +27,8 @@ public class SimMissedSecrets1226Tests implements FabricClientGameTest {
     static final String BRIDGES = "1227-sim-missed-bridges";
     static final String RESTART = "1227-sim-missed-restart";
     static final String PLAN = "1226-logic-missed-planner";
+    /** inv-full-route-1228: ON with no room in his inventory: the item is left at once, not waited out twice. */
+    static final String FULL = "1228-sim-missed-full";
     private static final String PLANNER = "com.killer560.hub.autosecret.AutopilotPlanner";
 
     /**
@@ -172,7 +174,7 @@ public class SimMissedSecrets1226Tests implements FabricClientGameTest {
                 first = e;
             }
         }
-        for (String name : new String[]{ON, OFF, DEAR, BRIDGES, RESTART}) {
+        for (String name : new String[]{ON, OFF, DEAR, BRIDGES, RESTART, FULL}) {
             try {
                 one(ctx, name);
             } catch (AssertionError e) {
@@ -462,6 +464,21 @@ public class SimMissedSecrets1226Tests implements FabricClientGameTest {
             });
         });
         ctx.waitTicks(10);
+        if (FULL.equals(name)) {
+            ctx.runOnClient(mc -> {
+                var server = mc.getSingleplayerServer();
+                var uuid = mc.player.getUUID();
+                server.execute(() -> {
+                    var inv = server.getPlayerList().getPlayer(uuid).getInventory();
+                    for (int i = 0; i < 36; i++) {
+                        if (inv.getItem(i).isEmpty()) {
+                            inv.setItem(i, new ItemStack(net.minecraft.world.item.Items.STICK));
+                        }
+                    }
+                });
+            });
+            ctx.waitTicks(10);
+        }
         SimAutopilotTests.Status arch = null;
         for (SimAutopilotTests.Status s : ctx.computeOnClient(SimAutopilotTests::readStatus)) {
             if (s.name().equals("Archway")) {
@@ -511,6 +528,7 @@ public class SimMissedSecrets1226Tests implements FabricClientGameTest {
                 }
                 if (log.stream().anyMatch(l -> l.contains("[MissedSecrets] Archway: item") && l.contains("taken,"))
                         || log.stream().anyMatch(l -> DEAR.equals(name) && l.contains("item 10,85,27 left - about"))
+                        || log.stream().anyMatch(l -> FULL.equals(name) && l.contains("the inventory is full"))
                         || log.stream().anyMatch(l -> OFF.equals(name) && l.contains("route Archway finished"))
                         && t > 600) {
                     break;
@@ -535,6 +553,15 @@ public class SimMissedSecrets1226Tests implements FabricClientGameTest {
         if (OFF.equals(name)) {
             if (steps > 0 || taken) {
                 failures.add("switched off, it still took " + steps + " step(s) toward the item");
+            }
+            return;
+        }
+        if (FULL.equals(name)) {
+            if (taken || log.stream().noneMatch(l -> l.contains("10,85,27 left - the inventory is full"))) {
+                failures.add("the item was not given up for the full inventory (" + steps + " step(s), taken " + taken + ")");
+            }
+            if (log.stream().anyMatch(l -> l.contains("item 10,85,27 not taken after"))) {
+                failures.add("it waited out an item that could not come");
             }
             return;
         }
