@@ -14658,8 +14658,13 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 c.check(shown == aotv, "the hand shown here moved: slot " + shown);
                 if (kind.isEmpty()) {   // the run's one line, once nothing of it runs
                     long end = LogTap.mark();
-                    ctx.runOnClient(mc -> dev.testkit.gametest.mod.Mod.setField(hooks, "secretRunning",
-                            (java.util.function.BooleanSupplier) () -> false));
+                    ctx.runOnClient(mc -> {
+                        dev.testkit.gametest.mod.Mod.setField(hooks, "secretRunning",
+                                (java.util.function.BooleanSupplier) () -> false);
+                        if (route) {   // the route run is what spends there: the line comes once it has stopped
+                            ModUnderTest.staticCall(EXECUTOR, "stop", new Class<?>[]{String.class}, new Object[]{"test"});
+                        }
+                    });
                     check(waitFor(ctx, 200, () -> logHas(end, "[ManaHand] this clear:")), "no line for the clear's pulses");
                 }
             } else if (act.equals("openclick")) {
