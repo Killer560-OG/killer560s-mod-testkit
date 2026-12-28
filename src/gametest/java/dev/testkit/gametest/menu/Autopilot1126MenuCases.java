@@ -18,7 +18,7 @@ import java.util.List;
 /**
  * 1126-menu-autopilot-order (mod autopilot-menu-1126, killer560 2026-11-26): the Dungeons Autopilot tab has no status
  * line; its Order rows read Clear Room Before Secreting, Allow Insta Clearing, Do Puzzles, Ice Fill First, Quiz First, Skip
- * Unnecessary Secrets, Face Door on Arrival, Predict Doors, Auto Crypt, Save Room Before Blood, Intentionally Insta Clear Bad
+ * Unnecessary Secrets, Face Door on Arrival, Auto Crypt, Save Room Before Blood, Intentionally Insta Clear Bad
  * Rooms, Leave Rooms Early with its Tic Tac Toe, Water Board and Quiz toggles, in that order, and none of the rows they took
  * the place of; each toggle sets its own puzzle; One-Tap Warp shows only with the Spirit Sceptre and keeps its value while
  * hidden. An old file: Insta Clear First's value stays as Allow Insta Clearing, Room Before Blood reads as Save Room Before
@@ -289,7 +289,7 @@ final class Autopilot1126MenuCases {
             List<String> l = labels(c, false);
             c.note("tab: " + l);
             String[] order = {"Clear Room Before Secreting", "Allow Insta Clearing", "Do Puzzles",
-                    "Ice Fill First", "Quiz First", "Skip Unnecessary Secrets", "Face Door on Arrival", "Predict Doors", "Auto Crypt",
+                    "Ice Fill First", "Quiz First", "Skip Unnecessary Secrets", "Face Door on Arrival", "Auto Crypt",
                     "Save Room Before Blood", "Intentionally Insta Clear Bad Rooms",
                     "Grab Blessing Chests In M7", "Leave Rooms Early", "Tic Tac Toe:", "Water Board:",
                     "Quiz:"};
