@@ -6,13 +6,20 @@ import dev.testkit.gametest.Scenario;
 import dev.testkit.gametest.mod.Mod;
 import dev.testkit.harness.Coverage;
 import dev.testkit.harness.Report;
+import dev.testkit.harness.Speed;
 import dev.testkit.harness.SuiteVerdict;
 
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.function.Supplier;
 
 /**
@@ -83,7 +90,52 @@ final class LogicCase {
      * invite the freeze watcher. The body must touch only thread-safe mod code, or hop to the client itself.
      */
     static Boolean runOffClient(ClientGameTestContext ctx, String name, Body body) {
-        return run(ctx, name, body, true);
+        Future<LogicCase> early = AHEAD.remove(name);
+        return run(ctx, name, early == null ? body : c -> c.take(ctx, early), true);
+    }
+
+    private static final Map<String, Future<LogicCase>> AHEAD = new HashMap<>();
+    private static final ThreadGroup AHEAD_THREADS = new ThreadGroup("logic-ahead");
+
+    /**
+     * Starts the cases the filter names of these now, one after the other on a thread of their own, while the suite goes on;
+     * {@link #runOffClient} takes what they checked once it gets to them. For bodies that mostly wait for other processes and
+     * leave alone all that another case uses: the client, its settings, its files.
+     */
+    static void ahead(Map<String, Body> cases) {
+        ExecutorService one = Executors.newSingleThreadExecutor(task -> new Thread(AHEAD_THREADS, task));
+        cases.forEach((name, body) -> {
+            if (Scenario.named(name)) {
+                AHEAD.put(name, one.submit(() -> {
+                    LogicCase c = new LogicCase(name, false);
+                    body.run(c);
+                    return c;
+                }));
+            }
+        });
+        one.shutdown();
+    }
+
+    /** Whether this is a thread of {@link #ahead}, which must not wait in client ticks. */
+    static boolean isAhead() {
+        return Thread.currentThread().getThreadGroup() == AHEAD_THREADS;
+    }
+
+    private void take(ClientGameTestContext ctx, Future<LogicCase> early) throws Exception {
+        while (!early.isDone()) {
+            ctx.waitTick();
+        }
+        try {
+            LogicCase done = early.get();
+            checks = done.checks;
+            skipped = done.skipped;
+            failures.addAll(done.failures);
+        } catch (ExecutionException e) {
+            if (e.getCause() instanceof Error error) {
+                throw error;
+            }
+            throw (Exception) e.getCause();
+        }
     }
 
     private static Boolean run(ClientGameTestContext ctx, String name, Body body, boolean offClient) {
@@ -95,6 +147,7 @@ final class LogicCase {
         }
         SuiteVerdict.expect(name);
         Report.caseStarted(name);
+        Speed.caseBegins(name);
         Coverage.currentCase(name);
         long logMark = LogTap.mark();
         LogicCase c = new LogicCase(name, false);
@@ -115,6 +168,8 @@ final class LogicCase {
             thrown = offClient ? work.get() : ctx.computeOnClient(mc -> work.get());
         } catch (Throwable t) {
             thrown = t;
+        } finally {
+            Speed.caseEnds();
         }
         try {
             if (thrown instanceof VirtualMachineError fatal) {

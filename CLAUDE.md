@@ -92,7 +92,8 @@ machine-config block, scenarios ask `dev.testkit.gametest.Machine`.
 - Several short runs on one jar (a case repeated, finding which case breaks): `run-chain.ps1 -Scenario 'a;b;c'`, one gate
   ticket for all. `KM_REUSE_CLIENT=1` (off by default) keeps one client for them, put back to a fresh state in between
   (docs/client-reuse.md). The run that proves a change stays a normal run.
-- Deadlines: run-scenario.ps1 stops at 240 s by default, run-suite.ps1 at 1200 s. Pass `-TimeoutSeconds`: 5400 for a
+- Deadlines: without `-TimeoutSeconds`, run-scenario.ps1 takes twice the listed cases' known time plus 180 s (at least
+  240 s; tools/deadline.ps1, times from `caseSecs`); run-suite.ps1 stops at 1200 s. Pass `-TimeoutSeconds`: 5400 for a
   full `-ui-` run, 9000 for the ZPEW campaign (`1027-zpew`) or split it in two.
 - Watchdogs end a client that stops responding (~16 s; on a loaded PC set `TESTKIT_HUNG_SECONDS=120` rather than loosen
   the watcher), one with no first test line in `TESTKIT_START_MINUTES` (4; relaunched once) and one with no progress for
@@ -186,7 +187,8 @@ Rows, SKIPs and cleanup:
 - Clean up in a `finally` (sim world closed, survival restored, changed settings back): a leftover costs the scenarios
   behind it. Aim with `lookAt`, not a fixed pitch from where the last case left him.
 - **A case that fails in the group and passes alone is deterministic.** Read the group's first `[suite] FAILED` line and
-  run it after its neighbors before calling it fixed.
+  run it after its neighbors before calling it fixed. Green in the group and red alone is the same: it leans on something
+  an earlier case left in the mod (a static field such as the tab list's puzzle count). Set it in the case, put it back.
 - Set every setting and log the case depends on, and wait a tick after resetting one before starting the feature. A
   setting that may go: `ModUnderTest.setIfPresent`. A static counter carries over between cases: assert
   `> value at start`, not `> 0`.

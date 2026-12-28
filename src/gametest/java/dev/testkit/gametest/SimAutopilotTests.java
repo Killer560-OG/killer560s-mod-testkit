@@ -79,7 +79,6 @@ public class SimAutopilotTests implements FabricClientGameTest {
     private static final String SCORE_CONFIG = "com.killer560.hub.scorecalc.ScoreCalculatorConfig";
     /** Score Calculator as this case found it; put back in the finally, so later cases see a fresh config. */
     private static boolean scoreWasOn;
-    private static final int GRID = 11;
     private static final int CASE_TICKS = 20 * 240;
 
     /** "pick CLEAR Mushroom 4.67/9.0s=0.519" and each "; "-separated ranked entry. */
@@ -251,7 +250,7 @@ public class SimAutopilotTests implements FabricClientGameTest {
             ctx.waitFor(mc -> mc.level != null);
             Scenario.awaitSimBuild(ctx, before);
             ctx.waitTicks(80);
-            awaitFloorChunks(ctx);
+            FloorChunks.await(ctx);
             rooms = floor(ctx);
             rush = null;
             off.clear();
@@ -1362,34 +1361,6 @@ public class SimAutopilotTests implements FabricClientGameTest {
             m.put(r.name(), r.cleared());
         }
         return m;
-    }
-
-    static void awaitFloorChunks(ClientGameTestContext ctx) {
-        int missing = -1;
-        int waited = 0;
-        for (; waited < 1800; waited += 10) {
-            missing = ctx.computeOnClient(mc -> {
-                BlockPos first = (BlockPos) ModUnderTest.staticCall(LAYOUT, "cellCenter", new Class<?>[]{int.class},
-                        new Object[]{0});
-                BlockPos last = (BlockPos) ModUnderTest.staticCall(LAYOUT, "cellCenter", new Class<?>[]{int.class},
-                        new Object[]{GRID * GRID - 1});
-                int n = 0;
-                for (int cx = (first.getX() - 16) >> 4; cx <= (last.getX() + 16) >> 4; cx++) {
-                    for (int cz = (first.getZ() - 16) >> 4; cz <= (last.getZ() + 16) >> 4; cz++) {
-                        if (!mc.level.getChunkSource().hasChunk(cx, cz)) {
-                            n++;
-                        }
-                    }
-                }
-                return n;
-            });
-            if (missing == 0) {
-                break;
-            }
-            ctx.waitTicks(10);
-        }
-        println("floor chunks on the client: " + (missing == 0 ? "all, after " + waited / 20.0 + " s"
-                : missing + " still missing after 90 s"));
     }
 
     static void println(String s) {

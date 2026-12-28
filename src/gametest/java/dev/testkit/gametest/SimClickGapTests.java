@@ -55,7 +55,6 @@ public class SimClickGapTests implements FabricClientGameTest {
     private static final String AUTO = "com.killer560.hub.autoclear.AutoClearFeature";
     private static final String AUTO_CONFIG = "com.killer560.hub.autoclear.AutoClearConfig";
     private static final String PUZZLES_CONFIG = "com.killer560.hub.autopuzzles.AutoPuzzlesConfig";
-    private static final int GRID = 11;
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
@@ -156,7 +155,7 @@ public class SimClickGapTests implements FabricClientGameTest {
             Scenario.awaitSimBuild(ctx, before);
             ctx.waitFor(mc -> McCompat.screen(mc) == null, 1200);
             ctx.waitFor(mc -> mc.player.onGround() && !mc.level.getBlockState(mc.player.blockPosition().below()).isAir(), 2400);
-            SimEtherTicksTests.awaitFloorChunks(ctx);
+            FloorChunks.await(ctx);
             ctx.waitTicks(40);
             rooms = SimAutoClearTests.floor(ctx);
             Vec3 me = ctx.computeOnClient(mc -> mc.player.position());
@@ -194,6 +193,7 @@ public class SimClickGapTests implements FabricClientGameTest {
 
         // ---- the premise: in this world a use sent in the same tick as a same-item block click IS ignored -------
         rawControl(ctx, failures);
+        sneakClick(ctx, failures);
 
         // ---- Auto Clear: a trip to the room's starred mob, with a click after every hop (first: the target is far from the
         // spawn, and the map presses below end wherever the farthest room is) -------------------------------------
@@ -266,6 +266,85 @@ public class SimClickGapTests implements FabricClientGameTest {
             failures.add("raw control: the use sent with the click was not ignored (clicks " + clicks + ", ignored " + dropped
                     + ") - the rule is not live in this world, so no case below proves anything");
         }
+    }
+
+    /**
+     * zpew-blockhalf-taken-1222: on Hypixel a chest and a lever take a SNEAKING right click too, and the Aspect of the Void in his
+     * hand warps nothing. Each stands two blocks ahead of him for one click of his use key.
+     */
+    private static void sneakClick(ClientGameTestContext ctx, List<String> failures) {
+        BlockPos at = ctx.computeOnClient(mc -> {
+            BlockPos feet = mc.player.blockPosition();
+            for (Direction d : Direction.Plane.HORIZONTAL) {
+                BlockPos p = feet.relative(d, 2);
+                if (mc.level.getBlockState(p).isAir() && mc.level.getBlockState(p.above()).isAir()
+                        && mc.level.getBlockState(feet.relative(d)).isAir() && mc.level.getBlockState(feet.relative(d).above()).isAir()
+                        && !mc.level.getBlockState(p.below()).isAir()) {
+                    return p;
+                }
+            }
+            return null;
+        });
+        if (at == null) {
+            failures.add("sneaking click: no free spot two blocks from him");
+            return;
+        }
+        ctx.getInput().holdKey(o -> o.keyShift);
+        try {
+            for (boolean chest : new boolean[]{true, false}) {
+                var block = chest ? net.minecraft.world.level.block.Blocks.CHEST.defaultBlockState()
+                        : net.minecraft.world.level.block.Blocks.LEVER.defaultBlockState().setValue(
+                                net.minecraft.world.level.block.LeverBlock.FACE, net.minecraft.world.level.block.state.properties.AttachFace.FLOOR);
+                serverBlock(ctx, at, block);
+                ctx.runOnClient(mc -> {
+                    Vec3 d = Vec3.atCenterOf(at).add(0, chest ? 0 : -0.35, 0).subtract(mc.player.getEyePosition());
+                    mc.player.setYRot((float) Math.toDegrees(Math.atan2(-d.x, d.z)));
+                    mc.player.setXRot((float) Math.toDegrees(-Math.atan2(d.y, d.horizontalDistance())));
+                });
+                ctx.waitTicks(5);
+                Vec3 from = ctx.computeOnClient(mc -> mc.player.position());
+                boolean aimed = ctx.computeOnClient(mc -> mc.player.isShiftKeyDown()
+                        && mc.hitResult instanceof BlockHitResult h && h.getBlockPos().equals(at));
+                ctx.runOnClient(mc -> net.minecraft.client.KeyMapping.click(mc.options.keyUse.getDefaultKey()));
+                boolean taken = false;
+                for (int i = 0; i < 12; i++) {
+                    ctx.waitTick();
+                    taken |= ctx.computeOnClient(mc -> chest ? mc.player.containerMenu != mc.player.inventoryMenu
+                            : mc.level.getBlockState(at).getBlock() instanceof net.minecraft.world.level.block.LeverBlock
+                            && mc.level.getBlockState(at).getValue(net.minecraft.world.level.block.LeverBlock.POWERED));
+                }
+                double moved = ctx.computeOnClient(mc -> mc.player.position()).distanceTo(from);
+                String what = "sneaking right click on a " + (chest ? "chest" : "lever") + " with the Aspect of the Void: aimed " + aimed
+                        + ", the block took it " + taken + String.format(java.util.Locale.US, ", he moved %.2f blocks", moved);
+                println(what);
+                if (!aimed || !taken || moved > 0.5) {
+                    failures.add(what + " - want the block to take it and no warp, as on Hypixel");
+                }
+                ctx.runOnClient(mc -> {
+                    if (mc.player.containerMenu != mc.player.inventoryMenu) {
+                        mc.player.closeContainer();
+                    }
+                });
+                ctx.waitTicks(3);
+            }
+        } finally {
+            ctx.getInput().releaseKey(o -> o.keyShift);
+            serverBlock(ctx, at, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+            ctx.waitTicks(5);
+        }
+    }
+
+    private static void serverBlock(ClientGameTestContext ctx, BlockPos at, net.minecraft.world.level.block.state.BlockState state) {
+        AtomicReference<Boolean> done = new AtomicReference<>();
+        ctx.runOnClient(mc -> {
+            var server = mc.getSingleplayerServer();
+            server.execute(() -> {
+                server.overworld().setBlockAndUpdate(at, state);
+                done.set(true);
+            });
+        });
+        ctx.waitFor(mc -> done.get() != null, 200);
+        ctx.waitTicks(3);
     }
 
     /** Where the Interactive Map cases start from (the spawn), and the room the control press went to. */
