@@ -71,7 +71,7 @@ public class LogicSuite implements FabricClientGameTest {
         PickedJarCases.run(ctx);
         FeaturePage1224Cases.run(ctx);
         PickedDraw1222Cases.run(ctx);
-        LogicCase.runOffClient(ctx, "1223-logic-luck-accounts", LuckAccounts1223Cases::accounts);
+        LogicCase.runOffClient(ctx, "1223-logic-luck-accounts", c -> LuckAccounts1223Cases.accounts(ctx, c));
         PickedLinks1222Cases.run(ctx);
         PickedCalls1222Cases.run(ctx);
         LogicCase.run(ctx, PlainLanding1225Cases.NAME, PlainLanding1225Cases::casts);

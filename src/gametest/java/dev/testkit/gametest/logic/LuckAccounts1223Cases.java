@@ -3,6 +3,7 @@ package dev.testkit.gametest.logic;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.testkit.gametest.mod.Mod;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.User;
 
@@ -27,11 +28,16 @@ final class LuckAccounts1223Cases {
     private static final String BONUS = "luck.LuckBonuses";
     private static final String PROFILE = "TkLuck";
 
+    private static ClientGameTestContext ctx;
+    private static Minecraft mc;
+
     private LuckAccounts1223Cases() {
     }
 
-    static void accounts(LogicCase c) throws Exception {
-        User first = Minecraft.getInstance().getUser();
+    static void accounts(ClientGameTestContext context, LogicCase c) throws Exception {
+        ctx = context;
+        mc = ctx.computeOnClient(client -> client); // getInstance() refuses this thread
+        User first = mc.getUser();
         User second = new User("TkCharlie", UUID.fromString("c3c3c3c3-0000-4000-8000-000000001223"), "0", Optional.empty(),
                 Optional.empty());
         Path file = (Path) Mod.field(CFG, "CONFIG_PATH");
@@ -99,21 +105,21 @@ final class LuckAccounts1223Cases {
         Mod.staticCall(BONUS, "read", profiles);
         ((CompletableFuture<?>) Mod.call(profiles.get(0), "inventories")).get(10, TimeUnit.SECONDS);
         Thread.sleep(300); // the bag is read off thread and hands the result to the client thread
-        onClient(() -> { });
+        ctx.waitTicks(2);
     }
 
     /** What AccountApplier does as far as the records go: another signed-in user, then the notice. */
     private static void signIn(User user) throws Exception {
         Field f = Minecraft.class.getDeclaredField("user");
         f.setAccessible(true);
-        if (f.get(Minecraft.getInstance()) == user) {
+        if (f.get(mc) == user) {
             return;
         }
-        f.set(Minecraft.getInstance(), user);
+        f.set(mc, user);
         onClient(() -> Mod.staticCall("shared.SharedRecords", "accountChanged"));
     }
 
     private static void onClient(Runnable r) throws Exception {
-        Minecraft.getInstance().submit(r).get(20, TimeUnit.SECONDS);
+        ctx.runOnClient(client -> r.run());
     }
 }
