@@ -331,6 +331,7 @@
 			"dev.testkit.gametest.SimApFix1123Tests",
 			"dev.testkit.gametest.SimTourReplan1122Tests",
 			"dev.testkit.gametest.SimStaleSweep1224Tests",
+			"dev.testkit.gametest.SimSweepOwed1228Tests",
 			"dev.testkit.gametest.SimAcPlan1121Tests",
 			"dev.testkit.gametest.SimAcGaps21121Tests",
 			"dev.testkit.gametest.SimAcWarpLost1121Tests",
