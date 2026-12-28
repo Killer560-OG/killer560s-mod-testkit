@@ -260,6 +260,8 @@ public class HxSuite implements FabricClientGameTest {
                     HxWaterChest1115Cases.register(s);
                     // The next trip's sneak goes down with a puzzle's last click (1223-hx-presneak-same-*, mod aclt-presneak-1223).
                     HxPreSneak1223Cases.register(s);
+                    // Auto Blaze's entry sneak with his action in the ticks it starts and ends (1228-hx-blazesneak-same-*, mod onetick2-1228).
+                    HxBlazeSneak1228Cases.register(s);
                     HxQuizPress1129Cases.register(s);
                     // Auto Water Board lever clicks (the board recovery sends many) with his use / swap / attack in their ticks (1129-same-waterlever-*, mod waterboard-fail-1129).
                     HxBreakerDefault1225Cases.register(s);
