@@ -2271,7 +2271,7 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
     }
 
     /** Client thread: one number of a record the Score Calculator holds, replaced in a copy. @return true if set. */
-    private static boolean forceScore(String field, String part, int value) {
+    static boolean forceScore(String field, String part, int value) {
         try {
             java.lang.reflect.Field last = Class.forName("com.killer560.hub.scorecalc.ScoreCalculatorFeature").getDeclaredField(field);
             last.setAccessible(true);
