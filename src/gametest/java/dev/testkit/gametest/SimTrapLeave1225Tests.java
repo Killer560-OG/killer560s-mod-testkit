@@ -289,6 +289,10 @@ public final class SimTrapLeave1225Tests {
         final String exit;
         double speed;
         double gain;
+        /** The server stands still this long once, as he falls below {@link #hitchBelow} with the secret taken. */
+        int hitchMs;
+        double hitchBelow;
+        int hitchAt = -1;
         boolean giveUp;
         boolean wire;
         private final double x0 = -200 + 32 * SimTrapRoutes1121Tests.TRAP_X;
@@ -569,8 +573,24 @@ public final class SimTrapLeave1225Tests {
         });
         for (int t = 0; t < 1200 && !(w.out >= 0 && w.tick > w.out + 10) && !(w.walkAt >= 0 && w.tick > w.walkAt + 300); t++) {
             ctx.waitTicks(1);
+            if (w.hitchMs > 0 && w.hitchAt < 0 && w.secretAt >= 0) {
+                ctx.runOnClient(mc -> hitch(mc, w));
+            }
         }
         ctx.runOnClient(mc -> watch = null);
+    }
+
+    private static void hitch(Minecraft mc, Watch w) {
+        if (mc.player.getY() < w.hitchBelow) {
+            w.hitchAt = w.tick;
+            mc.getSingleplayerServer().execute(() -> {
+                try {
+                    Thread.sleep(w.hitchMs);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            });
+        }
     }
 
     /** Dungeons Autopilot over the trap and {@code north}, whose route is written once the trap's plays. @return "ok ..." when that route played to its end */
