@@ -36,7 +36,7 @@ final class LightGold1224Cases {
                         return null;
                     });
                     Screen breaker = tab(c, "BreakerAuraTab");
-                    turnOn(c, breaker); // the setter alone is not saved, so opening the menu may have read it back off
+                    press(c, breaker, "Turn on"); // the setter alone is not saved, so opening the menu may have read it back off
                     check(c, theme, "Breaker Aura config value", breaker, "Choose Breaker Aura Config");
                     c.onClient(mc -> {
                         Mod.call(Mod.cfg(AURA), "setBreakerAuraEnabled", aura);
@@ -55,7 +55,16 @@ final class LightGold1224Cases {
                         throw new AssertionError(e);
                     }
                 });
+                // Gold only while chosen, and the default scope is This Account.
+                Object profit = c.onClient(mc -> Mod.cfg("gui.profit.ProfitConfig"));
+                Object show = c.onClient(mc -> Mod.call(profit, "getShow"));
+                press(c, croesus, "All Profit");
                 check(c, theme, "Croesus All Profit button", croesus, "All Profit");
+                c.onClient(mc -> {
+                    Mod.call(profit, "setShow", show);
+                    Mod.call(profit, "save");
+                    return null;
+                });
             }
         } finally {
             c.onClient(mc -> {
@@ -80,12 +89,12 @@ final class LightGold1224Cases {
         });
     }
 
-    /** Presses the OFF banner's button, when the drawer has one. */
-    private static void turnOn(UiCase c, Screen s) {
+    /** Presses the first button that says {@code part}, when there is one. */
+    private static void press(UiCase c, Screen s, String part) {
         c.ticks(5);
         c.onClient(mc -> {
             for (var child : java.util.List.copyOf(s.children())) {
-                if (child instanceof AbstractWidget w && ModScreenDriver.label(w).equals("Turn on")) {
+                if (child instanceof AbstractWidget w && ModScreenDriver.label(w).contains(part)) {
                     MenuACases.press(s, w.getX() + w.getWidth() / 2.0, w.getY() + w.getHeight() / 2.0);
                     break;
                 }
