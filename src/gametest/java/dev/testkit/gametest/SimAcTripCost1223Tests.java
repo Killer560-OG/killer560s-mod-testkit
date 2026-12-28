@@ -66,8 +66,9 @@ public class SimAcTripCost1223Tests implements FabricClientGameTest {
     private static final String COORDS = "com.killer560.hub.autoroutes.RouteCoords";
     private static final String PRICE = "livemap.autoclear.TripPrice";
 
-    private static final Pattern MOVE = Pattern.compile("\\[AutoClear\\] move to (.+?): walk (?:~(\\d+) ticks \\(.*\\)|none.*)"
-            + " vs etherwarp ~(\\d+) ticks \\((\\d+) warp\\(s\\), ([\\d.]+) blocks straight\\) - (walking|etherwarp)");
+    /** A walk is taken only when no etherwarp moves him: Auto Clear never prices one against the other. */
+    private static final Pattern MOVE = Pattern.compile("\\[AutoClear\\] move to (.+?): no etherwarp there "
+            + "\\([\\d.]+ blocks straight\\) - walking \\(~(\\d+) ticks, .*\\)");
     private static final Pattern TRIP = Pattern.compile("\\[AutoClear\\] trip time: (.+) - (\\d+) tick\\(s\\), (\\d+) use\\(s\\) sent");
     private static final Pattern WALKED = Pattern.compile("\\[ShortWalk\\] Auto Clear: walk to .+? ended - (.+) \\(sprinted \\d+ of (\\d+) tick");
 
@@ -166,16 +167,11 @@ public class SimAcTripCost1223Tests implements FabricClientGameTest {
         AtomicReference<String> end = new AtomicReference<>();
         m = LogTap.mark();
         SimAutoClearTests.Result r = clear(ctx, "his spot", t -> { }, end);
-        Matcher move = first(m, MOVE);
         List<int[]> trips = trips(m);
-        facts.add("his spot: " + (move == null ? "no walk-or-warp choice" : move.group()) + "; trips {ticks, uses} "
-                + java.util.Arrays.deepToString(trips.toArray()) + "; " + r.ticks + " ticks, " + r.uses + " uses, " + end.get());
-        if (move == null) {
-            bad.add("Auto Clear never weighed a walk against the etherwarp at his spot");
-        } else if (move.group(6).equals("walking")) {
-            bad.add("it walked ~" + move.group(2) + " ticks against " + move.group(4) + " warps priced " + move.group(3));
-        } else if (Integer.parseInt(move.group(3)) > DEAR) {
-            bad.add(move.group(4) + " warps over " + move.group(5) + " blocks priced " + move.group(3));
+        facts.add("his spot: trips {ticks, uses} " + java.util.Arrays.deepToString(trips.toArray()) + "; " + r.ticks
+                + " ticks, " + r.uses + " uses, " + end.get());
+        if (first(m, MOVE) != null || first(m, WALKED) != null) {
+            bad.add("it walked where an etherwarp works");
         }
         if (trips.isEmpty() || trips.get(0)[1] < 1 || trips.get(0)[0] > 12) {
             bad.add("the first move to the group was no quick etherwarp trip");
@@ -195,7 +191,14 @@ public class SimAcTripCost1223Tests implements FabricClientGameTest {
         } finally {
             SimKit.pinTripPrice(ctx, 0);
         }
-        walked(m, 3, facts, bad);
+        List<int[]> trips = trips(m);
+        facts.add("warps priced 40: trips {ticks, uses} " + java.util.Arrays.deepToString(trips.toArray()));
+        if (first(m, WALKED) != null) {
+            bad.add("a dear price made it walk where an etherwarp works");
+        }
+        if (trips.stream().noneMatch(t -> t[1] > 0)) {
+            bad.add("no etherwarp was sent");
+        }
         ended(ctx, mobs, end, bad);
     }
 
@@ -209,30 +212,27 @@ public class SimAcTripCost1223Tests implements FabricClientGameTest {
         List<SimAutoClearTests.Placed> mob = spawn(ctx, new double[]{TUNNEL[0] + 6.5, TUNNEL[1], TUNNEL[2] + 0.5});
         long m = LogTap.mark();
         clear(ctx, "the step", t -> { }, end);
-        int took = walked(m, 1, facts, bad);
         Matcher move = first(m, MOVE);
-        if (move != null && took >= Integer.parseInt(move.group(3))) {
-            bad.add("the walk took " + took + " ticks, the etherwarp was priced " + move.group(3));
+        Matcher walk = first(m, WALKED);
+        facts.add((move == null ? "no walk" : move.group()) + "; " + (walk == null ? "no walk end" : walk.group() + "(s))"));
+        if (move == null || walk == null) {
+            bad.add("Auto Clear did not walk");
+        } else if (!walk.group(1).startsWith("in reach")
+                || Integer.parseInt(walk.group(2)) > Integer.parseInt(move.group(2)) + 1) {
+            bad.add("the walk ended " + walk.group(1) + " after " + walk.group(2) + " ticks, planned " + move.group(2));
+        }
+        // The warp was tried first, for the block itself too (a near landing says nothing about it).
+        boolean asked = false;
+        for (String l : LogTap.since(m)) {
+            if (MOVE.matcher(l).find()) {
+                break;
+            }
+            asked |= l.contains("asking for the block itself");
+        }
+        if (!asked) {
+            bad.add("it walked before an etherwarp onto the block itself was asked for");
         }
         ended(ctx, mob, end, bad);
-    }
-
-    /** The first move was a walk that ended with the mob in reach, at most {@code late} ticks over its plan; its ticks. */
-    private static int walked(long mark, int late, List<String> facts, List<String> bad) {
-        Matcher move = first(mark, MOVE);
-        Matcher walk = first(mark, WALKED);
-        facts.add((move == null ? "no walk-or-warp choice" : move.group()) + "; " + (walk == null ? "no walk" : walk.group() + "(s))"));
-        if (move == null || walk == null || !move.group(6).equals("walking")) {
-            bad.add("Auto Clear did not walk");
-            return 0;
-        }
-        int ticks = Integer.parseInt(walk.group(2));
-        if (!walk.group(1).startsWith("in reach")) {
-            bad.add("the walk ended " + walk.group(1) + " after " + ticks + " ticks");
-        } else if (ticks > Integer.parseInt(move.group(2)) + late) {
-            bad.add("the walk took " + ticks + " ticks, planned " + move.group(2));
-        }
-        return ticks;
     }
 
     private static void ended(ClientGameTestContext ctx, List<SimAutoClearTests.Placed> mobs, AtomicReference<String> end,

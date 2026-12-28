@@ -175,7 +175,7 @@ final class SimDoorFace1213 {
         synchronized (WIRE) {
             wire = List.copyOf(WIRE);
         }
-        String v = judge(wire, lock, off);
+        String v = judge(wire, lock, door / 11 % 2 == 0, off);
         SimWitherKeyUnseenTests.println(label + ": door " + door + " lock " + lock.toShortString() + " - " + v);
         boolean pass = off ? !v.startsWith("OK") && !v.startsWith("the premise") : v.startsWith("OK");
         if (!pass) {
@@ -187,9 +187,11 @@ final class SimDoorFace1213 {
      * The trip's landing = the last teleport accept before the marker; its tick = arrival. The look the server holds at the
      * end of each tick from there on is replayed from the movement packets; the first tick whose look, from the landing's
      * eye (standing or crouched), strikes the door's 3x4 opening must be the arrival tick.
+     * {@code alongX}: the door stands between two rooms side by side on X. The sim's shut door is one block deep, and he can land
+     * in its frame, a block from it.
      * With {@code turned} only a look other than the last warp's own counts: that one may point at the door by itself.
      */
-    static String judge(List<W> wire, BlockPos lock, boolean turned) {
+    static String judge(List<W> wire, BlockPos lock, boolean alongX, boolean turned) {
         int m = -1;
         for (int i = 0; i < wire.size(); i++) {
             if (wire.get(i).kind() == 2) {
@@ -210,7 +212,7 @@ final class SimDoorFace1213 {
         int arrival = wire.get(a).tick();
         double x = Double.NaN, y = Double.NaN, z = Double.NaN;
         float yaw = Float.NaN, pitch = Float.NaN;
-        AABB box = new AABB(lock.getX() - 1, lock.getY(), lock.getZ() - 1, lock.getX() + 2, lock.getY() + 4, lock.getZ() + 2);
+        AABB box = new AABB(lock).expandTowards(0, 3, 0).inflate(alongX ? 0 : 1, 0, alongX ? 1 : 0);
         int firstHit = -1;
         float warpYaw = Float.NaN, warpPitch = Float.NaN;
         Vec3 landed = null;

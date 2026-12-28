@@ -12,7 +12,7 @@ import java.util.Map;
 /**
  * quiz-guess-1224: with Auto Quiz on, a question with no known answer gets one option marked for it to press; what Oruo calls wrong is
  * never guessed again (also after a restart), what he calls right is the answer from then on, the last option left is taken, and alpha
- * and main stay apart.
+ * and main stay apart. 1225-logic-quiz-guess-late: turned on after such a question was asked, Auto Quiz guesses it too.
  */
 final class QuizGuess1224Cases {
 
@@ -102,6 +102,17 @@ final class QuizGuess1224Cases {
         }
     }
 
+    static void late(LogicCase c) throws Exception {
+        try (Auto auto = new Auto()) {
+            try (AutoCloseable off = Mod.with(AP, "AutoQuizEnabled", false)) {
+                String got = ask(false, "A1", "B1", "C1");
+                c.check("Auto Quiz off: nothing is guessed", got == null && (Boolean) Mod.staticCall(Q, "noKnownAnswer"), String.valueOf(got));
+            }
+            Mod.staticCall(Q, "guessNow");
+            c.check("turned on afterward: one option is marked for it", marked() != null, "no option marked");
+        }
+    }
+
     /** Auto Quiz on, nothing learned; put back on close. */
     private static final class Auto implements AutoCloseable {
         private final AutoCloseable master = Mod.with(AP, "AutoPuzzlesMasterEnabled", true);
@@ -143,9 +154,13 @@ final class QuizGuess1224Cases {
         for (int i = 0; i < 3; i++) {
             Mod.staticCall(Q, "handleLine", "    " + "ⓐⓑⓒ".charAt(i) + " " + opts[i], alpha);
         }
+        return marked();
+    }
+
+    private static String marked() {
         String got = null;
         for (int i = 0; i < 3; i++) {
-            if ((Boolean) Mod.field(((Object[]) Mod.field(Q, "options"))[i], "correct")) got = got == null ? opts[i] : "two marked";
+            if ((Boolean) Mod.field(((Object[]) Mod.field(Q, "options"))[i], "correct")) got = got == null ? offered[i] : "two marked";
         }
         return got;
     }

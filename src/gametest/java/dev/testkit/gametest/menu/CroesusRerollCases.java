@@ -208,6 +208,8 @@ final class CroesusRerollCases {
                 Mod.setField(Mod.ROOT + EXTRAS, "lastHudLines", List.of());
             });
             long mark = LogTap.mark();
+            // The HUD draws only on SkyBlock.
+            c.hx().sidebar("§e§lSKYBLOCK", "§7⏣ Catacombs Entrance");
             c.hx().tab(List.of("§r§b§lDungeons:§r", "§r Unclaimed chests: §r§e57§r", "§r Kismet Feathers: ?"), null, null);
             c.waitUntil("the HUD to show 57", mc -> hudNow().stream().anyMatch(l -> l.contains("57")), 100);
             c.ctx().waitTicks(30);
@@ -236,6 +238,7 @@ final class CroesusRerollCases {
             c.check(hud(c).stream().anyMatch(l -> l.startsWith("§6Kismets: ")), "no Kismets line: " + hud(c));
         } finally {
             c.hx().tabClear();
+            c.hx().sidebarClear();
         }
     }
 

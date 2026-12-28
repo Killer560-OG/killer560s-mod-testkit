@@ -465,7 +465,11 @@ final class InvLoadout1104Cases {
             } catch (java.io.IOException e) {
                 throw new AssertionError(e);
             }
-            c.ctx().runOnClient(mc -> Mod.staticCall(CACHE, "forgetMemoryForTest"));
+            c.ctx().runOnClient(mc -> {
+                Mod.staticCall(CACHE, "forgetMemoryForTest");
+                // MenuKit.reset closes only containers: the layouts menu stayed open into every case after this one.
+                McCompat.setScreen(mc, null);
+            });
             MenuKit.reset(c);
         }
     }
@@ -696,7 +700,11 @@ final class InvLoadout1104Cases {
             } else {
                 Files.write(file, old);
             }
-            c.ctx().runOnClient(mc -> Mod.staticCall(CACHE, "forgetMemoryForTest"));
+            c.ctx().runOnClient(mc -> {
+                Mod.staticCall(CACHE, "forgetMemoryForTest");
+                // MenuKit.reset closes only containers: the layouts menu stayed open into every case after this one.
+                McCompat.setScreen(mc, null);
+            });
             MenuKit.reset(c);
             InventoryCases.clearInv(c);
         }
