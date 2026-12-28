@@ -467,10 +467,15 @@ public class ZpewAck1222Tests implements FabricClientGameTest {
                     String label = lead < 0 ? "teleport, then ack" : "ack " + lead + " ms before the teleport";
                     int waited = 0;
                     for (int i = 0; i < (lead > 0 ? 10 : 2) && waited < 2; i++) {
-                        Run r = judge(scenario, problems, fly(ctx, server, hx, lat, label, "5w", 1, lead, NOTHING));
+                        // The gap shows only if a tick ends inside it, and where the answers fall in a tick holds for a
+                        // whole run: a led ack is tried 0..49 ms later each time, its distance to the teleport unchanged.
+                        int shift = lead > 0 ? i * 7 % 50 : 0;
+                        latency(ctx, lat + shift);
+                        Run r = judge(scenario, problems, fly(ctx, server, hx, lat + shift, label, "5w", 1, lead, NOTHING));
                         order(problems, r, lead >= 0);
                         waited += r.waitedPastAck() ? 1 : 0;
                     }
+                    latency(ctx, lat);
                     if (lead > 0 && waited < 2) {
                         problems.add(label + " " + lat + " ms: nothing tested, no tick passed between an ack and its teleport");
                     }

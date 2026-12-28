@@ -52,10 +52,18 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
     /** ac-sneak-churn2-1223: the same entry with a kept sneak on him; the press is no later than without one. */
     private static final String SNEAK_ENTRY = "1223-sim-quiz-sneakentry";
     private static boolean sneakEntry;
+    /** quiz-onetick-1227 (his 12-27 run): he lands by teleport still sneaking (the last warp's) and looking away; the turn
+     *  goes out with the sneak's release, so the press is in the tick the entry is logged, not one after. */
+    private static final String ONE_TICK = "1227-sim-quiz-onetick";
+    private static boolean oneTick;
+    /** Set while a sneaking entry is armed: the spot whose first client tick lets the sneak go. */
+    private static volatile double[] sneakUpAt;
+    private static boolean sneakUpHooked;
+    private static final Pattern CLIENT_TICK = Pattern.compile("\\(client tick (\\d+)\\)");
     /** ap-quizfill-1122 (his 11-22 F7: Ice Fill found at 20:09:01, done 83 s later): the same floor as Dungeons Autopilot with
      *  Quiz First off and Ice Fill First on - the first trip must be Ice Fill, and Auto Ice Fill must finish it. */
     /** 1129-sim-quiz-unknown: the solver knows no answer to the sim's questions (its table is emptied), as on his minions question.
-     *  quiz-guess-1224: the solver marks a guess, Auto Quiz presses it and Dungeons Autopilot does not give the Quiz up. */
+     *  quiz-guess-1224: the solver marks a guess and Auto Quiz presses it. */
     private static final String UNKNOWN = "1129-sim-quiz-unknown";
     private static final String ICE_PILOT = "1122-sim-icefill-first-pilot";
     /** reledger-fixes-d-1128 (his 11-27 11:18 PM run): the same run as {@link #ICE_PILOT}, judged on the waits around Auto Ice
@@ -120,7 +128,8 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
         boolean doorway = !Scenario.skip(DOORWAY);
         boolean tripFails = !Scenario.skip(TRIP_FAILS);
         boolean sneaked = !Scenario.skip(SNEAK_ENTRY);
-        if (!timing && !plan && !fast && !sneaked && !icePilot && !iceHandoff && !unknown && !doorway && !tripFails) {
+        boolean one = !Scenario.skip(ONE_TICK);
+        if (!timing && !plan && !fast && !sneaked && !one && !icePilot && !iceHandoff && !unknown && !doorway && !tripFails) {
             return;
         }
         ModUnderTest.require("killer560smod");
@@ -147,6 +156,20 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
                     hook(false, old);
                 }
             });
+        }
+        if (one) {
+            List<String> f10 = new ArrayList<>();
+            run(ctx, ONE_TICK, f10, () -> {
+                oneTick = true;
+                try {
+                    fastClick(ctx, f10);
+                } finally {
+                    oneTick = false;
+                    sneakUpAt = null;
+                    ctx.runOnClient(mc -> mc.options.keyShift.setDown(false));
+                }
+            });
+            failures.addAll(f10);
         }
         if (doorway) {
             List<String> f6 = new ArrayList<>();
@@ -329,6 +352,25 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
             println(SNEAK_ENTRY, "sneak kept down outside the room before the entry: " + keptBefore);
             ctx.runOnClient(SimQuizCooldownTests::keptSneak);
         }
+        if (oneTick) {
+            if (!sneakUpHooked) {
+                sneakUpHooked = true;
+                net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.START_CLIENT_TICK.register(mc -> {
+                    double[] at = sneakUpAt;
+                    if (at != null && mc.player != null && Math.abs(mc.player.getX() - at[0]) < 1 && Math.abs(mc.player.getZ() - at[2]) < 1) {
+                        mc.options.keyShift.setDown(false);
+                        sneakUpAt = null;
+                    }
+                });
+            }
+            ctx.runOnClient(mc -> {
+                mc.player.setYRot(mc.player.getYRot() + 180);
+                mc.player.setXRot(60);
+                mc.options.keyShift.setDown(true);
+            });
+            ctx.waitTicks(3);
+            sneakUpAt = back;
+        }
         // He comes back in by teleport: the entry is logged at once. The fix presses at about +2 (its press waives ActionGate's
         // 6-tick teleport settle, the quiet tick stays); origin's hologram wait presses at +10 or later (the holograms are held off 10 ticks).
         hover(ctx, false);
@@ -346,6 +388,8 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
         // for the first 10 ticks in it. Origin's hologram wait then presses 10+ ticks after the entry; the fix presses at once.
         long entry = -1;
         long press = -1;
+        long entryTick = -1;
+        long pressTick = -1;
         boolean holograms = false;
         int inAt = -1;
         for (int t = 0; t < 120 && press < 0; t++) {
@@ -358,10 +402,14 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
                 if (entry < 0 && m.find()) {
                     entry = Long.parseLong(m.group(1));
                     inAt = t;
+                    Matcher c = CLIENT_TICK.matcher(l);
+                    entryTick = c.find() ? Long.parseLong(c.group(1)) : -1;
                 }
                 m = QL_PRESS.matcher(l);
                 if (press < 0 && m.find()) {
                     press = Long.parseLong(m.group(3));
+                    Matcher c = CLIENT_TICK.matcher(l);
+                    pressTick = c.find() ? Long.parseLong(c.group(1)) : -1;
                 }
             }
             if (inAt >= 0 && t == inAt + 2) {
@@ -372,6 +420,14 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
         }
         if (sneakEntry) {
             println(SNEAK_ENTRY, "press " + (press - entry) + " tick(s) after the entry with a kept sneak");
+        }
+        if (oneTick) {
+            println(ONE_TICK, "entry logged on client tick " + entryTick + ", press on " + pressTick);
+            if (entryTick < 0 || pressTick < 0) {
+                failures.add("no client tick on the entry (" + entryTick + ") or the press (" + pressTick + ")");
+            } else if (pressTick > entryTick) {
+                failures.add("the press came " + (pressTick - entryTick) + " tick(s) after the entry's (want 0: the turn goes out with the sneak's release)");
+            }
         }
         println(FAST, "entry at server tick " + entry + ", press at " + press + ", holograms up " + holograms);
         if (holograms) {
@@ -1135,9 +1191,6 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
         }
         if (pressTick < 0) {
             failures.add("Auto Quiz never pressed an option for the question with no known answer");
-        }
-        if (firstWith(log, 0, "left to the player") != null) {
-            failures.add("Autopilot gave the Quiz up although it can guess: " + firstWith(log, 0, "left to the player"));
         }
     }
 

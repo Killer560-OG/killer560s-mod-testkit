@@ -170,6 +170,10 @@ public class SimAcBloodFirst1118Tests implements FabricClientGameTest {
         SimAutoClearTests.setMode(ctx, "ANY_MOB_ROOM", "SPIRIT_SCEPTRE");
         ctx.runOnClient(mc -> drawKeys(mc.getSingleplayerServer()));
         ctx.waitTicks(25);
+        if (iceSolved(ctx)) {
+            failures.add("Ice Fill reads solved before the run");
+            return;
+        }
         long mark = LogTap.mark();
         Boolean started = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS, "startAutopilot"));
         if (!Boolean.TRUE.equals(started)) {
@@ -196,8 +200,7 @@ public class SimAcBloodFirst1118Tests implements FabricClientGameTest {
             long upTo = LogTap.mark();
             all.addAll(LogTap.between(mark, upTo));
             mark = upTo;
-            iceDone = all.stream().anyMatch(l -> l.contains("[Autopilot] done PUZZLE Ice Fill")
-                    || l.contains("PUZZLE SOLVED!") && l.contains("Ice Fill"));
+            iceDone = iceDone || iceSolved(ctx);
             if (bloodTick < 0 && all.stream().anyMatch(l -> l.contains("The BLOOD DOOR has been opened!"))) {
                 bloodTick = ticks;
             }
@@ -308,6 +311,12 @@ public class SimAcBloodFirst1118Tests implements FabricClientGameTest {
         if (!iceDone && !trapStop) {
             failures.add("Ice Fill was not solved after the blood door opened");
         }
+    }
+
+    /** Asked of the sim: Ice Fill has no solved line in chat, and the trip of Ice Fill First is no action Autopilot logs as done. */
+    private static boolean iceSolved(ClientGameTestContext ctx) {
+        return (Boolean) ctx.computeOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.puzzles.SimPuzzles",
+                "isRoomComplete", new Class<?>[]{String.class}, new Object[]{"Ice Fill"}));
     }
 
     /**
