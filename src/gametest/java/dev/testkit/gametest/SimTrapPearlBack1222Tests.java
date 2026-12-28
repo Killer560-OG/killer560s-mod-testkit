@@ -25,6 +25,8 @@ public class SimTrapPearlBack1222Tests implements FabricClientGameTest {
     private static final double BACK = 0.35;
     private static final Pattern THROWN = Pattern.compile(
             "ENDER_PEARL with body look \\S+ / \\S+ from \\((-?[\\d.]+), (-?[\\d.]+), (-?[\\d.]+)\\)");
+    /** The first pearl may go on the run, short of the node; the one after a miss goes from the node's own point. */
+    private static final Pattern NODE = Pattern.compile("Node #3 USE_ITEM begins: .* node \\((-?[\\d.]+), (-?[\\d.]+), (-?[\\d.]+)\\)");
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
@@ -63,20 +65,24 @@ public class SimTrapPearlBack1222Tests implements FabricClientGameTest {
                     failures.add(tag + "no gap walk onto the pearl node #3");
                 }
                 List<double[]> throwsAt = new ArrayList<>();
+                double[] point = null;
                 for (String l : LogTap.since(mark)) {
+                    Matcher n = NODE.matcher(l);
+                    if (n.find()) {
+                        point = new double[] {Double.parseDouble(n.group(1)), Double.parseDouble(n.group(3))};
+                    }
                     Matcher m = THROWN.matcher(l);
                     if (m.find()) {
                         throwsAt.add(new double[] {Double.parseDouble(m.group(1)), Double.parseDouble(m.group(3))});
                     }
                 }
                 String spots = "";
-                if (throwsAt.size() < 2) {
+                if (throwsAt.size() < 2 || point == null) {
                     failures.add(tag + throwsAt.size() + " pearl throw(s) on the wire log - it was never thrown again");
                 } else {
-                    double[] first = throwsAt.get(0);
                     double[] last = throwsAt.get(throwsAt.size() - 1);
-                    double off = Math.hypot(last[0] - first[0], last[1] - first[1]);
-                    spots = String.format(java.util.Locale.ROOT, "%d throws, the last %.2f from the first one's spot",
+                    double off = Math.hypot(last[0] - point[0], last[1] - point[1]);
+                    spots = String.format(java.util.Locale.ROOT, "%d throws, the last %.2f from the node's point",
                             throwsAt.size(), off);
                     if (off > BACK) {
                         failures.add(tag + "the pearl was thrown again " + String.format(java.util.Locale.ROOT, "%.2f", off)

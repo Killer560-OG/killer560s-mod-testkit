@@ -162,7 +162,8 @@ public class SimTrapSwitches1227Tests implements FabricClientGameTest {
                     new Object[]{ModUnderTest.enumValue("com.killer560.hub.autoroutes.RouteNode$Type", "WALK"), null, null, null});
             int ownAfter = nodes(ModUnderTest.call(store(), "ownRoute", new Class<?>[]{String.class}, new Object[]{trap}));
             boolean same = before > 0 && nodes(builtIn(trap)) == before && ownAfter == ownBefore;
-            return (!deleted && added.contains("built-in path") && same) ? "ok" : "deleted " + deleted + ", add said " + added
+            // null is a refused add (it says why in chat)
+            return (!deleted && added == null && same) ? "ok" : "deleted " + deleted + ", add said " + added
                     + ", nodes " + before + "->" + nodes(builtIn(trap)) + ", own " + ownBefore + "->" + ownAfter;
         });
         System.out.println("[" + NAME + "] " + tag + " on: landed " + landed + ", node #1 " + began + ", edit " + locked);

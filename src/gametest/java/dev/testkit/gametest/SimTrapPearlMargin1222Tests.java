@@ -33,8 +33,8 @@ import java.util.regex.Pattern;
  * each put him). The mod is told to pick for Hypixel ({@code PearlAim.legacyForTest}); the sim's own pearl is thrown
  * with its spread removed, so the route plays on.
  *
- * <p>Per rotation: one pearl only, thrown from the node's own point (all his throws came from it, and Hypixel adds
- * none of his movement to a throw), in the route tick the node began, or in the next one when the walk onto it ended
+ * <p>Per rotation: one pearl only, thrown from the node's own point or on the run to it (Hypixel adds none of his
+ * movement to a throw), in the route tick the node began, or in the next one when the walk onto it ended
  * sneaking (the look is picked for the standing eye); with the look the server got every one of his 18 logged throws
  * lands, the look is clear of every miss by 2.4 deviations ({@link #CLEAR_FLOOR_TENTHS}) and at most {@link #MISS_MAX} of
  * {@link #DRAWS} random throws miss; and the whole of 1121's New Trap body passes. On the origin jar the four throws that
@@ -51,6 +51,8 @@ public class SimTrapPearlMargin1222Tests implements FabricClientGameTest {
     private static final int CLEAR_FLOOR_TENTHS = 24;
     private static final int DRAWS = 4000;
     private static final int MISS_MAX = 40;
+    /** The farthest from the node's point a pearl goes on the run; one that is not on the run goes from the point itself. */
+    private static final double ON_THE_RUN = 3.0;
     /** The look his game threw with from the node's point, as an offset from the throw's cardinal direction. */
     private static final double HIS_YAW_OFF = 0.4264;
     private static final double HIS_PITCH = -73.6338;
@@ -64,7 +66,7 @@ public class SimTrapPearlMargin1222Tests implements FabricClientGameTest {
             {-0.77, 0.04, 0.05}, {-0.75, 0.51, 1.22}, {0.34, 0.19, -1.28}};
 
     private static final Pattern LOOK = Pattern.compile("Node (#\\d+) USE_ITEM pearl look (-?[\\d.]+) / (-?[\\d.]+):");
-    private static final Pattern BEGAN = Pattern.compile("Node (#\\d+) USE_ITEM begins: .*run tick (\\d+)");
+    private static final Pattern BEGAN = Pattern.compile("Node (#\\d+) USE_ITEM begins: .* node \\((-?[\\d.]+), (-?[\\d.]+), (-?[\\d.]+)\\).*run tick (\\d+)");
     private static final Pattern USED = Pattern.compile("use sent \\(obvious\\) at tick (\\d+): \\S*PEARL\\S* with body look");
     /** The walk onto the node ended sneaking: the use waits for the packet that lets go. */
     private static final String SHIFT_UP = "waiting for the server to have shift up";
@@ -148,6 +150,8 @@ public class SimTrapPearlMargin1222Tests implements FabricClientGameTest {
             if (armed && entity.tickCount == 0 && entity.getType().getDescriptionId().endsWith(".ender_pearl")
                     && entity instanceof Projectile pearl && pearl.getOwner() instanceof ServerPlayer thrower) {
                 THROWS.add(new Throw(level, thrower));
+                // Hypixel adds none of his movement to a throw; the sim's server does, and he may throw on the run
+                pearl.setDeltaMovement(thrower.getLookAngle().scale(1.5));
             }
         });
     }
@@ -161,6 +165,8 @@ public class SimTrapPearlMargin1222Tests implements FabricClientGameTest {
         int began = -1;
         int gap = Integer.MIN_VALUE;
         int shiftWait = 0;
+        double[] point = null;
+        boolean onTheRun = false;
         for (String l : log) {
             Matcher m = LOOK.matcher(l);
             if (m.find()) {
@@ -169,8 +175,10 @@ public class SimTrapPearlMargin1222Tests implements FabricClientGameTest {
             }
             m = BEGAN.matcher(l);
             if (m.find() && (nodeTag == null || nodeTag.equals(m.group(1)))) {
-                began = Integer.parseInt(m.group(2));
+                began = Integer.parseInt(m.group(5));
+                point = new double[]{Double.parseDouble(m.group(2)), Double.parseDouble(m.group(4))};
             }
+            onTheRun |= l.contains(" thrown on the run from ");
             if (began >= 0 && gap == Integer.MIN_VALUE && l.contains(SHIFT_UP)) {
                 shiftWait = 1;
             }
@@ -203,11 +211,11 @@ public class SimTrapPearlMargin1222Tests implements FabricClientGameTest {
         double rad = Math.toRadians(yc);
         double[] fwd = {-Math.sin(rad), Math.cos(rad)};
         double[] right = {-Math.cos(rad), -Math.sin(rad)};
-        double cx = Math.floor(t.x) + 0.5;
-        double cz = Math.floor(t.z) + 0.5;
+        double cx = point == null ? Math.floor(t.x) + 0.5 : point[0];
+        double cz = point == null ? Math.floor(t.z) + 0.5 : point[1];
         double[] land = {cx + 5 * fwd[0], Math.rint(t.y) + 14, cz + 5 * fwd[1]};
         double off = Math.hypot(t.x - cx, t.z - cz);
-        if (off > 0.05) {
+        if (off > (onTheRun ? ON_THE_RUN : 0.05)) {
             failures.add(tag + String.format(Locale.ROOT, "the pearl was thrown %.3f off its node's point", off));
         }
         List<Integer> hisMisses = new ArrayList<>();
