@@ -32,6 +32,9 @@ import java.util.regex.Pattern;
  * <p><b>1225-logic-ac-cachewait</b> (mod planner-giveway-1225): the same floor, known only up to the shut door. A trip worked
  * out ahead of time from the last room has no distance fields to go by and runs to its 670 ms deadline; a trip he asks for
  * 50 ms into it must not stand behind the rest. Origin: about 620 ms.
+ *
+ * <p><b>1227-logic-ac-tileahead</b> (mod ac-worse-1227): the tile that may be asked for in a tick is searched ahead (60 ms, the
+ * late-search test switch) and then a trip somewhere else is asked for: it must not wait for that search.
  */
 final class TripFirst1224Cases {
     private static final String AC = "livemap.autoclear.";
@@ -285,6 +288,52 @@ final class TripFirst1224Cases {
             c.check("a canceled trip is dropped before its search",
                     awaitLine(mark, l -> l.contains("was dropped before its search began")));
             c.check("nothing is left waiting after a cancel", !(Boolean) Mod.staticCall(EXEC, "tripSearchWaiting"));
+        }
+    }
+
+    static void tileAhead(LogicCase c) throws Exception {
+        try (TestSingleplayerContext sp = ctx.worldBuilder().create()) {
+            ctx.waitTicks(20);
+            double worst = 0;
+            for (int i = 0; i < 3; i++) {
+                long mark = LogTap.mark();
+                long[] at = new long[2];
+                ctx.runOnClient(mc -> {
+                    Mod.setField(EXEC, "testLateSearch", true);
+                    // Both are queued before the planner thread comes to either.
+                    Mod.staticCall(EXEC, "onPlanner", (Runnable) () -> {
+                        try {
+                            Thread.sleep(100);
+                        } catch (InterruptedException e) {
+                            Thread.currentThread().interrupt();
+                        }
+                        at[1] = System.nanoTime();
+                    });
+                    BlockPos under = mc.player.blockPosition().below();
+                    Mod.staticCall(EXEC, "planTileAhead", under.offset(20, 0, 0), 24, mc.player.position(),
+                            Mod.staticCall("livemap.DungeonLayout", "capture"));
+                    at[0] = System.nanoTime();
+                    Mod.staticCall(EXEC, "etherPath", under.offset(0, 0, 40), (Runnable) () -> {
+                    });
+                });
+                c.check("the trip was searched", awaitLine(mark, l -> WAITED.matcher(l).find()), "round " + i);
+                double waited = -1;
+                for (String l : LogTap.since(mark)) {
+                    Matcher m = WAITED.matcher(l);
+                    waited = m.find() ? Double.parseDouble(m.group(1)) : waited;
+                }
+                c.check("no search ahead failed", LogTap.since(mark).stream().noneMatch(l -> l.contains("the search ahead to")));
+                double behind = waited - (at[1] - at[0]) / 1e6;
+                c.note(String.format(java.util.Locale.ROOT, "RESULT the trip waited %.1f ms, %.1f ms of it for the tile searched ahead",
+                        waited, behind));
+                worst = Math.max(worst, behind);
+                ctx.runOnClient(mc -> Mod.staticCall(EXEC, "cancel"));
+                ctx.waitTicks(10);
+            }
+            c.check("the trip does not wait for the tile searched ahead", worst < 40, worst + " ms");
+            c.check("nothing is left waiting", !(Boolean) Mod.staticCall(EXEC, "tripSearchWaiting"));
+        } finally {
+            ctx.runOnClient(mc -> Mod.setField(EXEC, "testLateSearch", false));
         }
     }
 

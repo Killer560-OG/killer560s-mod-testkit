@@ -4,6 +4,7 @@
 -1223-logic-idle-speed
 # Same verdicts and tick counts with and without it, three runs each.
 IdleClock1225Tests
+IdleClockWork1227Tests
 SimAcStart1122Tests
 SimAutoClearSpeedTests
 SimAutoClearTests

@@ -110,21 +110,16 @@ public final class HxAbilities {
     private static final java.util.Map<java.util.UUID, Long> CLICK_TAKEN = new java.util.concurrent.ConcurrentHashMap<>();
     private static int clicksTaken;
     private static int usesTaken;
-
     /**
-     * The answers a case asks for ({@link #setAnswers}), all off by default. {@code REFUSE}: these etherwarps, counted from the
-     * call, make no teleport and are acked like any use. {@code loseUses}: the next uses the server never hears (no warp, no
-     * ack). {@code blockHalf}: Hypixel's block click - the warp fires from the click's block half, so the answers go out as
-     * teleport, resent blocks, ack, and its use half does nothing. {@code ackLeadMs}: the ack goes out this long BEFORE its
-     * teleport, an order Hypixel never sends; -1 off, 0 right before it.
+     * Hypixel fires a right click's ability from its BLOCK half (icefill-warpguard-look-1222): a sneaking etherwarp click on
+     * a block that leaves it to the item warps at once, along the look the server heard last, and the use sent behind it
+     * does nothing. His logs, isolated warps whose two looks met different blocks: 41 of 45 clicked on a block landed along
+     * the heard look, 1118 of 1214 clicked in the air along the use's own. Off unless a case asks.
      */
-    private static final Set<Integer> REFUSE = new HashSet<>();
-    private static int warpUses;
-    private static int warpsRefused;
-    private static int loseUses;
-    private static int usesLost;
-    private static boolean blockHalf;
-    private static int ackLeadMs = -1;
+    private static volatile boolean blockCasts;
+    /** Game time of each player's last warp from a block half: the next use within a tick is its second half. */
+    private static final java.util.Map<java.util.UUID, Long> BLOCK_CAST = new java.util.concurrent.ConcurrentHashMap<>();
+    private static int warpsFromBlock;
 
     /**
      * Hypixel's NPC rule (weirdos-npcaim-1224): a warp is ignored while the look the server last heard in a movement packet
@@ -135,6 +130,19 @@ public final class HxAbilities {
     private static int npcDropped;
     private static float heardYaw;
     private static float heardPitch;
+
+    /**
+     * The answers a case asks for ({@link #setAnswers}), all off by default. {@code REFUSE}: these etherwarps, counted from the
+     * call, make no teleport and are acked like any use. {@code loseUses}: the next uses the server never hears (no warp, no
+     * ack). {@code ackLeadMs}: the ack goes out this long BEFORE its teleport, an order Hypixel never sends; -1 off, 0 right
+     * before it. The call's {@code blockHalf} is {@link #blockCasts}: the answers go out as teleport, resent blocks, ack.
+     */
+    private static final Set<Integer> REFUSE = new HashSet<>();
+    private static int warpUses;
+    private static int warpsRefused;
+    private static int loseUses;
+    private static int usesLost;
+    private static int ackLeadMs = -1;
 
     private static final double ETHERWARP_RANGE = 57.0;
     private static final double ETHERWARP_LANDING_OFFSET = 0.05;
@@ -153,8 +161,10 @@ public final class HxAbilities {
         if (!on) {
             blockClicks = false; // a case's teardown ends the emulation: the next case starts without the block clicks
             CLICK_TAKEN.clear();
-            setAnswers("", 0, false, -1);
             npcLook = false;
+            blockCasts = false;
+            BLOCK_CAST.clear();
+            setAnswers("", 0, false, -1); // the casts from the block half end with them
         }
         System.out.println("[testkit] hypixel ability emulation " + (on ? "ON" : "off"));
     }
@@ -214,9 +224,10 @@ public final class HxAbilities {
                     && takesClick(level.getBlockState(hit.getBlockPos()).getBlock())) {
                 CLICK_TAKEN.put(sp.getUUID(), level.getGameTime());
                 clicksTaken++;
-            } else if (blockHalf && hand == InteractionHand.MAIN_HAND && sp.isShiftKeyDown()
+            } else if (blockCasts && hand == net.minecraft.world.InteractionHand.MAIN_HAND && sp.isShiftKeyDown()
                     && etherwarpRange(sp.getItemInHand(hand)) > 0) {
-                CLICK_TAKEN.put(sp.getUUID(), level.getGameTime());
+                BLOCK_CAST.put(sp.getUUID(), level.getGameTime());
+                warpsFromBlock++;
                 etherwarp(sp, etherwarpRange(sp.getItemInHand(hand)));
             }
             return InteractionResult.PASS;
@@ -250,14 +261,16 @@ public final class HxAbilities {
         JsonObject o = new JsonObject();
         o.addProperty("etherwarps", etherwarps);
         o.addProperty("etherwarpMisses", etherwarpMisses);
+        o.addProperty("warpEchoes", warpEchoes);
         o.addProperty("transmissions", transmissions);
         o.addProperty("sneakLagMisses", sneakLagMisses);
         o.addProperty("standingEyeCast", standingEyeCast);
         o.addProperty("clicksTaken", clicksTaken);
         o.addProperty("usesTaken", usesTaken);
+        o.addProperty("npcDropped", npcDropped);
+        o.addProperty("warpsFromBlock", warpsFromBlock);
         o.addProperty("warpsRefused", warpsRefused);
         o.addProperty("usesLost", usesLost);
-        o.addProperty("npcDropped", npcDropped);
         o.addProperty("superbooms", superbooms);
         o.addProperty("boomDrops", boomDrops);
         o.addProperty("boomBlocks", boomBlocks);
@@ -283,9 +296,12 @@ public final class HxAbilities {
         standingEyeCast = 0;
         standingEyeWarps = 0;
         manaRefuse = 0;
+        warpEcho = false;
+        warpEchoes = 0;
         clicksTaken = 0;
         usesTaken = 0;
         npcDropped = 0;
+        warpsFromBlock = 0;
         superbooms = 0;
         boomDrops = 0;
         lastBoomTick = Long.MIN_VALUE / 2;
@@ -345,6 +361,12 @@ public final class HxAbilities {
         System.out.println("[testkit] hypixel block clicks " + (on ? "ON" : "off"));
     }
 
+    static void setBlockCasts(boolean on) {
+        blockCasts = on;
+        BLOCK_CAST.clear();
+        System.out.println("[testkit] hypixel casts from the block half " + (on ? "ON" : "off"));
+    }
+
     /** {@code refuse}: 1-based numbers of the etherwarps from now on that get no teleport, comma-separated. */
     static void setAnswers(String refuse, int lose, boolean fromBlockHalf, int leadMs) {
         REFUSE.clear();
@@ -355,9 +377,9 @@ public final class HxAbilities {
         }
         warpUses = 0;
         loseUses = lose;
-        blockHalf = fromBlockHalf;
         ackLeadMs = leadMs;
         CLICK_TAKEN.clear();
+        setBlockCasts(fromBlockHalf);
     }
 
     /** From {@code handleUseItem}'s head, server thread: true drops this use before the server hears it. */
@@ -368,6 +390,14 @@ public final class HxAbilities {
         loseUses--;
         usesLost++;
         return true;
+    }
+
+    /** A click {@code TestKitServer} answers itself (a crouched chest or lever) never reaches the callback here: it says so. */
+    public static void noteClick(ServerPlayer sp, net.minecraft.world.level.block.Block b) {
+        if (enabled && blockClicks && takesClick(b)) {
+            CLICK_TAKEN.put(sp.getUUID(), sp.level().getGameTime());
+            clicksTaken++;
+        }
     }
 
     private static boolean takesClick(net.minecraft.world.level.block.Block b) {
@@ -417,7 +447,7 @@ public final class HxAbilities {
         if (!aspect && !conduit) {
             return InteractionResult.PASS;
         }
-        Long taken = blockClicks || blockHalf ? CLICK_TAKEN.remove(sp.getUUID()) : null;
+        Long taken = blockClicks ? CLICK_TAKEN.remove(sp.getUUID()) : null;
         if (taken != null && sp.level().getGameTime() - taken <= 1) {
             usesTaken++;
             return InteractionResult.PASS; // the second half of a click the block took: no ability
@@ -427,22 +457,38 @@ public final class HxAbilities {
             System.out.println("[testkit] use ignored - the heard look is on an NPC: yaw " + heardYaw + " pitch " + heardPitch);
             return InteractionResult.PASS;
         }
+        Long cast = blockCasts ? BLOCK_CAST.remove(sp.getUUID()) : null;
+        if (cast != null && sp.level().getGameTime() - cast <= 1) {
+            return InteractionResult.PASS; // the second half of a click that already warped from its block half
+        }
         // Only the use packet: a use-on-block with these items does nothing (shovel on stone), and a vanilla client
         // follows an unconsumed use-on-block with a use, so one click is one ability.
         CompoundTag tag = held.get(DataComponents.CUSTOM_DATA).copyTag();
         int tuners = Math.min(MAX_TUNERS, Math.max(0, tag.getIntOr("tuned_transmission", 0)));
-        boolean ethermerge = conduit || tag.getIntOr("ethermerge", 0) == 1;
+        double etherRange = etherwarpRange(held);
         boolean sneaking = sp.isShiftKeyDown();
         if (sneakLag && sneaking && !SNEAK_HEARD.contains(sp.getUUID())) {
             sneaking = false;
             sneakLagMisses++;
         }
-        if (sneaking && ethermerge) {
-            etherwarp(sp, ETHERWARP_RANGE + tuners);
+        if (sneaking && etherRange > 0) {
+            etherwarp(sp, etherRange);
         } else if (aspect) {
             transmission(sp, TRANSMISSION_BASE + tuners);
         }
         return InteractionResult.SUCCESS;
+    }
+
+    /** How far a sneaking right click with {@code held} etherwarps; 0 for an item that does not. */
+    private static double etherwarpRange(ItemStack held) {
+        String id = skyblockId(held);
+        boolean conduit = "ETHERWARP_CONDUIT".equals(id);
+        if (!conduit && !"ASPECT_OF_THE_VOID".equals(id) && !"ASPECT_OF_THE_END".equals(id)) {
+            return 0;
+        }
+        CompoundTag tag = held.get(DataComponents.CUSTOM_DATA).copyTag();
+        return conduit || tag.getIntOr("ethermerge", 0) == 1
+                ? ETHERWARP_RANGE + Math.min(MAX_TUNERS, Math.max(0, tag.getIntOr("tuned_transmission", 0))) : 0;
     }
 
     /** {@code TeleportUtils.getLook}: the direction a yaw/pitch points. */
@@ -456,24 +502,15 @@ public final class HxAbilities {
         return level.getBlockState(pos).getCollisionShape(level, pos).isEmpty();
     }
 
-    /** The range an etherwarp item casts at, 0 for any other. */
-    private static double etherwarpRange(ItemStack held) {
-        String id = skyblockId(held);
-        CompoundTag tag = id == null ? null : held.get(DataComponents.CUSTOM_DATA).copyTag();
-        boolean aspect = "ASPECT_OF_THE_VOID".equals(id) || "ASPECT_OF_THE_END".equals(id);
-        return "ETHERWARP_CONDUIT".equals(id) || aspect && tag.getIntOr("ethermerge", 0) == 1
-                ? ETHERWARP_RANGE + Math.min(MAX_TUNERS, Math.max(0, tag.getIntOr("tuned_transmission", 0))) : 0;
-    }
-
     private static void etherwarp(ServerPlayer sp, double range) {
         ServerLevel level = (ServerLevel) sp.level();
-        if (REFUSE.contains(++warpUses)) {
-            warpsRefused++;
-            return;
-        }
         if (manaRefuse > 0 && --manaRefuse == 0) {
             sp.connection.send(new net.minecraft.network.protocol.game.ClientboundSystemChatPacket(
                     net.minecraft.network.chat.Component.literal("NOT ENOUGH MANA"), true));
+            return;
+        }
+        if (REFUSE.contains(++warpUses)) {
+            warpsRefused++;
             return;
         }
         if (warpPush > 0 && --warpPush == 0) {
@@ -510,6 +547,10 @@ public final class HxAbilities {
         double standY = hit.getY() + Math.max(1.0, Math.ceil(top));
         teleport(sp, hit.getX() + 0.5, standY + ETHERWARP_LANDING_OFFSET, hit.getZ() + 0.5);
         etherwarps++;
+        if (warpEcho) {
+            warpEchoes++;
+            teleport(sp, hit.getX() + 0.5, standY + ETHERWARP_LANDING_OFFSET, hit.getZ() + 0.5);
+        }
     }
 
     /** {@code TeleportUtils.traverseVoxels(level, ..., etherwarp=true)}: the first solid block with feet and head room. */
@@ -726,6 +767,14 @@ public final class HxAbilities {
 
     /** warp-corrections-1224: the nth etherwarp from now is refused for mana (no teleport, the action bar says so); 0 = off. */
     private static int manaRefuse;
+
+    /** samespot-1225: every etherwarp landing is followed at once by a second position packet to the same spot. */
+    private static boolean warpEcho;
+    private static int warpEchoes;
+
+    static void setWarpEcho(boolean on) {
+        warpEcho = on;
+    }
 
     static void setManaRefuse(int nth) {
         manaRefuse = nth;
