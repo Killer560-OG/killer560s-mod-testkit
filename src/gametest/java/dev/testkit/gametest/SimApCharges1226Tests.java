@@ -332,6 +332,7 @@ public class SimApCharges1226Tests implements FabricClientGameTest {
         int broken = 0;
         boolean waiting = false;
         int over = -1;
+        int setOff = -1;
         int t = 0;
         for (; t < 1200 && (over < 0 || t < over + 20); t++) {
             ctx.waitTicks(1);
@@ -339,6 +340,9 @@ public class SimApCharges1226Tests implements FabricClientGameTest {
             for (String l : LogTap.between(seen, upTo)) {
                 Matcher p = PICK.matcher(l);
                 Matcher w = WAITED.matcher(l);
+                if (setOff < 0 && l.contains("[Path] running ")) {
+                    setOff = t;
+                }
                 if (l.contains("[Autopilot]") && p.find()) {
                     String room = p.group(2);
                     picks.add(p.group(1) + " " + room + " at " + t);
@@ -364,12 +368,14 @@ public class SimApCharges1226Tests implements FabricClientGameTest {
             broken = Math.max(broken, ctx.computeOnClient(mc -> (int) dug.stream().filter(b -> mc.level.getBlockState(b).isAir()).count()));
         }
         facts.add(0, "started with " + charges + " charge(s), " + loaded + " on the client; picks " + picks + "; waited " + waited
-                + " tick(s) for charges; " + broken + " of " + BLOCKS + " blocks broken");
+                + " tick(s) for charges; " + broken + " of " + BLOCKS + " blocks broken; first trip set off at " + setOff);
         List<String> rooms = picks.stream().filter(p -> p.startsWith("SECRET ")).map(p -> p.substring(7, p.lastIndexOf(" at "))).distinct().toList();
         if (charges > 3) {
             bad = "the premise failed: " + charges + " charges at the start";
         } else if (loaded.isEmpty() != name.equals(FAR)) {
             bad = "the premise failed: the rooms' chunks on the client at the start are " + loaded;
+        } else if (name.equals(FAR) && (setOff < 0 || setOff > MOST_WAIT)) {
+            bad = "the first trip, pressed right behind the stopped one, did not set off within " + MOST_WAIT + " ticks: " + setOff;
         } else if (broken < BLOCKS) {
             bad = "the breaker node never broke its blocks";
         } else if (waited > MOST_WAIT) {
