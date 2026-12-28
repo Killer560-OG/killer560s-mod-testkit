@@ -3364,9 +3364,9 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
      * autoroutes-stuck-1126 (killer560 2026-11-26: "my auto routes keep getting stuck"; his Banners #5 ETHERWARP 01:07:31,
      * Mines #6, Cathedral #3, Purple Flags #12): the route paired the click with a bare Dungeon Breaker use before the warp,
      * and spent it again every tick (153 breaker uses in 154 ticks in his log), the warp never sent. Here 96-ar-1016-eaten's
-     * plate with a lever clicked with the Dungeon Breaker: no gap for a click with another item and no window that closes
-     * first, so the warp comes while the click still takes a use. Only the server's 1.54 ray meets the plate, so no block half
-     * can pair the use: one breaker use pairs the click and the warp goes the tick after.
+     * plate with a lever clicked with the Dungeon Breaker, whose use no block half can pair (only the server's 1.54 ray meets
+     * the plate). The warp waits for its sneak, and by then the click is three ticks old and takes no use: the warp goes alone.
+     * A breaker use may pair a click still younger than that, once.
      */
     private void caseSpendLoop(ClientGameTestContext ctx) {
         ctx.runOnClient(mc -> ModUnderTest.turnOff(CHEAT_CFG, "setSecretAuraEnabled"));
@@ -3416,7 +3416,10 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         long warpUses = 0;
         long breakerUses = 0;
         java.util.regex.Pattern breakerUse = java.util.regex.Pattern.compile("\\[RightClick\\] use seq \\d+ with DUNGEONBREAKER\\b");
+        boolean stored = false; // the warp's use went with the lever click unpaired and the plate in the server's ray
         for (String l : LogTap.since(m)) {
+            stored |= l.contains("[RightClick] use seq") && l.contains("| unpaired block click at")
+                    && l.contains("server ray meets ") && !l.contains("server ray meets nothing");
             if (l.contains("paired it with a Dungeon Breaker use")) spends++;
             if (l.contains("Etherwarp use sent (#1 ETHERWARP)")) warpUses++;
             // The item used: a warp's own line names the lever click's item, the breaker, further on.
@@ -3431,10 +3434,11 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         resetRoutes(ctx);
         forgetRunMemory(ctx);
         check(met, "the lever click never met the await - nothing flew");
-        check(spends == 1 && breakerUses == 1, "the breaker use that pairs the lever click went " + spends + " time(s) ("
-                + breakerUses + " on the wire), expected once");
-        check(warpUses == 1 && dropped == 1, "expected one warp use, and the breaker's alone taken as the lever click's second half ("
-                + warpUses + " sent, " + dropped + " taken)");
+        check(stored || spends == 1, "no use went with the lever click unpaired and the plate in the server's ray - nothing tested");
+        check(spends <= 1 && breakerUses == spends, "the breaker use that pairs the lever click went " + spends + " time(s) ("
+                + breakerUses + " on the wire), expected once at most");
+        check(warpUses == 1 && dropped == spends, "expected one warp use, and none but the breaker's taken as the lever click's "
+                + "second half (" + warpUses + " sent, " + dropped + " taken)");
         check(landed && landTick <= 10, "he did not land on the target within 10 ticks of the await (landed " + landed
                 + ", tick " + landTick + ")");
     }
@@ -13233,9 +13237,10 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             check(mismatch.landed() && mismatch.off().isEmpty(), "mismatch: did not land on the raised block - off " + mismatch.off());
             check(!mismatch.reaimed(), "mismatch: re-aimed for a click three ticks old, which takes no use");
             // Each side's ticks minus its own holds: the click gap, the same-tick hold (a use_item_on already went out this
-            // server tick, GrimAC PacketOrderE) and, here only, the sneak's age (no look lands on the block from both eyes).
+            // server tick, GrimAC PacketOrderE) and, here only, the sneak's age: no look lands on the block from both eyes, so
+            // the route waits out ZeroPingEtherwarp.sneakFresh(2), two ticks under one log line (origin sends on the same tick).
             int base = control.acted() - control.clickGap() - (control.tickHold() ? 1 : 0);
-            int most = base + mismatch.clickGap() + (mismatch.tickHold() ? 1 : 0) + mismatch.freshHolds();
+            int most = base + mismatch.clickGap() + (mismatch.tickHold() ? 1 : 0) + (mismatch.freshHolds() > 0 ? 2 : 0);
             check(mismatch.acted() <= most, "mismatch: the warp went " + mismatch.acted() + " tick(s) after firing, the control "
                     + control.acted() + " - the block only the server's ray meets must cost no tick (at most " + most + ")");
             clickSlot = 2;

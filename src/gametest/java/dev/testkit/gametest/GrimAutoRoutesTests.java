@@ -5755,6 +5755,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             mc.player.setXRot((float) -Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz))));
         });
         ctx.waitTicks(3);
+        if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
+            summonInCrosshair(c, label);
+        }
         JsonObject before = stats();
         startSampling(ctx);
         long m = LogTap.mark();
@@ -5771,10 +5774,6 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 });
         boolean landed;
         try {
-            if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
-                c.server().command("execute as @a at @s run summon zombie ^ ^ ^1.5 {NoAI:1b,Invulnerable:1b,Silent:1b,"
-                        + "Tags:[\"sametick\"]}");
-            }
             ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.start());
             ctx.runOnClient(mc -> {
                 BlockPos lever = real(ModUnderTest.staticCall(FRAME, "current"), 8, F, 22);
@@ -6092,6 +6091,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 mc.player.setXRot((float) -Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz))));
             });
             ctx.waitTicks(3);
+            if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
+                summonInCrosshair(c, label);
+            }
             check(!logHas(mark, "secrets met"), label + ": the await was met before the click");
             JsonObject before = stats();
             startSampling(ctx);
@@ -6110,10 +6112,6 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     return t;
                 });
             }
-            if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
-                c.server().command("execute as @a at @s run summon zombie ^ ^ ^1.5 {NoAI:1b,Invulnerable:1b,Silent:1b,"
-                        + "Tags:[\"sametick\"]}");
-            }
             boolean landed;
             List<Sample> s;
             List<dev.testkit.harness.WireCapture.Sent> wire;
@@ -6131,7 +6129,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     return (Vec3) ModUnderTest.staticCall(COORDS, "toReal", new Class<?>[]{frame.getClass(), double.class,
                             double.class, double.class}, new Object[]{frame, tx, ty, tz});
                 });
-                for (int k = 0; tp && k < 5; k++) { // the click, its three gap ticks and the warp's own
+                if (tp) {
+                    ctx.waitTick(); // a server that waits for a teleport accept drops the lever click itself
+                }
+                for (int k = 0; tp && k < 4; k++) { // the click's gap ticks and the warp's own
                     c.server().command("execute as @a at @s run tp @s ~ ~ ~");
                     ctx.waitTick();
                 }
@@ -19556,6 +19557,13 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             println("    " + f);
         }
         printTrace(c.name() + " (flagged)", s);
+    }
+
+    /** A mob for his attack, waited for until it is under his crosshair: his attacks go in from the case's first tick. */
+    private static void summonInCrosshair(Session c, String label) {
+        c.server().command("execute as @a at @s run summon zombie ^ ^ ^1.5 {NoAI:1b,Invulnerable:1b,Silent:1b,Tags:[\"sametick\"]}");
+        check(waitFor(c.ctx(), 40, () -> c.ctx().computeOnClient(mc -> mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult)),
+                label + ": the mob for his attack never came under his crosshair");
     }
 
     private static boolean waitFor(ClientGameTestContext ctx, int ticks, Supplier<Boolean> cond) {
