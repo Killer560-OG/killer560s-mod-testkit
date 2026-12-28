@@ -292,4 +292,13 @@ final class FeedLoopCases {
     }
 
     // ---- tries again, ever later -------------------------------------------------------------------------------
+
+    /** A static field's value; null when this jar has none of that name. */
+    static Object field(String cls, String name) {
+        try {
+            return Mod.field(cls, name);
+        } catch (AssertionError e) {
+            return null;
+        }
+    }
 }
