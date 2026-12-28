@@ -62,7 +62,7 @@ public class BlinkTests implements FabricClientGameTest {
                 BlinkTests::chargeInPlace, BlinkTests::chargeLanding, BlinkTests::hud,
                 BlinkTests::holdRapid, BlinkTests::chargeRapid, BlinkTests::chargeArmedMenu,
                 BlinkTests::clicks, BlinkTests::chargeFar, BlinkTests::chargeLong, BlinkTests::shotLever,
-                BlinkTests::worldChange, BlinkTests::bow, BlinkTests::chargeSameUse, BlinkTests::chargeSameSwap,
+                BlinkTests::worldChange, BlinkTests::bow, BlinkTests::chargeSameUse, BlinkTests::chargeSameSwap, BlinkTests::reminderBanked,
                 BlinkTests::hypCapSameUse, BlinkTests::hypCapSameSwap, BlinkTests::hypCapSameAttack,
                 BlinkTests::hypCapSameClick, BlinkTests::hypCapSameTp,
                 BlinkTests::oneShot, BlinkTests::predictStep, BlinkTests::oneShotSameUse, BlinkTests::oneShotSameSwap,
@@ -1190,6 +1190,105 @@ public class BlinkTests implements FabricClientGameTest {
     // it"; "flick levers mine blocks"; "infinite"; the rework: banks Charge Ticks, fires only on the key, arms standing) ----
 
     /** Charge on (a Toggle press of the Charge key). */
+    private static boolean reminderHooked;
+    /** Turn Charge on at the next tick start where the position reminder is one short of due. */
+    private static volatile boolean reminderArm;
+    private static volatile boolean reminderLanded;
+    private static long reminderBank;
+
+    private static void reminderTickStart(net.minecraft.client.Minecraft mc) {
+        if (mc.player == null) {
+            return;
+        }
+        if (reminderArm && ((Number) Mod.field(mc.player, "positionReminder")).intValue() == 18) {
+            reminderArm = false; // Charge reads the key at the next tick start, before the tick that sends the reminder
+            Mod.setField(CHARGE, "keyHeldForTest", Boolean.TRUE);
+        }
+    }
+
+    private static void reminderTickEnd(net.minecraft.client.Minecraft mc) {
+        if (mc.player == null || !reminderHooked) {
+            return;
+        }
+        if (!(Boolean) Mod.staticCall(CHARGE, "isActive")) {
+            reminderBank = 0;
+            return;
+        }
+        long bank = ((Number) Mod.staticCall(CHARGE, "banked")).longValue();
+        int reminder = ((Number) Mod.field(mc.player, "positionReminder")).intValue();
+        // Vanilla restarted its count (0), or the mod primed it to resend (19), in a tick that was banked.
+        if (bank > reminderBank && (reminder == 0 || reminder == 19)) {
+            reminderLanded = true;
+        }
+        reminderBank = bank;
+    }
+
+    /**
+     * {@code 1225-blink-reminder}: Charge banks the very tick that carries vanilla's 20-tick position reminder. The
+     * position must still leave with the next tick that is sent: never more than 20 sent tick-ends between positions.
+     */
+    private static void reminderBanked(ClientGameTestContext ctx) {
+        String name = "1225-blink-reminder";
+        if (Scenario.skip(name)) {
+            return;
+        }
+        if (!Mod.isCheat()) {
+            Scenario.skipped(name, "Blink is cheat-build only");
+            return;
+        }
+        int x = -8400;
+        int z = -9192;
+        Scenario.run(ctx, name, (server, scenario) -> arena(server, x, z), (server, scenario) -> {
+            boolean gate = setUp(ctx, 20);
+            try {
+                if (!reminderHooked) {
+                    reminderHooked = true;
+                    ClientTickEvents.START_CLIENT_TICK.register(BlinkTests::reminderTickStart);
+                    ClientTickEvents.END_CLIENT_TICK.register(BlinkTests::reminderTickEnd);
+                }
+                ctx.waitTicks(30);
+                dev.testkit.harness.WireCapture.start();
+                ctx.waitTicks(45);
+                StringBuilder log = new StringBuilder();
+                for (int r = 0; r < 3; r++) {
+                    reminderLanded = false;
+                    reminderArm = true;
+                    for (int i = 0; i < 80 && !(reminderLanded && cnum(ctx, "banked") >= 5); i++) {
+                        ctx.waitTicks(1);
+                    }
+                    long bank = cnum(ctx, "banked");
+                    log.append(" [round ").append(r + 1).append(": bank ").append(bank).append(", reminder banked ")
+                            .append(reminderLanded).append(']');
+                    check(reminderLanded && bank >= 5, "no reminder tick was banked - nothing tested:" + log);
+                    chargeOff(ctx);
+                    ctx.waitTicks(50);
+                }
+                int ends = 0;
+                int most = 0;
+                int positions = 0;
+                for (var w : dev.testkit.harness.WireCapture.snapshot()) {
+                    if (w.type().contains("move_player_pos")) {
+                        most = positions == 0 ? 0 : Math.max(most, ends);
+                        ends = 0;
+                        positions++;
+                    } else if (positions > 0 && w.type().endsWith("client_tick_end")) {
+                        ends++;
+                    }
+                }
+                most = Math.max(most, ends);
+                scenario.log(name + ":" + log + "; " + positions + " position(s), at most " + most
+                        + " sent tick-end(s) without one");
+                check(positions >= 6, "only " + positions + " position(s) on the wire - nothing measured");
+                check(most <= 20, most + " tick-ends were sent without a position, want at most 20:" + log);
+            } finally {
+                reminderArm = false;
+                chargeOff(ctx);
+                tearDown(ctx, gate);
+            }
+            ctx.waitTicks(40);
+        });
+    }
+
     static void chargeOn(ClientGameTestContext ctx) {
         pressCharge(ctx);
     }

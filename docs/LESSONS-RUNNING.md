@@ -247,6 +247,9 @@ a later one replaced says "Superseded", or "Since <job>" with what holds now.
   `.../killer560s-mod-testkit`, which is also the start of every sibling checkout (-pzA, -pzB, -wt/N), so one checkout's
   run moved or killed another's client (pzB's placer moved pzA's window, 2026-10-04). Both scripts now anchor the root
   with `/` and require `fabric.dli.env=client`. Older checkouts still carry the old placer.
+- `conhost --headless` ends every program in its console as soon as its input pipe closes (EOF, a NUL stdin, or Java collecting an unread `Process`).
+  The window mover died that way in most direct `gradlew` runs and the client stayed on the main monitor (testwindow-place-1227, 2026-12-27). Start anything that
+  must outlive its caller from a first process the caller waits for, with `CreateNoWindow`. run-scenario.ps1 windows are hidden unless `-ShowWindow`.
 - The gametest client is **java.exe**, not javaw.exe; matching javaw only left the freeze watcher and deadline cleanup
   working on an empty set while reporting success. The scripts match both, on the testkit path (see checkout markers).
 - A checkout's `run/testserver/world` written by a 26.3 server will not load on 26.2 ("IllegalStateException: Overworld
@@ -288,10 +291,12 @@ a later one replaced says "Superseded", or "Since <job>" with what holds now.
   the freeze watcher did not catch with TESTKIT_HUNG_POLLS=60 (ship1101e zpew 26.3, 2026-11-02). If a run's client log
   has no `[STDOUT]` line a few minutes after "Room library", jstack it; on that pair kill the client's PID and rerun.
   Since lanedoctor-1115 and starthang-1120 the script relaunches such a run once by itself.
-- After a sim scenario FAILS with its world open (80-sim-playable's room fidelity flapped on Temple 65-66 until the
-  mod's SimBuildAudit sampling fix, simhunt-1216), the runner's keep-going `disconnectWithProgressScreen` deadlocks
-  against the integrated server parked in the gametest `postRunTasks` (jstack, 2026-10-15): "Test client has stopped
-  responding" and every scenario after it is lost until the deadline. Kill only that client's PID and re-run the rest.
+- A test that throws with its sim world open no longer hangs the run (flake-simfail-hang-1226): the runner leaves the
+  integrated server with `disconnectWithSavingScreen`. Close an integrated world from a test only with that call (or
+  `disconnectFromWorld`): Fabric defers the two-argument `disconnect` behind a `runOnClient` task, while
+  `disconnectWithProgressScreen` goes past it, waits for the server inside the task and deadlocks against it parked in
+  the gametest `postRunTasks` ("Test client has stopped responding", everything after it lost until the watchdog).
+  `mc.execute` from inside `runOnClient` runs inline on the render thread and defers nothing.
 - A UI run can pass every case and then hang closing its singleplayer world: Render thread in `IntegratedServer.halt` ->
   `executeBlocking` (from the gametest's deferDisconnect), Server thread parked in the gametest
   `ThreadingImpl.enterPhase` Phaser; the run log only says "Test client has stopped responding - watching it" and no
@@ -352,6 +357,9 @@ a later one replaced says "Superseded", or "Since <job>" with what holds now.
   loses its first input) and closed the loading screen, every chunk in view has come (waited for at most 40 ticks), the
   server has answered a console line written after that, and 5 ticks have passed. A client that does not get there in
   60 s fails with the screen it stands on instead of going into the case half loaded.
+- A case that changes nothing on its server but its own player and boxes of air it fills (`testkit fill`) ends with
+  `server.leaveUp()`: the next case's `TestServer.start` then takes that server, with the boxes empty again and the player
+  forgotten (`test server ready on ..., the last case's`), and saves a start. `00-smoke` and the join captures do.
 - A stale class list only costs speed (the log says `N of M listed classes loaded early`). To write it again after a new
   Minecraft, GrimAC or Fabric API: one case with `-PtestServerJvmArgs="-Dtestkit.earlyClasses=false@@-Xlog:class+load:file=classes.log"`,
   then `sed -nE '/ dev\.testkit\.server\.EarlyClasses /,$ s/^.* ([A-Za-z0-9_.$]+) source: (file|jar):.*/\1/p'
@@ -365,6 +373,15 @@ a later one replaced says "Superseded", or "Since <job>" with what holds now.
   `-Xlog:class+load+cause=info:file=cause.log` and `-XX:LogClassLoadingCauseFor=*` (150 MB, a Java stack for every load).
   From the first load by a `testkit-classes-` thread on, no listed class may have a `MixinTransformer` frame in its stack.
   For a start that stands still, `jstack` the server: it names the deadlock.
+
+## What a base run costs (fullusage-tkspeed-1225, 2026-12-25)
+
+- Every ship lane runs smoke, all logic cases and the menu cases first, some 150 times a day: one second there is two and a
+  half client minutes a day. Rank the cases of a few lane logs by time before adding one that waits or searches.
+- A logic case that only waits for other processes goes into `LogicCase.ahead` at the start of the suite as well: it runs
+  beside the others, and its place in the list takes what it checked.
+- A search with a planner of its own runs side by side (`WaterOneFlow1222LogicTests.sideBySide`), and ends after a count of
+  steps near what the feature's own search time gives, not eight times that.
 
 ## GrimAC's experimental checks, and long sessions
 

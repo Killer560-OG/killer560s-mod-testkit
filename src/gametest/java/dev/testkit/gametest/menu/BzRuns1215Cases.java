@@ -7,7 +7,11 @@ import dev.testkit.gametest.LogTap;
 import dev.testkit.gametest.hx.Hx;
 import dev.testkit.gametest.hx.Session;
 import dev.testkit.gametest.mod.Mod;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
@@ -26,6 +30,7 @@ import java.util.Map;
  *   <li>1215-menu-bzflip-bz-retry: a /bz the server never answers is sent once more.</li>
  *   <li>1215-menu-bzflip-ah-turn: Auto Relist asked for mid sale waits for the step to end, runs its cycle, and the
  *       flipper carries on after it (it stopped on "an unexpected menu opened: Auction House").</li>
+ *   <li>1222-menu-bzflip-own-screen: chat, his inventory or the mod's menu open while it runs: it waits.</li>
  * </ul>
  */
 final class BzRuns1215Cases {
@@ -44,6 +49,7 @@ final class BzRuns1215Cases {
         MenuSuite.test(s, "1215-menu-bzflip-bz-retry", BzRuns1215Cases::bzRetry);
         MenuSuite.test(s, "1215-menu-bzflip-ah-turn", BzRuns1215Cases::ahTurn);
         MenuSuite.test(s, "1215-menu-bzflip-order-cooldown", BzRuns1215Cases::orderCooldown);
+        MenuSuite.test(s, "1222-menu-bzflip-own-screen", BzRuns1215Cases::ownScreen);
     }
 
     private static AutoCloseable world(Session c) {
@@ -172,9 +178,10 @@ final class BzRuns1215Cases {
     }
 
     /**
-     * Hypixel's "Placing orders is on cooldown for up to 1 minute!" in the middle of a cycle: the session keeps running,
-     * the NPC sale it holds stock for finishes during the pause, nothing is bought until the pause ends, and then it buys
-     * again by itself.
+     * Hypixel's "Placing orders is on cooldown for up to 1 minute!" in the middle of a cycle: an Insta Buy places no
+     * order, so the session keeps selling to the NPC and Insta Buying during the pause (his 07-09 log: one went through
+     * 19 s into it). A line that answers an Insta Buy itself, with no order placed before it, holds those back too until
+     * the pause is over, and then it buys again by itself.
      */
     static void orderCooldown(Session c) throws Exception {
         if (BazaarFlipCustomCases.cheatOnly(c) != null) {
@@ -191,23 +198,139 @@ final class BzRuns1215Cases {
             }
             c.hx().chat("§6[Bazaar] §cPlacing orders is on cooldown for up to 1 minute!");
             awaitSold(c, FIRST);
-            c.ctx().waitTicks(100);
+            for (int i = 0; i < 400 && BazaarFlipCustomCases.given(c) < 2 * FIRST && BazaarFlipCustomCases.running(c); i++) {
+                c.ctx().waitTicks(1);
+            }
+            int during = BazaarFlipCustomCases.given(c);
             long left = c.onClient(mc -> (Long) Mod.field(ap, "cooldownUntilMs") - System.currentTimeMillis());
-            c.check(left > 40_000 && left <= 60_000, "the pause has " + left + " ms left, want about 50 s");
             c.check(BazaarFlipCustomCases.running(c), "stopped on the cooldown: " + BazaarFlipCustomCases.stopReason(c));
-            c.check(BazaarFlipCustomCases.given(c) == FIRST, "bought during the cooldown: " + BazaarFlipCustomCases.given(c));
+            c.check(during >= 2 * FIRST, "no Insta Buy during the cooldown: bought " + during + ", " + left + " ms left");
+            c.check(left > 10_000 && left <= 60_000, "the pause has " + left + " ms left: the second buy did not come during it");
+
+            // The line again while an Insta Buy is under way and no order was placed: that trade is what it refused.
+            awaitSold(c, during);
+            for (int i = 0; i < 1200 && !c.onClient(mc -> buying(ap)) && BazaarFlipCustomCases.running(c); i++) {
+                c.ctx().waitTicks(1);
+            }
+            c.check(c.onClient(mc -> buying(ap)), "no third Insta Buy began: " + BazaarFlipCustomCases.stopReason(c));
+            c.hx().chat("§6[Bazaar] §cPlacing orders is on cooldown for up to 1 minute!");
+            c.ctx().waitTicks(5);
+            int before = BazaarFlipCustomCases.given(c);
+            c.ctx().waitTicks(160);
+            c.check(BazaarFlipCustomCases.running(c), "stopped on the refused Insta Buy: " + BazaarFlipCustomCases.stopReason(c));
+            c.check(BazaarFlipCustomCases.given(c) == before, "an Insta Buy ran though the line refused one: " + before + " to "
+                    + BazaarFlipCustomCases.given(c));
             // The rest of the minute is skipped: the pause now ends in a second.
             c.ctx().runOnClient(mc -> Mod.setField(ap, "cooldownUntilMs", System.currentTimeMillis() + 1_000L));
-            for (int i = 0; i < 600 && BazaarFlipCustomCases.given(c) < 2 * FIRST && BazaarFlipCustomCases.running(c); i++) {
+            for (int i = 0; i < 600 && BazaarFlipCustomCases.given(c) <= before && BazaarFlipCustomCases.running(c); i++) {
                 c.ctx().waitTicks(1);
             }
             int given = BazaarFlipCustomCases.given(c);
             String reason = BazaarFlipCustomCases.stopReason(c);
             FlipCroesusCases.requestStop(c);
-            c.check(given >= 2 * FIRST, "no buy after the cooldown: bought " + given + ", stop " + reason);
+            c.check(given > before, "no buy after the cooldown: bought " + given + ", stop " + reason);
             c.check(FlipMarket.logged(mark, "order cooldown over"), "no \"cooldown over\" line");
-            c.note("order cooldown mid sale: sold " + FIRST + " during it, bought again after it (" + given + ")");
+            c.note("order cooldown mid sale: sold and bought again during it (" + during + ", " + left
+                    + " ms left); refused mid Insta Buy: waited, then bought again (" + given + ")");
         }
+    }
+
+    /**
+     * Chat, the mod's menu (each ended a session in his 12-15 logs) or his inventory open while the flipper runs: at its
+     * start (Start Both is a button of that menu), in the middle of a step (its /bz sent, nothing opened yet) and between
+     * two steps it waits, sending and clicking nothing and leaving the screen open, and carries on once he closes it with
+     * the key he always uses.
+     */
+    static void ownScreen(Session c) throws Exception {
+        if (BazaarFlipCustomCases.cheatOnly(c) != null) {
+            return;
+        }
+        try (AutoCloseable w = world(c)) {
+            // No /bz menu yet: the first command opens nothing, so chat can open in the middle of the step.
+            c.hx().call("menu.onCommand", Hx.args("name", "trades", "menu", BazaarFlipCustomCases.trades(NPC, 0, null)));
+            c.ctx().runOnClient(mc -> McCompat.setScreen(mc, modMenu()));
+            String refusal = FlipCroesusCases.start(c);
+            c.check(refusal == null, "start refused: " + refusal);
+            c.ctx().waitTicks(20);
+            c.check(BazaarFlipCustomCases.running(c), "started under the mod's menu, it stopped: "
+                    + BazaarFlipCustomCases.stopReason(c));
+            c.check(FlipMarket.sent(c, "bz") == 0, "it worked under the mod's menu: " + c.commands());
+            c.ctx().getInput().pressKey(dev.testkit.compat.McKeys.nat(256));
+            for (int i = 0; i < 200 && FlipMarket.sent(c, "bz") < 1; i++) {
+                c.ctx().waitTicks(1);
+            }
+            c.check(FlipMarket.sent(c, "bz") == 1, "first /bz not sent: " + c.commands());
+            under(c, "mid step", 256, mc -> new ChatScreen("", false), true);
+            awaitSold(c, FIRST);
+            under(c, "between steps", 256, mc -> new ChatScreen("", false), false);
+            awaitSold(c, 2 * FIRST);
+            under(c, "between steps", 256, mc -> modMenu(), false);
+            awaitSold(c, 3 * FIRST);
+            under(c, "between steps", 69, mc -> new InventoryScreen(mc.player), false); // E
+            for (int i = 0; i < 600 && BazaarFlipCustomCases.given(c) < 4 * FIRST && BazaarFlipCustomCases.running(c); i++) {
+                c.ctx().waitTicks(1);
+            }
+            int given = BazaarFlipCustomCases.given(c);
+            String reason = BazaarFlipCustomCases.stopReason(c);
+            FlipCroesusCases.requestStop(c);
+            c.check(given >= 4 * FIRST, "did not carry on: bought " + given + ", stop " + reason);
+            c.note("the mod's menu at the start, chat mid step, then chat, the mod's menu and his inventory between steps: "
+                    + "waited under each, bought " + given);
+        }
+    }
+
+    private static Screen modMenu() {
+        try {
+            return (Screen) Mod.cls("gui.ModScreen").getConstructor(Screen.class).newInstance((Object) null);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    /**
+     * Opens {@code screen} as he would for 4 s, longer than the flipper's own waits between two steps, then closes it with
+     * {@code key} (GLFW). {@code midStep}: at once, and the fake /bz menu is set up just before it closes; else as soon as
+     * no step is under way (the unchanged fake purse holds the next buy 2.5 s).
+     */
+    private static void under(Session c, String when, int key, java.util.function.Function<Minecraft, Screen> screen,
+                              boolean midStep) {
+        String name = null;
+        for (int i = 0; i < 100 && name == null; i++) {
+            name = c.onClient(mc -> {
+                if (!midStep && (Boolean) Mod.staticCall("bazaarflip.BazaarFlipAutopilot", "midStep")) {
+                    return null;
+                }
+                Screen s = screen.apply(mc);
+                McCompat.setScreen(mc, s);
+                return s.getClass().getSimpleName();
+            });
+            if (name == null) {
+                c.ctx().waitTicks(1);
+            }
+        }
+        c.check(name != null, "premise: no moment between two steps");
+        int commands = c.commands().size();
+        int clicks = c.events("menu.click").size();
+        c.ctx().waitTicks(80);
+        c.check(BazaarFlipCustomCases.running(c), name + " " + when + " stopped it: " + BazaarFlipCustomCases.stopReason(c));
+        String now = c.onClient(mc -> McCompat.screen(mc) == null ? "nothing" : McCompat.screen(mc).getClass().getSimpleName());
+        c.check(now.equals(name), name + " " + when + " was replaced by " + now);
+        c.check(c.commands().size() == commands && c.events("menu.click").size() == clicks, "it worked under " + name + " "
+                + when + ": " + c.commands().subList(Math.min(commands, c.commands().size()), c.commands().size()));
+        if (midStep) {
+            c.hx().call("menu.onCommand", Hx.args("name", "bz", "menu", bazaar()));
+        }
+        c.ctx().getInput().pressKey(dev.testkit.compat.McKeys.nat(key));
+        c.ctx().waitTicks(2);
+        c.check(!name.equals(c.onClient(mc -> McCompat.screen(mc) == null ? "" : McCompat.screen(mc).getClass().getSimpleName())),
+                "key " + key + " did not close " + name);
+        c.check(BazaarFlipCustomCases.running(c), "closing " + name + " stopped it: " + BazaarFlipCustomCases.stopReason(c));
+    }
+
+    /** Whether the autopilot's job under way is an Insta Buy. */
+    private static boolean buying(String ap) {
+        Object a = Mod.field(ap, "action");
+        return a != null && Mod.cls("bazaarflip.autopilot.FlipAction$InstaBuy").isInstance(a);
     }
 
     static void ahTurn(Session c) throws Exception {

@@ -14,6 +14,7 @@ import static dev.testkit.gametest.hx.HxKit.*;
  *   <li>{@code 1216-hx-pickup-log-quiet}: every item he picked up anywhere wrote an "[AwaitEvents] ... is no secret" INFO
  *       line (1,098 Iron Ingot lines in one Bed Wars session). Outside a dungeon with no route running nothing is written;
  *       in a dungeon the line stays.</li>
+ *   <li>{@code 1225-hx-requeue-dt-refused}: a "!dt" after Hypixel refused the requeue to a dead player skips the retry.</li>
  * </ul>
  */
 final class HxTimerbugs1216Cases {
@@ -30,6 +31,7 @@ final class HxTimerbugs1216Cases {
         s.test("1216-hx-pickup-log-quiet", HxTimerbugs1216Cases::pickupQuiet);
         s.test("1216-hx-requeue-spectator-retry", HxTimerbugs1216Cases::spectatorRetry);
         s.test("1216-hx-requeue-dt-before-load", HxTimerbugs1216Cases::dtBeforeLoad);
+        s.test("1225-hx-requeue-dt-refused", HxTimerbugs1216Cases::dtAfterRefusal);
     }
 
     /**
@@ -93,6 +95,46 @@ final class HxTimerbugs1216Cases {
             c.check(!logLines(mark, "Skipped - downtime was requested").isEmpty(), "no 'Skipped - downtime was requested' line");
         } finally {
             reset(c);
+            hub(c);
+        }
+    }
+
+    /**
+     * A "!dt" while the retry waits for Hypixel's offer (the first /instancerequeue was refused to a dead player): origin
+     * sent the retry anyway and skipped the NEXT run's requeue instead. The retry is skipped, the next run requeues.
+     */
+    private static void dtAfterRefusal(Session c) {
+        try (Settings set = new Settings(c).with(QCFG, "Enabled", true).with(QCFG, "DelaySeconds", 1)
+                .with(QCFG, "DisableOnLeave", true)) {
+            dungeon(c);
+            c.hx().stub("You are not allowed to use that command as a spectator!", "instancerequeue");
+            reset(c);
+            run(c, () -> Mod.setField(Q, "lastLevel", null));
+            c.ctx().waitTicks(3);
+            long mark = LogTap.mark();
+            long before = requeues(c);
+            send(c, "chat.extra-stats");
+            awaitCommand(c, "instancerequeue", 80);
+            c.waitUntil("the refused requeue waits for Hypixel's offer", mc -> (Boolean) Mod.field(Q, "waitOffer"), 40);
+            run(c, () -> Mod.staticCall(Q, "skipRequeueForThisRun"));
+            c.hx().chat("      Click HERE to re-queue into The Catacombs!");
+            c.ctx().waitTicks(40);
+            long sent = requeues(c) - before;
+            boolean said = !logLines(mark, "Skipped - downtime was requested").isEmpty();
+            c.hx().stub(null, "instancerequeue");
+            run(c, () -> Mod.setField(Q, "lastLevel", null));
+            c.ctx().waitTicks(3);
+            send(c, "chat.extra-stats");
+            c.ctx().waitTicks(60);
+            long next = requeues(c) - before - sent;
+            c.note("sends in the run of the !dt " + sent + " (one is the refused one), in the next run " + next);
+            c.check(sent == 1, "requeued on the offer although downtime was requested (sends " + sent + ")");
+            c.check(said, "no 'Skipped - downtime was requested' line");
+            c.check(next == 1, "the next run's requeue was skipped instead (sends " + next + ")");
+        } finally {
+            c.hx().stub(null, "instancerequeue");
+            reset(c);
+            run(c, () -> Mod.setField(Q, "downtimeSkip", false));
             hub(c);
         }
     }

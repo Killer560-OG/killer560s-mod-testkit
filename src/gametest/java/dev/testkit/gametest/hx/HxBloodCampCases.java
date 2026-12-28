@@ -478,6 +478,11 @@ final class HxBloodCampCases {
 
     /** The Watcher's skull stand at {@code at}; waits until Blood Camp has him. */
     private static void watcher(Session c, double[] at) {
+        // Every case stands him after this, so the first case of a filtered run has him wherever the case before left him,
+        // too far for the stand to reach his client.
+        if (c.onClient(mc -> mc.player.position().distanceTo(new Vec3(at[0], at[1], at[2])) > 32)) {
+            stand(c, 0f, 0f);
+        }
         c.hx().removeStands();
         c.ctx().waitTicks(3);
         String tex = c.onClient(mc -> anyOf(Mod.field(Mod.ROOT + "bloodcamp.BloodCampData", "WATCHER_SKULL_TEXTURES")));
