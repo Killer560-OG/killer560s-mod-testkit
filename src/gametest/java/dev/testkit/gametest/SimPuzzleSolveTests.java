@@ -2265,7 +2265,7 @@ public final class SimPuzzleSolveTests {
                 mc.player.onGround() ? " on ground" : " airborne", mc.player.isShiftKeyDown() ? " sneaking" : "");
     }
 
-    private static String liveRoom(Minecraft mc) {
+    static String liveRoom(Minecraft mc) {
         try {
             Object entry = ModUnderTest.staticCall(LIVE_MAP, "currentRoomEntry", new Class<?>[]{}, new Object[]{});
             if (entry == null) {

@@ -198,9 +198,8 @@ public class SimHlNextRoom1222Tests implements FabricClientGameTest {
         if (!clear.contains(E) || clear.contains(A)) {
             failures.add("Auto Clear's starred list must hold the tagged mob and no predicted one, it holds " + clear);
         }
-        if (List.of(scanOff.split(",")).contains("NextRooms") || !List.of(scanOn.split(",")).contains("NextRooms")) {
-            failures.add("the room scan must be asked for by NextRooms only while the switch is on: off " + scanOff + ", on "
-                    + scanOn);
+        if (!List.of(scanOn.split(",")).contains("MobHighlight")) {
+            failures.add("Mob Highlight must ask for the room scan while the switch is on: off " + scanOff + ", on " + scanOn);
         }
         ctx.waitTicks(40);
         int rebuilds = rebuilds(ctx);

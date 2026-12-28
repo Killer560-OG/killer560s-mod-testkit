@@ -25,6 +25,8 @@ import java.util.function.Consumer;
  * them is answered with the small damage such a mob takes, and it dies by another hit;</li>
  * <li>three zombies: one cast, they are left to it or its repeat is held;</li>
  * <li>three zombies whose tags show no health: one cast, the repeat held;</li>
+ * <li>the same Lost Adventurer with a sixth of his mana left (mod roomkill-worst-1228): a cast every {@value #REPEAT} ticks,
+ * none held (a jar that holds under a quarter FAILS here);</li>
  * <li>a Lost Adventurer through one cast with a tenth of his mana left: two casts, the second once the first is answered.</li>
  * </ol>
  * An origin jar sends two or three casts in rounds 3 and 4, and three or four in round 5.
@@ -64,6 +66,11 @@ public class SimAcCastSpend1225Tests implements FabricClientGameTest {
                 }
                 once(round(ctx, room.name(), "three after a miniboss", three, 0, false, false, failures), failures);
                 once(round(ctx, room.name(), "three with no health read", three, 0, false, true, failures), failures);
+                bar(ctx, 1550);
+                Round sixth = round(ctx, room.name(), "miniboss, a sixth of the bar", one, TOUGH, true, false, failures);
+                if (sixth.uses.size() < 3 || sixth.gap(1) != REPEAT || sixth.gap(2) != REPEAT || sixth.held != 0) {
+                    failures.add("a miniboss was not cast at every " + REPEAT + " ticks with a sixth of the bar: " + sixth);
+                }
                 bar(ctx, 930);
                 Round low = round(ctx, room.name(), "miniboss, low bar", one, 1, true, false, failures);
                 if (low.uses.size() != 2 || low.gap(1) <= BEFORE_ANSWER || low.held == 0) {
