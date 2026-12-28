@@ -16130,6 +16130,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             }
             dev.testkit.gametest.mod.Mod.staticCall("livemap.autoclear.TripPrice", "newRun");
             dev.testkit.gametest.mod.Mod.staticCall("livemap.autoclear.TripPrice", "testTicks", 1);
+            try {
+                Thread.sleep(5);   // the tick end sent just before is on the wire (netty's thread) ahead of cutAt
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
             cutAt = System.nanoTime();
         };
         java.util.concurrent.atomic.AtomicReference<String> done = new java.util.concurrent.atomic.AtomicReference<>();
@@ -16161,12 +16166,6 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     if (!tp) {
                         cut.run();
                         his[0] = true;   // SameTick asks after this phase: his action goes in the tick the walk ends in
-                        if (swap) {
-                            // His hotbar key, handled after the feature's own swap at START: a slot written here instead is
-                            // overwritten by that swap before any packet goes.
-                            var o = net.minecraft.client.Minecraft.getInstance().options;
-                            net.minecraft.client.KeyMapping.click(o.keyHotbarSlots[7].getDefaultKey());
-                        }
                     }
                 }
             };
@@ -16180,11 +16179,17 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     }
                 };
             }
-            return tp || swap || act == null ? null : dev.testkit.gametest.SameTick.start(act, Integer.MAX_VALUE,
+            if (tp || act == null) {
+                return null;
+            }
+            var his1 = dev.testkit.gametest.SameTick.start(act, Integer.MAX_VALUE,
                     p -> p instanceof net.minecraft.network.protocol.game.ServerboundPlayerInputPacket
                             || p instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket
                             || p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 7, 8)
                     .forceWhen(() -> his[0]);
+            // A slot of his set between ticks is overwritten by the feature's own swap before any packet goes, so his goes
+            // right behind the feature's, in the same server tick.
+            return swap ? his1.behindFeature() : his1;
         });
         ctx.runOnClient(mc -> ModUnderTest.staticCall(auto, "clearRoom", new Class<?>[]{String.class, Runnable.class,
                 java.util.function.Consumer.class}, new Object[]{room, (Runnable) () -> done.set("done"),
