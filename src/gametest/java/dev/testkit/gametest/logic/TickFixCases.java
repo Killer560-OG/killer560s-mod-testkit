@@ -182,18 +182,16 @@ final class TickFixCases {
         return (Long) Mod.staticCall(LAG, "accumulatedLagMs");
     }
 
-    /** {@code n} client ticks 50 ms apart from {@code startMs}, each carrying the given pings (cycled). Returns the end. */
-    private static long paced(long startMs, int n, int[] pings) throws InterruptedException {
-        long t = startMs;
+    /** {@code n} client ticks from {@code startMs}, each carrying the given pings (cycled) and moving the test's wall clock 50 ms. Returns the end. */
+    private static long paced(long startMs, int n, int[] pings) {
+        Mod.staticCall(CLOCK, "wallForTest", startMs);
         for (int i = 0; i < n; i++) {
-            t += 50L;
-            LogicCase.waitUntil(t);
             tick(pings[i % pings.length]);
         }
-        return t;
+        return startMs + 50L * n;
     }
 
-    static void splitLag(LogicCase c) throws Exception {
+    static void splitLag(LogicCase c) {
         try {
             Mod.staticCall(CLOCK, "hypixelForTest", Boolean.TRUE);
             Mod.staticCall(CLOCK, "untrustForTest");
@@ -201,8 +199,8 @@ final class TickFixCases {
             if (!c.check("trusted after two good windows", (Boolean) Mod.staticCall(CLOCK, "trusted"), "not trusted")) {
                 return;
             }
-            // Settle on the wall clock first (the 40 hand ticks above took no time at all).
-            long t = paced(System.currentTimeMillis(), 20, new int[]{1});
+            // The lag is wall time: on the test's own clock the case takes no time and the PC's load adds none.
+            long t = paced(30_000_000L, 20, new int[]{1});
             long l0 = lag();
             t = paced(t, 60, new int[]{1});
             long steady = lag() - l0;
@@ -217,7 +215,7 @@ final class TickFixCases {
             // A one-second stall: the server sends nothing, then catches up with 20 pings at once, then runs on.
             long l2 = lag();
             t += 1000L;
-            LogicCase.waitUntil(t);
+            Mod.staticCall(CLOCK, "wallForTest", t);
             long during = lag() - l2;
             c.check("during the stall the lag shows live (about 950 ms)", during >= 850L && during <= 1200L, during + " ms");
             tick(21);
@@ -232,9 +230,7 @@ final class TickFixCases {
             c.check("steady again after it: no more lag", tail < 150L, tail + " ms");
             // A server that never catches up (Hypixel's way): the ticks just resume late, so the second still counts in full.
             long l4 = lag();
-            t += 1000L;
-            LogicCase.waitUntil(t);
-            t = paced(t, 40, new int[]{1});
+            t = paced(t + 1000L, 40, new int[]{1});
             long late = lag() - l4;
             c.check("a stall the server never catches up still reads about a second", late >= 850L && late <= 1300L, late + " ms, stalls " + Mod.staticCall("util.StallLag", "stallsSeen") + ", paid back " + Mod.staticCall("util.StallLag", "paidBackMs") + " ms");
         } finally {

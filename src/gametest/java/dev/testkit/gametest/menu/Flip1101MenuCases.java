@@ -73,9 +73,14 @@ final class Flip1101MenuCases {
         for (String how : List.of("click", "tp", "swap", "use", "attack")) {
             MenuSuite.test(s, "1222-menu-ahflip-same-" + how, c -> ahFlipper(c, true, false, null, how));
         }
+        // flipcooldown-1222: /viewauction answered "This auction wasn't found!": dropped at once, no failed buy counted
+        MenuSuite.test(s, "1222-menu-ah-flipper-auction-gone", c -> ahFlipper(c, true, false, GONE));
         MenuSuite.test(s, "2797-menu-ah-split-migrate", Flip1101MenuCases::splitMigrate);
         MenuSuite.test(s, "3171-menu-ah-flipper-instant", Flip1101MenuCases::ahInstant);
         AhPurse1222Cases.register(s);
+        AhUnsold1223MenuCases.register(s);
+        BzClaimMine1223Cases.register(s);
+        BzOfferPrice1223Cases.register(s);
     }
 
     static boolean newMod(Session c) {
@@ -652,6 +657,31 @@ final class Flip1101MenuCases {
      * {@code card} (3172, mod ahflip-start-1215): the switch only arms the macro. A flip found with it on is not bought;
      * the card's Start button starts it, the next flip is bought, and Stop ends it. 2796 starts through the same toggle.
      */
+    /** {@code his} for an auction that is gone: /viewauction opens nothing and Hypixel says so (his 12-15 log, 11:05 PM). */
+    private static final String GONE = "gone";
+
+    private static void auctionGone(Session c, String id, long mark) {
+        for (int i = 0; i < 200 && !c.commands().contains("viewauction " + id); i++) {
+            c.ctx().waitTicks(1);
+        }
+        c.check(c.commands().contains("viewauction " + id), "premise: the macro never sent /viewauction: " + c.commands());
+        c.hx().chat("§cThis auction wasn't found!");
+        long t0 = System.currentTimeMillis();
+        String status = "";
+        while (System.currentTimeMillis() - t0 < 8_000 && !status.endsWith("|IDLE")) {
+            c.ctx().waitTicks(1);
+            status = c.onClient(mc -> String.valueOf(Mod.staticCall("ahflip.AhFlipMacro", "statusForTest")));
+        }
+        long ms = System.currentTimeMillis() - t0;
+        c.check(status.startsWith("0|false|") && status.endsWith("|IDLE"), "macro status " + status);
+        c.check(ms < 2_000, "the macro waited " + ms + " ms on an auction Hypixel said is gone");
+        c.check(LogTap.since(mark).stream().noneMatch(l -> l.contains("Macro failed on")), "counted as a failed buy: "
+                + LogTap.since(mark).stream().filter(l -> l.contains("Macro failed on")).toList());
+        c.check(LogTap.since(mark).stream().anyMatch(l -> l.contains("Macro dropped")), "no drop line in the log");
+        c.check(macroRunning(c), "the macro stopped");
+        c.note("auction gone: dropped after " + ms + " ms, not counted, still running");
+    }
+
     static void ahFlipper(Session c, boolean macro, boolean card) throws Exception {
         ahFlipper(c, macro, card, null);
     }
@@ -731,7 +761,7 @@ final class Flip1101MenuCases {
                                 String.format("§7Price: §6%,d coins", his != null ? price * 3 + 11 : price)),
                         49, FlipCroesusCases.item("minecraft:arrow", "§aGo Back")),
                         Map.of(31, FlipCroesusCases.open(confirm)));
-                c.hx().call("menu.onCommand", Hx.args("name", "viewauction", "menu", view));
+                c.hx().call("menu.onCommand", Hx.args("name", "viewauction", "menu", GONE.equals(his) ? JsonNull.INSTANCE : view));
             } else {
                 JsonObject view = FlipCroesusCases.menu("BIN Auction View", 6, Map.of(
                         13, FlipCroesusCases.item("minecraft:paper", "§f" + name)), Map.of());
@@ -801,6 +831,10 @@ final class Flip1101MenuCases {
                     Mod.staticCall("ahflip.AhFlipper", "resetForTest");
                     Mod.staticCall("ahflip.AhFlipper", "judgePageForTest", body, 0L);
                 });
+            }
+            if (GONE.equals(his)) {
+                auctionGone(c, id, mark);
+                return;
             }
             if (his != null) {
                 c.waitUntil("his menu up", mc -> McCompat.screen(mc) != null

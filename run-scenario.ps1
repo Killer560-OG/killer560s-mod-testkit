@@ -25,10 +25,14 @@
 #   -Minecraft <ver>     26.3 (default) or 26.2. Passes -Pminecraft_version and picks that version's jar. When it is
 #                        not given and -ModUnderTest is, it is read from the jar's fabric.mod.json (depends.minecraft);
 #                        a jar whose range excludes the run's version is refused, because loader would only refuse it later.
+#   -TimeoutSeconds <n>  deadline of the whole run. Not given: twice the known time of the listed cases (caseSecs in
+#                        testkit.properties) plus 180 s start-up, never under 240 (tools/deadline.ps1). Printed either way.
 #   -NoMod               run WITHOUT any mod (no -PmodUnderTest): a baseline, e.g. for 65-smoke-join-fingerprint.
 #   -ProgressMinutes <n> no-progress watchdog (default 20, env TESTKIT_PROGRESS_MINUTES, 0 = off): once a client exists, a
 #                        run whose client log gets no test-thread line for n minutes is killed (whole process tree) and
 #                        ends as a FAIL "hung" (exit 5, a FAIL row in summary.md). The deadline kills the whole tree too.
+#   TESTKIT_PREPARE=1    (environment) Gradle's part of the run only, no client: the next run here with the same arguments
+#                        starts its client at once ("Prepared runs" in docs/LESSONS-RUNNING.md). Exit 0 when that is ready.
 
 param(
     [string]$Scenario = "",
@@ -48,11 +52,21 @@ if ($ProgressMinutes -lt 0) {
     if ($env:TESTKIT_PROGRESS_MINUTES) { $ProgressMinutes = [int]$env:TESTKIT_PROGRESS_MINUTES }
 }
 $runStart = Get-Date
+# A hidden window (the default) has no place on the screen: nothing claims a tile or looks for it.
+$hidden = -not $ShowWindow -and $env:TESTKIT_SHOW_WINDOW -ne "1"
+$prepare = $env:TESTKIT_PREPARE -eq "1"
+if ($hidden -or $prepare) { $Window = "off" }
 if ($ModUnderTest -and (Test-Path 'C:\Users\Hunter\km-scripts\runtimegate.ps1') -and (& 'C:\Users\Hunter\km-scripts\runtimegate.ps1' -Jar $ModUnderTest -Scenario $Scenario -Checkout $PSScriptRoot)) { Write-Host 'skipped by runtimegate'; exit 0 }
 
 $here = $PSScriptRoot
 . (Join-Path $here "tools/testkit-config.ps1")
 $cfg = Get-TestkitConfig $here
+if (-not $PSBoundParameters.ContainsKey('TimeoutSeconds') -and $Scenario -ne "") {
+    . (Join-Path $here "tools/deadline.ps1")
+    $derived = Get-DerivedDeadline $Scenario $cfg.caseSecs
+    $TimeoutSeconds = $derived.Seconds
+    Write-Host "Deadline $TimeoutSeconds s from the case list: $($derived.CaseSeconds) s of cases ($($derived.Timed) timed, $($derived.Untimed) assumed) x2 + 180, at least 240"
+}
 
 if ($NoMod) {
     $ModUnderTest = ""
@@ -124,7 +138,7 @@ if ($Scenario -ne "" -and $Suite -ne "") {
 # checkouts' clients mid-run. Found 2026-10-04 with three checkouts running at once.
 $marker = $here.Replace('\', '/').TrimEnd('/') + '/'
 
-function Get-TestClients {
+function Get-TestJavas([string]$kind) {
     # BOTH java.exe and javaw.exe.
     #
     # The gametest client runs as java.exe - confirmed 2026-09-29, when pid 38312 WAS the client and this
@@ -138,20 +152,23 @@ function Get-TestClients {
     # the same job but is absent from a run without -PmodUnderTest).
     Get-CimInstance Win32_Process -Filter "Name = 'javaw.exe' OR Name = 'java.exe'" -ErrorAction SilentlyContinue | Where-Object {
         $cl = $_.CommandLine
-        $cl -and ($cl.Replace('\', '/') -like "*$marker*") -and ($cl -like '*fabric.dli.env=client*')
+        $cl -and ($cl.Replace('\', '/') -like "*$marker*") -and ($cl -like "*fabric.dli.env=$kind*")
     }
+}
+function Get-TestClients { Get-TestJavas "client" }
+
+# The client while the run is watched. Asking Windows for command lines costs half a CPU second a time, too much for a loop;
+# a client this script started itself is known by its pid.
+function Get-WatchedClient {
+    if (-not $noDaemon) { return Get-TestClients }
+    if ($clientDirect -and -not $proc.HasExited) { return [pscustomobject]@{ ProcessId = $proc.Id } }
 }
 
 # This checkout's dedicated test server (the GrimAC one TestServer starts as a child of the client JVM). Killing the
 # client does not kill it: on Windows a child outlives its parent, so after a freeze kill or a deadline the server kept
 # the port, and the next run in this checkout failed "Anticheat test server exited ... before it was ready" (FAILED TO
 # BIND) or waited on GrimAC's datastore lease until the watcher shot the client (2026-10-26, 2026-10-27, 2026-11-01).
-function Get-TestServers {
-    Get-CimInstance Win32_Process -Filter "Name = 'javaw.exe' OR Name = 'java.exe'" -ErrorAction SilentlyContinue | Where-Object {
-        $cl = $_.CommandLine
-        $cl -and ($cl.Replace('\', '/') -like "*$marker*") -and ($cl -like '*fabric.dli.env=server*')
-    }
-}
+function Get-TestServers { Get-TestJavas "server" }
 
 function Stop-TestServers([string]$why) {
     foreach ($s in Get-TestServers) {
@@ -286,114 +303,47 @@ function Test-NewProgress {
 # The directory and the screen come from testkit.properties (windowSlotsDir, windowScreen).
 $slotDir = $cfg.windowSlotsDir
 $mySlot = -1
-$screen = Resolve-TestkitScreen $cfg.windowScreen
-if ($null -eq $screen -and ($Window -eq "" -or $Window -eq "auto")) { $Window = "off" }
-
-function Get-LiveSlots {
-    $live = @()
-    foreach ($f in Get-ChildItem -Path $slotDir -Filter "slot-*.txt" -ErrorAction SilentlyContinue) {
-        $owner = 0
-        try { $owner = [int]((Get-Content -Path $f.FullName -ErrorAction Stop | Select-Object -First 1)) } catch {}
-        if ($owner -gt 0 -and (Get-Process -Id $owner -ErrorAction SilentlyContinue)) {
-            $live += [int]($f.BaseName.Substring(5))
-        }
-    }
-    return @($live | Sort-Object)
-}
-
-function Get-SlotTile([int]$slot) {
-    $live = @(Get-LiveSlots)
-    if ($live -notcontains $slot) { $live = @($live + $slot | Sort-Object) }
-    $n = $live.Count
-    if ($n -le 4 -and ($live | Measure-Object -Maximum).Maximum -lt 4) {
-        $col = $slot % 2
-        $row = [math]::Floor($slot / 2)
-        $w = [int]($screen.W / 2)
-        $h = [int]($screen.H / 2)
-    } else {
-        $cols = [int][math]::Ceiling([math]::Sqrt($n))
-        $rows = [int][math]::Ceiling($n / $cols)
-        $idx = [array]::IndexOf($live, $slot)
-        $col = $idx % $cols
-        $row = [math]::Floor($idx / $cols)
-        $w = [int]($screen.W / $cols)
-        $h = [int]($screen.H / $rows)
-    }
-    return "$($screen.X + $col * $w),$($screen.Y + $row * $h),$w,$h"
-}
-
+. (Join-Path $PSScriptRoot "tools/window-slots.ps1")
 if ($Window -eq "" -or $Window -eq "auto") {
-    New-Item -ItemType Directory -Force -Path $slotDir | Out-Null
-    for ($i = 0; $i -lt 16 -and $mySlot -lt 0; $i++) {
-        $f = "$slotDir/slot-$i.txt"
-        if (Test-Path $f) {
-            if (@(Get-LiveSlots) -contains $i) { continue }
-            Remove-Item -Path $f -Force -ErrorAction SilentlyContinue
+    $screen = Resolve-TestkitScreen $cfg.windowScreen
+    if ($null -eq $screen) { $Window = "off" }
+    elseif ($screen.Hidden) { Write-Host "Window screen: $($screen.From)"; $hidden = $true; $Window = "off" }
+    else {
+        if ($screen.From -ne "configured") { Write-Host "Window screen: $($screen.From)" }
+        $mySlot = Request-Slot $slotDir
+        if ($mySlot -ge 0) {
+            $Window = Get-SlotTile $slotDir $mySlot $screen
+            Write-Host "Window slot $mySlot -> $Window"
+        } else {
+            $Window = ""
         }
-        try {
-            # CreateNew is atomic: two runs starting together cannot both take the same slot.
-            $fs = [System.IO.File]::Open($f, 'CreateNew', 'Write')
-            $bytes = [System.Text.Encoding]::ASCII.GetBytes("$PID")
-            $fs.Write($bytes, 0, $bytes.Length)
-            $fs.Close()
-            $mySlot = $i
-        } catch {}
-    }
-    if ($mySlot -ge 0) {
-        $Window = Get-SlotTile $mySlot
-        Write-Host "Window slot $mySlot -> $Window"
-    } else {
-        $Window = ""
     }
 }
-
-Add-Type -TypeDefinition @'
-using System;
-using System.Runtime.InteropServices;
-public class WinSlot {
-  [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
-  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
-  public struct RECT { public int Left, Top, Right, Bottom; }
-}
-'@
 
 # Keeps this run's client on its tile as other runs start and finish: compares the window's real rectangle with the
 # tile this slot should have now, and moves it when they differ (no focus change, no raise).
+$script:windowProblem = ""
 function Sync-SlotWindow {
     if ($mySlot -lt 0) { return }
-    $t = (Get-SlotTile $mySlot).Split(",") | ForEach-Object { [int]$_ }
-    foreach ($c in Get-TestClients) {
+    $t = [int[]](Get-SlotTile $slotDir $mySlot $screen).Split(",")
+    foreach ($c in Get-WatchedClient) {
         $p = Get-Process -Id $c.ProcessId -ErrorAction SilentlyContinue
-        if (-not $p -or $p.MainWindowHandle -eq 0) { continue }
-        $r = New-Object WinSlot+RECT
-        [WinSlot]::GetWindowRect($p.MainWindowHandle, [ref]$r) | Out-Null
-        if ([math]::Abs($r.Left - $t[0]) -gt 2 -or [math]::Abs($r.Top - $t[1]) -gt 2 -or
-                [math]::Abs(($r.Right - $r.Left) - $t[2]) -gt 2 -or [math]::Abs(($r.Bottom - $r.Top) - $t[3]) -gt 2) {
-            # HWND_BOTTOM, SWP_NOACTIVATE: the client goes behind whatever is open on the monitor, and takes no focus.
-            # SWP_ASYNCWINDOWPOS (0x4000), goldfix-1104: a plain SetWindowPos sends the move to the window's own thread and
-            # WAITS for it, so a hung client (render thread stuck) blocked this whole watch loop forever the first time
-            # another run moved the tiles - no deadline, no freeze kill (a forced hang sat 22 min past its 2 min
-            # watchdog until the backstop; the likely cause of gate-1104c's two-hour 26.2 hang).
-            [WinSlot]::SetWindowPos($p.MainWindowHandle, [IntPtr]::new(1), $t[0], $t[1], $t[2], $t[3], 0x4010) | Out-Null
-        }
+        if (-not $p -or $p.MainWindowHandle -eq 0 -or (Test-WindowAt $p.MainWindowHandle $t)) { continue }
+        $problem = Move-TestWindow $p.MainWindowHandle $t
+        if ($problem -and $problem -ne $script:windowProblem) { Write-Host $problem; $script:windowProblem = $problem }
     }
 }
 
-function Release-Slot {
-    if ($mySlot -lt 0) { return }
-    $f = "$slotDir/slot-$mySlot.txt"
-    $owner = ""
-    try { $owner = (Get-Content -Path $f -ErrorAction Stop | Select-Object -First 1) } catch {}
-    if ($owner -eq "$PID") { Remove-Item -Path $f -Force -ErrorAction SilentlyContinue }
-}
+function Release-Slot { Clear-Slot $slotDir $mySlot }
 
-# Anything left over from a previous run goes first, or it holds file handles the next run needs.
-$stale = Get-TestClients
-foreach ($p in $stale) {
-    Write-Host "Killing a leftover test client (pid $($p.ProcessId))"
-    Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue
+# Ends this checkout's clients and servers with one look for both.
+function Stop-TestJavas([string]$why) {
+    foreach ($p in Get-TestJavas) {
+        $kind = if ($p.CommandLine -like '*fabric.dli.env=server*') { "server" } else { "client" }
+        Write-Host "Killing $why test $kind (pid $($p.ProcessId))"
+        Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue
+    }
 }
-Stop-TestServers "a leftover"
 
 # Not $args - that is an automatic variable in PowerShell and assigning to it is a parse-time surprise.
 $gradleArgs = @("runClientGameTest", "--console=plain")
@@ -404,8 +354,7 @@ if ($Scenario -ne "") { $gradleArgs += "-Pscenario=$Scenario" }
 if ($Suite -ne "") { $gradleArgs += "-Psuite=$Suite" }
 if ($Port -gt 0) { $gradleArgs += "-Pport=$Port" }
 if ($Window -ne "") { $gradleArgs += "-PtestWindow=$Window" }
-# Hidden window (hiddenwin-1115): the default. clientslot.sh counts tasklist /V titles, which a hidden window still has.
-if (-not $ShowWindow -and $env:TESTKIT_SHOW_WINDOW -ne "1") { $gradleArgs += "-PhiddenWindow=true" }
+if ($hidden) { $gradleArgs += "-PhiddenWindow=true" }
 # Idle Gradle daemons exit after 10 min (memgate-1123: 10 idle daemons held 9.7 GB).
 $gradleArgs += "-Dorg.gradle.daemon.idletimeout=600000"
 $gradleArgs += $Extra
@@ -415,10 +364,69 @@ $gradleArgs += $Extra
 $noDaemon = $env:KM_NODAEMON -ne "0"
 $launchSpec = Join-Path $here "build/client-launch.json"
 $clientDirect = $false
-if ($noDaemon) {
-    Remove-Item -Path $launchSpec -Force -ErrorAction SilentlyContinue
-    $gradleArgs += "-PclientLaunchSpec=$launchSpec"
+if ($noDaemon) { $gradleArgs += "-PclientLaunchSpec=$launchSpec" }
+
+# One hash over the path, size and time of each of these files and of every file in these folders.
+function Get-Listing([string[]]$paths) {
+    $text = New-Object System.Text.StringBuilder
+    foreach ($p in $paths) {
+        $files = @([IO.FileInfo]$p)
+        if ([IO.Directory]::Exists($p)) { $files = ([IO.DirectoryInfo]$p).EnumerateFiles("*", "AllDirectories") }
+        foreach ($f in $files) {
+            if ($f.Exists) { [void]$text.Append($f.FullName).Append("|").Append($f.Length).Append("|").Append($f.LastWriteTimeUtc.Ticks).Append("`n") }
+        }
+    }
+    return [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($text.ToString())))
 }
+
+# Everything a prepared run stands on: what Gradle's part reads and (without -Inputs) what it left for client and server.
+# Two equal stamps mean Gradle would find nothing to do differently.
+function Get-RunStamp([switch]$Inputs) {
+    [Environment]::CurrentDirectory = $here
+    $s = [ordered]@{}
+    $s["arguments"] = (@($Scenario, $Suite, $Port, $Minecraft, $NoMod, $hidden, $ModUnderTest, $env:JAVA_HOME) + $Extra +
+        @($cfg.Keys | Where-Object { $_ -ne "Source" } | Sort-Object | ForEach-Object { $cfg[$_] })) -join "|"
+    $s["mod jar"] = @($jarList | ForEach-Object { (Get-FileHash $_).Hash }) -join "|"
+    $s["files named in -Extra"] = Get-Listing @($Extra | ForEach-Object { ($_ -replace '^[^=]*=', '') -split ',' } |
+        Where-Object { $_ -and ([IO.File]::Exists($_) -or [IO.Directory]::Exists($_)) })
+    $s["commit"] = [string](& git -C $here rev-parse HEAD)
+    $s["changed files"] = @(& git -C $here -c core.quotePath=off --no-optional-locks status --porcelain -uall | ForEach-Object {
+        $f = Join-Path $here ($_.Substring(3) -replace '^.* -> ', '').Trim('"')
+        if ([IO.File]::Exists($f)) { "$_ $((Get-FileHash $f).Hash)" } else { $_ } }) -join "|"
+    if ($Inputs) { return $s }
+    # The class paths of client and server, out of the launch spec, the argument files it names and the server's own spec.
+    $texts = @($launchSpec, "$here/build/testserver-launch.properties") + @(Get-ChildItem "$here/build/loom-cache/argFiles" -File | ForEach-Object { $_.FullName })
+    $jars = @($texts | ForEach-Object { [regex]::Matches(([IO.File]::ReadAllText($_) -replace '\\\\', '\' -replace '\\:', ':'), '[A-Za-z]:\\[^;"\r\n]+?\.jar') } |
+        ForEach-Object { $_.Value } | Sort-Object -Unique)
+    $s["compiled classes"] = Get-Listing @("classes", "resources", "libs", "testmod", "timewarp" | ForEach-Object { "$here/build/$_" })
+    $s["class path"] = Get-Listing $jars
+    $s["run files"] = Get-Listing ($texts + @("$here/build/run/clientGameTest", "$here/build/testkit-fixtures", "$here/.gradle/loom-cache/launch.cfg"))
+    $s["test server"] = Get-Listing @("mods", "eula.txt", "server.properties", "port-auto.txt", "port-pinned.txt", "config/GrimAC/config.yml" |
+        ForEach-Object { "$here/run/testserver/$_" })
+    $p = [int][regex]::Match([IO.File]::ReadAllText("$here/run/testserver/server.properties"), '(?m)^server-port=(\d+)').Groups[1].Value
+    $s["taken ports"] = @([Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners() |
+        Where-Object { @($p, ($p + 5), ($p + 6)) -contains $_.Port } | ForEach-Object { $_.Port }) -join ", "
+    return $s
+}
+function Compare-RunStamp($was, $is) { return @($is.Keys | Where-Object { $was.$_ -cne $is[$_] }) -join ", " }
+
+# What a preparation left serves one run, and only while nothing it stands on has changed.
+$stampFile = Join-Path $here "build/prepared-run.json"
+$ready = $false
+if (Test-Path $stampFile) {
+    $was = Get-Content -Raw -Encoding UTF8 -Path $stampFile | ConvertFrom-Json
+    Remove-Item -Path $stampFile -Force
+    if ($noDaemon -and -not $prepare) {
+        $changed = Compare-RunStamp $was (Get-RunStamp)
+        $ready = $changed -eq ""
+        if (-not $ready) { Write-Host "Prepared run not used, changed since then: $changed" }
+    }
+}
+if ($noDaemon -and -not $ready) { Remove-Item -Path $launchSpec -Force -ErrorAction SilentlyContinue }
+
+# Anything left over from a previous run goes first, or it holds file handles the next run needs. A prepared run has none:
+# the preparation looked, and any run after it would have used it up.
+if (-not $prepare -and -not $ready) { Stop-TestJavas "a leftover" }
 
 # Windows command-line quoting for one argument (CommandLineToArgvW rules).
 function ConvertTo-CmdArg([string]$a) {
@@ -426,11 +434,9 @@ function ConvertTo-CmdArg([string]$a) {
     return '"' + (($a -replace '(\\*)"', '$1$1\"') -replace '(\\+)$', '$1$1') + '"'
 }
 
-# The no-daemon handoff: once Gradle has exited with a spec, start the client from it and watch that instead.
-function Start-ClientFromSpec {
-    if (-not $noDaemon -or $script:clientDirect -or -not $script:proc.HasExited) { return $false }
+# Starts the client from Gradle's spec; from then on it is the process this script watches.
+function Start-Client {
     $script:clientDirect = $true
-    if ($script:proc.ExitCode -ne 0 -or -not (Test-Path $launchSpec) -or (Get-Item $launchSpec).LastWriteTime -lt $runStart) { return $false }
     $spec = Get-Content -Raw -Encoding UTF8 -Path $launchSpec | ConvertFrom-Json
     foreach ($e in $spec.env.PSObject.Properties) { Set-Item -Path "env:$($e.Name)" -Value $e.Value }
     $cl = @($spec.commandLine)
@@ -438,6 +444,13 @@ function Start-ClientFromSpec {
     $script:proc = Start-Process -FilePath $cl[0] -ArgumentList $argLine -WorkingDirectory $spec.workingDir -PassThru -NoNewWindow
     $null = $script:proc.Handle
     Write-Host "Client started directly (pid $($script:proc.Id), no Gradle daemon held) $([int]((Get-Date) - $runStart).TotalSeconds) s after the run began"
+}
+
+# The no-daemon handoff: once Gradle has exited with a spec, start the client from it and watch that instead.
+function Start-ClientFromSpec {
+    if (-not $noDaemon -or $script:clientDirect -or -not $script:proc.HasExited) { return $false }
+    if ($script:proc.ExitCode -ne 0 -or -not (Test-Path $launchSpec) -or (Get-Item $launchSpec).LastWriteTime -lt $runStart) { $script:clientDirect = $true; return $false }
+    Start-Client
     return $true
 }
 
@@ -447,11 +460,38 @@ if ($Suite -ne "") { $what = "suite $Suite" }
 if ($what -eq "") { $what = "all scenarios" }
 $modLabel = "none (-NoMod)"
 if ($modInfo) { $modLabel = (($infos | ForEach-Object { "$($_.Id) $($_.Version)" }) -join ", ") + " from $ModUnderTest" }
-Write-Host "Running $what on Minecraft $Minecraft with a $TimeoutSeconds s deadline in $here (mod: $modLabel)"
-$proc = Start-Process -FilePath "$here\gradlew.bat" -ArgumentList $gradleArgs -WorkingDirectory $here -PassThru -NoNewWindow
-# Touch the handle now: without it PowerShell 5.1 reports ExitCode as empty once the process has gone, and a caller
+# Touches the handle at once: without it PowerShell 5.1 reports ExitCode as empty once the process has gone, and a caller
 # (run-suite, parallel-suite) cannot tell a failed run from a passed one.
-$null = $proc.Handle
+function Start-Gradle {
+    $script:proc = Start-Process -FilePath "$here\gradlew.bat" -ArgumentList $gradleArgs -WorkingDirectory $here -PassThru -NoNewWindow
+    $null = $script:proc.Handle
+}
+
+if ($prepare) {
+    $why = ""
+    if (-not $noDaemon -or -not $hidden) { $why = "only a run with a hidden window and without KM_NODAEMON=0 can be" }
+    elseif (Get-TestJavas) { $why = "a run of this checkout is still up" }
+    else {
+        Write-Host "Preparing $what on Minecraft $Minecraft in $here (mod: $modLabel), no client yet"
+        $before = Get-RunStamp -Inputs
+        Start-Gradle
+        if (-not $proc.WaitForExit(600000)) { Stop-RunTree "preparation"; $why = "Gradle took over 10 min" }
+        elseif ($proc.ExitCode -ne 0 -or -not (Test-Path $launchSpec)) { $why = "Gradle failed" }
+        else {
+            $stamp = Get-RunStamp
+            $why = Compare-RunStamp ([pscustomobject]$stamp) $before
+            if ($why) { $why = "changed while Gradle ran: $why" }
+            elseif (-not $stamp["commit"]) { $why = "this is no git checkout" }
+            else { [IO.File]::WriteAllText($stampFile, ([pscustomobject]$stamp | ConvertTo-Json)) }
+        }
+    }
+    if ($why) { Write-Host "Not prepared: $why"; exit 1 }
+    Write-Host "Prepared in $([int]((Get-Date) - $runStart).TotalSeconds) s: the next run with these arguments starts its client at once"
+    exit 0
+}
+
+Write-Host "Running $what on Minecraft $Minecraft with a $TimeoutSeconds s deadline in $here (mod: $modLabel)"
+if ($ready) { Start-Client } else { Start-Gradle }
 
 # A backstop outside this script: if this script itself gets stuck (a hung jcmd or WMI call), a hidden PowerShell ends
 # the run's tree 3 minutes after the deadline. It is killed when this script ends on any path (Stop-Backstop).
@@ -519,19 +559,19 @@ $startStall = $false
 # Start-Process gives back the cmd.exe wrapping it, and that can exit while the Gradle daemon carries on with
 # the client still to come. The loop then ended, found no client yet because it had not started, and left
 # everything running - "automatic" cleanup that cleaned up nothing.
-while (((Start-ClientFromSpec) -or -not $proc.HasExited -or (Get-TestClients)) -and (Get-Date) -lt $deadline) {
-    Start-Sleep -Seconds 2
+while (((Start-ClientFromSpec) -or -not $proc.HasExited -or (Get-WatchedClient)) -and (Get-Date) -lt $deadline) {
+    if ($proc.HasExited) { Start-Sleep -Seconds 2 } else { [void]$proc.WaitForExit(2000) }
     Sync-SlotWindow
     $frozen = $false
     if ($ProgressMinutes -gt 0) {
         # The start clock runs from the client's appearance; an old latest.log (a previous run's, until deleteGameTestRunDir
         # clears it) is not this client's first test line.
-        if ($null -eq $clientSince -and @(Get-TestClients).Count -gt 0) { $clientSince = Get-Date }
+        if ($null -eq $clientSince -and @(Get-WatchedClient).Count -gt 0) { $clientSince = Get-Date }
         if (Test-NewProgress) {
             $lastProgress = Get-Date
             if ($null -ne $clientSince -and (Get-Item $clientLog).CreationTime -ge $clientSince.AddSeconds(-5)) { $seenProgress = $true }
         }
-        elseif ($null -eq $lastProgress -and @(Get-TestClients).Count -gt 0) { $lastProgress = Get-Date }
+        elseif ($null -eq $lastProgress -and @(Get-WatchedClient).Count -gt 0) { $lastProgress = Get-Date }
         if ($startMinutes -gt 0 -and -not $seenProgress -and $null -ne $clientSince -and ((Get-Date) - $clientSince).TotalMinutes -ge $startMinutes) {
             $startStall = $true
             break
@@ -541,7 +581,7 @@ while (((Start-ClientFromSpec) -or -not $proc.HasExited -or (Get-TestClients)) -
             break
         }
     }
-    foreach ($c in Get-TestClients) {
+    foreach ($c in Get-WatchedClient) {
         $p = Get-Process -Id $c.ProcessId -ErrorAction SilentlyContinue
         # Responding is only meaningful once there is a window to be unresponsive.
         if ($p -and $p.MainWindowHandle -ne 0 -and -not $p.Responding) { $frozen = $true }
@@ -660,12 +700,8 @@ if ((Get-Date) -ge $deadline) {
     exit 2
 }
 
-# A run that finished normally can still leave a client behind if the harness died badly.
-foreach ($p in Get-TestClients) {
-    Write-Host "Cleaning up a test client that outlived the run (pid $($p.ProcessId))"
-    Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue
-}
-Stop-TestServers "an orphaned"
+# A run that finished normally can still leave a client or a server behind if the harness died badly.
+Stop-TestJavas "an orphaned"
 # A client started directly exits with its own code; Gradle turned any non-zero one into 1, and callers expect that.
 $code = $proc.ExitCode
 if ($clientDirect -and $code -ne 0) { $code = 1 }

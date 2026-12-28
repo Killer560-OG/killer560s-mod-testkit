@@ -9,6 +9,7 @@
 		"MixinGrimDigGap",
 		"MixinGrimRotationBreak",
 		"MixinGrimAttackCancel",
+		"MixinGrimPass",
 		"MixinGrimTrig"
 	],
 	"injectors": {

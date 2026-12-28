@@ -637,7 +637,7 @@ final class MenuLayoutCases {
                     gone.add(n);
                 }
             }
-            // The four flipper cards live on as sections of the Flipper menu, which files their rows under the old names.
+            // The four flipper cards live on as sections of the Flipper card, which files their rows under the old names.
             if (Mod.has("gui.tab.FlipperTab")) {
                 gone.removeAll(List.of("bazaar flipper", "bazaar advisor", "ah flipper", "ah advisor"));
             }

@@ -796,6 +796,7 @@ final class HudMenuProfilesCases {
             boolean took = c.onClient(mc -> pressRow(d, "New Blank Profile"));
             c.check(took, "the Profiles tab has no New Blank Profile row");
             c.ticks(2);
+            MenuProfilesCases.waitPage(c);
             c.onClient(mc -> {
                 McCompat.setScreen(mc, null);
                 return null;
@@ -890,12 +891,12 @@ final class HudMenuProfilesCases {
         boolean marked = Files.exists(marker);
         Path root = (Path) Mod.staticCall("util.ModPaths", "root");
         Map<Path, byte[]> before = MasterSweepCases.snapshotTree(root);
+        Map<String, String> was = new TreeMap<>();
+        List<Object> held = new ArrayList<>();
         ModScreenDriver d = tabByClass(c, "ProfilesTab");
         try {
-            // One client task, so nothing else saves a setting between the two looks at the files.
             String why = c.onClient(mc -> {
                 try {
-                    List<Object> held = new ArrayList<>();
                     for (String[] o : on) {
                         Object cfg = Mod.cfg(o[0]);
                         Mod.call(cfg, "set" + o[1], true);
@@ -906,15 +907,21 @@ final class HudMenuProfilesCases {
                     Files.createDirectories(old.getParent());
                     Files.writeString(old, "{\"enabled\": false}");
                     Files.setLastModifiedTime(old, FileTime.fromMillis(System.currentTimeMillis() - 86_400_000L));
-                    Map<String, String> was = settingFiles(root);
+                    was.putAll(settingFiles(root));
                     if (was.size() < 5 || !was.getOrDefault("skyblock/autosprint/" + twin, "").contains("true")) {
                         return "control: the live files are " + was.keySet();
                     }
                     R.setStatic(R.cls("gui.tab.ProfilesTab"), "newProfileName", blank);
                     rebuild(d);
-                    if (!pressRow(d, "New Blank Profile")) {
-                        return "the Profiles tab has no New Blank Profile row";
-                    }
+                    return pressRow(d, "New Blank Profile") ? null : "the Profiles tab has no New Blank Profile row";
+                } catch (Exception e) {
+                    throw new AssertionError(UiCase.describe(e), e);
+                }
+            });
+            c.check(why == null, why);
+            MenuProfilesCases.waitPage(c);
+            List<String> changed = c.onClient(mc -> {
+                try {
                     Map<String, String> now = settingFiles(root);
                     List<String> wrong = new ArrayList<>();
                     for (Map.Entry<String, String> e : was.entrySet()) {
@@ -929,16 +936,16 @@ final class HudMenuProfilesCases {
                             wrong.add("in memory: " + on[i][0]);
                         }
                     }
-                    return wrong.isEmpty() ? was.size() + " files" : "making a blank profile changed what is in use: " + wrong;
+                    return wrong;
                 } catch (Exception e) {
                     throw new AssertionError(UiCase.describe(e), e);
                 }
             });
-            c.check(why.endsWith(" files"), why);
-            c.note(why + " compared before and after, none changed");
+            c.check(changed.isEmpty(), "making a blank profile changed what is in use: " + changed);
+            c.note(was.size() + " files compared before and after, none changed");
             Path made = ((Path) R.getStatic(pm, "PROFILES_DIR")).resolve(blank);
             c.check(!Files.exists(made.resolve("killer560smod-leapmenu.json")), "the blank profile has its own copy of the shared leap menu file");
-            for (String file : Mod.isCheat() ? new String[]{twin, "killer560smod-autotrap.json"} : new String[]{twin}) {
+            for (String file : new String[]{twin, "killer560smod-termism.json", "killer560smod-autotrap.json"}) {
                 c.check(!com.google.gson.JsonParser.parseString(Files.readString(made.resolve(file))).getAsJsonObject()
                         .get("enabled").getAsBoolean(), "the blank profile's " + file + " is switched on");
             }
@@ -1066,7 +1073,9 @@ final class HudMenuProfilesCases {
                     if (Modifier.isStatic(mod) || Modifier.isTransient(mod) || f.getType() != boolean.class
                             || STATE_FIELD.matcher(f.getName()).matches()
                             // Share To Website's owed delete: import-locked state, true after any earlier switch-off.
-                            || f.getName().equals("pendingDelete")) {
+                            || f.getName().equals("pendingDelete")
+                            // the custom name's look: one for every profile while Per-Profile Names is off, so no profile holds it
+                            || s.rel().equals("namechanger.NameChangerConfig") && f.getName().startsWith("own") && !f.getName().equals("ownNameEnabled")) {
                         continue;
                     }
                     try {
@@ -1178,6 +1187,7 @@ final class HudMenuProfilesCases {
             });
             c.check(took, "no Export button on the \"" + name + "\" row of the Profiles tab");
             c.ticks(2);
+            MenuProfilesCases.waitPage(c);
             c.onClient(mc -> {
                 McCompat.setScreen(mc, null);
                 return null;

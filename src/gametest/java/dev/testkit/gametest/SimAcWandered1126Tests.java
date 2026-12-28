@@ -127,7 +127,7 @@ public class SimAcWandered1126Tests implements FabricClientGameTest {
         ctx.waitFor(mc -> mc.level != null, 2400);
         Scenario.awaitSimBuild(ctx, before);
         ctx.waitTicks(80);
-        SimAutoClearTests.awaitFloorChunks(ctx);
+        FloorChunks.await(ctx);
         println("MAP CODE: " + ctx.computeOnClient(mc -> String.valueOf(ModUnderTest.staticCall(SIM_STATE, "mapCode"))));
         AtomicReference<Boolean> given = new AtomicReference<>();
         ctx.runOnClient(mc -> {
@@ -208,6 +208,9 @@ public class SimAcWandered1126Tests implements FabricClientGameTest {
     }
 
     private static void clearedPart(ClientGameTestContext ctx, List<String> failures, Pair p) {
+        if (p.aMob()) {
+            SimAcStraySolved1129Tests.fightIn(ctx, p.a(), p.out());
+        }
         UUID[] zombie = spawn(ctx, p.b(), p.in());
         if (zombie == null) {
             failures.add("cleared: could not spawn the zombie in " + p.b());

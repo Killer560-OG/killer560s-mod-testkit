@@ -83,6 +83,8 @@ final class TourTie1202Cases {
         Class<?> goalC = Mod.cls(AC + "WarpGraph$Goal");
         Method plan = wgc.getMethod("plan", gridI, hopC, goalC, long.class, int.class);
         int n = 15;   // he stands in room 0, the sites are rooms 1-15
+        double fixed = (Double) Mod.field(TOUR, "TRIP_FIXED_TICKS");
+        double warp = (Double) Mod.field(TOUR, "TICKS_PER_WARP");
         double[][] real = new double[16][16];
         int walled = 0;
         for (int a = 0; a < 16; a++) {
@@ -96,7 +98,7 @@ final class TourTie1202Cases {
                     c.check("the planner finds every trip", false, "none from room " + a + " to room " + b);
                     return;
                 }
-                real[a][b] = p.isEmpty() ? 0 : 14 + 2 * p.size();
+                real[a][b] = p.isEmpty() ? 0 : fixed + warp * p.size();
                 Vec3 ef = feet(spots.get(a));
                 BlockPos et = spots.get(b);
                 // the estimate reads the player's warp settings, which live on the client thread
@@ -156,9 +158,9 @@ final class TourTie1202Cases {
             double[] fromHere = (double[]) Mod.call(m, "fromHere");
             double[][] between = (double[][]) Mod.call(m, "between");
             for (int a = 0; a < n; a++) {
-                wrong += Math.abs(fromHere[a] - real[0][a + 1]) > 2.01 ? 1 : 0;
+                wrong += Math.abs(fromHere[a] - real[0][a + 1]) > warp + 0.01 ? 1 : 0;
                 for (int b = 0; b < n; b++) {
-                    wrong += a != b && Math.abs(between[a][b] - real[a + 1][b + 1]) > 2.01 ? 1 : 0;
+                    wrong += a != b && Math.abs(between[a][b] - real[a + 1][b + 1]) > warp + 0.01 ? 1 : 0;
                 }
             }
             int[] order = (int[]) Mod.staticCall("autosecret.AutopilotPlanner", "leastTravel", fromHere, between, 3_000_000L);
