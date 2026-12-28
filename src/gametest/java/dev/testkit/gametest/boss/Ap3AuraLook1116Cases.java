@@ -67,7 +67,7 @@ final class Ap3AuraLook1116Cases {
         for (SameTick.Act a : new SameTick.Act[]{SameTick.Act.USE, SameTick.Act.SWAP, SameTick.Act.TP}) {
             s.test("1116-ap3aura-arrows-same-" + a.name().toLowerCase(Locale.ROOT), c -> arrows(c, a));
         }
-        s.test("1206-ap3-attack-stand", Ap3AuraLook1116Cases::attackWalk);
+        s.test("1206-ap3-attack-stand", c -> arrows(c, SameTick.Act.ATTACK));
         // Judged by stepFour: RotationPlace / Hitboxes only, and only behind a no-look click with keys held (owner 11-16).
         s.testExpectingFlags("1116-ap3aura-term-beside", c -> termBeside(c, false));
         // ap3-openclick-input-1203: Terminal Aura opens the terminal mid-walk and Auto Terminals (First Click Delay 0) clicks it
@@ -496,6 +496,10 @@ final class Ap3AuraLook1116Cases {
             c.ctx().waitTicks(40);
             List<String> notes = new ArrayList<>();
             walk(c, false, null, notes); // warm-up, not compared (the session's first walk can start a tick out of step)
+            if (act == SameTick.Act.ATTACK) {
+                attackWalk(c); // needs this device and arena, not the Aura comparison
+                return;
+            }
             Walk off = walk(c, false, act, notes);
             Walk onW = walk(c, true, act, notes);
             int n = Math.min(off.ticks().size(), onW.ticks().size());
