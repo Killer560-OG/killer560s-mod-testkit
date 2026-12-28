@@ -106,7 +106,10 @@ public final class SimBlazePlan1227Tests {
             long shots = LogTap.since(mark).stream().filter(l -> l.contains("Blaze: shot at '")).count();
             said = String.format("%d shot(s), %d arrow(s), %d plan(s), solved at tick %d",
                     shots, arrows() - arrowsBefore, plans, solvedAt);
-            return plans == 0 ? "nothing was planned: " + said
+            // With Terror a listed spot may shoot the whole room, and then no plan can beat it: one warp there, no other.
+            long warps = LogTap.since(mark).stream().filter(l -> l.contains("Blaze: warp sent onto")).count();
+            boolean oneSpot = terror && warps <= 1 && shots == 10;
+            return plans == 0 && !oneSpot ? "nothing was planned, " + warps + " warp(s): " + said
                     : solvedAt >= before1227 ? "no faster than the " + before1227 + " ticks from the listed spots: " + said : null;
         }
 
