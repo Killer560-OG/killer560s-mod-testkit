@@ -31,16 +31,20 @@ import java.util.regex.Pattern;
  *   door (or its click) starts within {@value #MAX_BLOOD} ticks of its key. Each prints the ticks to the open Blood door.</li>
  *   <li>{@code 1228-sim-ac-rush-back}: a key room is left on a cast its last mob lives through. He has its key within
  *   {@value #MAX_BACK} ticks of being told, not once the 60 tick wait for the map's clear runs out.</li>
+ *   <li>{@code 1228-sim-ac-rush-farkey}: the only Wither Key lies where the planner calls a stand out of its reach "already
+ *   there". It is picked up all the same and the Blood door opens.</li>
  * </ul>
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class SimAcRushTick1228Tests implements FabricClientGameTest {
     private static final String BACK = "1228-sim-ac-rush-back";
+    private static final String FAR_KEY = "1228-sim-ac-rush-farkey";
     private static final Map<String, RushFloors1223.Floor> FLOORS = new java.util.LinkedHashMap<>();
     static {
         FLOORS.put("1228-sim-ac-rush-quiz", RushFloors1223.QUIZ);
         FLOORS.put("1228-sim-ac-rush-keys", RushFloors1223.QUIZ_KEYS);
         FLOORS.put(BACK, RushFloors1223.QUIZ);
+        FLOORS.put(FAR_KEY, RushFloors1223.FAR_KEY);
     }
     private static final int PING_MS = 80;
     private static final int MAX_CLICK = 1;
@@ -94,7 +98,7 @@ public class SimAcRushTick1228Tests implements FabricClientGameTest {
         String codeBefore = System.getProperty("testkit.mobfloorCode", "");
         try {
             ctx.runOnClient(mc -> settings(back));
-            System.setProperty("testkit.mobfloorCode", ctx.computeOnClient(mc -> RushFloors1223.code(FLOORS.get(name), Map.of())));
+            System.setProperty("testkit.mobfloorCode", ctx.computeOnClient(mc -> RushFloors1223.code(FLOORS.get(name), Map.of(), name.equals(FAR_KEY))));
             List<String> built = new ArrayList<>();
             SimMobFloorTests.buildMobFloor(ctx, built, new ArrayList<>());
             if (ctx.computeOnClient(mc -> mc.level == null)) {
@@ -202,6 +206,7 @@ public class SimAcRushTick1228Tests implements FabricClientGameTest {
         int doorAt = -1;
         int told = -1;
         int backAt = -1;
+        int stoodOff = -1;
         int lived0 = SimAcHopTurn1128Tests.counter(ctx, "castSurvivors");
         long seen = LogTap.mark();
         ctx.runOnClient(mc -> Mod.staticCall(DA, "setOn", true));
@@ -222,6 +227,8 @@ public class SimAcRushTick1228Tests implements FabricClientGameTest {
                 }
                 if (l.contains("[Path] arrived: the server confirmed the last landing")) {
                     landed = t;
+                } else if (stoodOff < 0 && l.contains("[AutoClear] key: the trip ended out of reach")) {
+                    stoodOff = t;
                 } else if (c.find() && clicked.add(c.group(1))) {
                     // A door he already stood at when its key came has no landing to be judged by.
                     int gap = landed < 0 ? 999 : t - landed;
@@ -256,6 +263,16 @@ public class SimAcRushTick1228Tests implements FabricClientGameTest {
         }
         facts.add("Blood door open after " + doorAt + " ticks; door:ticks from landing to click " + clicks + "; Blood Key on tick "
                 + bloodKey + ", its trip or click on tick " + bloodTrip);
+        if (name.equals(FAR_KEY)) {
+            facts.add("a key trip ended out of the key's reach on tick " + stoodOff);
+            if (stoodOff < 0) {
+                bad.add("no key trip ended out of its key's reach: nothing was tested");
+            }
+            if (doorAt < 0) {
+                bad.add("the Blood door never opened");
+            }
+            return;
+        }
         if (doorAt < 0 || judged < 2) {
             bad.add("the Blood door did not open or under 2 doors were clicked from a landing: nothing was tested");
         }

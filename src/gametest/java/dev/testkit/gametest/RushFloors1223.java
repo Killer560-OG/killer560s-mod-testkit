@@ -62,6 +62,19 @@ public final class RushFloors1223 {
             "Atlas|NORMAL|0|94,95,96,105,106,107,116,117,118", "Teleport Maze|PUZZLE|90|112", "Steps|NORMAL|0|114"),
             "3N 15N 17N 19E 21N 27W 29W 35N 37W 45W 47W 53N 55B 63N 65N 79N 93N 97N 113N 115N");
 
+    /**
+     * A recorded floor of his whose Deathmite holds the only Wither Key 8 blocks off and 4 down from where its last mob
+     * dies: the key trip's stand counts as "already there". Rotations are his log's ("?" is picked by the doors).
+     */
+    public static final Floor FAR_KEY = new Floor(List.of(
+            "Pit|NORMAL|90|10,21,32,43,54,65,76", "Blood|NORMAL|?|66", "Atlas|NORMAL|0|90,91,92,101,102,103,112,113,114",
+            "Dino Site|NORMAL|0|46,57,68,69,70", "Beams|NORMAL|180|72", "Duncan|NORMAL|270|74",
+            "Cathedral|NORMAL|0|96,97,98,107,108,109,118,119,120", "Cages|NORMAL|90|44", "New Trap|NORMAL|?|110",
+            "Deathmite|NORMAL|0|48,49,50,51,52", "Entrance|NORMAL|?|116", "Redstone Warrior|NORMAL|0|22,23,24",
+            "King Midas|NORMAL|?|88", "Fairy|NORMAL|?|26", "Altar|NORMAL|0|6,17,28,29,30", "Red Green|NORMAL|0|94",
+            "Quiz|NORMAL|270|8", "Steps|NORMAL|0|4", "Hall|NORMAL|0|2", "Three Weirdos|NORMAL|90|0"),
+            "1N 3N 5N 7N 25N 33N 37N 41N 55B 59N 61N 73N 75N 83N 85N 89N 93N 105E");
+
     private RushFloors1223() {
     }
 
@@ -124,6 +137,14 @@ public final class RushFloors1223 {
      * them wither doors itself. A capture has its own quarter turn, so a room is pasted at the turn its doorways fit.
      */
     public static String code(Floor f, Map<String, String> swap) {
+        return code(f, swap, false);
+    }
+
+    /**
+     * As above. {@code exact}: a room's rotation is what his log read, even where its capture shows no doorway there (a
+     * capture only knows the doorways its own floor had open); a "?" rotation is picked by the doors.
+     */
+    public static String code(Floor f, Map<String, String> swap, boolean exact) {
         Map<Integer, Integer> doors = doors(f);
         String[] names = new String[f.rooms().size()];
         int[] roomOf = new int[CELLS];
@@ -140,9 +161,9 @@ public final class RushFloors1223 {
                 throw new AssertionError("no capture of " + names[r]);
             }
             int[] at = cells(p[3]);
-            int want = Math.floorMod(Integer.parseInt(p[2])
+            int want = Math.floorMod(Integer.parseInt(p[2].equals("?") ? "0" : p[2])
                     - (Integer) Mod.staticCall("roomsim.RoomCaptureRotation", "of", room), 360);
-            int use = -1;
+            int use = exact && !p[2].equals("?") ? want : -1;
             for (int k = 0; k < 4 && use < 0; k++) {
                 use = fits(names[r], (want + 90 * k) % 360, at, doors.keySet()) ? (want + 90 * k) % 360 : -1;
             }
