@@ -97,6 +97,7 @@ final class SoundDisabler1118Cases {
         try {
             c.onClient(mc -> {
                 Object cfg = Mod.cfg(CFG);
+                Mod.call(cfg, "setEnabled", true);
                 Mod.call(cfg, "setVolumeSliders", false);
                 Mod.call(cfg, "save");
                 return null;

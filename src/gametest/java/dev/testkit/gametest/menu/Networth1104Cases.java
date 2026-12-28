@@ -1,5 +1,6 @@
 package dev.testkit.gametest.menu;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.testkit.compat.McCompat;
@@ -27,7 +28,8 @@ import java.util.UUID;
  *       times the count (a built Hyperion is 178,637,500 not its 5,900,000 base price), falls back to the old base price
  *       when the calculator has no base, and the fallback still prices an item the table does not know.</li>
  *   <li>1104-networth-cosmetic: a skinned pet and dyed armor count in the normal total and not in the non-cosmetic one, in
- *       the whole {@code Networth.calculate} result and per category; the setting survives a save and load.</li>
+ *       the whole {@code Networth.calculate} result and per category; so does a loose skin that only Hypixel's item list
+ *       calls cosmetic (networth-cosmetic-1222); the setting survives a save and load.</li>
  *   <li>1104-menu-storage-pricetip: hovering an item in the Storage Overlay's inventory panel draws the Est. Item Value
  *       line exactly once.</li>
  * </ol>
@@ -114,6 +116,7 @@ final class Networth1104Cases {
 
     static void cosmetic(Session c) throws Exception {
         Object oldView = c.onClient(mc -> Mod.get(PVCFG, "getNetworthView"));
+        Object oldItems = c.onClient(mc -> Mod.field(PriceTooltipCases.DATA, "items"));
         try (MenuKit.Cfg cfg = new MenuKit.Cfg(c); PriceTooltipCases.Fake fake = PriceTooltipCases.loadPrices(c, cfg)) {
             cfg.set(PriceTooltipCases.CFG, "ValueMode", Mod.enumValue(PriceTooltipCases.CFG + "$ValueMode", "NETWORTH"));
             Map<String, Double> bins = Map.of("FAIRY_CHESTPLATE", 200_000.0, "ENDERMAN;4", 1_000_000.0,
@@ -157,6 +160,24 @@ final class Networth1104Cases {
             c.check(categoryTotal(result, false, "Pets") == 1_700_000L && categoryTotal(result, true, "Pets") == 1_000_000L,
                     "Pets category " + categoryTotal(result, false, "Pets") + " / " + categoryTotal(result, true, "Pets"));
 
+            // A loose skin: its id says nothing of a skin, Hypixel's item list says COSMETIC, and the saved copy of that list keeps it.
+            String id = "DIVAN_CURSED_SKULL";
+            ItemStack loose = PriceTooltipCases.give(c, 2, "minecraft:player_head[custom_data={id:\"" + id + "\"}]");
+            for (String list : new String[]{"Hypixel's list", "the saved list"}) {
+                c.onClient(mc -> {
+                    JsonArray one = new JsonArray();
+                    one.add(list.startsWith("the saved")
+                            ? (JsonObject) Mod.staticCall(PriceTooltipCases.DATA, "toRaw", id, Mod.staticCall(PriceTooltipCases.DATA, "item", id))
+                            : JsonParser.parseString("{\"id\":\"" + id + "\",\"name\":\"Cursed Skull Skin\",\"category\":\"COSMETIC\"}").getAsJsonObject());
+                    Mod.setField(PriceTooltipCases.DATA, "items", Mod.staticCall(PriceTooltipCases.DATA, "parseItems", one));
+                    return null;
+                });
+                Object lv = value(c, loose, Map.of(id, 9_000_000.0));
+                c.note("loose skin by " + list + ": total " + total(lv) + ", cosmetic " + cosmetic(lv));
+                c.check(total(lv) == 9_000_000.0 && cosmetic(lv) == 9_000_000.0, "a loose Cursed Skull Skin by " + list + " is worth "
+                        + total(lv) + " with " + cosmetic(lv) + " of it cosmetic, expected all of 9,000,000");
+            }
+
             // The setting survives a restart.
             c.onClient(mc -> {
                 Mod.set(PVCFG, "setNetworthView", Mod.enumValue("profileviewer.data.NetworthView", "NON_COSMETIC"));
@@ -169,11 +190,12 @@ final class Networth1104Cases {
             c.check("NON_COSMETIC".equals(back), "Non-Cosmetic Networth did not survive a save and load: " + back);
         } finally {
             c.onClient(mc -> {
+                Mod.setField(PriceTooltipCases.DATA, "items", oldItems);
                 Mod.set(PVCFG, "setNetworthView", oldView);
                 Mod.call(Mod.cfg(PVCFG), "save");
                 return null;
             });
-            ItemCases.clear(c, 0, 1);
+            ItemCases.clear(c, 0, 1, 2);
         }
     }
 

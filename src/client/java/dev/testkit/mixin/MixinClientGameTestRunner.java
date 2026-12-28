@@ -3,7 +3,10 @@ package dev.testkit.mixin;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 
+import dev.testkit.harness.ClientChain;
+import dev.testkit.harness.FixedWaits;
 import dev.testkit.harness.ModGate;
+import dev.testkit.harness.Speed;
 import dev.testkit.harness.SuiteVerdict;
 
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -11,8 +14,10 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.impl.client.gametest.FabricClientGameTestRunner;
 
 import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.network.chat.Component;
 
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -40,9 +45,11 @@ public class MixinClientGameTestRunner {
                     target = "Lnet/fabricmc/fabric/api/client/gametest/v1/FabricClientGameTest;runTest(Lnet/fabricmc/fabric/api/client/gametest/v1/context/ClientGameTestContext;)V"))
     private static void testkit$keepGoing(FabricClientGameTest test, ClientGameTestContext context,
                                           Operation<Void> original) {
+        ClientChain.before(context);
         SuiteVerdict.beginTest();
         // A @RequiresMod class whose mod is absent runs with the gate shut: its scenarios become SKIP rows.
         ModGate.begin(test.getClass());
+        Speed.begin(test.getClass().getSimpleName());
         try {
             original.call(test, context);
         } catch (Throwable failure) {
@@ -56,15 +63,29 @@ public class MixinClientGameTestRunner {
             }
             // A scenario's own finally has usually disconnected already; this covers a test that threw without
             // leaving its world.
+            boolean ownServer = context.computeOnClient(mc -> mc.getSingleplayerServer() != null);
             context.runOnClient(mc -> {
-                if (mc.level != null) {
+                if (ownServer) {
+                    // Only this call reaches the two-argument disconnect, which Fabric holds back until this task
+                    // has returned. disconnectWithProgressScreen waits for the integrated server inside the task,
+                    // and the run hangs.
+                    if (mc.level != null) {
+                        mc.level.disconnect(Component.literal("test failed"));
+                    }
+                    mc.disconnectWithSavingScreen();
+                } else if (mc.level != null) {
                     mc.disconnectWithProgressScreen();
                 }
             });
-            context.waitFor(mc -> mc.level == null, 600);
+            context.waitFor(mc -> mc.level == null && mc.getSingleplayerServer() == null, 1200);
+            if (ownServer) {
+                // The server reads as gone before its thread has finished stopping.
+                context.waitTicks(60);
+            }
             context.setScreen(TitleScreen::new);
             context.waitTicks(10);
         } finally {
+            Speed.end();
             ModGate.end();
         }
     }
@@ -73,8 +94,18 @@ public class MixinClientGameTestRunner {
     private static void testkit$verdict(List<?> tests, CallbackInfo ci) {
         String summary = SuiteVerdict.finish();
         System.out.println(summary);
+        FixedWaits.print();
+        boolean again = ClientChain.next();
         if (SuiteVerdict.anyFailed()) {
             throw new AssertionError(summary);
         }
+        if (again) {
+            lambda$start$0(tests);
+        }
+    }
+
+    @Shadow
+    private static void lambda$start$0(List<?> tests) {
+        throw new AssertionError();
     }
 }

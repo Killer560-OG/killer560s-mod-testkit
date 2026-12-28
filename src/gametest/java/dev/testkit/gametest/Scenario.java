@@ -264,7 +264,7 @@ public final class Scenario {
     }
 
     /** Case names (prefixes) of features that exist only in the cheat build: Blink, Zero Ping Etherwarp, Inventory Walk, AP3, Breaker Aura. 1115-termclose-stillhold: StillHold only holds with the Blink send hook (noteLeft), so no close is ever held on legit. */
-    private static final List<String> CHEAT_ONLY = List.of("1211-ar-secretconfirm-", "1208-fpscramble-look-", "1208-freecam-", "1213-freecam-scroll", "1018-freelook-", "1202-leverreach-aura", "1202-ac-doorface", "1201-sim-clearwitherdoors", "1118-ui-imap-hudclick", "1203-sim-acwait-arrive", "1129-sim-trap-", "1130-sim-trap-", "1201-sim-trap-", "1202-sim-trap-", "1203-sim-trap-", "1215-sim-trap-", "1205-sim-newtrap-", "1121-apmenu-", "99-sim-im", "1025-blink-", "1026-blink-", "1027-blink-", "1105-blink-", "1111-blink-", "1213-blink-",
+    private static final List<String> CHEAT_ONLY = List.of("1225-sim-trap-", "1225-sim-oldtrap-", "1211-ar-secretconfirm-", "1208-fpscramble-look-", "1208-freecam-", "1213-freecam-scroll", "1018-freelook-", "1202-leverreach-aura", "1202-ac-doorface", "1201-sim-clearwitherdoors", "1118-ui-imap-hudclick", "1203-sim-acwait-arrive", "1129-sim-trap-", "1130-sim-trap-", "1201-sim-trap-", "1202-sim-trap-", "1203-sim-trap-", "1215-sim-trap-", "1205-sim-newtrap-", "1121-apmenu-", "99-sim-im", "1025-blink-", "1026-blink-", "1027-blink-", "1105-blink-", "1111-blink-", "1213-blink-",
             "1026-ap3-blink-", "1027-ap3-blink-", "1110-ap3-stopwatch-", "1025-invwalk-", "1025-zpew-", "1027-zpew", "1105-zpew-",
             "1111-zpew", "1025-lcew-", "1213-lcew-", "63-ap3-", "1018-ap3-", "1022-ap3-", "1026-ap3-", "1027-ap3-", "1018-breaker-fairy", "62-argrim-1111-archarge",
             "1117-ac-hype-", "1111-blinktp-", "1112-ap3-", "1112-blink-", "1112-viewhold", "1110-align12-", "1112-align12-", "62-argrim-", "1105-same-breaker", "1105-ap3-", "1101-ap3-", "1109-ap3-", "1027-iw-", "1105-iw-", "1108-iw-", "1114-drillswap-", "1115-acslow-", "1115-acslow2-", "93-solve-waterboard-chest-locked", "1115-same-waterchest-", "1115-ap3-", "1115-termclose-stillhold", "1118-termclose-serverclosed", "96-ar-", "1110-blink-breaker-gap-", "1115-ac-dooronly-", "1020-sim-ac-keyroom", "1116-ap3-", "1116-same-i4terror-", "1213-same-autoi4shake-", "1213-same-autoi4stun-", "1113-witherpick", "1119-queueleap-", "1118-hx-mapcycler-loop", "1118-sim-mapcycler", "1121-sim-trap-routes", "1122-sim-trapstart", "1123-sim-trap-secrets", "1123-sim-trap-addnodes", "1123-sim-trap-editnodes", "1122-sim-ap-door-", "1122-hx-doorprime-", "1122-sim-ac-witherkey-", "1122-sim-ap-witherkey-", "1122-sim-ac-killplan", "1127-sim-ac-hypehops", "1203-sim-ac-giveup-places", "1124-sim-ac-presneak", "1125-sim-ac-searchtick", "1125-sim-ac-warmyield", "1125-sim-ac-nearprime", "1205-sim-ac-yellow","1120-sim-fastleap", "1124-same-i3leap-", "1213-freecam-speed", "1213-secrettypes-", "60-secret-triggerbot", "63-breaker-aura-autoswap", "1214-freecam-", "1216-sim-ac-");
@@ -495,11 +495,14 @@ public final class Scenario {
                 + "\"" + reason) + ", connection " + (mc.getConnection() == null ? "none" : "open");
     }
 
+    private static final int JOIN_RETRY_TICKS = 5;
+    /** At least 30 s of trying. */
+    private static final int JOIN_TRIES = 120;
+
     private void connect() {
         // A join can fail before any packet listener exists ("Failed to connect to the server", a DisconnectedScreen
-        // with no connection), which Disconnects never hears. On 26.2 the second join of a run did exactly that
-        // every time, the moment the restarted server said Done (2026-10-04), and then sat out the whole minute.
-        // That one is retried; anything the server SAYS is still a refusal and fails at once.
+        // with no connection), which Disconnects never hears. That one is retried; anything the server SAYS is a
+        // refusal and fails at once.
         for (int attempt = 1; ; attempt++) {
             Disconnects.clear();
             ctx.runOnClient(mc -> {
@@ -519,12 +522,15 @@ public final class Scenario {
                 break;
             }
             String why = ctx.computeOnClient(Scenario::describeScreen);
-            if (attempt >= 15) {
+            if (attempt >= JOIN_TRIES) {
                 throw new AssertionError("[" + name + "] could not reach " + TestServer.address() + " in " + attempt
                         + " tries: " + why);
             }
-            System.out.println("[" + name + "] join " + attempt + " failed (" + why + ") - retrying in 2 s");
-            ctx.waitTicks(40);
+            // TestServer.start returns once the server takes logins, so this line in a log is worth a look.
+            if (attempt == 1) {
+                System.out.println("[" + name + "] join 1 failed (" + why + ") - trying again every " + JOIN_RETRY_TICKS + " ticks");
+            }
+            ctx.waitTicks(JOIN_RETRY_TICKS);
         }
         String refused = Disconnects.last();
         if (refused != null) {
@@ -536,9 +542,57 @@ public final class Scenario {
         // volume happens to be.
         ctx.runOnClient(mc -> mc.options.getSoundSourceOptionInstance(
                 net.minecraft.sounds.SoundSource.MASTER).set(0.0));
-        ctx.waitTicks(40);
+        awaitWorld();
         System.out.println("[" + name + "] connected as "
                 + ctx.computeOnClient(mc -> mc.player.getGameProfile().name()));
+    }
+
+    /** Ticks a join may wait for the last chunks. */
+    private static final int CHUNK_TICKS = 40;
+    /** Ticks of standing in the finished world before a join counts as over. */
+    private static final int SETTLE_TICKS = 5;
+
+    /**
+     * From the login to a player who is in the world on both sides: the client has built the section around him, told the
+     * server so (it ignores his moves, clicks and attacks before that) and closed the loading screen, the chunks in view are
+     * here, and the server has answered a line written after all of it.
+     */
+    private void awaitWorld() {
+        int[] ticks = {0};
+        try {
+            ctx.waitFor(mc -> Disconnects.last() != null
+                    || playing(mc) && (ticks[0]++ >= CHUNK_TICKS || missingChunks(mc) == 0), 1200);
+        } catch (AssertionError timedOut) {
+            throw new AssertionError("[" + name + "] logged in, but the world did not load in 60 s: "
+                    + ctx.computeOnClient(Scenario::describeScreen), timedOut);
+        }
+        server.sync(30, ctx::waitTick);
+        ctx.waitTicks(SETTLE_TICKS);
+        if (Disconnects.last() != null) {
+            throw new AssertionError("[" + name + "] the test server ended the connection during the join: \""
+                    + Disconnects.last() + "\"");
+        }
+    }
+
+    private static boolean playing(net.minecraft.client.Minecraft mc) {
+        return mc.getConnection() != null && mc.getConnection().hasClientLoaded()
+                && !(dev.testkit.compat.McCompat.screen(mc) instanceof net.minecraft.client.gui.screens.LevelLoadingScreen);
+    }
+
+    /** Chunks the server sends at this distance that have not arrived. */
+    private static int missingChunks(net.minecraft.client.Minecraft mc) {
+        int distance = mc.options.getEffectiveRenderDistance();
+        var center = mc.player.chunkPosition();
+        int missing = 0;
+        for (int x = center.x() - distance - 1; x <= center.x() + distance + 1; x++) {
+            for (int z = center.z() - distance - 1; z <= center.z() + distance + 1; z++) {
+                if (net.minecraft.server.level.ChunkTrackingView.isInViewDistance(center.x(), center.z(), distance, x, z)
+                        && !mc.level.getChunkSource().hasChunk(x, z)) {
+                    missing++;
+                }
+            }
+        }
+        return missing;
     }
 
     private void disconnect() {
@@ -547,13 +601,17 @@ public final class Scenario {
         PacketTrace.stop();
         ctx.runOnClient(mc -> {
             if (mc.level != null) {
+                if (server != null && server.leftUp()) {
+                    // A server that stops ends the connection itself; this one goes on and would keep the player.
+                    mc.level.disconnect(net.minecraft.network.chat.Component.literal("case over"));
+                }
                 mc.disconnectWithProgressScreen();
             }
         });
-        ctx.waitFor(mc -> mc.level == null, 600);
-        ctx.waitTicks(20);
+        ctx.waitFor(mc -> mc.level == null && mc.getConnection() == null, 600);
+        ctx.waitTicks(5);
         ctx.setScreen(TitleScreen::new);
-        ctx.waitTicks(10);
+        ctx.waitTicks(5);
     }
 
     /**
@@ -671,11 +729,18 @@ public final class Scenario {
         server.mark();
     }
 
-    /** Cheat once and report whether the anticheat noticed. */
+    /** Cheat once and report whether the anticheat noticed: within 60 ticks, and past its last line about it (20 ticks with no more). */
     private boolean detectorSeesCheat() {
         ctx.runOnClient(mc -> mc.player.setPos(mc.player.getX() + 6.0, mc.player.getY(), mc.player.getZ()));
-        ctx.waitTicks(60);
-        return !flags().isEmpty();
+        int seen = 0;
+        int quiet = 0;
+        for (int t = 0; t < 60 && (seen == 0 || quiet < 20); t++) {
+            ctx.waitTick();
+            int now = flags().size();
+            quiet = now == seen ? quiet + 1 : 0;
+            seen = now;
+        }
+        return seen > 0;
     }
 
     /**

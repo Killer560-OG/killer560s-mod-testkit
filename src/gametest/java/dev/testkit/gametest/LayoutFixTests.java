@@ -23,7 +23,8 @@ import java.util.stream.Stream;
  *       per loaded feature, and migrateAll removes empty ones), and a setting whose folder is missing still saves.</li>
  *   <li>1026-layout-unfiled: Cape, Zoom, Mod Users, Hoppity's egg tracker, Mark tested, Legit GFS and Streamer Mode
  *       left in other/ move to their own folders with their values.</li>
- *   <li>1026-layout-stale: a copy in a former folder whose new spot already has one stays put, and is logged.</li>
+ *   <li>1026-layout-stale: a copy in a former folder whose new spot already has one goes to retired/ whole, and that is
+ *       logged once (modpaths-stalecopy-warn-1223; it used to stay and be warned about at every start).</li>
  *   <li>1026-layout-maplog: 25 map logs leave the newest 20.</li>
  *   <li>1026-layout-retired: removed features' files move to retired/ (never deleted).</li>
  *   <li>1026-layout-profile: a profile save carries nothing from retired/.</li>
@@ -267,12 +268,13 @@ public class LayoutFixTests implements FabricClientGameTest {
         Path root = root();
         Path old = root.resolve("dungeons/autoroutes/killer560smod-zpew.json");
         Path live = root.resolve("dungeons/zpew/killer560smod-zpew.json");
-        String oldText = read(old);
+        String oldText = read(root.resolve("retired/killer560smod-zpew.json"));
         String liveText = read(live);
-        out.add("old copy: " + flat(oldText));
+        out.add("old copy, in retired/: " + flat(oldText));
         out.add("live copy: " + flat(liveText));
-        if (oldText == null || !oldText.contains("\"stale\"")) {
-            out.add("PROBLEM the stale copy in dungeons/autoroutes was moved, changed or deleted");
+        if (oldText == null || !oldText.contains("\"stale\"") || Files.exists(old)) {
+            out.add("PROBLEM the stale copy in dungeons/autoroutes did not go to retired/ as it was (still there "
+                    + Files.exists(old) + ")");
         }
         if (liveText == null || !liveText.contains("\"live\"")) {
             out.add("PROBLEM the live copy in dungeons/zpew was overwritten or deleted");
@@ -282,16 +284,11 @@ public class LayoutFixTests implements FabricClientGameTest {
         if (!Boolean.FALSE.equals(chain)) {
             out.add("PROBLEM ZPEW loaded the stale copy");
         }
-        List<String> warn = logLines("stale copy left at");
-        int matching = 0;
-        for (String l : warn) {
-            if (l.contains("killer560smod-zpew.json") && l.contains("WARN")) {
-                matching++;
-                out.add("log: " + l.trim());
-            }
-        }
-        if (matching != 1) {
-            out.add("PROBLEM expected exactly one WARN naming the stale zpew copy, found " + matching);
+        List<String> said = logLines("[ModPaths] ");
+        said.removeIf(l -> !l.contains("killer560smod-zpew.json"));
+        said.forEach(l -> out.add("log: " + l.trim()));
+        if (said.size() != 1 || said.get(0).contains("WARN")) {
+            out.add("PROBLEM expected exactly one line naming the zpew copy, and no WARN, found " + said.size());
         }
         return null;
     }

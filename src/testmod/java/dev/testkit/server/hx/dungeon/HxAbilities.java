@@ -68,7 +68,13 @@ public final class HxAbilities {
     private static int boomGap;
     /** Hypixel's answer to a Superboom it takes: an explosion in the middle of the block in front of the face it hit. */
     private static boolean boomSound;
+    /** This many of the next booms it takes explode and blow nothing. */
+    private static int boomDuds;
     private static long lastBoomTick = Long.MIN_VALUE / 2;
+    /** Hypixel's kill: heard in its tick, while the body stands this many ticks more; 0 = both at once. */
+    private static int bodyTicks;
+    /** Mobs a Wither Impact has killed whose body still stands, with the game tick each goes. */
+    private static final java.util.Map<net.minecraft.world.entity.LivingEntity, Long> BODIES = new java.util.HashMap<>();
     private static int boomBlocks;
     private static int dungeonBreaks;
     private static Vec3 lastLanding;
@@ -104,6 +110,39 @@ public final class HxAbilities {
     private static final java.util.Map<java.util.UUID, Long> CLICK_TAKEN = new java.util.concurrent.ConcurrentHashMap<>();
     private static int clicksTaken;
     private static int usesTaken;
+    /**
+     * Hypixel fires a right click's ability from its BLOCK half (icefill-warpguard-look-1222): a sneaking etherwarp click on
+     * a block that leaves it to the item warps at once, along the look the server heard last, and the use sent behind it
+     * does nothing. His logs, isolated warps whose two looks met different blocks: 41 of 45 clicked on a block landed along
+     * the heard look, 1118 of 1214 clicked in the air along the use's own. Off unless a case asks.
+     */
+    private static volatile boolean blockCasts;
+    /** Game time of each player's last warp from a block half: the next use within a tick is its second half. */
+    private static final java.util.Map<java.util.UUID, Long> BLOCK_CAST = new java.util.concurrent.ConcurrentHashMap<>();
+    private static int warpsFromBlock;
+
+    /**
+     * Hypixel's NPC rule (weirdos-npcaim-1224): a warp is ignored while the look the server last heard in a movement packet
+     * points at an NPC (a stand named CLICK) within 4.5 blocks, whatever look the use carries. His recorder logs, 11-29 to
+     * 12-24: 0 of 28 such warps landed, 128 of 144 with the heard look elsewhere. Off unless a case asks.
+     */
+    private static volatile boolean npcLook;
+    private static int npcDropped;
+    private static float heardYaw;
+    private static float heardPitch;
+
+    /**
+     * The answers a case asks for ({@link #setAnswers}), all off by default. {@code REFUSE}: these etherwarps, counted from the
+     * call, make no teleport and are acked like any use. {@code loseUses}: the next uses the server never hears (no warp, no
+     * ack). {@code ackLeadMs}: the ack goes out this long BEFORE its teleport, an order Hypixel never sends; -1 off, 0 right
+     * before it. The call's {@code blockHalf} is {@link #blockCasts}: the answers go out as teleport, resent blocks, ack.
+     */
+    private static final Set<Integer> REFUSE = new HashSet<>();
+    private static int warpUses;
+    private static int warpsRefused;
+    private static int loseUses;
+    private static int usesLost;
+    private static int ackLeadMs = -1;
 
     private static final double ETHERWARP_RANGE = 57.0;
     private static final double ETHERWARP_LANDING_OFFSET = 0.05;
@@ -122,6 +161,10 @@ public final class HxAbilities {
         if (!on) {
             blockClicks = false; // a case's teardown ends the emulation: the next case starts without the block clicks
             CLICK_TAKEN.clear();
+            npcLook = false;
+            blockCasts = false;
+            BLOCK_CAST.clear();
+            setAnswers("", 0, false, -1); // the casts from the block half end with them
         }
         System.out.println("[testkit] hypixel ability emulation " + (on ? "ON" : "off"));
     }
@@ -133,6 +176,14 @@ public final class HxAbilities {
         registered = true;
         HxLaunchItems.register();
         ServerTickEvents.END_SERVER_TICK.register(server -> {
+            BODIES.entrySet().removeIf(b -> {
+                ServerLevel level = (ServerLevel) b.getKey().level();
+                boolean goes = level.getGameTime() >= b.getValue();
+                if (goes) {
+                    b.getKey().kill(level);
+                }
+                return goes;
+            });
             SNEAK_HEARD.clear();
             // The pose crouches on the second server tick that sees the sneak, so a use one tick after it still casts standing.
             CROUCHED.clear();
@@ -173,6 +224,11 @@ public final class HxAbilities {
                     && takesClick(level.getBlockState(hit.getBlockPos()).getBlock())) {
                 CLICK_TAKEN.put(sp.getUUID(), level.getGameTime());
                 clicksTaken++;
+            } else if (blockCasts && hand == net.minecraft.world.InteractionHand.MAIN_HAND && sp.isShiftKeyDown()
+                    && etherwarpRange(sp.getItemInHand(hand)) > 0) {
+                BLOCK_CAST.put(sp.getUUID(), level.getGameTime());
+                warpsFromBlock++;
+                etherwarp(sp, etherwarpRange(sp.getItemInHand(hand)));
             }
             return InteractionResult.PASS;
         });
@@ -210,6 +266,10 @@ public final class HxAbilities {
         o.addProperty("standingEyeCast", standingEyeCast);
         o.addProperty("clicksTaken", clicksTaken);
         o.addProperty("usesTaken", usesTaken);
+        o.addProperty("npcDropped", npcDropped);
+        o.addProperty("warpsFromBlock", warpsFromBlock);
+        o.addProperty("warpsRefused", warpsRefused);
+        o.addProperty("usesLost", usesLost);
         o.addProperty("superbooms", superbooms);
         o.addProperty("boomDrops", boomDrops);
         o.addProperty("boomBlocks", boomBlocks);
@@ -234,8 +294,11 @@ public final class HxAbilities {
         sneakLagMisses = 0;
         standingEyeCast = 0;
         standingEyeWarps = 0;
+        manaRefuse = 0;
         clicksTaken = 0;
         usesTaken = 0;
+        npcDropped = 0;
+        warpsFromBlock = 0;
         superbooms = 0;
         boomDrops = 0;
         lastBoomTick = Long.MIN_VALUE / 2;
@@ -253,10 +316,85 @@ public final class HxAbilities {
         System.out.println("[testkit] hypixel sneak lag " + (on ? "ON" : "off"));
     }
 
+    /** True while {@code dungeon.blockClicks} answers the clicks on chests and levers itself. */
+    public static boolean blockClicks() {
+        return blockClicks;
+    }
+
+    static void setNpcLook(boolean on) {
+        npcLook = on;
+        System.out.println("[testkit] hypixel NPC look rule " + (on ? "ON" : "off"));
+    }
+
+    /** From the use packet's handler, before the player is turned to the use's own look. */
+    public static void heardLook(float yaw, float pitch) {
+        heardYaw = yaw;
+        heardPitch = pitch;
+    }
+
+    private static boolean onNpc(ServerPlayer sp) {
+        Vec3 eye = new Vec3(sp.getX(), sp.getY() + (sp.isShiftKeyDown() ? 1.27 : 1.62), sp.getZ());
+        Vec3 dir = look(heardYaw, heardPitch);
+        for (var npc : sp.level().getEntitiesOfClass(net.minecraft.world.entity.decoration.ArmorStand.class,
+                sp.getBoundingBox().inflate(4.5),
+                e -> e.getCustomName() != null && "CLICK".equals(e.getCustomName().getString()))) {
+            if (Math.hypot(npc.getX() - eye.x, npc.getZ() - eye.z) > 4.5) {
+                continue;
+            }
+            for (double t = 0; t <= 5.0; t += 0.05) {
+                Vec3 at = eye.add(dir.scale(t));
+                double y = Math.max(npc.getY(), Math.min(npc.getY() + 2.0, at.y));
+                if (at.distanceTo(new Vec3(npc.getX(), y, npc.getZ())) <= 0.6) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     static void setBlockClicks(boolean on) {
         blockClicks = on;
         CLICK_TAKEN.clear();
         System.out.println("[testkit] hypixel block clicks " + (on ? "ON" : "off"));
+    }
+
+    static void setBlockCasts(boolean on) {
+        blockCasts = on;
+        BLOCK_CAST.clear();
+        System.out.println("[testkit] hypixel casts from the block half " + (on ? "ON" : "off"));
+    }
+
+    /** {@code refuse}: 1-based numbers of the etherwarps from now on that get no teleport, comma-separated. */
+    static void setAnswers(String refuse, int lose, boolean fromBlockHalf, int leadMs) {
+        REFUSE.clear();
+        for (String n : refuse.split(",")) {
+            if (!n.isBlank()) {
+                REFUSE.add(Integer.parseInt(n.trim()));
+            }
+        }
+        warpUses = 0;
+        loseUses = lose;
+        ackLeadMs = leadMs;
+        CLICK_TAKEN.clear();
+        setBlockCasts(fromBlockHalf);
+    }
+
+    /** From {@code handleUseItem}'s head, server thread: true drops this use before the server hears it. */
+    public static boolean losesUse() {
+        if (!enabled || loseUses <= 0) {
+            return false;
+        }
+        loseUses--;
+        usesLost++;
+        return true;
+    }
+
+    /** A click {@code TestKitServer} answers itself (a crouched chest or lever) never reaches the callback here: it says so. */
+    public static void noteClick(ServerPlayer sp, net.minecraft.world.level.block.Block b) {
+        if (enabled && blockClicks && takesClick(b)) {
+            CLICK_TAKEN.put(sp.getUUID(), sp.level().getGameTime());
+            clicksTaken++;
+        }
     }
 
     private static boolean takesClick(net.minecraft.world.level.block.Block b) {
@@ -311,22 +449,43 @@ public final class HxAbilities {
             usesTaken++;
             return InteractionResult.PASS; // the second half of a click the block took: no ability
         }
+        if (npcLook && onNpc(sp)) {
+            npcDropped++;
+            System.out.println("[testkit] use ignored - the heard look is on an NPC: yaw " + heardYaw + " pitch " + heardPitch);
+            return InteractionResult.PASS;
+        }
+        Long cast = blockCasts ? BLOCK_CAST.remove(sp.getUUID()) : null;
+        if (cast != null && sp.level().getGameTime() - cast <= 1) {
+            return InteractionResult.PASS; // the second half of a click that already warped from its block half
+        }
         // Only the use packet: a use-on-block with these items does nothing (shovel on stone), and a vanilla client
         // follows an unconsumed use-on-block with a use, so one click is one ability.
         CompoundTag tag = held.get(DataComponents.CUSTOM_DATA).copyTag();
         int tuners = Math.min(MAX_TUNERS, Math.max(0, tag.getIntOr("tuned_transmission", 0)));
-        boolean ethermerge = conduit || tag.getIntOr("ethermerge", 0) == 1;
+        double etherRange = etherwarpRange(held);
         boolean sneaking = sp.isShiftKeyDown();
         if (sneakLag && sneaking && !SNEAK_HEARD.contains(sp.getUUID())) {
             sneaking = false;
             sneakLagMisses++;
         }
-        if (sneaking && ethermerge) {
-            etherwarp(sp, ETHERWARP_RANGE + tuners);
+        if (sneaking && etherRange > 0) {
+            etherwarp(sp, etherRange);
         } else if (aspect) {
             transmission(sp, TRANSMISSION_BASE + tuners);
         }
         return InteractionResult.SUCCESS;
+    }
+
+    /** How far a sneaking right click with {@code held} etherwarps; 0 for an item that does not. */
+    private static double etherwarpRange(ItemStack held) {
+        String id = skyblockId(held);
+        boolean conduit = "ETHERWARP_CONDUIT".equals(id);
+        if (!conduit && !"ASPECT_OF_THE_VOID".equals(id) && !"ASPECT_OF_THE_END".equals(id)) {
+            return 0;
+        }
+        CompoundTag tag = held.get(DataComponents.CUSTOM_DATA).copyTag();
+        return conduit || tag.getIntOr("ethermerge", 0) == 1
+                ? ETHERWARP_RANGE + Math.min(MAX_TUNERS, Math.max(0, tag.getIntOr("tuned_transmission", 0))) : 0;
     }
 
     /** {@code TeleportUtils.getLook}: the direction a yaw/pitch points. */
@@ -342,6 +501,15 @@ public final class HxAbilities {
 
     private static void etherwarp(ServerPlayer sp, double range) {
         ServerLevel level = (ServerLevel) sp.level();
+        if (manaRefuse > 0 && --manaRefuse == 0) {
+            sp.connection.send(new net.minecraft.network.protocol.game.ClientboundSystemChatPacket(
+                    net.minecraft.network.chat.Component.literal("NOT ENOUGH MANA"), true));
+            return;
+        }
+        if (REFUSE.contains(++warpUses)) {
+            warpsRefused++;
+            return;
+        }
         if (warpPush > 0 && --warpPush == 0) {
             Vec3 to = warpPushTo != null ? warpPushTo : new Vec3(sp.getX() + 1.0, sp.getY(), sp.getZ());
             System.out.println("[testkit] etherwarp answered by a one-block push to " + to);
@@ -432,35 +600,68 @@ public final class HxAbilities {
         return null;
     }
 
+    /**
+     * The plain teleport as measured on Hypixel (960 of 968 recorded landings): whole blocks along the look from the eye. At
+     * each one the feet go in the block under it when that is free and seen from the eye, else in the block itself with head
+     * room over it; the first block that is taken or out of sight ends it. Carpets and ladders do not count.
+     */
     private static void transmission(ServerPlayer sp, double range) {
         Level level = sp.level();
         Vec3 dir = look(sp.getYRot(), sp.getXRot());
-        Vec3 from = sp.position();
-        AABB box = sp.getBoundingBox();
-        Vec3 best = null;
-        for (double d = 0.25; d <= range + 1.0e-6; d += 0.25) {
-            Vec3 full = from.add(dir.scale(d));
-            Vec3 candidate = new Vec3(Math.floor(full.x) + 0.5, Math.floor(full.y), Math.floor(full.z) + 0.5);
-            if (candidate.equals(best)) {
-                continue;
+        Vec3 eye = sp.position().add(0, sp.isShiftKeyDown() ? 1.27 : 1.62, 0);
+        BlockPos best = null;
+        for (int n = 1; n <= range; n++) {
+            BlockPos at = BlockPos.containing(eye.add(dir.scale(n)));
+            if (!open(sp, eye, at)) {
+                break;
             }
-            if (level.noCollision(sp, box.move(candidate.subtract(from)))) {
-                best = candidate;
-                continue;
+            if (open(sp, eye, at.below())) {
+                best = at.below();
+            } else if (!solid(level, at.above())) {
+                best = at;
             }
-            break;
         }
-        if (best != null) {
-            teleport(sp, best.x, best.y, best.z);
-            transmissions++;
+        if (best == null || best.getX() == sp.getBlockX() && best.getZ() == sp.getBlockZ()
+                && best.getY() >= sp.getBlockY() && best.getY() <= Math.floor(eye.y)) {
+            return;
         }
+        teleport(sp, best.getX() + 0.5, best.getY(), best.getZ() + 0.5);
+        transmissions++;
+    }
+
+    private static boolean solid(Level level, BlockPos pos) {
+        var b = level.getBlockState(pos).getBlock();
+        if (b instanceof net.minecraft.world.level.block.BaseTorchBlock) {
+            return true;
+        }
+        return !(b instanceof net.minecraft.world.level.block.CarpetBlock
+                || b instanceof net.minecraft.world.level.block.LadderBlock) && !passable(level, pos);
+    }
+
+    /** {@code at} is free and its center is in sight of {@code eye}. */
+    private static boolean open(ServerPlayer sp, Vec3 eye, BlockPos at) {
+        if (solid(sp.level(), at)) {
+            return false;
+        }
+        Vec3 to = Vec3.atCenterOf(at);
+        Vec3 step = to.subtract(eye).scale(1.0 / 128);
+        for (int i = 1; i < 128; i++) {
+            BlockPos in = BlockPos.containing(eye.add(step.scale(i)));
+            var shape = sp.level().getBlockState(in).getCollisionShape(sp.level(), in);
+            if (!shape.isEmpty() && solid(sp.level(), in) && shape.clip(eye, to, in) != null) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**
      * Wither Impact (hypixelskyblock.minecraft.wiki: "Teleports 10 blocks ahead of you dealing 10,000 Damage damage to
      * nearby enemies within a 6 block radius"): the Instant Transmission walk 10 blocks along the use's look, then a
      * 6-block blast at where he stands (his center to each mob's box) - the mod's sim model, SimAbilities.witherImpact.
-     * Straight down it goes nowhere and still blasts. Added 2026-10-06 for Auto Clear (62-argrim-autoclear).
+     * Straight down it goes nowhere and still blasts. Added 2026-10-06 for Auto Clear (62-argrim-autoclear). Says
+     * Hypixel's hit line since castleave-1223: without it Auto Clear trusts no cast, so it neither waits for the answer to
+     * one nor leaves a mob to one.
      */
     private static void witherImpact(ServerPlayer sp) {
         witherDash(sp, 10.0);
@@ -474,18 +675,27 @@ public final class HxAbilities {
             if (target.getBoundingBox().distanceToSqr(centre) > r * r) {
                 continue;
             }
-            target.hurtServer(level, level.damageSources().playerAttack(sp), 10_000f);
+            if (bodyTicks == 0) {
+                target.hurtServer(level, level.damageSources().playerAttack(sp), 10_000f);
+            } else if (BODIES.putIfAbsent(target, level.getGameTime() + bodyTicks) == null) {
+                level.playSound(null, target.getX(), target.getY(), target.getZ(), net.minecraft.sounds.SoundEvents.ZOMBIE_DEATH,
+                        net.minecraft.sounds.SoundSource.HOSTILE, 1f, 1f);
+            }
             hit++;
         }
         witherImpacts++;
         witherHits += hit;
+        if (hit > 0) {   // Hypixel's line; the use's own answer goes out behind it, at the end of the server tick
+            sp.sendSystemMessage(net.minecraft.network.chat.Component.literal(String.format(java.util.Locale.US,
+                    "Your Implosion hit %d %s for %,.1f damage.", hit, hit == 1 ? "enemy" : "enemies", hit * 10_000.0)));
+        }
     }
 
     /**
      * The Wither Impact dash with the one refinement of {@code SimAbilities.dashTarget} that matters for a look a little
      * below level (measured on Hypixel: 35 degrees down moved him 1.6 blocks at the SAME height): once the look drives
      * him into the floor he settles at his own height and carries on along the look, as far as the eye's own look
-     * reaches. {@link #transmission} stops dead there instead, which left every slightly-downward hop in place.
+     * reaches.
      */
     private static void witherDash(ServerPlayer sp, double range) {
         Level level = sp.level();
@@ -532,9 +742,14 @@ public final class HxAbilities {
     private static int witherImpacts;
     private static int witherHits;
 
-    static void setBoomGap(int ticks, boolean sound) {
+    static void setBodyTicks(int ticks) {
+        bodyTicks = ticks;
+    }
+
+    static void setBoomGap(int ticks, boolean sound, int duds) {
         boomGap = ticks;
         boomSound = sound;
+        boomDuds = duds;
     }
 
     /** twoautos-1202: the etherwarp this many uses on is answered by a one-block push along +x, not by its landing; 0 = off. */
@@ -542,6 +757,13 @@ public final class HxAbilities {
 
     /** rcrypt-1203: where the push puts him instead (null = one block along +x). */
     private static Vec3 warpPushTo;
+
+    /** warp-corrections-1224: the nth etherwarp from now is refused for mana (no teleport, the action bar says so); 0 = off. */
+    private static int manaRefuse;
+
+    static void setManaRefuse(int nth) {
+        manaRefuse = nth;
+    }
 
     static void setWarpPush(int nth, Vec3 to) {
         warpPush = nth;
@@ -562,6 +784,10 @@ public final class HxAbilities {
             Vec3 at = Vec3.atCenterOf(target.relative(face));
             level.playSound(null, at.x, at.y, at.z, net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE.value(),
                     net.minecraft.sounds.SoundSource.BLOCKS, 1f, 0.9f);
+        }
+        if (boomDuds > 0) {
+            boomDuds--;
+            return;
         }
         if (level.getBlockState(target).is(Blocks.SMOOTH_STONE_SLAB)) {
             // A crypt lid (the mod's sim and CryptScanner: a run of smooth stone slabs) - King Midas' altar is one, 35
@@ -619,6 +845,12 @@ public final class HxAbilities {
 
     /** {@code SimAbilities.teleport}: a real server teleport, rotation relative and zero. */
     private static void teleport(ServerPlayer sp, double x, double y, double z) {
+        if (ackLeadMs >= 0) {
+            sp.connection.send(new net.minecraft.network.protocol.game.ClientboundBlockChangedAckPacket(
+                    ((dev.testkit.server.mixin.AccessorServerGamePacketListener) sp.connection).testkit$ackUpTo()));
+            sp.connection.resumeFlushing();
+            java.util.concurrent.locks.LockSupport.parkNanos(ackLeadMs * 1_000_000L);
+        }
         sp.teleportTo((ServerLevel) sp.level(), x, y, z, Set.of(Relative.Y_ROT, Relative.X_ROT), 0f, 0f, false);
         lastLanding = new Vec3(x, y, z);
     }

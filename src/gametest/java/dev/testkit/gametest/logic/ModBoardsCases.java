@@ -94,11 +94,20 @@ public final class ModBoardsCases {
         return (int) stub.count(PATH);
     }
 
-    /** Waits for the upload chain to go idle, then a little longer, so "nothing was sent" is not just "not yet". */
+    /** Waits until the uploads a run queued are all answered: onRun queues them before it returns. {@link #noneLate} is the long look. */
     private static void settle() {
-        ctx.waitTicks(40);
-        waitFor(() -> ((List<?>) Mod.staticCall(FEATURE, "boardsPendingForTest")).isEmpty(), 5_000);
         Mod.staticCall("shared.SharedWriter", "drain", 5_000L);
+        waitFor(() -> ((List<?>) Mod.staticCall(FEATURE, "boardsPendingForTest")).isEmpty()
+                && "[]".equals(Mod.staticCall(FEATURE, "pendingForTest")), 5_000);
+    }
+
+    /** At the end of a case: two seconds in which an upload any step wrongly put off still shows, on the exact total. */
+    private static void noneLate(LogicCase c, ShareSiteCases.Stub stub, int boardUploads) {
+        settle();
+        int posts = (int) stub.count("POST");
+        ctx.waitTicks(40);
+        c.eq("board uploads in the whole case, none late", boardUploads, count(stub));
+        c.eq("and nothing else late", posts, (int) stub.count("POST"));
     }
 
     /** Sharing on, a real-run host, an empty stub. */
@@ -119,6 +128,37 @@ public final class ModBoardsCases {
             Mod.staticCall(FEATURE, "setEnabled", true);
         });
         Mod.staticCall("shared.SharedWriter", "drain", 5_000L);
+    }
+
+    /** A time the relay keeps for a check by staff: the player is told once, nothing is sent again; a normal one says nothing.
+     *  An hx case: the message goes to the player's chat, so there has to be a player. */
+    public static void waits(dev.testkit.gametest.hx.Session c) throws Exception {
+        ctx = c.ctx();
+        try (ShareSiteCases.Stub stub = new ShareSiteCases.Stub()) {
+            begin(stub);
+            try {
+                long mark = dev.testkit.gametest.LogTap.mark();
+                java.util.function.LongSupplier told = () -> dev.testkit.gametest.LogTap.since(mark).stream()
+                        .filter(l -> l.contains("[CHAT]") && l.contains("waiting for a check by staff")).count();
+                stub.answer = "{\"ok\":true,\"stored\":true,\"status\":\"approved\"}";
+                run("F7", 400_000L, 5, true);
+                c.check(waitFor(() -> count(stub) == 1, 10_000), "a normal time was not uploaded: " + stub.calls);
+                settle();
+                ctx.waitTicks(10);
+                c.check(told.getAsLong() == 0, "a normal time said it waits");
+                stub.answer = "{\"ok\":true,\"stored\":true,\"status\":\"pending\"}";
+                run("F7", 200_000L, 5, true);
+                c.check(waitFor(() -> told.getAsLong() == 1, 10_000), "a time that waits was not told: " + stub.calls);
+                c.check(dev.testkit.gametest.LogTap.since(mark).stream().anyMatch(l -> l.contains("Your F7 time is far ahead")),
+                        "the message does not name the board");
+                settle();
+                ctx.waitTicks(40);
+                c.check(count(stub) == 2, "board uploads " + count(stub) + ", expected 2: " + stub.calls);
+                c.check(told.getAsLong() == 1, "told " + told.getAsLong() + " times");
+            } finally {
+                end();
+            }
+        }
     }
 
     static void boards(LogicCase c) throws Exception {
@@ -188,6 +228,7 @@ public final class ModBoardsCases {
                 waitFor(() -> !ShareSiteCases.pendingDelete(), 5_000);
                 run("F7", 450_000L, 5, true);
                 c.check("back ON a run uploads (f7)", waitFor(() -> count(stub) == 10, 10_000), stub.calls.toString());
+                noneLate(c, stub, 10);
             } finally {
                 end();
             }
@@ -208,6 +249,7 @@ public final class ModBoardsCases {
                 settle();
                 c.eq("m7p3 is the Terminals split", 1_000L, boardMs(stub, "m7p3"));
                 c.eq("the only p3 sent is the F7 one", 1, boards(stub, "p3").size());
+                noneLate(c, stub, 4);
             } finally {
                 end();
             }
@@ -304,6 +346,7 @@ public final class ModBoardsCases {
                 c.eq("no f7solo when the party ended at two", 0, boards(stub, "f7solo").size());
                 feed(solo(json("F7", 370_000L, 1, true)));
                 c.check("a solo run uploads f7solo", waitFor(() -> boards(stub, "f7solo").size() == 1, 10_000), stub.calls.toString());
+                noneLate(c, stub, 7);
             } finally {
                 end();
             }
@@ -340,6 +383,7 @@ public final class ModBoardsCases {
                 settle();
                 c.eq("a non-Hypixel server keeps no solve", 0, Mod.staticCall(FEATURE, "termsForTest"));
                 c.eq("and sends nothing", posts, (int) stub.count("POST"));
+                noneLate(c, stub, 2);
             } finally {
                 end();
             }
@@ -374,6 +418,7 @@ public final class ModBoardsCases {
                 ctx.runOnClient(mc -> Mod.staticCall(FEATURE, "boardsResyncForTest"));
                 settle();
                 c.eq("a second join sends nothing more", 2, count(stub));
+                noneLate(c, stub, 2);
             } finally {
                 end();
                 @SuppressWarnings("unchecked") List<Object> restore = (List<Object>) old;
