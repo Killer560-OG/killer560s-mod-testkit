@@ -76,6 +76,7 @@ public class SimFloorShapeTests implements FabricClientGameTest {
         int withMulti = 0;
         int multiRooms = 0;
         int totalRooms = 0;
+        int trapFloorsLate = 0;
         double fillSum = 0;
         List<String> failures = new ArrayList<>();
 
@@ -133,6 +134,17 @@ public class SimFloorShapeTests implements FabricClientGameTest {
             int[] roomOf = (int[]) out[1];
             int[] doorOf = (int[]) out[2];
             int[] wantCells = (int[]) out[3];
+
+            // 0. A trap room only from F3 on (his run history: none on E, F1, F2; one on every F3+ run).
+            int traps = 0;
+            for (String n : names) {
+                traps += "Old Trap".equalsIgnoreCase(n) || "New Trap".equalsIgnoreCase(n) ? 1 : 0;
+            }
+            boolean early = i % floorNames.length < 3;
+            if (early && traps > 0) {
+                failures.add(floorName + " #" + i + ": " + traps + " trap room(s) on a floor before F3");
+            }
+            trapFloorsLate += early || traps == 0 ? 0 : 1;
 
             // 1. Every room covers exactly the cells its capture is wide.
             //
@@ -464,6 +476,10 @@ public class SimFloorShapeTests implements FabricClientGameTest {
                     "floors average only %.0f%% of their bounding box - the generator has drifted toward "
                             + "corridors even though no single floor is bad enough to fail on its own",
                     meanFill * 100));
+        }
+        System.out.println("[73-sim-floor-shape] F3+ floors with a trap room: " + trapFloorsLate);
+        if (trapFloorsLate == 0) {
+            throw new AssertionError("no F3+ floor got a trap room - the trap check judged nothing");
         }
         if (multiRooms == 0) {
             throw new AssertionError("not one multi-tile room across " + planned

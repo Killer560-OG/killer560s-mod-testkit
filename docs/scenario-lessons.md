@@ -873,8 +873,7 @@ baseline per Minecraft version first, see docs/scenario-lessons.md).
 - 131-sim-auto-clear's correction-plan case is a race on main (2026-10-16, autoclear-hud-1015): the teleport is sent with
   the clearRoom call, and it counts only when the Interactive Map runner is already on its trip when it lands ("caught by
   the Interactive Map runner"); when the trip's search is still running Auto Clear files it as the trip's own and nothing
-  counts it. main's cheat jar passed 2 of 6 runs, the branch 2 of 9. A failure there also leaves the sim world open and
-  the client hangs until the deadline (the keep-going disconnect deadlock above).
+  counts it. main's cheat jar passed 2 of 6 runs, the branch 2 of 9. A failure there used to hang the client until the deadline (fixed in flake-simfail-hang-1226).
 - 131-sim-auto-clear on 2026-10-25 (mod merge-train-1025) failed four ways that were the case, not the mod, each depending on
   the random floor: the HUD header gained "  ~m:ss left" (1018-autoclear-eta) and the case wanted the bare header;
   "repositions" picked a start the planner has no etherwarp way out of (Supertall, Mushroom: 0 trips, "no etherwarp path")

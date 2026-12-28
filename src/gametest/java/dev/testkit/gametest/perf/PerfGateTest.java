@@ -26,12 +26,14 @@ import java.util.TreeSet;
  * <p>In {@link PerfBench}'s fixed scene, {@code testkit.perf.rounds} (3) rounds of DEFAULTS and ALL ON
  * ({@code testkit.perf.gateTicks}, 400 ticks each). Measured with the mod's PerfProbe (callback self time on the
  * render thread, per frame at 144 fps / 20 tps), the MINIMUM over rounds, because load from other processes only ever
- * adds time. Fails when
+ * adds time. Every round is drawn at 144 frames a second: much of what the mod draws is redone per tick, so a frame's share
+ * of it depends on how many frames there are, and rounds at other rates do not compare. Fails when
  * <ul>
  *   <li>the DEFAULTS total, or the ALL ON total, exceeds baseline x (1 + {@code testkit.perf.budgetPct}/100, 25) +
  *       {@code testkit.perf.budgetFloorUs} (10 us), or</li>
  *   <li>any one feature package's ALL ON cost exceeds baseline x (1 + {@code testkit.perf.featurePct}/100, 50) +
- *       {@code testkit.perf.featureFloorUs} (5 us); a feature not in the baseline gets the floor alone.</li>
+ *       {@code testkit.perf.featureFloorUs} (5 us); a feature not in the baseline gets the floor alone, or</li>
+ *   <li>a round drew under {@link #MIN_FRAMES} of its frames: the PC was too busy for a verdict.</li>
  * </ul>
  * The baseline is {@code perf/perf-baseline.properties} in the checkout ({@code -PperfBaseline=<file>} for another).
  * {@code -PperfGateWrite} writes a fresh baseline from this run instead of checking, to the report directory and to the
@@ -41,6 +43,7 @@ import java.util.TreeSet;
 public class PerfGateTest implements FabricClientGameTest {
 
     private static final String NAME = "95-perf-gate";
+    private static final double MIN_FRAMES = 0.9;
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
@@ -68,6 +71,7 @@ public class PerfGateTest implements FabricClientGameTest {
             defaults.putAll(ctx.computeOnClient(mc -> PerfBench.states(all)));
             Map<Switch, Boolean> on = PerfBench.allOn(defaults);
             ctx.runOnClient(mc -> PerfBench.apply(on));
+            ctx.runOnClient(mc -> mc.getFramerateLimitTracker().setFramerateLimit((int) PerfBench.REF_FPS));
             ctx.waitTicks(300);
 
             List<Phase> defs = new ArrayList<>();
@@ -85,6 +89,19 @@ public class PerfGateTest implements FabricClientGameTest {
             if (ons.get(0).ticks() < ticks / 2 || ons.get(0).keys().isEmpty()) {
                 throw new AssertionError("[" + NAME + "] nothing was measured: " + ons.get(0).ticks() + " ticks, "
                         + ons.get(0).keys().size() + " probe keys");
+            }
+
+            for (int r = 1; r <= rounds; r++) {
+                for (Phase p : List.of(defs.get(r - 1), ons.get(r - 1))) {
+                    int want = (int) (p.ticks() * PerfBench.REF_FPS / 20);
+                    if (p.frames() < want * MIN_FRAMES || p.frames() > want / MIN_FRAMES) {
+                        failures.add(p.label() + " drew " + p.frames() + " frames, not the " + want + " of 144 a second: "
+                                + "the PC was too busy, this run is no verdict");
+                    }
+                }
+            }
+            if (write && !failures.isEmpty()) {
+                throw new AssertionError("[" + NAME + "] no baseline written: " + failures);
             }
 
             Properties now = new Properties();
