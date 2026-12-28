@@ -97,8 +97,9 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
     private static final String CRYPT_ONCE = "1226-sim-autocrypt-norepeat";
     /**
      * His 11:44 AM run of 2026-12-25: the fifth crypt was dead but the tab still counted four, and the plan sent him to open
-     * another tomb. Here the tab counts four and a fifth kill is heard (again each tick) until ten seconds after the planner
-     * first speaks: no trip may be planned meanwhile. Then the tab never follows, and a trip must be planned after all.
+     * another tomb. Here the tab counts three, the floor's Prince is the fourth, and one kill is heard (anew each tick) until
+     * ten seconds after the planner first speaks: that is the fifth, and no trip may be planned meanwhile. Then the tab never
+     * follows, and a trip must be planned after all.
      */
     private static final String CRYPT_HEARD = "1227-sim-autocrypt-heardkill";
     private static final List<String> CRYPT_CASES = List.of(CRYPT_KILL, CRYPT_COVER, CRYPT_MET, CRYPT_OFF, CRYPT_FIVE, CRYPT_ONCE,
@@ -806,11 +807,11 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         if (name.equals(CRYPT_HEARD)) {
             ctx.runOnClient(mc -> {
                 push300(false, 0);
-                for (int i = 0; i < 4; i++) {
+                for (int i = 0; i < 3; i++) {
                     ModUnderTest.staticCall(SIM_SCORE, "cryptBlown");
                 }
             });
-            ctx.waitTicks(40);   // the tab line that counts the four
+            ctx.waitTicks(40);   // the tab line that counts the three
         }
         long mark = LogTap.mark();
         ctx.runOnClient(mc -> ModUnderTest.staticCall(AS, "startAutopilot"));
@@ -1161,7 +1162,7 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                 ctx.runOnClient(mc -> {
                     force300();
                     if (hear) {
-                        ModUnderTest.staticCall("com.killer560.hub.scorecalc.EarlyCounts", "cryptDied");
+                        oneHeardKill();
                     }
                 });
             }
@@ -1286,8 +1287,8 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                                 && (end.contains("the tab counts five") || end.contains("no crypt position is known")),
                                 "300 held for " + score300Forced + " ticks; " + what);
                     }
-                    case CRYPT_HEARD -> row(name, !cryptSaid.isEmpty() && plannedWhileHeard == 0 && heardUntil >= 0
-                            && firstTrip >= heardUntil, plannedWhileHeard + " trip(s) planned while the fifth kill was heard (until t"
+                    case CRYPT_HEARD -> row(name, cryptSaid.stream().anyMatch(x -> x.contains("five with the kills heard"))
+                            && plannedWhileHeard == 0 && heardUntil >= 0 && firstTrip >= heardUntil, plannedWhileHeard + " trip(s) planned while the fifth kill was heard (until t"
                             + heardUntil + "), first trip at t" + firstTrip + "; " + what);
                     case CRYPT_ONCE -> {
                         int again = cryptTrips.size() - (int) cryptTrips.stream().distinct().count();
@@ -2300,6 +2301,23 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         } catch (Throwable t) {
             return false;
         }
+    }
+
+    /** Client thread: exactly one crypt kill heard and waiting for the tab. */
+    private static void oneHeardKill() {
+        try {
+            java.lang.reflect.Field planned = Class.forName("com.killer560.hub.scorecalc.EarlyCounts").getDeclaredField("PLANNED");
+            planned.setAccessible(true);
+            Object count = planned.get(null);
+            java.lang.reflect.Method clear = count.getClass().getDeclaredMethod("clear");
+            clear.setAccessible(true);
+            clear.invoke(count);
+        } catch (NoSuchFieldException e) {
+            // a jar that keeps no such count for the plan: the kill below is all it gets
+        } catch (ReflectiveOperationException e) {
+            throw new RuntimeException(e);
+        }
+        ModUnderTest.staticCall("com.killer560.hub.scorecalc.EarlyCounts", "cryptDied");
     }
 
     private int score300Forced;
