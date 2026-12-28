@@ -40,9 +40,11 @@ import java.util.function.Consumer;
  *   <li>1227-hx-weirdos-crouch (weirdos-crouch-1227), -crouch-same-*: he lands crouched by a real etherwarp; every talk and
  *       the chest click go with the sneak the server has still down, and it is let go after the chest.</li>
  *   <li>1227-hx-weirdos-crouch-trip: the sneak never goes up between the landing and the warp out.</li>
+ *   <li>1227-hx-weirdos-early (weirdos-early-1227), -early-same-*: the stands are sent only after he stands there with
+ *       the auto on; the first talk goes in the first tick the client has them, and with none sent the camera comes back.</li>
+ * </ul>
  * The crouched legs run as under Auto Secret (the path keeps its sneak through the flight); the room turns into a puzzle
  * room as he lands.
- * </ul>
  */
 final class HxWeirdos4TickCases {
 
@@ -83,6 +85,13 @@ final class HxWeirdos4TickCases {
     /** First tick start at which the delivered lines and three talks proved the chest; -1 before. */
     private static volatile int provenTick;
     private static volatile int refusals;
+    /** Each weirdo's place in the talk order (-1 before its first talk): a leg's lines and reward go by it. */
+    private static final int[] role = new int[3];
+    private static int roles;
+    /** A late leg: the stands are sent after the auto is on; the first tick the client has one, -1 before. */
+    private static boolean late;
+    private static volatile boolean watching;
+    private static volatile int seenTick;
     private static final String CE = "livemap.autoclear.ClearExecutor";
     private static final String AOTV = "minecraft:diamond_shovel[custom_data={id:\"ASPECT_OF_THE_VOID\",ethermerge:1,"
             + "tuned_transmission:4},unbreakable={}]";
@@ -109,6 +118,10 @@ final class HxWeirdos4TickCases {
         s.test("1227-hx-weirdos-4tick", c -> run(c, null, List.of(FIRST, TWO_WRONG, LAST, REFUSED, SILENT)));
         for (String a : new String[]{"use", "dig", "swap", "click", "tp"}) {
             s.test("1227-hx-weirdos-same-" + a, c -> run(c, a, List.of(FIRST, TWO_WRONG, LAST)));
+        }
+        s.test("1227-hx-weirdos-early", c -> runLate(c, null, List.of(FIRST, TWO_WRONG, LAST)));
+        for (String a : new String[]{"use", "dig", "swap", "click", "tp"}) {
+            s.test("1227-hx-weirdos-early-same-" + a, c -> runLate(c, a, List.of(FIRST, TWO_WRONG)));
         }
         s.test("1227-hx-weirdos-same-again", c -> run(c, "again", List.of(FIRST, FIRST, TWO_WRONG, TWO_WRONG)));
         s.test("1227-hx-weirdos-crouch", c -> run(c, null, List.of(FIRST, TWO_WRONG, LAST), true, false));
@@ -161,6 +174,19 @@ final class HxWeirdos4TickCases {
                 tripGoal = null;
                 Mod.staticCall(CE, "etherPathExact", to, null);
             }
+            if (watching && mc.level != null) {
+                for (Entity e : mc.level.entitiesForRendering()) {
+                    for (int i = 0; i < 3; i++) {
+                        BlockPos p = chests.get(i);
+                        if (e instanceof ArmorStand && e.getName().getString().equals("CLICK")
+                                && e.distanceToSqr(p.getX() - 0.5, p.getY(), p.getZ() + 0.5) < 0.1) {
+                            clickIds.set(i, e.getId());
+                            seenTick = seenTick < 0 ? tickNo : seenTick;
+                        }
+                    }
+                }
+                watching = clickIds.contains(-1);
+            }
             for (int[] d : List.copyOf(due)) {
                 if (d[0] <= tickNo) {
                     due.remove(d);
@@ -168,7 +194,7 @@ final class HxWeirdos4TickCases {
                         say(mc, 0, "Talk to all of us first!");
                         refusals++;
                     } else {
-                        say(mc, d[1], l.lines[d[1]]);
+                        say(mc, d[1], l.lines[role[d[1]]]);
                     }
                 }
             }
@@ -196,6 +222,9 @@ final class HxWeirdos4TickCases {
             int w = clickIds.indexOf(i.entityId());
             if (w >= 0) {
                 standingClicks += shiftNow ? 0 : 1; // the auto's own: his use click lands on a name stand
+                if (role[w] < 0) {
+                    role[w] = roles++;
+                }
                 if (talks.size() != l.lost) {
                     spoke[w] = true;
                     due.add(new int[]{tickNo + LINE_DELAY, w});
@@ -206,7 +235,7 @@ final class HxWeirdos4TickCases {
             int at = chests.indexOf(McPackets.useItemOnHitResult(u).getBlockPos());
             if (at >= 0) {
                 standingClicks += shiftNow ? 0 : 1;
-                opened.add(new int[]{tickNo, at});
+                opened.add(new int[]{tickNo, role[at]});
                 if (!(spoke[0] && spoke[1] && spoke[2])) {
                     due.add(new int[]{tickNo + LINE_DELAY, -1});
                 }
@@ -256,6 +285,28 @@ final class HxWeirdos4TickCases {
         run(c, a, legs, false, false);
     }
 
+    private static void runLate(Session c, String a, List<Leg> legs) {
+        late = true;
+        try {
+            run(c, a, legs);
+        } finally {
+            late = false;
+            watching = false;
+        }
+    }
+
+    private static void summon(Session c, List<BlockPos> put) {
+        for (int i = 0; i < 3; i++) {
+            BlockPos p = put.get(i);
+            for (String name : new String[]{NAMES[i], "CLICK"}) {
+                // A quarter block under the floor level, as Hypixel sends its CLICK stands.
+                c.server().command(String.format(Locale.ROOT, "summon minecraft:armor_stand %.2f %.2f %.2f "
+                                + "{Invisible:1b,NoGravity:1b,CustomName:\"%s\",Tags:[\"weirdo4\"]}",
+                        p.getX() - 0.5, p.getY() - 0.25, p.getZ() + 0.5, name));
+            }
+        }
+    }
+
     private static void run(Session c, String a, List<Leg> legs, boolean crouch, boolean trip) {
         if (!Mod.isCheat()) {
             c.skipLegit("legit jar: Auto Puzzles is cheat-only");
@@ -270,9 +321,9 @@ final class HxWeirdos4TickCases {
             default -> null;
         };
         hook();
-        // He stands at (px+.5, pz+.5): the three stands are 2.47, 2.47 and 2.75 off, as in his rooms.
+        // He stands at (px+.5, pz+.5): room block 15,22, the stands on 13,24, 15,25 and 17,24 as in his rooms.
         int px = CLAY[0] + 15;
-        int pz = CLAY[1] + 15;
+        int pz = CLAY[1] + 22;
         c.hx().call("dungeon.tp", "x", -419.5, "y", 151.0, "z", -419.5, "yaw", 0f, "pitch", 0f);
         c.ctx().waitTicks(20);
         int y = c.onClient(mc -> ((BlockPos) Mod.staticCall("puzzlesolvers.PuzzleCoords", "real", 15, 69, 15, CLAY)).getY());
@@ -290,11 +341,9 @@ final class HxWeirdos4TickCases {
                 BlockPos p = put.get(i);
                 c.server().command(String.format("setblock %d %d %d minecraft:chest", p.getX(), p.getY(), p.getZ()));
                 c.server().command(String.format("setblock %d %d %d minecraft:stone", p.getX(), p.getY() + 1, p.getZ()));
-                for (String name : new String[]{NAMES[i], "CLICK"}) {
-                    c.server().command(String.format(Locale.ROOT, "summon minecraft:armor_stand %.2f %d %.2f "
-                                    + "{Invisible:1b,NoGravity:1b,CustomName:\"%s\",Tags:[\"weirdo4\"]}",
-                            p.getX() - 0.5, p.getY(), p.getZ() + 0.5, name));
-                }
+            }
+            if (!late) {
+                summon(c, put);
             }
             c.server().command("gamemode survival @p");
             c.server().command("clear @p");
@@ -316,14 +365,18 @@ final class HxWeirdos4TickCases {
                 for (Entity e : mc.level.entitiesForRendering()) {
                     stands += e instanceof ArmorStand && e.distanceToSqr(px, y, pz) < 100 ? 1 : 0;
                 }
-                return stands == 6 && put.stream().allMatch(p -> mc.level.getBlockState(p).getBlock() instanceof ChestBlock);
+                return stands == (late ? 0 : 6) && put.stream().allMatch(p -> mc.level.getBlockState(p).getBlock() instanceof ChestBlock);
             }, 200);
             List<String> bad = new ArrayList<>();
             int n = 0;
             for (Leg l : legs) {
                 n++;
                 double fromZ = crouch ? pz - 4.5 : pz + 0.5;
-                c.hx().call("dungeon.tp", "x", px + 0.5, "y", (double) y, "z", fromZ, "yaw", 0f, "pitch", act == SameTick.Act.DIG ? 60f : 10f);
+                if (late) {
+                    c.server().command("kill @e[tag=weirdo4]");
+                }
+                // A late leg faces away: only the turn ahead of the stands can have him facing one.
+                c.hx().call("dungeon.tp", "x", px + 0.5, "y", (double) y, "z", fromZ, "yaw", late ? 180f : 0f, "pitch", act == SameTick.Act.DIG ? 60f : 10f);
                 c.waitUntil("standing at the spot", mc -> mc.player.onGround()
                         && mc.player.position().distanceToSqr(px + 0.5, y, fromZ) < 0.01, 200);
                 c.onClient(mc -> {
@@ -357,6 +410,13 @@ final class HxWeirdos4TickCases {
                     stoodTick = -1;
                     warpOutTick = -1;
                     Mod.setField(roomEntry, "type", null);
+                    java.util.Arrays.fill(role, -1);
+                    roles = 0;
+                    seenTick = -1;
+                    if (late) {
+                        clickIds.addAll(List.of(-1, -1, -1));
+                        watching = true;
+                    }
                     leg = l;
                     return null;
                 });
@@ -394,6 +454,12 @@ final class HxWeirdos4TickCases {
                     Mod.staticCall(CE, "etherPathExact", new BlockPos(px, y - 1, pz), null);
                     return null;
                 });
+                float turned = 180f;
+                if (late) {
+                    c.ctx().waitTicks(8);
+                    turned = c.onClient(mc -> mc.player.getYRot());
+                    summon(c, put);
+                }
                 boolean moved = false;
                 // The right chest clicked with all three heard from: the solve.
                 for (int t = 0; t < 140 && (opened.isEmpty() || !(spoke[0] && spoke[1] && spoke[2])
@@ -445,6 +511,10 @@ final class HxWeirdos4TickCases {
                     wrong = said.size() + " talks, want all three again after the lost one";
                 } else if (l.lost == 1 && refusals != 1) {
                     wrong = refusals + " refusals, want 1";
+                } else if (late && Math.abs(net.minecraft.util.Mth.wrapDegrees(turned - 180f)) < 90f) {
+                    wrong = "not turned toward a weirdo before the stands were sent (yaw " + turned + ")";
+                } else if (late && act == null && said.get(0)[0] != seenTick) {
+                    wrong = "first talk " + (said.get(0)[0] - seenTick) + " tick(s) after the client had the stands";
                 } else if (act == null) {
                     int c3 = said.get(2)[0];
                     if (said.get(1)[0] != t0 + 1 || c3 != t0 + 2) {
@@ -471,7 +541,31 @@ final class HxWeirdos4TickCases {
                 if (wrong != null) {
                     bad.add("leg " + n + " (" + l.name + "): " + wrong);
                 }
+                if (late) {
+                    c.note("first talk " + (said.isEmpty() ? "never" : said.get(0)[0] - seenTick + " tick(s)")
+                            + " after the client had the stands");
+                }
                 c.ctx().waitTicks(5);
+            }
+            if (late && act == null) {
+                c.server().command("kill @e[tag=weirdo4]");
+                c.hx().call("dungeon.tp", "x", px + 0.5, "y", (double) y, "z", pz + 0.5, "yaw", 180f, "pitch", 10f);
+                c.ctx().waitTicks(10);
+                c.onClient(mc -> {
+                    Mod.staticCall("autopuzzles.AutoWeirdos", "reset", mc);
+                    Mod.staticCall(FEATURE, "clearForNewRound");
+                    enable(true);
+                    return null;
+                });
+                c.ctx().waitTicks(5);
+                boolean held = c.onClient(mc -> (Boolean) Mod.call(Mod.field("autopuzzles.AutoWeirdos", "CAMERA"), "isEngaged"));
+                c.ctx().waitTicks(40);
+                boolean still = c.onClient(mc -> (Boolean) Mod.call(Mod.field("autopuzzles.AutoWeirdos", "CAMERA"), "isEngaged"));
+                c.onClient(mc -> {
+                    enable(false);
+                    return null;
+                });
+                c.check(held && !still, "no stand ever sent: camera held " + held + " at 5 ticks, " + still + " at 45");
             }
             if (!crouch) {
                 PacketTrace.tap = prevTap;
