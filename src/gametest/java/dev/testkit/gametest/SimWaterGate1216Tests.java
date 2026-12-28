@@ -135,7 +135,7 @@ public class SimWaterGate1216Tests implements FabricClientGameTest {
             Object board = Mod.field(FEATURE, "live");
             if (board == null) return -1;
             int n = 0;
-            for (int[] g : (int[][]) Mod.field(board, "gates")) {
+            for (int[] g : (int[][]) Mod.field(Mod.field(board, "plane"), "gates")) {
                 n += g == null ? 0 : g.length;
             }
             return n;
