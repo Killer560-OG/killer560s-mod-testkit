@@ -57,7 +57,7 @@ import static dev.testkit.gametest.SimKit.enumClass;
 public class SimWaypointRoomsTests implements FabricClientGameTest {
 
     private static final String NAME = "1101-wp";
-    private static final String[] CASES = {"1101-wp-pressure-levers", "1101-wp-mines-levers", "1101-wp-waterboard",
+    private static final String[] CASES = {"1223-wp-ether-add-refused", "1101-wp-pressure-levers", "1101-wp-mines-levers", "1101-wp-waterboard",
             "1101-wp-prison-crypt", "1101-wp-teleport-nocrypt", "1101-wp-item-walkaway", "1101-wp-flags",
             "1102-diag-wp-roomchange", "1102-diag-wp-gold", "1113-wp-community", "1113-wp-community-fetch", "1118-wp-gold-essence", "1211-wp-own-routes", "1214-wp-ether-nodefaults",
             "1213-wp-ether-odin-import"};
@@ -112,6 +112,7 @@ public class SimWaypointRoomsTests implements FabricClientGameTest {
                 try {
                     say("---- " + c + " ----");
                     switch (c) {
+                        case "1223-wp-ether-add-refused" -> etherAddRefused(ctx);
                         case "1101-wp-pressure-levers" -> pressureLevers(ctx);
                         case "1101-wp-mines-levers" -> minesLevers(ctx);
                         case "1101-wp-waterboard" -> waterBoard(ctx, mark);
@@ -475,6 +476,37 @@ public class SimWaypointRoomsTests implements FabricClientGameTest {
     @SuppressWarnings("unchecked")
     private static List<String> ewNumbers(ClientGameTestContext ctx) {
         return ctx.computeOnClient(mc -> (List<String>) ModUnderTest.staticCall(EW + "EtherwarpFeature", "numbersForTest"));
+    }
+
+    /** A /ew waypoint add that cannot work says why and saves nothing; one that works says nothing. */
+    private void etherAddRefused(ClientGameTestContext ctx) {
+        ctx.runOnClient(mc -> {
+            ewClear();
+            ModUnderTest.set(ModUnderTest.config(EW + "EtherwarpWaypointsConfig"), "setHighlightBlocks", false);
+        });
+        try {
+            build(ctx, "Redstone Crypt");
+            standNear(ctx, capW(ctx, 16, 69, 16));
+            ctx.waitTicks(20);
+            String off = overlayAfter(ctx, "ew waypoint add lost");
+            check(ctx.computeOnClient(mc -> ewAll().isEmpty()), "a waypoint was saved with Etherwarp Waypoints off");
+            check(off.contains("Etherwarp Waypoints is off"), "the refused add said: " + off);
+            ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(EW + "EtherwarpWaypointsConfig"), "setHighlightBlocks", true));
+            String on = overlayAfter(ctx, "ew waypoint add here");
+            check(ctx.computeOnClient(mc -> ewAll().size()) == 1, "/ew waypoint add saved nothing with the feature on");
+            check(!on.contains("Etherwarp"), "an add that worked said: " + on);
+        } finally {
+            ewReset(ctx);
+        }
+    }
+
+    /** The mod's overlay line right after {@code cmd}, with whatever stood there before taken down first. */
+    private static String overlayAfter(ClientGameTestContext ctx, String cmd) {
+        String overlay = "com.killer560.hub.notify.ModOverlayMessage";
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(overlay, "show", new Class<?>[]{String.class, long.class}, new Object[]{"", 1L}));
+        ctx.waitTicks(5);
+        command(ctx, cmd);
+        return ctx.computeOnClient(mc -> String.valueOf(ModUnderTest.staticCall(overlay, "current")));
     }
 
     private static List<?> ewAll() {

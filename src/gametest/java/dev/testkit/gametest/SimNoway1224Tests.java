@@ -26,6 +26,8 @@ import java.util.function.Consumer;
  * "No way" answers the etherwarp planner should not repeat or believe.
  * <ul>
  * <li>1224-sim-tomb-locked: a tomb in a room behind a locked door is searched for once, then left.
+ * <li>1224-sim-tomb-locked-cleared: a room checked off with such a tomb beside it is done at once: no search, no
+ *     give-up, the tomb noted for Autopilot's last step.
  * <li>1224-sim-tomb-unlocked: once that door is open, the next clear of the room takes the tomb.
  * <li>1224-sim-path-noedges: a start node left with no edges does not end the search; he aims from where he stands.
  * <li>1224-sim-path-nolanding: a first warp that reaches no landing at all is not a proof that there is no way.
@@ -36,6 +38,7 @@ public class SimNoway1224Tests implements FabricClientGameTest {
 
     private static final String LOCKED = "1224-sim-tomb-locked";
     private static final String UNLOCKED = "1224-sim-tomb-unlocked";
+    private static final String CHECKED = "1224-sim-tomb-locked-cleared";
     private static final String NO_EDGES = "1224-sim-path-noedges";
     private static final String NO_LANDING = "1224-sim-path-nolanding";
     private static final String SIM_MOBS = "com.killer560.hub.roomsim.SimMobs";
@@ -51,14 +54,14 @@ public class SimNoway1224Tests implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
-        boolean tomb = !Scenario.skip(LOCKED) || !Scenario.skip(UNLOCKED);
+        boolean tomb = !Scenario.skip(LOCKED) || !Scenario.skip(UNLOCKED) || !Scenario.skip(CHECKED);
         boolean edges = !Scenario.skip(NO_EDGES);
         boolean landing = !Scenario.skip(NO_LANDING);
         if (System.getProperty("testkit.scenario", "").isBlank() || !tomb && !edges && !landing) {
             return;
         }
         if (!dev.testkit.gametest.mod.Mod.isCheat()) {
-            for (String n : List.of(LOCKED, UNLOCKED, NO_EDGES, NO_LANDING)) {
+            for (String n : List.of(LOCKED, CHECKED, UNLOCKED, NO_EDGES, NO_LANDING)) {
                 if (!Scenario.skip(n)) Scenario.skipped(n, "Auto Clear is cheat build only");
             }
             return;
@@ -68,7 +71,7 @@ public class SimNoway1224Tests implements FabricClientGameTest {
         ctx.waitTicks(40);
         ctx.runOnClient(mc -> ModUnderTest.turnOff("com.killer560.hub.auction.AuctionConfig", "setAhEnabled"));
         if (SimMapTests.copyRoomsForOthers() < 20) {
-            for (String n : List.of(LOCKED, UNLOCKED, NO_EDGES, NO_LANDING)) {
+            for (String n : List.of(LOCKED, CHECKED, UNLOCKED, NO_EDGES, NO_LANDING)) {
                 if (!Scenario.skip(n)) Scenario.skipped(n, "needs real room captures and room database");
             }
             return;
@@ -83,7 +86,7 @@ public class SimNoway1224Tests implements FabricClientGameTest {
             ModUnderTest.set(map, "setEnabled", true);
             ModUnderTest.set(map, "setInteractiveMapEnabled", true);
         });
-        if (tomb) run(ctx, List.of(LOCKED, UNLOCKED), this::tomb);
+        if (tomb) run(ctx, List.of(LOCKED, CHECKED, UNLOCKED), this::tomb);
         if (edges) run(ctx, List.of(NO_EDGES), this::noEdges);
         if (landing) run(ctx, List.of(NO_LANDING), this::noLanding);
         if (!all.isEmpty()) {
@@ -164,6 +167,13 @@ public class SimNoway1224Tests implements FabricClientGameTest {
             dig.remove(p.below());
         }
         place(ctx, dig);
+        // A roof over platform and corridor: open sky reads as outside the rooms, and a trip from there never gets the
+        // locked-door answer.
+        Map<BlockPos, BlockState> roof = new LinkedHashMap<>();
+        for (BlockPos p : dig.keySet()) {
+            roof.put(new BlockPos(p.getX(), floor + 9, p.getZ()), Blocks.BARRIER.defaultBlockState());
+        }
+        place(ctx, roof);
         Map<BlockPos, BlockState> box = new LinkedHashMap<>();
         int x0 = tomb.blocks().stream().mapToInt(BlockPos::getX).min().orElseThrow() - 6;
         int x1 = tomb.blocks().stream().mapToInt(BlockPos::getX).max().orElseThrow() + 6;
@@ -207,6 +217,8 @@ public class SimNoway1224Tests implements FabricClientGameTest {
         row(LOCKED, ok, trips + " trip(s) to the tomb (1 wanted), locked-door refusal seen " + wasLocked + ", opened "
                 + has(log, "opened ("));
 
+        checkedOff(ctx, other, stand, stand.offset(tomb.dz() * 2, 0, tomb.dx() * 2));
+
         place(ctx, open);
         SimMobFloorTests.teleport(ctx, stand.getX() + 0.5, stand.getY(), stand.getZ() + 0.5);
         ctx.waitTicks(60);
@@ -219,6 +231,54 @@ public class SimNoway1224Tests implements FabricClientGameTest {
         boolean opened = has(second, "opened (");
         row(UNLOCKED, boomed && opened, "door open again: Superboom on the tomb " + boomed + ", opened " + opened
                 + ", " + count(second, "Prince: etherwarp to ") + " trip(s)");
+    }
+
+    /** The door still shut: the map checks the room off while the clear is on its tomb. */
+    private void checkedOff(ClientGameTestContext ctx, String room, BlockPos stand, BlockPos mob) {
+        String state = "com.killer560.hub.roomsim.SimRoomState";
+        SimMobFloorTests.teleport(ctx, stand.getX() + 0.5, stand.getY(), stand.getZ() + 0.5);
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(state, "clearRoom", new Class<?>[]{String.class}, new Object[]{room}));
+        ctx.waitTicks(60);
+        loadout(ctx);
+        ctx.runOnClient(mc -> {
+            ModUnderTest.staticCall(AUTO, "princeReset");
+            Object k = ModUnderTest.enumValue(SIM_MOBS + "$Kind", "ZOMBIE");
+            ModUnderTest.staticCall(SIM_MOBS, "spawnStarred", new Class<?>[]{Minecraft.class, BlockPos.class, k.getClass()},
+                    new Object[]{mc, mob, k});
+        });
+        ctx.waitTicks(10);
+        // The first search's mob is dead, so the sim checked the room off again; only now, with a live one, does it stay off.
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(state, "clearRoom", new Class<?>[]{String.class}, new Object[]{room}));
+        ctx.waitTicks(40);
+        long mark = LogTap.mark();
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(AUTO, "clearRoom",
+                new Class<?>[]{String.class, Runnable.class, Consumer.class},
+                new Object[]{room, (Runnable) () -> { }, (Consumer<String>) why -> { }}));
+        for (int i = 0; i < 100 && !has(LogTap.since(mark), "in or beside " + room + " - opening it"); i++) {
+            ctx.waitTicks(1);
+        }
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(state, "markCleared", new Class<?>[]{String.class}, new Object[]{room}));
+        int ticks = 0;
+        while (ticks < 600 && (Boolean) ctx.computeOnClient(mc -> ModUnderTest.staticCall(AUTO, "isBusy"))) {
+            ctx.waitTicks(1);
+            ticks++;
+        }
+        List<String> log = LogTap.since(mark);
+        boolean noted = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AUTO, "princeLaterHas",
+                new Class<?>[]{String.class}, new Object[]{room}));
+        boolean opening = has(log, "in or beside " + room + " - opening it");
+        boolean cleared = has(log, "room cleared: " + room);
+        boolean gave = has(log, "gave up on " + room);
+        long roams = count(log, "[AutoClear] roam ");
+        for (String l : log) {
+            if (l.contains("Prince") || l.contains("room cleared") || l.contains("gave up") || l.contains("roam")) {
+                System.out.println("[noway-1224]   " + l);
+            }
+        }
+        row(CHECKED, opening && cleared && !gave && roams == 0 && noted && ticks <= 60, "tomb step began " + opening
+                + ", done as cleared " + cleared + " " + ticks + " tick(s) after the checkmark, gave up " + gave + ", "
+                + roams + " roam(s), tomb noted for later " + noted);
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(state, "clearRoom", new Class<?>[]{String.class}, new Object[]{room}));
     }
 
     /** A tomb near an outer edge of the room built, with an empty tile beyond; a prince's first. It stays within
