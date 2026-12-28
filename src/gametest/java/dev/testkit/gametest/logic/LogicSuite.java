@@ -397,6 +397,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.runOffClient(ctx, "1205-logic-keyroom-leave", KeyRoomLeave1205Cases::leave);
         LogicCase.runOffClient(ctx, "1201-logic-acstall-noland", AcStall1201nCases::noLandRegion);
         LogicCase.runOffClient(ctx, "1201-logic-acstall-missrepeat", AcStall1201nCases::missRepeatSpot);
+        LogicCase.run(ctx, "1228-logic-ac-coldskip", AcColdSkip1228Cases::coldTrip);
         LogicCase.run(ctx, "1202-logic-ap-doorpath", LastRoom1202Cases::doorPath);
         LogicCase.runOffClient(ctx, "1202-logic-ap-instapick", LastRoom1202Cases::instaPick);
         LogicCase.runOffClient(ctx, "1202-logic-ap-instaroute", LastRoom1202Cases::instaRoute);
@@ -410,6 +411,8 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.runOffClient(ctx, "1202-logic-stcback-needed", AcModes1202Cases::stcNeeded);
         LogicCase.runOffClient(ctx, "1202-logic-stcback-missedinsta", AcModes1202Cases::stcMissedInsta);
         LogicCase.runOffClient(ctx, "1202-logic-stcback-comeback", AcModes1202Cases::stcComeBack);
+        LogicCase.runOffClient(ctx, "1228-logic-stcpuzzles-order", StcPuzzles1228Cases::order);
+        LogicCase.run(ctx, "1228-logic-stcpuzzles-config", StcPuzzles1228Cases::config);
         LogicCase.runOffClient(ctx, "1202-logic-ap-tourtie", c -> TourTie1202Cases.sameOrder(c, ctx));
         LogicCase.runOffClient(ctx, "1129-logic-partyloop-plan", PartyLoop1129Cases::plan);
         LogicCase.runOffClient(ctx, "1129-logic-partyloop-wire", PartyLoop1129Cases::wire);
@@ -430,6 +433,10 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.run(ctx, "1105-logic-mapinfer-override", MapInfer1105Cases::override);
         LogicCase.run(ctx, "1105-logic-mapinfer-draw", MapInfer1105Cases::draw);
         LogicCase.run(ctx, "1105-logic-mapinfer-live", MapInfer1105Cases::live);
+        LogicCase.run(ctx, "1228-logic-map-shape-turns", MapShape1228Cases::turns);
+        LogicCase.run(ctx, "1228-logic-map-shape-market", MapShape1228Cases::market);
+        LogicCase.run(ctx, "1228-logic-map-shape-undecided", MapShape1228Cases::undecided);
+        LogicCase.run(ctx, "1228-logic-map-shape-against", MapShape1228Cases::against);
         LogicCase.run(ctx, "1225-logic-bloodroom-drawn", BloodRoom1225Cases::drawn);
         LogicCase.run(ctx, "1225-logic-bloodroom-unproven", BloodRoom1225Cases::unproven);
         LogicCase.run(ctx, "1225-logic-bloodroom-preblood", BloodRoom1225Cases::preBloodRoom);

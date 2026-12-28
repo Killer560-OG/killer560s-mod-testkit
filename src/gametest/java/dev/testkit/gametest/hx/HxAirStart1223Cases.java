@@ -82,7 +82,7 @@ final class HxAirStart1223Cases {
             s.test("1223-hx-airstart-same-" + a, c -> {
                 HxAcSpawnTrip1202Cases.air = true;
                 try {
-                    HxAcSpawnTrip1202Cases.same(c, a, false);
+                    HxAcSpawnTrip1202Cases.same(c, a);
                 } finally {
                     HxAcSpawnTrip1202Cases.air = false;
                 }

@@ -38,9 +38,11 @@ public class HxSuite implements FabricClientGameTest {
                     HxDungeonCases.register(s);
                     HxTimerbugs1216Cases.register(s);
                     HxAcDoorOnly1115Cases.register(s);
+                    HxAcDoorLand1228Cases.register(s);
                     HxDoorPrime1122Cases.register(s);
                     HxBloodDoor1223Cases.register(s);
                     HxStandEye1123Cases.register(s);
+                    HxHalfTaken1222Cases.register(s);
                     HxStray1125Cases.register(s);
                     HxShortHop1225Cases.register(s);
                     HxWarp1224Cases.register(s);
@@ -370,6 +372,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxMapScan1203Cases.register(s); // 1203-hx-mapscan-icefill-variant (mod icefillid-1203)
                     HxMapScan1223Cases.register(s); // 1223-hx-mapscan-corner-late (mod aclt-corner-1223)
                     HxMapGridTransfer1202Cases.register(s); // 1202-hx-mapgrid-transfer-*
+                    HxMapShape1228Cases.register(s); // 1228-hx-map-shape (mod predict-shape-1228)
                     HxMapStale1203Cases.register(s); // 1203-hx-mapstale-held-transfer (mod mapstale-1203)
                     // mod qol-port-1126: Calculator, Wiki Lookup, Chat Mention Alert, Reminders, Item Pickup Log (1126-hx-qol-*).
                     HxQolPort1126Cases.register(s);

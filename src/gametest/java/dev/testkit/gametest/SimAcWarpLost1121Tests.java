@@ -39,6 +39,20 @@ public class SimAcWarpLost1121Tests implements FabricClientGameTest {
      */
     private static final String REFUSED = "1223-sim-map-refused";
     private static final int REFUSED_MAX = 10;
+    /**
+     * mod slowtrip-1228. The connection stands still {@link #STALL_MS} under a trip's warp; the next trip's last warp gets no
+     * answer at all. The stall is no part of the pace the lost warp is judged by: the next use goes within {@link #STALL_MAX}
+     * ticks of the lost one, not after another 80.
+     */
+    private static final String STALL = "1228-sim-map-stall-lost";
+    private static final long STALL_MS = 4000L;
+    private static final int STALL_MAX = 25;
+    /**
+     * mod slowtrip-1228. The server moves him into a trap room under a trip: no trip can ever start there, so the trip is given
+     * up within {@link #TRAP_MAX} ticks (he waited 60 for a plan that could not come).
+     */
+    private static final String TRAP = "1228-sim-map-trap-giveup";
+    private static final int TRAP_MAX = 20;
     private static final String ZPEW_CONFIG = "com.killer560.hub.zpew.ZeroPingEtherwarpConfig";
     private static String name = NAME;
     private static final String SIM_STATE = "com.killer560.hub.roomsim.SimState";
@@ -58,6 +72,8 @@ public class SimAcWarpLost1121Tests implements FabricClientGameTest {
         }
         runCase(ctx, NAME);
         runCase(ctx, REFUSED);
+        runCase(ctx, STALL);
+        runCase(ctx, TRAP);
     }
 
     /** One scenario of this class's sim flight set-up. */
@@ -119,13 +135,16 @@ public class SimAcWarpLost1121Tests implements FabricClientGameTest {
                 ctx.waitTicks(1);
             }
             ctx.waitTicks(100);   // the floor graph warms (Interactive Map on, in a dungeon)
-            detail = NAME.equals(REFUSED) ? measureRefused(ctx, failures) : measure(ctx, failures);
+            detail = NAME.equals(REFUSED) ? measureRefused(ctx, failures) : NAME.equals(STALL) ? measureStall(ctx, failures)
+                    : NAME.equals(TRAP) ? measureTrap(ctx, failures) : measure(ctx, failures);
         } catch (Throwable t) {
             failures.add("scenario threw: " + t);
             t.printStackTrace(System.out);
         } finally {
             WarpDrop.dropAt = -1;
             WarpDrop.oneLook = false;
+            WarpDrop.unanswered = false;
+            dev.testkit.harness.LagSpike.disarm();
             ctx.runOnClient(mc -> {
                 ModUnderTest.set(ModUnderTest.config(LIVE_MAP_CONFIG), "setEtherwarpTickGap", oldGap);
                 mc.options.renderDistance().set(renderBefore);
@@ -267,6 +286,142 @@ public class SimAcWarpLost1121Tests implements FabricClientGameTest {
             return facts;
         }
         failures.add("no press made 1+ hops over 10+ blocks to measure");
+        return "";
+    }
+
+    private static int slowestLanding(ClientGameTestContext ctx) {
+        return ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall("com.killer560.hub.livemap.autoclear.WarpPace",
+                "slowestRecentLanding", new Class<?>[]{}, new Object[]{}));
+    }
+
+    private static String measureStall(ClientGameTestContext ctx, List<String> failures) {
+        for (int[] t : ctx.computeOnClient(SimEtherTicksTests::farthestRooms)) {
+            awaitGround(ctx);
+            Vec3 start = ctx.computeOnClient(mc -> mc.player.position());
+            float yaw = ctx.computeOnClient(mc -> mc.player.getYRot());
+            WarpDrop.arm(0);
+            Flight clean = fly(ctx, t);
+            if (!clean.taken || WarpDrop.seen < 1 || start.distanceTo(clean.end) < 10) {
+                continue;
+            }
+            backTo(ctx, start, yaw);
+            WarpDrop.arm(0);
+            clean = fly(ctx, t);
+            int hops = WarpDrop.seen;
+            int before = slowestLanding(ctx);
+            backTo(ctx, start, yaw);
+            WarpDrop.arm(0);
+            ctx.runOnClient(mc -> dev.testkit.harness.LagSpike.armOnNextUse(STALL_MS));
+            Flight stalled = fly(ctx, t);
+            long spike = dev.testkit.harness.LagSpike.releasedAt() - dev.testkit.harness.LagSpike.startedAt();
+            long seen = SimServerLagTests.lagLongest(ctx);
+            int after = slowestLanding(ctx);
+            Flight lost;
+            int tries = 0;
+            do {   // the background search may have found a shorter way since: then the last warp of that one is the lost one
+                backTo(ctx, start, yaw);
+                WarpDrop.arm(hops);
+                WarpDrop.unanswered = true;
+                lost = fly(ctx, t);
+                if (WarpDrop.dropped == 0 && WarpDrop.seen > 0) {
+                    hops = WarpDrop.seen;
+                }
+            } while (WarpDrop.dropped == 0 && ++tries < 3);   // the ring holds five trips' landings: the stalled one's is still in it
+            int retry = lost.wire.size() > hops ? lost.wire.get(hops) - lost.wire.get(hops - 1) : -1;
+            String facts = String.format(java.util.Locale.US, "%d hop(s); stall of %d ms (%d ms measured), its flight ended %.1f blocks"
+                    + " from the clean end; slowest recent landing %d tick(s) before it, %d after; then use %d unanswered (%d dropped):"
+                    + " the next use %d tick(s) after it (at most %d), ended %.1f blocks from the clean end", hops, spike, seen,
+                    stalled.end.distanceTo(clean.end), before, after, hops, WarpDrop.dropped, retry, STALL_MAX,
+                    lost.end.distanceTo(clean.end));
+            println(facts);
+            if (spike < STALL_MS - 100 || seen < STALL_MS - 1000) {
+                failures.add("no stall under the trip (nothing tested): " + facts);
+            }
+            if (WarpDrop.dropped != 1) {
+                failures.add("the lost warp was not dropped once: " + facts);
+            }
+            if (retry < 0 || retry > STALL_MAX) {
+                failures.add("the warp lost after the stall was not sent again in time: " + facts);
+            }
+            if (!sameTile(ctx, t, stalled.end, clean.end) || !sameTile(ctx, t, lost.end, clean.end)) {
+                failures.add("a flight did not get where the clean one did: " + facts);
+            }
+            return facts;
+        }
+        failures.add("no press made 1+ hops over 10+ blocks to measure");
+        return "";
+    }
+
+    /** The middle of the floor's trap room, over its floor, or null. */
+    private static BlockPos trapSpot(Minecraft mc) {
+        Object layout = ModUnderTest.staticCall(LAYOUT, "capture");
+        int rooms = (Integer) ModUnderTest.call(layout, "roomCount", new Class<?>[]{}, new Object[]{});
+        for (int r = 0; r < rooms; r++) {
+            if (!(Boolean) ModUnderTest.staticCall(CLEAR_UTILS, "isTrap", new Class<?>[]{layout.getClass(), int.class},
+                    new Object[]{layout, r})) {
+                continue;
+            }
+            int tile = ((int[]) ModUnderTest.call(layout, "tiles", new Class<?>[]{int.class}, new Object[]{r}))[0];
+            return ((BlockPos) ModUnderTest.staticCall(LAYOUT, "cellCenter", new Class<?>[]{int.class}, new Object[]{tile})).atY(80);
+        }
+        return null;
+    }
+
+    private static double flat(Vec3 at, BlockPos to) {
+        return Math.hypot(at.x - to.getX() - 0.5, at.z - to.getZ() - 0.5);
+    }
+
+    private static String measureTrap(ClientGameTestContext ctx, List<String> failures) {
+        BlockPos trap = ctx.computeOnClient(SimAcWarpLost1121Tests::trapSpot);
+        if (trap == null) {
+            failures.add("no trap room on this map (nothing tested)");
+            return "";
+        }
+        for (int[] t : ctx.computeOnClient(SimEtherTicksTests::farthestRooms)) {
+            awaitGround(ctx);
+            Vec3 start = ctx.computeOnClient(mc -> mc.player.position());
+            float yaw = ctx.computeOnClient(mc -> mc.player.getYRot());
+            WarpDrop.arm(0);
+            Flight clean = fly(ctx, t);
+            backTo(ctx, start, yaw);
+            if (!clean.taken || WarpDrop.seen < 3) {
+                continue;
+            }
+            WarpDrop.arm(0);
+            long m = LogTap.mark();
+            int[] tick = {0, -1, -1};   // ticks flown, off the plan, given up
+            boolean[] moved = {false};
+            String tp = "tp @a " + (trap.getX() + 0.5) + " " + trap.getY() + " " + (trap.getZ() + 0.5);
+            fly(ctx, t, () -> {
+                tick[0]++;
+                if (!moved[0] && WarpDrop.seen >= 1) {
+                    moved[0] = true;
+                    ctx.runOnClient(mc -> {
+                        var server = mc.getSingleplayerServer();
+                        server.execute(() -> server.getCommands().performPrefixedCommand(
+                                server.createCommandSourceStack().withSuppressedOutput(), tp));
+                    });
+                }
+                if (tick[1] < 0 && LogTap.since(m).stream().anyMatch(l -> l.contains("off the plan"))) {
+                    tick[1] = tick[0];
+                }
+                if (tick[2] < 0 && ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(EXECUTOR, "lastPathFailed"))) {
+                    tick[2] = tick[0];
+                }
+            });
+            Vec3 end = ctx.computeOnClient(mc -> mc.player.position());
+            String facts = String.format(java.util.Locale.US, "moved into the trap room at %s under a trip of %d use(s): off the plan at"
+                    + " tick %d, given up at tick %d (at most %d later), he stands %.1f blocks from there", trap.toShortString(),
+                    WarpDrop.seen, tick[1], tick[2], TRAP_MAX, flat(end, trap));
+            println(facts);
+            if (tick[1] < 0 || flat(end, trap) > 6) {
+                failures.add("he was not moved into the trap room under the trip (nothing tested): " + facts);
+            } else if (tick[2] < 0 || tick[2] - tick[1] > TRAP_MAX) {
+                failures.add("the trip that can never start again was not given up in time: " + facts);
+            }
+            return facts;
+        }
+        failures.add("no trip of 3+ warps to measure");
         return "";
     }
 
