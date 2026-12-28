@@ -8,9 +8,11 @@ import dev.testkit.harness.SuiteVerdict;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 
 import java.util.ArrayDeque;
@@ -31,6 +33,10 @@ import java.util.regex.Pattern;
  *   door (or its click) starts within {@value #MAX_BLOOD} ticks of its key. Each prints the ticks to the open Blood door.</li>
  *   <li>{@code 1228-sim-ac-rush-back}: a key room is left on a cast its last mob lives through. He has its key within
  *   {@value #MAX_BACK} ticks of being told, not once the 60 tick wait for the map's clear runs out.</li>
+ *   <li>{@code 1228-sim-ac-rush-farkey}: the only Wither Key lies in a walled-in house. The wall goes once he has left the
+ *   key twice (a teammate's Superboom): he still gets it, within {@value #MAX_AGAIN} ticks, and the Blood door opens.</li>
+ *   <li>{@code 1228-sim-ac-rush-farmob}: the mob with that key lives on in the house and the room is given up. The wall
+ *   goes then: he goes back in for it, within {@value #MAX_AGAIN} ticks, instead of waiting at the door for good.</li>
  *   <li>{@code 1228-sim-ac-rush-pair}: no warp or cast behind an opened door is held back by the door's click: the mod
  *   no longer counts it as one that could take them. Prints the ticks from each click to the first cast.</li>
  * </ul>
@@ -38,18 +44,30 @@ import java.util.regex.Pattern;
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class SimAcRushTick1228Tests implements FabricClientGameTest {
     private static final String BACK = "1228-sim-ac-rush-back";
+    private static final String FAR_KEY = "1228-sim-ac-rush-farkey";
+    private static final String FAR_MOB = "1228-sim-ac-rush-farmob";
     private static final String PAIR = "1228-sim-ac-rush-pair";
     private static final Map<String, RushFloors1223.Floor> FLOORS = new java.util.LinkedHashMap<>();
     static {
         FLOORS.put("1228-sim-ac-rush-quiz", RushFloors1223.QUIZ);
         FLOORS.put("1228-sim-ac-rush-keys", RushFloors1223.QUIZ_KEYS);
         FLOORS.put(BACK, RushFloors1223.QUIZ);
+        FLOORS.put(FAR_KEY, RushFloors1223.FAR_KEY);
+        FLOORS.put(FAR_MOB, RushFloors1223.FAR_KEY);
         FLOORS.put(PAIR, RushFloors1223.QUIZ_KEYS);
     }
     private static final int PING_MS = 80;
     private static final int MAX_CLICK = 1;
     private static final int MAX_BLOOD = 2;
     private static final int MAX_BACK = 12;
+    /** The longest wait between two tries for a left key (320), and one try. */
+    private static final int MAX_AGAIN = 400;
+    /** The house's wall and stairs between the stand he gets to and the key. */
+    private static final BlockPos WALL_FROM = new BlockPos(-122, -30, -126);
+    private static final BlockPos WALL_TO = new BlockPos(-118, -27, -125);
+    /** The house's room, and the spot in it where the test keeps the room's last mob. */
+    private static final AABB HOUSE_ROOM = new AABB(-136, -64, -136, -40, 200, -104);
+    private static final net.minecraft.world.phys.Vec3 IN_HOUSE = new net.minecraft.world.phys.Vec3(-119.5, -30, -120.5);
     private static final String AS = "autosecret.AutoSecretConfig";
     private static final String AC = "autoclear.AutoClearConfig";
     private static final String DA = "autosecret.DungeonsAutopilot";
@@ -85,7 +103,9 @@ public class SimAcRushTick1228Tests implements FabricClientGameTest {
         Scenario.ensureRoomDatabase(ctx);
         ctx.runOnClient(mc -> Mod.staticCall("roomsim.RoomLibrary", "forceReload"));
         ctx.waitFor(mc -> (Boolean) Mod.staticCall("roomsim.RoomLibrary", "isReady"), 2400);
-        rows.forEach(n -> floor(ctx, n));
+        for (int i = Integer.getInteger("testkit.rushRepeat", 1); i > 0; i--) {
+            rows.forEach(n -> floor(ctx, n));
+        }
         if (!all.isEmpty()) {
             throw new AssertionError(all.size() + " problem(s): " + String.join("; ", all));
         }
@@ -98,7 +118,7 @@ public class SimAcRushTick1228Tests implements FabricClientGameTest {
         String codeBefore = System.getProperty("testkit.mobfloorCode", "");
         try {
             ctx.runOnClient(mc -> settings(back));
-            System.setProperty("testkit.mobfloorCode", ctx.computeOnClient(mc -> RushFloors1223.code(FLOORS.get(name), Map.of())));
+            System.setProperty("testkit.mobfloorCode", ctx.computeOnClient(mc -> RushFloors1223.code(FLOORS.get(name), Map.of(), FLOORS.get(name) == RushFloors1223.FAR_KEY)));
             List<String> built = new ArrayList<>();
             SimMobFloorTests.buildMobFloor(ctx, built, new ArrayList<>());
             if (ctx.computeOnClient(mc -> mc.level == null)) {
@@ -185,13 +205,41 @@ public class SimAcRushTick1228Tests implements FabricClientGameTest {
     }
 
     private static List<Mob> mobs() {
-        return server().overworld().getEntitiesOfClass(Mob.class, LIVES_BOX, LivingEntity::isAlive).stream()
+        return mobs(LIVES_BOX);
+    }
+
+    private static List<Mob> mobs(AABB box) {
+        return server().overworld().getEntitiesOfClass(Mob.class, box, LivingEntity::isAlive).stream()
                 .sorted(Comparator.comparingInt(Entity::getId)).toList();
     }
 
     private static void onServer(ClientGameTestContext ctx, Runnable work) {
         ctx.runOnClient(mc -> mc.getSingleplayerServer().execute(work));
         ctx.waitTicks(2);
+    }
+
+    /**
+     * Keeps one mob of the house's room in the house, where no cast hurts it. {@code dies}: the test
+     * kills it there once it is the last one, so the room's key lies in the house. {@code held}: its id, and 1 once dead.
+     */
+    private static void keepInHouse(ClientGameTestContext ctx, int[] held, boolean dies) {
+        ctx.runOnClient(mc -> mc.getSingleplayerServer().execute(() -> {
+            List<Mob> mobs = mobs(HOUSE_ROOM);
+            Mob m = held[0] < 0 ? mobs.stream().min(Comparator.comparingDouble(e -> e.distanceToSqr(IN_HOUSE))).orElse(null)
+                    : mobs.stream().filter(e -> e.getId() == held[0]).findFirst().orElse(null);
+            if (m == null || held[1] > 0) {
+                return;
+            }
+            held[0] = m.getId();
+            boolean last = dies && mobs.size() == 1;
+            dev.testkit.compat.McEntities.setInvulnerable(m, !last);
+            m.teleportTo(IN_HOUSE.x, IN_HOUSE.y, IN_HOUSE.z);
+            if (last) {
+                held[1] = 1;
+                var level = server().overworld();
+                m.hurtServer(level, level.damageSources().playerAttack(server().getPlayerList().getPlayers().getFirst()), 1.0E9f);
+            }
+        }));
     }
 
     private static void run(ClientGameTestContext ctx, String name, List<String> bad, List<String> facts) {
@@ -206,6 +254,12 @@ public class SimAcRushTick1228Tests implements FabricClientGameTest {
         int doorAt = -1;
         int told = -1;
         int backAt = -1;
+        int left = 0;
+        int leftAt = -1;
+        int openedAt = -1;
+        int farKeyAt = -1;
+        boolean house = FLOORS.get(name) == RushFloors1223.FAR_KEY;
+        int[] held = {-1, 0};
         List<Integer> openUses = new ArrayList<>();
         List<Integer> toCast = new ArrayList<>();
         int doorClick = -1;
@@ -215,6 +269,9 @@ public class SimAcRushTick1228Tests implements FabricClientGameTest {
         int t = 0;
         for (; t < 4000 && doorAt < 0 && backAt < 0; t++) {
             boolean counted = ctx.computeOnClient(mc -> (Boolean) Mod.staticCall("util.RightClick", "unpaired"));
+            if (house && openedAt < 0 && held[1] == 0) {
+                keepInHouse(ctx, held, name.equals(FAR_KEY));
+            }
             ctx.waitTicks(1);
             if (t % 20 == 0) {
                 ctx.runOnClient(mc -> SimAcBloodFirst1118Tests.drawKeys(mc.getSingleplayerServer()));
@@ -240,8 +297,17 @@ public class SimAcRushTick1228Tests implements FabricClientGameTest {
                 if (l.contains("has no mobs yet - clicking once it does")) {
                     unmade = t;   // Hypixel makes them on a 10 tick check; a door opened before it loses the key
                 }
+                if (name.equals(FAR_MOB) && l.contains("[AutoClear] gave up on Deathmite")) {
+                    left = 2;
+                    leftAt = t;
+                }
                 if (l.contains("[Path] arrived: the server confirmed the last landing")) {
                     landed = t;
+                } else if (l.contains("[AutoClear] key: ") && l.contains("leaving it")) {
+                    left++;
+                    leftAt = t;
+                } else if (openedAt >= 0 && farKeyAt < 0 && l.contains("has obtained Wither Key")) {
+                    farKeyAt = t;
                 } else if (c.find() && clicked.add(c.group(1))) {
                     // A door he already stood at when its key came has no landing to be judged by.
                     int gap = landed < 0 ? 999 : t - landed;
@@ -259,6 +325,16 @@ public class SimAcRushTick1228Tests implements FabricClientGameTest {
                 }
             }
             seen = upTo;
+            if (house && openedAt < 0 && left >= 2 && t - leftAt > 60) {
+                openedAt = t;
+                onServer(ctx, () -> BlockPos.betweenClosed(WALL_FROM, WALL_TO).forEach(b ->
+                        server().overworld().setBlockAndUpdate(b, Blocks.AIR.defaultBlockState())));
+                onServer(ctx, () -> mobs(HOUSE_ROOM).forEach(m -> dev.testkit.compat.McEntities.setInvulnerable(m, false)));
+                t += 2;
+            }
+            if (openedAt >= 0 && farKeyAt < 0 && t - openedAt > MAX_AGAIN) {
+                break;
+            }
             if (name.equals(BACK) && told < 0 && SimAcHopTurn1128Tests.counter(ctx, "castSurvivors") > lived0) {
                 told = t;
                 onServer(ctx, () -> mobs().forEach(m -> dev.testkit.compat.McEntities.setInvulnerable(m, false)));
@@ -276,6 +352,20 @@ public class SimAcRushTick1228Tests implements FabricClientGameTest {
         }
         facts.add("Blood door open after " + doorAt + " ticks; door:ticks from landing to click " + clicks + "; Blood Key on tick "
                 + bloodKey + ", its trip or click on tick " + bloodTrip);
+        if (house) {
+            facts.add((name.equals(FAR_KEY) ? "the walled-in key left " + left + " time(s)" : "the room given up on tick " + leftAt)
+                    + ", the wall gone on tick " + openedAt + ", the key in hand on tick "
+                    + farKeyAt);
+            if (openedAt < 0) {
+                bad.add("the key was not left twice, or the room not given up: nothing was tested");
+            } else if (farKeyAt < 0) {
+                bad.add("the key was given up: not picked up within " + MAX_AGAIN + " ticks of its wall going");
+            }
+            if (doorAt < 0) {
+                bad.add("the Blood door never opened");
+            }
+            return;
+        }
         if (name.equals(PAIR)) {
             facts.add("door click to first cast " + toCast + " ticks, uses before it with that click still counted " + openUses);
             if (doorAt < 0 || toCast.size() < 2) {
