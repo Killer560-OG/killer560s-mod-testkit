@@ -125,7 +125,7 @@ public class SimPredictLook1227Tests implements FabricClientGameTest {
             hidden++;
             int[] sq = rect(ctx, t % 6 * 20, t / 6 * 20, 16, 16);
             List<int[]> on = on(fills, sq);
-            if (on.stream().noneMatch(f -> covers(f, sq) && dimmedType(ctx, f[4])) && !slashed(ctx, fills, sq)) {
+            if (on.stream().noneMatch(f -> covers(f, sq) && dimmedType(ctx, f[4])) && !striped(ctx, fills, sq)) {
                 failures.add("guessed tile " + t + " is not its whole square in a lightly dimmed type color: " + show(on));
             }
             if (on.stream().anyMatch(f -> (f[4] >>> 24) != 0xFF && !background(ctx, f))) {
@@ -223,7 +223,7 @@ public class SimPredictLook1227Tests implements FabricClientGameTest {
             }
         }
         // one puzzle still hidden. The bet is lowered so this small floor has rooms to mark: the drawing is what is on test
-        ctx.runOnClient(mc -> Mod.staticCall("livemap.LiveMapFeature", "resetGrid", "1227 slashes"));
+        ctx.runOnClient(mc -> Mod.staticCall("livemap.LiveMapFeature", "resetGrid", "1227 strips"));
         SimLayoutGuess1222Tests.showMap(ctx, LayoutGuess1222Cases.SHOT);
         ctx.waitTicks(60);
         setBet(ctx, 0.2f);
@@ -232,17 +232,25 @@ public class SimPredictLook1227Tests implements FabricClientGameTest {
         ctx.waitTicks(60);
         List<int[]> late = draw(ctx, new ArrayList<>());
         screenshot(ctx, "late");
+        // and at the smallest map size
+        Object roomPx = ctx.computeOnClient(mc -> Mod.get(MAP, "getRoomPx"));
+        ctx.runOnClient(mc -> Mod.call(Mod.cfg(MAP), "setRoomPx", 1));
+        ctx.waitTicks(10);
+        screenshot(ctx, "small");
+        ctx.runOnClient(mc -> Mod.call(Mod.cfg(MAP), "setRoomPx", roomPx));
+        ctx.waitTicks(5);
         int marked = 0;
         for (int t = 0; t < 36; t++) {
             int idx = t / 6 * 2 * 11 + t % 6 * 2;
             int[] sq = rect(ctx, t % 6 * 20, t / 6 * 20, 16, 16);
-            if (ctx.computeOnClient(mc -> (Boolean) Mod.staticCall(PL, "drawsAt", idx)) && slashed(ctx, late, sq)) {
+            if (ctx.computeOnClient(mc -> (Boolean) Mod.staticCall(PL, "drawsAt", idx)
+                    && !(Boolean) Mod.staticCall("livemap.HeldMap", "roomShown", idx)) && striped(ctx, late, sq)) {
                 marked++;
             }
         }
-        println(marked + " slashed tile(s)");
+        println(marked + " striped guessed tile(s)");
         if (marked == 0) {
-            failures.add("no guessed room has slashes");
+            failures.add("no guessed room has strips");
         }
         setBet(ctx, 0.5f);
         // chances in LayoutGuesser's order: normal, puzzle, trap, miniboss, blood, fairy, rare, entrance
@@ -281,16 +289,15 @@ public class SimPredictLook1227Tests implements FabricClientGameTest {
         return fills.stream().filter(f -> f[0] >= sq[0] && f[1] >= sq[1] && f[2] <= sq[2] && f[3] <= sq[3]).toList();
     }
 
-    /** The square is made of dimmed pieces of at least two special colors, on a slant: a row of it changes color. */
-    private static boolean slashed(ClientGameTestContext ctx, List<int[]> fills, int[] sq) {
+    /** The square is split into dimmed pieces of at least two special colors. */
+    private static boolean striped(ClientGameTestContext ctx, List<int[]> fills, int[] sq) {
         List<int[]> in = inside(fills, sq);
         long area = in.stream().mapToLong(f -> (long) (f[2] - f[0]) * (f[3] - f[1])).sum();
         long colors = Arrays.stream(new String[]{"PUZZLE", "TRAP", "CHAMPION"}).filter(type -> {
             int real = typeColor(ctx, type);
             return in.stream().anyMatch(f -> dimmed(f[4], real));
         }).count();
-        return area == (long) (sq[2] - sq[0]) * (sq[3] - sq[1]) && colors >= 2
-                && in.stream().allMatch(f -> f[3] - f[1] < (sq[3] - sq[1]) / 2);
+        return area == (long) (sq[2] - sq[0]) * (sq[3] - sq[1]) && colors >= 2;
     }
 
     /** The map's own background (LiveMapHudElement.paintMap): the one fill over its whole frame, under everything. */
