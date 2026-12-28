@@ -96,6 +96,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxTriggerDelayCases.register(s);
                     HxHisUse1225Cases.register(s); // holduse-others-1225
                     HxDoorAura1213Cases.register(s); // dooraura-1213
+                    HxDoorMoved1226Cases.register(s);
                     HxChestLockedCases.register(s); // chestwp-1212
                     HxTttLever1225Cases.register(s);
                     HxWeirdos4TickCases.register(s); // weirdos-4tick-1227
