@@ -24,6 +24,9 @@ import java.util.Locale;
  *       warp 1's (the old jar held it and sent it from there once mana was back).</li>
  *   <li>1224-hx-impact-start: a one-warp path starts while a Wither Impact's teleport is still on its way. That teleport is
  *       not the path's warp: no correction.</li>
+ *   <li>1227-hx-impact-two: two Wither Impacts in flight, the first answered before the path starts (his logs of 12-26,
+ *       22:52:18 and 23:09:57). The second one's teleport is not the path's warp either.</li>
+ *   <li>1227-hx-hop-start: the same with a plain Instant Transmission in flight (22:39:35).</li>
  * </ul>
  */
 final class HxWarp1224Cases {
@@ -44,11 +47,20 @@ final class HxWarp1224Cases {
             s.test("1224-hx-resettle-same-" + act, c -> resettle(c, act));
         }
         s.test("1224-hx-mana-refused", HxWarp1224Cases::manaRefused);
-        s.test("1224-hx-impact-start", HxWarp1224Cases::impactStart);
+        s.test("1224-hx-impact-start", c -> impactStart(c, 1));
+        s.test("1227-hx-impact-two", c -> impactStart(c, 2));
+        s.test("1227-hx-hop-start", c -> impactStart(c, 0));
     }
 
     private static int count(Session c, String getter) {
         return c.onClient(mc -> ((Number) Mod.staticCall(CE, getter)).intValue());
+    }
+
+    /** No ethermerge: sneaking or not, a use is Instant Transmission. */
+    private static final String AOTE = "minecraft:diamond_sword[custom_data={id:\"ASPECT_OF_THE_END\"},unbreakable={}]";
+
+    private static void use(Session c) {
+        c.onClient(mc -> mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND));
     }
 
     private static boolean feature(Packet<?> p) {
@@ -173,16 +185,17 @@ final class HxWarp1224Cases {
         }
     }
 
-    private static void impactStart(Session c) {
+    /** {@code casts} Wither Impacts before the path starts (of two, the first answered by then); 0 = one plain Instant Transmission. */
+    private static void impactStart(Session c, int casts) {
         if (!Mod.isCheat()) {
             c.skipLegit("legit jar: the map's warps are cheat-only");
             return;
         }
         try {
             HxStray1125Cases.area(c);
-            c.hx().give(3, HYPE);
+            c.hx().give(3, casts == 0 ? AOTE : HYPE);
             // A block in the air to the side: the path's look misses it once the dash has moved him.
-            BlockPos block = BlockPos.containing(XA, Y + 2, ZA + 14);
+            BlockPos block = BlockPos.containing(casts == 1 ? XA : XA + 8, Y + 2, ZA + 14);
             c.server().command("setblock " + block.getX() + " " + block.getY() + " " + block.getZ() + " smooth_stone");
             c.onClient(mc -> {
                 Latency.install(200);
@@ -196,8 +209,19 @@ final class HxWarp1224Cases {
             c.ctx().waitTicks(20);
             int corr0 = count(c, "serverCorrections");
             int foreign0 = count(c, "foreignLandings");
+            if (casts == 2) {
+                double x0 = c.onClient(mc -> mc.player.getX());
+                use(c);
+                c.ctx().waitTicks(3);
+                use(c);
+                for (int i = 0; i < 20 && c.onClient(mc -> mc.player.getX()) - x0 < 1; i++) {
+                    c.ctx().waitTicks(1);
+                }
+            }
             boolean started = c.onClient(mc -> {
-                mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
+                if (casts < 2) {
+                    mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
+                }
                 boolean direct = (Boolean) Mod.staticCall(CE, "etherDirectFast", block, (Runnable) () -> { });
                 Mod.staticCall(CE, "setExternalOwner", true);   // a path nobody owns is dropped while the Interactive Map is off
                 return direct;
@@ -210,9 +234,9 @@ final class HxWarp1224Cases {
             c.note(String.format(Locale.ROOT, "direct path started %b; %d warp use(s); %d correction(s), %d teleport(s) read as "
                     + "another's; ended %.2f,%.2f,%.2f", started, sends, corr, foreign, end.x, end.y, end.z));
             c.check(started && sends >= 1, "the one-warp path never sent its warp");
-            c.check(corr == 0 && foreign >= 1, "the Wither Impact's teleport was taken for the path's warp: " + corr
+            c.check(corr == 0 && foreign >= 1, "an earlier use's teleport was taken for the path's warp: " + corr
                     + " correction(s), " + foreign + " read as another's");
-            c.check(on(end, block), "planned again after the Wither Impact, the path did not arrive: " + end);
+            c.check(on(end, block), "planned again after the earlier teleport, the path did not arrive: " + end);
         } finally {
             c.onClient(mc -> {
                 Latency.remove();
