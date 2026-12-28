@@ -55,6 +55,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxGreenStart1122Cases.register(s);
                     HxGreenWarp1126Cases.register(s);
                     HxAcSpawnTrip1202Cases.register(s);
+                    HxZpewOffLog1223Cases.register(s); // zpew-off-log-1223: no [ZPEW] lines while the feature is off
                     HxAirStart1223Cases.register(s);
                     HxHopHisClick1202Cases.register(s);
                     HxQuizWarp1129Cases.register(s);
