@@ -460,6 +460,7 @@ public final class SimTrapLeave1225Tests {
             tick++;
             at.add(mc.player.position());
             jumps.add(mc.player.input.keyPresses.jump());
+            long from = LogTap.mark(); // real: what the server thread logs during the loop belongs to the next tick
             for (String l : LogTap.since(seen)) {
                 if (landAt < 0 && l.contains("Start-node warp landed")) {
                     landAt = tick;
@@ -487,7 +488,7 @@ public final class SimTrapLeave1225Tests {
                     said.add("t" + (tick - walkAt) + " " + l.substring(Math.max(0, l.indexOf('['))));
                 }
             }
-            seen = LogTap.mark();
+            seen = real ? from : LogTap.mark();
             if (!real && awaitAt >= 0 && secretAt < 0 && walkAt < 0 && tick >= awaitAt + 10) {
                 // The sim's trap places no secret: one is counted through AwaitEvents' own click path.
                 BlockPos lever = mc.player.blockPosition().above(4);

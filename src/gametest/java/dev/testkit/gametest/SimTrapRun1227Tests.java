@@ -24,10 +24,19 @@ public final class SimTrapRun1227Tests implements FabricClientGameTest {
             new Run("New Trap", true, 270, 311, 95), new Run("New Trap", false, 0, 400, 90), new Run("New Trap", true, 180, 500, 85),
             new Run("New Trap", false, 90, 650, 85), new Run("New Trap", true, 90, 200, 120), new Run("New Trap", true, 270, 100, 190));
 
+    /** Sets Burst Multi Break. @return what it was */
+    private static boolean burst(boolean on) {
+        Object cfg = ModUnderTest.config("com.killer560.hub.dungeonextras.DungeonExtrasConfig");
+        boolean was = (Boolean) ModUnderTest.call(cfg, "isBreakerAuraBurstMultiBreakRaw", new Class<?>[]{}, new Object[]{});
+        ModUnderTest.set(cfg, "setBreakerAuraBurstMultiBreak", on);
+        return was;
+    }
+
     @Override
     public void runTest(ClientGameTestContext ctx) {
         SimTrapLeave1225Tests.run(ctx, "1227-sim-trap-run", (failures, name) -> {
             ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config("com.killer560.hub.cheatutils.CheatUtilsConfig"), "setSecretAuraEnabled", true));
+            boolean burst = ctx.computeOnClient(mc -> burst(true)); // as he plays: every block of a node in one tick
             for (Run r : RUNS) {
                 SimTrapRoutes1121Tests.oneFloor(ctx, failures, r.trap, r.rot, (c, f, trap, rot, tag, north) -> {
                     boolean old = trap.equals("Old Trap");
@@ -59,6 +68,7 @@ public final class SimTrapRun1227Tests implements FabricClientGameTest {
                     w.said.forEach(l -> SimTrapLeave1225Tests.println(name, (bad ? "  ! " : "    ") + l));
                 });
             }
+            ctx.runOnClient(mc -> burst(burst));
             ctx.runOnClient(mc -> ModUnderTest.turnOff("com.killer560.hub.cheatutils.CheatUtilsConfig", "setSecretAuraEnabled"));
         });
     }
