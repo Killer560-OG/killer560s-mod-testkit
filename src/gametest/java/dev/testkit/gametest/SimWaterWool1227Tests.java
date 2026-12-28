@@ -14,7 +14,7 @@ import net.minecraft.world.level.block.state.BlockState;
  * pistons under it settle about 3 ticks later (81 of his visits, logger sessions). The solver has to have its clicks up within a tick of the first
  * update, and Auto Water Board must not click a lever before the last piston is still.
  * <ul>
- *   <li>93-solve-waterboard-woolwarp1227: board 1, a warp to the first lever: it is under way before the doors are still.</li>
+ *   <li>93-solve-waterboard-woolwarp1227: the diamond lever is first, a warp away: the clicks are up before the doors are still.</li>
  *   <li>93-solve-waterboard-woolhold1227: board 0, the water lever is first and in reach; the doors take 12 ticks, the click waits for them.</li>
  * </ul>
  */
@@ -188,7 +188,7 @@ public final class SimWaterWool1227Tests {
     }
 
     public static final class Warp extends Wool {
-        public Warp() { super("waterboard-woolwarp1227", 1, "123", 3, 6); }
+        public Warp() { super("waterboard-woolwarp1227", 0, "134", 3, 6); }
     }
 
     public static final class Hold extends Wool {
