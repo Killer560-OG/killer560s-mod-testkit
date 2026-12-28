@@ -51,7 +51,7 @@ public class SimApCharges1226Tests implements FabricClientGameTest {
     private static final String BREAKER = "roomsim.SimBreakerState";
     private static final String COORDS = "autoroutes.RouteCoords";
     private static final Pattern PICK = Pattern.compile("\\| pick (SECRET|CLEAR|PUZZLE|EXPLORE) (.+?) -?[\\d.]+/[\\d.]+s=");
-    private static final Pattern QUEUED = Pattern.compile("\\[Path\\] the search to .*? waited ([\\d.]+) ms for the planner thread");
+    private static final Pattern RAN = Pattern.compile("\\[Path\\] running .*\\(queued ([\\d.]+) ms, searched ([\\d.]+) ms\\)");
     private static final Pattern WAITED = Pattern.compile("Breaker: \\d+ charge\\(s\\) after waiting (\\d+) tick");
 
     /** Read off the floor with its chunks there; room coordinates, so they hold for the same floor out of sight. */
@@ -334,7 +334,8 @@ public class SimApCharges1226Tests implements FabricClientGameTest {
         boolean waiting = false;
         int over = -1;
         int setOff = -1;
-        double queued = -1;
+        double queued = 0;
+        double searched = 0;
         int t = 0;
         for (; t < 1200 && (over < 0 || t < over + 20); t++) {
             ctx.waitTicks(1);
@@ -342,12 +343,13 @@ public class SimApCharges1226Tests implements FabricClientGameTest {
             for (String l : LogTap.between(seen, upTo)) {
                 Matcher p = PICK.matcher(l);
                 Matcher w = WAITED.matcher(l);
-                Matcher q = QUEUED.matcher(l);
-                if (queued < 0 && q.find()) {
-                    queued = Double.parseDouble(q.group(1));
-                }
                 if (setOff < 0 && l.contains("[Path] running ")) {
                     setOff = t;
+                    Matcher q = RAN.matcher(l);
+                    if (q.find()) {
+                        queued = Double.parseDouble(q.group(1));
+                        searched = Double.parseDouble(q.group(2));
+                    }
                 }
                 if (l.contains("[Autopilot]") && p.find()) {
                     String room = p.group(2);
@@ -375,16 +377,17 @@ public class SimApCharges1226Tests implements FabricClientGameTest {
         }
         facts.add(0, "started with " + charges + " charge(s), " + loaded + " on the client; picks " + picks + "; waited " + waited
                 + " tick(s) for charges; " + broken + " of " + BLOCKS + " blocks broken; first trip set off at " + setOff
-                + " after " + queued + " ms in line");
+                + " after " + queued + " ms in line and " + searched + " ms of search");
         List<String> rooms = picks.stream().filter(p -> p.startsWith("SECRET ")).map(p -> p.substring(7, p.lastIndexOf(" at "))).distinct().toList();
         if (charges > 3) {
             bad = "the premise failed: " + charges + " charges at the start";
         } else if (loaded.isEmpty() != name.equals(FAR)) {
             bad = "the premise failed: the rooms' chunks on the client at the start are " + loaded;
-        } else if (name.equals(FAR) && (setOff < 0 || setOff - Math.ceil(queued / 50) > MOST_WAIT)) {
-            // Behind the stopped search it waits for the planner thread, which is still building the floor graph both need.
+        } else if (name.equals(FAR) && (setOff < 0 || setOff - Math.ceil((queued + searched) / 50) > MOST_WAIT)) {
+            // Behind the stopped search it waits for the planner thread (still building the floor graph both need), then
+            // searches that cold graph; a press swallowed and tried again later shows as time beyond those two.
             bad = "the first trip, pressed right behind the stopped one, did not set off within " + MOST_WAIT
-                    + " ticks of the planner thread being free: tick " + setOff + ", " + queued + " ms in line";
+                    + " ticks of its own search: tick " + setOff + ", " + queued + " ms in line, " + searched + " ms of search";
         } else if (broken < BLOCKS) {
             bad = "the breaker node never broke its blocks";
         } else if (waited > MOST_WAIT) {
