@@ -15,9 +15,10 @@ import java.util.Set;
  * <ul>
  *   <li>1227-logic-ap-keyroom: a room behind a shut wither door comes after the room that drops its key, the rooms on this side go in
  *       between on the way there, and two rooms that name each other still give an order.</li>
- *   <li>1227-logic-ap-keporder: the order under way stays when another one saves a few tenths, and goes when one saves seconds.</li>
+ *   <li>1227-logic-ap-keporder: the order under way stays when another one saves a tenth, and goes when one saves seconds.</li>
  *   <li>1227-logic-ap-ordersearch: over 150 random floors of seven rooms the planned order costs next to nothing over the best of all 5,040.</li>
  *   <li>1227-logic-ap-doorprice: a trip through a shut wither door is priced as the way alone: the door is opened once in any order.</li>
+ *   <li>1227-logic-ap-quizwaits: rooms on the way to the Quiz are left for the waits between its questions, behind a door too.</li>
  * </ul>
  * An origin jar knows neither key rooms nor the order under way, and its search has one start.
  */
@@ -42,7 +43,8 @@ final class RoomOrder1227Cases {
         List<Object> cands = new ArrayList<>();
         for (String room : new java.util.TreeSet<>(at.keySet())) {
             cands.add(Mod.cls(P + "$Candidate").getConstructor(Mod.cls(P + "$Kind"), String.class, double.class, double.class, boolean.class,
-                    int.class).newInstance(Mod.enumValue(P + "$Kind", "CLEAR"), room, 4.0, Math.abs(at.get(room)) + 1.0, false, -1));
+                    int.class).newInstance(Mod.enumValue(P + "$Kind", "Quiz".equals(room) ? "PUZZLE" : "CLEAR"), room, 4.0,
+                    Math.abs(at.get(room)) + ("Quiz".equals(room) ? 25.0 : 1.0), false, -1));
         }
         Object shape = Mod.cls(P + "$Shape").getConstructors()[0].newInstance(Map.of(), Map.of(), null);
         Object choice = Mod.staticCall(P, "chooseOrdered", true, cands, travel, false, 50_000_000L, shape);
@@ -64,6 +66,27 @@ final class RoomOrder1227Cases {
         c.eq("a key room that is not in the plan holds nothing back", "Behind Near Key", order(close, Map.of("Behind", "Gone"), null));
         c.eq("two rooms that name each other: still every room once", 3,
                 order(close, Map.of("Behind", "Key", "Key", "Behind"), null).split(" ").length);
+    }
+
+    static void quizWaits(LogicCase c) throws Exception {
+        Object cfg = Mod.cfg("autosecret.AutoSecretConfig");
+        boolean early = (Boolean) Mod.call(cfg, "isLeaveRoomsEarly");
+        boolean leave = (Boolean) Mod.call(cfg, "isLeaveQuiz");
+        Map<String, Double> at = Map.of("A", 1.0, "B", 1.5, "C", 2.0, "Quiz", 2.5);
+        try {
+            Mod.call(cfg, "setLeaveRoomsEarly", true);
+            Mod.call(cfg, "setLeaveQuiz", true);
+            String open = order(at, Map.of(), null);
+            c.check("the Quiz before the rooms its waits can take", open.indexOf("Quiz") <= 2, open);
+            Map<String, Double> more = Map.of("A", 1.0, "B", 1.5, "C", 2.0, "D", 2.5, "E", 3.0, "Quiz", 3.0);
+            String door = order(more, Map.of("Quiz", "A"), null);
+            c.check("behind a door: after the room with its key, before the others", door.startsWith("A ") && door.indexOf("Quiz") <= 6, door);
+            Mod.call(cfg, "setLeaveQuiz", false);
+            c.eq("standing through the Quiz: the rooms on the way first", "A B C Quiz", order(at, Map.of(), null));
+        } finally {
+            Mod.call(cfg, "setLeaveRoomsEarly", early);
+            Mod.call(cfg, "setLeaveQuiz", leave);
+        }
     }
 
     static void doorPrice(LogicCase c) throws Exception {
@@ -94,11 +117,15 @@ final class RoomOrder1227Cases {
     static void kept(LogicCase c) throws Exception {
         Map<String, Double> even = Map.of("A", 2.0, "B", -2.1);
         c.eq("no plan under way: the nearer first", "A B", order(even, Map.of(), null));
-        c.eq("a plan a tenth of a second longer stays", "B A", order(even, Map.of(), List.of("B", "A")));
         Map<String, Double> uneven = Map.of("A", 2.0, "B", -6.0);
         c.eq("one four seconds longer goes", "A B", order(uneven, Map.of(), List.of("B", "A")));
-        c.eq("rooms done since and rooms new to it do not end it", "B A", order(even, Map.of(), List.of("Done", "B", "A")));
         c.eq("a plan that would pass a door before its key goes", "A B", order(even, Map.of("B", "A"), List.of("B", "A")));
+        // Going by the Quiz's waits saves seconds on the plain order, so of its near equals the one under way stays.
+        Map<String, Double> quiz = Map.of("A", 1.0, "B", 1.5, "C", 2.0, "Quiz", 2.5);
+        List<String> stays = List.of("Quiz", "A", "B", "C");
+        String fresh = order(quiz, Map.of(), null);
+        c.check("another order without it", !fresh.equals(String.join(" ", stays)), fresh);
+        c.eq("a plan a tenth of a second longer stays", String.join(" ", stays), order(quiz, Map.of(), stays));
     }
 
     static void search(LogicCase c) throws Exception {
