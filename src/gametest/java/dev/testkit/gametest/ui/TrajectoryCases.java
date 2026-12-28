@@ -230,6 +230,20 @@ final class TrajectoryCases {
         });
     }
 
+    /** Every arc starts {@code side} blocks beside the middle of his eye, on the right hand, and 0.1 below it. */
+    private static void startsAt(UiCase c, Drawn d, double side) {
+        Vec3 eye = c.onClient(mc -> mc.player.getEyePosition());
+        double yaw = Math.toRadians(30);
+        Vec3 want = eye.add(-Math.cos(yaw) * side, -0.1, -Math.sin(yaw) * side);
+        c.check(!d.firstSteps.isEmpty(), "no arc to measure the start of");
+        for (Vec3[] s : d.firstSteps) {
+            Vec3 off = s[0].subtract(eye);
+            c.note(String.format(Locale.ROOT, "arc starts %.3f, %.3f, %.3f from the eye", off.x, off.y, off.z));
+            c.check(s[0].distanceTo(want) < 0.005, String.format(Locale.ROOT,
+                    "a %s arc starts %.3f blocks from where the arrow does", d.kind, s[0].distanceTo(want)));
+        }
+    }
+
     /** Minecraft yaw of a direction: x = -sin(yaw), z = cos(yaw). */
     private static double yawOf(Vec3 d) {
         return Math.toDegrees(Math.atan2(-d.x, d.z));
@@ -305,6 +319,7 @@ final class TrajectoryCases {
             Drawn d = drawn(c);
             c.note("views: " + d.describe());
             c.check("SHORTBOW".equals(d.kind) && d.arcs == 1, "a lore-only shortbow drew " + d.describe());
+            startsAt(c, d, 0); // as Hypixel's: 390 recorded Terminator arrows, 217 one-arrow shots
             if (!d.firstSteps.isEmpty()) {
                 double len = d.firstSteps.get(0)[1].subtract(d.firstSteps.get(0)[0]).length();
                 c.check(Math.abs(len - 3.0) < 0.02, String.format(Locale.ROOT,
@@ -351,6 +366,7 @@ final class TrajectoryCases {
                 c.problem("a Terminator drew " + level.arcs + " arc(s), want 3");
                 return;
             }
+            startsAt(c, level, 0);
             double centre = yawOf(level.firstSteps.get(1)[1].subtract(level.firstSteps.get(1)[0]));
             double left = yawOf(level.firstSteps.get(0)[1].subtract(level.firstSteps.get(0)[0]));
             double right = yawOf(level.firstSteps.get(2)[1].subtract(level.firstSteps.get(2)[0]));
@@ -420,6 +436,7 @@ final class TrajectoryCases {
             Drawn early = drawn(c);
             c.ticks(25);
             Drawn full = drawn(c);
+            startsAt(c, full, 0.16);
             c.ctx().getInput().releaseKey(o -> o.keyUse);
             c.ticks(5);
             Drawn released = drawn(c);
