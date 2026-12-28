@@ -287,6 +287,11 @@ final class TrajectoryCases {
 
     /** Cyan pixels the feature adds to the current scene: one frame OFF, one ON. */
     private static int arcPixels(UiCase c, String label) {
+        // A recipe toast still sliding in between the two frames puts its black edge over the sky: 63 "cyan" px.
+        c.onClient(mc -> {
+            McCompat.clearChatAndToasts(mc);
+            return null;
+        });
         enabled(c, false);
         BufferedImage off = shot(c, label + "-off");
         enabled(c, true);
