@@ -87,6 +87,8 @@ public class SimApRoomPick1130Tests implements FabricClientGameTest {
         }
     }
 
+    private static final String OTHER_DOOR = "another door took the failed trips: ";
+
     private static void keyOrder(ClientGameTestContext ctx, List<String> allFailures) {
         List<String> fails = new ArrayList<>();
         int[] seen = new int[2];
@@ -176,6 +178,19 @@ public class SimApRoomPick1130Tests implements FabricClientGameTest {
 
     private static void one(ClientGameTestContext ctx, String name, int failedTrips, List<String> allFailures) {
         List<String> fails = new ArrayList<>();
+        // The floor is random: the failed trips can land on another wither door on the way, and nothing is judged then.
+        for (int floor = 0; floor < 3; floor++) {
+            fails.clear();
+            floor(ctx, name, failedTrips, fails);
+            if (fails.stream().noneMatch(f -> f.startsWith(OTHER_DOOR))) {
+                break;
+            }
+            SimAp1126Tests.println(name, "floor " + (floor + 1) + " judged nothing: " + fails);
+        }
+        SimAp1126Tests.verdict(name, fails, allFailures);
+    }
+
+    private static void floor(ClientGameTestContext ctx, String name, int failedTrips, List<String> fails) {
         Map<Integer, String> pins = new HashMap<>();
         pins.put(0, "Entrance");
         pins.put(1, "Ice Fill");
@@ -191,7 +206,6 @@ public class SimApRoomPick1130Tests implements FabricClientGameTest {
                 SimAp1126Tests.cleanup(ctx);
             }
         }
-        SimAp1126Tests.verdict(name, fails, allFailures);
     }
 
     private static void body(ClientGameTestContext ctx, String name, int failedTrips, String tag, List<String> fails) {
@@ -284,7 +298,9 @@ public class SimApRoomPick1130Tests implements FabricClientGameTest {
             fails.add("the first pick after the door opened for Ice Fill was not Ice Fill: " + r);
         }
         if (failedTrips > 0 && (skippedAt < 0 || reviveAt < 0)) {
-            fails.add("the door was not given up and taken back (the case did not run as built): " + r);
+            boolean other = skippedAt < 0 && LogTap.since(mark).stream().anyMatch(l -> l.contains("trip to the door at cell ")
+                    && l.contains("leaving it out") && !l.contains("door at cell " + witherDoor + " "));
+            fails.add((other ? OTHER_DOOR : "") + "the door was not given up and taken back (the case did not run as built): " + r);
         }
         if (stopAt >= 0 && iceDoneAt < 0) {
             fails.add("the Autopilot stopped with Ice Fill still behind the door: " + r);
