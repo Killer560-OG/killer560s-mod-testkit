@@ -45,6 +45,7 @@ import java.util.Map;
  * 1223-logic-profile-work-survives-exit a Profiles page button that was at its files when the game crashed got done (same class)
  * 1224-ui-feature-page, -shots  Home's Modules card and Add More Modules of a picked jar (FeaturePage1224Cases), TEST thread
  * 1222-logic-picked-no-mainmenu a jar picked without Main Menu draws the mod's buttons (PickedDraw1222Cases), TEST thread
+ * 1223-logic-luck-accounts    How Lucky Are You's chest bonuses stay with their account (LuckAccounts1223Cases), TEST thread
  * 1222-logic-picked-links      every class links with only what its module requires (PickedLinks1222Cases), TEST thread
  * 1222-logic-picked-calls      features on a jar picked without a module they used to call (PickedCalls1222Cases), TEST
  *                              thread: it opens and closes a singleplayer world
@@ -74,6 +75,7 @@ public class LogicSuite implements FabricClientGameTest {
         PickedJarCases.run(ctx);
         FeaturePage1224Cases.run(ctx);
         PickedDraw1222Cases.run(ctx);
+        LogicCase.runOffClient(ctx, "1223-logic-luck-accounts", c -> LuckAccounts1223Cases.accounts(ctx, c));
         PickedLinks1222Cases.run(ctx);
         PickedCalls1222Cases.run(ctx);
         LogicCase.run(ctx, PlainLanding1225Cases.NAME, PlainLanding1225Cases::casts);
