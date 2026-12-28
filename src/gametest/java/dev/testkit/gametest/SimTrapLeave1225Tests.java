@@ -482,7 +482,7 @@ public final class SimTrapLeave1225Tests {
                 lost += walkAt >= 0 && l.contains("holding still") ? 1 : 0;
                 refused += walkAt >= 0 && l.contains("cannot use abilities in this room") ? 1 : 0;
                 left |= l.contains("[AutoTrap] left " + trap);
-                if (walkAt >= 0 && said.size() < 60 && (l.contains("[TrapWalk]") || l.contains("[AutoTrap]") || l.contains("[AutoSecret]")
+                if (walkAt >= 0 && said.size() < (real ? 900 : 60) && (l.contains("[TrapWalk]") || l.contains("[AutoTrap]") || l.contains("[AutoSecret]")
                         || l.contains("[AutoRoutes] Node #") || real && (l.contains("[AutoRoutes]") || l.contains("Sim secret")))) {
                     said.add("t" + (tick - walkAt) + " " + l.substring(Math.max(0, l.indexOf('['))));
                 }
