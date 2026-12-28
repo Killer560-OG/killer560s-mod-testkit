@@ -119,7 +119,7 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
     private static final String LATER_AP = "1227-sim-ap-keylater";
     /**
      * The same floor, Auto Clear. GIVEN: K's mob dies to no cast, so K is given up with the far key left; its door is next
-     * then, and the key is fetched, with no second go at K first. MATE: a teammate takes the left key while K's mob lives:
+     * then, and the key is fetched, with no second go at K before or behind it. MATE: a teammate takes the left key while K's mob lives:
      * no trip to a key that is gone, and the door is opened within {@link #MATE_TICKS} ticks of K's mob dying.
      */
     private static final String GIVEN = "1228-sim-ac-keylater-given";
@@ -1239,8 +1239,9 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
                 failures.add(label + ": the left key was not fetched once its door was next (trip t=" + tripAt + ", had t="
                         + keyAt + ", given up t=" + gaveUpAt + ")");
             }
-            if (backAt >= 0 && (keyAt < 0 || backAt < keyAt)) {
-                failures.add(label + ": it went back to " + s.key() + " at t=" + backAt + " with the key lying in view");
+            if (backAt >= 0) {
+                failures.add(label + ": it went back to " + s.key() + " at t=" + backAt + " with the key lying in view, in hand"
+                        + " or just spent on the door");
             }
         }
         if (doorAt < 0 || !xDead) {
