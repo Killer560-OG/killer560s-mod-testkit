@@ -374,6 +374,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             s.test("62-argrim-1223-boomcool-same-attack", c -> caseBoomRetry(c, dev.testkit.gametest.SameTick.Act.ATTACK, true));
             s.test("62-argrim-1223-boomcool-same-swap", c -> caseBoomRetry(c, dev.testkit.gametest.SameTick.Act.SWAP, true));
             s.test("62-argrim-1223-boomcool-same-tp", c -> caseBoomRetry(c, dev.testkit.gametest.SameTick.Act.TP, true));
+            // ghostuse-1222: his right clicks with the Superboom under 150 ms of server lag. The control sends his clicks on
+            // the TNT only his client has (GrimAC AirLiquidPlace with or without the mod); the case leaves them out.
+            s.testExpectingFlags("62-argrim-1222-ghostuse-control", c -> caseGhostUse(c, false));
+            s.test("62-argrim-1222-ghostuse", c -> caseGhostUse(c, true));
             s.test("62-argrim-1202-boomlid", c -> caseBoomLid(c, "", null));
             s.test("62-argrim-1202-boomlid-once", c -> caseBoomLid(c, "once", null));
             s.test("62-argrim-1202-boomlid-same-use", c -> caseBoomLid(c, "", dev.testkit.gametest.SameTick.Act.USE_CLICK));
@@ -3937,11 +3941,41 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     }
 
     /**
+     * ghostuse-1222: {@link #caseBoomRetry} with his right clicks under 150 ms of server lag. With the Superboom in hand each
+     * click leaves a TNT only his client has until the server's refusal is back, and GrimAC learns a placed block only from
+     * the movement packet after the click: his next click, on that TNT, is judged against air (AirLiquidPlace) with or
+     * without the mod. The control sends those clicks and must draw the flag; the case leaves them out and must not.
+     */
+    private static void caseGhostUse(Session c, boolean guard) {
+        ClientGameTestContext ctx = c.ctx();
+        ctx.runOnClient(mc -> dev.testkit.harness.Latency.install(150));
+        ctx.waitTicks(20);
+        try {
+            int skipped = caseBoomRetry(c, dev.testkit.gametest.SameTick.Act.USE_CLICK, false, guard);
+            List<String> flags = c.scenario().flags();
+            if (guard) {
+                check(skipped >= 1, "no click of his met a block only his client had, so the case proves nothing");
+            } else {
+                check(skipped == 0 && flags.stream().anyMatch(f -> f.contains("AirLiquidPlace")),
+                        "the control drew no AirLiquidPlace (left out " + skipped + ", GrimAC said " + flags + ")");
+            }
+        } finally {
+            ctx.runOnClient(mc -> dev.testkit.harness.Latency.remove());
+            ctx.waitTicks(10);
+        }
+    }
+
+    /**
      * {@code cool} (boomanswer-1223): the server answers as Hypixel does, an explosion for every boom it takes and a bare ack
      * for one within its cooldown (11 ticks here, so the booms that go 8, 9 and 10 ticks behind the first are refused). A
      * refused boom must go again at that answer, however often, his own action in the ticks of the wait and of the taps.
      */
     private static void caseBoomRetry(Session c, dev.testkit.gametest.SameTick.Act act, boolean cool) {
+        caseBoomRetry(c, act, cool, true);
+    }
+
+    /** {@code guard} false sends his clicks on blocks only his client has too; answers how many of his clicks were left out. */
+    private static int caseBoomRetry(Session c, dev.testkit.gametest.SameTick.Act act, boolean cool, boolean guard) {
         ClientGameTestContext ctx = c.ctx();
         resetRoutes(ctx);
         arena(ctx, false);
@@ -3970,6 +4004,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                             .armedBy(() -> LogTap.since(m).stream().anyMatch(l -> l.contains("sending it again")
                                     || cool && l.contains("too close behind the last Superboom")));
                     t.allow(6);
+                    t.ghostGuard(guard);
                     return t;
                 });
                 ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.start());
@@ -3999,12 +4034,15 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             printTrace("boomretry", s);
             JsonObject stats = stats();
             long again = LogTap.since(m).stream().filter(l -> l.contains("sending it again")).count();
+            int skipped = 0;
             if (st != null) {
+                skipped = st.ghostSkips();
                 dev.testkit.gametest.SameTick.judge(c, st, "boomretry " + act, dev.testkit.gametest.SameTick.Expect.ACTED);
                 st = null;
             }
             c.note("boomretry: " + stats.get("superbooms").getAsInt() + " superboom(s) went off, " + stats.get("boomDrops")
-                    .getAsInt() + " dropped, resent " + again + ", both walls gone " + gone);
+                    .getAsInt() + " dropped, resent " + again + ", both walls gone " + gone + ", his clicks left out "
+                    + skipped);
             check(stats.get("boomDrops").getAsInt() >= 1, "the server dropped no boom, so the case proves nothing");
             check(again >= 1, "boom #2 was dropped but never sent again");
             check(gone, "the dropped boom's wall still stands (east " + blockAir(ctx, 10, F + 1, 17) + ", other "
@@ -4021,6 +4059,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 check(act != null || sent.get(sent.size() - 1) - sent.get(0) <= 16, "the refused boom waited to go again: " + sent);
             }
             noteFlags(c, s);
+            return skipped;
         } finally {
             c.server().command("kill @e[type=minecraft:zombie]"); // a left one takes the next case's right click
             c.hx().call("dungeon.boomGap", new JsonObject());

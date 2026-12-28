@@ -433,6 +433,7 @@
 			"dev.testkit.gametest.SecretAuraRulesTests",
 			"dev.testkit.gametest.LeverReachAuraTests",
 			"dev.testkit.gametest.SkullEdgeLogicTests",
+			"dev.testkit.gametest.Ap3BoomChat1216LogicTests",
 			"dev.testkit.gametest.WaterAnchor1216LogicTests",
 			"dev.testkit.gametest.TpMazeYaw1216LogicTests",
 			"dev.testkit.gametest.SimAuraSkipTests",
