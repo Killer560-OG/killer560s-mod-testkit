@@ -503,7 +503,7 @@ public final class SimPuzzleDoneTests {
         @Override
         void tick(ClientGameTestContext ctx, int t, int solvedAt, boolean container) {
             for (String l : LogTap.since(seen)) {
-                shot |= l.contains("[AutoIcePath] shot 1 from");
+                shot |= l.contains("[AutoIcePath] hit 1 from");
             }
             boolean gone = left >= 0;
             super.tick(ctx, t, solvedAt, container);
