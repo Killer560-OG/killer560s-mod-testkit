@@ -85,6 +85,7 @@
 			"dev.testkit.gametest.SimFloorShapeTests",
 			"dev.testkit.gametest.SimRunTests",
 			"dev.testkit.gametest.SimAutoStartTests",
+			"dev.testkit.gametest.SimWaterGate1216Tests",
 			"dev.testkit.gametest.SimGreenStart1122Tests",
 			"dev.testkit.gametest.SimEntranceExit1126Tests",
 			"dev.testkit.gametest.SimMapEditorTests",
