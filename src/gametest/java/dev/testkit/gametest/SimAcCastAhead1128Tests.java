@@ -42,6 +42,11 @@ import java.util.List;
  *       next trip in the room starts from that landing, before its answer (the server's packets come 100 ms late). Asserts the floor cleared with no correction, at
  *       least {@link #MIN_TRIPS_AHEAD} such trips ({@code tripsAhead}) and as many warps on the tick after a cast ahead. Prints
  *       the gaps from cast to next warp and the room ticks (origin has no such trip and no one-tick gap: FAIL).</li>
+ *   <li><b>1228-sim-ac-castahead-afterclick</b> (mod roomkill-worst-1228): in the tick of each mob trip's last warp the mod
+ *       is told of a block click that is still waiting for its second half (a secret or a door clicked on the way; a packet
+ *       of it is not sent, so the sim has no click stored). A use in the air goes off with one stored (655 of 655 warps and
+ *       27 of 30 casts in his 12-27 and 12-28 recordings). Asserts at least {@link #MIN_AHEAD_CLICKED} casts ahead on the
+ *       tick after such a click, no correction, the floor cleared (origin sends none: FAIL).</li>
  * </ul>
  * All give their own PASS row on a legit jar (Auto Clear refuses to start there).
  */
@@ -54,6 +59,12 @@ public class SimAcCastAhead1128Tests implements FabricClientGameTest {
     private static final String EXEC = "com.killer560.hub.livemap.autoclear.ClearExecutor";
     private static final String GO_ON = "1228-sim-ac-goonahead";
     private static final int MIN_TRIPS_AHEAD = 5;
+    private static final String CLICKED = "1228-sim-ac-castahead-afterclick";
+    private static final int MIN_AHEAD_CLICKED = 4;
+    private static boolean clickOn;
+    private static long clickedTick = -1;
+    private static int clicksMade;
+    private static int aheadClicked;
     /** The sim answers a warp inside the tick; a real landing comes 2 to 3 ticks after its use. */
     private static final int LAG_MS = 100;
     private static boolean lagWanted;
@@ -103,6 +114,9 @@ public class SimAcCastAhead1128Tests implements FabricClientGameTest {
         }
         if (!Scenario.skip(GO_ON)) {
             run(ctx, GO_ON, false);
+        }
+        if (!Scenario.skip(CLICKED)) {
+            run(ctx, CLICKED, false);
         }
     }
 
@@ -162,7 +176,11 @@ public class SimAcCastAhead1128Tests implements FabricClientGameTest {
             aheadSoon = false;
             nextTrialAt = 4;
             trialsOn = blocked;
-            lagWanted = name.equals(GO_ON);
+            clickOn = name.equals(CLICKED);
+            clickedTick = -1;
+            clicksMade = 0;
+            aheadClicked = 0;
+            lagWanted = name.equals(GO_ON) || clickOn;
             probing = true;
         });
         List<SimAutoClearSpeedTests.RoomTime> rooms = new ArrayList<>();
@@ -172,6 +190,7 @@ public class SimAcCastAhead1128Tests implements FabricClientGameTest {
         } finally {
             ctx.runOnClient(mc -> {
                 probing = false;
+                clickOn = false;
                 wantTrial = false;
                 lagWanted = false;
                 Latency.remove();
@@ -205,11 +224,31 @@ public class SimAcCastAhead1128Tests implements FabricClientGameTest {
             problems.add("trips from a landing in flight " + (trips0 < 0 ? "none" : tripsAhead) + ", warps on the tick after a"
                     + " cast ahead " + w[1] + ", want at least " + MIN_TRIPS_AHEAD + " of each");
         }
+        if (name.equals(GO_ON)) {
+            long again = LogTap.since(m).stream().filter(SimAcCastAhead1128Tests::searchedAgain).count();
+            println(name, "RESULT paths searched ahead and thrown away for a trip to the same block " + again);
+            if (again > 0) {
+                problems.add(again + " path(s) searched ahead were searched again for a trip to the same block");
+            }
+            int across = castsAcross(LogTap.since(m));
+            println(name, "RESULT casts across that waited for a landing its cast had already gone ahead of " + across);
+            if (across > 1) {   // 4 or 5 before roomkill-worst-1228, 0 since
+                problems.add(across + " casts across waited for the landing where one warp reaches the same mobs");
+            }
+        }
         long notCleared = rooms.stream().filter(r -> !r.cleared()).count();
         if (rooms.size() < 10 || notCleared > 0) {
             problems.add(rooms.size() + " room line(s), " + notCleared + " not cleared - the floor was not cleared");
         }
-        if (ahead0 < 0 || ahead - ahead0 < (blocked ? 1 : MIN_AHEAD)) {
+        if (name.equals(CLICKED)) {
+            int clicks = ctx.computeOnClient(mc -> clicksMade);
+            int after = ctx.computeOnClient(mc -> aheadClicked);
+            println(name, "RESULT block clicks waiting at a trip's last warp " + clicks + ", casts ahead on the next tick " + after);
+            if (after < MIN_AHEAD_CLICKED) {
+                problems.add("casts ahead on the tick after a block click " + after + " of " + clicks + ", want at least "
+                        + MIN_AHEAD_CLICKED);
+            }
+        } else if (ahead0 < 0 || ahead - ahead0 < (blocked ? 1 : MIN_AHEAD)) {
             problems.add("casts ahead of the landing " + ahead0 + " -> " + ahead + ", want at least "
                     + (blocked ? 1 : MIN_AHEAD) + " more");
         }
@@ -217,7 +256,7 @@ public class SimAcCastAhead1128Tests implements FabricClientGameTest {
             problems.add("uses ahead on the wire " + (uses - uses0) + " for " + (ahead - ahead0) + " cast(s) ahead");
         }
         if (!blocked) {
-            if (trips < MIN_AHEAD || g[1] * 100 < MIN_ONE_TICK_PCT * trips) {
+            if (!name.equals(CLICKED) && (trips < MIN_AHEAD || g[1] * 100 < MIN_ONE_TICK_PCT * trips)) {
                 problems.add("one-tick gaps from a trip's last warp to its cast " + g[1] + " of " + trips + ", want at least "
                         + MIN_ONE_TICK_PCT + "%");
             }
@@ -368,10 +407,57 @@ public class SimAcCastAhead1128Tests implements FabricClientGameTest {
             NEXT_WARP[(int) Math.min(5, lastHop - castTick)]++;
             castTick = -1;
         }
+        if (clickOn) {
+            aheadClicked += casts > castsSeen && clickedTick == tick - 1 ? 1 : 0;
+            clickWaits(mc, tick, lastHop);
+        }
         castsSeen = casts;
         if (trialsOn) {
             trial(tick);
         }
+    }
+
+    /** Casts across that were the next move after a cast ahead trusted to kill all it reached. */
+    private static int castsAcross(List<String> log) {
+        int n = 0;
+        boolean left = false;
+        for (String l : log) {
+            if (l.contains("left to the Wither Impact just sent - going on")) {
+                left = true;
+            } else if (l.contains("[AutoClear] etherwarp toward ") || l.contains("room time: ")) {
+                left = false;
+            } else if (l.contains("[AutoClear] Wither Impact (room plan) toward ")) {
+                n += left ? 1 : 0;
+                left = false;
+            }
+        }
+        return n;
+    }
+
+    private static boolean searchedAgain(String l) {
+        String[] p = l.split("the path planned ahead was for | - this trip goes to |: searching");
+        return p.length > 2 && p[1].equals(p[2]);
+    }
+
+    /** Tells the mod of a click on the block under him in the tick a mob trip's last warp went out. */
+    private static void clickWaits(Minecraft mc, long tick, long lastHop) {
+        try {
+            if (lastHop != tick || clickedTick == tick || exNodes.get(null) instanceof List<?> l && !l.isEmpty()
+                    || !"TRAVEL".equals(String.valueOf(acPhase.get(null))) || acTarget.getInt(null) < 0) {
+                return;
+            }
+        } catch (IllegalAccessException e) {
+            return;
+        }
+        BlockPos under = mc.player.blockPosition().below();
+        ModUnderTest.staticCall("com.killer560.hub.util.RightClick", "onUseOn",
+                new Class<?>[]{net.minecraft.client.player.LocalPlayer.class,
+                        net.minecraft.network.protocol.game.ServerboundUseItemOnPacket.class},
+                new Object[]{mc.player, new net.minecraft.network.protocol.game.ServerboundUseItemOnPacket(
+                        net.minecraft.world.InteractionHand.MAIN_HAND, new BlockHitResult(Vec3.atCenterOf(under),
+                        net.minecraft.core.Direction.UP, under, false), 0)});
+        clickedTick = tick;
+        clicksMade++;
     }
 
     /** The blocked case's trials: armed every tenth trip, judged {@link #TRIAL_TICKS} ticks after the block went in. */
