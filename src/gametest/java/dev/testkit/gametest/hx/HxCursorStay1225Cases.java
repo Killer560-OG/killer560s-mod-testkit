@@ -37,12 +37,17 @@ final class HxCursorStay1225Cases {
         }, 60);
     }
 
+    /** Where the game itself put the mouse for a menu opened from the world: a hidden window has no true middle. */
+    private static double[] middle;
+
     /** The first page, with the mouse put on a spot off the middle; returns that spot. */
     private static double[] firstPage(Session c) {
         c.hx().call("menu.close");
         c.waitUntil("no screen", mc -> McCompat.screen(mc) == null, 60);
         c.ctx().waitTicks(2);
         menu(c, "Page 1");
+        c.ctx().waitTicks(2);
+        middle = mouse(c);
         double[] at = c.onClient(mc -> new double[]{mc.getWindow().getScreenWidth() / 2 + 77, mc.getWindow().getScreenHeight() / 2 - 41});
         c.ctx().getInput().setCursorPos(at[0], at[1]);
         c.ctx().waitTicks(2);
@@ -57,7 +62,6 @@ final class HxCursorStay1225Cases {
 
     /** The mouse is free and within a pixel of {@code spot}, or of the window's middle for null (a half pixel in an odd window). */
     private static void at(Session c, String what, double[] spot) {
-        double[] middle = c.onClient(mc -> new double[]{mc.getWindow().getScreenWidth() / 2, mc.getWindow().getScreenHeight() / 2});
         double[] want = spot == null ? middle : spot;
         double[] got = mouse(c);
         boolean free = c.onClient(mc -> !mc.mouseHandler.isMouseGrabbed());
