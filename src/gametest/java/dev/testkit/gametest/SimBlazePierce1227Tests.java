@@ -243,7 +243,7 @@ public final class SimBlazePierce1227Tests {
     /** 93-solve-higherblaze-pierceslow */
     public static final class HigherPierceSlow extends Room {
         public HigherPierceSlow() {
-            super("higherblaze-pierceslow", true, "MACHINE_GUN_BOW", true, false, 156L, 0, 100);
+            super("higherblaze-pierceslow", true, "MACHINE_GUN_BOW", true, false, 3L, 0, 103);
         }
     }
 }
