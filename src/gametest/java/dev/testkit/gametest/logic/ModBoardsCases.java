@@ -130,6 +130,37 @@ public final class ModBoardsCases {
         Mod.staticCall("shared.SharedWriter", "drain", 5_000L);
     }
 
+    /** A time the relay keeps for a check by staff: the player is told once, nothing is sent again; a normal one says nothing.
+     *  An hx case: the message goes to the player's chat, so there has to be a player. */
+    public static void waits(dev.testkit.gametest.hx.Session c) throws Exception {
+        ctx = c.ctx();
+        try (ShareSiteCases.Stub stub = new ShareSiteCases.Stub()) {
+            begin(stub);
+            try {
+                long mark = dev.testkit.gametest.LogTap.mark();
+                java.util.function.LongSupplier told = () -> dev.testkit.gametest.LogTap.since(mark).stream()
+                        .filter(l -> l.contains("[CHAT]") && l.contains("waiting for a check by staff")).count();
+                stub.answer = "{\"ok\":true,\"stored\":true,\"status\":\"approved\"}";
+                run("F7", 400_000L, 5, true);
+                c.check(waitFor(() -> count(stub) == 1, 10_000), "a normal time was not uploaded: " + stub.calls);
+                settle();
+                ctx.waitTicks(10);
+                c.check(told.getAsLong() == 0, "a normal time said it waits");
+                stub.answer = "{\"ok\":true,\"stored\":true,\"status\":\"pending\"}";
+                run("F7", 200_000L, 5, true);
+                c.check(waitFor(() -> told.getAsLong() == 1, 10_000), "a time that waits was not told: " + stub.calls);
+                c.check(dev.testkit.gametest.LogTap.since(mark).stream().anyMatch(l -> l.contains("Your F7 time is far ahead")),
+                        "the message does not name the board");
+                settle();
+                ctx.waitTicks(40);
+                c.check(count(stub) == 2, "board uploads " + count(stub) + ", expected 2: " + stub.calls);
+                c.check(told.getAsLong() == 1, "told " + told.getAsLong() + " times");
+            } finally {
+                end();
+            }
+        }
+    }
+
     static void boards(LogicCase c) throws Exception {
         try (ShareSiteCases.Stub stub = new ShareSiteCases.Stub()) {
             begin(stub);
