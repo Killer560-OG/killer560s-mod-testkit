@@ -349,6 +349,15 @@ final class HxBeamsMelee1223Cases {
                 Latency.remove();
                 mc.options.keyUp.setDown(false);
                 config(false);
+                return null;
+            });
+            // Lit again while the map still knows the room: this arena's tab list has no puzzle rows, so a room dropped
+            // solved would read done in the next case.
+            for (BlockPos l : PARTNER.keySet()) {
+                set(c, l, "sea_lantern");
+            }
+            c.ctx().waitTicks(20);
+            c.onClient(mc -> {
                 Mod.staticCall(MAP, "resetGrid", "testkit");
                 return null;
             });
