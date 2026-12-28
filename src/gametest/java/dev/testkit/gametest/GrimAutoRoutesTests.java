@@ -820,6 +820,17 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 s.test("62-argrim-1127-ar-await-sneak", GrimAutoRoutesTests::caseAwaitSneak);
                 // clickitem-1223: the aura clicks with the Dungeon Breaker, so the warp goes two ticks after the click, not three.
                 s.test("62-argrim-1223-clickitem", GrimAutoRoutesTests::caseClickItem);
+                // aura-noswap-1227: with no use of the item in hand right behind it, a chest or lever click leaves it in hand.
+                s.test("62-argrim-1227-noswap-lever", c -> caseNoSwap(c, false, null));
+                s.test("62-argrim-1227-noswap-chest", c -> caseNoSwap(c, true, null));
+                s.test("62-argrim-1227-noswap-two", GrimAutoRoutesTests::caseNoSwapTwo);
+                for (dev.testkit.gametest.SameTick.Act a : new dev.testkit.gametest.SameTick.Act[]{
+                        dev.testkit.gametest.SameTick.Act.USE, dev.testkit.gametest.SameTick.Act.OPEN_CLICK,
+                        dev.testkit.gametest.SameTick.Act.ATTACK, dev.testkit.gametest.SameTick.Act.SWAP,
+                        dev.testkit.gametest.SameTick.Act.TP}) {
+                    s.test("62-argrim-1227-noswap-same-" + a.name().toLowerCase(Locale.ROOT).replace("_", ""),
+                            c -> caseNoSwap(c, false, a));
+                }
                 // ar-confirm-1129: Secret Aura on before the landing; its click no longer waits out Click Cooldown in range.
                 s.test("62-argrim-1129-await-click", c -> caseAwaitClick(c, false, null, 250));
                 s.test("62-argrim-1129-his100-await-click", c -> caseAwaitClick(c, false, null, 100)); // his Click Cooldown
@@ -11253,6 +11264,212 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     }
 
     private static boolean clickItemCase;
+
+    private static void noSwapAura(ClientGameTestContext ctx) {
+        ctx.runOnClient(mc -> {
+            dev.testkit.harness.WireCapture.start();
+            Object cfg = ModUnderTest.config("com.killer560.hub.cheatutils.CheatUtilsConfig");
+            ModUnderTest.set(cfg, "setAuraLevers", true);
+            ModUnderTest.set(cfg, "setAuraChests", true);
+            ModUnderTest.set(cfg, "setAuraPauseWhileSneaking", false);
+            ModUnderTest.call(cfg, "setAuraPauseHolding", new Class<?>[]{String.class}, new Object[]{""});
+            ModUnderTest.set(cfg, "setSecretAuraEnabled", true);
+        });
+    }
+
+    private static void noSwapReset(ClientGameTestContext ctx) {
+        resetRoutes(ctx);
+        arena(ctx, false);
+        ctx.runOnClient(mc -> {
+            ModUnderTest.turnOff("com.killer560.hub.cheatutils.CheatUtilsConfig", "setSecretAuraEnabled");
+            ModUnderTest.staticCall("com.killer560.hub.cheatutils.SecretAuraFeature", "reset",
+                    new Class<?>[]{String.class}, new Object[]{"testkit noswap"});
+        });
+    }
+
+    private static void noSwapDone(ClientGameTestContext ctx) {
+        ctx.runOnClient(mc -> {
+            dev.testkit.harness.WireCapture.stop();
+            ModUnderTest.turnOff("com.killer560.hub.cheatutils.CheatUtilsConfig", "setSecretAuraEnabled");
+            McCompat.setScreen(mc, null);
+        });
+        resetRoutes(ctx);
+    }
+
+    /**
+     * A route that ends on its wait, the AOTV held: nothing uses the item behind the click, so the aura leaves it in hand.
+     * On the wire: the click, no hotbar packet, no use; the lever flips (or the chest opens) and he does not move. With
+     * {@code act} his own action goes into the click's tick.
+     */
+    private static void caseNoSwap(Session c, boolean chest, dev.testkit.gametest.SameTick.Act act) {
+        ClientGameTestContext ctx = c.ctx();
+        String label = "noswap" + (chest ? " chest" : "") + (act == null ? "" : " same " + act);
+        boolean stick = act == dev.testkit.gametest.SameTick.Act.USE; // his use with the AOTV would be a warp of its own
+        int held = stick ? 7 : 0;
+        noSwapReset(ctx);
+        c.server().command("item replace entity @a hotbar.7 with stick");
+        c.server().command("item replace entity @a hotbar.8 with stick");
+        setBlocks(ctx, Map.of(new int[]{8, F, 7}, chest ? "minecraft:chest[facing=north]"
+                : "minecraft:lever[face=floor,facing=north,powered=false]"));
+        tpRel(ctx, 6.5, 10.5, 180f, 0f);
+        JsonObject w = node("AWAIT", 6, 6, 0f, 0f);
+        w.addProperty("start", true);
+        w.addProperty("awaitEnabled", true);
+        w.addProperty("await", "SECRET");
+        w.addProperty("amount", 1);
+        long mark = LogTap.mark();
+        writeRoute(ctx, List.of(w));
+        warpOnto(ctx, 6.5, 10.5, 6, 6);
+        check(waitFor(ctx, 60, () -> logHas(mark, "Node #1 AWAIT begins")), label + ": the await node never began (at "
+                + relPos(ctx) + ")");
+        ctx.waitTicks(10);
+        ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(held));
+        if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
+            double[] z = ctx.computeOnClient(mc -> {
+                Vec3 v = mc.player.position();
+                Vec3 look = mc.player.getViewVector(1f);
+                return new double[]{v.x + look.x, v.y, v.z + look.z};
+            });
+            c.server().command("summon zombie " + z[0] + " " + z[1] + " " + z[2]
+                    + " {NoAI:1b,Invulnerable:1b,Silent:1b,Tags:[\"sametick\"]}");
+        }
+        ctx.waitTicks(5);
+        dev.testkit.gametest.SameTick st = null;
+        try {
+            Vec3 from = relPos(ctx);
+            startSampling(ctx);
+            long m = LogTap.mark();
+            boolean late = act == dev.testkit.gametest.SameTick.Act.ATTACK; // a left click before the click skips the wait
+            if (act != null && !late) {
+                st = noSwapTick(ctx, act);
+            }
+            noSwapAura(ctx);
+            if (late) {
+                check(waitFor(ctx, 60, () -> dev.testkit.harness.WireCapture.snapshot().stream()
+                        .anyMatch(x -> x.type().equals("minecraft:use_item_on"))), label + ": the aura's click never went out");
+                st = noSwapTick(ctx, act);
+            }
+            if (act == dev.testkit.gametest.SameTick.Act.TP) {
+                for (int i = 0; i < 5; i++) {
+                    c.server().command("execute as @a at @s run tp @s ~ ~ ~");
+                    ctx.waitTicks(1);
+                }
+            }
+            check(waitFor(ctx, 80, () -> logHas(m, "secrets met")), label + ": the wait was never met");
+            ctx.waitTicks(10);
+            dev.testkit.gametest.SameTick his = st;
+            if (his != null) {
+                ctx.runOnClient(mc -> his.close());
+            }
+            List<Sample> s = stopSampling(ctx);
+            printTrace(label, s);
+            List<dev.testkit.harness.WireCapture.Sent> wire = dev.testkit.harness.WireCapture.snapshot();
+            long clicks = wire.stream().filter(x -> x.type().equals("minecraft:use_item_on")).count();
+            long swaps = wire.stream().filter(x -> x.type().equals("minecraft:set_carried_item")).count();
+            long uses = wire.stream().filter(x -> x.type().equals("minecraft:use_item")).count();
+            c.note(label + ": clicks " + clicks + ", hotbar packets " + swaps + ", uses " + uses);
+            check(clicks >= 1, label + ": no click on the wire (nothing tested)");
+            if (chest) {
+                check(logHas(m, "click sent: kind=chest"), label + ": the chest was never clicked");
+            } else {
+                check(String.valueOf(blockState(ctx, 8, F, 7)).contains("powered=true"), label + ": the lever did not flip");
+            }
+            // SWAP, ATTACK and USE rows send packets of his own; the slot line in the log is the aura's in every row.
+            check(!logHas(m, "held=Dungeonbreaker"), label + ": the aura swapped for a click nothing follows");
+            if (act == null || act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK || act == dev.testkit.gametest.SameTick.Act.TP) {
+                check(swaps == 0 && uses == 0, label + ": " + swaps + " hotbar packet(s) and " + uses + " use(s) around the click");
+                Vec3 to = relPos(ctx);
+                check(from.distanceTo(to) < 0.3, label + ": he moved " + from.distanceTo(to) + " - the item fired");
+            }
+            if (st != null) {
+                dev.testkit.gametest.SameTick.judge(c, st, label, awaitClickWants(act));
+                st = null;
+            }
+            noteFlags(c, s);
+        } finally {
+            dev.testkit.gametest.SameTick open = st;
+            if (open != null) {
+                ctx.runOnClient(mc -> open.close());
+            }
+            if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
+                c.server().command("kill @e[tag=sametick]");
+            }
+            noSwapDone(ctx);
+            setBlocks(ctx, Map.of(new int[]{8, F, 7}, "minecraft:air"));
+        }
+    }
+
+    private static dev.testkit.gametest.SameTick noSwapTick(ClientGameTestContext ctx, dev.testkit.gametest.SameTick.Act act) {
+        return ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act, act == dev.testkit.gametest.SameTick.Act.ATTACK ? 3 : 1,
+                p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemOnPacket, 0, 7));
+    }
+
+    /**
+     * A warp node that waits for two levers, reached by a warp, so the sneak is down. The first click is followed by another,
+     * not by the warp: it goes crouched with the AOTV, no hotbar packet, no warp. The second meets the wait with the warp right
+     * behind it: that one goes from the Dungeon Breaker, and the warp is no later for it (2 ticks at most).
+     */
+    private static void caseNoSwapTwo(Session c) {
+        ClientGameTestContext ctx = c.ctx();
+        noSwapReset(ctx);
+        setBlocks(ctx, Map.of(new int[]{16, F, 7}, "minecraft:lever[face=floor,facing=north,powered=false]",
+                new int[]{16, F, 5}, "minecraft:lever[face=floor,facing=north,powered=false]"));
+        tpRel(ctx, 6.5, 10.5, 180f, 0f);
+        JsonObject w = ew(14, 6, 22, 6, false);
+        w.addProperty("awaitEnabled", true);
+        w.addProperty("await", "SECRET");
+        w.addProperty("amount", 2);
+        long m = LogTap.mark();
+        writeRoute(ctx, List.of(ew(6, 6, 14, 6, true), w));
+        try {
+            startSampling(ctx);
+            noSwapAura(ctx);
+            warpOnto(ctx, 6.5, 10.5, 6, 6);
+            check(waitFor(ctx, 100, () -> logHas(m, "secrets met")), "noswap two: the wait was never met (at " + relPos(ctx) + ")");
+            check(waitFor(ctx, 40, () -> waitLanded(ctx, 22, 6, 0) != null), "noswap two: the warp behind the clicks never "
+                    + "landed (at " + relPos(ctx) + ")");
+            ctx.waitTicks(5);
+            List<Sample> s = stopSampling(ctx);
+            printTrace("noswap two", s);
+            List<dev.testkit.harness.WireCapture.Sent> wire = dev.testkit.harness.WireCapture.snapshot();
+            List<Integer> clicks = new ArrayList<>();
+            for (int i = 0; i < wire.size(); i++) {
+                if (wire.get(i).type().equals("minecraft:use_item_on")) {
+                    clicks.add(i);
+                }
+            }
+            check(clicks.size() == 2, "noswap two: " + clicks.size() + " block clicks on the wire, not 2");
+            int before = 0;
+            for (int i = clicks.get(0) - 1; i >= 0 && !wire.get(i).type().equals("minecraft:use_item"); i--) {
+                before += wire.get(i).type().equals("minecraft:set_carried_item") ? 1 : 0;
+            }
+            int between = 0;
+            int warps = 0;
+            for (int i = clicks.get(0); i < clicks.get(1); i++) {
+                between += wire.get(i).type().equals("minecraft:set_carried_item") ? 1 : 0;
+                warps += wire.get(i).type().equals("minecraft:use_item") ? 1 : 0;
+            }
+            int gap = 0;
+            boolean warped = false;
+            for (int i = clicks.get(1); i < wire.size() && !warped; i++) {
+                gap += wire.get(i).type().equals("minecraft:client_tick_end") ? 1 : 0;
+                warped = wire.get(i).type().equals("minecraft:use_item");
+            }
+            List<String> shift = LogTap.since(m).stream().filter(l -> l.contains("[RightClick] block click")).toList();
+            c.note("noswap two: hotbar packets before the first click " + before + ", between the clicks " + between
+                    + ", warp " + gap + " tick(s) after the second; " + shift.size() + " click line(s)");
+            check(before == 0, "noswap two: a hotbar packet went before the first click");
+            check(warps == 0, "noswap two: a use went between the two clicks");
+            check(!shift.isEmpty() && shift.get(0).contains("shift true"), "noswap two: the first click was not crouched: "
+                    + shift);
+            check(between == 1, "noswap two: the second click did not take the other slot (" + between + " hotbar packet(s))");
+            check(warped && gap <= 2, "noswap two: the warp went " + gap + " tick(s) after the second click (2 at most)");
+            noteFlags(c, s);
+        } finally {
+            noSwapDone(ctx);
+            setBlocks(ctx, Map.of(new int[]{16, F, 7}, "minecraft:air", new int[]{16, F, 5}, "minecraft:air"));
+        }
+    }
 
     /** How far above the floor {@link #waitLanded} looks for him (a case with a raised landing sets it). */
     private static int landUp;
