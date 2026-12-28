@@ -240,8 +240,8 @@ the other parts pick the cases. A part the session name contains (`-hx-`, `100-h
 
 ## Reading 95-perf-gate (moved from CLAUDE.md, 2026-12-22, testkit-claudemd-condense-1222)
 
-- 95-perf-gate's FIRST round runs ~6x more frames than rounds 2-3 (n=40000 vs 600 for DEFAULTS) and reads far lower
-  totals (ALL ON 232 vs 383-397 us), and the gate takes the minimum, so its ALL ON total is lenient; the per-feature
-  OVER lines of ship 6 (chocolatefactory, util, mining, miningqol) were features newer than the 10-15 baseline (Hoppity
-  egg HUD 10-19), now in perf/perf-baseline.properties. 95-perf-features -PperfOnly=... names the callbacks:
-  RoomPredictor tick allocates 156 KB per tick and the Hoppity Eggs HUD 12.9 KB per frame (WORKQUEUE perfalloc-1105).
+- Every round draws 144 frames a second (n=2880 for 400 ticks), the rate its unit is about. Much of what the mod draws
+  is redone per tick, so a frame costs less the more of them there are: in saved runs DEFAULTS read 15 us a frame at
+  2,300 fps, 36 at 880, 44 at 400 and 83 to 185 at vanilla's 30 fps limit after a minute without input. A round that drew
+  too few frames makes the run "no verdict". A baseline from before 2026-12-25 was measured at mixed rates.
+- 95-perf-features -PperfOnly=... names the callbacks behind a feature's OVER line.

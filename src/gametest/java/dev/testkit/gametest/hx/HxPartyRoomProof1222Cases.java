@@ -169,7 +169,7 @@ final class HxPartyRoomProof1222Cases {
 
     /** After a no: 6 s without another try (an outage's first retry comes after 1.6 to 2.4 s). */
     private static void staysOut(Session c, FakeWebSocketServer relay, String room, String after) {
-        int tries = askedWithin(c, relay, room, 2, 6_000);
+        int tries = askedWithin(c, relay, room, 2, 17_000); // past the latest first retry
         c.note("after " + after + ": " + tries + " request(s) for the room in all, state " + state(c));
         c.check(tries == 1, "after " + after + " the mod asked for the same party's room again");
         c.check("NO_ROOM".equals(state(c)), "after " + after + " the relay client reads " + state(c));
@@ -215,7 +215,7 @@ final class HxPartyRoomProof1222Cases {
 
             // Control: an outage is no answer, so it is tried again.
             relay.dropAll();
-            c.check(askedWithin(c, relay, room, 2, 6_000) == 2, "a dropped line was not tried again");
+            c.check(askedWithin(c, relay, room, 2, 18_000) == 2, "a dropped line was not tried again");
             awaitConnected(c, room);
 
             partyAnswer = 403;
@@ -232,9 +232,10 @@ final class HxPartyRoomProof1222Cases {
 
             // Control: only a party's no is final. Without a party the main link goes to the lobby room, which says 403. Three
             // more requests: the first try, a retry, and one that may still be the lobby link's.
+            // The waits are spread out: up to 15 s before the first retry and 42 s before the second.
             int want = asked(relay, "lobby:").size() + 3;
             c.onClient(mc -> Mod.staticCall(PT, "clearParty"));
-            c.check(askedWithin(c, relay, "lobby:", want, 15_000) >= want, "a lobby room's 403 was not tried again");
+            c.check(askedWithin(c, relay, "lobby:", want, 65_000) >= want, "a lobby room's 403 was not tried again");
         }
     }
 
