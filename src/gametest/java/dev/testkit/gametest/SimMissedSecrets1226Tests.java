@@ -219,7 +219,15 @@ public class SimMissedSecrets1226Tests implements FabricClientGameTest {
         try {
             routesBefore = java.nio.file.Files.exists(routesFile) ? java.nio.file.Files.readString(routesFile) : null;
             if (BRIDGES.equals(name) || RESTART.equals(name)) {
-                SimPlannerGapsTests.buildFloor(ctx, name, ctx.computeOnClient(mc -> bridgesFloor()));
+                // Not buildFloor: two rooms never reach the floor graph size it waits for.
+                SimPlannerGapsTests.pasteFloor(ctx, name, ctx.computeOnClient(mc -> bridgesFloor()));
+                ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.SimRun", "begin",
+                        new Class<?>[]{net.minecraft.client.Minecraft.class, BlockPos.class},
+                        new Object[]{mc, ModUnderTest.staticCall("com.killer560.hub.roomsim.SimBuilder", "entranceDoor")}));
+                ctx.waitFor(mc -> (Boolean) ModUnderTest.staticCall("com.killer560.hub.roomsim.SimRun", "isRunning"), 400);
+                ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config("com.killer560.hub.livemap.LiveMapConfig"),
+                        "setInteractiveMapEnabled", true));
+                ctx.waitTicks(200);
                 bridges(ctx, name, failures);
             } else {
                 SimPlannerGapsTests.buildFloor(ctx, name, SimPlannerGapsTests.GAPS_FLOOR_CODE);
