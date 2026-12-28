@@ -91,9 +91,12 @@ final class RoomOrder1227Cases {
 
     static void doorPrice(LogicCase c) throws Exception {
         String a = "autosecret.Autopilot";
-        String[] names = {"travelByKey", "laterTravel", "laterSites", "lastMatrix", "lastHere", "siteIndex", "siteList"};
-        Object[] values = {Map.of("Near", 1.0), Map.of("Past", 3.0), Map.of(), null, null, Map.of(), List.of()};
+        String[] names = {"laterTravel", "laterSites", "lastMatrix", "lastHere", "siteIndex", "siteList"};
+        Object[] values = {Map.of("Past", 3.0), Map.of(), null, null, Map.of(), List.of()};
         Object[] was = new Object[names.length];
+        @SuppressWarnings("unchecked")
+        Map<String, Double> trips = (Map<String, Double>) Mod.field(a, "travelByKey");
+        Map<String, Double> tripsWere = new java.util.HashMap<>(trips);
         for (int i = 0; i < names.length; i++) {
             was[i] = Mod.field(a, names[i]);
         }
@@ -101,6 +104,8 @@ final class RoomOrder1227Cases {
             for (int i = 0; i < names.length; i++) {
                 Mod.setField(a, names[i], values[i]);
             }
+            trips.clear();
+            trips.put("Near", 1.0);
             Object travel = Mod.staticCall(a, "tourTravel");
             java.lang.reflect.Method here = Mod.cls(P + "$Travel").getMethod("fromHere", String.class);
             java.lang.reflect.Method between = Mod.cls(P + "$Travel").getMethod("between", String.class, String.class);
@@ -108,6 +113,8 @@ final class RoomOrder1227Cases {
             c.eq("from a room on this side to it", "3.0", String.valueOf(between.invoke(travel, "Near", "Past")));
             c.eq("and on this side", "1.0", String.valueOf(here.invoke(travel, "Near")));
         } finally {
+            trips.clear();
+            trips.putAll(tripsWere);
             for (int i = 0; i < names.length; i++) {
                 Mod.setField(a, names[i], was[i]);
             }
