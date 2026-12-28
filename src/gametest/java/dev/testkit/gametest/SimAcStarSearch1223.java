@@ -19,8 +19,8 @@ import java.util.regex.Pattern;
  * Auto Clear looking for starred mobs where there are none (mod starsearch-1223, killer560's 19 runs of 2026-12-23).
  * <ul>
  * <li><b>1223-sim-ac-outlived</b>: a room A next door is cleared on the map with two of its starred mobs alive (what an
- * insta clear leaves). Room B is left at its own last death and A's two are not touched; a jar that takes them for B's
- * strays kills them. Then the map never clears B: on the visit after that, a mob standing in A is taken and killed.</li>
+ * insta clear leaves). Room B is left at its own last death and A's two are not touched. Then the map never clears B: on
+ * the visit after that, with B's own mob out of sight, A's two are still not taken (they are never another room's).</li>
  * <li><b>1223-sim-ac-unmade</b>: he lands in a room nobody has stood in or next to. The first roam to its unseen end goes
  * once the server has made the room's mobs, not a few ticks after the landing, and the mob there dies.</li>
  * <li><b>1223-sim-ac-watch</b>: a starred mob passed on a secret route, out of sight again when its room is handed over, is
@@ -117,7 +117,8 @@ public class SimAcStarSearch1223 {
             return;
         }
 
-        // The map never clears B, so it is handed back; now the mob standing in A is the missing one.
+        // The map never clears B, so it is handed back. A's two are still A's: on that visit too they are left alone, with B's
+        // own last mob out of sight (his 12-28 run: the visit after took all of an insta cleared Layers' 18 for Overgrown).
         boolean back = false;
         int waited = 0;
         while (!back && waited < 300) {
@@ -129,20 +130,34 @@ public class SimAcStarSearch1223 {
             failures.add(p.b() + " was never handed back although the map does not clear it");
             return;
         }
-        SimAcLooking1127.kill(ctx, a1[0], a2[0]);
-        SimAutoClear1020Tests.moveMob(ctx, parked, Vec3.atBottomCenterOf(p.deep()));
-        ctx.waitTicks(20);
+        long mark = LogTap.mark();
         SimAcStraySolved1129Tests.Outcome o2 = SimAcStraySolved1129Tests.clear(ctx, p.b(), t -> { });
+        boolean took = o2.took;
+        a1Alive = alive(ctx, p.a(), a1, p.deep());
+        a2Alive = alive(ctx, p.a(), a2, p.deep());
+        long roams = LogTap.since(mark).stream().filter(l -> ROAM.matcher(l).find()).count();
+        String line2 = String.format(Locale.US, "handed back after %d tick(s): %s's mobs alive %s %s, %d roam(s), %s", waited,
+                p.a(), a1Alive, a2Alive, roams, o2);
+        println(name, line2);
+        if (roams == 0 || o2.r.uses == 0) {
+            failures.add("the visit after did not go looking for " + p.b() + "'s own mob (the case did not act): " + line2);
+        }
+        if (took || !a1Alive || !a2Alive) {
+            failures.add("on the visit after, the mobs of the cleared " + p.a() + " were taken for " + p.b() + "'s: " + line2);
+        }
+        // B's own last mob still ends B.
+        SimAutoClear1020Tests.moveMob(ctx, parked, Vec3.atBottomCenterOf(p.in()));
+        ctx.waitTicks(20);
+        SimAcStraySolved1129Tests.Outcome o3 = SimAcStraySolved1129Tests.clear(ctx, p.b(), t -> { });
         for (int i = 0; i < 40 && !SimAcStraySolved1129Tests.isCleared(ctx, p.b()); i++) {
             ctx.waitTicks(1);
         }
-        boolean parkedDead = !alive(ctx, p.b(), parked, p.deep());
+        boolean parkedDead = !alive(ctx, p.b(), parked, p.in());
         boolean cleared = SimAcStraySolved1129Tests.isCleared(ctx, p.b());
-        String line2 = String.format(Locale.US, "handed back after %d tick(s); its last mob 20 blocks into %s: dead %s, %s cleared"
-                + " %s, %s", waited, p.a(), parkedDead, p.b(), cleared, o2);
-        println(name, line2);
-        if (!parkedDead || !o2.took || !cleared) {
-            failures.add("the missing mob next door was not taken on the visit after the map did not clear the room: " + line2);
+        String line3 = String.format(Locale.US, "its last mob back in %s: dead %s, cleared %s, %s", p.b(), parkedDead, cleared, o3);
+        println(name, line3);
+        if (!parkedDead || !cleared) {
+            failures.add("the room's own last mob did not end it: " + line3);
         }
     }
 

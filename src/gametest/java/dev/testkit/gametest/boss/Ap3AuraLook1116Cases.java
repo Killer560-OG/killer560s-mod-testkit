@@ -78,7 +78,7 @@ final class Ap3AuraLook1116Cases {
 
     // ---- shared -----------------------------------------------------------------------------------------------------
 
-    private static Object node(String type, double x, double y, double z, float yaw, double size) {
+    static Object node(String type, double x, double y, double z, float yaw, double size) {
         try {
             Class<?> cls = Mod.cls(Ap3TermAuraCases.NODE);
             Object n = cls.getConstructor(Mod.cls(Ap3TermAuraCases.TYPE), double.class, double.class, double.class, float.class,
@@ -331,7 +331,7 @@ final class Ap3AuraLook1116Cases {
         c.check((Boolean) Mod.staticCall("util.GrimHitBuffer", "clear"), "the missed-hit buffer never cleared");
     }
 
-    private static void stopAp3(Session c) {
+    static void stopAp3(Session c) {
         c.onClient(mc -> {
             Mod.staticCall(EXEC, "stop", "test lane");
             Ap3TermAuraCases.setChain();

@@ -38,9 +38,11 @@ public class HxSuite implements FabricClientGameTest {
                     HxDungeonCases.register(s);
                     HxTimerbugs1216Cases.register(s);
                     HxAcDoorOnly1115Cases.register(s);
+                    HxAcDoorLand1228Cases.register(s);
                     HxDoorPrime1122Cases.register(s);
                     HxBloodDoor1223Cases.register(s);
                     HxStandEye1123Cases.register(s);
+                    HxHalfTaken1222Cases.register(s);
                     HxStray1125Cases.register(s);
                     HxShortHop1225Cases.register(s);
                     HxWarp1224Cases.register(s);
@@ -53,6 +55,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxGreenStart1122Cases.register(s);
                     HxGreenWarp1126Cases.register(s);
                     HxAcSpawnTrip1202Cases.register(s);
+                    HxZpewOffLog1223Cases.register(s); // zpew-off-log-1223: no [ZPEW] lines while the feature is off
                     HxAirStart1223Cases.register(s);
                     HxHopHisClick1202Cases.register(s);
                     HxQuizWarp1129Cases.register(s);
@@ -61,13 +64,17 @@ public class HxSuite implements FabricClientGameTest {
                     HxQuizLearn1223Cases.register(s);
                     HxLeaveWaits1129Cases.register(s); // Leave Rooms Early same-tick warps (ac-puzzle-interleave-1129)
                     HxWaterLeave1223Cases.register(s); // off at Water Board's last lever, back for its chest (ap-water-gap-1223)
+                    HxToggleRest1224Cases.register(s); // features' keys with Minecraft's controls on Toggle
                     HxMapSettle1225Cases.register(s); // a puzzle click right after a map trip (aclt-puzzlesettle-1225)
                     HxHideLow1129Cases.register(s);   // 1129-hx-hidelow-same-* (ac-hide-low-1129)
+                    HxGreenHome1227Cases.register(s);   // 1227-hx-greenhome-same-* (clear-end-greenroom-1227)
+                    HxSellFull1223Cases.register(s);   // 1223-hx-sellfull-* (ac-autosell-full-1223)
                     HxSocialCases.register(s);
                     HxThornParty1223Cases.register(s); // thorn-overkill-party-1223
                     HxHudCases.register(s);
                     HxBatCases.register(s); // 521-523, the Murkbat bat bonus (own block)
                     HxScoreChatDone1126Cases.register(s);
+                    HxPuzzleDone1226Cases.register(s); // 1226-hx-puzzledone-* (puzzle-instant-score-1226)
                     // Mod Chat + Party Commands (571-580, branch nt-modchat-party), before the hostile case that
                     // deliberately pollutes party state.
                     HxModChatPartyCases.register(s);
@@ -88,9 +95,12 @@ public class HxSuite implements FabricClientGameTest {
                     HxPingAutomationCases.register(s);
                     // Per-trigger-bot delays (797-798, branch nt-trigger-delays), own block.
                     HxTriggerDelayCases.register(s);
+                    HxHisUse1225Cases.register(s); // holduse-others-1225
                     HxDoorAura1213Cases.register(s); // dooraura-1213
+                    HxDoorMoved1226Cases.register(s);
                     HxChestLockedCases.register(s); // chestwp-1212
                     HxTttLever1225Cases.register(s);
+                    HxWeirdos4TickCases.register(s); // weirdos-4tick-1227
                     HxTttLeave1226Cases.register(s);
                     HxFlagHuntB1110Cases.register(s);
                     // Secret Aura after a teleport landing (tickledger-1127), own block.
@@ -141,6 +151,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxHideArmor1205Cases.register(s); // hidearmor-1205
                     HxConnectedTextures1213Cases.register(s); // connected-textures-1213
                     HxSpeedMeter1211Cases.register(s); // speedmeter-1211
+                    HxGuardBack1225Cases.register(s); // 1225-hx-guard-* (mod guard-reset-1225)
                     HxDropGuard1211Cases.register(s); // dropguard-1211
                     HxItemTimers1223Cases.register(s); // item-timers-1223
                     HxQolVisuals1211Cases.register(s); // qolvisuals-1211
@@ -252,6 +263,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxPreSneak1223Cases.register(s);
                     HxQuizPress1129Cases.register(s);
                     // Auto Water Board lever clicks (the board recovery sends many) with his use / swap / attack in their ticks (1129-same-waterlever-*, mod waterboard-fail-1129).
+                    HxBreakerDefault1225Cases.register(s);
                     HxWaterLever1129Cases.register(s);
                     // Auto Restart Failed Puzzles: the draft swap and use with his use / dig / teleport / scroll in their ticks (1127-same-puzzlerestart-*, mod blazefail-restart-1127pm).
                     HxPuzzleRestart1127Cases.register(s);
@@ -272,6 +284,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxBeamsMelee1223Cases.register(s);
                     // ShortWalk crouches the step a full key would overshoot at speed 0.6 (1216-hx-shortwalk-highspeed, 1216-same-shortwalk-crouch-*, mod blazewalk-crouch-1216).
                     HxShortWalkCrouch1216Cases.register(s);
+                    HxStepAfterTp1226Cases.register(s); // 1226-hx-step-* (step-after-tp-1226)
                     // Powder chests he dug with no line, beside another player's, far, island lapse, section update (1113-chestmiss-*, mod chestmiss-1113).
                     s.register20(HxChestMiss1113Cases::register);
                     // Swap To Drill On Pigeon and Auto Ult, idle and with his use / attack / swap in their ticks (1105-same-*, grimgapC-1105).
@@ -284,6 +297,7 @@ public class HxSuite implements FabricClientGameTest {
                     // Auto Superboom, cheat only, with his dig / use / scroll / teleport in the swap tick (1108-same-superboom-*, featD-1108).
                     HxSuperboom1108Cases.register(s);
                     HxSuperboomRange1118Cases.register(s);
+                    HxBreakerMerge1225Cases.register(s);
                     HxSimHeadName1204Cases.register(s);
                     // Storm Bow release and Auto M5, idle and with his actions in their ticks (1111-*stormbow*, 1111-*autom5*, mod stormm5-1111).
                     HxStormM51111Cases.register(s);
@@ -307,6 +321,8 @@ public class HxSuite implements FabricClientGameTest {
                     HxDiag1102Cases.register(s);
                     // Online Count heartbeat against a stub relay (1102-online-*, mod onlinecount-1102), own block.
                     HxOnline1102Cases.register(s);
+                    // The count, the safety list and the supporter list without polling, spread reconnects (1228-usage-*).
+                    HxUsage1228Cases.register(s);
                     // How Lucky Are You / Full RNG Tracker (1101-luck-*, mod branch doc-rng-1101), own block.
                     HxLuckCases.register(s);
                     // Every-drop coverage: mob/sea creature kills, Looting, slayer level, RNG Meter, Kuudra, Nucleus,
@@ -361,11 +377,14 @@ public class HxSuite implements FabricClientGameTest {
                     HxMapScan1203Cases.register(s); // 1203-hx-mapscan-icefill-variant (mod icefillid-1203)
                     HxMapScan1223Cases.register(s); // 1223-hx-mapscan-corner-late (mod aclt-corner-1223)
                     HxMapGridTransfer1202Cases.register(s); // 1202-hx-mapgrid-transfer-*
+                    HxMapShape1228Cases.register(s); // 1228-hx-map-shape (mod predict-shape-1228)
                     HxMapStale1203Cases.register(s); // 1203-hx-mapstale-held-transfer (mod mapstale-1203)
+                    HxRoomScan1222Cases.register(s); // 1222-hx-roomscan-* (mod room-scan-consumers-1222)
                     // mod qol-port-1126: Calculator, Wiki Lookup, Chat Mention Alert, Reminders, Item Pickup Log (1126-hx-qol-*).
                     HxQolPort1126Cases.register(s);
                     HxRemindMenu1213Cases.register(s); // 1213-hx-remind-menu, -hud (mod remind-menu-1213)
                     HxSecretsNeeded1202Cases.register(s); // 1202-hx-secretsneeded-early (mod secretsneeded-early-1202)
+                    HxCover1225Cases.register(s); // 1225-hx-* (fullusage-cover-1225: /breakeraura, score party lines)
                     HxMapInfo1225Cases.register(s); // 1225-hx-mapinfo-* (mod mapinfo-slow-1225)
                 });
     }

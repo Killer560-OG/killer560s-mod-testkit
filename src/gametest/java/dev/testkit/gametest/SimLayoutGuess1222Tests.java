@@ -1,11 +1,15 @@
 package dev.testkit.gametest;
 
+import dev.testkit.compat.McCompat;
 import dev.testkit.gametest.logic.LayoutGuess1222Cases;
 import dev.testkit.gametest.mod.Mod;
 import dev.testkit.harness.Report;
 
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.renderer.state.gui.GuiRenderState;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -22,12 +26,17 @@ import java.util.TreeSet;
  *
  * <ul>
  *   <li>off: no guess is drawn, and Special Room Guess splits the bottom right "?" room into three equal strips;</li>
- *   <li>on: every hidden room is drawn inside the outline, no opened room is painted over and nothing lies outside the
- *       map; the bottom right room is split by how likely each kind is, Special Room Guess's equal strips gone;</li>
+ *   <li>on: every hidden room is drawn in a lightly dimmed type color, no opened room is painted over and nothing lies
+ *       outside the map; the bottom right room is split by how likely each kind is, Special Room Guess's equal strips gone;</li>
  *   <li>200 more ticks of the same map: nothing is worked out again and the draw cache never replays an old picture;</li>
- *   <li>the item shows that room opened: it is the real puzzle room, its outline gone.</li>
+ *   <li>the item shows that room opened: it is the real puzzle room, at full color.</li>
  * </ul>
- * A screenshot of each of the three maps is kept for a look by eye.
+ * <ul>
+ *   <li>mapguess-whole-1226, mapguess-doors-1226: the guess is one floor. Hidden tiles are joined into big rooms, every
+ *       hidden tile is in exactly one guessed room, fainter doors are painted between them (also with Stream Safe on; the sim's
+ *       Interactive Map shows the whole floor instead), and opening one room leaves at least half of the drawn rooms as they were.</li>
+ * </ul>
+ * A screenshot of each map is kept for a look by eye, one of them with about half the floor opened.
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class SimLayoutGuess1222Tests implements FabricClientGameTest {
@@ -98,8 +107,6 @@ public class SimLayoutGuess1222Tests implements FabricClientGameTest {
     private static void body(ClientGameTestContext ctx, List<String> failures) {
         boolean read = scene(ctx);
         println("map item read: " + read + ", floor " + ctx.computeOnClient(mc -> Mod.staticCall("secrets.DungeonState", "getFloor")));
-        int outline = ctx.computeOnClient(mc -> (Integer) Mod.staticCall("gui.ThemeAccent", "accent", 0xFFCC6600)) & 0x00FFFFFF
-                | 0xC0000000;
         int[] corner = square(ctx, 5, 5);
 
         // ---- off ----
@@ -109,9 +116,9 @@ public class SimLayoutGuess1222Tests implements FabricClientGameTest {
             failures.add("the painted map is not on the HUD: no Entrance at " + Arrays.toString(entrance) + ": " + show(on(off, entrance)));
             return;
         }
-        List<int[]> equal = strips(off, corner, outline);
+        List<int[]> equal = strips(off, corner);
         println("off: " + off.size() + " fill(s), the corner's strips " + show(equal));
-        if (off.stream().anyMatch(f -> f[4] == outline)) {
+        if (off.stream().anyMatch(f -> !inside(f, corner) && SimPredictLook1227Tests.dimmedType(ctx, f[4]))) {
             failures.add("a guess is drawn with the switch off");
         }
         if (equal.size() != 3 || width(equal.get(2)) - width(equal.get(0)) > 2 || width(equal.get(0)) - width(equal.get(2)) > 2) {
@@ -130,7 +137,7 @@ public class SimLayoutGuess1222Tests implements FabricClientGameTest {
         List<int[]> guessed = fills(ctx);
         List<String> kinds = ctx.computeOnClient(mc -> LayoutGuess1222Cases.kinds(Mod.staticCall(PL, "current")));
         String likeliest = ctx.computeOnClient(mc -> (String) Mod.call(Mod.staticCall(PL, "current"), "type", CORNER));
-        List<int[]> split = strips(guessed, corner, outline);
+        List<int[]> split = strips(guessed, corner);
         println("on: the guess came after " + waited + " tick(s); the corner is " + likeliest + " of " + kinds + ", its strips "
                 + show(split));
         int drawn = 0;
@@ -138,10 +145,11 @@ public class SimLayoutGuess1222Tests implements FabricClientGameTest {
             for (int col = 0; col < 6; col++) {
                 int idx = row * 2 * 11 + col * 2;
                 boolean hidden = ctx.computeOnClient(mc -> (Boolean) Mod.staticCall(PL, "drawsAt", idx));
-                boolean edged = on(guessed, square(ctx, col, row)).stream().anyMatch(f -> f[4] == outline);
+                boolean dim = on(guessed, square(ctx, col, row)).stream().anyMatch(f -> SimPredictLook1227Tests.dimmedType(ctx, f[4])
+                        && inside(f, square(ctx, 0, 0)[0], square(ctx, 0, 0)[1], corner[2], corner[3]) && width(f) > 8);
                 drawn += hidden ? 1 : 0;
-                if (hidden != edged) {
-                    failures.add("tile " + col + "," + row + (hidden ? " is guessed but has no outline" : " is no guess but has an outline"));
+                if (hidden && !dim) {
+                    failures.add("tile " + col + "," + row + " is guessed but not drawn dimmed");
                 }
             }
         }
@@ -151,7 +159,7 @@ public class SimLayoutGuess1222Tests implements FabricClientGameTest {
         }
         int[] first = square(ctx, 0, 0);
         for (int[] f : guessed) {
-            if (f[4] == outline && (f[0] < first[0] || f[1] < first[1] || f[2] > corner[2] || f[3] > corner[3])) {
+            if (SimPredictLook1227Tests.dimmedType(ctx, f[4]) && (f[0] < first[0] || f[1] < first[1] || f[2] > corner[2] || f[3] > corner[3])) {
                 failures.add("a guess is drawn outside the map: " + show(List.of(f)));
             }
         }
@@ -167,6 +175,11 @@ public class SimLayoutGuess1222Tests implements FabricClientGameTest {
             failures.add("the corner is not split into " + kinds + ", the likeliest (" + likeliest + ") the widest: " + show(split));
         }
         screenshot(ctx, "on");
+        // what is painted first, the test hook after, so a jar without it still fails on its drawing
+        whole(ctx, failures, guessed);
+        elsewhere(ctx, failures);
+        String plan = plan(ctx);
+        tiles(ctx, failures, plan);
 
         // ---- the same map for 200 ticks ----
         int computes = ctx.computeOnClient(mc -> {
@@ -185,6 +198,9 @@ public class SimLayoutGuess1222Tests implements FabricClientGameTest {
         if (after != computes) {
             failures.add("the guess was worked out " + (after - computes) + " more time(s) while the map stayed the same");
         }
+        if (!show(fills(ctx)).equals(show(guessed))) {
+            failures.add("the drawing changed while the map stayed the same");
+        }
         if (stats[2] < 50 || stats[4] != 0) {
             failures.add("the draw cache replayed an old picture or was not checked: " + Arrays.toString(stats) + " "
                     + ctx.computeOnClient(mc -> Mod.staticCall(CACHE, "lastMismatch")));
@@ -195,10 +211,154 @@ public class SimLayoutGuess1222Tests implements FabricClientGameTest {
         ctx.waitTicks(40);
         List<int[]> opened = fills(ctx);
         println("opened: the corner " + show(on(opened, corner)));
-        if (!filled(opened, corner, typeColor(ctx, "PUZZLE")) || on(opened, corner).stream().anyMatch(f -> f[4] == outline)) {
-            failures.add("the opened corner is not drawn as the real puzzle room without an outline: " + show(on(opened, corner)));
+        if (!filled(opened, corner, typeColor(ctx, "PUZZLE"))
+                || on(opened, corner).stream().anyMatch(f -> inside(f, corner) && SimPredictLook1227Tests.dimmedType(ctx, f[4]))) {
+            failures.add("the opened corner is not drawn as the real puzzle room at full color: " + show(on(opened, corner)));
         }
         screenshot(ctx, "opened");
+        String next = plan(ctx);
+        List<String> before = rooms(plan).stream().filter(r -> !hidden(r).contains(35)).toList();
+        long kept = before.stream().filter(rooms(next)::contains).count();
+        println("opened: " + kept + " of " + before.size() + " guessed rooms stayed as drawn");
+        if (before.isEmpty() || kept * 2 < before.size()) {
+            failures.add("opening one room redrew the guess: only " + kept + " of " + before.size() + " rooms stayed");
+        }
+
+        // ---- about half the floor ----
+        showMap(ctx, HALF);
+        ctx.waitTicks(60);
+        String half = plan(ctx);
+        println("half: " + half);
+        if (rooms(half).isEmpty()) {
+            failures.add("no guess with half the floor opened");
+        }
+        screenshot(ctx, "half");
+    }
+
+    /** His picture some rooms further on. */
+    static final String[] HALF = {
+            ". . . . . .",
+            "           ",
+            ". . ? . . .",
+            "    W     #",
+            ". ?DN . .#P",
+            "    W # # D",
+            ". .#N=N#N=N",
+            "    === ===",
+            ". .#N=NWN=N",
+            "    D # E D",
+            ". . ? .#E#P"};
+
+    private static String plan(ClientGameTestContext ctx) {
+        return ctx.computeOnClient(mc -> (String) Mod.staticCall(PL, "testPlan"));
+    }
+
+    /** The guessed rooms of {@code testPlan}'s answer, without the doors. */
+    private static List<String> rooms(String plan) {
+        return Arrays.stream(plan.split(";")).filter(p -> !p.isEmpty() && !p.startsWith("door ")).toList();
+    }
+
+    /** A room's tiles, numbered row by row in sixes. */
+    private static List<Integer> hidden(String room) {
+        return Arrays.stream(room.substring(room.lastIndexOf(' ') + 1).split("\\+")).map(Integer::parseInt).toList();
+    }
+
+    private static long doors(ClientGameTestContext ctx, List<int[]> fills) {
+        return fills.stream().filter(f -> SimPredictLook1227Tests.guessedDoor(ctx, f)).count();
+    }
+
+    /** The drawn guess is one floor: hidden tiles joined, doors between them, each hidden tile in one room. */
+    private static void whole(ClientGameTestContext ctx, List<String> failures, List<int[]> fills) {
+        int joins = 0;
+        for (int row = 0; row < 6; row++) {
+            for (int col = 0; col < 6; col++) {
+                int idx = row * 2 * 11 + col * 2;
+                for (int south = 0; south < 2; south++) {
+                    if ((south == 0 ? col : row) == 5) {
+                        continue;
+                    }
+                    int other = idx + (south == 0 ? 2 : 22);
+                    if (!ctx.computeOnClient(mc -> (Boolean) Mod.staticCall(PL, "drawsAt", idx)
+                            && (Boolean) Mod.staticCall(PL, "drawsAt", other))) {
+                        continue;
+                    }
+                    int[] a = square(ctx, col, row);
+                    int[] b = square(ctx, col + 1 - south, row + south);
+                    // one fill the whole side long, between the two squares
+                    int[] gap = south == 0 ? new int[]{a[2], a[1], b[0], a[3]} : new int[]{a[0], a[3], a[2], b[1]};
+                    joins += on(fills, gap).stream().anyMatch(f -> f[0] <= gap[0] && f[1] <= gap[1] && f[2] >= gap[2]
+                            && f[3] >= gap[3] && f[0] >= a[0] && f[1] >= a[1] && f[2] <= b[2] && f[3] <= b[3]) ? 1 : 0;
+                }
+            }
+        }
+        long doors = doors(ctx, fills);
+        println("whole floor: " + joins + " join(s) between hidden tiles, " + doors + " guessed door(s)");
+        if (joins < 6) {
+            failures.add("the hidden tiles are not joined into rooms: " + joins + " join(s) drawn");
+        }
+        if (doors < 8) {
+            failures.add("only " + doors + " guessed door(s) drawn");
+        }
+    }
+
+    /** Every hidden tile is in exactly one guessed room. */
+    private static void tiles(ClientGameTestContext ctx, List<String> failures, String plan) {
+        List<Integer> tiles = rooms(plan).stream().flatMap(r -> hidden(r).stream()).toList();
+        println("guessed rooms: " + plan);
+        if (tiles.size() != new TreeSet<>(tiles).size()) {
+            failures.add("two guessed rooms share a tile: " + plan);
+        }
+        for (int t = 0; t < 36; t++) {
+            int idx = t / 6 * 2 * 11 + t % 6 * 2;
+            if (ctx.computeOnClient(mc -> (Boolean) Mod.staticCall(PL, "drawsAt", idx)) && !tiles.contains(t)) {
+                failures.add("hidden tile " + t + " is in no guessed room");
+            }
+        }
+    }
+
+    /** The map with Stream Safe on (the game's own copy) draws it; the sim's Interactive Map shows the whole floor, so no guess. */
+    private static void elsewhere(ClientGameTestContext ctx, List<String> failures) {
+        List<int[]> safe = ctx.computeOnClient(mc -> {
+            try (AutoCloseable funny = Mod.with(MAP, "FunnyMap", true); AutoCloseable stream = Mod.with(MAP, "StreamSafe", true)) {
+                return SimMapItemTests.extract(mc);
+            } catch (Exception e) {
+                throw new AssertionError("Stream Safe draw failed", e);
+            }
+        });
+        ctx.runOnClient(mc -> {
+            try {
+                McCompat.setScreen(mc, (Screen) Mod.cls("livemap.InteractiveMapScreen").getConstructor(boolean.class)
+                        .newInstance(false));
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError("cannot open the Interactive Map", e);
+            }
+        });
+        ctx.waitTicks(5);
+        List<int[]> screen = ctx.computeOnClient(mc -> {
+            GuiRenderState state = new GuiRenderState();
+            McCompat.screen(mc).extractRenderState(new GuiGraphicsExtractor(mc, state, -1, -1), -1, -1, 0f);
+            return SimMapItemTests.quads(state);
+        });
+        screenshot(ctx, "interactive");
+        // the same screen without the switch: a real door the map darkens reads like a guessed one, so only a difference counts
+        ctx.runOnClient(mc -> Mod.set(PCFG, "setLayoutGuess", false));
+        ctx.waitTicks(5);
+        List<int[]> plain = ctx.computeOnClient(mc -> {
+            GuiRenderState state = new GuiRenderState();
+            McCompat.screen(mc).extractRenderState(new GuiGraphicsExtractor(mc, state, -1, -1), -1, -1, 0f);
+            return SimMapItemTests.quads(state);
+        });
+        ctx.runOnClient(mc -> Mod.set(PCFG, "setLayoutGuess", true));
+        ctx.runOnClient(mc -> McCompat.setScreen(mc, null));
+        ctx.waitTicks(2);
+        println("guessed doors: Stream Safe " + doors(ctx, safe) + ", Interactive Map " + doors(ctx, screen));
+        if (doors(ctx, safe) < 8) {
+            failures.add("no guessed floor on the map with Stream Safe on");
+        }
+        if (screen.isEmpty() || screen.size() != plain.size() || doors(ctx, screen) != doors(ctx, plain)) {
+            failures.add("the sim's Interactive Map paints a guess over its full floor or was not drawn: " + screen.size()
+                    + " fill(s) with the switch on, " + plain.size() + " with it off");
+        }
     }
 
     /** Loads the real room captures; false when this PC has none. */
@@ -276,6 +436,7 @@ public class SimLayoutGuess1222Tests implements FabricClientGameTest {
                     case 'E' -> 30;
                     case '?' -> 85;
                     case 'W' -> 119;
+                    case 'B' -> 18; // the blood door
                     case 'D' -> room ? 0 : besideUnopened(rows, x, z) ? 85 : 63;
                     default -> 0;
                 };
@@ -325,10 +486,14 @@ public class SimLayoutGuess1222Tests implements FabricClientGameTest {
         return ctx.computeOnClient(mc -> (Integer) Mod.staticCall("livemap.MapPainter", "typeColor", type, Mod.cfg(MAP)));
     }
 
-    /** The fills over part of the square's width and all of its height, but its outline. */
-    private static List<int[]> strips(List<int[]> fills, int[] square, int outline) {
+    private static boolean inside(int[] f, int... r) {
+        return f[0] >= r[0] && f[1] >= r[1] && f[2] <= r[2] && f[3] <= r[3];
+    }
+
+    /** The fills over part of the square's width and all of its height. */
+    private static List<int[]> strips(List<int[]> fills, int[] square) {
         List<int[]> out = new ArrayList<>(on(fills, square));
-        out.removeIf(f -> f[1] != square[1] || f[3] != square[3] || f[4] == outline || f[0] < square[0] || f[2] > square[2]
+        out.removeIf(f -> f[1] != square[1] || f[3] != square[3] || f[0] < square[0] || f[2] > square[2]
                 || width(f) == width(square));
         return out;
     }
