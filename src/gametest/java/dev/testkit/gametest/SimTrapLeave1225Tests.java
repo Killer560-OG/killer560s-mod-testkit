@@ -289,7 +289,7 @@ public final class SimTrapLeave1225Tests {
         final String exit;
         double speed;
         double gain;
-        /** The server stands still this long once, as he falls below {@link #hitchBelow} with the secret taken. */
+        /** The connection freezes (LagSpike) this long once, as he falls below {@link #hitchBelow} with the secret taken. */
         int hitchMs;
         double hitchBelow;
         int hitchAt = -1;
@@ -583,13 +583,7 @@ public final class SimTrapLeave1225Tests {
     private static void hitch(Minecraft mc, Watch w) {
         if (mc.player.getY() < w.hitchBelow) {
             w.hitchAt = w.tick;
-            mc.getSingleplayerServer().execute(() -> {
-                try {
-                    Thread.sleep(w.hitchMs);
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                }
-            });
+            dev.testkit.harness.LagSpike.start(w.hitchMs);
         }
     }
 

@@ -28,7 +28,7 @@ public final class SimTrapRun1227Tests implements FabricClientGameTest {
 
     /** Real height a few blocks over the column he digs through, and a hitch that outlasts his landing on it. */
     private static final double SHAFT_HITCH_Y = -26.5;
-    private static final int SHAFT_HITCH_MS = 700;
+    private static final int SHAFT_HITCH_MS = 900;
 
     private static void shaftHitch(ClientGameTestContext ctx) {
         SimTrapLeave1225Tests.run(ctx, "1228-sim-trap-shaft-hitch", (failures, name) -> {
