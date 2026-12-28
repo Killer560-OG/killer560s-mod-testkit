@@ -18985,10 +18985,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                         p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket
                                 || p instanceof net.minecraft.network.protocol.game.ServerboundUseItemOnPacket
                                 || p instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket, 7, 8)
-                        // His clicks are sent after they are pressed, and the fetch's first warp goes in the tick it is logged:
-                        // armed from the route's end 2 s earlier, he clicks every tick until well past that warp.
-                        .armedBy(() -> logHas(m, clicks ? "[MissedSecrets] " + name + "'s route left"
-                                : "[MissedSecrets] " + name + ": WARP")));
+                        // "route left" can be a leftover logged seconds before the fetch: his right clicks spent from there make
+                        // its warp wait for them (a warp goes after his queued click) and share no tick. From the warp they
+                        // meet the chest click.
+                        .armedBy(() -> logHas(m, act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK
+                                ? "[MissedSecrets] " + name + "'s route left" : "[MissedSecrets] " + name + ": WARP")));
                 st.allow(clicks ? 80 : 6);
                 st.digAnywhereWhen(() -> true);
             }
