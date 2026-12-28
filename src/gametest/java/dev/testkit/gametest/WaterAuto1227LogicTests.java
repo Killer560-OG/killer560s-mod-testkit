@@ -14,13 +14,18 @@ import java.util.SplittableRandom;
  * <ul>
  *   <li>They open all five doors for good at their times, and with every timed click a tick late or early.</li>
  *   <li>The auto can make them: a warp is 8 ticks, a spot reaches at most two levers, one lever goes again after 10 ticks.</li>
- *   <li>From the first lever to the last door they take at most {@link #MOST} ticks, never more than the clicks for a tolerance of 1.</li>
+ *   <li>None of them needs water that is at an outlet for less than {@link #STAY} ticks: 5 ticks of it moved no door on Hypixel (12-28, board 0 wool
+ *       014), 9.8 always did. The water model says the same of 5.</li>
+ *   <li>From the first lever to the last door they take at most {@link #MOST} ticks, never more than the usual clicks for it.</li>
  * </ul>
  */
 public class WaterAuto1227LogicTests implements FabricClientGameTest {
     private static final String NAME = "1227-logic-water-auto";
     /** The mod's number for the auto's own solutions. */
     private static final int AUTO = -1;
+    /** The mod's tolerance for it without Etherwarp Reposition. */
+    private static final int USUAL = 6;
+    private static final int STAY = 10;
     private static final int WATER = WaterBoards1223LogicTests.WATER;
     private static final int WARP = 8;
     private static final int SAME = 10;
@@ -43,6 +48,7 @@ public class WaterAuto1227LogicTests implements FabricClientGameTest {
         int usual = 0;
         int faster = 0;
         try {
+            lostBoard(problems);
             SplittableRandom random = new SplittableRandom(1227);
             List<String> wools = WaterBoards1223LogicTests.wools();
             for (int b = 0; b < 4; b++) {
@@ -50,7 +56,7 @@ public class WaterAuto1227LogicTests implements FabricClientGameTest {
                     String wool = wools.get(n);
                     String where = "board " + b + " wool " + wool;
                     int total = total(b, wool, AUTO, random, problems, where);
-                    int one = total(b, wool, 1, null, problems, where + " at 1 tick");
+                    int one = total(b, wool, USUAL, null, problems, where + " without warps");
                     if (total > MOST[b][n]) problems.add(where + ": " + total + " ticks, want " + MOST[b][n] + " at most");
                     if (total > one) problems.add(where + ": " + total + " ticks, slower than the " + one + " of the usual clicks");
                     if (total < one) faster++;
@@ -61,7 +67,7 @@ public class WaterAuto1227LogicTests implements FabricClientGameTest {
         } catch (Throwable t) {
             problems.add("threw: " + t + (t.getCause() == null ? "" : " / " + t.getCause()));
         }
-        System.out.println("[" + NAME + "] mean ticks from the first lever to the last door " + sum / 40.0 + ", with the clicks for a tolerance of 1 " + usual / 40.0
+        System.out.println("[" + NAME + "] mean ticks from the first lever to the last door " + sum / 40.0 + ", with the usual clicks " + usual / 40.0
                 + "; " + faster + " of 40 boards faster");
         for (String p : problems) System.out.println("[" + NAME + "] FAIL: " + p);
         if (!problems.isEmpty()) throw new AssertionError(problems.size() + " problem(s): " + String.join("; ", problems.subList(0, Math.min(8, problems.size()))));
@@ -86,6 +92,8 @@ public class WaterAuto1227LogicTests implements FabricClientGameTest {
             }
             last = Math.max(last, done - (int) clicks.at()[clicks.water()]);
             if (random == null) continue;
+            int stay = shortest(still, clicks);
+            if (stay < STAY) problems.add(where + ", room turned " + rot + ": water that is at an outlet for " + stay + " ticks only: " + clicks);
             for (int which = -4; which < 2 * timed; which++) {
                 int[] off = new int[timed];
                 for (int i = 0; i < timed; i++) {
@@ -102,6 +110,39 @@ public class WaterAuto1227LogicTests implements FabricClientGameTest {
             if (failed > 3) problems.add(where + ", room turned " + rot + ": " + failed + " of 20 random mixes of clicks a tick off do not finish the board");
         }
         return before + last;
+    }
+
+    /** The shortest time in ticks that water is at an outlet when these clicks are played on a copy of {@code start}. */
+    private static int shortest(WaterBoards1223LogicTests.Water start, WaterBoards1223LogicTests.Clicks clicks) {
+        WaterBoards1223LogicTests.Water m = start.copy();
+        int[] since = new int[5];
+        int wet = m.wet();
+        int out = Integer.MAX_VALUE;
+        int k = 0;
+        for (int now = 1; now < 1200 && (k < clicks.lever().length || m.busy()); now++) {
+            while (k < clicks.lever().length && clicks.at()[k] <= now) m.toggle(clicks.lever()[k++]);
+            m.step();
+            int w = m.wet();
+            for (int c = 0; c < 5; c++) {
+                if ((w & ~wet & 1 << c) != 0) since[c] = now;
+                if ((wet & ~w & 1 << c) != 0) out = Math.min(out, now - since[c]);
+            }
+            wet = w;
+        }
+        return out;
+    }
+
+    /** The clicks of the board lost on Hypixel at their ticks there: two doors stayed shut, and the model has to say so. */
+    private static void lostBoard(List<String> problems) throws Exception {
+        WaterBoards1223LogicTests.Clicks clicks = new WaterBoards1223LogicTests.Clicks(new int[]{WATER, 0, 3, 3, 3, 5, 5, 4},
+                new long[]{10, 54, 75, 85, 101, 119, 138, 156}, 0);
+        Object planner = WaterBoards1223LogicTests.planner(WaterBoards1223LogicTests.gaps(USUAL));
+        for (int rot = 0; rot < 360; rot += 90) {
+            WaterBoards1223LogicTests.Water still = WaterBoards1223LogicTests.start(WaterBoards1223LogicTests.boards()[0], rot);
+            long said = (Long) WaterBoards1223LogicTests.invoke(WaterBoards1223LogicTests.method("WaterReplanner", "done", still.model.getClass(), int.class, List.class),
+                    planner, still.model, WaterBoards1223LogicTests.shut("014"), clicks.list());
+            if (said >= 0) problems.add("the clicks of the board lost on Hypixel (0, wool 014), room turned " + rot + ", are called good: done at " + said);
+        }
     }
 
     /** Fewest ticks to set the levers before the water, the water opened from {@code spot}: a warp (7 ticks) between spots, one tick on one. */
