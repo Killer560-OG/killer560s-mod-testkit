@@ -150,6 +150,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxHideArmor1205Cases.register(s); // hidearmor-1205
                     HxConnectedTextures1213Cases.register(s); // connected-textures-1213
                     HxSpeedMeter1211Cases.register(s); // speedmeter-1211
+                    HxGuardBack1225Cases.register(s); // 1225-hx-guard-* (mod guard-reset-1225)
                     HxDropGuard1211Cases.register(s); // dropguard-1211
                     HxItemTimers1223Cases.register(s); // item-timers-1223
                     HxQolVisuals1211Cases.register(s); // qolvisuals-1211
@@ -321,6 +322,8 @@ public class HxSuite implements FabricClientGameTest {
                     HxDiag1102Cases.register(s);
                     // Online Count heartbeat against a stub relay (1102-online-*, mod onlinecount-1102), own block.
                     HxOnline1102Cases.register(s);
+                    // The count, the safety list and the supporter list without polling, spread reconnects (1228-usage-*).
+                    HxUsage1228Cases.register(s);
                     // How Lucky Are You / Full RNG Tracker (1101-luck-*, mod branch doc-rng-1101), own block.
                     HxLuckCases.register(s);
                     // Every-drop coverage: mob/sea creature kills, Looting, slayer level, RNG Meter, Kuudra, Nucleus,
