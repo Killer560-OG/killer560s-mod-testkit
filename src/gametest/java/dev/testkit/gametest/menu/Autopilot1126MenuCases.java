@@ -37,6 +37,7 @@ final class Autopilot1126MenuCases {
 
     static void register(Session s) {
         MenuSuite.test(s, "1126-menu-autopilot-order", Autopilot1126MenuCases::order);
+        MenuSuite.test(s, "1228-menu-ap-stcpuzzles", Autopilot1126MenuCases::stcPuzzles);
         MenuSuite.test(s, "1126-menu-autopilot-autoenable", Autopilot1126MenuCases::autoEnable);
     }
 
@@ -271,6 +272,37 @@ final class Autopilot1126MenuCases {
                 Mod.set(AS, "set" + ROOMS[i], was.charAt(i) == '1');
             }
         });
+    }
+
+    /** The row shows only in Secret Then Clear with Do Puzzles on. */
+    static void stcPuzzles(Session c) throws Exception {
+        if (!MenuKit.cheat()) {
+            c.check(labels(c, false).isEmpty(), "the legit jar's Dungeons Autopilot tab should build nothing");
+            return;
+        }
+        Object mode = c.onClient(mc -> Mod.get(AS, "getMode"));
+        Object puzzles = c.onClient(mc -> Mod.get(AS, "isDoPuzzles"));
+        try {
+            c.ctx().runOnClient(mc -> {
+                Mod.set(AS, "setMode", Mod.enumValue(AS + "$Mode", "SECRET_THEN_CLEAR"));
+                Mod.set(AS, "setDoPuzzles", true);
+            });
+            List<String> on = labels(c, false);
+            c.check(at(on, "Puzzles With Secrets") > at(on, "Do Puzzles"), "the row should be under Do Puzzles: " + on);
+            c.ctx().runOnClient(mc -> Mod.set(AS, "setDoPuzzles", false));
+            c.check(at(labels(c, false), "Puzzles With Secrets") < 0, "hidden with Do Puzzles off");
+            c.ctx().runOnClient(mc -> {
+                Mod.set(AS, "setDoPuzzles", true);
+                Mod.set(AS, "setMode", Mod.enumValue(AS + "$Mode", "SOLO_300"));
+            });
+            c.check(at(labels(c, false), "Puzzles With Secrets") < 0, "hidden in Solo 300");
+            c.check(at(labels(c, true), "Puzzles With Secrets") >= 0, "the menu search scan should still find it");
+        } finally {
+            c.ctx().runOnClient(mc -> {
+                Mod.set(AS, "setMode", mode);
+                Mod.set(AS, "setDoPuzzles", puzzles);
+            });
+        }
     }
 
     static void order(Session c) throws Exception {
