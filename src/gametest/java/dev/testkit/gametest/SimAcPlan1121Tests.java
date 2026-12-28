@@ -1190,8 +1190,8 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                     score300Forced = 0;
                 }
                 if (name.equals(CRYPT_FIVE) && cryptTrips.isEmpty()) {
-                    int held = picks.size() < 10 ? 5 : 1;
-                    ctx.runOnClient(mc -> holdCrypts(held));
+                    int hold = picks.size() < 10 ? 5 : 1;
+                    ctx.runOnClient(mc -> holdCrypts(hold));
                 }
                 if (name.equals(CRYPT_ONCE)) {
                     ctx.runOnClient(mc -> forceScore("lastInputs", "crypts", 0));
