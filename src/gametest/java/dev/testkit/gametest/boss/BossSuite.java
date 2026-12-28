@@ -45,6 +45,7 @@ public class BossSuite implements FabricClientGameTest {
                     ArrowLeaveLast1208Cases.register(s);
                     // Frame-to-tick clicks proven clean on GrimAC (831-835, branch nt-grim-post), own block.
                     GrimTickCases.register(s);
+                    I4PreventToggle1224Cases.register(s); // Prevent Inputs with Minecraft's Sneak on Toggle
                     // Lever Aura CPS (846, branch nt-aura-2), own block.
                     LeverAuraCpsCases.register(s);
                     SliderUnits1118Cases.register(s);

@@ -39,11 +39,15 @@ import static dev.testkit.gametest.hx.HxKit.*;
  *   <li>1223-hx-beamsmelee-same-&lt;idle|use|dig|swap|move|tp&gt;: his right click, left click, hotbar scroll, forward key or
  *       the server's teleport accept in the auto's ticks, both on the wire.</li>
  *   <li>1223-hx-beamsmelee-same-twice: the auto's tick run a second time in every client tick.</li>
+ *   <li>1226-hx-beamsmelee-slowanswer: every answer comes {@link #SLOW_TICKS} ticks (300 ms) later, teleports as fast as ever.
+ *       The next hit must not wait for it: {@link #SLOW_EARLY} hits or more a round go while an earlier one is unanswered, and
+ *       a round takes {@link #SLOW_MAX} ticks at most. Fails on a jar that waits for each answer.</li>
  * </ul>
- * Each wants both rounds solved, no second lantern hit before the first was answered, no warp in a hit's own tick, and
+ * Each wants both rounds solved, no wrong pair hit, no warp in a hit's own tick, and
  * GrimAC silent; idle also wants hits on their landing tick and warps the tick after a hit.
  * Names: 1223-hx-beamsmelee-same-idle, 1223-hx-beamsmelee-same-use, 1223-hx-beamsmelee-same-dig,
- * 1223-hx-beamsmelee-same-swap, 1223-hx-beamsmelee-same-move, 1223-hx-beamsmelee-same-tp, 1223-hx-beamsmelee-same-twice.
+ * 1223-hx-beamsmelee-same-swap, 1223-hx-beamsmelee-same-move, 1223-hx-beamsmelee-same-tp, 1223-hx-beamsmelee-same-twice,
+ * 1226-hx-beamsmelee-slowanswer.
  */
 final class HxBeamsMelee1223Cases {
 
@@ -56,6 +60,9 @@ final class HxBeamsMelee1223Cases {
     private static final int LATENCY_MS = 50;
     private static final int ROUNDS = 2;
     private static final int ROUND_TICKS = 600;
+    private static final int SLOW_TICKS = 6;
+    private static final int SLOW_EARLY = 3;
+    private static final int SLOW_MAX = 60;
     /** Four of the room's pairs (creeper-beams-solutions.json), room-relative. */
     private static final int[][][] LIT = {{{15, 78, 3}, {15, 76, 27}}, {{27, 78, 14}, {2, 75, 16}},
             {{26, 78, 12}, {3, 76, 18}}, {{9, 81, 20}, {26, 70, 7}}};
@@ -73,6 +80,8 @@ final class HxBeamsMelee1223Cases {
     private BlockPos held;
     private final Set<BlockPos> joined = new HashSet<>();
     private int wrong;
+    /** Digs waiting for their answer, with the case tick it is due. */
+    private final java.util.ArrayDeque<Map.Entry<BlockPos, Integer>> due = new java.util.ArrayDeque<>();
 
     private HxBeamsMelee1223Cases() {
     }
@@ -81,6 +90,7 @@ final class HxBeamsMelee1223Cases {
         for (String a : new String[]{"idle", "use", "dig", "swap", "move", "tp", "twice"}) {
             s.test("1223-hx-beamsmelee-same-" + a, c -> new HxBeamsMelee1223Cases().same(c, a));
         }
+        s.test("1226-hx-beamsmelee-slowanswer", c -> new HxBeamsMelee1223Cases().same(c, "slow"));
     }
 
     private static void hook() {
@@ -120,8 +130,6 @@ final class HxBeamsMelee1223Cases {
         }
         Mod.set(CFG, "setAutoBeamsMode", Mod.enumValue(CFG + "$BeamsMode", on ? "MELEE" : "SHOOT"));
         Mod.set("puzzlesolvers.BeamsSolverConfig", "setEnabled", on);
-        Mod.setField("autopuzzles.AutoBeams", "landingHitMissed", false);
-        Mod.setField("autopuzzles.AutoBeams", "landingHitWorks", false);
     }
 
     /** The room's identity, corner and rotation in the live map's first tile. Client thread. */
@@ -276,6 +284,8 @@ final class HxBeamsMelee1223Cases {
                 DIGS.clear();
                 c.server().command(String.format(Locale.ROOT, "tp @p %.1f 69 %.1f", start.getX() + 0.5, start.getZ() + 0.5));
                 int t = 0;
+                int early = 0;
+                due.clear();
                 for (; t < ROUND_TICKS && joined.size() < PARTNER.size(); t++) {
                     if (act == SameTick.Act.TP && t % 7 == 3) {
                         c.server().command("execute as @a at @s run tp @s ~ ~ ~");
@@ -288,7 +298,18 @@ final class HxBeamsMelee1223Cases {
                     }
                     c.ctx().waitTick();
                     for (BlockPos d; (d = DIGS.poll()) != null; ) {
-                        answer(c, d);
+                        early += due.isEmpty() ? 0 : 1;
+                        due.add(Map.entry(d, t + ("slow".equals(a) ? SLOW_TICKS : 0)));
+                    }
+                    while (!due.isEmpty() && due.peek().getValue() <= t) {
+                        answer(c, due.poll().getKey());
+                    }
+                }
+                if ("slow".equals(a)) {
+                    c.note("round " + round + ": " + early + " hit(s) went while an earlier one was unanswered");
+                    if (early < SLOW_EARLY || t > SLOW_MAX) {
+                        bad.add("round " + round + ": " + early + " hit(s) before the last answer (want " + SLOW_EARLY + "), " + t
+                                + " tick(s) (limit " + SLOW_MAX + ")");
                     }
                 }
                 c.note("round " + round + ": " + joined.size() / 2 + " of " + LIT.length + " pairs in " + t + " tick(s)");
@@ -304,7 +325,7 @@ final class HxBeamsMelee1223Cases {
                     + wrong + ", ticks from a hit to the next warp " + GAPS);
             c.check(bad.isEmpty(), String.join("; ", bad));
             c.check(landed >= 8, "only " + landed + " warp(s) landed (nothing tested)");
-            c.check(act == SameTick.Act.DIG || wrong == 0, wrong + " lantern(s) hit before the last one was answered");
+            c.check(act == SameTick.Act.DIG || wrong == 0, wrong + " wrong lantern(s) hit while another was held");
             c.check(act == SameTick.Act.USE_CLICK || act == SameTick.Act.DIG || !GAPS.contains(0),
                     "a warp went in a hit's own tick: " + GAPS); // his own click can be either of the two
             c.check(!"idle".equals(a) || landing >= 4 && GAPS.stream().filter(g -> g == 1).count() >= 4,
@@ -328,6 +349,15 @@ final class HxBeamsMelee1223Cases {
                 Latency.remove();
                 mc.options.keyUp.setDown(false);
                 config(false);
+                return null;
+            });
+            // Lit again while the map still knows the room: this arena's tab list has no puzzle rows, so a room dropped
+            // solved would read done in the next case.
+            for (BlockPos l : PARTNER.keySet()) {
+                set(c, l, "sea_lantern");
+            }
+            c.ctx().waitTicks(20);
+            c.onClient(mc -> {
                 Mod.staticCall(MAP, "resetGrid", "testkit");
                 return null;
             });
