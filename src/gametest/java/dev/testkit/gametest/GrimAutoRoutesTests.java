@@ -3011,6 +3011,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         String label = (old ? "trapchest" : "trappearl") + (act == null ? "" : " " + act) + (again ? " again" : "");
         String cheat = "com.killer560.hub.cheatutils.CheatUtilsConfig";
         boolean ownClickFlags = act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK && trapControl(c, act, "MultiActionsC");
+        // The pearl waits a tick for his own use, click or swap, and the aura for his swap: his every tick would hold them
+        // for good, so these go every third tick, and what counts is that both went out and GrimAC stayed silent.
+        boolean spaced = act == dev.testkit.gametest.SameTick.Act.SWAP || !old && (act == dev.testkit.gametest.SameTick.Act.USE
+                || act == dev.testkit.gametest.SameTick.Act.ATTACK);
         resetRoutes(ctx);
         arena(ctx, false);
         c.server().command("effect give @a minecraft:resistance 120 4 true");
@@ -3036,14 +3040,14 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             } else {
                 nodes.add(node("PATH", 8, 6, 0f, 0f));
                 nodes.add(node("PATH", 15, 6, 0f, 0f));
-                JsonObject pearl = node("USE_ITEM", 15, 6, relYawTo(15, 6, 18, 6), -74f);
+                JsonObject pearl = node("USE_ITEM", 15, 6, relYawTo(15, 6, 20, 6), -74f);
                 pearl.addProperty("item", "ENDER_PEARL");
                 nodes.add(pearl);
-                JsonObject dig = node("DUNGEON_BREAKER", 18, 6, relYawTo(18, 6, 20, 6), 10f);
+                JsonObject dig = node("DUNGEON_BREAKER", 20, 6, relYawTo(20, 6, 22, 6), 10f);
                 dig.addProperty("y", (double) F + 14);
                 JsonArray logs = new JsonArray();
-                logs.add("20 " + (F + 14) + " 6");
-                logs.add("20 " + (F + 15) + " 6");
+                logs.add("22 " + (F + 14) + " 6");
+                logs.add("22 " + (F + 15) + " 6");
                 dig.add("blocks", logs);
                 nodes.add(dig);
             }
@@ -3064,14 +3068,14 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     blocks.put(new int[]{4, F + 2, 9}, "minecraft:chest[facing=north]");
                 } else {
                     for (int z = 4; z <= 8; z++) {
-                        for (int x = 15; x <= 22; x++) {
+                        for (int x = 15; x <= 24; x++) {
                             blocks.put(new int[]{x, F + 18, z}, "minecraft:stone");
-                            if (x >= 17) {
+                            if (x >= 20) {
                                 blocks.put(new int[]{x, F + 13, z}, "minecraft:stone");
                             }
                         }
                         for (int y = F + 14; y <= F + 17; y++) {
-                            blocks.put(new int[]{20, y, z}, y <= F + 15 && z == 6 ? "minecraft:dark_oak_log" : "minecraft:stone");
+                            blocks.put(new int[]{22, y, z}, y <= F + 15 && z == 6 ? "minecraft:dark_oak_log" : "minecraft:stone");
                         }
                     }
                 }
@@ -3090,11 +3094,13 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                             + " {NoAI:1b,Invulnerable:1b,Silent:1b,Tags:[\"sametick\"]}", z.x, z.y, z.z));
                     ctx.waitTicks(5);
                 }
+                long from = LogTap.mark();
                 if (act != null) {
-                    st = ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act, 1,
+                    st = ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act, spaced ? 3 : 1,
                             p -> old ? p instanceof net.minecraft.network.protocol.game.ServerboundUseItemOnPacket
                                     : p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 7, 8)
-                            .armedBy(() -> (Boolean) ModUnderTest.staticCall(EXECUTOR, "isRunning")));
+                            .armedBy(() -> old && act != dev.testkit.gametest.SameTick.Act.USE ? logHas(from, "trap run: on to the chest")
+                                    : (Boolean) ModUnderTest.staticCall(EXECUTOR, "isRunning")));
                 }
                 long m = LogTap.mark();
                 walkOnto(ctx, old ? 12.5 : 8.5, old ? 6.8 : 4.5, old ? 12 : 8, old ? 4 : 6);
@@ -3129,7 +3135,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             check(uses >= (again ? 2 : 1), label + ": " + uses + " " + (old ? "chest click" : "pearl use") + " packet(s) on the wire");
             check(LogTap.since(first).stream().noneMatch(l -> l.contains("trap run: no further")), label + ": the run got stuck");
             if (act != null) {
-                dev.testkit.gametest.SameTick.judge(c, st, label, act == dev.testkit.gametest.SameTick.Act.TP
+                dev.testkit.gametest.SameTick.judge(c, st, label, spaced || act == dev.testkit.gametest.SameTick.Act.TP
                         ? dev.testkit.gametest.SameTick.Expect.ACTED : dev.testkit.gametest.SameTick.Expect.SHARE);
                 st = null;
             }
@@ -3153,7 +3159,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             trapRoom(ctx, false);
             resetRoutes(ctx);
             Map<int[], String> air = new LinkedHashMap<>();
-            for (int x = 15; x <= 22; x++) {
+            for (int x = 15; x <= 24; x++) {
                 for (int z = 4; z <= 8; z++) {
                     for (int y = F + 13; y <= F + 18; y++) {
                         air.put(new int[]{x, y, z}, "minecraft:air");
