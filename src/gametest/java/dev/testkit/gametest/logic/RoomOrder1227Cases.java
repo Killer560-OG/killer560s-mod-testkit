@@ -19,6 +19,7 @@ import java.util.Set;
  *   <li>1227-logic-ap-ordersearch: over 150 random floors of seven rooms the planned order costs next to nothing over the best of all 5,040.</li>
  *   <li>1227-logic-ap-doorprice: a trip through a shut wither door is priced as the way alone: the door is opened once in any order.</li>
  *   <li>1227-logic-ap-quizwaits: rooms on the way to the Quiz are left for the waits between its questions, behind a door too.</li>
+ *   <li>1227-logic-ap-missedorder: with Pick Up Missed Secrets on, none of that: the order as before, a door priced on the trip.</li>
  * </ul>
  * An origin jar knows neither key rooms nor the order under way, and its search has one start.
  */
@@ -89,7 +90,38 @@ final class RoomOrder1227Cases {
         }
     }
 
+    static void missedOrder(LogicCase c) throws Exception {
+        Object cfg = Mod.cfg("autosecret.AutoSecretConfig");
+        boolean missed = (Boolean) Mod.call(cfg, "isMissedSecrets");
+        boolean early = (Boolean) Mod.call(cfg, "isLeaveRoomsEarly");
+        boolean leave = (Boolean) Mod.call(cfg, "isLeaveQuiz");
+        Map<String, Double> close = Map.of("Near", -1.0, "Key", -3.0, "Behind", 0.8);
+        Map<String, Double> quiz = Map.of("A", 1.0, "B", 1.5, "C", 2.0, "Quiz", 2.5);
+        List<String> stays = List.of("Quiz", "A", "B", "C");
+        try {
+            Mod.call(cfg, "setLeaveRoomsEarly", true);
+            Mod.call(cfg, "setLeaveQuiz", true);
+            Mod.call(cfg, "setMissedSecrets", true);
+            c.eq("on: no key rooms", "Behind Near Key", order(close, Map.of("Behind", "Key"), null));
+            c.eq("on: no Quiz waits", "A B C Quiz", order(quiz, Map.of(), null));
+            c.eq("on: no order under way", "A B C Quiz", order(quiz, Map.of(), stays));
+            prices(c, "4.5");
+            Mod.call(cfg, "setMissedSecrets", false);
+            c.eq("off: after its key room", "Near Key Behind", order(close, Map.of("Behind", "Key"), null));
+            prices(c, "3.0");
+        } finally {
+            Mod.call(cfg, "setMissedSecrets", missed);
+            Mod.call(cfg, "setLeaveRoomsEarly", early);
+            Mod.call(cfg, "setLeaveQuiz", leave);
+        }
+    }
+
     static void doorPrice(LogicCase c) throws Exception {
+        prices(c, "3.0");
+    }
+
+    /** The trips to a room 3 s off behind a shut wither door cost {@code past}. */
+    private static void prices(LogicCase c, String past) throws Exception {
         String a = "autosecret.Autopilot";
         String[] names = {"laterTravel", "laterSites", "lastMatrix", "lastHere", "siteIndex", "siteList"};
         Object[] values = {Map.of("Past", 3.0), Map.of(), null, null, Map.of(), List.of()};
@@ -109,8 +141,8 @@ final class RoomOrder1227Cases {
             Object travel = Mod.staticCall(a, "tourTravel");
             java.lang.reflect.Method here = Mod.cls(P + "$Travel").getMethod("fromHere", String.class);
             java.lang.reflect.Method between = Mod.cls(P + "$Travel").getMethod("between", String.class, String.class);
-            c.eq("from here to the room behind the door", "3.0", String.valueOf(here.invoke(travel, "Past")));
-            c.eq("from a room on this side to it", "3.0", String.valueOf(between.invoke(travel, "Near", "Past")));
+            c.eq("from here to the room behind the door", past, String.valueOf(here.invoke(travel, "Past")));
+            c.eq("from a room on this side to it", past, String.valueOf(between.invoke(travel, "Near", "Past")));
             c.eq("and on this side", "1.0", String.valueOf(here.invoke(travel, "Near")));
         } finally {
             trips.clear();
@@ -174,7 +206,7 @@ final class RoomOrder1227Cases {
             for (int[] order : all) {
                 least = Math.min(least, (Double) cost.invoke(p, (Object) order));
             }
-            Object[] args = best.getParameterCount() == 0 ? new Object[0] : new Object[]{null};
+            Object[] args = best.getParameterCount() == 0 ? new Object[0] : new Object[]{null, true};
             double more = (Double) cost.invoke(p, best.invoke(p, args)) - least;
             over += more / 150;
             missed += more > 0.01 ? 1 : 0;
