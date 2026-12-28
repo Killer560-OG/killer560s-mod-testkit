@@ -44,7 +44,7 @@ final class LightGold1224Cases {
                         return null;
                     });
                 }
-                // Posmsg is off by default and lists its waypoints only while on; the name row reads "name §8- where".
+                // Posmsg is off by default and lists its waypoints only while on; the name row reads "name - where" once label() strips the color codes.
                 Object posmsg = c.onClient(mc -> Mod.cfg("posmsg.PosmsgConfig"));
                 boolean on = c.onClient(mc -> (Boolean) Mod.call(posmsg, "isEnabledRaw"));
                 c.onClient(mc -> {
@@ -53,7 +53,7 @@ final class LightGold1224Cases {
                 });
                 Screen names = tab(c, "PosmsgTab");
                 press(c, names, "Turn on");
-                check(c, theme, "Position Messages name", names, "§8- ");
+                check(c, theme, "Position Messages name", names, "Simon Says - ");
                 c.onClient(mc -> {
                     Mod.call(posmsg, "setEnabled", on);
                     Mod.call(posmsg, "save");
