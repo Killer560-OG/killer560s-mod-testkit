@@ -19263,6 +19263,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         try {
             setBlocks(ctx, post);
             tpRel(ctx, 6.7, 20.93, 0f, 0f);
+            // His own items: the walk out leaves his hand alone, so an empty one sends nothing for his click.
+            c.server().command("item replace entity @a hotbar.7 with stick");
+            c.server().command("item replace entity @a hotbar.8 with stick");
+            ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(7));
             ctx.waitTicks(5);
             for (double[] sp : new double[][]{{18.5, 15.5}, {21.5, 23.5}}) {
                 Vec3 at = relFeet(ctx, sp[0], sp[1]);
@@ -19271,20 +19275,16 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             ctx.waitTicks(20);
             long m = LogTap.mark();
             startSampling(ctx);
-            java.util.concurrent.atomic.AtomicBoolean walking = new java.util.concurrent.atomic.AtomicBoolean();
             st = act == null ? null : ctx.computeOnClient(mc -> {
                 dev.testkit.gametest.SameTick t = dev.testkit.gametest.SameTick.start(act, 1,
                         p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket
                                 || p instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket, 7, 8)
-                        .armedBy(walking::get);
+                        .armedBy(() -> logHas(m, "walking out to"));
                 t.allow(NOWAY_ACT_TICKS);
                 return t;
             });
             var ends = startClear(ctx);
             boolean finished = waitFor(ctx, 600, () -> {
-                if (!walking.get() && logHas(m, "walking out to")) {
-                    walking.set(true);
-                }
                 return ends.get(0).get() != null || ends.get(1).get() != null;
             });
             ctx.waitTicks(10);
