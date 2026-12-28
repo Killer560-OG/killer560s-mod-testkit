@@ -690,9 +690,6 @@ public class InstaClearTests implements FabricClientGameTest {
     private static final String LIVE_MAP_CONFIG = "com.killer560.hub.livemap.LiveMapConfig";
     private static final String CLEAR_UTILS = "com.killer560.hub.livemap.autoclear.AutoClearUtils";
     private static final String EXECUTOR = "com.killer560.hub.livemap.autoclear.ClearExecutor";
-    /** The FULL graph, not the quick one: a press while the full warm-up runs plans room by room, which varies. */
-    private static final java.util.regex.Pattern WARM =
-            java.util.regex.Pattern.compile("\\[Path\\] floor graph warm: (\\d+) node");
     /**
      * The F7 this case runs on (98-sim-insta-clear-live), pinned 2026-10-06 from a passing run: map path S=End -> T=Dome,
      * 9 tiles apart, and both paths land in 4+ rooms on the way. null plans a random one. See liveCase.
@@ -919,22 +916,11 @@ public class InstaClearTests implements FabricClientGameTest {
                 lz != null && lz.contains("\"outcome\":\"NO_STARS\""));
 
         // ---- 5. the Interactive Map: warm its floor graph -----------------------------------------------------
-        long warmMark = LogTap.mark();
         Object mapCfg = ctx.computeOnClient(mc -> ModUnderTest.config(LIVE_MAP_CONFIG));
         ctx.runOnClient(mc -> ModUnderTest.set(mapCfg, "setInteractiveMapEnabled", true));
-        String warmLine = null;
-        for (int i = 0; i < 1800 && warmLine == null; i++) {
-            ctx.waitTicks(1);
-            for (String l : LogTap.since(warmMark)) {
-                java.util.regex.Matcher m = WARM.matcher(l);
-                if (m.find() && Integer.parseInt(m.group(1)) >= 3000) {
-                    warmLine = l;
-                }
-            }
-        }
-        System.out.println("[" + name + "] graph: " + (warmLine == null ? "NOT warm after 90 s"
-                : warmLine.replaceAll("^.*\\[Path\\]", "[Path]")));
-        if (warmLine == null) {
+        int nodes = SimPlannerGapsTests.awaitFloorGraph(ctx, 3000, 1800);
+        System.out.println("[" + name + "] graph: " + (nodes >= 3000 ? nodes + " node(s) warm" : "NOT warm (" + nodes + ")"));
+        if (nodes < 3000) {
             throw new AssertionError("the Interactive Map's floor graph never warmed - the map cases cannot run");
         }
 
