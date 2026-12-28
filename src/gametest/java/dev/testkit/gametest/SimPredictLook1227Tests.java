@@ -35,9 +35,8 @@ public class SimPredictLook1227Tests implements FabricClientGameTest {
     /** 1222's picture with a blood door under the top right tile, which only the Blood Room can be behind. */
     private static final String[] BLOOD_DOOR = with(LayoutGuess1222Cases.SHOT, 1, "          B");
 
-    /** Late in the floor: one unshown tile is about as likely trap as miniboss, and puzzle no longer. */
-    private static final String[] LATE = {". . . . . .", "           ", ". . ? . . .", "    W     #", ". ?DN . .#P", "    W # # D",
-            ". ?#N=N#N=N", "    === ===", ". .#N=NWN=N", "    D # E D", ". . ? .#E#P"};
+    /** 1222's picture with one more room opened, so the map is drawn anew after the bet is lowered. */
+    private static final String[] ONE_MORE = with(LayoutGuess1222Cases.SHOT, 4, ". . ? . .#N");
 
     private static String[] with(String[] rows, int row, String text) {
         String[] out = rows.clone();
@@ -213,26 +212,39 @@ public class SimPredictLook1227Tests implements FabricClientGameTest {
         SimLayoutGuess1222Tests.showMap(ctx, SimLayoutGuess1222Tests.HALF);
         ctx.waitTicks(60);
         screenshot(ctx, "half");
-        // both puzzles of this floor are found here: the slashes left are trap and miniboss only
-        SimLayoutGuess1222Tests.showMap(ctx, LATE);
+        // both of this floor's puzzles are found here: no guessed room may still be marked as one
+        List<int[]> half = draw(ctx, new ArrayList<>());
+        for (int t = 0; t < 36; t++) {
+            int idx = t / 6 * 2 * 11 + t % 6 * 2;
+            int[] sq = rect(ctx, t % 6 * 20, t / 6 * 20, 16, 16);
+            if (ctx.computeOnClient(mc -> (Boolean) Mod.staticCall(PL, "drawsAt", idx))
+                    && inside(half, sq).stream().anyMatch(f -> dimmed(f[4], typeColor(ctx, "PUZZLE")))) {
+                failures.add("tile " + t + " is still marked puzzle with both puzzles found: " + show(inside(half, sq)));
+            }
+        }
+        // one puzzle still hidden. The bet is lowered so this small floor has rooms to mark: the drawing is what is on test
+        ctx.runOnClient(mc -> Mod.staticCall("livemap.LiveMapFeature", "resetGrid", "1227 slashes"));
+        SimLayoutGuess1222Tests.showMap(ctx, LayoutGuess1222Cases.SHOT);
         ctx.waitTicks(60);
-        screenshot(ctx, "late");
+        setBet(ctx, 0.2f);
+        ctx.waitTicks(40);
+        SimLayoutGuess1222Tests.showMap(ctx, ONE_MORE);
+        ctx.waitTicks(60);
         List<int[]> late = draw(ctx, new ArrayList<>());
+        screenshot(ctx, "late");
         int marked = 0;
         for (int t = 0; t < 36; t++) {
             int idx = t / 6 * 2 * 11 + t % 6 * 2;
             int[] sq = rect(ctx, t % 6 * 20, t / 6 * 20, 16, 16);
             if (ctx.computeOnClient(mc -> (Boolean) Mod.staticCall(PL, "drawsAt", idx)) && slashed(ctx, late, sq)) {
                 marked++;
-                if (inside(late, sq).stream().anyMatch(f -> dimmed(f[4], typeColor(ctx, "PUZZLE")))) {
-                    failures.add("tile " + t + " still slashes puzzle with both puzzles found: " + show(inside(late, sq)));
-                }
             }
         }
-        println(marked + " slashed tile(s) with half the floor open");
+        println(marked + " slashed tile(s)");
         if (marked == 0) {
             failures.add("no guessed room has slashes");
         }
+        setBet(ctx, 0.5f);
         // chances in LayoutGuesser's order: normal, puzzle, trap, miniboss, blood, fairy, rare, entrance
         String[][] kinds = {{"60 20 10 10", ""}, {"45 25 15 15", "3 2 1"}, {"10 0 45 45", "3 2"}, {"10 2 88 0", "2"}, {"5 90 3 2", "1"}};
         for (String[] r : kinds) {
@@ -247,6 +259,18 @@ public class SimPredictLook1227Tests implements FabricClientGameTest {
                 failures.add("undecided(" + r[0] + ") = [" + text + "], want [" + r[1] + "]");
             }
         }
+    }
+
+    private static void setBet(ClientGameTestContext ctx, float bet) {
+        ctx.runOnClient(mc -> {
+            try {
+                java.lang.reflect.Field field = Mod.cls(PL).getDeclaredField("specialBet");
+                field.setAccessible(true);
+                field.setFloat(null, bet);
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError(e);
+            }
+        });
     }
 
     private static int typeColor(ClientGameTestContext ctx, String type) {
