@@ -184,6 +184,7 @@ public class PhonePortTests implements FabricClientGameTest {
         gw.taken = 9;
         s = ask();
         check(!s.equals("open") && gw.holes.size() == 4 && gw.holes.values().stream().noneMatch(h -> h.client().equals(lan.getHostAddress())), "all taken: " + s);
+        check(s.contains("taken"), "and says so");
         gw.taken = 0;
         gw.holes.clear();
 
@@ -219,7 +220,21 @@ public class PhonePortTests implements FabricClientGameTest {
         check(!ask().equals("open") && gw.actions().size() == calls, "a control address elsewhere: nothing sent");
         gw.control = null;
 
-        // What a crash left.
+        gw.elsewhere = true;
+        check(!ask().equals("open") && gw.actions().size() == calls, "a search answer from another address: not heard");
+        gw.elsewhere = false;
+        for (String page : new String[]{"/huge", "/xxe", "/drip"}) {
+            gw.location = gw.page("127.0.0.1", page);
+            long t = System.currentTimeMillis();
+            s = ask();
+            t = System.currentTimeMillis() - t;
+            check(!s.equals("open") && t < 10_000 && gw.actions().size() == calls, page + ": let go of after " + t + " ms: " + s);
+        }
+        check(gw.secrets == 0 && gw.huge < 20_000, "no outside entity fetched, " + gw.huge + " KB of 200,000 taken");
+        gw.location = null;
+        crash();
+
+        // What looks like ours and is not.
         ask();
         port = gw.holes.keySet().iterator().next();
         FakeGateway.Hole h = gw.holes.get(port);
@@ -242,6 +257,42 @@ public class PhonePortTests implements FabricClientGameTest {
         check(gw.searches.get() == heard, "nothing left: the router is not asked");
     }
 
+    /** A game killed hard, twice: the next start closes the first one's port, the second one's lease runs out by itself. A third ends in good order. */
+    private void crash() throws java.io.IOException {
+        for (int round = 0; round < 3; round++) {
+            Process p = PortCrashChild.start(System.getProperty(TEST), (Path) Mod.staticCall("shared.SharedRecords", "root"));
+            try {
+                var in = p.inputReader();
+                String line;
+                StringBuilder all = new StringBuilder();
+                while ((line = in.readLine()) != null && !line.startsWith("PORT ")) all.append(line).append('\n');
+                check("PORT open".equals(line), "another game opened its port: " + line + " " + all);
+                int port = gw.holes.keySet().iterator().next();
+                if (round == 2) {
+                    p.getOutputStream().write(10);
+                    p.getOutputStream().flush();
+                    check(within(() -> !p.isAlive(), 15_000) && gw.holes.isEmpty(), "a game that is closed takes its port with it");
+                    return;
+                }
+                p.destroyForcibly();
+                check(within(() -> !p.isAlive(), 5000) && gw.hole(port) != null && gw.holes.size() == 1, "killed: the port is still open");
+                if (round == 1) {
+                    gw.ahead = 118_000;
+                    check(gw.hole(port) != null, "still there just before the end of the lease");
+                    gw.ahead = 121_000;
+                    check(gw.hole(port) == null, "gone with the lease, nobody renewed it");
+                }
+                int heard = gw.searches.get();
+                Mod.staticCall(PORT, "sweep");
+                check(within(() -> gw.searches.get() > heard && gw.holes.isEmpty(), 10_000), round == 0 ? "the next start closed it" : "the next start finds nothing");
+                pause(500);
+                gw.ahead = 0;
+            } finally {
+                p.destroyForcibly();
+            }
+        }
+    }
+
     private void strict() throws java.io.IOException {
         gw.passed.clear();
         try (Line l = new Line().strictly()) {
@@ -251,10 +302,15 @@ public class PhonePortTests implements FabricClientGameTest {
             check(within(() -> Integer.parseInt(l.b.js(ctx, "frames", 200)) > 20, 15_000), "the picture runs through it");
             strangers(l);
             flood(l);
+            int port = gw.holes.keySet().iterator().next();
+            within(() -> adds(port) > 1, 50_000);
+            check(adds(port) == 2 && gw.holes.size() == 1, "renewed by itself once a line stands longer than 45 s");
             l.b.js(ctx, "pc.close(),1", 200);
             check(within(() -> gw.holes.isEmpty() && open() == null, 40_000), "the phone goes: closed");
         }
     }
+
+    private long adds(int port) { return gw.actions().stream().filter(("AddPortMapping " + port)::equals).count(); }
 
     private int answered(DatagramSocket s, InetSocketAddress to, byte[]... packets) throws java.io.IOException {
         int n = 0;
@@ -271,13 +327,16 @@ public class PhonePortTests implements FabricClientGameTest {
         }
     }
 
-    /** A STUN connection check with this name and no valid signature. */
+    /** A STUN connection check with this name, a proper fingerprint and a wrong signature. */
     private static byte[] stun(String user) {
         byte[] u = user.getBytes(StandardCharsets.UTF_8);
         int pad = (u.length + 3) / 4 * 4;
-        ByteBuffer b = ByteBuffer.allocate(20 + 4 + pad + 24).putShort((short) 1).putShort((short) (4 + pad + 24)).putInt(0x2112A442).put(new byte[12]);
+        ByteBuffer b = ByteBuffer.allocate(20 + 4 + pad + 24 + 8).putShort((short) 1).putShort((short) (4 + pad + 24 + 8)).putInt(0x2112A442).put(new byte[12]);
         b.putShort((short) 6).putShort((short) u.length).put(u).position(24 + pad);
-        return b.putShort((short) 8).putShort((short) 20).put(new byte[20]).array();
+        b.putShort((short) 8).putShort((short) 20).put(new byte[20]);
+        java.util.zip.CRC32 crc = new java.util.zip.CRC32();
+        crc.update(b.array(), 0, b.position());
+        return b.putShort((short) 0x8028).putShort((short) 4).putInt((int) crc.getValue() ^ 0x5354554e).array();
     }
 
     private static byte[] hello() {
@@ -415,35 +474,49 @@ public class PhonePortTests implements FabricClientGameTest {
         }
     }
 
-    private void failed() throws java.io.IOException {
-        try (Line l = new Line()) {
-            l.b.offer = s -> s.replaceAll("(?m)^a=candidate:.*\\R", "");
-            l.b.answer = s -> s.replaceAll("(?m)^a=candidate:.*\\R", "");
-            JsonObject[] said = {null};
-            CompletableFuture<Void> told = new CompletableFuture<>();
-            Thread t = new Thread(() -> {
-                while (said[0] == null) {
-                    said[0] = l.phone.find(o -> PhoneKit.is(o, "rtc") && o.has("code") && o.get("code").getAsString().equals("nodirect"));
-                    try {
-                        Thread.sleep(100);
-                    } catch (InterruptedException e) {
-                        return;
-                    }
-                }
-                told.complete(null);
-            });
-            t.setDaemon(true);
-            t.start();
-            // As far as the answer; nothing can come up.
-            ctx.runOnClient(mc -> { });
+    /** A try that must not come up, and what the phone is told; "" when its page sees the end itself. */
+    private String hopeless(String what, java.util.function.UnaryOperator<Line> how) throws java.io.IOException {
+        try (Line l = how.apply(new Line())) {
             String no = l.b.connect(ctx, 700);
-            check(no != null, "a try that cannot work: " + no);
-            check(within(told::isDone, 45_000) && within(() -> gw.holes.isEmpty() && open() == null, 10_000), "the failed try: closed, and the phone was told " + said[0]);
+            check(no != null, what + ": no line: " + no);
+            JsonObject[] said = {null};
+            check((what.equals(CERT) || within(() -> (said[0] = l.phone.find(o -> PhoneKit.is(o, "rtc") && o.has("code"))) != null, 45_000))
+                    && within(() -> gw.holes.isEmpty() && open() == null, 10_000), what + ": closed, the phone is told " + said[0]);
+            return said[0] == null ? "" : said[0].get("text").getAsString();
         }
+    }
+
+    private static final String CERT = "another certificate";
+
+    private void failed() throws java.io.IOException {
+        gw.passed.clear();
+        hopeless("a phone that never comes", l -> {
+            l.b.offer = l.b.answer = s -> s.replaceAll("(?m)^a=candidate:.*\\R", "");
+            return l;
+        });
+        check(gw.passed.isEmpty(), "nothing came through");
+        // It has this session's password but not the key the phone named in the encrypted messages.
+        hopeless(CERT, l -> {
+            l.strictly();
+            var strip = l.b.answer;
+            l.b.answer = s -> strip.apply(s).replaceAll("(a=fingerprint:sha-256 )..:..", "$100:00");
+            return l;
+        });
+        check(!gw.passed.isEmpty(), "it did knock: " + gw.passed.size() + " packets");
+        set("setPort", false);
+        String told = hopeless("the same strict network with the switch off", Line::strictly);
+        check(told.contains("Open a Router Port"), "it names the switch: " + told);
+        set("setPort", true);
+        gw.permanentOnly = true;
+        told = hopeless("the same with a router that opens for good only", Line::strictly);
+        check(told.contains("for good"), "it says why: " + told);
+        gw.permanentOnly = false;
     }
 
     private void log() throws java.io.IOException {
         var lines = Files.readString(LOG, StandardCharsets.UTF_8).lines().filter(s -> s.contains("[PhoneApp]")).toList();
+        var all = Files.readString(LOG, StandardCharsets.UTF_8).lines().filter(s -> !s.contains("[STDOUT]")).toList();
+        check(all.size() > 200 && all.stream().noneMatch(s -> s.contains(FakeGateway.EXTERNAL_IP)), "the outside address is in none of " + all.size() + " lines of the whole log");
         check(lines.stream().noneMatch(s -> s.contains(lan.getHostAddress()) || s.contains(FakeGateway.EXTERNAL_IP) || s.contains("100.64.1.1")), "no address in " + lines.size() + " log lines");
         check(lines.stream().anyMatch(s -> s.contains("direct line try: up") && s.endsWith("router port: open")), "the try's line names the port");
     }

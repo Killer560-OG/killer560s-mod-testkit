@@ -41,8 +41,14 @@ public final class FakeGateway {
     public volatile int taken;
     /** Set: packets to an open port are really passed on, from this address, one door for each sender as a strict network has them. */
     public volatile InetAddress forward;
+    /** How far this router's clock is ahead: leases end sooner. */
+    public volatile long ahead;
+    /** The search answer comes from another address (127.0.0.2). */
+    public volatile boolean elsewhere;
     /** Searches heard, and the first packets passed on. */
     public final java.util.concurrent.atomic.AtomicInteger searches = new java.util.concurrent.atomic.AtomicInteger();
+    /** KB of /huge sent, and times /secret was fetched. */
+    public volatile int huge, secrets;
     public final List<byte[]> passed = new java.util.concurrent.CopyOnWriteArrayList<>();
     /** {@code permanentOnly}: AddPortMapping with a lease other than 0 fails with error 725, as some routers do. */
     public volatile boolean refuse, silent, permanentOnly;
@@ -55,6 +61,35 @@ public final class FakeGateway {
         http.createContext("/desc.xml", ex -> reply(ex, 200, "<?xml version=\"1.0\"?><root><device><serviceList><service>"
                 + "<serviceType>urn:schemas-upnp-org:service:WANIPConnection:1</serviceType>"
                 + "<controlURL>" + (control == null ? "/ctl" : control) + "</controlURL></service></serviceList></device></root>"));
+        http.createContext("/huge", ex -> {
+            ex.sendResponseHeaders(200, 0);
+            byte[] kb = new byte[1024];
+            java.util.Arrays.fill(kb, (byte) ' ');
+            try (OutputStream o = ex.getResponseBody()) {
+                for (int i = 0; i < 200_000; i++, huge = i) o.write(kb);
+            }
+        });
+        // One byte now and then, for two minutes.
+        http.createContext("/drip", ex -> daemon(() -> {
+            try (OutputStream o = ex.getResponseBody()) {
+                ex.sendResponseHeaders(200, 0);
+                for (int i = 0; i < 600; i++) {
+                    o.write(' ');
+                    o.flush();
+                    Thread.sleep(200);
+                }
+            } catch (IOException | InterruptedException e) {
+                // hung up on, as it should be
+            }
+        }));
+        // An outside entity that would fetch /secret, then a proper description.
+        http.createContext("/xxe", ex -> reply(ex, 200, "<?xml version=\"1.0\"?><!DOCTYPE root [<!ENTITY x SYSTEM \"" + page("127.0.0.1", "/secret")
+                + "\">]><root><n>&x;</n><device><serviceList><service><serviceType>urn:schemas-upnp-org:service:WANIPConnection:1</serviceType>"
+                + "<controlURL>/ctl</controlURL></service></serviceList></device></root>"));
+        http.createContext("/secret", ex -> {
+            secrets++;
+            reply(ex, 200, "x");
+        });
         // /moved?<url> sends the asker on to that url.
         http.createContext("/moved", ex -> {
             ex.getResponseHeaders().add("Location", ex.getRequestURI().getQuery());
@@ -102,10 +137,14 @@ public final class FakeGateway {
         }
     }
 
+    private long now() { return System.currentTimeMillis() + ahead; }
+
+    /** What holds this port now, its lease counted. */
+    public Hole hole(int port) { return holes.computeIfPresent(port, (k, h) -> h.until != 0 && h.until < now() ? null : h); }
+
     private void udp(com.sun.net.httpserver.HttpExchange ex, String action, String body) throws IOException {
         int port = Integer.parseInt(tag(body, "NewExternalPort"));
-        holes.computeIfPresent(port, (k, h) -> h.until != 0 && h.until < System.currentTimeMillis() ? null : h);
-        Hole h = holes.get(port);
+        Hole h = hole(port);
         switch (action) {
             case "GetSpecificPortMappingEntry" -> {
                 if (vague) {
@@ -119,12 +158,12 @@ public final class FakeGateway {
                 if (h == null) error(ex, 714, "NoSuchEntryInArray");
                 else reply(ex, 200, "<s:Envelope><s:Body><u:R><NewInternalPort>" + h.inside + "</NewInternalPort><NewInternalClient>" + h.client
                         + "</NewInternalClient><NewEnabled>1</NewEnabled><NewPortMappingDescription>" + h.name + "</NewPortMappingDescription><NewLeaseDuration>"
-                        + (h.until == 0 ? 0 : Math.max(1, (h.until - System.currentTimeMillis()) / 1000)) + "</NewLeaseDuration></u:R></s:Body></s:Envelope>");
+                        + (h.until == 0 ? 0 : Math.max(1, (h.until - now()) / 1000)) + "</NewLeaseDuration></u:R></s:Body></s:Envelope>");
             }
             case "AddPortMapping" -> {
                 int lease = Integer.parseInt(tag(body, "NewLeaseDuration"));
                 holes.put(port, new Hole(tag(body, "NewInternalClient"), Integer.parseInt(tag(body, "NewInternalPort")), tag(body, "NewPortMappingDescription"),
-                        lease == 0 || noLease ? 0 : System.currentTimeMillis() + lease * 1000L));
+                        lease == 0 || noLease ? 0 : now() + lease * 1000L));
                 if (h == null && forward != null) open(port, forward);
                 reply(ex, 200, "<s:Envelope><s:Body/></s:Envelope>");
             }
@@ -149,7 +188,7 @@ public final class FakeGateway {
             byte[] buf = new byte[2048];
             try (outside) {
                 while (!http0()) {
-                    Hole h = holes.get(port);
+                    Hole h = hole(port);
                     if (h == null) return;
                     DatagramPacket p = new DatagramPacket(buf, buf.length);
                     try {
@@ -211,6 +250,12 @@ public final class FakeGateway {
                 if (silent) continue;
                 byte[] out = ("HTTP/1.1 200 OK\r\nST: urn:schemas-upnp-org:device:InternetGatewayDevice:1\r\nLOCATION: "
                         + (location == null ? page("127.0.0.1", "/desc.xml") : location) + "\r\n\r\n").getBytes(StandardCharsets.US_ASCII);
+                if (elsewhere) {
+                    try (DatagramSocket s = new DatagramSocket(new InetSocketAddress("127.0.0.2", 0))) {
+                        s.send(new DatagramPacket(out, out.length, p.getSocketAddress()));
+                    }
+                    continue;
+                }
                 udp.send(new DatagramPacket(out, out.length, p.getSocketAddress()));
             } catch (IOException e) {
                 return;
