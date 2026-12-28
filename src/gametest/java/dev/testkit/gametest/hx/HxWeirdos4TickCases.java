@@ -39,7 +39,9 @@ import java.util.function.Consumer;
  *       in the auto's own ticks.</li>
  *   <li>1227-hx-weirdos-crouch (weirdos-crouch-1227), -crouch-same-*: he lands crouched by a real etherwarp; every talk and
  *       the chest click go with the sneak the server has still down, and it is let go after the chest.</li>
- *   <li>1227-hx-weirdos-crouch-trip: with Auto Secret running the sneak never goes up between the landing and the warp out.</li>
+ *   <li>1227-hx-weirdos-crouch-trip: the sneak never goes up between the landing and the warp out.</li>
+ * The crouched legs run as under Auto Secret (the path keeps its sneak through the flight); the room turns into a puzzle
+ * room as he lands.
  * </ul>
  */
 final class HxWeirdos4TickCases {
@@ -95,6 +97,10 @@ final class HxWeirdos4TickCases {
     private static volatile int stoodTick;
     private static volatile int warpOutTick;
     private static volatile BlockPos tripGoal;
+    /** The stubbed room entry, and the same-tick act to start at the landing. */
+    private static Object roomEntry;
+    private static volatile java.util.function.Supplier<SameTick> startAct;
+    private static volatile SameTick landedAct;
 
     private HxWeirdos4TickCases() {
     }
@@ -140,6 +146,14 @@ final class HxWeirdos4TickCases {
                 mc.player.getInventory().setSelectedSlot(STICK_SLOT);
                 standingClicks = 0;
                 stoodTick = -1;
+                Mod.setField(roomEntry, "type", "PUZZLE");
+                if (startAct != null) {
+                    landedAct = startAct.get();
+                    startAct = null;
+                }
+                if (landedAct != null) {
+                    landedAct.allow(-1);
+                }
                 enable(true);
             }
             if (tripGoal != null && !opened.isEmpty() && tickNo > opened.get(opened.size() - 1)[0]) {
@@ -179,9 +193,9 @@ final class HxWeirdos4TickCases {
         } else if (p instanceof ServerboundUseItemPacket && !opened.isEmpty() && warpOutTick < 0) {
             warpOutTick = tickNo;
         } else if (p instanceof ServerboundInteractPacket i) {
-            standingClicks += shiftNow ? 0 : 1;
             int w = clickIds.indexOf(i.entityId());
             if (w >= 0) {
+                standingClicks += shiftNow ? 0 : 1; // the auto's own: his use click lands on a name stand
                 if (talks.size() != l.lost) {
                     spoke[w] = true;
                     due.add(new int[]{tickNo + LINE_DELAY, w});
@@ -221,6 +235,7 @@ final class HxWeirdos4TickCases {
             Class<?> rooms = Mod.cls("dungeon.DungeonModel$Rooms");
             Object entry = Mod.cls("roomdatabase.RoomEntry").getDeclaredConstructor().newInstance();
             Mod.setField(entry, "name", "Three Weirdos");
+            roomEntry = entry;
             return java.lang.reflect.Proxy.newProxyInstance(rooms.getClassLoader(), new Class<?>[]{rooms}, (p, m, a) -> switch (m.getName()) {
                 case "isInBoss", "isRoomCleared", "hasRoomStates" -> false;
                 case "currentRoomIndex" -> 0;
@@ -250,7 +265,7 @@ final class HxWeirdos4TickCases {
             case "use" -> SameTick.Act.USE_CLICK;
             case "dig" -> SameTick.Act.DIG;
             case "swap" -> SameTick.Act.SWAP;
-            case "click" -> SameTick.Act.OPEN_CLICK;
+            case "click" -> crouch ? SameTick.Act.KEY_OPEN_CLICK : SameTick.Act.OPEN_CLICK;
             case "tp" -> SameTick.Act.TP;
             default -> null;
         };
@@ -263,7 +278,7 @@ final class HxWeirdos4TickCases {
         int y = c.onClient(mc -> ((BlockPos) Mod.staticCall("puzzlesolvers.PuzzleCoords", "real", 15, 69, 15, CLAY)).getY());
         List<BlockPos> put = List.of(new BlockPos(px - 1, y, pz + 2), new BlockPos(px + 3, y, pz + 2), new BlockPos(px + 1, y, pz + 3));
         SameTick st = null;
-        Object activities = trip ? c.onClient(mc -> Mod.field("modules.Activities", "all")) : null;
+        Object secret = crouch ? c.onClient(mc -> Mod.field("autoclear.ClearHooks", "secretRunning")) : null;
         Consumer<Packet<?>> prevTap = null;
         boolean tapped = false;
         try (HxKit.Settings d = HxTriggerDelayCases.dungeon(c); HxKit.Settings r = room(c);
@@ -283,17 +298,16 @@ final class HxWeirdos4TickCases {
             }
             c.server().command("gamemode survival @p");
             c.server().command("clear @p");
+            c.ctx().waitTicks(10);
             c.hx().give(STICK_SLOT, crouch ? BREAKER : "minecraft:stick");
             c.hx().give(STICK_SLOT + 1, crouch ? BREAKER : "minecraft:stick");
             if (crouch) {
                 c.hx().give(AOTV_SLOT, AOTV);
                 c.hx().call("dungeon.abilities", "enabled", true);
-            }
-            if (trip) {
+                c.waitUntil("the warp item in hand", mc -> !mc.player.getInventory().getItem(AOTV_SLOT).isEmpty()
+                        && !mc.player.getInventory().getItem(STICK_SLOT).isEmpty(), 200);
                 c.onClient(mc -> {
-                    Mod.staticCall("modules.Activities", "register", "autosecret", (java.util.function.BooleanSupplier) () -> true,
-                            (Consumer<String>) why -> {
-                            });
+                    Mod.setField("autoclear.ClearHooks", "secretRunning", (java.util.function.BooleanSupplier) () -> true);
                     return null;
                 });
             }
@@ -342,14 +356,21 @@ final class HxWeirdos4TickCases {
                     standingClicks = 0;
                     stoodTick = -1;
                     warpOutTick = -1;
+                    Mod.setField(roomEntry, "type", null);
                     leg = l;
                     return null;
                 });
                 c.check(clickIds.size() == 3, clickIds.size() + " CLICK stands found");
                 if (!tapped) {
-                    st = act == null ? null : c.onClient(mc -> SameTick.start(act,
+                    java.util.function.Supplier<SameTick> start = () -> SameTick.start(act,
                             act == SameTick.Act.USE_CLICK ? 5 : act == SameTick.Act.DIG ? 3 : 1, HxWeirdos4TickCases::feature,
-                            STICK_SLOT, STICK_SLOT + 1));
+                            STICK_SLOT, STICK_SLOT + 1);
+                    if (crouch) {
+                        startAct = act == null ? null : start;
+                        landedAct = null;
+                    } else {
+                        st = act == null ? null : c.onClient(mc -> start.get());
+                    }
                     prevTap = PacketTrace.tap;
                     Consumer<Packet<?>> chain = prevTap;
                     PacketTrace.tap = p -> {
@@ -383,11 +404,21 @@ final class HxWeirdos4TickCases {
                     }
                     c.ctx().waitTick();
                 }
-                c.ctx().waitTicks(trip ? 25 : 8);
+                c.ctx().waitTicks(crouch ? 25 : 8);
+                if (crouch && landedAct != null) {
+                    st = landedAct;
+                }
                 List<int[]> said = c.onClient(mc -> List.copyOf(talks));
                 List<int[]> got = c.onClient(mc -> List.copyOf(opened));
                 int proven = provenTick;
                 boolean down = shiftNow;
+                if (crouch && landedAct != null) {
+                    c.onClient(mc -> {
+                        landedAct.allow(0);
+                        mc.player.closeContainer();
+                        return null;
+                    });
+                }
                 c.onClient(mc -> {
                     leg = null;
                     enable(false);
@@ -426,9 +457,9 @@ final class HxWeirdos4TickCases {
                 }
                 if (wrong == null && crouch) {
                     int lastClick = got.get(got.size() - 1)[0];
-                    if (standingClicks > 0) {
+                    if (standingClicks > 0 && act != SameTick.Act.KEY_OPEN_CLICK) { // his own menu lets the sneak go
                         wrong = standingClicks + " click(s) went standing";
-                    } else if (!trip && (stoodTick < 0 ? down : stoodTick < lastClick)) {
+                    } else if (!trip && act != SameTick.Act.KEY_OPEN_CLICK && (stoodTick < 0 ? down : stoodTick < lastClick)) {
                         wrong = stoodTick < 0 ? "still crouched after the chest" : "stood up before the chest";
                     } else if (trip && (warpOutTick < 0 || stoodTick >= 0 && stoodTick <= warpOutTick)) {
                         wrong = "warp out at " + (warpOutTick - t0) + ", stood up at " + (stoodTick - t0);
@@ -442,8 +473,10 @@ final class HxWeirdos4TickCases {
                 }
                 c.ctx().waitTicks(5);
             }
-            PacketTrace.tap = prevTap;
-            tapped = false;
+            if (!crouch) {
+                PacketTrace.tap = prevTap;
+                tapped = false;
+            }
             c.check(bad.isEmpty(), String.join("; ", bad));
             if (st != null) {
                 SameTick.judge(c, st, "weirdos " + a, act == SameTick.Act.SWAP || act == SameTick.Act.OPEN_CLICK ? SameTick.Expect.SHARE
@@ -451,10 +484,10 @@ final class HxWeirdos4TickCases {
                 st = null;
             }
         } finally {
-            if (tapped) {
+            if (tapped && !crouch) {
                 PacketTrace.tap = prevTap;
             }
-            SameTick open = st;
+            SameTick open = st != null ? st : landedAct;
             c.onClient(mc -> {
                 leg = null;
                 if (open != null) {
@@ -463,14 +496,18 @@ final class HxWeirdos4TickCases {
                 Mod.staticCall("autopuzzles.AutoWeirdos", "reset", mc);
                 return null;
             });
+            if (tapped && crouch) {
+                PacketTrace.tap = prevTap; // after the SameTick's own tap has come off
+            }
             if (crouch) {
                 armed = false;
                 tripGoal = null;
                 c.hx().call("dungeon.abilities", "enabled", false);
             }
-            if (activities != null) {
+            if (secret != null) {
+                startAct = null;
                 c.onClient(mc -> {
-                    Mod.setField("modules.Activities", "all", activities);
+                    Mod.setField("autoclear.ClearHooks", "secretRunning", secret);
                     return null;
                 });
             }
