@@ -497,6 +497,25 @@ final class DomainCases {
         }
     }
 
+    /**
+     * RoomDoors.carveCost lists the walls the floor generator may cut a doorway through. A cut that ends in a corner
+     * closed off from the room (Painting's south wall) leaves every room behind it out of reach by etherwarp.
+     */
+    static void sealedCuts(LogicCase c) {
+        String rd = "roomsim.RoomDoors";
+        Mod.staticCall("roomsim.RoomLibrary", "load");
+        Map<?, ?> usable = (Map<?, ?>) Mod.staticCall("roomsim.SimFloorGen", "usableRooms");
+        c.check("room library loaded", usable != null && usable.size() > 100, usable == null ? "null" : usable.size() + " rooms");
+        // {room, a side's edge (side * 8 + tile) that ends in a closed corner, an edge that joins the room}
+        Object[][] walls = {{"Painting", 16, 0}, {"Dueces", 0, 16}, {"End", 0, 24}, {"Teleport Maze", 16, 0},
+                {"Tic Tac Toe", 8, 24}};
+        for (Object[] w : walls) {
+            Map<?, ?> cost = (Map<?, ?>) Mod.staticCall(rd, "carveCost", w[0]);
+            c.check(w[0] + ": no cut into its closed corner", cost != null && !cost.containsKey(w[1]), String.valueOf(cost));
+            c.check(w[0] + ": its open wall still takes a cut", cost != null && cost.containsKey(w[2]), String.valueOf(cost));
+        }
+    }
+
     private static int[] fill(int n, int v) {
         int[] a = new int[n];
         Arrays.fill(a, v);

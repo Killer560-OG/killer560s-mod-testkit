@@ -144,6 +144,13 @@ public class WaterBoards1223LogicTests implements FabricClientGameTest {
         }
     }
 
+    /** The doors that water newly at its outlet moves: on Hypixel a stream already cut off when it gets there (it stays 5 ticks) moves none. */
+    static int entered(Water m, int wetBefore) {
+        int mask = m.wet() & ~wetBefore;
+        for (int c = 0; c < 5; c++) if (m.kind[WaterOneFlow1222LogicTests.OUTLETS[c] + W] != WET) mask &= ~(1 << c);
+        return mask;
+    }
+
     /** Whether this jar runs the water by the rules of today's game, not by Hypixel's. */
     static boolean before() {
         return Water.TICK == null;
@@ -369,12 +376,12 @@ public class WaterBoards1223LogicTests implements FabricClientGameTest {
             while (k < clicks.lever().length && clicks.at()[k] <= now) m.toggle(clicks.lever()[k++]);
             if (k == clicks.lever().length && !m.busy()) return doors == 0 ? moved : -1;
             m.step();
-            int w = m.wet();
-            if ((w & ~wet) != 0) {
-                doors ^= w & ~wet;
+            int entered = entered(m, wet);
+            if (entered != 0) {
+                doors ^= entered;
                 moved = now + 1;
             }
-            wet = w;
+            wet = m.wet();
         }
         return -1;
     }
@@ -508,9 +515,8 @@ public class WaterBoards1223LogicTests implements FabricClientGameTest {
                     }
                     m.step();
                     for (int[] r : s.random()) if (r[0] == t) m.randomTick(r[1]);
-                    int w = m.wet();
-                    doors ^= w & ~wet;
-                    wet = w;
+                    doors ^= entered(m, wet);
+                    wet = m.wet();
                     int now = t + 1;
                     invoke(planeRead, plane, (long) now);
                     for (int c = 0; c < W * H; c++) invoke(planeSee, plane, c, old.kind[c], old.kind[c] == WET ? old.level[c] : (byte) 0, now == 1);
