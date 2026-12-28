@@ -50,6 +50,7 @@ import java.util.Map;
  *                              (ManaResetCases), TEST thread: it opens and closes a singleplayer world
  * 1224-logic-ac-tripfirst      a trip right after a door opened does not wait for the whole floor graph (TripFirst1224Cases)
  * 1224-logic-ac-tripqueue      a trip goes before jobs queued on the planner thread, TEST thread: opens a singleplayer world
+ * 1227-logic-ac-tileahead      a trip does not wait for a tile searched ahead of time that it does not go to (TripFirst1224Cases)
  * 1225-logic-ac-cachewait      a trip does not wait for the rest of a search worked out ahead of time (TripFirst1224Cases)
  * </pre>
  *
@@ -256,6 +257,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.runOffClient(ctx, "1225-logic-ac-cachewait", TripFirst1224Cases::cacheWait);
         TripFirst1224Cases.ctx = ctx;
         LogicCase.runOffClient(ctx, "1224-logic-ac-tripqueue", TripFirst1224Cases::tripQueue);
+        LogicCase.runOffClient(ctx, "1227-logic-ac-tileahead", TripFirst1224Cases::tileAhead);
         ManaResetCases.ctx = ctx;
         LogicCase.runOffClient(ctx, "2776-logic-mana-world-reset", ManaResetCases::worldReset);
         LogicCase.runOffClient(ctx, "1202-logic-mana-lore-cost", ManaResetCases::loreCost);
