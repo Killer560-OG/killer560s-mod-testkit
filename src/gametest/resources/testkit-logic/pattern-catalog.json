@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-28T12:12:28",
+ "generatedAt": "2026-12-28T12:48:43",
  "modSource": "batch",
- "modGitSha": "2c514e71f1300eb6dd1251a870d39cbee6a100bf",
+ "modGitSha": "cb1e2b1e0f6c87f02e1d46c6019cc0c3d772f9b0",
  "modSourceDirty": false,
  "count": 1125,
  "byKind": {
@@ -13111,7 +13111,7 @@
    "field": "ARROW_COUNT",
    "index": null,
    "file": "src/main/java/com/killer560/hub/trajectories/Shortbows.java",
-   "line": 27,
+   "line": 29,
    "regex": "^Shoots ([2-9]) arrows at once\\.?$",
    "flags": null,
    "kind": "field",
