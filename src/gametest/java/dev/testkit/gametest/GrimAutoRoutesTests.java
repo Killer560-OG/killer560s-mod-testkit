@@ -11312,7 +11312,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         setBlocks(ctx, Map.of(new int[]{8, F, 7}, chest ? "minecraft:chest[facing=north]"
                 : "minecraft:lever[face=floor,facing=north,powered=false]"));
         tpRel(ctx, 6.5, 10.5, 180f, 0f);
-        JsonObject w = node("AWAIT", 6, 6, 0f, 0f);
+        JsonObject w = node("ROTATE", 6, 6, 180f, 0f);
         w.addProperty("start", true);
         w.addProperty("awaitEnabled", true);
         w.addProperty("await", "SECRET");
@@ -11320,7 +11320,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         long mark = LogTap.mark();
         writeRoute(ctx, List.of(w));
         warpOnto(ctx, 6.5, 10.5, 6, 6);
-        check(waitFor(ctx, 60, () -> logHas(mark, "Node #1 WALK begins")), label + ": the await node never began (at "
+        check(waitFor(ctx, 60, () -> logHas(mark, "Node #1 ROTATE begins")), label + ": the await node never began (at "
                 + relPos(ctx) + ")");
         ctx.waitTicks(10);
         ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(held));
@@ -11345,6 +11345,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             }
             noSwapAura(ctx);
             if (act == dev.testkit.gametest.SameTick.Act.TP) {
+                // Sent as the aura turns to it: the teleport's settle then holds the click, so the two can only be apart.
+                check(waitFor(ctx, 60, () -> logHas(m, "chosen: kind=")), label + ": the aura never chose the block");
                 for (int i = 0; i < 5; i++) {
                     c.server().command("execute as @a at @s run tp @s ~ ~ ~");
                     ctx.waitTicks(1);
@@ -11377,7 +11379,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 check(swaps == 0 && uses == 0, label + ": " + swaps + " hotbar packet(s) and " + uses + " use(s) around the click");
             }
             if (st != null) {
-                dev.testkit.gametest.SameTick.judge(c, st, label, awaitClickWants(act));
+                dev.testkit.gametest.SameTick.judge(c, st, label, act == dev.testkit.gametest.SameTick.Act.TP
+                        ? dev.testkit.gametest.SameTick.Expect.APART : awaitClickWants(act));
                 st = null;
             }
             noteFlags(c, s);
