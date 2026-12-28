@@ -21,12 +21,16 @@ import java.util.Map;
  *   <li>1130-sim-ap-door-revive: the first three trips to that door fail (AutoSecretFeature.failDoorTripsForTest), so it is
  *   given up; the Autopilot must not stop "over to you" while Ice Fill is still behind it: it takes the door back, opens
  *   it and solves Ice Fill (his R5: door 27 given up, three rooms behind it, the run stopped).</li>
+ *   <li>1227-sim-ap-keyorder: three fixed floors as generated, no key given. Until the first key room is cleared, no tour has a room
+ *   behind its shut wither door before it, and at least one tour has such a room at all.</li>
  * </ul>
  */
 public class SimApRoomPick1130Tests implements FabricClientGameTest {
 
     private static final String NEXT = "1130-sim-ap-opened-door-next";
     private static final String REVIVE = "1130-sim-ap-door-revive";
+    private static final String KEYS = "1227-sim-ap-keyorder";
+    private static final String KEY_ROOMS = "com.killer560.hub.autoclear.KeyRooms";
     private static final String AS = "com.killer560.hub.autosecret.AutoSecretFeature";
     private static final String SIM_DOORS = "com.killer560.hub.roomsim.SimDoors";
     private static final String FILLED = "Sim ice fill: fill crossed";
@@ -38,11 +42,12 @@ public class SimApRoomPick1130Tests implements FabricClientGameTest {
         }
         boolean next = !Scenario.skip(NEXT);
         boolean revive = !Scenario.skip(REVIVE);
-        if (!next && !revive) {
+        boolean keys = !Scenario.skip(KEYS);
+        if (!next && !revive && !keys) {
             return;
         }
         if (!dev.testkit.gametest.mod.Mod.isCheat()) {
-            for (String n : List.of(NEXT, REVIVE)) {
+            for (String n : List.of(NEXT, REVIVE, KEYS)) {
                 if (!Scenario.skip(n)) Scenario.skipped(n, "the Autopilot is cheat build only");
             }
             return;
@@ -52,7 +57,7 @@ public class SimApRoomPick1130Tests implements FabricClientGameTest {
         ctx.waitTicks(40);
         ctx.runOnClient(mc -> ModUnderTest.turnOff("com.killer560.hub.auction.AuctionConfig", "setAhEnabled"));
         if (SimMapTests.copyRoomsForOthers() < 20) {
-            for (String n : List.of(NEXT, REVIVE)) {
+            for (String n : List.of(NEXT, REVIVE, KEYS)) {
                 if (!Scenario.skip(n)) Scenario.skipped(n, "needs real room captures and room database");
             }
             return;
@@ -70,12 +75,102 @@ public class SimApRoomPick1130Tests implements FabricClientGameTest {
             if (revive) {
                 one(ctx, REVIVE, 3, failures);
             }
+            if (keys) {
+                keyOrder(ctx, failures);
+            }
         } finally {
             ctx.runOnClient(mc -> mc.options.renderDistance().set(renderBefore));
             failTrips(ctx, 0);
         }
         if (!failures.isEmpty()) {
             throw new AssertionError(failures.size() + " problem(s): " + String.join("; ", failures));
+        }
+    }
+
+    private static void keyOrder(ClientGameTestContext ctx, List<String> allFailures) {
+        List<String> fails = new ArrayList<>();
+        int[] seen = new int[2];
+        for (String code : List.of(SimAcBloodFirst1118Tests.FIXED_FLOOR, InstaClearTests.LIVE_FLOOR_CODE, SimAcGiveUp1127Tests.CODE)) {
+            System.setProperty("testkit.mobfloorCode", code);
+            List<String> problems = new ArrayList<>();
+            try {
+                SimMobFloorTests.buildMobFloor(ctx, problems, new ArrayList<>());
+                if (ctx.computeOnClient(mc -> mc.level == null)) {
+                    fails.add("a floor did not load: " + problems);
+                    continue;
+                }
+                keyFloor(ctx, seen, fails);
+            } catch (Throwable th) {
+                fails.add("threw: " + th);
+                th.printStackTrace(System.out);
+            } finally {
+                SimAp1126Tests.cleanup(ctx);
+            }
+        }
+        SimAp1126Tests.println(KEYS, seen[0] + " tour(s) with a room behind the first shut door, " + seen[1] + " had one before its key room");
+        if (seen[0] == 0) {
+            fails.add("no tour had a room behind a shut wither door: nothing was judged");
+        }
+        if (seen[1] > 0) {
+            fails.add(seen[1] + " of " + seen[0] + " tour(s) go behind the door before the room that drops its key");
+        }
+        SimAp1126Tests.verdict(KEYS, fails, allFailures);
+    }
+
+    /** Wither guards the Entrance has an open way to. */
+    private static List<String> openGuards(Minecraft mc) {
+        List<String> out = new ArrayList<>();
+        for (Object g : (List<?>) ModUnderTest.staticCall(KEY_ROOMS, "testGuards")) {
+            String[] p = String.valueOf(g).split("\\|");
+            if (p[2].equals("wither") && !openWay(p[0]).isEmpty()) {
+                out.add(p[0]);
+            }
+        }
+        return out;
+    }
+
+    private static List<?> openWay(String room) {
+        return (List<?>) ModUnderTest.staticCall(KEY_ROOMS, "testRoomPath", new Class<?>[]{String.class, String.class}, new Object[]{"Entrance", room});
+    }
+
+    private static void keyFloor(ClientGameTestContext ctx, int[] seen, List<String> fails) {
+        SimAp1126Tests.configure(ctx, false, false);
+        List<String> guards = ctx.computeOnClient(SimApRoomPick1130Tests::openGuards);
+        SimAp1126Tests.println(KEYS, "first key room(s): " + guards);
+        if (guards.size() != 1) {
+            return;
+        }
+        String key = guards.get(0);
+        long mark = LogTap.mark();
+        if (!SimAp1126Tests.start(ctx)) {
+            fails.add("the Autopilot refused to start");
+            return;
+        }
+        int read = 0;
+        for (int t = 0; t < 1200; t++) {
+            ctx.waitTicks(1);
+            if (!ctx.computeOnClient(mc -> mc.level != null && openGuards(mc).equals(guards)
+                    && (Integer) ModUnderTest.staticCall("com.killer560.hub.doorkeys.DungeonKeys", "witherKeys") <= 0)) {
+                break;
+            }
+            List<String> log = LogTap.since(mark);
+            for (; read < log.size(); read++) {
+                String l = log.get(read);
+                int at = l.indexOf("[Autopilot] tour: ");
+                if (at < 0) {
+                    continue;
+                }
+                List<String> tour = List.of(l.substring(at + 18).split(" \\| ")[0].split(" > "));
+                List<String> behind = ctx.computeOnClient(mc -> tour.stream().filter(r -> !r.contains("#") && openWay(r).isEmpty()).toList());
+                if (behind.isEmpty() || !tour.contains(key)) {
+                    continue;
+                }
+                seen[0]++;
+                if (tour.indexOf(behind.get(0)) < tour.indexOf(key)) {
+                    seen[1]++;
+                    SimAp1126Tests.println(KEYS, "key room " + key + ", behind its door " + behind + ": " + String.join(" > ", tour));
+                }
+            }
         }
     }
 
