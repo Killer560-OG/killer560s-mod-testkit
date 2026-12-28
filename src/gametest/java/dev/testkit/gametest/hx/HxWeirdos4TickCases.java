@@ -210,7 +210,7 @@ final class HxWeirdos4TickCases {
         Consumer<Packet<?>> prevTap = null;
         boolean tapped = false;
         try (HxKit.Settings d = HxTriggerDelayCases.dungeon(c); HxKit.Settings r = room(c);
-                HxKit.Settings on = new HxKit.Settings(c).with(SOLVER, "Enabled", true).with(AUTO, "WeirdosTalkToNpcs", true)
+                HxKit.Settings on = new HxKit.Settings(c).with(AUTO, "AutoPuzzlesMasterEnabled", true).with(SOLVER, "Enabled", true).with(AUTO, "WeirdosTalkToNpcs", true)
                         .with(AUTO, "WeirdosDelayMs", 0).with(AUTO, "AutoWeirdosEnabled", false)) {
             c.server().command(String.format("fill %d %d %d %d %d %d air", px - 6, y - 1, pz - 6, px + 8, y + 5, pz + 8));
             c.server().command(String.format("fill %d %d %d %d %d %d stone", px - 6, y - 1, pz - 6, px + 8, y - 1, pz + 8));
