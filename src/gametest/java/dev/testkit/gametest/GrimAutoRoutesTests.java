@@ -17463,6 +17463,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         /** The tick after his left click: a swing held back a tick goes out in the next one, and {@code act} goes in there too. */
         private boolean owed;
         private boolean owedSeen;
+        /** A left click case's act that goes in at the start of the swing's tick, and whether it is going in now. */
+        Runnable inSwingTick;
+        private boolean acting;
+        private int startsSince;
         private volatile boolean armed;
         private volatile long pressedAt;
         private volatile int tick;
@@ -17487,6 +17491,14 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 ClientTickEvents.END_CLIENT_TICK.addPhaseOrdering(mid, LAST);
                 ClientTickEvents.END_CLIENT_TICK.register(FIRST, mc -> {
                     if (now != null) now.decide(mc);
+                });
+                ClientTickEvents.START_CLIENT_TICK.register(mc -> {
+                    // The second tick start behind his left click's press is the tick the held swing goes in.
+                    if (now != null && now.inSwingTick != null && now.pressedAt != 0 && ++now.startsSince == 2) {
+                        now.acting = true;
+                        now.inSwingTick.run();
+                        now.acting = false;
+                    }
                 });
                 // Behind SameTick: OPEN_CLICK's screen releases every key and drops the queued clicks.
                 ClientTickEvents.END_CLIENT_TICK.register(LAST, mc -> {
@@ -17753,8 +17765,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                         p -> left ? dev.testkit.compat.McPackets.isSwing(p)
                                 : p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 3, 4)
                         .digAnywhereWhen(() -> true)
-                        // A menu opened before his press makes vanilla ignore it: with a left click it opens over the held swing.
-                        .forceWhen(() -> o.owed || o.due && !(left && act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK))) : null;
+                        .forceWhen(() -> o.acting || o.inSwingTick == null && (o.due || o.owed))) : null; : null;
+        // A swap or a menu before the swing's own tick is taken back by Auto Clear or makes vanilla ignore his press.
+        if (left && (swap || act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK)) {
+            o.inSwingTick = () -> st.injectNow(net.minecraft.client.Minecraft.getInstance());
+        }
         ctx.runOnClient(mc -> clear.run());
         int[] tps = {12};
         boolean finished = waitFor(ctx, 600, () -> {
