@@ -100,6 +100,9 @@ final class I4UseToggle1223Cases {
                 c.hx().chat("[BOSS] Storm: I should have known that I stood no chance.");
                 c.ctx().waitTicks(80);
             } else {
+                String before4 = c.onClient(mc -> i4State());
+                c.check((Boolean) c.onClient(mc -> Mod.field("i4sensors.AutoI4Feature", "wasRunning")),
+                        "Auto i4 is not running before the light: " + before4);
                 light(c, "emerald_block");
                 c.ctx().waitTicks(60);
                 light(c, "blue_terracotta"); // no new shot, so the last one's release is in the count too
@@ -120,6 +123,9 @@ final class I4UseToggle1223Cases {
             c.note("client ticks " + tick[0] + ", item uses " + uses + ", releases " + releases + ", use key "
                     + (down ? "DOWN" : "up") + " at the end");
             c.check(tick[0] > 0, "no client tick seen on the wire - nothing tested");
+            if (!stun) {
+                c.note("Auto i4's state by tick: " + states);
+            }
             if (stun) {
                 int shots = c.onClient(mc -> (Integer) Mod.staticCall(STUN, "shots")) - shots0;
                 c.check(shots == 1, "Auto Stun Goldor shot " + shots + " times, want 1");
@@ -134,7 +140,7 @@ final class I4UseToggle1223Cases {
                         "the use key was still down after the stun's release at " + let + ": " + keyDown);
             } else {
                 int shots = c.hx().events(since, "shortbow.shot").size();
-                c.check(shots > 0 && !uses.isEmpty(), "Auto i4 never shot (server " + shots + ", uses " + uses.size() + ") - nothing tested; Auto i4's state by tick: " + states);
+                c.check(shots > 0 && !uses.isEmpty(), "Auto i4 never shot (server " + shots + ", uses " + uses.size() + ") - nothing tested");
                 // The server's word that he let go of the shot before can reach him behind the next one: the client then stops
                 // drawing by itself and no release goes out, so there the key must be up.
                 List<Integer> held = uses.stream()
