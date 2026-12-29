@@ -34,6 +34,9 @@ final class TripSamePlan1229Cases {
                 (int) a[1], (int) a[2]) ? 1 << 4 : 9);
         String low = firstPass(floor, LOW_Z);
         String high = firstPass(floor, HIGH_Z);
+        c.note("first pass: asked z " + LOW_Z + " " + low + ", asked z " + HIGH_Z + " " + high);
+        c.check("the two mirrored landings are each one warp off (the case is real)", low.startsWith("1 ") && high.startsWith("1 "),
+                low + " / " + high);
         c.check("its first-landing pass picks the same landing whichever block of the tile is asked", low.equals(high),
                 "asked z " + LOW_Z + " " + low + ", asked z " + HIGH_Z + " " + high);
         c.check("asked as a press asks it (the block nearest him) the tile is 1 warp", press.startsWith("1 "), press);
