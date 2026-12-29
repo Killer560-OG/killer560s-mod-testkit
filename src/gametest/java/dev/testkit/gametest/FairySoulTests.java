@@ -71,7 +71,7 @@ public class FairySoulTests implements FabricClientGameTest {
             legit(ctx);
             settings(ctx);
             travelModes(ctx);
-            for (String n : List.of("747-fairy-ladder", "748-fairy-godpot", "749-fairy-corrections", "750-fairy-failsafes",
+            for (String n : List.of("747-fairy-ladder", "748-fairy-godpot", "749-fairy-corrections", "1222-fairy-ownteleport", "750-fairy-failsafes",
                     "756-fairy-knockback", "757-fairy-death", "758-fairy-rotation", "1017-fairy-overshoot",
                     "1017-fairy-turning", "1017-fairy-freecam", "1017-fairy-soulsoff", "1017-fairy-water", "1017-fairy-ledge",
                     "1017-fairy-pit", "1017-fairy-lava", "1017-fairy-stuck", "1017-fairy-escape-ether",
@@ -89,7 +89,7 @@ public class FairySoulTests implements FabricClientGameTest {
         // Each case is its own server and arena: one failing must not hide the rest.
         AssertionError first = null;
         for (java.util.function.Consumer<ClientGameTestContext> c : List.<java.util.function.Consumer<ClientGameTestContext>>of(
-                FairySoulTests::walk, FairySoulTests::ladder, FairySoulTests::godPotion, FairySoulTests::corrections,
+                FairySoulTests::walk, FairySoulTests::ladder, FairySoulTests::godPotion, FairySoulTests::corrections, FairySoulTests::ownTeleport,
                 FairySoulTests::failsafes, FairySoulTests::knockback, FairySoulTests::death,
                 FairySoulTests::rotationControl, FairySoulTests::settings, FairySoulTests::overshoot,
                 FairySoulTests::turning, FairySoulTests::freecam, FairySoulTests::soulsOff, FairySoulTests::water,
@@ -268,6 +268,73 @@ public class FairySoulTests implements FabricClientGameTest {
                     check(moveSaid && turnSaid && reports >= 2, "corrections not reported");
                     check(r.soulsUsed >= 1 && r.soulsLogged >= 1, "soul after the corrections: " + r.summary());
                 });
+    }
+
+    /**
+     * boulder-fairy-ownteleport-1222: he right clicks an Aspect of the End while Auto Fairy Souls walks him. The teleport is his:
+     * nothing is reported, and the run carries on from where it put him. A move the server makes by itself is still reported.
+     */
+    private static void ownTeleport(ClientGameTestContext ctx) {
+        Scenario.run(ctx, "1222-fairy-ownteleport",
+                (server, scenario) -> TestMap.on(server)
+                        .platform(-850, 150, 1120, 24)
+                        .catchFloor(140)
+                        .survival()
+                        .spawn(-870.5, 1120.5, -90f)
+                        .build(),
+                (server, scenario) -> {
+                    List<Node> g = List.of(
+                            new Node(0, -870, 151, 1120, false, 1),
+                            new Node(1, -858, 151, 1120, false, 0, 2),
+                            new Node(2, -846, 151, 1120, false, 1, 3),
+                            new Node(3, -832, 151, 1120, true, 2));
+                    int[] reports = new int[3];
+                    double[] x = new double[2];
+                    int casts;
+                    long mark;
+                    Result r;
+                    try (Hx hx = Hx.connect()) {
+                        hx.call("dungeon.abilities", "enabled", true);
+                        hx.give(4, "minecraft:diamond_sword[custom_data={id:\"ASPECT_OF_THE_END\"},unbreakable={}]");
+                        ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(4));
+                        ctx.waitTicks(20);
+                        int before = hx.call("dungeon.stats").getAsJsonObject().get("transmissions").getAsInt();
+                        mark = LogTap.mark();
+                        reports[0] = reports(ctx);
+                        try {
+                            r = runSouls(ctx, scenario, g, 700, tick -> {
+                                if (tick == 40) {
+                                    x[0] = ctx.computeOnClient(mc -> mc.player.getX());
+                                    ctx.runOnClient(mc -> net.minecraft.client.KeyMapping.click(mc.options.keyUse.getDefaultKey()));
+                                } else if (tick == 48) {
+                                    x[1] = ctx.computeOnClient(mc -> mc.player.getX());
+                                    reports[1] = reports(ctx);
+                                    server.command("execute as @p at @s run tp @s ~ ~ ~1");
+                                } else if (tick == 58) {
+                                    reports[2] = reports(ctx);
+                                }
+                            });
+                            casts = hx.call("dungeon.stats").getAsJsonObject().get("transmissions").getAsInt() - before;
+                        } finally {
+                            hx.call("dungeon.abilities", "enabled", false);
+                            hx.give(4, "minecraft:air");
+                        }
+                    }
+                    List<String> log = LogTap.since(mark);
+                    boolean own = log.stream().anyMatch(l -> l.contains("[AutoWalker] his own item's teleport"));
+                    scenario.log(r.summary() + String.format(Locale.US, ", casts %d, x %.2f to %.2f in 8 ticks, reports %d for his own "
+                            + "teleport and %d for the server's move, own teleport logged %s", casts, x[0], x[1],
+                            reports[1] - reports[0], reports[2] - reports[1], own));
+                    check(casts == 1 && x[1] - x[0] >= 5, "his Aspect of the End never moved him (nothing tested)");
+                    check(reports[1] == reports[0], "his own teleport was reported as a server correction");
+                    check(own, "the walker never saw his teleport (nothing tested)");
+                    check(reports[2] > reports[1], "the server's own move was not reported");
+                    check(r.soulsUsed >= 1 && r.soulsLogged >= 1, "soul after his teleport and the correction: " + r.summary());
+                });
+    }
+
+    private static int reports(ClientGameTestContext ctx) {
+        return ctx.computeOnClient(mc -> (Integer) Mod.staticCall("util.ServerCorrections", "reports"));
     }
 
     private static void failsafes(ClientGameTestContext ctx) {
