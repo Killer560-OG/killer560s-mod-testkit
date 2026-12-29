@@ -365,6 +365,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxRuneDisabler1222Cases.register(s); // 1222-hx-rune-* (mod rune-disabler-1222: Rune Disabler)
                     // mod featC-1108: Puzzle HUD, Reparty, Watcher Helper.
                     HxFeatC1108Cases.register(s);
+                    HxCursorStay1225Cases.register(s); // 1225-hx-cursor-stay (mod cursorstay-1225)
                     // mod featG-1109: Carry Tracker.
                     HxFeatG1109Cases.register(s);
                     // mod staging-coopsim: the co-op sim's guest channels stay shut on a Hypixel-labeled server.
