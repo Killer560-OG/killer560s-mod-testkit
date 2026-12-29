@@ -242,6 +242,8 @@ public class SimAcWarpLost1121Tests implements FabricClientGameTest {
         // A precomputed trip can have one warp more or fewer than the one before it, and the drop is armed by
         // the count: every flight here is searched at the press.
         precompute(false);
+        // And only on the full graph: it has fewer warps than the quick one a flight may be measured on.
+        SimAutoSecretOptimizeTests.awaitWarmGraph(ctx, name);
         for (int[] t : ctx.computeOnClient(SimEtherTicksTests::farthestRooms)) {
             awaitGround(ctx);
             Vec3 start = ctx.computeOnClient(mc -> mc.player.position());
