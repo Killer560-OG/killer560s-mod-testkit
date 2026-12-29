@@ -158,6 +158,9 @@ public class SimLShapeSoloTests implements FabricClientGameTest {
 
     private static void drawnFloor(ClientGameTestContext ctx) {
         List<String> rooms = lRooms(ctx);
+        // A room the floor builder has no usable capture of is left off a drawing (Lava Ravine).
+        rooms.removeIf(r -> !ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(ROOM_LIBRARY, "isUsable",
+                new Class<?>[]{String.class}, new Object[]{r})));
         if (!rooms.remove("Chambers") || rooms.size() < 4) {
             throw new AssertionError("expected Chambers and at least four more L rooms, library has " + rooms);
         }
