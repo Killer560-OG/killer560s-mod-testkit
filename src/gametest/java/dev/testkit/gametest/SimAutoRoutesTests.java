@@ -9123,13 +9123,17 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
 
     /** A real right click on a relative block, through the game mode (his click). */
     private static void rightClick(ClientGameTestContext ctx, int x, int y, int z, Direction face) {
+        clickNow(ctx, x, y, z, face);
+        ctx.waitTicks(2);
+    }
+
+    private static void clickNow(ClientGameTestContext ctx, int x, int y, int z, Direction face) {
         ctx.runOnClient(mc -> {
             BlockPos pos = real(ModUnderTest.staticCall(FRAME, "current"), x, y, z);
             Vec3 centre = Vec3.atCenterOf(pos);
             BlockHitResult hit = new BlockHitResult(centre, face, pos, false);
             mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, hit);
         });
-        ctx.waitTicks(2);
     }
 
     private static void openEditor(ClientGameTestContext ctx, int n) {
@@ -13050,6 +13054,9 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
          * Multi Warps No Blink), once with a lever, once in his order, the clicked chest's window arriving between the use and
          * its answer, and once with no answer at all, as his use got none (the server handled the chest's click late and took the
          * use in the same tick): the refused warp goes again and the route runs to its end.
+         *
+         * <p>A click three ticks old holds nothing any more, and node #1 leaves no sooner, so the click that makes the next
+         * node wait is a second one: a lever pressed while node #1's warp is in flight.
          */
         static void refusedNext(ClientGameTestContext ctx) {
             List<String> bad = new ArrayList<>();
@@ -13070,7 +13077,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             forgetRunMemory(ctx);
             arena(ctx, false);
             giveHotbar(ctx);
-            setBlocks(ctx, Map.of(new int[]{8, F, 23}, chest ? Blocks.CHEST.defaultBlockState() : FLOOR_LEVER));
+            setBlocks(ctx, Map.of(new int[]{8, F, 23}, chest ? Blocks.CHEST.defaultBlockState() : FLOOR_LEVER,
+                    new int[]{5, F, 23}, FLOOR_LEVER));
             JsonObject start = ew(6, 20, 14, 20, true);
             start.addProperty("awaitEnabled", true);
             start.addProperty("await", "SECRET");
@@ -13078,6 +13086,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             writeRoute(ctx, List.of(start, ew(14, 20, 16, 20, false), ew(16, 20, 22, 14, false)));
             long m = LogTap.mark();
             List<Vec3> answered = java.util.Collections.synchronizedList(new ArrayList<>());
+            var uses = new java.util.concurrent.atomic.AtomicInteger();
+            boolean second = false;
             var tapBefore = PacketTrace.tap;
             boolean met;
             int refusedAt = -1;
@@ -13097,6 +13107,9 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                     if (tapBefore != null) {
                         tapBefore.accept(p);
                     }
+                    if (p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket) {
+                        uses.incrementAndGet();
+                    }
                     var me = net.minecraft.client.Minecraft.getInstance().player;
                     if (p instanceof net.minecraft.network.protocol.game.ServerboundAcceptTeleportationPacket && me != null) {
                         answered.add(me.position());
@@ -13105,6 +13118,10 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 rightClick(ctx, 8, F, 23, Direction.UP);
                 met = waitFor(ctx, 40, () -> awaitMet(m));
                 for (int t = 0; met && t < 200 && endAt < 0; t++) {
+                    if (!second && uses.get() > 0) {
+                        second = true;
+                        clickNow(ctx, 5, F, 23, Direction.UP);
+                    }
                     ctx.waitTicks(1);
                     if (refusedAt < 0 && dev.testkit.harness.WarpDrop.dropped > 0) {
                         refusedAt = t;
