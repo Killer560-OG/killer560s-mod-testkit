@@ -220,6 +220,9 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.runOffClient(ctx, "1126-logic-share-fields", ModBoardsCases::fields);
         LogicCase.runOffClient(ctx, "1126-logic-share-sim", ModBoardsCases::sim);
         LogicCase.runOffClient(ctx, "1126-logic-p3-resync", ModBoardsCases::p3Resync);
+        LogicCase.runOffClient(ctx, "1223-logic-boardtimes-account", ShareAccount1223Cases::boardTimes);
+        LogicCase.runOffClient(ctx, "1223-logic-sharesite-account", ShareAccount1223Cases::runs);
+        LogicCase.runOffClient(ctx, "1223-logic-sharesite-delete-account", ShareAccount1223Cases::delete);
         // ---- end Auto Crash Reports
         // ---- Auto Update (nt-auto-update, 2026-10-11) - own block
         AutoUpdateCases.ctx = ctx;
