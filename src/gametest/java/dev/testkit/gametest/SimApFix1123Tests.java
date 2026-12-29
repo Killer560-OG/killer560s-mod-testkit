@@ -1295,8 +1295,11 @@ public class SimApFix1123Tests implements FabricClientGameTest {
                     || List.of("PUZZLE", "TRAP", "BLOOD", "ENTRANCE").contains(r.type())) {
                 continue;
             }
-            route = ctx.computeOnClient(mc -> spreadRoute(r, AFTER, 3, 0, -1));
+            // The route must stand by one of the room's secrets: the sweep does not go back for a route that has none.
+            String spot = ctx.computeOnClient(mc -> firstSecretSpot(r.name()));
+            route = spot == null ? null : ctx.computeOnClient(mc -> spreadRoute(r, AFTER, 3, 0, -1));
             if (route != null) {
+                route.getAsJsonArray("nodes").get(0).getAsJsonObject().addProperty("landing", spot);
                 room = r.name();
                 break;
             }
@@ -1322,7 +1325,13 @@ public class SimApFix1123Tests implements FabricClientGameTest {
         ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.doorkeys.DungeonKeys", "onChat",
                 new Class<?>[]{String.class}, new Object[]{"Tester has obtained Blood Key!"}));
         long mark = LogTap.mark();
-        ctx.runOnClient(mc -> ModUnderTest.staticCall(AS, "startAutopilot"));
+        // 305 before the first decision: one taken on the floor's real score may open the blood door on the way ("blood
+        // any time (Solo 300)"), and then no "300 reached: the blood door" step is left to see.
+        ctx.waitFor(mc -> force305(), 200);
+        ctx.runOnClient(mc -> {
+            force305();
+            ModUnderTest.staticCall(AS, "startAutopilot");
+        });
         String target = room;
         int finishes = 0;
         long blood = -1;
@@ -1376,6 +1385,30 @@ public class SimApFix1123Tests implements FabricClientGameTest {
                 + firstDone + ", the sweep went back " + (sweep >= 0) + " (line " + sweep + "), nodes fired again "
                 + java.util.Arrays.toString(again) + ", route finished " + finishes + " time(s), stood in the blood room "
                 + inBlood);
+    }
+
+    /** "x y z" (room-relative) of one secret of a room whose bundled spots are its whole secret count, or null. */
+    private static String firstSecretSpot(String name) {
+        try {
+            Object entry = ModUnderTest.staticCall("com.killer560.hub.roomdatabase.RoomDatabase", "lookupByName",
+                    new Class<?>[]{String.class}, new Object[]{name});
+            Object sc = entry == null ? null : entry.getClass().getField("secretCoords").get(entry);
+            List<Object> spots = new ArrayList<>();
+            for (String kind : List.of("chest", "wither", "item", "bat")) {
+                Object ps = sc == null ? null : sc.getClass().getField(kind).get(sc);
+                if (ps != null) {
+                    spots.addAll((List<?>) ps);
+                }
+            }
+            if (spots.isEmpty() || spots.size() != (Integer) entry.getClass().getField("secrets").get(entry)) {
+                return null;
+            }
+            Object p = spots.get(0);
+            return (p.getClass().getField("x").getInt(p) + 0.5) + " " + p.getClass().getField("y").getInt(p) + " "
+                    + (p.getClass().getField("z").getInt(p) + 0.5);
+        } catch (ReflectiveOperationException e) {
+            throw new RuntimeException(e);
+        }
     }
 
     /** The calculator's last result held at 305 (it recalculates about once a second); false while it has none. */
