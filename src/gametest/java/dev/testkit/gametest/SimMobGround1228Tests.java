@@ -10,6 +10,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.phys.AABB;
@@ -225,8 +226,10 @@ public class SimMobGround1228Tests implements FabricClientGameTest {
                 }
             }
             BlockPos zero = (BlockPos) Mod.staticCall(LAYOUT, "cellCenter", 0, 0);
-            for (Mob m : level.getEntitiesOfClass(Mob.class, new AABB(zero.getX() - 20, -64, zero.getZ() - 20,
-                    zero.getX() + 200, 320, zero.getZ() + 200), LivingEntity::isAlive)) {
+            // A miniboss room holds only its miniboss, and that is a stand-in player, not a Mob.
+            for (LivingEntity m : level.getEntitiesOfClass(LivingEntity.class, new AABB(zero.getX() - 20, -64, zero.getZ() - 20,
+                    zero.getX() + 200, 320, zero.getZ() + 200), e -> e.isAlive() && (e instanceof Mob
+                    || e instanceof ServerPlayer && !e.getUUID().equals(mc.player.getUUID())))) {
                 int r = (Integer) Mod.call(layout, "roomAtWorld", m.getX(), m.getZ());
                 String name = r < 0 ? null : (String) Mod.call(layout, "name", r);
                 if (name == null || !out.containsKey(name)) {
