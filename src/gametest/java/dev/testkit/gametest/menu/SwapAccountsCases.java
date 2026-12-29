@@ -46,6 +46,7 @@ final class SwapAccountsCases {
         MenuSuite.test(s, "1852-menu-swap-accounts-active", SwapAccountsCases::active);
         MenuSuite.test(s, "1853-menu-swap-accounts-modrinth", SwapAccountsCases::modrinth);
         MenuSuite.test(s, "1854-menu-proxy-form", SwapAccountsCases::proxyForm);
+        MenuSuite.test(s, "1223-menu-proxyform-login", SwapAccountsCases::proxyFormLogin);
         AcctSwap1117Cases.register(s);
         AcctBan1201Cases.register(s);
         AcctFileCalls1223Cases.register(s);
@@ -515,6 +516,79 @@ final class SwapAccountsCases {
                 Mod.staticCall("proxy.config.AccountProxyStore", "remove", uuid);
             });
         }
+    }
+
+    /** A proxy with a login typed in one visit: leaving a box or choosing the type saves and keeps the form open, Back
+     *  leaves. "address:port" typed into the address box counts as both. A form left as it was writes nothing. */
+    static void proxyFormLogin(Session c) throws Exception {
+        String uuid = uuidOf(PROXIED);
+        List<String> fails = new ArrayList<>();
+        try (ScreenSweepCases.SweepEnv env = new ScreenSweepCases.SweepEnv(c)) {
+            ScreenSweepCases.menuTheme(c, "AMBER");
+            Screen s = emptyProxyPage(c, uuid);
+            SocialCases.pressAt(c, SocialCases.rect(box(c, s, "IP address")));
+            for (String part : new String[]{"192.0.2.10", "9050", "exampleuser", "examplepass"}) {
+                if (SocialCases.current(c) == s) {
+                    c.ctx().getInput().typeChars(part);
+                    c.ctx().waitTicks(1);
+                    c.ctx().getInput().pressKey(InputConstants.KEY_TAB);
+                    c.ctx().waitTicks(3);
+                }
+            }
+            String login = saved(c, uuid);
+            c.note("address, port, username and password typed with Tab between: form open "
+                    + (SocialCases.current(c) == s) + ", saved " + login);
+            if (SocialCases.current(c) != s) {
+                fails.add("the form closed before the login was typed, saved " + login);
+            } else {
+                SocialCases.pressAt(c, SocialCases.rect(ScreenSweepCases.widget(c, s, "Socks4")));
+                if (SocialCases.current(c) != s) {
+                    fails.add("choosing Socks4 closed the form");
+                } else {
+                    SocialCases.pressAt(c, SocialCases.rect(ScreenSweepCases.widget(c, s, "Back")));
+                }
+                login = saved(c, uuid);
+                if (!"SOCKS4 192.0.2.10:9050 exampleuser examplepass".equals(login)) {
+                    fails.add("Back left " + login);
+                }
+            }
+
+            s = emptyProxyPage(c, uuid);
+            SocialCases.pressAt(c, SocialCases.rect(box(c, s, "IP address")));
+            c.ctx().getInput().typeChars("198.51.100.7:9051");
+            c.ctx().waitTicks(1);
+            SocialCases.pressAt(c, SocialCases.rect(box(c, s, "Username")));
+            c.note("198.51.100.7:9051 typed by hand: saved " + stored(c, uuid));
+            if (!"198.51.100.7:9051".equals(stored(c, uuid))) {
+                fails.add("address:port typed into the address box saved " + stored(c, uuid));
+            }
+
+            Object before = c.onClient(mc -> Mod.staticCall("proxy.config.AccountProxyStore", "get", uuid));
+            s = proxyPage(c, uuid);
+            SocialCases.pressAt(c, SocialCases.rect(ScreenSweepCases.widget(c, s, "Back")));
+            if (SocialCases.current(c) == s
+                    || c.onClient(mc -> Mod.staticCall("proxy.config.AccountProxyStore", "get", uuid)) != before) {
+                fails.add("Back on an untouched form stayed open or wrote the proxy again");
+            }
+            c.check(fails.isEmpty(), String.join("; ", fails));
+        } finally {
+            c.ctx().runOnClient(mc -> Mod.staticCall("proxy.config.AccountProxyStore", "remove", uuid));
+        }
+    }
+
+    /** The account's form with no proxy saved. */
+    private static Screen emptyProxyPage(Session c, String uuid) {
+        c.ctx().runOnClient(mc -> Mod.staticCall("proxy.config.AccountProxyStore", "remove", uuid));
+        return proxyPage(c, uuid);
+    }
+
+    /** The saved proxy as "type address:port username password", or null. */
+    private static String saved(Session c, String uuid) {
+        return c.onClient(mc -> {
+            Object p = Mod.staticCall("proxy.config.AccountProxyStore", "get", uuid);
+            return p == null ? null : Mod.call(p, "getType") + " " + Mod.call(p, "getAddressString") + " "
+                    + Mod.call(p, "getUsername") + " " + Mod.call(p, "getPassword");
+        });
     }
 
     private static Screen proxyPage(Session c, String uuid) {

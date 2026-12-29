@@ -1305,6 +1305,20 @@ final class SimAp3Trace1112 {
                 if (realBreaker) {
                     ModUnderTest.staticCall("com.killer560.hub.roomsim.SimItems", "give",
                             new Class<?>[]{Minecraft.class, String.class}, new Object[]{mc, "DUNGEONBREAKER"});
+                    // A hotbar the earlier cases filled leaves the given Breaker out of it, and the aura never digs.
+                    var host = mc.getSingleplayerServer();
+                    java.util.UUID self = mc.player.getUUID();
+                    net.minecraft.world.item.ItemStack dug = (net.minecraft.world.item.ItemStack) ModUnderTest.staticCall(
+                            "com.killer560.hub.roomsim.SimItems", "build", new Class<?>[]{String.class}, new Object[]{"DUNGEONBREAKER"});
+                    host.execute(() -> {
+                        var inv = host.getPlayerList().getPlayer(self).getInventory();
+                        for (int k = 0; k < 9; k++) {
+                            if (inv.getItem(k).getHoverName().getString().equals(dug.getHoverName().getString())) {
+                                return;
+                            }
+                        }
+                        inv.setItem(5, dug);
+                    });
                     Object dx = ModUnderTest.config("com.killer560.hub.dungeonextras.DungeonExtrasConfig");
                     ModUnderTest.set(dx, "setBreakerAuraEnabled", true);
                     ModUnderTest.set(dx, "setBreakerAuraMultiBreak", false);
