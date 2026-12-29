@@ -1639,7 +1639,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             st = ctx.computeOnClient(mc -> {
                 SameTick s = SameTick.start(SameTick.Act.CLICK, 1,
                         p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 7, 8);
-                s.untilMet(60); // his clicks go from the start; the warp is some ticks later
+                s.allow(1);
                 return s;
             });
             // Not typed into chat (cmd()): the chat screen would close the inventory.
@@ -3695,7 +3695,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 check(around.equals("[1, 0, 2]"), label + ": his attack must go before the throw and, held one tick, after it " + around);
             }
             if (act != null) {
-                dev.testkit.gametest.SameTick.judge(c, st, label, dev.testkit.gametest.SameTick.Expect.MET);
+                dev.testkit.gametest.SameTick.judge(c, st, label, act == dev.testkit.gametest.SameTick.Act.TP
+                        ? dev.testkit.gametest.SameTick.Expect.ACTED : dev.testkit.gametest.SameTick.Expect.MET);
                 st = null;
             }
             if (ownClickFlags) {
@@ -3841,7 +3842,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     + relPos(ctx));
             check(warps >= 1, label + ": the server made no etherwarp");
             if (act != null) {
-                dev.testkit.gametest.SameTick.judge(c, st, label, dev.testkit.gametest.SameTick.Expect.MET);
+                dev.testkit.gametest.SameTick.judge(c, st, label, act == dev.testkit.gametest.SameTick.Act.TP
+                        ? dev.testkit.gametest.SameTick.Expect.ACTED : dev.testkit.gametest.SameTick.Expect.MET);
                 st = null;
             }
             noteFlags(c, List.of());
@@ -4458,7 +4460,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             long sends = booms(m);
             long again = LogTap.since(m).stream().filter(l -> l.contains("sent once more first")).count();
             if (st != null) {
-                dev.testkit.gametest.SameTick.judge(c, st, "boomlid " + act, dev.testkit.gametest.SameTick.Expect.MET);
+                dev.testkit.gametest.SameTick.judge(c, st, "boomlid " + act, act == dev.testkit.gametest.SameTick.Act.TP
+                        ? dev.testkit.gametest.SameTick.Expect.ACTED : dev.testkit.gametest.SameTick.Expect.MET);
                 st = null;
             }
             c.note("boomlid " + how + ": " + sends + " boom(s) sent, " + again + " resent, " + drops + " dropped, lid gone " + gone
@@ -18052,7 +18055,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     && act != dev.testkit.gametest.SameTick.Act.ATTACK
                     && act != dev.testkit.gametest.SameTick.Act.USE && act != dev.testkit.gametest.SameTick.Act.USE_CLICK
                     && act != dev.testkit.gametest.SameTick.Act.TP
-                    ? dev.testkit.gametest.SameTick.Expect.SHARE : dev.testkit.gametest.SameTick.Expect.MET);
+                    ? dev.testkit.gametest.SameTick.Expect.SHARE : act == dev.testkit.gametest.SameTick.Act.TP
+                    ? dev.testkit.gametest.SameTick.Expect.ACTED : dev.testkit.gametest.SameTick.Expect.MET);
         }
         List<Sample> s = stopSampling(ctx);
         ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(autoCfg), "setEnabled", false));
