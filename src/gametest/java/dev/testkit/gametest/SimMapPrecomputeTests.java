@@ -1,6 +1,7 @@
 package dev.testkit.gametest;
 
 import dev.testkit.compat.McCompat;
+import dev.testkit.gametest.mod.Mod;
 
 import com.google.gson.JsonObject;
 
@@ -217,6 +218,7 @@ public class SimMapPrecomputeTests implements FabricClientGameTest {
                 failures.add("phase 1 not ready within " + PHASE1_MAX_MS + " ms of the gate opening (" + readyMs + ")");
             } else {
                 PHASE1_MS.add(readyMs);
+                phase1Wanted = st[0];
             }
         }
 
@@ -625,18 +627,20 @@ public class SimMapPrecomputeTests implements FabricClientGameTest {
      * and plan fresh, and get there.
      */
     private static void revalidate(ClientGameTestContext ctx, Vec3 spot, List<int[]> targets, List<String> failures) {
+        // A cold full graph can find no way round at all, which is not what this checks.
+        for (int i = 0; i < 1200 && !fullWarm(ctx); i++) {
+            ctx.waitTicks(1);
+        }
         backTo(ctx, spot);
         awaitPhase1(ctx);
         for (int[] t : targets) {
-            double[] corridor = corridorOf(ctx, spot, t[0]);
-            if (corridor == null) {
+            BlockPos mid = firstRayMiddle(ctx, spot, t[0]);
+            if (mid == null) {
                 continue;
             }
-            // Halfway along the first hop's ray, where it is air (that is why the ray passes).
-            BlockPos mid = BlockPos.containing((corridor[0] + corridor[3]) / 2, (corridor[1] + corridor[4]) / 2,
-                    (corridor[2] + corridor[5]) / 2);
             setPaused(ctx, true, true, true);
-            Map<BlockPos, BlockState> was = fill(ctx, mid.offset(-1, -1, -1), mid.offset(1, 1, 1),
+            // One block: a 3x3x3 one walls up the entrance's only doorway on some floors, and no plan can arrive then.
+            Map<BlockPos, BlockState> was = fill(ctx, mid, mid,
                     net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
             int[] before = ctx.computeOnClient(mc -> (int[]) ModUnderTest.staticCall(CACHE, "stats"));
             long mark = LogTap.mark();
@@ -658,6 +662,25 @@ public class SimMapPrecomputeTests implements FabricClientGameTest {
             return;
         }
         failures.add("re-validation: no cached trip from the entrance spot to test with");
+    }
+
+    /** The block halfway along the ray the cached trip's first warp casts, or null with no trip. */
+    private static BlockPos firstRayMiddle(ClientGameTestContext ctx, Vec3 at, int tile) {
+        double[] corridor = corridorOf(ctx, at, tile);
+        if (corridor == null) {
+            return null;
+        }
+        return ctx.computeOnClient(mc -> {
+            Object node = ((List<?>) ModUnderTest.call(entryOf(at, tile), "path", new Class<?>[]{}, new Object[]{})).get(0);
+            double[] look = new double[3];
+            ModUnderTest.staticCall("com.killer560.hub.livemap.autoclear.EtherSearch", "look",
+                    new Class<?>[]{float.class, float.class, double[].class},
+                    new Object[]{Mod.field(node, "yaw"), Mod.field(node, "pitch"), look});
+            double half = new Vec3(corridor[0], corridor[1], corridor[2])
+                    .distanceTo(new Vec3(corridor[3], corridor[4], corridor[5])) / 2;
+            return BlockPos.containing(corridor[0] + look[0] * half, corridor[1] + look[1] * half,
+                    corridor[2] + look[2] * half);
+        });
     }
 
     /**
@@ -763,14 +786,19 @@ public class SimMapPrecomputeTests implements FabricClientGameTest {
                 new Object[]{phase}));
     }
 
-    /** Waits (at most 5 s) for phase 1 from where he stands to have nothing missing. */
+    /** The trips phase 1 wanted on this floor with every room in. */
+    private static int phase1Wanted;
+
+    /** Waits (at most 5 s) for phase 1 from where he stands to want every room again and have nothing missing. */
     private static void awaitPhase1(ClientGameTestContext ctx) {
         Vec3 at = ctx.computeOnClient(mc -> mc.player.position());
         for (int i = 0; i < 100; i++) {
             Vec3 o = ctx.computeOnClient(mc -> (Vec3) ModUnderTest.staticCall(CACHE, "origin"));
             int[] s = status(ctx, 1);
             // No trip missing, and none on the quick graph once the full one is warm (those are planned again, not flown).
-            if (o != null && o.distanceTo(at) < 0.3 && s[0] > 0 && s[3] == 0 && (s[4] == 0 || !fullWarm(ctx))) {
+            // The OFF press empties the cache: nothing is missing either while only some rooms are back in it.
+            if (o != null && o.distanceTo(at) < 0.3 && s[0] >= Math.max(1, phase1Wanted) && s[3] == 0
+                    && (s[4] == 0 || !fullWarm(ctx))) {
                 return;
             }
             ctx.waitTicks(1);
