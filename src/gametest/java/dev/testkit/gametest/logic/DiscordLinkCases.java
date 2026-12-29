@@ -12,6 +12,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 
 /**
@@ -25,6 +27,8 @@ import java.util.function.BooleanSupplier;
  *                           from POST /discord-link/start with the token, the mod's own status poll turns it to Linked
  *                           once the code is used in Discord, Unlink posts /discord-link/unlink
  * 1105-discordlink-offline  a relay that cannot be reached: the card says try again later, nothing hangs
+ * 1223-logic-discordlink-account  another account signed in: the code, the link and a reply on its way of the one before are
+ *                           gone, its poll stops, and the relay is asked with the new account's token
  * 1105-discordlink-payload  (CrashReportCases) a crash report carries shareDiscord only with Include My Minecraft Name AND
  *                           Include My Discord on; both default ON
  * </pre>
@@ -37,15 +41,19 @@ public final class DiscordLinkCases {
     public static final String TOKEN = "testkit-discordlink-token";
     public static final String CODE = "ABCD2345";
     public static final String DISCORD = "dave_discord";
+    /** A second account's token: the stub never has it linked. */
+    private static final String OTHER = "testkit-discordlink-other";
     static volatile ClientGameTestContext ctx;
 
     private DiscordLinkCases() {
     }
 
-    /** The stub relay: records "METHOD path auth" per call; status answers linked once {@link #redeemed} is set. */
+    /** The stub relay: records "METHOD path auth" per call; status answers linked once {@link #redeemed} is set, for
+     *  {@link #TOKEN} only, and waits while {@link #hold} is not open. */
     public static final class Stub implements AutoCloseable {
         public final List<String> calls = new CopyOnWriteArrayList<>();
         public volatile boolean redeemed;
+        volatile CountDownLatch hold = new CountDownLatch(0);
         final HttpServer server;
 
         public Stub() throws IOException {
@@ -54,8 +62,10 @@ public final class DiscordLinkCases {
                 try {
                     ex.getRequestBody().readAllBytes();
                     String path = ex.getRequestURI().getPath();
-                    calls.add(ex.getRequestMethod() + " " + path + " " + ex.getRequestHeaders().getFirst("Authorization"));
-                    String linked = redeemed ? "{\"discordId\":\"123456789012345678\",\"discordName\":\"" + DISCORD
+                    String auth = ex.getRequestHeaders().getFirst("Authorization");
+                    calls.add(ex.getRequestMethod() + " " + path + " " + auth);
+                    hold.await(20, TimeUnit.SECONDS);
+                    String linked = redeemed && ("Bearer " + TOKEN).equals(auth) ? "{\"discordId\":\"123456789012345678\",\"discordName\":\"" + DISCORD
                             + "\",\"linkedAt\":1}" : "null";
                     String out = switch (path) {
                         case "/discord-link/start" -> "{\"code\":\"" + CODE + "\",\"expiresAt\":"
@@ -71,7 +81,7 @@ public final class DiscordLinkCases {
                     ex.getResponseHeaders().add("Content-Type", "application/json");
                     ex.sendResponseHeaders(out.startsWith("{\"error") ? 404 : 200, b.length);
                     ex.getResponseBody().write(b);
-                } catch (RuntimeException ignored) {
+                } catch (RuntimeException | InterruptedException ignored) {
                     // never throw inside the stub
                 } finally {
                     ex.close();
@@ -192,6 +202,59 @@ public final class DiscordLinkCases {
             List<String> after = card();
             c.check("and the card is back to Link Discord, no Unlink", after.contains("Link Discord")
                     && !after.contains("Unlink") && has(after, "Not linked"), after.toString());
+        }
+    }
+
+    /** The end of what the account switcher does: another token, then every per-account record told. */
+    private static void signIn(String token) {
+        ctx.runOnClient(mc -> {
+            Mod.staticCall(CALLS, "setTokenForTest", token);
+            Mod.staticCall("shared.SharedRecords", "accountChanged");
+        });
+    }
+
+    static void account(LogicCase c) throws Exception {
+        try (Stub stub = new Stub()) {
+            onClient(LINK, "start");
+            if (!c.check("the first account has a live code", waitFor(() -> state().equals("CODE"), 10_000),
+                    "state " + state() + ", calls " + stub.calls)) {
+                return;
+            }
+            signIn(OTHER);
+            List<String> card = card();
+            c.check("the first account's code is not offered to the second", !has(card, CODE) && card.contains("Link Discord"),
+                    card.toString());
+            c.check("nor kept for Copy /link Command", !String.valueOf(Mod.staticCall(LINK, "command")).contains(CODE));
+            waitFor(() -> false, 9_000);
+            c.check("the poll for that code stops", stub.calls.stream().noneMatch(s -> s.startsWith("GET")), stub.calls.toString());
+
+            signIn(TOKEN);
+            stub.redeemed = true;
+            onClient(LINK, "refresh");
+            if (!c.check("back on the first account it reads linked", waitFor(() -> state().equals("LINKED"), 10_000),
+                    "state " + state() + ", calls " + stub.calls)) {
+                return;
+            }
+            c.check("and the card names its Discord", has(card(), "Linked to " + DISCORD), card().toString());
+            signIn(OTHER);
+            card = card();
+            c.check("the second account is not shown as linked to the first one's Discord", !has(card, DISCORD)
+                    && !card.contains("Unlink") && has(card, "Not checked yet"), card.toString());
+            c.eq("nor sent with that name (Share Extra Data)", "", Mod.staticCall(LINK, "discordName"));
+
+            signIn(TOKEN);
+            stub.calls.clear();
+            stub.hold = new CountDownLatch(1);
+            onClient(LINK, "refresh");
+            c.check("a status call of the first account is on its way", waitFor(() -> !stub.calls.isEmpty(), 10_000), "state " + state());
+            signIn(OTHER);
+            stub.hold.countDown();
+            waitFor(() -> state().equals("LINKED"), 2_000);
+            c.eq("its late reply does not count for the second account", "UNKNOWN", state());
+
+            onClient(LINK, "refresh");
+            c.check("the second account's own status is asked for", waitFor(() -> state().equals("NOT_LINKED"), 10_000), "state " + state());
+            c.eq("with its own token", "GET /discord-link/status Bearer " + OTHER, stub.calls.get(stub.calls.size() - 1));
         }
     }
 

@@ -385,7 +385,7 @@ public class SimAcTickCost1223Tests implements FabricClientGameTest {
             }
         }
         Object layout = ModUnderTest.staticCall(LAYOUT, "current");
-        at(mc, feet, () -> call("planRepositions", mc, mc.player, mobs,
+        at(mc, feet, () -> call("planRepositions", mc, feet, mobs,
                 ModUnderTest.enumValue("com.killer560.hub.autoclear.AutoClearConfig$Weapon", "HYPERION"), layout, room));
     }
 

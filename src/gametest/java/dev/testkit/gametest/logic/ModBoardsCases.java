@@ -36,7 +36,7 @@ public final class ModBoardsCases {
     private ModBoardsCases() {
     }
 
-    private static boolean waitFor(BooleanSupplier ok, long ms) {
+    static boolean waitFor(BooleanSupplier ok, long ms) {
         long end = System.currentTimeMillis() + ms;
         while (System.currentTimeMillis() < end) {
             if (ok.getAsBoolean()) return true;
@@ -74,7 +74,7 @@ public final class ModBoardsCases {
         ctx.runOnClient(mc -> Mod.staticCall(FEATURE, "onRun", record, 5));
     }
 
-    private static void run(String floor, long totalMs, int party, boolean defeated, Object... splits) {
+    static void run(String floor, long totalMs, int party, boolean defeated, Object... splits) {
         feed(json(floor, totalMs, party, defeated, splits));
     }
 
@@ -111,7 +111,7 @@ public final class ModBoardsCases {
     }
 
     /** Sharing on, a real-run host, an empty stub. */
-    private static void begin(ShareSiteCases.Stub stub) {
+    static void begin(ShareSiteCases.Stub stub) {
         ctx.runOnClient(mc -> {
             Mod.staticCall(FEATURE, "setEnabled", true);
             Mod.staticCall(FEATURE, "boardsAnyHostForTest", true);
@@ -121,7 +121,7 @@ public final class ModBoardsCases {
         stub.bodies.clear();
     }
 
-    private static void end() {
+    static void end() {
         ctx.runOnClient(mc -> {
             Mod.staticCall(FEATURE, "boardsAnyHostForTest", false);
             Mod.staticCall("secrets.DungeonState", "setRoomSim", false);
