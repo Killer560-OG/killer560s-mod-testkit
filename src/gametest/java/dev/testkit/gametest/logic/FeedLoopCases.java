@@ -109,6 +109,13 @@ final class FeedLoopCases {
             for (String more : List.of("Enabled", "SuperpairsExploreFirst", "AutonomousMode")) {
                 undo.add(Mod.with(EXPERIMENTS, more, false));
             }
+            // The Flipper card's switch gates its parts, and a UI toggle sweep leaves it explicitly off.
+            if (Mod.has("fliphub.FlipHubConfig")) {
+                Object hub = Mod.cfg("fliphub.FlipHubConfig");
+                Object was = Mod.field(hub, "enabled");
+                Mod.setField(hub, "enabled", true);
+                undo.add(() -> Mod.setField(hub, "enabled", was));
+            }
             skyblock(true);
         }
 
