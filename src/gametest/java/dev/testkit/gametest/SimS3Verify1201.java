@@ -335,15 +335,11 @@ final class SimS3Verify1201 {
     static void runLow(ClientGameTestContext ctx, List<String> f) throws Exception {
         lowOnly = true;
         SimAp3Trace1112.auraCd = 250;
-        SimAp3Trace1112.noRotate = true; // AP3 routes assume Secret Aura No Rotate
         try {
             run(ctx, f, false);
         } finally {
             lowOnly = false;
             SimAp3Trace1112.auraCd = 50;
-            SimAp3Trace1112.noRotate = false;
-            ctx.runOnClient(mc -> ModUnderTest.call(ModUnderTest.staticCall("com.killer560.hub.cheatutils.CheatUtilsConfig", "getInstance"),
-                    "setAuraNoRotate", new Class<?>[]{boolean.class}, new Object[]{false}));
         }
     }
 
@@ -380,9 +376,13 @@ final class SimS3Verify1201 {
         }
         try {
             SimAp3Trace1112.verifyTrace = "s3v-" + fixture; // every tick (and Blink shot tick) to killer560s-mod-logs/ap3finder-1112/<KM_TRACE_DIR>/
+            SimAp3Trace1112.noRotate = true; // AP3 routes assume Secret Aura No Rotate: a turning aura waits out a held walk and misses the low lever
             SimAp3Trace1112.verifyRoute(ctx, f, route, picks);
         } finally {
             SimAp3Trace1112.verifyTrace = null;
+            SimAp3Trace1112.noRotate = false;
+            ctx.runOnClient(mc -> ModUnderTest.call(ModUnderTest.staticCall("com.killer560.hub.cheatutils.CheatUtilsConfig", "getInstance"),
+                    "setAuraNoRotate", new Class<?>[]{boolean.class}, new Object[]{false}));
             armed = false;
             WireCapture.stop();
             WireCapture.describe = null;
