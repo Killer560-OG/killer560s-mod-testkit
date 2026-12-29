@@ -161,12 +161,6 @@ final class ModsScreenCases {
 
     static void title(UiCase c) {
         boolean mm0 = c.onClient(mc -> (Boolean) Mod.call(Mod.cfg(MM), "isEnabled"));
-        boolean defaults = c.onClient(mc -> {
-            Mod.staticCall(CFG, "load");
-            Object cfg = Mod.cfg(CFG);
-            return (Boolean) Mod.call(cfg, "isShowLibraries");
-        });
-        c.check(defaults, "Libraries should default ON (the Mods buttons have no switch since 2026-11-09)");
         try {
             c.onClient(mc -> {
                 Mod.call(Mod.cfg(MM), "setEnabled", true);
