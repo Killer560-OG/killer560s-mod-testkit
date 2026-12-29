@@ -1053,6 +1053,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             s.test("62-argrim-1206-mimic-noroutes", GrimAutoRoutesTests::caseMimicNoRoutes); // archmimic-1206
             s.test("62-argrim-autoclear", GrimAutoRoutesTests::caseAutoClear);
             s.test("62-argrim-1223-autoclear-keep-slot", c -> caseAutoClear(c, null, false, true));
+            RoomPairs1222Cases.register(s); // two automations at once in a clear (1222-pairs-*)
             s.test("62-argrim-1020-autoclearaura", GrimAutoRoutesTests::caseAutoClearAura); // mod ac-aura-memory-1020
             s.test("62-argrim-1020-acbat", GrimAutoRoutesTests::caseAutoClearBat); // ac-1020
             // sceptre-onetap-seen-bat-1127: the Spirit Sceptre cast with his own action (or a second clearRoom) in the same ticks
@@ -3693,7 +3694,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 check(around.equals("[1, 0, 2]"), label + ": his attack must go before the throw and, held one tick, after it " + around);
             }
             if (act != null) {
-                dev.testkit.gametest.SameTick.judge(c, st, label, dev.testkit.gametest.SameTick.Expect.ACTED);
+                dev.testkit.gametest.SameTick.judge(c, st, label, dev.testkit.gametest.SameTick.Expect.MET);
                 st = null;
             }
             if (ownClickFlags) {
@@ -11116,7 +11117,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
      * Chain off, at 150 ms: one warp a tick, and since mapchain-1110 no landing's confirm waits behind its ping's answer (it
      * held the rest of the chain a second, as on the map). Every warp lands, the last confirm within 1.5 s of the first use.
      */
-    private static void caseRouteChainNoHold(Session c, boolean zeroPing) {
+    static void caseRouteChainNoHold(Session c, boolean zeroPing) {
         ClientGameTestContext ctx = c.ctx();
         resetRoutes(ctx);
         arena(ctx, false);
@@ -14970,7 +14971,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
      * blasts (no entity packet at all), clearRoom must call onDone (no dungeon map here, so the room is done once no
      * starred mob is left in sight), and GrimAC is read for the whole stretch.
      */
-    private static void caseAutoClear(Session c) {
+    static void caseAutoClear(Session c) {
         caseAutoClear(c, null, false);
     }
 
@@ -16355,6 +16356,78 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
      * reach from where he stands: Auto Secret warps onto a stand by it first. His action then starts with the plan, so it
      * meets that warp, the swap to the breaker, the turn and the dig.
      */
+    /** WireCapture with each dig's block and each move's look and place written out. */
+    private static void startDigWire() {
+        dev.testkit.harness.WireCapture.describe = p -> {
+            if (p instanceof net.minecraft.network.protocol.game.ServerboundPlayerActionPacket a) {
+                return a.getAction() + " " + a.getPos().getX() + " " + a.getPos().getY() + " " + a.getPos().getZ();
+            }
+            if (p instanceof net.minecraft.network.protocol.game.ServerboundMovePlayerPacket m) {
+                return (m.hasRotation() ? "r " + m.getYRot(0) + " " + m.getXRot(0) : "r - -")
+                        + (m.hasPosition() ? " " + m.getX(0) + " " + m.getY(0) + " " + m.getZ(0) : "");
+            }
+            return String.valueOf(p);
+        };
+        dev.testkit.harness.WireCapture.start();
+    }
+
+    /** On the wire: every dig's block is struck by the look the server heard last or the one before it, and with {@code meet}
+     *  his click and a dig shared a tick (the hall's digs follow each other; the pocket's lone dig never shares one). */
+    private static void checkDigWire(ClientGameTestContext ctx, Session c, float[] look, Vec3 feet, boolean meet) {
+        List<dev.testkit.harness.WireCapture.Sent> wire = ctx.computeOnClient(mc -> {
+            List<dev.testkit.harness.WireCapture.Sent> l = dev.testkit.harness.WireCapture.snapshot();
+            dev.testkit.harness.WireCapture.stop();
+            return l;
+        });
+        float[] before = null;
+        int digs = 0;
+        int together = 0;
+        List<String> off = new ArrayList<>();
+        boolean dug = false;
+        boolean used = false;
+        for (dev.testkit.harness.WireCapture.Sent x : wire) {
+            if (x.type().contains("client_tick_end")) {
+                together += dug && used ? 1 : 0;
+                dug = used = false;
+            }
+            used |= x.type().equals("minecraft:use_item_on") || x.type().equals("minecraft:use_item");
+            String[] t = x.text().split(" ");
+            if (x.type().startsWith("minecraft:move_player")) {
+                if (!t[1].equals("-")) {
+                    before = look;
+                    look = new float[]{Float.parseFloat(t[1]), Float.parseFloat(t[2])};
+                }
+                if (t.length > 3) {
+                    feet = new Vec3(Double.parseDouble(t[3]), Double.parseDouble(t[4]), Double.parseDouble(t[5]));
+                }
+            } else if (x.type().equals("minecraft:player_action") && t[0].equals("START_DESTROY_BLOCK")) {
+                digs++;
+                dug = true;
+                net.minecraft.core.BlockPos at = new net.minecraft.core.BlockPos(Integer.parseInt(t[1]), Integer.parseInt(t[2]),
+                        Integer.parseInt(t[3]));
+                if (!digStruck(feet, look, at) && !digStruck(feet, before, at)) {
+                    off.add(at.toShortString() + " looks " + java.util.Arrays.toString(look) + " then " + java.util.Arrays.toString(before));
+                }
+            }
+        }
+        c.note("dig wire: " + digs + " dig(s), " + together + " tick(s) with a dig and his click, off their look " + off);
+        check(digs > 0, "no dig on the wire");
+        check(!meet || together > 0, "no tick carried a dig and his click (digs " + digs + ")");
+        check(off.isEmpty(), "a dig went on a look the server had not heard: " + off);
+    }
+
+    private static boolean digStruck(Vec3 feet, float[] look, net.minecraft.core.BlockPos at) {
+        if (feet == null || look == null) return false;
+        for (double eye : new double[]{1.62, 1.27, 0.4}) {
+            if ((Boolean) ModUnderTest.staticCall("com.killer560.hub.util.DigAim", "strikes",
+                    new Class<?>[]{Vec3.class, double.class, float.class, float.class, net.minecraft.core.BlockPos.class},
+                    new Object[]{feet, eye, look[0], look[1], at})) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static void casePocket(Session c, boolean breaker, dev.testkit.gametest.SameTick.Act act, boolean hall) {
         ClientGameTestContext ctx = c.ctx();
         String as = "com.killer560.hub.autosecret.AutoSecretFeature";
@@ -16406,6 +16479,13 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 t.allow(NOWAY_ACT_TICKS);
                 return t;
             });
+            boolean wired = breaker && act == dev.testkit.gametest.SameTick.Act.USE_CLICK;
+            // What the server has when the capture starts: a pocket dig can come before any move packet reports either.
+            float[] heard = ctx.computeOnClient(mc -> new float[]{mc.player.getYRot(), mc.player.getXRot()});
+            Vec3 stood = ctx.computeOnClient(mc -> mc.player.position());
+            if (wired) {
+                ctx.runOnClient(mc -> startDigWire());
+            }
             Boolean started = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(as, "start"));
             check(Boolean.TRUE.equals(started), "Auto Secret refused to start");
             Runnable perTick = () -> {
@@ -16436,6 +16516,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 ctx.runOnClient(mc -> his.close());
             }
             s = stopSampling(ctx);
+            if (wired) {
+                checkDigWire(ctx, c, heard, stood, hall);
+            }
             printTrace("pocket", s);
             for (String l : LogTap.since(m)) {
                 if (l.contains("[AutoSecret]") || l.contains("[Path] ") || l.contains("Breaker dig")) {
@@ -16452,7 +16535,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             check(atEnd != null, "the route's etherwarp did not land on (24,22) - at " + relPos(ctx));
             check(stopped, "Auto Secret was still running with nothing left to do");
             if (st != null) {
-                dev.testkit.gametest.SameTick.judge(c, st, "pocket " + act, dev.testkit.gametest.SameTick.Expect.ACTED);
+                dev.testkit.gametest.SameTick.judge(c, st, "pocket " + act, dev.testkit.gametest.SameTick.Expect.MET);
             }
             noteFlags(c, s);
         } finally {
@@ -16472,6 +16555,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 c.server().command("kill @e[tag=nowayhit]");
             }
             setBlocks(ctx, gone);
+            ctx.runOnClient(mc -> {
+                dev.testkit.harness.WireCapture.stop();
+                dev.testkit.harness.WireCapture.describe = null;
+            });
             writeRoute(ctx, null);
         }
     }
@@ -19377,7 +19464,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
      * else being left - stop and hand back. Judged on where he went, the uses against the server's etherwarps, and
      * GrimAC.
      */
-    private static void caseAutoSecret(Session c, boolean pilot) {
+    static void caseAutoSecret(Session c, boolean pilot) {
         caseAutoSecret(c, pilot, false);
     }
 
@@ -21407,7 +21494,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         }
     }
 
-    private static void arena(ClientGameTestContext ctx, boolean wall) {
+    static void arena(ClientGameTestContext ctx, boolean wall) {
         List<String> set = ctx.computeOnClient(mc -> {
             Object frame = ModUnderTest.staticCall(FRAME, "current");
             List<String> out = new ArrayList<>();
@@ -21462,11 +21549,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         return blockState(ctx, x, y, z).isAir();
     }
 
-    private static JsonObject stats() {
+    static JsonObject stats() {
         return session.hx().call("dungeon.stats").getAsJsonObject();
     }
 
-    private static int delta(JsonObject before, String key) {
+    static int delta(JsonObject before, String key) {
         return stats().get(key).getAsInt() - before.get(key).getAsInt();
     }
 
@@ -21494,7 +21581,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     private static Object lastFrame;
 
     /** Server teleport to relative feet (x, F, z), looking along a RELATIVE yaw. */
-    private static void tpRel(ClientGameTestContext ctx, double x, double z, float relYaw, float pitch) {
+    static void tpRel(ClientGameTestContext ctx, double x, double z, float relYaw, float pitch) {
         Vec3 target = tpRelNow(ctx, x, z, relYaw, pitch);
         waitFor(ctx, 40, () -> ctx.computeOnClient(mc -> mc.player.position().distanceTo(target) < 0.05));
         ctx.waitTicks(2);
@@ -21543,7 +21630,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
      * he has landed. The server's etherwarp puts him on the block center, so an etherwarp start node fires from
      * exactly where it was written - walking in fires it from the ring's edge, which on a long warp is a block short.
      */
-    private static void warpOnto(ClientGameTestContext ctx, double sx, double sz, int tx, int tz) {
+    static void warpOnto(ClientGameTestContext ctx, double sx, double sz, int tx, int tz) {
         warpOnto(ctx, sx, sz, tx, tz, null);
     }
 
@@ -21581,7 +21668,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         }
     }
 
-    private static Vec3 relPos(ClientGameTestContext ctx) {
+    static Vec3 relPos(ClientGameTestContext ctx) {
         return ctx.computeOnClient(mc -> {
             Object frame = ModUnderTest.staticCall(FRAME, "current");
             if (frame == null) {
@@ -21597,7 +21684,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
      * each of {@code ticks} ticks (so {@code ticks == 0} is a single look at where he is now - it used to check nothing and
      * always answered null, which made every "has not landed yet" assertion through it vacuous, 2026-10-15).
      */
-    private static Vec3 waitLanded(ClientGameTestContext ctx, int x, int z, int ticks) {
+    static Vec3 waitLanded(ClientGameTestContext ctx, int x, int z, int ticks) {
         for (int i = 0; i <= ticks; i++) {
             Vec3 p = relPos(ctx);
             if (Math.floor(p.x) == x && Math.floor(p.z) == z && Math.abs(p.y - F - landUp) < 0.2) {
@@ -21706,7 +21793,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         return o;
     }
 
-    private static JsonObject ew(int fx, int fz, int tx, int tz, boolean start) {
+    static JsonObject ew(int fx, int fz, int tx, int tz, boolean start) {
         JsonObject o = node("ETHERWARP", fx, fz, relYawTo(fx, fz, tx, tz), pitchTo(fx, fz, tx, tz));
         o.addProperty("landing", String.format(Locale.US, "%.3f %.3f %.3f", tx + 0.5, F + 0.05, tz + 0.5));
         if (start) {
@@ -21715,7 +21802,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         return o;
     }
 
-    private static void writeRoute(ClientGameTestContext ctx, List<JsonObject> nodes) {
+    static void writeRoute(ClientGameTestContext ctx, List<JsonObject> nodes) {
         ctx.runOnClient(mc -> {
             try {
                 Path file = (Path) ModUnderTest.staticCall(STORE, "routesFile");
@@ -21752,7 +21839,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 what + ": the route left the chest window open");
     }
 
-    private static void resetRoutes(ClientGameTestContext ctx) {
+    static void resetRoutes(ClientGameTestContext ctx) {
         ensureInRoom(ctx);
         ctx.runOnClient(mc -> {
             McCompat.setScreen(mc, null);
