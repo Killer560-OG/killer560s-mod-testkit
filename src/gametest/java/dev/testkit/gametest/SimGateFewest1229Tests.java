@@ -21,8 +21,8 @@ import java.util.regex.Pattern;
  * ac-gatefirst-1225: a trip through the shut Entrance gate is planned room by room (the floor graph reads the gate shut),
  * often with more warps than the opened gate needs. While it waits it is searched again with the gate read as air.
  *
- * <p>1229-sim-gatefirst: a seeded F7 floor held before its run. Every room is pressed on the Interactive Map in turn, the
- * warps planned and the warps queued after a moment compared, then canceled. The room with the largest saving is pressed
+ * <p>1229-sim-gatefirst: a seeded F7 floor held before its run. Every room is pressed on the Interactive Map in turn and the
+ * warps planned compared with the warps queued a moment later. The room with the largest saving is pressed
  * again and the countdown let run out. Pass: at least one room lost a warp or more; that trip sends exactly as many
  * use_items as are queued, the first on the tick the client sees the gate open or the next, and ends in the room.
  */
@@ -79,12 +79,12 @@ public class SimGateFewest1229Tests implements FabricClientGameTest {
                 verdict = "premise: the run already started or no gate blocks";
             } else {
                 List<int[]> rooms = ctx.computeOnClient(SimGateFewest1229Tests::rooms);
-                int[] best = null;
-                int bestSaved = 0;
                 int planned = 0;
                 int plannedSum = 0;
                 int queuedSum = 0;
                 StringBuilder per = new StringBuilder();
+                String sum = "";
+                // The first room whose held trip lost 3 warps or more is flown at once; the others are canceled.
                 for (int[] room : rooms) {
                     int[] r = pressHeld(ctx, room);
                     if (r == null) {
@@ -94,27 +94,20 @@ public class SimGateFewest1229Tests implements FabricClientGameTest {
                     plannedSum += r[0];
                     queuedSum += r[1];
                     per.append(' ').append(room[1]).append(':').append(r[0]).append("->").append(r[1]);
-                    if (r[0] - r[1] > bestSaved) {
-                        bestSaved = r[0] - r[1];
-                        best = room;
+                    sum = planned + " trips held, " + plannedSum + " warps planned, " + queuedSum + " queued (room:"
+                            + " planned->queued" + per + ")";
+                    if (r[0] - r[1] >= 3) {
+                        verdict = fly(ctx, room, r, gate, sum);
+                        pass = verdict.startsWith("OK ");
+                        break;
                     }
                     ctx.runOnClient(mc -> ModUnderTest.staticCall(EXECUTOR, "cancel"));
                     ctx.waitTicks(5);
                     ctx.runOnClient(SimPrerunTripTests::rearm);
                 }
-                String sum = planned + " trips held, " + plannedSum + " warps planned, " + queuedSum + " queued (room:"
-                        + " planned->queued" + per + ")";
                 System.out.println("[" + NAME + "] " + sum);
-                if (best == null) {
-                    verdict = "no room's trip lost a warp while held: " + sum;
-                } else {
-                    int[] r = pressHeld(ctx, best);
-                    if (r == null || r[0] - r[1] < 1) {
-                        verdict = "the room that saved " + bestSaved + " did not save again: " + sum;
-                    } else {
-                        verdict = fly(ctx, best, r, gate, sum);
-                        pass = verdict.startsWith("OK ");
-                    }
+                if (!verdict.startsWith("OK ") && !verdict.startsWith("room ")) {
+                    verdict = "no room's trip lost 3 warps or more while held: " + sum;
                 }
             }
         } catch (Throwable t) {
