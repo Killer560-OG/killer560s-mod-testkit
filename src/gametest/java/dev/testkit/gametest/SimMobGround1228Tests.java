@@ -55,7 +55,8 @@ public class SimMobGround1228Tests implements FabricClientGameTest {
         ctx.waitFor(mc -> (Boolean) Mod.staticCall("roomsim.RoomLibrary", "isReady"), 2400);
         Set<String> left = ctx.computeOnClient(mc -> mobRooms());
         int rooms = left.size();
-        List<String> codes = codes();
+        List<String> codes = new ArrayList<>(codes());
+        boolean soloDone = !codes.isEmpty();
         if (codes.isEmpty()) {
             codes = ctx.computeOnClient(mc -> cover(new TreeSet<>(left)));
         }
@@ -63,7 +64,8 @@ public class SimMobGround1228Tests implements FabricClientGameTest {
         int mobs = 0;
         String codeBefore = System.getProperty("testkit.mobfloorCode", "");
         try {
-            for (String code : codes) {
+            for (int c = 0; c < codes.size(); c++) {
+                String code = codes.get(c);
                 System.setProperty("testkit.mobfloorCode", code);
                 SimMobFloorTests.buildMobFloor(ctx, new ArrayList<>(), new ArrayList<>());
                 ctx.waitTicks(20);
@@ -75,6 +77,10 @@ public class SimMobGround1228Tests implements FabricClientGameTest {
                     mobs += e.getValue()[0];
                 }
                 SimMobFloorTests.leave(ctx);
+                if (c == codes.size() - 1 && !soloDone) {
+                    soloDone = true;
+                    codes.addAll(ctx.computeOnClient(mc -> alone(left)));
+                }
             }
         } catch (Throwable t) {
             t.printStackTrace(System.out);
@@ -151,12 +157,45 @@ public class SimMobGround1228Tests implements FabricClientGameTest {
         return out;
     }
 
-    /** The rooms the generator never picked, on drawn floors beside an Entrance. */
-    private static List<String> drawn(Set<String> left) {
-        String entrance = ((Map<?, ?>) Mod.staticCall("roomsim.SimFloorGen", "usableRooms")).keySet().stream()
+    private static String entrance() {
+        return ((Map<?, ?>) Mod.staticCall("roomsim.SimFloorGen", "usableRooms")).keySet().stream()
                 .map(String::valueOf)
                 .filter(n -> "ENTRANCE".equalsIgnoreCase(String.valueOf(Mod.staticCall("roomsim.SimFloorGen", "typeOf", n))))
                 .findFirst().orElseThrow();
+    }
+
+    /** A room a drawn floor left with no doorway, on a floor of its own right beside the Entrance. */
+    private static List<String> alone(Set<String> left) {
+        List<String> out = new ArrayList<>();
+        for (String name : left) {
+            for (int slot : new int[]{1, 6}) {
+                Object p = Mod.staticCall("roomsim.SimFloorGen", "planExplicit", new LinkedHashMap<>(Map.of(0, entrance(), slot, name)), true);
+                if (((Object[]) Mod.call(Mod.call(p, "decoded"), "nameTable")).length == 2) {
+                    out.add((String) Mod.call(p, "code"));
+                    System.out.println("[" + CASE + "] FLOOR " + out.getLast());
+                    break;
+                }
+            }
+        }
+        return out;
+    }
+
+    private static boolean hasDoorway(Object layout, int r) {
+        for (int t : (int[]) Mod.call(layout, "tiles", r)) {
+            for (Direction d : Direction.Plane.HORIZONTAL) {
+                int x = t % GRID + d.getStepX();
+                int z = t / GRID + d.getStepZ();
+                if (x >= 0 && z >= 0 && x < GRID && z < GRID && (Boolean) Mod.call(layout, "isDoor", z * GRID + x)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** The rooms the generator never picked, on drawn floors beside an Entrance. */
+    private static List<String> drawn(Set<String> left) {
+        String entrance = entrance();
         List<String> out = new ArrayList<>();
         List<String> todo = new ArrayList<>(left);
         while (!todo.isEmpty()) {
@@ -199,7 +238,7 @@ public class SimMobGround1228Tests implements FabricClientGameTest {
             Set<Integer> seen = new HashSet<>();
             for (int r = 0; r < (Integer) Mod.call(layout, "roomCount"); r++) {
                 String name = (String) Mod.call(layout, "name", r);
-                if (name != null && wanted.contains(name)) {
+                if (name != null && wanted.contains(name) && hasDoorway(layout, r)) {
                     out.put(name, new int[2]);
                 }
             }
