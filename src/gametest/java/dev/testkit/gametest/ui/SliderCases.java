@@ -45,12 +45,35 @@ final class SliderCases {
     /** The tab the helpers below currently drive; {@link #TAB} unless {@link #echoesSlider} switched it. */
     private static String tab = TAB;
     private static final String SIM_BREAKER = "roomsim.SimBreakerState";
+    private static final String DOORS = "witherdoors.WitherDoorsConfig";
 
     private SliderCases() {
     }
 
     static void run(UiCase c, Deny deny) throws Exception {
-        overlaps(c, deny);
+        // Wither Doors' fill rows are there only for a style that fills, its custom color only while that is chosen.
+        Object doors = c.onClient(mc -> Mod.has(DOORS + "$Style") ? Mod.cfg(DOORS) : null);
+        Object style = doors == null ? null : c.onClient(mc -> Mod.call(doors, "getStyle"));
+        boolean custom = doors != null && c.onClient(mc -> (Boolean) Mod.call(doors, "isCustomFillColor"));
+        try {
+            if (doors != null) {
+                c.onClient(mc -> {
+                    Mod.call(doors, "setStyle", Mod.enumValue(DOORS + "$Style", "FILLED_OUTLINE"));
+                    Mod.call(doors, "setCustomFillColor", true);
+                    return null;
+                });
+            }
+            overlaps(c, deny);
+        } finally {
+            if (doors != null) {
+                c.onClient(mc -> {
+                    Mod.call(doors, "setStyle", style);
+                    Mod.call(doors, "setCustomFillColor", custom);
+                    Mod.call(doors, "save");
+                    return null;
+                });
+            }
+        }
         echoesSlider(c);
         // The sim's shared room Filters panel (mod sim-filters): chips wrap, never overlap, all reachable.
         FilterPanelCases.run(c);
@@ -601,7 +624,7 @@ final class SliderCases {
             }
         }
         if (Mod.has("witherdoors.WitherDoorsConfig$Style")) {
-            // Wither Doors' fill rows (mod door-fill), both jars: they sit behind the tab's master switch.
+            // Wither Doors' fill rows (mod door-fill), both jars: they sit behind the tab's master switch (style: see run).
             for (String want : new String[]{"Wither Doors|Style:", "Wither Doors|Fill Opacity:",
                     "Wither Doors|Fill Color:", "Wither Doors|Custom Fill Color:"}) {
                 String[] p = want.split("\\|");

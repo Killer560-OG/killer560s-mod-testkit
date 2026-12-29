@@ -1267,7 +1267,25 @@ final class DocPuzzleCases {
         c.waitUntil("lit " + lantern.toShortString(), mc -> mc.level.getBlockState(lantern).is(Blocks.SEA_LANTERN), 40);
         c.ctx().waitTicks(2);
         c.server().command("setblock " + lantern.getX() + " " + lantern.getY() + " " + lantern.getZ() + " minecraft:obsidian");
+        // No wait here: a grid left dark for 3 ticks reads as a show the start button cut (the sim's gap is 2).
         c.waitUntil("dark " + lantern.toShortString(), mc -> mc.level.getBlockState(lantern).is(Blocks.OBSIDIAN), 40);
+    }
+
+    /** A goes out and B lights in one server tick, as a landed skip's first show does: a longer gap reads as a cut show. */
+    private static void lightPair(Session c, BlockPos a, BlockPos b) {
+        c.server().command("setblock " + a.getX() + " " + a.getY() + " " + a.getZ() + " minecraft:sea_lantern");
+        c.waitUntil("lit " + a.toShortString(), mc -> mc.level.getBlockState(a).is(Blocks.SEA_LANTERN), 40);
+        c.ctx().waitTicks(2);
+        com.google.gson.JsonArray blocks = new com.google.gson.JsonArray();
+        blocks.add(a.getX() + " " + a.getY() + " " + a.getZ() + " minecraft:obsidian");
+        blocks.add(b.getX() + " " + b.getY() + " " + b.getZ() + " minecraft:sea_lantern");
+        com.google.gson.JsonObject args = new com.google.gson.JsonObject();
+        args.add("blocks", blocks);
+        c.hx().call("dungeon.blocks", args);
+        c.waitUntil("lit " + b.toShortString(), mc -> mc.level.getBlockState(b).is(Blocks.SEA_LANTERN), 40);
+        c.ctx().waitTicks(2);
+        c.server().command("setblock " + b.getX() + " " + b.getY() + " " + b.getZ() + " minecraft:obsidian");
+        c.waitUntil("dark " + b.toShortString(), mc -> mc.level.getBlockState(b).is(Blocks.OBSIDIAN), 40);
         c.ctx().waitTicks(2);
     }
 
@@ -1290,8 +1308,7 @@ final class DocPuzzleCases {
                 Mod.setField(SS, "skipDropped", false);
                 Mod.setField(SS, "totalClicksThisAttempt", 0);
             });
-            light(c, A);
-            light(c, B);
+            lightPair(c, A, B);
             List<BlockPos> beforeRelight = order(c);
             light(c, A);
             light(c, B);

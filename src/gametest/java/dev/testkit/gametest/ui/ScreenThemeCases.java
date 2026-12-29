@@ -27,8 +27,8 @@ import java.util.function.Function;
  *       screenshot and must be the color the theme puts there, and Amber's and Light's must differ; then the screen's
  *       main interaction still works (a list pick and a grid placement on Design a Map, a chip and Clear all on the
  *       Filters panel, Give me everything on Sim Items, Esc ignored by the loading screen, typing into a config name box, the
- *       node editors' Close, a class pick in Leap Order, the map legend's Controls toggle, the scoreboard editor's page
- *       buttons, Termism's Random into a practice board and Done back). Shots kept as "&lt;Screen&gt;-amber/light".</li>
+ *       node editors' Back, a class pick in Leap Order, the map legend's Controls toggle, the scoreboard editor's page
+ *       buttons, Termism's Random into a practice board and Back again). Shots kept as "&lt;Screen&gt;-amber/light".</li>
  *   <li>976 a screen's own Theme setting: Termism's Theme row in its menu tab, pressed through Theme Default, Amber,
  *       Dark to Light (and a right click back one), makes Termism draw Light while the menu stays Amber; it survives a
  *       reload from disk; back on Theme Default the screen follows the menu again.</li>
@@ -128,14 +128,7 @@ final class ScreenThemeCases {
         }));
         out.add(new Spec("SimItemsScreen", false, mc -> withParent("roomsim.SimItemsScreen"), (c, s) -> {
             long mark = LogTap.mark();
-            int px = (Integer) Mod.field(s, "panelX");
-            int py = (Integer) Mod.field(s, "panelY");
-            int pw = (Integer) Mod.field(s, "panelW");
-            int ph = (Integer) Mod.field(s, "panelH");
-            c.onClient(mc -> {
-                MenuACases.press(s, px + pw / 2.0, py + ph - 28 + 9);
-                return null;
-            });
+            press(c, s, button(s, "Give me everything"));
             c.ticks(2);
             boolean answered = LogTap.since(mark).stream().anyMatch(l -> l.contains("sim items only work"));
             check(c, answered, "a click on Give me everything did not reach SimItems (no 'only inside a sim' line)");
@@ -154,10 +147,10 @@ final class ScreenThemeCases {
         }));
         out.add(new Spec("Ap3ConfigScreen", true, mc -> withParent("ap3.Ap3ConfigScreen"), ScreenThemeCases::typeName));
         out.add(new Spec("Ap3EditScreen", true, mc -> make("ap3.Ap3EditScreen", new Class<?>[]{Screen.class, int.class},
-                null, 0), ScreenThemeCases::closeOrCancel));
+                null, 0), ScreenThemeCases::backCloses));
         out.add(new Spec("AutoRoutesEditScreen", true, mc -> make("autoroutes.AutoRoutesEditScreen",
                 new Class<?>[]{Mod.cls("autoroutes.Route"), Mod.cls("autoroutes.RouteNode")}, null, null),
-                ScreenThemeCases::closeOrCancel));
+                ScreenThemeCases::backCloses));
         out.add(new Spec("BreakerAuraConfigScreen", true, mc -> withParent("dungeonextras.BreakerAuraConfigScreen"),
                 ScreenThemeCases::typeName));
         out.add(new Spec("LeapOrderScreen", false, mc -> withParent("leapmenu.LeapOrderScreen"), (c, s) -> {
@@ -205,10 +198,10 @@ final class ScreenThemeCases {
             check(c, practice != null && practice.getClass().getSimpleName().equals("TermismPracticeScreen"),
                     "Random opened " + practice);
             c.ticks(3);
-            press(c, practice, button(practice, "Done"));
+            press(c, practice, button(practice, "Back"));
             Screen back = c.onClient(McCompat::screen);
-            check(c, back == s, "Done on the practice board went to " + back);
-            return "Random -> a practice board, Done -> back to the menu";
+            check(c, back == s, "Back on the practice board went to " + back);
+            return "Random -> a practice board, Back -> the menu";
         }));
         out.add(new Spec("TermismPracticeScreen", false, mc -> make("termism.TermismPracticeScreen",
                 new Class<?>[]{Screen.class, Mod.cls("terminals.TerminalType")}, null,
@@ -235,18 +228,11 @@ final class ScreenThemeCases {
         return "a click focused the name box and typing filled it ('" + b.getValue() + "')";
     }
 
-    private static String closeOrCancel(UiCase c, Screen s) {
-        AbstractWidget w = find(s, "Close");
-        String which = "Close";
-        if (w == null) {
-            w = find(s, "Done");
-            which = "Done";
-        }
-        check(c, w != null, "no Close or Cancel button");
-        press(c, s, w);
+    private static String backCloses(UiCase c, Screen s) {
+        press(c, s, button(s, "Back"));
         Screen now = c.onClient(McCompat::screen);
-        check(c, now != s, which + " did not close the editor");
-        return which + " closed the editor";
+        check(c, now != s, "Back did not close the editor");
+        return "Back closed the editor";
     }
 
     // ---- helpers -----------------------------------------------------------------------------------------------------

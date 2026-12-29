@@ -68,7 +68,7 @@ public class SimAcQuizKey1225Tests implements FabricClientGameTest {
     private enum Line {
         KEY(" has obtained Wither Key"), DOOR("opened a WITHER door!"), NO_KEY("first: no key for wither door 29 from Well"),
         NO_WAY(" and no key for it can be had now"), GAP(" meanwhile (visit ~"), LEFT("left for what goes first"),
-        BACK(" done - back to the board"), OVER("TicTacToe: game over");
+        BACK(" done - back to the board"), OVER("[TicTacToeSolver] game over:");
 
         private final String text;
 

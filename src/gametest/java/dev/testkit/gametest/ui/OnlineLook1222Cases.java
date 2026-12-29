@@ -56,7 +56,7 @@ final class OnlineLook1222Cases {
 
     /** A sim screen and the plain buttons whose look is sampled. */
     private static final String[][] FRAMED = {
-            {"bosssim.BossStartScreen", "Back", "Section 1"},
+            {"bosssim.BossStartScreen", "Section 1", "Simon Says"},
             {"roomsim.SimMultiplayerScreen", "Join", "Create Room"},
             {"roomsim.SimSessionEndedScreen", "Back to Sim Menu"}};
 
@@ -102,7 +102,7 @@ final class OnlineLook1222Cases {
     private record Icon(Box box, Object model) {
     }
 
-    private record Button(String label, Box box) {
+    private record Button(String label, Box box, boolean primary, boolean chip) {
     }
 
     /** A row as drawn: which row of the reply it is, its name, its count and its symbol (null: none on its line). */
@@ -114,7 +114,8 @@ final class OnlineLook1222Cases {
      * screen), the palette it drew with, and for each place of the reply its expected item and that item's model.
      */
     private record Look(int width, int height, List<Button> buttons, List<Text> texts, List<Icon> icons, Box panel, int ring,
-                        int buttonTop, int buttonBottom, int panelTop, int panelBottom, Map<String, String> items,
+                        int buttonTop, int buttonBottom, int primaryTop, int primaryBottom, int panelTop, int panelBottom,
+                        Map<String, String> items,
                         Map<String, Object> models) {
     }
 
@@ -233,24 +234,26 @@ final class OnlineLook1222Cases {
             return;
         }
         Button refresh = button(look, "Refresh");
-        Button done = button(look, "Done");
-        if (refresh == null || done == null) {
-            c.problem(tag + "no Refresh and Done on the screen: " + look.buttons);
+        Button back = button(look, "Back");
+        if (refresh == null || back == null) {
+            c.problem(tag + "no Refresh and Back on the screen: " + look.buttons);
             return;
         }
-        c.note(tag + "frame " + frame + "; Refresh " + refresh.box + "; Done " + done.box + "; panel "
+        c.note(tag + "frame " + frame + "; Refresh " + refresh.box + "; Back " + back.box + "; panel "
                 + (look.panel == null ? "not reported" : look.panel.toString()));
 
-        for (Button b : List.of(refresh, done)) {
+        for (Button b : List.of(refresh, back)) {
             if (!b.box.within(frame, 4 - slack)) {
                 c.problem(tag + b.label + " is not inside the page: button " + b.box + ", frame " + frame);
             }
         }
-        if (refresh.box.hits(done.box)) {
-            c.problem(tag + "Refresh and Done overlap: " + refresh.box + " and " + done.box);
+        if (refresh.box.hits(back.box)) {
+            c.problem(tag + "Refresh and Back overlap: " + refresh.box + " and " + back.box);
         }
-        if (refresh.box.y0 != done.box.y0 || refresh.box.y1 != done.box.y1) {
-            c.problem(tag + "Refresh and Done are not on one line: " + refresh.box + " and " + done.box);
+        // Back is the left end of the header bar, which is 22 high and 4 inside the frame.
+        if (Math.abs(back.box.x0 - frame.x0 - 4) > slack || Math.abs(back.box.y0 - frame.y0 - 4) > slack
+                || Math.abs(back.box.y1 - frame.y0 - 26) > slack) {
+            c.problem(tag + "Back is not the header bar's left end: " + back.box + ", frame " + frame);
         }
         if (!frame.within(new Box(0, 0, look.width, look.height), 2 - slack)) {
             c.problem(tag + "the frame leaves the " + look.width + "x" + look.height + " screen: " + frame);
@@ -264,7 +267,7 @@ final class OnlineLook1222Cases {
             return;
         }
 
-        List<Row> rows = content(c, tag, reply, look, frame, refresh, done);
+        List<Row> rows = content(c, tag, reply, look, frame, refresh, back);
         int n = reply.rows.length;
         if (n > 0 && (rows.isEmpty() || rows.get(0).index != 0)) {
             c.problem(tag + "the first row is not drawn");
@@ -293,14 +296,14 @@ final class OnlineLook1222Cases {
         // More rows than the page holds: the wheel reaches the last one, and it is still on the page.
         if (!rows.isEmpty() && rows.size() < n) {
             Look end = wheel(c, s, reply, -1, n);
-            List<Row> last = content(c, tag + "scrolled to the end, ", reply, end, frame, refresh, done);
+            List<Row> last = content(c, tag + "scrolled to the end, ", reply, end, frame, refresh, back);
             if (last.isEmpty() || last.get(last.size() - 1).index != n - 1 || last.get(0).index == 0) {
                 c.problem(tag + "the wheel does not reach the last of " + n + " rows: it shows "
                         + (last.isEmpty() ? "none" : "rows " + (last.get(0).index + 1) + " to "
                         + (last.get(last.size() - 1).index + 1)));
             }
-            List<Row> back = rows(reply, wheel(c, s, reply, 1, n));
-            if (back.isEmpty() || back.get(0).index != 0) {
+            List<Row> up = rows(reply, wheel(c, s, reply, 1, n));
+            if (up.isEmpty() || up.get(0).index != 0) {
                 c.problem(tag + "the wheel does not come back to the first row");
             }
             c.note(tag + rows.size() + " of " + n + " rows on the page, the rest by the wheel");
@@ -311,8 +314,8 @@ final class OnlineLook1222Cases {
      * The checks on what one frame drew inside {@code frame}: every text and symbol on the page, none over another or
      * over a button, the rows in their columns and each with its own symbol. Returns the rows it found.
      */
-    private static List<Row> content(UiCase c, String tag, Reply reply, Look look, Box frame, Button refresh, Button done) {
-        List<Button> buttons = List.of(refresh, done);
+    private static List<Row> content(UiCase c, String tag, Reply reply, Look look, Box frame, Button refresh, Button back) {
+        List<Button> buttons = List.of(refresh, back);
         List<Text> body = new ArrayList<>();
         for (Text t : look.texts) {
             if (!t.box.within(frame, 2)) {
@@ -521,7 +524,7 @@ final class OnlineLook1222Cases {
         Look look = look(c, s, FIVE);
         Button refresh = button(look, "Refresh");
         c.check(refresh != null, theme + ": no Refresh on the screen: " + look.buttons);
-        int[] face = face(pic, look, refresh.box);
+        int[] face = face(pic, look, refresh);
         if (!near(face[0], face[1], 14)) {
             c.problem(theme + ": Refresh is not drawn as the theme's button: " + hex(face[0]) + " where the palette has "
                     + hex(face[1]));
@@ -624,7 +627,7 @@ final class OnlineLook1222Cases {
                 c.problem(tag + "no \"" + spec[i] + "\" button: " + look.buttons);
                 continue;
             }
-            int[] face = face(pic, look, b.box);
+            int[] face = face(pic, look, b);
             if (!near(face[0], face[1], 14)) {
                 c.problem(tag + "\"" + spec[i] + "\" is not drawn as the theme's button: " + hex(face[0])
                         + " where the palette has " + hex(face[1]));
@@ -747,7 +750,10 @@ final class OnlineLook1222Cases {
             for (AbstractWidget w : Frames.widgets(s)) {
                 if (w.visible) {
                     buttons.add(new Button(net.minecraft.ChatFormatting.stripFormatting(w.getMessage().getString()),
-                            new Box(w.getX(), w.getY(), w.getX() + w.getWidth(), w.getY() + w.getHeight())));
+                            new Box(w.getX(), w.getY(), w.getX() + w.getWidth(), w.getY() + w.getHeight()),
+                            Mod.cls("gui.SettingsButtonWidget").isInstance(w) && (Boolean) Mod.field(w, "primary"),
+                            Mod.cls("gui.SettingsButtonWidget").isInstance(w)
+                                    && Boolean.FALSE.equals(Mod.call(w, "toggleState"))));
                 }
             }
             Box panel = null;
@@ -771,7 +777,8 @@ final class OnlineLook1222Cases {
             // The palette of the screen that is up, as its own draw left it.
             Mod.staticCall("gui.MenuStyle", "use");
             return new Look(s.width, s.height, buttons, texts, icons, panel, color("FRAME_RING"), color("BTN_TOP"),
-                    color("BTN_BOTTOM"), color("PANEL_TOP"), color("PANEL_BOTTOM"), items, models);
+                    color("BTN_BOTTOM"), color("BTN_PRESSED_TOP"), color("BTN_PRESSED_BOTTOM"), color("PANEL_TOP"),
+                    color("PANEL_BOTTOM"), items, models);
         });
     }
 
@@ -828,13 +835,17 @@ final class OnlineLook1222Cases {
 
     /**
      * {sampled, expected} on a raised themed button: 4 units in from its left end (clear of a centered label) at half its
-     * height, against the palette's button gradient there (it runs from 2 under the top to 2 above the bottom).
+     * height, against the palette's button gradient there (it runs from 2 under the top to 2 above the bottom; a screen's
+     * main button has the pressed look's).
      */
-    private static int[] face(Picture pic, Look look, Box b) {
+    private static int[] face(Picture pic, Look look, Button button) {
+        Box b = button.box;
         double y = (b.y0 + b.y1) / 2 + 0.5;
         double row = ((int) (y * pic.scale) + 0.5) / pic.scale;
         double t = (row - (b.y0 + 2)) / Math.max(1, b.y1 - b.y0 - 4);
-        return new int[]{pic.at(b.x0 + 4.5, y), mix(look.buttonTop, look.buttonBottom, t)};
+        // A tab that is not chosen is a recessed chip, not a raised button.
+        return new int[]{pic.at(b.x0 + 4.5, y), button.chip ? color("PILL_BG") : button.primary ? mix(look.primaryTop, look.primaryBottom, t)
+                : mix(look.buttonTop, look.buttonBottom, t)};
     }
 
     /** {sampled, expected} just inside the panel's bottom-left bevel, where every screen leaves the panel bare. */

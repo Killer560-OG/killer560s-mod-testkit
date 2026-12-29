@@ -30,7 +30,7 @@ import java.util.UUID;
  *       {@code killer560smod-leapmenu.json} and survive a second load, the old file is deleted, and a pick already in the
  *       Leap Order wins over the old file's. The Class Selection Overlay switch is in the Leap Menu tab with an Edit
  *       Classes button that opens the editor.</li>
- *   <li>1073: the editor's page 1 fills the window (five cards edge to edge, tall, in a row, Done under them) and the
+ *   <li>1073: the editor's page 1 fills the window (five cards edge to edge, tall, in a row, Reset All under them, Back over them) and the
  *       editor's four spots span the window, at the test window and at 1920x1080 GUI 2; the cards' pixels are the card
  *       gradient of the menu theme, under Amber and under Light (and the two differ).</li>
  *   <li>1074: every built-in Party Finder style is selectable with the real "Party Finder style" button (left click
@@ -382,14 +382,16 @@ final class LeapQueueCases {
                 + ", not edge to edge");
         c.check(bottom - top >= h * 0.45, where + ": the cards are only " + (bottom - top) + " tall in a " + h + " tall screen");
         // Since mod 975f1d5e the header is taller (a 2x "Select the class" line): LeapOrderScreen.classArea starts the row
-        // at y 76 under it, and past 280 units tall (c4e72491) the row is centered in the room between header and Done.
-        int room = Math.max(40, h - 40 - 76);
-        int wantTop = 76 + (room - Math.min(room, 280)) / 2;
+        // at y 64 under it, and past 280 units tall (c4e72491) the row is centered in the room between header and footer.
+        int room = Math.max(40, h - 36 - 64);
+        int wantTop = 64 + (room - Math.min(room, 280)) / 2;
         c.check(Math.abs(top - wantTop) <= 2, where + ": the cards start at y " + top + " of " + h + ", want " + wantTop
                 + " (under the header, centered past 280 tall)");
         c.check(area >= (long) w * h * 0.40, where + ": the cards cover " + (100 * area / ((long) w * h)) + "% of the screen");
-        AbstractWidget done = byLabel(ws, "Done");
-        c.check(done != null && done.getY() >= bottom && done.getWidth() >= 80, where + ": Done is not a wide button under the cards");
+        AbstractWidget reset = byLabel(ws, "Reset All");
+        c.check(reset != null && reset.getY() >= bottom && reset.getWidth() >= 80, where + ": Reset All is not a wide button under the cards");
+        AbstractWidget back = byLabel(ws, "Back");
+        c.check(back != null && back.getY() + back.getHeight() <= top, where + ": Back is not in the header over the cards");
         notes.add(where + ": page 1 cards x " + left + ".." + right + " y " + top + ".." + bottom + " of " + w + "x" + h
                 + " (" + (100 * area / ((long) w * h)) + "% of the screen)");
 
