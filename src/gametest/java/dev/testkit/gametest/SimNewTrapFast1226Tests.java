@@ -55,8 +55,8 @@ public class SimNewTrapFast1226Tests implements FabricClientGameTest {
                 }
                 if (own) {
                     String kept = ctx.computeOnClient(mc -> {
-                        Object store = ModUnderTest.staticCall("com.killer560.hub.autoroutes.RouteStore", "getInstance");
-                        Object route = ModUnderTest.call(store, "ownRoute", new Class<?>[]{String.class}, new Object[]{"New Trap"});
+                        Object route = ((java.util.Map<?, ?>) dev.testkit.gametest.mod.Mod.field("com.killer560.hub.autotrap.AutoTrap",
+                                "bundled")).get("New Trap");
                         Object start = ModUnderTest.call(route, "startNode", new Class<?>[]{}, new Object[]{});
                         Vec3 at = (Vec3) ModUnderTest.call(start, "relativePos", new Class<?>[]{}, new Object[]{});
                         return at.x + " " + at.y;

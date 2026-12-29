@@ -247,8 +247,7 @@ public class SimAutopilot2Tests implements FabricClientGameTest {
     private static final String AUTO_TRAP = "com.killer560.hub.autotrap.AutoTrap";
 
     /**
-     * Auto Trap (killer560, 2026-10-06): his trap route is captured from Auto Routes into Auto Trap's Full Trap slot (the
-     * tab's Capture), his own Auto Routes copy removed, Auto Trap on. The route is one WALK start node inside the trap
+     * Auto Trap (killer560, 2026-10-06): a walk route goes in as Auto Trap's built-in path of the trap room, Auto Trap on. The route is one WALK start node inside the trap
      * facing a doorway - "I will add a start node of some sort, whether it is walk or pearl" - which sprints him out. The
      * autopilot must warp onto the start node from OUTSIDE (the one warp in), send no warp while he is inside, the moment
      * he leaves the room Auto Trap must end the trap route ("the second it exits the trap room it stops all the trap room
@@ -277,27 +276,22 @@ public class SimAutopilot2Tests implements FabricClientGameTest {
         }
         String trapName = trap.name();
         String otherName = other.name();
-        // His recording -> Auto Trap's Full Trap slot, then his own copy goes (the overlay would win anyway).
+        // The walk goes in as Auto Trap's built-in path of this room.
         writeRoutes(ctx, Map.of(trapName, walkRoute(ctx, trap, stand, yaw)));
-        String captured = ctx.computeOnClient(mc -> (String) ModUnderTest.staticCall(AUTO_TRAP, "capture",
-                new Class<?>[]{String.class, classOf(AUTO_TRAP + "$Mode")},
-                new Object[]{trapName, ModUnderTest.enumValue(AUTO_TRAP + "$Mode", "FULL")}));
+        ctx.runOnClient(mc -> SimTrapRoutes1121Tests.putBuiltIn(trapName, ModUnderTest.call(
+                ModUnderTest.staticCall("com.killer560.hub.autoroutes.RouteStore", "getInstance"), "ownRoute",
+                new Class<?>[]{String.class}, new Object[]{trapName})));
         // The other room gets its route only once he stands in the trap: with it from the start the planner may tour that
         // room first (the floor is random), and nothing is left to carry on to.
         Map<String, JsonObject> later = Map.of(otherName, route(ctx, other, standIn(ctx, other)));
         writeRoutes(ctx, Map.of());
-        // The mode defaults to Just Cleared since 11-22 (bundled routes; Old Trap's starts with a BOOM this player has no
-        // Superboom for): Party plays the selected mode, so select the Full Trap slot the capture just filled.
-        ctx.runOnClient(mc -> ModUnderTest.staticCall(AUTO_TRAP, "setSelectedMode", new Class<?>[]{String.class,
-                classOf(AUTO_TRAP + "$Mode")}, new Object[]{trapName, ModUnderTest.enumValue(AUTO_TRAP + "$Mode", "FULL")}));
         ctx.runOnClient(mc -> ModUnderTest.staticCall(AUTO_TRAP, "setEnabled", new Class<?>[]{boolean.class},
                 new Object[]{true}));
         boolean usable = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AUTO_TRAP, "usable",
                 new Class<?>[]{String.class}, new Object[]{trapName}));
-        println("trap: walk node on " + stand.toShortString() + " facing yaw " + yaw + "; capture: " + captured
-                + "; Auto Trap usable for " + trapName + ": " + usable + "; other route in " + otherName);
+        println("trap: walk node on " + stand.toShortString() + " facing yaw " + yaw + "; Auto Trap usable for " + trapName + ": " + usable + "; other route in " + otherName);
         if (!usable) {
-            failures.add("trap: Auto Trap has no usable route after the capture (" + captured + ")");
+            failures.add("trap: Auto Trap has no usable path for " + trapName);
             return;
         }
         Result r = run(ctx, "trap", trapName, later);
@@ -355,6 +349,7 @@ public class SimAutopilot2Tests implements FabricClientGameTest {
         }
         ctx.runOnClient(mc -> ModUnderTest.staticCall(AUTO_TRAP, "setEnabled", new Class<?>[]{boolean.class},
                 new Object[]{false}));
+        ctx.runOnClient(mc -> SimTrapRoutes1121Tests.reloadAutoTrap());
         tpTo(ctx, standIn(ctx, other).above());
         ground(ctx);
     }
@@ -540,7 +535,7 @@ public class SimAutopilot2Tests implements FabricClientGameTest {
         BlockPos keyStand = standIn(ctx, keyRoom);
         Vec3 keyAt = new Vec3(keyStand.getX() + 0.5, keyStand.getY() + 1.0, keyStand.getZ() + 0.5);
         Room target = behind;
-        writeRoutes(ctx, Map.of(target.name(), route(ctx, target, standIn(ctx, target))));
+        writeRoutes(ctx, Map.of(target.name(), route(ctx, target, openStandIn(ctx, target))));
         ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_KEYS, "drop", new Class<?>[]{Minecraft.class, Vec3.class,
                 boolean.class}, new Object[]{mc, keyAt, false}));
         ctx.waitTicks(40);
@@ -860,6 +855,28 @@ public class SimAutopilot2Tests implements FabricClientGameTest {
                     new Object[]{r.mainTile()});
             return (BlockPos) ModUnderTest.staticCall(TELEPORT_UTILS, "etherwarpableInTile",
                     new Class<?>[]{BlockPos.class, Vec3.class}, new Object[]{centre, Vec3.atCenterOf(centre)});
+        });
+    }
+
+    /** {@link #standIn}, but never in a pocket a wall seals off (Silver Sword's): no warp reaches one without a Superboom. */
+    private static BlockPos openStandIn(ClientGameTestContext ctx, Room r) {
+        BlockPos first = standIn(ctx, r);
+        return ctx.computeOnClient(mc -> {
+            if (SimBoomWall1203Tests.flood(mc.level, first.above(), 700) == null) {
+                return first;
+            }
+            BlockPos centre = (BlockPos) ModUnderTest.staticCall(LAYOUT, "cellCenter", new Class<?>[]{int.class},
+                    new Object[]{r.mainTile()});
+            BlockPos best = null;
+            for (BlockPos p : BlockPos.betweenClosed(centre.offset(-13, -8, -13), centre.offset(13, 8, 13))) {
+                if ((best == null || p.distSqr(centre) < best.distSqr(centre))
+                        && (Boolean) ModUnderTest.staticCall(TELEPORT_UTILS, "etherwarpable", new Class<?>[]{BlockPos.class},
+                                new Object[]{p})
+                        && SimBoomWall1203Tests.flood(mc.level, p.above(), 700) == null) {
+                    best = p.immutable();
+                }
+            }
+            return best == null ? first : best;
         });
     }
 
