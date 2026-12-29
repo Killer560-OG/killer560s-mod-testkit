@@ -19,7 +19,7 @@ import static dev.testkit.gametest.SimBossTests.start;
  * command keybind bound to /stats, /wd and /items, pressed as a real key, opens the sim's screen; a command the mod sends
  * (ServerCommands.toServer, the custom shortcut path) does too; the /stats screen shows armor and inventory only, a click
  * on an inventory piece swaps it with the worn one (both positions checked) and a click on a worn piece takes it off, a full
- * set taken off saves NONE; /tpto, /goto and /warp coffee3 land at exactly 18.5 / 121.5 / 91.5 yaw 0 pitch 0. The outside-the-sim
+ * set taken off by hand leaves its wardrobe slot on; /tpto, /goto and /warp coffee3 land at exactly 18.5 / 121.5 / 91.5 yaw 0 pitch 0. The outside-the-sim
  * half (the key sends the command to the server) is {@code 1117-sim-cmdkeys-outside} in the hx session.
  */
 final class SimCmdKeys1117 {
@@ -104,7 +104,7 @@ final class SimCmdKeys1117 {
             McCompat.setScreen(mc, null);
         });
         ctx.waitTicks(3);
-        String[] want = {"|Stats & Equipment", "|Wardrobe", "SimItemsScreen|", "|Stats & Equipment"};
+        String[] want = {"|Stats & Equipment", "|(1/2) Armor Sets", "SimItemsScreen|", "|Stats & Equipment"};
         for (int i = 0; i < 4; i++) {
             closeAll(ctx);
             ctx.getInput().holdKeyFor(dev.testkit.compat.McKeys.nat(KEYS[i]), 3);
@@ -118,7 +118,7 @@ final class SimCmdKeys1117 {
 
     private static void toServerPath(ClientGameTestContext ctx, List<String> f) {
         String[] cmds = {"stats", "wd", "items", "item", "eq"};
-        String[] want = {"|Stats & Equipment", "|Wardrobe", "SimItemsScreen|", "SimItemsScreen|", "|Stats & Equipment"};
+        String[] want = {"|Stats & Equipment", "|(1/2) Armor Sets", "SimItemsScreen|", "SimItemsScreen|", "|Stats & Equipment"};
         for (int i = 0; i < cmds.length; i++) {
             closeAll(ctx);
             String c = cmds[i];
@@ -232,17 +232,23 @@ final class SimCmdKeys1117 {
             for (int i = 0; i < 36; i++) if (inv.getItem(i).is(net.minecraft.world.item.Items.DIRT)) inv.setItem(i, ItemStack.EMPTY);
         });
         ctx.waitTicks(6);
-        // Take the rest off: a set no longer worn saves NONE; put the four back: Thermodynamic again.
+        // Take the rest off by hand: the wardrobe slot stays on (only the wardrobe changes it); put the four back.
         click(ctx, ARMOR[0]);
         click(ctx, ARMOR[2]);
         click(ctx, ARMOR[3]);
-        expect(f, "all four off saves the loadout as NONE", loadoutArmor(ctx), "NONE");
+        for (var slot : new net.minecraft.world.entity.EquipmentSlot[]{head, net.minecraft.world.entity.EquipmentSlot.CHEST,
+                net.minecraft.world.entity.EquipmentSlot.LEGS, net.minecraft.world.entity.EquipmentSlot.FEET}) {
+            expect(f, slot + " is bare with all four taken off", worn(ctx, slot), "null");
+        }
+        expect(f, "a hand swap leaves the Thermodynamic slot on", loadoutArmor(ctx), "THERMODYNAMIC");
         for (String sid : SET_IDS) {
             int slot = find(ctx, sid);
             expect(f, sid + " is in the inventory", slot >= 54, true);
             if (slot >= 54) click(ctx, slot);
         }
-        expect(f, "the four pieces back save Thermodynamic", loadoutArmor(ctx), "THERMODYNAMIC");
+        expect(f, "the four pieces back leave Thermodynamic on", loadoutArmor(ctx), "THERMODYNAMIC");
+        expect(f, "the helmet is worn again", worn(ctx, head), "THERMODYNAMIC_HELMET");
+        expect(f, "the boots are worn again", worn(ctx, net.minecraft.world.entity.EquipmentSlot.FEET), "THERMODYNAMIC_BOOTS");
         closeAll(ctx);
         serverRun(ctx, sv -> {
             var inv = sv.getPlayerList().getPlayers().get(0).getInventory();

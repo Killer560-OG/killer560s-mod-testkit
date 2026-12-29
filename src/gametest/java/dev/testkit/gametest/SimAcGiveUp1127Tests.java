@@ -132,7 +132,7 @@ public class SimAcGiveUp1127Tests implements FabricClientGameTest {
         }
     }
 
-    private static void liveMobs(ClientGameTestContext ctx, int perTile) {
+    static void liveMobs(ClientGameTestContext ctx, int perTile) {
         ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_LIVE, "configure", new Class<?>[]{int.class, double.class,
                 boolean.class, boolean.class}, new Object[]{perTile, 1.0, false, true}));
     }
@@ -147,9 +147,9 @@ public class SimAcGiveUp1127Tests implements FabricClientGameTest {
         SuiteVerdict.finished(NAME);
     }
 
-    private static void body(ClientGameTestContext ctx, List<String> failures) {
+    /** Builds {@link #CODE}'s floor and waits for its run's live mobs; false when the sim placed none since {@code go}. */
+    static boolean openFloor(ClientGameTestContext ctx, long go) {
         long before = Scenario.simBuildCount(ctx);
-        long go = LogTap.mark();
         ctx.runOnClient(mc -> mc.execute(() -> ModUnderTest.staticCall(BUILDER, "build",
                 new Class<?>[]{Minecraft.class, String.class}, new Object[]{mc, CODE})));
         ctx.waitFor(mc -> mc.level != null && mc.player != null, 2400);
@@ -167,6 +167,11 @@ public class SimAcGiveUp1127Tests implements FabricClientGameTest {
             went = placedSince(ctx, go, 800);
         }
         ctx.waitTicks(20);
+        return went;
+    }
+
+    private static void body(ClientGameTestContext ctx, List<String> failures) {
+        boolean went = openFloor(ctx, LogTap.mark());
         int placed = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(SIM_LIVE, "placedIn",
                 new Class<?>[]{String.class}, new Object[]{ROOM}));
         if (!went) {

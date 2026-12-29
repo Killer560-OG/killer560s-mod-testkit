@@ -53,6 +53,7 @@ import static dev.testkit.gametest.SimKit.solid;
 public class SimAutopilotTests implements FabricClientGameTest {
 
     private static final String NAME = "141-sim-autopilot";
+    private static final String SIM_DOORS = "com.killer560.hub.roomsim.SimDoors";
     /** Runs in 141's world after blood first, so naming it alone runs 141's setup too (train lanes run it alone). */
     private static final String DOOR_OUT = "1115-acslow2-doorout";
     private static boolean doorOut;
@@ -493,6 +494,13 @@ public class SimAutopilotTests implements FabricClientGameTest {
             failures.add("solo: R/O2 not cleared on the map (" + cleared2 + ")");
         }
         boolean clicked = solo.log.stream().anyMatch(l -> l.contains("-clicked the blood door"));
+        // The run ends once the door starts opening (nothing of its own lies behind it): the sim takes the blocks away
+        // openDelayTicks later, and a removal still pending would also undo case 3's restoreDoor.
+        String atStop = ctx.computeOnClient(mc -> mc.level.getBlockState(bloodLock).getBlock().toString());
+        int opening = (Integer) ModUnderTest.staticCall(SIM_DOORS, "openDelayTicks", new Class<?>[]{}, new Object[]{}) + 20;
+        for (int i = 0; i < opening && !ctx.computeOnClient(mc -> mc.level.getBlockState(bloodLock).isAir()); i++) {
+            ctx.waitTick();
+        }
         boolean bloodOpen = ctx.computeOnClient(mc -> mc.level.getBlockState(bloodLock).isAir());
         int lastPick = -1;
         int bloodLine = -1;
@@ -505,7 +513,8 @@ public class SimAutopilotTests implements FabricClientGameTest {
                 bloodLine = i;
             }
         }
-        println("solo: blood door clicked " + clicked + ", lock block air " + bloodOpen + ", blood trip at line " + bloodLine
+        println("solo: blood door clicked " + clicked + ", lock block air " + bloodOpen + " (at the stop: " + atStop
+                + "), blood trip at line " + bloodLine
                 + ", last pick at line " + lastPick + ", stopped: " + solo.stopReason);
         if (!clicked || !bloodOpen) {
             failures.add("solo: it did not open the blood door (clicked " + clicked + ", air " + bloodOpen + ")");

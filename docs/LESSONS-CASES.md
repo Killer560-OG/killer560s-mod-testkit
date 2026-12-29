@@ -356,3 +356,7 @@ measure a layout, the bookkeeping) are in .claude/rules/cases-ui.md.
 - Pre-existing on origin 2135aecf1 (same on the base jar): 93-solve-tictactoe-grab and
   93-solve-{icepath,icefill,waterboard}-chest-autoclose, 1105-boss-dragons (so 1109-boss-lights, which runs it, reads
   FAIL with that message). (2026-11-10)
+
+- A case that repeats a route in the same room in one client also repeats what `SecretCoverage` learned from it: clear its LEARNED and CACHE
+  first (tworaces-1229: a pinned diagnosis of 1203-sim-ap-afterblood read red from its third run on for that alone).
+- 96-ar-1223-refused-next: a click three ticks old holds no warp, so the click that must hold the next node is made while the warp is in flight.

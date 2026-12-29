@@ -241,6 +241,9 @@ public class HxSuite implements FabricClientGameTest {
                     s.register20(HxAgatha1123Cases::register);
                     s.register20(HxTreeRegen1123Cases::register);
                     HxTeamLedger1124Cases.register(s);
+                    HxJoinerStats1225Cases.register(s); // 1225-hx-joinerstats-* (mod sweepfeat-join-1225)
+                    HxBlacklist1225Cases.register(s); // 1225-hx-blacklist-* (mod sweepfeat-blacklist-1225)
+                    HxAutoKickReqs1225Cases.register(s); // 1225-hx-autokick-* (mod sweepfeat-reqs-1225)
                     HxClassReminders1225Cases.register(s); // 1225-hx-class-reminders (mod classremind-1225)
                     HxCommandUsage1205Cases.register(s);
                     HxWarpout1222Cases.register(s); // 1222-hx-warpout-command, -suggest (mod warpout-cmd-1222, warpout-autofill-1222)

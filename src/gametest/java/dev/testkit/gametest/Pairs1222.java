@@ -121,8 +121,10 @@ public final class Pairs1222 {
             return;
         }
         Mod.staticCall(HOLD, "hold");
-        if (Boolean.TRUE.equals(Mod.staticCall(HOLD, "stopped", mc.player))
-                && ((Number) Mod.staticCall("autopuzzles.PuzzleRestart", "useStepForTest", mc)).intValue() == 2) {
+        boolean stopped = Boolean.TRUE.equals(Mod.staticCall(HOLD, "stopped", mc.player));
+        int step = stopped ? ((Number) Mod.staticCall("autopuzzles.PuzzleRestart", "useStepForTest", mc)).intValue() : -1;
+        System.out.println("[pairs1222-draft] step " + step + " keys " + mc.player.input.keyPresses + " at " + mc.player.position());
+        if (step == 2) {
             rest = DRAFT_REST;
         }
     }
@@ -153,6 +155,7 @@ public final class Pairs1222 {
                 Mod.set(BLINK, "setChargeMode", Mod.enumValue("blink.BlinkConfig$Mode", "TOGGLE"));
                 Mod.set(BLINK, "setChargeTicks", 20);
                 Mod.set(BLINK, "setChatMessages", false);
+                Mod.set(BLINK, "setDebugLog", true);
             } else {
                 Mod.staticCall(CHARGE, "reset", "test teardown");
             }
@@ -177,13 +180,29 @@ public final class Pairs1222 {
     }
 
     /**
+     * Client ticks between the tick end before GrimAC's tick {@code tick} and its action. Not from the tick's first packet:
+     * a chunk or teleport answer can open the tick before Charge starts withholding.
+     */
+    private static int withheld(List<WireTicks.Sent> wire, int tick, Predicate<WireTicks.Sent> action) {
+        int before = -1;
+        for (WireTicks.Sent p : wire) {
+            if (p.tick() < tick) {
+                before = p.client();
+            } else if (p.tick() == tick && action.test(p)) {
+                return before < 0 ? 0 : Math.max(0, p.client() - before - 1);
+            }
+        }
+        return 0;
+    }
+
+    /**
      * Blink Charge beside {@code other}: Charge sends the tick an action goes in, so on the wire the two share one of GrimAC's
      * ticks when ticks it had withheld lie between the tick end before and that action. At least one must.
      */
     public static void sharedWithBank(Session c, List<WireTicks.Sent> wire, String what, Predicate<WireTicks.Sent> other) {
         Set<Integer> acted = WireTicks.ticks(wire, other);
-        List<String> both = acted.stream().filter(t -> WireTicks.banked(wire, t) > 0)
-                .map(t -> WireTicks.banked(wire, t) + " withheld before " + WireTicks.show(wire, t)).toList();
+        List<String> both = acted.stream().filter(t -> withheld(wire, t, other) > 0)
+                .map(t -> withheld(wire, t, other) + " withheld before " + WireTicks.show(wire, t)).toList();
         c.note(what + " in " + acted.size() + " tick(s), " + both.size() + " of them behind ticks Charge withheld: " + both);
         c.check(!both.isEmpty(), "none of " + what + " left in a tick Blink Charge had withheld client ticks of (nothing tested)");
     }
