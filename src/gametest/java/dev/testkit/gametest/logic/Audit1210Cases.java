@@ -67,7 +67,13 @@ final class Audit1210Cases {
             Mod.setField(AS, "walkWaitTicks", 0);
             Mod.setField(RE, "warpAimHoldTicks", 61);
             c.check("the room is not given up before", !(Boolean) Mod.staticCall(MEM, "givenUpIn", ROOM));
-            Mod.staticCall(AS, "tickRoute");
+            // A logic case sits on the title screen, which holds a route like any screen of his: none while it ticks.
+            Runnable reopen = hideScreen();
+            try {
+                Mod.staticCall(AS, "tickRoute");
+            } finally {
+                reopen.run();
+            }
             c.check("Auto Secret left the route (the warp had no landing look)", !(Boolean) Mod.field(RE, "running"),
                     "still running");
             c.check("it recorded the give-up, so no go-back returns to the room",
@@ -82,5 +88,35 @@ final class Audit1210Cases {
             Mod.setField(AS, "phase", phase);
             ((java.util.Set<?>) Mod.field(AS, "secreted")).remove(ROOM);
         }
+    }
+
+    /** Empties the client's screen field without opening anything ({@code setScreen(null)} with no world shows the title). */
+    private static Runnable hideScreen() throws Exception {
+        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+        Object open = dev.testkit.compat.McCompat.screen(mc);
+        for (Object holder : new Object[]{mc, mc.gui}) {
+            for (Class<?> k = holder.getClass(); open != null && k != null; k = k.getSuperclass()) {
+                for (java.lang.reflect.Field f : k.getDeclaredFields()) {
+                    if (java.lang.reflect.Modifier.isStatic(f.getModifiers()) || !net.minecraft.client.gui.screens.Screen.class.isAssignableFrom(f.getType())) {
+                        continue;
+                    }
+                    f.setAccessible(true);
+                    if (f.get(holder) == open) {
+                        f.set(holder, null);
+                        return () -> {
+                            try {
+                                f.set(holder, open);
+                            } catch (IllegalAccessException e) {
+                                throw new IllegalStateException(e);
+                            }
+                        };
+                    }
+                }
+            }
+        }
+        if (open != null) {
+            throw new AssertionError("no field holds the open screen " + open);
+        }
+        return () -> { };
     }
 }
