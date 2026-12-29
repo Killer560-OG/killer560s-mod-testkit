@@ -425,6 +425,9 @@ final class HideDependentsCases {
         "CosmeticsTab|My Size", "CosmeticsTab|Others' Size", "CosmeticsTab|Width", "CosmeticsTab|Height",
         "CosmeticsTab|Thickness",
         // Only a word in common with the switch.
+        "AutoKickTab|Floor Source", // picks the floor whose switch and requirements apply, times judged or not
+        "AutoKickTab|Runs On The Floor", // a requirement of its own, not the floor time
+        "FlipperTab|Sell To", // Bazaar Advisor's section, not the Bazaar Flipper's Claim My Sell Offers
         "Ap3Tab|Default Node Size", "Ap3Tab|Node Messages", "AutoCroesusTab|Reroll Below",
         "ChocolateFactoryTab|Slot Highlight Style", // follows Highlight Best Upgrade / Highlight Strays, not Hitman Slot Costs
         "AutoExperimentsTab|First Click Delay", "AutoI4Tab|Aim Shake", "AutoRoutesTab|Kill Mimic",
