@@ -367,13 +367,16 @@ public class SimApCharges1226Tests implements FabricClientGameTest {
             seen = upTo;
             Vec3 me = ctx.computeOnClient(mc -> mc.player.position());
             for (String room : List.copyOf(unfound.keySet())) {
-                if (me.distanceTo(stand.get(room)) < 2) {
-                    // The route stands in for finding them, from when he gets there: a trip that failed on the way is picked again.
+                if (me.distanceTo(stand.get(room)) < 2 && picks.stream().anyMatch(p -> p.startsWith("SECRET " + room + " "))) {
+                    // The route stands in for finding them, from when he gets there on a trip to it (a warp past on the way to
+                    // another room finds nothing): a trip that failed on the way is picked again.
                     int n = unfound.remove(room);
                     ctx.runOnClient(mc -> Mod.staticCall("roomsim.SimScore", "creditRoomSecrets", room, n));
                 }
             }
-            broken = Math.max(broken, ctx.computeOnClient(mc -> (int) dug.stream().filter(b -> mc.level.getBlockState(b).isAir()).count()));
+            // A chunk not on the client reads as air.
+            broken = Math.max(broken, ctx.computeOnClient(mc -> (int) dug.stream().filter(b -> mc.level.getChunkSource().hasChunk(
+                    b.getX() >> 4, b.getZ() >> 4) && mc.level.getBlockState(b).isAir()).count()));
         }
         facts.add(0, "started with " + charges + " charge(s), " + loaded + " on the client; picks " + picks + "; waited " + waited
                 + " tick(s) for charges; " + broken + " of " + BLOCKS + " blocks broken; first trip set off at " + setOff
