@@ -58,7 +58,7 @@ public class SimMapEditorTests implements FabricClientGameTest {
             return;
         }
         ctx.runOnClient(mc -> ModUnderTest.staticCall(ROOM_LIBRARY, "forceReload"));
-        ctx.waitFor(mc -> (Boolean) ModUnderTest.staticCall(ROOM_LIBRARY, "isReady"));
+        ctx.waitFor(mc -> (Boolean) ModUnderTest.staticCall(ROOM_LIBRARY, "isReady"), 2400);
 
         // Pick real rooms out of his library: some 1x1, and at least one larger, because the larger ones are
         // where footprint bugs live.

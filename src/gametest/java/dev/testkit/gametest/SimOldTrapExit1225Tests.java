@@ -35,8 +35,7 @@ public final class SimOldTrapExit1225Tests implements FabricClientGameTest {
                         if (r.own) {
                             return SimNewTrapHisRoute1205Tests.install(trap, "oldtrap-hisroute-1225.json");
                         }
-                        ModUnderTest.call(ModUnderTest.staticCall("com.killer560.hub.autoroutes.RouteStore", "getInstance"), "remove",
-                                new Class<?>[]{String.class}, new Object[]{trap});
+                        SimTrapRoutes1121Tests.reloadAutoTrap();
                         return "ok, the bundled route";
                     });
                     SimTrapPrePlan1130Tests.setSpeed(c, r.speed);

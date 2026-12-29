@@ -289,6 +289,10 @@ public final class SimTrapLeave1225Tests {
         final String exit;
         double speed;
         double gain;
+        /** The connection freezes (LagSpike) this long once, as he falls below {@link #hitchBelow} with the secret taken. */
+        int hitchMs;
+        double hitchBelow;
+        int hitchAt = -1;
         boolean giveUp;
         boolean wire;
         private final double x0 = -200 + 32 * SimTrapRoutes1121Tests.TRAP_X;
@@ -299,6 +303,9 @@ public final class SimTrapLeave1225Tests {
         private long seen = LogTap.mark();
         int tick = -1;
         int awaitAt = -1;
+        int landAt = -1;
+        /** The room's own chest is taken by Secret Aura: nothing is counted for him, and all is noted from the landing on. */
+        boolean real;
         int secretAt = -1;
         int walkAt = -1;
         int gainAt = -1;
@@ -457,7 +464,15 @@ public final class SimTrapLeave1225Tests {
             tick++;
             at.add(mc.player.position());
             jumps.add(mc.player.input.keyPresses.jump());
+            long from = LogTap.mark(); // real: what the server thread logs during the loop belongs to the next tick
             for (String l : LogTap.since(seen)) {
+                if (landAt < 0 && l.contains("Start-node warp landed")) {
+                    landAt = tick;
+                    walkAt = real ? tick : walkAt;
+                }
+                if (real && secretAt < 0 && landAt >= 0 && l.contains("Sim secret counted: ")) {
+                    secretAt = tick;
+                }
                 if (awaitAt < 0 && l.contains(awaitNode) && l.contains(" begins: player (")) {
                     awaitAt = tick;
                 }
@@ -472,13 +487,13 @@ public final class SimTrapLeave1225Tests {
                 lost += walkAt >= 0 && l.contains("holding still") ? 1 : 0;
                 refused += walkAt >= 0 && l.contains("cannot use abilities in this room") ? 1 : 0;
                 left |= l.contains("[AutoTrap] left " + trap);
-                if (walkAt >= 0 && said.size() < 60 && (l.contains("[TrapWalk]") || l.contains("[AutoTrap]") || l.contains("[AutoSecret]")
-                        || l.contains("[AutoRoutes] Node #"))) {
+                if (walkAt >= 0 && said.size() < (real ? 900 : 60) && (l.contains("[TrapWalk]") || l.contains("[AutoTrap]") || l.contains("[AutoSecret]")
+                        || l.contains("[AutoRoutes] Node #") || real && (l.contains("[AutoRoutes]") || l.contains("Sim secret")))) {
                     said.add("t" + (tick - walkAt) + " " + l.substring(Math.max(0, l.indexOf('['))));
                 }
             }
-            seen = LogTap.mark();
-            if (awaitAt >= 0 && secretAt < 0 && walkAt < 0 && tick >= awaitAt + 10) {
+            seen = real ? from : LogTap.mark();
+            if (!real && awaitAt >= 0 && secretAt < 0 && walkAt < 0 && tick >= awaitAt + 10) {
                 // The sim's trap places no secret: one is counted through AwaitEvents' own click path.
                 BlockPos lever = mc.player.blockPosition().above(4);
                 mc.level.setBlock(lever, Blocks.LEVER.defaultBlockState(), 3);
@@ -558,8 +573,18 @@ public final class SimTrapLeave1225Tests {
         });
         for (int t = 0; t < 1200 && !(w.out >= 0 && w.tick > w.out + 10) && !(w.walkAt >= 0 && w.tick > w.walkAt + 300); t++) {
             ctx.waitTicks(1);
+            if (w.hitchMs > 0 && w.hitchAt < 0 && w.secretAt >= 0) {
+                ctx.runOnClient(mc -> hitch(mc, w));
+            }
         }
         ctx.runOnClient(mc -> watch = null);
+    }
+
+    private static void hitch(Minecraft mc, Watch w) {
+        if (mc.player.getY() < w.hitchBelow) {
+            w.hitchAt = w.tick;
+            dev.testkit.harness.LagSpike.start(w.hitchMs);
+        }
     }
 
     /** Dungeons Autopilot over the trap and {@code north}, whose route is written once the trap's plays. @return "ok ..." when that route played to its end */
