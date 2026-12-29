@@ -12,6 +12,7 @@
 		"MixinCrashReport",
 		"MixinHoldFirstTick",
 		"MixinInventoryWriter",
+		"MixinServerEntitySync",
 		"MixinServerGamePacketListener",
 		"MixinServerOneLook",
 		"MixinServerLevel",
