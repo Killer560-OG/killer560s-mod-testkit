@@ -999,6 +999,11 @@ final class HxAlerts1025Cases {
     }
 
     static String guiTitle(Minecraft mc) {
+        return guiText(mc, "title");
+    }
+
+    /** The Gui's "title" or "subtitle" as plain text, null while there is none. */
+    static String guiText(Minecraft mc, String field) {
         // 26.1: Gui.title. 26.2: the title moved to Gui.hud (a public final field), as McCompat says.
         Object holder = mc.gui;
         try {
@@ -1008,7 +1013,7 @@ final class HxAlerts1025Cases {
             // 26.1: no hud field, the title is on Gui itself
         }
         try {
-            Field f = holder.getClass().getDeclaredField("title");
+            Field f = holder.getClass().getDeclaredField(field);
             f.setAccessible(true);
             Object t = f.get(holder);
             return t == null ? null : ((Component) t).getString();

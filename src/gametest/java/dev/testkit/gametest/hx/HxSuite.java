@@ -157,6 +157,8 @@ public class HxSuite implements FabricClientGameTest {
                     HxQolVisuals1211Cases.register(s); // qolvisuals-1211
                     // featB-1108 dungeon alerts (Rare Room, Rare Drop, Duplicate Class, Wither King), mod branch featB-1108.
                     HxFeatB1108Cases.register(s);
+                    HxStackAlert1225Cases.register(s);
+                    HxRoomTimes1225Cases.register(s); // 1225-hx-roomtimes-* (mod roomrecords-1225)
                     // To-do Doc items of 2026-11-01: Creation Cooldown, Insta Clear Warning, Gyrokinetic Wand Overlay,
                     // Chat Tabs (1101-extras-*, mod branch doc-extras-1101), own block.
                     HxDocExtras1101Cases.register(s);
@@ -174,6 +176,7 @@ public class HxSuite implements FabricClientGameTest {
                     // Split Timers chat colors from the HUD, Core Entry reads 0 for players already inside
                     // (1102-splitchat-*, mod branch splitchat-1102), own block.
                     HxSplitChat1102Cases.register(s);
+                    HxBestPace1225Cases.register(s); // 1225-hx-bestpace-* and -splits-p5-column (mod bestpace-1225)
                     // ScoreboardData with Custom Scoreboard off; Auto GFS's Dungeons/Kuudra gate (1026-hx-sbdata-*, mod
                     // open-key-1026), own block.
                     HxSbData1026Cases.register(s);
@@ -241,6 +244,8 @@ public class HxSuite implements FabricClientGameTest {
                     HxClassReminders1225Cases.register(s); // 1225-hx-class-reminders (mod classremind-1225)
                     HxCommandUsage1205Cases.register(s);
                     HxWarpout1222Cases.register(s); // 1222-hx-warpout-command, -suggest (mod warpout-cmd-1222, warpout-autofill-1222)
+                    HxBanStore1223Cases.register(s); // 1223-hx-banstore-thread (mod firstuse-1223)
+                    HxFirstUse1223Cases.register(s); // 1223-hx-firstuse-ticks (mod firstuse-rest-1223)
                     HxPhone1225Cases.register(s); // 1225-hx-phonelink-send (mod phone-app-link-1225)
                     HxPhoneAway1228Cases.register(s); // 1228-hx-phonelink-away (mod phone-autoclose-1228)
                     HxNameShare1222Cases.register(s); // 1222-hx-names-share (mod warpout-autofill-1222)
@@ -360,6 +365,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxStarredMatch1125Cases.register(s);
                     HxStreamSafe1214Cases.register(s); // 1214-esp-streamsafe (mod streamsafe-1214)
                     HxStreamSafeMore1215Cases.register(s); // 1215-hx-streamsafe-* (mod streamsafe-more-1215)
+                    HxStreamSafeClick1223Cases.register(s); // 1223-hx-streamsafe-click-back (mod streamsafe-clickback-1223)
                     HxMobStyle1222Cases.register(s); // 1222-hx-mobstyle-model (mod boxstyles-1118-w22)
                     HxArrowParticles1117Cases.register(s);
                     // mod invisibug-1122: Invisibug Highlight.

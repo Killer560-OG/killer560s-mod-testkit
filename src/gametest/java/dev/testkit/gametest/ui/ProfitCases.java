@@ -99,8 +99,7 @@ final class ProfitCases {
             c.check(label(cards.get(i)).equals(TRACKERS.get(i).label()), "card " + i + " is '" + label(cards.get(i))
                     + "', expected '" + TRACKERS.get(i).label() + "'");
         }
-        AbstractWidget close = widget(hub, "Close");
-        c.check(close != null, "the hub has no Close button");
+        c.check(widget(hub, "Back") != null, "the hub has no Back in its header");
 
         // A summary line for every tracker this build shows (ProfitTracker.available(), what the cards draw from): a legit
         // jar's BAZAAR_FLIP is folded empty on purpose (cheat build only, killer560 2026-10-16) and never shown.
@@ -153,8 +152,8 @@ final class ProfitCases {
             Path shot = c.ctx().takeScreenshot(Report.fileName(c.name() + "-" + e.word()));
             Report.screenshot(c.name(), shot);
 
-            AbstractWidget back = widget(tracker, "< Back");
-            c.check(back != null, e.screen() + " opened from the hub has no '< Back' button");
+            AbstractWidget back = widget(tracker, "Back");
+            c.check(back != null, e.screen() + " opened from the hub has no Back button");
             double[] b = drawnCentre(c, tracker, back);
             clickAt(c, b[0], b[1]);
             Screen after = c.onClient(mc -> McCompat.screen(mc));
@@ -206,17 +205,25 @@ final class ProfitCases {
             Screen s = expectScreen(c, t[1], "/" + t[0]);
             Frames.Drawn drawn = c.onClient(mc -> Frames.extract(mc, s, -1, -1));
             c.check(drawn.total() > 0, "/" + t[0] + " opened " + t[1] + " but it drew nothing");
-            c.check(widget(s, "< Back") == null, "/" + t[0] + " opened directly but shows a Back button (nowhere to go)");
+            AbstractWidget back = widget(s, "Back");
+            c.check(back != null, "/" + t[0] + " opened directly has no Back in its header");
+            boolean press = !t[0].equals("profit croesus"); // Back closes it like Escape: there is no screen before it
             if (t[0].equals("profit etable")) {
                 Path shot = c.ctx().takeScreenshot(Report.fileName(c.name() + "-direct-" + t[0].substring(7)));
                 Report.screenshot(c.name(), shot);
             }
-            c.ctx().getInput().pressKey(dev.testkit.compat.McKeys.nat(GLFW_ESCAPE));
+            if (press) {
+                double[] b = drawnCentre(c, s, back);
+                clickAt(c, b[0], b[1]);
+            } else {
+                c.ctx().getInput().pressKey(dev.testkit.compat.McKeys.nat(GLFW_ESCAPE));
+            }
             c.ticks(3);
             Screen gone = c.onClient(mc -> McCompat.screen(mc));
-            c.check(gone == null, "Escape on /" + t[0] + " went to " + (gone == null ? "none" : gone.getClass().getName()));
+            c.check(gone == null, (press ? "Back" : "Escape") + " on /" + t[0] + " went to "
+                    + (gone == null ? "none" : gone.getClass().getName()));
         }
-        c.note("direct opens (names, aliases, any case): " + cases.length + " commands, Escape closes to the game");
+        c.note("direct opens (names, aliases, any case): " + cases.length + " commands, Back and Escape close to the game");
     }
 
     private static void unknown(UiCase c) {

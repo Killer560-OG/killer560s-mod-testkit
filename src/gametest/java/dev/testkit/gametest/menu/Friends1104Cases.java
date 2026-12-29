@@ -5,7 +5,9 @@ import dev.testkit.gametest.mod.Mod;
 import dev.testkit.harness.PacketTrace;
 
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.network.protocol.game.ServerboundChatCommandPacket;
 
 import java.util.ArrayList;
@@ -195,11 +197,8 @@ final class Friends1104Cases {
             pick(c, 1); // Bedwars: only HxPalD, row 0
             c.check(shownNames(c).equals(List.of("HxPalD")), "Bedwars should show D, got " + shownNames(c));
             Screen s = SocialCases.current(c);
-            int listX = SocialCases.intField(s, "listX");
-            int listY = SocialCases.intField(s, "listY");
-            int listW = SocialCases.intField(s, "listW");
-            int rowRight = listX + listW - 8 - 2;
-            double px = rowRight - 3 - 40 - 3 - 12;
+            int[] row = c.onClient(mc -> Mod.row(s, "list", 0));
+            double px = row[0] + row[2] - 3 - 40 - 4 - 13;
             List<String> sent = new CopyOnWriteArrayList<>();
             PacketTrace.tap = p -> {
                 if (p instanceof ServerboundChatCommandPacket cmd) {
@@ -212,7 +211,7 @@ final class Friends1104Cases {
                 return null;
             });
             try {
-                clickGui(c, px, listY + 11);
+                clickGui(c, px, row[1] + row[3] / 2.0);
                 c.ctx().waitTicks(6);
             } finally {
                 PacketTrace.stop();
@@ -275,8 +274,8 @@ final class Friends1104Cases {
                 c.ctx().waitTicks(3);
                 List<String> got = shownNames(c);
                 c.check(got.equals(List.of("AaOnline", "CcOnline", "BbOffline", "DdOffline")), "online must come first mid-sync, got " + got);
-                List<String> drawn = c.onClient(mc -> SocialCases.texts(mc, SocialCases.current(c)).stream().map(SocialCases.Txt::s).toList());
-                int cc = indexContaining(drawn, "CcOnline"), bb = indexContaining(drawn, "BbOffline");
+                List<SocialCases.Txt> drawn = c.onClient(mc -> SocialCases.texts(mc, SocialCases.current(c)));
+                int cc = topOf(drawn, "CcOnline"), bb = topOf(drawn, "BbOffline");
                 c.check(cc >= 0 && bb >= 0 && cc < bb, "CcOnline must be drawn above BbOffline, texts " + drawn);
                 feed(c, "EeOnline is in SkyBlock - Hub");
                 c.ctx().waitTicks(3);
@@ -350,34 +349,48 @@ final class Friends1104Cases {
         });
     }
 
-    /** An update that lands while the search box has the focus is rebuilt in full once the focus leaves it. */
+    /** An update that lands while he types in the search box shows at once, and he types on where he was. */
     static void lfgCatchesUp(Session c) throws Exception {
         try (SocialCases.Env env = new SocialCases.Env(c)) {
             SocialCases.open(c, "lfg.LfgScreen");
             Screen s = SocialCases.current(c);
             c.ctx().runOnClient(mc -> Mod.call(s, "openTab", Mod.enumValue("lfg.LfgCategory", "DUNGEONS")));
             c.ctx().waitTicks(4);
-            Object box = c.onClient(mc -> Mod.field(s, "searchBox"));
-            c.check(box != null, "no search box on the listings page (premise)");
+            c.check(c.onClient(mc -> Mod.field(s, "searchBox")) != null, "no search box on the listings page (premise)");
             c.ctx().runOnClient(mc -> {
-                s.setFocused((AbstractWidget) box);
-                ((AbstractWidget) box).setFocused(true);
-                Mod.setField("lfg.LfgFeature", "version", (Integer) Mod.field("lfg.LfgFeature", "version") + 1);
+                EditBox box = (EditBox) Mod.field(s, "searchBox");
+                s.setFocused(box);
+                box.setValue("carry");
+                box.setCursorPosition(4);
+                box.setHighlightPos(1);
             });
             c.ctx().waitTicks(4);
-            c.check(c.onClient(mc -> Mod.field(s, "searchBox")) == box, "the screen was rebuilt under his typing");
-            c.ctx().runOnClient(mc -> {
-                ((AbstractWidget) box).setFocused(false);
-                s.setFocused(null);
-            });
+            String typing = "focused true, text 'carry', cursor 4, marked 'arr'";
+            c.check(searchState(c, s).equals(typing), "before the update: " + searchState(c, s) + " (premise)");
+            c.ctx().runOnClient(mc -> Mod.setField("lfg.LfgFeature", "version", (Integer) Mod.field("lfg.LfgFeature", "version") + 1));
             c.ctx().waitTicks(4);
-            c.check(c.onClient(mc -> Mod.field(s, "searchBox")) != box, "the update never reached the screen after the box lost focus");
+            c.check(c.onClient(mc -> Mod.field(s, "seenVersion").equals(Mod.field("lfg.LfgFeature", "version"))),
+                    "the update did not reach the screen while the search box had the focus");
+            c.check(searchState(c, s).equals(typing), "the update changed the box he types in: " + searchState(c, s));
+            c.ctx().runOnClient(mc -> s.charTyped(new CharacterEvent('u')));
+            c.ctx().waitTicks(4);
+            c.check(searchState(c, s).equals("focused true, text 'cuy', cursor 2, marked ''"),
+                    "the next letter did not replace the marked ones: " + searchState(c, s));
         }
     }
 
-    private static int indexContaining(List<String> l, String part) {
-        for (int i = 0; i < l.size(); i++) {
-            if (l.get(i).contains(part)) return i;
+    private static String searchState(Session c, Screen s) {
+        return c.onClient(mc -> {
+            EditBox box = (EditBox) Mod.field(s, "searchBox");
+            return "focused " + (s.getFocused() == box && box.isFocused()) + ", text '" + box.getValue() + "', cursor "
+                    + box.getCursorPosition() + ", marked '" + box.getHighlighted() + "'";
+        });
+    }
+
+    /** The top of the first text drawn with {@code part} in it, or -1. */
+    private static int topOf(List<SocialCases.Txt> drawn, String part) {
+        for (SocialCases.Txt t : drawn) {
+            if (t.s().contains(part)) return t.y();
         }
         return -1;
     }

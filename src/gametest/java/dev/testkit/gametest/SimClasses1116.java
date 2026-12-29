@@ -57,7 +57,7 @@ final class SimClasses1116 {
             new Cls("TANK", "Tank", "Seismic Wave", "Castle of Stone", 300, 3000),
     };
 
-    private static void pick(ClientGameTestContext ctx, String cls, int level) {
+    static void pick(ClientGameTestContext ctx, String cls, int level) {
         ctx.runOnClient(mc -> {
             try {
                 Object p = ModUnderTest.staticCall(PREFS, "load");

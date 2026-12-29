@@ -419,7 +419,7 @@ public class SimMenuRedoTests implements FabricClientGameTest {
             if (r.y() >= panel[1] + 4 && r.y() < panel[1] + 26 && r.x() > panel[0] + panel[2] / 2) {
                 failures.add(where + " draws '" + r.text() + "' at the right of the header bar");
             }
-            title |= r.text().equals("DUNGEON SIM") || r.text().equals("DESIGN A MAP");
+            title |= r.text().equals("Dungeon Sim") && r.y() < panel[1] + 26;
         }
         System.out.println("[" + NAME + "] " + where + ": " + runs.size() + " text runs read, menu title found " + title);
         check(failures, title && runs.size() > 5, where + ": the text read-back measured nothing (" + runs.size()

@@ -56,7 +56,11 @@ final class HxP3ChatCases {
         String tt = "splittimers.TerminalTimersConfig";
         try (Settings st = new Settings(c).with(tt, "Enabled", true).with(tt, "Breakdown", true).with(tt, "Splits", false)) {
             dungeon(c);
-            int before = c.onClient(mc -> HxSplitChat1102Cases.allMessages(mc).size());
+            // Chat keeps 100 lines: in a full one "size since the start" stays 0, so read a cleared chat.
+            c.onClient(mc -> {
+                McCompat.chat(mc).clearMessages(false);
+                return null;
+            });
             c.hx().chat(GOLDOR);
             c.hx().chat("Alice activated a terminal! (1/7)");
             c.hx().chat("Alice completed a device! (2/7)");
@@ -73,7 +77,7 @@ final class HxP3ChatCases {
             List<String> texts = c.onClient(mc -> {
                 List<GuiMessage> all = HxSplitChat1102Cases.allMessages(mc);
                 List<String> out = new ArrayList<>();
-                for (int i = Math.min(all.size() - before, all.size()) - 1; i >= 0; i--) out.add(all.get(i).content().getString());
+                for (int i = all.size() - 1; i >= 0; i--) out.add(all.get(i).content().getString());
                 return out;
             });
             String a = texts.stream().filter(t -> t.contains("Alice")).filter(t -> t.contains("Breakdown")).findFirst().orElse("");

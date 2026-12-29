@@ -39,6 +39,7 @@
     {"class": "proxy.gui.ProxyConfigScreen", "args": ["null"], "source": "proxy/gui/ProxyConfigScreen.java - render only, nothing saved"},
     {"class": "profileviewer.screen.ProfileViewerScreen", "args": ["null", "pvtarget"], "source": "profileviewer/screen/ProfileViewerScreen.java (offline: the fetch fails into its own error state)"},
     {"class": "runsummary.RunLogScreen", "args": ["null"], "source": "runsummary/RunLogScreen.java"},
+    {"class": "roomtimes.RoomTimesScreen", "args": ["null"], "source": "roomtimes/RoomTimesScreen.java (roomrecords-1225: the best and average time per room)"},
     {"class": "roomsim.RoomLibraryScreen", "args": ["null"], "source": "roomsim/RoomLibraryScreen.java"},
     {"class": "roomsim.SimItemsScreen", "args": ["null"], "source": "roomsim/SimItemsScreen.java"},
     {"class": "roomsim.SimHelpScreen", "args": ["null"], "source": "roomsim/SimHelpScreen.java"},

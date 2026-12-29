@@ -24,7 +24,8 @@ import java.util.Map;
  *
  * <ol>
  *   <li>Create a New Map: "Remove the fill button, it no longer has a use." At every window below, the designer has no
- *       Fill control; Clear, Load and Play sit on one row, equally wide (within 1) with equal gaps, Clear starting at the
+ *       Fill control; Clear, Load and Play sit on one row, equally wide (within 1; on a page too narrow for that, each at least as wide
+ *       as its label) with equal gaps, Clear starting at the
  *       floor button's left edge and Play ending at Generate's right edge; and no two of the screen's controls
  *       intersect.</li>
  *   <li>Load a Room: "sometimes this text can overlap so make that something that can't happen" (his screenshot:
@@ -168,7 +169,6 @@ public class SimMenuTidyTests implements FabricClientGameTest {
             check(clear.y() == load.y() && load.y() == play.y(), tag + ": Clear, Load and Play are not on one row");
             int wMin = Math.min(clear.w(), Math.min(load.w(), play.w()));
             int wMax = Math.max(clear.w(), Math.max(load.w(), play.w()));
-            check(wMax - wMin <= 1, tag + ": Clear/Load/Play widths " + clear.w() + "/" + load.w() + "/" + play.w());
             int gap1 = load.x() - (clear.x() + clear.w());
             // The Mobs button sits between Load and Play when the jar has it: four evenly.
             Box mobs = null;
@@ -182,8 +182,23 @@ public class SimMenuTidyTests implements FabricClientGameTest {
             int gapM = mobs == null ? gap1 : mobs.x() - (load.x() + load.w());
             check(gap1 == gap2 && gap1 == gapM && gap1 > 0, tag + ": Clear/Load/" + (mobs == null ? "" : "Mobs/") + "Play gaps "
                     + gap1 + "/" + (mobs == null ? "" : gapM + "/") + gap2);
+            // Equally wide, unless the page is too narrow for that without cutting a label: then every label whole.
+            List<Box> row = new ArrayList<>(List.of(clear, load, play));
             if (mobs != null) {
-                check(Math.abs(mobs.w() - load.w()) <= 1, tag + ": Mobs width " + mobs.w() + " vs Load " + load.w());
+                row.add(mobs);
+            }
+            List<Integer> need = ctx.computeOnClient(mc -> row.stream().map(b -> mc.font.width(b.label()) + 8).toList());
+            int widest = need.stream().mapToInt(Integer::intValue).max().orElse(0);
+            if (row.size() * widest + (row.size() - 1) * gap1 <= play.x() + play.w() - clear.x()) {
+                check(wMax - wMin <= 1, tag + ": Clear/Load/Play widths " + clear.w() + "/" + load.w() + "/" + play.w());
+                if (mobs != null) {
+                    check(Math.abs(mobs.w() - load.w()) <= 1, tag + ": Mobs width " + mobs.w() + " vs Load " + load.w());
+                }
+            } else {
+                for (int i = 0; i < row.size(); i++) {
+                    check(row.get(i).w() >= need.get(i), tag + ": '" + row.get(i).label() + "' is " + row.get(i).w()
+                            + " wide, its label needs " + need.get(i));
+                }
             }
             check(floor != null && clear.x() == floor.x(), tag + ": Clear starts at x " + clear.x()
                     + ", the floor button at " + (floor == null ? "?" : floor.x()));

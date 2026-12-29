@@ -18,7 +18,7 @@ import java.util.regex.Pattern;
  * <p>killer560 (2026-10-15): "Remove the 134 of 134 rooms in the top right as well."
  *
  * <p>Reads back every text run one real frame of the designer draws - with the room database loaded, so the room list
- * is full - and fails on any "N of M rooms" or bare "N/M" count. The positive control is the menu's title ("DUNGEON SIM"
+ * is full - and fails on any "N of M rooms" or bare "N/M" count. The positive control is the menu's title ("Dungeon Sim"
  * since the sim-menu redo made the designer a page of the Dungeon Sim menu, 2026-10-15; "DESIGN A MAP" before) and at
  * least one listed room name in the same runs, so an extract that drew nothing cannot pass.
  */
@@ -49,7 +49,7 @@ public class SimDesignerCountTests implements FabricClientGameTest {
             for (DesignerKit.Run r : runs) {
                 strings.add(r.text());
             }
-            boolean title = strings.contains("DUNGEON SIM") || strings.contains("DESIGN A MAP");
+            boolean title = strings.contains("Dungeon Sim") || strings.contains("DESIGN A MAP");
             boolean aRoom = !listed.isEmpty() && strings.contains(listed.get(0));
             System.out.println("[" + NAME + "] one frame drew " + runs.size() + " text run(s); title " + title
                     + ", first listed room '" + (listed.isEmpty() ? "-" : listed.get(0)) + "' drawn " + aRoom
@@ -77,7 +77,7 @@ public class SimDesignerCountTests implements FabricClientGameTest {
             ctx.waitTicks(10);
             boolean clicked = DesignerKit.click(ctx, "Create a New Map");
             boolean opened = DesignerKit.isEditor(ctx);
-            boolean draws = opened && DesignerKit.texts(ctx).stream().anyMatch(r -> r.text().equals("DUNGEON SIM")
+            boolean draws = opened && DesignerKit.texts(ctx).stream().anyMatch(r -> r.text().equals("Dungeon Sim")
                     || r.text().equals("DESIGN A MAP"));
             boolean back = opened && DesignerKit.click(ctx, "Load a Room");
             String after = ctx.computeOnClient(mc -> McCompat.screen(mc) == null ? "none"

@@ -237,11 +237,11 @@ final class PvSbpv1215Cases {
         page(c, s, 4, 2, 0);
         int view = c.onClient(mc -> i(s, "subView"));
         look(bad, view == 2, style + " collections: no Minion tab (sub view fell back to " + view + ")");
-        int cy = py + (ph - 124) / 2 + 30, cl = px + (pw - 246) / 2 + 71;
+        int cy = py + (ph - 144) / 2 + 30, cl = px + (pw - 246) / 2 + 71;
         String cocoa = tipAt(c, s, cl + 12, cy + 12), wheatMinion = tipAt(c, s, cl + 2 + 20 + 10, cy + 2 + 20 + 10);
         look(bad, cocoa.equals("§9Cocoa Minion|§7Max Tier: §e12|§7Highest Unlocked: §cNone"), style + " minions: the first cell's hover is '" + cocoa + "'");
         look(bad, wheatMinion.equals("§9Wheat Minion|§7Max Tier: §e12|§7Highest Unlocked: §a12"), style + " minions: the Wheat cell's hover is '" + wheatMinion + "'");
-        String farming = tipAt(c, s, px + (pw - 104) / 2 + 10, cy - 30 + 10);
+        String farming = tipAt(c, s, px + (pw - 124) / 2 + 10, cy - 30 + 10);
         look(bad, farming.equals("Farming Minions"), style + " minions: the first category button's hover is '" + farming + "'");
         BazaarReskinCases.shot(c, tag + "-minions");
         look(bad, click(c, s, px + (pw - 246) / 2 + 246 - 20, cy + 30), style + " minions: no click target on the next page's edge");

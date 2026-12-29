@@ -394,8 +394,8 @@ final class FeaturePage1224Cases {
 
     /** Clicks the {@code i}th line of the category list. */
     private static void side(ClientGameTestContext ctx, Screen page, int i) {
-        int[] box = ctx.computeOnClient(mc -> new int[]{(Integer) Mod.field(page, "sideY"), (Integer) Mod.field(page, "sideRow"), (Integer) Mod.field(page, "panelX")});
-        click(ctx, page, new int[]{box[2] + 20, box[0] + i * box[1] + box[1] / 2});
+        int[] box = ctx.computeOnClient(mc -> (int[]) Mod.call(Mod.field(page, "categories"), "rowBox", i));
+        click(ctx, page, new int[]{box[0] + 20, box[1] + box[3] / 2});
     }
 
     private static void shot(ClientGameTestContext ctx, LogicCase c, Screen page, String name, String theme, int w, int h, int gui) throws Exception {
