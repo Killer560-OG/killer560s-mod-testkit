@@ -11462,7 +11462,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 long ma = LogTap.mark();
                 walkOnto(ctx, 4.5, 20.5, 6, 20);
                 if (act != null) {
-                    waitFor(ctx, 20, () -> logHas(ma, "no look from here lands on") || logHas(ma, "planning the rest"));
+                    // His scroll starts as the flight does: a hopeless hop is planned again after 1 tick, too soon after.
+                    waitFor(ctx, 20, () -> swap ? logHas(ma, "flying 2 saved warp")
+                            : logHas(ma, "no look from here lands on") || logHas(ma, "planning the rest"));
                     if (st == null) {
                         st = ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act, 1,
                                 p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 0, 4));
@@ -11498,12 +11500,15 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 check(s2.done() > 0 && s2.playerWindows() > 0 && s2.featureWindows() > 0, act
                         + ": his action or the route's use never reached the wire - nothing tested (" + rep + ")");
                 if (swap) {
-                    // His scroll (END of tick N) would go out from vanilla's gameMode.tick in tick N+1, the route's use
-                    // tick; the route selects the AOTV first in that tick, so his slot never reaches the wire there
-                    // (SHARED stays 0 unless he scrolled onto the AOTV). Proof the two met: his item was in hand at the
-                    // send, the route swapped back before its use, and nothing of his went out after it.
-                    long over = LogTap.since(mr).stream().filter(l -> l.contains("in hand at the send - selecting")).count();
-                    check(s2.both() > 0 || over > 0, "SWAP: his scroll never met a route use (" + rep + ")");
+                    // His scroll (END of tick N) would go out from vanilla's gameMode.tick in tick N+1; the route takes the
+                    // AOTV back first, so his slot never reaches the wire in a use's tick (SHARED stays 0 unless he
+                    // scrolled onto the AOTV). Proof the two met: he scrolled for a use's tick, the route took his
+                    // Hyperion (slot 5) back, the server etherwarped on every use, and nothing of his went out after one.
+                    long over = LogTap.since(mr).stream().filter(l -> l.contains("hotbar swap: slot 5 (")).count();
+                    check(s2.inputMet() > 0 && over > 0, "SWAP: his scroll never met a route use (" + over
+                            + " taken back, " + rep + ")");
+                    check(delta(before, "etherwarps") >= useTicks(sm).size(), "SWAP: " + useTicks(sm).size()
+                            + " use(s) but " + delta(before, "etherwarps") + " etherwarp(s): one went without the AOTV");
                     check(s2.playerAfterFeature() == 0, "SWAP: his slot went out after a route use in its tick (" + rep + ")");
                 } else {
                     check(s2.both() > 0, act + ": no server tick carried both his " + act + " and a route use (" + rep + ")");
