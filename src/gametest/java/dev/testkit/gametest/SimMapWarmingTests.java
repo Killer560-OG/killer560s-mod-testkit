@@ -12,8 +12,9 @@ import java.util.regex.Pattern;
  *
  * <p>The fewest-warps search used to spend its whole 670 ms there and find nothing before the room-by-room planner, which
  * takes milliseconds, was asked. The state is made directly: the warm full graph drops every edge (it still counts as
- * once warm, the quick graph stays) in the same client task as the press. Every press that ends up room by room must have
- * its plan within 450 ms of searching and he must end in the room; at least one press must be of that kind.
+ * once warm, the quick graph stays) in the same client task as the press. Every press the full graph finds nothing for
+ * (the quick graph or room by room plans it) must have its plan within 450 ms of searching and he must end in the room;
+ * at least one press must be of that kind.
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class SimMapWarmingTests extends SimMapWarpTests {
@@ -57,15 +58,23 @@ public class SimMapWarmingTests extends SimMapWarpTests {
                 boolean rooms = false;
                 long searched = -1;
                 for (String l : LogTap.since(mark)) {
-                    rooms |= l.contains("room by room instead") || l.contains("- room by room first");
+                    rooms |= l.contains("room by room instead") || l.contains("- room by room first")
+                            || l.contains("on the quick graph");
                     Matcher m = SEARCHED.matcher(l);
                     if (searched < 0 && m.find()) {
                         searched = Long.parseLong(m.group(1));
                     }
                 }
-                System.out.println("[" + NAME + "] tile " + t[0] + ": " + (rooms ? "room by room" : "the graph")
+                System.out.println("[" + NAME + "] tile " + t[0] + ": " + (rooms ? "quick graph or room by room" : "the full graph")
                         + ", searched " + searched + " ms, " + (done == null ? "NOT there" : "there"));
                 if (!rooms) {
+                    continue;
+                }
+                if (done == null && behindLock(mark)) {
+                    // No planner gets through a locked door: said at once with the reason, never planned again.
+                    if (said(mark, PLANNED_AGAIN)) {
+                        failures.add("tile " + t[0] + ": a room behind a locked door was planned again");
+                    }
                     continue;
                 }
                 misses++;
@@ -76,13 +85,50 @@ public class SimMapWarmingTests extends SimMapWarpTests {
                     failures.add("tile " + t[0] + ": he did not get into the room");
                 }
             }
+            // A press whose search ran out of time on the half-built graph is planned again.
+            int[] t = null;
+            long mark = 0;
+            String done = null;
+            do {
+                if (targets.isEmpty() || !awaitWarm(ctx)) {
+                    failures.add("no room left, or no warm graph, for the press that finds nothing");
+                    return;
+                }
+                t = farthest(ctx, targets);
+                targets.remove(t);
+                mark = LogTap.mark();
+                inPressTask = () -> {
+                    dropEdges();
+                    field("com.killer560.hub.livemap.autoclear.ClearExecutor", "testColdMiss", true);
+                };
+                done = press(ctx, t[0], t[1], "press that finds nothing", new ArrayList<>(), false);
+            } while (done == null && behindLock(mark));
+            boolean again = said(mark, PLANNED_AGAIN);
+            System.out.println("[" + NAME + "] tile " + t[0] + " with nothing found: planned again " + again + ", "
+                    + (done == null ? "NOT there" : "there"));
+            if (!again || done == null) {
+                failures.add("tile " + t[0] + ": a press that found nothing on the warming graph was "
+                        + (again ? "planned again and did not get there" : "given up"));
+            }
         } finally {
             inPressTask = null;
             ctx.runOnClient(mc -> field("com.killer560.hub.livemap.autoclear.TripCache", "testDisabled", false));
         }
         if (misses == 0) {
-            failures.add("no press found the graph without its fields and fell to room by room - nothing was tested");
+            failures.add("every press was planned on the full graph without its fields - nothing was tested");
         }
+    }
+
+    private static final String PLANNED_AGAIN = "planning again once it is";
+
+    private static boolean said(long mark, String what) {
+        return LogTap.since(mark).stream().anyMatch(l -> l.contains(what));
+    }
+
+    /** The mod's own chat line for a press no door lets through. */
+    private static boolean behindLock(long mark) {
+        return LogTap.since(mark).stream().anyMatch(l -> l.contains("Failed after")
+                && l.contains("every door on the way reads as locked"));
     }
 
     private static boolean awaitWarm(ClientGameTestContext ctx) {
