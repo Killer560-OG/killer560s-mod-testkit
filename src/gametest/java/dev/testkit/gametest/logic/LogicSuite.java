@@ -119,6 +119,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.run(ctx, "353-logic-hostile-anchors", HostileCases::sweep);
         LogicCase.run(ctx, "355-logic-experiments-puzzles", SolverCases::experimentsAndPuzzles);
         LogicCase.run(ctx, "356-logic-score-blessings", DomainCases::scoreAndBlessings);
+        LogicCase.run(ctx, "1222-logic-blessings-rows", BlessingsRows1222Cases::run);
         LogicCase.run(ctx, "358-logic-mapcode-floorlayout", DomainCases::mapCodeAndLayout);
         LogicCase.run(ctx, "1224-logic-sim-sealedcut", DomainCases::sealedCuts);
         LogicCase.run(ctx, "359-logic-bazaar-party", DomainCases::bazaarAndParty);
@@ -157,8 +158,16 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.run(ctx, "1223-logic-gamedata-names", GameData1223Cases::names);
         LogicCase.run(ctx, "1223-logic-gamedata-pricefeed", GameData1223Cases::priceFeed);
         LogicCase.runOffClient(ctx, "1223-logic-gamedata-parsers", GameData1223Cases::parsers);
+        LogicCase.run(ctx, "1222-logic-datafix", DataFix1222Cases::run);
         DeadListenerCases.ctx = ctx;
         LogicCase.runOffClient(ctx, "1118-logic-deadlisteners-bar", DeadListenerCases::bar);
+        AuditLeak1216Cases.ctx = ctx;
+        LogicCase.runOffClient(ctx, "1216-logic-leak-cfdata", AuditLeak1216Cases::cfdata);
+        LogicCase.runOffClient(ctx, "1216-logic-leak-runhistory", AuditLeak1216Cases::runhistory);
+        LogicCase.runOffClient(ctx, "1216-logic-leak-lazystores", AuditLeak1216Cases::lazystores);
+        LogicCase.run(ctx, "1216-logic-leak-garden", AuditLeak1216Cases::garden);
+        LogicCase.run(ctx, "1216-logic-leak-hasadvanced", AuditLeak1216Cases::hasadvanced);
+        LogicCase.run(ctx, "1216-logic-leak-fplang", AuditLeak1216Cases::fplang);
         // ---- Auto Report Bans (mod doc-ban-1101) - own block
         LogicCase.run(ctx, "4101-logic-banreport-fake-ban", BanReportCases::fakeBan);
         LogicCase.run(ctx, "4102-logic-banreport-off", BanReportCases::off);

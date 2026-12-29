@@ -7647,7 +7647,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     ctx.runOnClient(mc -> s2.close());
                     c.note("same-tick " + act + " run " + i + ": " + st.report());
                     // Auto Routes takes his left click while it warps, so a DIG never reaches the wire (caseChainSame).
-                    check(st.done() > 0 || act == dev.testkit.gametest.SameTick.Act.DIG, act + ": his action never went in (nothing tested)");
+                    // TP: run 0 has no server teleport, and the landing of the route's own warp is not his.
+                    check(st.done() > 0 || act == dev.testkit.gametest.SameTick.Act.DIG
+                            || act == dev.testkit.gametest.SameTick.Act.TP && i == 0, act + ": his action never went in (nothing tested)");
                     st = null;
                 }
                 int cast = stats().get("standingEyeCast").getAsInt() - castBefore;
@@ -7825,7 +7827,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     dev.testkit.gametest.SameTick s2 = st;
                     ctx.runOnClient(mc -> s2.close());
                     c.note("same-tick " + act + " run " + i + ": " + st.report());
-                    check(st.done() > 0, act + ": his action never went in (nothing tested)");
+                    // TP: only the last run is sent a teleport; the landing of the warp itself is not his.
+                    check(st.done() > 0 || act == dev.testkit.gametest.SameTick.Act.TP && i == 0, act + ": his action never went in (nothing tested)");
                     check(st.featureWindows() > 0 || yielded, act + ": the feature's warp never reached the wire and it did not give way (nothing tested; " + st.report() + ")");
                     if (act != dev.testkit.gametest.SameTick.Act.ATTACK && act != dev.testkit.gametest.SameTick.Act.TP) {
                         check(st.both() > 0 || act == dev.testkit.gametest.SameTick.Act.SWAP,
