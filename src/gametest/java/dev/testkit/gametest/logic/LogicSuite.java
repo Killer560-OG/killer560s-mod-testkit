@@ -207,6 +207,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.runOffClient(ctx, "1226-logic-phonelink-app", Phone1226Cases::app);
         PhoneAway1228Cases.ctx = ctx;
         LogicCase.runOffClient(ctx, "1228-logic-phonelink-away", PhoneAway1228Cases::away);
+        LogicCase.runOffClient(ctx, "1223-logic-discordlink-account", DiscordLinkCases::account);
         // Share Extra Data (mod shareextra-mod-1211): off the client thread, against a stub relay and a test key.
         ShareExtra1211Cases.register(ctx);
         ChainSelfCases.register(ctx);
@@ -220,6 +221,9 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.runOffClient(ctx, "1126-logic-share-fields", ModBoardsCases::fields);
         LogicCase.runOffClient(ctx, "1126-logic-share-sim", ModBoardsCases::sim);
         LogicCase.runOffClient(ctx, "1126-logic-p3-resync", ModBoardsCases::p3Resync);
+        LogicCase.runOffClient(ctx, "1223-logic-boardtimes-account", ShareAccount1223Cases::boardTimes);
+        LogicCase.runOffClient(ctx, "1223-logic-sharesite-account", ShareAccount1223Cases::runs);
+        LogicCase.runOffClient(ctx, "1223-logic-sharesite-delete-account", ShareAccount1223Cases::delete);
         // ---- end Auto Crash Reports
         // ---- Auto Update (nt-auto-update, 2026-10-11) - own block
         AutoUpdateCases.ctx = ctx;
