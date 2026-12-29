@@ -16357,17 +16357,15 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         dev.testkit.harness.WireCapture.start();
     }
 
-    /** On the wire: every dig's block is struck by the look the server heard last or the one before it, and his click and a dig
-     *  shared a tick. */
-    private static void checkDigWire(ClientGameTestContext ctx, Session c) {
+    /** On the wire: every dig's block is struck by the look the server heard last or the one before it, and with {@code meet}
+     *  his click and a dig shared a tick (the hall's digs follow each other; the pocket's lone dig never shares one). */
+    private static void checkDigWire(ClientGameTestContext ctx, Session c, float[] look, Vec3 feet, boolean meet) {
         List<dev.testkit.harness.WireCapture.Sent> wire = ctx.computeOnClient(mc -> {
             List<dev.testkit.harness.WireCapture.Sent> l = dev.testkit.harness.WireCapture.snapshot();
             dev.testkit.harness.WireCapture.stop();
             return l;
         });
-        float[] look = null;
         float[] before = null;
-        Vec3 feet = null;
         int digs = 0;
         int together = 0;
         List<String> off = new ArrayList<>();
@@ -16399,7 +16397,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             }
         }
         c.note("dig wire: " + digs + " dig(s), " + together + " tick(s) with a dig and his click, off their look " + off);
-        check(digs > 0 && together > 0, "no tick carried a dig and his click (digs " + digs + ")");
+        check(digs > 0, "no dig on the wire");
+        check(!meet || together > 0, "no tick carried a dig and his click (digs " + digs + ")");
         check(off.isEmpty(), "a dig went on a look the server had not heard: " + off);
     }
 
@@ -16467,6 +16466,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 return t;
             });
             boolean wired = breaker && act == dev.testkit.gametest.SameTick.Act.USE_CLICK;
+            // What the server has when the capture starts: a pocket dig can come before any move packet reports either.
+            float[] heard = ctx.computeOnClient(mc -> new float[]{mc.player.getYRot(), mc.player.getXRot()});
+            Vec3 stood = ctx.computeOnClient(mc -> mc.player.position());
             if (wired) {
                 ctx.runOnClient(mc -> startDigWire());
             }
@@ -16501,7 +16503,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             }
             s = stopSampling(ctx);
             if (wired) {
-                checkDigWire(ctx, c);
+                checkDigWire(ctx, c, heard, stood, hall);
             }
             printTrace("pocket", s);
             for (String l : LogTap.since(m)) {
