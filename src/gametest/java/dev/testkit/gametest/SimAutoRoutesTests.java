@@ -806,12 +806,13 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             check(logHas(mark, t), "missing \"" + t + "\" - an action took longer than its firing tick");
         }
         // No look lands this floor block from both eye heights, so #1's use waits until the sneak is 3 ticks old: sooner,
-        // Hypixel may cast from the standing eye and overshoot.
+        // Hypixel may cast from the standing eye and overshoot. A tick-start use lands in the bucket of the tick before
+        // (see the sampler), so that is 2 buckets after the sneak's.
         int sneakTick = before.stream().filter(Sample::shift).mapToInt(Sample::tick).findFirst().orElse(-1);
         int useTick = useTicks(before).stream().mapToInt(Sample::tick).findFirst().orElse(-1);
         println("first etherwarp: sneak on tick " + sneakTick + ", use on tick " + useTick);
-        check(sneakTick >= 0 && useTick - sneakTick == 3, "the first etherwarp's use went " + (useTick - sneakTick)
-                + " tick(s) after its sneak (sneak " + sneakTick + ", use " + useTick + "), expected 3");
+        check(sneakTick >= 0 && useTick - sneakTick == 2, "the first etherwarp's use went " + (useTick - sneakTick)
+                + " tick(s) after its sneak (sneak " + sneakTick + ", use " + useTick + "), expected 2");
         check(logHas(mark, "from both the standing and the crouched eye"), "the first etherwarp waited for another reason");
         check(logHasAll(mark, "Node #3 ETHERWARP acted 0 tick(s)", "sneak already held"),
                 "the sneak was not held from #1 through the stack into #3");
