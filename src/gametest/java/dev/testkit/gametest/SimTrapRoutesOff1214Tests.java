@@ -114,7 +114,8 @@ public class SimTrapRoutesOff1214Tests implements FabricClientGameTest {
             for (String l : LogTap.since(mark)) {
                 landed |= l.contains("Start-node warp landed");
                 n1 |= l.contains("Node #1 ") && l.contains(" begins: player (");
-                n2 |= l.contains("Node #2 ") && l.contains(" begins: player (");
+                // New Trap's pearl may go on the run, past #2: there the node it lands him on is the proof
+                n2 |= l.contains(trap.equals("New Trap") ? "Node #4 " : "Node #2 ") && l.contains(" begins: player (");
             }
             if (landed && !drawn) {
                 drawn = ctx.computeOnClient(mc -> !(Boolean) ModUnderTest.staticCall(AR_FEATURE, "isRenderHidden",
@@ -135,14 +136,14 @@ public class SimTrapRoutesOff1214Tests implements FabricClientGameTest {
             return r == null ? "none" : r == at ? "Auto Trap's" : "his own Auto Routes route";
         });
         System.out.println("[" + NAME + "] " + tag + ": start-node warp landed " + landed + ", node #1 began " + n1
-                + ", node #2 began " + n2 + ", nodes drawn " + drawn + " in " + inRoom + ", route " + played
+                + ", next node began " + n2 + ", nodes drawn " + drawn + " in " + inRoom + ", route " + played
                 + " | " + String.join(" | ", SimTrapRoutes1121Tests.grep(mark, "Start-node warp", "Map click on room")));
         ctx.runOnClient(mc -> ModUnderTest.staticCall(ROUTE_EXEC, "stop", new Class<?>[]{String.class}, new Object[]{"test over"}));
         if (!landed) {
             failures.add(tag + ": one map press on " + trap + " with Auto Routes off did not warp onto the trap route's start node");
         }
         if (!n1 || !n2) {
-            failures.add(tag + ": the trap route did not play with Auto Routes off (node #1 " + n1 + ", node #2 " + n2 + ")");
+            failures.add(tag + ": the trap route did not play with Auto Routes off (node #1 " + n1 + ", next node " + n2 + ")");
         }
         if (!drawn) {
             failures.add(tag + ": the trap route's nodes were not drawn in " + trap + " with Auto Routes off");
