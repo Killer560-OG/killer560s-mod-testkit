@@ -11550,7 +11550,19 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 });
             }
             tpRelNow(ctx, 5.5, 6.5, 0f, 0f);
-            boolean landed = waitLanded(ctx, 25, 6, 120) != null;
+            boolean tp = act == dev.testkit.gametest.SameTick.Act.TP;
+            if (tp) {
+                // The teleport that put him on the node is ticks ahead of the new warps: teleport him where he is as they go.
+                int[] polls = {0};
+                waitFor(ctx, 60, () -> {
+                    if (logHas(mark, "planning the rest of node #1's way again") && polls[0]++ % 2 == 0) {
+                        c.server().command("execute as @a at @s run tp @s ~ ~ ~");
+                    }
+                    return polls[0] >= 10;
+                });
+            }
+            // With those teleports he has left (25,6) already: the samples below say whether he stood there.
+            boolean landed = !tp && waitLanded(ctx, 25, 6, 120) != null;
             boolean back = again && waitLanded(ctx, 5, 12, 60) != null;
             ctx.waitTicks(10);
             List<Sample> s = stopSampling(ctx);
@@ -11570,6 +11582,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     use = x.tick();
                 }
             }
+            landed |= tp && at >= 0;
             int warps = delta(before, "etherwarps");
             c.note("ewplan: use " + (use < 0 ? "never" : (use - at) + " tick(s)") + " after he stood on the node, "
                     + useTicks(s).size() + " use(s), server etherwarps " + warps + ", landed " + landed + (again ? ", second node "

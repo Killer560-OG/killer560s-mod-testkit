@@ -1267,8 +1267,8 @@ final class DocPuzzleCases {
         c.waitUntil("lit " + lantern.toShortString(), mc -> mc.level.getBlockState(lantern).is(Blocks.SEA_LANTERN), 40);
         c.ctx().waitTicks(2);
         c.server().command("setblock " + lantern.getX() + " " + lantern.getY() + " " + lantern.getZ() + " minecraft:obsidian");
+        // No wait here: a grid left dark for 3 ticks reads as a show the start button cut (the sim's gap is 2).
         c.waitUntil("dark " + lantern.toShortString(), mc -> mc.level.getBlockState(lantern).is(Blocks.OBSIDIAN), 40);
-        c.ctx().waitTicks(2);
     }
 
     @SuppressWarnings("unchecked")
