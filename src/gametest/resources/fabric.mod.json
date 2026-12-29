@@ -128,6 +128,7 @@
 			"dev.testkit.gametest.MapMimicDefaultTests",
 			"dev.testkit.gametest.SimMapWarpTests",
 			"dev.testkit.gametest.SimMapWarmingTests",
+			"dev.testkit.gametest.SimMapSlowAimTests",
 			"dev.testkit.gametest.SimAutoSecretTests",
 			"dev.testkit.gametest.SimQuizCooldownTests",
 			"dev.testkit.gametest.SimBossTests",
