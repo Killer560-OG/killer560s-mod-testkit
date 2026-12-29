@@ -357,6 +357,17 @@ public class ZpewMultiTickTests implements FabricClientGameTest {
             PacketTrace.inTap = prev;
             return Math.max(max, System.currentTimeMillis() - last);
         }
+
+        /** For a case whose feature sends no ticks: stops, and accepts TimerLimit only when the pings show a stall (his
+         *  ticks then reach GrimAC late and all at once). */
+        public void acceptStall(java.util.function.Consumer<String> note) {
+            long still = stop();
+            note.accept("longest gap between server pings " + still + " ms");
+            if (still >= 900) {
+                Scenario.acceptedFlag = l -> l.contains("TimerLimit");
+                note.accept("the server link stood still, a TimerLimit from that is accepted");
+            }
+        }
     }
 
 
