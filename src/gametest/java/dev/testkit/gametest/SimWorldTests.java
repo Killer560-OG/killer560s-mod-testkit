@@ -1167,7 +1167,7 @@ public class SimWorldTests implements FabricClientGameTest {
         long m = LogTap.mark();
         ctx.runOnClient(mc -> mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND,
                 new BlockHitResult(Vec3.atCenterOf(leverPos), Direction.UP, leverPos, false)));
-        ctx.waitTicks(15);
+        ctx.waitTicks(40);   // the gate stands as barriers for 25 server ticks
         int solidAfter = countNotAir(ctx, door);
         boolean chat = false;
         for (String l : LogTap.since(m)) {
