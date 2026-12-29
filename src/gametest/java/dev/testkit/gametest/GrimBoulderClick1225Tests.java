@@ -32,6 +32,7 @@ public class GrimBoulderClick1225Tests implements FabricClientGameTest {
     private static final String NAME = "1225-grim-boulder-click";
     private static final String CLOSE = "com.killer560.hub.autoclosechest.AutoCloseChestConfig";
     private static final int PING_MS = 40;
+    private static final int LATE_PING_MS = 300;
     private static final double REACH = 4.48;
     private static final int[] SPEEDS = {600, 500, 400, 350, 200, 100};
 
@@ -40,6 +41,13 @@ public class GrimBoulderClick1225Tests implements FabricClientGameTest {
 
     /** Where his own action goes. */
     private enum At { CLICK, WAY_OUT, BOTH }
+
+    private static void latency(ClientGameTestContext ctx, int ms) {
+        ctx.runOnClient(mc -> {
+            Latency.remove();
+            Latency.install(ms);
+        });
+    }
 
     private static boolean chestClick(Packet<?> p) {
         return p instanceof ServerboundUseItemOnPacket;
@@ -90,6 +98,11 @@ public class GrimBoulderClick1225Tests implements FabricClientGameTest {
             ModUnderTest.set(close, "setAuto", autoClose);
             return BoulderTape.start(chest, dir, REACH);
         });
+        // His E in the click's tick needs the chest's answer after his inventory click: a server window replaces his inventory.
+        boolean lateAnswer = act == SameTick.Act.KEY_OPEN_CLICK && at == At.CLICK;
+        if (lateAnswer) {
+            latency(ctx, LATE_PING_MS);
+        }
         SameTick st = act == null ? null : ctx.computeOnClient(mc -> join(act, at, chest, tape, mark));
         int tps = 0;
         double top = -9;
@@ -140,6 +153,9 @@ public class GrimBoulderClick1225Tests implements FabricClientGameTest {
                     mc.player.closeContainer();
                 }
             });
+            if (lateAnswer) {
+                latency(ctx, PING_MS);
+            }
         }
         List<String> problems = new ArrayList<>();
         if (gaveUp != null) {

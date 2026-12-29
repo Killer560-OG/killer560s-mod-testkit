@@ -36,6 +36,7 @@ public class GrimBoulderStep1223Tests implements FabricClientGameTest {
     private static final String AUTO = "com.killer560.hub.autopuzzles.AutoPuzzlesConfig";
     static final String DUNGEON_LABEL = "localhost.p3sim.net:25565";
     private static final int PING_MS = 40;
+    private static final int LATE_PING_MS = 300;
     static final int ROOF = 69;
     /** {clay x, clay z, degrees}: PuzzleCoords keeps y, so the rooms stand at Boulder's own height. */
     static final int[][] ROOMS = {{-900, -900, 0}, {-800, -900, 90}, {-900, -800, 180}, {-800, -800, 270}};
@@ -101,6 +102,13 @@ public class GrimBoulderStep1223Tests implements FabricClientGameTest {
         }
     }
 
+    private static void latency(ClientGameTestContext ctx, int ms) {
+        ctx.runOnClient(mc -> {
+            Latency.remove();
+            Latency.install(ms);
+        });
+    }
+
     /** One round. {@code feet} is where he starts (the roof, or 1 up on the log); {@code act} his own action around the brake. */
     private void round(ClientGameTestContext ctx, TestServer server, Scenario scenario, String what, int[] room, double z, int up,
                        float yawOff, int speed, int cooldownMs, boolean talisman, SameTick.Act act) {
@@ -118,6 +126,11 @@ public class GrimBoulderStep1223Tests implements FabricClientGameTest {
         int flags0 = scenario.flags().size();
         int uses0 = PacketWatch.totalUses();
         long mark = LogTap.mark();
+        // His E in the braking tick needs the chest's answer after his inventory click: a server window replaces his inventory.
+        boolean lateAnswer = act == SameTick.Act.KEY_OPEN_CLICK;
+        if (lateAnswer) {
+            latency(ctx, LATE_PING_MS);
+        }
         SameTick st = act == null ? null : SameTick.start(act, 1, GrimBoulderStep1223Tests::runKeys, 0, 1)
                 .armedBy(act == SameTick.Act.KEY_OPEN_CLICK // the server has just heard the brake: his screen lets that key go
                         ? () -> Minecraft.getInstance().player.input.keyPresses.backward()
@@ -189,6 +202,9 @@ public class GrimBoulderStep1223Tests implements FabricClientGameTest {
                     mc.player.closeContainer();
                 }
             });
+            if (lateAnswer) {
+                latency(ctx, PING_MS);
+            }
         }
         int uses = PacketWatch.totalUses() - uses0;
         List<String> problems = new ArrayList<>();

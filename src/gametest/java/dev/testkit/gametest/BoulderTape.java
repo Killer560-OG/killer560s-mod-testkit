@@ -154,8 +154,10 @@ final class BoulderTape {
         if (click > reached + 1) {
             bad += "; " + (click - reached) + " ticks in reach before the click";
         }
-        // Its answer in by the next tick already: the window shows, or Auto Close Chest's close takes that one still tick.
-        if (out > click + (answered <= click + 1 ? 2 : 1) || lastOut < 0 || lastOut > lastClick + (answered <= lastClick + 1 ? 2 : 1)) {
+        // Its answer in by the next tick already: the window shows, or its close takes that one still tick (then the mod reads
+        // the answer only after it, so the close on the wire is the evidence).
+        if (out > click + (answered <= click + 1 || closed == click ? 2 : 1) || lastOut < 0
+                || lastOut > lastClick + (answered <= lastClick + 1 || closed == lastClick ? 2 : 1)) {
             bad += "; " + (out - click) + " and " + (lastOut - lastClick) + " ticks from a click to forward out";
         }
         if (stood > 2) {
