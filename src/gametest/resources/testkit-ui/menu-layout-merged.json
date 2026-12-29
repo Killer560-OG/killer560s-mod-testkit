@@ -764,7 +764,7 @@
     {
       "owner": "Auto Blood Camp",
       "key": "trigger bot",
-      "text": "Cheat build: clicks a blood mob on its kill timer when you aim at it, never faster than your attack speed. Needs Blood Camp on.",
+      "text": "Cheat build: clicks a blood mob on its kill timer when you aim at it, never faster than your attack speed. Works with Blood Camp on or off.",
       "why": "hover rewritten: 1c10b812 2026-10-20 Settings sweep: hover text, missing tooltips, spelling, dead code"
     },
     {
