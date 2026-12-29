@@ -102,6 +102,8 @@ public class LogicSuite implements FabricClientGameTest {
         ModuleAloneCases.run(ctx);
         SimModuleBootCases.run(ctx);
         CoreMenuCases.run(ctx);
+        LogicCase.run(ctx, "1223-logic-feeds-off", FeedLoopCases::feedsOff); // first: it counts what is asked for
+        LogicCase.run(ctx, "1223-logic-feeds-users", FeedLoopCases::feedsUsers);
         LogicCase.runOffClient(ctx, "1223-logic-backoff-prices", BackoffCases::backoffPrices);
         LogicCase.runOffClient(ctx, "1223-logic-backoff-lists", BackoffCases::backoffLists);
         LogicCase.runOffClient(ctx, "1223-logic-net-packed", PackedDownloadCases::packed);
@@ -560,7 +562,12 @@ public class LogicSuite implements FabricClientGameTest {
                 LogicCase.run(ctx, "1206-logic-mask-rows", HudGaps1206Cases::maskRows);
                 LogicCase.run(ctx, "1225-logic-mask-newrun", MaskNewRun1225Cases::newRun);
                 LogicCase.run(ctx, "1206-logic-abilitycd-lines", HudGaps1206Cases::abilityLines);
-            });
+            },
+                // Real auctions at the title screen: the closed world leaves the item components bound.
+                () -> {
+                    LogicCase.run(ctx, "1223-logic-feeds-idle", FeedLoopCases::feedsIdle);
+                    LogicCase.runOffClient(ctx, "1223-logic-market-scan", MarketScanCases::marketScan);
+                });
         double s = (System.nanoTime() - t0) / 1e9;
         System.out.println(String.format(java.util.Locale.ROOT, "[logic] suite took %.1f s (budget 60 s)", s));
         if (s > 60) {
@@ -570,8 +577,8 @@ public class LogicSuite implements FabricClientGameTest {
 
     /** Runs {@code cases} in one throwaway singleplayer world, opened only when the filter asks for one of them. The block is
      *  the only list of their names, so it may hold nothing but LogicCase runs: {@link LogicCase#anyAsked} walks it first. */
-    private static void inWorld(ClientGameTestContext ctx, Runnable cases) {
-        if (!LogicCase.anyAsked(cases)) {
+    private static void inWorld(ClientGameTestContext ctx, Runnable cases, Runnable after) {
+        if (!LogicCase.anyAsked(cases) && !LogicCase.anyAsked(after)) {
             return;
         }
         try (TestSingleplayerContext sp = ctx.worldBuilder().create()) {
@@ -587,5 +594,6 @@ public class LogicSuite implements FabricClientGameTest {
             }
             cases.run();
         }
+        after.run();
     }
 }
