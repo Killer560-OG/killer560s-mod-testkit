@@ -1136,8 +1136,8 @@ final class HxSellFull1223Cases {
                 c.check(warps >= SALES && inFlight >= SALES / 2, "his casts and the command never met: " + warps + " warp(s), "
                         + inFlight + " command(s) with one in flight (" + wire + ")");
                 c.note("the last sell answer was held back in " + hold.held + " of " + SALES + " sales");
-                c.check(hold.held == SALES && early >= SALES / 2, "Auto Sell was never through before its last answer: "
-                        + hold.held + " answer(s) held back, through early " + early + " time(s)");
+                // Auto Sell waits for the answer itself now, so it need not be through early for the held answer to be met.
+                c.check(hold.held == SALES, "the last sell answer was not held back every time: " + hold.held);
             }
             if (st != null) {
                 SameTick.judge(c, st, "Sell When Nearly Full", act == SameTick.Act.SWAP || act == SameTick.Act.SCREEN_CLICK

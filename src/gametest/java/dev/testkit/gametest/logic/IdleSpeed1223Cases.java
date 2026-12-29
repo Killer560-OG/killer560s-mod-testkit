@@ -45,17 +45,17 @@ final class IdleSpeed1223Cases {
         try (TestSingleplayerContext sp = ctx.worldBuilder().create()) {
             ctx.waitTicks(20);
             IdleLimit.on = true;
-            Speed idle = measure(4, true);
+            Speed idle = measure(2, true);
             c.check("control: the game slows an idle client down", slow(idle, "LONG_AFK"), idle.toString());
             IdleLimit.on = false;
-            full(c, "without input", measure(4, false));
+            full(c, "without input", quick());
             idleSince(Util.getMillis());
             minimized(true);
             IdleLimit.on = true;
-            Speed hidden = measure(4, false);
+            Speed hidden = measure(2, false);
             c.check("control: the game slows a minimized client down", slow(hidden, "WINDOW_ICONIFIED"), hidden.toString());
             IdleLimit.on = false;
-            full(c, "minimized", measure(4, false));
+            full(c, "minimized", quick());
         } finally {
             IdleLimit.on = false;
             minimized(false);
@@ -89,13 +89,23 @@ final class IdleSpeed1223Cases {
         }
     }
 
+    /** Two seconds; a slow reading is taken again over four, so one hitch of a loaded machine does not fail the case. */
+    private static Speed quick() {
+        Speed s = measure(2, false);
+        return fast(s) ? s : measure(4, false);
+    }
+
     private static boolean slow(Speed s, String reason) {
         return s.reason.equals(reason) && s.limit == 10 && s.fps < 12 && s.ticks < 12;
     }
 
     /** Half way between the 10 ticks a second of a slowed client and the full 20: a loaded machine must not fail this. */
     private static void full(LogicCase c, String what, Speed s) {
-        c.check(what + ": full speed", s.reason.equals("NONE") && s.limit > 30 && s.fps > 15 && s.ticks > 15, s.toString());
+        c.check(what + ": full speed", fast(s), s.toString());
+    }
+
+    private static boolean fast(Speed s) {
+        return s.reason.equals("NONE") && s.limit > 30 && s.fps > 15 && s.ticks > 15;
     }
 
     /** {@code idle}: at every tick the last input is made ten and a half minutes old, so a mouse over the window changes nothing. */

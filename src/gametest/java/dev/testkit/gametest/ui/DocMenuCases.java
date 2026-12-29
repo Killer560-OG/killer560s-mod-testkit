@@ -1140,8 +1140,9 @@ final class DocMenuCases {
         try {
             String why = c.onClient(mc -> {
                 Object cfg = Mod.cfg(cls);
+                Mod.call(cfg, "setThornEsp", true); // the Style row is hidden while every highlight is off
                 Screen s = drawer(mc, "ThornTab");
-                Object[] styles = Mod.cls("thorn.ThornConfig$Style").getEnumConstants();
+                Object[] styles = ((Enum<?>) Mod.call(cfg, "getStyle")).getDeclaringClass().getEnumConstants();
                 int n = styles.length;
                 List<String> seen = new ArrayList<>();
                 // label, right half, left half, left half, right click, right half

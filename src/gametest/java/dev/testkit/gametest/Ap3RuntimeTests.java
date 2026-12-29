@@ -2,6 +2,7 @@ package dev.testkit.gametest;
 
 import dev.testkit.compat.McCompat;
 import dev.testkit.gametest.hx.Session;
+import dev.testkit.gametest.mod.Mod;
 import dev.testkit.harness.PacketTrace;
 import dev.testkit.harness.Report;
 
@@ -19,6 +20,7 @@ import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.phys.Vec3;
 
 import java.lang.reflect.Field;
@@ -86,7 +88,15 @@ public class Ap3RuntimeTests implements FabricClientGameTest {
             s.test("63-ap3-look-walk", Ap3RuntimeTests::caseLookWalk);
             s.test("63-ap3-1226-step-walk", Ap3RuntimeTests::caseStepAfterTp);
             s.test("63-ap3-look-queued", Ap3RuntimeTests::caseLookQueued);
-            s.test("63-ap3-path-speedup", Ap3RuntimeTests::casePathSpeedUp);
+            s.test("63-ap3-path-speedup", c -> casePathSpeed(c, 0.274, 0.4, 400, null));
+            s.test("63-ap3-path-speeddown", c -> casePathSpeed(c, 0.4, 0.274, 400, null));
+            s.test("63-ap3-path-speedup-slow", c -> casePathSpeed(c, 0.274, 0.4, 2000, null));
+            // His own right click or scroll in every tick of it, so also in the one the new plan's keys and yaw take over.
+            s.test("63-ap3-path-speedup-use", c -> casePathSpeed(c, 0.274, 0.4, 400, SameTick.Act.USE));
+            s.test("63-ap3-path-speedup-swap", c -> casePathSpeed(c, 0.274, 0.4, 400, SameTick.Act.SWAP));
+            s.test("63-ap3-path-end-normal", c -> casePathEnd(c, 0.1, false));
+            s.test("63-ap3-path-end-fast", c -> casePathEnd(c, 0.4, false));
+            s.test("63-ap3-path-end-run", c -> casePathEnd(c, 0.274, true));
             s.test("63-ap3-use-walk", c -> caseUse(c, "63-ap3-use-walk", false, false));
             s.test("63-ap3-use-swap", c -> caseUse(c, "63-ap3-use-swap", true, false));
             s.test("63-ap3-use-on-block", c -> caseUse(c, "63-ap3-use-on-block", false, true));
@@ -734,48 +744,151 @@ public class Ap3RuntimeTests implements FabricClientGameTest {
     }
 
     /**
-     * 63-ap3-path-speedup (mod trapspeed-1225): he gets much faster (274 to 400) ten ticks into a two-node Path route. The
-     * route is planned again for the new speed that tick: he never stands, is never "lost", and ends on the last node.
+     * 63-ap3-path-end-* (mod ap3slide-1228): a Path route ends on its last node while he still slides. No key goes down
+     * after that and the node does not run again under him; put outside and back in, it does. {@code runOn}: a RUN on the
+     * same spot takes over and carries him off the node, which must not stop it either. Three routes a case.
      */
-    private static void casePathSpeedUp(Session c) {
+    private static void casePathEnd(Session c, double speed, boolean runOn) {
+        ClientGameTestContext ctx = c.ctx();
+        c.server().command("attribute @p minecraft:movement_speed base set " + speed);
+        List<String> bad = new ArrayList<>();
+        try {
+            for (int lap = 1; lap <= 3; lap++) {
+                double z = lane();
+                Object from = node("PATH", LANE_X0 + 3.0, z, 0f, 0f, 1.0, 3.0);
+                Object to = node("PATH", LANE_X0 + 24.0, z, 0f, 0f, 3.0, 3.0);
+                set(from, "pathStart", true);
+                set(to, "pathIndex", 2);
+                set(to, "pathEnd", true);
+                ctx.waitTicks(5);
+                if (runOn) {
+                    walkIntoRun(c, z, from, to, node("RUN", LANE_X0 + 24.0, z, -90f, 0f, 1.0, 3.0),
+                            node("STOP", LANE_X0 + 38.0, z, -90f, 0f, 3.0, 5.0));
+                } else {
+                    walkIntoRun(c, z, from, to);
+                }
+                int end = -1;
+                double endX = 0;
+                double endV = 0;
+                int keys = 0;
+                int again = 0;
+                for (int t = 0; t < 500 && (end < 0 || t < end + 60); t++) {
+                    ctx.waitTick();
+                    double[] now = onClient(ctx, mc -> {
+                        Input k = mc.player.input.keyPresses;
+                        Object active = Mod.field("ap3.Ap3Executor", "activeNode");
+                        return new double[]{mc.player.getX(), mc.player.getDeltaMovement().horizontalDistance(),
+                                k.forward() || k.backward() || k.left() || k.right() ? 1 : 0, active == from || active == to ? 1 : 0,
+                                contains(to, mc.player.position()) ? 1 : 0};
+                    });
+                    if (end < 0 && now[4] == 1 && now[3] == 0) {
+                        end = t;
+                        endX = now[0];
+                        endV = now[1];
+                    } else if (end >= 0) {
+                        keys += (int) now[2];
+                        again += (int) now[3];
+                    }
+                }
+                double rest = onClient(ctx, mc -> mc.player.getX());
+                String res = String.format(Locale.ROOT, "route %d: ended at %.2f moving %.3f a tick, then %d key tick(s), the node ran"
+                        + " again for %d tick(s), came to rest at %.2f (node at 24)", lap, endX - LANE_X0, endV, keys, again, rest - LANE_X0);
+                c.note(res);
+                if (end < 0 || endV < 0.01 || again > 0 || (runOn ? rest < LANE_X0 + 35 : keys > 0)) {
+                    bad.add(res);
+                }
+                if (!runOn) {
+                    c.server().command(String.format(Locale.ROOT, "tp @p %.3f %d %.3f", LANE_X0 + 16.0, FLOOR + 1, z));
+                    ctx.waitTicks(6);
+                    c.server().command(String.format(Locale.ROOT, "tp @p %.3f %d %.3f", LANE_X0 + 24.0, FLOOR + 1, z));
+                    boolean ran = false;
+                    for (int t = 0; t < 20 && !ran; t++) {
+                        ctx.waitTick();
+                        ran = onClient(ctx, mc -> Mod.field("ap3.Ap3Executor", "activeNode") == to);
+                    }
+                    if (!ran) {
+                        bad.add("route " + lap + ": put outside the end node and back in, it did not run");
+                    }
+                }
+            }
+            c.check(bad.isEmpty(), String.join(" | ", bad));
+        } finally {
+            c.server().command("attribute @p minecraft:movement_speed base set 0.1");
+        }
+    }
+
+    /**
+     * 63-ap3-path-speedup, -speeddown, -speedup-slow (mod ap3-speedup-1228): his speed changes ten ticks into a two-node Path
+     * route. The new plan is made for that speed and is driven: he never stands, never comes off the plan, and reaches
+     * the last node. Where he stops after it is not asserted: a Path end is where the route stops steering, not a place to brake.
+     * {@code beam} 2000: every re-plan uses up its 300 ms, as on a loaded PC, so it lands late
+     * or unfinished.
+     * Path nodes stand at yaw 0, as every placed one does ({@code clearUnusedFields}): the planner reads their box with no yaw.
+     */
+    private static void casePathSpeed(Session c, double before, double after, int beam, SameTick.Act act) {
         ClientGameTestContext ctx = c.ctx();
         double z = lane();
-        Object from = node("PATH", LANE_X0 + 3.0, z, -90f, 0f, 1.0, 3.0);
-        Object to = node("PATH", LANE_X0 + 44.0, z, -90f, 0f, 1.0, 3.0);
+        Object from = node("PATH", LANE_X0 + 3.0, z, 0f, 0f, 1.0, 3.0);
+        Object to = node("PATH", LANE_X0 + 40.0, z, 0f, 0f, 1.0, 3.0);
         set(from, "pathStart", true);
         set(to, "pathIndex", 2);
         set(to, "pathEnd", true);
-        c.server().command("attribute @p minecraft:movement_speed base set 0.274");
+        c.server().command("attribute @p minecraft:movement_speed base set " + before);
+        Object cfg = ModUnderTest.staticCall(P + "Ap3Config", "getInstance");
+        int hisBeam = (Integer) ModUnderTest.call(cfg, "getRouteBeam", new Class<?>[0], new Object[0]);
+        SameTick his = null;
         try {
             ctx.waitTicks(5);
+            if (act != null) {
+                Ap3SameTick1105Cases.rods(c);
+            }
             long mark = LogTap.mark();
             walkIntoRun(c, z, from, to);
+            his = act == null ? null : Ap3SameTick1105Cases.start(c, act, p -> p instanceof ServerboundMovePlayerPacket
+                    && Boolean.TRUE.equals(ModUnderTest.staticCall(EXEC, "isRunning")));
             int moving = 0;
-            int fasterAt = -1;
+            int changedAt = -1;
             int stood = 0;
             int arrived = -1;
             double x = onClient(ctx, mc -> mc.player.getX());
             for (int t = 0; t < 400 && arrived < 0; t++) {
                 ctx.waitTick();
                 double now = onClient(ctx, mc -> mc.player.getX());
+                boolean there = onClient(ctx, mc -> contains(to, mc.player.position()));
                 moving += now - x > 0.3 ? 1 : 0;
-                stood += fasterAt >= 0 && now < LANE_X0 + 40 && now - x < 0.05 ? 1 : 0;
-                if (fasterAt < 0 && moving == 10) {
-                    fasterAt = t;
-                    c.server().command("attribute @p minecraft:movement_speed base set 0.4");
+                stood += changedAt >= 0 && !there && now < LANE_X0 + 37 && now - x < 0.05 ? 1 : 0;
+                if (changedAt < 0 && moving == 10) {
+                    changedAt = t;
+                    ModUnderTest.call(cfg, "setRouteBeam", new Class<?>[]{int.class}, new Object[]{beam});
+                    c.server().command("attribute @p minecraft:movement_speed base set " + after);
                 }
-                arrived = now > LANE_X0 + 43.0 ? t : -1;
+                arrived = there ? t : -1;
                 x = now;
             }
+            Ap3SameTick1105Cases.close(c, his);
+            if (his != null) {
+                c.note(his.report());
+                String why = his.verdict("Path at a new speed");
+                c.check(why == null, why);
+            }
+            ctx.waitTicks(30);
+            double end = onClient(ctx, mc -> mc.player.getX());
+            boolean onNode = onClient(ctx, mc -> contains(to, mc.player.position()));
             List<String> said = LogTap.since(mark).stream().filter(l -> l.contains("[AP3 route]")
-                    && (l.contains("movement speed") || l.contains("off the plan") || l.contains("planned "))).toList();
-            String res = "faster at tick " + fasterAt + ", at the last node " + (arrived < 0 ? "never" : (arrived - fasterAt) + " ticks later")
-                    + ", stood " + stood + " tick(s) | " + String.join(" | ", said);
+                    && (l.contains("movement speed") || l.contains("off the plan") || l.contains("planned ")
+                    || l.contains(" late ") || l.contains("settings: re-"))).toList();
+            String res = String.format(Locale.ROOT, "changed at tick %d, on the last node %s, stood %d tick(s), ended at %.2f (node at 40, on it %s) | ",
+                    changedAt, arrived < 0 ? "never" : (arrived - changedAt) + " ticks later", stood, end - LANE_X0, onNode)
+                    + String.join(" | ", said);
             c.note(res);
-            if (fasterAt < 0 || arrived < 0 || arrived - fasterAt > 45 || stood > 0 || said.stream().anyMatch(l -> l.contains("lost"))) {
+            if (changedAt < 0 || arrived < 0 || arrived - changedAt > (after > before ? 35 : 50) || stood > 0
+                    || said.stream().noneMatch(l -> l.contains("movement speed")) || said.stream().anyMatch(l -> l.contains("off the plan"))) {
                 throw new AssertionError(res);
             }
         } finally {
+            Ap3SameTick1105Cases.close(c, his);
+            c.server().command("clear @p minecraft:blaze_rod");
+            ModUnderTest.call(cfg, "setRouteBeam", new Class<?>[]{int.class}, new Object[]{hisBeam});
             c.server().command("attribute @p minecraft:movement_speed base set 0.1");
         }
     }

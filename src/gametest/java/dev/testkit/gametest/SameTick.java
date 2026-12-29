@@ -38,7 +38,8 @@ import java.util.function.Predicate;
  *   <li>{@link Act#CLICK}: a container click on an empty player slot of the open menu at END (a mouse click between
  *       ticks), so it lands in the next server tick ahead of the START actors.</li>
  *   <li>{@link Act#TP}: nothing is put in; the case has the server teleport him, and his teleport accept (with its echo)
- *       is the action (grimgapA-1105: a feature acting in the tick he answers a teleport).</li>
+ *       is the action (grimgapA-1105: a feature acting in the tick he answers a teleport). The answer to a warp the feature
+ *       cast itself is not his: see {@link #onReceived}.</li>
  *   <li>{@link Act#USE_KEY}: a click of the use key at END, so the next tick's {@code handleKeybinds} sends the right
  *       click as vanilla does (on a block use_item_on then use_item), after {@code gameMode.tick} has sent a pending hotbar
  *       change, and a feature sees it queued at START as it sees his real clicks. His packets are the uses and interacts
@@ -53,11 +54,31 @@ import java.util.function.Predicate;
  *       feature's packets in the tick (a hotbar swap behind it is PacketOrderE).</li>
  * </ul>
  * Packets sent while the player's action runs (or, for SWAP / ATTACK / DIG, the packet vanilla sends for it next tick)
- * are his; a teleport accept is marked (T) and is neither. Everything else matching the case's predicate is the feature's.
+ * are his, except the {@link #NEVER_HIS} types; a teleport accept is marked (T) and is neither. Everything else matching the case's predicate is the feature's.
  */
 public final class SameTick implements AutoCloseable {
 
-    public enum Act { USE, ATTACK, DIG, SWAP, CLICK, SCREEN_CLICK, TP, DIG_HELD, USE_KEY, OPEN_CLICK, CLOSE, USE_CLICK, KEY_OPEN_CLICK, MOVE, USE_FIRST, HOTBAR_USE }
+    public enum Act { USE, ATTACK, DIG, SWAP, CLICK, SCREEN_CLICK, TP, DIG_HELD, USE_KEY, OPEN_CLICK, CLOSE, USE_CLICK, KEY_OPEN_CLICK, MOVE, USE_FIRST, HOTBAR_USE,
+        /** His drop key, a class ability in a dungeon. */
+        DROP,
+        /** His bow (slotA) drawn on one go and let go on the next; the release is his action. */
+        BOW;
+
+        /** DROP / BOW: vanilla's handleKeybinds sends it, behind every packet a feature sent at the tick's START. */
+        public boolean lateKey() {
+            return this == DROP || this == BOW;
+        }
+    }
+
+    /**
+     * Types no click, swap or screen action of his sends: vanilla sends them from the tick loop or in answer to the server.
+     * The mod can flush ones it held (Blink's pongs) inside his action, which proves nothing about where his click went.
+     */
+    private static final java.util.Set<String> NEVER_HIS = java.util.Set.of("pong", "keep_alive", "ping_request",
+            "chunk_batch_received", "client_tick_end", "move_player_pos", "move_player_pos_rot", "move_player_rot",
+            "move_player_status_only", "player_input", "player_loaded");
+    /** {@link #NEVER_HIS} packets that went out while his action ran, by type, for the report. */
+    private final java.util.Map<String, Integer> flushed = new java.util.TreeMap<>();
 
     private static final Identifier LATE = Identifier.parse("testkit:sametick_late");
     private static boolean hooked;
@@ -75,6 +96,8 @@ public final class SameTick implements AutoCloseable {
     private String injectHit;
     /** USE_CLICK: his press queued at END, sent at the next START LATE. */
     private boolean clickQueued;
+    private volatile boolean ghostGuard = true;
+    private volatile int ghostSkips;
     private int tick;
     /** Injections still allowed; -1 (the default) is no limit. See {@link #allow}. */
     private volatile int left = -1;
@@ -108,6 +131,28 @@ public final class SameTick implements AutoCloseable {
         this.slotA = slotA;
         this.slotB = slotB;
         this.prevTap = PacketTrace.tap;
+        this.prevInTap = PacketTrace.inTap;
+    }
+
+    private final java.util.function.Consumer<Packet<?>> prevInTap;
+    private java.util.function.Consumer<Packet<?>> inTap;
+    /** Item uses sent and not yet answered by a warp. */
+    private final java.util.concurrent.atomic.AtomicInteger usesOut = new java.util.concurrent.atomic.AtomicInteger();
+    /** For each position packet not yet answered, in order: whether a warp cast here made it. */
+    private final java.util.Queue<Boolean> answers = new java.util.concurrent.ConcurrentLinkedQueue<>();
+    private int ownWarps;
+
+    /**
+     * TP (network thread): a position packet that puts him more than a block off while an item use is unanswered is the
+     * landing of a warp the feature cast. Every route has those, so counted as his they would pass any case by themselves.
+     */
+    private void onReceived(Packet<?> p) {
+        if (prevInTap != null) prevInTap.accept(p);
+        if (!(p instanceof net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket pos)) return;
+        net.minecraft.client.player.LocalPlayer me = Minecraft.getInstance().player;
+        boolean far = me != null && !pos.relatives().contains(net.minecraft.world.entity.Relative.X)
+                && me.position().distanceTo(pos.change().position()) > 1.0;
+        answers.add(far && usesOut.getAndUpdate(n -> Math.max(0, n - 1)) > 0);
     }
 
     /**
@@ -136,8 +181,69 @@ public final class SameTick implements AutoCloseable {
         }
         SameTick s = new SameTick(act, every, feature, slotA, slotB);
         PacketTrace.tap = s::onSent;
+        if (act == Act.TP) PacketTrace.inTap = s.inTap = s::onReceived;
+        dev.testkit.harness.HeldProbe.sink = s::onHeld;
         active = s;
         return s;
+    }
+
+    /** Server ticks in which the mod held an act of its own back for his action, and who did first ({@link dev.testkit.harness.HeldProbe}). */
+    private int held;
+    private String heldBy = "";
+    private int heldWindow = -1;
+
+    public int held() {
+        synchronized (window) {
+            return held;
+        }
+    }
+
+    private void onHeld(String what, String who) {
+        if (!heldForHim(what)) return;
+        synchronized (window) {
+            if (heldWindow == windowNo) return;
+            heldWindow = windowNo;
+            if (held++ == 0) heldBy = "#" + (windowNo + 1) + " " + who + ": " + what;
+        }
+    }
+
+    /** Whether the mod's reason is about this act: his queued press, the menu his click went into, or the teleport he answers. */
+    private boolean heldForHim(String what) {
+        return switch (act) {
+            case ATTACK, DIG, DIG_HELD -> what.equals("attack") || what.equals("deny his own attack click goes this tick");
+            case USE_KEY, USE_CLICK -> what.equals("use");
+            case HOTBAR_USE -> what.equals("use") || what.equals("hotbar");
+            case TP -> what.equals("deny a server position packet this tick") || what.equals("deny settling after a teleport");
+            case CLICK, SCREEN_CLICK, OPEN_CLICK, KEY_OPEN_CLICK, CLOSE -> (what.equals("deny a container screen is open")
+                    || what.equals("deny a headless container is open") || what.equals("deny settling after a screen transition"))
+                    && inputWindow == windowNo + 1;
+            case DROP, BOW -> what.equals("key") || what.equals("deny his own key goes this tick");
+            default -> false;
+        };
+    }
+
+    /**
+     * His action met the feature's: one server tick carried both, his went in for a tick of the feature's (vanilla or the
+     * mod kept it off the wire), or the mod held an act of its own back for it. A teleport he answers also counts when the
+     * feature's packet came in the very next server tick: a landing holds a route by its own checks, not the gate's.
+     */
+    public boolean met() {
+        synchronized (window) {
+            return !both.isEmpty() || inputMet > 0 || held > 0 || act == Act.TP && featureRightAfterHis > 0;
+        }
+    }
+
+    private volatile boolean untilMet;
+
+    /**
+     * His action goes in until it has {@link #met} the feature's, {@code max} times at most, then the feature is left alone.
+     * For a feature that waits for his click: one in every tick would hold it up for good, one armed on the line the feature
+     * prints as it acts goes in a tick late.
+     */
+    public SameTick untilMet(int max) {
+        left = max;
+        untilMet = true;
+        return this;
     }
 
     /** See {@link #behindFeature()}. */
@@ -179,7 +285,7 @@ public final class SameTick implements AutoCloseable {
         java.util.function.BooleanSupplier fw = forceWhen;
         boolean byForce = fw != null && fw.getAsBoolean();   // read every tick: the supplier may count
         if (!byForce && (every == Integer.MAX_VALUE || k % every != 0 || freeEvery > 0 && (k / every) % freeEvery == freeEvery - 1 && !(keepWhen != null && keepWhen.getAsBoolean()))) return;
-        if (left == 0 || (heldOnly && heldSlot() != slotA && heldSlot() != slotB)) return;
+        if (left == 0 || untilMet && met() || (heldOnly && heldSlot() != slotA && heldSlot() != slotB) || behindScreen(mc)) return;
         if (left > 0) left--;
         int before = done;
         injecting = true;
@@ -216,6 +322,19 @@ public final class SameTick implements AutoCloseable {
                     // coming at START_CLIENT_TICK the way it sees his real clicks.
                     net.minecraft.client.KeyMapping.click(mc.options.keyUse.getDefaultKey());
                     done++;
+                }
+                case DROP -> {
+                    net.minecraft.client.KeyMapping.click(mc.options.keyDrop.getDefaultKey());
+                    done++;
+                }
+                case BOW -> {
+                    boolean drawn = mc.player.isUsingItem();
+                    mc.options.keyUse.setDown(!drawn);
+                    if (drawn) {
+                        done++;
+                    } else {
+                        net.minecraft.client.KeyMapping.click(mc.options.keyUse.getDefaultKey());
+                    }
                 }
                 case HOTBAR_USE -> {
                     net.minecraft.client.KeyMapping.click(mc.options.keyHotbarSlots[slotA].getDefaultKey());
@@ -310,12 +429,16 @@ public final class SameTick implements AutoCloseable {
     private void sendClick(Minecraft mc) {
         if (!clickQueued || mc.player == null) return;
         clickQueued = false;
-        if (!mc.options.keyUse.consumeClick()) return;
+        if (!mc.options.keyUse.consumeClick() || behindScreen(mc)) return;
         injecting = true;
         try {
             java.lang.reflect.Method pick = Minecraft.class.getDeclaredMethod("pick", float.class);
             pick.setAccessible(true);
             pick.invoke(mc, 1.0f);
+            if (ghostGuard && onUnconfirmedBlock(mc)) {
+                ghostSkips++;
+                return;
+            }
             injectHit = hitType(mc);
             java.lang.reflect.Method use = Minecraft.class.getDeclaredMethod("startUseItem");
             use.setAccessible(true);
@@ -408,17 +531,23 @@ public final class SameTick implements AutoCloseable {
             // A teleport accept is marked (T) and never counts as his action: every warp has one, so it would make any
             // route case "share" a tick without his action in it.
             boolean accept = p instanceof ServerboundAcceptTeleportationPacket;
+            if (p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket) usesOut.incrementAndGet();
+            boolean ownWarp = accept && act == Act.TP && Boolean.TRUE.equals(answers.poll());
+            if (ownWarp) ownWarps++;
+            boolean hisTp = accept && act == Act.TP && !ownWarp;
             // A held-item change inside his use / click is a slot someone set earlier (vanilla sends it first): his only
             // in SWAP, by its slot.
             boolean carried = p instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
-            if (accept && act == Act.TP) done++;
+            if (hisTp) done++;
             // 26.2: a use the feature sends is followed at once by its own swing (vanilla's startUseItem), the same packet class as his
             // bare swing; 26.3 sends none, and its attack is a Punch. That swing is the feature's, never his.
             boolean useSwing = afterFeatUse && p.getClass().getSimpleName().contains("Swing");
             // MOVE: his own walking, a position packet that is not the echo of a teleport.
             boolean walk = act == Act.MOVE && p instanceof ServerboundMovePlayerPacket && !echo;
             if (walk) done++;
-            boolean mine = walk || (injecting && !accept && !carried) || (accept && act == Act.TP)
+            boolean never = injecting && NEVER_HIS.contains(name);
+            if (never) flushed.merge(name, 1, Integer::sum);
+            boolean mine = walk || (injecting && !never && !accept && !carried) || hisTp
                     || ((act == Act.SWAP || act == Act.HOTBAR_USE) && p instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket h
                     && (h.getSlot() == slotA || h.getSlot() == slotB))
                     || (act == Act.ATTACK && "attack".equals(name) && !feature.test(p))
@@ -434,8 +563,11 @@ public final class SameTick implements AutoCloseable {
                     // DIG with digAnywhere: his click may find only air (a held cast's pick is a miss), then his dig is its swing.
                     || (act == Act.DIG && digAnywhere != null && dev.testkit.compat.McPackets.isSwing(p))
                     || ((act == Act.DIG || act == Act.DIG_HELD) && p instanceof net.minecraft.network.protocol.game.ServerboundPlayerActionPacket
-                    && !feature.test(p));
-            boolean feat = !mine && !accept && feature.test(p);
+                    && !feature.test(p))
+                    || lateKeyPacket(p);
+            // BOW: the use that starts his draw is neither the feature's nor the action under test.
+            boolean draw = act == Act.BOW && p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket && heldSlot() == slotA;
+            boolean feat = !mine && !accept && !draw && feature.test(p);
             afterFeatUse = feat && p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket;
             if (mine && winFeature && featureSinceEnd && !winPlayerAfter) {
                 winPlayerAfter = true;
@@ -445,6 +577,7 @@ public final class SameTick implements AutoCloseable {
             if (mine && p instanceof net.minecraft.network.protocol.game.ServerboundInteractPacket) hisInteracts++;
             if (feat) {
                 winFeature = featureSinceEnd = true;
+                winFeaturePackets++;
                 featurePackets++;
             }
             // USE / USE_CLICK: his packets carry what his crosshair was on ({MISS} / {BLOCK} / {ENTITY}).
@@ -457,12 +590,23 @@ public final class SameTick implements AutoCloseable {
         }
     }
 
+    private boolean lateKeyPacket(Packet<?> p) {
+        if (!act.lateKey() || !(p instanceof net.minecraft.network.protocol.game.ServerboundPlayerActionPacket a)) return false;
+        return switch (a.getAction()) {
+            case DROP_ITEM, DROP_ALL_ITEMS -> act == Act.DROP;
+            case RELEASE_USE_ITEM -> act == Act.BOW;
+            default -> false;
+        };
+    }
+
     /** The feature's packet went out since the last client tick end: what he sends behind one belongs to his next tick. */
     private boolean featureSinceEnd;
     /** The server tick before this one carried his action. */
     private boolean prevPlayer;
     private boolean prevFeature;
     private int playerRightAfterFeature;
+    /** Server ticks carrying the feature's packet straight after a tick of his. */
+    private int featureRightAfterHis;
     private boolean prevFeature2;
     private int playerWithinTwoAfterFeature;
 
@@ -500,6 +644,16 @@ public final class SameTick implements AutoCloseable {
     }
 
     private int windowNo;
+    private int lastHisTick = -1;
+    private int lastFeatureTick = -1;
+    private int nearest = -1;
+
+    /** Fewest server ticks between one that carried his action and one that carried the feature's packet: 0 they shared one, -1 either is missing. */
+    public int nearest() {
+        synchronized (window) {
+            return nearest;
+        }
+    }
 
     private void closeWindow() {
         windowNo++;
@@ -510,11 +664,18 @@ public final class SameTick implements AutoCloseable {
         }
         if (winPlayer && firstPlayerWindow.isEmpty()) firstPlayerWindow = "#" + windowNo + " " + String.join(" ", window);
         if (winPlayer && !winFeature && prevFeature) playerRightAfterFeature++;
+        if (winFeature && !winPlayer && prevPlayer) featureRightAfterHis++;
         if (winPlayer && !winFeature && (prevFeature || prevFeature2)) playerWithinTwoAfterFeature++;
         prevFeature2 = prevFeature;
         prevFeature = winFeature;
         prevPlayer = winPlayer;
         tickNo++;
+        if (winPlayer) lastHisTick = tickNo;
+        if (winFeature) lastFeatureTick = tickNo;
+        if ((winPlayer || winFeature) && lastHisTick >= 0 && lastFeatureTick >= 0) {
+            int apart = Math.abs(lastHisTick - lastFeatureTick);
+            nearest = nearest < 0 ? apart : Math.min(nearest, apart);
+        }
         if (winFeature) {
             featureWindows++;
             if (featureTicks.length() < 400) featureTicks.append(' ').append(tickNo).append(winPlayer ? "+P" : "");
@@ -525,10 +686,26 @@ public final class SameTick implements AutoCloseable {
             if (playerTicks.length() < 500) playerTicks.append(' ').append(tickNo);
         }
         if (winFeature && winPlayer && both.size() < 400) both.add(String.join(" ", window));
+        if (winFeaturePackets > burst) {
+            burst = winFeaturePackets;
+            burstMet = winPlayer || inputWindow == windowNo;
+        }
+        winFeaturePackets = 0;
         window.clear();
         winFeature = false;
         winPlayer = false;
         winPlayerAfter = false;
+    }
+
+    private int winFeaturePackets;
+    private int burst;
+    private boolean burstMet;
+
+    /** His action was in, or went in for, the server tick with the most feature packets, {@code min} at least (a release of held answers). */
+    public boolean burstMet(int min) {
+        synchronized (window) {
+            return burst >= min && burstMet;
+        }
     }
 
     /** The feature's server ticks (numbered from the start; "+P" = his action was in it too), for a note. */
@@ -604,6 +781,12 @@ public final class SameTick implements AutoCloseable {
     /** As {@link #verdict(String)}; {@code apart}: the feature must wait out his action (both out, never one tick). */
     public String verdict(String what, boolean apart) {
         if (done == 0) return what + ": his action never went in (nothing tested)";
+        if (act.lateKey()) {
+            // Vanilla sends neither behind a use, block click or attack in one tick (GrimAC PacketOrderG / PacketOrderI).
+            return !met() ? what + ": his key never met the feature's packet - nothing tested (" + report() + ")"
+                    : playerAfterFeature() > 0 ? what + ": his key went out behind the feature's packet in one server tick (" + report() + ")"
+                    : featureWindows() == 0 ? what + ": the feature sent nothing (" + report() + ")" : null;
+        }
         if (act == Act.KEY_OPEN_CLICK) { // see keyOpenClick: his click goes at the end of the tick after the one the screen opened in (AP3 stopped on his screen, the server heard zero input first)
             return featureWindows() > 0 && playerWithinTwoAfterFeature() > 0 ? null
                     : what + ": the feature's packets and his click did not go out within two server ticks (" + report() + ")";
@@ -623,6 +806,37 @@ public final class SameTick implements AutoCloseable {
     /** Only the next {@code n} injections go in (0: none until the next allow): his action around one moment. */
     public void allow(int n) {
         left = n;
+    }
+
+    /**
+     * USE_CLICK, on by default: his click is left out while his crosshair is on a block only his client has (one his own
+     * earlier click placed and the server has not answered yet, as the Superboom's TNT that the server refuses). GrimAC
+     * learns a placed block from the movement packet after the click, so a standing player's next click on it is judged
+     * against air (AirLiquidPlace) with or without the mod. {@code false} sends those clicks too.
+     */
+    public SameTick ghostGuard(boolean on) {
+        ghostGuard = on;
+        return this;
+    }
+
+    /** His clicks {@link #ghostGuard} left out. */
+    public int ghostSkips() {
+        return ghostSkips;
+    }
+
+    /** The block under his crosshair is a client prediction the server has not acknowledged yet. */
+    private static boolean onUnconfirmedBlock(Minecraft mc) throws ReflectiveOperationException {
+        if (mc.level == null || !(mc.hitResult instanceof net.minecraft.world.phys.BlockHitResult hit)
+                || hit.getType() != net.minecraft.world.phys.HitResult.Type.BLOCK) {
+            return false;
+        }
+        java.lang.reflect.Field handler = net.minecraft.client.multiplayer.ClientLevel.class
+                .getDeclaredField("blockStatePredictionHandler");
+        handler.setAccessible(true);
+        Object predictions = handler.get(mc.level);
+        java.lang.reflect.Field pending = predictions.getClass().getDeclaredField("serverVerifiedStates");
+        pending.setAccessible(true);
+        return ((java.util.Map<?, ?>) pending.get(predictions)).containsKey(hit.getBlockPos().asLong());
     }
 
     private volatile int freeEvery;
@@ -699,12 +913,27 @@ public final class SameTick implements AutoCloseable {
         return this;
     }
 
+    private volatile boolean noScreen;
+
+    /** His action goes in only with no screen open, and a press a screen opens over is dropped, as vanilla's handleKeybinds does. */
+    public SameTick noScreen() {
+        noScreen = true;
+        return this;
+    }
+
+    private boolean behindScreen(Minecraft mc) {
+        return noScreen && dev.testkit.compat.McCompat.screen(mc) != null;
+    }
+
     /** One line for the case's note: counts and the first few shared ticks. */
     public String report() {
         synchronized (window) {
             return act + ": his action x" + done + (armedAtOnce ? " (its start signal held from the first tick)" : "")
-                    + ", feature ticks " + featureWindows + ", his ticks " + playerWindows + ", his input in a feature tick x" + inputMet
-                    + (inputMet > 0 ? " [" + inputMetWindow + "]" : "") + ", his after the feature's " + playerAfterFeature + ", SHARED " + both.size() + (both.isEmpty() ? " (the feature's first tick: " + firstFeature() + ", his first tick [" + firstPlayerWindow + "]; his ticks e.g. " + hisOnly + ")" : " e.g. [" + String.join("] [",
+                    + (act == Act.TP ? " (" + ownWarps + " landing(s) of its own warps not counted)" : "")
+                    + ", feature ticks " + featureWindows + " (at most " + burst + " packets in one" + (burstMet ? ", with his" : "") + ")"
+                    + ", his ticks " + playerWindows + ", his input in a feature tick x" + inputMet
+                    + (inputMet > 0 ? " [" + inputMetWindow + "]" : "")
+                    + ", the mod held its act for his x" + held + (held > 0 ? " [" + heldBy + "]" : "") + ", the feature's right after his x" + featureRightAfterHis + ", his after the feature's " + playerAfterFeature + (flushed.isEmpty() ? "" : ", not counted as his (flushed during it) " + flushed) + ", nearest " + nearest + ", SHARED " + both.size() + (both.isEmpty() ? " (the feature's first tick: " + firstFeature() + ", his first tick [" + firstPlayerWindow + "]; his ticks e.g. " + hisOnly + ")" : " e.g. [" + String.join("] [",
                     both.subList(0, Math.min(3, both.size()))) + "]");
         }
     }
@@ -715,8 +944,10 @@ public final class SameTick implements AutoCloseable {
         SHARE,
         /** Both acted, never in one server tick (the feature waits for his action, or the two cannot meet). */
         APART,
-        /** Both went out on the wire (in one server tick or apart); GrimAC's flags decide the rest (the harness fails a flagged case). */
+        /** Both went out on the wire, in one server tick or apart: no same-tick claim. See {@link #MET}. */
         ACTED,
+        /** The two met in one of the server's ticks, on the wire or because the mod gave way ({@link SameTick#met}); GrimAC's flags decide the rest. */
+        MET,
         /** The feature acted and none of his action reached the wire (the feature holds it). */
         HELD,
         /** His action went in for one of the feature's own server ticks, where vanilla may drop it; GrimAC's flags decide the rest. */
@@ -738,13 +969,18 @@ public final class SameTick implements AutoCloseable {
         });
         String r = st.report();
         lastBoth = st.both();
-        c.note(what + " " + r);
+        c.note(what + " " + r + ", want " + want);
         c.check(st.done() > 0, what + ": his action never went in (nothing tested)");
         c.check(st.featureWindows() > 0, what + ": the feature sent nothing (nothing tested; " + r + ")");
+        if (st.act.lateKey()) {
+            String why = st.verdict(what);
+            c.check(why == null, why);
+        }
         switch (want) {
             case SHARE -> c.check(st.both() > 0, what + ": no server tick carried both the feature's packet and his ("
                     + r + ")");
             case ACTED -> c.check(st.playerWindows() > 0, what + ": his action never reached the wire (" + r + ")");
+            case MET -> c.check(st.met(), what + ": his action never met the feature's in a server tick - nothing tested (" + r + ")");
             case APART -> c.check(st.playerWindows() > 0 && st.both() == 0, what + ": want both apart (" + r + ")");
             case INPUT -> c.check(st.inputMet() > 0, what + ": his action never went in for a server tick of the feature's (" + r + ")");
             case HELD -> c.check(st.playerWindows() == 0, what + ": his action reached the wire (" + r + ")");
@@ -757,7 +993,10 @@ public final class SameTick implements AutoCloseable {
         if (closed) return;
         closed = true;
         active = null;
+        dev.testkit.harness.HeldProbe.sink = null;
         if (act == Act.DIG_HELD) Minecraft.getInstance().options.keyAttack.setDown(false);
+        if (act == Act.BOW) Minecraft.getInstance().options.keyUse.setDown(false);
         PacketTrace.tap = prevTap;
+        if (inTap != null && PacketTrace.inTap == inTap) PacketTrace.inTap = prevInTap;
     }
 }

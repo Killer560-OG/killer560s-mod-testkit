@@ -68,6 +68,9 @@ final class Ap3R3GrimCases {
     private Ap3R3GrimCases() {
     }
 
+    static final String BREAKER = "minecraft:diamond_pickaxe[custom_data={id:\"DUNGEONBREAKER\"},unbreakable={},tool={default_mining_speed:500.0,"
+            + "rules:[{blocks:\"#minecraft:mineable/pickaxe\",speed:500.0,correct_for_drops:true}]},lore=[{text:\"Charges: 20/20\",italic:false}]]";
+
     static void register(Session s) {
         for (Spec spec : new Spec[]{R3, R2}) {
             for (SameTick.Act a : new SameTick.Act[]{null, SameTick.Act.USE, SameTick.Act.SWAP, SameTick.Act.TP}) {
@@ -78,6 +81,11 @@ final class Ap3R3GrimCases {
         }
         add(s, R2.prefix + "leap-tp", c -> leap(c, false));
         add(s, R2.prefix + "leap-tp-vanilla", c -> leap(c, true));
+    }
+
+    /** Route 2 once, with nothing of his in the way. */
+    static void route2(Session c) throws Exception {
+        run(c, R2, null, 1);
     }
 
     /** A server teleport of 9 blocks while the walk holds its keys (AP3's, or the same keys held by hand with AP3 off): GrimAC must stay silent. */
@@ -184,9 +192,7 @@ final class Ap3R3GrimCases {
         try {
             c.server().command("forceload add " + area);
             c.server().sync(30);
-            c.server().command("item replace entity @p hotbar.2 with minecraft:diamond_pickaxe[custom_data={id:\"DUNGEONBREAKER\"},"
-                    + "unbreakable={},tool={default_mining_speed:500.0,rules:[{blocks:\"#minecraft:mineable/pickaxe\",speed:500.0,"
-                    + "correct_for_drops:true}]},lore=[{text:\"Charges: 20/20\",italic:false}]]");
+            c.server().command("item replace entity @p hotbar.2 with " + BREAKER);
             c.server().command("attribute @p minecraft:movement_speed base set 0.6");
             c.server().command("effect give @p minecraft:fire_resistance 999 0 true");
             c.server().command("effect give @p minecraft:resistance 999 4 true"); // a 55-block fall in the route, no physics change

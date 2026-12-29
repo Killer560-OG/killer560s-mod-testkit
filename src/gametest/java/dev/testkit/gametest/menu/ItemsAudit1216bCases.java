@@ -144,7 +144,7 @@ final class ItemsAudit1216bCases {
             Object before = Mod.field(shared, "ahScanInFlight");
             try {
                 Mod.setField(shared, "ahScanInFlight", new java.util.concurrent.ConcurrentHashMap<String, Long>());
-                Mod.call(shared, "processAuctionPage", page, Set.of("TK_AH_STACK"));
+                Mod.call(shared, "processAuctionPage", page);
                 return new HashMap<>((Map<String, Long>) Mod.field(shared, "ahScanInFlight"));
             } finally {
                 Mod.setField(shared, "ahScanInFlight", before);

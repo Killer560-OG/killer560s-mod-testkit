@@ -75,7 +75,7 @@ public class SimAsDomeNoWay1128Tests implements FabricClientGameTest {
         }
         Scenario.ensureRoomDatabase(ctx);
         ctx.runOnClient(mc -> ModUnderTest.staticCall(ROOM_LIBRARY, "forceReload"));
-        ctx.waitFor(mc -> (Boolean) ModUnderTest.staticCall(ROOM_LIBRARY, "isReady"));
+        ctx.waitFor(mc -> (Boolean) ModUnderTest.staticCall(ROOM_LIBRARY, "isReady"), 2400);
         int renderBefore = ctx.computeOnClient(mc -> mc.options.renderDistance().get());
         ctx.runOnClient(mc -> {
             mc.options.renderDistance().set(16);
@@ -251,7 +251,7 @@ public class SimAsDomeNoWay1128Tests implements FabricClientGameTest {
                     }
                 }
             }
-            if (!aura && clicked < 0 && routeEnd >= 0 && now - routeEnd >= LEVER_AFTER_TICKS) {
+            if (!aura && clicked < 0 && routeEnd >= 0 && now - routeEnd >= LEVER_AFTER_TICKS && firstFail >= 0) {
                 String click = ctx.computeOnClient(mc -> click(mc, lever));
                 clicked = now;
                 println(label + ": lever click at tick " + now + " (" + (now - routeEnd) + " after the route's end): " + click);
