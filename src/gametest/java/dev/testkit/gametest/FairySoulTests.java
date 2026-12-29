@@ -65,6 +65,9 @@ public class FairySoulTests implements FabricClientGameTest {
     record Node(int id, int x, int y, int z, boolean soul, int... next) {
     }
 
+    /** The soul click and the pearl throw with his own action in their tick (see {@link #sameTick}): case name endings. */
+    private static final List<String> SAME = List.of("use", "attack", "swap", "click", "tp", "second");
+
     @Override
     public void runTest(ClientGameTestContext ctx) {
         if (!Mod.isCheat()) {
@@ -84,11 +87,18 @@ public class FairySoulTests implements FabricClientGameTest {
                     Scenario.skipped(n, "Auto Fairy Souls is cheat build only (746 checks the legit jar does not walk)");
                 }
             }
+            for (String how : SAME) {
+                for (String n : List.of(sameName(false, how), sameName(true, how))) {
+                    if (!Scenario.skip(n)) {
+                        Scenario.skipped(n, "Auto Fairy Souls is cheat build only");
+                    }
+                }
+            }
             return;
         }
         // Each case is its own server and arena: one failing must not hide the rest.
         AssertionError first = null;
-        for (java.util.function.Consumer<ClientGameTestContext> c : List.<java.util.function.Consumer<ClientGameTestContext>>of(
+        List<java.util.function.Consumer<ClientGameTestContext>> cases = new ArrayList<>(List.of(
                 FairySoulTests::walk, FairySoulTests::ladder, FairySoulTests::godPotion, FairySoulTests::corrections,
                 FairySoulTests::failsafes, FairySoulTests::knockback, FairySoulTests::death,
                 FairySoulTests::rotationControl, FairySoulTests::settings, FairySoulTests::overshoot,
@@ -99,7 +109,12 @@ public class FairySoulTests implements FabricClientGameTest {
                 FairySoulTests::doorway, FairySoulTests::guide, FairySoulTests::guideAllFound,
                 FairySoulTests::buried, FairySoulTests::graphSwap, FairySoulTests::highSpeedApproach,
                 c -> highSpeedApproach(c, "1216-same-fairy-approach-use", SameTick.Act.USE),
-                c -> highSpeedApproach(c, "1216-same-fairy-approach-swap", SameTick.Act.SWAP))) {
+                c -> highSpeedApproach(c, "1216-same-fairy-approach-swap", SameTick.Act.SWAP)));
+        for (String how : SAME) {
+            cases.add(c -> sameTick(c, false, how));
+            cases.add(c -> sameTick(c, true, how));
+        }
+        for (java.util.function.Consumer<ClientGameTestContext> c : cases) {
             try {
                 c.accept(ctx);
             } catch (AssertionError e) {
@@ -1270,6 +1285,109 @@ public class FairySoulTests implements FabricClientGameTest {
                     check(r.ticks < 400, "the soul took " + r.ticks + " ticks at speed 600 (want under 400: a standing"
                             + " approach gives up after 2.5 s a try)");
                 });
+    }
+
+    private static String sameName(boolean pearl, String how) {
+        return (pearl ? "1222-same-fairy-pearl-" : "1222-same-fairy-soul-") + how;
+    }
+
+    /**
+     * grim-sametick-gaps-1222: the automatic click on a soul (1222-same-fairy-soul-*) and the pearl thrown out of a pit
+     * (1222-same-fairy-pearl-*) with his right click, left click, hotbar key, inventory click or a server teleport in the tick
+     * it goes out: the one after the look was locked. {@code second}: a second soul in reach, or a second pearl asked for on
+     * every tick of the first.
+     */
+    private static void sameTick(ClientGameTestContext ctx, boolean pearl, String how) {
+        SameTick.Act act = SameTickActs.WORLD.get(how);
+        boolean second = act == null;
+        String hopper = "pathfinding.EnderPearlHopper";
+        int cx = -820;
+        int cz = (pearl ? 2700 : 2500) + 32 * SAME.indexOf(how);
+        Scenario.run(ctx, sameName(pearl, how), (server, scenario) -> {
+            if (pearl) {
+                pitArena(server, cx, cz, false).build();
+            } else {
+                TestMap.on(server).floor(cx - 10, 150, cz - 10, cx + 10, cz + 10)
+                        .fill(cx - 10, 151, cz - 10, cx + 10, 156, cz + 10, "air")
+                        .survival().surface(151).spawn(cx - 1.5, cz + 0.5, -90f).build();
+            }
+        }, (server, scenario) -> {
+            java.util.function.BooleanSupplier locked = () -> (Boolean) Mod.staticCall("pathfinding.WalkCamera", "isLocked")
+                    && (!pearl || (Boolean) Mod.staticCall(hopper, "isBusy") && (Long) Mod.field(hopper, "thrownAtTick") == Long.MIN_VALUE);
+            java.util.function.BooleanSupplier when = SameTickActs.firstTicks(() -> locked.getAsBoolean() ? "aimed" : null,
+                    act == SameTick.Act.ATTACK ? 1 : 2);
+            int clicksStart = ctx.computeOnClient(mc -> (Integer) Mod.staticCall(RUNNER, "clicksSent"));
+            // A teleport takes a tick or two to arrive, so it goes every third tick of the whole aim, not from the lock.
+            java.util.function.BooleanSupplier aiming = () -> pearl ? (Boolean) Mod.staticCall(hopper, "isBusy")
+                    && (Long) Mod.field(hopper, "thrownAtTick") == Long.MIN_VALUE
+                    : "COLLECT".equals(String.valueOf(Mod.field(RUNNER, "state"))) && (Integer) Mod.staticCall(RUNNER, "clicksSent") == clicksStart
+                    || (Boolean) Mod.staticCall("pathfinding.WalkCamera", "isLocked") && (Integer) Mod.staticCall(RUNNER, "clicksSent") == clicksStart;
+            java.util.function.Predicate<net.minecraft.network.protocol.Packet<?>> feature = p -> pearl
+                    ? p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket
+                    : p instanceof net.minecraft.network.protocol.game.ServerboundInteractPacket;
+            List<Node> route = pearl ? pitRoute(cx, cz) : second
+                    ? List.of(new Node(0, cx - 2, 151, cz, true, 1), new Node(1, cx - 2, 151, cz + 1, true, 0))
+                    : List.of(new Node(0, cx - 2, 151, cz, true));
+            int pearlsBefore = ctx.computeOnClient(mc -> (Integer) Mod.staticCall(RUNNER, "escapesPearl"));
+            int[] secondPearls = {0};
+            int waitsBefore = ctx.computeOnClient(mc -> (Integer) Mod.staticCall(RUNNER, "hisWaits"));
+            Result r;
+            SameTick st = null;
+            try (Hx hx = Hx.connect()) {
+                hx.give(4, "minecraft:stick");
+                hx.give(5, "minecraft:stick");
+                if (pearl) {
+                    hx.call("give", "slot", 1, "count", 16, "stack", "minecraft:ender_pearl");
+                    autoMode = "PEARLS";
+                } else {
+                    standAt.put(0, new double[]{cx - 0.5, 151.55, cz + 0.5});
+                    standAt.put(1, new double[]{cx - 0.5, 151.55, cz + 1.7});
+                }
+                ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(4));
+                ctx.waitTicks(20);
+                st = ctx.computeOnClient(mc -> second ? SameTickActs.watch(feature) : SameTickActs.start(act, when, feature, 4, 5));
+                r = runSouls(ctx, scenario, route, pearl ? 700 : 300, tick -> {
+                    if (act == SameTick.Act.TP && tick % 3 == 0 && ctx.computeOnClient(mc -> aiming.getAsBoolean())) {
+                        server.command(SameTickActs.TP_HERE);
+                    } else if (second && pearl) {
+                        secondPearls[0] += ctx.computeOnClient(mc -> (Boolean) Mod.staticCall(hopper, "isBusy")
+                                && (Boolean) Mod.staticCall(hopper, "hop", mc.player.position().add(6, 0, 0), null)) ? 1 : 0;
+                    }
+                });
+            } finally {
+                SameTick open = st;
+                if (open != null) {
+                    ctx.runOnClient(mc -> open.close());
+                }
+                resetKnobs();
+            }
+            int pearls = ctx.computeOnClient(mc -> (Integer) Mod.staticCall(RUNNER, "escapesPearl")) - pearlsBefore;
+            scenario.log(r.summary() + ", pearl escapes " + pearls + "; " + st.report() + "; feature's ticks" + st.featureTickList()
+                    + ", his" + st.playerTickList());
+            if (second) {
+                check(st.featurePackets() >= (pearl ? 1 : 2), "the feature sent " + st.featurePackets() + " packet(s)");
+                check(st.featurePackets() == st.featureWindows(), "two of its packets in one server tick (" + st.report() + ")");
+                check(secondPearls[0] == 0, "a second pearl was accepted while the first was out, " + secondPearls[0] + "x");
+            } else {
+                int waits = ctx.computeOnClient(mc -> (Integer) Mod.staticCall(RUNNER, "hisWaits")) - waitsBefore;
+                scenario.log("waited for him " + waits + " tick(s)");
+                // His right click, left click and (for the pearl, which changes the slot) scroll go first by design.
+                boolean pearlSwap = pearl && act == SameTick.Act.SWAP;
+                if (act == SameTick.Act.USE_CLICK || act == SameTick.Act.ATTACK || pearlSwap) {
+                    check(waits > 0, "the feature never gave way to him (" + st.report() + ")");
+                }
+                if (pearlSwap) {
+                    int gap = SameTickActs.gap(st);
+                    check(st.done() > 0 && st.both() == 0 && gap >= 0 && gap <= 3,
+                            "his scroll did not go out ahead of the pearl (gap " + gap + ", " + st.report() + ")");
+                } else {
+                    String bad = SameTickActs.worldVerdict(st, sameName(pearl, how), true);
+                    check(bad == null, bad);
+                }
+            }
+            check(r.soulsUsed >= (second && !pearl ? 2 : 1), "souls clicked: " + r.summary());
+            check(!pearl || pearls >= 1, "no pearl escape");
+        });
     }
 
     /**
