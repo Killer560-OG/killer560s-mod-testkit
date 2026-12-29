@@ -97,6 +97,32 @@ final class PlainLanding1225Cases {
         c.check("the cell over a wall ends the teleport", new BlockPos(0, 0, 3).equals(before), String.valueOf(before));
     }
 
+    /**
+     * acwarp-1229: two of his plain teleports of 2026-12-27/28 that Hypixel cut short beside a hopper (it is a whole block to
+     * the server's line of sight, whatever its model shows); each came back as a server correction because the plan went on.
+     */
+    static void hoppers(LogicCase c) {
+        BlockState stairs = Blocks.STONE_BRICK_STAIRS.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.StairBlock.HALF, net.minecraft.world.level.block.state.properties.Half.TOP);
+        BlockState stone = Blocks.STONE.defaultBlockState();
+        BlockState hopper = Blocks.HOPPER.defaultBlockState();
+        cut(c, "22:42:13", new Vec3(-189.5, 72.0, -38.5), -117.299576f, 31.645588f, new BlockPos(-185, 69, -41),
+                Map.of(new BlockPos(-185, 70, -42), hopper));
+        cut(c, "01:04:43", new Vec3(-28.5, 71.0, -167.5), 244.44003f, 32.910267f, new BlockPos(-26, 69, -169),
+                Map.of(new BlockPos(-25, 70, -170), hopper, new BlockPos(-25, 69, -170), stairs, new BlockPos(-24, 69, -170), stairs,
+                        new BlockPos(-24, 68, -171), stone, new BlockPos(-24, 69, -171), stone));
+    }
+
+    private static void cut(LogicCase c, String when, Vec3 from, float yaw, float pitch, BlockPos server, Map<BlockPos, BlockState> blocks) {
+        double y = Math.toRadians(yaw);
+        double p = Math.toRadians(pitch);
+        Vec3 look = new Vec3(-Math.sin(y) * Math.cos(p), -Math.sin(p), Math.cos(y) * Math.cos(p));
+        BlockPos open = landing(world(Map.of()), from, look, 8);
+        BlockPos got = landing(world(blocks), from, look, 8);
+        c.check(when + ": with nothing in the way he goes further", !server.equals(open), String.valueOf(open));
+        c.check(when + ": the hopper ends the teleport where the server did", server.equals(got), got + ", server " + server);
+    }
+
     private static BlockPos landing(BlockGetter world, Vec3 from, Vec3 look, double range) {
         Vec3 land = (Vec3) Mod.staticCall("dungeon.DashModel", "plainLanding", world, from, 1.62, look, range);
         return land == null ? null : BlockPos.containing(land);

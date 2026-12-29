@@ -136,6 +136,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             "96-ar-1225-phonestop",
             // arwrong-1118: a node chain turns in the landing's teleport answer (96-ar-1118-freshsneak is on arwrong-1118-tk-sneak)
             "96-ar-1118-nodechain",
+            "96-ar-1229-lookform",
             // secretfade-1102: a taken secret's waypoint goes within 2 ticks, and Secret Clicked leaves no gold box
             "96-ar-1102-secrettaken",
             // evestalls-1202: a breaker stacked on a pair's destination tile fires after it arrives, so its blocks are not planned as gone
@@ -443,6 +444,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "96-ar-1101-ecancel" -> caseEmergencyCancel(ctx);
                         case "96-ar-1225-phonestop" -> casePhoneStop(ctx);
                         case "96-ar-1118-nodechain" -> Ar1118Cases.nodeChain(ctx);
+                        case "96-ar-1229-lookform" -> caseLookForm(ctx);
                         case "96-ar-1102-secrettaken" -> caseSecretTaken(ctx);
                         case "96-ar-1202-breakerdest" -> caseBreakerDest(ctx);
                         case "96-ar-1015-warpclick" -> ArMainServerCases.warpAfterClick(ctx);
@@ -12831,6 +12833,83 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             }
             return null;
         }
+    }
+
+    /**
+     * acwarp-1229: Hypixel casts an etherwarp along Math.sin's look (his recordings: right where vanilla's sine table was
+     * not), and so do the planner, the sim's server and the overlay's box. On a look whose two forms land on different
+     * blocks, the box and the server's landing must both be the planner's block.
+     */
+    private static void caseLookForm(ClientGameTestContext ctx) {
+        resetRoutes(ctx);
+        arena(ctx, false);
+        giveHotbar(ctx);
+        ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(0));
+        tpRel(ctx, 6.5, 6.5, 0f, 0f);
+        ctx.waitTicks(5);
+        record Aim(float yaw, float pitch, BlockPos sin, BlockPos table) {
+        }
+        Aim aim = ctx.computeOnClient(mc -> {
+            Vec3 eye = mc.player.position().add(0, 1.27, 0);
+            float yaw0 = net.minecraft.util.Mth.wrapDegrees(relToRealYaw(-45f));
+            java.util.Random rnd = new java.util.Random(1229);
+            for (int i = 0; i < 40000; i++) {
+                float yaw = yaw0 + (rnd.nextFloat() - 0.5f) * 50f;
+                float pitch = 5f + rnd.nextFloat() * 4f;
+                BlockPos sin = lookHit(eye, (Vec3) ModUnderTest.staticCall("com.killer560.hub.livemap.autoclear.TeleportUtils",
+                        "getLook", new Class<?>[]{float.class, float.class}, new Object[]{yaw, pitch}));
+                BlockPos table = lookHit(eye, Vec3.directionFromRotation(pitch, yaw));
+                if (sin != null && table != null && !sin.equals(table)) {
+                    return new Aim(yaw, pitch, sin, table);
+                }
+            }
+            return null;
+        });
+        check(aim != null, "no look found whose two forms land on different blocks - nothing tested");
+        ctx.getInput().holdKey(options -> options.keyShift);
+        try {
+            ctx.waitTicks(10);
+            ctx.runOnClient(mc -> {
+                mc.player.setYRot(aim.yaw);
+                mc.player.setXRot(aim.pitch);
+            });
+            ctx.waitTicks(3);
+            BlockPos box = ctx.computeOnClient(mc -> (BlockPos) ModUnderTest.staticCall(
+                    "com.killer560.hub.etherwarpoverlay.EtherwarpOverlayFeature", "resolveTargetAlong",
+                    new Class<?>[]{net.minecraft.world.level.Level.class, Vec3.class, net.minecraft.world.entity.player.Player.class,
+                            double.class, float.class, float.class, boolean.class},
+                    new Object[]{mc.level, mc.player.position(), mc.player, 57.0, aim.yaw, aim.pitch, true}));
+            Vec3 from = ctx.computeOnClient(mc -> mc.player.position());
+            ctx.getInput().holdKey(options -> options.keyUse);
+            ctx.waitTicks(1);
+            ctx.getInput().releaseKey(options -> options.keyUse);
+            waitFor(ctx, 40, () -> ctx.computeOnClient(mc -> mc.player.position().distanceTo(from) > 1.0));
+            Vec3 at = ctx.computeOnClient(mc -> mc.player.position());
+            BlockPos landed = BlockPos.containing(at.x, at.y - 0.5, at.z);
+            println("lookform: " + aim + ", box " + box + ", landed " + landed);
+            check(at.distanceTo(from) > 1.0, "the warp never went - nothing tested");
+            check(aim.sin.equals(landed), "the server's warp landed on " + landed + ", the planner's block is " + aim.sin);
+            check(aim.sin.equals(box), "the overlay's box is on " + box + ", the planner's block is " + aim.sin);
+        } finally {
+            ctx.getInput().releaseKey(options -> options.keyShift);
+            ctx.waitTicks(3);
+        }
+    }
+
+    private static float relToRealYaw(float yaw) {
+        Object frame = ModUnderTest.staticCall(FRAME, "current");
+        return (Float) ModUnderTest.staticCall(COORDS, "toRealYaw", new Class<?>[]{frame.getClass(), float.class},
+                new Object[]{frame, yaw});
+    }
+
+    /** The block the planner's own walk ends on from {@code eye} along {@code look}, null when it takes none. */
+    private static BlockPos lookHit(Vec3 eye, Vec3 look) {
+        Vec3 to = eye.add(look.scale(57.0));
+        Object hit = ModUnderTest.staticCall("com.killer560.hub.livemap.autoclear.TeleportUtils", "traverseVoxels",
+                new Class<?>[]{double.class, double.class, double.class, double.class, double.class, double.class, boolean.class},
+                new Object[]{eye.x, eye.y, eye.z, to.x, to.y, to.z, true});
+        return (Boolean) ModUnderTest.call(hit, "succeeded", new Class<?>[]{}, new Object[]{})
+                ? (BlockPos) ModUnderTest.call(hit, "pos", new Class<?>[]{}, new Object[]{}) : null;
     }
 
     /**
