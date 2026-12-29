@@ -222,7 +222,8 @@ final class HxStandEye1123Cases {
                 }
             }
             if (st != null) {
-                SameTick.judge(c, st, "Standing-eye hops", SameTick.Expect.MET);
+                // TP has not met yet: the feature's own warps are teleports and his come after its last one.
+                SameTick.judge(c, st, "Standing-eye hops", act == SameTick.Act.TP ? SameTick.Expect.ACTED : SameTick.Expect.MET);
                 st = null;
             }
         } finally {

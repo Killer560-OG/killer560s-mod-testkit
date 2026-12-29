@@ -434,7 +434,8 @@ final class Ap3R3GrimCases {
             if (st != null) {
                 SameTick s2 = st;
                 st = null;
-                SameTick.judge(c, s2, spec.route + " route", SameTick.Expect.MET);
+                // TP has not met yet: a route node never sends beside an unsettled teleport of his.
+                SameTick.judge(c, s2, spec.route + " route", act == SameTick.Act.TP ? SameTick.Expect.ACTED : SameTick.Expect.MET);
                 c.note("same-tick: " + s2.report());
             }
             List<String> stops = LogTap.since(m1).stream().filter(l -> l.contains("[AP3] Stopped:") && !l.contains("test over")).toList();

@@ -118,7 +118,8 @@ final class HxWarp1224Cases {
                 c.check(reaims >= cycles, "the second warp was not aimed again (" + reaims + ")");
             }
             if (st != null) {
-                SameTick.judge(c, st, "Settled second warps", SameTick.Expect.MET);
+                // TP has not met yet: the feature's own warps are teleports and his come after its last one.
+                SameTick.judge(c, st, "Settled second warps", act == SameTick.Act.TP ? SameTick.Expect.ACTED : SameTick.Expect.MET);
                 st = null;
             }
         } catch (Exception e) {

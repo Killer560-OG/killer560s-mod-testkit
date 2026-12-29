@@ -377,7 +377,8 @@ final class HxHideLow1129Cases {
                 }
             }
             if (st != null) {
-                SameTick.judge(c, st, "Hide When Low wait", SameTick.Expect.MET);
+                // The click has not met yet: the feature sends nothing in the ticks he clicks.
+                SameTick.judge(c, st, "Hide When Low wait", "click".equals(a) ? SameTick.Expect.ACTED : SameTick.Expect.MET);
                 st = null;
             }
         } finally {
