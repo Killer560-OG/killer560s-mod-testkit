@@ -3391,6 +3391,29 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 check(sends >= (second ? 2 : 1), label + ": expected " + (second ? 2 : 1) + " throw(s), got " + sends);
                 check(moved > 0.5, label + ": no pearl carried him (" + moved + ")");
             }
+            if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
+                // he attacks in every tick: the throw is at most a tick late, and his click held for it goes in the next one
+                List<Integer> attacks = new ArrayList<>();
+                int n = 0;
+                int useTick = -1;
+                for (dev.testkit.harness.WireCapture.Sent x : wire) {
+                    if (attacks.isEmpty()) attacks.add(0);
+                    if (x.type().contains("client_tick_end")) {
+                        attacks.add(0);
+                        continue;
+                    }
+                    if (x.type().equals("minecraft:attack")) attacks.set(attacks.size() - 1, attacks.get(attacks.size() - 1) + 1);
+                    if (x.type().equals("minecraft:use_item")) useTick = attacks.size() - 1;
+                }
+                java.util.regex.Matcher m = java.util.regex.Pattern.compile("use sent \\(obvious\\) at tick (\\d+): ENDER_PEARL")
+                        .matcher(String.join("\n", LogTap.since(mark)));
+                n = m.find() ? Integer.parseInt(m.group(1)) : -1;
+                check(useTick > 0 && useTick + 1 < attacks.size(), label + ": no throw with ticks around it on the wire");
+                String around = attacks.subList(useTick - 1, useTick + 2).toString();
+                c.note(label + ": attacks on the wire in the tick before, of and after the throw " + around + ", thrown at run tick " + n);
+                check(n >= 0 && n <= 2, label + ": the throw waited " + n + " tick(s) under his attacks");
+                check(around.equals("[1, 0, 2]"), label + ": his attack must go before the throw and, held one tick, after it " + around);
+            }
             if (act != null) {
                 dev.testkit.gametest.SameTick.judge(c, st, label, dev.testkit.gametest.SameTick.Expect.ACTED);
                 st = null;
