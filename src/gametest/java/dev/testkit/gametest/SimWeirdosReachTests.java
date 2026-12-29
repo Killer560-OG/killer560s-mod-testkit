@@ -50,6 +50,9 @@ public class SimWeirdosReachTests implements FabricClientGameTest {
     public static final class Charge extends SimWeirdosReachTests {
         @Override
         public void runTest(ClientGameTestContext ctx) {
+            if (Scenario.skip("93-solve-weirdos-charge")) {
+                return; // the finally below reaches classes a picked jar does not have
+            }
             String was = NAME;
             NAME = "93-solve-weirdos-charge";
             charge = true;
