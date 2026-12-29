@@ -157,6 +157,8 @@ public class HxSuite implements FabricClientGameTest {
                     HxQolVisuals1211Cases.register(s); // qolvisuals-1211
                     // featB-1108 dungeon alerts (Rare Room, Rare Drop, Duplicate Class, Wither King), mod branch featB-1108.
                     HxFeatB1108Cases.register(s);
+                    HxStackAlert1225Cases.register(s);
+                    HxRoomTimes1225Cases.register(s); // 1225-hx-roomtimes-* (mod roomrecords-1225)
                     // To-do Doc items of 2026-11-01: Creation Cooldown, Insta Clear Warning, Gyrokinetic Wand Overlay,
                     // Chat Tabs (1101-extras-*, mod branch doc-extras-1101), own block.
                     HxDocExtras1101Cases.register(s);
@@ -174,6 +176,7 @@ public class HxSuite implements FabricClientGameTest {
                     // Split Timers chat colors from the HUD, Core Entry reads 0 for players already inside
                     // (1102-splitchat-*, mod branch splitchat-1102), own block.
                     HxSplitChat1102Cases.register(s);
+                    HxBestPace1225Cases.register(s); // 1225-hx-bestpace-* and -splits-p5-column (mod bestpace-1225)
                     // ScoreboardData with Custom Scoreboard off; Auto GFS's Dungeons/Kuudra gate (1026-hx-sbdata-*, mod
                     // open-key-1026), own block.
                     HxSbData1026Cases.register(s);
