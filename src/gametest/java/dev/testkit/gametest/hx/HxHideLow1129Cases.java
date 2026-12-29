@@ -335,6 +335,10 @@ final class HxHideLow1129Cases {
                 if (act == SameTick.Act.TP && i % 4 == 1) {
                     c.server().command("execute as @a at @s run tp @s ~ ~ ~");
                 }
+                if (defend && act == SameTick.Act.USE_CLICK) {
+                    // His own click is a Wither Impact and carries him off: the mob follows him.
+                    c.server().command("execute at @a run tp @e[tag=sametick,type=husk] ~1.8 69 ~");
+                }
                 c.ctx().waitTick();
             }
             int casts = count(c, "casts") - casts0;
