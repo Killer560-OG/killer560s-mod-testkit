@@ -33,6 +33,10 @@ import java.util.regex.Pattern;
  * out ahead of time from the last room has no distance fields to go by and runs to its 670 ms deadline; a trip he asks for
  * 50 ms into it must not stand behind the rest. Origin: about 620 ms.
  *
+ * <p><b>1228-logic-ac-quickwait</b> (mod quickgraph-wait-1228): the full graph has never been warm, so trips go on the quick
+ * one, and a busy PC (each job of its helper threads 25 ms late) finishes that slowly. A trip right after a door opened,
+ * and one on a floor nothing is known of yet, must not wait for it, and take a finished quick graph's warps.
+ *
  * <p><b>1227-logic-ac-tileahead</b> (mod ac-worse-1227): the tile that may be asked for in a tick is searched ahead (60 ms, the
  * late-search test switch) and then a trip somewhere else is asked for: it must not wait for that search.
  */
@@ -64,6 +68,7 @@ final class TripFirst1224Cases {
         final Supplier<Object> grids = () -> grid;
         final ExecutorService workers;
         final Object full;
+        final Object quick;
         final Object floor;
         final Method warm;
         final Method plan;
@@ -71,6 +76,10 @@ final class TripFirst1224Cases {
         BlockPos seed = spot(1);
 
         Floor(ExecutorService workers) throws ReflectiveOperationException {
+            this(workers, false);
+        }
+
+        Floor(ExecutorService workers, boolean withQuick) throws ReflectiveOperationException {
             this.workers = workers;
             Class<?> ruleI = Mod.cls(AC + "WarpGraph$LandingRule");
             Class<?> tilesI = Mod.cls(AC + "WarpGraph$Tiles");
@@ -86,7 +95,12 @@ final class TripFirst1224Cases {
             wc.setAccessible(true);
             full = wc.newInstance(57.0, 1.05, 2, rule, FLOOR_Y - 20, FLOOR_Y + 45);
             wgc.getMethod("setTiles", tilesI).invoke(full, tiles);
-            floor = fgc.getConstructor(wgc, wgc).newInstance(full, null);
+            quick = withQuick ? wc.newInstance(57.0, 1.05, fgc.getField("QUICK_BUCKET").getInt(null), rule, FLOOR_Y - 20,
+                    FLOOR_Y + 45) : null;
+            if (withQuick) {
+                wgc.getMethod("setTiles", tilesI).invoke(quick, tiles);
+            }
+            floor = fgc.getConstructor(wgc, wgc).newInstance(full, quick);
             warm = fgc.getMethod("warm", gridI, Supplier.class, ExecutorService.class, int.class, double.class,
                     double.class, double.class, long.class, BooleanSupplier.class);
             plan = fgc.getMethod("plan", gridI, Supplier.class, ExecutorService.class, int.class, hopC, goalC, goalC,
@@ -104,6 +118,26 @@ final class TripFirst1224Cases {
             while (System.nanoTime() < end && step(() -> false)) {
                 // the whole floor
             }
+        }
+
+        /** The quick graph alone, warmed by {@code helpers}; the full one stays as it is. */
+        void finishQuick(ExecutorService helpers) throws ReflectiveOperationException {
+            long end = System.nanoTime() + 120_000_000_000L;
+            while (System.nanoTime() < end && stepQuick(helpers, () -> false)) {
+                // the whole floor
+            }
+        }
+
+        /** One warm-up step of the quick graph alone; returns whether there is more to do. */
+        boolean stepQuick(ExecutorService helpers, BooleanSupplier yieldTo) throws ReflectiveOperationException {
+            Vec3 s = feet(seed);
+            return (boolean) wgc.getMethod("warm", gridI, Supplier.class, ExecutorService.class, int.class, double.class,
+                    double.class, double.class, long.class, BooleanSupplier.class)
+                    .invoke(quick, grid, grids, helpers, THREADS, s.x, s.y, s.z, 50_000_000L, yieldTo);
+        }
+
+        boolean is(Object graph, String what) throws ReflectiveOperationException {
+            return (boolean) wgc.getMethod(what).invoke(graph);
         }
 
         boolean done() throws ReflectiveOperationException {
@@ -210,6 +244,78 @@ final class TripFirst1224Cases {
             c.check("every trip of the re-checked graph takes a fresh graph's warps", off == 0, off + " of 240 differ");
         } finally {
             workers.shutdownNow();
+        }
+    }
+
+    static void quickWait(LogicCase c) throws Exception {
+        java.util.concurrent.ThreadFactory daemon = r -> {
+            Thread t = new Thread(r, "quickwait-worker");
+            t.setDaemon(true);
+            return t;
+        };
+        ExecutorService fast = Executors.newFixedThreadPool(THREADS, daemon);
+        AtomicInteger late = new AtomicInteger();
+        ExecutorService busy = new java.util.concurrent.ThreadPoolExecutor(THREADS, THREADS, 1, java.util.concurrent.TimeUnit.MINUTES,
+                new java.util.concurrent.LinkedBlockingQueue<>(), daemon) {
+            @Override
+            protected void beforeExecute(Thread t, Runnable r) {
+                late.incrementAndGet();
+                java.util.concurrent.locks.LockSupport.parkNanos(25_000_000L);
+            }
+        };
+        try {
+            open = false;
+            Floor f = new Floor(busy, true);
+            BlockPos inside = new BlockPos(spot(0).getX() - 12, FLOOR_Y, spot(0).getZ() - 12);
+            f.finishQuick(fast);
+            c.check("a trip inside the first room is found", f.trip(spot(0), inside) > 0);
+            f.finishQuick(fast);
+            c.check("the quick graph is warm and the full one never was",
+                    f.is(f.quick, "warmDone") && !f.is(f.full, "warmedOnce"));
+
+            f.door(true);
+            Floor known = new Floor(fast, true);
+            known.finishQuick(fast);
+            // What a trip had to wait for: the quick graph finished by the busy helpers.
+            long t0 = System.nanoTime();
+            f.finishQuick(busy);
+            double all = (System.nanoTime() - t0) / 1e6;
+            c.check("the helpers were late", late.get() > 0 && all > 150, late.get() + " late job(s), " + all + " ms");
+
+            // Twice unmeasured (the first ones compile), then the trip right after the door opened, near and far.
+            double worst = 0;
+            int off = 0;
+            for (int i = 0; i < 8; i++) {
+                f.door(false);
+                f.finishQuick(fast);
+                f.door(true);
+                int to = i < 5 ? 1 : i - 3;
+                f.stepQuick(fast, () -> true);   // the background warm-up has heard of the door and gave way at once
+                c.check("the quick graph has the door still to do", !f.is(f.quick, "warmDone"), "round " + i);
+                t0 = System.nanoTime();
+                int warps = f.trip(spot(0), spot(to));
+                double ms = (System.nanoTime() - t0) / 1e6;
+                c.note(String.format(java.util.Locale.ROOT, "RESULT trip to room %d right after the door: %d warp(s), %.1f ms", to, warps, ms));
+                worst = i < 2 ? 0 : Math.max(worst, ms);
+                off += warps < 1 || warps != known.trip(spot(0), spot(to)) ? 1 : 0;
+            }
+            c.check("a trip right after the door does not wait for the quick graph", worst < 100, worst + " ms of " + all + " ms");
+
+            double cold = 0;
+            for (int i = 0; i < 3; i++) {
+                Floor fresh = new Floor(busy, true);
+                t0 = System.nanoTime();
+                int warps = fresh.trip(spot(0), spot(1));
+                cold = Math.max(cold, (System.nanoTime() - t0) / 1e6);
+                off += warps < 1 || warps != known.trip(spot(0), spot(1)) ? 1 : 0;
+            }
+            c.note(String.format(java.util.Locale.ROOT, "RESULT finishing the quick graph %.1f ms; a trip after the door %.1f ms, on an unknown floor"
+                    + " %.1f ms at worst", all, worst, cold));
+            c.check("a trip on a floor nothing is known of does not wait either", cold < 100, cold + " ms");
+            c.check("every trip takes a finished quick graph's warps", off == 0, off + " of 11 differ");
+        } finally {
+            fast.shutdownNow();
+            busy.shutdownNow();
         }
     }
 

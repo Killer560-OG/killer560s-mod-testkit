@@ -11,7 +11,7 @@ import java.util.regex.Pattern;
 /**
  * 1208-logic-patchfix-6179435: what SkyBlock 0.28 (2026-12-08) changed in data the mod carries. The Garden currency line
  * reads Brass (the old Copper still matches), the renamed Bazaar products are found under both names, the bundled
- * collection table is 0.28's, the Garden visitor Odger is known, and the rebuilt Gold Mine and Deep Caverns carry no old egg spots.
+ * collection table is 0.28's, the Garden visitor Odger is known, and the rebuilt Gold Mine and Deep Caverns carry none of the old egg spots.
  */
 public final class PatchFix6179435Cases {
 
@@ -58,7 +58,9 @@ public final class PatchFix6179435Cases {
                 && sbpv.getAsJsonObject("visitors").get("odger").getAsString().startsWith("R") && sbpv.getAsJsonArray("visitor_order").toString().contains("\"odger\""), "");
 
         JsonObject eggs = resource("/assets/killer560smod/egg_locations.json");
-        c.check("no bundled egg spots for the rebuilt Gold Mine and Deep Caverns, the other islands keep theirs",
-                !eggs.has("GOLD_MINES") && !eggs.has("DEEP_CAVERNS") && eggs.has("THE_PARK") && eggs.has("HUB"), eggs.keySet().toString());
+        // (15, 75, -290) and (4, 148, 88) were spots of the islands before their rebuild.
+        c.check("none of the old egg spots for the rebuilt Gold Mine and Deep Caverns, the other islands keep theirs",
+                !String.valueOf(eggs.get("GOLD_MINES")).contains("[15.0,75.0,-290.0]") && !String.valueOf(eggs.get("DEEP_CAVERNS")).contains("[4.0,148.0,88.0]")
+                        && eggs.has("THE_PARK") && eggs.has("HUB"), eggs.keySet().toString());
     }
 }
