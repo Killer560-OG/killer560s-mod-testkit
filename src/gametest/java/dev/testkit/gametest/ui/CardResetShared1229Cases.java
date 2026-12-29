@@ -62,13 +62,17 @@ final class CardResetShared1229Cases {
             Mod.call(live, "setMapScale", 8f);
             call(cfg, "save");
             Object card = MenuACases.leaf(dungeon ? "LiveMapTab" : "InteractiveMapTab");
+            call(cfg, "load");
+            String stored = String.valueOf(Mod.call(instance(cfg), "getMapTheme"));
             Mod.staticCall(RESET, "reset", card);
             live = instance(cfg);
             String theme = String.valueOf(Mod.call(live, "getMapTheme"));
             float scale = (Float) Mod.call(live, "getMapScale");
             String name = MenuACases.name(card);
             if (dungeon ? !theme.equals("REAL") || scale != 8f : !theme.equals("CUSTOM") || scale != 5f) {
-                bad.add("Reset on " + name + " left theme " + theme + ", map scale " + scale);
+                bad.add("Reset on " + name + " left theme " + theme + ", map scale " + scale + " (stored theme " + stored
+                        + ", whole " + Mod.staticCall(RESET, "configsOf", card) + ", own "
+                        + Mod.staticCall(RESET, "sharedFieldsOf", card) + ")");
             }
         }
         return bad;
