@@ -100,6 +100,8 @@ def machineRoomsInstance = testkitConfig("roomsInstance", "26.3 Mod Only Test")
 def machineSimInstance = testkitConfig("simInstance", "Map Logger")
 def machineWindowScreen = testkitConfig("windowScreen", "auto")
 def machineSpeed = testkitConfig("speed", "1")
+// Off with testJars=off, and for the perf cases, whose numbers were all taken with folders.
+def packTestClasses = testkitConfig("testJars", "on") != "off" && !(project.findProperty("scenario") ?: "").toString().contains("95-")
 
 repositories {
 	// Cloud command framework — GrimAC's Fabric build expects it as a separate mod rather than bundling it.
@@ -625,6 +627,31 @@ fabricApi {
 
 dependencies {
 	gametestImplementation sourceSets.client.output
+}
+
+// Game and server load the testkit's own classes from jars. With folders on the class path the loader asks Windows for a file in
+// each of them for every class and resource it looks up: 7 s of the 19 s the main thread worked in a client start.
+def packed = { String name, List sets ->
+	tasks.register("pack" + name.capitalize(), Jar) {
+		sets.each { from it.output }
+		archiveFileName = "testkit-${name}.jar"
+		destinationDirectory = layout.buildDirectory.dir("packed")
+		entryCompression = ZipEntryCompression.STORED
+	}
+}
+def useJars = { task, List jars ->
+	def folders = [sourceSets.main, sourceSets.client, sourceSets.gametest].collect { it.output.files }.flatten() as Set
+	def libraries = task.classpath
+	task.dependsOn jars
+	task.classpath = files(jars) + libraries.filter { !folders.contains(it) }
+}
+def packedServer = packed("server", [sourceSets.main])
+def packedClient = packed("client", [sourceSets.main, sourceSets.client])
+def packedGametest = packed("gametest", [sourceSets.gametest])
+if (packTestClasses) {
+	tasks.matching { it.name == "runClientGameTest" }.configureEach { useJars(it, [packedClient, packedGametest]) }
+	tasks.matching { it.name == "runTestServer" }.configureEach { useJars(it, [packedServer]) }
+	tasks.named("writeTestServerLaunch") { dependsOn packedServer }
 }
 
 def failedFile = layout.buildDirectory.file("gametest-failed.txt").get().asFile
