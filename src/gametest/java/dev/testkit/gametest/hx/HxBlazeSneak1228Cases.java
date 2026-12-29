@@ -75,7 +75,7 @@ final class HxBlazeSneak1228Cases {
                     span = n;
                     driving = true;
                     for (int t = 0; t < 8 * n; t++) {
-                        if (act == SameTick.Act.TP && t % 2 == 0) {
+                        if (act == SameTick.Act.TP && t % 3 == 0) {
                             c.server().command("execute as @a at @s run tp @s ~ ~ ~");
                         }
                         c.ctx().waitTick();

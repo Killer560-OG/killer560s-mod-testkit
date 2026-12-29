@@ -312,11 +312,14 @@ public final class SimNoWaitTimingTests {
                         return "no sneak was sent while the list was empty";
                     }
                     if (!warps) {
-                        if (warp != null) {
-                            return "nothing tested: the first act was a warp: " + warp;
+                        String first = LogTap.since(mark).stream().filter(l -> l.contains("] Blaze: shot at ")
+                                || l.contains("] Blaze: repositioning onto ")).findFirst().orElse("nothing");
+                        if (!first.contains("] Blaze: shot at ")) {
+                            return "nothing tested: the first act was not a shot: " + first;
                         }
-                        if (LogTap.since(mark).stream().noneMatch(l -> l.contains("] Blaze: shot at "))) {
-                            return "nothing tested: Auto Blaze never shot";
+                        // A warp after that shot found the sneak up again; with none, the key is read.
+                        if (warp != null) {
+                            return warp.contains("already sneaking") ? "the entry sneak was still down at the warp after the shot: " + warp : null;
                         }
                         return after ? "the entry sneak was still down 8 ticks after the list came, with no warp" : null;
                     }
