@@ -224,7 +224,12 @@ public class SimAcRushTick1228Tests implements FabricClientGameTest {
      */
     private static void keepInHouse(ClientGameTestContext ctx, int[] held, boolean dies) {
         ctx.runOnClient(mc -> mc.getSingleplayerServer().execute(() -> {
-            List<Mob> mobs = mobs(HOUSE_ROOM);
+            // Only a starred death drops the key: the mob held is a starred one.
+            java.util.Set<Object> starred = new java.util.HashSet<>();
+            for (Object pair : (List<?>) Mod.staticCall("roomsim.SimMobs", "starredPairs")) {
+                starred.add(((java.util.UUID[]) pair)[0]);
+            }
+            List<Mob> mobs = mobs(HOUSE_ROOM).stream().filter(e -> starred.contains(e.getUUID())).toList();
             Mob m = held[0] < 0 ? mobs.stream().min(Comparator.comparingDouble(e -> e.distanceToSqr(IN_HOUSE))).orElse(null)
                     : mobs.stream().filter(e -> e.getId() == held[0]).findFirst().orElse(null);
             if (m == null || held[1] > 0) {
