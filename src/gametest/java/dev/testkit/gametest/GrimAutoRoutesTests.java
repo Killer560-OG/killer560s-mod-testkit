@@ -17859,7 +17859,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         check(!swings.isEmpty(), "his left click never reached the wire (nothing tested)");
         // USE_KEY swings for its casts as well, ATTACK for each click: the look is judged on every one.
         for (OwnCast.Tick t : swings) {
-            check(o.hisView(t.heard()), "his left click's swing came while the server had last heard [" + t.heard()
+            // A use ahead of the swing in its tick carries a look the server takes, as a movement packet's.
+            String heard = t.packets().subList(0, t.packets().indexOf("SWING")).stream().filter(x -> x.startsWith("USE "))
+                    .reduce((a, b) -> b).orElse(t.heard());
+            check(o.hisView(heard), "his left click's swing came while the server had last heard [" + t.heard()
                     + "] and he looked at " + view + ": what it shoots goes along the look the server has");
             check(t.packets().stream().filter(x -> x.startsWith("MOVE ")).allMatch(o::hisView),
                     "a movement packet of his swing's tick told another look than his " + view + ": " + t.packets());
