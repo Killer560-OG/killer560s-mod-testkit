@@ -135,7 +135,7 @@ public final class HxAutoKickReqs1225Cases {
 
     /** The one chat line about {@code name} ends with {@code want}. */
     private static void says(Session c, String name, String want) {
-        List<String> got = said(c, name).stream().filter(l -> !l.startsWith("Party Finder")).toList();
+        List<String> got = said(c, name).stream().filter(l -> !l.replaceAll("§.", "").startsWith("Party Finder")).toList();
         c.check(got.size() == 1 && got.get(0).endsWith(want), "chat about " + name + ": " + got + ", not \"" + want + "\"");
     }
 

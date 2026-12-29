@@ -61,7 +61,23 @@ final class AutoKickTab1225Cases {
             c.check(off.stream().noneMatch(l -> l.startsWith("Judge By") || l.equals("Slowest Time Allowed") || l.startsWith("Populate")
                     || l.startsWith("Floor 1:") || l.startsWith("Master 7:")), "rows about times show while they are not judged: " + off);
 
-            PlayerBlacklist1225Cases.click(c, s, "Catacombs Level: Any", false);
+            PlayerBlacklist1225Cases.click(c, s, "Catacombs Level: Any", false); // scrolls it into view
+            c.ticks(3);
+            // A menu slider's track is only part of its row (label left, value right): click the middle of the track.
+            double[] mid = c.onClient(mc -> {
+                try {
+                    for (net.minecraft.client.gui.components.AbstractWidget w : PlayerBlacklist1225Cases.pane(s)) {
+                        if (ModScreenDriver.label(w).startsWith("Catacombs Level")) {
+                            int[] t = (int[]) R.call0(w, "trackRange");
+                            return new double[]{(t[0] + t[1]) / 2.0, w.getY() + w.getHeight() / 2.0};
+                        }
+                    }
+                } catch (Throwable t) {
+                    throw new AssertionError(UiCase.describe(t), t);
+                }
+                throw new AssertionError("no Catacombs Level slider in view");
+            });
+            DungeonB2Cases.realClick(c, s, mid[0], mid[1], 0);
             c.ticks(3);
             int cata = c.onClient(mc -> (Integer) Mod.call(Mod.cfg(CFG), "getNeed", Mod.enumValue(CFG + "$Need", "CATACOMBS")));
             c.check(cata >= 28 && cata <= 32, "a click on the middle of a 0 to 60 slider asks for " + cata);
