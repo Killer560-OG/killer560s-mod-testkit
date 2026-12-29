@@ -555,7 +555,8 @@ public class SimPathLandTests implements FabricClientGameTest {
             reaimed += l.contains("[AutoRoutes] Etherwarp (path hop 1): re-aimed from") ? 1 : 0;
             unpairable += l.contains("[AutoRoutes] Etherwarp: re-aimed ") && l.contains("rays agree") ? 1 : 0;
             Matcher sv = SAVED_FROM.matcher(l);
-            if (sv.find() && Math.abs(Double.parseDouble(sv.group(1)) - Math.floor(Double.parseDouble(sv.group(1))) - 0.05) < 0.005) {
+            // A later hop is planned from the landing before it, 0.05 up: that height is its spot.
+            if (sv.find() && !l.matches(".*\\(path hop ([2-9]|\\d\\d)\\).*") && Math.abs(Double.parseDouble(sv.group(1)) - Math.floor(Double.parseDouble(sv.group(1))) - 0.05) < 0.005) {
                 totals[9]++;
                 println(label + ": saved look fired from above its spot: " + l.substring(l.indexOf("[AutoRoutes]")));
             }
