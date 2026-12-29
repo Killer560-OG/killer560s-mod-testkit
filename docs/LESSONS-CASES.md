@@ -339,9 +339,8 @@ measure a layout, the bookkeeping) are in .claude/rules/cases-ui.md.
 
 ## Failures that are not regressions, and passes that prove nothing
 
-- `SimAutoRoutesTests`, `GrimAutoRoutesTests` and eleven more classes run Auto Routes with a node height of 1.0; the default, and what he plays, is 0.1.
-  A case about WHERE a node starts (a landing over a slab or hopper, a jump, a fall) passes there whatever the mod does: set 0.1 for the case
-  (`ringHeight`) and put 1.0 back. (`96-ar-1223-lowblock` passed on origin three times before this was seen.)
+- Run Auto Routes cases at the default node height, 0.1 (what he plays). At 1.0 a node starts from up to a block over its spot, so a case
+  about WHERE a node starts (a landing over a slab or hopper, a jump, a fall) passes whatever the mod does (`96-ar-1223-lowblock` did, three times).
 - Upstream scenarios 40, 41, 42 ("built 0 block(s)") and 34 ("naked 0, diamond-armored 0") go green proving nothing.
 - A sprint that is on in the first tick after a death is flagged (`Simulation`, .029 rising to .062) on any client once the server
   takes more than about three ticks to answer: GrimAC's respawn clears the sprint speed but not `lastSprinting`, so it sees no new

@@ -1367,7 +1367,8 @@ final class HxSpotifyDocCases {
                 String swapTok = token(swapId, swapName);
                 c.onClient(mc -> {
                     Mod.staticCall("relay.RelayCalls", "setTokenForTest", swapTok);
-                    Mod.staticCall("accounts.AccountApplier", "apply", newRecord("accounts.core.AuthResult", swapId, swapName, "0", null, null, null));
+                    Mod.staticCall("accounts.AccountApplier", "apply", Mod.staticCall("accounts.AccountApplier", "ready",
+                            newRecord("accounts.core.AuthResult", swapId, swapName, "0", null, null, null)));
                     return null;
                 });
                 c.waitUntil("(e) the member saw the swapped account join and the old one leave",
@@ -1381,8 +1382,8 @@ final class HxSpotifyDocCases {
             c.onClient(mc -> {
                 Mod.staticCall("relay.RelayCalls", "setTokenForTest", (Object) null);
                 if (mc.getUser() != savedUser) {
-                    Mod.staticCall("accounts.AccountApplier", "apply", newRecord("accounts.core.AuthResult", savedUser.getProfileId(),
-                            savedUser.getName(), savedUser.getAccessToken(), null, null, null));
+                    Mod.staticCall("accounts.AccountApplier", "apply", Mod.staticCall("accounts.AccountApplier", "ready",
+                            newRecord("accounts.core.AuthResult", savedUser.getProfileId(), savedUser.getName(), savedUser.getAccessToken(), null, null, null)));
                 }
                 Mod.staticCall(RS, "clear");
                 Mod.setField(SF, "byUuid", savedMap);

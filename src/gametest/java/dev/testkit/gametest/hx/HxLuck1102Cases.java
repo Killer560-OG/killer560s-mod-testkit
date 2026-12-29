@@ -4,6 +4,7 @@ import dev.testkit.compat.McCompat;
 import dev.testkit.gametest.LogTap;
 import dev.testkit.gametest.mod.Mod;
 import net.minecraft.client.Minecraft;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 
@@ -175,7 +176,8 @@ final class HxLuck1102Cases {
             double dz = at.z - eye.z;
             float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
             float pitch = (float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)));
-            mc.player.setYRot(yaw);
+            // From his running yaw: an earlier case can leave it a whole turn away, which GrimAC flags (AimModulo360).
+            mc.player.setYRot(mc.player.getYRot() + Mth.wrapDegrees(yaw - mc.player.getYRot()));
             mc.player.setXRot(Math.max(-90, Math.min(90, pitch)));
         });
         c.ctx().waitTicks(6);

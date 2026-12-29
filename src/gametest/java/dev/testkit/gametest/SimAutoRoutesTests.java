@@ -356,7 +356,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             ModUnderTest.set(ar, "setStartFromStartNodeOnly", true);
             ModUnderTest.set(ar, "setInteractDelayTicks", 2);
             ModUnderTest.set(ar, "setChatFeedback", true);
-            ModUnderTest.call(ar, "setHeight", new Class<?>[]{float.class}, new Object[]{1.0f});
+            ModUnderTest.call(ar, "setHeight", new Class<?>[]{float.class}, new Object[]{0.1f});
             Object auto = ModUnderTest.config("com.killer560.hub.autopuzzles.AutoPuzzlesConfig");
             ModUnderTest.set(auto, "setAutoPuzzlesMasterEnabled", false);
             Object map = ModUnderTest.config("com.killer560.hub.livemap.LiveMapConfig");
@@ -6084,20 +6084,10 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
      * 96-ar-1223-lowblock: a path's last warp onto a slab puts him a whole block and 0.05 up, 0.55 over the arrival node on the
      * slab. The route goes on from the landing itself, the next warp aimed from where he is; with a block in the way from up
      * there he drops onto the slab first. Both ways: one use each, and the second one lands. The second node has an await of
-     * its own (his Pipes #5 waits for a chest): without one the warps chain from a prediction and never see the landing. Run at
-     * the default ring height: this class's 1.0 reaches up to the landing, and nothing is tested.
+     * its own (his Pipes #5 waits for a chest): without one the warps chain from a prediction and never see the landing.
      */
     private void caseLowBlock(ClientGameTestContext ctx) {
-        ringHeight(ctx, 0.1f);
-        try {
-            lowBlockRuns(ctx);
-        } finally {
-            ringHeight(ctx, 1.0f);
-        }
-    }
-
-    private static void ringHeight(ClientGameTestContext ctx, float height) {
-        ctx.runOnClient(mc -> ModUnderTest.call(ModUnderTest.config(AR_CONFIG), "setHeight", new Class<?>[]{float.class}, new Object[]{height}));
+        lowBlockRuns(ctx);
     }
 
     /** A slab in the arena at (12, F, 6), and a path of one warp from (6, F, 6) onto it, as its two nodes. */
@@ -15311,7 +15301,6 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             resetRoutes(ctx);
             arena(ctx, false);
             giveHotbar(ctx);
-            ringHeight(ctx, 0.1f);
             try {
                 List<JsonObject> nodes = pathOntoSlab(ctx);
                 JsonObject end = node("UNSNEAK", 12, 6, 0f, 0f);
@@ -15334,7 +15323,6 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 check(over > 0.2, String.format(Locale.ROOT, "the unsneak waited for the fall onto the slab: he was %.2f over it", over));
                 standsAtTheEnd(s, spot, "slab");
             } finally {
-                ringHeight(ctx, 1.0f);
                 setBlocks(ctx, Map.of(new int[]{12, F, 6}, Blocks.AIR.defaultBlockState()));
                 resetRoutes(ctx);
             }

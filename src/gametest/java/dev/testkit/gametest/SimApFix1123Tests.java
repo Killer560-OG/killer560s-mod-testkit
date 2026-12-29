@@ -163,7 +163,7 @@ public class SimApFix1123Tests implements FabricClientGameTest {
             ModUnderTest.set(ar, "setEnabled", true);
             ModUnderTest.set(ar, "setLegitMode", false);
             ModUnderTest.set(ar, "setStartFromStartNodeOnly", true);   // the walk node must fire though it is not a start
-            ModUnderTest.call(ar, "setHeight", new Class<?>[]{float.class}, new Object[]{1.0f});
+            ModUnderTest.call(ar, "setHeight", new Class<?>[]{float.class}, new Object[]{0.1f});
             Object as = ModUnderTest.config(AS_CONFIG);
             ModUnderTest.set(as, "setPuzzleWaitSeconds", 0);
             ModUnderTest.set(as, "setRouteStallSeconds", 10);

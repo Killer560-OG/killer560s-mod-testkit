@@ -180,7 +180,7 @@ final class MarketScanCases {
             c.eq("one of a stack of four", 5_000_000L, got.get(STACKED));
             Mod.setField(shared, "ahScanInFlight", new ConcurrentHashMap<>());
             for (JsonObject p : pages) {
-                Mod.call(shared, "processAuctionPage", p, want.keySet());
+                Mod.call(shared, "processAuctionPage", p);
             }
             Map<String, Long> read = (Map<String, Long>) Mod.field(shared, "ahScanInFlight");
             c.eq("items priced by reading the pages", want.size(), read.size());
