@@ -96,9 +96,17 @@ final class I4UseToggle1223Cases {
                 light(c, "blue_terracotta"); // no new shot, so the last one's release is in the count too
                 c.ctx().waitTicks(12);
             }
-            boolean down = c.onClient(mc -> {
+            // It may draw again in the window's last tick, and that release is due the tick after. A stuck key never comes up.
+            boolean down = true;
+            for (int i = 0; down && i <= RELEASE_MAX; i++) {
+                down = c.onClient(mc -> mc.options.keyUse.isDown());
+                if (down) {
+                    c.ctx().waitTicks(1);
+                }
+            }
+            c.onClient(mc -> {
                 PacketTrace.tap = before;
-                return mc.options.keyUse.isDown();
+                return null;
             });
             c.note("client ticks " + tick[0] + ", item uses " + uses + ", releases " + releases + ", use key "
                     + (down ? "DOWN" : "up") + " at the end");
