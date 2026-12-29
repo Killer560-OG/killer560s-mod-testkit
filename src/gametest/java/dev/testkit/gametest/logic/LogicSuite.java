@@ -102,6 +102,7 @@ public class LogicSuite implements FabricClientGameTest {
         ModuleAloneCases.run(ctx);
         SimModuleBootCases.run(ctx);
         CoreMenuCases.run(ctx);
+        LogicCase.runOffClient(ctx, "1223-logic-net-packed", PackedDownloadCases::packed);
         LogicCase.run(ctx, "1209-logic-denick-detect", Denick1209Cases::detect);
         LogicCase.run(ctx, "1209-logic-denick-party", Denick1209Cases::party);
         LogicCase.run(ctx, "1209-logic-denick-skin", Denick1209Cases::skin);
@@ -118,6 +119,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.run(ctx, "2775-logic-bazaarflip", BazaarFlipLogicCases::run);
         LogicCase.run(ctx, "2797-logic-flip-1101", Flip1101LogicCases::run);
         LogicCase.run(ctx, "1210-logic-bzflip-unstackable", Bzflip1210Cases::run);
+        LogicCase.run(ctx, "1222-logic-bzscan-most-profit", Bzflip1210Cases::mostProfit);
         LogicCase.run(ctx, "1215-logic-bzflip-orders", BzOrders1215Cases::run);
         LogicCase.run(ctx, "1216-logic-bzflip-order-fallback", BzOrders1215Cases::fallback);
         LogicCase.run(ctx, "1216-logic-bzflip-junk-bids", BzOrders1215Cases::junk);
