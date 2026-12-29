@@ -58,6 +58,7 @@ final class HxBloodCampCases {
     static void register(Session s) {
         s.test("177-hx-bloodcamp-offset", HxBloodCampCases::offset);
         s.test("178-hx-bloodcamp-room", HxBloodCampCases::room);
+        s.test("1229-hx-bloodcamp-off", HxBloodCampCases::campOff);
         s.test("179-hx-bloodcamp-aim-height", HxBloodCampCases::aimHeight);
         s.test("180-hx-bloodcamp-human-turn", HxBloodCampCases::humanTurn);
         s.test("181-hx-bloodcamp-mouse", HxBloodCampCases::mouse);
@@ -933,6 +934,30 @@ final class HxBloodCampCases {
     }
 
     // ---- 182 --------------------------------------------------------------------------------------------------------
+
+    /** mod autos-solver-off-1229: the Trigger Bot works with Blood Camp itself off, and its Kill Sound stays silent. */
+    private static void campOff(Session c) {
+        boolean cheat = Mod.isCheat();
+        try (HxKit.Settings s = base(c)) {
+            s.with(BC_CFG, "Enabled", false).with(BC_CFG, "KillSound", true);
+            if (cheat) {
+                s.with(BC_CFG, "TriggerBotEnabled", true);
+            }
+            watcher(c, WATCHER_IN);
+            stand(c, 0f, 0f);
+            int sounds = c.onClient(mc -> ((List<?>) Mod.staticCall(BC, "killSoundTicks")).size());
+            Trip t = trip(c, Mob.HURTABLE, true, 40, null);
+            c.note("Blood Camp off: " + fmt(t));
+            int heard = c.onClient(mc -> ((List<?>) Mod.staticCall(BC, "killSoundTicks")).size()) - sounds;
+            c.check(heard == 0, "Blood Camp off, but its Kill Sound played " + heard + " time(s)");
+            if (!cheat) {
+                c.check(t.clicks == 0 && t.serverAttacks.isEmpty(), "legit jar: the Trigger Bot clicked");
+                return;
+            }
+            c.check(t.tracked, "Blood Camp off: the trip was never tracked");
+            c.check(t.attacks >= 1, "Blood Camp off: the Trigger Bot never attacked");
+        }
+    }
 
     private static void missRetry(Session c) {
         boolean cheat = Mod.isCheat();
