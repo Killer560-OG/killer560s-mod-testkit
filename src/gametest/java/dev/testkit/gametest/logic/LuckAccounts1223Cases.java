@@ -102,9 +102,9 @@ final class LuckAccounts1223Cases {
                 + "\",\"selected\":true,\"members\":{\"" + account.toString().replace("-", "")
                 + "\":{\"player_data\":{\"perks\":{\"catacombs_boss_luck\":" + bossLuck + "}}}}}]}").getAsJsonObject();
         List<?> profiles = (List<?>) Mod.staticCall("profileviewer.data.SbProfile", "parseAll", body, account);
-        Mod.staticCall(BONUS, "read", profiles);
         ((CompletableFuture<?>) Mod.call(profiles.get(0), "inventories")).get(10, TimeUnit.SECONDS);
-        Thread.sleep(300); // the bag is read off thread and hands the result to the client thread
+        // On the client thread: with the bag decoded, read runs its callback on the caller, and getInstance() refuses this one.
+        onClient(() -> Mod.staticCall(BONUS, "read", profiles));
         ctx.waitTicks(2);
     }
 
