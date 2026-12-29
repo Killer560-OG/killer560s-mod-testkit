@@ -94,6 +94,7 @@ public class UiSuite implements FabricClientGameTest {
     static final String[] TITLE_CASES = {"1222-ui-boot-release110", "1225-ui-invsort-preload", "340-ui-mainmenu", "330-ui-migrate", "1222-ui-release110", "1223-ui-release2612", "1223-ui-cache-badentry", "310-ui-config-file-roundtrip",
             "1222-ui-config-badvalue", "1222-ui-config-atomic-save",
             "311-ui-config-setters", "1216-ui-config-setters-enumstr", "320-ui-profiles", "1216-ui-profile-reload-all", "1102-ui-profile-streamer", "380-ui-autoscale",
+            "1223-ui-firstuse-automations", "1223-ui-firstuse-warm", "1223-ui-firstuse-packages", "1223-ui-menu-first-look",
             // title-262 (2026-10-13)
             "341-ui-title-widgets", "1116-ui-vanilla-menu"};
     static final String[] WORLD_CASES = {"301-ui-smoke-tabs", "302-ui-smoke-search", "303-ui-smoke-toggles", "1216-ui-toggle-saves",
@@ -396,6 +397,10 @@ public class UiSuite implements FabricClientGameTest {
             System.out.println("[ui] QUIET profile: " + quiet.size() + " switch(es) off; SkyblockGate off; "
                     + (Mod.isCheat() ? "cheat" : "legit") + " jar");
 
+            UiCase.run(ctx, "1223-ui-firstuse-automations", FirstAutomation1223Cases::automations);
+            UiCase.run(ctx, "1223-ui-firstuse-warm", FirstUse1223Cases::warm);
+            UiCase.run(ctx, "1223-ui-firstuse-packages", FirstUse1223Cases::packages);
+            UiCase.run(ctx, "1223-ui-menu-first-look", FirstUse1223Cases::firstLook);
             UiCase.run(ctx, "340-ui-mainmenu", MiscCases::mainMenu);
             UiCase.run(ctx, "330-ui-migrate", MiscCases::migrate);
             UiCase.run(ctx, "1222-ui-release110", Release110Cases::update);
