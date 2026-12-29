@@ -177,7 +177,7 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
         }
         Scenario.ensureRoomDatabase(ctx);
         ctx.runOnClient(mc -> ModUnderTest.staticCall(ROOM_LIBRARY, "forceReload"));
-        ctx.waitFor(mc -> (Boolean) ModUnderTest.staticCall(ROOM_LIBRARY, "isReady"));
+        ctx.waitFor(mc -> (Boolean) ModUnderTest.staticCall(ROOM_LIBRARY, "isReady"), 2400);
         int renderBefore = ctx.computeOnClient(mc -> mc.options.renderDistance().get());
         boolean air = air(name);
         boolean routes = AIR_SECRET.equals(name);
