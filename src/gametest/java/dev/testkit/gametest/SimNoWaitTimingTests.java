@@ -273,6 +273,11 @@ public final class SimNoWaitTimingTests {
                 @Override
                 void beforeAutoOn(net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext ctx) {
                     names(ctx, 10);
+                    if (!warps) {
+                        // Down the shaft, where every blaze is in sight: the first act is a shot.
+                        ctx.runOnClient(mc -> mc.getSingleplayerServer().execute(() -> mc.getSingleplayerServer().getPlayerList()
+                                .getPlayers().get(0).teleportTo(-115.5, -46.0, -124.5)));
+                    }
                     ctx.waitTicks(10);
                 }
 
@@ -309,6 +314,9 @@ public final class SimNoWaitTimingTests {
                     if (!warps) {
                         if (warp != null) {
                             return "nothing tested: the first act was a warp: " + warp;
+                        }
+                        if (LogTap.since(mark).stream().noneMatch(l -> l.contains("] Blaze: shot at "))) {
+                            return "nothing tested: Auto Blaze never shot";
                         }
                         return after ? "the entry sneak was still down 8 ticks after the list came, with no warp" : null;
                     }

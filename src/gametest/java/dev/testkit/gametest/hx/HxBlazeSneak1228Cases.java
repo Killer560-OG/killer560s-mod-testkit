@@ -66,8 +66,9 @@ final class HxBlazeSneak1228Cases {
                     return null;
                 });
                 c.ctx().waitTicks(5);
-                st = c.onClient(mc -> SameTick.start(act, act == SameTick.Act.ATTACK ? 2 : 1,
+                st = c.onClient(mc -> SameTick.start(act, act == SameTick.Act.ATTACK ? 3 : 1,
                         p -> p instanceof ServerboundPlayerInputPacket in && in.input().shift() == start, 4, 5));
+                // His click every 3rd tick: every 2nd falls on one half of an odd span only, never on the start.
                 // Spans of 3, 4 and 5 ticks, so his action (and the server's teleport) meets each edge at every offset.
                 for (int n = 3; n <= 5; n++) {
                     tick = 0;
