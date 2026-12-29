@@ -191,6 +191,7 @@ public class MenuSuite implements FabricClientGameTest {
                     TermFeatACases.register(s); // 1108: terminal sounds, click path, click order, queue terms
                     TermAutoNoSolver1124Cases.register(s); // 1124: Auto Terminals with the solver off
                     TermBurst1111Cases.register(s); // 1111-menu-term-burst-*: Auto Terminals Burst Finish (termburst-1111)
+                    TermNumbersGui1216Cases.register(s); // 1216-menu-term-numbers-gui-order (puzsim-1216c)
                     TermPlus1112Cases.register(s); // 1112-term-*: loaded gate, stall net, Burst Size sweep (termplus-1112)
                     TermBurstMode1116Cases.register(s); // 1116-term-bmode-*: Auto Terminals Mode: Burst (termburstonly-1116)
                     TermCameraDrift1218Cases.register(s); // 1218-menu-term-drift-*, 1218-same-termdrift-*: Auto Terminals Camera Drift (autoterms-cone-1218)
@@ -206,6 +207,9 @@ public class MenuSuite implements FabricClientGameTest {
                     DungeonMenuCases.register(s);
                     InventoryCases.register(s);
                     FullBlockLeverShape1202Cases.register(s); // 1202-menu-fullblock-lever-shape
+                    MenuSuite.test(s, "1225-menu-arrow-poison", c -> IslandCard1225.check(c, "gui.tab.ArrowPoisonTab", "Arrow Poison", "HUD",
+                            "arrowpoison.ArrowPoison", "Count: Twilight and Toxic", "Only In Dungeons: ON", "Text Color: ■",
+                            "Warn When Taking Out A Bow: ON", "Warn Below: 32", "Warning Sound: ON"));
                     ItemCases.register(s);
                     EnchDesc1114Cases.register(s); // 1114-enchdesc-*: Hide Enchant Descriptions (enchdesc-1114)
                     MissingEnch1118Cases.register(s); // 1118-missingench-*: Missing Enchants (missingench-1118)

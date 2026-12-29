@@ -23,6 +23,7 @@ import java.util.Map;
  * 356-logic-score-blessings    ScoreCalculator tables/worked runs/S+ sufficiency, roman numeral parsers
  * 357-logic-items-ap3-routes   ItemIdentity + every skyblockId reader, AP3 push sizes and store precision, routes JSON
  * 358-logic-mapcode-floorlayout MapCode round trip/fuzz, SimFloorLayout helpers and seeded determinism
+ * 1224-logic-sim-sealedcut      the sim's last-resort doorway is never cut into a closed-off corner of a room
  * 359-logic-bazaar-party       Bazaar flip sizing/book direction/ranking, party-command authorization
  * 2775-logic-bazaarflip        cut Instant Buy titles, Bought/You sold/NPC-limit lines, Buy up to, the amount sign,
  *                              typed Target Purse, the scan's NPC-limit cap (BazaarFlipLogicCases)
@@ -37,10 +38,16 @@ import java.util.Map;
  * 776..786-logic-autoupdate-*  Auto Update against a fake GitHub (asset choice, checksum, same hash, gates, installer):
  *                              AutoUpdateCases; they run on the TEST thread (the installer cases wait seconds)
  * 991..993-logic-reboot-*     /reboot's launcher detection and its relauncher process (RebootCases), TEST thread
+ * 1222-logic-stabboot-*        one broken part never takes the rest down and the log names it: ModBoot's steps, HUD elements,
+ *                              chat readers (StabBoot1222Cases); 1223-logic-hud-layers the same for HUD layers (StabBoot1223Cases)
  * 1223-logic-settings-survive-exit a setting changed right before a crash or a quit is on the disk (SettingsExit1223Cases), TEST thread
+ * 1225-logic-save-whole       data files take the old file's place whole (SaveDurable1225Cases), TEST thread
+ * 1225-logic-save-flushed     what is saved is on the disk itself before it counts, never on the game's thread (same class)
+ * 1225-logic-data-badentry    one damaged AP3 plan or a file open elsewhere costs nothing else (same class)
  * 1223-logic-profile-work-survives-exit a Profiles page button that was at its files when the game crashed got done (same class)
  * 1224-ui-feature-page, -shots  Home's Modules card and Add More Modules of a picked jar (FeaturePage1224Cases), TEST thread
  * 1222-logic-picked-no-mainmenu a jar picked without Main Menu draws the mod's buttons (PickedDraw1222Cases), TEST thread
+ * 1223-logic-luck-accounts    How Lucky Are You's chest bonuses stay with their account (LuckAccounts1223Cases), TEST thread
  * 1222-logic-picked-links      every class links with only what its module requires (PickedLinks1222Cases), TEST thread
  * 1222-logic-picked-calls      features on a jar picked without a module they used to call (PickedCalls1222Cases), TEST
  *                              thread: it opens and closes a singleplayer world
@@ -70,6 +77,7 @@ public class LogicSuite implements FabricClientGameTest {
         PickedJarCases.run(ctx);
         FeaturePage1224Cases.run(ctx);
         PickedDraw1222Cases.run(ctx);
+        LogicCase.runOffClient(ctx, "1223-logic-luck-accounts", c -> LuckAccounts1223Cases.accounts(ctx, c));
         PickedLinks1222Cases.run(ctx);
         PickedCalls1222Cases.run(ctx);
         LogicCase.run(ctx, PlainLanding1225Cases.NAME, PlainLanding1225Cases::casts);
@@ -105,6 +113,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.run(ctx, "355-logic-experiments-puzzles", SolverCases::experimentsAndPuzzles);
         LogicCase.run(ctx, "356-logic-score-blessings", DomainCases::scoreAndBlessings);
         LogicCase.run(ctx, "358-logic-mapcode-floorlayout", DomainCases::mapCodeAndLayout);
+        LogicCase.run(ctx, "1224-logic-sim-sealedcut", DomainCases::sealedCuts);
         LogicCase.run(ctx, "359-logic-bazaar-party", DomainCases::bazaarAndParty);
         LogicCase.run(ctx, "2775-logic-bazaarflip", BazaarFlipLogicCases::run);
         LogicCase.run(ctx, "2797-logic-flip-1101", Flip1101LogicCases::run);
@@ -156,8 +165,15 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.run(ctx, "1105-discordlink-payload", CrashReportCases::discordPayload);
         LogicCase.run(ctx, "1110-logic-crashguard-shutdown", CrashReportCases::crashguardShutdown);
         LogicCase.run(ctx, "1210-logic-heapshrink-guard", HeapShrinkCases::guard);
+        LogicCase.runBreaking(ctx, "1222-logic-stabboot-parts", StabBoot1222Cases::parts);
+        LogicCase.runBreaking(ctx, "1222-logic-stabboot-hud", StabBoot1222Cases::hud);
+        LogicCase.runBreaking(ctx, "1222-logic-stabboot-chat", StabBoot1222Cases::chat);
+        LogicCase.runBreaking(ctx, "1223-logic-hud-layers", StabBoot1223Cases::hudLayers);
         LogicCase.runOffClient(ctx, SettingsExit1223Cases.NAME, SettingsExit1223Cases::run);
         LogicCase.runOffClient(ctx, SettingsExit1223Cases.PAGE, SettingsExit1223Cases::page);
+        LogicCase.runOffClient(ctx, "1225-logic-save-whole", SaveDurable1225Cases::whole);
+        LogicCase.runOffClient(ctx, "1225-logic-save-flushed", c -> SaveDurable1225Cases.flushed(ctx, c));
+        LogicCase.runOffClient(ctx, "1225-logic-data-badentry", SaveDurable1225Cases::badEntry);
         LogicCase.run(ctx, "1224-logic-logwrite-slowdisk", LogWrite1224Cases::slowDisk);
         LogicCase.run(ctx, "1116-logic-autocorrect-exhaustive", AutoCorrectCases::exhaustive);
         LogicCase.run(ctx, "1121-logic-cmdtypo-short", AutoCorrectCases::shortExtraLetter);
@@ -251,6 +267,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.run(ctx, "1126-logic-pathfind-shortcut", PathfindBenchCases::shortcut);
         LogicCase.run(ctx, "1225-logic-pathfind-prefer", PathfindBenchCases::prefer);
         LogicCase.run(ctx, "1126-logic-pathfind-tour", PathfindBenchCases::tour);
+        LogicCase.run(ctx, "1223-logic-pv-numbers", PvNumbers1223Cases::numbers);
         Denick1213Cases.ctx = ctx;
         LogicCase.runOffClient(ctx, "1213-logic-denick-everyone", Denick1213Cases::everyone);
         LogicCase.runOffClient(ctx, "1213-logic-denick-backoff", Denick1213Cases::backoff);
@@ -261,6 +278,7 @@ public class LogicSuite implements FabricClientGameTest {
         TripFirst1224Cases.ctx = ctx;
         LogicCase.runOffClient(ctx, "1224-logic-ac-tripqueue", TripFirst1224Cases::tripQueue);
         LogicCase.runOffClient(ctx, "1227-logic-ac-tileahead", TripFirst1224Cases::tileAhead);
+        LogicCase.runOffClient(ctx, "1223-logic-denick-self", Denick1213Cases::self);
         ManaResetCases.ctx = ctx;
         LogicCase.runOffClient(ctx, "2776-logic-mana-world-reset", ManaResetCases::worldReset);
         LogicCase.runOffClient(ctx, "1202-logic-mana-lore-cost", ManaResetCases::loreCost);
@@ -351,6 +369,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.runOffClient(ctx, "1227-logic-ap-ordersearch", RoomOrder1227Cases::search);
         LogicCase.runOffClient(ctx, "1227-logic-ap-quizwaits", RoomOrder1227Cases::quizWaits);
         LogicCase.runOffClient(ctx, "1227-logic-ap-quizfill", RoomOrder1227Cases::quizFill);
+        LogicCase.runOffClient(ctx, "1228-logic-ap-ttttail", RoomOrder1227Cases::tttTail);
         LogicCase.run(ctx, "1227-logic-ap-doorprice", RoomOrder1227Cases::doorPrice);
         LogicCase.run(ctx, "1227-logic-ap-missedorder", RoomOrder1227Cases::missedOrder);
         LogicCase.runOffClient(ctx, "1208-logic-icepath-hitbox-config", IcePathHitbox1208Cases::config);
@@ -484,6 +503,7 @@ public class LogicSuite implements FabricClientGameTest {
             () -> {
                 LogicCase.run(ctx, "354-logic-terminals", SolverCases::terminals);
                 LogicCase.run(ctx, "357-logic-items-ap3-routes", DomainCases::itemsAp3Routes);
+                LogicCase.run(ctx, "1225-logic-fragged-items", FraggedItems1225Cases::fragged);
                 LogicCase.run(ctx, "1129-logic-trap-missing-item", TrapItem1129Cases::missingItem);
                 LogicCase.run(ctx, "362-logic-boss-timers", BossTimerCases::bossTimers);
                 LogicCase.run(ctx, "1201-logic-i4-solver", I4Solver1201Cases::solver);

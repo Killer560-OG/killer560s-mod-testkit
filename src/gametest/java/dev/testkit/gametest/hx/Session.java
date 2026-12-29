@@ -167,9 +167,11 @@ public final class Session {
                     List<String> quiet = ctx.computeOnClient(mc -> Quiet.apply());
                     System.out.println("[" + name + "] QUIET profile: " + quiet.size() + " switch(es) off");
                 }
+                leaveDungeon(ctx);
                 setup.build(server, session);
                 ctx.waitTicks(40);
                 body.run(session);
+                leaveDungeon(ctx);
                 if (session.passed + session.failed == 0) {
                     server.mark(); // with cases, each one's end re-marks (below): a flag after the last case reaches the control's check
                 }
@@ -198,6 +200,20 @@ public final class Session {
             }
             Coverage.currentCase("");
         }
+    }
+
+    /** The mod's forced dungeon flags outlive a world change: one left on keeps every later case in the dungeon. */
+    private static void leaveDungeon(ClientGameTestContext ctx) {
+        if (!ModUnderTest.loaded("killer560smod")) {
+            return;
+        }
+        ctx.runOnClient(mc -> {
+            Mod.staticCall("secrets.DungeonState", "simBossEnds");
+            Mod.staticCall("secrets.DungeonState", "setRoomSim", false);
+            if ((Boolean) Mod.staticCall("secrets.DungeonState", "isSimOverrideActive")) {
+                Mod.staticCall("secrets.DungeonState", "toggleSimOverride");
+            }
+        });
     }
 
     /**
@@ -361,6 +377,7 @@ public final class Session {
                 ctx.runOnClient(mc -> dev.testkit.harness.Latency.remove());
             }
             currentCase = null;
+            LogTap.EXPECTED_ERRORS.clear();
             server.mark(); // sessionend-simflag-1123: nothing a case already judged is judged again; later flags are the session's
             Coverage.currentCase(name);
         }

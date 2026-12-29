@@ -193,6 +193,7 @@ public class JoinFingerprintTest implements FabricClientGameTest {
         List<Probe> probes = probes(live);
         int signs = probes.size() / 4;
         // Armed BEFORE Scenario.run connects, so the handshake, login and configuration phases are on the record.
+        WireCapture.describe = null; // an earlier case's short packet text never matches the baseline's full one
         WireCapture.start();
         Scenario.labelServerAs(label);
         try {
