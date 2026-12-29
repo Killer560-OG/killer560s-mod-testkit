@@ -30,6 +30,12 @@ final class HxPreSneak1223Cases {
     private static final String AS = "autosecret.AutoSecretFeature";
     private static final String WATER = "autopuzzles.AutoWater";
     private static final int CYCLES = 8;
+    private static final String AOTV = "minecraft:diamond_shovel[custom_data={id:\"ASPECT_OF_THE_VOID\",ethermerge:1,"
+            + "tuned_transmission:4},unbreakable={}]";
+    /** 1228-hx-chesthand-same-*: he holds his Aspect of the Void; set per case. */
+    private static boolean aotv;
+    /** Skyblock id (or vanilla item) in hand as each chest click left. */
+    private static final List<String> HANDS = java.util.Collections.synchronizedList(new ArrayList<>());
 
     private static volatile boolean driving;
     private static volatile boolean twice;
@@ -52,6 +58,22 @@ final class HxPreSneak1223Cases {
         s.test("1223-hx-presneak-same-swap", c -> same(c, SameTick.Act.SWAP, false));
         s.test("1223-hx-presneak-same-tp", c -> same(c, SameTick.Act.TP, false));
         s.test("1223-hx-presneak-same-rerun", c -> same(c, SameTick.Act.USE, true));
+        // onetick2-1228: the same with the Aspect of the Void in hand; the click goes from an empty slot, taken in its tick.
+        for (SameTick.Act a : new SameTick.Act[]{null, SameTick.Act.USE, SameTick.Act.CLICK, SameTick.Act.ATTACK,
+                SameTick.Act.SWAP, SameTick.Act.TP}) {
+            s.test("1228-hx-chesthand-same-" + (a == null ? "idle" : a.name().toLowerCase(java.util.Locale.ROOT)),
+                    c -> withAotv(c, a, false));
+        }
+        s.test("1228-hx-chesthand-same-rerun", c -> withAotv(c, SameTick.Act.USE, true));
+    }
+
+    private static void withAotv(Session c, SameTick.Act act, boolean rerun) {
+        aotv = true;
+        try {
+            same(c, act, rerun);
+        } finally {
+            aotv = false;
+        }
     }
 
     private static int clicks() {
@@ -80,6 +102,7 @@ final class HxPreSneak1223Cases {
             }
             if (clicks() > before) {
                 CLICKS.add(tick);
+                HANDS.add((String) Mod.staticCall("util.ClickGap", "clickedKey"));
             }
         });
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
@@ -117,6 +140,10 @@ final class HxPreSneak1223Cases {
             c.server().command("gamemode survival @p");   // creative's inventory is another menu, and stays his open one
             door = HxAcDoorOnly1115Cases.stage(c, act == SameTick.Act.ATTACK);
             BlockPos chest = door.above();
+            if (aotv) {
+                c.hx().give(4, AOTV);
+            }
+            HANDS.clear();
             c.server().command(String.format("fill %d %d %d %d %d %d stone", door.getX(), door.getY(), door.getZ(),
                     door.getX(), door.getY() + 2, door.getZ()));
             c.server().command(String.format("setblock %d %d %d chest[facing=south]", chest.getX(), chest.getY(), chest.getZ()));
@@ -193,6 +220,12 @@ final class HxPreSneak1223Cases {
             }
             c.note("puzzle exit sneak " + label + ": two clicks in " + clicked + " of " + CYCLES + " cycles, sneak in the click's own"
                     + " tick " + inTick + ", up again before the second click " + upInTime + ", second click due +" + (due + 1) + ":" + per);
+            if (aotv) {
+                long bad = HANDS.stream().filter("ASPECT_OF_THE_VOID"::equals).count();
+                c.note("hand at the chest clicks: " + HANDS);
+                c.check(!HANDS.isEmpty() && (act == SameTick.Act.SWAP ? bad < HANDS.size() / 2 : bad == 0),
+                        "chest clicks still went with the Aspect of the Void in hand: " + HANDS);
+            }
             c.check(clicked >= CYCLES - 1, "only " + clicked + " of " + CYCLES + " cycles got both chest clicks out:" + per);
             c.check(inTick >= CYCLES - 1, "the next trip's sneak went down with the last click in only " + inTick + " of " + CYCLES
                     + " cycles:" + per);
