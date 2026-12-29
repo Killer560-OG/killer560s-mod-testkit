@@ -480,7 +480,8 @@ public class SimAcRushFirst1223Tests implements FabricClientGameTest {
             }
             if (name.equals(FAR)) {
                 facts.add(farTrips + " trip(s) toward the key's unloaded chunk");
-                if (farTrips == 0) {
+                // Auto Clear's own fetch of a remembered key counts too: the client had no chunk of it either way.
+                if (farTrips == 0 && !fetched) {
                     bad.add("no trip toward a chunk he does not have: nothing was tested");
                 }
             }
