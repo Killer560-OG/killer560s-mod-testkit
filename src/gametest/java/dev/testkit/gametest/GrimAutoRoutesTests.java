@@ -570,6 +570,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             }
             s.test("62-argrim-pingpong", GrimAutoRoutesTests::casePingPong);
             if (dev.testkit.gametest.mod.Mod.isCheat()) s.test("62-argrim-chain", GrimAutoRoutesTests::caseChain);
+            if (dev.testkit.gametest.mod.Mod.isCheat()) s.test("62-argrim-1229-chain-draft", GrimAutoRoutesTests::caseChainDraft);
             // grimsame-1105: his hotbar scroll / left click in the same server tick as the chain's warps.
             if (dev.testkit.gametest.mod.Mod.isCheat()) s.test("62-argrim-1105-same-chain-swap", c -> caseChainSame(c, dev.testkit.gametest.SameTick.Act.SWAP));
             if (dev.testkit.gametest.mod.Mod.isCheat()) s.test("62-argrim-1105-same-chain-dig", c -> caseChainSame(c, dev.testkit.gametest.SameTick.Act.DIG));
@@ -7206,6 +7207,75 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
      * etherwarp onto the first. Ticks per warp, every use after the previous landing's teleport accept, the server's
      * etherwarp count, and what GrimAC says about warping as fast as the server answers.
      */
+    private static boolean draftHooked;
+    private static volatile boolean drafting;
+    private static int draftRest;
+
+    /** The chain beside Auto Draft's own swap and right click (PuzzleRestart's use step, once it stands still, every 30
+     *  ticks): the route leaves the draft in hand until it is clicked, then warps on. */
+    private static void caseChainDraft(Session c) {
+        ClientGameTestContext ctx = c.ctx();
+        resetRoutes(ctx);
+        arena(ctx, false);
+        int[][] pts = ArChainMeasure.CHAIN;
+        int[] end = ArChainMeasure.END;
+        List<JsonObject> n = new ArrayList<>();
+        for (int i = 0; i < pts.length; i++) {
+            int[] to = i + 1 < pts.length ? pts[i + 1] : end;
+            n.add(ew(pts[i][0], pts[i][1], to[0], to[1], i == 0));
+        }
+        writeRoute(ctx, n);
+        try {
+            c.hx().give(6, "minecraft:paper[custom_data={id:\"ARCHITECT_FIRST_DRAFT\"}]");
+            c.waitUntil("the draft in the hotbar", mc -> !mc.player.getInventory().getItem(6).isEmpty(), 100);
+            ctx.runOnClient(mc -> {
+                draftRest = 0;
+                if (draftHooked) return;
+                draftHooked = true;
+                net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.START_CLIENT_TICK.register(client -> {
+                    if (!drafting || client.player == null || draftRest-- > 0
+                            || !(Boolean) ModUnderTest.staticCall(EXECUTOR, "isRunning")) return;
+                    ModUnderTest.staticCall("com.killer560.hub.util.MoveHold", "hold");
+                    if ((Boolean) ModUnderTest.staticCall("com.killer560.hub.util.MoveHold", "stopped",
+                            new Class<?>[]{net.minecraft.client.player.LocalPlayer.class}, new Object[]{client.player})
+                            && ((Number) ModUnderTest.staticCall("com.killer560.hub.autopuzzles.PuzzleRestart",
+                            "useStepForTest", new Class<?>[]{net.minecraft.client.Minecraft.class},
+                            new Object[]{client})).intValue() == 2) {
+                        draftRest = 30;
+                    }
+                });
+            });
+            JsonObject before = stats();
+            WireTicks.start();
+            drafting = true;
+            warpOnto(ctx, 6.5, 10.5, 6, 6);
+            Vec3 landed = waitLanded(ctx, end[0], end[1], 600);
+            drafting = false;
+            ctx.waitTicks(10);
+            List<WireTicks.Sent> wire = ctx.computeOnClient(mc -> WireTicks.packets());
+            int warps = delta(before, "etherwarps");
+            java.util.Set<Integer> drafts = WireTicks.ticks(wire, p -> p.is("use_item 6"));
+            java.util.Set<Integer> casts = WireTicks.ticks(wire, p -> p.is("use_item ") && !p.is("use_item 6"));
+            java.util.Set<Integer> both = new java.util.TreeSet<>(drafts);
+            both.retainAll(casts);
+            c.note("chain beside the draft: " + warps + " etherwarp(s) of " + (pts.length + 1) + ", the draft clicked in "
+                    + drafts.size() + " tick(s), the route in " + casts.size() + ", both in " + both.size() + ", ended " + landed);
+            c.check(drafts.size() >= 2, "the draft was clicked " + drafts.size() + " time(s) while the route ran");
+            c.check(both.isEmpty(), "the route and the draft clicked in one tick " + both.size() + " time(s)");
+            c.check(landed != null && warps == pts.length + 1, "the chain did not finish beside the draft (at "
+                    + relPos(ctx) + ", " + warps + " warps)");
+            c.check(c.scenario().flags().isEmpty(), "GrimAC flagged");
+        } finally {
+            drafting = false;
+            ctx.runOnClient(mc -> {
+                WireTicks.stop();
+                ModUnderTest.staticCall(EXECUTOR, "stop", new Class<?>[]{String.class}, new Object[]{"test"});
+                mc.player.getInventory().setSelectedSlot(0);
+            });
+            c.server().command("item replace entity @a hotbar.6 with minecraft:air");
+        }
+    }
+
     private static void caseChain(Session c) {
         ClientGameTestContext ctx = c.ctx();
         resetRoutes(ctx);
