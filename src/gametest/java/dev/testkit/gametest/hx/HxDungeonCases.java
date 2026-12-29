@@ -38,6 +38,7 @@ final class HxDungeonCases {
         runSummaryStart(s);
         shareSite(s);
         shareSiteNotice(s);
+        s.test("1228-hx-board-waits", dev.testkit.gametest.logic.ModBoardsCases::waits);
         rngMeter(s);
         blessings(s);
         classColors(s);
@@ -501,6 +502,29 @@ final class HxDungeonCases {
         return c.onClient(mc -> Mod.staticCall(PB_STORE, "latest"));
     }
 
+    /** A wiped run has no Defeated line, so Split Timers is still in its segment when the record is put together. */
+    private static void wipeSplit(Session c) throws Exception {
+        try (Settings set = new Settings(c).with("runsummary.RunSummaryConfig", "Enabled", true)
+                .with("splittimers.SplitTimersConfig", "Enabled", true)) {
+            dungeon(c);
+            run(c, () -> Mod.staticCall(PB_STORE, "clear"));
+            run(c, () -> Mod.staticCall("runsummary.RunSummaryFeature", "resetRun"));
+            send(c, "chat.run-start");
+            c.waitUntil("a run is tracked", mc -> (Boolean) Mod.staticCall("runsummary.RunSummaryFeature", "isTrackingRun"), 40);
+            c.ctx().waitTicks(25);
+            send(c, "chat.mort-map");
+            c.ctx().waitTicks(40);
+            send(c, "chat.extra-stats");
+            c.hx().chat("             Team Score: 2 (D)");
+            c.waitUntil("the run was stored", mc -> ((Number) Mod.staticCall(PB_STORE, "size")).intValue() > 0, 400);
+            List<?> splits = c.onClient(mc -> (List<?>) Mod.call(Mod.staticCall(PB_STORE, "latest"), "splits"));
+            List<Object> names = c.onClient(mc -> splits.stream().map(s -> Mod.call(s, "name")).toList());
+            c.check(names.equals(List.of("Blood Open")), "the wiped run's splits are " + names + ", want [Blood Open]");
+        } finally {
+            run(c, () -> Mod.staticCall("runsummary.RunSummaryFeature", "resetRun"));
+        }
+    }
+
     private static boolean flag(Object record, String name) {
         return (Boolean) Mod.call(record, name);
     }
@@ -543,6 +567,7 @@ final class HxDungeonCases {
     }
 
     private static void runSummaryPb(Session s) {
+        s.test("1228-hx-runsummary-wipe-split", HxDungeonCases::wipeSplit);
         s.test("107-hx-runsummary-pb", c -> {
             // The jar being compared against may predate the setting: then there is nothing to set, and the run
             // shows what the old build did.

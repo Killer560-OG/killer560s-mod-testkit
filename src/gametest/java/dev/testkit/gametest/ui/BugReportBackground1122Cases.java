@@ -84,7 +84,8 @@ final class BugReportBackground1122Cases {
                 + System.getProperty("user.name") + "\n"
                 + "[12:00:06] [main/INFO]: Setting user: TestKitSelf 0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d and 0A1B2C3D4E5F4A6B8C7D9E0F1A2B3C4D\n"
                 + "[12:00:07] [Render thread/ERROR]: [ChatObserver] Listener threw on \"From Other: quoted chat words\"\n"
-                + "java.lang.IllegalStateException: probe trace\n");
+                + "java.lang.IllegalStateException: probe trace\n"
+                + "[12:00:08] [Render thread/ERROR]: [ChatObserver] com.killer560.hub.util.Probe threw on \"From Other: quoted chat words\"\n");
         try {
             return (String) Mod.staticCall("bugreport.BugReportFeature", "readRedactedLog", "TestKitSelf", "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d");
         } finally {

@@ -29,16 +29,15 @@ final class TrapItem1129Cases {
             inv.setItem(i, ItemStack.EMPTY);
         }
         try {
-            Object cleared = Mod.enumValue(TRAP + "$Mode", "CLEARED");
             String[] ids = {"ASPECT_OF_THE_VOID", "DUNGEONBREAKER", "SUPERBOOM_TNT"};
             for (int i = 0; i < ids.length; i++) {
                 inv.setItem(i, (ItemStack) Mod.staticCall(SIM_ITEMS, "build", ids[i]));
             }
-            Object without = Mod.staticCall(TRAP, "missingItem", "New Trap", cleared);
-            c.check("no pearl in the hotbar: New Trap Just Cleared lacks ENDER_PEARL", "ENDER_PEARL".equals(without),
+            Object without = Mod.staticCall(TRAP, "missingItem", "New Trap");
+            c.check("no pearl in the hotbar: New Trap lacks ENDER_PEARL", "ENDER_PEARL".equals(without),
                     "got " + without);
             inv.setItem(3, (ItemStack) Mod.staticCall(SIM_ITEMS, "build", "ENDER_PEARL"));
-            Object with = Mod.staticCall(TRAP, "missingItem", "New Trap", cleared);
+            Object with = Mod.staticCall(TRAP, "missingItem", "New Trap");
             c.check("a pearl in the hotbar: nothing missing", with == null, "got " + with);
         } finally {
             for (int i = 0; i < 9; i++) {

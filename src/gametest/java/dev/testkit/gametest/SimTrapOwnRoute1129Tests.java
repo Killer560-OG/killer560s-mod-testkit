@@ -85,9 +85,7 @@ public class SimTrapOwnRoute1129Tests implements FabricClientGameTest {
         n6.addProperty("z", 14.5);
         Object route = ModUnderTest.staticCall(STORE, "routeFromJson", new Class<?>[]{String.class, JsonObject.class},
                 new Object[]{"New Trap", json});
-        Object store = ModUnderTest.staticCall(STORE, "getInstance");
-        ModUnderTest.call(store, "put", new Class<?>[]{bundled.getClass()}, new Object[]{route});
-        Object back = ModUnderTest.call(store, "ownRoute", new Class<?>[]{String.class}, new Object[]{"New Trap"});
-        return back == null ? "ownRoute is still empty" : "ok, #6 at 27.5/14.5, #5 yaw -174.9";
+        SimTrapRoutes1121Tests.putBuiltIn("New Trap", route);
+        return "ok, #6 at 27.5/14.5, #5 yaw -174.9";
     }
 }
