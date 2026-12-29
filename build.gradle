@@ -627,6 +627,12 @@ dependencies {
 	gametestImplementation sourceSets.client.output
 }
 
+// With other mods in the run, leave out the stand-ins that carry their class names: one of the two would hide the other.
+if (project.hasProperty("extraMods")) {
+	sourceSets.gametest.java.exclude "com/github/noamm9/**", "com/odtheking/**"
+	sourceSets.client.java.exclude "net/irisshaders/**"
+}
+
 def failedFile = layout.buildDirectory.file("gametest-failed.txt").get().asFile
 
 tasks.matching { it.name == "runClientGameTest" }.configureEach {
@@ -1105,19 +1111,21 @@ tasks.matching { it.name == "runClientGameTest" }.configureEach {
 	// -PseedConfig=<dir>: copied into the client's config/ AFTER the gametest run dir has been wiped (this doFirst
 	// runs after that wipe, the same window the volume lines above use), so the mod finds e.g. its room database
 	// on start instead of downloading it. Legacy root names are fine: the mod's ModPaths.migrateAll moves them.
-	if (project.hasProperty("seedConfig")) {
-		def seed = file(project.property("seedConfig").toString())
+	// -PseedRun=<dir>: the same for the whole game folder (shaderpacks/, resourcepacks/, config/).
+	def seeds = [seedConfig: "config", seedRun: "."]
+	seeds.findAll { project.hasProperty(it.key) }.each { prop, sub ->
+		def seed = file(project.property(prop).toString())
 		if (!seed.isDirectory()) {
-			throw new GradleException("-PseedConfig must be a directory; got ${seed}")
+			throw new GradleException("-P${prop} must be a directory; got ${seed}")
 		}
 		doFirst {
-			def target = file("build/run/clientGameTest/config")
+			def target = file("build/run/clientGameTest/${sub}")
 			target.mkdirs()
 			copy {
 				from seed
 				into target
 			}
-			logger.lifecycle("Seeded client config from ${seed}")
+			logger.lifecycle("Seeded client ${sub} from ${seed}")
 		}
 	}
 }

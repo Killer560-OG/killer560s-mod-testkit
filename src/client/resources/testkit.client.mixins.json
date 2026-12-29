@@ -22,6 +22,7 @@
 		"MixinOutboundFlushProbe",
 		"MixinFrameClockGameRenderer",
 		"MixinFrameClockMinecraft",
+		"MixinGametestScreenshot",
 		"MixinFramerateLimitTracker",
 		"MixinFramerateLimiter",
 		"MixinHiddenWindow",
