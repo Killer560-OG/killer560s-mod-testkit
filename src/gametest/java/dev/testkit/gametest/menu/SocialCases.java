@@ -376,11 +376,7 @@ final class SocialCases {
             List<String> out = new ArrayList<>();
             List<Txt> texts = texts(mc, s);
             List<AbstractWidget> ws = Frames.widgets(s);
-            int listX = intField(s, "listX");
-            int listY = intField(s, "listY");
-            int listW = intField(s, "listW");
-            int listH = intField(s, "listH");
-            int[] list = {listX - 1, listY - 1, listW + 2, listH + 2};
+            int[] list = Mod.area(s, "list");
             for (int i = 0; i < ws.size(); i++) {
                 AbstractWidget w = ws.get(i);
                 int[] r = rect(w);
@@ -407,7 +403,15 @@ final class SocialCases {
                         break;
                     }
                 }
-                if (drawn == null) {
+                int colon = label.indexOf(": ");
+                if (drawn == null && colon > 0) {
+                    // A setting's name and its value are two runs: both must be there, inside the button.
+                    for (String half : new String[]{label.substring(0, colon + 1), label.substring(colon + 2)}) {
+                        if (texts.stream().noneMatch(t -> t.s().equals(half) && t.inside(r, 2))) {
+                            out.add("label not drawn: " + label + " (" + half + ")");
+                        }
+                    }
+                } else if (drawn == null) {
                     out.add("label not drawn: " + label);
                 } else if (!drawn.inside(r, 2)) {
                     out.add("label outside its box: " + drawn + " in " + str(r));
@@ -455,10 +459,8 @@ final class SocialCases {
             Txt row = list.stream().filter(t -> t.s().startsWith("1h 32m  |")).findFirst().orElse(null);
             c.check(row != null, "the row did not draw '1h 32m  | ...': " + list);
             c.check(list.stream().noneMatch(t -> t.s().contains("1h 32m 5s")), "the list row shows seconds");
-            int listX = c.onClient(mc -> intField(s, "listX"));
-            int listY = c.onClient(mc -> intField(s, "listY"));
-            int listW = c.onClient(mc -> intField(s, "listW"));
-            pressAt(c, new int[]{listX + 40, listY, listW - 80, 20});
+            int[] first = c.onClient(mc -> Mod.row(s, "list", 0));
+            pressAt(c, new int[]{first[0] + 40, first[1], first[2] - 80, first[3]});
             Screen detail = current(c);
             Object selected = c.onClient(mc -> Mod.field(detail, "selected"));
             c.check(selected != null, "a real press on the row did not open the player's detail");
@@ -757,17 +759,16 @@ final class SocialCases {
         });
     }
 
-    /** {list outline rect, panel rect} of a FriendsListScreen. */
+    /** {the list's box, or the box of an open friend's page; panel rect} of a FriendsListScreen. */
     static int[][] layoutRects(Screen s) {
-        int listX = intField(s, "listX");
-        int listY = intField(s, "listY");
-        int listW = intField(s, "listW");
-        int listH = intField(s, "listH");
+        int pageY = intField(s, "top") + 22; // under the note's box
+        int[] box = Mod.field(s, "selected") == null ? Mod.area(s, "list")
+                : new int[]{intField(s, "left"), pageY, intField(s, "inner"), intField(s, "bottom") - pageY};
         int panelX = intField(s, "panelX");
         int panelY = intField(s, "panelY");
         int panelW = intField(s, "panelW");
         int panelH = intField(s, "panelH");
-        return new int[][]{{listX - 1, listY - 1, listW + 2, listH + 2}, {panelX, panelY, panelW, panelH}};
+        return new int[][]{box, {panelX, panelY, panelW, panelH}};
     }
 
     // ---- 596 ---------------------------------------------------------------------------------------------------
@@ -775,8 +776,8 @@ final class SocialCases {
     static void statusLayout(Session c) {
         try (Env env = new Env(c)) {
             seedFriends(c, 30);
-            Predicate<String> isStatus = t -> t.contains("real friend(s), last synced") || t.startsWith("Already just synced")
-                    || t.startsWith("Never synced") || t.startsWith("Hypixel's /fl may show more");
+            java.util.Map<String, Predicate<String>> says = java.util.Map.of("synced", t -> t.contains("real friend(s), last synced"),
+                    "message", t -> t.startsWith("Already just synced"), "never", t -> t.startsWith("Never synced"));
             int frames = 0;
             for (int pass = 0; pass < SIZES.length + 1; pass++) {
                 boolean uni = pass == SIZES.length;
@@ -802,8 +803,9 @@ final class SocialCases {
                             default -> HxKit.setInstanceField(s, "statusMessage", "");
                         }
                     });
+                    c.ctx().waitTicks(2); // the window takes its status line up in its tick
                     frames++;
-                    checkStatus(c, s, tag + " " + state, isStatus, true);
+                    checkStatus(c, s, tag + " " + state, says.get(state), true);
                     if (sz[3] == 1 && state.equals("synced")) {
                         shot(c, "fl-list-" + tag);
                     }
@@ -816,6 +818,7 @@ final class SocialCases {
                 Screen d = current(c);
                 c.check(c.onClient(mc -> Mod.field(d, "selected")) != null, tag + ": a press on a row did not open it");
                 c.ctx().runOnClient(mc -> HxKit.setInstanceField(d, "statusMessage", "Sent /party invite HxPal01"));
+                c.ctx().waitTicks(2);
                 frames++;
                 checkStatus(c, d, tag + " detail", t -> t.startsWith("Sent /party invite"), true);
                 if (sz[3] == 1) {

@@ -72,6 +72,7 @@ final class WitherDragonsP5Cases {
                 .with(SPLIT_CFG, "P5DragonLines", false)
                 .with(SPLIT_CFG, "P5RelicLines", false)) {
             c.onClient(mc -> Mod.staticCall("secrets.DungeonRun", "resetForTest"));   // a run held by an earlier case is dropped at P5 and resets the splits
+            c.server().command("forceload add 27 59"); // in a chunk that is still loading nobody sees the dragon, and kill misses it
             c.hx().call("boss.relic.build");   // stone at y 6 over x 40-70, z 30-62: the P5 floor at its real height
             c.hx().sidebar("SKYBLOCK", "The Catac§combs §7(M7)");
             c.waitUntil("DungeonState M7", mc -> "M7".equals(Mod.staticCall(STATE, "getFloor")), 100);
@@ -137,6 +138,7 @@ final class WitherDragonsP5Cases {
             c.check(chat.stream().anyMatch(s -> s.startsWith("Total took ")), "no 'Total took' summary line");
         } finally {
             c.server().command("kill @e[type=minecraft:ender_dragon,tag=tkdragon]");
+            c.server().command("forceload remove 27 59");
             c.hx().sidebarClear();
             c.hx().call("dungeon.tp", "x", -619.5, "y", 151.0, "z", -619.5, "yaw", 0f, "pitch", 0f);
             c.ctx().waitTicks(5);

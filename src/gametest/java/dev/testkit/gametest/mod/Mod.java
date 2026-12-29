@@ -214,6 +214,21 @@ public final class Mod {
         }
     }
 
+    /** The box {x, y, w, h} of the list or page a window of the mod (gui/WindowScreen) keeps in its field {@code area}. */
+    public static int[] area(Object screen, String area) {
+        Object a = field(screen, area);
+        return new int[]{(Integer) field(a, "x"), (Integer) field(a, "y"), (Integer) field(a, "w"), (Integer) field(a, "h")};
+    }
+
+    /** Row {@code i}'s box {x, y, w, h} in the list a window keeps in its field {@code list}, scrolled into view first. */
+    public static int[] row(Object screen, String list, int i) {
+        Object rows = field(screen, list);
+        if (call(rows, "rowBox", i) == null) {
+            call(rows, "scrollTo", i);
+        }
+        return (int[]) call(rows, "rowBox", i);
+    }
+
     /** An enum constant of a mod enum, by name. */
     public static Object enumValue(String enumClass, String constant) {
         for (Object o : cls(enumClass).getEnumConstants()) {

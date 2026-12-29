@@ -380,7 +380,7 @@ public class SimRoomCycleTests implements FabricClientGameTest {
         System.out.println("[" + NAME + "] Filters panel from the All Rooms page: 1x1 chosen " + chosen
                 + ", panel counts " + counted + " rooms");
         check(failures, chosen, "pressing the 1x1 chip did not choose it on All Rooms' filter");
-        press(ctx, l -> l.equals("Done"), "Done");
+        press(ctx, l -> l.equals("Back"), "Back");
         ctx.waitFor(mc -> McCompat.screen(mc) != null && McCompat.screen(mc).getClass().getName().equals(MENU), 200);
         ctx.waitTicks(3);
         Integer all = null;

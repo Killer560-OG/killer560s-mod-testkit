@@ -356,7 +356,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             ModUnderTest.set(ar, "setStartFromStartNodeOnly", true);
             ModUnderTest.set(ar, "setInteractDelayTicks", 2);
             ModUnderTest.set(ar, "setChatFeedback", true);
-            ModUnderTest.call(ar, "setHeight", new Class<?>[]{float.class}, new Object[]{1.0f});
+            ModUnderTest.call(ar, "setHeight", new Class<?>[]{float.class}, new Object[]{0.1f});
             Object auto = ModUnderTest.config("com.killer560.hub.autopuzzles.AutoPuzzlesConfig");
             ModUnderTest.set(auto, "setAutoPuzzlesMasterEnabled", false);
             Object map = ModUnderTest.config("com.killer560.hub.livemap.LiveMapConfig");
@@ -4505,6 +4505,11 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
     }
 
     /** /ar edit n: every control on screen and clickable where drawn, await + start through the real buttons, Go To. */
+    private static void editorShot(ClientGameTestContext ctx, String what) {
+        String name = "node-editor-" + what;
+        dev.testkit.harness.Report.screenshot(name, ctx.takeScreenshot(dev.testkit.harness.Report.fileName(name)));
+    }
+
     private void caseScreen(ClientGameTestContext ctx) {
         resetRoutes(ctx);
         arena(ctx, false);
@@ -4514,19 +4519,21 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         ctx.waitTicks(5);
         openEditor(ctx, 1);
         checkLayout(ctx);
+        editorShot(ctx, "etherwarp");
         press(ctx, "Await Secrets");
         ctx.waitTicks(2);
         check(labels(ctx).containsAll(List.of("None", "1", "2", "3", "4")), "the await dropdown did not open 0-4: "
                 + labels(ctx));
         checkLayout(ctx);
+        editorShot(ctx, "await-open");
         press(ctx, "2");
         ctx.waitTicks(2);
         check(labels(ctx).stream().anyMatch(l -> l.startsWith("Await Secrets: 2")), "the await label did not change");
         press(ctx, "Start Node");
         ctx.waitTicks(2);
-        press(ctx, "Done");
+        press(ctx, "Back");
         ctx.waitTicks(3);
-        check(ctx.computeOnClient(mc -> McCompat.screen(mc) == null), "Done did not close the editor");
+        check(ctx.computeOnClient(mc -> McCompat.screen(mc) == null), "Back did not close the editor");
         JsonObject n1 = fileNodes(ctx).get(0).getAsJsonObject();
         check(!n1.has("start") && n1.has("awaitEnabled") && n1.get("amount").getAsInt() == 2,
                 "node 1 after Save: " + n1);
@@ -4537,6 +4544,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         check(n1.has("start") && !n1.has("awaitEnabled"), "/ar undo twice did not revert both edits: " + n1);
         // Go To node #2 across the arena: the Interactive Map's warp, then edit mode, nothing fired.
         openEditor(ctx, 2);
+        editorShot(ctx, "breaker");
         press(ctx, "Start Node");
         long m = LogTap.mark();
         Vec3 from = relPos(ctx);
@@ -4621,7 +4629,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             ctx.waitTicks(2);
             press(ctx, "Start Node");
             ctx.waitTicks(2);
-            press(ctx, "Done");
+            press(ctx, "Back");
             ctx.waitTicks(5);
             check(plans(ctx) == plans0 + 1, "saving await/start re-planned an unmoved pair");
             setBlocks(ctx, Map.of(new int[]{4, F, 22}, Blocks.CHEST.defaultBlockState()));
@@ -4668,7 +4676,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             ctx.waitTicks(2);
             press(ctx, "None");
             ctx.waitTicks(2);
-            press(ctx, "Done");
+            press(ctx, "Back");
             ctx.waitTicks(3);
             // ---- editing #2 (one block east) re-plans, and the replay lands on the new block ----
             int plansBefore = plans(ctx);
@@ -4676,7 +4684,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             openEditor(ctx, 2);
             press(ctx, "X +1");
             ctx.waitTicks(1);
-            press(ctx, "Done");
+            press(ctx, "Back");
             boolean replanned = waitFor(ctx, 400, () -> logHas(me, "planned by the floor planner"));
             check(replanned && plans(ctx) == plansBefore + 1, "moving path #2 did not re-plan exactly once");
             // Which way is "east" in room terms depends on the rotation; find #2's new relative spot from the file.
@@ -6084,20 +6092,10 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
      * 96-ar-1223-lowblock: a path's last warp onto a slab puts him a whole block and 0.05 up, 0.55 over the arrival node on the
      * slab. The route goes on from the landing itself, the next warp aimed from where he is; with a block in the way from up
      * there he drops onto the slab first. Both ways: one use each, and the second one lands. The second node has an await of
-     * its own (his Pipes #5 waits for a chest): without one the warps chain from a prediction and never see the landing. Run at
-     * the default ring height: this class's 1.0 reaches up to the landing, and nothing is tested.
+     * its own (his Pipes #5 waits for a chest): without one the warps chain from a prediction and never see the landing.
      */
     private void caseLowBlock(ClientGameTestContext ctx) {
-        ringHeight(ctx, 0.1f);
-        try {
-            lowBlockRuns(ctx);
-        } finally {
-            ringHeight(ctx, 1.0f);
-        }
-    }
-
-    private static void ringHeight(ClientGameTestContext ctx, float height) {
-        ctx.runOnClient(mc -> ModUnderTest.call(ModUnderTest.config(AR_CONFIG), "setHeight", new Class<?>[]{float.class}, new Object[]{height}));
+        lowBlockRuns(ctx);
     }
 
     /** A slab in the arena at (12, F, 6), and a path of one warp from (6, F, 6) onto it, as its two nodes. */
@@ -9123,13 +9121,17 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
 
     /** A real right click on a relative block, through the game mode (his click). */
     private static void rightClick(ClientGameTestContext ctx, int x, int y, int z, Direction face) {
+        clickNow(ctx, x, y, z, face);
+        ctx.waitTicks(2);
+    }
+
+    private static void clickNow(ClientGameTestContext ctx, int x, int y, int z, Direction face) {
         ctx.runOnClient(mc -> {
             BlockPos pos = real(ModUnderTest.staticCall(FRAME, "current"), x, y, z);
             Vec3 centre = Vec3.atCenterOf(pos);
             BlockHitResult hit = new BlockHitResult(centre, face, pos, false);
             mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, hit);
         });
-        ctx.waitTicks(2);
     }
 
     private static void openEditor(ClientGameTestContext ctx, int n) {
@@ -13050,6 +13052,12 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
          * Multi Warps No Blink), once with a lever, once in his order, the clicked chest's window arriving between the use and
          * its answer, and once with no answer at all, as his use got none (the server handled the chest's click late and took the
          * use in the same tick): the refused warp goes again and the route runs to its end.
+         *
+         * <p>A click three ticks old holds nothing any more, and node #1 leaves no sooner, so the click that holds the next
+         * node is a second one: a lever pressed while node #1's warp is in flight (the click-gap hold). Node #2's warp then
+         * leaves from the start before the refusal is known and moves him two blocks. If that teleport arrives before node
+         * #1 goes again, the re-aim lands on node #2 and both go once more (5 warps); if it arrives after, node #1's second
+         * lands straight on node #3 (4 warps).
          */
         static void refusedNext(ClientGameTestContext ctx) {
             List<String> bad = new ArrayList<>();
@@ -13070,7 +13078,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             forgetRunMemory(ctx);
             arena(ctx, false);
             giveHotbar(ctx);
-            setBlocks(ctx, Map.of(new int[]{8, F, 23}, chest ? Blocks.CHEST.defaultBlockState() : FLOOR_LEVER));
+            setBlocks(ctx, Map.of(new int[]{8, F, 23}, chest ? Blocks.CHEST.defaultBlockState() : FLOOR_LEVER,
+                    new int[]{5, F, 23}, FLOOR_LEVER));
             JsonObject start = ew(6, 20, 14, 20, true);
             start.addProperty("awaitEnabled", true);
             start.addProperty("await", "SECRET");
@@ -13078,6 +13087,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             writeRoute(ctx, List.of(start, ew(14, 20, 16, 20, false), ew(16, 20, 22, 14, false)));
             long m = LogTap.mark();
             List<Vec3> answered = java.util.Collections.synchronizedList(new ArrayList<>());
+            var uses = new java.util.concurrent.atomic.AtomicInteger();
+            boolean second = false;
             var tapBefore = PacketTrace.tap;
             boolean met;
             int refusedAt = -1;
@@ -13097,6 +13108,9 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                     if (tapBefore != null) {
                         tapBefore.accept(p);
                     }
+                    if (p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket) {
+                        uses.incrementAndGet();
+                    }
                     var me = net.minecraft.client.Minecraft.getInstance().player;
                     if (p instanceof net.minecraft.network.protocol.game.ServerboundAcceptTeleportationPacket && me != null) {
                         answered.add(me.position());
@@ -13105,6 +13119,10 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 rightClick(ctx, 8, F, 23, Direction.UP);
                 met = waitFor(ctx, 40, () -> awaitMet(m));
                 for (int t = 0; met && t < 200 && endAt < 0; t++) {
+                    if (!second && uses.get() > 0) {
+                        second = true;
+                        clickNow(ctx, 5, F, 23, Direction.UP);
+                    }
                     ctx.waitTicks(1);
                     if (refusedAt < 0 && dev.testkit.harness.WarpDrop.dropped > 0) {
                         refusedAt = t;
@@ -13135,7 +13153,13 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             }
             int seen = dev.testkit.harness.WarpDrop.seen;
             int refused = dev.testkit.harness.WarpDrop.dropped;
-            boolean waited = logHas(m, "the look is told and meets a block within reach");
+            boolean waited = logHas(m, "node #2 fires now from there; 1 warp(s) in flight")
+                    && logHas(m, "Etherwarp (node #2): held");
+            long first = LogTap.since(m).stream().filter(l -> l.contains("Etherwarp use sent (#1 ETHERWARP)")).count();
+            long second2 = LogTap.since(m).stream().filter(l -> l.contains("Etherwarp use sent (#2 ETHERWARP)")).count();
+            long third = LogTap.since(m).stream().filter(l -> l.contains("Etherwarp use sent (#3 ETHERWARP)")).count();
+            int sent2 = logIndex(m, "Etherwarp use sent (#2 ETHERWARP)");
+            boolean early = sent2 >= 0 && sent2 < logIndex(m, "Zero Ping Chain cleared");
             List<String> landed = new ArrayList<>();
             for (Vec3 a : List.copyOf(answered)) {
                 for (int[] tile : tiles) {
@@ -13149,17 +13173,22 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                     println("  " + l);
                 }
             }
-            String facts = "refused " + refused + " of " + seen + " warps, the next node waited for the landing " + waited + (chest
+            String facts = "refused " + refused + " of " + seen + " warps, nodes #1/#2/#3 went " + first + "/" + second2 + "/" + third + " times, #2's first before the refusal was known " + early + ", the next node was held "
+                    + "in its flight " + waited + (chest
                     ? ", the chest's window " + (windowAt < 0 ? "never came" : windowAt - refusedAt + " ticks after the refused warp") : "")
                     + ", landed on " + landed + ", at the end " + (endAt < 0 ? "never" : endAt - refusedAt + " ticks after the refused warp");
             println("refused next, " + shape + ": " + facts);
             if (!met || refused != 1 || !waited || chest && windowAt < 0) {
-                return "no refused warp with the next node waiting for its landing - nothing tested (await met " + met + "): " + facts;
+                return "no refused warp with the next node held in its flight - nothing tested (await met " + met + "): " + facts;
             }
-            if (endAt < 0 || !landed.equals(List.of("14/20", "16/20", "22/14"))) {
+            boolean again = landed.equals(List.of("14/20", "16/20", "22/14"));
+            if (endAt < 0 || !again && !landed.equals(List.of("16/20", "22/14"))) {
                 return "the route did not go on from the refused warp to its end: " + facts;
             }
-            return endAt - refusedAt <= 60 && seen == 4 ? null : "want the end within 60 ticks and only the refused warp sent twice: " + facts;
+            // Only the refused warp and the one already sent on its predicted landing may go twice.
+            return endAt - refusedAt <= 60 && first == 2 && early && second2 == (again ? 2 : 1) && third == 1
+                    && seen == first + second2 + third ? null
+                    : "want the end within 60 ticks and no warp sent again but the refused one and the one chained on it: " + facts;
         }
 
         /** The last {@link #flyPair}: the ticks its uses went out on, the most in one, uses the sim dropped, and its hold lines. */
@@ -15289,7 +15318,6 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             resetRoutes(ctx);
             arena(ctx, false);
             giveHotbar(ctx);
-            ringHeight(ctx, 0.1f);
             try {
                 List<JsonObject> nodes = pathOntoSlab(ctx);
                 JsonObject end = node("UNSNEAK", 12, 6, 0f, 0f);
@@ -15312,7 +15340,6 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 check(over > 0.2, String.format(Locale.ROOT, "the unsneak waited for the fall onto the slab: he was %.2f over it", over));
                 standsAtTheEnd(s, spot, "slab");
             } finally {
-                ringHeight(ctx, 1.0f);
                 setBlocks(ctx, Map.of(new int[]{12, F, 6}, Blocks.AIR.defaultBlockState()));
                 resetRoutes(ctx);
             }

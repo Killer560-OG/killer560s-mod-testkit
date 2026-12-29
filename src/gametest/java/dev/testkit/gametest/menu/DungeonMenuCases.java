@@ -27,6 +27,7 @@ final class DungeonMenuCases {
         // 1077-menu-class-overlay-editor removed with the Class Selection Overlay (mod doc-small-1101, 2026-11-01).
         MenuSuite.test(s, "235-menu-partyfinder", DungeonMenuCases::partyFinder);
         MenuSuite.test(s, "236-menu-partyfinder-style", PartyFinderStyleCases::style);
+        MenuSuite.test(s, "1225-menu-partyfinder-blacklist", PartyFinderBlacklist1225Cases::marks);
         MenuSuite.test(s, "400-menu-partyfinder-stats", PartyFinderStatsCases::stats);
         MenuSuite.test(s, "406-menu-partyfinder-stats-coverage", PartyFinderCoverageCases::coverage);
         MenuSuite.test(s, "410-menu-partyfinder-relay", PartyFinderRelayCases::relay);

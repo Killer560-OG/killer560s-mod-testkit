@@ -43,6 +43,7 @@
     "gui.tab.ProfitTrackerTab": "Misc > Profit Tracker",
     "gui.tab.RelicHelpersTab": "Dungeons > Relics",
     "gui.tab.RoomNameTab": "Dungeons > Current Room Name",
+    "gui.tab.RoomTimesTab": "Dungeons > Room Times",
     "gui.tab.ClassRemindersTab": "Dungeons > Class Reminders",
     "gui.tab.ItemQualityTab": "Dungeons > Item Quality",
     "gui.tab.IcedMobsTab": "Dungeons > Iced Mob Boxes",
@@ -86,6 +87,8 @@
     "gui.tab.CarryTrackerTab": "Dungeons > Carry Tracker",
     "gui.tab.LagCostTab": "Dungeons > Lag Cost",
     "gui.tab.TeammateLedgerTab": "Dungeons > Teammate Ledger",
+    "gui.tab.JoinerStatsTab": "Dungeons > Joiner Stats",
+    "gui.tab.PlayerBlacklistTab": "Dungeons > Player Blacklist",
     "gui.tab.MissingEnchantsTab": "Items > Missing Enchants",
     "gui.tab.ChatInGuiTab": "Chat > Chat In Menus",
     "gui.tab.BazaarOrderHelperTab": "Items > Order Helper",
@@ -1567,6 +1570,12 @@
       "to": "Bazaar Flipper",
       "text": "Trades the Bazaar section's picks for you: buys, relists, claims and sells. Turning it on only arms it; the Start Key starts it. Needs an active Booster Cookie. /bzscan prices the market without a click.",
       "why": "flipper-inline-1223 (killer560 2026-12-23): the note rows under the switch became its hover"
+    },
+    {
+      "owner": "Auto Kick",
+      "key": "auto kick",
+      "text": "While you queue in Party Finder, kicks a joiner whose time (the one Judge By picks) is slower than the floor's limit, who has no such time, or who misses another requirement you set. A failed lookup never kicks.",
+      "why": "sweepfeat-reqs-1225: more requirements than the floor time, and it has had no warn-only mode since 2026-10-14"
     }
   ]
 }

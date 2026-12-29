@@ -834,13 +834,12 @@ final class InvBatchCases {
                 }
                 return -1;
             });
-            int pickerRows = (Integer) Mod.field(picker, "rows");
+            int pickerRows = (Integer) Mod.field(Mod.field(picker, "list"), "rows");
             c.note("Custom Item search 'trident': the Minecraft Trident is row " + row + " of " + pickerRows + " shown");
             c.check(row >= 0 && row < pickerRows, "the Custom Item search 'trident' does not show the Minecraft Trident on screen (row "
                     + row + ")");
-            int listY = (Integer) Mod.field(picker, "listY");
-            int pickerX = (Integer) Mod.field(picker, "panelX");
-            click(c, picker, pickerX + 20, listY + row * 18 + 9);
+            int[] at = c.onClient(mc -> Mod.row(picker, "list", row));
+            click(c, picker, at[0] + 10, at[1] + at[3] / 2.0);
             clickWidget(c, picker, widget(c, picker, "Apply to Selected"));
             awaitScreen(c, "CustomItemsScreen");
             String[] models = c.onClient(mc -> new String[]{
@@ -1031,9 +1030,17 @@ final class InvBatchCases {
         c.check(tree.containsKey("Cosmetics"), "no Cosmetics category");
         // Alphabetical since mod 12ac4d84 (MenuCategories.cheatLast); Held Item Transform became its own card in ba67f9bd
         // and Mod User Tag arrived in 8186accc.
-        c.check(tree.get("Cosmetics").equals(List.of("Custom Items", "Held Item Outline", "Held Item Transform",
-                        "Hide Armor", "Mod User Tag", "Nickhider", "Pack Disabler", "Player Cosmetics", "Trail")),
-                "Cosmetics holds " + tree.get("Cosmetics"));
+        // Connected Textures and Rune Disabler came with their own modules (2026-12).
+        List<String> want = new ArrayList<>(List.of("Custom Items", "Held Item Outline", "Held Item Transform",
+                "Hide Armor", "Mod User Tag", "Nickhider", "Pack Disabler", "Player Cosmetics", "Trail"));
+        if (Mod.has("connectedtextures.ConnectedTexturesModule")) {
+            want.add("Connected Textures");
+        }
+        if (Mod.has("runedisabler.RuneDisabler")) {
+            want.add("Rune Disabler");
+        }
+        want.sort(null);
+        c.check(tree.get("Cosmetics").equals(want), "Cosmetics holds " + tree.get("Cosmetics") + ", not " + want);
         for (Map.Entry<String, List<String>> e : tree.entrySet()) {
             if (e.getKey().equals("Cosmetics")) {
                 continue;
