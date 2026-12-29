@@ -11621,14 +11621,18 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             tpRelNow(ctx, 5.5, 6.5, 0f, 0f);
             boolean tp = act == dev.testkit.gametest.SameTick.Act.TP;
             if (tp) {
-                // The teleport that put him on the node is ticks ahead of the new warps: teleport him where he is as they go.
-                int[] polls = {0};
+                // The teleport that put him on the node is ticks ahead of the new warps: teleport him where he is every
+                // tick from the new plan on, so each tick a warp goes from has one of his accepts in it (or the mod holds
+                // the warp for it). The console's delay varies by ticks, so one teleport per warp can miss them all.
+                int[] sent = {0};
                 waitFor(ctx, 60, () -> {
-                    if (logHas(mark, "planning the rest of node #1's way again") && polls[0]++ % 2 == 0) {
+                    if (logHas(mark, "planning the rest of node #1's way again")) {
+                        sent[0]++;
                         c.server().command("execute as @a at @s run tp @s ~ ~ ~");
                     }
-                    return polls[0] >= 10;
+                    return sent[0] >= 14;
                 });
+                ctx.waitTicks(10);
             }
             // With those teleports he has left (25,6) already: the samples below say whether he stood there.
             boolean landed = !tp && waitLanded(ctx, 25, 6, 120) != null;

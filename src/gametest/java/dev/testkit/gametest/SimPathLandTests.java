@@ -39,7 +39,8 @@ import java.util.regex.Pattern;
  * (0.05 off ...)"). A second pass flies the same saved plans with {@link ClickPrimer} clicking a block after every use
  * (Secret Aura's chest click, unpaired), which holds hops a tick and re-aims them when the server's ray and the client's
  * look disagree ({@code RightClick.reaimIfUnpairable}). A pass is not vacuous: it must fly 25+ hops, and the re-aims it
- * exists for must have happened. Pass: no hop on a block other than its plan's. Only when named; cheat jar, room captures.
+ * exists for must have happened. Pass: no hop on a block other than its plan's (a warp flown after the mod planned the
+ * rest of its way again: other than the new plan's, and that plan must end on the saved one's block). Only when named; cheat jar, room captures.
  * {@code -PpathlandFloors=N} (default 3) floors, {@code -PpathlandSeed=S}.
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
@@ -65,6 +66,7 @@ public class SimPathLandTests implements FabricClientGameTest {
     private static final Pattern TAKEN = Pattern.compile("the server put him on .* own landing .* the (\\d+) warp\\(s\\) in flight before it are taken as landed");
     private static final Pattern LANDED = Pattern.compile("\\[AutoRoutes\\] (?:Etherwarp: landed at|Zero Ping Chain: .*landing confirmed by the server at) \\((-?[\\d.]+), (-?[\\d.]+), (-?[\\d.]+)\\)");
     private static final Pattern SAVED_FROM = Pattern.compile("firing the saved look from \\(-?[\\d.]+, (-?[\\d.]+), -?[\\d.]+\\)");
+    private static final Pattern PREP = Pattern.compile("Etherwarp PREP \\(#(\\d+) \\w+ hop (\\d+)/(\\d+)\\).*, target (-?\\d+), (-?\\d+), (-?\\d+),");
     private static final Pattern CORRECTED = Pattern.compile("during path #(\\d+)'s warp (\\d+) \\(([\\d.]+) from its landing\\)");
 
     /** One room's route: its frame (name, clay, rotation), where each PATH node stands (real feet), and the real look of
@@ -73,7 +75,11 @@ public class SimPathLandTests implements FabricClientGameTest {
     }
 
     /** One flown hop: route node (1-based), hop (1-based), where he landed (null: never landed), why. */
-    record Hop(String room, int node, int hop, Vec3 landed, String note) {
+    record Hop(String room, int node, int hop, Vec3 landed, String note, Flown flown) {
+    }
+
+    /** A warp of a way planned again mid-flight: the real block it was sent at, and whether it is that plan's last. */
+    record Flown(BlockPos target, boolean last) {
     }
 
     @Override
@@ -125,6 +131,7 @@ public class SimPathLandTests implements FabricClientGameTest {
                 ModUnderTest.set(ar, "setChatFeedback", true);
                 mc.options.renderDistance().set(16);
             });
+            SimChestHook.placeAtBuild(ctx);
             ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_STATE, "enter", new Class<?>[]{String.class},
                     new Object[]{"gametest"}));
             Random rng = new Random(seed);
@@ -141,6 +148,7 @@ public class SimPathLandTests implements FabricClientGameTest {
                 ModUnderTest.staticCall(EXECUTOR, "stop", new Class<?>[]{String.class}, new Object[]{"test over"});
             });
             SimAutoSecretTests.writeRoutes(ctx, Map.of());
+            SimChestHook.restore(ctx);
             ctx.runOnClient(mc -> {
                 mc.options.renderDistance().set(renderBefore);
                 ModUnderTest.staticCall(SIM_STATE, "leave");
@@ -547,7 +555,8 @@ public class SimPathLandTests implements FabricClientGameTest {
             reaimed += l.contains("[AutoRoutes] Etherwarp (path hop 1): re-aimed from") ? 1 : 0;
             unpairable += l.contains("[AutoRoutes] Etherwarp: re-aimed ") && l.contains("rays agree") ? 1 : 0;
             Matcher sv = SAVED_FROM.matcher(l);
-            if (sv.find() && Math.abs(Double.parseDouble(sv.group(1)) - Math.floor(Double.parseDouble(sv.group(1))) - 0.05) < 0.005) {
+            // A later hop is planned from the landing before it, 0.05 up: that height is its spot.
+            if (sv.find() && !l.matches(".*\\(path hop ([2-9]|\\d\\d)\\).*") && Math.abs(Double.parseDouble(sv.group(1)) - Math.floor(Double.parseDouble(sv.group(1))) - 0.05) < 0.005) {
                 totals[9]++;
                 println(label + ": saved look fired from above its spot: " + l.substring(l.indexOf("[AutoRoutes]")));
             }
@@ -600,14 +609,21 @@ public class SimPathLandTests implements FabricClientGameTest {
         } catch (ReflectiveOperationException e) {
             throw new RuntimeException(e);
         }
-        if (h.hop() - 1 >= saved.size()) {
+        if (saved.isEmpty() || h.flown() == null && h.hop() - 1 >= saved.size()) {
             return "node #" + h.node() + " hop " + h.hop() + ": the plan has " + saved.size() + " hop(s)";
         }
-        Object ph = saved.get(h.hop() - 1);
+        Object ph = saved.get(h.flown() == null ? h.hop() - 1 : saved.size() - 1);
         BlockPos relTarget = (BlockPos) ModUnderTest.call(ph, "target", new Class<?>[]{}, new Object[]{});
         Object frame = frame(rr);
         BlockPos target = (BlockPos) ModUnderTest.staticCall(COORDS, "toRealBlock",
                 new Class<?>[]{frame.getClass(), BlockPos.class}, new Object[]{frame, relTarget});
+        if (h.flown() != null) {
+            if (h.flown().last() && !h.flown().target().equals(target)) {
+                return "node #" + h.node() + " WRONG BLOCK: the way planned again ends on " + h.flown().target().toShortString()
+                        + ", the saved one on " + target.toShortString();
+            }
+            target = h.flown().target();
+        }
         if (h.landed() == null) {
             return String.format(Locale.US, "node #%d hop %d planned onto %s: %s", h.node(), h.hop(), target.toShortString(),
                     h.note());
@@ -631,14 +647,32 @@ public class SimPathLandTests implements FabricClientGameTest {
 
     static List<Hop> parse(String room, List<String> log) {
         List<Hop> out = new ArrayList<>();
+        java.util.Set<Integer> replanned = new java.util.HashSet<>();
+        Map<Integer, Flown> prep = new HashMap<>();
+        Map<int[], Flown> flown = new HashMap<>();
         // Every warp sent, path or not, in order: a chained warp's landing is logged after later warps went out, and the
         // server answers them in order, so each landing line is the oldest open warp's.
         java.util.ArrayDeque<int[]> open = new java.util.ArrayDeque<>();
         for (String l : log) {
+            int again = l.indexOf("planning the rest of node #");
+            if (again >= 0) {
+                replanned.add(Integer.parseInt(l.substring(again + 27, l.indexOf('\'', again + 27))));
+            }
+            Matcher p = PREP.matcher(l);
+            if (p.find()) {
+                int node = Integer.parseInt(p.group(1));
+                if (replanned.contains(node)) {
+                    prep.put(node, new Flown(new BlockPos(Integer.parseInt(p.group(4)), Integer.parseInt(p.group(5)),
+                            Integer.parseInt(p.group(6))), p.group(2).equals(p.group(3))));
+                }
+                continue;
+            }
             Matcher a = SENT.matcher(l);
             if (a.find()) {
                 boolean path = a.group(3) != null;
-                open.add(new int[]{Integer.parseInt(a.group(1)), path ? Integer.parseInt(a.group(3)) : 0});
+                int[] sent = {Integer.parseInt(a.group(1)), path ? Integer.parseInt(a.group(3)) : 0};
+                open.add(sent);
+                flown.put(sent, prep.get(sent[0]));
                 continue;
             }
             Matcher t = TAKEN.matcher(l);
@@ -665,17 +699,17 @@ public class SimPathLandTests implements FabricClientGameTest {
             }
             if (landed) {
                 out.add(new Hop(room, w[0], w[1], new Vec3(Double.parseDouble(m.group(1)), Double.parseDouble(m.group(2)),
-                        Double.parseDouble(m.group(3))), "landed"));
+                        Double.parseDouble(m.group(3))), "landed", flown.get(w)));
             } else if (corrected) {
-                out.add(new Hop(room, w[0], w[1], null, "the server put him " + c.group(3) + " from its landing (WRONG BLOCK: the warp landed elsewhere)"));
+                out.add(new Hop(room, w[0], w[1], null, "the server put him " + c.group(3) + " from its landing (WRONG BLOCK: the warp landed elsewhere)", flown.get(w)));
                 open.clear();   // the warps behind it are flown again
             } else {
-                out.add(new Hop(room, w[0], w[1], null, "no landing (" + l.substring(l.indexOf("no landing")) + ")"));
+                out.add(new Hop(room, w[0], w[1], null, "no landing (" + l.substring(l.indexOf("no landing")) + ")", flown.get(w)));
             }
         }
         for (int[] w : open) {
             if (w[1] > 0) {
-                out.add(new Hop(room, w[0], w[1], null, "no landing seen"));
+                out.add(new Hop(room, w[0], w[1], null, "no landing seen", flown.get(w)));
             }
         }
         return out;
