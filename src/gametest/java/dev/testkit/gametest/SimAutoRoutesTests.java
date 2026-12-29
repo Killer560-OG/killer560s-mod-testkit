@@ -9121,13 +9121,17 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
 
     /** A real right click on a relative block, through the game mode (his click). */
     private static void rightClick(ClientGameTestContext ctx, int x, int y, int z, Direction face) {
+        clickNow(ctx, x, y, z, face);
+        ctx.waitTicks(2);
+    }
+
+    private static void clickNow(ClientGameTestContext ctx, int x, int y, int z, Direction face) {
         ctx.runOnClient(mc -> {
             BlockPos pos = real(ModUnderTest.staticCall(FRAME, "current"), x, y, z);
             Vec3 centre = Vec3.atCenterOf(pos);
             BlockHitResult hit = new BlockHitResult(centre, face, pos, false);
             mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, hit);
         });
-        ctx.waitTicks(2);
     }
 
     private static void openEditor(ClientGameTestContext ctx, int n) {
@@ -13048,6 +13052,12 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
          * Multi Warps No Blink), once with a lever, once in his order, the clicked chest's window arriving between the use and
          * its answer, and once with no answer at all, as his use got none (the server handled the chest's click late and took the
          * use in the same tick): the refused warp goes again and the route runs to its end.
+         *
+         * <p>A click three ticks old holds nothing any more, and node #1 leaves no sooner, so the click that holds the next
+         * node is a second one: a lever pressed while node #1's warp is in flight (the click-gap hold). Node #2's warp then
+         * leaves from the start before the refusal is known and moves him two blocks. If that teleport arrives before node
+         * #1 goes again, the re-aim lands on node #2 and both go once more (5 warps); if it arrives after, node #1's second
+         * lands straight on node #3 (4 warps).
          */
         static void refusedNext(ClientGameTestContext ctx) {
             List<String> bad = new ArrayList<>();
@@ -13068,7 +13078,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             forgetRunMemory(ctx);
             arena(ctx, false);
             giveHotbar(ctx);
-            setBlocks(ctx, Map.of(new int[]{8, F, 23}, chest ? Blocks.CHEST.defaultBlockState() : FLOOR_LEVER));
+            setBlocks(ctx, Map.of(new int[]{8, F, 23}, chest ? Blocks.CHEST.defaultBlockState() : FLOOR_LEVER,
+                    new int[]{5, F, 23}, FLOOR_LEVER));
             JsonObject start = ew(6, 20, 14, 20, true);
             start.addProperty("awaitEnabled", true);
             start.addProperty("await", "SECRET");
@@ -13076,6 +13087,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             writeRoute(ctx, List.of(start, ew(14, 20, 16, 20, false), ew(16, 20, 22, 14, false)));
             long m = LogTap.mark();
             List<Vec3> answered = java.util.Collections.synchronizedList(new ArrayList<>());
+            var uses = new java.util.concurrent.atomic.AtomicInteger();
+            boolean second = false;
             var tapBefore = PacketTrace.tap;
             boolean met;
             int refusedAt = -1;
@@ -13095,6 +13108,9 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                     if (tapBefore != null) {
                         tapBefore.accept(p);
                     }
+                    if (p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket) {
+                        uses.incrementAndGet();
+                    }
                     var me = net.minecraft.client.Minecraft.getInstance().player;
                     if (p instanceof net.minecraft.network.protocol.game.ServerboundAcceptTeleportationPacket && me != null) {
                         answered.add(me.position());
@@ -13103,6 +13119,10 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 rightClick(ctx, 8, F, 23, Direction.UP);
                 met = waitFor(ctx, 40, () -> awaitMet(m));
                 for (int t = 0; met && t < 200 && endAt < 0; t++) {
+                    if (!second && uses.get() > 0) {
+                        second = true;
+                        clickNow(ctx, 5, F, 23, Direction.UP);
+                    }
                     ctx.waitTicks(1);
                     if (refusedAt < 0 && dev.testkit.harness.WarpDrop.dropped > 0) {
                         refusedAt = t;
@@ -13133,7 +13153,13 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             }
             int seen = dev.testkit.harness.WarpDrop.seen;
             int refused = dev.testkit.harness.WarpDrop.dropped;
-            boolean waited = logHas(m, "the look is told and meets a block within reach");
+            boolean waited = logHas(m, "node #2 fires now from there; 1 warp(s) in flight")
+                    && logHas(m, "Etherwarp (node #2): held");
+            long first = LogTap.since(m).stream().filter(l -> l.contains("Etherwarp use sent (#1 ETHERWARP)")).count();
+            long second2 = LogTap.since(m).stream().filter(l -> l.contains("Etherwarp use sent (#2 ETHERWARP)")).count();
+            long third = LogTap.since(m).stream().filter(l -> l.contains("Etherwarp use sent (#3 ETHERWARP)")).count();
+            int sent2 = logIndex(m, "Etherwarp use sent (#2 ETHERWARP)");
+            boolean early = sent2 >= 0 && sent2 < logIndex(m, "Zero Ping Chain cleared");
             List<String> landed = new ArrayList<>();
             for (Vec3 a : List.copyOf(answered)) {
                 for (int[] tile : tiles) {
@@ -13147,17 +13173,22 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                     println("  " + l);
                 }
             }
-            String facts = "refused " + refused + " of " + seen + " warps, the next node waited for the landing " + waited + (chest
+            String facts = "refused " + refused + " of " + seen + " warps, nodes #1/#2/#3 went " + first + "/" + second2 + "/" + third + " times, #2's first before the refusal was known " + early + ", the next node was held "
+                    + "in its flight " + waited + (chest
                     ? ", the chest's window " + (windowAt < 0 ? "never came" : windowAt - refusedAt + " ticks after the refused warp") : "")
                     + ", landed on " + landed + ", at the end " + (endAt < 0 ? "never" : endAt - refusedAt + " ticks after the refused warp");
             println("refused next, " + shape + ": " + facts);
             if (!met || refused != 1 || !waited || chest && windowAt < 0) {
-                return "no refused warp with the next node waiting for its landing - nothing tested (await met " + met + "): " + facts;
+                return "no refused warp with the next node held in its flight - nothing tested (await met " + met + "): " + facts;
             }
-            if (endAt < 0 || !landed.equals(List.of("14/20", "16/20", "22/14"))) {
+            boolean again = landed.equals(List.of("14/20", "16/20", "22/14"));
+            if (endAt < 0 || !again && !landed.equals(List.of("16/20", "22/14"))) {
                 return "the route did not go on from the refused warp to its end: " + facts;
             }
-            return endAt - refusedAt <= 60 && seen == 4 ? null : "want the end within 60 ticks and only the refused warp sent twice: " + facts;
+            // Only the refused warp and the one already sent on its predicted landing may go twice.
+            return endAt - refusedAt <= 60 && first == 2 && early && second2 == (again ? 2 : 1) && third == 1
+                    && seen == first + second2 + third ? null
+                    : "want the end within 60 ticks and no warp sent again but the refused one and the one chained on it: " + facts;
         }
 
         /** The last {@link #flyPair}: the ticks its uses went out on, the most in one, uses the sim dropped, and its hold lines. */
