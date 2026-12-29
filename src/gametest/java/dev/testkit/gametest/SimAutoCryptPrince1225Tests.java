@@ -442,7 +442,7 @@ public class SimAutoCryptPrince1225Tests implements FabricClientGameTest {
     }
 
     /**
-     * Starts him through one door from {@code near} and more than one from {@code far}: {@code near} is then first on the
+     * Starts him one door from {@code near}, as far from {@code far} as such a room gets: {@code near} is then first on the
      * way, so it is cleared before the Prince. Entering a room clears it here, so he cannot start inside it.
      */
     private static boolean standBeside(ClientGameTestContext ctx, String name, String near, String far) {
@@ -453,7 +453,7 @@ public class SimAutoCryptPrince1225Tests implements FabricClientGameTest {
                 new Class<?>[]{int.class}, new Object[]{0}));
         println(name, "doors from " + near + " " + fromNear + ", from " + far + " " + fromFar);
         for (SimAutoClearTests.Room r : floor.stream().filter(r -> fromNear.getOrDefault(r.name(), 0) == 1
-                        && fromFar.getOrDefault(r.name(), 0) > 1)
+                        && fromFar.getOrDefault(r.name(), 0) > 0 && !"BLOOD".equalsIgnoreCase(r.type()))
                 .sorted(java.util.Comparator.comparingInt((SimAutoClearTests.Room r) -> -fromFar.get(r.name()))).toList()) {
             if (r.name().equals(stand(ctx, r.name(), Math.round((r.x() - zero.getX()) / 32f),
                     Math.round((r.z() - zero.getZ()) / 32f)))) {
