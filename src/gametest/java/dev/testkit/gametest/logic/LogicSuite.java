@@ -206,6 +206,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.runOffClient(ctx, "1226-logic-phonelink-app", Phone1226Cases::app);
         PhoneAway1228Cases.ctx = ctx;
         LogicCase.runOffClient(ctx, "1228-logic-phonelink-away", PhoneAway1228Cases::away);
+        LogicCase.runOffClient(ctx, "1223-logic-discordlink-account", DiscordLinkCases::account);
         // Share Extra Data (mod shareextra-mod-1211): off the client thread, against a stub relay and a test key.
         ShareExtra1211Cases.register(ctx);
         ChainSelfCases.register(ctx);
