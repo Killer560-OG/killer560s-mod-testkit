@@ -399,7 +399,7 @@ public class SimAutoCryptPrince1225Tests implements FabricClientGameTest {
             failures.add("the Prince's tomb could not be walled in");
             return "";
         }
-        if (walled ? !"Entrance".equals(stand(ctx, "Entrance", 5, 3)) : !standIn(ctx, "Slabs")) {
+        if (walled ? !"Entrance".equals(stand(ctx, "Entrance", 5, 3)) : !standBeside(ctx, name, "Slabs", "Flags")) {
             failures.add("no way to stand at the start");
             return "";
         }
@@ -442,16 +442,66 @@ public class SimAutoCryptPrince1225Tests implements FabricClientGameTest {
     }
 
     /**
-     * Starts him in {@code name}: from any room outside it the tour may take the Prince first, and then nothing is left to
-     * open a spare crypt before he dies.
+     * Starts him through one door from {@code near} and more than one from {@code far}: {@code near} is then first on the
+     * way, so it is cleared before the Prince. Entering a room clears it here, so he cannot start inside it.
      */
-    private static boolean standIn(ClientGameTestContext ctx, String name) {
-        SimAutoClearTests.Room a = SimAutoClearTests.floor(ctx).stream().filter(r -> r.name().equals(name)).findFirst()
-                .orElseThrow();
+    private static boolean standBeside(ClientGameTestContext ctx, String name, String near, String far) {
+        Map<String, Integer> fromNear = ctx.computeOnClient(mc -> hops(near));
+        Map<String, Integer> fromFar = ctx.computeOnClient(mc -> hops(far));
+        List<SimAutoClearTests.Room> floor = SimAutoClearTests.floor(ctx);
         BlockPos zero = ctx.computeOnClient(mc -> (BlockPos) ModUnderTest.staticCall(LAYOUT, "cellCenter",
                 new Class<?>[]{int.class}, new Object[]{0}));
-        return name.equals(stand(ctx, name, Math.round((a.x() - zero.getX()) / 32f),
-                Math.round((a.z() - zero.getZ()) / 32f)));
+        println(name, "doors from " + near + " " + fromNear + ", from " + far + " " + fromFar);
+        for (SimAutoClearTests.Room r : floor.stream().filter(r -> fromNear.getOrDefault(r.name(), 0) == 1
+                        && fromFar.getOrDefault(r.name(), 0) > 1)
+                .sorted(java.util.Comparator.comparingInt((SimAutoClearTests.Room r) -> -fromFar.get(r.name()))).toList()) {
+            if (r.name().equals(stand(ctx, r.name(), Math.round((r.x() - zero.getX()) / 32f),
+                    Math.round((r.z() - zero.getZ()) / 32f)))) {
+                println(name, "start in " + r.name());
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Client thread: room name to the doors between it and {@code from}. */
+    private static Map<String, Integer> hops(String from) {
+        Object layout = ModUnderTest.staticCall(LAYOUT, "current", new Class<?>[0], new Object[0]);
+        Class<?>[] one = {int.class};
+        int count = (Integer) ModUnderTest.call(layout, "roomCount", new Class<?>[0], new Object[0]);
+        String[] names = new String[count];
+        List<Set<Integer>> next = new java.util.ArrayList<>();
+        Map<Integer, List<Integer>> doors = new java.util.HashMap<>();
+        for (int r = 0; r < count; r++) {
+            names[r] = (String) ModUnderTest.call(layout, "name", one, new Object[]{r});
+            next.add(new java.util.HashSet<>());
+            for (int t : (int[]) ModUnderTest.call(layout, "tiles", one, new Object[]{r})) {
+                for (int d : new int[]{1, -1, 11, -11}) {
+                    int c = t + d;
+                    if (c >= 0 && c < 121 && (Math.abs(d) != 1 || c / 11 == t / 11)
+                            && (Boolean) ModUnderTest.call(layout, "isDoor", one, new Object[]{c})) {
+                        doors.computeIfAbsent(c, k -> new java.util.ArrayList<>()).add(r);
+                    }
+                }
+            }
+        }
+        doors.values().forEach(rs -> rs.forEach(x -> rs.forEach(y -> next.get(x).add(y))));
+        Map<String, Integer> out = new java.util.HashMap<>();
+        List<Integer> edge = new java.util.ArrayList<>();
+        for (int r = 0; r < count; r++) {
+            if (from.equals(names[r])) {
+                edge.add(r);
+                out.put(from, 0);
+            }
+        }
+        for (int i = 0; i < edge.size(); i++) {
+            for (int r : next.get(edge.get(i))) {
+                if (names[r] != null && out.putIfAbsent(names[r], out.get(names[edge.get(i)]) + 1) == null) {
+                    edge.add(r);
+                }
+            }
+        }
+        return out;
     }
 
     private static void paul(String mode) {
