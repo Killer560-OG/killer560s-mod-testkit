@@ -262,6 +262,14 @@ public final class SimNoWaitTimingTests {
                     "stageLabelsForTest", new Class<?>[]{int.class, int.class}, new Object[]{late, 1_000_000}));
         }
 
+        /** Off: the table reads as asked for and never there. On again: unloaded, as a new game has it. */
+        private static void plan(net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext ctx, boolean off) {
+            ctx.runOnClient(mc -> {
+                dev.testkit.gametest.mod.Mod.setField("autopuzzles.BlazePlan", "rooms", null);
+                dev.testkit.gametest.mod.Mod.setField("autopuzzles.BlazePlan", "asked", off);
+            });
+        }
+
         @Override
         SolveExtra extra() {
             return new SolveExtra() {
@@ -274,11 +282,20 @@ public final class SimNoWaitTimingTests {
                 void beforeAutoOn(net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext ctx) {
                     names(ctx, 10);
                     if (!warps) {
+                        // The room plan warps first once its table has loaded, which an earlier Blaze case decides.
+                        plan(ctx, true);
                         // Down the shaft, where every blaze is in sight: the first act is a shot.
                         ctx.runOnClient(mc -> mc.getSingleplayerServer().execute(() -> mc.getSingleplayerServer().getPlayerList()
                                 .getPlayers().get(0).teleportTo(-115.5, -46.0, -124.5)));
                     }
                     ctx.waitTicks(10);
+                }
+
+                @Override
+                void end(net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext ctx) {
+                    if (!warps) {
+                        plan(ctx, false);
+                    }
                 }
 
                 @Override
