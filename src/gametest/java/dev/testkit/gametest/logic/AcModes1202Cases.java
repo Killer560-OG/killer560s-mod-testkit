@@ -44,8 +44,8 @@ final class AcModes1202Cases {
 
     @SuppressWarnings("unchecked")
     static void trap(LogicCase c) throws Exception {
-        Map<String, Object> modes = (Map<String, Object>) Mod.field(A, "trapModes");
-        modes.put("Old Trap", Mod.enumValue("autotrap.AutoTrap$Mode", "CLEARED"));
+        java.util.Set<String> traps = (java.util.Set<String>) Mod.field(A, "trapRooms");
+        traps.add("Old Trap");
         try {
             List<Object> in = List.of(cand("SECRET", "Old Trap", 3.9, 5), cand("SECRET", "Mossy", 3.9, 5));
             List<?> out = (List<?>) Mod.staticCall(A, "trapsAsClears", in);
@@ -53,7 +53,7 @@ final class AcModes1202Cases {
                     String.valueOf(Mod.call(out.get(0), "kind")));
             c.check("another room's secrets stay secrets", "SECRET".equals(String.valueOf(Mod.call(out.get(1), "kind"))), "");
         } finally {
-            modes.remove("Old Trap");
+            traps.remove("Old Trap");
         }
     }
 
