@@ -131,8 +131,8 @@ final class BeaconAutoCases {
 
     static void register(Session s) {
         MenuSuite.test(s, "1123-menu-autotune-off", c -> run(c, WRAPS, false, 4, null, 200));
-        if (!Mod.isCheat()) {
-            // The legit jar has no Auto Tune: his 11-26 upgrade menus open and nothing is clicked.
+        if (!Mod.isCheat() || Mod.removedFor20()) {
+            // The legit jar has no Auto Tune, nor any jar while Foraging is removed until 2.0: his menus open and nothing is clicked.
             MenuSuite.test(s, "1126-menu-autotune-signal", c -> run(c, WIN96, true, 4, null, 150, 0, false));
             MenuSuite.test(s, "1125-menu-autotune-slowboost", c -> run(c, BEHIND, true, 4, null, 150, 0, false));
             return;
