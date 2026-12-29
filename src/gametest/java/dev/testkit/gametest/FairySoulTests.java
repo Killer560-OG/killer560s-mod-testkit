@@ -1141,10 +1141,19 @@ public class FairySoulTests implements FabricClientGameTest {
                 }
                 ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(4));
                 ctx.waitTicks(20);
+                // For a rare GroundSpoof after the pearl: which ground claims and teleport answers went out, in order.
+                dev.testkit.harness.WireCapture.describe = p ->
+                        p instanceof net.minecraft.network.protocol.game.ServerboundMovePlayerPacket m
+                        ? "move ground=" + m.isOnGround() + (m.hasPosition() ? String.format(" y=%.3f", m.getY(0)) : "")
+                        : p instanceof net.minecraft.network.protocol.game.ServerboundAcceptTeleportationPacket ? "accept_tp"
+                        : p instanceof net.minecraft.network.protocol.game.ServerboundInteractPacket ? "interact"
+                        : p instanceof net.minecraft.network.protocol.game.ServerboundClientTickEndPacket ? "tick" : null;
+                dev.testkit.harness.WireCapture.start();
                 try {
                     r = runSouls(ctx, scenario, pitRoute(cx, cz), 700, null);
                 } finally {
                     resetKnobs();
+                    logGround(scenario);
                 }
                 int ether = ctx.computeOnClient(mc -> (Integer) Mod.staticCall(RUNNER, "escapesEther")) - etherBefore;
                 int pearl = ctx.computeOnClient(mc -> (Integer) Mod.staticCall(RUNNER, "escapesPearl")) - pearlBefore;
@@ -1181,6 +1190,30 @@ public class FairySoulTests implements FabricClientGameTest {
                 }
             }
         });
+    }
+
+    /** The sent packets around every change of the ground claim and every teleport answer, with their tick number. */
+    private static void logGround(Scenario scenario) {
+        int tick = 0;
+        String ground = "";
+        int lines = 0;
+        for (dev.testkit.harness.WireCapture.Sent w : dev.testkit.harness.WireCapture.snapshot()) {
+            String t = String.valueOf(w.text());
+            if (t.equals("tick")) {
+                tick++;
+            } else if (t.startsWith("move")) {
+                String now = t.substring(0, t.startsWith("move ground=true") ? 16 : 17);
+                if (!now.equals(ground) && lines++ < 60) {
+                    scenario.log("wire t" + tick + " " + t);
+                }
+                ground = now;
+            } else if ((t.equals("accept_tp") || t.equals("interact")) && lines++ < 60) {
+                scenario.log("wire t" + tick + " " + t);
+                ground = "";
+            }
+        }
+        dev.testkit.harness.WireCapture.stop();
+        dev.testkit.harness.WireCapture.describe = null;
     }
 
     // ------------------------------------------------------------------ doc-fairy-1101
