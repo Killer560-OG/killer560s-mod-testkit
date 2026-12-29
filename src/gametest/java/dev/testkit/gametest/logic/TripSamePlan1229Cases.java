@@ -18,8 +18,8 @@ final class TripSamePlan1229Cases {
     private static final String AC = "livemap.autoclear.";
     private static final int LIP_X = 20;
     private static final int CENTER_X = 38;
-    private static final int LOW_Z = 7;
-    private static final int HIGH_Z = 17;
+    private static final int LOW_Z = 6;
+    private static final int HIGH_Z = 18;
 
     private TripSamePlan1229Cases() {
     }
@@ -63,7 +63,8 @@ final class TripSamePlan1229Cases {
         Field startN = g.getClass().getDeclaredField("startN");   // plan() resets it; planCut alone would keep 0 starts
         startN.setAccessible(true);
         startN.setInt(g, -1);
-        Object goal = goal(CENTER_X, clickedZ, a -> (int) a[0] == CENTER_X && ((int) a[2] == LOW_Z || (int) a[2] == HIGH_Z));
+        Object goal = goal(CENTER_X, clickedZ, a -> ((int) a[0] == CENTER_X || (int) a[0] == CENTER_X + 1)
+                && (Math.abs((int) a[2] - LOW_Z - 0.5) < 1 || Math.abs((int) a[2] - HIGH_Z + 0.5) < 1));   // 2 x 2: nodes are one per bucket);
         List<?> path = (List<?>) PathfindBenchCases.method(g.getClass(), "planCut", 5).invoke(g, grid, start(), goal,
                 System.nanoTime() + 2_000_000_000L, 16);
         return path == null ? "no plan" : path.size() + " warp(s) onto z " + Mod.field(g, "lastLandZ");
