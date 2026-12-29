@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-29T00:31:54",
+ "generatedAt": "2026-12-29T01:02:40",
  "modSource": "lr-gamedata",
- "modGitSha": "6ba3995c2173887d408dd1c5e7500aacb77ad21c",
+ "modGitSha": "0fc7a46abcbfdddefebf57e74045c567e7a18f9e",
  "modSourceDirty": false,
  "count": 1131,
  "byKind": {
