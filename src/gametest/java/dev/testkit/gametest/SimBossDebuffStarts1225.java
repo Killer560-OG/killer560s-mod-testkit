@@ -31,7 +31,8 @@ final class SimBossDebuffStarts1225 {
     /** The tick of a run in which the server puts him back. */
     private static final int BACK_AT = 25, BACK = 5;
 
-    /** A dragon (its ordinal), where he stands at its burst, and the ticks he may take to its spot. */
+    /** A dragon (its ordinal), where he stands at its burst, and the ticks he may take to its spot. The Red one from far off is there once
+     *  for each tick of the four its walk may plan on again: from two of them it jumped short of the last step and turned back. */
     private record Leg(int dragon, double x, double y, double z, int ticks, boolean back) { }
 
     private static final Leg[] LEGS = {
@@ -40,6 +41,9 @@ final class SimBossDebuffStarts1225 {
             new Leg(2, 86.35, 6, 125.50, 87, false),
             new Leg(3, 20.45, 7, 40.64, 98, true),
             new Leg(4, 86.34, 6, 125.46, 59, false),
+            new Leg(0, 87.32, 8, 31.35, 80, false),
+            new Leg(0, 87.32, 8, 31.35, 80, false),
+            new Leg(0, 87.32, 8, 31.35, 80, false),
             new Leg(0, 87.32, 8, 31.35, 80, false),
             new Leg(1, 103.63, 8, 117.45, 78, false),
             new Leg(2, 6.33, 8, 33.50, 74, false),
@@ -63,6 +67,8 @@ final class SimBossDebuffStarts1225 {
         Method spot = Class.forName(FEATURE).getDeclaredMethod("spot", dragons.getClass().getComponentType());
         spot.setAccessible(true);
         Field current = hidden(FEATURE, "current");
+        Field walkTicks = hidden(AD + "DebuffWalk", "ticks");
+        int phase = 0;
         SimBossDebuff1222.order(new int[]{0, 1, 2, 3, 4});
         SimClasses1116.pick(ctx, "MAGE", 50);
         try {
@@ -76,6 +82,11 @@ final class SimBossDebuffStarts1225 {
                 Run r = new Run();
                 SimBossTests.tp(ctx, leg.x, leg.y, leg.z, 0, 0);
                 ctx.waitTicks(10);
+                int at = phase++;
+                ctx.runOnClient(mc -> {
+                    int t = (Integer) value(walkTicks);
+                    put(walkTicks, t + (at - t & 3));
+                });
                 burst(ctx, leg.dragon);
                 // Until it is there and he has had his ticks: a burst is 100 ticks ahead of its dragon.
                 for (int i = 0; i < 160; i++) {
@@ -186,6 +197,14 @@ final class SimBossDebuffStarts1225 {
     private static Object value(Field f) {
         try {
             return f.get(null);
+        } catch (IllegalAccessException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    private static void put(Field f, int v) {
+        try {
+            f.setInt(null, v);
         } catch (IllegalAccessException e) {
             throw new AssertionError(e);
         }
