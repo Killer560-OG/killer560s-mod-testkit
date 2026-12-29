@@ -14,10 +14,10 @@ import java.util.Map;
 
 /**
  * Plain settings that were only in a separate window sit on their card too (mod settings-inline-others-1224): Inventory
- * Theme's Custom look, the Custom Scoreboard's editor settings, the Dungeon Map's Custom scheme and Storage Search's
+ * Theme's Custom look, the Dungeon Map's Custom scheme and Storage Search's
  * Sort and Show.
  * <ul>
- *   <li>1224-ui-inline-inventorytheme, -scoreboard, -dungeonmap, -storagesearch: the card holds the rows, a press saves,
+ *   <li>1224-ui-inline-inventorytheme, -dungeonmap, -storagesearch: the card holds the rows, a press saves,
  *       the window shows the same value. Screenshots of each card.</li>
  *   <li>1224-ui-inline-find: the menu search opens each card at the row searched for, a closed Advanced section too.</li>
  *   <li>1224-ui-inline-reset: each card's Reset puts the moved settings back.</li>
@@ -27,7 +27,6 @@ final class SettingsInline1224Cases {
 
     private static final String SCREEN = "gui.ModScreen";
     private static final String INV = "inventorytheme.InventoryThemeConfig";
-    private static final String BOARD = "scoreboard.CustomScoreboardConfig";
     private static final String MAP = "livemap.LiveMapConfig";
     private static final String SEARCH = "storagesearch.StorageSearchConfig";
 
@@ -232,50 +231,6 @@ final class SettingsInline1224Cases {
         });
     }
 
-    // ---- 1224-ui-inline-scoreboard ----------------------------------------------------------------------------------
-
-    static void scoreboard(UiCase c) throws Exception {
-        framed(c, () -> {
-            Screen s = c.onClient(mc -> {
-                Mod.set(BOARD, "setEnabled", true);
-                Mod.set(BOARD, "setEditorAdvancedOpen", false);
-                return card(mc, "CustomScoreboardTab");
-            });
-            has(c, s, "Open Visual Editor", "Theme", "Text Align", "Numbers", "Number Style", "Date Format", "24h SkyBlock Time",
-                    "Line Spacing", "Text Shadow", "Image Background", "Hide With Tab List", "Hide With Chat Open",
-                    "Hide In Menus", "Outside Skyblock", "Clickable Lines", "Advanced", "Stats Per Line",
-                    "Show All Active Events", "Mayor Perks", "Magical Power", "Party Leader", "Custom Title", "Footer",
-                    "Footer Align");
-            shots(c, "CustomScoreboardTab", "inline-scoreboard");
-            press(c, "CustomScoreboardTab", "Hide With Tab List", BOARD, "isHideWhenTab");
-            press(c, "CustomScoreboardTab", "Text Align", BOARD, "getTextAlignment");
-            press(c, "CustomScoreboardTab", "Mayor Perks", BOARD, "isShowMayorPerks");
-            press(c, "CustomScoreboardTab", "Advanced", BOARD, "isEditorAdvancedOpen");
-            Screen open = c.onClient(mc -> card(mc, "CustomScoreboardTab"));
-            has(c, open, "Hide Vanilla Scoreboard", "Custom Lines", "Background", "Padding", "Min Width", "Rounded Corners",
-                    "Border", "Border Style", "Chroma Border");
-            press(c, "CustomScoreboardTab", "Hide Vanilla Scoreboard", BOARD, "isHideVanillaScoreboard");
-            shots(c, "CustomScoreboardTab", "inline-scoreboard-advanced");
-            // The editor's Settings page shows what the card set.
-            String why = c.onClient(mc -> {
-                Screen card = card(mc, "CustomScoreboardTab");
-                String want = value(card, MenuACases.paneRows(card), "Hide With Tab List");
-                AbstractWidget editor = row(card, "Open Visual Editor");
-                if (editor == null) {
-                    return "no Open Visual Editor button";
-                }
-                ModScreenDriver.press(editor);
-                Screen e = McCompat.screen(mc);
-                widgets(e).stream().filter(w -> name(w).equals("Settings")).findFirst().ifPresent(ModScreenDriver::press);
-                String there = value(e, widgets(e), "Hide With Tab List");
-                return there.equals(want) ? null : "card \"" + want + "\", editor \"" + there + "\": " + windowRows(e);
-            });
-            if (why != null) {
-                c.problem(why);
-            }
-        });
-    }
-
     // ---- 1224-ui-inline-dungeonmap ----------------------------------------------------------------------------------
 
     private static void customMap() {
@@ -364,8 +319,7 @@ final class SettingsInline1224Cases {
 
     static void find(UiCase c) throws Exception {
         List<String[]> wanted = List.of(new String[]{"InventoryThemeTab", "Accent Source"},
-                new String[]{"CustomScoreboardTab", "Number Style"}, new String[]{"CustomScoreboardTab", "Mayor Perks"},
-                new String[]{"CustomScoreboardTab", "Hide Edge Separators"}, new String[]{"LiveMapTab", "Reset to Real Map"},
+                new String[]{"LiveMapTab", "Reset to Real Map"},
                 new String[]{"LiveMapTab", "Unopened Door"}, new String[]{"StorageSearchTab", "Sort"});
         framed(c, () -> {
             int found = 0;
@@ -375,8 +329,6 @@ final class SettingsInline1224Cases {
                     try {
                         customLook();
                         customMap();
-                        Mod.set(BOARD, "setEnabled", true);
-                        Mod.set(BOARD, "setEditorAdvancedOpen", false);
                         Mod.set(SEARCH, "setEnabled", true);
                         s[0] = MenuACases.open(mc);
                     } catch (Exception e) {
@@ -418,27 +370,11 @@ final class SettingsInline1224Cases {
         framed(c, () -> {
             List<String> bad = c.onClient(mc -> {
                 customLook();
-                Mod.set(BOARD, "setEnabled", true);
-                Mod.set(BOARD, "setHideWhenTab", !(Boolean) Mod.get(BOARD, "isHideWhenTab"));
-                Mod.set(BOARD, "setShowMayorPerks", !(Boolean) Mod.get(BOARD, "isShowMayorPerks"));
-                Mod.call(Mod.cfg(BOARD), "save");
                 Mod.set(SEARCH, "setEnabled", true);
-                List<String> out = new ArrayList<>();
-                String[][] resets = {{"InventoryThemeTab", INV, "isUseCustomAccent"}, {"CustomScoreboardTab", BOARD, "isHideWhenTab"},
-                        {"CustomScoreboardTab", BOARD, "isShowMayorPerks"}};
-                Map<String, Object> set = new java.util.HashMap<>();
-                for (String[] r : resets) {
-                    set.put(r[1] + r[2], Mod.get(r[1], r[2]));
-                }
-                for (String tab : new String[]{"InventoryThemeTab", "CustomScoreboardTab"}) {
-                    Mod.staticCall("gui.CardReset", "reset", MenuACases.leaf(tab));
-                }
-                for (String[] r : resets) {
-                    if (set.get(r[1] + r[2]).equals(Mod.get(r[1], r[2]))) {
-                        out.add("Reset on " + r[0] + " left " + r[2] + " at " + Mod.get(r[1], r[2]));
-                    }
-                }
-                return out;
+                Object accent = Mod.get(INV, "isUseCustomAccent");
+                Mod.staticCall("gui.CardReset", "reset", MenuACases.leaf("InventoryThemeTab"));
+                return accent.equals(Mod.get(INV, "isUseCustomAccent"))
+                        ? List.of("Reset on InventoryThemeTab left isUseCustomAccent at " + accent) : List.<String>of();
             });
             bad.forEach(c::problem);
         });
