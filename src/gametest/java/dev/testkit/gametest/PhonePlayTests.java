@@ -92,7 +92,9 @@ public class PhonePlayTests implements FabricClientGameTest {
                 });
             }
             try {
-                String end = java.nio.file.Files.readString(java.nio.file.Path.of("logs/latest.log"), java.nio.charset.StandardCharsets.UTF_8).lines()
+                String all = java.nio.file.Files.readString(java.nio.file.Path.of("logs/latest.log"), java.nio.charset.StandardCharsets.UTF_8);
+                check(all.contains("[PhoneApp] direct line, the last minute: picture "), "a line about the picture once a minute");
+                String end = all.lines()
                         .filter(l -> l.contains("direct line ended after") && l.contains("held back by {")).findFirst().orElse("");
                 System.out.println("[" + NAME + "] FACT " + end);
                 check(end.matches(".*picture \\d+x\\d+ typical, \\d+x\\d+ smallest; [1-9]\\d* fps typical.*sent [1-9]\\d* kbit/s.*room for [1-9]\\d* .*coarseness [1-9]\\d* of 51.*bandwidth=.*") && !end.contains("?"),
