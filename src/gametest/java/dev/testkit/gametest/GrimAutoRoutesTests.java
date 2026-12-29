@@ -391,6 +391,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             s.test("62-argrim-1020-boomsneak", GrimAutoRoutesTests::caseBoomSneak);
             // sarcophagus-boom-nochange-1126: a boom the server dropped (too close behind another) while its cracked wall
             // stands is sent again; his own use / attack / hotbar swap in the ticks around the resend.
+            s.test("62-argrim-1225-boomswap", GrimAutoRoutesTests::caseBoomSwap);
+            s.test("62-argrim-1225-useswap", GrimAutoRoutesTests::caseUseSwap);
+            s.test("62-argrim-1225-breakerswap", GrimAutoRoutesTests::caseBreakerSwap);
             s.test("62-argrim-1126-boomretry", c -> caseBoomRetry(c, null));
             s.test("62-argrim-1126-boomretry-same-use", c -> caseBoomRetry(c, dev.testkit.gametest.SameTick.Act.USE_CLICK));
             s.test("62-argrim-1126-boomretry-same-attack", c -> caseBoomRetry(c, dev.testkit.gametest.SameTick.Act.ATTACK));
@@ -4212,6 +4215,155 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         noteFlags(c, s);
     }
 
+    /** His hotbar keys, a slot every tick between 6 and 7, from the tick {@code from} is logged. */
+    private static dev.testkit.gametest.SameTick swapsFrom(ClientGameTestContext ctx, long mark, String from,
+                                                           java.util.function.Predicate<net.minecraft.network.protocol.Packet<?>> acts) {
+        return ctx.computeOnClient(mc -> {
+            dev.testkit.gametest.SameTick t = dev.testkit.gametest.SameTick.start(dev.testkit.gametest.SameTick.Act.SWAP, 1,
+                    acts, 5, 6).armedBy(() -> logHas(mark, from));
+            t.allow(8);
+            return t;
+        });
+    }
+
+    private static boolean startsDig(net.minecraft.network.protocol.Packet<?> p) {
+        return p instanceof net.minecraft.network.protocol.game.ServerboundPlayerActionPacket ap && ap.getAction()
+                == net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK;
+    }
+
+    /**
+     * boom-itemswap-1225, the use node: in legit mode its camera turn takes ticks, and he keeps changing hotbar slots
+     * meanwhile. The use must still go with the node's own item: one Instant Transmission on the server.
+     */
+    private static void caseUseSwap(Session c) {
+        ClientGameTestContext ctx = c.ctx();
+        resetRoutes(ctx);
+        arena(ctx, false);
+        ctx.runOnClient(mc -> {
+            ModUnderTest.set(ModUnderTest.config(AR_CONFIG), "setLegitMode", true);
+            mc.player.getInventory().setSelectedSlot(7);
+        });
+        JsonObject use = node("USE_ITEM", 20, 20, 90f, 0f);
+        use.addProperty("item", "ASPECT_OF_THE_VOID");
+        use.addProperty("start", true);
+        writeRoute(ctx, List.of(use));
+        tpRel(ctx, 16.5, 20.5, -90f, 0f);
+        ctx.waitTicks(6);
+        JsonObject before = stats();
+        long m = LogTap.mark();
+        dev.testkit.gametest.SameTick st = swapsFrom(ctx, m, "hotbar swap: slot",
+                p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket);
+        try {
+            ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.start());
+            startSampling(ctx);
+            walkOnto(ctx, 16.5, 20.5, 20, 20);
+            boolean acted = waitFor(ctx, 120, () -> logHas(m, "USE_ITEM acted "));
+            ctx.waitTicks(10);
+            List<Sample> s = stopSampling(ctx);
+            printTrace("useswap", s);
+            long went = delta(before, "transmissions");
+            c.note("useswap: " + count(s, "use_item") + " use(s) sent, " + went + " transmission(s) on the server, his swaps "
+                    + st.done());
+            check(st.done() >= 1, "premise: he changed no slot before the use went");
+            check(acted, "premise: the use node never acted");
+            check(went == 1, "the use did not go out with the node's item in hand: " + went + " transmission(s)");
+            dev.testkit.gametest.SameTick.judge(c, st, "useswap", dev.testkit.gametest.SameTick.Expect.ACTED);
+            noteFlags(c, s);
+        } finally {
+            ctx.runOnClient(mc -> {
+                st.close();
+                ModUnderTest.set(ModUnderTest.config(AR_CONFIG), "setLegitMode", false);
+            });
+        }
+    }
+
+    /**
+     * boom-itemswap-1225, the Dungeon Breaker node: he keeps changing hotbar slots from the tick it is ready. Every dig must
+     * go with the Breaker in hand: three blocks, three digs, none left for the linger to dig again.
+     */
+    private static void caseBreakerSwap(Session c) {
+        ClientGameTestContext ctx = c.ctx();
+        resetRoutes(ctx);
+        arena(ctx, false);
+        warmDig(ctx);
+        Map<int[], String> put = new LinkedHashMap<>();
+        JsonArray blocks = new JsonArray();
+        for (int x = 12; x <= 14; x++) {
+            put.put(new int[]{x, F + 1, 12}, "minecraft:snow_block");
+            blocks.add(x + " " + (F + 1) + " 12");
+        }
+        setBlocks(ctx, put);
+        JsonObject br = node("DUNGEON_BREAKER", 13, 10, 0f, 0f);
+        br.add("blocks", blocks);
+        br.addProperty("start", true);
+        writeRoute(ctx, List.of(br));
+        long m = LogTap.mark();
+        dev.testkit.gametest.SameTick st = swapsFrom(ctx, m, "DUNGEON_BREAKER: ready", GrimAutoRoutesTests::startsDig);
+        try {
+            ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.start());
+            startSampling(ctx);
+            walkOnto(ctx, 13.5, 7.5, 13, 10);
+            boolean gone = waitFor(ctx, 60, () -> blockAir(ctx, 12, F + 1, 12) && blockAir(ctx, 13, F + 1, 12)
+                    && blockAir(ctx, 14, F + 1, 12));
+            ctx.waitTicks(10);
+            List<Sample> s = stopSampling(ctx);
+            printTrace("breakerswap", s);
+            int digs = count(s, "player_action");
+            c.note("breakerswap: " + digs + " dig(s) for three blocks, all gone " + gone + ", his swaps " + st.done());
+            check(st.done() >= 1, "premise: he changed no slot while the node dug");
+            check(logHas(m, "DUNGEON_BREAKER acted"), "premise: the breaker node never acted");
+            check(gone && digs == 3, "a dig did not go out with the Dungeon Breaker in hand: " + digs
+                    + " dig(s) for three blocks, all gone " + gone);
+            dev.testkit.gametest.SameTick.judge(c, st, "breakerswap", dev.testkit.gametest.SameTick.Expect.ACTED);
+            noteFlags(c, s);
+        } finally {
+            ctx.runOnClient(mc -> st.close());
+        }
+    }
+
+    /**
+     * boom-itemswap-1225: he keeps changing hotbar slots from the tick a BOOM node turns to its wall; the tap goes a tick
+     * later, on a look the server has heard. It must go with the Superboom in hand (read on the wire): one tap, the wall
+     * gone, nothing sent again.
+     */
+    private static void caseBoomSwap(Session c) {
+        ClientGameTestContext ctx = c.ctx();
+        resetRoutes(ctx);
+        arena(ctx, false);
+        setBlocks(ctx, Map.of(new int[]{22, F, 20}, "minecraft:cracked_stone_bricks",
+                new int[]{22, F + 1, 20}, "minecraft:cracked_stone_bricks"));
+        JsonObject boom = node("BOOM", 20, 20, -90f, 0f);
+        boom.addProperty("start", true);
+        writeRoute(ctx, List.of(boom));
+        tpRel(ctx, 16.5, 20.5, 90f, 0f);
+        ctx.waitTicks(5);
+        JsonObject before = stats();
+        long m = LogTap.mark();
+        dev.testkit.gametest.SameTick st = swapsFrom(ctx, m, "BOOM PREP", GrimAutoRoutesTests::startsDig);
+        try {
+            ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.start());
+            startSampling(ctx);
+            tpRel(ctx, 20.5, 20.5, 90f, 0f);
+            boolean gone = waitFor(ctx, 80, () -> blockAir(ctx, 22, F + 1, 20) && blockAir(ctx, 22, F, 20));
+            ctx.waitTicks(10);
+            List<Sample> s = stopSampling(ctx);
+            printTrace("boomswap", s);
+            long taps = LogTap.since(m).stream().filter(l -> l.contains("BOOM: START+ABORT dig sent")).count();
+            long blown = delta(before, "superbooms");
+            boolean turned = logHas(m, "it goes next tick") || logHas(m, "turning to the tap's look");
+            c.note("boomswap: " + taps + " tap(s) sent, " + blown + " superboom(s) on the server, his swaps " + st.done()
+                    + ", wall gone " + gone + ", turned a tick first " + turned);
+            check(st.done() >= 1, "premise: he changed no slot while the boom ran");
+            check(logHas(m, "BOOM acted"), "premise: the boom node never acted");
+            check(taps == 1 && blown == 1 && gone, "the tap did not go out with the Superboom in hand: " + taps
+                    + " tap(s) sent, " + blown + " superboom(s) went off, wall gone " + gone);
+            dev.testkit.gametest.SameTick.judge(c, st, "boomswap", dev.testkit.gametest.SameTick.Expect.ACTED);
+            noteFlags(c, s);
+        } finally {
+            ctx.runOnClient(mc -> st.close());
+        }
+    }
+
     /**
      * sarcophagus-boom-nochange-1126: an etherwarp onto a tile, then two booms at two cracked walls. The test server drops a
      * Superboom within 12 ticks of the last one, so boom #2 changes nothing; the mod must send it again (16+ ticks later) and
@@ -5869,7 +6021,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         arena(ctx, false);
         int stand = F + 12;
         int colTop = F + 2;
-        ctx.runOnClient(mc -> ModUnderTest.setIfPresent(ModUnderTest.config("com.killer560.hub.util.CorrectionAlarmConfig"),
+        ctx.runOnClient(mc -> ModUnderTest.setIfPresent(ModUnderTest.config("com.killer560.hub.correctionalarm.CorrectionAlarmConfig"),
                 "setEnabled", true));
         Map<int[], String> put = new LinkedHashMap<>();
         JsonArray blocks = new JsonArray();
@@ -19850,6 +20002,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             if (st != null) {
                 dev.testkit.gametest.SameTick.judge(c, st, "missed " + act,
                         act == dev.testkit.gametest.SameTick.Act.DIG ? dev.testkit.gametest.SameTick.Expect.APART
+                                // His click in every tick: the mod gives way to it (TurnFirst), so they meet without sharing.
+                                : act == dev.testkit.gametest.SameTick.Act.USE_CLICK ? dev.testkit.gametest.SameTick.Expect.MET
                                 : dev.testkit.gametest.SameTick.Expect.SHARE);
                 c.note("feature ticks" + st.featureTickList() + " | his ticks" + st.playerTickList());
             }
