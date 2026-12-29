@@ -35,7 +35,7 @@ import java.util.UUID;
  *       so the AH market index still prices it.</li>
  * </ul>
  */
-final class ItemsAudit1216Cases {
+public final class ItemsAudit1216Cases {
 
     private ItemsAudit1216Cases() {
     }
@@ -47,7 +47,7 @@ final class ItemsAudit1216Cases {
     }
 
     /** Hypixel's item_bytes: one legacy item {@code legacyId} with these ExtraAttributes, name and lore. */
-    static String itemBytes(int legacyId, CompoundTag extra, String name, List<String> lore, int count) throws Exception {
+    public static String itemBytes(int legacyId, CompoundTag extra, String name, List<String> lore, int count) throws Exception {
         CompoundTag t = new CompoundTag();
         t.putShort("id", (short) legacyId);
         t.putByte("Count", (byte) count);
@@ -72,7 +72,7 @@ final class ItemsAudit1216Cases {
         return Base64.getEncoder().encodeToString(out.toByteArray());
     }
 
-    static JsonObject bin(String itemName, String itemBytes, long price) {
+    public static JsonObject bin(String itemName, String itemBytes, long price) {
         long now = System.currentTimeMillis();
         JsonObject a = new JsonObject();
         a.addProperty("uuid", UUID.randomUUID().toString().replace("-", ""));
