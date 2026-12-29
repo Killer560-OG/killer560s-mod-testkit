@@ -21,6 +21,9 @@ import java.util.function.Predicate;
  * <ul>
  *   <li>1222-pairs-autoterm-breaker: Terminal Aura opens three terminals and Auto Terminals solves them, a wall Breaker Aura
  *       has picked stands in reach and comes back every ten ticks. The digs stop while a terminal is open and go on after.</li>
+ *   <li>1222-pairs-autoterm-blink: one terminal solved while Blink Charge banks, then the shot.</li>
+ *   <li>1222-pairs-ap3-autoterm-x, -ap3-breaker-x, -ap3-blink-x: the rows 1203-ap3-openclick-autoterm, 1206-boss-ap3r2-grim and
+ *       1027-boss-ap3-blink-combo under the experimental checks.</li>
  * </ul>
  */
 final class BossPairs1222Cases {
@@ -38,6 +41,10 @@ final class BossPairs1222Cases {
             return;
         }
         Pairs1222.both(s, "1222-pairs-autoterm-breaker", c -> terminals(c, true));
+        Pairs1222.both(s, "1222-pairs-autoterm-blink", c -> terminals(c, false));
+        s.testExpectingFlags("1222-pairs-ap3-autoterm-x", Pairs1222.grim(true, c -> Ap3AuraLook1116Cases.termBeside(c, true)));
+        s.test("1222-pairs-ap3-breaker-x", Pairs1222.grim(true, Ap3R3GrimCases::route2));
+        s.test("1222-pairs-ap3-blink-x", Pairs1222.grim(true, Ap3BlinkComboBossCases::run));
     }
 
     private static void terminals(Session c, boolean breaker) throws Exception {
@@ -62,6 +69,11 @@ final class BossPairs1222Cases {
                     {ta, "LeapDelayEnabled", false}, {ta, "TurnToTerminal", true}, {sv, "AutoTerminalsEnabled", true},
                     {sv, "AutoNumbersEnabled", true}, {sv, "BlockInputWhileAutoClicking", false}, {sv, "FirstClickDelayMs", 0}}) {
                 undo.add(c.onClient(mc -> Mod.with((String) k[0], (String) k[1], k[2])));
+            }
+            if (!breaker) { // clicks apart, so the bank has withheld ticks before each
+                for (String k : new String[]{"AutoClickMinDelayMs", "AutoClickMaxDelayMs"}) {
+                    undo.add(c.onClient(mc -> Mod.with(sv, k, 250)));
+                }
             }
             if (breaker) {
                 c.server().command("item replace entity @p hotbar.2 with " + Ap3R3GrimCases.BREAKER);

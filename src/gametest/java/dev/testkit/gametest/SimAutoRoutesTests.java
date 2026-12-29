@@ -154,6 +154,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             "96-ar-1202-unpaired",
             // warpack-1223: a refused node warp with the next node already waiting for its landing goes again (his Lots Of Floors, 225 ticks)
             "96-ar-1223-refused-next",
+            // stalerefire-1229: after a chain break a node waits for the teleport of a warp sent before it
+            "96-ar-1229-stale-refire",
             // rightclick-reaim-1015: a warp whose server ray meets a block the client cannot click is re-aimed, one tick
             "96-ar-1015-reaim",
             // small-dungeon (2026-10-15): a secret bat already alive when the bat node arms is killed and counted
@@ -450,6 +452,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "96-ar-1015-pathland" -> ArPathLandCases.pathLand(ctx);
                         case "96-ar-1202-unpaired" -> ArPathLandCases.unpairedChain(ctx);
                         case "96-ar-1223-refused-next" -> ArPathLandCases.refusedNext(ctx);
+                        case "96-ar-1229-stale-refire" -> ArPathLandCases.staleRefire(ctx);
                         case "96-ar-1015-reaim" -> ArReaimCases.reaim(ctx);
                         case "96-ar-1016-activeframe" -> ArRenderCases.activeFrame(ctx);
                         case "96-ar-1016-keyawait" -> ArRedstoneKeyCases.keyAwait(ctx);
@@ -13120,6 +13123,123 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             resetRoutes(ctx);
             forgetRunMemory(ctx);
             check(bad.isEmpty(), String.join(" | ", bad));
+        }
+
+        /**
+         * {@code 96-ar-1229-stale-refire} (stalerefire-1229). Node #1's warp is refused while node #2's, sent from its predicted
+         * landing, is still out: the server takes it a few ticks late, so its teleport comes after the mod's one round trip (its
+         * measured ping held at 40 ms). Node #1 must not fire again before the teleports of the warps sent before the break are
+         * in: its use would leave from where they move him, blocks off. At a 40 and a 150 ms round trip, with no landing
+         * measured yet (the session's first chain).
+         */
+        static void staleRefire(ClientGameTestContext ctx) {
+            List<String> bad = new ArrayList<>();
+            for (int ping : new int[]{40, 150}) {
+                String why = staleRefire(ctx, ping);
+                if (why != null) {
+                    bad.add(ping + " ms: " + why);
+                }
+            }
+            check(bad.isEmpty(), String.join(" | ", bad));
+        }
+
+        private static String staleRefire(ClientGameTestContext ctx, int ping) {
+            String zpew = "zpew.ZeroPingEtherwarpConfig";
+            resetRoutes(ctx);
+            forgetRunMemory(ctx);
+            arena(ctx, false);
+            giveHotbar(ctx);
+            setBlocks(ctx, Map.of(new int[]{8, F, 23}, FLOOR_LEVER));
+            JsonObject start = ew(6, 20, 14, 20, true);
+            start.addProperty("awaitEnabled", true);
+            start.addProperty("await", "SECRET");
+            start.addProperty("amount", 1);
+            writeRoute(ctx, List.of(start, ew(14, 20, 16, 20, false), ew(16, 20, 22, 14, false)));
+            long m = LogTap.mark();
+            List<String> wire = java.util.Collections.synchronizedList(new ArrayList<>());
+            var tapBefore = PacketTrace.tap;
+            boolean met;
+            boolean outAtBreak = false;
+            int breakAt = 0;
+            boolean arrived = false;
+            try (AutoCloseable off = Mod.with(zpew, "Enabled", false); AutoCloseable dungeons = Mod.with(zpew, "DungeonsOnly", false);
+                    AutoCloseable multi = Mod.with(zpew, "MultiWarps", true)) {
+                ctx.runOnClient(mc -> {
+                    mc.player.getInventory().setSelectedSlot(0);
+                    dev.testkit.harness.Latency.install(ping);
+                });
+                tpRel(ctx, 6.5, 20.5, 90f, 80f);
+                ctx.waitTicks(25);
+                ctx.runOnClient(mc -> {
+                    for (int i = 0; i < 5; i++) {
+                        Mod.staticCall("util.PingTracker", "onPong", net.minecraft.util.Util.getMillis() - 40L);
+                    }
+                    Mod.setField("livemap.autoclear.WarpPace", "recentLandingCount", 0);
+                });
+                dev.testkit.harness.WarpDrop.arm(1);
+                dev.testkit.harness.WarpDrop.lateTicks = ping < 100 ? 6 : 5;
+                dev.testkit.harness.WarpDrop.lateAt = 2;
+                PacketTrace.tap = p -> {
+                    if (tapBefore != null) {
+                        tapBefore.accept(p);
+                    }
+                    if (p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket) {
+                        wire.add("use");
+                    }
+                    if (p instanceof net.minecraft.network.protocol.game.ServerboundAcceptTeleportationPacket) {
+                        wire.add("teleport");
+                    }
+                };
+                rightClick(ctx, 8, F, 23, Direction.UP);
+                met = waitFor(ctx, 40, () -> awaitMet(m));
+                for (int t = 0; met && t < 120 && !arrived; t++) {
+                    ctx.waitTicks(1);
+                    if (!outAtBreak && logHas(m, "Zero Ping Chain cleared (a warp in flight never landed)")) {
+                        outAtBreak = !wire.contains("teleport");
+                        breakAt = wire.size();
+                    }
+                    arrived = waitLanded(ctx, 22, 14, 0) != null;
+                }
+                ctx.waitTicks(10);
+            } catch (Exception e) {
+                throw new AssertionError("stale refire: " + e, e);
+            } finally {
+                PacketTrace.tap = tapBefore;
+                dev.testkit.harness.WarpDrop.dropAt = -1;
+                dev.testkit.harness.WarpDrop.lateAt = -1;
+                ctx.runOnClient(mc -> dev.testkit.harness.Latency.remove());
+                ctx.waitTicks(20);
+                resetRoutes(ctx);
+                forgetRunMemory(ctx);
+            }
+            List<String> sent = List.copyOf(wire);
+            boolean chained = logHas(m, "node #2 fires now from there; 1 warp(s) in flight");
+            boolean offBlock = logHas(m, "landed OFF its planned block");
+            // every use before the break but the refused one is owed a teleport before the next use
+            int out = -1;
+            int answered = 0;
+            boolean again = false;
+            boolean early = false;
+            for (int i = 0; i < sent.size(); i++) {
+                if (sent.get(i).equals("teleport")) {
+                    answered++;
+                } else if (i < breakAt) {
+                    out++;
+                } else if (!again) {
+                    again = true;
+                    early = answered < out;
+                }
+            }
+            String facts = "refused " + dev.testkit.harness.WarpDrop.dropped + ", chained " + chained + ", #2 still out at the break "
+                    + outAtBreak + ", " + out + " warp(s) owed an answer, wire " + sent + ", off the planned block " + offBlock + ", route end reached " + arrived;
+            println("stale refire, " + ping + " ms: " + facts);
+            if (!met || dev.testkit.harness.WarpDrop.dropped != 1 || !chained || !outAtBreak) {
+                return "no break with a warp still unanswered - nothing tested (await met " + met + "): " + facts;
+            }
+            if (out < 1 || !again || early || offBlock || !arrived) {
+                return "want the next use after the owed teleports, every landing on its block and the end reached: " + facts;
+            }
+            return null;
         }
 
         /**
