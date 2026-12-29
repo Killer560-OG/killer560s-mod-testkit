@@ -202,7 +202,7 @@ public class SimHelpTests implements FabricClientGameTest {
 
         // The harness window resize does not change a Screen's own size (it stays 854x480), so each size is given to the
         // screen the way vanilla does (Screen.resize(w, h)) and measured from its layout, with no render involved.
-        // simhelp-polish-1118: Close bottom left, Back then Next bottom right, the page count on the panel's center, nothing overlapping.
+        // Back at the header's left end, Previous then Next bottom right, the page count on the panel's center, nothing overlapping.
         // Vanilla never scales a window below 320x240 (Window.calculateScale), so 640x480 GUI 2 is the smallest real canvas;
         // 854x480 GUI 4 (213x120) cannot happen and was dropped.
         int[][] sizes = {{1920, 1080, 1}, {1920, 1080, 2}, {1920, 1080, 3}, {1920, 1080, 4}, {854, 480, 2}, {640, 480, 2}};
@@ -240,9 +240,9 @@ public class SimHelpTests implements FabricClientGameTest {
                 checked++;
                 check(problems, panel[0] >= 0 && panel[1] >= 0 && panel[0] + panel[2] <= m[4] && panel[1] + panel[3] <= m[5] && Math.abs(m[4] - sw) <= 2,
                         at + ": panel " + str(panel) + " leaves the " + m[4] + "x" + m[5] + " canvas (asked " + sw + ")");
-                check(problems, close[0] + close[2] <= back[0], at + ": Close " + str(close) + " is not left of Back " + str(back));
-                check(problems, back[0] + back[2] <= next[0], at + ": Back " + str(back) + " is not left of Next " + str(next));
-                check(problems, close[0] < panel[0] + panel[2] / 2 && next[0] > panel[0] + panel[2] / 2, at + ": Close not on the left half or Next not on the right half");
+                check(problems, close[0] + close[2] <= back[0], at + ": Back " + str(close) + " is not left of Previous " + str(back));
+                check(problems, back[0] + back[2] <= next[0], at + ": Previous " + str(back) + " is not left of Next " + str(next));
+                check(problems, close[0] < panel[0] + panel[2] / 2 && next[0] > panel[0] + panel[2] / 2, at + ": Back not on the left half or Next not on the right half");
                 int rightmost = 0;
                 for (var e : b.entrySet()) {
                     if (!e.getKey().equals("panel") && !e.getKey().equals("well") && !e.getKey().equals("text") && !e.getKey().startsWith("pic")) {
@@ -253,10 +253,12 @@ public class SimHelpTests implements FabricClientGameTest {
                 int labelCx2 = 2 * label[0] + label[2], panelCx2 = 2 * panel[0] + panel[2];
                 check(problems, Math.abs(labelCx2 - panelCx2) <= 2, at + ": page label center " + labelCx2 / 2.0 + " is not the panel center " + panelCx2 / 2.0);
                 check(problems, Math.abs((2 * label[1] + label[3]) - (2 * next[1] + next[3])) <= 2, at + ": page label is not centered on the button row");
-                check(problems, close[1] == back[1] && back[1] == next[1], at + ": Close, Back and Next are not on one row");
+                check(problems, back[1] == next[1], at + ": Previous and Next are not on one row");
+                check(problems, close[0] == panel[0] + 4 && close[1] == panel[1] + 4 && close[1] + close[3] <= well[1],
+                        at + ": Back " + str(close) + " is not the header's left end (panel " + str(panel) + ", well " + str(well) + ")");
                 for (String k : List.of("close", "back", "next")) {
                     check(problems, !overlap(label, b.get(k)), at + ": page label " + str(label) + " overlaps " + k + " " + str(b.get(k)));
-                    check(problems, well[1] + well[3] <= b.get(k)[1], at + ": the well runs into " + k);
+                    check(problems, k.equals("close") || well[1] + well[3] <= b.get(k)[1], at + ": the well runs into " + k);
                 }
                 int pics = 0;
                 List<int[]> items = new ArrayList<>();
@@ -273,7 +275,7 @@ public class SimHelpTests implements FabricClientGameTest {
                 check(problems, pics >= 1, at + ": no picture on the page");
                 check(problems, items.size() == pages, at + ": " + items.size() + " page entries, not " + pages);
                 for (int i = 0; i < items.size(); i++) {
-                    check(problems, !overlap(items.get(i), close), at + ": page entry " + (i + 1) + " " + str(items.get(i)) + " overlaps Close " + str(close));
+                    check(problems, !overlap(items.get(i), close), at + ": page entry " + (i + 1) + " " + str(items.get(i)) + " overlaps Back " + str(close));
                     if (i > 0) check(problems, !overlap(items.get(i), items.get(i - 1)), at + ": page entries " + i + " and " + (i + 1) + " overlap");
                 }
                 for (int i = 0; i < pics; i++) {

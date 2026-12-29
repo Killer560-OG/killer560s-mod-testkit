@@ -123,9 +123,10 @@ final class FilterPanelCases {
             total = r[0];
             checked[0] += r[1];
             boolean moved = c.onClient(mc -> {
-                int before = (Integer) R.get(s, "scroll");
+                Object rows = R.get(s, "rows");
+                int before = (Integer) R.get(rows, "scroll");
                 s.mouseScrolled(s.width / 2.0, s.height / 2.0, 0, -1);
-                return (Integer) R.get(s, "scroll") != before;
+                return (Integer) R.get(rows, "scroll") != before;
             });
             if (!moved) {
                 break;
@@ -152,12 +153,10 @@ final class FilterPanelCases {
         int py = (Integer) R.get(s, "panelY");
         int pw = (Integer) R.get(s, "panelW");
         int ph = (Integer) R.get(s, "panelH");
-        int scroll = (Integer) R.get(s, "scroll");
+        int scroll = (Integer) R.get(R.get(s, "rows"), "scroll");
         List<AbstractWidget> vis = new ArrayList<>();
         int chips = 0;
         Map<String, Set<Integer>> rowLines = new HashMap<>();
-        @SuppressWarnings("unchecked")
-        Map<AbstractWidget, Integer> base = (Map<AbstractWidget, Integer>) R.get(s, "baseY");
         for (var ch : s.children()) {
             if (!(ch instanceof AbstractWidget w)) {
                 continue;
@@ -165,7 +164,7 @@ final class FilterPanelCases {
             String row = row(w);
             if (row != null && !row.isEmpty()) {
                 chips++;
-                rowLines.computeIfAbsent(row, k -> new HashSet<>()).add(base.get(w));
+                rowLines.computeIfAbsent(row, k -> new HashSet<>()).add(w.getY());
             }
             if (w.visible && w.getWidth() > 0 && w.getHeight() > 0) {
                 vis.add(w);
@@ -196,22 +195,26 @@ final class FilterPanelCases {
                 }
             }
         }
-        // Row labels, as the screen draws them: {text, x, base y}, shown when wholly inside the band.
-        int top = (Integer) R.get(s, "contentTop");
-        int bottom = (Integer) R.get(s, "contentBottom");
+        // Row labels, as the screen draws them (text, x, y from the rows' top), checked when wholly inside the band.
+        int[] band = Mod.area(s, "rows");
+        int top = band[1];
+        int bottom = band[1] + band[3];
         var font = net.minecraft.client.Minecraft.getInstance().font;
-        @SuppressWarnings("unchecked")
-        List<Object[]> labels = (List<Object[]>) R.get(s, "labels");
-        for (Object[] l : labels) {
-            int lx = (Integer) l[1];
-            int ly = (Integer) l[2] - scroll;
+        List<?> labels = (List<?>) R.get(s, "rowLabels");
+        if (labels.size() < 6) {
+            add(problems, where + ": only " + labels.size() + " row labels");
+        }
+        for (Object l : labels) {
+            String text = (String) R.get(l, "text");
+            int lx = (Integer) R.get(l, "x");
+            int ly = top + (Integer) R.get(l, "y") - scroll;
             if (ly < top || ly + 9 > bottom) {
                 continue;
             }
-            int lw = font.width((String) l[0]);
+            int lw = font.width(text);
             for (AbstractWidget w : vis) {
                 if (hit(lx, ly, lx + lw, ly + 9, w.getX(), w.getY(), w.getX() + w.getWidth(), w.getY() + w.getHeight())) {
-                    add(problems, where + ": label '" + l[0] + "' [" + lx + "," + ly + " " + lw + "x9] is under '"
+                    add(problems, where + ": label '" + text + "' [" + lx + "," + ly + " " + lw + "x9] is under '"
                             + label(w) + "' " + box(w));
                 }
             }

@@ -252,8 +252,17 @@ final class MapOverhaulCases {
             List<String> off = drawerLabels(c, "Dungeon Map");
             c.note("Dungeon Map drawer (Show Teammates OFF, Funny Map ON): " + off);
             c.check(!contains(off, "Player Heads"), "Player Heads shown with Show Teammates off");
-            c.check(contains(off, "Show Mimic Room") == Mod.isCheat() && contains(off, "Mimic Room Color") == Mod.isCheat(),
-                    "Show Mimic Room / Mimic Room Color must be there exactly on the cheat jar with Funny Map on");
+            c.check(contains(off, "Show Mimic Room") == Mod.isCheat(),
+                    "Show Mimic Room must be there exactly on the cheat jar with Funny Map on");
+            for (boolean mimic : new boolean[]{false, true}) {
+                c.onClient(mc -> {
+                    Mod.call(Mod.cfg(MAP), "setShowMimicRoom", mimic);
+                    return null;
+                });
+                List<String> rows = drawerLabels(c, "Dungeon Map");
+                c.check(contains(rows, "Mimic Room Color") == (mimic && Mod.isCheat()), "Mimic Room Color with Show Mimic Room "
+                        + (mimic ? "on" : "off") + " on the " + (Mod.isCheat() ? "cheat" : "legit") + " jar: " + rows);
+            }
             if (!Mod.isCheat()) {
                 boolean funny = c.onClient(mc -> (Boolean) Mod.call(Mod.cfg(MAP), "isFunnyMap"));
                 c.check(!funny, "the legit jar reports Funny Map on (a saved true must do nothing there)");

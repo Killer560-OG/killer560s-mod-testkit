@@ -350,8 +350,7 @@ final class HxGuiHudCases {
                 if (w.getX() + w.getWidth() > s.width || w.getY() + w.getHeight() > s.height) {
                     out.add("off screen '" + w.getMessage().getString() + "'");
                 }
-                String tip = (String) Mod.staticCall("gui.SettingTooltips", "describe", "Custom Scoreboard",
-                        w.getMessage().getString());
+                String tip = tip(w, "Custom Scoreboard");
                 if (tip == null || tip.isBlank()) {
                     out.add("no tooltip '" + w.getMessage().getString() + "'");
                 }

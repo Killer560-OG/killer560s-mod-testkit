@@ -86,7 +86,7 @@ final class Ap3AngleLeapCases {
             c.check("167.9".equals(shown), "the Yaw box reads '" + shown + "', expected 167.9");
             setBox(c, s, "Yaw", "167.9");
             setBox(c, s, "Leap counter", "2");
-            click(c, s, button(c, s, "Done"));
+            click(c, s, button(c, s, "Back"));
             JsonObject saved = node(file, 0);
             c.note("saved: " + saved);
             c.check("167.9".equals(saved.get("yaw").toString()), "the file's yaw is " + saved.get("yaw") + ", expected 167.9");

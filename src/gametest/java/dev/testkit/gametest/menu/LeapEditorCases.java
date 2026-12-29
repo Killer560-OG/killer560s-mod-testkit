@@ -32,8 +32,8 @@ import java.util.Map;
  *   <li>901: opening the editor sends one /pl; reopening within the rate limit and a resize while open send none; once the
  *       limit has passed, an opening sends one again; inside a dungeon none.</li>
  *   <li>902: no Set Classes / Refresh Party / Reset to Default buttons, the hint line is not in the screen's code any more,
- *       and the bottom row is Back, Reset Classes, Reset Positions, Done - one height, one width, even gaps; a GUI 2
- *       picture.</li>
+ *       Back is the header's left end (no Done), and the bottom row is Reset Classes, Reset Positions - one height, one
+ *       width, even gaps; a GUI 2 picture.</li>
  * </ul>
  */
 final class LeapEditorCases {
@@ -329,7 +329,12 @@ final class LeapEditorCases {
             for (String gone : List.of("Set Classes", "Refresh Party", "Reset to Default")) {
                 c.check(labels.stream().noneMatch(l -> l.startsWith(gone)), "'" + gone + "' is still there: " + labels);
             }
-            List<String> row = List.of("Back", "Reset Classes", "Reset Positions", "Done");
+            c.check(labels.stream().noneMatch(l -> l.startsWith("Done")), "Done is still there beside Back: " + labels);
+            int[] panel = c.onClient(mc -> (int[]) Mod.call(s, "themedPanelBounds"));
+            AbstractWidget back = widget(c, s, "Back");
+            c.check(back != null && back.getX() == panel[0] + 4 && back.getY() == panel[1] + 4,
+                    "Back is not at the left end of the header: " + labels);
+            List<String> row = List.of("Reset Classes", "Reset Positions");
             List<AbstractWidget> bottom = new ArrayList<>();
             for (String l : row) {
                 AbstractWidget w = widget(c, s, l);
@@ -342,12 +347,12 @@ final class LeapEditorCases {
                 c.check(a.getY() == b.getY() && a.getWidth() == b.getWidth() && a.getHeight() == b.getHeight(),
                         row.get(i - 1) + " and " + row.get(i) + " differ in row/size");
                 int gap = b.getX() - (a.getX() + a.getWidth());
-                int firstGap = bottom.get(1).getX() - (bottom.get(0).getX() + bottom.get(0).getWidth());
-                c.check(gap == firstGap && gap > 0, "uneven gaps in the bottom row (" + gap + " vs " + firstGap + ")");
+                c.check(gap == 4, "the gap in the bottom row is " + gap + ", not 4");
             }
-            int left = bottom.get(0).getX();
-            int right = s.width - (bottom.get(3).getX() + bottom.get(3).getWidth());
-            c.check(Math.abs(left - right) <= 1, "bottom row not centered: " + left + " left, " + right + " right");
+            AbstractWidget last = bottom.get(bottom.size() - 1);
+            int right = panel[0] + panel[2] - (last.getX() + last.getWidth());
+            int under = panel[1] + panel[3] - (last.getY() + last.getHeight());
+            c.check(right == 8 && under == 8, "the bottom row ends " + right + " from the panel's right edge and " + under + " above its bottom, not 8");
             String code;
             try (InputStream in = Mod.cls(SCREEN).getResourceAsStream("LeapOrderScreen.class")) {
                 code = new String(in.readAllBytes(), StandardCharsets.ISO_8859_1);

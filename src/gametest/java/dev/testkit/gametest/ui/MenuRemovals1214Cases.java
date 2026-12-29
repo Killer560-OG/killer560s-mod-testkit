@@ -12,7 +12,7 @@ import java.util.Map;
 /**
  * 1214-ui-noresetpos: no Reset Position row is left, and the Accessory Advisor box and the scoreboard go back to their
  * default spot by a right click in Edit HUD and (the advisor) by the card's Reset.
- * 1214-ui-reset-spots: Clear Design and Leap Order's Reset All sit right of Done and need a second press.
+ * 1214-ui-reset-spots: Clear Design and Leap Order's Reset All sit at the footer's right end, away from Back, and need a second press.
  */
 final class MenuRemovals1214Cases {
 
@@ -153,8 +153,8 @@ final class MenuRemovals1214Cases {
                 }
             });
             c.ticks(3);
-            rightOfDone(c, s, "Clear Design");
-            rightOfDone(c, LeapWizardCases.openPage1(c), "Reset All");
+            footerRight(c, s, "Clear Design");
+            footerRight(c, LeapWizardCases.openPage1(c), "Reset All");
         } finally {
             c.onClient(mc -> {
                 McCompat.setScreen(mc, null);
@@ -163,15 +163,19 @@ final class MenuRemovals1214Cases {
         }
     }
 
-    /** The button sits right of Done, and one press only asks. */
-    private static void rightOfDone(UiCase c, Screen s, String label) {
-        AbstractWidget done = InvBatchCases.widget(c, s, "Done");
+    /** The button ends the footer at the right, Back is at the header's left end, and one press only asks. */
+    private static void footerRight(UiCase c, Screen s, String label) {
+        AbstractWidget back = InvBatchCases.widget(c, s, "Back");
         AbstractWidget b = InvBatchCases.widget(c, s, label);
-        c.check(b.getX() > done.getX(), label + " at x " + b.getX() + " is not right of Done at x " + done.getX());
+        int[] p = c.onClient(mc -> (int[]) Mod.call(s, "themedPanelBounds"));
+        c.check(back.getX() == p[0] + 4 && back.getY() == p[1] + 4, "Back is not at the left end of the header");
+        int right = p[0] + p[2] - (b.getX() + b.getWidth());
+        int under = p[1] + p[3] - (b.getY() + b.getHeight());
+        c.check(right == 8 && under == 8, label + " ends " + right + " from the panel's right edge and " + under + " above its bottom, not 8");
         InvBatchCases.clickWidget(c, s, b);
         c.ticks(3);
         String after = c.onClient(mc -> b.getMessage().getString());
         c.check(after.contains("Sure?"), label + " acted on the first press, label '" + after + "'");
-        c.note(label + " right of Done, first press: " + after);
+        c.note(label + " at the footer's right end, first press: " + after);
     }
 }

@@ -48,8 +48,7 @@ final class TermismHoverCases {
     static double[] cellPx(Session c, Screen s, int cell) {
         return c.onClient(mc -> {
             int columns = TermismStreamSafeCases.i(s, "columns");
-            boolean custom = (Boolean) Mod.get(CONFIG, "isCustomGuiEnabled");
-            float scale = custom ? ((Number) Mod.get(CONFIG, "getScale")).floatValue() : 1f;
+            float scale = ((Number) Mod.field(s, "boardScale")).floatValue();
             double gui = mc.getWindow().getGuiScale() * ((Number) Mod.staticCall("hud.AutoScale", "appliedFactor", s)).doubleValue();
             double x = (TermismStreamSafeCases.i(s, "gridOriginX") + ((cell % columns) * 18 + 8) * scale) * gui;
             double y = (TermismStreamSafeCases.i(s, "gridOriginY") + ((cell / columns) * 18 + 8) * scale) * gui;

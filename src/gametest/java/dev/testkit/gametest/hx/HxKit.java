@@ -356,6 +356,13 @@ public final class HxKit {
         }
     }
 
+    /** What the mouse resting on {@code w} shows: the control's own hover text, else its label's text on {@code scope}'s card. */
+    static String tip(net.minecraft.client.gui.components.AbstractWidget w, String scope) {
+        Object own = Mod.call(Mod.field(w, "tooltip"), "get");
+        return own != null ? ((Component) Mod.field(own, "message")).getString()
+                : (String) Mod.staticCall("gui.SettingTooltips", "describe", scope, w.getMessage().getString());
+    }
+
     /** Type a line into a real ChatScreen and submit it (the path a player's typing takes). */
     public static void type(Session c, String line) {
         c.ctx().runOnClient(mc -> {
