@@ -243,7 +243,7 @@ public class SimFullClearTests implements FabricClientGameTest {
         ctx.waitFor(mc -> (Boolean) ModUnderTest.staticCall(ROOM_LIBRARY, "isReady"), 2400);
         int routes = ctx.computeOnClient(mc -> routedRooms().size());
         println("routes file holds " + routes + " room(s)");
-        if (routes < 20) {
+        if (fullClear && routes < 20) { // the highblaze trip uses no routes
             if (mode300) {
                 Scenario.skipped(NAME_300, "needs his routes: run with -PseedConfig=<his config>");
                 return;
@@ -252,6 +252,8 @@ public class SimFullClearTests implements FabricClientGameTest {
         }
         if (highBlaze) {
             String why = null;
+            boolean mapBefore = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.call(ModUnderTest.config(
+                    "com.killer560.hub.livemap.LiveMapConfig"), "isInteractiveMapEnabledRaw", new Class<?>[0], new Object[0]));
             try {
                 why = highBlazeOut(ctx);
             } catch (Throwable e) {
@@ -259,6 +261,7 @@ public class SimFullClearTests implements FabricClientGameTest {
                 e.printStackTrace(System.out);
             } finally {
                 leave(ctx);
+                highMap(ctx, mapBefore);
                 ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(
                         "com.killer560.hub.autopuzzles.AutoPuzzlesConfig"), "setAutoPuzzlesMasterEnabled", true));
             }
@@ -1071,6 +1074,7 @@ public class SimFullClearTests implements FabricClientGameTest {
         // on the quick graph already; the first try planned on it and was refused as impossible).
         // The warm-up runs again whenever the world changes (the gate, then his own teleport into a new area), so wait until
         // a warm line is followed by 10 s with no warm-up running.
+        highMap(ctx, true);   // off by default: no warm-up runs and no trip of nobody's flies
         awaitGraphQuiet(ctx);
         // Auto Blaze would start on the stand (the puzzle arms when he is in the room) and move him.
         ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autopuzzles.AutoPuzzlesConfig"),
@@ -1118,9 +1122,20 @@ public class SimFullClearTests implements FabricClientGameTest {
         ctx.waitFor(mc -> mc.player.position().distanceTo(at) < 0.3, 200);
         awaitGraphQuiet(ctx);
         BlockPos goal = spots[1];
+        // With the map off and no feature owning the trip it is dropped, and the asker is told so.
+        highMap(ctx, false);
+        int fails = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(HIGH_EXECUTOR, "failSeq"));
+        highTrip(ctx, goal);
+        ctx.waitTicks(3);
+        String dropped = ctx.computeOnClient(mc -> "busy " + ModUnderTest.staticCall(HIGH_EXECUTOR, "isBusy") + ", failed "
+                + ModUnderTest.staticCall(HIGH_EXECUTOR, "lastPathFailed") + " (+"
+                + ((Integer) ModUnderTest.staticCall(HIGH_EXECUTOR, "failSeq") - fails) + "): "
+                + ModUnderTest.staticCall(HIGH_EXECUTOR, "lastFailReason"));
+        highMap(ctx, true);
+        println("[" + HIGH_NAME + "] a trip with the map off: " + dropped);
+        ctx.waitTicks(40);
         long mark = LogTap.mark();
-        ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.livemap.autoclear.ClearExecutor", "etherPathExact",
-                new Class<?>[]{BlockPos.class, Runnable.class}, new Object[]{goal, null}));
+        highTrip(ctx, goal);
         Vec3 want = new Vec3(goal.getX() + 0.5, goal.getY() + 1, goal.getZ() + 0.5);
         boolean arrived = false;
         for (int i = 0; i < 600 && !arrived; i++) {
@@ -1135,8 +1150,22 @@ public class SimFullClearTests implements FabricClientGameTest {
         boolean noWay = LogTap.since(mark).stream().anyMatch(l -> l.contains("no way to"));
         println("[" + HIGH_NAME + "] from " + spots[0].toShortString() + " to Teleport Maze: arrived " + arrived
                 + ", \"no way\" " + noWay);
-        return arrived ? null : "the Interactive Map never took him from Higher Blaze's chest stand to Teleport Maze"
+        String silent = dropped.equals("busy false, failed true (+1): Interactive Map is off") ? null
+                : "a trip with the Interactive Map off was dropped without a word (" + dropped + ")";
+        return arrived ? silent : "the Interactive Map never took him from Higher Blaze's chest stand to Teleport Maze"
                 + (noWay ? " (\"no way ... from here\")" : "");
+    }
+
+    private static final String HIGH_EXECUTOR = "com.killer560.hub.livemap.autoclear.ClearExecutor";
+
+    private static void highTrip(ClientGameTestContext ctx, BlockPos goal) {
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(HIGH_EXECUTOR, "etherPathExact",
+                new Class<?>[]{BlockPos.class, Runnable.class}, new Object[]{goal, null}));
+    }
+
+    private static void highMap(ClientGameTestContext ctx, boolean on) {
+        ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config("com.killer560.hub.livemap.LiveMapConfig"),
+                "setInteractiveMapEnabled", on));
     }
 
     /** Until the floor graph's warm-up has said nothing for 10 s (at most 2 minutes). */
