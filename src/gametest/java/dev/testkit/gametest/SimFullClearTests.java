@@ -1136,6 +1136,8 @@ public class SimFullClearTests implements FabricClientGameTest {
     }
 
     private static void highStand(ClientGameTestContext ctx, Vec3 at) {
+        // A teleport during a trip's arrival settle is a correction: the trip would fly him back.
+        ctx.waitFor(mc -> !(Boolean) ModUnderTest.staticCall(HIGH_EXECUTOR, "isBusy"), 200);
         ctx.runOnClient(mc -> {
             var server = mc.getSingleplayerServer();
             var uuid = mc.player.getUUID();
@@ -1148,9 +1150,13 @@ public class SimFullClearTests implements FabricClientGameTest {
 
     /** One trip from the stand to {@code goal}: null once he is on it, else what went wrong. */
     private static String highFly(ClientGameTestContext ctx, BlockPos goal, String how) {
+        Vec3 want = new Vec3(goal.getX() + 0.5, goal.getY() + 1, goal.getZ() + 0.5);
+        double off = ctx.computeOnClient(mc -> mc.player.position().distanceTo(want));
+        if (off < 20) {
+            return "he stood " + off + " blocks from the goal before the trip " + how;
+        }
         long mark = LogTap.mark();
         highTrip(ctx, goal);
-        Vec3 want = new Vec3(goal.getX() + 0.5, goal.getY() + 1, goal.getZ() + 0.5);
         boolean arrived = false;
         for (int i = 0; i < 600 && !arrived; i++) {
             ctx.waitTicks(1);
@@ -1164,6 +1170,13 @@ public class SimFullClearTests implements FabricClientGameTest {
         boolean noWay = LogTap.since(mark).stream().anyMatch(l -> l.contains("no way to"));
         println("[" + HIGH_NAME + "] to Teleport Maze " + how + ": arrived " + arrived
                 + ", \"no way\" " + noWay);
+        // A plan that waited for the whole graph stood him still for 0.9 s (the room by room plan takes milliseconds).
+        java.util.regex.Matcher slow = Pattern.compile("searched (\\d+) ms\\)").matcher(String.join("\n", LogTap.since(mark)));
+        while (arrived && slow.find()) {
+            if (Integer.parseInt(slow.group(1)) > 450) {
+                return "the plan " + how + " took " + slow.group(1) + " ms of searching (most 450)";
+            }
+        }
         return arrived ? null : "the Interactive Map never took him from Higher Blaze's chest stand to Teleport Maze " + how
                 + (noWay ? " (\"no way ... from here\")" : "");
     }
