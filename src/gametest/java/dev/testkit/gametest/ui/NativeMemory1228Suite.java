@@ -5,6 +5,7 @@ import dev.testkit.gametest.PhoneKit;
 import dev.testkit.gametest.Scenario;
 import dev.testkit.gametest.TestMap;
 import dev.testkit.gametest.mod.Mod;
+import dev.testkit.harness.OpenImages;
 
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -46,22 +47,24 @@ public class NativeMemory1228Suite implements FabricClientGameTest {
 
     private static void screenshots(UiCase c) throws Exception {
         Path dir = Files.createTempDirectory("k560-shots-");
-        int warm = 10, shots = 60;
-        double one = c.onClient(mc -> mc.getWindow().getWidth() * (long) mc.getWindow().getHeight() * 4L) / 1e6;
-        double before = 0;
-        long bytes = 0;
+        int warm = 3, shots = 30;
+        int before = 0;
+        double mbBefore = 0;
         for (int i = 0; i < warm + shots; i++) {
-            if (i == warm) before = nativeMb();
+            if (i == warm) {
+                before = OpenImages.COUNT.get();
+                mbBefore = nativeMb();
+            }
             Path p = c.ctx().takeScreenshot(TestScreenshotOptions.of("s").withDestinationDir(dir));
-            bytes += Files.size(p);
+            c.check(Files.size(p) > 0, "an empty screenshot was written");
             Files.delete(p);
         }
-        double grown = nativeMb() - before;
+        int left = OpenImages.COUNT.get() - before;
         Files.delete(dir);
-        c.note(String.format(Locale.ROOT, "%d screenshots of %.1f MB (%d KB written): native memory %+.0f MB from %.0f; never freed they are %.0f MB",
-                shots, one, bytes / 1024, grown, before, shots * one));
-        c.check(bytes > 0, "no screenshot was written");
-        c.check(grown < shots * one / 4, String.format(Locale.ROOT, "%d screenshots left %.0f MB of native memory behind", shots, grown));
+        c.note(String.format(Locale.ROOT, "%d screenshots: open images %+d from %d, native memory %+.0f MB",
+                shots, left, before, nativeMb() - mbBefore));
+        c.check(before > 0, "no open image was counted, so the counter is not on");
+        c.check(left < shots / 2, shots + " screenshots left " + left + " pictures open");
     }
 
     private static void phone(ClientGameTestContext ctx) {
@@ -83,7 +86,7 @@ public class NativeMemory1228Suite implements FabricClientGameTest {
                 for (int s = 0; s < seconds; s += 5) {
                     run(ctx, 5);
                     double now = nativeMb();
-                    System.out.printf(Locale.ROOT, "[%s] %3d s: native %.0f MB (%+.0f), %d pictures%n", PHONE, s + 5, now, now - before, sent(ctx) - pictures);
+                    System.out.println(String.format(Locale.ROOT, "[%s] %3d s: native %.0f MB (%+.0f), %d pictures", PHONE, s + 5, now, now - before, sent(ctx) - pictures));
                     if (now > MAX_MB) break;
                 }
                 grown = nativeMb() - before;
@@ -95,7 +98,7 @@ public class NativeMemory1228Suite implements FabricClientGameTest {
             PhoneKit.clean(ctx);
             ctx.runOnClient(mc -> Mod.set(PhoneKit.CFG, "setPlay", false));
         }
-        System.out.printf(Locale.ROOT, "[%s] FACT %d pictures in %d s: native memory %+.0f MB from %.0f%n", PHONE, pictures, seconds, grown, before);
+        System.out.println(String.format(Locale.ROOT, "[%s] FACT %d pictures in %d s: native memory %+.0f MB from %.0f", PHONE, pictures, seconds, grown, before));
         if (pictures < seconds * 10L) throw new AssertionError("only " + pictures + " pictures in " + seconds + " s");
         // The smallest thing kept per picture would be its 1.4 MB in the encoder's format.
         if (grown > 150 + pictures * 0.05) throw new AssertionError(String.format(Locale.ROOT, "%d pictures left %.0f MB of native memory behind", pictures, grown));

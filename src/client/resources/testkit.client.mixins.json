@@ -25,6 +25,7 @@
 		"MixinFramerateLimitTracker",
 		"MixinFramerateLimiter",
 		"MixinHiddenWindow",
+		"MixinNativeImageCount",
 		"MixinNoGrabConfineMouse",
 		"MixinNoGrabModWindow",
 		"MixinNoGrabResync",
