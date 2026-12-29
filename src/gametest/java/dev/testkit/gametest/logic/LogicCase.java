@@ -81,7 +81,15 @@ final class LogicCase {
      * and passed, false when it failed, null when the filter left it out.
      */
     static Boolean run(ClientGameTestContext ctx, String name, Body body) {
-        return run(ctx, name, body, false);
+        return run(ctx, name, body, false, false);
+    }
+
+    /**
+     * {@link #run} without the health check at the end, for a case that makes a part of the mod throw on purpose: it
+     * asserts on {@link Mod#guardDisabled}, {@link Mod#chatFailures} and the log itself, and puts the mod back.
+     */
+    static Boolean runBreaking(ClientGameTestContext ctx, String name, Body body) {
+        return run(ctx, name, body, false, true);
     }
 
     /**
@@ -91,7 +99,7 @@ final class LogicCase {
      */
     static Boolean runOffClient(ClientGameTestContext ctx, String name, Body body) {
         Future<LogicCase> early = AHEAD.remove(name);
-        return run(ctx, name, early == null ? body : c -> c.take(ctx, early), true);
+        return run(ctx, name, early == null ? body : c -> c.take(ctx, early), true, false);
     }
 
     private static final Map<String, Future<LogicCase>> AHEAD = new HashMap<>();
@@ -138,7 +146,7 @@ final class LogicCase {
         }
     }
 
-    private static Boolean run(ClientGameTestContext ctx, String name, Body body, boolean offClient) {
+    private static Boolean run(ClientGameTestContext ctx, String name, Body body, boolean offClient, boolean breaking) {
         if (Scenario.skip(name)) {
             return null;
         }
@@ -157,7 +165,7 @@ final class LogicCase {
                 try {
                     Mod.Mark health = ModUnderTest.loaded("killer560smod") ? Mod.mark() : null;
                     body.run(c);
-                    if (health != null) {
+                    if (health != null && !breaking) {
                         Mod.assertHealthy(health);
                     }
                     return null;
