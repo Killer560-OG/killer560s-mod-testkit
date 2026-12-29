@@ -150,7 +150,7 @@ public class SimMapSlowAimTests extends SimMapWarpTests {
             }
             return r;
         } catch (ReflectiveOperationException e) {
-            throw new AssertionError("tile " + tile, e);
+            throw new AssertionError("tile " + tile + ": " + e + (e.getCause() == null ? "" : " - " + e.getCause()), e);
         }
     }
 
