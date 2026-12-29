@@ -11620,16 +11620,16 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             tpRelNow(ctx, 5.5, 6.5, 0f, 0f);
             boolean tp = act == dev.testkit.gametest.SameTick.Act.TP;
             if (tp) {
-                // Teleport him where he is in the tick each use goes: it reaches him with that warp's landing, in the client
-                // tick the next warp is sent from, so the two accepts and that use share it.
+                // The teleport that put him on the node is ticks ahead of the new warps: teleport him where he is every
+                // tick from the new plan on, so each tick a warp goes from has one of his accepts in it (or the mod holds
+                // the warp for it). The console's delay varies by ticks, so one teleport per warp can miss them all.
                 int[] sent = {0};
                 waitFor(ctx, 60, () -> {
-                    int now = (int) LogTap.since(mark).stream().filter(l -> l.contains("Etherwarp use sent")).count();
-                    if (now > sent[0]) {
-                        sent[0] = now;
+                    if (logHas(mark, "planning the rest of node #1's way again")) {
+                        sent[0]++;
                         c.server().command("execute as @a at @s run tp @s ~ ~ ~");
                     }
-                    return now >= 3;
+                    return sent[0] >= 14;
                 });
                 ctx.waitTicks(10);
             }
