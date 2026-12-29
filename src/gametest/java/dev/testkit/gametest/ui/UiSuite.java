@@ -124,7 +124,8 @@ public class UiSuite implements FabricClientGameTest {
     /** killer560's 2026-10-07 menu layout report ({@link MenuLayoutCases}): structure, cheat order, tooltips, screenshots.
      *  Own block for merges. */
     static final String[] MENU_LAYOUT_CASES = {"511-ui-menu-layout", "512-ui-menu-cheat-order", "513-ui-menu-tooltips",
-            "514-ui-menu-shots", "1209-ui-tooltips-all", "1213-ui-hover-every-control"};
+            "514-ui-menu-shots", "1209-ui-tooltips-all", "1213-ui-hover-every-control",
+            "1222-ui-search-mode-rows", "1222-ui-legit-dependents", "1222-ui-spotify-f5-colors"};
     /** Map Extra Info in two rows with M/P/B (mod map-info-bat, {@link MapInfoBatCases}). Own block for merges. */
     static final String[] MAPINFO_CASES = {"524-ui-map-info-rows"};
     /** killer560's 2026-10-08 chat batch, the menu half ({@link ChatBatchUiCases}; the chat half is
@@ -315,7 +316,7 @@ public class UiSuite implements FabricClientGameTest {
     /** killer560's 2026-10-14 menu order + independent masters list ({@link MenuOrderCases}). Own block for merges. */
     static final String[] MENU_ORDER_CASES = {"515-ui-menu-order", "516-ui-menu-order-settings",
             "517-ui-menu-queue-masters", "518-ui-menu-independent-masters",
-            "519-ui-home-cleanup", "525-ui-menu-every-master", "526-ui-ban-report-text", "1214-ui-streamsafe-onlycertain", "1214-ui-hide-dependents", "1215-ui-hide-dependents-audit", "1208-ui-tab-spacing", "1209-ui-row-spacing", "1210-ui-multimode-blocks",
+            "519-ui-home-cleanup", "525-ui-menu-every-master", "526-ui-ban-report-text", "1214-ui-streamsafe-onlycertain", "1214-ui-hide-dependents", "1215-ui-hide-dependents-audit", "1222-ui-dependents-labels", "1208-ui-tab-spacing", "1209-ui-row-spacing", "1210-ui-multimode-blocks",
             "527-ui-thorn-triggerbot-fold", "528-ui-split-counting-legit", "529-ui-sidebar-scroll-spy",
             "530-ui-menu-real-switch", "1215-ui-tab-name-header", "539-ui-chat-history-switch", "540-ui-cape-switch", "1209-ui-off-banner", "1215-ui-off-banner-live",
             "1210-ui-profit-no-off-banner", "1210-ui-profile-keeps-marks",
@@ -564,6 +565,10 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "514-ui-menu-shots", MenuLayoutCases::screenshots);
                     UiCase.run(ctx, "1209-ui-tooltips-all", c -> MenuLayoutCases.tooltipsAll(c, deny));
                     UiCase.run(ctx, "1213-ui-hover-every-control", c -> HoverEveryControlCases.run(c, deny));
+                    // rows that come and go with another row (menurows-1222)
+                    UiCase.run(ctx, "1222-ui-search-mode-rows", c -> ModeRowsCases.searchRows(c, deny));
+                    UiCase.run(ctx, "1222-ui-legit-dependents", ModeRowsCases::legitDependents);
+                    UiCase.run(ctx, "1222-ui-spotify-f5-colors", ModeRowsCases::spotifyF5);
                     // ---- map info rows (524) ----
                     UiCase.run(ctx, "524-ui-map-info-rows", MapInfoBatCases::rows);
                     // ---- chat batch (565, 569) ----
@@ -1052,6 +1057,7 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "1215-ui-hide-dependents-audit", HideDependentsCases::audit);
                     UiCase.run(ctx, "1223-ui-reinv-delay-row", ReinvDelay1223Cases::row);
                     UiCase.run(ctx, "1223-ui-reinv-delay-carry", ReinvDelay1223Cases::carry);
+                    UiCase.run(ctx, "1222-ui-dependents-labels", HideDependentsCases::labels);
                     UiCase.run(ctx, "1208-ui-tab-spacing", TabSpacingCases::spacing);
                     UiCase.run(ctx, "1209-ui-row-spacing", TabSpacingCases::rowSpacing);
                     UiCase.run(ctx, "1210-ui-multimode-blocks", TabSpacingCases::multiModeBlocks);
