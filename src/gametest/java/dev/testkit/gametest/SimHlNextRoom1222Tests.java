@@ -372,7 +372,7 @@ public class SimHlNextRoom1222Tests implements FabricClientGameTest {
     }
 
     /** The room's RouteCoords.Frame, or null while its rotation is not known. */
-    private static Object frame(Object layout, int room) {
+    static Object frame(Object layout, int room) {
         int[] cr = (int[]) ModUnderTest.call(layout, "clayRotation", new Class<?>[]{int.class}, new Object[]{room});
         if (cr == null) {
             return null;
@@ -386,7 +386,7 @@ public class SimHlNextRoom1222Tests implements FabricClientGameTest {
         }
     }
 
-    private static void zombie(Minecraft mc, int id, double x, double y, double z) {
+    static void zombie(Minecraft mc, int id, double x, double y, double z) {
         put(mc, new net.minecraft.world.entity.monster.zombie.Zombie(dev.testkit.compat.McEntities.ZOMBIE, mc.level), id, x, y, z);
     }
 
@@ -406,7 +406,7 @@ public class SimHlNextRoom1222Tests implements FabricClientGameTest {
     }
 
     @SuppressWarnings("unchecked")
-    private static Map<Integer, Integer> drawn(ClientGameTestContext ctx) {
+    static Map<Integer, Integer> drawn(ClientGameTestContext ctx) {
         return ctx.computeOnClient(mc -> Map.copyOf((Map<Integer, Integer>) ModUnderTest.staticCall(ESP, "drawnColors")));
     }
 
@@ -415,7 +415,7 @@ public class SimHlNextRoom1222Tests implements FabricClientGameTest {
     }
 
     /** Puts him on the standable floor nearest the block and waits for the room to settle; false when there is none. */
-    private static boolean moveTo(ClientGameTestContext ctx, BlockPos near) {
+    static boolean moveTo(ClientGameTestContext ctx, BlockPos near) {
         BlockPos stand = floor(ctx, near.getX(), near.getY(), near.getZ());
         if (stand == null) {
             return false;
