@@ -1338,7 +1338,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 s.test("62-argrim-1222-ownswing-use", c -> caseOwnSwing(c, dev.testkit.gametest.SameTick.Act.USE_KEY, false));
                 s.test("62-argrim-1222-ownswing-attack", c -> caseOwnSwing(c, dev.testkit.gametest.SameTick.Act.ATTACK, false));
                 s.test("62-argrim-1222-ownswing-swap", c -> caseOwnSwing(c, dev.testkit.gametest.SameTick.Act.SWAP, false));
-                s.test("62-argrim-1222-ownswing-openclick", c -> caseOwnSwing(c, dev.testkit.gametest.SameTick.Act.OPEN_CLICK, false));
+                s.test("62-argrim-1222-ownswing-openclick", c -> caseOwnSwing(c, dev.testkit.gametest.SameTick.Act.KEY_OPEN_CLICK, false));
+                s.test("62-argrim-1222-ownswing-menu", c -> caseOwnClick(c, null, false, false, true, true));
                 s.test("62-argrim-1222-ownswing-tp", c -> caseOwnSwing(c, dev.testkit.gametest.SameTick.Act.TP, false));
                 s.test("62-argrim-1222-ownswing-second", c -> caseOwnSwing(c, null, true));
                 s.test("62-argrim-1122-planprobe", GrimAutoRoutesTests::casePlanProbe);
@@ -17622,7 +17623,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         /** A left click case's act that goes in at the start of the swing's tick, and whether it is going in now. */
         Runnable inSwingTick;
         private boolean acting;
-        private int startsSince;
+        private volatile int startsSince;
+        boolean menu;
+        private volatile boolean swungUnderMenu;
         private volatile boolean armed;
         private volatile long pressedAt;
         private volatile int tick;
@@ -17650,10 +17653,15 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 });
                 ClientTickEvents.START_CLIENT_TICK.register(mc -> {
                     // The second tick start behind his left click's press is the tick the held swing goes in.
-                    if (now != null && now.inSwingTick != null && now.pressedAt != 0 && ++now.startsSince == 2) {
+                    if (now == null || now.pressedAt == 0) return;
+                    int k = ++now.startsSince;
+                    if (k == 2 && now.inSwingTick != null) {
                         now.acting = true;
                         now.inSwingTick.run();
                         now.acting = false;
+                    }
+                    if (now.menu && (k == 2 || k == 12)) {
+                        dev.testkit.compat.McCompat.setScreen(mc, k == 2 ? new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player) : null);
                     }
                 });
                 // Behind SameTick: OPEN_CLICK's screen releases every key and drops the queued clicks.
@@ -17669,6 +17677,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             var prev = prevTap;
             PacketTrace.tap = p -> {
                 if (prev != null) prev.accept(p);
+                if (menu && dev.testkit.compat.McPackets.isSwing(p)
+                        && dev.testkit.compat.McCompat.screen(net.minecraft.client.Minecraft.getInstance()) != null) {
+                    swungUnderMenu = true;
+                }
                 // TP: the server's teleport is answered between two ticks; his press right behind it shares its server tick.
                 if (act == TP && armed && pressedAt == 0
                         && p instanceof net.minecraft.network.protocol.game.ServerboundAcceptTeleportationPacket) {
@@ -17810,7 +17822,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
      * dashed along his look, with no "server correction" for it, and Auto Clear clears the room from there.
      */
     private static void caseOwnCast(Session c, dev.testkit.gametest.SameTick.Act act, boolean second, boolean onBlock) {
-        caseOwnClick(c, act, second, onBlock, false);
+        caseOwnClick(c, act, second, onBlock, false, false);
     }
 
     /**
@@ -17819,7 +17831,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
      * that tick tells another. {@code act} goes into his click's tick and into the next, where the swing goes out.
      */
     private static void caseOwnSwing(Session c, dev.testkit.gametest.SameTick.Act act, boolean second) {
-        caseOwnClick(c, act, second, false, true);
+        caseOwnClick(c, act, second, false, true, false);
     }
 
     /** His left clicks in the air the mod held a tick for his view; 0 on a jar without the counter (origin). */
@@ -17850,7 +17862,12 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     "a movement packet of his swing's tick told another look than his " + view + ": " + t.packets());
         }
         check(turns > 0, "no swing was held for his view (nothing tested)");
-        if (act == null) {
+        check(!o.menu || o.swungUnderMenu, "the menu was not up when his swing went out (nothing tested)");
+        if (act == dev.testkit.gametest.SameTick.Act.KEY_OPEN_CLICK) {
+            int i = all.indexOf(swings.get(0));
+            check(all.subList(i, Math.min(all.size(), i + 3)).stream().anyMatch(t -> t.packets().contains("CLICK")),
+                    "his menu click did not follow his swing within two server ticks (nothing tested): " + near);
+        } else if (act == null) {
             check(swings.size() == 1 && swings.get(0).packets().stream().filter("SWING"::equals).count() == 1,
                     "one left click swung " + swings.size() + " tick(s): " + swings);
         } else if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
@@ -17858,14 +17875,15 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             check(swings.stream().flatMap(t -> t.packets().stream()).filter("SWING"::equals).count() >= 2,
                     "his second attack did not reach the wire (nothing tested): " + near);
         } else if (act != OwnCast.TP) { // TP: his press goes in behind the accept itself
-            String his = act == dev.testkit.gametest.SameTick.Act.USE_KEY ? "USE " : act == dev.testkit.gametest.SameTick.Act.SWAP
-                    ? "SLOT" : "CLICK";
+            String his = act == dev.testkit.gametest.SameTick.Act.USE_KEY ? "USE " : "SLOT";
             check(swings.get(0).packets().stream().anyMatch(x -> x.startsWith(his)), "his " + act
                     + " did not go out in his swing's server tick (nothing tested): " + swings.get(0).packets());
         }
     }
 
-    private static void caseOwnClick(Session c, dev.testkit.gametest.SameTick.Act act, boolean second, boolean onBlock, boolean left) {
+    /** {@code menu}: a screen is up at the start of the tick the held swing goes in, as one the server opened, for ten ticks. */
+    private static void caseOwnClick(Session c, dev.testkit.gametest.SameTick.Act act, boolean second, boolean onBlock, boolean left,
+                                     boolean menu) {
         ClientGameTestContext ctx = c.ctx();
         resetRoutes(ctx);
         arena(ctx, false);
@@ -17909,6 +17927,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         long m = LogTap.mark();
         startSampling(ctx);
         OwnCast o = new OwnCast(act, onBlock, left, second ? clear : null);
+        o.menu = menu;
         int turnsBefore = swingTurns(ctx);
         if (left && !swap) { // an empty hand shoots nothing; SWAP keeps the second Hyperion, Auto Clear takes any other slot back
             c.hx().give(3, "minecraft:bow[custom_data={id:\"TERMINATOR\"},unbreakable={}]");
@@ -17916,15 +17935,19 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         }
         ctx.runOnClient(mc -> o.start());
         dev.testkit.gametest.SameTick st = act == dev.testkit.gametest.SameTick.Act.ATTACK || act == dev.testkit.gametest.SameTick.Act.SWAP
-                || act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK
+                || act == dev.testkit.gametest.SameTick.Act.KEY_OPEN_CLICK
                 ? ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act, Integer.MAX_VALUE,
                         p -> left ? dev.testkit.compat.McPackets.isSwing(p)
                                 : p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 3, 4)
                         .digAnywhereWhen(() -> true)
                         .forceWhen(() -> o.acting || o.inSwingTick == null && (o.due || o.owed))) : null;
         // A swap or a menu before the swing's own tick is taken back by Auto Clear or makes vanilla ignore his press.
-        if (left && (swap || act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK)) {
+        if (left && swap) {
             o.inSwingTick = () -> st.injectNow(net.minecraft.client.Minecraft.getInstance());
+        }
+        // His E in the swing's own tick: earlier and vanilla drops the click itself.
+        if (act == dev.testkit.gametest.SameTick.Act.KEY_OPEN_CLICK) {
+            st.armedBy(() -> o.startsSince >= 2);
         }
         ctx.runOnClient(mc -> clear.run());
         int[] tps = {12};
