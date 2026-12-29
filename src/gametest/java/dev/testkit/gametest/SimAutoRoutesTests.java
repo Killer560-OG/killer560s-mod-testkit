@@ -13055,8 +13055,9 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
          * its answer, and once with no answer at all, as his use got none (the server handled the chest's click late and took the
          * use in the same tick): the refused warp goes again and the route runs to its end.
          *
-         * <p>A click three ticks old holds nothing any more, and node #1 leaves no sooner, so the click that makes the next
-         * node wait is a second one: a lever pressed while node #1's warp is in flight.
+         * <p>A click three ticks old holds nothing any more, and node #1 leaves no sooner, so the click that holds the next
+         * node is a second one: a lever pressed while node #1's warp is in flight (the click-gap hold). Node #2's warp then
+         * leaves from the start before the refusal is known, so node #1's second may land straight on node #3.
          */
         static void refusedNext(ClientGameTestContext ctx) {
             List<String> bad = new ArrayList<>();
@@ -13152,7 +13153,9 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             }
             int seen = dev.testkit.harness.WarpDrop.seen;
             int refused = dev.testkit.harness.WarpDrop.dropped;
-            boolean waited = logHas(m, "the look is told and meets a block within reach");
+            boolean waited = logHas(m, "node #2 fires now from there; 1 warp(s) in flight")
+                    && logHas(m, "Etherwarp (node #2): held");
+            long first = LogTap.since(m).stream().filter(l -> l.contains("Etherwarp use sent (#1 ETHERWARP)")).count();
             List<String> landed = new ArrayList<>();
             for (Vec3 a : List.copyOf(answered)) {
                 for (int[] tile : tiles) {
@@ -13166,14 +13169,16 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                     println("  " + l);
                 }
             }
-            String facts = "refused " + refused + " of " + seen + " warps, the next node waited for the landing " + waited + (chest
+            String facts = "refused " + refused + " of " + seen + " warps, node #1's went " + first + " times, the next node was held "
+                    + "in its flight " + waited + (chest
                     ? ", the chest's window " + (windowAt < 0 ? "never came" : windowAt - refusedAt + " ticks after the refused warp") : "")
                     + ", landed on " + landed + ", at the end " + (endAt < 0 ? "never" : endAt - refusedAt + " ticks after the refused warp");
             println("refused next, " + shape + ": " + facts);
             if (!met || refused != 1 || !waited || chest && windowAt < 0) {
-                return "no refused warp with the next node waiting for its landing - nothing tested (await met " + met + "): " + facts;
+                return "no refused warp with the next node held in its flight - nothing tested (await met " + met + "): " + facts;
             }
-            if (endAt < 0 || !landed.equals(List.of("14/20", "16/20", "22/14"))) {
+            if (endAt < 0 || first != 2 || !landed.equals(List.of("14/20", "16/20", "22/14"))
+                    && !landed.equals(List.of("16/20", "22/14"))) {
                 return "the route did not go on from the refused warp to its end: " + facts;
             }
             return endAt - refusedAt <= 60 && seen == 4 ? null : "want the end within 60 ticks and only the refused warp sent twice: " + facts;
