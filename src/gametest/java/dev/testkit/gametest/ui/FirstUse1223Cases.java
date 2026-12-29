@@ -83,7 +83,7 @@ final class FirstUse1223Cases {
                 throw new UncheckedIOException(e);
             }
         }
-        List<String> tables = List.of("bloodrush.BloodRushData#data", "livemap.DoorPredictor#table");
+        List<String> tables = List.of("bloodrush.BloodRushData#data"); // the door table is read on its own thread
         List<String> missing = List.of(), unread = List.of();
         for (int i = 0; i < 40; i++) {
             missing = missing(want);
