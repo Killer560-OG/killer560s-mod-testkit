@@ -138,6 +138,7 @@ public final class SameTickActs {
      */
     public static Round menuRound(Session c, String how) {
         if (WORLD.containsKey(how) && !"click".equals(how) && !"tp".equals(how)) {
+            c.ctx().waitTicks(10); // a console "clear" sent just before runs after an Hx give and takes the sticks
             c.hx().give(4, "minecraft:stick");
             c.hx().give(5, "minecraft:stick");
             c.waitUntil("two sticks in his hotbar", mc -> !mc.player.getInventory().getItem(4).isEmpty()
