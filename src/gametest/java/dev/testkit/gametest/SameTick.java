@@ -208,7 +208,7 @@ public final class SameTick implements AutoCloseable {
         java.util.function.BooleanSupplier fw = forceWhen;
         boolean byForce = fw != null && fw.getAsBoolean();   // read every tick: the supplier may count
         if (!byForce && (every == Integer.MAX_VALUE || k % every != 0 || freeEvery > 0 && (k / every) % freeEvery == freeEvery - 1 && !(keepWhen != null && keepWhen.getAsBoolean()))) return;
-        if (left == 0 || (heldOnly && heldSlot() != slotA && heldSlot() != slotB)) return;
+        if (left == 0 || (heldOnly && heldSlot() != slotA && heldSlot() != slotB) || behindScreen(mc)) return;
         if (left > 0) left--;
         int before = done;
         injecting = true;
@@ -339,7 +339,7 @@ public final class SameTick implements AutoCloseable {
     private void sendClick(Minecraft mc) {
         if (!clickQueued || mc.player == null) return;
         clickQueued = false;
-        if (!mc.options.keyUse.consumeClick()) return;
+        if (!mc.options.keyUse.consumeClick() || behindScreen(mc)) return;
         injecting = true;
         try {
             java.lang.reflect.Method pick = Minecraft.class.getDeclaredMethod("pick", float.class);
@@ -763,6 +763,18 @@ public final class SameTick implements AutoCloseable {
     public SameTick heldOnly() {
         heldOnly = true;
         return this;
+    }
+
+    private volatile boolean noScreen;
+
+    /** His action goes in only with no screen open, and a press a screen opens over is dropped, as vanilla's handleKeybinds does. */
+    public SameTick noScreen() {
+        noScreen = true;
+        return this;
+    }
+
+    private boolean behindScreen(Minecraft mc) {
+        return noScreen && dev.testkit.compat.McCompat.screen(mc) != null;
     }
 
     /** One line for the case's note: counts and the first few shared ticks. */
