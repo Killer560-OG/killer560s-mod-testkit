@@ -25,6 +25,7 @@
 		"MixinFramerateLimitTracker",
 		"MixinFramerateLimiter",
 		"MixinHiddenWindow",
+		"MixinNativeImageCount",
 		"MixinNoGrabConfineMouse",
 		"MixinNoGrabModWindow",
 		"MixinNoGrabResync",
@@ -32,6 +33,7 @@
 		"MixinNoGrabWindow",
 		"MixinOutboundPackets",
 		"MixinPacketEncoder",
+		"MixinScreenshotClose",
 		"MixinServerGamePacketListenerUse",
 		"MixinServerPlayerTeleport",
 		"MixinSoundEngineProbe"

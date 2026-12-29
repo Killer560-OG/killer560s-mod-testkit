@@ -266,6 +266,8 @@ public class HxSuite implements FabricClientGameTest {
                     // Auto Water Board lever clicks (the board recovery sends many) with his use / swap / attack in their ticks (1129-same-waterlever-*, mod waterboard-fail-1129).
                     HxBreakerDefault1225Cases.register(s);
                     HxWaterLever1129Cases.register(s);
+                    // Auto Three Weirdos and Auto Boulder clicks with his own actions in their ticks (1222-same-weirdos-*, 1222-same-boulder-*).
+                    HxSameTickGaps1222Cases.register(s);
                     // Auto Restart Failed Puzzles: the draft swap and use with his use / dig / teleport / scroll in their ticks (1127-same-puzzlerestart-*, mod blazefail-restart-1127pm).
                     HxPuzzleRestart1127Cases.register(s);
                     HxPuzzleRestart1210Cases.register(s);
@@ -357,6 +359,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxStarredMatch1125Cases.register(s);
                     HxStreamSafe1214Cases.register(s); // 1214-esp-streamsafe (mod streamsafe-1214)
                     HxStreamSafeMore1215Cases.register(s); // 1215-hx-streamsafe-* (mod streamsafe-more-1215)
+                    HxMobStyle1222Cases.register(s); // 1222-hx-mobstyle-model (mod boxstyles-1118-w22)
                     HxArrowParticles1117Cases.register(s);
                     // mod invisibug-1122: Invisibug Highlight.
                     s.register20(HxInvisibug1122Cases::register);

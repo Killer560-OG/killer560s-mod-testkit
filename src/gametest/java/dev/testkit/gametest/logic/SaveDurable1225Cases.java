@@ -4,6 +4,7 @@ import dev.testkit.gametest.mod.Mod;
 
 import com.sun.nio.file.ExtendedOpenOption;
 
+import jdk.jfr.Event;
 import jdk.jfr.Recording;
 import jdk.jfr.consumer.RecordedEvent;
 import jdk.jfr.consumer.RecordingFile;
@@ -23,7 +24,9 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 import java.util.zip.GZIPOutputStream;
@@ -35,7 +38,9 @@ import java.util.zip.GZIPOutputStream;
  * whole. Proof: a second name (hard link) of the old file keeps the old bytes; a file written over in place changes under both names.
  *
  * <p>1225-logic-save-flushed: the bytes are on the disk itself before they replace the old file (else a power loss leaves a file of
- * zeros), and the game's thread never waits for that. Proof: Java's own record of every forced file.
+ * zeros), and the game's thread never waits for that. Proof: Java's own record of every forced file; the settings writer is held
+ * from the moment the save returns, and a mark set then lies before the force. Both times come from the record's clock, which in a
+ * long session runs seconds apart from {@code Instant.now()}.
  *
  * <p>1225-logic-data-badentry: one damaged AP3 plan costs only itself, and a file that could not be opened when it was read is not
  * saved over with nothing.
@@ -96,7 +101,8 @@ final class SaveDurable1225Cases {
     static void flushed(ClientGameTestContext ctx, LogicCase c) throws Exception {
         Path dir = Files.createTempDirectory("testkit-1225-flush");
         Path events = dir.resolve("forced.jfr");
-        Instant[] back = new Instant[1];
+        ScheduledExecutorService writer = (ScheduledExecutorService) Mod.field("shared.SharedWriter", "SETTINGS");
+        CountDownLatch release = new CountDownLatch(1);
         try {
             try (Recording jfr = new Recording()) {
                 jfr.enable("jdk.FileForce").withThreshold(Duration.ZERO).withoutStackTrace();
@@ -107,15 +113,21 @@ final class SaveDurable1225Cases {
                 Mod.staticCall("shared.SharedWriter", "writeFile", dir.resolve("data.json"), "{\"a\":1}");
                 Mod.staticCall("shared.SharedWriter", "drain", 15_000L);
                 Mod.staticCall("shared.SharedFile", "writeAtomically", dir.resolve("record.json"), "{\"a\":1}");
+                due(writer);
                 ctx.runOnClient(mc -> {
                     Mod.staticCall("util.ConfigJson", "write", dir.resolve("setting.json"), "{\"a\":1}");
-                    back[0] = Instant.now();
+                    writer.submit(() -> release.await(15, TimeUnit.SECONDS));
+                    new SaveReturned().commit();
                 });
-                Thread.sleep(2_000);
+                release.countDown();
+                due(writer);
                 jfr.stop();
                 jfr.dump(events);
             }
-            List<RecordedEvent> forced = RecordingFile.readAllEvents(events).stream()
+            List<RecordedEvent> all = RecordingFile.readAllEvents(events);
+            Instant back = all.stream().filter(e -> e.getEventType().getName().equals(SaveReturned.class.getName()))
+                    .map(RecordedEvent::getStartTime).findFirst().orElseThrow();
+            List<RecordedEvent> forced = all.stream()
                     .filter(e -> e.getEventType().getName().equals("jdk.FileForce") && e.getString("path") != null
                             && e.getString("path").contains(dir.getFileName().toString())).toList();
             for (RecordedEvent e : forced) {
@@ -129,12 +141,13 @@ final class SaveDurable1225Cases {
             }
             List<RecordedEvent> setting = of(forced, "setting.json");
             c.check("setting.json is on the disk itself soon after the save", !setting.isEmpty());
-            c.check("the save did not wait for that", setting.stream().allMatch(e -> e.getStartTime().isAfter(back[0])));
+            c.check("the save did not wait for that", setting.stream().allMatch(e -> e.getStartTime().isAfter(back)));
             c.check("the game's thread forced nothing", forced.stream().noneMatch(e -> thread(e).equals("Render thread")));
             for (String name : new String[] {"data.json", "record.json", "setting.json"}) {
                 c.eq(name, "{\"a\":1}", Files.readString(dir.resolve(name)));
             }
         } finally {
+            release.countDown();
             try (var files = Files.list(dir)) {
                 for (Path f : files.toList()) {
                     Files.deleteIfExists(f);
@@ -142,6 +155,15 @@ final class SaveDurable1225Cases {
             }
             Files.deleteIfExists(dir);
         }
+    }
+
+    /** When the save call came back, on the same clock as the forced files. */
+    private static final class SaveReturned extends Event {
+    }
+
+    /** Returns once every flush the settings writer has waiting (250 ms after a write) is done. */
+    private static void due(ScheduledExecutorService writer) throws Exception {
+        writer.schedule(() -> { }, 400, TimeUnit.MILLISECONDS).get(15, TimeUnit.SECONDS);
     }
 
     private static List<RecordedEvent> of(List<RecordedEvent> forced, String name) {

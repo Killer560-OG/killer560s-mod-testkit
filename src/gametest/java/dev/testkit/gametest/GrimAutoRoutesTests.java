@@ -1017,7 +1017,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             // killmimic-both-1203: Kill Mimic "Both" (Hyperion, then the Spirit Sceptre on a mimic the Hyperion did not kill)
             for (Object[] kb : new Object[][]{{"", null}, {"-same-use", dev.testkit.gametest.SameTick.Act.USE},
                     {"-same-attack", dev.testkit.gametest.SameTick.Act.ATTACK}, {"-same-swap", dev.testkit.gametest.SameTick.Act.SWAP},
-                    {"-same-tp", dev.testkit.gametest.SameTick.Act.TP}}) {
+                    {"-same-tp", dev.testkit.gametest.SameTick.Act.TP}, {"-same-click", dev.testkit.gametest.SameTick.Act.OPEN_CLICK}}) {
                 dev.testkit.gametest.SameTick.Act kact = (dev.testkit.gametest.SameTick.Act) kb[1];
                 s.test("62-argrim-1203-mimicboth" + kb[0], c -> caseMimicBoth(c, true, kact));
             }
@@ -14275,7 +14275,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
      * survives the Hyperion: the wire must show the swap to the Hyperion and its use, then the swap to the Spirit Sceptre and
      * its uses (the Mimic Timeout ends it). {@code hype} false: only the sceptre is in the hotbar, and it is used alone with no
      * Hyperion swap. {@code act}: his own action in the same ticks (right click, left click on an entity, hotbar scroll,
-     * server teleport) on default and experimental GrimAC; nothing may flag.
+     * server teleport, inventory click) on default and experimental GrimAC; nothing may flag.
      */
     private static void caseMimicBoth(Session c, boolean hype, dev.testkit.gametest.SameTick.Act actIn) {
         caseMimicBoth(c, hype, actIn, false);
@@ -14408,7 +14408,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 check(s2.done() > 0 && s2.playerWindows() > 0 && s2.featureWindows() > 0, act
                         + ": his action or the feature's use never reached the wire - nothing tested (" + rep + ")");
                 // his attack or right click goes first and the feature's use the tick after (PacketOrderI / N): no shared tick
-                if (act == dev.testkit.gametest.SameTick.Act.TP) {
+                if (act == dev.testkit.gametest.SameTick.Act.TP || act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK) {
                     check(s2.both() > 0, act + ": no server tick carried both his action and a Kill Mimic use (" + rep + ")");
                 }
                 check(!swaps || s2.playerRightAfterFeature() > 0, "SWAP: his swap did not go out right behind a Kill Mimic use (" + rep + ")");

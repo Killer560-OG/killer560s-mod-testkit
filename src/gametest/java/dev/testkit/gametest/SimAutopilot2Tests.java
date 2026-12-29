@@ -540,7 +540,7 @@ public class SimAutopilot2Tests implements FabricClientGameTest {
         BlockPos keyStand = standIn(ctx, keyRoom);
         Vec3 keyAt = new Vec3(keyStand.getX() + 0.5, keyStand.getY() + 1.0, keyStand.getZ() + 0.5);
         Room target = behind;
-        writeRoutes(ctx, Map.of(target.name(), route(ctx, target, standIn(ctx, target))));
+        writeRoutes(ctx, Map.of(target.name(), route(ctx, target, openStandIn(ctx, target))));
         ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_KEYS, "drop", new Class<?>[]{Minecraft.class, Vec3.class,
                 boolean.class}, new Object[]{mc, keyAt, false}));
         ctx.waitTicks(40);
@@ -860,6 +860,28 @@ public class SimAutopilot2Tests implements FabricClientGameTest {
                     new Object[]{r.mainTile()});
             return (BlockPos) ModUnderTest.staticCall(TELEPORT_UTILS, "etherwarpableInTile",
                     new Class<?>[]{BlockPos.class, Vec3.class}, new Object[]{centre, Vec3.atCenterOf(centre)});
+        });
+    }
+
+    /** {@link #standIn}, but never in a pocket a wall seals off (Silver Sword's): no warp reaches one without a Superboom. */
+    private static BlockPos openStandIn(ClientGameTestContext ctx, Room r) {
+        BlockPos first = standIn(ctx, r);
+        return ctx.computeOnClient(mc -> {
+            if (SimBoomWall1203Tests.flood(mc.level, first.above(), 700) == null) {
+                return first;
+            }
+            BlockPos centre = (BlockPos) ModUnderTest.staticCall(LAYOUT, "cellCenter", new Class<?>[]{int.class},
+                    new Object[]{r.mainTile()});
+            BlockPos best = null;
+            for (BlockPos p : BlockPos.betweenClosed(centre.offset(-13, -8, -13), centre.offset(13, 8, 13))) {
+                if ((best == null || p.distSqr(centre) < best.distSqr(centre))
+                        && (Boolean) ModUnderTest.staticCall(TELEPORT_UTILS, "etherwarpable", new Class<?>[]{BlockPos.class},
+                                new Object[]{p})
+                        && SimBoomWall1203Tests.flood(mc.level, p.above(), 700) == null) {
+                    best = p.immutable();
+                }
+            }
+            return best == null ? first : best;
         });
     }
 
