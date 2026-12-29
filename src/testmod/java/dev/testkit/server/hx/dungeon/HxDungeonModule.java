@@ -69,15 +69,19 @@ public final class HxDungeonModule implements HxModule {
             HxAbilities.setBlockClicks(args != null && args.has("on") && args.get("on").getAsBoolean());
             return null;
         });
+        HxBridge.register("dungeon.npcLook", (server, args) -> {
+            HxAbilities.setNpcLook(args != null && args.has("on") && args.get("on").getAsBoolean());
+            return null;
+        });
+        HxBridge.register("dungeon.blockCasts", (server, args) -> {
+            HxAbilities.setBlockCasts(args != null && args.has("on") && args.get("on").getAsBoolean());
+            return null;
+        });
         HxBridge.register("dungeon.answers", (server, args) -> {
             HxAbilities.setAnswers(args != null && args.has("refuse") ? args.get("refuse").getAsString() : "",
                     args != null && args.has("lose") ? args.get("lose").getAsInt() : 0,
                     args != null && args.has("blockHalf") && args.get("blockHalf").getAsBoolean(),
                     args != null && args.has("ackLeadMs") ? args.get("ackLeadMs").getAsInt() : -1);
-            return null;
-        });
-        HxBridge.register("dungeon.npcLook", (server, args) -> {
-            HxAbilities.setNpcLook(args != null && args.has("on") && args.get("on").getAsBoolean());
             return null;
         });
         HxBridge.register("dungeon.standingEye", (server, args) -> {
@@ -90,6 +94,10 @@ public final class HxDungeonModule implements HxModule {
             HxAbilities.setWarpPush(args != null && args.has("nth") ? args.get("nth").getAsInt() : 0,
                     args != null && args.has("x") ? new net.minecraft.world.phys.Vec3(args.get("x").getAsDouble(),
                             args.get("y").getAsDouble(), args.get("z").getAsDouble()) : null);
+            return null;
+        });
+        HxBridge.register("dungeon.warpEcho", (server, args) -> {
+            HxAbilities.setWarpEcho(args != null && args.has("on") && args.get("on").getAsBoolean());
             return null;
         });
         HxBridge.register("dungeon.manaRefuse", (server, args) -> {

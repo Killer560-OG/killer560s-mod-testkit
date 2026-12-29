@@ -97,7 +97,9 @@ public class SimWorldTests implements FabricClientGameTest {
             // sim-skull-prince-1018: the key takes the room's redstone batch; a prince takes its polished andesite
             "1018-sim-skull-golden-oasis", "1018-sim-skull-redstone-crypt", "1018-sim-skull-redstone-key",
             "1018-sim-prince-stairs", "1018-sim-prince-withermancer", "1018-sim-prince-sloth", "1018-sim-prince-red-blue",
-            "1018-sim-prince-grass-ruin"};
+            "1018-sim-prince-grass-ruin",
+            "1894-sim-crushers",
+            "1895-sim-crusher-trip"};
 
     private static final String BUILDER = "com.killer560.hub.roomsim.SimBuilder";
     private static final String ROOM_LIBRARY = "com.killer560.hub.roomsim.RoomLibrary";
@@ -197,6 +199,8 @@ public class SimWorldTests implements FabricClientGameTest {
                         case "1414-sim-lever-golden-oasis" -> caseLeverDoors(ctx, c, "Golden Oasis", new int[][][]{
                                 {{30, 71, 26}, {5, 69, 11}, {8, 72, 12}, {29, 26}}});
                         case "1415-sim-redstone-key" -> caseRedstoneKey(ctx, c);
+                        case "1894-sim-crushers" -> caseCrushers(ctx);
+                        case "1895-sim-crusher-trip" -> caseCrusherTrip(ctx);
                         case "1781-sim-prince-supertall" -> casePrinceSupertall(ctx);
                         case "1782-sim-prince-supertall-floor" -> casePrinceSupertallFloor(ctx);
                         case "1783-sim-prince-obsidian-census" -> casePrinceObsidianCensus(ctx);
@@ -1163,7 +1167,7 @@ public class SimWorldTests implements FabricClientGameTest {
         long m = LogTap.mark();
         ctx.runOnClient(mc -> mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND,
                 new BlockHitResult(Vec3.atCenterOf(leverPos), Direction.UP, leverPos, false)));
-        ctx.waitTicks(15);
+        ctx.waitTicks(40);   // the gate stands as barriers for 25 server ticks
         int solidAfter = countNotAir(ctx, door);
         boolean chat = false;
         for (String l : LogTap.since(m)) {
@@ -1184,6 +1188,132 @@ public class SimWorldTests implements FabricClientGameTest {
      * and uses it as the player; the lever must flip ON THE SERVER (powered), its own door must go entirely, and every
      * door whose lever has not been flicked yet must still be whole.
      */
+    /** Bridges' first crusher moves on its 69 tick cycle, hurts whoever stands in it, and the planner knows when. */
+    private void caseCrushers(ClientGameTestContext ctx) {
+        build(ctx, "Bridges");
+        BlockPos probe = capW(ctx, "Bridges", 27, 54, 12);
+        BlockPos feet = capW(ctx, "Bridges", 27, 52, 12);
+        List<Long> rises = new ArrayList<>();
+        boolean last = blockName(ctx, probe).equals("polished_granite");
+        int gone = 0;
+        for (int t = 0; t < 240; t++) {
+            ctx.waitTicks(1);
+            boolean solid = blockName(ctx, probe).equals("polished_granite");
+            if (solid && !last) {
+                rises.add(onServer(ctx, (level, sp) -> (long) level.getServer().getTickCount()));
+            } else if (!solid && last) {
+                gone++;
+            }
+            last = solid;
+        }
+        say("crusher slice appeared at server ticks " + rises + ", left " + gone + " time(s)");
+        check(rises.size() >= 2 && gone >= 2, "the crusher does not move (" + rises.size() + " rise(s))");
+        long period = rises.get(1) - rises.get(0);
+        check(Math.abs(period - 69) <= 1, "period " + period + " ticks, Hypixel's is 69");
+        String field = "com.killer560.hub.crushers.CrusherField";
+        Class<?>[] three = {double.class, double.class, double.class};
+        double x = feet.getX() + 0.5;
+        double y = feet.getY();
+        double z = feet.getZ() + 0.5;
+        check(ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(field, "inSweep", three, new Object[]{x, y, z})),
+                "the planner does not know the spot is in a sweep");
+        long m = LogTap.mark();
+        onServer(ctx, (level, sp) -> {
+            sp.teleportTo(x, y, z);
+            return 0;
+        });
+        int wrong = 0;
+        int blocked = 0;
+        for (int t = 0; t < 70; t++) {
+            ctx.waitTicks(1);
+            boolean clear = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(field, "clear",
+                    new Class<?>[]{double.class, double.class, double.class, int.class, int.class},
+                    new Object[]{x, y, z, 0, 0}));
+            boolean solid = ctx.computeOnClient(mc -> !mc.level.getBlockState(probe).isAir());
+            wrong += clear == solid ? 1 : 0;
+            blocked += clear ? 0 : 1;
+        }
+        int hits = 0;
+        for (String l : LogTap.since(m)) {
+            hits += l.contains("The Crusher hit you for") ? 1 : 0;
+        }
+        say("in the sweep for 70 ticks: " + hits + " hit(s), planner blocked " + blocked + " tick(s), wrong " + wrong);
+        check(hits >= 1 && hits <= 2, "standing in the crusher gave " + hits + " hit line(s)");
+        check(blocked > 20 && wrong <= 6, "the planner's phase is off (" + wrong + " wrong of 70, blocked " + blocked + ")");
+    }
+
+    /** Warp trips across Bridges' four crushers, at whatever phase they meet: never hit, never stopped in a sweep. */
+    private void caseCrusherTrip(ClientGameTestContext ctx) {
+        build(ctx, "Bridges");
+        BlockPos probe = capW(ctx, "Bridges", 27, 54, 12);
+        String first = blockName(ctx, probe);
+        boolean moved = false;
+        for (int t = 0; t < 150; t++) {
+            ctx.waitTicks(1);
+            moved |= !blockName(ctx, probe).equals(first);
+        }
+        check(moved, "the crusher does not move");
+        List<BlockPos> ends = new ArrayList<>();
+        for (int cx : new int[]{21, 54}) {
+            BlockPos found = null;
+            int floorY = cx > 50 ? 52 : 51; // the far end's walkway is one block higher
+            for (int[] d : new int[][]{{0, 0}, {0, 1}, {0, -1}, {1, 0}, {-1, 0}, {0, 2}, {0, -2}, {0, 3}, {0, -3}}) {
+                BlockPos floor = capW(ctx, "Bridges", cx + d[0], floorY, 15 + d[1]);
+                if (found == null && onServer(ctx, (level, sp) -> level.getBlockState(floor).isCollisionShapeFullBlock(level, floor)
+                        && level.getBlockState(floor.above()).isAir() && level.getBlockState(floor.above(2)).isAir())) {
+                    found = floor;
+                }
+            }
+            check(found != null, "no floor to stand on near capture " + cx + ",15");
+            ends.add(found);
+        }
+        BlockPos start = ends.get(0);
+        onServer(ctx, (level, sp) -> {
+            sp.getInventory().setItem(0, (net.minecraft.world.item.ItemStack) ModUnderTest.staticCall(SIM_ITEMS, "build",
+                    new Class<?>[]{String.class}, new Object[]{"ASPECT_OF_THE_VOID"}));
+            sp.teleportTo(start.getX() + 0.5, start.getY() + 1, start.getZ() + 0.5);
+            return 0;
+        });
+        ctx.waitTicks(20);
+        ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(0));
+        ctx.runOnClient(mc -> { // the executor drops any path while Interactive Map is off
+            Object map = ModUnderTest.config("com.killer560.hub.livemap.LiveMapConfig");
+            ModUnderTest.set(map, "setEnabled", true);
+            ModUnderTest.set(map, "setInteractiveMapEnabled", true);
+        });
+        long m = LogTap.mark();
+        String field = "com.killer560.hub.crushers.CrusherField";
+        String executor = "com.killer560.hub.livemap.autoclear.ClearExecutor";
+        for (int trip = 0; trip < 4; trip++) {
+            BlockPos goal = ends.get((trip + 1) % 2);
+            ctx.runOnClient(mc -> ModUnderTest.staticCall(executor, "etherPath",
+                    new Class<?>[]{BlockPos.class, Runnable.class}, new Object[]{goal, (Runnable) () -> { }}));
+            int took = -1;
+            int stoodInside = 0;
+            for (int t = 0; t < 300 && took < 0; t++) {
+                ctx.waitTicks(1);
+                double[] at = ctx.computeOnClient(mc -> new double[]{mc.player.getX(), mc.player.getY(), mc.player.getZ()});
+                if ((Boolean) ctx.computeOnClient(mc -> ModUnderTest.staticCall(field, "inSweep",
+                        new Class<?>[]{double.class, double.class, double.class}, new Object[]{at[0], at[1], at[2]}))) {
+                    stoodInside++;
+                }
+                if (Math.hypot(at[0] - goal.getX() - 0.5, at[2] - goal.getZ() - 0.5) < 1.5) {
+                    took = t;
+                }
+            }
+            say("crusher trip " + trip + ": " + (took < 0 ? "did not arrive" : "arrived after " + took + " ticks")
+                    + ", " + stoodInside + " tick(s) standing in a sweep");
+            check(took >= 0, "trip " + trip + " never arrived");
+            check(stoodInside == 0, "trip " + trip + " stood " + stoodInside + " tick(s) in a crusher's sweep");
+            ctx.waitTicks(17 + trip * 11);
+        }
+        for (String l : LogTap.since(m)) {
+            check(!l.contains("The Crusher hit you for"), "a trip was crushed");
+        }
+        ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config("com.killer560.hub.livemap.LiveMapConfig"),
+                "setInteractiveMapEnabled", false));
+    }
+
     private void caseLeverDoors(ClientGameTestContext ctx, String c, String room, int[][][] rules) {
         build(ctx, room);
         int armed = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(SIM_LEVERS, "armedCount"));

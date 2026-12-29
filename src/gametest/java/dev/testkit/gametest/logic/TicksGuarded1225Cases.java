@@ -3,6 +3,8 @@ package dev.testkit.gametest.logic;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 
 import java.lang.reflect.Field;
+import java.lang.reflect.InvocationHandler;
+import java.lang.reflect.Proxy;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
@@ -17,7 +19,6 @@ final class TicksGuarded1225Cases {
     private static final Map<String, String> BARE = Map.ofEntries(
             Map.entry("ModBoot", "Chest Windows' tick, the start-up has its own guard"),
             Map.entry("ap3.Ap3Feature", "gives his held clicks back; switched off, it would hold them for good"),
-            Map.entry("bazaaradvisor.BazaarAdvisorFeature", "still to be done, its lines are being changed"),
             Map.entry("commandshortcuts.CommandShortcutsFeature", "catches its own"),
             Map.entry("livemap.autoclear.ClearExecutor", "counts ticks"),
             Map.entry("menuthemes.ThemeMusic", "catches its own"),
@@ -32,6 +33,17 @@ final class TicksGuarded1225Cases {
     private TicksGuarded1225Cases() {
     }
 
+    /** The listener the mod registered: with a 95-perf case in the run, PerfProbe holds each one behind a proxy. */
+    static Object registered(Object handler) throws Exception {
+        if (!Proxy.isProxyClass(handler.getClass())) {
+            return handler;
+        }
+        InvocationHandler probe = Proxy.getInvocationHandler(handler);
+        Field delegate = probe.getClass().getDeclaredField("delegate");
+        delegate.setAccessible(true);
+        return delegate.get(probe);
+    }
+
     static void run(LogicCase c) throws Exception {
         int guarded = 0;
         Set<String> bare = new TreeSet<>();
@@ -39,7 +51,7 @@ final class TicksGuarded1225Cases {
             Field handlers = event.getClass().getDeclaredField("handlers");
             handlers.setAccessible(true);
             for (Object handler : (Object[]) handlers.get(event)) {
-                String name = handler.getClass().getName();
+                String name = registered(handler).getClass().getName();
                 int at = name.indexOf("$$Lambda");
                 name = at < 0 ? name : name.substring(0, at);
                 if (!name.startsWith("com.killer560.hub.")) {

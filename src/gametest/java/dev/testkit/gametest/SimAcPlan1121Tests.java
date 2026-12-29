@@ -88,14 +88,27 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
     private static final String CRYPT_COVER = "1128-sim-autocrypt-routescover";
     private static final String CRYPT_MET = "1128-sim-autocrypt-scoremet";
     private static final String CRYPT_OFF = "1128-sim-autocrypt-off";
-    /** From 300 on, Auto Crypt goes on until the tab counts five crypts or no known one is left. */
+    /**
+     * From 300 on, Auto Crypt goes on until the tab counts five crypts or no known one is left. The clear opens crypts on its
+     * way, so the sim's tab is held at five for the first ten rooms (no tomb is used up), then at one until the first trip.
+     */
     private static final String CRYPT_FIVE = "1223-sim-autocrypt-tofive";
     /**
      * As in his 11:42 AM run of 2026-12-25 the tab counts five crypts and the score's own count is behind (held at 0 here): a trip
      * finds nothing to open. No room may get a second one.
      */
     private static final String CRYPT_ONCE = "1226-sim-autocrypt-norepeat";
-    private static final List<String> CRYPT_CASES = List.of(CRYPT_KILL, CRYPT_COVER, CRYPT_MET, CRYPT_OFF, CRYPT_FIVE, CRYPT_ONCE);
+    /**
+     * His 11:44 AM run of 2026-12-25: the fifth crypt was dead but the tab still counted four, and the plan sent him to open
+     * another tomb. Here the tab is held at one, the floor's Prince is one more, and three kills are heard (anew each tick)
+     * until ten seconds after the planner first speaks: that makes five, and no trip may be planned meanwhile. Then the tab
+     * never follows, and the plan must want crypts again. The tab is held so the run's own tombs cannot make the five.
+     */
+    private static final String CRYPT_HEARD = "1227-sim-autocrypt-heardkill";
+    /** Five crypts counted before the start: the Autopilot's routes pass their CRYPT node in the tick they reach it. */
+    private static final String CRYPT_COUNTED = "1228-sim-autocrypt-counted";
+    private static final List<String> CRYPT_CASES = List.of(CRYPT_KILL, CRYPT_COVER, CRYPT_MET, CRYPT_OFF, CRYPT_FIVE, CRYPT_ONCE,
+            CRYPT_HEARD, CRYPT_COUNTED);
     private static final String CRYPT_LOGIC = "1128-logic-autocrypt";
     private static final Pattern CRYPT_GO = Pattern.compile("\\[Autopilot\\] Auto Crypt: going for a tomb in (.+?) \\(");
     private static final Pattern CRYPT_END = Pattern.compile("\\[Autopilot\\] Auto Crypt: tomb trip in .+? (done|not reached) - tab crypts (-?\\d+) -> (-?\\d+)");
@@ -315,7 +328,7 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         }
         for (String n : new String[]{SOLO, PARTY_ON, PARTY_OFF, CLEAR_THEN, SAVE_OFF, INSTA, INSTA_AP, COST_ALL, COST_BIG, BADROOMS,
                 COST_QUIZ, COST_ICE, COST_BLOOD, ICE_SOLVER, MAPWAIT, QUIZ_TOMBS, MID300, NEED, CHESTBLOOD, MW_FLOORS, SOLO_BLOOD,
-                TRIP_WAIT, ICE_LAST, CRYPT_KILL, CRYPT_COVER, CRYPT_MET, CRYPT_OFF, CRYPT_FIVE, CRYPT_ONCE}) {
+                TRIP_WAIT, ICE_LAST, CRYPT_KILL, CRYPT_COVER, CRYPT_MET, CRYPT_OFF, CRYPT_FIVE, CRYPT_ONCE, CRYPT_HEARD, CRYPT_COUNTED}) {
             if (!System.getProperty("testkit.scenario", "").isBlank() && !Scenario.skip(n)) {
                 sims.add(n);
             }
@@ -665,6 +678,17 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                 }
             }
         }
+        if (name.equals(CRYPT_COUNTED)) {
+            for (JsonObject r : routes.values()) {
+                com.google.gson.JsonArray nodes = r.getAsJsonArray("nodes");
+                for (String type : new String[]{"CRYPT", "ROTATE"}) {
+                    JsonObject more = nodes.get(0).getAsJsonObject().deepCopy();
+                    more.addProperty("type", type);
+                    more.remove("start");
+                    nodes.add(more);
+                }
+            }
+        }
         boolean cryptCase = CRYPT_CASES.contains(name);
         if (cryptCase || name.equals(QUIZ_TOMBS)) {
             // A Superboom in the first free hotbar slot (the last one when none is free).
@@ -698,6 +722,14 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
             }
         }
         SimAutopilotTests.writeRoutes(ctx, routes);
+        if (name.equals(CRYPT_COUNTED)) {
+            ctx.runOnClient(mc -> {
+                for (int i = 0; i < 5; i++) {
+                    ModUnderTest.staticCall(SIM_SCORE, "cryptBlown");
+                }
+            });
+            ctx.waitTicks(40);   // the calculator reads the count about once a second
+        }
         boolean party = name.equals(PARTY_ON) || name.equals(PARTY_OFF);
         ctx.runOnClient(mc -> {
             // The Dungeons Autopilot settings (apmenu-1121). A jar from before them runs Solo and Party Secrets on the
@@ -796,6 +828,13 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         }
         Set<String> simCleared = new HashSet<>();
         routesDone.clear();
+        if (name.equals(CRYPT_HEARD)) {
+            ctx.runOnClient(mc -> {
+                push300(false, 0);
+                ModUnderTest.staticCall(SIM_SCORE, "cryptBlown");
+            });
+            ctx.waitTicks(40);   // the tab line that counts the one
+        }
         long mark = LogTap.mark();
         ctx.runOnClient(mc -> ModUnderTest.staticCall(AS, "startAutopilot"));
         if (name.equals(MAPWAIT)) {
@@ -874,10 +913,18 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         int cryptBooms = 0;                               // the sim's superboom lines after the first trip began
         int tombsOpened = 0;                              // Auto Clear's "tomb at .. opened" lines after the first trip began
         int coverTick = -1;                               // tick the planner first said the routes give the crypts
+        int countSkips = 0;                               // crypt nodes passed over with five counted
+        int countRan = 0;
+        int cryptBegan = -1;
+        int sameTick = 0;
         int tripsWhileCovered = 0;
         boolean covered = false;
         int cryptEndTick = -1;
         int onceEnd = -1;
+        int heardUntil = -1;                              // CRYPT_HEARD: the last tick the kill is heard
+        int plannedWhileHeard = 0;
+        int wantedAgain = -1;   // CRYPT_HEARD: the first tick after the kills that the plan wants a crypt again
+        int firstTrip = -1;
         int routesBeforeTrip = -1;
         boolean clearing = false;                         // an Auto Clear is running (its started line, not yet ended)
         List<String> armsInClear = new ArrayList<>();     // route nodes armed while it ran
@@ -1006,6 +1053,17 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                         || name.equals(COST_BLOOD) && l.contains("[Autopilot] the blood door"))) {
                     goalTick = tick;
                 }
+                if (name.equals(CRYPT_COUNTED) && l.contains("[AutoRoutes] Node #")) {
+                    Matcher nb = java.util.regex.Pattern.compile("Node #\\d (CRYPT|ROTATE) begins.*run tick (\\d+)").matcher(l);
+                    if (nb.find() && nb.group(1).equals("CRYPT")) {
+                        cryptBegan = Integer.parseInt(nb.group(2));
+                    } else if (nb.find(0) && cryptBegan >= 0) {
+                        sameTick += Integer.parseInt(nb.group(2)) == cryptBegan ? 1 : 0;
+                        cryptBegan = -1;
+                    }
+                    countSkips += l.contains("CRYPT: the tab counts every crypt that scores") ? 1 : 0;
+                    countRan += l.contains("CRYPT PREP") ? 1 : 0;
+                }
                 Matcher rd = ROUTE_DONE.matcher(l);
                 if (rd.find()) {
                     routesDone.add(rd.group(1));
@@ -1031,10 +1089,16 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                     if (cs.find()) {
                         cryptSaid.add(cs.group(1) + " [" + cs.group(4) + " known]");
                         covered = cs.group(1).contains("the routes left already give");
+                        plannedWhileHeard += (heardUntil < 0 || tick < heardUntil) && cs.group(1).contains("trip(s) planned") ? 1 : 0;
+                        if (wantedAgain < 0 && heardUntil >= 0 && tick >= heardUntil && (cs.group(1).contains("trip(s) planned")
+                                || l.contains("crypt(s) left of five") && !l.contains(" 0.0 crypt(s) left"))) {
+                            wantedAgain = tick;
+                        }
                         coverTick = covered && coverTick < 0 ? tick : coverTick;
                         System.out.println("[" + name + "] t" + tick + " " + l.replaceAll("^.*?\\[Autopilot\\]", "[Autopilot]"));
                     } else if (cg.find()) {
                         cryptTrips.add(cg.group(1));
+                        firstTrip = firstTrip < 0 ? tick : firstTrip;
                         routesBeforeTrip = routesBeforeTrip < 0 ? routesDone.size() : routesBeforeTrip;
                         tripsWhileCovered += covered ? 1 : 0;
                         System.out.println("[" + name + "] t" + tick + " " + l.replaceAll("^.*?\\[Autopilot\\]", "[Autopilot]"));
@@ -1125,12 +1189,29 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                     ctx.runOnClient(mc -> push300(name.equals(CRYPT_ONCE), 0));
                     score300Forced = 0;
                 }
+                if (name.equals(CRYPT_FIVE) && cryptTrips.isEmpty()) {
+                    int hold = picks.size() < 10 ? 5 : 1;
+                    ctx.runOnClient(mc -> holdCrypts(hold));
+                }
                 if (name.equals(CRYPT_ONCE)) {
                     ctx.runOnClient(mc -> forceScore("lastInputs", "crypts", 0));
                 }
                 if (Boolean.TRUE.equals(ctx.computeOnClient(mc -> force300()))) {
                     score300Forced++;
                 }
+            }
+            if (name.equals(CRYPT_HEARD)) {
+                if (heardUntil < 0 && !cryptSaid.isEmpty()) {
+                    heardUntil = tick + 200;
+                }
+                boolean hear = heardUntil < 0 || tick < heardUntil;
+                ctx.runOnClient(mc -> {
+                    force300();
+                    holdCrypts(1);
+                    if (hear) {
+                        threeHeardKills();
+                    }
+                });
             }
             if (name.equals(NEED) && pushTick < 0 && !picks.isEmpty() && picks.get(picks.size() - 1)[0].equals("SECRET")
                     && "ROUTE".equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall(AS, "phaseName")))) {
@@ -1186,8 +1267,14 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                     break;   // a repeat comes in the ticks after the first trip
                 }
             }
+            if (name.equals(CRYPT_HEARD) && wantedAgain >= 0 && tick >= wantedAgain + 40) {
+                break;
+            }
             if (name.equals(HERE) && planEnd >= 0) {
                 break;   // the sweep after the plan is not this case
+            }
+            if (name.equals(CRYPT_COUNTED) && routesDone.size() >= 3) {
+                break;
             }
             if (name.equals(CRYPT_COVER) && coverTick >= 0 && !routesDone.isEmpty() && tick >= coverTick + 100) {
                 break;   // the planner left the crypts to the routes, and a route went: enough
@@ -1229,7 +1316,10 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         lastPicks = picks;
         lastTick = tick;
         switch (name) {
-            case CRYPT_KILL, CRYPT_COVER, CRYPT_MET, CRYPT_OFF, CRYPT_FIVE, CRYPT_ONCE -> {
+            case CRYPT_COUNTED -> row(name, countSkips >= 2 && countRan == 0 && sameTick == countSkips, countSkips
+                    + " crypt node(s) passed over, " + countRan + " that attacked, " + sameTick + " with the next node in the"
+                    + " same tick; " + did);
+            case CRYPT_KILL, CRYPT_COVER, CRYPT_MET, CRYPT_OFF, CRYPT_FIVE, CRYPT_ONCE, CRYPT_HEARD -> {
                 int blown = ctx.computeOnClient(mc -> (int) ModUnderTest.staticCall(SIM_SCORE, "cryptsBlown")) - blownBefore;
                 String what = cryptTrips.size() + " crypt trip(s) " + cryptTrips + ", ended " + cryptEnds + ", Auto Clear opened "
                         + tombsOpened + " tomb(s) on them, sim superboom line(s) after the first trip " + cryptBooms
@@ -1247,9 +1337,14 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                     case CRYPT_FIVE -> {
                         String end = cryptSaid.isEmpty() ? "" : cryptSaid.get(cryptSaid.size() - 1);
                         row(name, score300Forced > 100 && !cryptTrips.isEmpty() && tombsOpened >= 1 && blown >= 1
-                                && (end.contains("the tab counts five") || end.contains("no crypt position is known")),
+                                && (end.contains("the tab counts five") || end.contains("no crypt position is known")
+                                // the score read under 300 that tick, so the line words it as points; the count is what matters
+                                || end.contains("needs no more points") && blown >= 4),
                                 "300 held for " + score300Forced + " ticks; " + what);
                     }
+                    case CRYPT_HEARD -> row(name, cryptSaid.stream().anyMatch(x -> x.contains("five with the kills heard"))
+                            && plannedWhileHeard == 0 && wantedAgain >= 0, plannedWhileHeard + " trip(s) planned while the kills heard made five (until t"
+                            + heardUntil + "), a crypt wanted again at t" + wantedAgain + "; " + what);
                     case CRYPT_ONCE -> {
                         int again = cryptTrips.size() - (int) cryptTrips.stream().distinct().count();
                         row(name, cryptEnds.stream().anyMatch(x -> x.matches("done ([5-9]|1[0-9]) -> \\1.*")) && tombsOpened == 0 && again == 0,
@@ -1747,7 +1842,8 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
             int need = drawLost ? min - 1 : min;
             System.out.println("[" + name + "] armed " + armList.size() + " " + armList + "; insta cleared " + instaAt.size()
                     + " " + instaSeq + " in " + lastTick + " ticks: " + seq);
-            row(name, instaAt.size() >= need, "armed " + armList.size() + ", insta cleared " + instaAt.size() + " "
+            boolean midas = instaLines.stream().anyMatch(l -> l.contains("insta clear King Midas"));
+            row(name, instaAt.size() >= need && !midas, (midas ? "King Midas was priced as an insta clear; " : "") + "armed " + armList.size() + ", insta cleared " + instaAt.size() + " "
                     + instaSeq + " (" + need + " needed" + (drawLost ? ": the sim showed the first pick " + first
                     + " before the first warp landed" : "") + "), " + lastTick + " ticks");
             return;
@@ -2263,6 +2359,36 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         }
     }
 
+    /** Client thread: the sim's tab count set to {@code n}, whatever the run's own tombs added. */
+    private static void holdCrypts(int n) {
+        try {
+            java.lang.reflect.Field blown = Class.forName(SIM_SCORE).getDeclaredField("cryptsBlown");
+            blown.setAccessible(true);
+            blown.setInt(null, n);
+        } catch (ReflectiveOperationException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    /** Client thread: exactly three crypt kills heard and waiting for the tab. */
+    private static void threeHeardKills() {
+        try {
+            java.lang.reflect.Field planned = Class.forName("com.killer560.hub.scorecalc.EarlyCounts").getDeclaredField("PLANNED");
+            planned.setAccessible(true);
+            Object count = planned.get(null);
+            java.lang.reflect.Method clear = count.getClass().getDeclaredMethod("clear");
+            clear.setAccessible(true);
+            clear.invoke(count);
+        } catch (NoSuchFieldException e) {
+            // a jar that keeps no such count for the plan: the kill below is all it gets
+        } catch (ReflectiveOperationException e) {
+            throw new RuntimeException(e);
+        }
+        for (int i = 0; i < 3; i++) {
+            ModUnderTest.staticCall("com.killer560.hub.scorecalc.EarlyCounts", "cryptDied");
+        }
+    }
+
     private int score300Forced;
 
     /** Client thread: the Score Calculator's result with its total raised to 305 (a record copy). @return true if set. */
@@ -2271,7 +2397,7 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
     }
 
     /** Client thread: one number of a record the Score Calculator holds, replaced in a copy. @return true if set. */
-    private static boolean forceScore(String field, String part, int value) {
+    static boolean forceScore(String field, String part, int value) {
         try {
             java.lang.reflect.Field last = Class.forName("com.killer560.hub.scorecalc.ScoreCalculatorFeature").getDeclaredField(field);
             last.setAccessible(true);

@@ -103,9 +103,6 @@ public class SimPlannerGapsTests implements FabricClientGameTest {
             {-120.5, -13.0, -74.5}, {-88.5, -13.0, -74.5}, {-120.5, -13.0, -70.5}, {-88.5, -13.0, -70.5}};
     private static final BlockPos ATLAS_TARGET = new BlockPos(-122, -18, -90);
 
-    private static final Pattern WARM = Pattern.compile("\\[Path\\] floor graph warm: (\\d+) node");
-    private static final Pattern QUICK_WARM = Pattern.compile("\\[Path\\] quick floor graph warm: (\\d+) node\\(s\\), ([0-9.]+) ms");
-    private static final Pattern FULL_WARM_MS = Pattern.compile("\\[Path\\] floor graph warm: (\\d+) node\\(s\\), ([0-9.]+) ms");
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
@@ -133,7 +130,7 @@ public class SimPlannerGapsTests implements FabricClientGameTest {
         }
         Scenario.ensureRoomDatabase(ctx);
         ctx.runOnClient(mc -> ModUnderTest.staticCall(ROOM_LIBRARY, "forceReload"));
-        ctx.waitFor(mc -> (Boolean) ModUnderTest.staticCall(ROOM_LIBRARY, "isReady"));
+        ctx.waitFor(mc -> (Boolean) ModUnderTest.staticCall(ROOM_LIBRARY, "isReady"), 2400);
         Object mapCfg = ctx.computeOnClient(mc -> ModUnderTest.config(LIVE_MAP_CONFIG));
         int renderBefore = ctx.computeOnClient(mc -> mc.options.renderDistance().get());
         ctx.runOnClient(mc -> {
@@ -281,7 +278,6 @@ public class SimPlannerGapsTests implements FabricClientGameTest {
     static void buildFloor(ClientGameTestContext ctx, String name, String code, String label) {
         pasteFloor(ctx, name, code, label);
         giveAotv(ctx, name);
-        long markGo = LogTap.mark();
         ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.SimRun", "begin",
                 new Class<?>[]{Minecraft.class, BlockPos.class},
                 new Object[]{mc, ModUnderTest.staticCall("com.killer560.hub.roomsim.SimBuilder", "entranceDoor")}));
@@ -291,32 +287,64 @@ public class SimPlannerGapsTests implements FabricClientGameTest {
         }
         ctx.waitTicks(5);
         ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(LIVE_MAP_CONFIG), "setInteractiveMapEnabled", true));
-        String warm = null;
-        String quick = null;
-        for (int i = 0; i < warmWaitTicks && warm == null; i++) {
+        long from = System.nanoTime();
+        int nodes = awaitFloorGraph(ctx, 3000, warmWaitTicks);
+        String waited = String.format(java.util.Locale.ROOT, "%.1f s", (System.nanoTime() - from) / 1e9);
+        println(name, "full graph: " + (nodes >= 3000 ? "warm, " + nodes + " node(s), after " + waited : "NOT warm"));
+        if (nodes < 3000) {
+            throw new AssertionError("the floor graph never reported warm (3,000+ nodes): "
+                    + (nodes < 0 ? "not warm" : "warm with only " + nodes + " node(s)") + " after " + waited);
+        }
+    }
+
+    /**
+     * Waits on the full floor graph's own warm flag, never its log line: that prints once per warm-up, often before the
+     * wait starts (Auto Clear warms the graph while the floor is still being built), and a short re-warm prints none.
+     * Returns the node count once warm with {@code minNodes} for 20 ticks. Gives up early when it stays warm below that
+     * for 100 ticks (a small floor) or no graph is made for 600; else after {@code maxTicks}. -1: not warm.
+     */
+    static int awaitFloorGraph(ClientGameTestContext ctx, int minNodes, int maxTicks) {
+        int nodes = -1;
+        int held = 0;
+        boolean clean = false; // a warm graph with block changes still waiting is the floor as it was
+        for (int i = 0, none = 0; i < maxTicks; i++) {
             ctx.waitTicks(1);
-            for (String l : LogTap.since(markGo)) {
-                Matcher q = QUICK_WARM.matcher(l);
-                if (q.find() && Integer.parseInt(q.group(1)) >= 1000) {
-                    quick = l.replaceAll("^.*\\[Path\\]", "[Path]");
-                }
-                Matcher m = WARM.matcher(l);
-                if (m.find() && Integer.parseInt(m.group(1)) >= 3000) {
-                    warm = l.replaceAll("^.*\\[Path\\]", "[Path]");
-                }
+            int now = ctx.computeOnClient(mc -> floorNodes());
+            held = now >= 0 && now == nodes ? held + 1 : 0;
+            nodes = now;
+            none = now == NO_GRAPH ? none + 1 : 0;
+            clean = now >= 0 && (clean || !ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(
+                    "com.killer560.hub.livemap.autoclear.LevelEtherGrid", "hasPendingChanges", new Class<?>[]{}, new Object[]{})));
+            if (clean && held >= (nodes >= minNodes ? 20 : 100) || none >= 600) {
+                break;
             }
         }
-        println(name, "quick graph: " + quick);
-        println(name, "full graph: " + (warm == null ? "NOT warm in time" : warm));
-        if (warm == null) {
-            StringBuilder seen = new StringBuilder();
-            for (String l : LogTap.since(markGo)) {
-                if (l.contains("floor graph") || l.contains("warm-up")) {
-                    seen.append(" | ").append(l.replaceAll("^.*\\[Path\\]", "[Path]"));
-                }
+        return clean ? nodes : -1;
+    }
+
+    private static final int NO_GRAPH = -2;
+
+    /** Client thread: the warm full floor graph's node count, -1 while warming, {@link #NO_GRAPH} with none built. */
+    private static int floorNodes() {
+        String finder = "com.killer560.hub.livemap.autoclear.EtherwarpPathfinder";
+        try {
+            java.lang.reflect.Field graph = Class.forName(finder).getDeclaredField("graph");
+            graph.setAccessible(true);
+            Object graphs = graph.get(null);
+            if (graphs == null) {
+                return NO_GRAPH;
             }
-            throw new AssertionError("the floor graph never reported warm (3,000+ nodes) in " + warmWaitTicks / 20 + " s; graph lines since the build:"
-                    + (seen.length() == 0 ? " none" : seen));
+            if (!(Boolean) ModUnderTest.staticCall(finder, "graphWarm")) {
+                return -1;
+            }
+            java.lang.reflect.Field full = graphs.getClass().getDeclaredField("full");
+            full.setAccessible(true);
+            Object warp = full.get(graphs);
+            java.lang.reflect.Method count = warp.getClass().getDeclaredMethod("nodeCount");
+            count.setAccessible(true);
+            return (Integer) count.invoke(warp);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError("the floor graph's state cannot be read", e);
         }
     }
 

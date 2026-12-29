@@ -115,6 +115,9 @@ public class TestKitServer implements DedicatedServerModInitializer {
                 return net.minecraft.world.InteractionResult.PASS;
             }
             state.useWithoutItem(level, player, hit);
+            if (player instanceof net.minecraft.server.level.ServerPlayer sp) {
+                dev.testkit.server.hx.dungeon.HxAbilities.noteClick(sp, state.getBlock());
+            }
             return net.minecraft.world.InteractionResult.SUCCESS;
         });
         RedstoneKeyPickup.register();

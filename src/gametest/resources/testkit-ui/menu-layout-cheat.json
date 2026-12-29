@@ -359,7 +359,7 @@
       "auto chocolate factory": "Clicks for you while the Chocolate Factory menu is open (cheat build only).",
       "auto clear": "Cheat build: kills the starred mobs of the dungeon's mob rooms with your Hyperion or Spirit Sceptre (never melee). Switch on here, then start and stop it with the Clear Toggle Key or /autoclear. Stops when you move, jump or attack, in the boss, or when nothing is left; a server correction only warns you (chat and a sound) and it carries on.",
       "auto correct": "Fixes common typing mistakes in the chat messages you send.",
-      "auto dialogue": "Cheat build: clicks the first option in NPC dialogue, skipping anything that costs coins.",
+      "auto dialogue": "Cheat build: answers NPC dialogue with the only or green option (the first if none has a color), skipping anything that costs coins.",
       "auto door opener": "Cheat build: right-clicks a locked Wither or Blood door while you or a teammate holds its key, once every Retry Delay, until it opens.",
       "auto experimentation table": "",
       "auto fairy souls": "Cheat build: walks the island route and clicks each Fairy Soul for you.",
@@ -367,7 +367,7 @@
       "auto mask": "Cheat build: puts on your next death item (Phoenix, then the mask in Order) after Storm dies. Uses the Auto Mask tab's Phoenix Route and Swap Step Delay.",
       "auto melody's harp": "Plays any song you open in Melody's Harp by itself, to the end (cheat build only).",
       "auto meow": "Replies with a random cat line when a chat message says meow, purr, nya or mew.",
-      "auto puzzles": "Cheat build only. Solves dungeon puzzle rooms for you; each puzzle's solver must also be on.",
+      "auto puzzles": "Cheat build only. Solves dungeon puzzle rooms for you; each puzzle's solver must also be on, except for Auto Water Board.",
       "auto routes": "Cheat build: records what you do in a dungeon room and replays it when you land on its start node.",
       "auto sell": "Sells items on your sell list automatically while a sell screen is open; start it with /autosell start.",
       "auto simon says": "",
@@ -592,7 +592,7 @@
       "correct commands": "Also fixes typos in command names you type, like /wardorbe to /wardrobe."
     },
     "Auto Dialogue": {
-      "auto dialogue": "Cheat build: clicks the first option in NPC dialogue, skipping anything that costs coins."
+      "auto dialogue": "Cheat build: answers NPC dialogue with the only or green option (the first if none has a color), skipping anything that costs coins."
     },
     "Auto Door Opener": {
       "auto door opener": "Cheat build: right-clicks a locked Wither or Blood door while you or a teammate holds its key, once every Retry Delay, until it opens."

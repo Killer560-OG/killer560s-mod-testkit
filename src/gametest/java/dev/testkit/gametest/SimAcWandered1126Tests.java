@@ -68,7 +68,7 @@ public class SimAcWandered1126Tests implements FabricClientGameTest {
         }
         Scenario.ensureRoomDatabase(ctx);
         ctx.runOnClient(mc -> ModUnderTest.staticCall(ROOM_LIBRARY, "forceReload"));
-        ctx.waitFor(mc -> (Boolean) ModUnderTest.staticCall(ROOM_LIBRARY, "isReady"));
+        ctx.waitFor(mc -> (Boolean) ModUnderTest.staticCall(ROOM_LIBRARY, "isReady"), 2400);
         ctx.runOnClient(mc -> {
             ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autopuzzles.AutoPuzzlesConfig"),
                     "setAutoPuzzlesMasterEnabled", false);
@@ -208,6 +208,9 @@ public class SimAcWandered1126Tests implements FabricClientGameTest {
     }
 
     private static void clearedPart(ClientGameTestContext ctx, List<String> failures, Pair p) {
+        if (p.aMob()) {
+            SimAcStraySolved1129Tests.fightIn(ctx, p.a(), p.out());
+        }
         UUID[] zombie = spawn(ctx, p.b(), p.in());
         if (zombie == null) {
             failures.add("cleared: could not spawn the zombie in " + p.b());

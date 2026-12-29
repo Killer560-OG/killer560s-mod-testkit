@@ -75,7 +75,8 @@ final class HxBlazeShot1202Cases {
 
     /** One tick of the auto in its room. @return whether a volley left the bow */
     private static boolean tickAuto(Minecraft mc) {
-        Mod.setField(SOLVER, "orderedBlazes", new ArrayList<>(List.of(due.get(shots % due.size()), behind)));
+        int n = shots % due.size();
+        Mod.setField(SOLVER, "orderedBlazes", new ArrayList<>(List.of(due.get(n), behind)));
         Mod.setField(SOLVER, "settled", true);
         Object before = Mod.field(BLAZE, "lastShotTick");
         Mod.setField(BLAZE, "wasInRoom", true);
@@ -164,15 +165,16 @@ final class HxBlazeShot1202Cases {
              AutoCloseable m = Mod.with(PUZZLES, "AutoPuzzlesMasterEnabled", true);
              AutoCloseable a = Mod.with(PUZZLES, "AutoBlazeEnabled", true);
              AutoCloseable b = Mod.with(PUZZLES, "AutoBlazeSecretEnabled", false);
+             AutoCloseable warps = Mod.with(PUZZLES, "EtherwarpReposition", false);
              AutoCloseable d = Mod.with("puzzlesolvers.BlazeSolverConfig", "Enabled", true)) {
             c.hx().give(4, "minecraft:stick");
             c.hx().give(5, "minecraft:stick");
             c.hx().give(BOW_SLOT, "minecraft:paper[custom_data={id:\"TERMINATOR\"},lore=[{text:\"Shortbow: Instantly shoots!\"}]]");
             c.server().command("item replace entity @p armor.chest with " + TERROR.formatted("chestplate", "CHESTPLATE"));
             c.server().command("item replace entity @p armor.legs with " + TERROR.formatted("leggings", "LEGGINGS"));
-            String[] names = {"hydra_a", "hydra_b", "hydra_c"};
-            double[][] off = {{-0.4, 2.8, 14}, {0.4, 2.8, 14}, {0, 2.8, -20}};
-            for (int i = 0; i < 3; i++) {
+            String[] names = {"hydra_a", "hydra_b", "hydra_c", "hydra_d", "hydra_e"};
+            double[][] off = new double[][]{{-0.4, 2.8, 14}, {0.4, 2.8, 14}, {0, 2.8, -20}};
+            for (int i = 0; i < off.length; i++) {
                 c.server().command(String.format(Locale.ROOT, "summon armor_stand %.2f %.2f %.2f {Marker:1b,NoGravity:1b,"
                                 + "Invisible:1b,Tags:[\"hydra\"],CustomName:\"%s\"}", at[0] + off[i][0], at[1] + off[i][1],
                         at[2] + off[i][2], names[i]));
@@ -187,7 +189,7 @@ final class HxBlazeShot1202Cases {
             }
             c.waitUntil("the bow and the armor", mc -> !mc.player.getInventory().getItem(BOW_SLOT).isEmpty()
                     && (Integer) Mod.staticCall("i4sensors.TerrorAim", "pieces", mc.player) == 2, 100);
-            for (int i = 0; i < 100 && stand(c, "hydra_c") == null; i++) {
+            for (int i = 0; i < 100 && stand(c, names[off.length - 1]) == null; i++) {
                 c.ctx().waitTicks(1);
             }
             Entity one = stand(c, "hydra_a"), other = stand(c, "hydra_b"), back = stand(c, "hydra_c");

@@ -194,20 +194,30 @@ function Test-McRange([string]$range, [string]$ver) {
 # primary one (leftmost first), else the primary monitor's working area. $null for "off".
 function Resolve-TestkitScreen([string]$spec) {
     if ($spec -eq "off") { return $null }
+    $rect = $null
     if ($spec -match '^\s*(-?\d+)\s*,\s*(-?\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*$') {
-        return @{ X = [int]$Matches[1]; Y = [int]$Matches[2]; W = [int]$Matches[3]; H = [int]$Matches[4]; From = "configured" }
+        $rect = @{ X = [int]$Matches[1]; Y = [int]$Matches[2]; W = [int]$Matches[3]; H = [int]$Matches[4]; From = "configured" }
     }
     try {
         Add-Type -AssemblyName System.Windows.Forms -ErrorAction Stop
         $screens = @([System.Windows.Forms.Screen]::AllScreens)
+        $why = "auto"
+        if ($rect) {
+            $want = New-Object System.Drawing.Rectangle($rect.X, $rect.Y, $rect.W, $rect.H)
+            if (@($screens | Where-Object { $_.Bounds.Contains($want) }).Count -gt 0) { return $rect }
+            $why = "windowScreen $spec matches no monitor"
+        }
         $other = @($screens | Where-Object { -not $_.Primary } | Sort-Object { $_.Bounds.X })
         if ($other.Count -gt 0) {
             $b = $other[0].Bounds
-            return @{ X = $b.X; Y = $b.Y; W = $b.Width; H = $b.Height; From = "auto: second monitor $($other[0].DeviceName)" }
+            return @{ X = $b.X; Y = $b.Y; W = $b.Width; H = $b.Height; From = "${why}: using $($other[0].DeviceName)" }
         }
         $w = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
-        return @{ X = $w.X; Y = $w.Y; W = $w.Width; H = $w.Height; From = "auto: primary monitor (no second one)" }
+        # A monitor was asked for and it is gone (switched off): show nothing rather than a window on the main one.
+        if ($rect) { return @{ X = $w.X; Y = $w.Y; W = $w.Width; H = $w.Height; Hidden = $true; From = "${why} and there is no other monitor: the window stays hidden" } }
+        return @{ X = $w.X; Y = $w.Y; W = $w.Width; H = $w.Height; From = "${why}: using the primary monitor, there is no other one" }
     } catch {
+        if ($rect) { return $rect }
         return @{ X = 0; Y = 0; W = 1280; H = 720; From = "auto: monitor detection failed ($_)" }
     }
 }

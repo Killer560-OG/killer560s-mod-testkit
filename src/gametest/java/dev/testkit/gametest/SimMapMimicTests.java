@@ -103,7 +103,7 @@ public class SimMapMimicTests implements FabricClientGameTest {
     private static void run(ClientGameTestContext ctx, boolean cheat) {
         Scenario.ensureRoomDatabase(ctx);
         ctx.runOnClient(mc -> ModUnderTest.staticCall(ROOM_LIBRARY, "forceReload"));
-        ctx.waitFor(mc -> (Boolean) ModUnderTest.staticCall(ROOM_LIBRARY, "isReady"));
+        ctx.waitFor(mc -> (Boolean) ModUnderTest.staticCall(ROOM_LIBRARY, "isReady"), 2400);
         ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(CONFIG), "setEnabled", true));
         if (cheat) {
             // Since mod map-overhaul-1015 the scan that knows the mimic's room in advance is the cheat build's Funny Map

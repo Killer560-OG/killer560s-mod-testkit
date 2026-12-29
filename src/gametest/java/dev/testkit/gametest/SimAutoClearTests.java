@@ -114,7 +114,7 @@ public class SimAutoClearTests implements FabricClientGameTest {
         }
         Scenario.ensureRoomDatabase(ctx);
         ctx.runOnClient(mc -> ModUnderTest.staticCall(ROOM_LIBRARY, "forceReload"));
-        ctx.waitFor(mc -> (Boolean) ModUnderTest.staticCall(ROOM_LIBRARY, "isReady"));
+        ctx.waitFor(mc -> (Boolean) ModUnderTest.staticCall(ROOM_LIBRARY, "isReady"), 2400);
         ctx.runOnClient(mc -> {
             ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autopuzzles.AutoPuzzlesConfig"),
                     "setAutoPuzzlesMasterEnabled", false);
@@ -163,7 +163,6 @@ public class SimAutoClearTests implements FabricClientGameTest {
     }
 
     private static void body(ClientGameTestContext ctx, List<String> failures) {
-        long warmMark = LogTap.mark();
         // ---- a floor with a mob room on the blood rush and two off it --------------------------------------------
         List<Room> rooms = null;
         Room rush = null;
@@ -299,17 +298,7 @@ public class SimAutoClearTests implements FabricClientGameTest {
         // ends "no etherwarp path (4 tries)" with nothing moved (2026-11-04: three clients, the full graph came 28 s after
         // the floor on an idle PC and later still under load; 131 failed room, correction and door cases that way). Wait
         // up to 90 s for the full graph before the first case.
-        java.util.regex.Pattern warm = java.util.regex.Pattern.compile("\\[Path\\] floor graph warm: (\\d+) node");
-        boolean warmed = false;
-        for (int i = 0; i < 90 * 20 && !warmed; i += 20) {
-            for (String l : LogTap.since(warmMark)) {
-                java.util.regex.Matcher m = warm.matcher(l);
-                warmed |= m.find() && Integer.parseInt(m.group(1)) >= 3000;
-            }
-            if (!warmed) {
-                ctx.waitTicks(20);
-            }
-        }
+        boolean warmed = SimPlannerGapsTests.awaitFloorGraph(ctx, 3000, 90 * 20) >= 3000;
         println("floor graph " + (warmed ? "warm" : "NOT warm after 90 s - cases may plan room by room"));
 
         // ==== case 1: Blood Rush Split, Hyperion ====

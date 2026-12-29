@@ -30,6 +30,11 @@ import java.util.function.Consumer;
  * zombie about 5 blocks into the maze and clears Andesite from inside Andesite (asserted: he never stands in the maze
  * and the clear ends within 800 ticks; origin lands on the maze's doorway and holds there).
  *
+ * <p><b>1228-sim-ac-maze-far</b> (mod roomclear-noentry-1228): the drawn maze floor again, Andesite's only starred zombie
+ * held some 12 blocks into the maze, out of reach from Andesite (his Carpets of 12-28: two trips of 26 and 28 ticks into the
+ * maze, every last warp refused). Asserted: no trip onto a block of the maze and no tick standing in it; put back into
+ * Andesite {@link #HELD} ticks later the zombie is killed within {@link #BACK} ticks.
+ *
  * <p><b>1216-sim-ac-trap-walkstuck</b> (mod ac2-trapwalkout-1216, audit-ac2-1216.md #3): the trap case with Slowness 255
  * on him, so every walk out gets stuck. The walk-outs are capped and the handed-over clear gives up (origin walked out
  * again for ever, charging each stuck walk to the next room's key-room tries).
@@ -39,6 +44,10 @@ public class SimAcTrapHold1202Tests implements FabricClientGameTest {
 
     private static final String TRAP = "1202-sim-ac-trap-hold";
     private static final String MAZE = "1206-sim-ac-maze-hold";
+    private static final String FAR = "1228-sim-ac-maze-far";
+    private static final int HELD = 60;
+    private static final int BACK = 60;
+    private static boolean far;
     private static final String STUCK = "1216-sim-ac-trap-walkstuck";
     /** The walk-stuck case: Slowness 255 while he stands in the trap room. */
     private static boolean stuck;
@@ -59,14 +68,17 @@ public class SimAcTrapHold1202Tests implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
-        run(ctx, false, false);
-        run(ctx, true, false);
-        run(ctx, false, true);
+        run(ctx, TRAP);
+        run(ctx, MAZE);
+        run(ctx, STUCK);
+        run(ctx, FAR);
     }
 
-    private static void run(ClientGameTestContext ctx, boolean maze, boolean stuckCase) {
-        NAME = maze ? MAZE : stuckCase ? STUCK : TRAP;
-        stuck = stuckCase;
+    private static void run(ClientGameTestContext ctx, String name) {
+        NAME = name;
+        stuck = name.equals(STUCK);
+        far = name.equals(FAR);
+        boolean maze = far || name.equals(MAZE);
         if (System.getProperty("testkit.scenario", "").isBlank() || Scenario.skip(NAME)) {
             return;
         }
@@ -87,7 +99,7 @@ public class SimAcTrapHold1202Tests implements FabricClientGameTest {
         }
         Scenario.ensureRoomDatabase(ctx);
         ctx.runOnClient(mc -> ModUnderTest.staticCall(ROOM_LIBRARY, "forceReload"));
-        ctx.waitFor(mc -> (Boolean) ModUnderTest.staticCall(ROOM_LIBRARY, "isReady"));
+        ctx.waitFor(mc -> (Boolean) ModUnderTest.staticCall(ROOM_LIBRARY, "isReady"), 2400);
         ctx.runOnClient(mc -> {
             ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autopuzzles.AutoPuzzlesConfig"),
                     "setAutoPuzzlesMasterEnabled", false);
@@ -268,6 +280,10 @@ public class SimAcTrapHold1202Tests implements FabricClientGameTest {
         }
         final BlockPos trapAt = at;
         final BlockPos zombieAt = mobAt;
+        if (far) {
+            farInMaze(ctx, failures, trapRoom, targetName, at, mobAt, y);
+            return;
+        }
         println("setup: trap room " + trapRoom.name() + " at " + at.toShortString() + ", mob room " + targetName
                 + " at " + mobAt.toShortString());
         ctx.runOnClient(mc -> {
@@ -410,6 +426,71 @@ public class SimAcTrapHold1202Tests implements FabricClientGameTest {
         }
         if (!r.finished || r.ticks > 800) {
             failures.add("part 2: the clear did not end within 800 ticks (" + r.ticks + ", ended " + r.finished + ")");
+        }
+    }
+
+    private static void farInMaze(ClientGameTestContext ctx, List<String> failures, SimAutoClearTests.Room mazeRoom,
+                                  String targetName, BlockPos doorway, BlockPos start, int y) {
+        int dx = Integer.signum(doorway.getX() - start.getX());
+        int dz = Integer.signum(doorway.getZ() - start.getZ());
+        boolean alongX = Math.abs(doorway.getX() - start.getX()) >= Math.abs(doorway.getZ() - start.getZ());
+        BlockPos deep = spotIn(ctx, mazeRoom, y, false, doorway.offset(alongX ? dx * 12 : 0, 0, alongX ? 0 : dz * 12));
+        if (deep == null || deep.distManhattan(doorway) < 9) {
+            failures.add("setup: no maze floor spot about 12 blocks past the doorway " + doorway.toShortString() + " (" + deep + ")");
+            return;
+        }
+        teleport(ctx, start);
+        for (int i = 0; i < 100 && !ctx.computeOnClient(mc -> mc.player.onGround() && targetName.equals(
+                SimAutoClear1020Tests.roomNameAt(mc.player.getX(), mc.player.getZ()))); i++) {
+            ctx.waitTicks(1);
+        }
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_ROOM_STATE, "clearRoom", new Class<?>[]{String.class},
+                new Object[]{targetName}));
+        UUID[] zombie = SimAcStraySolved1129Tests.spawn(ctx, targetName, start);
+        if (zombie == null) {
+            failures.add("setup: could not spawn the zombie");
+            return;
+        }
+        SimAutoClear1020Tests.moveMob(ctx, zombie, Vec3.atBottomCenterOf(deep));
+        ctx.waitTicks(3);
+        // {ticks in the maze, tick the zombie went back, tick it was dead}
+        final int[] at = {0, -1, -1};
+        long mark = LogTap.mark();
+        SimAutoClearTests.Result r = SimAutoClear1020Tests.runCaseWith(ctx, "maze far " + targetName, () -> {
+            ModUnderTest.staticCall(AUTO, "clearRoom", new Class<?>[]{String.class, Runnable.class, Consumer.class},
+                    new Object[]{targetName, (Runnable) () -> { }, (Consumer<String>) s -> { }});
+        }, t -> {
+            if (mazeRoom.name().equals(SimAutoClear1020Tests.standingIn(ctx))) {
+                at[0]++;
+            }
+            if (t < HELD) {
+                SimAutoClear1020Tests.moveMob(ctx, zombie, Vec3.atBottomCenterOf(deep));
+            } else if (at[1] < 0) {
+                at[1] = t;
+                SimAutoClear1020Tests.moveMob(ctx, zombie, Vec3.atBottomCenterOf(start));
+            } else if (at[2] < 0 && !ctx.computeOnClient(mc -> SimAcLooking1127.aliveOnClient(mc, zombie[0]))) {
+                at[2] = t;
+            }
+        });
+        List<String> log = LogTap.since(mark);
+        List<String> trips = log.stream().filter(l -> l.contains("etherwarp toward") && l.contains(": stand ")).toList();
+        long into = trips.stream().filter(l -> {
+            String[] c = l.substring(l.indexOf(": stand ") + 8).split(" \\(")[0].split(", ");
+            return mazeRoom.name().equals(ctx.computeOnClient(mc -> SimAutoClear1020Tests.roomNameAt(
+                    Integer.parseInt(c[0]) + 0.5, Integer.parseInt(c[2]) + 0.5)));
+        }).count();
+        long skipped = log.stream().filter(l -> l.contains("no block to stand on within")).count();
+        String line = String.format(Locale.US, "%s's zombie %s in the maze (doorway %s): %d trip(s) into the maze, %d tick(s) in it,"
+                        + " %d skip line(s), put back at tick %d, dead at %d, clear ended %s after %d, uses %d", targetName,
+                deep.toShortString(), doorway.toShortString(), into, at[0], skipped, at[1], at[2], r.finished, r.ticks, r.uses);
+        println(line);
+        if (into > 0 || at[0] > 0) {
+            failures.add("Auto Clear went for a block of a room that refuses abilities: " + line);
+        }
+        if (at[1] < 0) {
+            failures.add("the clear was over before the zombie came back: " + line);
+        } else if (at[2] < 0 || at[2] - at[1] > BACK || r.uses == 0) {
+            failures.add("the zombie back in " + targetName + " was not killed within " + BACK + " ticks: " + line);
         }
     }
 

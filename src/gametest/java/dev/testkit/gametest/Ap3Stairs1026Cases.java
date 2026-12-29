@@ -47,7 +47,7 @@ final class Ap3Stairs1026Cases {
         s.test("1026-ap3-stairs-sprint", c -> stairs(c, Shape.SPRINT));
         s.test("1026-ap3-stairs-halfstep-off", c -> stairs(c, Shape.HALFSTEP_OFF));
         s.test("1026-ap3-lava-beside", c -> lavaBeside(c, false));
-        s.test("1216-ap3-align-sprint-echo", c -> lavaBeside(c, true));
+        s.test("1216-ap3-align-sprint-echo", Ap3Stairs1026Cases::sprintEcho);
         s.test("1026-ap3-lava-inside", Ap3Stairs1026Cases::lavaInside);
         s.test("1026-ap3-leapgate-click", c -> leapGateClick(c, false));
         s.test("1224-ap3-leapgate-toggle", c -> leapGateClick(c, true)); // Minecraft's Attack on Toggle
@@ -406,6 +406,23 @@ final class Ap3Stairs1026Cases {
         echoes++;
     }
 
+    private static final String NO_ECHO_TICK = "no sprinting tick-exact align tick to land the echo on - nothing was tested";
+
+    /** Under load an align can have no tick the echo fits: staged again, a fourth miss fails. Any other failure stands. */
+    private static void sprintEcho(Session c) {
+        for (int attempt = 1; ; attempt++) {
+            try {
+                lavaBeside(c, true);
+                return;
+            } catch (AssertionError e) {
+                if (attempt >= 4 || !NO_ECHO_TICK.equals(e.getMessage())) {
+                    throw e;
+                }
+                c.note("try " + attempt + ": no tick to land the echo on, staged again");
+            }
+        }
+    }
+
     private static void lavaBeside(Session c, boolean echo) {
         ClientGameTestContext ctx = c.ctx();
         if (echo && !echoHooked) {
@@ -439,7 +456,7 @@ final class Ap3Stairs1026Cases {
                 c.note("sprint echoes injected " + echoes + " (" + echoState + "), put back " + logSince(mark, "put back to")
                         + ", hand-off lines " + lost);
                 if (echoes != 1) {
-                    throw new AssertionError("no sprinting tick-exact align tick to land the echo on - nothing was tested");
+                    throw new AssertionError(NO_ECHO_TICK);
                 }
                 if (!lost.isEmpty()) {
                     throw new AssertionError("the echo threw the tick-exact align off its plan: " + lost.get(0));

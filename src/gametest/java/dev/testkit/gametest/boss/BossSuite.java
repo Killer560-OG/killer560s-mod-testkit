@@ -95,6 +95,7 @@ public class BossSuite implements FabricClientGameTest {
                     I4Release1214Cases.register(s); // Auto i4 release same-tick Grim cases
                     I4UseToggle1223Cases.register(s); // Auto i4 and its stun with Minecraft's Use Item on Toggle
                     I4Terror1116Cases.register(s); // Auto i4 Terror Aim same-tick Grim cases (1116-same-i4terror-*, i4terror-1116)
+                    I4Mask1222Cases.register(s); // Auto i4 Auto Mask same-tick Grim cases (1222-same-i4mask-*)
                     SameTickGapCases.register(s); // grimgapB-1105
                     ThornAim1223Cases.register(s); // Thorn Triggerbot's aim, its same-tick Grim cases (thorn-trigger-aim-1223)
                     ApFaceDoor1126Cases.register(s); // Dungeons Autopilot Face Door on Arrival (1126-apfacedoor-*, autopilot-face-witherdoor-1126)
@@ -113,6 +114,7 @@ public class BossSuite implements FabricClientGameTest {
                     Ap3LeapLever1222Cases.register(s); // an AP3 Leap node lets a waiting section lever click out first (1222-ap3-leaplever-*)
                     LeverAllP3Cases.register(s); // leveraura-allp3-1130
                     Ap3AuraLook1116Cases.register(s); // ap3auralook-1116
+                    Ap3HiddenMenu1222Cases.register(s); // a hidden leap or pets menu clicked while AP3 drives (1222-ap3-fastleap-*, 1222-ap3-petwheel-*)
                     LeverReach1130Cases.register(s); // leverreach-1130
                     TermCloseCases.register(s); // mod lines wait out a terminal opening (1111-termclose-*, termclose-1111)
                     MelodyProgressNow1124Cases.register(s); // melodyprogress-now-1124 / melodycustom-1124
