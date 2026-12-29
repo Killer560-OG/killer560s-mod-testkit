@@ -20,7 +20,7 @@ import java.util.regex.Pattern;
  * (Solo, Do Puzzles, no Blood First) until Tic Tac Toe is done:
  * <ul>
  *   <li>1129-sim-tttgaps (switch on): every reply wait is weighed; at least one gap leaves for a room ("ROOM meanwhile",
- *   each sparing 10+ ticks), the Autopilot says it left the puzzle mid-way (the first leave: later visits are the gap's
+ *   each sparing 10+ ticks, or a smaller room's whole clear), the Autopilot says it left the puzzle mid-way (the first leave: later visits are the gap's
  *   own trips, not Autopilot actions), Auto Clear clears each room of a gap before the next or "back to the board", and the game is still
  *   played to its end. FAILS on a jar that never leaves the board.</li>
  *   <li>1129-sim-tttgaps-off (switch off): no gap line at all, Tic Tac Toe finished.</li>
@@ -298,7 +298,10 @@ public class SimTttGaps1129Tests implements FabricClientGameTest {
             }
             left++;
             String room = m.group(2);
-            if (Integer.parseInt(m.group(5)) < 10) {
+            // The Autopilot's plan may spend a wait on a room whose whole clear is under 10 ticks (spares == visit, all of
+            // it fits); under 10 ticks of a bigger room is a trip that barely does anything.
+            int spare = Integer.parseInt(m.group(5));
+            if (spare <= 0 || spare < 10 && spare < Integer.parseInt(m.group(3))) {
                 failures.add("a gap sparing under 10 ticks: " + strip(l));
             }
             pausedAny |= gapWorked("", room, i, !l.contains("tick(s); ") || l.contains("tick(s); clear"), log, failures);
