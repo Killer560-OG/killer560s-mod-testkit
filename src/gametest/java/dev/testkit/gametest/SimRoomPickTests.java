@@ -231,7 +231,7 @@ public class SimRoomPickTests implements FabricClientGameTest {
 
     /**
      * Opens the picker's Filters panel with its button, presses the chip {@code label} in {@code row} at its drawn
-     * center, and comes back with Done. The chip is found by its row, since "Any" is in several.
+     * center, and comes back with Back. The chip is found by its row, since "Any" is in several.
      */
     private static void setOnPanel(ClientGameTestContext ctx, String row, String label) {
         pressButtonStartingWith(ctx, "Filters");
@@ -263,7 +263,7 @@ public class SimRoomPickTests implements FabricClientGameTest {
             dev.testkit.harness.Report.screenshot(NAME, p);
             System.out.println("[" + NAME + "] filter panel screenshot " + p);
         }
-        pressButtonStartingWith(ctx, "Done");
+        pressButtonStartingWith(ctx, "Back");
         ctx.waitFor(mc -> McCompat.screen(mc) != null && McCompat.screen(mc).getClass().getName().equals(MENU), 200);
         ctx.waitTicks(3);
     }

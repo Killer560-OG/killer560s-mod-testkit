@@ -49,7 +49,7 @@ final class PickedDraw1222Cases {
             List<String> popup = drawn(ctx, c, "the Updated popup", () -> (Screen) core.cls("autoupdate.UpdatedScreen")
                     .getConstructor(Screen.class, String.class, String.class, String.class)
                     .newInstance(null, "1a2b3c4", "test", "A line of notes"));
-            c.check("the Updated popup draws its OK button", popup.contains("OK"), String.valueOf(popup));
+            c.check("the Updated popup draws its Back button", popup.contains("Back"), String.valueOf(popup));
             Object[] features = new Object[1];
             List<String> change = drawn(ctx, c, "Change Features", () -> {
                 features[0] = core.cls("autoupdate.ChangeFeaturesScreen").getMethod("open", Screen.class).invoke(null, (Object) null);

@@ -45,7 +45,7 @@ final class LeapChatCases {
             LeapWizardCases.press(c, s, "Chat");
             c.check(open(c, s), "the Chat button did not open the panel");
             c.check(typing(c, s), "opening the panel did not give its input the keyboard");
-            stageChecks(c, s, "page 1", seed, List.of("Reset All", "Done"), List.of("Mage", "Berserker", "Archer"));
+            stageChecks(c, s, "page 1", seed, List.of("Reset All"), List.of("Back", "Mage", "Berserker", "Archer"));
             sendTyped(c, s, "page1 " + tok, false);
             trail.add("page 1: seeded line shown, typed line echoed by the server");
 
@@ -61,8 +61,8 @@ final class LeapChatCases {
             LeapWizardCases.clickArcher(c, s);
             c.check(LeapWizardCases.wizard(c, s) != null, "picking Archer with unknown classes did not start the wizard");
             c.check(open(c, s), "the panel closed when the wizard started");
-            stageChecks(c, s, "wizard", seed, List.of("Back", "Skip", "Next"),
-                    List.of("Class:", "Mage", "Tank", "Healer", "Archer", "Berserker"));
+            stageChecks(c, s, "wizard", seed, List.of("Skip", "Next"),
+                    List.of("Back", "Class:", "Mage", "Tank", "Healer", "Archer", "Berserker"));
             sendTyped(c, s, "wizard " + tok, true);
             c.check(LeapWizardCases.wizard(c, s) != null && LeapWizardCases.index(c, s) == 0,
                     "sending from the wizard moved the wizard");
@@ -72,8 +72,8 @@ final class LeapChatCases {
             LeapWizardCases.press(c, s, "Skip");
             c.check(LeapWizardCases.wizard(c, s) == null, "Skip left the wizard running");
             c.check(open(c, s), "the panel closed on the layout page");
-            stageChecks(c, s, "layout", seed, List.of("Back", "Reset Classes", "Reset Positions", "Done"),
-                    List.of("Default Order", "Class:"));
+            stageChecks(c, s, "layout", seed, List.of("Reset Classes", "Reset Positions"),
+                    List.of("Back", "Default Order", "Class:"));
             int[] panel = panelBounds(c, s);
             for (int spot = 0; spot < 4; spot++) {
                 final int sp = spot;
@@ -176,7 +176,7 @@ final class LeapChatCases {
                                 + ") and the right edge");
                     }
                 }
-                for (String l : List.of("Back", "Reset Classes", "Reset Positions", "Done", "Hide Chat")) {
+                for (String l : List.of("Back", "Reset Classes", "Reset Positions", "Hide Chat")) {
                     AbstractWidget w = null;
                     for (var child : s.children()) {
                         if (child instanceof AbstractWidget aw && ModScreenDriver.label(aw).startsWith(l)) {
@@ -188,8 +188,8 @@ final class LeapChatCases {
                         out.add("no '" + l + "' button");
                         continue;
                     }
-                    if (!l.equals("Hide Chat") && w.getY() < p[1] + p[3]) {
-                        out.add("the panel (to y " + (p[1] + p[3]) + ") covers '" + l + "' at y " + w.getY());
+                    if (l.equals("Back") ? w.getY() + w.getHeight() > p[1] : !l.equals("Hide Chat") && w.getY() < p[1] + p[3]) {
+                        out.add("the panel (y " + p[1] + " to " + (p[1] + p[3]) + ") covers '" + l + "' at y " + w.getY());
                     }
                     if (w.getX() < 0 || w.getX() + w.getWidth() > 400) {
                         out.add("'" + l + "' is off the window (x " + w.getX() + "+" + w.getWidth() + ")");

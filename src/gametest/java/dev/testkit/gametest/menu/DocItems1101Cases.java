@@ -201,8 +201,9 @@ final class DocItems1101Cases {
                     button(main, "Clear Changes").getY(), button(main, "Copy Look").getY(),
                     ((int[]) Mod.call(main, "themedPanelBounds"))[1] + ((int[]) Mod.call(main, "themedPanelBounds"))[3]});
             c.note("y: Customize Custom Color " + ys[0] + ", Clear Changes " + ys[1] + ", Copy Look " + ys[2] + ", panel bottom " + ys[3]);
-            c.check(ys[1] > ys[0] + 60 && ys[2] > ys[1] && ys[2] + 20 <= ys[3] && ys[3] - (ys[2] + 20) <= 12,
+            c.check(ys[3] - (ys[2] + 18) == 8 && ys[2] - (ys[1] + 18) == 4,
                     "Clear Changes / Copy Look are not at the bottom of the panel");
+            c.check(ys[1] - (ys[0] + 18) >= 12, "Clear Changes is not set apart from the Customize buttons");
             shot(c, "main");
 
             press(c, c.onClient(mc -> button(main, "Customize Custom Color")));
@@ -210,8 +211,9 @@ final class DocItems1101Cases {
             c.check(page != null && page.getClass().getSimpleName().equals("CustomColorScreen"), "the page did not open");
             List<String> pageLabels = c.onClient(mc -> labels(page));
             c.note("Customize Custom Color rows: " + pageLabels);
-            c.check(pageLabels.equals(List.of("Back", "Applies To: This Item", "Color: Off", "Reset Color", "Skin: N/A",
-                    "Clear Skin", "Trim Color: Off", "Clear Trim Color", "Trim Pattern: Off", "Clear Trim Pattern")),
+            c.check(pageLabels.equals(List.of("Applies To: This Item", "Color: Off", "Reset Color", "Skin: N/A",
+                    "Clear Skin", "Trim Color: Off", "Clear Trim Color", "Trim Pattern: Off", "Clear Trim Pattern",
+                    "Back")),
                     "page rows " + pageLabels);
             // Each clear sits on the right of its own row.
             String[][] pairs = {{"Color", "Reset Color"}, {"Skin", "Clear Skin"}, {"Trim Color", "Clear Trim Color"},
@@ -353,9 +355,8 @@ final class DocItems1101Cases {
             c.check(list != null && list.getClass().getSimpleName().equals("HypixelSkinScreen"), "the skin list did not open");
             // The first row, clicked where the mouse would.
             c.onClient(mc -> {
-                int px = (Integer) Mod.field(list, "panelX");
-                int listY = (Integer) Mod.field(list, "listY");
-                list.mouseClicked(new net.minecraft.client.input.MouseButtonEvent(px + 30, listY + 10,
+                int[] at = Mod.row(list, "list", 0);
+                list.mouseClicked(new net.minecraft.client.input.MouseButtonEvent(at[0] + 20, at[1] + at[3] / 2.0,
                         new net.minecraft.client.input.MouseButtonInfo(dev.testkit.compat.McKeys.mouse(0), 0)), false);
                 return null;
             });
@@ -680,9 +681,8 @@ final class DocItems1101Cases {
             });
             c.check(row >= 0, "premise: no Trident row");
             c.onClient(mc -> {
-                int px = (Integer) Mod.field(picker, "panelX");
-                int listY = (Integer) Mod.field(picker, "listY");
-                picker.mouseClicked(new net.minecraft.client.input.MouseButtonEvent(px + 20, listY + row * 18 + 9,
+                int[] at = Mod.row(picker, "list", row);
+                picker.mouseClicked(new net.minecraft.client.input.MouseButtonEvent(at[0] + 10, at[1] + at[3] / 2.0,
                         new net.minecraft.client.input.MouseButtonInfo(dev.testkit.compat.McKeys.mouse(0), 0)), false);
                 return null;
             });
@@ -698,9 +698,7 @@ final class DocItems1101Cases {
                 List<?> shown = (List<?>) Mod.field(again, "shown");
                 Object p = Mod.field(again, "picked");
                 int at = shown.indexOf(p);
-                int scroll = (Integer) Mod.field(again, "scroll");
-                int rows = (Integer) Mod.field(again, "rows");
-                return at >= scroll && at < scroll + rows;
+                return at >= 0 && Mod.call(Mod.field(again, "list"), "rowBox", at) != null;
             });
             c.note("reopened picker: picked " + picked + ", on screen " + visible);
             c.check("minecraft:trident".equals(picked) && visible, "the reopened picker does not show the applied trident");
@@ -733,15 +731,12 @@ final class DocItems1101Cases {
             press(c, c.onClient(mc -> button(page, "Color:")));
             Screen picker = screen(c);
             c.check(picker != null && picker.getClass().getSimpleName().equals("ColorPickerScreen"), "picker did not open");
-            // The title must stop before the swatch: the item's name is wider than that room.
-            int[] room = c.onClient(mc -> {
-                int panelX = (Integer) Mod.field(picker, "panelX");
-                int panelW = (Integer) Mod.field(picker, "panelW");
-                int titleW = panelX + panelW - 20 - 10 - 6 - (panelX + 10);
-                return new int[]{mc.font.width(picker.getTitle().getString()), titleW};
-            });
-            c.note("title width " + room[0] + " vs room before the swatch " + room[1]);
+            // The title must stop inside the header bar, whose left end is Back: the item's name is wider than that room.
+            int[] room = c.onClient(mc -> new int[]{mc.font.width(picker.getTitle().getString()),
+                    (Integer) Mod.field(picker, "panelW") - 72, mc.font.width((String) Mod.field(picker, "heading"))});
+            c.note("title width " + room[0] + " vs room in the header " + room[1] + ", drawn " + room[2]);
             c.check(room[0] > room[1], "premise: the title fits anyway");
+            c.check(room[2] > 0 && room[2] <= room[1], "the drawn title is " + room[2] + " wide in a room of " + room[1]);
             shot(c, "long-title");
             AbstractWidget dyesBtn = c.onClient(mc -> button(picker, "Hypixel Dyes"));
             c.check(dyesBtn != null, "no Hypixel Dyes button on the color picker");
@@ -753,9 +748,8 @@ final class DocItems1101Cases {
                 return 0xFF000000 | (Integer) Mod.call(all.get(0), "from");
             });
             c.onClient(mc -> {
-                int px = (Integer) Mod.field(dyeList, "panelX");
-                int listY = (Integer) Mod.field(dyeList, "listY");
-                dyeList.mouseClicked(new net.minecraft.client.input.MouseButtonEvent(px + 40, listY + 9,
+                int[] at = Mod.row(dyeList, "list", 0);
+                dyeList.mouseClicked(new net.minecraft.client.input.MouseButtonEvent(at[0] + 30, at[1] + at[3] / 2.0,
                         new net.minecraft.client.input.MouseButtonInfo(dev.testkit.compat.McKeys.mouse(0), 0)), false);
                 return null;
             });
