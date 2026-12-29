@@ -69,6 +69,8 @@ public class SimAcTripRetry1126Tests implements FabricClientGameTest {
             ctx.runOnClient(mc -> mc.options.renderDistance().set(renderBefore));
             ctx.runOnClient(mc -> {
                 try {
+                    // Kept, every later Blood Rush of the client goes to this floor's door instead of its own.
+                    ModUnderTest.staticCall(AUTO, "forceDoorForTest", new Class<?>[]{int.class}, new Object[]{-1});
                     Object c = ModUnderTest.config(AUTO_CONFIG);
                     ModUnderTest.set(c, "setEnabled", false);
                     ModUnderTest.set(c, "setDoorOnly", false);

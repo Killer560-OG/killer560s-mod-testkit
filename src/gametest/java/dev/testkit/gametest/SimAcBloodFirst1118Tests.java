@@ -49,6 +49,8 @@ public class SimAcBloodFirst1118Tests implements FabricClientGameTest {
     private static final String QUIZ_STATE = "com.killer560.hub.puzzlesolvers.QuizState";
     private static final String FLOOR_GEN = "com.killer560.hub.roomsim.SimFloorGen";
     private static final String SIM_FLOOR = "com.killer560.hub.roomsim.SimMobFloor";
+    private static final java.util.regex.Pattern KEY_ROOM =
+            java.util.regex.Pattern.compile("\\[AutoClear\\] key: a key was picked up in (.+) \\(its chat line\\)");
     private static final String KEYS_HOLDER = "§k§r";
     private static final String KEYS_TEAM = "k560keys";
 
@@ -246,14 +248,18 @@ public class SimAcBloodFirst1118Tests implements FabricClientGameTest {
                 failures.add("before the blood door opened: " + strip(l));
             }
             if (l.contains("[CHAT]") && (l.contains("has obtained Wither Key!") || l.contains("has obtained Blood Key!"))) {
-                // The key a clear drops comes a moment after the clear: no other room is planned in between.
+                // The key a clear drops comes a moment after the clear, or while he still clears the room: no room but
+                // the key's own is planned before it.
+                String keyRoom = keyRoom(log, i);
                 for (int j = i - 1; j >= 0; j--) {
                     String m = log.get(j);
                     if (m.contains("[Autopilot] done ")) {
                         break;
                     }
                     if (m.contains("[Autopilot] decide") && m.matches(".*\\| pick (CLEAR|SECRET|PUZZLE|EXPLORE) .*")) {
-                        failures.add("planned another room before the cleared room's key came: " + strip(m));
+                        if (keyRoom == null || !m.contains("| pick CLEAR " + keyRoom + " ")) {
+                            failures.add("planned another room before the cleared room's key came: " + strip(m));
+                        }
                         break;
                     }
                 }
@@ -311,6 +317,17 @@ public class SimAcBloodFirst1118Tests implements FabricClientGameTest {
         if (!iceDone && !trapStop) {
             failures.add("Ice Fill was not solved after the blood door opened");
         }
+    }
+
+    /** The room Auto Clear was still clearing when it took the key of chat line {@code i}, or null when it says none. */
+    private static String keyRoom(List<String> log, int i) {
+        for (int j = i + 1; j < Math.min(log.size(), i + 40) && !log.get(j).contains("has obtained "); j++) {
+            java.util.regex.Matcher m = KEY_ROOM.matcher(log.get(j));
+            if (m.find()) {
+                return m.group(1);
+            }
+        }
+        return null;
     }
 
     /** Asked of the sim: Ice Fill has no solved line in chat, and the trip of Ice Fill First is no action Autopilot logs as done. */

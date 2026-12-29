@@ -128,6 +128,8 @@ public final class SimNoWaitTimingTests {
      */
     public static class IceFillChests extends SimPuzzleSolveTests.Base {
         private final boolean charge;
+        /** 93-solve-icefill-chestaim: the first chest's click waits for no turn. */
+        boolean aimed;
 
         public IceFillChests() {
             this("icefill-chests", false);
@@ -147,6 +149,7 @@ public final class SimNoWaitTimingTests {
                 private String gap = "";
                 private int first = -1;
                 private int second = -1;
+                private int click = -1;
                 private long banked0;
 
                 @Override
@@ -183,6 +186,9 @@ public final class SimNoWaitTimingTests {
                         if (!l.contains("] Ice Fill: ")) {
                             continue;
                         }
+                        if (click < 0 && l.contains(": clicked the reward chest at ")) {
+                            click = Integer.parseInt(l.substring(l.lastIndexOf('=') + 1).trim());
+                        }
                         if (first < 0 && l.contains(" opened (") && l.contains("; 1 of 2 done elapsedTicks=")) {
                             first = Integer.parseInt(l.substring(l.lastIndexOf('=') + 1).trim());
                         } else if (first >= 0 && second < 0 && l.contains(": clicked the reward chest at ")) {
@@ -211,6 +217,10 @@ public final class SimNoWaitTimingTests {
                         return "the two reward chests were not both claimed by the auto (first opened " + first
                                 + ", second clicked " + second + ")";
                     }
+                    if (aimed && click != 0) {
+                        return "the first reward chest was clicked " + click + " tick(s) after the solve (0: the body turned"
+                                + " onto it while the last hop was out)";
+                    }
                     return second - first <= 1 ? null : "the second reward chest was clicked " + (second - first)
                             + " ticks after the first one opened (1 is the turn): " + gap;
                 }
@@ -220,6 +230,122 @@ public final class SimNoWaitTimingTests {
                     return "second reward chest clicked " + (second - first) + " tick(s) after the first opened";
                 }
             };
+        }
+    }
+
+    /** 93-solve-icefill-chestaim (onetick2-1228): the body is on the chest before the finish, so its click goes the solve's own tick. */
+    public static final class IceFillChestAim extends IceFillChests {
+        public IceFillChestAim() {
+            super("icefill-chestaim", false);
+            aimed = true;
+        }
+    }
+
+    /**
+     * 93-solve-higherblaze-entrysneak (onetick2-1228): every name stand is down as the auto goes on, as on a teleport in,
+     * and goes up 8 ticks later. Sneak is sent while the list is empty, so the first warp's use goes the tick its spot is
+     * chosen. 93-solve-lowerblaze-entrysneak: the same where the first act is no warp; the sneak is let go again.
+     */
+    abstract static class EntrySneak extends SimPuzzleSolveTests.Base {
+        private static final int UP = 8;
+        private final boolean warps;
+
+        EntrySneak(String slug, String room, boolean warps) {
+            super(new SimPuzzleSolveTests.Spec(slug, room, "setAutoBlazeEnabled", "isAutoBlazeEnabled",
+                    "BlazeSolverConfig", "SimBlazePuzzle", 1, false, 75, SimPuzzleSolveTests.Approach.NONE,
+                    "BlazeSolverFeature.getOrderedBlazes"));
+            this.warps = warps;
+        }
+
+        private static void names(net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext ctx, int late) {
+            ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.puzzles.SimBlazePuzzle",
+                    "stageLabelsForTest", new Class<?>[]{int.class, int.class}, new Object[]{late, 1_000_000}));
+        }
+
+        @Override
+        SolveExtra extra() {
+            return new SolveExtra() {
+                private boolean down;
+                private boolean after = true;
+                private String warp;
+                private int seen;
+
+                @Override
+                void beforeAutoOn(net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext ctx) {
+                    names(ctx, 10);
+                    if (!warps) {
+                        // Down the shaft, where every blaze is in sight: the first act is a shot.
+                        ctx.runOnClient(mc -> mc.getSingleplayerServer().execute(() -> mc.getSingleplayerServer().getPlayerList()
+                                .getPlayers().get(0).teleportTo(-115.5, -46.0, -124.5)));
+                    }
+                    ctx.waitTicks(10);
+                }
+
+                @Override
+                void tick(net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext ctx, int t, int solvedAt,
+                          boolean container) {
+                    seen = t;
+                    if (t == UP) {
+                        down = ctx.computeOnClient(mc -> mc.player.getLastSentInput().shift());
+                        names(ctx, 0);
+                    } else if (t == UP + 8) {
+                        after = ctx.computeOnClient(mc -> mc.player.getLastSentInput().shift());
+                    }
+                    if (warp == null) {
+                        warp = LogTap.since(mark).stream().filter(l -> l.contains("] Blaze: repositioning onto ")).findFirst().orElse(null);
+                    }
+                }
+
+                @Override
+                boolean endsWhenSatisfied() {
+                    return true;
+                }
+
+                @Override
+                boolean satisfied() {
+                    return seen > UP + 8 && (!warps || warp != null);
+                }
+
+                @Override
+                String verdict(net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext ctx, int solvedAt) {
+                    if (!down) {
+                        return "no sneak was sent while the list was empty";
+                    }
+                    if (!warps) {
+                        String first = LogTap.since(mark).stream().filter(l -> l.contains("] Blaze: shot at ")
+                                || l.contains("] Blaze: repositioning onto ")).findFirst().orElse("nothing");
+                        if (!first.contains("] Blaze: shot at ")) {
+                            return "nothing tested: the first act was not a shot: " + first;
+                        }
+                        // A warp after that shot found the sneak up again; with none, the key is read.
+                        if (warp != null) {
+                            return warp.contains("already sneaking") ? "the entry sneak was still down at the warp after the shot: " + warp : null;
+                        }
+                        return after ? "the entry sneak was still down 8 ticks after the list came, with no warp" : null;
+                    }
+                    if (warp == null) {
+                        return "Auto Blaze never warped";
+                    }
+                    return warp.contains("already sneaking, the use now") ? null : "the first warp still waited a tick for the sneak: " + warp;
+                }
+
+                @Override
+                String summary() {
+                    return warps ? "the first warp's use went the tick its spot was chosen" : "the sneak was let go with no warp to use it";
+                }
+            };
+        }
+    }
+
+    public static final class BlazeEntrySneak extends EntrySneak {
+        public BlazeEntrySneak() {
+            super("higherblaze-entrysneak", "Higher Blaze", true);
+        }
+    }
+
+    public static final class BlazeEntrySneakDrop extends EntrySneak {
+        public BlazeEntrySneakDrop() {
+            super("lowerblaze-entrysneak", "Lower Blaze", false);
         }
     }
 
