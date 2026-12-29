@@ -97,6 +97,7 @@ public class PhonePlayTests implements FabricClientGameTest {
                 String end = all.lines()
                         .filter(l -> l.contains("direct line ended after") && l.contains("held back by {")).findFirst().orElse("");
                 System.out.println("[" + NAME + "] FACT " + end);
+                check(end.matches(".*room after 5/10/30 s of picture [1-9]\\d*/[-\\d]+/[-\\d]+, highest [1-9]\\d*.*"), "and about how its estimate climbed");
                 check(end.matches(".*picture \\d+x\\d+ typical, \\d+x\\d+ smallest; [1-9]\\d* fps typical.*sent [1-9]\\d* kbit/s.*room for [1-9]\\d* .*coarseness [1-9]\\d* of 51.*bandwidth=.*") && !end.contains("?"),
                         "the log's line about the picture: " + end);
             } catch (java.io.IOException e) {
