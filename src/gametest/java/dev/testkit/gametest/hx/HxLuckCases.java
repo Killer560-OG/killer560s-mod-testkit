@@ -261,6 +261,9 @@ final class HxLuckCases {
 
         // 2. Thrown with a real Q press, then picked back up: NOT a drop.
         int ex0 = c.onClient(mc -> (Integer) Mod.field(LD, "excludedPickups"));
+        // Items left lying in the server's world would be picked up too and push the dye into a slot given below.
+        c.server().command("kill @e[type=item]");
+        c.server().sync(30); // the console runs late: an unwaited kill can take the dye thrown below
         c.ctx().getInput().pressKey(o -> o.keyDrop);
         c.waitUntil("the dye left the inventory", mc -> mc.player.getInventory().getItem(5).isEmpty(), 40);
         c.ctx().waitTicks(10);
@@ -368,7 +371,7 @@ final class HxLuckCases {
         }
     }
 
-    /** Patch 0.27.3: "Removed Accessory Power from SPECIAL tier accessories"; Very Special keeps 5. */
+    /** Patch 0.27.3: "Removed Accessory Power from SPECIAL tier accessories"; Very Special gives none either. */
     private static void specialPower(Session c) {
         int special = c.onClient(mc -> (Integer) Mod.staticCall("accadvisor.AccessoryRanker", "mp", "SOME_SPECIAL", "SPECIAL"));
         int very = c.onClient(mc -> (Integer) Mod.staticCall("accadvisor.AccessoryRanker", "mp", "SOME_VS", "VERY_SPECIAL"));
@@ -376,7 +379,7 @@ final class HxLuckCases {
         c.note("Special " + special + ", Very Special " + very + ", Epic " + epic);
         int prism = c.onClient(mc -> (Integer) Mod.staticCall("accadvisor.AccessoryRanker", "mp", "RIFT_PRISM", "EPIC"));
         c.check(prism == 12, "Rift Prism power " + prism + ", want its rarity (EPIC 12), no flat 11 (patch 0.27.3)");
-        c.check(special == 0 && very == 5 && epic == 12, "Magical Power Special/Very Special/Epic = " + special + "/" + very + "/" + epic + ", want 0/5/12");
+        c.check(special == 0 && very == 0 && epic == 12, "Magical Power Special/Very Special/Epic = " + special + "/" + very + "/" + epic + ", want 0/0/12");
     }
 
     // ---- 1101-luck-share ---------------------------------------------------------------------------------------------

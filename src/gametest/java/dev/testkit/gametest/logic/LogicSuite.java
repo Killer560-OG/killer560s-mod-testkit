@@ -150,6 +150,10 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.run(ctx, "1120-logic-maxor-respawn", MagicFindCases::maxorRespawn);
         LogicCase.run(ctx, "1118-logic-patchprep-6172091", PatchPrep6172091Cases::run);
         LogicCase.run(ctx, "1208-logic-patchfix-6179435", PatchFix6179435Cases::run);
+        LogicCase.run(ctx, "1223-logic-gamedata-tables", GameData1223Cases::tables);
+        LogicCase.run(ctx, "1223-logic-gamedata-names", GameData1223Cases::names);
+        LogicCase.run(ctx, "1223-logic-gamedata-pricefeed", GameData1223Cases::priceFeed);
+        LogicCase.runOffClient(ctx, "1223-logic-gamedata-parsers", GameData1223Cases::parsers);
         DeadListenerCases.ctx = ctx;
         LogicCase.runOffClient(ctx, "1118-logic-deadlisteners-bar", DeadListenerCases::bar);
         // ---- Auto Report Bans (mod doc-ban-1101) - own block
@@ -275,6 +279,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.run(ctx, "1126-logic-pathfind-shortcut", PathfindBenchCases::shortcut);
         LogicCase.run(ctx, "1225-logic-pathfind-prefer", PathfindBenchCases::prefer);
         LogicCase.run(ctx, "1126-logic-pathfind-tour", PathfindBenchCases::tour);
+        LogicCase.run(ctx, "1223-logic-walkplan-far-goal", WalkPlan1223Cases::farGoal); // mod automation-start-hitches-1223
         LogicCase.run(ctx, "1223-logic-pv-numbers", PvNumbers1223Cases::numbers);
         Denick1213Cases.ctx = ctx;
         LogicCase.runOffClient(ctx, "1213-logic-denick-everyone", Denick1213Cases::everyone);
@@ -442,9 +447,11 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.runOffClient(ctx, "1202-logic-stcback-needed", AcModes1202Cases::stcNeeded);
         LogicCase.runOffClient(ctx, "1202-logic-stcback-missedinsta", AcModes1202Cases::stcMissedInsta);
         LogicCase.runOffClient(ctx, "1202-logic-stcback-comeback", AcModes1202Cases::stcComeBack);
+        LogicCase.runOffClient(ctx, "1223-logic-luck-kill-saves", LuckSaves1223Cases::saves); // mod luck-kill-saves-1223
         LogicCase.runOffClient(ctx, "1228-logic-stcpuzzles-order", StcPuzzles1228Cases::order);
         LogicCase.run(ctx, "1228-logic-stcpuzzles-config", StcPuzzles1228Cases::config);
         LogicCase.runOffClient(ctx, "1202-logic-ap-tourtie", c -> TourTie1202Cases.sameOrder(c, ctx));
+        LogicCase.runOffClient(ctx, "1223-logic-ap-order-cost", OrderCost1223Cases::cost); // mod ap-decide-hitch-1223
         LogicCase.runOffClient(ctx, "1129-logic-partyloop-plan", PartyLoop1129Cases::plan);
         LogicCase.runOffClient(ctx, "1129-logic-partyloop-wire", PartyLoop1129Cases::wire);
         LogicCase.runOffClient(ctx, "1129-logic-partyloop-smallroom", PartyLoop1129Cases::smallRoom);
