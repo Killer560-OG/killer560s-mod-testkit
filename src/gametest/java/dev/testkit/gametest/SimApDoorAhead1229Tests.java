@@ -103,7 +103,7 @@ public class SimApDoorAhead1229Tests implements FabricClientGameTest {
     private static String body(ClientGameTestContext ctx, List<String> failures, String name) {
         List<String> ones = ctx.computeOnClient(mc -> SimApDoorLeave1225Tests.LIKED.stream()
                 .filter(SimApDoorLeave1225Tests::oneCell).toList());
-        if (ones.size() < 3) {
+        if (ones.size() < 4) {
             failures.add("the premise failed: one-cell rooms " + ones);
             return "";
         }
@@ -111,9 +111,10 @@ public class SimApDoorAhead1229Tests implements FabricClientGameTest {
         drawn.put(0, "Entrance");
         drawn.put(1, ones.get(0));
         drawn.put(2, ones.get(1));
-        drawn.put(7, ones.get(2));
+        drawn.put(7, ones.get(3));
         String behind = ones.get(1);
-        String near = ones.get(2);
+        String near = ones.get(3);   // not Steps: no warp chain leads back out of it to the door
+        System.out.println("[" + name + "] drawn " + drawn);
         ctx.runOnClient(mc -> {
             mc.options.renderDistance().set(16);
             ModUnderTest.staticCall(SIM + "SimState", "enter", new Class<?>[]{String.class}, new Object[]{"gametest"});
