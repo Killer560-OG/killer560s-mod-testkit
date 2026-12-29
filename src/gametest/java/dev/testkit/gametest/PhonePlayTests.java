@@ -73,6 +73,7 @@ public class PhonePlayTests implements FabricClientGameTest {
                 b.js(ctx, "st={k:'s',n:0,h:0,x:0,y:0},quiet=false,setInterval(()=>{if(!quiet&&chan.s.readyState=='open'){st.n++;chan.s.send(JSON.stringify(st))}},40),1", 200);
                 watch(true);
                 moving();
+                weak();
                 hands();
                 screens();
                 sameTick();
@@ -90,6 +91,15 @@ public class PhonePlayTests implements FabricClientGameTest {
                     Mod.staticCall("util.SkyblockGate", "setEnabled", gate);
                 });
             }
+            try {
+                String end = java.nio.file.Files.readString(java.nio.file.Path.of("logs/latest.log"), java.nio.charset.StandardCharsets.UTF_8).lines()
+                        .filter(l -> l.contains("direct line ended after") && l.contains("held back by {")).findFirst().orElse("");
+                System.out.println("[" + NAME + "] FACT " + end);
+                check(end.matches(".*picture \\d+x\\d+ typical, \\d+x\\d+ smallest; [1-9]\\d* fps typical.*sent [1-9]\\d* kbit/s.*room for [1-9]\\d* .*coarseness [1-9]\\d* of 51.*bandwidth=.*") && !end.contains("?"),
+                        "the log's line about the picture: " + end);
+            } catch (java.io.IOException e) {
+                throw new AssertionError(e);
+            }
             rows.finish(NAME);
         });
     }
@@ -103,6 +113,40 @@ public class PhonePlayTests implements FabricClientGameTest {
     private void key(String id) { js("chan.o.send(JSON.stringify({k:'key',id:'" + id + "'}))"); }
 
     private void event(String o) { js("chan.o.send(JSON.stringify(" + o + "))"); }
+
+    private java.util.Map<?, ?> numbers(Object line) {
+        java.util.concurrent.CompletableFuture<java.util.Map<?, ?>> got = new java.util.concurrent.CompletableFuture<>();
+        Mod.call(line, "numbers", (java.util.function.Consumer<java.util.Map<?, ?>>) got::complete);
+        for (int i = 0; i < 2000 && !got.isDone(); i++) ctx.waitTick();
+        return got.getNow(java.util.Map.of());
+    }
+
+    private static double by(java.util.Map<?, ?> from, java.util.Map<?, ?> to, String what) { return ((Number) to.get(what)).doubleValue() - ((Number) from.get(what)).doubleValue(); }
+
+    /** What a weak signal does to a moving picture: the sender may use 500 kbit/s. */
+    private void weak() {
+        b.say(ctx, PhoneKit.body("view", "on", true, "fps", 60));
+        ctx.getInput().resizeWindow(1280, 720);
+        Object line = Mod.field(Mod.field("phonelink.PhoneDirect", "viewer"), "line");
+        for (int most : new int[]{1_500_000, 500_000, 250_000, 6_000_000}) {
+            Object sender = Mod.field(line, "sender"), p = Mod.call(sender, "getParameters");
+            Mod.setField(((java.util.List<?>) Mod.field(p, "encodings")).get(0), "maxBitrate", most);
+            Mod.call(sender, "setParameters", p);
+            for (int part = 0; part < 2; part++) {
+                java.util.Map<?, ?> from = numbers(line);
+                long end = System.currentTimeMillis() + 7_000;
+                while (System.currentTimeMillis() < end) {
+                    ctx.runOnClient(mc -> mc.player.setYRot(mc.player.getYRot() + 3));
+                    ctx.waitTick();
+                }
+                java.util.Map<?, ?> now = numbers(line);
+                System.out.println("[" + NAME + "] FACT at " + most / 1000 + " kbit/s: " + now.get("frameWidth") + "x" + now.get("frameHeight") + ", " + Math.round(by(from, now, "framesEncoded") / 7) + " fps, sent "
+                        + Math.round(by(from, now, "bytesSent") * 8 / 7000) + " kbit/s, coarseness " + Math.round(by(from, now, "qpSum") / by(from, now, "framesEncoded")) + " of 51, held back by " + now.get("qualityLimitationReason"));
+            }
+        }
+        ctx.getInput().resizeWindow(854, 480);
+        watch(true);
+    }
 
     private void watch(boolean on) {
         b.say(ctx, PhoneKit.body("view", "on", on, "fps", 30));

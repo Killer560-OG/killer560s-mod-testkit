@@ -747,6 +747,7 @@ public class PhonePortTests implements FabricClientGameTest {
         check(gw.passed.isEmpty(), "nothing came through");
         // The game gives this one up first: the phone hears of it at once and does not wait for its own clock.
         String told = hopeless("an address nobody is at", l -> {
+            l.b.offer = s -> s.replaceAll("(?m)^a=candidate:.*\\R", "");
             l.b.answer = s -> s.replaceAll("(?m)^a=candidate:.*\\R", "").replaceFirst("(?m)^(a=ice-ufrag)", "a=candidate:1 1 udp 2122260223 192.0.2.9 40000 typ host\r\n$1");
             return l;
         });
@@ -776,6 +777,7 @@ public class PhonePortTests implements FabricClientGameTest {
         check(lines.stream().noneMatch(s -> s.contains(lan.getHostAddress()) || s.contains(FakeGateway.EXTERNAL_IP) || s.contains("100.64.1.1")), "no address in " + lines.size() + " log lines");
         check(lines.stream().anyMatch(s -> s.contains("direct line try: up") && s.endsWith("router port: open")), "the try's line names the port");
         check(lines.stream().anyMatch(s -> s.contains("direct line try: no line (nodirect)") && s.matches(".*; tried.* host4>host4 \\d+x [1-9]\\d*/0/0.*")), "a failed try tells which ways were asked, and that nobody answered");
+        check(lines.stream().anyMatch(s -> s.contains("direct line, the last minute: picture ")), "a line about the picture once a minute");
         for (String n : new String[]{"look: error 714 open: error 725", "open: error 718", "open: HTTP 200", "by us lease 0", "by us lease 3600", "close: error 501"}) {
             check(lines.stream().anyMatch(s -> s.contains("router port") && s.contains(n)), "the router's own number is in the log: " + n);
         }
