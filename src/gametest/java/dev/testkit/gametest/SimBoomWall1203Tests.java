@@ -26,7 +26,8 @@ import java.util.concurrent.atomic.AtomicReference;
  * trip lands in the corridor beyond it and nothing opens the wall, so the route never starts ("did not arm - skipped").
  * On the sim floor with Silver Sword, the route's one node is put in that pocket and Auto Secret starts from the corridor:
  * with a Superboom in the hotbar it must blow the wall and start the route; without one it says so once and does not
- * stand there. The wall and pocket are found from the world, not named.
+ * stand there, from the corridor and from across the floor, where the warps land him above the pocket with no brick in
+ * reach. The wall and pocket are found from the world, not named.
  */
 public class SimBoomWall1203Tests implements FabricClientGameTest {
 
@@ -87,12 +88,14 @@ public class SimBoomWall1203Tests implements FabricClientGameTest {
         });
         List<String> failures = new ArrayList<>();
         try {
-            for (boolean boom : new boolean[]{true, false}) {
+            for (int run = 0; run < 3; run++) {
+                boolean boom = run == 0;
+                boolean far = run == 2;
                 List<String> f = new ArrayList<>();
-                String label = boom ? "with a Superboom" : "without one";
+                String label = boom ? "with a Superboom" : far ? "without one, from far" : "without one";
                 try {
                     SimPlannerGapsTests.buildFloor(ctx, NAME, SimAcHypeHops1127Tests.CODE);
-                    body(ctx, f, boom, label);
+                    body(ctx, f, boom, far, label);
                 } finally {
                     stopAutoSecret(ctx);
                 }
@@ -161,7 +164,7 @@ public class SimBoomWall1203Tests implements FabricClientGameTest {
     }
 
     /** The open cells joined to {@code from}, or null once there are more than {@code limit}. */
-    private static Set<BlockPos> flood(Level level, BlockPos from, int limit) {
+    static Set<BlockPos> flood(Level level, BlockPos from, int limit) {
         Set<BlockPos> seen = new HashSet<>();
         ArrayDeque<BlockPos> q = new ArrayDeque<>();
         seen.add(from);
@@ -229,8 +232,9 @@ public class SimBoomWall1203Tests implements FabricClientGameTest {
         return null;
     }
 
-    private static void body(ClientGameTestContext ctx, List<String> failures, boolean boom, String label) {
+    private static void body(ClientGameTestContext ctx, List<String> failures, boolean boom, boolean far, String label) {
         giveItems(ctx, boom);
+        Vec3 home = ctx.computeOnClient(mc -> mc.player.position());
         List<SimAutoSecretTests.Room> rooms = ctx.computeOnClient(SimAutoSecretTests::readRooms);
         SimAutoSecretTests.Room sword = rooms.stream().filter(r -> r.name().equals(ROOM)).findFirst().orElse(null);
         if (sword == null) {
@@ -268,6 +272,10 @@ public class SimBoomWall1203Tests implements FabricClientGameTest {
         Map<String, JsonObject> routes = new LinkedHashMap<>();
         routes.put(ROOM, ctx.computeOnClient(mc -> SimAsDomeNoWay1128Tests.nodeAt(ROOM, sword.id(), goalFeet)));
         SimAutoSecretTests.writeRoutes(ctx, routes);
+        if (far && !SimPlannerGapsTests.place(ctx, home)) {
+            failures.add("could not stand him back at " + home);
+            return;
+        }
         ctx.waitTicks(20);
         int startsBefore = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(ROUTE_EXEC, "starts"));
         long mark = LogTap.mark();
@@ -302,6 +310,10 @@ public class SimBoomWall1203Tests implements FabricClientGameTest {
                 + tick + " at " + at);
         boolean boomed = has(mark, "shut in by a cracked-brick wall: Superboom on", "");
         boolean said = has(mark, "no Superboom in the hotbar", "");
+        boolean warped = LogTap.since(mark).stream().anyMatch(l -> l.matches(".*\\[Path\\] running ([2-9]|\\d\\d+) warp.*"));
+        if (far && !warped) {
+            failures.add("the trip from far was not 2 warps or more: nothing proven");
+        }
         if (boom) {
             if (!boomed) {
                 failures.add("Auto Secret never blew the wall");
