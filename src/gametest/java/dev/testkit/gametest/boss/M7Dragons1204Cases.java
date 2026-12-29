@@ -155,6 +155,7 @@ final class M7Dragons1204Cases {
                 .with(CFG, "TitleMode", priorityMode).with(CFG, "DragonPriority", false).with(CFG, "SendTime", true)
                 .with(CFG, "SendArrows", true)) {
             c.onClient(mc -> Mod.staticCall("witherdragons.WitherDragon", "resetAll"));  // an earlier case may have left Red ALIVE
+            c.server().command("forceload add 27 59"); // in a chunk that is still loading nobody sees the dragon, and kill misses it
             bossPhase(c);
             c.hx().chat("[BOSS] Wither King: You... again?");
             c.ctx().waitTicks(3);
@@ -184,6 +185,7 @@ final class M7Dragons1204Cases {
                     "no 'alive for ... arrows hit' line for the no-burst dragon's death");
         } finally {
             c.server().command("kill @e[type=minecraft:ender_dragon,tag=tk1204dragon]");
+            c.server().command("forceload remove 27 59");
             c.hx().sidebarClear();
             c.hx().call("dungeon.tp", "x", -619.5, "y", 151.0, "z", -619.5, "yaw", 0f, "pitch", 0f);
             c.ctx().waitTicks(5);
