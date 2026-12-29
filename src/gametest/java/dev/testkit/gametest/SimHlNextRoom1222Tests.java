@@ -300,7 +300,8 @@ public class SimHlNextRoom1222Tests implements FabricClientGameTest {
         });
     }
 
-    /** Client thread: the room he is in, a room a door from it the map shows unopened, and a room a door past that one. */
+    /** Client thread: the room he is in, a room a door from it (one the map shows
+     *  unopened where there is one: the room behind the gate reads opened from the start), and a room a door past that one. */
     private static Scene scene() {
         Object layout = ModUnderTest.staticCall(LAYOUT, "current");
         int here = (Integer) ModUnderTest.call(layout, "currentRoom", new Class<?>[]{}, new Object[]{});
@@ -308,9 +309,12 @@ public class SimHlNextRoom1222Tests implements FabricClientGameTest {
             return new Scene("none", null, null, null, null, "he stands in no room");
         }
         List<Integer> around = neighbors(layout, here);
-        for (int next : around) {
-            if (frame(layout, next) == null || (Boolean) ModUnderTest.staticCall(HELD_MAP, "roomOpened",
-                    new Class<?>[]{int.class}, new Object[]{tiles(layout, next)[0]})) {
+        // Unopened first; the highlight itself does not read it (the room behind the gate is opened on Hypixel too).
+        List<Integer> order = new ArrayList<>(around);
+        order.sort(java.util.Comparator.comparing(r -> (Boolean) ModUnderTest.staticCall(HELD_MAP, "roomOpened",
+                new Class<?>[]{int.class}, new Object[]{tiles(layout, r)[0]})));
+        for (int next : order) {
+            if (frame(layout, next) == null) {
                 continue;
             }
             for (int far : neighbors(layout, next)) {
@@ -324,7 +328,7 @@ public class SimHlNextRoom1222Tests implements FabricClientGameTest {
             }
         }
         return new Scene(roomName(layout, here), null, null, null, null, "rooms a door from " + roomName(layout, here) + ": "
-                + around.stream().map(r -> roomName(layout, r)).toList() + ", none unopened with a room behind it");
+                + around.stream().map(r -> roomName(layout, r)).toList() + ", none with a room behind it");
     }
 
     /** Gives the room one spawn spot, the block at its first cell's center, and returns that block. */
