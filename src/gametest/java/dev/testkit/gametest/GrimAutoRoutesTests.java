@@ -14561,6 +14561,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             JsonObject bat = node("BAT", 14, 14, 0f, 10f);
             bat.addProperty("start", true);
             writeRoute(ctx, List.of(bat));
+            forgetRunMemory(ctx); // the last case's killed bat is counted a few ticks after it goes
             ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(7));
             boolean swaps = act == dev.testkit.gametest.SameTick.Act.SWAP;
             if (swaps) {
