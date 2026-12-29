@@ -29,11 +29,11 @@ final class PathfindBenchCases {
     private static final String AC = "livemap.autoclear.";
     private static final String PF = "pathfinding.";
     private static final double RANGE = 60.0;
-    private static final int TY = 4;
+    static final int TY = 4;
     /** The start, on the pillar. */
-    private static final double SX = 10.5;
-    private static final double SY = TY + 11.0;
-    private static final double SZ = 12.5;
+    static final double SX = 10.5;
+    static final double SY = TY + 11.0;
+    static final double SZ = 12.5;
     /** The landing behind the wall, on the tile's center. */
     private static final int MIDDLE_X = 38;
 
@@ -86,7 +86,7 @@ final class PathfindBenchCases {
     }
 
     /** One of the planner's one-method interfaces. */
-    private static Object stub(Class<?> type, java.util.function.Function<Object[], Object> answer) {
+    static Object stub(Class<?> type, java.util.function.Function<Object[], Object> answer) {
         return Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type}, (p, m, a) -> switch (m.getName()) {
             case "hashCode" -> System.identityHashCode(p);
             case "equals" -> p == a[0];
@@ -96,7 +96,7 @@ final class PathfindBenchCases {
     }
 
     /** ExactBench.lip: a stone floor at y 4, one stone in front of the goal, the start's pillar at x 10. */
-    private static boolean stone(int x, int y, int z) {
+    static boolean stone(int x, int y, int z) {
         if (x < 1 || x > 46 || z < 1 || z > 22 || y < 0) {
             return false;
         }
@@ -104,7 +104,7 @@ final class PathfindBenchCases {
     }
 
     /** The whole little world, warm. */
-    private static Object graph(Object grid, boolean shortcut) throws Exception {
+    static Object graph(Object grid, boolean shortcut) throws Exception {
         Class<?> ruleI = Mod.cls(AC + "WarpGraph$LandingRule");
         Class<?> wgc = Mod.cls(AC + "WarpGraph");
         Constructor<?> wc = wgc.getDeclaredConstructor(double.class, double.class, int.class, ruleI, int.class, int.class);
@@ -120,7 +120,7 @@ final class PathfindBenchCases {
         return g;
     }
 
-    private static Method method(Class<?> owner, String name, int parameters) {
+    static Method method(Class<?> owner, String name, int parameters) {
         for (Method m : owner.getDeclaredMethods()) {
             if (m.getName().equals(name) && m.getParameterCount() == parameters) {
                 m.setAccessible(true);
