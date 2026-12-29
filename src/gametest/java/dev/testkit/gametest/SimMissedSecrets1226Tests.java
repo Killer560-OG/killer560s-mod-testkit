@@ -28,6 +28,9 @@ public class SimMissedSecrets1226Tests implements FabricClientGameTest {
     static final String DEAR = "1226-sim-missed-dear";
     /** Bridges with his route, which skips the far chest (rel 41,52,21): left until nothing else is, then fetched. */
     static final String BRIDGES = "1227-sim-missed-bridges";
+    /** clear-end-greenroom-1227: the Autopilot card on; the held chest first, then the green room, no turning back. */
+    private static final String GREEN = "1227-sim-greenroom-chest";
+    private static final String PILOT = "com.killer560.hub.autosecret.DungeonsAutopilot";
     static final String RESTART = "1227-sim-missed-restart";
     static final String PLAN = "1226-logic-missed-planner";
     /** inv-full-route-1228: ON with no room in his inventory: the item is left at once, not waited out twice. */
@@ -177,7 +180,7 @@ public class SimMissedSecrets1226Tests implements FabricClientGameTest {
                 first = e;
             }
         }
-        for (String name : new String[]{ON, OFF, DEAR, BRIDGES, RESTART, FULL}) {
+        for (String name : new String[]{ON, OFF, DEAR, BRIDGES, RESTART, GREEN, FULL}) {
             try {
                 one(ctx, name);
             } catch (AssertionError e) {
@@ -206,7 +209,7 @@ public class SimMissedSecrets1226Tests implements FabricClientGameTest {
         }
         Scenario.ensureRoomDatabase(ctx);
         ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.RoomLibrary", "forceReload"));
-        ctx.waitFor(mc -> (Boolean) ModUnderTest.staticCall("com.killer560.hub.roomsim.RoomLibrary", "isReady"));
+        ctx.waitFor(mc -> (Boolean) ModUnderTest.staticCall("com.killer560.hub.roomsim.RoomLibrary", "isReady"), 2400);
         int renderBefore = ctx.computeOnClient(mc -> mc.options.renderDistance().get());
         ctx.runOnClient(mc -> {
             mc.options.renderDistance().set(16);
@@ -223,7 +226,7 @@ public class SimMissedSecrets1226Tests implements FabricClientGameTest {
         String routesBefore = null;
         try {
             routesBefore = java.nio.file.Files.exists(routesFile) ? java.nio.file.Files.readString(routesFile) : null;
-            if (BRIDGES.equals(name) || RESTART.equals(name)) {
+            if (BRIDGES.equals(name) || RESTART.equals(name) || GREEN.equals(name)) {
                 // Not buildFloor: two rooms never reach the floor graph size it waits for.
                 SimPlannerGapsTests.pasteFloor(ctx, name, ctx.computeOnClient(mc -> bridgesFloor()));
                 ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.SimRun", "begin",
@@ -430,6 +433,10 @@ public class SimMissedSecrets1226Tests implements FabricClientGameTest {
         boolean restart = RESTART.equals(name);
         ctx.runOnClient(mc -> switchOn(!restart));
         SimAutopilotTests.setMode(ctx, "SOLO", false);
+        if (GREEN.equals(name)) {
+            greenRoom(ctx, name, chest, failures);
+            return;
+        }
         List<String> log = run(ctx, name, 2400, l -> l.stream().anyMatch(x -> x.contains("route Bridges finished"))
                 && (restart || l.stream().anyMatch(x -> x.contains("[MissedSecrets] Bridges: chest 41,52,21 taken"))), failures);
         if (log.stream().noneMatch(l -> l.contains("route Bridges finished"))) {
@@ -471,6 +478,41 @@ public class SimMissedSecrets1226Tests implements FabricClientGameTest {
         if (!opened(ctx, chest) || log.stream().noneMatch(l -> l.contains("[MissedSecrets] Bridges: chest 41,52,21 taken"))) {
             failures.add("the chest the route skips was not opened");
         }
+    }
+
+    private static void greenRoom(ClientGameTestContext ctx, String name, BlockPos chest, List<String> failures) {
+        ctx.runOnClient(mc -> {
+            Object as = ModUnderTest.config(AS_CONFIG);
+            Object none = ModUnderTest.enumValue(AS_CONFIG + "$BloodRush", "NONE");
+            ModUnderTest.call(as, "setBloodRush", new Class<?>[]{none.getClass()}, new Object[]{none});
+            ModUnderTest.set(as, "setBloodFirst", false);
+        });
+        long mark = LogTap.mark();
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(PILOT, "setOn", new Class<?>[]{boolean.class}, new Object[]{true}));
+        for (int t = 0; t < 2400; t++) {
+            ctx.waitTicks(1);
+            if (t % 20 == 19 && first(LogTap.since(mark), "end trip is over") >= 0) {
+                break;
+            }
+        }
+        ctx.waitTicks(80);
+        List<String> log = LogTap.since(mark);
+        int taken = first(log, "[MissedSecrets] Bridges: chest 41,52,21 taken"), go = first(log, "the run is over (");
+        if (taken < 0 || !opened(ctx, chest)) {
+            failures.add("the held chest was not taken - not a reproduction");
+        }
+        if (go < 0 || go < taken) {
+            failures.add("the green room trip did not start after the chest (chest line " + taken + ", trip line " + go + ")");
+        } else if (log.subList(go, log.size()).stream().anyMatch(l -> l.contains("[MissedSecrets] Bridges:") // a trip line; the route outcome record is not one
+                || l.contains("back to Bridges") || l.contains("target Bridges"))) {
+            failures.add("he turned back toward the chest after setting off for the green room");
+        }
+        String here = SimTrapRoutes1121Tests.liveRoomName(ctx);
+        if (!"Entrance".equals(here) || first(log, "in the green room") < 0) {
+            failures.add("he ended in " + here + ", not the green room");
+        }
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(PILOT, "setOn", new Class<?>[]{boolean.class}, new Object[]{false}));
+        System.out.println("[" + name + "] chest line " + taken + ", green room trip line " + go + ", ended in " + here);
     }
 
     private static int first(List<String> log, String part) {
