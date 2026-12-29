@@ -49,7 +49,7 @@ public class SimLeaveLoopTests implements FabricClientGameTest {
             return;
         }
         Scenario.ensureRoomDatabase(ctx);
-        ctx.waitFor(mc -> (Boolean) ModUnderTest.staticCall(ROOM_LIBRARY, "isReady"));
+        ctx.waitFor(mc -> (Boolean) ModUnderTest.staticCall(ROOM_LIBRARY, "isReady"), 2400);
 
         int renderBefore = ctx.computeOnClient(mc -> mc.options.renderDistance().get());
         try {

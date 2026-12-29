@@ -27,6 +27,7 @@
 		"MixinHiddenWindow",
 		"MixinNoGrabConfineMouse",
 		"MixinNoGrabModWindow",
+		"MixinNoGrabResync",
 		"MixinNoGrabTick",
 		"MixinNoGrabWindow",
 		"MixinOutboundPackets",
