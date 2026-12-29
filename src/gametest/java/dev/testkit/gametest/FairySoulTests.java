@@ -1309,7 +1309,8 @@ public class FairySoulTests implements FabricClientGameTest {
             } else {
                 TestMap.on(server).floor(cx - 10, 150, cz - 10, cx + 10, cz + 10)
                         .fill(cx - 10, 151, cz - 10, cx + 10, 156, cz + 10, "air")
-                        .survival().surface(151).spawn(cx - 1.5, cz + 0.5, -90f).build();
+                        // His right click goes where he looks: facing the soul he takes it himself and the feature has nothing left.
+                        .survival().surface(151).spawn(cx - 1.5, cz + 0.5, act == SameTick.Act.USE_CLICK ? 90f : -90f).build();
             }
         }, (server, scenario) -> {
             java.util.function.BooleanSupplier locked = () -> (Boolean) Mod.staticCall("pathfinding.WalkCamera", "isLocked")
