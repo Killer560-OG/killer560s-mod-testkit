@@ -65,6 +65,7 @@ final class EventLog1202Cases {
     static void ring(LogicCase c) throws Exception {
         boolean was = (Boolean) Mod.call(cfg(), "isRecordEvents");
         Path tmp = Files.createTempFile("killer560smod-evlogtest", ".json");
+        Files.delete(tmp); // an empty file reads as a broken config, and its backup stayed in the temp folder after every run
         try {
             c.eq("the event log is ON in a fresh config", true, freshDefault());
             Mod.call(cfg(), "setRecordEvents", true);
