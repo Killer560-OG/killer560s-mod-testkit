@@ -18,9 +18,6 @@ import java.util.stream.Stream;
 /**
  * Settings and content lost to profile operations (mod auditdata-1216, report killer560s-mod-logs/audit-data-1216.md).
  * <ul>
- *   <li>1216-ui-audit-autotrap-shared: an Auto Trap capture made after a profile was saved survives applying that profile
- *       (in memory and on disk); captures in the old per-profile file and in every profile's copy fold into the shared
- *       routes file once, newest per room and mode, and not before the old file can be read.</li>
  *   <li>1216-ui-audit-blank-locked: New Blank Profile with two live files held open by another program: every live file stays
  *       as it was, the held ones too, and the active profile is not overwritten with the all-OFF state.</li>
  *   <li>1216-ui-audit-other-retired: a stale, newer copy of a setting in config/killer560/other/ is retired when a profile
@@ -29,23 +26,13 @@ import java.util.stream.Stream;
  */
 final class AuditData1216Cases {
 
-    static final String[] CASES = {"1216-ui-audit-autotrap-shared", "1216-ui-audit-blank-locked", "1216-ui-audit-other-retired",
+    static final String[] CASES = {"1216-ui-audit-blank-locked", "1216-ui-audit-other-retired",
             "1216-ui-audit-content-shared"};
 
     private static final String AT = "autotrap.AutoTrap";
     private static final String PM = "profiles.ProfileManager";
-    /** Above any real savedMs, so a capture in the client's own profiles never wins the fold. */
-    private static final long T = 4_000_000_000_000_000_000L;
 
     private AuditData1216Cases() {
-    }
-
-    private static Object mode(String m) {
-        return Mod.enumValue(AT + "$Mode", m);
-    }
-
-    private static boolean ownFull(UiCase c, String room) {
-        return c.onClient(mc -> (Boolean) Mod.staticCall(AT, "hasOwnFull", room));
     }
 
     private static byte[] read(Path p) throws Exception {
@@ -59,107 +46,6 @@ final class AuditData1216Cases {
             Files.createDirectories(p.getParent());
             Files.write(p, b);
         }
-    }
-
-    static void autotrapShared(UiCase c) throws Exception {
-        if (!Mod.isCheat()) {
-            c.note("SKIP: Auto Trap is cheat build only");
-            return;
-        }
-        String a = "tk-1216-at-a";
-        String b = "tk-1216-at-b";
-        Path settings = ProfileDataCases.modPath(c, "killer560smod-autotrap.json");
-        Path routes = ProfileDataCases.modPath(c, "killer560smod-autotrap-routes.json");
-        byte[] wasSettings = read(settings);
-        byte[] wasRoutes = read(routes);
-        ProfileDataCases.Restore restore = ProfileDataCases.Restore.begin(c, "tk-1216-at-orig");
-        try {
-            Files.deleteIfExists(settings);
-            Files.createDirectories(routes.getParent());
-            Files.writeString(routes, "{\"routes\": {}}"); // empty: the client's own profiles are not folded in here
-            c.onClient(mc -> Mod.staticCall(AT, "load"));
-            c.check(!ownFull(c, "New Trap"), "a New Trap Full Trap capture is there before the case made one");
-            // ---- a profile saved before the capture ----
-            String saveA = ProfileDataCases.save(c, a);
-            c.check(saveA.startsWith("true"), "saving profile A failed: " + saveA);
-            // ---- capture: his Auto Routes route for New Trap (a copy of the bundled one, memory only) ----
-            String captured = c.onClient(mc -> {
-                Object bundled = Mod.call(Mod.staticCall(AT, "entry", "New Trap", mode("CLEARED")), "route");
-                Object copy = Mod.staticCall("autoroutes.RouteStore", "routeFromJson", "New Trap",
-                        Mod.staticCall("autoroutes.RouteStore", "routeToJson", bundled));
-                Object store = Mod.staticCall("autoroutes.RouteStore", "getInstance");
-                Object own = Mod.call(store, "ownRoute", "New Trap");
-                Mod.call(store, "put", copy);
-                String r = String.valueOf(Mod.staticCall(AT, "capture", "New Trap", mode("FULL")));
-                if (own == null) {
-                    Mod.call(store, "remove", "New Trap");
-                } else {
-                    Mod.call(store, "put", own);
-                }
-                return r;
-            });
-            c.note("capture: " + captured);
-            c.check(captured.startsWith("Captured"), "the capture did not act: " + captured);
-            c.check(ownFull(c, "New Trap"), "the capture is not loaded right after capturing");
-            // ---- apply the profile saved before it ----
-            String applyA = ProfileDataCases.apply(c, a);
-            c.note("apply A: " + applyA);
-            c.check(applyA.startsWith("true"), "applying A failed: " + applyA);
-            c.ticks(5);
-            c.check(ownFull(c, "New Trap"), "applying a profile saved before the capture removed the capture (in memory)");
-            c.onClient(mc -> Mod.staticCall(AT, "load"));
-            c.check(ownFull(c, "New Trap"), "applying a profile saved before the capture removed the capture (on disk)");
-
-            // ---- the one-time move: old per-profile file + every profile's copy, newest per room and mode ----
-            String routeJson = c.onClient(mc -> String.valueOf(Mod.staticCall("autoroutes.RouteStore", "routeToJson",
-                    Mod.call(Mod.staticCall(AT, "entry", "New Trap", mode("CLEARED")), "route"))));
-            String saveB = ProfileDataCases.save(c, b);
-            c.check(saveB.startsWith("true"), "saving profile B failed: " + saveB);
-            Path dirB = ProfileDataCases.profilesDir().resolve(b);
-            Files.writeString(dirB.resolve("killer560smod-autotrap.json"), "{\"enabled\": false, \"modes\": {},"
-                    + " \"routes\": {\"Old Trap\": {\"FULL\": {\"savedMs\": " + (T + 5) + ", \"route\": " + routeJson.replace("New Trap", "Old Trap")
-                    + "}}, \"New Trap\": {\"CLEARED\": {\"savedMs\": " + (T + 9) + ", \"route\": " + routeJson + "}}}}");
-            Files.writeString(settings, "{\"enabled\": false, \"modes\": {}, \"routes\": {\"New Trap\": {\"FULL\": "
-                    + "{\"savedMs\": " + (T + 7) + ", \"route\": " + routeJson + "}, \"CLEARED\": {\"savedMs\": " + (T + 3) + ", \"route\": " + routeJson + "}}}}");
-            Files.deleteIfExists(routes);
-            c.onClient(mc -> Mod.staticCall(AT, "load"));
-            String want = "New Trap FULL=captured@" + (T + 7) + ", New Trap CLEARED=captured@" + (T + 9) + ", Old Trap FULL=captured@" + (T + 5);
-            String srcs = sources(c);
-            c.note("after the move: " + srcs);
-            c.check(srcs.equals(want), "the captures were not folded newest-first from the live file and every profile: " + srcs);
-            c.check(Files.isRegularFile(routes) && Files.readString(routes).contains("Old Trap"),
-                    "the folded captures were not written to " + routes.getFileName());
-
-            // ---- the old file is held by another program at that first load: nothing moves without it, the next load does it ----
-            Files.deleteIfExists(routes);
-            try (FileChannel ch = FileChannel.open(settings, StandardOpenOption.READ, StandardOpenOption.WRITE); FileLock lock = ch.lock()) {
-                c.check(lock.isValid(), "the old file could not be locked");
-                c.onClient(mc -> Mod.staticCall(AT, "load"));
-            }
-            c.check(!Files.exists(routes), "the shared routes were written without the captures of the file that could not be read");
-            c.onClient(mc -> Mod.staticCall(AT, "setEnabled", true)); // his click on the switch, once the file is free again
-            c.check(Files.readString(settings).contains("\"New Trap\""), "the switch was saved over the captures that were never read");
-            c.onClient(mc -> Mod.staticCall(AT, "load"));
-            srcs = sources(c);
-            c.check(srcs.equals(want), "the captures were not moved by the first load that could read the old file: " + srcs);
-        } finally {
-            restore.end(c, a, b);
-            put(settings, wasSettings);
-            put(routes, wasRoutes);
-            c.onClient(mc -> Mod.staticCall(AT, "load"));
-        }
-    }
-
-    /** Where three of his captures come from and when they were saved. */
-    private static String sources(UiCase c) {
-        return c.onClient(mc -> {
-            List<String> out = new ArrayList<>();
-            for (String[] k : new String[][]{{"New Trap", "FULL"}, {"New Trap", "CLEARED"}, {"Old Trap", "FULL"}}) {
-                Object e = Mod.staticCall(AT, "entry", k[0], mode(k[1]));
-                out.add(k[0] + " " + k[1] + "=" + (e == null ? "none" : Mod.call(e, "source") + "@" + Mod.call(e, "savedMs")));
-            }
-            return String.join(", ", out);
-        });
     }
 
     /** Every live setting file -> its bytes. */

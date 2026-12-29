@@ -21,7 +21,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  */
 final class ItemListCache1223Cases {
     private static final String DATA = "pricetooltip.PriceData";
-    private static final List<String> STATE = List.of("items", "itemsFetchedAt", "pricesFetchedAt", "lastAttemptAt", "lastOtherUseAt");
+    private static final List<String> STATE = List.of("items", "itemsFetchedAt", "pricesFetchedAt", "lastOtherUseAt");
     private static final String RING = "{\"id\":\"TK_RING\",\"name\":\"Zz Ring\",\"category\":\"ACCESSORY\",\"origin\":\"RIFT\",\"obtainment\":\"Found\"}";
     private static final String SKIN = "{\"id\":\"TK_SKIN\",\"name\":\"Zz Skin\",\"category\":\"COSMETIC\"}";
 
@@ -89,7 +89,7 @@ final class ItemListCache1223Cases {
         Mod.setField(DATA, "items", Map.of());
         Mod.setField(DATA, "itemsFetchedAt", 0L);
         Mod.setField(DATA, "pricesFetchedAt", now);
-        Mod.setField(DATA, "lastAttemptAt", 0L);
+        BackoffCases.due(DATA);
         Mod.setField(DATA, "lastOtherUseAt", now);
         Mod.staticCall(DATA, "loadDiskCache");
     }

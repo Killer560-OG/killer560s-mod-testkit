@@ -399,8 +399,8 @@ public final class GameData1223Cases {
     static void priceFeed(LogicCase c) throws Exception {
         String offline = System.getProperty("killer560.net.offline");
         String repo = "itembrowser.SkyblockItemRepository";
-        Object asked = Mod.field(repo, "lastAttemptAtMs"), fetched = Mod.field(repo, "lastFetchAtMs");
-        Mod.setField(repo, "lastAttemptAtMs", System.currentTimeMillis()); // the list never asks Hypixel while the next lines let calls out
+        Object next = Mod.field(repo, "retryAtMs"), failed = Mod.field(repo, "failures"), fetched = Mod.field(repo, "lastFetchAtMs");
+        Mod.setField(repo, "retryAtMs", System.currentTimeMillis() + 3_600_000L); // the list never asks Hypixel while the next lines let calls out
         Object items = Mod.staticCall(repo, "getItems");
         System.clearProperty("killer560.net.offline"); // the client below answers itself, nothing leaves the PC
         try {
@@ -462,12 +462,17 @@ public final class GameData1223Cases {
             refresh(prices);
             c.check("the price feed reads the item list before a menu asks for it", (Boolean) Mod.field(repo, "triedCache"), "not read");
             Mod.setField(repo, "lastFetchAtMs", 0L);
-            Mod.setField(repo, "lastAttemptAtMs", 0L);
+            Mod.setField(repo, "retryAtMs", 0L);
             refresh(prices);
-            c.check("and has a list over 12 hours old fetched again", (Long) Mod.field(repo, "lastAttemptAtMs") > 0, "Hypixel was not asked");
+            // The fetch ends on its own thread and only then sets the next time it may start.
+            for (int i = 0; i < 200 && (Long) Mod.field(repo, "retryAtMs") == 0; i++) {
+                Thread.sleep(25);
+            }
+            c.check("and has a list over 12 hours old fetched again", (Long) Mod.field(repo, "retryAtMs") > 0, "Hypixel was not asked");
         } finally {
             Mod.staticCall(repo, "setItems", items);
-            Mod.setField(repo, "lastAttemptAtMs", asked);
+            Mod.setField(repo, "retryAtMs", next);
+            Mod.setField(repo, "failures", failed);
             Mod.setField(repo, "lastFetchAtMs", fetched);
             if (offline == null) {
                 System.clearProperty("killer560.net.offline");
