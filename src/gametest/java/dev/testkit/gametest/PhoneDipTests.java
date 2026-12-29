@@ -120,6 +120,28 @@ public class PhoneDipTests implements FabricClientGameTest {
             moves(after);
             check(full <= 7, "full size soon after a dip: " + full + " s");
         }
+        nearNothing();
+    }
+
+    /** With an estimate under the library's lowest speed a look still asks for limits it takes. */
+    private void nearNothing() {
+        Object room;
+        try {
+            var make = Mod.cls("phonelink.PhoneRoom").getDeclaredConstructor(double.class);
+            make.setAccessible(true);
+            room = make.newInstance(6000.0);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
+        double first = (Double) Mod.call(room, "look", 60.0, 1000L), none = (Double) Mod.call(room, "look", 60.0, 1500L), next = (Double) Mod.call(room, "look", 60.0, 2500L);
+        check(first == 180 && none == 0 && next == 120, "looks from 60 kbit/s: " + first + ", " + none + ", " + next);
+        for (double more : new double[]{first, next}) {
+            int[] l = (int[]) Mod.call(line, "limits", 60_000, (int) (more * 1000));
+            check(l[0] > 150_000 && l[1] > l[0], "limits from 60 to " + more + " kbit/s: " + l[0] + ", " + l[1]);
+            Mod.call(line, "seek", 60_000, (int) (more * 1000));
+        }
+        run("after looks from 60", 6000, 5);
+        check(run("and then", 6000, 10).stream().anyMatch(x -> x.room > 1000), "the looks go on after that");
     }
 
     /** How many seconds passed before one with the full size. */
