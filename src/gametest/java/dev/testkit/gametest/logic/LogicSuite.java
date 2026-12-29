@@ -142,6 +142,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.run(ctx, "1215-logic-freeze-async-save", FreezeAsyncSaveCases::run);
         LogicCase.run(ctx, "1104-logic-scanaudit", ScanAuditCases::scanAudit);
         LogicCase.run(ctx, "1116-logic-bloodrush-table", BloodRushTableCases::table);
+        LogicCase.run(ctx, "1223-logic-bloodrush-corners", BloodRushTableCases::corners);
         LogicCase.run(ctx, "1117-logic-onejar", OneJarCases::run);
         LogicCase.run(ctx, "1225-logic-ticks-guarded", TicksGuarded1225Cases::run);
         LogicCase.run(ctx, "1117-logic-rngmeter-superpairs", RngMeterListCases::superpairs);
