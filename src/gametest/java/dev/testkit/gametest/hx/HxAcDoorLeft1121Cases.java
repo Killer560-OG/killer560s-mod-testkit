@@ -1,6 +1,7 @@
 package dev.testkit.gametest.hx;
 
 import dev.testkit.gametest.SameTick;
+import dev.testkit.gametest.ZpewMultiTickTests.GapMeter;
 import dev.testkit.gametest.mod.Mod;
 
 import net.minecraft.core.BlockPos;
@@ -102,6 +103,7 @@ final class HxAcDoorLeft1121Cases {
             default -> null;
         };
         SameTick st = null;
+        GapMeter pings = new GapMeter();
         try {
             BlockPos door = stage(c, act == SameTick.Act.ATTACK);
             long since = c.hx().head();
@@ -137,6 +139,7 @@ final class HxAcDoorLeft1121Cases {
                 });
             }
             clean(c);
+            pings.acceptStall(c::note);
         }
     }
 
@@ -146,6 +149,7 @@ final class HxAcDoorLeft1121Cases {
             return;
         }
         SameTick st = null;
+        GapMeter pings = new GapMeter();
         try {
             BlockPos door = stage(c, false);
             long since = c.hx().head();
@@ -173,6 +177,7 @@ final class HxAcDoorLeft1121Cases {
                 });
             }
             clean(c);
+            pings.acceptStall(c::note);
         }
     }
 
@@ -181,6 +186,7 @@ final class HxAcDoorLeft1121Cases {
             c.skipLegit("legit jar: Auto Secret is cheat-only");
             return;
         }
+        GapMeter pings = new GapMeter();
         try {
             BlockPos door = stage(c, false);
             int[] runs = new int[2];
@@ -198,6 +204,7 @@ final class HxAcDoorLeft1121Cases {
             c.check(runs[0] == 1 && runs[1] == 1, "each round should reach the server once (" + runs[0] + ", " + runs[1] + ")");
         } finally {
             clean(c);
+            pings.acceptStall(c::note);
         }
     }
 }

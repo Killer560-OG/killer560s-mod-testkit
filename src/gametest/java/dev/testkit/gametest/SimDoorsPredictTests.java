@@ -456,6 +456,9 @@ public class SimDoorsPredictTests implements FabricClientGameTest {
         List<String> labels = labels(ctx);
         shot(ctx, "fairy-door");
         double[] fairyMid = f.tileCentre(f.tiles.get(f.fairy)[0], 0.5);
+        // A party an earlier case's leap menu noted would keep this mate off the map.
+        ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.leapmenu.PartyTracker", "clearParty",
+                new Class<?>[]{}, new Object[]{}));
         ctx.runOnClient(mc -> spawnMate(mc, fairyMid));
         ctx.runOnClient(mc -> invalidate());
         ctx.waitTicks(30);

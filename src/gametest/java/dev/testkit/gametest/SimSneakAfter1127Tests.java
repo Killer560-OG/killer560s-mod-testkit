@@ -209,6 +209,7 @@ public class SimSneakAfter1127Tests implements FabricClientGameTest {
         List<String> problems = new ArrayList<>();
         int sameBefore = counter(ctx, AS, "sameTickDecides");
         String detail;
+        long mark = -1;
         try {
             if (SimEntranceExit1126Tests.stage(ctx, SimEntranceExit1126Tests.SEED + 1, problems) == null) {
                 finish(AP_CASE, String.join("; ", problems), "floor not staged");
@@ -221,6 +222,7 @@ public class SimSneakAfter1127Tests implements FabricClientGameTest {
                 on = true;
                 SimEntranceExit1126Tests.setTicksLeft(1);
             });
+            mark = LogTap.mark();
             for (int i = 0; i < AP_TICKS / 20; i++) {
                 ctx.waitTicks(20);
                 if (!ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS, "isRunning")) && i > 5) {
@@ -245,7 +247,9 @@ public class SimSneakAfter1127Tests implements FabricClientGameTest {
         detail = ctx.computeOnClient(mc -> report() + "; Autopilot trip and clear starts " + travels + ", END ticks that left DECIDE"
                 + " for the next END " + deferred);
         detail += "; same-tick decisions " + sameBefore + " -> " + sameAfter;
-        int tr = ctx.computeOnClient(mc -> travels);
+        // A clear picked in the tick the last one ended never shows as a phase change: its hand-over line counts it.
+        int handed = mark < 0 ? 0 : (int) LogTap.since(mark).stream().filter(l -> l.contains("[AutoSecret] handing ")).count();
+        int tr = Math.max(handed, ctx.computeOnClient(mc -> travels));
         int df = ctx.computeOnClient(mc -> deferred);
         if (tr < MIN_AP_TRIPS) {
             problems.add(tr + " Autopilot trip(s) or clear(s), want at least " + MIN_AP_TRIPS);

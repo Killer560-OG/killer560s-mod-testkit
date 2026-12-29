@@ -197,6 +197,32 @@ public class SimApFix1123Tests implements FabricClientGameTest {
         }
     }
 
+    private static net.minecraft.world.phys.Vec3 home;
+
+    /** A case that stopped a run between two rooms leaves him in none, from which no room is reachable: back to the start. */
+    private static void standSomewhere(ClientGameTestContext ctx) {
+        for (int i = 0; i < 60 && ctx.computeOnClient(SimApFix1123Tests::nowhere); i++) {
+            ctx.waitTicks(1);
+        }
+        if (!ctx.computeOnClient(SimApFix1123Tests::nowhere)) {
+            return;
+        }
+        System.out.println("[SimApFix1123] no room to reach from " + ctx.computeOnClient(mc -> mc.player.position())
+                + " - back to the start");
+        ctx.runOnClient(mc -> {
+            var server = mc.getSingleplayerServer();
+            var id = mc.player.getUUID();
+            server.execute(() -> server.getPlayerList().getPlayer(id).teleportTo(home.x, home.y, home.z));
+        });
+        ctx.waitTicks(40);
+    }
+
+    private static boolean nowhere(Minecraft mc) {
+        int here = (Integer) ModUnderTest.call(ModUnderTest.staticCall(LAYOUT, "capture"), "currentRoom",
+                new Class<?>[]{}, new Object[]{});
+        return here < 0 || SimAutoSecretTests.readRooms(mc).stream().noneMatch(r -> r.id() != here && r.reachable());
+    }
+
     private static void floor(ClientGameTestContext ctx) {
         ctx.runOnClient(mc -> mc.options.renderDistance().set(16));
         ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.SimState", "enter",
@@ -224,6 +250,7 @@ public class SimApFix1123Tests implements FabricClientGameTest {
         for (int i = 0; i < 100 && !ctx.computeOnClient(mc -> mc.player.onGround()); i++) {
             ctx.waitTicks(1);
         }
+        home = ctx.computeOnClient(mc -> mc.player.position());
         if (Scenario.named(HOLD)) {
             row(HOLD, ctx.computeOnClient(SimApFix1123Tests::holdCase));
         }
@@ -325,6 +352,7 @@ public class SimApFix1123Tests implements FabricClientGameTest {
     private static void walkStallCase(ClientGameTestContext ctx, String name, int count, Set<String> used) {
         boolean back = GOSTALL.equals(name);
         String preBlood = ctx.computeOnClient(SimAutoSecretTests::preBloodName);
+        standSomewhere(ctx);
         int here = ctx.computeOnClient(mc -> (Integer) ModUnderTest.call(ModUnderTest.staticCall(LAYOUT, "capture"),
                 "currentRoom", new Class<?>[]{}, new Object[]{}));
         String room = null;
@@ -416,6 +444,7 @@ public class SimApFix1123Tests implements FabricClientGameTest {
     private static void startNodeCase(ClientGameTestContext ctx, String name, Set<String> used) {
         boolean off = OFF.equals(name);
         String preBlood = ctx.computeOnClient(SimAutoSecretTests::preBloodName);
+        standSomewhere(ctx);
         int here = ctx.computeOnClient(mc -> (Integer) ModUnderTest.call(ModUnderTest.staticCall(LAYOUT, "capture"),
                 "currentRoom", new Class<?>[]{}, new Object[]{}));
         String room = null;
@@ -520,6 +549,7 @@ public class SimApFix1123Tests implements FabricClientGameTest {
      */
     private static void unknownRotationCase(ClientGameTestContext ctx, String name, Set<String> used) {
         String preBlood = ctx.computeOnClient(SimAutoSecretTests::preBloodName);
+        standSomewhere(ctx);
         int here = ctx.computeOnClient(mc -> (Integer) ModUnderTest.call(ModUnderTest.staticCall(LAYOUT, "capture"),
                 "currentRoom", new Class<?>[]{}, new Object[]{}));
         String room = null;
@@ -657,6 +687,7 @@ public class SimApFix1123Tests implements FabricClientGameTest {
      */
     private static void wrapCase(ClientGameTestContext ctx, String name, int count, int startIdx, Set<String> used) {
         String preBlood = ctx.computeOnClient(SimAutoSecretTests::preBloodName);
+        standSomewhere(ctx);
         int here = ctx.computeOnClient(mc -> (Integer) ModUnderTest.call(ModUnderTest.staticCall(LAYOUT, "capture"),
                 "currentRoom", new Class<?>[]{}, new Object[]{}));
         String room = null;
@@ -736,6 +767,7 @@ public class SimApFix1123Tests implements FabricClientGameTest {
      */
     private static void partialCase(ClientGameTestContext ctx, Set<String> used) {
         String preBlood = ctx.computeOnClient(SimAutoSecretTests::preBloodName);
+        standSomewhere(ctx);
         int here = ctx.computeOnClient(mc -> (Integer) ModUnderTest.call(ModUnderTest.staticCall(LAYOUT, "capture"),
                 "currentRoom", new Class<?>[]{}, new Object[]{}));
         String room = null;
@@ -983,6 +1015,7 @@ public class SimApFix1123Tests implements FabricClientGameTest {
     private static Map.Entry<String, JsonObject> pick(ClientGameTestContext ctx, Set<String> used,
                                                       java.util.function.Function<SimAutoSecretTests.Room, JsonObject> maker) {
         String preBlood = ctx.computeOnClient(SimAutoSecretTests::preBloodName);
+        standSomewhere(ctx);
         int here = ctx.computeOnClient(mc -> (Integer) ModUnderTest.call(ModUnderTest.staticCall(LAYOUT, "capture"),
                 "currentRoom", new Class<?>[]{}, new Object[]{}));
         List<SimAutoSecretTests.Room> rooms = ctx.computeOnClient(SimAutoSecretTests::readRooms);
@@ -1292,6 +1325,7 @@ public class SimApFix1123Tests implements FabricClientGameTest {
         // What an earlier case's run of a route in the same room taught would decide this one.
         ctx.runOnClient(mc -> forgetCoverage());
         String preBlood = ctx.computeOnClient(SimAutoSecretTests::preBloodName);
+        standSomewhere(ctx);
         int here = ctx.computeOnClient(mc -> (Integer) ModUnderTest.call(ModUnderTest.staticCall(LAYOUT, "capture"),
                 "currentRoom", new Class<?>[]{}, new Object[]{}));
         String room = null;
@@ -1809,6 +1843,7 @@ public class SimApFix1123Tests implements FabricClientGameTest {
         boolean near = name.equals(WALK_NEAR);
         boolean go = name.equals(WALK_GO);
         String preBlood = ctx.computeOnClient(SimAutoSecretTests::preBloodName);
+        standSomewhere(ctx);
         int here = ctx.computeOnClient(mc -> (Integer) ModUnderTest.call(ModUnderTest.staticCall(LAYOUT, "capture"),
                 "currentRoom", new Class<?>[]{}, new Object[]{}));
         String room = null;
