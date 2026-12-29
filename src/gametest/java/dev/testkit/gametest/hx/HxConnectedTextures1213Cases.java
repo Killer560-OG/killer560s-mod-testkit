@@ -187,7 +187,7 @@ final class HxConnectedTextures1213Cases {
     private static void oldWorld(Session c) throws Exception {
         try (Settings s = new Settings(c).with(CT, "Enabled", false)) {
             for (int x = -424; x <= -414; x += 2) {
-                c.server().command(String.format("summon falling_block %d 165 %d {BlockState:{Name:\"minecraft:sand\"}}", x, Z));
+                c.server().command(String.format("summon falling_block %d 165 %d", x, Z));
             }
             c.waitUntil("the falling blocks reached the feature", mc -> kept(mc, true) >= 5, 100);
             WeakReference<Object> left = c.onClient(mc -> new WeakReference<>(mc.level));
