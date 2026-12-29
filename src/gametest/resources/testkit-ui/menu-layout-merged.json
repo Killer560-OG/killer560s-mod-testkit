@@ -448,8 +448,8 @@
     {
       "owner": "Bazaar",
       "key": "bazaar browser",
-      "text": "Turns the Bazaar browser on or off (open it with its keybind or Open Bazaar). Needs an active Booster Cookie, as Hypixel's remote Bazaar does.",
-      "why": "bz-reskin c13a41e8: one switch for the Bazaar / Auction House browser and its reskin (killer560, 2026-10-11); rewritten again: 1c10b812 2026-10-20 Settings sweep; doc-small-1101: /killer560bz removed (killer560 2026-11-01)"
+      "text": "Turns the Bazaar browser on or off (open it with Open Bazaar). Needs an active Booster Cookie, as Hypixel's remote Bazaar does.",
+      "why": "bz-reskin c13a41e8: one switch for the Bazaar / Auction House browser and its reskin (killer560, 2026-10-11); rewritten again: 1c10b812 2026-10-20 Settings sweep; doc-small-1101: /killer560bz removed (killer560 2026-11-01); tkcover2-smalls-1223: the open key is gone, its row left the tab on 2026-10-18"
     },
     {
       "owner": "Bazaar",

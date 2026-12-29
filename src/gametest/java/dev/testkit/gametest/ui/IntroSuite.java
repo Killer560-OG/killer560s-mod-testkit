@@ -57,7 +57,8 @@ public class IntroSuite implements FabricClientGameTest {
     static final String[] CASES = {"1101-ui-intro-first-show", "1101-ui-intro-nav", "1101-ui-intro-skip",
             "1101-ui-intro-theme", "1101-ui-intro-variant", "1101-ui-intro-banlogs", "1104-ui-intro-crashreports", "1105-discordlink-intro", "1119-ui-intro-sharesite", "1119-ui-intro-sharesite-notice", "1211-ui-intro-shareextra", "1104-ui-intro-skipdefaults", "1101-ui-intro-once",
             "1101-ui-intro-sizes", "1101-ui-intro-anim", "1101-ui-intro-autoupdate", "1101-ui-intro-mouth",
-            "1101-ui-intro-facing", "1101-ui-intro-still", "1101-ui-intro-timebox", "1101-ui-intro-grid"};
+            "1101-ui-intro-facing", "1101-ui-intro-still", "1101-ui-intro-timebox", "1101-ui-intro-grid",
+            "1222-ui-intro-skiptext", "1222-ui-intro-skipfit"};
     static final String INTRO = "intro.IntroScreen";
 
     @Override
@@ -98,6 +99,8 @@ public class IntroSuite implements FabricClientGameTest {
         UiCase.run(ctx, "1101-ui-intro-still", IntroSuite::stillCase);
         UiCase.run(ctx, "1101-ui-intro-timebox", IntroSuite::timeBoxCase);
         UiCase.run(ctx, "1101-ui-intro-grid", IntroSuite::gridCase);
+        UiCase.run(ctx, "1222-ui-intro-skiptext", IntroSkip1222Cases::skipText);
+        UiCase.run(ctx, "1222-ui-intro-skipfit", IntroSkip1222Cases::skipFit);
     }
 
     // ---- helpers ---------------------------------------------------------------------------------------------------
