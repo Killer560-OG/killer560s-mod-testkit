@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-28T21:32:10",
- "modSource": "stab-net-scan-be1228",
- "modGitSha": "33b4e283b9df0f622f0cc3485a58dd271075d0fc",
+ "generatedAt": "2026-12-29T00:11:17",
+ "modSource": "batch",
+ "modGitSha": "1025db62ea11fca0b1f4954ee34aa896b6453006",
  "modSourceDirty": false,
  "count": 1131,
  "byKind": {
@@ -8438,12 +8438,12 @@
    "expr": "\"^\\\\[Lvl (\\\\d+)]\\\\s*(.*)$\""
   },
   {
-   "id": "phonelink.PhoneApp$Link@405",
+   "id": "phonelink.PhoneApp$Link@412",
    "cls": "phonelink.PhoneApp$Link",
    "field": null,
    "index": null,
    "file": "src/main/java/com/killer560/hub/phonelink/PhoneApp.java",
-   "line": 405,
+   "line": 412,
    "regex": "(\\d{1,3}) s$",
    "flags": null,
    "kind": "local",
