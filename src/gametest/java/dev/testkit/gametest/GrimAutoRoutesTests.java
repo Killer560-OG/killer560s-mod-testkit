@@ -78,7 +78,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     private static final int CELL = 4;
     private static final int CENTRE = -185 + CELL * 32;
     /** Feet height of the arena floor: relative y is world y outside the sim, and 69 is a Catacombs floor. */
-    private static final int F = 69;
+    static final int F = 69;
 
     private static String room;
     private static Session session;
@@ -192,6 +192,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             }
             if (dev.testkit.gametest.mod.Mod.isCheat()) {
                 s.test("62-argrim-1123-standeye", c -> caseStandEye(c, null));
+                s.test("62-argrim-1229-tripflight-same-map", GrimTripFlightCases::mapPress);
                 s.test("62-argrim-1123-standeye-same-use", c -> caseStandEye(c, dev.testkit.gametest.SameTick.Act.USE));
                 s.test("62-argrim-1123-standeye-same-dig", c -> caseStandEye(c, dev.testkit.gametest.SameTick.Act.DIG));
                 s.test("62-argrim-1123-standeye-same-swap", c -> caseStandEye(c, dev.testkit.gametest.SameTick.Act.SWAP));
@@ -21684,7 +21685,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         return p.getX() + " " + p.getY() + " " + p.getZ() + " " + state;
     }
 
-    private static BlockPos real(Object frame, int x, int y, int z) {
+    static BlockPos real(Object frame, int x, int y, int z) {
         return (BlockPos) ModUnderTest.staticCall(COORDS, "toRealBlock", new Class<?>[]{frame.getClass(), BlockPos.class},
                 new Object[]{frame, new BlockPos(x, y, z)});
     }
@@ -21772,7 +21773,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
      * key until the route starts (or 40 ticks), then the key is let go. The spot must be 0.21 clear of any block (0.3 from
      * the arena's wall at z 3 means 4.3 or more): nearer, vanilla pushes him out after the teleport and GrimAC flags the push.
      */
-    private static void walkOnto(ClientGameTestContext ctx, double fx, double fz, int tx, int tz) {
+    static void walkOnto(ClientGameTestContext ctx, double fx, double fz, int tx, int tz) {
         // Facing the node's center exactly from (fx, fz), both relative.
         float yaw = (float) Math.toDegrees(Math.atan2(-(tx + 0.5 - fx), tz + 0.5 - fz));
         tpRel(ctx, fx, fz, yaw, 0f);
@@ -21865,7 +21866,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
      * standing in an unidentified room has no frame either, so this is the harness's state, not the mod's. A case that
      * pasted another room over the cell (King Midas) gets the session's room pasted back.
      */
-    private static void ensureInRoom(ClientGameTestContext ctx) {
+    static void ensureInRoom(ClientGameTestContext ctx) {
         if (frameIsRoom(ctx)) {
             return;
         }
@@ -22122,7 +22123,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     // ============================================================================================ helpers
 
     /** Prints whatever Grim said during the case (the session then fails it) next to the packets that earned it. */
-    private static void noteFlags(Session c, List<Sample> s) {
+    static void noteFlags(Session c, List<Sample> s) {
         c.ctx().waitTicks(10);
         List<String> flags = c.scenario().flags();
         if (flags.isEmpty()) {
@@ -22182,7 +22183,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         return -1;
     }
 
-    private static void check(boolean ok, String what) {
+    static void check(boolean ok, String what) {
         if (!ok) {
             throw new AssertionError(what);
         }
