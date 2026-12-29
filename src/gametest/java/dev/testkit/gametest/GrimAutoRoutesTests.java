@@ -6021,7 +6021,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         arena(ctx, false);
         int stand = F + 12;
         int colTop = F + 2;
-        ctx.runOnClient(mc -> ModUnderTest.setIfPresent(ModUnderTest.config("com.killer560.hub.util.CorrectionAlarmConfig"),
+        ctx.runOnClient(mc -> ModUnderTest.setIfPresent(ModUnderTest.config("com.killer560.hub.correctionalarm.CorrectionAlarmConfig"),
                 "setEnabled", true));
         Map<int[], String> put = new LinkedHashMap<>();
         JsonArray blocks = new JsonArray();
