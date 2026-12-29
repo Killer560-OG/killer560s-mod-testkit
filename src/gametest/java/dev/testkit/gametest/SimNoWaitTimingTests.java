@@ -341,11 +341,23 @@ public final class SimNoWaitTimingTests {
         public BlazeEntrySneak() {
             super("higherblaze-entrysneak", "Higher Blaze", true);
         }
+
+        /** A random layout decides whether the first act is a warp. */
+        @Override
+        Long blazeSeed() {
+            return 4L;
+        }
     }
 
     public static final class BlazeEntrySneakDrop extends EntrySneak {
         public BlazeEntrySneakDrop() {
             super("lowerblaze-entrysneak", "Lower Blaze", false);
+        }
+
+        /** A random layout decides whether the first act is a shot. */
+        @Override
+        Long blazeSeed() {
+            return 7L;
         }
     }
 
@@ -361,6 +373,12 @@ public final class SimNoWaitTimingTests {
             super(new SimPuzzleSolveTests.Spec("higherblaze-timing", "Higher Blaze", "setAutoBlazeEnabled", "isAutoBlazeEnabled",
                     "BlazeSolverConfig", "SimBlazePuzzle", 1, false, 60, SimPuzzleSolveTests.Approach.NONE,
                     "BlazeSolverFeature.getOrderedBlazes"));
+        }
+
+        /** A random layout may warp between every two shots, leaving no shot pair to measure. */
+        @Override
+        Long blazeSeed() {
+            return 4L;
         }
 
         @Override
@@ -390,6 +408,12 @@ public final class SimNoWaitTimingTests {
             super(new SimPuzzleSolveTests.Spec("lowerblaze-timing", "Lower Blaze", "setAutoBlazeEnabled", "isAutoBlazeEnabled",
                     "BlazeSolverConfig", "SimBlazePuzzle", 1, false, 60, SimPuzzleSolveTests.Approach.NONE,
                     "BlazeSolverFeature.getOrderedBlazes"));
+        }
+
+        /** A random layout may warp between every two shots, leaving no shot pair to measure. */
+        @Override
+        Long blazeSeed() {
+            return 4L;
         }
 
         @Override
