@@ -7211,7 +7211,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     private static volatile boolean drafting;
     private static int draftRest;
 
-    /** The chain beside Auto Draft's own swap and right click (PuzzleRestart's use step, once it stands still, every 30
+    /** The chain beside Auto Draft's own swap and right click (PuzzleRestart's use step, once it stands still, every 6
      *  ticks): the route leaves the draft in hand until it is clicked, then warps on. */
     private static void caseChainDraft(Session c) {
         ClientGameTestContext ctx = c.ctx();
@@ -7241,7 +7241,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                             && ((Number) ModUnderTest.staticCall("com.killer560.hub.autopuzzles.PuzzleRestart",
                             "useStepForTest", new Class<?>[]{net.minecraft.client.Minecraft.class},
                             new Object[]{client})).intValue() == 2) {
-                        draftRest = 30;
+                        draftRest = 6;
                     }
                 });
             });
