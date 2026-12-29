@@ -99,7 +99,8 @@ public class SimWorldTests implements FabricClientGameTest {
             "1018-sim-prince-stairs", "1018-sim-prince-withermancer", "1018-sim-prince-sloth", "1018-sim-prince-red-blue",
             "1018-sim-prince-grass-ruin",
             "1894-sim-crushers",
-            "1895-sim-crusher-trip"};
+            "1895-sim-crusher-trip",
+            "1896-sim-crusher-walk"};
 
     private static final String BUILDER = "com.killer560.hub.roomsim.SimBuilder";
     private static final String ROOM_LIBRARY = "com.killer560.hub.roomsim.RoomLibrary";
@@ -201,6 +202,7 @@ public class SimWorldTests implements FabricClientGameTest {
                         case "1415-sim-redstone-key" -> caseRedstoneKey(ctx, c);
                         case "1894-sim-crushers" -> caseCrushers(ctx);
                         case "1895-sim-crusher-trip" -> caseCrusherTrip(ctx);
+                        case "1896-sim-crusher-walk" -> caseCrusherWalk(ctx);
                         case "1781-sim-prince-supertall" -> casePrinceSupertall(ctx);
                         case "1782-sim-prince-supertall-floor" -> casePrinceSupertallFloor(ctx);
                         case "1783-sim-prince-obsidian-census" -> casePrinceObsidianCensus(ctx);
@@ -1312,6 +1314,86 @@ public class SimWorldTests implements FabricClientGameTest {
         }
         ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config("com.killer560.hub.livemap.LiveMapConfig"),
                 "setInteractiveMapEnabled", false));
+    }
+
+    /** A walking leg across Bridges' first crusher is never planned from outside it, and one from inside it is. */
+    private void caseCrusherWalk(ClientGameTestContext ctx) {
+        build(ctx, "Bridges");
+        ctx.waitTicks(100);
+        BlockPos west = crusherFloor(ctx, 23);
+        BlockPos east = crusherFloor(ctx, 31);
+        int open = walkAcross(ctx, west, east.above());
+        check(open > 0, "no way on foot ever led across the crusher, so nothing was refused");
+        int back = walkAcross(ctx, east, west.above());
+        check(back > 0, "no way on foot ever led back across the crusher");
+        check(walkAcross(ctx, west, west.south().above()) + walkAcross(ctx, west, west.north().above()) > 0,
+                "a walk outside every crusher is no longer planned");
+    }
+
+    /** A full floor block with room to stand, near captured (x, 15) of Bridges. */
+    private BlockPos crusherFloor(ClientGameTestContext ctx, int x) {
+        for (int y : new int[]{51, 52, 50}) {
+            for (int dz : new int[]{0, -1, 1, -2, 2, -3, 3}) {
+                BlockPos floor = capW(ctx, "Bridges", x, y, 15 + dz);
+                if (onServer(ctx, (level, sp) -> level.getBlockState(floor).isCollisionShapeFullBlock(level, floor)
+                        && level.getBlockState(floor.above()).isAir() && level.getBlockState(floor.above(2)).isAir())) {
+                    return floor;
+                }
+            }
+        }
+        throw new AssertionError("no floor to stand on near capture " + x + ",15");
+    }
+
+    /**
+     * Stands on {@code from} and asks for a walk to {@code goal} for two crusher cycles. No plan it hands out may enter a
+     * sweep. Returns how often the crusher was refused (a way on foot, no plan) or, for a goal beside him, planned.
+     */
+    private int walkAcross(ClientGameTestContext ctx, BlockPos from, BlockPos goal) {
+        onServer(ctx, (level, sp) -> {
+            sp.teleportTo(from.getX() + 0.5, from.getY() + 1, from.getZ() + 0.5);
+            return 0;
+        });
+        ctx.waitTicks(20);
+        boolean beside = from.distManhattan(goal) <= 2;
+        String walk = "com.killer560.hub.pathfinding.ShortWalk";
+        int acted = 0;
+        int open = 0;
+        int planned = 0;
+        int inside = 0;
+        for (int t = 0; t < 150; t++) {
+            ctx.waitTicks(1);
+            int[] got = ctx.computeOnClient(mc -> {
+                boolean way = (Boolean) ModUnderTest.staticCall(walk, "walkExists", new Class<?>[]{
+                        net.minecraft.world.level.Level.class, net.minecraft.client.player.LocalPlayer.class,
+                        BlockPos.class, BlockPos.class}, new Object[]{mc.level, mc.player, from.above(), goal});
+                Object plan = ModUnderTest.staticCall(walk, "plan", new Class<?>[]{
+                        net.minecraft.world.level.Level.class, net.minecraft.client.player.LocalPlayer.class,
+                        BlockPos.class, java.util.function.Predicate.class}, new Object[]{mc.level, mc.player, goal, null});
+                boolean crosses = false;
+                if (plan != null) {
+                    Vec3 at = mc.player.position();
+                    for (Object o : (List<?>) ModUnderTest.call(plan, "points", new Class<?>[0], new Object[0])) {
+                        Vec3 to = (Vec3) o;
+                        for (double f = 0.05; f <= 1.0; f += 0.05) {
+                            Vec3 s = at.lerp(to, f);
+                            crosses |= (Boolean) ModUnderTest.staticCall("com.killer560.hub.crushers.CrusherField",
+                                    "inSweep", new Class<?>[]{double.class, double.class, double.class},
+                                    new Object[]{s.x, s.y, s.z});
+                        }
+                        at = to;
+                    }
+                }
+                return new int[]{way ? 1 : 0, plan != null ? 1 : 0, crosses ? 1 : 0};
+            });
+            open += got[0];
+            planned += got[1];
+            inside += got[2];
+            acted += beside ? got[1] : got[0] == 1 && got[1] == 0 ? 1 : 0;
+        }
+        say("walk " + from.toShortString() + " -> " + goal.toShortString() + ": way on foot " + open + " tick(s), planned "
+                + planned + ", into a sweep " + inside);
+        check(inside == 0, inside + " walk plan(s) went into a crusher's sweep");
+        return acted;
     }
 
     private void caseLeverDoors(ClientGameTestContext ctx, String c, String room, int[][][] rules) {
