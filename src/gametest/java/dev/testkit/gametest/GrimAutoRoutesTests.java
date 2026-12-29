@@ -19846,6 +19846,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             if (st != null) {
                 dev.testkit.gametest.SameTick.judge(c, st, "missed " + act,
                         act == dev.testkit.gametest.SameTick.Act.DIG ? dev.testkit.gametest.SameTick.Expect.APART
+                                // His click in every tick: the mod gives way to it (TurnFirst), so they meet without sharing.
+                                : act == dev.testkit.gametest.SameTick.Act.USE_CLICK ? dev.testkit.gametest.SameTick.Expect.MET
                                 : dev.testkit.gametest.SameTick.Expect.SHARE);
                 c.note("feature ticks" + st.featureTickList() + " | his ticks" + st.playerTickList());
             }
