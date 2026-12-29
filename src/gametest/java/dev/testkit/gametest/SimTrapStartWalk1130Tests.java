@@ -91,6 +91,7 @@ public class SimTrapStartWalk1130Tests implements FabricClientGameTest {
         }
         // His room by the live map (it must read the trap before decide runs).
         ctx.waitTicks(10);
+        ctx.runOnClient(mc -> newRun(tag));
         long mark = LogTap.mark();
         String err = ctx.computeOnClient(mc -> decide(mc));
         boolean n1 = false;
@@ -121,6 +122,22 @@ public class SimTrapStartWalk1130Tests implements FabricClientGameTest {
                     new Object[]{"scenario", false});
         });
         ctx.waitTicks(5);
+    }
+
+    /** decide is called without start(), so what an earlier case's run left is cleared as start() would: a trap room it
+     *  marked as done is otherwise walked out of instead of onto its start node. */
+    private static void newRun(String tag) {
+        try {
+            for (String name : new String[]{"secreted", "revisited"}) {
+                java.lang.reflect.Field f = Class.forName(AUTO_SECRET).getDeclaredField(name);
+                f.setAccessible(true);
+                java.util.Collection<?> left = (java.util.Collection<?>) f.get(null);
+                println(tag + ": left by earlier cases in " + name + ": " + left);
+                left.clear();
+            }
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
     }
 
     /** AutoSecretFeature.decide(client), as its tick runs it; null, or why it could not be called. */

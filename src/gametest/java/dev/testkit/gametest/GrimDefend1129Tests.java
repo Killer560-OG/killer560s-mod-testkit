@@ -17,11 +17,13 @@ import java.util.Locale;
  * hurts him "by" it, and the case stands in for a waiting puzzle under Dungeon Autopilot ({@code AutoPuzzleActivity.note}
  * every tick, {@code DefendMelee.setStandInForTest}). Each round arms the melee at the end of a tick, so its turn + hit
  * comes at the START of the next one, and puts one of his own inputs in that same tick: none, his right click (use_item),
- * his attack key, his hotbar key, a server teleport, and a second hit of the melee right after its cooldown.
+ * his attack key, his hotbar key, an inventory click, a server teleport, and a second hit of the melee right after its
+ * cooldown. The "after" rounds put his key in the tick right behind the hit, the one that gives the body back.
  * <p>
  * Asserted on the wire (WireCapture, ticks cut at each END_CLIENT_TICK): the idle and teleport rounds' hit is an
  * attack interact in the armed tick; in the use / attack / hotbar rounds his packet went in the armed tick and no attack
- * interact did (the hit waits a tick: PacketOrderJ / PacketOrderE), and the hit came 1-3 ticks later; every hit carried a
+ * interact did (the hit waits a tick: PacketOrderJ / PacketOrderE), and the hit came 1-3 ticks later; the inventory click
+ * round's hit shares the armed tick with his container click; in the "after" rounds his packet is in the very next tick; every hit carried a
  * swing; and GrimAC said nothing (the scenario's own check, default or experimental config by the checkout).
  */
 public class GrimDefend1129Tests implements FabricClientGameTest {
@@ -42,6 +44,10 @@ public class GrimDefend1129Tests implements FabricClientGameTest {
             new Round("his right click in the hit tick", "use"),
             new Round("his attack in the hit tick", "attack"),
             new Round("his hotbar key in the hit tick", "swap"),
+            new Round("his inventory click in the hit tick", "click"),
+            new Round("his right click in the tick after the hit", "use-after"),
+            new Round("his attack in the tick after the hit", "attack-after"),
+            new Round("his hotbar key in the tick after the hit", "swap-after"),
             new Round("a server teleport in the hit tick", "tp"),
             new Round("a second hit right after the cooldown", "again"));
 
@@ -51,6 +57,10 @@ public class GrimDefend1129Tests implements FabricClientGameTest {
     private static volatile String armHis;
     private static volatile boolean armNow;
     private static volatile int armedTick = -1;
+    /** An "after" round: his key, pressed at the END of the tick in which the melee's hit count passes {@code hitsBefore}. */
+    private static volatile String hisAfter;
+    private static volatile int hitsBefore;
+    private static volatile int afterTick = -1;
     private static int endTicks;
     /** nanoTime of every END_CLIENT_TICK: tick k's packets lie between END k-1 and END k. */
     private static final List<Long> ENDS = new ArrayList<>();
@@ -70,17 +80,50 @@ public class GrimDefend1129Tests implements FabricClientGameTest {
             armNow = false;
             String his = armHis;
             standIn(true);
-            if (his != null) {
-                switch (his) {
-                    case "use" -> KeyMapping.click((InputConstants.Key) dev.testkit.gametest.mod.Mod.field(mc.options.keyUse, "key"));
-                    case "attack" -> KeyMapping.click((InputConstants.Key) dev.testkit.gametest.mod.Mod.field(mc.options.keyAttack, "key"));
-                    case "swap" -> KeyMapping.click((InputConstants.Key) dev.testkit.gametest.mod.Mod.field(mc.options.keyHotbarSlots[1], "key"));
-                    default -> {
-                    }
-                }
+            if (his != null && his.endsWith("-after")) {
+                hitsBefore = puzzleHits();
+                hisAfter = his.substring(0, his.indexOf('-'));
+            } else if (his != null) {
+                press(mc, his);
             }
             armedTick = endTicks + 1; // the next tick
+        } else if (hisAfter != null && puzzleHits() > hitsBefore) {
+            press(mc, hisAfter);
+            hisAfter = null;
+            afterTick = endTicks + 1;
         }
+    }
+
+    private static int puzzleHits() {
+        return (Integer) ModUnderTest.staticCall(DEFEND, "puzzleHits");
+    }
+
+    private static void press(Minecraft mc, String his) {
+        switch (his) {
+            case "use" -> KeyMapping.click((InputConstants.Key) dev.testkit.gametest.mod.Mod.field(mc.options.keyUse, "key"));
+            case "attack" -> KeyMapping.click((InputConstants.Key) dev.testkit.gametest.mod.Mod.field(mc.options.keyAttack, "key"));
+            case "swap" -> KeyMapping.click((InputConstants.Key) dev.testkit.gametest.mod.Mod.field(mc.options.keyHotbarSlots[1], "key"));
+            case "click" -> {
+                // his inventory opened, a click on its empty last slot, and closed again between two ticks
+                dev.testkit.compat.McCompat.setScreen(mc, new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
+                var menu = mc.player.containerMenu;
+                mc.gameMode.handleContainerInput(menu.containerId, menu.slots.size() - 1, 0,
+                        net.minecraft.world.inventory.ContainerInput.PICKUP, mc.player);
+                dev.testkit.compat.McCompat.setScreen(mc, null);
+            }
+            default -> {
+            }
+        }
+    }
+
+    /** What his key puts on the wire, as {@link #packetsOf} names it. */
+    private static boolean hisPacket(List<String> ps, String his) {
+        return switch (his) {
+            case "use" -> has(ps, "useitem");
+            case "swap" -> has(ps, "setcarrieditem");
+            case "click" -> has(ps, "containerclick");
+            default -> has(ps, "punch") || has(ps, "swing");
+        };
     }
 
     private static void standIn(boolean on) {
@@ -208,7 +251,9 @@ public class GrimDefend1129Tests implements FabricClientGameTest {
                         ctx.waitTicks(3);
                         ctx.waitFor(mc -> mc.player.onGround() && mc.player.getDeltaMovement().horizontalDistanceSqr() < 1e-4,
                                 40);
-                        int hits0 = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(DEFEND, "puzzleHits"));
+                        int hits0 = ctx.computeOnClient(mc -> puzzleHits());
+                        hisAfter = null;
+                        afterTick = -1;
                         armHis = "again".equals(r.his()) ? null : r.his();
                         armedTick = -1;
                         armNow = true;
@@ -220,7 +265,7 @@ public class GrimDefend1129Tests implements FabricClientGameTest {
                         boolean nextAgain = i + 1 < ROUNDS.size() && "again".equals(ROUNDS.get(i + 1).his());
                         ctx.waitTicks(nextAgain ? 2 : "again".equals(r.his()) ? 26 : 8);
                         int armed = armedTick;
-                        int hits = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(DEFEND, "puzzleHits")) - hits0;
+                        int hits = ctx.computeOnClient(mc -> puzzleHits()) - hits0;
                         int hitTick = -1;
                         for (int k = armed; k <= armed + 26; k++) {
                             if (hitsOf(packetsOf(k)) > 0) {
@@ -237,7 +282,21 @@ public class GrimDefend1129Tests implements FabricClientGameTest {
                             bad.add(line + ": " + hits + " melee hits, at least 1 expected");
                         }
                         String his = r.his();
-                        if (his == null || "tp".equals(his)) {
+                        if ("click".equals(his) || his != null && his.endsWith("-after")) {
+                            String key = his.replace("-after", "");
+                            // vanilla sends a hotbar key's slot change at the start of the next tick
+                            int k = "click".equals(his) ? armed : afterTick;
+                            line += ", his " + key + " in tick " + k + " " + packetsOf(k).stream().map(s -> s.replaceAll(".*[.$]", "")).toList();
+                            if (hitTick != armed) {
+                                bad.add(line + ": the hit did not go in the armed tick");
+                            }
+                            if (!"click".equals(his) && afterTick != hitTick + 1) {
+                                bad.add(line + ": his key did not go in right behind the hit (the round did not test)");
+                            }
+                            if (!hisPacket(packetsOf(k), key) && !("swap".equals(key) && hisPacket(packetsOf(k + 1), key))) {
+                                bad.add(line + ": his " + key + " never reached the wire (the round did not test)");
+                            }
+                        } else if (his == null || "tp".equals(his)) {
                             if (hitTick != armed && !("tp".equals(his) && hitTick == armed + 1)) {
                                 bad.add(line + ": the hit did not go in the armed tick" + ("tp".equals(his) ? " or the next" : ""));
                             }

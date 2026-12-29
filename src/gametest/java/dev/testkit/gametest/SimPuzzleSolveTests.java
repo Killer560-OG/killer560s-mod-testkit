@@ -1241,7 +1241,7 @@ public final class SimPuzzleSolveTests {
                 throw e;
             } finally {
                 if (caseExtra != null) {
-                    caseExtra.end();
+                    caseExtra.end(ctx);
                 }
                 BlazeMiss.disarm();
                 BoulderWatch.record(false);
