@@ -49,6 +49,7 @@ final class VideoRecorder {
     /** 0..2: which third of a tick the next frame is. */
     private int sub;
     private boolean titleClock;
+    private final double nativeMb = NativeMemory1228Suite.nativeMb();
 
     double cx = -1;
     double cy = -1;
@@ -249,7 +250,8 @@ final class VideoRecorder {
 
     void close() throws IOException {
         cursorLog.close();
-        c.note("wrote " + frame + " frames (" + String.format(Locale.ROOT, "%.1f", frame / 60.0) + " s) to " + dir);
+        c.note("wrote " + frame + " frames (" + String.format(Locale.ROOT, "%.1f", frame / 60.0) + " s) to " + dir
+                + String.format(Locale.ROOT, ", native memory %+.0f MB", NativeMemory1228Suite.nativeMb() - nativeMb));
         System.out.println("[video] " + dir.getFileName() + ": " + frame + " frames in " + dir.toAbsolutePath());
     }
 }

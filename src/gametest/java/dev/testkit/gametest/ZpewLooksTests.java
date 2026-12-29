@@ -183,7 +183,10 @@ public class ZpewLooksTests implements FabricClientGameTest {
         }
         scenario.log(String.format(Locale.ROOT, "%s: %d use(s) in client tick(s) %s, %d server warp(s), landings [%s ], flags %s, "
                 + "before it %s, answers behind the teleport to the start %s", label, uses.size(), ticks, warps, at, flags, before, held));
-        ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.stop());
+        ctx.runOnClient(mc -> {
+            dev.testkit.harness.WireCapture.stop();
+            dev.testkit.harness.WireCapture.describe = null;
+        });
         if (label.startsWith("aimed")) {
             lastTurns = useTurns(dev.testkit.harness.WireCapture.snapshot());
             wireLog(scenario, label);

@@ -191,6 +191,7 @@ public class MenuSuite implements FabricClientGameTest {
                     TermFeatACases.register(s); // 1108: terminal sounds, click path, click order, queue terms
                     TermAutoNoSolver1124Cases.register(s); // 1124: Auto Terminals with the solver off
                     TermBurst1111Cases.register(s); // 1111-menu-term-burst-*: Auto Terminals Burst Finish (termburst-1111)
+                    TermNumbersGui1216Cases.register(s); // 1216-menu-term-numbers-gui-order (puzsim-1216c)
                     TermPlus1112Cases.register(s); // 1112-term-*: loaded gate, stall net, Burst Size sweep (termplus-1112)
                     TermBurstMode1116Cases.register(s); // 1116-term-bmode-*: Auto Terminals Mode: Burst (termburstonly-1116)
                     TermCameraDrift1218Cases.register(s); // 1218-menu-term-drift-*, 1218-same-termdrift-*: Auto Terminals Camera Drift (autoterms-cone-1218)
@@ -206,10 +207,15 @@ public class MenuSuite implements FabricClientGameTest {
                     DungeonMenuCases.register(s);
                     InventoryCases.register(s);
                     FullBlockLeverShape1202Cases.register(s); // 1202-menu-fullblock-lever-shape
+                    MenuSuite.test(s, "1225-menu-arrow-poison", c -> IslandCard1225.check(c, "gui.tab.ArrowPoisonTab", "Arrow Poison", "HUD",
+                            "arrowpoison.ArrowPoison", "Count: Twilight and Toxic", "Only In Dungeons: ON", "Text Color: ■",
+                            "Warn When Taking Out A Bow: ON", "Warn Below: 32", "Warning Sound: ON"));
                     ItemCases.register(s);
                     EnchDesc1114Cases.register(s); // 1114-enchdesc-*: Hide Enchant Descriptions (enchdesc-1114)
                     MissingEnch1118Cases.register(s); // 1118-missingench-*: Missing Enchants (missingench-1118)
                     ChatInGui1211Cases.register(s); // 1211-chatingui-logic: Chat In Menus (chatingui-1211)
+                    MenuSuite.test(s, "1225-menu-cursor-stay", c -> IslandCard1225.check(c, "gui.tab.CursorStayTab", "Keep Cursor Position", "Misc",
+                            "cursorstay.CursorStay", "Longest Gap: 1.0 s"));
                     PriceTooltipCases.register(s); // 1750-1754: Price Tooltip (price-tooltip-1015)
                     Networth1104Cases.register(s); // 1104-networth-*, 1104-menu-storage-pricetip (networth-1104)
                     Pv0273Cases.register(s); // 1117-menu-pv0273-* (pv0273-1117)
@@ -352,8 +358,8 @@ public class MenuSuite implements FabricClientGameTest {
                     ArmorHud1103Cases.register(s);
                     // ---- 1130-menu-inveq-* inv-equipment-1130: Inventory Equipment slots beside the inventory armor ----
                     InvEquipment1130Cases.register(s);
-                    // ---- 1121-menu-autotrap-cleared newtrap-1121: Auto Trap is Just Cleared only out of the box ----
-                    AutoTrap1121MenuCases.register(s);
+                    // ---- 1227-menu-autotrap-card trap-settings-1227: Auto Trap and one switch per trap room ----
+                    AutoTrap1227MenuCases.register(s);
                     ScoreAlerts1209MenuCases.register(s);   // 1209-menu-scorealerts-sections (scorealerts-1209)
                     Autopilot1126MenuCases.register(s);
                     HideLow1129MenuCases.register(s);   // 1129-menu-autopilot-hidelow (ac-hide-low-1129)
@@ -372,6 +378,7 @@ public class MenuSuite implements FabricClientGameTest {
                     // ---- 1104-menu-friends-* friendsfilter-1104: area drop-down and /pv on the friends list ----
                     Friends1104Cases.register(s);
                     BfScroll1130Cases.register(s);
+                    SameTickGaps1222Cases.register(s); // his own actions in Bazaar Flip's and Slot Binds' ticks (1222-menu-bzflip-same-*, 1222-menu-slotbinds-same-*)
                 });
     }
 }
