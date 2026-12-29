@@ -61,8 +61,8 @@ public class SimPathLandTests implements FabricClientGameTest {
     private static final String OVERLAY = "com.killer560.hub.etherwarpoverlay.EtherwarpOverlayFeature";
     private static final int ROOMS_PER_FLOOR = 10;
 
-    private static final Pattern ACTED = Pattern.compile("\\[AutoRoutes\\] Node #(\\d+) PATH acted .*\\(path warp (\\d+)/(\\d+)\\)");
-    private static final Pattern LANDED = Pattern.compile("\\[AutoRoutes\\] Etherwarp: landed at \\((-?[\\d.]+), (-?[\\d.]+), (-?[\\d.]+)\\)");
+    private static final Pattern SENT = Pattern.compile("\\[AutoRoutes\\] Etherwarp use sent \\(#(\\d+) (\\w+)(?: hop (\\d+))?\\)");
+    private static final Pattern LANDED = Pattern.compile("\\[AutoRoutes\\] (?:Etherwarp: landed at|Zero Ping Chain: .*landing confirmed by the server at) \\((-?[\\d.]+), (-?[\\d.]+), (-?[\\d.]+)\\)");
     private static final Pattern SAVED_FROM = Pattern.compile("firing the saved look from \\(-?[\\d.]+, (-?[\\d.]+), -?[\\d.]+\\)");
     private static final Pattern CORRECTED = Pattern.compile("during path #(\\d+)'s warp (\\d+) \\(([\\d.]+) from its landing\\)");
 
@@ -630,37 +630,43 @@ public class SimPathLandTests implements FabricClientGameTest {
 
     static List<Hop> parse(String room, List<String> log) {
         List<Hop> out = new ArrayList<>();
-        int node = -1;
-        int hop = -1;
+        // Every warp sent, path or not, in order: a chained warp's landing is logged after later warps went out, and the
+        // server answers them in order, so each landing line is the oldest open warp's.
+        java.util.ArrayDeque<int[]> open = new java.util.ArrayDeque<>();
         for (String l : log) {
-            Matcher a = ACTED.matcher(l);
+            Matcher a = SENT.matcher(l);
             if (a.find()) {
-                if (node > 0) {
-                    out.add(new Hop(room, node, hop, null, "no landing seen before the next warp"));
-                }
-                node = Integer.parseInt(a.group(1));
-                hop = Integer.parseInt(a.group(2));
-                continue;
-            }
-            if (node < 0) {
+                boolean path = a.group(3) != null;
+                open.add(new int[]{Integer.parseInt(a.group(1)), path ? Integer.parseInt(a.group(3)) : 0});
                 continue;
             }
             Matcher m = LANDED.matcher(l);
-            if (m.find()) {
-                out.add(new Hop(room, node, hop, new Vec3(Double.parseDouble(m.group(1)), Double.parseDouble(m.group(2)),
-                        Double.parseDouble(m.group(3))), "landed"));
-                node = -1;
-                continue;
-            }
             Matcher c = CORRECTED.matcher(l);
-            if (c.find()) {
-                out.add(new Hop(room, node, hop, null, "the server put him " + c.group(3) + " from its landing (WRONG BLOCK: the warp landed elsewhere)"));
-                node = -1;
+            boolean landed = m.find();
+            boolean corrected = !landed && c.find();
+            if (!landed && !corrected && !l.contains("Etherwarp: no landing after")) {
                 continue;
             }
-            if (l.contains("Etherwarp: no landing after")) {
-                out.add(new Hop(room, node, hop, null, "no landing (" + l.substring(l.indexOf("no landing")) + ")"));
-                node = -1;
+            int[] w = open.poll();
+            if (w == null || w[1] == 0) {
+                if (corrected) {
+                    open.clear();
+                }
+                continue;
+            }
+            if (landed) {
+                out.add(new Hop(room, w[0], w[1], new Vec3(Double.parseDouble(m.group(1)), Double.parseDouble(m.group(2)),
+                        Double.parseDouble(m.group(3))), "landed"));
+            } else if (corrected) {
+                out.add(new Hop(room, w[0], w[1], null, "the server put him " + c.group(3) + " from its landing (WRONG BLOCK: the warp landed elsewhere)"));
+                open.clear();   // the warps behind it are flown again
+            } else {
+                out.add(new Hop(room, w[0], w[1], null, "no landing (" + l.substring(l.indexOf("no landing")) + ")"));
+            }
+        }
+        for (int[] w : open) {
+            if (w[1] > 0) {
+                out.add(new Hop(room, w[0], w[1], null, "no landing seen"));
             }
         }
         return out;
