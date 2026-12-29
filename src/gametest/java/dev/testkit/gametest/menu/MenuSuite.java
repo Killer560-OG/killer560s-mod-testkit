@@ -381,6 +381,7 @@ public class MenuSuite implements FabricClientGameTest {
                     BfScroll1130Cases.register(s);
                     SameTickGaps1222Cases.register(s); // his own actions in Bazaar Flip's and Slot Binds' ticks (1222-menu-bzflip-same-*, 1222-menu-slotbinds-same-*)
                     FeedLoopMenuCases.register(s); // 1223-menu-feeds: price downloads only for what is on (stab-boot2-1223)
+                    BazaarOff1223Cases.register(s);   // 1223-menu-bz*-off, 1223-menu-bazaar-no-open-key (tkcover2-smalls-1223)
                 });
     }
 }

@@ -16785,9 +16785,14 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             Boolean started = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(as, "start"));
             check(Boolean.TRUE.equals(started), "Auto Secret refused to start");
             boolean[] again = {false};
+            int[] tpsLeft = {4};
             Runnable perTick = () -> {
                 if (!armed.get() && logHas(m, "shut in by a cracked-brick wall")) {
                     armed.set(true);
+                }
+                if (act == dev.testkit.gametest.SameTick.Act.TP && armed.get() && again[0] == false && tpsLeft[0] > 0) {
+                    tpsLeft[0]--;
+                    c.server().command("execute as @a at @s run tp @s ~ ~ ~");
                 }
                 if (!hits) {
                     actArmed.set(armed.get());

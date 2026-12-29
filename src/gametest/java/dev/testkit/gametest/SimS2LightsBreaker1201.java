@@ -47,6 +47,9 @@ final class SimS2LightsBreaker1201 {
             Files.copy(in, route, StandardCopyOption.REPLACE_EXISTING);
         }
         SimBossTests.start(ctx, "S2", true);
+        // The route's nodes are his positions at dungeon speed: at the sim's default 100 he drifts past them and stalls.
+        ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.SimSpeed", "set",
+                new Class<?>[]{Minecraft.class, int.class}, new Object[]{mc, 600}));
         try {
             body(ctx, f, route);
         } finally {

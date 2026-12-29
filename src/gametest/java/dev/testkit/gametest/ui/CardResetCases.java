@@ -187,7 +187,7 @@ final class CardResetCases {
     }
 
     /** The card's switch rows by label, and whether each is on. */
-    private static Map<String, Boolean> switches(Object tab) {
+    static Map<String, Boolean> switches(Object tab) {
         Map<String, Boolean> out = new LinkedHashMap<>();
         for (Object p : parts(tab)) {
             out.put((String) Mod.call(Mod.call(p, "parts"), "label"), (Boolean) Mod.call(p, "isOn"));
