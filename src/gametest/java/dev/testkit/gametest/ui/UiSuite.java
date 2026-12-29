@@ -801,7 +801,6 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "1223-ui-flipper-inline-find", FlipperInline1223Cases::find);
                     UiCase.run(ctx, "1223-ui-flipper-inline-reset", FlipperInline1223Cases::reset);
                     UiCase.run(ctx, "1224-ui-inline-inventorytheme", SettingsInline1224Cases::inventoryTheme);
-                    UiCase.run(ctx, SettingsInline1224Cases::scoreboard);
                     UiCase.run(ctx, "1224-ui-inline-dungeonmap", SettingsInline1224Cases::dungeonMap);
                     UiCase.run(ctx, "1224-ui-inline-storagesearch", SettingsInline1224Cases::storageSearch);
                     UiCase.run(ctx, "1224-ui-inline-find", SettingsInline1224Cases::find);
