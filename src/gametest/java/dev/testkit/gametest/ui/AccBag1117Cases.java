@@ -119,7 +119,7 @@ final class AccBag1117Cases {
             List<String> none = missing(c, List.of());
             c.check(new java.util.TreeSet<>(none).equals(new java.util.TreeSet<>(Set.of("FISH_T", "SPEED_T"))) && none.size() == 2,
                     "an empty bag misses each line once, at its lowest tier: " + none);
-            Mod.setField(CAT, "familiesTriedAt", System.currentTimeMillis()); // no download now
+            Mod.setField(CAT, "familiesRetryAt", System.currentTimeMillis() + 60_000L); // no download now
             Mod.setField(CAT, "familiesLoaded", false);
             List<String> early = missing(c, List.of(owned("SPEED_R")));
             c.check(early.isEmpty(), "called missing before the upgrade table is here: " + early);
