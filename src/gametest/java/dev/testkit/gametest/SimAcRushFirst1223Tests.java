@@ -43,7 +43,8 @@ import java.util.regex.Pattern;
  *   "near" of him, cannot be landed on. A stand further off is tried instead of being told he is already there.</li>
  *   <li>{@code 1224-sim-rushfirst-behind}: the only key was seen lying and is now far out of view. The rush goes for it.</li>
  *   <li>{@code 1225-sim-rushfirst-far}: the same with Keep Chunks Loaded off and a view of 3 chunks: his client has no block
- *   of the key's whole tile. He goes toward it room by room and takes it. Origin said "Couldn't find goal position" for ever.</li>
+ *   of the key's whole tile. He goes toward it room by room and takes it, and then goes to the shut door, whose chunk he has
+ *   no more either, without giving up a room behind it.</li>
  * </ul>
  */
 public class SimAcRushFirst1223Tests implements FabricClientGameTest {
@@ -70,6 +71,8 @@ public class SimAcRushFirst1223Tests implements FabricClientGameTest {
     private static final Pattern NEXT_ROOM = Pattern.compile("\\[AutoClear\\] next room (.+?) \\(");
     /** Ticks from the Blood Key's drop to its door's opening line: a trip to the key and one to the door, no 3 s stand between. */
     private static final int KEY_TO_DOOR = 70;
+    /** Ticks from the fetched key to its door opening when the door's chunk is not loaded: one trip there. */
+    private static final int FAR_KEY_TO_DOOR = 100;
     private static final Pattern CLEARED = Pattern.compile("\\[Sim\\] room cleared: (.+?) \\(");
     private final List<String> all = new ArrayList<>();
 
@@ -360,6 +363,10 @@ public class SimAcRushFirst1223Tests implements FabricClientGameTest {
         boolean stepped = false;
         int farTrips = 0;
         int offAt = -1;
+        int gotAt = -1;
+        int openedAt = -1;
+        boolean doorAway = false; // no chunk of the shut door on the client at the last look before the key was his
+        String gaveUp = null;
         long seen = LogTap.mark();
         // Asked in the tick it is turned on: with a chunk of the key's tile there, FAR is the ordinary key trip.
         boolean on = ctx.computeOnClient(mc -> {
@@ -408,8 +415,12 @@ public class SimAcRushFirst1223Tests implements FabricClientGameTest {
                     farTrips++;
                 } else if (l.contains(" has obtained Wither Key")) {
                     obtained = true;
+                    gotAt = gotAt < 0 ? t : gotAt;
                 } else if (l.contains(WITHER_OPEN)) {
                     doors++;
+                    openedAt = openedAt < 0 ? t : openedAt;
+                } else if (l.contains("[AutoClear] gave up on ")) {
+                    gaveUp = gaveUp == null ? l.substring(l.indexOf("gave up on ")) : gaveUp;
                 } else if (l.contains("a Wither Key lies in view - going for it")) {
                     fetched = true;
                 } else if (l.contains("[AutoClear] at wither door ") && l.contains(" with no key - waiting")) {
@@ -425,6 +436,11 @@ public class SimAcRushFirst1223Tests implements FabricClientGameTest {
                 }
             }
             seen = upTo;
+            if (name.equals(FAR) && !obtained) {
+                // the first shut door on the way, between Red Green and Beams
+                doorAway = ctx.computeOnClient(mc -> !(Boolean) Mod.staticCall("util.ClientChunks", "isLoaded", mc.level,
+                        -89 >> 4, -73 >> 4));
+            }
             Now now = ctx.computeOnClient(mc -> Now.read(name.equals(CLEAR)));
             if (now.room() != null && visits.putIfAbsent(now.room(), t) == null && doorAt < 0 && stuckAt < 0
                     && !behind(name) && !WAY.contains(now.room())) {
@@ -483,6 +499,16 @@ public class SimAcRushFirst1223Tests implements FabricClientGameTest {
                 // Auto Clear's own fetch of a remembered key counts too: the client had no chunk of it either way.
                 if (farTrips == 0 && !fetched) {
                     bad.add("no trip toward a chunk he does not have: nothing was tested");
+                }
+                facts.add("door chunk away when the key was his " + doorAway + ", key " + sec(gotAt) + ", door " + sec(openedAt));
+                if (!doorAway) {
+                    bad.add("premise: the client had the shut door's chunk when the key was his");
+                }
+                if (gaveUp != null) {
+                    bad.add("with the key he gave up rooms instead of going to the shut door: " + gaveUp);
+                }
+                if (openedAt < 0 || openedAt - gotAt > FAR_KEY_TO_DOOR) {
+                    bad.add("the door opened " + (openedAt - gotAt) + " ticks after the key, want " + FAR_KEY_TO_DOOR + " at most");
                 }
             }
             return;
