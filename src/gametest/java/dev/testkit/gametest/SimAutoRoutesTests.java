@@ -13047,7 +13047,9 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
          *
          * <p>A click three ticks old holds nothing any more, and node #1 leaves no sooner, so the click that holds the next
          * node is a second one: a lever pressed while node #1's warp is in flight (the click-gap hold). Node #2's warp then
-         * leaves from the start before the refusal is known, so node #1's second may land straight on node #3.
+         * leaves from the start before the refusal is known and moves him two blocks. If that teleport arrives before node
+         * #1 goes again, the re-aim lands on node #2 and both go once more (5 warps); if it arrives after, node #1's second
+         * lands straight on node #3 (4 warps).
          */
         static void refusedNext(ClientGameTestContext ctx) {
             List<String> bad = new ArrayList<>();
@@ -13146,6 +13148,10 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             boolean waited = logHas(m, "node #2 fires now from there; 1 warp(s) in flight")
                     && logHas(m, "Etherwarp (node #2): held");
             long first = LogTap.since(m).stream().filter(l -> l.contains("Etherwarp use sent (#1 ETHERWARP)")).count();
+            long second2 = LogTap.since(m).stream().filter(l -> l.contains("Etherwarp use sent (#2 ETHERWARP)")).count();
+            long third = LogTap.since(m).stream().filter(l -> l.contains("Etherwarp use sent (#3 ETHERWARP)")).count();
+            int sent2 = logIndex(m, "Etherwarp use sent (#2 ETHERWARP)");
+            boolean early = sent2 >= 0 && sent2 < logIndex(m, "Zero Ping Chain cleared");
             List<String> landed = new ArrayList<>();
             for (Vec3 a : List.copyOf(answered)) {
                 for (int[] tile : tiles) {
@@ -13159,7 +13165,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                     println("  " + l);
                 }
             }
-            String facts = "refused " + refused + " of " + seen + " warps, node #1's went " + first + " times, the next node was held "
+            String facts = "refused " + refused + " of " + seen + " warps, nodes #1/#2/#3 went " + first + "/" + second2 + "/" + third + " times, #2's first before the refusal was known " + early + ", the next node was held "
                     + "in its flight " + waited + (chest
                     ? ", the chest's window " + (windowAt < 0 ? "never came" : windowAt - refusedAt + " ticks after the refused warp") : "")
                     + ", landed on " + landed + ", at the end " + (endAt < 0 ? "never" : endAt - refusedAt + " ticks after the refused warp");
@@ -13167,11 +13173,14 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             if (!met || refused != 1 || !waited || chest && windowAt < 0) {
                 return "no refused warp with the next node held in its flight - nothing tested (await met " + met + "): " + facts;
             }
-            if (endAt < 0 || first != 2 || !landed.equals(List.of("14/20", "16/20", "22/14"))
-                    && !landed.equals(List.of("16/20", "22/14"))) {
+            boolean again = landed.equals(List.of("14/20", "16/20", "22/14"));
+            if (endAt < 0 || !again && !landed.equals(List.of("16/20", "22/14"))) {
                 return "the route did not go on from the refused warp to its end: " + facts;
             }
-            return endAt - refusedAt <= 60 && seen == 4 ? null : "want the end within 60 ticks and only the refused warp sent twice: " + facts;
+            // Only the refused warp and the one already sent on its predicted landing may go twice.
+            return endAt - refusedAt <= 60 && first == 2 && early && second2 == (again ? 2 : 1) && third == 1
+                    && seen == first + second2 + third ? null
+                    : "want the end within 60 ticks and no warp sent again but the refused one and the one chained on it: " + facts;
         }
 
         /** The last {@link #flyPair}: the ticks its uses went out on, the most in one, uses the sim dropped, and its hold lines. */
