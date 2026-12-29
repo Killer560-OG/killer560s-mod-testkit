@@ -1573,7 +1573,7 @@
     {
       "owner": "Auto Kick",
       "key": "auto kick",
-      "text": "While you queue in Party Finder, kicks a joiner whose time on the floor is slower than its limit or who misses another requirement you set. A lookup that fails kicks nobody.",
+      "text": "While you queue in Party Finder, kicks a joiner whose time (the one Judge By picks) is slower than the floor's limit, who has no such time, or who misses another requirement you set. A failed lookup never kicks.",
       "why": "sweepfeat-reqs-1225: more requirements than the floor time, and it has had no warn-only mode since 2026-10-14"
     }
   ]
