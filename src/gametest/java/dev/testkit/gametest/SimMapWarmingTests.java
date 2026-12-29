@@ -12,8 +12,9 @@ import java.util.regex.Pattern;
  *
  * <p>The fewest-warps search used to spend its whole 670 ms there and find nothing before the room-by-room planner, which
  * takes milliseconds, was asked. The state is made directly: the warm full graph drops every edge (it still counts as
- * once warm, the quick graph stays) in the same client task as the press. Every press that ends up room by room must have
- * its plan within 450 ms of searching and he must end in the room; at least one press must be of that kind.
+ * once warm, the quick graph stays) in the same client task as the press. Every press the full graph finds nothing for
+ * (the quick graph or room by room plans it) must have its plan within 450 ms of searching and he must end in the room;
+ * at least one press must be of that kind.
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class SimMapWarmingTests extends SimMapWarpTests {
@@ -57,13 +58,14 @@ public class SimMapWarmingTests extends SimMapWarpTests {
                 boolean rooms = false;
                 long searched = -1;
                 for (String l : LogTap.since(mark)) {
-                    rooms |= l.contains("room by room instead") || l.contains("- room by room first");
+                    rooms |= l.contains("room by room instead") || l.contains("- room by room first")
+                            || l.contains("on the quick graph");
                     Matcher m = SEARCHED.matcher(l);
                     if (searched < 0 && m.find()) {
                         searched = Long.parseLong(m.group(1));
                     }
                 }
-                System.out.println("[" + NAME + "] tile " + t[0] + ": " + (rooms ? "room by room" : "the graph")
+                System.out.println("[" + NAME + "] tile " + t[0] + ": " + (rooms ? "quick graph or room by room" : "the full graph")
                         + ", searched " + searched + " ms, " + (done == null ? "NOT there" : "there"));
                 if (!rooms) {
                     continue;
@@ -100,7 +102,7 @@ public class SimMapWarmingTests extends SimMapWarpTests {
             ctx.runOnClient(mc -> field("com.killer560.hub.livemap.autoclear.TripCache", "testDisabled", false));
         }
         if (misses == 0) {
-            failures.add("no press found the graph without its fields and fell to room by room - nothing was tested");
+            failures.add("every press was planned on the full graph without its fields - nothing was tested");
         }
     }
 
