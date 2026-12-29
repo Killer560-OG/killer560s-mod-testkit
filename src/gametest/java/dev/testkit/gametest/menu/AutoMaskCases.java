@@ -164,7 +164,7 @@ final class AutoMaskCases {
                 c.note(expectMaskSwap(c, "Spirit proc under the settings menu, his swap each tick", "BONZO_MASK", 0, 0, "SPIRIT_MASK"));
             } finally {
                 dev.testkit.gametest.SameTick.judge(c, st, "mask swap under the settings menu with his hotbar swap",
-                        dev.testkit.gametest.SameTick.Expect.ACTED);
+                        dev.testkit.gametest.SameTick.Expect.MET);
             }
         });
     }
@@ -817,7 +817,7 @@ final class AutoMaskCases {
                 c.note("his swap off and back onto the rod: held " + held + ", use_item " + uses + ", snowballs " + snowballs);
                 c.check(uses.stream().allMatch("minecraft:fishing_rod"::equals), "a cast used something else: " + uses);
                 c.check(snowballs == 4, "his snowball was thrown: " + snowballs + " left of 4");
-                dev.testkit.gametest.SameTick.judge(c, tick, "rod cast with his hotbar swap", dev.testkit.gametest.SameTick.Expect.ACTED);
+                dev.testkit.gametest.SameTick.judge(c, tick, "rod cast with his hotbar swap", dev.testkit.gametest.SameTick.Expect.MET);
                 st = null;
             } finally {
                 if (st != null) {

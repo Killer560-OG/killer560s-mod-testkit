@@ -204,7 +204,7 @@ final class HxPreSneak1223Cases {
                         + " of them behind a late server ack:" + per);
             }
             if (st != null) {
-                SameTick.judge(c, st, "puzzle exit sneak", act == SameTick.Act.CLICK ? SameTick.Expect.APART : SameTick.Expect.ACTED);
+                SameTick.judge(c, st, "puzzle exit sneak", act == SameTick.Act.CLICK ? SameTick.Expect.APART : SameTick.Expect.MET);
                 c.note("server ticks shared: " + SameTick.lastBoth());
                 st = null;
             }

@@ -82,7 +82,7 @@ final class HxAcCut1122Cases {
             c.check(uses > 0, "the server saw no door click (nothing tested)");
             if (st != null) {
                 SameTick.judge(c, st, "Door Only click around a cut",
-                        act == SameTick.Act.ATTACK ? SameTick.Expect.APART : SameTick.Expect.ACTED);
+                        act == SameTick.Act.ATTACK ? SameTick.Expect.APART : SameTick.Expect.MET);
                 st = null;
             }
         } finally {

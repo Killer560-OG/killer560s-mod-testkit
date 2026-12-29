@@ -331,7 +331,7 @@ final class FullBlockLever1202Cases {
             if (st != null) {
                 SameTick s2 = st;
                 st = null;
-                SameTick.judge(c, s2, "Full Block 1.8.9 lever click with his " + act, SameTick.Expect.ACTED);
+                SameTick.judge(c, s2, "Full Block 1.8.9 lever click with his " + act, SameTick.Expect.MET);
             }
             c.check(c.scenario().flags().size() == flags0, "GrimAC flagged the 1.8.9 lever click"
                     + (act == null ? "" : " with his " + act) + ": " + c.scenario().flags().subList(flags0, c.scenario().flags().size()));
