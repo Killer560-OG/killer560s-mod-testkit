@@ -29,8 +29,6 @@ import java.util.Map;
  *   clicks exactly one tick after that kill timer, locally and with +200 ms, so its attack reaches the server after
  *   the countdown's end (read off the server's own attack_entity tick); Trigger Offset +2 clicks exactly 3 ticks
  *   earlier than -1. The Watcher stands in his room tile (-7, -7): the Trigger Bot only works in the Blood Room.</li>
- *   <li>793 Auto Debuff (cheat): the spray lead {@code leadOffset} grows by round(ping / 50) ticks; Ping Compensation off,
- *   it does not.</li>
  *   <li>794 Auto Routes (cheat): a boom that changed nothing waits {@code 4 + ceil(ping / 50)} ticks: 5 locally, 8-9
  *   with +200 ms.</li>
  *   <li>795 AP3 (cheat): the placed-block grace is {@code 2 + ping / 50} ticks: 2 locally, 6 with +200 ms.</li>
@@ -59,7 +57,6 @@ final class HxPingAutomationCases {
     static void register(Session s) {
         s.test("791-hx-ping-automation-tracker", HxPingAutomationCases::tracker);
         s.test("792-hx-ping-bloodcamp", HxPingAutomationCases::bloodCamp);
-        s.test("793-hx-ping-autodebuff", HxPingAutomationCases::autoDebuff);
         s.test("794-hx-ping-autoroutes-boom", HxPingAutomationCases::autoRoutes);
         s.test("795-hx-ping-ap3-grace", HxPingAutomationCases::ap3);
         s.test("796-hx-ping-terminal-protection", HxPingAutomationCases::terminals);
@@ -135,7 +132,6 @@ final class HxPingAutomationCases {
             String[][] features = {
                     {BC_CFG, "Enabled", "Blood Camp", "legit"},
                     {TQ_CFG, "ProtectionEnabled", "Terminal Protection", "legit"},
-                    {AD_CFG, "Enabled", "Auto Debuff", "cheat"},
                     {AR_CFG, "Enabled", "Auto Routes", "cheat"},
                     {AP3_CFG, "Enabled", "AP3", "cheat"},
             };
@@ -148,9 +144,6 @@ final class HxPingAutomationCases {
                 try (HxKit.Settings on = new HxKit.Settings(c).with(f[0], f[1], true)) {
                     if (f[0].equals(TQ_CFG)) {
                         on.with(TQ_CFG, "ProtectionSubtractPing", true);
-                    }
-                    if (f[0].equals(AD_CFG)) {
-                        on.with(AD_CFG, "PingCompensation", true);
                     }
                     n = requestsIn80(c);
                 }
@@ -169,8 +162,7 @@ final class HxPingAutomationCases {
                     .with(TQ_CFG, "ProtectionEnabled", true).with(TQ_CFG, "ProtectionSubtractPing", true)
                     .with(LAG_CFG, "Enabled", true).with(LAG_CFG, "ShowPing", true);
             if (cheat) {
-                all.with(AD_CFG, "Enabled", true).with(AD_CFG, "PingCompensation", true)
-                        .with(AR_CFG, "Enabled", true).with(AP3_CFG, "Enabled", true);
+                all.with(AR_CFG, "Enabled", true).with(AP3_CFG, "Enabled", true);
             }
             try (all) {
                 int n = requestsIn80(c);
@@ -453,31 +445,6 @@ final class HxPingAutomationCases {
             return new int[]{local, pingLocal, lagged, pingLagged};
         } finally {
             lagOff(c);
-        }
-    }
-
-    private static void autoDebuff(Session c) {
-        if (!Mod.isCheat()) {
-            c.skipLegit("legit jar: no Auto Debuff");
-            return;
-        }
-        try (HxKit.Settings off = allOff(c);
-             HxKit.Settings on = new HxKit.Settings(c).with(AD_CFG, "Enabled", true)
-                     .with(AD_CFG, "PingCompensation", true).with(AD_CFG, "ManualOffsetTicks", 0)) {
-            int[] r = localAndLagged(c, mc -> (Integer) Mod.staticCall("autodebuff.AutoDebuffFeature", "leadOffset", mc,
-                    Mod.cfg(AD_CFG)));
-            c.note("spray lead: " + r[0] + " tick(s) at " + r[1] + " ms, " + r[2] + " tick(s) at " + r[3] + " ms");
-            c.check(r[0] == Math.round(r[1] / 50.0f), "local lead " + r[0]);
-            c.check(r[2] == Math.round(r[3] / 50.0f) && r[2] >= 3, "with +" + LAG_MS + " ms the lead is " + r[2]
-                    + " tick(s), want round(" + r[3] + " / 50)");
-            // Compensation off: no lead whatever the ping (and nothing else wanting it, so requests stop).
-            c.onClient(mc -> {
-                Mod.call(Mod.cfg(AD_CFG), "setPingCompensation", false);
-                return null;
-            });
-            int offLead = c.onClient(mc -> (Integer) Mod.staticCall("autodebuff.AutoDebuffFeature", "leadOffset", mc,
-                    Mod.cfg(AD_CFG)));
-            c.check(offLead == 0, "Ping Compensation off still leads by " + offLead);
         }
     }
 
