@@ -399,7 +399,7 @@ public class SimAutoCryptPrince1225Tests implements FabricClientGameTest {
             failures.add("the Prince's tomb could not be walled in");
             return "";
         }
-        if (walled ? !"Entrance".equals(stand(ctx, "Entrance", 5, 3)) : !standBehind(ctx, name, "Slabs", "Flags")) {
+        if (walled ? !"Entrance".equals(stand(ctx, "Entrance", 5, 3)) : !standIn(ctx, "Slabs")) {
             failures.add("no way to stand at the start");
             return "";
         }
@@ -442,28 +442,16 @@ public class SimAutoCryptPrince1225Tests implements FabricClientGameTest {
     }
 
     /**
-     * Starts him in the room that has {@code near} most on the way to {@code far}: from the Entrance the two orders are about
-     * as long, and with the Prince taken first nothing is left to open a spare crypt before he dies.
+     * Starts him in {@code name}: from any room outside it the tour may take the Prince first, and then nothing is left to
+     * open a spare crypt before he dies.
      */
-    private static boolean standBehind(ClientGameTestContext ctx, String name, String near, String far) {
-        List<SimAutoClearTests.Room> floor = SimAutoClearTests.floor(ctx);
-        SimAutoClearTests.Room a = floor.stream().filter(r -> r.name().equals(near)).findFirst().orElseThrow();
-        SimAutoClearTests.Room b = floor.stream().filter(r -> r.name().equals(far)).findFirst().orElseThrow();
+    private static boolean standIn(ClientGameTestContext ctx, String name) {
+        SimAutoClearTests.Room a = SimAutoClearTests.floor(ctx).stream().filter(r -> r.name().equals(name)).findFirst()
+                .orElseThrow();
         BlockPos zero = ctx.computeOnClient(mc -> (BlockPos) ModUnderTest.staticCall(LAYOUT, "cellCenter",
                 new Class<?>[]{int.class}, new Object[]{0}));
-        List<SimAutoClearTests.Room> starts = new java.util.ArrayList<>(floor.stream()
-                .filter(r -> r.mob() && !r.name().equals(near) && !r.name().equals(far)).toList());
-        starts.sort(java.util.Comparator.comparingDouble((SimAutoClearTests.Room r) ->
-                Math.hypot(r.x() - a.x(), r.z() - a.z()) - Math.hypot(r.x() - b.x(), r.z() - b.z())));
-        for (SimAutoClearTests.Room r : starts) {
-            if (r.name().equals(stand(ctx, r.name(), Math.round((r.x() - zero.getX()) / 32f),
-                    Math.round((r.z() - zero.getZ()) / 32f)))) {
-                println(name, "start in " + r.name() + " at " + r.x() + "," + r.z() + " (" + near + " " + a.x() + ","
-                        + a.z() + ", " + far + " " + b.x() + "," + b.z() + ")");
-                return true;
-            }
-        }
-        return false;
+        return name.equals(stand(ctx, name, Math.round((a.x() - zero.getX()) / 32f),
+                Math.round((a.z() - zero.getZ()) / 32f)));
     }
 
     private static void paul(String mode) {
