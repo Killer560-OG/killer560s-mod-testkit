@@ -72,7 +72,7 @@ import java.util.function.Supplier;
  *       reskinned view closes the menu (no click) and opens the browser on that category.</li>
  * </ul>
  */
-final class AuctionHouseCases {
+public final class AuctionHouseCases {
 
     private static final String RESKIN = "auction.ah.AhReskin";
     private static final String SCREEN = "auction.screen.AuctionHouseScreen";
@@ -157,7 +157,7 @@ final class AuctionHouseCases {
     }
 
     /** The real API page with its times moved so the auctions end the same distance from now as from its capture. */
-    static JsonObject apiPage() {
+    public static JsonObject apiPage() {
         JsonObject root = JsonParser.parseString(resource("/testkit-ah/auctions-page.json")).getAsJsonObject();
         long captured = root.get("lastUpdated").getAsLong();
         long now = System.currentTimeMillis();
