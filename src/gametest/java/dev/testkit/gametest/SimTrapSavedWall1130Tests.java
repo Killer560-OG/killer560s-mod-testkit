@@ -4,6 +4,8 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 
@@ -14,8 +16,9 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
  *
  * <p>The bundled Old Trap route goes in as his own with #2's saved walk turned round (every step's yaw +180, so it walks
  * into the door wall instead of to #3), and 1121-sim-trap-routes' Old Trap body plays it at all four rotations. Asserted
- * per rotation: the saved walk is played, the walk sees him pinned on the wall ("pinned at ... planning again from here")
- * and plans from where he stands, and the route body reaches its nodes. On an origin jar nothing logs the pin and the case fails.
+ * per rotation: the saved walk is taken up, the walk from #2 ends on #3 in under {@value #MAX_WALK_TICKS} ticks (the
+ * turned walk is {@value #TURNED_TICKS} ticks into the wall, so it was not played out), and the route body reaches its
+ * nodes.
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class SimTrapSavedWall1130Tests implements FabricClientGameTest {
@@ -23,6 +26,9 @@ public class SimTrapSavedWall1130Tests implements FabricClientGameTest {
     private static final String NAME = "1130-sim-trap-savedwall";
     private static final String AUTO_TRAP = "com.killer560.hub.autotrap.AutoTrap";
     private static final String STORE = "com.killer560.hub.autoroutes.RouteStore";
+    private static final int TURNED_TICKS = 60;
+    private static final int MAX_WALK_TICKS = 45;
+    private static final Pattern WALK_END = Pattern.compile("Path #2 -> #3 in Old Trap: walk ends at .* after (\\d+) tick");
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
@@ -74,16 +80,17 @@ public class SimTrapSavedWall1130Tests implements FabricClientGameTest {
 
     private static void check(List<String> failures, List<String> bodyFails, long mark, String tag) {
         List<String> walk = SimTrapRoutes1121Tests.grep(mark, "[TrapWalk]");
-        boolean pinned = walk.stream().anyMatch(l -> l.contains("planning again from here"));
-        boolean usedBad = walk.stream().anyMatch(l -> l.contains("using the saved 60-tick walk"));
-                String res = String.format("played the saved walk %s, saw it pinned and planned again %s, route body %s",
-                usedBad, pinned, bodyFails.isEmpty() ? "ok" : String.join(" | ", bodyFails));
+        boolean usedBad = walk.stream().anyMatch(l -> l.contains("using the saved " + TURNED_TICKS + "-tick walk"));
+        int ticks = walk.stream().map(WALK_END::matcher).filter(Matcher::find).mapToInt(m -> Integer.parseInt(m.group(1)))
+                .findFirst().orElse(-1);
+        String res = String.format("took up the saved walk %s, #2 -> #3 ended after %d tick(s), route body %s", usedBad,
+                ticks, bodyFails.isEmpty() ? "ok" : String.join(" | ", bodyFails));
         System.out.println("[" + NAME + "] " + tag + ": " + res);
         for (String l : walk) {
             System.out.println("[" + NAME + "] " + tag + ":   " + l);
         }
-        if (!pinned || !usedBad) {
-            failures.add(tag + ": the turned-round saved walk was not dropped when pinned (" + res + ")");
+        if (!usedBad || ticks < 0 || ticks >= MAX_WALK_TICKS) {
+            failures.add(tag + ": the turned-round saved walk was not steered back to #3 in time (" + res + ")");
         }
         failures.addAll(bodyFails);
     }
@@ -120,9 +127,7 @@ public class SimTrapSavedWall1130Tests implements FabricClientGameTest {
         n2.addProperty("walk", turned.toString());
         Object route = ModUnderTest.staticCall(STORE, "routeFromJson", new Class<?>[]{String.class, JsonObject.class},
                 new Object[]{"Old Trap", json});
-        Object store = ModUnderTest.staticCall(STORE, "getInstance");
-        ModUnderTest.call(store, "put", new Class<?>[]{bundled.getClass()}, new Object[]{route});
-        Object back = ModUnderTest.call(store, "ownRoute", new Class<?>[]{String.class}, new Object[]{"Old Trap"});
-        return back == null ? "ownRoute is still empty" : "ok, #2's saved walk turned round: " + turned;
+        SimTrapRoutes1121Tests.putBuiltIn("Old Trap", route);
+        return "ok, #2's saved walk turned round: " + turned;
     }
 }

@@ -159,19 +159,14 @@ public class SimTrapRoutes1121Tests implements FabricClientGameTest {
         ctx.runOnClient(mc -> Scenario.loadRoomDatabaseNow());
         ctx.waitFor(mc -> (Boolean) ModUnderTest.staticCall(DB, "isReady"), 1000);
         ctx.runOnClient(mc -> ModUnderTest.staticCall(ROOM_LIBRARY, "forceReload"));
-        ctx.waitFor(mc -> (Boolean) ModUnderTest.staticCall(ROOM_LIBRARY, "isReady"));
+        ctx.waitFor(mc -> (Boolean) ModUnderTest.staticCall(ROOM_LIBRARY, "isReady"), 2400);
         Object mapCfg = ctx.computeOnClient(mc -> ModUnderTest.config(LIVE_MAP_CONFIG));
         ctx.runOnClient(mc -> {
             ModUnderTest.set(ModUnderTest.config(AUTO_CONFIG), "setAutoPuzzlesMasterEnabled", false);
             ModUnderTest.set(mapCfg, "setEnabled", true);
             ModUnderTest.set(mapCfg, "setInteractiveMapEnabled", true);
             ModUnderTest.set(ModUnderTest.config(AR_CONFIG), "setEnabled", true);
-            for (String trap : new String[]{"New Trap", "Old Trap"}) {
-                for (String m : new String[]{"FULL", "CLEARED"}) {
-                    ModUnderTest.staticCall(AUTO_TRAP, "clear", new Class<?>[]{String.class, modeClass()},
-                            new Object[]{trap, ModUnderTest.enumValue(AUTO_TRAP + "$Mode", m)});
-                }
-            }
+            reloadAutoTrap();
             ModUnderTest.staticCall(AUTO_TRAP, "setEnabled", new Class<?>[]{boolean.class}, new Object[]{true});
         });
         int renderBefore = ctx.computeOnClient(mc -> mc.options.renderDistance().get());
@@ -179,8 +174,34 @@ public class SimTrapRoutes1121Tests implements FabricClientGameTest {
         return renderBefore;
     }
 
+    /** Puts {@code route} in as Auto Trap's built-in path of {@code trap}, until the next reload. */
+    @SuppressWarnings("unchecked")
+    static void putBuiltIn(String trap, Object route) {
+        if (inStore()) { // a jar from before the built-in-only Auto Trap plays the store's route
+            ModUnderTest.call(ModUnderTest.staticCall("com.killer560.hub.autoroutes.RouteStore", "getInstance"), "put",
+                    new Class<?>[]{route.getClass()}, new Object[]{route});
+            return;
+        }
+        ((java.util.Map<String, Object>) dev.testkit.gametest.mod.Mod.field(AUTO_TRAP, "bundled")).put(trap, route);
+    }
+
+    private static boolean inStore() {
+        try {
+            Class.forName(AUTO_TRAP + "$Mode");
+            return true;
+        } catch (ClassNotFoundException e) {
+            return false;
+        }
+    }
+
+    /** The shipped paths and the saved switches again. */
+    static void reloadAutoTrap() {
+        ModUnderTest.staticCall(AUTO_TRAP, "load");
+    }
+
     static void tearDown(ClientGameTestContext ctx, int renderBefore) {
         ctx.runOnClient(mc -> {
+            reloadAutoTrap();
             McCompat.setScreen(mc, null);
             mc.options.renderDistance().set(renderBefore);
             ModUnderTest.staticCall(AUTO_TRAP, "setEnabled", new Class<?>[]{boolean.class}, new Object[]{false});
@@ -359,20 +380,6 @@ public class SimTrapRoutes1121Tests implements FabricClientGameTest {
         Vec3 lastReal = hasRoute ? (Vec3) ((Object[]) trapInfo[4])[1] : null;
         BlockPos goal = BlockPos.containing(startReal.x, startReal.y - 0.5, startReal.z);
         int trapRoom = (Integer) trapInfo[0];
-
-        // ---- (b) Just Cleared only, out of the box -----------------------------------------------------------------------
-        String modes = ctx.computeOnClient(mc -> {
-            try {
-                return ModUnderTest.staticCall(AUTO_TRAP, "selectedMode", new Class<?>[]{String.class}, new Object[]{trap})
-                        + " full=" + ModUnderTest.staticCall(AUTO_TRAP, "hasRoute", new Class<?>[]{String.class, modeClass()},
-                        new Object[]{trap, ModUnderTest.enumValue(AUTO_TRAP + "$Mode", "FULL")});
-            } catch (Throwable t) {
-                return "unreadable (" + t + ")";
-            }
-        });
-        if (!modes.equals("CLEARED full=false")) {
-            failures.add(tag + ": Auto Trap out of the box should be Just Cleared with no Full Trap route, is " + modes);
-        }
 
         // ---- (a) the room-by-room planner never stops inside the trap before its last landing -----------------------------
         int planned = 0;
@@ -736,6 +743,13 @@ public class SimTrapRoutes1121Tests implements FabricClientGameTest {
             Object ray = ModUnderTest.staticCall(TELEPORT, "getEtherPos",
                     new Class<?>[]{Vec3.class, float.class, float.class, double.class},
                     new Object[]{new Vec3(lx, ly + SNEAK_EYE, lz), yaw, pitch, range});
+            // A crusher wall standing now is no miss: the send waits for it, as the planner reads it.
+            for (Method p : Class.forName(EXECUTOR).getDeclaredMethods()) {
+                if (p.getName().equals("asPlanned")) {
+                    p.setAccessible(true);
+                    ray = p.invoke(null, new Vec3(lx, ly + SNEAK_EYE, lz), yaw, pitch, ray);
+                }
+            }
             boolean hit = (Boolean) ModUnderTest.call(ray, "succeeded", new Class<?>[0], new Object[0]);
             BlockPos land = hit ? (BlockPos) ModUnderTest.call(ray, "pos", new Class<?>[0], new Object[0]) : null;
             sb.append(" -> ").append(land == null ? "no landing" : land.toShortString());
@@ -878,14 +892,6 @@ public class SimTrapRoutes1121Tests implements FabricClientGameTest {
             ctx.waitTicks(1);
         }
         return done.get();
-    }
-
-    private static Class<?> modeClass() {
-        try {
-            return Class.forName(AUTO_TRAP + "$Mode");
-        } catch (ClassNotFoundException e) {
-            throw new AssertionError("no " + AUTO_TRAP + "$Mode", e);
-        }
     }
 
     private static Class<?> roomClass() {

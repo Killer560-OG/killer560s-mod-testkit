@@ -124,9 +124,7 @@ public class SimTrapExit1202Tests implements FabricClientGameTest {
         nodes.add(n9);
         Object route = ModUnderTest.staticCall(STORE, "routeFromJson", new Class<?>[]{String.class, JsonObject.class},
                 new Object[]{"New Trap", json});
-        Object store = ModUnderTest.staticCall(STORE, "getInstance");
-        ModUnderTest.call(store, "put", new Class<?>[]{bundled.getClass()}, new Object[]{route});
-        Object back = ModUnderTest.call(store, "ownRoute", new Class<?>[]{String.class}, new Object[]{"New Trap"});
-        return back == null ? "ownRoute is still empty" : "ok, #7 and #8 PATH, #9 WALK";
+        SimTrapRoutes1121Tests.putBuiltIn("New Trap", route);
+        return "ok, #7 and #8 PATH, #9 WALK";
     }
 }
