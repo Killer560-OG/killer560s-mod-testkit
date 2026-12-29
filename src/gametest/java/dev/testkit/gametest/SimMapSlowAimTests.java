@@ -103,8 +103,9 @@ public class SimMapSlowAimTests extends SimMapWarpTests {
             Class<?> cellCls = cls(PKG + "EtherSearch$CellTest");
             Class<?> goalCls = cls(PKG + "WarpGraph$Goal");
             Class<?> hopCls = cls(PKG + "EtherSearch$Hop");
-            Object real = cls(PKG + "LevelEtherGrid").getConstructor(net.minecraft.world.level.Level.class)
-                    .newInstance(mc.level);
+            var make = cls(PKG + "LevelEtherGrid").getDeclaredConstructor(net.minecraft.world.level.Level.class);
+            make.setAccessible(true);
+            Object real = make.newInstance(mc.level);
             var flags = gridCls.getMethod("flags", int.class, int.class, int.class);
             Object slow = Proxy.newProxyInstance(gridCls.getClassLoader(), new Class<?>[]{gridCls}, (p, m, a) -> {
                 if (!m.getName().equals("flags")) {
