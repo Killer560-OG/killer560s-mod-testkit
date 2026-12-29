@@ -37,6 +37,7 @@
 			"dev.testkit.gametest.InvWalkOwnTests",
 			"dev.testkit.gametest.PhonePlayTests",
 			"dev.testkit.gametest.PhonePortTests",
+			"dev.testkit.gametest.PhoneDipTests",
 			"dev.testkit.gametest.ZpewCampaignTests",
 			"dev.testkit.gametest.ZpewMultiTickTests",
 			"dev.testkit.gametest.ZpewLooksTests",
