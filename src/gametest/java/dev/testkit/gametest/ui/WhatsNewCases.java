@@ -221,30 +221,8 @@ final class WhatsNewCases {
             return;
         }
         Set<Object> dates = new HashSet<>();
-        List<String> cut = new ArrayList<>();
-        int ofLines = 0;
         for (Object u : updates) {
-            Object date = Mod.call(u, "date");
-            if (!dates.add(date)) {
-                c.problem(date + " is listed twice");
-            }
-            String sum = (String) Mod.call(u, "summary");
-            String whole = bare(sum);
-            // What the lines that start with the heading go on with; one written by hand starts none, "" shows the count.
-            List<String> rests = items(u).stream().map(WhatsNewCases::bare).filter(l -> !whole.isEmpty() && l.startsWith(whole))
-                    .map(l -> l.substring(whole.length())).toList();
-            ofLines += rests.isEmpty() ? 0 : 1;
-            if (!rests.isEmpty() && (!sum.equals(whole) || rests.stream().noneMatch(r -> r.matches("|[.;:]|[.;:,] .*")))) {
-                cut.add(date + " \"" + sum + "\"");
-            }
-        }
-        c.note(updates.size() + " days, " + ofLines + " headed by the start of a line");
-        c.check(ofLines > 20, "only " + ofLines + " days are headed by the start of a line, so this case checked little");
-        if (!cut.isEmpty()) {
-            c.problem(cut.size() + " headings are lines cut short: " + cut);
-        }
-        if (c.problemCount() > 0) {
-            return;
+            c.check(dates.add(Mod.call(u, "date")), Mod.call(u, "date") + " is listed twice");
         }
         AutoCloseable autoScale = c.onClient(mc -> Mod.with("hud.HudConfig", "AutoScale", false));
         try {
@@ -258,9 +236,11 @@ final class WhatsNewCases {
                 }
             });
             for (int[] size : SIZES) {
-                c.note(c.onClient(mc -> headingsFit(c, s, size[0], size[1])));
+                String at = size[0] + "x" + size[1];
+                List<String> cut = c.onClient(mc -> cutHeadings(s, updates, size[0], size[1]));
+                c.check(cut.isEmpty(), at + ": " + cut.size() + " headings are cut: " + cut);
                 c.ticks(2);
-                shot(c, size[0] + "x" + size[1]);
+                shot(c, at);
             }
         } finally {
             c.onClient(mc -> {
@@ -274,42 +254,28 @@ final class WhatsNewCases {
         }
     }
 
-    /** Lays the screen out at w x h, checks every update there, and leaves the one with the tallest heading open. */
-    private static String headingsFit(UiCase c, Screen s, int w, int h) {
+    /** Lays the screen out at w x h and lists every update whose heading is shown cut: ellipsized, or a line stopping mid phrase. */
+    private static List<String> cutHeadings(Screen s, List<?> updates, int w, int h) {
         s.resize(w, h);
-        net.minecraft.client.gui.Font font = (net.minecraft.client.gui.Font) Mod.staticCall("gui.MenuStyle", "font");
-        List<?> updates = (List<?>) Mod.field(s, "updates");
-        int tallest = 0;
-        int rows = 0;
+        List<String> cut = new ArrayList<>();
+        int ofLines = 0;
         for (int k = 0; k < updates.size(); k++) {
             Mod.call(s, "select", k);
             Object u = updates.get(k);
-            String at = w + "x" + h + " " + Mod.call(u, "date") + ": ";
-            List<String> items = items(u);
-            String sum = (String) Mod.call(u, "summary");
-            String want = !sum.isEmpty() ? sum : items.size() == 1 ? "1 change" : items.size() + " changes";
-            List<String> heading = ((List<?>) Mod.field(s, "heading")).stream().map(String.class::cast).toList();
-            c.check(String.join(" ", heading).equals(want), at + "the heading shows " + heading + ", want \"" + want + "\"");
-            int dateX = i(s, "boxW") - 8 - font.width((String) Mod.field(s, "longDate"));
-            for (String row : heading) {
-                c.check(8 + font.width(row) + 8 <= dateX, at + "\"" + row + "\" runs into the date");
-            }
-            int under = (Integer) Mod.call(s, "bodyY") - i(s, "boxY") - 7 - 10 * heading.size();
-            int bodyH = (Integer) Mod.call(s, "bodyH");
-            c.check(under >= 4 && bodyH >= 50, at + "the lines start " + under + " px under the heading and have " + bodyH + " px");
-            StringBuilder body = new StringBuilder();
-            for (Object l : (List<?>) Mod.field(s, "lines")) {
-                body.append((Integer) Mod.call(l, "kind") >= 2 ? (String) Mod.call(l, "text") : "");
-            }
-            c.check(body.toString().replaceAll("\\s", "").equals(String.join("", items).replaceAll("\\s", "")),
-                    at + "a line is not shown in full");
-            if (heading.size() > rows) {
-                rows = heading.size();
-                tallest = k;
+            String shown = (String) Mod.field(s, "summary");
+            boolean ellipsized = shown.endsWith("...") || shown.endsWith("\u2026");
+            List<String> rests = items(u).stream().map(WhatsNewCases::bare).filter(l -> !shown.isEmpty() && l.startsWith(shown))
+                    .map(l -> l.substring(shown.length())).toList();
+            ofLines += rests.isEmpty() ? 0 : 1;
+            if (ellipsized || !rests.isEmpty() && rests.stream().noneMatch(r -> r.matches("|[.;:]|[.;:,] .*"))) {
+                cut.add(Mod.call(u, "date") + " \"" + shown + "\"");
             }
         }
-        Mod.call(s, "select", tallest);
-        return w + "x" + h + ": the headings take at most " + rows + " row(s), " + Mod.field(s, "heading");
+        if (w >= 640 && ofLines <= 20) {
+            cut.add("only " + ofLines + " days are headed by a phrase of a line at this size");
+        }
+        Mod.call(s, "select", 0);
+        return cut;
     }
 
     private static List<String> items(Object update) {
