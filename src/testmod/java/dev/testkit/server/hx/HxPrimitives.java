@@ -417,9 +417,12 @@ public final class HxPrimitives implements HxModule {
 
     // ---- items, stands, menus --------------------------------------------------------------------------------
 
-    /** A stack from vanilla item syntax ({@code minecraft:bow[custom_data={id:"TERMINATOR"}]}). */
+    /** A stack from vanilla item syntax ({@code minecraft:bow[custom_data={id:"TERMINATOR"}]}); a count behind it ({@code minecraft:arrow 64}) wins. */
     public static ItemStack stack(MinecraftServer s, String spec, int count) throws Exception {
-        return new ItemParser(s.registryAccess()).parse(new StringReader(spec)).createItemStack(count);
+        StringReader in = new StringReader(spec);
+        var item = new ItemParser(s.registryAccess()).parse(in);
+        in.skipWhitespace();
+        return item.createItemStack(in.canRead() && StringReader.isAllowedNumber(in.peek()) ? in.readInt() : count);
     }
 
     private static JsonElement give(MinecraftServer s, JsonObject a) throws Exception {

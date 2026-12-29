@@ -46,7 +46,7 @@ public final class MapCyclerHistoryCases {
                        String[] names, String[] shapes, boolean[] complete, boolean[] offPath) {
     }
 
-    /** On the test thread: the live part hops to the client once per map, so the window never freezes. */
+    /** On the test thread: the live part hops to the client in batches, so the window never freezes. */
     static void history(ClientGameTestContext ctx, LogicCase c) throws Exception {
         List<Map> maps = load();
         c.check("454 floors in the fixture", maps.size() == 454, "got " + maps.size());
@@ -106,9 +106,15 @@ public final class MapCyclerHistoryCases {
         ctx.runOnClient(mc -> Mod.staticCall("livemap.PredictedLayout", "testInline", "F7"));
         long start = System.nanoTime();
         try {
+            List<int[]> read = new ArrayList<>();
+            for (int from = 0; from < maps.size(); from += 25) { // one hop and one tick per 25 maps
+                List<Map> part = maps.subList(from, Math.min(from + 25, maps.size()));
+                read.addAll(ctx.computeOnClient(mc -> part.stream().map(m -> live(m, "F7")).toList()));
+                ctx.waitTick();
+            }
             for (int i = 0; i < maps.size(); i++) {
                 Map m = maps.get(i);
-                int[] r = ctx.computeOnClient(mc -> live(m, "F7"));
+                int[] r = read.get(i);
                 same += r[0] == proof[i][0] && r[1] == proof[i][1] ? 1 : 0;
                 outside += r[0] <= m.truth && m.truth <= r[1] ? 0 : 1;
                 none += r[2] < 0 ? 1 : 0;
@@ -126,9 +132,6 @@ public final class MapCyclerHistoryCases {
                         sure++;
                         sureOk += within ? 1 : 0;
                     }
-                }
-                if (i % 25 == 24) {
-                    ctx.waitTick();
                 }
             }
             c.note(maps.size() + " real maps through the live grid in " + (System.nanoTime() - start) / 1_000_000 + " ms, the"

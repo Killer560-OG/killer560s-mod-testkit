@@ -114,6 +114,11 @@ final class HudBoxCases {
                         c.note("could not set " + on[0] + "." + on[1] + ": " + UiCase.describe(e));
                     }
                 }
+                if (Mod.has("arrowpoison.ArrowPoison")) { // an IslandConfig: no getInstance for the table above
+                    Object poison = Mod.field("arrowpoison.ArrowPoison", "CFG");
+                    Mod.call(poison, "setEnabled", true);
+                    restore.add(0, () -> Mod.call(poison, "load"));
+                }
                 try {
                     Screen editor = (Screen) R.cls("hud.HudEditorScreen").getConstructor(Screen.class)
                             .newInstance((Object) null);

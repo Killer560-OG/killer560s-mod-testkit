@@ -67,6 +67,7 @@ final class Ap3SameTick1105Cases {
         // burn1212: a BLOCK node with its slab already in hand (no swap) in the tick his right click on a mob went out as a bare
         // use_item: a place after it in one server tick is experimental PacketOrderN, so the act must wait a tick.
         s.test("1212-ap3-same-block-airuse", c -> node1(c, "BLOCK", SameTick.Act.USE_CLICK));
+        s.test("1223-ap3-block-keep-slot", Ap3SameTick1105Cases::blockKeepSlot);
         s.test("1105-ap3-same-align-camera-use", c -> align(c, "CAMERA"));
         s.test("1105-ap3-same-align-sentyaw-use", c -> align(c, "SENT_YAW"));
     }
@@ -254,6 +255,42 @@ final class Ap3SameTick1105Cases {
             c.server().command("clear @p minecraft:blaze_rod");
             c.server().command("kill @e[type=minecraft:husk,tag=ap3same]");
             c.server().command("team remove ap3same");
+        }
+    }
+
+    /**
+     * A BLOCK node is armed at the end of one tick and placed in the next: his hotbar key 9 in that next tick (before the place) is his
+     * slot, so the swap back after the place goes to it, not to the slot 8 he held when the node was armed.
+     */
+    private static void blockKeepSlot(Session c) {
+        ClientGameTestContext ctx = c.ctx();
+        double z = Ap3RuntimeTests.lane();
+        restock(c);
+        Object run = Ap3RuntimeTests.runNode(z);
+        Object n = node("BLOCK", LANE_X0 + 10.0, z, 0f, 60f, 1.0, 3.0);
+        Object stop = node("STOP", LANE_X0 + 22.0, z, -90f, 0f, 2.0, 3.0);
+        try {
+            rods(c);
+            long since = c.hx().head();
+            Ap3RuntimeTests.walkIntoRun(c, z, run, n, stop);
+            c.waitUntil("the block node armed", mc -> Mod.field("ap3.Ap3Executor", "actNode") != null, 100);
+            onClient(ctx, mc -> {
+                net.minecraft.client.KeyMapping.click(mc.options.keyHotbarSlots[ROD_B].getDefaultKey());
+                return null;
+            });
+            ctx.waitTicks(20);
+            int held = onClient(ctx, mc -> mc.player.getInventory().getSelectedSlot());
+            long placed = c.hx().events(since, "use_block").stream()
+                    .filter(e -> e.get("item").getAsString().contains("slab")).count();
+            c.note("the node placed " + placed + " slab(s), he picked slot " + (ROD_B + 1) + " and ends on slot " + (held + 1));
+            c.check(placed == 1, "BLOCK: the server saw the node place " + placed + " slab(s), not one");
+            c.check(held == ROD_B, "he picked slot " + (ROD_B + 1) + " and ends on slot " + (held + 1));
+        } finally {
+            onClient(ctx, mc -> {
+                Ap3RuntimeTests.staticCallStop();
+                return null;
+            });
+            c.server().command("clear @p minecraft:blaze_rod");
         }
     }
 
