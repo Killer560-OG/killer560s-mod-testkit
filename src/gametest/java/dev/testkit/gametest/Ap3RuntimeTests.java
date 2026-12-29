@@ -740,8 +740,9 @@ public class Ap3RuntimeTests implements FabricClientGameTest {
 
     /**
      * 63-ap3-path-speedup, -speeddown, -speedup-slow (mod ap3-speedup-1228): his speed changes ten ticks into a two-node Path
-     * route. The new plan is made for that speed and is driven: he never stands, never comes off the plan, and ends at rest
-     * on the last node, not past it. {@code beam} 2000: every re-plan uses up its 300 ms, as on a loaded PC, so it lands late
+     * route. The new plan is made for that speed and is driven: he never stands, never comes off the plan, and comes to rest
+     * at the last node, not running past it (a Path end is a box to cross, so up to a block of slide off its center is his).
+     * {@code beam} 2000: every re-plan uses up its 300 ms, as on a loaded PC, so it lands late
      * or unfinished.
      */
     private static void casePathSpeed(Session c, double before, double after, int beam, SameTick.Act act) {
@@ -800,7 +801,7 @@ public class Ap3RuntimeTests implements FabricClientGameTest {
                     changedAt, arrived < 0 ? "never" : (arrived - changedAt) + " ticks later", stood, end - LANE_X0, onNode)
                     + String.join(" | ", said);
             c.note(res);
-            if (changedAt < 0 || arrived < 0 || arrived - changedAt > (after > before ? 35 : 50) || stood > 0 || !onNode
+            if (changedAt < 0 || arrived < 0 || arrived - changedAt > (after > before ? 35 : 50) || stood > 0 || Math.abs(end - LANE_X0 - 40) > 1.0
                     || said.stream().noneMatch(l -> l.contains("movement speed")) || said.stream().anyMatch(l -> l.contains("off the plan"))) {
                 throw new AssertionError(res);
             }
