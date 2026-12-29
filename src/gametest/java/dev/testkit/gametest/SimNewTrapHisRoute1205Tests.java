@@ -53,8 +53,9 @@ public class SimNewTrapHisRoute1205Tests implements FabricClientGameTest {
         return install("New Trap", "newtrap-hisroute-1205.json");
     }
 
-    /** Puts {@code fixture} in as his own route of {@code trap}. @return "ok ..." or what is wrong */
+    /** Puts {@code fixture} in as the path of {@code trap}. @return "ok ..." or what is wrong */
     static String install(String trap, String fixture) {
+        SimTrapRoutes1121Tests.reloadAutoTrap();
         Object bundled = ModUnderTest.staticCall("com.killer560.hub.autotrap.AutoTrap", "routeFor",
                 new Class<?>[]{String.class}, new Object[]{trap});
         if (bundled == null) {
@@ -72,9 +73,7 @@ public class SimNewTrapHisRoute1205Tests implements FabricClientGameTest {
         String store = "com.killer560.hub.autoroutes.RouteStore";
         Object route = ModUnderTest.staticCall(store, "routeFromJson", new Class<?>[]{String.class, JsonObject.class},
                 new Object[]{trap, json});
-        Object s = ModUnderTest.staticCall(store, "getInstance");
-        ModUnderTest.call(s, "put", new Class<?>[]{bundled.getClass()}, new Object[]{route});
-        Object back = ModUnderTest.call(s, "ownRoute", new Class<?>[]{String.class}, new Object[]{trap});
-        return back == null ? "ownRoute is still empty" : "ok, his route, " + json.getAsJsonArray("nodes").size() + " nodes";
+        SimTrapRoutes1121Tests.putBuiltIn(trap, route);
+        return "ok, his route, " + json.getAsJsonArray("nodes").size() + " nodes";
     }
 }

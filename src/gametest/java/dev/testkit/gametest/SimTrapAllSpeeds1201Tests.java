@@ -432,8 +432,12 @@ public class SimTrapAllSpeeds1201Tests implements FabricClientGameTest {
             ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autoroutes.AutoRoutesConfig"), "setEnabled", true));
             ctx.waitTicks(3);
             mark = LogTap.mark();
-            started = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(ROUTE_EXEC, "start",
-                    new Class<?>[]{route.getClass(), frame.getClass(), node.getClass()}, new Object[]{route, frame, node}));
+            // Auto Trap is on before the walk is picked, as in a real run: with it off a pair that leads out has no door to go to.
+            started = ctx.computeOnClient(mc -> {
+                ModUnderTest.staticCall(AUTO_TRAP, "setEnabled", new Class<?>[]{boolean.class}, new Object[]{true});
+                return (Boolean) ModUnderTest.staticCall(ROUTE_EXEC, "start",
+                        new Class<?>[]{route.getClass(), frame.getClass(), node.getClass()}, new Object[]{route, frame, node});
+            });
         }
         enable(ctx, true);
         String label = p.label();

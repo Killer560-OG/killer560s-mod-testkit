@@ -51,6 +51,19 @@ public final class FakeGateway {
     public volatile int taken;
     /** Set: packets to an open port are really passed on, from this address, one door for each sender as a strict network has them. */
     public volatile InetAddress forward;
+    /** What the air between this router and the phone carries, in kbit/s each way (0: everything at once), with 25 ms on the way and up to 300 ms of
+     *  waiting packets; what comes on top is lost. */
+    public volatile int air;
+    /** Packets for the phone, and those of them lost. */
+    public final java.util.concurrent.atomic.AtomicInteger carried = new java.util.concurrent.atomic.AtomicInteger(), lost = new java.util.concurrent.atomic.AtomicInteger();
+    private final java.util.concurrent.ScheduledExecutorService later = java.util.concurrent.Executors.newSingleThreadScheduledExecutor(r -> {
+        Thread t = new Thread(r, "testkit-fake-gateway-air");
+        t.setDaemon(true);
+        return t;
+    });
+    /** Until when, in ns, the packets that wait keep each way busy: 0 to the phone, 1 from it. */
+    private final long[] busy = new long[2];
+
     /** How far this router's clock is ahead: leases end sooner. */
     public volatile long ahead;
     /** The search answer comes from another address (127.0.0.2). */
@@ -240,7 +253,7 @@ public final class FakeGateway {
                         daemon(() -> back(d, outside, from));
                     }
                     if (passed.size() < 40) passed.add(java.util.Arrays.copyOf(buf, p.getLength()));
-                    door.send(new DatagramPacket(buf, p.getLength(), new InetSocketAddress(h.client, h.inside)));
+                    over(1, door, new DatagramPacket(java.util.Arrays.copyOf(buf, p.getLength()), p.getLength(), new InetSocketAddress(h.client, h.inside)));
                 }
             } catch (IOException e) {
                 // the test sees a dead port
@@ -250,13 +263,38 @@ public final class FakeGateway {
         });
     }
 
-    private static void back(DatagramSocket door, DatagramSocket outside, java.net.SocketAddress to) {
+    private void over(int way, DatagramSocket by, DatagramPacket p) throws IOException {
+        int kbit = air;
+        if (kbit == 0) {
+            by.send(p);
+            return;
+        }
+        long at, now = System.nanoTime();
+        synchronized (busy) {
+            long start = Math.max(now, busy[way]);
+            if (way == 0) carried.incrementAndGet();
+            if (start - now > 300_000_000L) {
+                if (way == 0) lost.incrementAndGet();
+                return;
+            }
+            at = busy[way] = start + p.getLength() * 8_000_000L / kbit;
+        }
+        later.schedule(() -> {
+            try {
+                by.send(p);
+            } catch (IOException e) {
+                // closed meanwhile
+            }
+        }, at - now + 25_000_000L, java.util.concurrent.TimeUnit.NANOSECONDS);
+    }
+
+    private void back(DatagramSocket door, DatagramSocket outside, java.net.SocketAddress to) {
         byte[] buf = new byte[2048];
         while (!door.isClosed()) {
             try {
                 DatagramPacket p = new DatagramPacket(buf, buf.length);
                 door.receive(p);
-                outside.send(new DatagramPacket(buf, p.getLength(), to));
+                over(0, outside, new DatagramPacket(java.util.Arrays.copyOf(buf, p.getLength()), p.getLength(), to));
             } catch (IOException e) {
                 // closed, or one packet less
             }
@@ -274,6 +312,7 @@ public final class FakeGateway {
     public void stop() {
         udp.close();
         http.stop(0);
+        later.shutdownNow();
     }
 
     private void answer() {
