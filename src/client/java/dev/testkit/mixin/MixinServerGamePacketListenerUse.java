@@ -57,6 +57,11 @@ public abstract class MixinServerGamePacketListenerUse {
         }
     }
 
+    @Inject(method = "tick", at = @At("HEAD"))
+    private void testkit$lateUses(CallbackInfo ci) {
+        dev.testkit.harness.WarpDrop.tickLate();
+    }
+
     @Inject(method = "handleMovePlayer", at = @At("HEAD"))
     private void testkit$moved(net.minecraft.network.protocol.game.ServerboundMovePlayerPacket packet, CallbackInfo ci) {
         ServerGamePacketListenerImpl self = (ServerGamePacketListenerImpl) (Object) this;
@@ -74,6 +79,11 @@ public abstract class MixinServerGamePacketListenerUse {
             if (!dev.testkit.harness.WarpDrop.oneLook && !dev.testkit.harness.WarpDrop.unanswered) { // Hypixel main never acks a use its one-look rule drops
                 self.ackBlockChangesUpTo(dev.testkit.compat.McPackets.useItemSequence(packet));
             }
+            ci.cancel();
+            return;
+        }
+        if (self.player != null && self.player.level().getServer().isSameThread()
+                && dev.testkit.harness.WarpDrop.hold(() -> self.handleUseItem(packet))) {
             ci.cancel();
             return;
         }

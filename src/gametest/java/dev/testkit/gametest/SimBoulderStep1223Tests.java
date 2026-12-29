@@ -29,12 +29,12 @@ public final class SimBoulderStep1223Tests {
     private static final int PING_MS = 40;
     private static final int[] SPEEDS = {600, 315, 100, 500, 200, 400, 585, 330, 550, 300, 450, 250};
     /** Secret Aura's reach on a chest. */
-    private static final double REACH = 4.48;
+    static final double REACH = 4.48;
 
     private SimBoulderStep1223Tests() {
     }
 
-    private static void wear(ClientGameTestContext ctx, boolean on) {
+    static void wear(ClientGameTestContext ctx, boolean on) {
         ctx.runOnClient(mc -> {
             ModUnderTest.staticCall(LOADOUT, "setAutostep", new Class<?>[]{boolean.class}, new Object[]{on});
             Latency.install(PING_MS);
@@ -45,7 +45,7 @@ public final class SimBoulderStep1223Tests {
     }
 
     /** Every case leaves the saved loadout and cooldown as the next one expects them. */
-    private abstract static class StepBase extends SimPuzzleSpeedTests.BoulderSpeedBase {
+    abstract static class StepBase extends SimPuzzleSpeedTests.BoulderSpeedBase {
         boolean ran;
 
         StepBase(String slug) {
@@ -73,7 +73,7 @@ public final class SimBoulderStep1223Tests {
     }
 
     /** The run to the bars and back out with Secret Aura on, sampled every tick. */
-    private static class AuraRun extends SimPuzzleSpeedTests.Timed {
+    static class AuraRun extends SimPuzzleSpeedTests.Timed {
         final boolean talisman;
         final boolean onLog;
         final int speed;
