@@ -419,6 +419,7 @@
 			"dev.testkit.gametest.SimTrapSavedWall1130Tests",
 			"dev.testkit.gametest.SimTrapPearlMargin1222Tests",
 			"dev.testkit.gametest.SimTrapPearlLedge1223Tests",
+			"dev.testkit.gametest.SimWalkKey1229Tests",
 			"dev.testkit.gametest.SimTrapPitRepin1130Tests",
 			"dev.testkit.gametest.SimTrapPrePlan1130Tests",
 			"dev.testkit.gametest.SimTrapAllSpeeds1201Tests",
