@@ -71,17 +71,6 @@ public final class Latency {
         });
     }
 
-    /** From the first packet {@code first} matches on, everything is delayed by {@code ms}. After {@link #install}. */
-    public static void slowFrom(java.util.function.Predicate<Object> first, int ms) {
-        Channel channel = channel();
-        channel.eventLoop().execute(() -> {
-            if (channel.pipeline().get(NAME) instanceof Delay delay) {
-                delay.slowFrom = first;
-                delay.slowNanos = TimeUnit.MILLISECONDS.toNanos(ms);
-            }
-        });
-    }
-
     /**
      * Back to the server's own round trip. Packets already held are still delivered, in order, and anything
      * arriving meanwhile queues behind them; the stage leaves the pipeline once it is empty.
@@ -94,7 +83,6 @@ public final class Latency {
         channel.eventLoop().execute(() -> {
             if (channel.pipeline().get(NAME) instanceof Delay delay) {
                 delay.delayNanos = 0L;
-                delay.slowFrom = null;
                 delay.closing = true;
                 delay.leaveIfEmpty(channel.pipeline().context(NAME));
             }
@@ -119,20 +107,12 @@ public final class Latency {
 
         private boolean scheduled;
 
-        private java.util.function.Predicate<Object> slowFrom;
-
-        private long slowNanos;
-
         Delay(long delayNanos) {
             this.delayNanos = delayNanos;
         }
 
         @Override
         public void channelRead(ChannelHandlerContext ctx, Object msg) {
-            if (slowFrom != null && slowFrom.test(msg)) {
-                delayNanos = slowNanos;
-                slowFrom = null;
-            }
             held.addLast(new Held(msg, System.nanoTime() + delayNanos));
             schedule(ctx);
         }

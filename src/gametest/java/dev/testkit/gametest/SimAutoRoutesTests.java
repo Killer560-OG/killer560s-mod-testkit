@@ -13049,10 +13049,10 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
 
         /**
          * {@code 96-ar-1229-stale-refire} (stalerefire-1229). Node #1's warp is refused while node #2's, sent from its predicted
-         * landing, is still out, and the server's teleport for #2 comes late (a ping that jumped past the measured 40 ms).
-         * Node #1 must not fire again before the teleports of the warps sent before the break are in: its use would leave from where
-         * they move him, blocks off.
-         * At 40 ms and 150 ms. The measured ping is held at 40 ms, and no landing is measured yet (the session's first chain).
+         * landing, is still out: the server takes it a few ticks late, so its teleport comes after the mod's one round trip (its
+         * measured ping held at 40 ms). Node #1 must not fire again before the teleports of the warps sent before the break are
+         * in: its use would leave from where they move him, blocks off. At a 40 and a 150 ms round trip, with no landing
+         * measured yet (the session's first chain).
          */
         static void staleRefire(ClientGameTestContext ctx) {
             List<String> bad = new ArrayList<>();
@@ -13097,12 +13097,10 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         Mod.staticCall("util.PingTracker", "onPong", net.minecraft.util.Util.getMillis() - 40L);
                     }
                     Mod.setField("livemap.autoclear.WarpPace", "recentLandingCount", 0);
-                    // the refused warp has no teleport: the first one from here on is node #2's
-                    dev.testkit.harness.Latency.slowFrom(
-                            p -> p instanceof net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket,
-                            ping + (ping < 100 ? 300 : 250));
                 });
                 dev.testkit.harness.WarpDrop.arm(1);
+                dev.testkit.harness.WarpDrop.lateTicks = ping < 100 ? 6 : 5;
+                dev.testkit.harness.WarpDrop.lateAt = 2;
                 PacketTrace.tap = p -> {
                     if (tapBefore != null) {
                         tapBefore.accept(p);
@@ -13130,6 +13128,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             } finally {
                 PacketTrace.tap = tapBefore;
                 dev.testkit.harness.WarpDrop.dropAt = -1;
+                dev.testkit.harness.WarpDrop.lateAt = -1;
                 ctx.runOnClient(mc -> dev.testkit.harness.Latency.remove());
                 ctx.waitTicks(20);
                 resetRoutes(ctx);
