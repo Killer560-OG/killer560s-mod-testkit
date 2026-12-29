@@ -83,6 +83,8 @@ public class SimLShapeSoloTests implements FabricClientGameTest {
             return;
         }
         Scenario.ensureRoomDatabase(ctx);
+        // A backup beside the capture (Lava_Ravine.pre-lava.json) names the same room and is read over it.
+        dropStrayRavines();
         reloadLibrary(ctx);
         if (floor) {
             try {
@@ -242,6 +244,19 @@ public class SimLShapeSoloTests implements FabricClientGameTest {
             throw new AssertionError(wrong.toString());
         }
         System.out.println("[" + FLOOR + "] PASS");
+    }
+
+    private static void dropStrayRavines() {
+        try (var files = Files.list(ModUnderTest.modConfig("killer560smod-rooms"))) {
+            for (Path f : files.toList()) {
+                String n = f.getFileName().toString();
+                if (n.startsWith("Lava_Ravine.") && n.endsWith(".json") && !n.equals("Lava_Ravine.json")) {
+                    Files.delete(f);
+                }
+            }
+        } catch (java.io.IOException e) {
+            throw new AssertionError("could not remove a stray Lava Ravine file", e);
+        }
     }
 
     private static void reloadLibrary(ClientGameTestContext ctx) {
