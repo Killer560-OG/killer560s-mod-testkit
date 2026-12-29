@@ -76,6 +76,7 @@ final class PerfBench {
     static final String[][] EXTRA = {
             {"dungeoninfo.DungeonInfoConfig", "setSecretsHudEnabled", "isSecretsHudEnabled"},
             {"mobesp.MobEspConfig", "setStarredMobs", "isStarredMobsEnabled"},
+            {"mobesp.MobEspConfig", "setNextRooms", "isNextRooms"},
             {"mobesp.MobEspConfig", "setBats", "isBatsEnabled"},
             {"mobesp.MobEspConfig", "setWithers", "isWithersEnabled"},
             // Etherwarp Waypoints' master toggle is its highlight (its setEnabled is the old, removed HUD list's).
