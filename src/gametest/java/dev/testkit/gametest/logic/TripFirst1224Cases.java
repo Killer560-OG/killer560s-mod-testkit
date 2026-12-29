@@ -300,8 +300,11 @@ final class TripFirst1224Cases {
                 long[] at = new long[2];
                 ctx.runOnClient(mc -> {
                     Mod.setField(EXEC, "testLateSearch", true);
-                    // Both are queued before the planner thread comes to either.
+                    // Both are queued while the planner thread is inside this job. Queued before it took the job, both ran
+                    // first and the trip waited for nothing, so no line said how long it had waited.
+                    java.util.concurrent.CountDownLatch busy = new java.util.concurrent.CountDownLatch(1);
                     Mod.staticCall(EXEC, "onPlanner", (Runnable) () -> {
+                        busy.countDown();
                         try {
                             Thread.sleep(100);
                         } catch (InterruptedException e) {
@@ -309,6 +312,13 @@ final class TripFirst1224Cases {
                         }
                         at[1] = System.nanoTime();
                     });
+                    try {
+                        if (!busy.await(10, java.util.concurrent.TimeUnit.SECONDS)) {
+                            throw new AssertionError("the planner thread never took the job");
+                        }
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    }
                     BlockPos under = mc.player.blockPosition().below();
                     Mod.staticCall(EXEC, "planTileAhead", under.offset(20, 0, 0), 24, mc.player.position(),
                             Mod.staticCall("livemap.DungeonLayout", "capture"));
