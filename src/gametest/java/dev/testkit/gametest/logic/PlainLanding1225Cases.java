@@ -107,7 +107,7 @@ final class PlainLanding1225Cases {
         BlockState stone = Blocks.STONE.defaultBlockState();
         BlockState hopper = Blocks.HOPPER.defaultBlockState();
         cut(c, "22:42:13", new Vec3(-189.5, 72.0, -38.5), -117.299576f, 31.645588f, new BlockPos(-185, 69, -41),
-                Map.of(new BlockPos(-185, 70, -42), hopper));
+                Map.of(new BlockPos(-185, 70, -42), hopper, new BlockPos(-185, 68, -42), stairs));
         cut(c, "01:04:43", new Vec3(-28.5, 71.0, -167.5), 244.44003f, 32.910267f, new BlockPos(-26, 69, -169),
                 Map.of(new BlockPos(-25, 70, -170), hopper, new BlockPos(-25, 69, -170), stairs, new BlockPos(-24, 69, -170), stairs,
                         new BlockPos(-24, 68, -171), stone, new BlockPos(-24, 69, -171), stone));
