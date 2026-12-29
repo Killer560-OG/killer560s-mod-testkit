@@ -63,7 +63,7 @@ public class SimBeamsHide1213Tests implements FabricClientGameTest {
         }
         Scenario.ensureRoomDatabase(ctx);
         ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.RoomLibrary", "forceReload"));
-        ctx.waitFor(mc -> (Boolean) ModUnderTest.staticCall("com.killer560.hub.roomsim.RoomLibrary", "isReady"));
+        ctx.waitFor(mc -> (Boolean) ModUnderTest.staticCall("com.killer560.hub.roomsim.RoomLibrary", "isReady"), 2400);
         ctx.runOnClient(mc -> {
             Object map = ModUnderTest.config("com.killer560.hub.livemap.LiveMapConfig");
             ModUnderTest.set(map, "setEnabled", true);

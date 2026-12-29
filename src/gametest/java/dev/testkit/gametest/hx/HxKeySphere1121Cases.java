@@ -17,7 +17,8 @@ import static dev.testkit.gametest.hx.HxKit.*;
  * moved 0.37 block sideways, and from inside the ball. Each view samples a grid of pixels inside the ball's projected disc
  * (80% of its radius; from inside, the middle 40% of the screen) and takes the largest per-channel deviation from the median.
  * Pass: that deviation is at most {@link #TOLERANCE} (of 255) in every view, and the ball is drawn (its center pixel differs
- * from the same view with Door Keys off by at least {@link #DRAWN}). Run with Improved Transparency off and on (26.3).
+ * from the same view with Door Keys off by at least {@link #DRAWN}). Run with Improved Transparency off and on (26.3), and the
+ * center pixel has to be the same color in both: a type whose 26.3 pipelines do not cull shows the far half of the ball too.
  * The old FILLED draw (both windings, depth written, sorted per quad) scored far above the tolerance.
  */
 final class HxKeySphere1121Cases {
@@ -76,6 +77,22 @@ final class HxKeySphere1121Cases {
         }
     }
 
+    /** Whether this version draws Improved Transparency through pipelines of its own (26.3). */
+    private static boolean hasOit() {
+        try {
+            Class.forName("net.minecraft.client.renderer.oit.OitStage");
+            return true;
+        } catch (ClassNotFoundException e) {
+            return false;
+        }
+    }
+
+    /** Largest difference of one color channel (0-255). */
+    private static int channelDiff(int a, int b) {
+        return Math.max(Math.abs((a >> 16 & 255) - (b >> 16 & 255)),
+                Math.max(Math.abs((a >> 8 & 255) - (b >> 8 & 255)), Math.abs((a & 255) - (b & 255))));
+    }
+
     private static void cmd(Session c, String s) {
         c.server().command(s);
     }
@@ -115,6 +132,8 @@ final class HxKeySphere1121Cases {
         Object[][] views = {{"near-2R", 2.0, 0.0, 0.0}, {"far-3.5R", 3.5, 0.0, 0.0}, {"angle-30", 2.0, 30.0, 0.0},
                 {"shift-0.37", 2.0, 0.0, 0.37}, {"inside", 0.0, 0.0, 0.0}};
         List<String> modes = itBefore == null ? List.of("off") : List.of("off", "on");
+        java.util.Map<String, Integer> offCenter = new java.util.HashMap<>();
+        boolean oit = hasOit();
         try (Settings set = new Settings(c).with(KEYS, "Enabled", true).with(KEYS, "HighlightBlood", true)
                 .with(KEYS, "ShowTracer", false).with(KEYS, "ThroughWalls", false).with(KEYS, "RangeStyle", 1)
                 .custom(() -> Mod.staticCall("secrets.DungeonState", "setRoomSim", true),
@@ -233,6 +252,11 @@ final class HxKeySphere1121Cases {
                         c.note(msg);
                         if (cnt < 100 || dev > TOLERANCE || diff < DRAWN) {
                             fails.add(msg);
+                        }
+                        Integer off = m.equals("off") ? offCenter.putIfAbsent(name, cp) : offCenter.get(name);
+                        if (oit && off != null && channelDiff(cp, off) > TOLERANCE) {
+                            fails.add(String.format(Locale.ROOT, "%s shot %d: the ball's center is #%06x with Improved Transparency %s, #%06x with it off",
+                                    name, shot, cp & 0xFFFFFF, m, off & 0xFFFFFF));
                         }
                     }
                 }

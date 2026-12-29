@@ -48,7 +48,6 @@ public class SimBlockInstaClearTests implements FabricClientGameTest {
     private static final String ICW_CONFIG = "com.killer560.hub.instaclearwarning.InstaClearWarningConfig";
     private static final String ALERTS = "com.killer560.hub.dungeonalerts.DungeonAlertsFeature";
     private static final String LAYOUT = "com.killer560.hub.livemap.DungeonLayout";
-    private static final String KEY_ROOMS = "com.killer560.hub.autoclear.KeyRooms";
     private static final String SIM_STATE = "com.killer560.hub.roomsim.SimState";
     private static final String SIM_MOBS = "com.killer560.hub.roomsim.SimMobs";
     private static final String SIM_ROOM_STATE = "com.killer560.hub.roomsim.SimRoomState";
@@ -230,7 +229,7 @@ public class SimBlockInstaClearTests implements FabricClientGameTest {
 
         // ---- the geometry: where he stands in K and what he looks at ----
         Object layout = ctx.computeOnClient(mc -> ModUnderTest.staticCall(LAYOUT, "capture"));
-        int[] sides = ctx.computeOnClient(mc -> (int[]) ModUnderTest.staticCall(KEY_ROOMS, "sideCells",
+        int[] sides = ctx.computeOnClient(mc -> (int[]) ModUnderTest.staticCall(LAYOUT, "sideCells",
                 new Class<?>[]{int.class}, new Object[]{door}));
         int kCell = -1;
         for (int c : sides) {
