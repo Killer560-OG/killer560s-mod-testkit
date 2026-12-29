@@ -11,7 +11,6 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 
@@ -11550,28 +11549,6 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         });
     }
 
-    private static volatile boolean echoTeleports;
-    private static boolean echoHooked;
-
-    /** While {@link #echoTeleports}: each server tick that moved a player more than a block teleports him there again. */
-    private static void hookEcho() {
-        if (echoHooked) {
-            return;
-        }
-        echoHooked = true;
-        Map<java.util.UUID, Vec3> last = new HashMap<>();
-        ServerTickEvents.END_SERVER_TICK.register(server -> {
-            for (net.minecraft.server.level.ServerPlayer p : server.getPlayerList().getPlayers()) {
-                Vec3 was = last.put(p.getUUID(), p.position());
-                if (echoTeleports && was != null && was.distanceTo(p.position()) > 1.0) {
-                    // Rotation relative, unchanged: the server's look is older than his.
-                    p.teleportTo(p.level(), p.getX(), p.getY(), p.getZ(), java.util.Set.of(
-                            net.minecraft.world.entity.Relative.Y_ROT, net.minecraft.world.entity.Relative.X_ROT), 0f, 0f, false);
-                }
-            }
-        });
-    }
-
     /**
      * 62-argrim-1223-ewplan* (routeaim-1223): a start ew node (5,6) -> (25,6) with a 3x3x3 stone cube now in the middle of its
      * line. The way onto (25,6) is planned from where he stands and its warps fly: on the wire at least two etherwarps, none
@@ -11640,18 +11617,21 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     return t;
                 });
             }
-            boolean tp = act == dev.testkit.gametest.SameTick.Act.TP;
-            // TP: the server teleports him where he is in the tick it has moved him, so his accept goes out with the accept
-            // of each warp, in the client tick the next warp is sent from.
-            if (tp) {
-                hookEcho();
-            }
-            echoTeleports = tp;
             tpRelNow(ctx, 5.5, 6.5, 0f, 0f);
+            boolean tp = act == dev.testkit.gametest.SameTick.Act.TP;
             if (tp) {
-                waitFor(ctx, 60, () -> delta(before, "etherwarps") >= 3);
+                // Teleport him where he is in the tick each use goes: it reaches him with that warp's landing, in the client
+                // tick the next warp is sent from, so the two accepts and that use share it.
+                int[] sent = {0};
+                waitFor(ctx, 60, () -> {
+                    int now = (int) LogTap.since(mark).stream().filter(l -> l.contains("Etherwarp use sent")).count();
+                    if (now > sent[0]) {
+                        sent[0] = now;
+                        c.server().command("execute as @a at @s run tp @s ~ ~ ~");
+                    }
+                    return now >= 3;
+                });
                 ctx.waitTicks(10);
-                echoTeleports = false;
             }
             // With those teleports he has left (25,6) already: the samples below say whether he stood there.
             boolean landed = !tp && waitLanded(ctx, 25, 6, 120) != null;

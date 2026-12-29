@@ -2447,7 +2447,7 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         double far = -1;
         for (SimAutoClearTests.Room r : SimAutoClearTests.floor(ctx)) {
             double d = Math.hypot(r.x() - me.x, r.z() - me.z);
-            if (r.mob() && !r.cleared() && !r.rush() && d > far) {
+            if (r.mob() && !r.cleared() && !r.rush() && d > far && starredInView(ctx, r.x(), r.z()) == 0) {
                 far = d;
                 found = r.name();
                 at = new net.minecraft.world.phys.Vec3(r.x(), 70, r.z());
@@ -2460,6 +2460,22 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         ctx.runOnClient(mc -> ModUnderTest.staticCall(CHEST_RULE, "noteChest",
                 new Class<?>[]{net.minecraft.world.phys.Vec3.class, String.class}, new Object[]{pos, "test chest"}));
         return found;
+    }
+
+    /** Starred mobs the chest rule would see in the room at {@code x, z} (with one in view it never counts it cleared). */
+    private static int starredInView(ClientGameTestContext ctx, double x, double z) {
+        return ctx.computeOnClient(mc -> {
+            try {
+                Object layout = ModUnderTest.staticCall("com.killer560.hub.livemap.DungeonLayout", "capture");
+                int room = (Integer) ModUnderTest.call(layout, "roomAtWorld", new Class<?>[]{double.class, double.class},
+                        new Object[]{x, z});
+                java.lang.reflect.Method m = Class.forName(CHEST_RULE).getDeclaredMethod("starredIn", layout.getClass(), int.class);
+                m.setAccessible(true);
+                return (Integer) m.invoke(null, layout, room);
+            } catch (ReflectiveOperationException e) {
+                throw new RuntimeException(e);
+            }
+        });
     }
 
     /** Keeps every chest-rule room at "3.5 s after its chest": counted as cleared, the 30 s come-back never due. */
