@@ -745,6 +745,13 @@ public class PhonePortTests implements FabricClientGameTest {
             return l;
         });
         check(gw.passed.isEmpty(), "nothing came through");
+        // The game gives this one up first: the phone hears of it at once and does not wait for its own clock.
+        String told = hopeless("an address nobody is at", l -> {
+            l.b.offer = s -> s.replaceAll("(?m)^a=candidate:.*\\R", "");
+            l.b.answer = s -> s.replaceAll("(?m)^a=candidate:.*\\R", "").replaceFirst("(?m)^(a=ice-ufrag)", "a=candidate:1 1 udp 2122260223 192.0.2.9 40000 typ host\r\n$1");
+            return l;
+        });
+        check(told.contains("can't reach each other"), "told: " + told);
         // It has this session's password but not the key the phone named in the encrypted messages.
         hopeless(CERT, l -> {
             l.strictly();
@@ -754,7 +761,7 @@ public class PhonePortTests implements FabricClientGameTest {
         });
         check(!gw.passed.isEmpty(), "it did knock: " + gw.passed.size() + " packets");
         set("setPort", false);
-        String told = hopeless("the same strict network with the switch off", Line::strictly);
+        told = hopeless("the same strict network with the switch off", Line::strictly);
         check(told.contains("Open a Router Port"), "it names the switch: " + told);
         set("setPort", true);
         gw.permanentOnly = true;
@@ -769,5 +776,10 @@ public class PhonePortTests implements FabricClientGameTest {
         check(all.size() > 200 && all.stream().noneMatch(s -> s.contains(FakeGateway.EXTERNAL_IP)), "the outside address is in none of " + all.size() + " lines of the whole log");
         check(lines.stream().noneMatch(s -> s.contains(lan.getHostAddress()) || s.contains(FakeGateway.EXTERNAL_IP) || s.contains("100.64.1.1")), "no address in " + lines.size() + " log lines");
         check(lines.stream().anyMatch(s -> s.contains("direct line try: up") && s.endsWith("router port: open")), "the try's line names the port");
+        check(lines.stream().anyMatch(s -> s.contains("direct line try: no line (nodirect)") && s.matches(".*; tried.* host4>host4 \\d+x [1-9]\\d*/0/0.*")), "a failed try tells which ways were asked, and that nobody answered");
+        check(lines.stream().anyMatch(s -> s.matches(".*direct line ended after \\d+ s; \\d+ s of picture: picture \\d+x\\d+ .*")), "a line about the picture at its end");
+        for (String n : new String[]{"look: error 714 open: error 725", "open: error 718", "open: HTTP 200", "by us lease 0", "by us lease 35", "close: error 501"}) {
+            check(lines.stream().anyMatch(s -> s.contains("router port") && s.contains(n)), "the router's own number is in the log: " + n);
+        }
     }
 }
