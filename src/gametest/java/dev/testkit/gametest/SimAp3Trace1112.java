@@ -117,6 +117,19 @@ final class SimAp3Trace1112 {
         ModUnderTest.staticCall("com.killer560.hub.leveraura.P3SectionTracker", "setSection", new Class<?>[]{int.class}, new Object[]{s});
     }
 
+    /** The auras {@link #begin} switched on: left on, Secret Aura aims through every later case's walk. */
+    static void aurasOff(ClientGameTestContext ctx) {
+        ctx.runOnClient(mc -> {
+            Object cu = ModUnderTest.config("com.killer560.hub.cheatutils.CheatUtilsConfig");
+            Object la = ModUnderTest.config("com.killer560.hub.leveraura.LeverAuraConfig");
+            for (String s : new String[]{"setSecretAuraEnabled", "setAuraLevers", "setAuraBossLevers", "setAuraNoRotate"}) {
+                ModUnderTest.set(cu, s, false);
+            }
+            ModUnderTest.set(la, "setSectionLevers", false);
+            ModUnderTest.set(la, "setSectionLeversEarly", false);
+        });
+    }
+
     static void runS4Blink(ClientGameTestContext ctx, List<String> f, String name, String start) throws Exception {
         boolean alignIn = name.equals(S4ALIGNIN); // s4lava-1204: he warps in at his live landing; its Fast Align crosses the jump node's box
         // zeeks's sim (ping 0): his wall Run holds for the phase, so the first shot lands him on the terminal and a slow Melody opens there.
@@ -167,7 +180,7 @@ final class SimAp3Trace1112 {
             });
         }
         realBreaker = realBurst = verify = s4Alone = true;
-        noRotate = name.equals(S4NOROT);
+        noRotate = done; // AP3 routes assume Secret Aura No Rotate: a turning aura waits out a held walk and misses the lever
         verifyTrace = "s4blink1203";
         s4Ping = !termWalk; // his 40 ms ping, put on in route() once begin() has the connection
         if (alignIn) {
@@ -203,6 +216,7 @@ final class SimAp3Trace1112 {
             }
             verifyTrace = null;
             realBreaker = realBurst = verify = s4Alone = s4Ping = false;
+            aurasOff(ctx);
             if (noRotate) {
                 noRotate = false;
                 ctx.runOnClient(mc -> ModUnderTest.call(ModUnderTest.staticCall("com.killer560.hub.cheatutils.CheatUtilsConfig", "getInstance"),
@@ -270,11 +284,12 @@ final class SimAp3Trace1112 {
             int high = -1, low = -1, leap = -1;
             for (int i = 0; i < log.size(); i++) {
                 String l = log.get(i);
-                if (high < 0 && l.contains("[SecretAura] click sent: kind=bossLever pos=86,128,46")) high = i;
-                if (low < 0 && l.contains("[SecretAura] click sent: kind=bossLever pos=84,121,34")) low = i;
+                if (high < 0 && (l.contains("[SecretAura] click sent: kind=bossLever pos=86,128,46") || l.contains("[LeverAura] flick sent: lever 86, 128, 46 "))) high = i;
+                if (low < 0 && (l.contains("[SecretAura] click sent: kind=bossLever pos=84,121,34") || l.contains("[LeverAura] flick sent: lever 84, 121, 34 "))) low = i;
                 if (leap < 0 && l.contains("[FastLeap] Leap started")) leap = i;
             }
-            boolean turned = log.stream().anyMatch(l -> l.contains("[SecretAura] click held: body turning first") && l.contains("bossLever@84,121,34"));
+            boolean turned = log.stream().anyMatch(l -> l.contains("[SecretAura] click held: body turning first") && l.contains("bossLever@84,121,34")
+                    || l.contains("[LeverAura] flick held: lever 84, 121, 34 waits for a one-packet look"));
             System.out.println("[" + name + "] wall shot " + wallShot + ", high lever click at log line " + high + ", low " + low + ", leap " + leap + ", low lever waited on a turn " + turned);
             SimBossTests.expect(f, "no phase gate held in S4", log.stream().noneMatch(l -> l.contains("phase gate:") && l.contains("holds for")), true);
             SimBossTests.expect(f, "the wall charge was released from the wall and crossed it", wallShot, true);
@@ -1215,7 +1230,18 @@ final class SimAp3Trace1112 {
                 pl.input.hasForwardImpulse() ? "1" : "0", triggerTime(pl), pl.minorHorizontalCollision ? "M" : "-");
     }
 
+    /** {@link #routeRaw} sets 45 Strafe: left on, later cases' AP3 walks send a look 45 degrees off the walk. */
     private static void route(ClientGameTestContext ctx, List<String> f, String[] p) throws Exception {
+        boolean strafeWas = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.call(ModUnderTest.config(Ap3RuntimeTests.CONFIG),
+                "isStrafe45", new Class<?>[]{}, new Object[]{}));
+        try {
+            routeRaw(ctx, f, p);
+        } finally {
+            ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(Ap3RuntimeTests.CONFIG), "setStrafe45", strafeWas));
+        }
+    }
+
+    private static void routeRaw(ClientGameTestContext ctx, List<String> f, String[] p) throws Exception {
         String name = p[1];
         Path route = routeOverride != null ? routeOverride : DIR.resolve(name + ".json");
         boolean strafe = !"0".equals(opt(p, "strafe", "1"));

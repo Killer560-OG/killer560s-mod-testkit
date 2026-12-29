@@ -32,6 +32,8 @@ public final class PhoneBrowser implements AutoCloseable {
     /** What the game said over the direct line. */
     public final List<JsonObject> got = new CopyOnWriteArrayList<>();
     private volatile boolean up;
+    /** What the browser is told of the offer, and the game of the answer. */
+    public java.util.function.UnaryOperator<String> offer = s -> s, answer = s -> s;
 
     public static boolean here() { return Files.isRegularFile(CHROME); }
 
@@ -136,12 +138,14 @@ public final class PhoneBrowser implements AutoCloseable {
         PhoneKit.waitFor(ctx, () -> phone.find(o -> PhoneKit.is(o, "rtc") && (o.has("sdp") || "nolib".equals(o.has("code") ? o.get("code").getAsString() : ""))) != null, ticks);
         JsonObject offer = phone.find(o -> PhoneKit.is(o, "rtc") && o.has("sdp"));
         if (offer == null) return "no offer: " + phone.got.stream().filter(o -> PhoneKit.is(o, "rtc")).toList();
-        String sdp = js(ctx, "await answer(" + offer.get("sdp") + ")", ticks);
+        String sdp = js(ctx, "await answer(" + new com.google.gson.JsonPrimitive(this.offer.apply(offer.get("sdp").getAsString())) + ")", ticks);
         if (sdp == null || !sdp.startsWith("v=0")) return "no answer from the browser: " + sdp;
+        sdp = answer.apply(sdp);
         int of = (sdp.length() + 999) / 1000;
         for (int i = 0; i < of; i++) {
             phone.say(PhoneKit.body("rtc", "n", 1, "i", i, "of", of, "sdp", sdp.substring(i * 1000, Math.min(sdp.length(), i * 1000 + 1000))));
         }
+        phone.say(PhoneKit.body("rtc", "n", 1, "sdp", "", "ice", "candidate:1 1 udp 1 203.0.113.9 9 typ srflx raddr 0.0.0.0 rport 0", "mid", "0", "line", 0));
         return PhoneKit.waitFor(ctx, () -> up, ticks) ? null : "the line never came up";
     }
 

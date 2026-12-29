@@ -207,6 +207,9 @@ public class MenuSuite implements FabricClientGameTest {
                     DungeonMenuCases.register(s);
                     InventoryCases.register(s);
                     FullBlockLeverShape1202Cases.register(s); // 1202-menu-fullblock-lever-shape
+                    MenuSuite.test(s, "1225-menu-arrow-poison", c -> IslandCard1225.check(c, "gui.tab.ArrowPoisonTab", "Arrow Poison", "HUD",
+                            "arrowpoison.ArrowPoison", "Count: Twilight and Toxic", "Only In Dungeons: ON", "Text Color: ■",
+                            "Warn When Taking Out A Bow: ON", "Warn Below: 32", "Warning Sound: ON"));
                     ItemCases.register(s);
                     EnchDesc1114Cases.register(s); // 1114-enchdesc-*: Hide Enchant Descriptions (enchdesc-1114)
                     MissingEnch1118Cases.register(s); // 1118-missingench-*: Missing Enchants (missingench-1118)
