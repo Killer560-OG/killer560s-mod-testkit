@@ -169,6 +169,7 @@
 			"dev.testkit.gametest.SimAcSceptreSeenBat1127Tests",
 			"dev.testkit.gametest.SimAcStart1122Tests",
 			"dev.testkit.gametest.SimWitherDoorAnyItem1121Tests",
+			"dev.testkit.gametest.SimTttGapCamera1229Tests",
 			"dev.testkit.gametest.SimWitherDoorNoBreak1121Tests",
 			"dev.testkit.gametest.SimDoorsPredictTests",
 			"dev.testkit.gametest.SimPredictHypixelTests",

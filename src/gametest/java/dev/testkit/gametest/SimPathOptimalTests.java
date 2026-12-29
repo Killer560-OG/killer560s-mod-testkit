@@ -95,6 +95,8 @@ public class SimPathOptimalTests implements FabricClientGameTest {
     static final String FIRSTHOP = "1127-sim-pathopt-firsthop-clip";
     // acstall-1201n: a held hop's replan inside the room he stands in is the room's own exact search, not the floor graph first
     static final String HOLDROOM = "1201-sim-pathopt-holdsameroom";
+    // the same with a breaker node's blocks read as air, and the plan ahead of searches planning for later
+    static final String HOLDPICKS = "1225-sim-pathopt-holdpicks";
     // a long map trip's next warps are searched again while it is flown, and the shorter way is swapped in
     static final String INFLIGHT = "1126-sim-pathopt-inflight";
     // trip-arrive-short-1202: a block comes into the last warp's line between the search and the send
@@ -105,7 +107,7 @@ public class SimPathOptimalTests implements FabricClientGameTest {
             ALTAR,
             UNREACHABLE,
             HIGH,
-            MAP_SLAB, INFLIGHT, REPLAN, FIRSTHOP, HOLDROOM, LASTBLOCK, SWEEP};
+            MAP_SLAB, INFLIGHT, REPLAN, FIRSTHOP, HOLDROOM, HOLDPICKS, LASTBLOCK, SWEEP};
 
     private static final String SIM_STATE = "com.killer560.hub.roomsim.SimState";
     private static final String ROOM_LIBRARY = "com.killer560.hub.roomsim.RoomLibrary";
@@ -203,6 +205,7 @@ public class SimPathOptimalTests implements FabricClientGameTest {
                         case REPLAN -> caseReplan(ctx, f);
                         case FIRSTHOP -> caseFirstHopClip(ctx, f);
                         case HOLDROOM -> caseHoldSameRoom(ctx, f);
+                        case HOLDPICKS -> caseHoldWithPicks(ctx, f);
                         case LASTBLOCK -> caseLastBlock(ctx, f);
                         case SWEEP -> caseSweep(ctx, f);
                         default -> { }
@@ -672,6 +675,91 @@ public class SimPathOptimalTests implements FabricClientGameTest {
         }
         if (log.stream().anyMatch(l -> l.contains("warp(s) (exact), total") && l.contains("on the full graph"))) {
             f.add("the floor graph was searched before the room's own exact search");
+        }
+    }
+
+    /**
+     * {@link #caseHoldSameRoom} with a breaker node's three blocks read as air: (1) broken long ago, (2) standing in the only
+     * straight gap of 637's wall. Both are the room's own exact search (one warp), never the floor graph first. (3) A plan
+     * a route waits on counts as a waiting search, so searches planning ahead for later give way to it.
+     */
+    private static void caseHoldWithPicks(ClientGameTestContext ctx, List<String> f) {
+        clearArena(ctx, 12);
+        settle(ctx);
+        holdPlan(ctx, f, "picks broken long ago");
+        wallArena(ctx);
+        holdPlan(ctx, f, "picks standing in the gap");
+        if (!waitFor(ctx, 200, () -> !searchWaiting(ctx))) {
+            f.add("premise: a search was still waiting before the check of (3)");
+            return;
+        }
+        java.util.concurrent.CountDownLatch go = new java.util.concurrent.CountDownLatch(1);
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(CLEAR, "onPlanner", new Class<?>[]{Runnable.class},
+                new Object[]{(Runnable) () -> {
+                    try {
+                        go.await(5, java.util.concurrent.TimeUnit.SECONDS);
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    }
+                }}));
+        boolean waits = searchWaiting(ctx);
+        go.countDown();
+        boolean over = waitFor(ctx, 60, () -> !searchWaiting(ctx));
+        println(HOLDPICKS, "a route's plan on the planner thread counts as a waiting search: " + waits
+                + ", and no longer once it is done: " + over);
+        if (!waits || !over) {
+            f.add("a plan a route waits on does not hold up searches planning ahead (counted " + waits + ", over " + over + ")");
+        }
+    }
+
+    private static boolean searchWaiting(ClientGameTestContext ctx) {
+        return ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(CLEAR, "tripSearchWaiting"));
+    }
+
+    /** A held hop's plan from (6.5, F, 15.5) to the floor at (24, F-1, 15), the blocks at x 15, z 15 read as air. */
+    private static void holdPlan(ClientGameTestContext ctx, List<String> f, String what) {
+        Vec3 s = rel(ctx, 6.5, F, 15.5);
+        BlockPos goal = relBlock(ctx, 24, F - 1, 15);
+        java.util.Set<Long> air = new java.util.HashSet<>();
+        for (int y = F; y <= F + 2; y++) {
+            BlockPos p = relBlock(ctx, 15, y, 15);
+            air.add((Long) ModUnderTest.staticCall("com.killer560.hub.livemap.autoclear.EtherSearch", "pack",
+                    new Class<?>[]{int.class, int.class, int.class}, new Object[]{p.getX(), p.getY(), p.getZ()}));
+        }
+        if (!place(ctx, s)) {
+            f.add("he could not be put on the floor (" + fmt(ctx.computeOnClient(mc -> mc.player.position())) + ")");
+            return;
+        }
+        long mark = LogTap.mark();
+        List<?> path;
+        try {
+            path = ctx.computeOnClient(mc -> {
+                Object layout = ModUnderTest.staticCall(LAYOUT, "capture");
+                Object cfg = ModUnderTest.staticCall(CLEAR, "pathConfig");
+                double range = (Double) ModUnderTest.staticCall(CLEAR, "hopRange");
+                long hold = (Long) field(PATHFINDER, "HOLD_EXACT_NANOS");
+                return (List<?>) ModUnderTest.staticCall(PATHFINDER, "findOptimalPath",
+                        new Class<?>[]{Vec3.class, BlockPos.class, cfg.getClass(), double.class, layout.getClass(), long.class,
+                                java.util.Set.class},
+                        new Object[]{s, goal, cfg, range, layout, hold, air});
+            });
+        } catch (Throwable t) {
+            // Off the planner thread the floor graph refuses to run: that IS the floor graph being searched first.
+            for (Throwable c = t; c != null; c = c.getCause()) {
+                if (String.valueOf(c.getMessage()).contains("planner-thread only")) {
+                    println(HOLDPICKS, what + ": the floor graph was searched first");
+                    f.add(what + ": the floor graph was searched before the room's own exact search");
+                    return;
+                }
+            }
+            throw t;
+        }
+        boolean sameRoom = logHas(mark, "[Path] same room: exact");
+        println(HOLDPICKS, what + ": " + (path == null ? "no plan" : path.size() + " warp(s)") + ", the room's own search "
+                + sameRoom);
+        if (path == null || path.size() != 1 || !sameRoom) {
+            f.add(what + ": not one warp from the room's own exact search (" + (path == null ? "no plan" : path.size()
+                    + " warp(s)") + ", same-room search " + sameRoom + ")");
         }
     }
 

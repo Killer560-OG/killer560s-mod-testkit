@@ -275,6 +275,9 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.run(ctx, "1226-logic-autocrypt-notomb", CryptNoTomb1226Cases::noTomb);
         // ---- a trip search queued behind the floor graph warm-up starts within one slice (mod acwaits5-1122), TEST thread
         LogicCase.runOffClient(ctx, "1122-logic-warm-yield", WarmYieldCases::yieldToTrip);
+        // ---- the aim's block test and a block reader make no garbage to speak of (mod etheralloc-1229), TEST thread
+        EtherAlloc1229Cases.ctx = ctx;
+        LogicCase.runOffClient(ctx, "1229-logic-ether-alloc", EtherAlloc1229Cases::alloc);
         // ---- his 11-22 live clears (mod acrev-clear-1122), client thread
         LogicCase.run(ctx, "1122-logic-acrev-lastdeath", AcRevClearCases::lastDeath);
         LogicCase.run(ctx, "1122-logic-acrev-refused-direct", AcRevClearCases::refusedDirect);
@@ -294,6 +297,7 @@ public class LogicSuite implements FabricClientGameTest {
         // ---- long-trip pathfinding (mod pathfind-bench-1126): exact-aim shortcut, exact Fairy Soul route order
         LogicCase.run(ctx, "1126-logic-pathfind-shortcut", PathfindBenchCases::shortcut);
         LogicCase.run(ctx, "1225-logic-pathfind-prefer", PathfindBenchCases::prefer);
+        LogicCase.run(ctx, "1229-logic-trip-same-plan", TripSamePlan1229Cases::samePlan);
         LogicCase.run(ctx, "1126-logic-pathfind-tour", PathfindBenchCases::tour);
         LogicCase.run(ctx, "1223-logic-walkplan-far-goal", WalkPlan1223Cases::farGoal); // mod automation-start-hitches-1223
         LogicCase.run(ctx, "1223-logic-pv-numbers", PvNumbers1223Cases::numbers);
