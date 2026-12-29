@@ -751,6 +751,353 @@ public final class SimPuzzleSolveTests {
         }
     }
 
+    /**
+     * 93-solveroff-* (mod autos-solver-off-1229, killer560 12-29: "Yes make all work even with them off"): the room solves
+     * with the solver switched off, the solver draws and says nothing, and before the auto goes on (both off) it has
+     * computed nothing. -toggle switches the solver on and off again mid room: drawn only then, and still solved.
+     */
+    private static final class SolverQuiet extends SolveExtra {
+        private static final String RENDER = SOLVERS + "SolverEspRender";
+        private final boolean toggle;
+        private final String[] probes;
+        private final List<String> idle = new ArrayList<>();
+        private long drawnBefore;
+        private String said = "";
+
+        SolverQuiet(boolean toggle, String... probes) {
+            this.toggle = toggle;
+            this.probes = probes;
+        }
+
+        private static long drawn(ClientGameTestContext ctx) {
+            return ctx.computeOnClient(mc -> {
+                try {
+                    return (Long) ModUnderTest.staticCall(RENDER, "drawnForTest");
+                } catch (AssertionError e) {
+                    return -1L; // a jar from before the counter
+                }
+            });
+        }
+
+        @Override
+        void beforeAutoOn(ClientGameTestContext ctx) {
+            ctx.runOnClient(mc -> {
+                for (String p : probes) {
+                    int dot = p.indexOf('.');
+                    Object o = ModUnderTest.staticCall(SOLVERS + p.substring(0, dot), p.substring(dot + 1));
+                    boolean empty = o == null || Boolean.FALSE.equals(o) || o instanceof Number n && n.intValue() <= 0
+                            || o instanceof java.util.Collection<?> c && c.isEmpty()
+                            || o instanceof java.util.Optional<?> op && op.isEmpty();
+                    if (!empty) {
+                        idle.add(p + "=" + o);
+                    }
+                }
+            });
+            drawnBefore = drawn(ctx);
+        }
+
+        @Override
+        void tick(ClientGameTestContext ctx, int t, int solvedAt, boolean container) {
+            if (toggle && (t == 20 || t == 60)) {
+                boolean on = t == 20;
+                ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(SOLVERS + "BlazeSolverConfig"), "setEnabled", on));
+            }
+        }
+
+        @Override
+        String verdict(ClientGameTestContext ctx, int solvedAt) {
+            long now = drawn(ctx);
+            for (String l : LogTap.since(mark)) {
+                if (l.contains("[CHAT]") && l.contains("Solver")) {
+                    said = l;
+                }
+            }
+            if (!idle.isEmpty()) {
+                return "the solver computed with it and its auto both off: " + idle;
+            }
+            if (now < 0 || drawnBefore < 0) {
+                return solvedAt < 0 ? null : "this jar has no solver draw counter"; // unsolved says so itself
+            }
+            if (toggle) {
+                return now > drawnBefore ? null : "switched on mid room, the solver drew nothing";
+            }
+            if (now != drawnBefore) {
+                return "the solver is off but drew " + (now - drawnBefore) + " time(s)";
+            }
+            return said.isEmpty() ? null : "the solver is off but spoke: " + said;
+        }
+
+        @Override
+        String summary() {
+            return (toggle ? "solver toggled mid room" : "solver off") + ": draws before " + drawnBefore
+                    + ", computed while idle " + idle;
+        }
+
+        @Override
+        void end(ClientGameTestContext ctx) {
+            ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(SOLVERS + "IceFillSolverConfig"),
+                    "setOptimizedPath", false));
+        }
+    }
+
+    public static final class OffIcePath extends Base {
+        public OffIcePath() {
+            super(new Spec("solveroff-icepath", "Ice Path", "setAutoIcePathEnabled", "isAutoIcePathEnabled",
+                    "IcePathSolverConfig", "SimIcePathPuzzle", TERM_SLOT, false, 60, Approach.NONE,
+                    "IcePathSolverFeature.getPath", "IcePathSolverFeature.getSilverfish", "IcePathSolverFeature.isSilverfishMoving"));
+        }
+
+        @Override
+        String scenarioName() {
+            return "93-solveroff-icepath";
+        }
+
+        @Override
+        boolean solverSwitch() {
+            return false;
+        }
+
+        @Override
+        SolveExtra extra() {
+            return new SolverQuiet(false, "IcePathSolverFeature.getPath", "IcePathSolverFeature.getSilverfish", "IcePathSolverFeature.isSilverfishMoving");
+        }
+    }
+
+    public static final class OffIceFill extends Base {
+        public OffIceFill() {
+            super(new Spec("solveroff-icefill", "Ice Fill", "setAutoIceFillEnabled", "isAutoIceFillEnabled",
+                    "IceFillSolverConfig", "SimIceFillPuzzle", AOTV_SLOT, false, 60, Approach.NONE,
+                    "IceFillSolverFeature.getCurrentPath"));
+        }
+
+        @Override
+        String scenarioName() {
+            return "93-solveroff-icefill";
+        }
+
+        @Override
+        boolean solverSwitch() {
+            return false;
+        }
+
+        @Override
+        SolveExtra extra() {
+            return new SolverQuiet(false, "IceFillSolverFeature.getCurrentPath");
+        }
+    }
+
+    public static final class OffHigherBlaze extends Base {
+        public OffHigherBlaze() {
+            super(new Spec("solveroff-higherblaze", "Higher Blaze", "setAutoBlazeEnabled", "isAutoBlazeEnabled",
+                    "BlazeSolverConfig", "SimBlazePuzzle", TERM_SLOT, false, 60, Approach.NONE,
+                    "BlazeSolverFeature.getOrderedBlazes"));
+        }
+
+        @Override
+        String scenarioName() {
+            return "93-solveroff-higherblaze";
+        }
+
+        @Override
+        boolean solverSwitch() {
+            return false;
+        }
+
+        @Override
+        SolveExtra extra() {
+            return new SolverQuiet(false, "BlazeSolverFeature.getOrderedBlazes");
+        }
+    }
+
+    public static final class OffLowerBlaze extends Base {
+        public OffLowerBlaze() {
+            super(new Spec("solveroff-lowerblaze", "Lower Blaze", "setAutoBlazeEnabled", "isAutoBlazeEnabled",
+                    "BlazeSolverConfig", "SimBlazePuzzle", TERM_SLOT, false, 60, Approach.NONE,
+                    "BlazeSolverFeature.getOrderedBlazes"));
+        }
+
+        @Override
+        String scenarioName() {
+            return "93-solveroff-lowerblaze";
+        }
+
+        @Override
+        boolean solverSwitch() {
+            return false;
+        }
+
+        @Override
+        SolveExtra extra() {
+            return new SolverQuiet(false, "BlazeSolverFeature.getOrderedBlazes");
+        }
+    }
+
+    public static final class OffCreeperBeams extends Base {
+        public OffCreeperBeams() {
+            super(new Spec("solveroff-creeperbeams", "Creeper Beams", "setAutoBeamsEnabled", "isAutoBeamsEnabled",
+                    "BeamsSolverConfig", "SimCreeperPuzzle", TERM_SLOT, false, 60, Approach.NONE,
+                    "BeamsSolverFeature.getActivePairs"));
+        }
+
+        @Override
+        String scenarioName() {
+            return "93-solveroff-creeperbeams";
+        }
+
+        @Override
+        boolean solverSwitch() {
+            return false;
+        }
+
+        @Override
+        SolveExtra extra() {
+            return new SolverQuiet(false, "BeamsSolverFeature.getActivePairs");
+        }
+    }
+
+    public static final class OffBoulder extends Base {
+        public OffBoulder() {
+            super(new Spec("solveroff-boulder", "Boulder", "setAutoBoulderEnabled", "isAutoBoulderEnabled",
+                    "BoulderSolverConfig", "SimBoulderPuzzle", AOTV_SLOT, true, 90, Approach.NONE,
+                    "BoulderSolverFeature.getNextClick", "BoulderSolverFeature.getRemainingClicks"));
+        }
+
+        @Override
+        String scenarioName() {
+            return "93-solveroff-boulder";
+        }
+
+        @Override
+        boolean solverSwitch() {
+            return false;
+        }
+
+        @Override
+        SolveExtra extra() {
+            return new SolverQuiet(false, "BoulderSolverFeature.getNextClick", "BoulderSolverFeature.getRemainingClicks");
+        }
+    }
+
+    public static final class OffTeleportMaze extends Base {
+        public OffTeleportMaze() {
+            super(new Spec("solveroff-teleportmaze", "Teleport Maze", "setAutoTeleportMazeEnabled", "isAutoTeleportMazeEnabled",
+                    "TeleportMazeSolverConfig", "SimTeleportMazePuzzle", AOTV_SLOT, false, 60, Approach.WALK_ONTO_START_PAD,
+                    "TeleportMazeSolverFeature.getVisited", "TeleportMazeSolverFeature.getTeleportSeq", "TeleportMazeSolverFeature.getBest"));
+        }
+
+        @Override
+        String scenarioName() {
+            return "93-solveroff-teleportmaze";
+        }
+
+        @Override
+        boolean solverSwitch() {
+            return false;
+        }
+
+        @Override
+        SolveExtra extra() {
+            return new SolverQuiet(false, "TeleportMazeSolverFeature.getVisited", "TeleportMazeSolverFeature.getTeleportSeq", "TeleportMazeSolverFeature.getBest");
+        }
+    }
+
+    public static final class OffThreeWeirdos extends Base {
+        public OffThreeWeirdos() {
+            super(new Spec("solveroff-threeweirdos", "Three Weirdos", "setAutoWeirdosEnabled", "isAutoWeirdosEnabled",
+                    "WeirdosSolverConfig", "SimQuizPuzzle", AOTV_SLOT, false, 60, Approach.NEAR_WEIRDOS,
+                    "WeirdosSolverFeature.getCorrectChestPos", "WeirdosSolverFeature.getWrongChestCount"));
+        }
+
+        @Override
+        String scenarioName() {
+            return "93-solveroff-threeweirdos";
+        }
+
+        @Override
+        boolean solverSwitch() {
+            return false;
+        }
+
+        @Override
+        SolveExtra extra() {
+            return new SolverQuiet(false, "WeirdosSolverFeature.getCorrectChestPos", "WeirdosSolverFeature.getWrongChestCount");
+        }
+    }
+
+    public static final class OffTicTacToe extends Base {
+        public OffTicTacToe() {
+            super(new Spec("solveroff-tictactoe", "Tic Tac Toe", "setAutoTicTacToeEnabled", "isAutoTicTacToeEnabled",
+                    "TicTacToeSolverConfig", "SimTicTacToePuzzle", AOTV_SLOT, false, 60, Approach.NONE,
+                    "TicTacToeSolverFeature.getBestMove"));
+        }
+
+        @Override
+        String scenarioName() {
+            return "93-solveroff-tictactoe";
+        }
+
+        @Override
+        boolean solverSwitch() {
+            return false;
+        }
+
+        @Override
+        SolveExtra extra() {
+            return new SolverQuiet(false, "TicTacToeSolverFeature.getBestMove");
+        }
+    }
+
+    public static final class OffQuiz extends Base {
+        public OffQuiz() {
+            super(new Spec("solveroff-quiz", "Quiz", "setAutoQuizEnabled", "isAutoQuizEnabled",
+                    "QuizSolverConfig", "SimQuizPuzzle", AOTV_SLOT, false, 60, Approach.QUIZ_SPOT,
+                    "QuizSolverFeature.getCorrectAnswerPos"));
+        }
+
+        @Override
+        String scenarioName() {
+            return "93-solveroff-quiz";
+        }
+
+        @Override
+        boolean solverSwitch() {
+            return false;
+        }
+
+        @Override
+        SolveExtra extra() {
+            return new SolverQuiet(false, "QuizSolverFeature.getCorrectAnswerPos");
+        }
+
+        @Override
+        boolean workingMayBeInstant() {
+            return true;
+        }
+    }
+
+    public static final class OffToggle extends Base {
+        public OffToggle() {
+            super(new Spec("solveroff-higherblaze", "Higher Blaze", "setAutoBlazeEnabled", "isAutoBlazeEnabled",
+                    "BlazeSolverConfig", "SimBlazePuzzle", TERM_SLOT, false, 60, Approach.NONE,
+                    "BlazeSolverFeature.getOrderedBlazes"));
+        }
+
+        @Override
+        String scenarioName() {
+            return "93-solveroff-toggle";
+        }
+
+        @Override
+        boolean solverSwitch() {
+            return false;
+        }
+
+        @Override
+        SolveExtra extra() {
+            return new SolverQuiet(true, "BlazeSolverFeature.getOrderedBlazes");
+        }
+    }
+
     /** {@link TicTacToe} brought to the board by an Interactive Map trip that is not the auto's own ({@link SimPuzzleSettle1225Extra}). */
     public static final class TicTacToeMapLanding extends Base {
         public TicTacToeMapLanding() {
@@ -1052,6 +1399,11 @@ public final class SimPuzzleSolveTests {
         /** Boulder only: whether Secret Aura is switched on for the run (Auto Boulder picks its mode from it). */
         boolean secretAura() {
             return false;
+        }
+
+        /** False in the 93-solveroff-* cases: the auto plays with its puzzle's solver switched off. */
+        boolean solverSwitch() {
+            return true;
         }
 
         /** A case's own settings and per-tick checks on top of the room's (2026-10-15 puzzles round); null for none. */
@@ -2075,10 +2427,10 @@ public final class SimPuzzleSolveTests {
             // needs a human. Recorded as the one setting that stands in for him.
             ModUnderTest.set(auto, "setWeirdosTalkToNpcs", true);
             Object solver = ModUnderTest.config(SOLVERS + spec.solver());
-            ModUnderTest.set(solver, "setEnabled", solverOn);
+            ModUnderTest.set(solver, "setEnabled", solverOn && solverSwitch());
             if (spec.solver().equals("IceFillSolverConfig")) {
-                // Auto Ice Fill refuses to run on the optimized path and says so.
-                ModUnderTest.set(solver, "setOptimizedPath", false);
+                // With the solver off its Alternate Path is left ON: Auto Ice Fill walks the easy path all the same.
+                ModUnderTest.set(solver, "setOptimizedPath", !solverSwitch());
             }
             Object map = ModUnderTest.config(LIVE_MAP_CONFIG);
             ModUnderTest.set(map, "setEnabled", true);

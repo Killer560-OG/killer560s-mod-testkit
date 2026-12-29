@@ -11,6 +11,7 @@ import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.IntInsnNode;
 import org.objectweb.asm.tree.LdcInsnNode;
+import org.objectweb.asm.tree.LookupSwitchInsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
 
@@ -34,6 +35,7 @@ import java.util.stream.Stream;
  *       TESTKIT_THEMEMATCH_SHOTS copies the pictures there.</li>
  *   <li>1104-ui-themematch-audit: walks every class in the mod jar and fails on a default-theme orange constant that does
  *       not go straight into {@code ThemeAccent}, in a class not in {@link #ALLOWED} (or more of them than it allows).
+ *       A {@code switch} on a color holds its colors as keys, not constants, so a private rarity table counts by those.
  *       A color that means something (rarity, a zone, a room type) or a default the player can change is allowed there
  *       with its reason; a border, outline, title or highlight is not.</li>
  * </ul>
@@ -103,8 +105,8 @@ final class ThemeMatchCases {
         allow("waypoint default, mapped at draw", "gui.tab.CrystalHollowsMapTab", 2, "mining.chmap.ChMapRenderer", 1,
                 "mining.chmap.ChWaypointRender", 1);
         // A color that means something: rarity / Minecraft gold, a zone, a dragon or relic, a state, a warning mark.
-        allow("meaning", "itemrarity.ItemRarity", 1, "profileviewer.data.LevelTables", 1, "profileviewer.screen.ExtraPages", 13, "profileviewer.screen.PvStyleChrome", 1,
-                "profileviewer.screen.SbpvPages", 2, "profileviewer.screen.NeuExtraPage", 4, "profileviewer.screen.NeuSacksPage", 1, // game gold
+        allow("meaning", "itemrarity.ItemRarity", 1, "profileviewer.screen.ExtraPages", 13, "profileviewer.screen.PvStyleChrome", 1,
+                "profileviewer.screen.SbpvPages", 1, "profileviewer.screen.NeuExtraPage", 4, "profileviewer.screen.NeuSacksPage", 1, // game gold
                 "chocolatefactory.CfOverlay", 1, // level tier gold
                 "util.ChatColors", 1, "slottext.SlotTextFeature", 3, "miningqol.CrystalHollowsWalls", 1,
                 "witherdragons.KingRelic", 1, "witherdragons.WitherDragon", 1, "blessings.Blessing", 1,
@@ -416,6 +418,13 @@ final class ThemeMatchCases {
                 classes++;
                 for (MethodNode m : cn.methods) {
                     for (AbstractInsnNode in = m.instructions.getFirst(); in != null; in = in.getNext()) {
+                        if (in instanceof LookupSwitchInsnNode sw) {
+                            for (int k : sw.keys) {
+                                if (ORANGES.contains(k & 0xFFFFFF)) {
+                                    raw.merge(key, 1, Integer::sum);
+                                }
+                            }
+                        }
                         // 0xFFFFxxxx colors (0xFFFFAA00, 0xFFFFA500...) fit a short, so javac pushes them with SIPUSH.
                         Integer v = in instanceof LdcInsnNode ldc && ldc.cst instanceof Integer i ? i
                                 : in instanceof IntInsnNode push && push.getOpcode() == Opcodes.SIPUSH ? push.operand : null;

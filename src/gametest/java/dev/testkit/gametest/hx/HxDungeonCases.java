@@ -929,6 +929,19 @@ final class HxDungeonCases {
                 c.ctx().waitTicks(30);
                 Object none = c.onClient(mc -> Mod.field("doorkeys.DoorKeysFeature", "currentKey"));
                 c.check(none == null, "a look-alike stand was taken for the Wither Key: " + none);
+                // The name memo (util/EntityNames): a stand already read as a look-alike is found once renamed.
+                c.ctx().runOnClient(mc -> {
+                    for (var e : mc.level.entitiesForRendering()) {
+                        if (e.getCustomName() != null && e.getCustomName().getString().endsWith("Wither Keys")) {
+                            e.setCustomName(net.minecraft.network.chat.Component.literal("§8Wither Key"));
+                        }
+                    }
+                });
+                c.waitUntil("the renamed stand is taken for the Wither Key",
+                        mc -> Mod.field("doorkeys.DoorKeysFeature", "currentKey") != null, 60);
+                c.hx().removeStands();
+                c.waitUntil("currentKey let go with the stands",
+                        mc -> Mod.field("doorkeys.DoorKeysFeature", "currentKey") == null, 60);
                 c.hx().stand(at[0], at[1], at[2] + 3, "§8Wither Key");
                 c.waitUntil("DoorKeysFeature.currentKey is the 'Wither Key' stand",
                         mc -> Mod.field("doorkeys.DoorKeysFeature", "currentKey") != null, 60);

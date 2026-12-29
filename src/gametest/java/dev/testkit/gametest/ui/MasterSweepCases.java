@@ -24,7 +24,8 @@ import java.util.stream.Stream;
  * OFF. The tabs the 1102 sweep found are also pinned to the rows their card must stand for, so a row that falls out of
  * the list again fails here. Every row is put back as it was; config files are restored byte for byte.
  * <p>526-ui-ban-report-text: the Ban Reports section is the short bullet list, and no line is wider than the space it
- * is drawn in, at every content width from 120 to 440 px and in the real menu at the current GUI scale.
+ * is drawn in, at every content width from 120 to 440 px and in the real menu at the current GUI scale. The bullets of
+ * Crash Reports and Discord Link, which wrap the same way, are measured too.
  */
 final class MasterSweepCases {
 
@@ -297,32 +298,33 @@ final class MasterSweepCases {
     // ---- 526 --------------------------------------------------------------------------------------------------------
 
     private static final List<String> BAN_LINES = List.of(
-            "If you're ever banned, this shares with the Discord admins:",
+            "If you're ever banned, this sends killer560's staff:",
+            "• the ban message, your Minecraft name and the mod version",
             "• the features you had on and their settings",
             "• this session's mod log",
-            "• the ban message and mod version",
-            "It never shares:",
-            "• tokens, passwords or session IDs",
-            "• other players' names or chat",
-            "• your IP or API keys");
+            "Taken out first:",
+            "• tokens, passwords and session IDs",
+            "• other players' chat and the player names it knows",
+            "• your IP and API keys");
+
+    /** A new tab of this class, its rows built {@code w} px wide. */
+    @SuppressWarnings("unchecked")
+    private static List<AbstractWidget> rows(String tab, int w) {
+        try {
+            return (List<AbstractWidget>) Mod.call(Mod.cls("gui.tab." + tab).getDeclaredConstructor().newInstance(),
+                    "buildWidgets", 0, 0, w, (Runnable) () -> { });
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError("no " + tab + ": " + e, e);
+        }
+    }
 
     static void banReportText(UiCase c) throws Exception {
         List<String> problems = c.onClient(mc -> {
             List<String> out = new ArrayList<>();
-            Object tab;
-            try {
-                tab = Mod.cls("gui.tab.BanReportTab").getDeclaredConstructor().newInstance();
-            } catch (ReflectiveOperationException e) {
-                out.add("no BanReportTab: " + e);
-                return out;
-            }
             var font = mc.font;
             for (int w = 120; w <= 440; w += 10) {
-                @SuppressWarnings("unchecked")
-                List<AbstractWidget> built = (List<AbstractWidget>) Mod.call(tab, "buildWidgets", 0, 0, w,
-                        (Runnable) () -> { });
                 StringBuilder joined = new StringBuilder();
-                for (AbstractWidget x : built) {
+                for (AbstractWidget x : rows("BanReportTab", w)) {
                     if (!(x instanceof StringWidget)) {
                         continue;
                     }
@@ -342,6 +344,22 @@ final class MasterSweepCases {
                 }
                 if (w == 340) {
                     c.note("at 340 px (the narrowest docked drawer): " + joined);
+                }
+                // The two other cards that wrap their bullets the same way.
+                for (String other : new String[]{"CrashReportTab", "DiscordLinkTab"}) {
+                    int bullets = 0;
+                    for (AbstractWidget x : rows(other, w)) {
+                        if (x instanceof StringWidget) {
+                            bullets += x.getMessage().getString().contains("\u2022") ? 1 : 0;
+                            if (font.width(x.getMessage()) > w) {
+                                out.add(other + " at width " + w + ": '" + x.getMessage().getString() + "' is "
+                                        + font.width(x.getMessage()) + " px");
+                            }
+                        }
+                    }
+                    if (bullets < 2) {
+                        out.add(other + " at width " + w + " has " + bullets + " bullet lines: nothing was measured");
+                    }
                 }
             }
             return out;
