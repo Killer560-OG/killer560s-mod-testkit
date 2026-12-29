@@ -122,15 +122,18 @@ final class TripFirst1224Cases {
 
         /** The quick graph alone, warmed by {@code helpers}; the full one stays as it is. */
         void finishQuick(ExecutorService helpers) throws ReflectiveOperationException {
-            Method m = wgc.getMethod("warm", gridI, Supplier.class, ExecutorService.class, int.class, double.class,
-                    double.class, double.class, long.class, BooleanSupplier.class);
-            Vec3 s = feet(seed);
-            BooleanSupplier never = () -> false;
             long end = System.nanoTime() + 120_000_000_000L;
-            while (System.nanoTime() < end
-                    && (boolean) m.invoke(quick, grid, grids, helpers, THREADS, s.x, s.y, s.z, 50_000_000L, never)) {
+            while (System.nanoTime() < end && stepQuick(helpers, () -> false)) {
                 // the whole floor
             }
+        }
+
+        /** One warm-up step of the quick graph alone; returns whether there is more to do. */
+        boolean stepQuick(ExecutorService helpers, BooleanSupplier yieldTo) throws ReflectiveOperationException {
+            Vec3 s = feet(seed);
+            return (boolean) wgc.getMethod("warm", gridI, Supplier.class, ExecutorService.class, int.class, double.class,
+                    double.class, double.class, long.class, BooleanSupplier.class)
+                    .invoke(quick, grid, grids, helpers, THREADS, s.x, s.y, s.z, 50_000_000L, yieldTo);
         }
 
         boolean is(Object graph, String what) throws ReflectiveOperationException {
@@ -287,6 +290,7 @@ final class TripFirst1224Cases {
                 f.finishQuick(fast);
                 f.door(true);
                 int to = i < 5 ? 1 : i - 3;
+                f.stepQuick(fast, () -> true);   // the background warm-up has heard of the door and gave way at once
                 c.check("the quick graph has the door still to do", !f.is(f.quick, "warmDone"), "round " + i);
                 t0 = System.nanoTime();
                 int warps = f.trip(spot(0), spot(to));
