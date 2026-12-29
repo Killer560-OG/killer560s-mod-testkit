@@ -1613,6 +1613,12 @@ baseline per Minecraft version first, see docs/scenario-lessons.md).
   HxMateB in once 1000 ms have passed since `openedMs`, from a tick poll (lands 1000-1050 ms). On batch N's jar core0 reads
   the client and HxMateA at a tick, not 0.
 
+- 1225-hx-bestpace-rows / -leftout / -history / -hud (HxBestPace1225Cases, mod bestpace-1225): F7 runs fed to
+  `SplitTimersFeature.onLine` at exact times, read back as `layoutRows` gaps, chat and the best-splits record. Hypixel prints
+  the score line ABOVE "☠ Defeated" (his logs), so the runs do too. The case swaps the record and Run History files under the
+  running client (`accountChanged()` makes both be read again) and puts them back. 1225-hx-splits-p5-column needs no new
+  setting, so it also runs on an older jar (it fails there: the P5 lines stood on the split times with Lagless Times on).
+
 - (f7hud-1102, 2026-11-02) A server-tick timer case needs Hypixel's per-tick pings to be exact: with GrimAC on, its
   transaction pings keep the mod's `PerTickServerClock` untrusted and it wobbles 4-8 ticks on a loaded machine. Run such a
   case under `-Pnogrim` with the testmod's `boss.pertickping` (1102-hx-goldor-tick does both, tolerance 1 vs 8), and

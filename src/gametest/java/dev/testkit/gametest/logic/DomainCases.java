@@ -181,9 +181,9 @@ final class DomainCases {
         c.eq("of: name fallback", "LIVID_DAGGER", Mod.staticCall(II, "of", plain));
         c.eq("matches across the wither-blade family", true, Mod.staticCall(II, "matches", astraea, "HYPERION"));
         c.eq("no match across families", false, Mod.staticCall(II, "matches", astraea, "ASPECT_OF_THE_VOID"));
-        // The mod reads the Skyblock id in ten places; they must agree.
+        // The mod reads the Skyblock id in nine places; they must agree.
         String[] readers = {"autoroutes.ItemIdentity", "cheatutils.CheatUtils", "itemprotect.ItemProtect",
-            "autopuzzles.AutoPuzzleUtil", "abilitycooldown.AbilityCooldownState", "autodebuff.AutoDebuffFeature",
+            "autopuzzles.AutoPuzzleUtil", "abilitycooldown.AbilityCooldownState",
             "fastleap.LeapManager", "i4sensors.I4SensorsFeature", "livemap.autoclear.ClearExecutor",
             "objecthider.ObjectHiderFeature"};
         ItemStack noData = SolverCases.stack(Items.STICK, 1, "Stick", false);

@@ -82,7 +82,7 @@ public class SimTttGaps1129Tests implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
-        for (String name : new String[]{ON, OFF, CHEST, LAST, CLICK}) {
+        for (String name : new String[]{ON, OFF, CHEST, LAST, CLICK, CHESTFAR}) {
             if (System.getProperty("testkit.scenario", "").isBlank() || Scenario.skip(name)) {
                 continue;
             }
@@ -674,7 +674,7 @@ public class SimTttGaps1129Tests implements FabricClientGameTest {
                     println(CHESTFAR, strip(l));
                 }
             }
-            boolean solved = log.stream().anyMatch(l -> l.contains("TicTacToe: game over"));
+            boolean solved = log.stream().anyMatch(l -> l.contains("TicTacToe: game over") || l.contains("[TicTacToeSolver] game over"));   // the auto says nothing once it left on its last click
             boolean swept = log.stream().anyMatch(l -> l.contains("sweep: Tic Tac Toe still has the secret"));
             facts = "game solved " + solved + ", sweep went for the chest " + swept + ", chest sent " + chest.shown + ", opened "
                     + chest.opens + " time(s) after " + t + " tick(s)";

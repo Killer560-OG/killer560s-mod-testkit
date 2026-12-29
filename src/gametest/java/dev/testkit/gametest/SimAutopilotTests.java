@@ -165,7 +165,7 @@ public class SimAutopilotTests implements FabricClientGameTest {
             ModUnderTest.set(ar, "setEnabled", true);
             ModUnderTest.set(ar, "setLegitMode", false);
             ModUnderTest.set(ar, "setStartFromStartNodeOnly", true);
-            ModUnderTest.call(ar, "setHeight", new Class<?>[]{float.class}, new Object[]{1.0f});
+            ModUnderTest.call(ar, "setHeight", new Class<?>[]{float.class}, new Object[]{0.1f});
             scoreWasOn = ModUnderTest.getBoolean(ModUnderTest.config(SCORE_CONFIG), "isEnabled");
             ModUnderTest.set(ModUnderTest.config(SCORE_CONFIG), "setEnabled", true);
             Object as = ModUnderTest.config(AS_CONFIG);
@@ -228,9 +228,17 @@ public class SimAutopilotTests implements FabricClientGameTest {
             for (String f : failures) {
                 println("FAIL: " + f);
             }
+            if (hudCase) {
+                System.out.println("[" + HUD_CASE + "] FAIL - " + String.join("; ", failures));
+            }
             throw new AssertionError(failures.size() + " problem(s): " + String.join("; ", failures));
         }
-        println("PASS");
+        if (mainCase) {
+            println("PASS");
+        }
+        if (hudCase) {   // its own line: println names the main case
+            System.out.println("[" + HUD_CASE + "] PASS");
+        }
     }
 
     private static void body(ClientGameTestContext ctx, List<String> failures) {

@@ -28,14 +28,14 @@ final class HxTeamLedger1124Cases {
         s.test("1124-hx-teamledger", HxTeamLedger1124Cases::ledger);
     }
 
-    private static Object member(String uuid, String name, List<String> causes) throws ReflectiveOperationException {
+    static Object member(String uuid, String name, List<String> causes) throws ReflectiveOperationException {
         Class<?> k = Mod.cls("runsummary.RunRecord$PartyMember");
         return k.getDeclaredConstructor(String.class, String.class, String.class, int.class, int.class, int.class, int.class,
                 int.class, List.class, List.class, List.class)
                 .newInstance(uuid, name, "Mage", 40, 1, 0, 2, causes.size(), List.of(), List.of(), causes);
     }
 
-    private static Object run(String floor, String time, long ms, List<Object> party) throws ReflectiveOperationException {
+    static Object run(String floor, String time, long ms, List<Object> party) throws ReflectiveOperationException {
         Class<?> k = Mod.cls("runsummary.RunRecord");
         java.lang.reflect.RecordComponent[] comps = k.getRecordComponents();
         Object[] args = new Object[comps.length];
@@ -53,7 +53,7 @@ final class HxTeamLedger1124Cases {
     }
 
     @SuppressWarnings("unchecked")
-    private static List<String> chatLines(Session c) {
+    static List<String> chatLines(Session c) {
         return c.onClient(mc -> {
             List<GuiMessage> all = (List<GuiMessage>) Mod.field(dev.testkit.compat.McCompat.chat(mc), "allMessages");
             List<String> out = new ArrayList<>();

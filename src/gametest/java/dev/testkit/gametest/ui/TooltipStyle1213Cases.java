@@ -52,8 +52,9 @@ final class TooltipStyle1213Cases {
             c.ticks(8);
             double[] at = c.onClient(mc -> {
                 Screen screen = McCompat.screen(mc);
-                double x = (Integer) Mod.field(screen, "listX") + 60;
-                double y = (Integer) Mod.field(screen, "listY") + 8;
+                int[] list = Mod.area(screen, "list");
+                double x = list[0] + 60;
+                double y = list[1] + 10;
                 return new double[]{x * mc.getWindow().getScreenWidth() / (double) screen.width,
                         y * mc.getWindow().getScreenHeight() / (double) screen.height};
             });
@@ -67,8 +68,8 @@ final class TooltipStyle1213Cases {
             String state = c.onClient(mc -> {
                 Object s = McCompat.screen(mc);
                 return s == null ? "no screen" : s.getClass().getSimpleName() + " " + s.hashCode() + " results "
-                        + ((java.util.List<?>) Mod.field(s, "results")).size() + " list " + Mod.field(s, "listX") + ","
-                        + Mod.field(s, "listY") + " gui " + mc.getWindow().getGuiScaledWidth() + "x"
+                        + ((java.util.List<?>) Mod.field(s, "results")).size() + " list "
+                        + java.util.Arrays.toString(Mod.area(s, "list")) + " gui " + mc.getWindow().getGuiScaledWidth() + "x"
                         + mc.getWindow().getGuiScaledHeight() + " mouse " + mc.mouseHandler.xpos() + ","
                         + mc.mouseHandler.ypos();
             });

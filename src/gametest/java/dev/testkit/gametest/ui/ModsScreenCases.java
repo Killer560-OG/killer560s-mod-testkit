@@ -151,7 +151,8 @@ final class ModsScreenCases {
     }
 
     private static void search(Screen s, String text) {
-        ((EditBox) Mod.field(s, "search")).setValue(text);
+        s.children().stream().filter(w -> w instanceof EditBox).map(w -> (EditBox) w).findFirst()
+                .orElseThrow(() -> new AssertionError("no search box on the Mods screen")).setValue(text);
     }
 
     private static String version(String id) {

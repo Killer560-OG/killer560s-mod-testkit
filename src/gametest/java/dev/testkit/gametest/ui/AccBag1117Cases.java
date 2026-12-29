@@ -83,6 +83,57 @@ final class AccBag1117Cases {
         return out;
     }
 
+    private static final String CAT = "accadvisor.AccessoryCatalog";
+
+    /** The Profile Viewer's bag: how many slots the page adds for accessories not owned. */
+    private static List<String> missing(UiCase c, List<ItemStack> bag) {
+        return c.onClient(mc -> {
+            List<String> out = new ArrayList<>();
+            Object catalog = Mod.staticCall(CAT, "catalogView");
+            for (Object s : (List<?>) Mod.staticCall("profileviewer.data.AccessoryBagView", "build", bag, catalog, false, 0)) {
+                if ("MISSING".equals(String.valueOf(Mod.call(s, "state")))) {
+                    out.add((String) Mod.call(s, "id"));
+                }
+            }
+            return out;
+        });
+    }
+
+    /**
+     * 1223-accbag-families: an accessory line the upgrade table does not know yet (Fish Affinity, 0.28) is one line in the Profile
+     * Viewer's bag too, and nothing is called missing before the table is here.
+     */
+    static void families(UiCase c) throws Exception {
+        Object fam = Mod.field(CAT, "familyOf"), skip = Mod.field(CAT, "ignored"), loaded = Mod.field(CAT, "familiesLoaded");
+        try {
+            c.onClient(mc -> {
+                Mod.staticCall(CAT, "catalogForTest", Map.of(
+                        "FISH_T", "Fish Affinity Talisman|COMMON", "FISH_R", "Fish Affinity Ring|UNCOMMON", "FISH_A", "Fish Affinity Artifact|RARE",
+                        "SPEED_T", "Speed Talisman|COMMON", "SPEED_R", "Speed Ring|UNCOMMON"));
+                Mod.staticCall(CAT, "setFamilies", Map.of("SPEED_T", List.of("SPEED_R")), Set.of());
+                return null;
+            });
+            List<String> ring = missing(c, List.of(owned("FISH_R")));
+            c.note("missing with a Fish Affinity Ring: " + ring);
+            c.check(ring.equals(List.of("SPEED_T")), "with a Fish Affinity Ring only the Speed line is missing, not " + ring);
+            List<String> none = missing(c, List.of());
+            c.check(new java.util.TreeSet<>(none).equals(new java.util.TreeSet<>(Set.of("FISH_T", "SPEED_T"))) && none.size() == 2,
+                    "an empty bag misses each line once, at its lowest tier: " + none);
+            Mod.setField(CAT, "familiesRetryAt", System.currentTimeMillis() + 60_000L); // no download now
+            Mod.setField(CAT, "familiesLoaded", false);
+            List<String> early = missing(c, List.of(owned("SPEED_R")));
+            c.check(early.isEmpty(), "called missing before the upgrade table is here: " + early);
+        } finally {
+            c.onClient(mc -> {
+                Mod.staticCall(CAT, "catalogForTest", (Object) null);
+                return null;
+            });
+            Mod.setField(CAT, "familyOf", fam);
+            Mod.setField(CAT, "ignored", skip);
+            Mod.setField(CAT, "familiesLoaded", loaded);
+        }
+    }
+
     static void ownedMissing(UiCase c) throws Exception {
         boolean was = (Boolean) Mod.call(Mod.cfg(CFG), "isEnabled");
         try {
