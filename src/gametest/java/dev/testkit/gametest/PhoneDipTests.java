@@ -17,13 +17,14 @@ import java.util.concurrent.CompletableFuture;
  * 1228-phone-dip (mod phone-recover-1228): the picture on a phone whose signal is weak or drops for a moment. The stand-in router carries every
  * packet both ways at a set speed, with the delay and the loss a full line has; the game turns, so that there is always much to send.
  * 1229-phone-h265: H.265 where both ends have it; 1229-phone-h264: a phone without it still gets its picture.
+ * 1229-phone-size: a weak line gets fewer pictures a second, not a tiny one.
  * 1229-phone-late: a line that stands for a moment now and then does not make the phone show every picture later.
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class PhoneDipTests implements FabricClientGameTest {
 
-    private static final String DIP = "1228-phone-dip", LATE = "1229-phone-late", H265 = "1229-phone-h265", H264 = "1229-phone-h264", TEST = "killer560.phoneport.gateway";
-    private static final List<String> ALL = List.of(DIP, LATE, H265, H264);
+    private static final String DIP = "1228-phone-dip", LATE = "1229-phone-late", H265 = "1229-phone-h265", H264 = "1229-phone-h264", SIZE = "1229-phone-size", TEST = "killer560.phoneport.gateway";
+    private static final List<String> ALL = List.of(DIP, LATE, H265, H264, SIZE);
     private static String NAME = DIP;
 
     private ClientGameTestContext ctx;
@@ -95,6 +96,7 @@ public class PhoneDipTests implements FabricClientGameTest {
                     line = Mod.field(Mod.field("phonelink.PhoneDirect", "viewer"), "line");
                     switch (NAME) {
                         case LATE -> late();
+                        case SIZE -> size();
                         case H265 -> sentAs("H265");
                         case H264 -> sentAs("H264");
                         default -> judge();
@@ -146,6 +148,21 @@ public class PhoneDipTests implements FabricClientGameTest {
         check(mean(steady, Second::fps) >= 40 && o.get("frames").getAsInt() >= 400, "and shows it: " + o.get("frames"));
     }
 
+    private void size() {
+        run("start", 6000, 10);
+        for (int weak : new int[]{700, 450}) {
+            List<Second> steady = run("weak", weak, 25).subList(10, 25);
+            summary("steady " + weak, steady);
+            check(mean(steady, Second::h) >= 600, "at " + weak + " kbit/s the picture stays large: " + Math.round(mean(steady, Second::h)) + " lines");
+            check(mean(steady, Second::fps) >= 25 && mean(steady, Second::trip) < 150 && mean(steady, Second::lost) < 1, "and moves, with no queue");
+        }
+        List<Second> good = run("good again", 6000, 20);
+        moves(good);
+        List<Second> last = good.subList(10, 20);
+        summary("good", last);
+        check(mean(last, Second::h) == 720 && mean(last, Second::fps) >= 50, "a good line has it all: 720 lines, 60 a second");
+    }
+
     private void late() {
         run("start", 6000, 10);
         for (int i = 0; i < 10; i++) {
@@ -187,7 +204,8 @@ public class PhoneDipTests implements FabricClientGameTest {
             moves(rest);
             moves(steady);
             check(full <= 8, "full size soon after 25 s of " + weak + " kbit/s: " + full + " s");
-            check(mean(steady, Second::fps) >= 50 && mean(steady, Second::lost) < 1 && mean(steady, Second::trip) < 150, "it still moves at " + weak + " kbit/s, with next to nothing lost and no queue");
+            // Under what 60 full pictures need, half as many go out instead of small ones.
+            check(mean(steady, Second::fps) >= (weak < 1500 && Mod.has("phonelink.PhoneShape") ? 25 : 50) && mean(steady, Second::lost) < 1 && mean(steady, Second::trip) < 150, "it still moves at " + weak + " kbit/s, with next to nothing lost and no queue");
         }
         if (only != null) return;
         for (int round = 0; round < 3; round++) {
