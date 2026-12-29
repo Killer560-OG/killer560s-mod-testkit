@@ -4,6 +4,8 @@
 	"package": "dev.testkit.mixin.probe",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
+		"ProbeActionGate",
+		"ProbeHisUseClicks",
 		"ProbeBufferSourceDraws",
 		"ProbeNameAnimation",
 		"ProbeNameReplacer",
