@@ -107,6 +107,9 @@ final class ShareAccount1223Cases {
             join();
             c.check("and goes out under its own token", waitFor(() -> stub.got(ONE, "DELETE /site/stats") && !ShareSiteCases.pendingDelete()), stub.all());
 
+            // The relay thread clears the delete before it saves; this waits for its lock, or its save lands on the old file.
+            Mod.staticCall(SITE, "sentForTest");
+
             JsonObject old = JsonParser.parseString("{\"enabled\":false,\"pendingDelete\":true,\"noticeShown\":true}").getAsJsonObject();
             Files.writeString(ShareSiteCases.file(), old.toString());
             Mod.staticCall(ShareSiteCases.CONFIG, "load");
