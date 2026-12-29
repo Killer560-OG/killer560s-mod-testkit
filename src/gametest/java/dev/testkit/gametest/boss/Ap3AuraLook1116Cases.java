@@ -67,6 +67,7 @@ final class Ap3AuraLook1116Cases {
         for (SameTick.Act a : new SameTick.Act[]{SameTick.Act.USE, SameTick.Act.SWAP, SameTick.Act.TP}) {
             s.test("1116-ap3aura-arrows-same-" + a.name().toLowerCase(Locale.ROOT), c -> arrows(c, a));
         }
+        s.test("1206-ap3-attack-stand", c -> arrows(c, SameTick.Act.ATTACK));
         // Judged by stepFour: RotationPlace / Hitboxes only, and only behind a no-look click with keys held (owner 11-16).
         s.testExpectingFlags("1116-ap3aura-term-beside", c -> termBeside(c, false));
         // ap3-openclick-input-1203: Terminal Aura opens the terminal mid-walk and Auto Terminals (First Click Delay 0) clicks it
@@ -339,6 +340,36 @@ final class Ap3AuraLook1116Cases {
         });
     }
 
+    /**
+     * His own attack on armor stands his held camera is on while AP3 walks the body at another yaw, every aura off: the
+     * body must take a look that strikes the stand for that tick's movement packet (HandDigAim), or the attack is not
+     * sent. Any GrimAC flag fails the case.
+     */
+    private static void attackWalk(Session c) {
+        int turns0 = c.onClient(mc -> (Integer) Mod.staticCall("util.HandDigAim", "entityTurns"));
+        int waits0 = c.onClient(mc -> (Integer) Mod.staticCall("util.HandDigAim", "waits"));
+        Walk w = walk(c, false, SameTick.Act.ATTACK, new ArrayList<>());
+        c.server().command("kill @e[tag=aalook1116]");
+        long attacks = WireCapture.snapshot().stream()
+                .filter(x -> "interact".equals(x.text()) || x.text().contains("Attack")).count();
+        int turns = c.onClient(mc -> (Integer) Mod.staticCall("util.HandDigAim", "entityTurns")) - turns0;
+        int waits = c.onClient(mc -> (Integer) Mod.staticCall("util.HandDigAim", "waits")) - waits0;
+        c.note("his attacks on the wire " + attacks + ", body aimed for " + turns + ", not sent " + waits + ", AP3 ticks "
+                + w.apTicks());
+        List<String> wire = WireCapture.snapshot().stream().map(x -> x.text()).toList();
+        for (int n = 0; n < wire.size(); n++) { // the looks each attack is judged by
+            if (wire.get(n).contains("Attack")) {
+                c.note("wire at attack " + n + ": " + wire.subList(Math.max(0, n - 6), Math.min(wire.size(), n + 5)));
+            }
+        }
+        c.check(w.apTicks() > 20 && !w.ticks().isEmpty(), "the AP3 walk never ran (" + w.apTicks() + " ticks)");
+        double[] last = w.ticks().get(w.ticks().size() - 1);
+        c.check(Math.abs(last[0] + 0.4) < 1.0 && Math.abs(last[2] - 77.8) < 1.0, String.format(Locale.ROOT,
+                "the walk ended at %.2f %.2f, not at its STOP (-0.4 77.8)", last[0], last[2]));
+        c.check(attacks > 0, "none of his attacks left during the walk");
+        c.check(turns > 0, "no attack of his was aimed by the body: the camera was never off the body on a stand");
+    }
+
     // ---- 1116-ap3aura-arrows ----------------------------------------------------------------------------------------
 
     private record Walk(List<double[]> ticks, int interactsWhileRunning, int interacts, int[] rot, int apTicks) {
@@ -371,7 +402,8 @@ final class Ap3AuraLook1116Cases {
         Object r1 = node("RUN", START_X, Y, START_Z, 0f, 1.0);
         Object r2 = node("RUN", -0.5, Y, 73.5, -25f, 1.0);
         Object r3 = node("RUN", 0.5, Y, 75.6, 25f, 1.0);
-        Object stop = node("STOP", -0.4, Y, 77.8, 25f, 1.2);
+        // For his attack the walk ends on a Fast Align in front of the stands: it steers the real yaw while his view stays on them.
+        Object stop = node(act == SameTick.Act.ATTACK ? "FAST_ALIGN" : "STOP", -0.4, Y, 77.8, 25f, 1.2);
         long since = c.hx().head();
         SameTick st = act == null ? null : c.onClient(mc -> SameTick.start(act, act == SameTick.Act.ATTACK ? 3 : 2,
                 p -> p instanceof ServerboundInteractPacket, 4, 5));
@@ -383,6 +415,7 @@ final class Ap3AuraLook1116Cases {
             return null;
         });
         int apTicks = 0;
+        int flagged = c.scenario().flags().size();
         boolean started = false;
         int interactsRunning = 0;
         int wireBefore = 0;
@@ -391,6 +424,11 @@ final class Ap3AuraLook1116Cases {
                 c.server().command("execute as @a at @s run tp @s ~ ~ ~");
             }
             c.ctx().waitTick();
+            if (act == SameTick.Act.ATTACK && c.scenario().flags().size() > flagged) {
+                flagged = c.scenario().flags().size();
+                List<String> wire = WireCapture.snapshot().stream().map(w -> w.text()).toList();
+                c.note("flag at walk tick " + t + ", wire before it: " + wire.subList(Math.max(0, wire.size() - 24), wire.size()));
+            }
             boolean run = c.onClient(mc -> (Boolean) Mod.staticCall(EXEC, "isRunning"));
             started |= run;
             if (run) {
@@ -471,6 +509,10 @@ final class Ap3AuraLook1116Cases {
             c.ctx().waitTicks(40);
             List<String> notes = new ArrayList<>();
             walk(c, false, null, notes); // warm-up, not compared (the session's first walk can start a tick out of step)
+            if (act == SameTick.Act.ATTACK) {
+                attackWalk(c); // needs this device and arena, not the Aura comparison
+                return;
+            }
             Walk off = walk(c, false, act, notes);
             Walk onW = walk(c, true, act, notes);
             int n = Math.min(off.ticks().size(), onW.ticks().size());

@@ -82,6 +82,7 @@ public class LogicSuite implements FabricClientGameTest {
         PickedLinks1222Cases.run(ctx);
         PickedCalls1222Cases.run(ctx);
         LogicCase.run(ctx, PlainLanding1225Cases.NAME, PlainLanding1225Cases::casts);
+        LogicCase.run(ctx, "1229-logic-hopper-teleport", PlainLanding1225Cases::hoppers);
         LogicCase.run(ctx, ModuleSplit1206Cases.NAME, ModuleSplit1206Cases::run);
         LogicCase.run(ctx, ModuleCheatAutoCases.NAME, ModuleCheatAutoCases::run);
         LogicCase.run(ctx, ModuleChatCases.NAME, ModuleChatCases::run);
@@ -158,6 +159,13 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.runOffClient(ctx, "1223-logic-gamedata-parsers", GameData1223Cases::parsers);
         DeadListenerCases.ctx = ctx;
         LogicCase.runOffClient(ctx, "1118-logic-deadlisteners-bar", DeadListenerCases::bar);
+        AuditLeak1216Cases.ctx = ctx;
+        LogicCase.runOffClient(ctx, "1216-logic-leak-cfdata", AuditLeak1216Cases::cfdata);
+        LogicCase.runOffClient(ctx, "1216-logic-leak-runhistory", AuditLeak1216Cases::runhistory);
+        LogicCase.runOffClient(ctx, "1216-logic-leak-lazystores", AuditLeak1216Cases::lazystores);
+        LogicCase.run(ctx, "1216-logic-leak-garden", AuditLeak1216Cases::garden);
+        LogicCase.run(ctx, "1216-logic-leak-hasadvanced", AuditLeak1216Cases::hasadvanced);
+        LogicCase.run(ctx, "1216-logic-leak-fplang", AuditLeak1216Cases::fplang);
         // ---- Auto Report Bans (mod doc-ban-1101) - own block
         LogicCase.run(ctx, "4101-logic-banreport-fake-ban", BanReportCases::fakeBan);
         LogicCase.run(ctx, "4102-logic-banreport-off", BanReportCases::off);
@@ -207,6 +215,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.runOffClient(ctx, "1226-logic-phonelink-app", Phone1226Cases::app);
         PhoneAway1228Cases.ctx = ctx;
         LogicCase.runOffClient(ctx, "1228-logic-phonelink-away", PhoneAway1228Cases::away);
+        LogicCase.runOffClient(ctx, "1223-logic-discordlink-account", DiscordLinkCases::account);
         // Share Extra Data (mod shareextra-mod-1211): off the client thread, against a stub relay and a test key.
         ShareExtra1211Cases.register(ctx);
         ChainSelfCases.register(ctx);
@@ -220,6 +229,9 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.runOffClient(ctx, "1126-logic-share-fields", ModBoardsCases::fields);
         LogicCase.runOffClient(ctx, "1126-logic-share-sim", ModBoardsCases::sim);
         LogicCase.runOffClient(ctx, "1126-logic-p3-resync", ModBoardsCases::p3Resync);
+        LogicCase.runOffClient(ctx, "1223-logic-boardtimes-account", ShareAccount1223Cases::boardTimes);
+        LogicCase.runOffClient(ctx, "1223-logic-sharesite-account", ShareAccount1223Cases::runs);
+        LogicCase.runOffClient(ctx, "1223-logic-sharesite-delete-account", ShareAccount1223Cases::delete);
         // ---- end Auto Crash Reports
         // ---- Auto Update (nt-auto-update, 2026-10-11) - own block
         AutoUpdateCases.ctx = ctx;
