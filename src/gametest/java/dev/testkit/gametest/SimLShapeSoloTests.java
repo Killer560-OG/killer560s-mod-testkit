@@ -11,8 +11,10 @@ import net.minecraft.server.level.ServerPlayer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
@@ -40,6 +42,10 @@ import java.util.concurrent.atomic.AtomicReference;
  * </ul>
  * Lava Ravine is loaded twice: first with the instance's own capture (Mod Only Test holds one with Entrance in its
  * fourth quarter - his), then with that file removed so the jar's bundled capture is the one built.
+ *
+ * <p>97-sim-lfloor: on a drawn floor (the Entrance under Chambers' missing quarter) each L room is ONE room of three
+ * tiles on the live map and in {@code SimRoomIndex}, and no door opens onto a cell that is no room. The floor builder
+ * gave the map the whole 2x2 box, so the fourth tile came out as a second room of the same name.
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class SimLShapeSoloTests implements FabricClientGameTest {
@@ -51,8 +57,10 @@ public class SimLShapeSoloTests implements FabricClientGameTest {
     private static final String ROOM_INDEX = "com.killer560.hub.roomsim.SimRoomIndex";
     private static final String BUILDER = "com.killer560.hub.roomsim.SimBuilder";
     private static final String MAP_CODE = "com.killer560.hub.roomsim.MapCode";
+    private static final String FLOOR_GEN = "com.killer560.hub.roomsim.SimFloorGen";
     private static final String LIVEMAP = "com.killer560.hub.livemap.LiveMapFeature";
     private static final String DB = "com.killer560.hub.roomdatabase.RoomDatabase";
+    private static final String FLOOR = "97-sim-lfloor";
     private static final String RAVINE = "Lava Ravine";
     private static final int GRID = 11;
     private static final int START = -185;
@@ -61,7 +69,9 @@ public class SimLShapeSoloTests implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
-        if (Scenario.skip(NAME)) {
+        boolean solo = !Scenario.skip(NAME);
+        boolean floor = !Scenario.skip(FLOOR);
+        if (!solo && !floor) {
             return;
         }
         ModUnderTest.require("killer560smod");
@@ -74,6 +84,16 @@ public class SimLShapeSoloTests implements FabricClientGameTest {
         }
         Scenario.ensureRoomDatabase(ctx);
         reloadLibrary(ctx);
+        if (floor) {
+            try {
+                drawnFloor(ctx);
+            } finally {
+                teardown(ctx);
+            }
+        }
+        if (!solo) {
+            return;
+        }
 
         List<String> failures = new ArrayList<>();
         long mark = LogTap.mark();
@@ -134,6 +154,91 @@ public class SimLShapeSoloTests implements FabricClientGameTest {
         } finally {
             teardown(ctx);
         }
+    }
+
+    private static void drawnFloor(ClientGameTestContext ctx) {
+        List<String> rooms = lRooms(ctx);
+        if (!rooms.remove("Chambers") || rooms.size() < 4) {
+            throw new AssertionError("expected Chambers and at least four more L rooms, library has " + rooms);
+        }
+        List<String> drawn = new ArrayList<>(List.of("Chambers"));
+        drawn.addAll(rooms.subList(0, 4));
+        // Slots are z * 6 + x: five 2x2 boxes that do not overlap, the Entrance at 2,3 under Chambers' box.
+        int[] slots = {7, 3, 15, 27, 24};
+        String code = ctx.computeOnClient(mc -> {
+            Map<Integer, String> placements = new LinkedHashMap<>();
+            placements.put(20, ((List<?>) ModUnderTest.staticCall(ROOM_LIBRARY, "names")).stream().map(String::valueOf)
+                    .filter(n -> "ENTRANCE".equals(ModUnderTest.staticCall(FLOOR_GEN, "typeOf", new Class<?>[]{String.class},
+                            new Object[]{n}))).findFirst().orElseThrow());
+            for (int i = 0; i < slots.length; i++) {
+                placements.put(slots[i], drawn.get(i));
+            }
+            Object plan = ModUnderTest.staticCall(FLOOR_GEN, "planExplicit", new Class<?>[]{Map.class, boolean.class},
+                    new Object[]{placements, true});
+            return (String) ModUnderTest.call(plan, "code", new Class<?>[]{}, new Object[]{});
+        });
+        long before = Scenario.simBuildCount(ctx);
+        ctx.runOnClient(mc -> mc.execute(() -> ModUnderTest.staticCall(BUILDER, "build",
+                new Class<?>[]{Minecraft.class, String.class}, new Object[]{mc, code})));
+        ctx.waitFor(mc -> mc.level != null && mc.player != null, 2400);
+        Scenario.awaitSimBuild(ctx, before);
+        ctx.waitTicks(20);
+
+        List<String> wrong = ctx.computeOnClient(mc -> {
+            List<String> out = new ArrayList<>();
+            try {
+                List<?> groups = (List<?>) ModUnderTest.staticCall(LIVEMAP, "groupsView", new Class<?>[]{}, new Object[]{});
+                for (String name : drawn) {
+                    List<String> parts = new ArrayList<>();
+                    Set<Integer> mapTiles = new TreeSet<>();
+                    for (Object g : groups) {
+                        Object entry = field(g, "entry");
+                        if (entry != null && name.equals(entry.getClass().getField("name").get(entry))) {
+                            int[] tiles = (int[]) field(g, "tiles");
+                            parts.add(java.util.Arrays.toString(tiles));
+                            for (int t : tiles) {
+                                mapTiles.add(t);
+                            }
+                        }
+                    }
+                    Set<Integer> indexTiles = new TreeSet<>();
+                    for (Object p : (List<?>) ModUnderTest.staticCall(ROOM_INDEX, "placed")) {
+                        if (name.equals(ModUnderTest.call(p, "name", new Class<?>[]{}, new Object[]{}))) {
+                            for (int c : (int[]) ModUnderTest.call(p, "cells", new Class<?>[]{}, new Object[]{})) {
+                                if ((c % GRID) % 2 == 0 && (c / GRID) % 2 == 0) {
+                                    indexTiles.add(c);
+                                }
+                            }
+                        }
+                    }
+                    System.out.println("[" + FLOOR + "] " + name + " map " + parts + ", index " + indexTiles);
+                    if (parts.size() != 1 || mapTiles.size() != 3 || !mapTiles.equals(indexTiles)) {
+                        out.add(name + ": map " + parts + ", index " + indexTiles + " (want one room of three tiles)");
+                    }
+                }
+                Object layout = ModUnderTest.staticCall("com.killer560.hub.livemap.DungeonLayout", "capture",
+                        new Class<?>[]{}, new Object[]{});
+                for (int c = 0; c < GRID * GRID; c++) {
+                    if (!(Boolean) ModUnderTest.call(layout, "isDoor", new Class<?>[]{int.class}, new Object[]{c})) {
+                        continue;
+                    }
+                    int step = (c % GRID) % 2 == 1 ? 1 : GRID;
+                    for (int side : new int[]{c - step, c + step}) {
+                        if ((Integer) ModUnderTest.call(layout, "roomOfCell", new Class<?>[]{int.class},
+                                new Object[]{side}) < 0) {
+                            out.add("the door at cell " + c + " opens onto cell " + side + ", which is no room");
+                        }
+                    }
+                }
+            } catch (ReflectiveOperationException e) {
+                out.add("could not read the map: " + e);
+            }
+            return out;
+        });
+        if (!wrong.isEmpty()) {
+            throw new AssertionError(wrong.toString());
+        }
+        System.out.println("[" + FLOOR + "] PASS");
     }
 
     private static void reloadLibrary(ClientGameTestContext ctx) {
