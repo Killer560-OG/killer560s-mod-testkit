@@ -16,13 +16,14 @@ import java.util.concurrent.CompletableFuture;
 /**
  * 1228-phone-dip (mod phone-recover-1228): the picture on a phone whose signal is weak or drops for a moment. The stand-in router carries every
  * packet both ways at a set speed, with the delay and the loss a full line has; the game turns, so that there is always much to send.
+ * 1229-phone-h265: H.265 where both ends have it; 1229-phone-h264: a phone without it still gets its picture.
  * 1229-phone-late: a line that stands for a moment now and then does not make the phone show every picture later.
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class PhoneDipTests implements FabricClientGameTest {
 
-    private static final String DIP = "1228-phone-dip", LATE = "1229-phone-late", TEST = "killer560.phoneport.gateway";
-    private static final List<String> ALL = List.of(DIP, LATE);
+    private static final String DIP = "1228-phone-dip", LATE = "1229-phone-late", H265 = "1229-phone-h265", H264 = "1229-phone-h264", TEST = "killer560.phoneport.gateway";
+    private static final List<String> ALL = List.of(DIP, LATE, H265, H264);
     private static String NAME = DIP;
 
     private ClientGameTestContext ctx;
@@ -80,7 +81,11 @@ public class PhoneDipTests implements FabricClientGameTest {
                 try (PhoneBrowser b = new PhoneBrowser(PhoneKit.attach(ctx, false, false))) {
                     phone = b;
                     // Only the way through the router, so that all of it goes over the air.
-                    b.offer = t -> t.replaceAll("(?m)^a=candidate:(?!560 ).*\\R", "");
+                    b.offer = t -> {
+                        offered = t;
+                        String way = t.replaceAll("(?m)^a=candidate:(?!560 ).*\\R", "");
+                        return H264.equals(NAME) ? without(way, "H265") : way;
+                    };
                     b.answer = t -> t.replaceAll("(?m)^a=candidate:.*\\R", "");
                     gw.air = 6000;
                     String no = b.connect(ctx, 6000);
@@ -90,6 +95,8 @@ public class PhoneDipTests implements FabricClientGameTest {
                     line = Mod.field(Mod.field("phonelink.PhoneDirect", "viewer"), "line");
                     switch (NAME) {
                         case LATE -> late();
+                        case H265 -> sentAs("H265");
+                        case H264 -> sentAs("H264");
                         default -> judge();
                     }
                 }
@@ -113,6 +120,30 @@ public class PhoneDipTests implements FabricClientGameTest {
     private static void check(boolean ok, String what) {
         if (!ok) throw new AssertionError("[" + NAME + "] " + what);
         System.out.println("[" + NAME + "] ok: " + what);
+    }
+
+    private String offered = "";
+
+    /** The offer as it is for a phone that does not know this codec. */
+    private static String without(String sdp, String codec) {
+        List<String> gone = new ArrayList<>();
+        java.util.regex.Pattern.compile("a=rtpmap:(\\d+) " + codec + "/").matcher(sdp).results().forEach(m -> gone.add(m.group(1)));
+        // The resends of a codec go with it.
+        for (String n : List.copyOf(gone)) java.util.regex.Pattern.compile("a=fmtp:(\\d+) apt=" + n + "\\b").matcher(sdp).results().forEach(m -> gone.add(m.group(1)));
+        for (String n : gone) sdp = sdp.replaceAll("(?m)^a=(rtpmap|fmtp|rtcp-fb):" + n + " .*\\R", "").replaceAll("(?m)^(m=video .*?) " + n + "(?= |\\r|$)", "$1");
+        return sdp;
+    }
+
+    private void sentAs(String codec) {
+        check(offered.contains(" H264/90000") && offered.contains(" VP8/90000"), "every phone finds a codec it has in the offer");
+        // Weak enough that the two differ, and enough for the full size.
+        List<Second> all = run("walk", 1500, 20), steady = all.subList(8, 20);
+        summary("sent as " + codec, steady);
+        String s = phone.js(ctx, "await stats()", 400);
+        System.out.println("[" + NAME + "] FACT the phone: " + s);
+        var o = com.google.gson.JsonParser.parseString(s).getAsJsonObject();
+        check(("video/" + codec).equals(o.has("codec") ? o.get("codec").getAsString() : ""), "the phone gets " + codec + ": " + o.get("codec"));
+        check(mean(steady, Second::fps) >= 40 && o.get("frames").getAsInt() >= 400, "and shows it: " + o.get("frames"));
     }
 
     private void late() {
