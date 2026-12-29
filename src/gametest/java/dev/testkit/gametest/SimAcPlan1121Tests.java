@@ -1031,7 +1031,8 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                 }
                 Matcher rc = SIM_CLEARED.matcher(l);
                 if (rc.find()) {
-                    pushRoomDone |= rc.group(1).equals(pushRoom);
+                    // The sim's clear line can land after the room's route started: it ends MID300's clear, not NEED's route.
+                    pushRoomDone |= name.equals(MID300) && rc.group(1).equals(pushRoom);
                     simCleared.add(rc.group(1));
                     clearedAt.putIfAbsent(rc.group(1), tick);
                 }
