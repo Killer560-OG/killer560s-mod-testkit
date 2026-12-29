@@ -62,6 +62,7 @@ public class SimPathLandTests implements FabricClientGameTest {
     private static final int ROOMS_PER_FLOOR = 10;
 
     private static final Pattern SENT = Pattern.compile("\\[AutoRoutes\\] Etherwarp use sent \\(#(\\d+) (\\w+)(?: hop (\\d+))?\\)");
+    private static final Pattern TAKEN = Pattern.compile("the server put him on .* own landing .* the (\\d+) warp\\(s\\) in flight before it are taken as landed");
     private static final Pattern LANDED = Pattern.compile("\\[AutoRoutes\\] (?:Etherwarp: landed at|Zero Ping Chain: .*landing confirmed by the server at) \\((-?[\\d.]+), (-?[\\d.]+), (-?[\\d.]+)\\)");
     private static final Pattern SAVED_FROM = Pattern.compile("firing the saved look from \\(-?[\\d.]+, (-?[\\d.]+), -?[\\d.]+\\)");
     private static final Pattern CORRECTED = Pattern.compile("during path #(\\d+)'s warp (\\d+) \\(([\\d.]+) from its landing\\)");
@@ -638,6 +639,14 @@ public class SimPathLandTests implements FabricClientGameTest {
             if (a.find()) {
                 boolean path = a.group(3) != null;
                 open.add(new int[]{Integer.parseInt(a.group(1)), path ? Integer.parseInt(a.group(3)) : 0});
+                continue;
+            }
+            Matcher t = TAKEN.matcher(l);
+            if (t.find()) {
+                // No landing line of their own: the next one is the later warp's.
+                for (int i = Integer.parseInt(t.group(1)); i > 0; i--) {
+                    open.poll();
+                }
                 continue;
             }
             Matcher m = LANDED.matcher(l);
