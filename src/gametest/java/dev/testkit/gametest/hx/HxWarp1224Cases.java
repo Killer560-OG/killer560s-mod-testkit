@@ -119,7 +119,7 @@ final class HxWarp1224Cases {
             }
             if (st != null) {
                 // TP has not met yet (2 server ticks apart at the nearest), so only that both acted is required.
-                SameTick.judge(c, st, "Settled second warps", act == SameTick.Act.TP ? SameTick.Expect.ACTED : SameTick.Expect.MET);
+                SameTick.judge(c, st, "Settled second warps", "tp".equals(act) ? SameTick.Expect.ACTED : SameTick.Expect.MET);
                 st = null;
             }
         } catch (Exception e) {

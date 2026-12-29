@@ -480,7 +480,7 @@ final class HxStray1125Cases {
             }
             if (st != null) {
                 // TP has not met yet (1 server tick apart at the nearest), so only that both acted is required.
-                SameTick.judge(c, st, "Mid-air first hops", act == SameTick.Act.TP ? SameTick.Expect.ACTED : SameTick.Expect.MET);
+                SameTick.judge(c, st, "Mid-air first hops", "tp".equals(act) ? SameTick.Expect.ACTED : SameTick.Expect.MET);
                 st = null;
             }
         } finally {
