@@ -201,7 +201,7 @@ experimental-checks config. 62-argrim: docs/argrim.md. 63-ap3: docs/ap3.md.
 - Close a `SameTick` before `stopSampling`: left open, the next start crashes the test client with a StackOverflowError
   (rlfc-noway-b, run rlfc-nowayb-t1, 2026-11-28).
 - A clean same-tick case proves nothing until the note shows SHARED (or his input) in the feature's own packet's tick
-  (autoi4stun-sametick-1223: three cases passed for ten days 58 ticks apart). Arm on a value taken in this case, never on
+  (autoi4stun-sametick-1223: three cases passed for nine days 58 ticks apart). Arm on a value taken in this case, never on
   a boss-line clock alone (`ticksSinceStormDeath` still counts the case before's); count the feature's one packet, not its
   class (Auto i4's own shots end in releases and go out as right clicks too); assert `inputMet() > 0` beside SHARE.
 - Vanilla drops his attack and use clicks in the tick a drawn bow is released, so no wire carries both: judge
@@ -244,3 +244,4 @@ experimental-checks config. 62-argrim: docs/argrim.md. 63-ap3: docs/ap3.md.
   `dungeon.blockCasts`; `ackLeadMs`: the ack goes out that long before its teleport (never on Hypixel; -1 off). Each call sets
   all four; `abilities enabled=false` ends them. `dungeon.abilities enabled=false` alone is a REFUSED use, since vanilla still
   acks it: to test a wait that only Give Up After ends, `lose` it.
+- His right click on a block only his client has (ghostuse-1222): GrimAC 2.3.74 sets a block he placed in its own world only when the next MOVEMENT packet arrives (`CheckManagerListener.handleQueuedPlaces` runs from `handleFlying`, never from the tick-end packet), while AirLiquidPlace judges every use_item_on at once. A standing player's next right click, on a block his last click placed client-side and the server has not acknowledged yet (the Superboom is a TNT block the server refuses, so the TNT lives on his client until the block-changed ack), is therefore judged against air with or without the mod. That was the one-off AirLiquidPlace on 62-argrim-1126-boomretry-same-use (six USE_CLICKs on six ticks in a row, the ack later than one client tick in a loaded batch). `SameTick` USE_CLICK leaves his click out while his crosshair is on an unacknowledged prediction (`ghostGuard`, on by default, `ghostSkips()`); 62-argrim-1222-ghostuse-control sends those clicks under 150 ms `Latency` and expects the flag, 62-argrim-1222-ghostuse leaves them out and expects silence. A new USE_CLICK case with a block item in hand needs no care of its own; a case that wants the flag turns the guard off.
