@@ -168,7 +168,8 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
      * clock is held at "3.5 s after the chest" every tick, so the 30 s come-back never falls due (as in his run, which went
      * from the chest to "nothing left" in 25 s). The room counts as cleared in the Autopilot's eyes while the map shows it
      * uncleared: with nothing else left it must clear it and only then go for the blood door ("the blood door is the last
-     * thing"); origin finishes, and opens blood, with the room uncleared.
+     * thing"); origin finishes, and opens blood, with the room uncleared. With the Blood Key dropped in the room he stands
+     * in, Solo 300 opens the door on the way ("blood any time"): then the run must still not end with the room uncleared.
      */
     private static final String CHESTBLOOD = "1129-sim-autopilot-chestblood";
     private static final String CHEST_RULE = "com.killer560.hub.autoclear.ChestClearRule";
@@ -856,6 +857,7 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         String pushRoom = null;
         String chestRoom = null;
         boolean chestGrabbed = false;
+        boolean chestCounted = false;
         int bloodTick = -1;
         boolean pushRoomDone = false;
         int needStop = -1;
@@ -1001,8 +1003,10 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                 }
                 if (name.equals(CHESTBLOOD)) {
                     chestGrabbed |= chestRoom != null && l.contains("chest rule:") && l.contains("grabbed in " + chestRoom);
+                    chestCounted |= chestRoom != null && l.contains("chest rule: " + chestRoom + " counts as cleared now");
                     // Solo 300 plans no blood door since 12-02 (aclastroom-1202): its door step is the one at the run's end.
                     if (bloodTick < 0 && (l.contains("] decide (SOLO)") && l.contains("pick DOOR cell") && l.contains("(blood)")
+                            && !l.contains("blood any time (Solo 300)")
                             || l.contains("the blood door is still shut at the end"))) {
                         bloodTick = tick;
                     }
@@ -1362,11 +1366,13 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
             }
             case CHESTBLOOD -> {
                 Integer room = chestRoom == null ? null : clearedAt.get(chestRoom);
-                row(name, chestGrabbed && room != null && bloodTick >= 0 && room < bloodTick,
+                row(name, chestGrabbed && chestCounted && room != null && (bloodPick || bloodTick >= 0 && room < bloodTick),
                         chestRoom == null ? "no uncleared mob room to put the chest in (the case could not act); " + did
-                                : "chest in " + chestRoom + (chestGrabbed ? "" : " (the rule never logged it: the case could not act)")
+                                : "chest in " + chestRoom + (chestGrabbed && chestCounted ? ""
+                                : " (the rule never counted it as cleared: the case could not act)")
                                 + "; the room was cleared on the map at " + (room == null ? "never" : room) + ", the blood door"
-                                + " step began at " + (bloodTick < 0 ? "never" : bloodTick) + " (the room must be cleared first); "
+                                + " step began at " + (bloodPick ? "a tick on the way (blood any time: the room must only be cleared by"
+                                + " the end)" : (bloodTick < 0 ? "never" : bloodTick) + " (the room must be cleared first)") + "; "
                                 + did);
             }
             case MID300 -> {
@@ -2437,8 +2443,12 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
     private static String noteTestChest(ClientGameTestContext ctx) {
         String found = null;
         net.minecraft.world.phys.Vec3 at = null;
+        net.minecraft.world.phys.Vec3 me = ctx.computeOnClient(mc -> mc.player.position());
+        double far = -1;
         for (SimAutoClearTests.Room r : SimAutoClearTests.floor(ctx)) {
-            if (r.mob() && !r.cleared() && !r.rush()) {
+            double d = Math.hypot(r.x() - me.x, r.z() - me.z);
+            if (r.mob() && !r.cleared() && !r.rush() && d > far) {
+                far = d;
                 found = r.name();
                 at = new net.minecraft.world.phys.Vec3(r.x(), 70, r.z());
             }
