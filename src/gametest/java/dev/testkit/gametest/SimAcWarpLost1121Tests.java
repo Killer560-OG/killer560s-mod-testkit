@@ -142,6 +142,7 @@ public class SimAcWarpLost1121Tests implements FabricClientGameTest {
             t.printStackTrace(System.out);
         } finally {
             WarpDrop.dropAt = -1;
+            precompute(true);
             WarpDrop.oneLook = false;
             WarpDrop.unanswered = false;
             dev.testkit.harness.LagSpike.disarm();
@@ -238,6 +239,11 @@ public class SimAcWarpLost1121Tests implements FabricClientGameTest {
 
     /** Puts him back on the start spot and look through the sim server, then lets him settle. */
     private static String measureRefused(ClientGameTestContext ctx, List<String> failures) {
+        // A precomputed trip can have one warp more or fewer than the one before it, and the drop is armed by
+        // the count: every flight here is searched at the press.
+        precompute(false);
+        // And only on the full graph: it has fewer warps than the quick one a flight may be measured on.
+        SimAutoSecretOptimizeTests.awaitWarmGraph(ctx, name);
         for (int[] t : ctx.computeOnClient(SimEtherTicksTests::farthestRooms)) {
             awaitGround(ctx);
             Vec3 start = ctx.computeOnClient(mc -> mc.player.position());
@@ -287,6 +293,14 @@ public class SimAcWarpLost1121Tests implements FabricClientGameTest {
         }
         failures.add("no press made 1+ hops over 10+ blocks to measure");
         return "";
+    }
+
+    private static void precompute(boolean on) {
+        try {
+            Class.forName("com.killer560.hub.livemap.autoclear.TripCache").getField("testDisabled").set(null, !on);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError("TripCache.testDisabled", e);
+        }
     }
 
     private static int slowestLanding(ClientGameTestContext ctx) {
