@@ -242,13 +242,13 @@ public class SimSneakAfter1127Tests implements FabricClientGameTest {
         }
         int sameAfter = counter(ctx, AS, "sameTickDecides");
         waitedUnheard(ctx, problems);
-        detail = ctx.computeOnClient(mc -> report() + "; Auto Secret TRAVEL entries " + travels + ", END ticks that left DECIDE"
+        detail = ctx.computeOnClient(mc -> report() + "; Autopilot trip and clear starts " + travels + ", END ticks that left DECIDE"
                 + " for the next END " + deferred);
         detail += "; same-tick decisions " + sameBefore + " -> " + sameAfter;
         int tr = ctx.computeOnClient(mc -> travels);
         int df = ctx.computeOnClient(mc -> deferred);
         if (tr < MIN_AP_TRIPS) {
-            problems.add(tr + " Auto Secret trip(s), want at least " + MIN_AP_TRIPS);
+            problems.add(tr + " Autopilot trip(s) or clear(s), want at least " + MIN_AP_TRIPS);
         }
         if (sameBefore < 0 || sameAfter - sameBefore < 3) {
             problems.add("decisions made in the END that ended the step " + sameBefore + " -> " + sameAfter + ", want 3 more");
@@ -397,7 +397,8 @@ public class SimSneakAfter1127Tests implements FabricClientGameTest {
                 pendingWhy = why + ", not decided at the next START";
             }
         }
-        if (asp.equals("TRAVEL") && !prevAs.equals("TRAVEL")) {
+        // A clear is a trip too: with rooms to clear the Autopilot goes there before its secrets.
+        if ((asp.equals("TRAVEL") || asp.equals("AUTO_CLEAR")) && !asp.equals(prevAs)) {
             travels++;
         }
         prevAs = asp;

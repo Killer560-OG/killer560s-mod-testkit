@@ -38,7 +38,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * menu.terminal.state                  -&gt; the last terminal: solved, clicks, wrong, maxClicksPerTick, remaining
  * menu.experiment {game, tier, seed, rounds, watch, hold, pairs, clicks, rewards?}   (HxExperiments)
  * menu.experiment.state                -&gt; the last experiment
- * menu.show {title|titleJson, rows=6, slots, fill?, on?, sell?}   -&gt; {containerId}       (HxMenuSpec)
+ * menu.show {title|titleJson, rows=6, slots, fill?, on?, sell?, late?}   -&gt; {containerId}       (HxMenuSpec; late: the
+ *                                      items come that many server ticks behind the window)
  * menu.set {slot, stack|{item,...}}    replace one slot of the open Hx menu
  * menu.beacon {mode, beacon, mine, onStep}   fake Moonglade Beacon beat menu (HxBeacon); menu.beacon.state
  * menu.close                           close the player's open container server-side

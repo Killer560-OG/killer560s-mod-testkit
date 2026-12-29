@@ -2838,7 +2838,8 @@ public final class SimPuzzleSolveTests {
      *       the stairs (a stair top to the next stair's lower half is 1.5), not a hole in the roof (5).</li>
      *   <li>Both: after the chest the auto says it finished walking out, and he ends at roof height within four
      *       blocks of the doorway (relative 15, 69, 0) - where an etherwarp can start again.</li>
-     *   <li>Both: no body turn bigger than {@link #MAX_TURN} degrees in one tick (a snap).</li>
+     *   <li>Secret Aura on: the body faces each way of the run within a tick, and the camera never moves with it.</li>
+     *   <li>Secret Aura off (his real look turns): no turn bigger than {@link #MAX_TURN} degrees in one tick (a snap).</li>
      * </ul>
      */
     /**
@@ -3297,6 +3298,8 @@ public final class SimPuzzleSolveTests {
         static final double MAX_FRAME_144 = 5.5;
         /** {nanoTime, yaw, pitch} of every RENDER FRAME while recording, read after the mod's own frame step. */
         private static final List<double[]> FRAMES = java.util.Collections.synchronizedList(new ArrayList<>());
+        /** {view yaw, view pitch, body yaw} of the same frames. */
+        private static final List<float[]> VIEWS = java.util.Collections.synchronizedList(new ArrayList<>());
         private static volatile boolean recording = false;
         /** Frames each tick of the recording draws on any PC: Secret Aura's run turns 2 degrees or more in only about 9 ticks. */
         private static final int FRAMES_A_TICK = 3;
@@ -3321,6 +3324,7 @@ public final class SimPuzzleSolveTests {
                             .register(c -> {
                                 Minecraft m = Minecraft.getInstance();
                                 if (recording && m.player != null) {
+                                    VIEWS.add(new float[]{m.player.getViewYRot(1f), m.player.getViewXRot(1f), m.player.getYRot()});
                                     // The step this frame was drawn in (its start nanos), -1 between steps, NaN on
                                     // a jar without AutoBoulder.currentStep - see smoothness().
                                     double key;
@@ -3343,6 +3347,27 @@ public final class SimPuzzleSolveTests {
                 }
             });
             FRAMES.clear();
+            VIEWS.clear();
+        }
+
+        /** Secret Aura's run: the view of every render frame against the first one's, while the body turned under it. */
+        private String cameraHeld() {
+            recording = false;
+            List<float[]> v;
+            synchronized (VIEWS) {
+                v = new ArrayList<>(VIEWS);
+            }
+            double moved = 0;
+            double body = 0;
+            for (float[] f : v) {
+                moved = Math.max(moved, Math.max(Math.abs(net.minecraft.util.Mth.wrapDegrees(f[0] - v.get(0)[0])), Math.abs(f[1] - v.get(0)[1])));
+                body = Math.max(body, Math.abs(net.minecraft.util.Mth.wrapDegrees(f[2] - f[0])));
+            }
+            println(name, String.format("boulder: camera - %d render frame(s), the view moved %.2f deg, the body turned up to %.1f deg from it",
+                    v.size(), moved, body));
+            return v.size() < 10 || body < 90 ? "the body never turned away from the held view (" + v.size() + " frames, " + body
+                    + " deg) - the camera check measured nothing" : moved > CameraWatch.EPS
+                    ? String.format("the camera moved %.1f deg with the body", moved) : null;
         }
 
         private static void record(boolean on) {
@@ -3673,7 +3698,7 @@ public final class SimPuzzleSolveTests {
             if ("Boulder".equals(room)) {
                 bad.add("still in Boulder at the end - the live map files him there, so etherwarp is still refused");
             }
-            String jerky = smoothness();
+            String jerky = aura ? cameraHeld() : smoothness();
             if (jerky != null) {
                 bad.add(jerky);
             }
@@ -3696,7 +3721,7 @@ public final class SimPuzzleSolveTests {
             }
             println(name, String.format("boulder: biggest rotation change between two sent ticks %.2f deg (sampled per test tick: "
                     + "yaw %.1f pitch %.1f)", maxSent, maxYawStep, maxPitchStep));
-            if (stepApi && !steps.isEmpty() ? maxSent > MAX_TURN : (maxYawStep > MAX_TURN || maxPitchStep > MAX_TURN)) {
+            if (!aura && (stepApi && !steps.isEmpty() ? maxSent > MAX_TURN : maxYawStep > MAX_TURN || maxPitchStep > MAX_TURN)) {
                 bad.add(String.format("a snap turn: %.1f deg sent in one tick (sampled yaw %.1f / pitch %.1f)", maxSent, maxYawStep, maxPitchStep));
             }
             if (finishedLine != null) {
