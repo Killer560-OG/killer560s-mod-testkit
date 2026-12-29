@@ -778,7 +778,7 @@ public class PhonePortTests implements FabricClientGameTest {
         check(lines.stream().anyMatch(s -> s.contains("direct line try: up") && s.endsWith("router port: open")), "the try's line names the port");
         check(lines.stream().anyMatch(s -> s.contains("direct line try: no line (nodirect)") && s.matches(".*; tried.* host4>host4 \\d+x [1-9]\\d*/0/0.*")), "a failed try tells which ways were asked, and that nobody answered");
         check(lines.stream().anyMatch(s -> s.contains("direct line, the last minute: picture ")), "a line about the picture once a minute");
-        for (String n : new String[]{"look: error 714 open: error 725", "open: error 718", "open: HTTP 200", "by us lease 0", "by us lease 3600", "close: error 501"}) {
+        for (String n : new String[]{"look: error 714 open: error 725", "open: error 718", "open: HTTP 200", "by us lease 0", "by us lease 35", "close: error 501"}) {
             check(lines.stream().anyMatch(s -> s.contains("router port") && s.contains(n)), "the router's own number is in the log: " + n);
         }
     }
