@@ -46,6 +46,10 @@ import java.util.concurrent.atomic.AtomicReference;
  * <p>97-sim-lfloor: on a drawn floor (the Entrance under Chambers' missing quarter) each L room is ONE room of three
  * tiles on the live map and in {@code SimRoomIndex}, and no door opens onto a cell that is no room. The floor builder
  * gave the map the whole 2x2 box, so the fourth tile came out as a second room of the same name.
+ *
+ * <p>1229-sim-lnotch: a real floor (a past run rebuilt in the sim) has other rooms standing in the L rooms' empty
+ * quarters, on every side. Each room keeps its cells on the map, each L is placed at its box's corner, and the room in
+ * the quarter is built whole. With the quarter at the top left the L was placed one tile right.
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class SimLShapeSoloTests implements FabricClientGameTest {
@@ -61,6 +65,9 @@ public class SimLShapeSoloTests implements FabricClientGameTest {
     private static final String LIVEMAP = "com.killer560.hub.livemap.LiveMapFeature";
     private static final String DB = "com.killer560.hub.roomdatabase.RoomDatabase";
     private static final String FLOOR = "97-sim-lfloor";
+    private static final String NOTCH = "1229-sim-lnotch";
+    /** Share of a notch room's sampled blocks that are its own (doors and secrets change a few). */
+    private static final int WHOLE = 85;
     private static final String RAVINE = "Lava Ravine";
     private static final int GRID = 11;
     private static final int START = -185;
@@ -71,7 +78,8 @@ public class SimLShapeSoloTests implements FabricClientGameTest {
     public void runTest(ClientGameTestContext ctx) {
         boolean solo = !Scenario.skip(NAME);
         boolean floor = !Scenario.skip(FLOOR);
-        if (!solo && !floor) {
+        boolean notch = !Scenario.skip(NOTCH);
+        if (!solo && !floor && !notch) {
             return;
         }
         ModUnderTest.require("killer560smod");
@@ -89,6 +97,13 @@ public class SimLShapeSoloTests implements FabricClientGameTest {
         if (floor) {
             try {
                 drawnFloor(ctx);
+            } finally {
+                teardown(ctx);
+            }
+        }
+        if (notch) {
+            try {
+                realFloor(ctx);
             } finally {
                 teardown(ctx);
             }
@@ -244,6 +259,103 @@ public class SimLShapeSoloTests implements FabricClientGameTest {
             throw new AssertionError(wrong.toString());
         }
         System.out.println("[" + FLOOR + "] PASS");
+    }
+
+    /** Four L rooms, the empty quarter of each on another side of its box and a 1x1 room in it. */
+    private static void realFloor(ClientGameTestContext ctx) {
+        String[] ls = {"Altar", "Dino Site", "Well", "Layers"};
+        String[] inside = {"Hall", "Steps", "Beams", "Duncan"};
+        int[][] box = {{0, 0}, {4, 0}, {0, 4}, {4, 4}};
+        int[][] quarter = {{0, 0}, {1, 0}, {0, 1}, {1, 1}};
+        String[] names = new String[9];
+        int[] cells = new int[GRID * GRID];
+        java.util.Arrays.fill(cells, -1);
+        String code = ctx.computeOnClient(mc -> {
+            int[] turn = new int[GRID * GRID];
+            for (int i = 0; i < 4; i++) {
+                Object room = ModUnderTest.staticCall(ROOM_LIBRARY, "get", new Class<?>[]{String.class}, new Object[]{ls[i]});
+                int use = -1;
+                for (int r = 0; r < 360 && use < 0; r += 90) {
+                    int[] m = (int[]) dev.testkit.gametest.mod.Mod.staticCall("roomsim.RoomLShape", "missingTilePasted", room, r);
+                    use = java.util.Arrays.equals(m, quarter[i]) ? r : -1;
+                }
+                if (use < 0) {
+                    throw new AssertionError(ls[i] + " has no turn with its empty quarter at " + java.util.Arrays.toString(quarter[i]));
+                }
+                names[i] = ls[i];
+                names[4 + i] = inside[i];
+                for (int x = 0; x < 3; x++) {
+                    for (int z = 0; z < 3; z++) {
+                        if (Math.abs(x - quarter[i][0] * 2) > 1 || Math.abs(z - quarter[i][1] * 2) > 1) {
+                            int c = (box[i][1] + z) * GRID + box[i][0] + x;
+                            cells[c] = i;
+                            turn[c] = use;
+                        }
+                    }
+                }
+                cells[(box[i][1] + quarter[i][1] * 2) * GRID + box[i][0] + quarter[i][0] * 2] = 4 + i;
+            }
+            names[8] = "Entrance";
+            cells[8] = 8;
+            try {
+                var decoded = Class.forName(MAP_CODE + "$Decoded").getDeclaredConstructors()[0];
+                return (String) dev.testkit.gametest.mod.Mod.staticCall("roomsim.MapCode", "encodeDecoded",
+                        decoded.newInstance(names, cells, new int[GRID * GRID], turn));
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError(e);
+            }
+        });
+        long before = Scenario.simBuildCount(ctx);
+        ctx.runOnClient(mc -> mc.execute(() -> ModUnderTest.staticCall(BUILDER, "build",
+                new Class<?>[]{Minecraft.class, String.class}, new Object[]{mc, code})));
+        ctx.waitFor(mc -> mc.level != null && mc.player != null, 2400);
+        Scenario.awaitSimBuild(ctx, before);
+        ctx.waitTicks(20);
+        List<String> wrong = ctx.computeOnClient(mc -> {
+            List<String> out = new ArrayList<>();
+            Object layout = ModUnderTest.staticCall("com.killer560.hub.livemap.DungeonLayout", "capture",
+                    new Class<?>[]{}, new Object[]{});
+            for (int c = 0; c < cells.length; c++) {
+                int room = (Integer) ModUnderTest.call(layout, "roomOfCell", new Class<?>[]{int.class}, new Object[]{c});
+                String is = room < 0 ? "no room" : (String) ModUnderTest.call(layout, "name", new Class<?>[]{int.class}, new Object[]{room});
+                String want = cells[c] < 0 ? "no room" : names[cells[c]];
+                if (!want.equals(is)) {
+                    out.add("cell " + c + " is " + is + ", want " + want);
+                }
+            }
+            int placed = 0;
+            for (Object p : (List<?>) ModUnderTest.staticCall(ROOM_INDEX, "placed")) {
+                int i = List.of(ls).indexOf(ModUnderTest.call(p, "name", new Class<?>[]{}, new Object[]{}));
+                if (i >= 0) {
+                    placed++;
+                    int x = (Integer) ModUnderTest.call(p, "gridX", new Class<?>[]{}, new Object[]{});
+                    int z = (Integer) ModUnderTest.call(p, "gridZ", new Class<?>[]{}, new Object[]{});
+                    if (x != box[i][0] || z != box[i][1]) {
+                        out.add(ls[i] + " placed at " + x + "," + z + ", want " + box[i][0] + "," + box[i][1]);
+                    }
+                }
+            }
+            List<?> scores = (List<?>) ModUnderTest.staticCall("com.killer560.hub.roomsim.SimBuildAudit", "lastScores");
+            System.out.println("[" + NOTCH + "] rooms whose blocks are their own, percent: " + scores);
+            int whole = 0;
+            for (Object s : scores) {
+                String[] kv = String.valueOf(s).split("=");
+                if (List.of(inside).contains(kv[0])) {
+                    whole++;
+                    if (Integer.parseInt(kv[1]) < WHOLE) {
+                        out.add(kv[0] + " in an L's quarter is only " + kv[1] + "% its own blocks");
+                    }
+                }
+            }
+            if (placed != 4 || whole != 4) {
+                out.add("judged " + placed + " L rooms and " + whole + " rooms in their quarters, want 4 and 4");
+            }
+            return out;
+        });
+        if (!wrong.isEmpty()) {
+            throw new AssertionError(NOTCH + ": " + wrong);
+        }
+        System.out.println("[" + NOTCH + "] PASS");
     }
 
     private static void dropStrayRavines() {

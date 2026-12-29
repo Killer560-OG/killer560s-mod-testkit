@@ -368,7 +368,7 @@ final class TripFirst1224Cases {
             ctx.waitTicks(20);
             long mark = LogTap.mark();
             AtomicInteger ran = new AtomicInteger();
-            ask(ran, 5, 40);
+            ask(ran, 5, 40, false);
             for (int i = 0; i < 200 && ran.get() < 5; i++) {
                 ctx.waitTicks(1);
             }
@@ -386,8 +386,7 @@ final class TripFirst1224Cases {
 
             mark = LogTap.mark();
             ran.set(0);
-            ask(ran, 2, 60);
-            ctx.runOnClient(mc -> Mod.staticCall(EXEC, "cancel"));
+            ask(ran, 2, 60, true);
             for (int i = 0; i < 100 && ran.get() < 2; i++) {
                 ctx.waitTicks(1);
             }
@@ -418,13 +417,7 @@ final class TripFirst1224Cases {
                         }
                         at[1] = System.nanoTime();
                     });
-                    try {
-                        if (!busy.await(10, java.util.concurrent.TimeUnit.SECONDS)) {
-                            throw new AssertionError("the planner thread never took the job");
-                        }
-                    } catch (InterruptedException e) {
-                        Thread.currentThread().interrupt();
-                    }
+                    awaitPlanner(busy);
                     BlockPos under = mc.player.blockPosition().below();
                     Mod.staticCall(EXEC, "planTileAhead", under.offset(20, 0, 0), 24, mc.player.position(),
                             Mod.staticCall("livemap.DungeonLayout", "capture"));
@@ -466,11 +459,17 @@ final class TripFirst1224Cases {
         }
     }
 
-    /** {@code jobs} jobs of 200 ms on the planner thread, then a trip to a block {@code away} blocks off. */
-    private static void ask(AtomicInteger ran, int jobs, int away) {
+    /**
+     * {@code jobs} jobs of 200 ms on the planner thread, then, while it is in the first one, a trip to a block {@code away}
+     * blocks off; {@code cancel} cancels it in the same client task. A trip asked before the thread took the first job is
+     * searched at once: nothing to wait behind and too late to cancel.
+     */
+    private static void ask(AtomicInteger ran, int jobs, int away, boolean cancel) {
         ctx.runOnClient(mc -> {
+            java.util.concurrent.CountDownLatch busy = new java.util.concurrent.CountDownLatch(1);
             for (int i = 0; i < jobs; i++) {
                 Mod.staticCall(EXEC, "onPlanner", (Runnable) () -> {
+                    busy.countDown();
                     try {
                         Thread.sleep(200);
                     } catch (InterruptedException e) {
@@ -479,9 +478,23 @@ final class TripFirst1224Cases {
                     ran.incrementAndGet();
                 });
             }
+            awaitPlanner(busy);
             Mod.staticCall(EXEC, "etherPath", mc.player.blockPosition().offset(away, 0, 0), (Runnable) () -> {
             });
+            if (cancel) {
+                Mod.staticCall(EXEC, "cancel");
+            }
         });
+    }
+
+    private static void awaitPlanner(java.util.concurrent.CountDownLatch busy) {
+        try {
+            if (!busy.await(10, java.util.concurrent.TimeUnit.SECONDS)) {
+                throw new AssertionError("the planner thread never took the job");
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     private static Object hop(Class<?> hopC, Vec3 v) throws ReflectiveOperationException {
