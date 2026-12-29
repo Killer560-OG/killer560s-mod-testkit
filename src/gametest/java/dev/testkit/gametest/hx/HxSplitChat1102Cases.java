@@ -162,7 +162,7 @@ final class HxSplitChat1102Cases {
                 .with(SPLIT_CFG, "P5DragonLines", false)
                 .with(SPLIT_CFG, "P5RelicLines", false)) {
             dungeon(c);
-            int before = c.onClient(mc -> allMessages(mc).size());
+            int before = chatCount(c);
             long end = c.onClient(mc -> {
                 long t = System.currentTimeMillis() - 300_000L;
                 Mod.staticCall(SPLITS, "onLine", "Starting in 1 second.", t);
@@ -304,7 +304,7 @@ final class HxSplitChat1102Cases {
                 Mod.staticCall(SPLITS, "onLine", RUN[0][0], t + 1000L);
                 return (Long) Mod.staticCall(LAG, "accumulatedLagMs");
             });
-            int before = c.onClient(mc -> allMessages(mc).size());
+            int before = chatCount(c);
             c.onClient(mc -> Mod.staticCall(SPLITS, "onScore", 299));
             int none = c.onClient(mc -> allMessages(mc).size()) - before;
             c.check(none == 0, "299 score printed " + none + " lines");
@@ -331,7 +331,7 @@ final class HxSplitChat1102Cases {
                 Mod.set(SPLIT_CFG, "setScore300Split", false);
                 return null;
             });
-            int b2 = c.onClient(mc -> allMessages(mc).size());
+            int b2 = chatCount(c);
             c.onClient(mc -> Mod.staticCall(SPLITS, "onScore", 300));
             int off = c.onClient(mc -> allMessages(mc).size()) - b2;
             c.check(off == 0, "switch off still printed " + off + " lines");
@@ -389,7 +389,10 @@ final class HxSplitChat1102Cases {
     }
 
     private static int chatCount(Session c) {
-        return c.onClient(mc -> allMessages(mc).size());
+        return c.onClient(mc -> {
+            allMessages(mc).clear();   // the chat keeps 100 lines, so count from an empty one
+            return 0;
+        });
     }
 
     private static void line(Session c, String text, long at) {
