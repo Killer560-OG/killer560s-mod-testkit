@@ -56,7 +56,8 @@ final class HxBlazeSneak1228Cases {
         hook();
         BlockPos door = null;
         SameTick st = null;
-        try (HxKit.Settings on = new HxKit.Settings(c).with("autopuzzles.AutoPuzzlesConfig", "EtherwarpReposition", true)) {
+        try (HxKit.Settings on = new HxKit.Settings(c).with("autopuzzles.AutoPuzzlesConfig", "AutoPuzzlesMasterEnabled", true)
+                .with("autopuzzles.AutoPuzzlesConfig", "EtherwarpReposition", true)) {
             c.server().command("gamemode survival @p");
             door = HxAcDoorOnly1115Cases.stage(c, act == SameTick.Act.ATTACK);
             for (boolean start : new boolean[]{true, false}) {

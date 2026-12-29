@@ -527,6 +527,7 @@
 			"dev.testkit.gametest.SimNoWaitTimingTests$IceFillChestsCharge",
 			"dev.testkit.gametest.SimNoWaitTimingTests$IceFillChestAim",
 			"dev.testkit.gametest.SimNoWaitTimingTests$BlazeEntrySneak",
+			"dev.testkit.gametest.SimNoWaitTimingTests$BlazeEntrySneakDrop",
 			"dev.testkit.gametest.SimNoWaitTimingTests$HigherBlazeTiming",
 			"dev.testkit.gametest.SimNoWaitTimingTests$HigherBlazeShotCd",
 			"dev.testkit.gametest.SimNoWaitTimingTests$LowerBlazeTiming",

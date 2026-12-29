@@ -241,35 +241,77 @@ public final class SimNoWaitTimingTests {
         }
     }
 
-    /** 93-solve-lowerblaze-entrysneak (onetick2-1228): sneak is down while the blazes arrive, so the first warp's use goes the tick its
-     *  spot is chosen. */
-    public static final class BlazeEntrySneak extends SimPuzzleSolveTests.Base {
-        public BlazeEntrySneak() {
-            super(new SimPuzzleSolveTests.Spec("lowerblaze-entrysneak", "Lower Blaze", "setAutoBlazeEnabled", "isAutoBlazeEnabled",
+    /**
+     * 93-solve-higherblaze-entrysneak (onetick2-1228): every name stand is down as the auto goes on, as on a teleport in,
+     * and goes up 8 ticks later. Sneak is sent while the list is empty, so the first warp's use goes the tick its spot is
+     * chosen. 93-solve-lowerblaze-entrysneak: the same where the first act is no warp; the sneak is let go again.
+     */
+    abstract static class EntrySneak extends SimPuzzleSolveTests.Base {
+        private static final int UP = 8;
+        private final boolean warps;
+
+        EntrySneak(String slug, String room, boolean warps) {
+            super(new SimPuzzleSolveTests.Spec(slug, room, "setAutoBlazeEnabled", "isAutoBlazeEnabled",
                     "BlazeSolverConfig", "SimBlazePuzzle", 1, false, 75, SimPuzzleSolveTests.Approach.NONE,
                     "BlazeSolverFeature.getOrderedBlazes"));
+            this.warps = warps;
+        }
+
+        private static void names(net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext ctx, int late) {
+            ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.puzzles.SimBlazePuzzle",
+                    "stageLabelsForTest", new Class<?>[]{int.class, int.class}, new Object[]{late, 1_000_000}));
         }
 
         @Override
         SolveExtra extra() {
             return new SolveExtra() {
+                private boolean down;
+                private boolean after = true;
                 private String warp;
+                private int seen;
+
+                @Override
+                void beforeAutoOn(net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext ctx) {
+                    names(ctx, 10);
+                    ctx.waitTicks(10);
+                }
 
                 @Override
                 void tick(net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext ctx, int t, int solvedAt,
                           boolean container) {
-                    if (warp == null && t % 5 == 0) {
+                    seen = t;
+                    if (t == UP) {
+                        down = ctx.computeOnClient(mc -> mc.player.getLastSentInput().shift());
+                        names(ctx, 0);
+                    } else if (t == UP + 8) {
+                        after = ctx.computeOnClient(mc -> mc.player.getLastSentInput().shift());
+                    }
+                    if (warp == null) {
                         warp = LogTap.since(mark).stream().filter(l -> l.contains("] Blaze: repositioning onto ")).findFirst().orElse(null);
                     }
                 }
 
                 @Override
+                boolean endsWhenSatisfied() {
+                    return true;
+                }
+
+                @Override
                 boolean satisfied() {
-                    return warp != null;
+                    return seen > UP + 8 && (!warps || warp != null);
                 }
 
                 @Override
                 String verdict(net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext ctx, int solvedAt) {
+                    if (!down) {
+                        return "no sneak was sent while the list was empty";
+                    }
+                    if (!warps) {
+                        if (warp != null) {
+                            return "nothing tested: the first act was a warp: " + warp;
+                        }
+                        return after ? "the entry sneak was still down 8 ticks after the list came, with no warp" : null;
+                    }
                     if (warp == null) {
                         return "Auto Blaze never warped";
                     }
@@ -278,9 +320,21 @@ public final class SimNoWaitTimingTests {
 
                 @Override
                 String summary() {
-                    return "the first warp's use went the tick its spot was chosen";
+                    return warps ? "the first warp's use went the tick its spot was chosen" : "the sneak was let go with no warp to use it";
                 }
             };
+        }
+    }
+
+    public static final class BlazeEntrySneak extends EntrySneak {
+        public BlazeEntrySneak() {
+            super("higherblaze-entrysneak", "Higher Blaze", true);
+        }
+    }
+
+    public static final class BlazeEntrySneakDrop extends EntrySneak {
+        public BlazeEntrySneakDrop() {
+            super("lowerblaze-entrysneak", "Lower Blaze", false);
         }
     }
 
