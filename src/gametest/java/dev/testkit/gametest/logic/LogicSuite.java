@@ -104,6 +104,8 @@ public class LogicSuite implements FabricClientGameTest {
         CoreMenuCases.run(ctx);
         LogicCase.run(ctx, "1223-logic-feeds-off", FeedLoopCases::feedsOff); // first: it counts what is asked for
         LogicCase.run(ctx, "1223-logic-feeds-users", FeedLoopCases::feedsUsers);
+        LogicCase.runOffClient(ctx, "1223-logic-backoff-prices", BackoffCases::backoffPrices);
+        LogicCase.runOffClient(ctx, "1223-logic-backoff-lists", BackoffCases::backoffLists);
         LogicCase.runOffClient(ctx, "1223-logic-net-packed", PackedDownloadCases::packed);
         LogicCase.run(ctx, "1209-logic-denick-detect", Denick1209Cases::detect);
         LogicCase.run(ctx, "1209-logic-denick-party", Denick1209Cases::party);

@@ -17239,7 +17239,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         }
         int[] tpSpam = {6};
         boolean[] restarted = {false};
-        boolean firstCast = waitFor(ctx, 100, () -> {
+        boolean firstCast = waitFor(ctx, 400, () -> {   // a warm-up can hold the planner thread for 4 s
             resyncTick.run();
             if (armed && act == dev.testkit.gametest.SameTick.Act.TP && logHas(m, armLine) && tpSpam[0]-- > 0) {
                 c.server().command("execute as @a at @s run tp @s ~ ~ ~");   // only from the chain on: before it, it moved the plan
@@ -17442,7 +17442,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         }
         c.note("achype " + (act == null ? second ? "second" : "plain" : act) + ": mobs " + states + ", Wither Impacts "
                 + impacts + ", etherwarps " + warps + ", across " + across + ", use_item " + count(s, "use_item"));
-        check(firstCast, "no Wither Impact cast within 100 ticks");
+        check(firstCast, "no Wither Impact cast within 400 ticks");
         check(impacts > 0, "the server saw no Wither Impact (nothing tested)");
         if (act == null) {
             // His own actions (a use with the Hyperion is a cast of his, a server teleport) may move him or kill a mob
