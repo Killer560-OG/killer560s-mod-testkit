@@ -255,7 +255,18 @@ public class SimMobGround1228Tests implements FabricClientGameTest {
     private static Set<BlockPos> fromDoors(ServerLevel level, Object layout, int r) {
         Set<BlockPos> seen = new HashSet<>();
         ArrayDeque<BlockPos> queue = new ArrayDeque<>();
-        for (int t : (int[]) Mod.call(layout, "tiles", r)) {
+        // The live map can list one room in two parts (Chambers with the Entrance against it): one room, one flood.
+        Set<Integer> parts = new HashSet<>();
+        List<Integer> tiles = new ArrayList<>();
+        for (int i = 0; i < (Integer) Mod.call(layout, "roomCount"); i++) {
+            if (String.valueOf((Object) Mod.call(layout, "name", i)).equals(String.valueOf((Object) Mod.call(layout, "name", r)))) {
+                parts.add(i);
+                for (int t : (int[]) Mod.call(layout, "tiles", i)) {
+                    tiles.add(t);
+                }
+            }
+        }
+        for (int t : tiles) {
             for (Direction d : Direction.Plane.HORIZONTAL) {
                 int x = t % GRID + d.getStepX();
                 int z = t / GRID + d.getStepZ();
@@ -273,7 +284,7 @@ public class SimMobGround1228Tests implements FabricClientGameTest {
         }
         // The room's own tiles only: past the grid's edge roomAtWorld still names it, and the flood never ends.
         int[] box = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
-        for (int t : (int[]) Mod.call(layout, "tiles", r)) {
+        for (int t : tiles) {
             BlockPos c = (BlockPos) Mod.staticCall(LAYOUT, "cellCenter", t % GRID, t / GRID);
             box[0] = Math.min(box[0], c.getX() - 16);
             box[1] = Math.min(box[1], c.getZ() - 16);
@@ -289,7 +300,7 @@ public class SimMobGround1228Tests implements FabricClientGameTest {
                 if (n.getY() > level.getMinY() && n.getY() < top && !seen.contains(n)
                         && n.getX() >= box[0] && n.getZ() >= box[1] && n.getX() <= box[2] && n.getZ() <= box[3] && passable(level, n)
                         && inRoom.computeIfAbsent(BlockPos.asLong(n.getX(), 0, n.getZ()), k ->
-                        (Integer) Mod.call(layout, "roomAtWorld", n.getX() + 0.5, n.getZ() + 0.5) == r)) {
+                        parts.contains((Integer) Mod.call(layout, "roomAtWorld", n.getX() + 0.5, n.getZ() + 0.5)))) {
                     seen.add(n);
                     queue.add(n);
                 }
