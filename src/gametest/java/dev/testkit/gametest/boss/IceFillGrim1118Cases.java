@@ -40,6 +40,13 @@ final class IceFillGrim1118Cases {
     private static volatile boolean chaining; // hops go ahead of their landings, as with Zero Ping Etherwarp
     private static volatile int sentHi;       // chain rows: the path point the newest hop was sent to
     private static volatile int mostAhead;
+    /** chest rows (onetick2-1228): the body turns onto a chest while the last hop is out, and the click goes as it lands. */
+    private static volatile boolean withChest;
+    private static volatile int chestStep; // 0 no, 1 start this tick, 2 running
+    private static volatile int chestTicks;
+    private static volatile int chestClickAt;
+    /** What the chest step in the tick hook threw (a jar without the methods): a hook that throws takes the client down. */
+    private static volatile Throwable broke;
 
     private IceFillGrim1118Cases() {
     }
@@ -48,10 +55,14 @@ final class IceFillGrim1118Cases {
         if (!dev.testkit.gametest.mod.Mod.isCheat()) {
             return; // Auto Ice Fill is cheat build only
         }
-        for (String act : new String[]{"use", "hisclick", "swap", "tp", "move", "again", "chain", "chain-use", "chain-swap", "chain-tp"}) {
+        for (String act : new String[]{"use", "hisclick", "swap", "tp", "move", "again", "chain", "chain-use", "chain-swap", "chain-tp",
+                "chest", "chest-use", "chest-hisclick", "chest-swap", "chest-tp",
+                "chest-dig", "chest-locked"}) {
             s.test(PREFIX + act, c -> run(c, act));
         }
     }
+
+    private static final net.minecraft.core.BlockPos CHEST = new net.minecraft.core.BlockPos(X0 + TILES + 1, Y + 1, Z + 1);
 
     private static Vec3 point(int i) {
         return new Vec3(X0 + i + 0.5, Y + 1.1, Z + 0.5);
@@ -72,6 +83,22 @@ final class IceFillGrim1118Cases {
                     mostAhead = Math.max(mostAhead, sentHi - at);
                 }
                 return;
+            }
+            if (withChest && broke == null && driving && mc.player != null) {
+                try {
+                    if (!landed && sentTo == TILES - 1) {
+                        Mod.staticCall(AUTO, "aimAheadForTest", mc, CHEST, point(TILES - 1));
+                    } else if (chestStep > 0) {
+                        Mod.staticCall(AUTO, "chestForTest", mc, CHEST, chestStep == 1);
+                        chestStep = 2;
+                        chestTicks++;
+                        if (chestTicks == 1) {
+                            chestClickAt = (Integer) Mod.staticCall(AUTO, "chestClicksForTest") > 0 ? 1 : 0;
+                        }
+                    }
+                } catch (Throwable t) {
+                    broke = t;
+                }
             }
             if (!driving || mc.player == null || !landed || at >= TILES - 1 || sentTo >= 0) {
                 return;
@@ -94,9 +121,13 @@ final class IceFillGrim1118Cases {
     private static void run(Session c, String act) throws Exception {
         SameTick st = null;
         chaining = act.startsWith("chain");
+        withChest = act.startsWith("chest");
+        chestStep = 0;
+        broke = null;
         mostAhead = 0;
-        SameTick.Act a = switch (act.startsWith("chain-") ? act.substring(6) : act) {
-            case "use" -> SameTick.Act.USE;
+        SameTick.Act a = switch (act.startsWith("chain-") || act.startsWith("chest-") ? act.substring(6) : act) {
+            case "use", "locked" -> SameTick.Act.USE; // locked: a stone on the chest, the server opens nothing
+            case "dig" -> SameTick.Act.DIG;
             case "hisclick" -> SameTick.Act.USE_CLICK; // his real right click: the hop waits a tick (ab2fix-1216)
             case "swap" -> SameTick.Act.SWAP;
             case "tp" -> SameTick.Act.TP;
@@ -105,6 +136,16 @@ final class IceFillGrim1118Cases {
         try (var off = GrimTickCases.gateOff(c); var ip = GrimTickCases.hypixelIp(c)) {
             for (int i = 0; i < TILES; i++) {
                 c.server().command("setblock " + (X0 + i) + " " + Y + " " + Z + " minecraft:ice");
+            }
+            if (withChest) {
+                c.server().command("setblock " + CHEST.getX() + " " + CHEST.getY() + " " + CHEST.getZ() + " minecraft:chest");
+            }
+            boolean locked = act.endsWith("-locked");
+            if (locked) {
+                c.server().command("setblock " + CHEST.getX() + " " + (CHEST.getY() + 1) + " " + CHEST.getZ() + " minecraft:stone");
+            }
+            if (a == SameTick.Act.DIG) {
+                c.server().command("gamemode survival @a"); // creative breaks what he clicks
             }
             c.server().command("item replace entity @a hotbar.0 with minecraft:diamond_shovel");
             c.server().command("item replace entity @a hotbar.1 with minecraft:stick");
@@ -118,7 +159,13 @@ final class IceFillGrim1118Cases {
             WireCapture.start();
             if (a != null) {
                 SameTick.Act aa = a;
-                st = c.onClient(mc -> SameTick.start(aa, aa == SameTick.Act.USE_CLICK ? 2 : 1, p -> p instanceof ServerboundUseItemPacket && driving, 0, 1));
+                boolean clickToo = locked || aa == SameTick.Act.DIG; // these two judge the chest click as well as the hops
+                st = c.onClient(mc -> SameTick.start(aa, aa == SameTick.Act.USE_CLICK || aa == SameTick.Act.DIG ? 2 : 1,
+                        p -> driving && (p instanceof ServerboundUseItemPacket
+                                || clickToo && p instanceof net.minecraft.network.protocol.game.ServerboundUseItemOnPacket), 0, 1));
+                if (aa == SameTick.Act.DIG) {
+                    st.digAnywhereWhen(() -> driving);
+                }
             }
             hops = 0;
             for (int lap = 0; lap < laps; lap++) {
@@ -171,6 +218,31 @@ final class IceFillGrim1118Cases {
                     }
                     c.ctx().waitTick();
                 }
+                c.check(broke == null, "the chest step hook threw: " + broke);
+                if (withChest) {
+                    long since = c.hx().head();
+                    chestTicks = 0;
+                    chestStep = 1;
+                    for (int k = 0; k < 40 && c.hx().events(since, "use_block").size() < (locked ? 2 : 1); k++) {
+                        if (a == SameTick.Act.TP && k % 2 == 0) {
+                            c.server().command("execute as @a at @s run tp @s ~ ~ ~");
+                        }
+                        c.ctx().waitTick();
+                    }
+                    c.check(c.hx().events(since, "use_block").size() >= (locked ? 2 : 1), "the chest was never clicked (" + act + ")");
+                    if ("chest".equals(act)) {
+                        c.note("chest clicked in step tick " + chestClickAt);
+                        c.check(chestClickAt == 1, "the click waited for a turn: it went in tick " + chestClickAt + " of the chest step");
+                    }
+                    chestStep = 0;
+                    c.ctx().waitTicks(5);
+                    c.onClient(mc -> {
+                        if (dev.testkit.compat.McCompat.screen(mc) != null) {
+                            mc.player.closeContainer();
+                        }
+                        return null;
+                    });
+                }
                 driving = false;
                 c.onClient(mc -> {
                     mc.options.keyUp.setDown(false);
@@ -195,13 +267,25 @@ final class IceFillGrim1118Cases {
             if (st != null) {
                 SameTick s2 = st;
                 st = null;
-                SameTick.judge(c, s2, "auto ice fill hop", a == SameTick.Act.USE ? SameTick.Expect.ACTED
-                        : a == SameTick.Act.USE_CLICK ? SameTick.Expect.APART : SameTick.Expect.SHARE);
+                SameTick.judge(c, s2, "auto ice fill hop", locked ? SameTick.Expect.SHARE
+                        : a == SameTick.Act.USE ? SameTick.Expect.ACTED
+                        : a == SameTick.Act.USE_CLICK || a == SameTick.Act.DIG ? SameTick.Expect.APART : SameTick.Expect.SHARE);
             }
             c.check(c.scenario().flags().size() == flags0, "GrimAC flagged Auto Ice Fill's hops (" + act + ")");
         } finally {
             driving = false;
             chaining = false;
+            chestStep = 0;
+            if (withChest) {
+                c.server().command("setblock " + CHEST.getX() + " " + CHEST.getY() + " " + CHEST.getZ() + " minecraft:air");
+                withChest = false;
+            }
+            if (act.endsWith("-locked")) {
+                c.server().command("setblock " + CHEST.getX() + " " + (CHEST.getY() + 1) + " " + CHEST.getZ() + " minecraft:air");
+            }
+            if (a == SameTick.Act.DIG) {
+                c.server().command("gamemode creative @a");
+            }
             WireCapture.stop();
             if (st != null) {
                 SameTick s2 = st;

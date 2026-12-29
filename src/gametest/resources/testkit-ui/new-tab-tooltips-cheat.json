@@ -111,7 +111,7 @@
       "arrow align": "Shows how many clicks each Arrow Align frame still needs and can block clicks that overshoot.",
       "auction house": "",
       "auto anvil": "In Hypixel's Anvil, combines two identical single-enchant books into the next level, where the anvil can make it (cheat build only).",
-      "auto blood camp": "Cheat build: Blood Camp's Trigger Bot and Aura - they act on Blood Camp's predictions, so Blood Camp must be on too.",
+      "auto blood camp": "Cheat build: Blood Camp's Trigger Bot and Aura - they act on Blood Camp's predictions, with Blood Camp on or off.",
       "auto chocolate factory": "Clicks for you while the Chocolate Factory menu is open (cheat build only).",
       "auto clear": "Cheat build: kills the starred mobs of the dungeon's mob rooms with your Hyperion or Spirit Sceptre (never melee). Switch on here, then start and stop it with the Clear Toggle Key or /autoclear. Stops when you move, jump or attack, in the boss, or when nothing is left; a server correction only warns you (chat and a sound) and it carries on.",
       "auto close chest": "Stops secret chest menus opening in dungeons; the loot is still collected (cheat build only).",

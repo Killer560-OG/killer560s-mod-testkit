@@ -1471,7 +1471,7 @@
       "tick timers": "Shows a countdown HUD for the F7/M7 boss phases."
     },
     "Timers, Score & Boss": {
-      "auto blood camp": "Cheat build: Blood Camp's Trigger Bot and Aura - they act on Blood Camp's predictions, so Blood Camp must be on too.",
+      "auto blood camp": "Cheat build: Blood Camp's Trigger Bot and Aura - they act on Blood Camp's predictions, with Blood Camp on or off.",
       "auto close chest": "Stops secret chest menus opening in dungeons; the loot is still collected (cheat build only).",
       "auto ult": "Uses your class Ultimate on chosen F7/M7 boss lines (cheat build only).",
       "blessings": "Shows your five dungeon blessing levels on a HUD and can announce each level up.",
