@@ -34,7 +34,8 @@ final class CardResetShared1229Cases {
         try {
             List<String> bad = c.onClient(mc -> {
                 try {
-                    return run(c);
+                    List<String> map = dungeonMap();
+                    return map.isEmpty() ? run(c) : map;
                 } catch (ReflectiveOperationException e) {
                     throw new IllegalStateException(e);
                 }
@@ -48,6 +49,29 @@ final class CardResetShared1229Cases {
                 return null;
             });
         }
+    }
+
+    /** Two cards share the map's file: the theme is Dungeon Map's row, the map scale Interactive Map's. */
+    private static List<String> dungeonMap() throws ReflectiveOperationException {
+        List<String> bad = new ArrayList<>();
+        String cfg = "com.killer560.hub.livemap.LiveMapConfig";
+        for (boolean dungeon : new boolean[] {true, false}) {
+            Object live = instance(cfg);
+            Object custom = Mod.enumValue("livemap.MapThemes$Theme", "CUSTOM");
+            Mod.call(live, "setMapTheme", custom);
+            Mod.call(live, "setMapScale", 8f);
+            call(cfg, "save");
+            Object card = MenuACases.leaf(dungeon ? "LiveMapTab" : "InteractiveMapTab");
+            Mod.staticCall(RESET, "reset", card);
+            live = instance(cfg);
+            String theme = String.valueOf(Mod.call(live, "getMapTheme"));
+            float scale = (Float) Mod.call(live, "getMapScale");
+            String name = MenuACases.name(card);
+            if (dungeon ? !theme.equals("REAL") || scale != 8f : !theme.equals("CUSTOM") || scale != 5f) {
+                bad.add("Reset on " + name + " left theme " + theme + ", map scale " + scale);
+            }
+        }
+        return bad;
     }
 
     @SuppressWarnings("unchecked")
