@@ -217,6 +217,11 @@ public class BreakerAuraTests implements FabricClientGameTest {
         } catch (AssertionError e) {
             firstBreaker = firstBreaker == null ? e : firstBreaker;
         }
+        try { // the pair with the experimental checks on, whatever the server's config says
+            blinkBreakerHypixel(ctx, "1222-pairs-breaker-blink-x", false, true);
+        } catch (AssertionError e) {
+            firstBreaker = firstBreaker == null ? e : firstBreaker;
+        }
         // simbreakdelay-1112: his own break shows at once while Charge banks (alone, with his use / swap / attack in every
         // tick, and a Burst pair), he walks into the gap the next tick and the kept bank fires after.
         String[] ownBreak = {"walk", "use", "swap", "attack", "burst", "use-nocharge"};
@@ -763,6 +768,9 @@ public class BreakerAuraTests implements FabricClientGameTest {
                     int ms = Integer.getInteger("testkit.blinkCampaignLatency", 0);
                     dev.testkit.gametest.hx.Hx hx = dev.testkit.gametest.hx.Hx.connect();
                     hx.call("dungeon.abilities", "enabled", true);
+                    if (name.endsWith("-x")) {
+                        scenario.log("experimental checks on, were " + hx.call("boss.grim.experimental", "on", true));
+                    }
                     configure(ctx, scenario, true, wall);
                     boolean gate = ctx.computeOnClient(mc -> {
                         boolean g = (Boolean) dev.testkit.gametest.mod.Mod.staticCall("util.SkyblockGate", "isEnabled");
