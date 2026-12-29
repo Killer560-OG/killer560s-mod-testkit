@@ -55,7 +55,8 @@ public class AuraSweepTests implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext ctx) {
         secretTriggerbot(ctx);
-        secretTriggerbotSwap(ctx);
+        secretTriggerbotSwap(ctx, false);
+        secretTriggerbotSwap(ctx, true);
     }
 
     /**
@@ -64,15 +65,18 @@ public class AuraSweepTests implements FabricClientGameTest {
      * clicks on the next and swaps back on the one after. Asserted clean, and by the trace: levers flipped, swaps to 2
      * and back to 0 told to the server, no click in a swap's tick, at most one slot per tick (BadPacketsA), nothing sent
      * outside a tick. Its own wall, 40 blocks along z: the done-set outlives a TestMap rebuild.
+     * {@code keep} (1223-secret-triggerbot-keep-slot, a wall 40 blocks further): his hotbar key 5 while the first swap is out;
+     * that swap back and every later one leave him on slot 5.
      */
-    private void secretTriggerbotSwap(ClientGameTestContext ctx) {
-        String name = "60-secret-triggerbot-swap";
+    private void secretTriggerbotSwap(ClientGameTestContext ctx, boolean keep) {
+        String name = keep ? "1223-secret-triggerbot-keep-slot" : "60-secret-triggerbot-swap";
         if (Scenario.skip(name)) {
             return;
         }
         ModUnderTest.require(MOD_ID);
         Scenario.labelServerAs(DUNGEON_LABEL);
-        int bz = BASE_Z + 40;
+        int bz = BASE_Z + (keep ? 80 : 40);
+        int want = keep ? 4 : 0;
         String cfgClass = "com.killer560.hub.secrettrigger.SecretTriggerbotConfig";
         Scenario.run(ctx, name,
                 (server, scenario) -> TestMap.on(server)
@@ -123,6 +127,10 @@ public class AuraSweepTests implements FabricClientGameTest {
                     try {
                         ctx.waitTicks(5);
                         ctx.getInput().holdKey(options -> options.keyRight);
+                        if (keep) {
+                            ctx.waitFor(mc -> mc.player.getInventory().getSelectedSlot() == 2, 100);
+                            ctx.runOnClient(mc -> net.minecraft.client.KeyMapping.click(mc.options.keyHotbarSlots[want].getDefaultKey()));
+                        }
                         ctx.waitTicks(200);
                         ctx.getInput().releaseKey(options -> options.keyRight);
                         ctx.waitTicks(10);
@@ -177,8 +185,8 @@ public class AuraSweepTests implements FabricClientGameTest {
                         throw new AssertionError("sent outside a tick (after its client_tick_end, before the next "
                                 + "tick): " + outside);
                     }
-                    if (finalSlot != 0) {
-                        throw new AssertionError("Swap Back left him on slot " + (finalSlot + 1) + ", want 1");
+                    if (finalSlot != want) {
+                        throw new AssertionError("Swap Back left him on slot " + (finalSlot + 1) + ", want " + (want + 1));
                     }
                 });
     }
