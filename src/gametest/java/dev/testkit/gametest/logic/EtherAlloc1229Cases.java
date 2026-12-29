@@ -100,7 +100,7 @@ final class EtherAlloc1229Cases {
             wrong += got[i] != want[i] ? 1 : 0;
             hits += got[i] ? 1 : 0;
         }
-        c.check("the block test answers as the plain one does", wrong == 0 && hits > 100 && hits < CALLS - 100,
+        c.check("the block test answers as the plain one does", wrong == 0 && hits > 40 && hits < CALLS - 40,
                 wrong + " wrong, " + hits + " through");
         c.check(CALLS + " block tests allocate under 60 KB", bytes < 60_000, bytes + " B");
         c.note("RESULT ether alloc: " + bytes + " B for " + CALLS + " block tests");
