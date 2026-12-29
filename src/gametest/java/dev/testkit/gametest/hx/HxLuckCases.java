@@ -19,6 +19,8 @@ import static dev.testkit.gametest.hx.HxKit.*;
  * mod through what Hypixel sends (system chat, the sidebar, real inventory items, a real Q drop and pickup) and asserts the
  * tracker's own counters moved - or, for the forged and re-picked cases, did NOT move while a control in the same case did.
  * <ul>
+ *   <li>1223-luck-table-early: the drop table is read in the background as soon as Luck is on in SkyBlock, before anything
+ *       asks for it (the first drop line used to read it on the game thread).</li>
  *   <li>1101-luck-table: the shipped drop table loads (over 1,000 entries), with Warden Heart at 0.02% per Revenant
  *       Horror V (flat since 2026/Nov 17) and Necron's Handle at the wiki's F7 Bedrock average; the luck math is sane.</li>
  *   <li>1101-luck-slayer: a slayer quest on the sidebar plus SLAYER QUEST COMPLETE and NICE! SLAYER BOSS SLAIN (one boss)
@@ -47,6 +49,7 @@ final class HxLuckCases {
     }
 
     static void register(Session s) {
+        s.test("1223-luck-table-early", HxLuckCases::tableEarly);
         s.test("1101-luck-table", HxLuckCases::tableCase);
         s.test("1101-luck-slayer", HxLuckCases::slayer);
         s.test("1101-luck-chest", HxLuckCases::chest);
@@ -104,6 +107,25 @@ final class HxLuckCases {
         lines.addAll(List.of(extra));
         lines.add("§ewww.hypixel.net");
         c.hx().sidebar("§e§lSKYBLOCK", lines.toArray(new String[0]));
+    }
+
+    // ---- 1223-luck-table-early ---------------------------------------------------------------------------------------
+
+    private static void tableEarly(Session c) {
+        skyblock(c);
+        c.waitUntil("SkyBlock seen, Luck on", mc -> (Boolean) Mod.staticCall(LD, "active"), 100);
+        c.ctx().runOnClient(mc -> {
+            Mod.setField(DT, "instance", null);
+            try {
+                Mod.setField(LD, "tableAsked", false);
+            } catch (AssertionError e) {
+                // a jar without the early read: the table stays unread below
+            }
+        });
+        c.waitUntil("the drop table read without a drop line asking for it", mc -> Mod.field(DT, "instance") != null, 100);
+        int n = c.onClient(mc -> ((List<?>) Mod.call(Mod.field(DT, "instance"), "drops")).size());
+        c.note("drop table read in the background: " + n + " entries");
+        c.check(n > 1000, "the table read in the background has only " + n + " entries");
     }
 
     // ---- 1101-luck-table ---------------------------------------------------------------------------------------------
