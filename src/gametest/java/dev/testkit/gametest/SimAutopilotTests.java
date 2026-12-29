@@ -228,9 +228,17 @@ public class SimAutopilotTests implements FabricClientGameTest {
             for (String f : failures) {
                 println("FAIL: " + f);
             }
+            if (hudCase) {
+                System.out.println("[" + HUD_CASE + "] FAIL - " + String.join("; ", failures));
+            }
             throw new AssertionError(failures.size() + " problem(s): " + String.join("; ", failures));
         }
-        println("PASS");
+        if (mainCase) {
+            println("PASS");
+        }
+        if (hudCase) {   // its own line: println names the main case
+            System.out.println("[" + HUD_CASE + "] PASS");
+        }
     }
 
     private static void body(ClientGameTestContext ctx, List<String> failures) {
