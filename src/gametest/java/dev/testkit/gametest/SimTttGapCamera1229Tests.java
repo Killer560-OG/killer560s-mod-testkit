@@ -49,6 +49,7 @@ public class SimTttGapCamera1229Tests implements FabricClientGameTest {
         } catch (ReflectiveOperationException e) {
             throw new AssertionError(NAME, e);
         }
+        System.out.println("[" + NAME + "] PASS");
     }
 
     private static void call(ClientGameTestContext ctx, Object camera, String name) throws ReflectiveOperationException {
