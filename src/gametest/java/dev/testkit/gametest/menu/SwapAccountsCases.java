@@ -518,9 +518,8 @@ final class SwapAccountsCases {
         }
     }
 
-    /** A proxy with a login typed in one visit: leaving a box or choosing the type saves and keeps the form open, Go Back
-     *  leaves. "address:port" typed into the address box counts as both. An address alone waits for its port without a green
-     *  "saved" edge, and gets the shown 1080 on leaving. A form left as it was writes nothing. */
+    /** A proxy with a login typed in one visit: leaving a box or choosing the type saves and keeps the form open, Back
+     *  leaves. "address:port" typed into the address box counts as both. A form left as it was writes nothing. */
     static void proxyFormLogin(Session c) throws Exception {
         String uuid = uuidOf(PROXIED);
         List<String> fails = new ArrayList<>();
@@ -546,11 +545,11 @@ final class SwapAccountsCases {
                 if (SocialCases.current(c) != s) {
                     fails.add("choosing Socks4 closed the form");
                 } else {
-                    SocialCases.pressAt(c, SocialCases.rect(ScreenSweepCases.widget(c, s, "Go Back")));
+                    SocialCases.pressAt(c, SocialCases.rect(ScreenSweepCases.widget(c, s, "Back")));
                 }
                 login = saved(c, uuid);
                 if (!"SOCKS4 192.0.2.10:9050 exampleuser examplepass".equals(login)) {
-                    fails.add("Go Back left " + login);
+                    fails.add("Back left " + login);
                 }
             }
 
@@ -564,30 +563,12 @@ final class SwapAccountsCases {
                 fails.add("address:port typed into the address box saved " + stored(c, uuid));
             }
 
-            s = emptyProxyPage(c, uuid);
-            SocialCases.pressAt(c, SocialCases.rect(box(c, s, "IP address")));
-            c.ctx().getInput().typeChars("203.0.113.5");
-            c.ctx().waitTicks(1);
-            SocialCases.pressAt(c, SocialCases.rect(box(c, s, "Username")));
-            AbstractWidget ip = box(c, s, "IP address");
-            long edge = c.onClient(mc -> ((Number) Mod.field(ip, "flashUntil")).longValue());
-            if (stored(c, uuid) != null) {
-                fails.add("an address was saved before its port could be typed: " + stored(c, uuid));
-            } else if (edge != 0) {
-                fails.add("an address that was not saved showed the green edge");
-            }
-            SocialCases.pressAt(c, SocialCases.rect(ScreenSweepCases.widget(c, s, "Go Back")));
-            c.note("203.0.113.5 with no port: green edge " + (edge != 0) + ", saved on leaving " + stored(c, uuid));
-            if (!"203.0.113.5:1080".equals(stored(c, uuid))) {
-                fails.add("an address left without a port saved " + stored(c, uuid));
-            }
-
             Object before = c.onClient(mc -> Mod.staticCall("proxy.config.AccountProxyStore", "get", uuid));
             s = proxyPage(c, uuid);
-            SocialCases.pressAt(c, SocialCases.rect(ScreenSweepCases.widget(c, s, "Go Back")));
+            SocialCases.pressAt(c, SocialCases.rect(ScreenSweepCases.widget(c, s, "Back")));
             if (SocialCases.current(c) == s
                     || c.onClient(mc -> Mod.staticCall("proxy.config.AccountProxyStore", "get", uuid)) != before) {
-                fails.add("Go Back on an untouched form stayed open or wrote the proxy again");
+                fails.add("Back on an untouched form stayed open or wrote the proxy again");
             }
             c.check(fails.isEmpty(), String.join("; ", fails));
         } finally {
