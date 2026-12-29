@@ -197,7 +197,7 @@ final class CardResetShared1229Cases {
             return (Double) d + 0.25;
         }
         Object[] all = t.getEnumConstants();
-        return all[(((Enum<?>) d).ordinal() + 1) % all.length];
+        return all[d == null ? 0 : (((Enum<?>) d).ordinal() + 1) % all.length];
     }
 
     private static List<Field> fields(Class<?> type) {
