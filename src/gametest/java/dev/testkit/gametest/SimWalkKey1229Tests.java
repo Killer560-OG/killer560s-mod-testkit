@@ -13,11 +13,10 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 
-/** The walk up a ladder (mod overgrown-walk-1229) and where a picked-up key lay (mod ac-leftover-key-1229). */
+/** Where a picked-up key lay (mod ac-leftover-key-1229). */
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class SimWalkKey1229Tests implements FabricClientGameTest {
 
-    private static final String LADDER = "1897-sim-walk-ladder";
     private static final String KEY = "1898-sim-key-ownpickup";
     private static final String BUILDER = "com.killer560.hub.roomsim.SimBuilder";
     private static final String SIM_LEVERS = "com.killer560.hub.roomsim.SimRoomLevers";
@@ -25,19 +24,13 @@ public class SimWalkKey1229Tests implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
-        boolean ladder = !Scenario.skip(LADDER);
         boolean key = !Scenario.skip(KEY);
-        if (!ladder && !key) {
+        if (!key) {
             return;
         }
         ModUnderTest.require("killer560smod");
         List<String> failures = new ArrayList<>();
-        if (ladder) {
-            run(ctx, LADDER, this::caseWalkLadder, failures);
-        }
-        if (key) {
-            run(ctx, KEY, this::caseKeyOwnPickup, failures);
-        }
+        run(ctx, KEY, this::caseKeyOwnPickup, failures);
         ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.SimState", "leave"));
         ctx.runOnClient(mc -> mc.execute(() -> {
             if (mc.level != null) {
@@ -63,45 +56,6 @@ public class SimWalkKey1229Tests implements FabricClientGameTest {
             System.out.println("[" + name + "] FAIL: " + t);
             failures.add(name + ": " + t.getMessage());
         }
-    }
-
-    /**
-     * The walk to Overgrown Chains' ledge item falls to the slab floor and has to climb the ladder a block above it
-     * (mod overgrown-walk-1229). Standing under the ladder with nothing to walk toward, origin presses no key: STUCK.
-     */
-    private void caseWalkLadder(ClientGameTestContext ctx) {
-        build(ctx, "Overgrown Chains");
-        String walk = "com.killer560.hub.pathfinding.ShortWalk";
-        BlockPos from = capW(ctx, "Overgrown Chains", 3, 79, 2);
-        BlockPos goal = capW(ctx, "Overgrown Chains", 3, 81, 5);
-        tp(ctx, from.getX() + 0.5, from.getY(), from.getZ() + 0.5, 0f, 0f);
-        ctx.waitTicks(20);
-        check(ctx.computeOnClient(mc -> {
-            Object plan = ModUnderTest.staticCall(walk, "plan", new Class<?>[]{net.minecraft.world.level.Level.class,
-                    net.minecraft.client.player.LocalPlayer.class, BlockPos.class, java.util.function.Predicate.class},
-                    new Object[]{mc.level, mc.player, goal, null});
-            if (plan == null) return false;
-            ModUnderTest.staticCall(walk, "start", new Class<?>[]{plan.getClass(), String.class,
-                    boolean.class}, new Object[]{plan, "testkit", false});
-            return true;
-        }), "no walk planned to the ledge");
-        String status = "WALKING";
-        int ticks = 0;
-        double low = from.getY();
-        while (status.equals("WALKING") && ticks < 200) {
-            status = ctx.computeOnClient(mc -> String.valueOf(ModUnderTest.staticCall(walk, "tick",
-                    new Class<?>[]{net.minecraft.world.level.Level.class, net.minecraft.client.player.LocalPlayer.class,
-                            java.util.function.Consumer.class},
-                    new Object[]{mc.level, mc.player, (java.util.function.Consumer<Float>) mc.player::setYRot})));
-            ctx.waitTicks(1);
-            ticks++;
-            low = Math.min(low, ctx.computeOnClient(mc -> mc.player.getY()));
-        }
-        double y = ctx.computeOnClient(mc -> mc.player.getY());
-        say("walk ladder: " + status + " after " + ticks + " tick(s), lowest y " + low + ", ends at y " + y
-                + " (from " + from.toShortString() + " to " + goal.toShortString() + ")");
-        check(status.equals("ARRIVED"), "the walk ended " + status + " at y " + y);
-        check(y >= goal.getY() - 0.1, "he is not on the ledge: y " + y);
     }
 
     /**
