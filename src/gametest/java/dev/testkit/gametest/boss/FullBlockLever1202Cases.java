@@ -331,7 +331,7 @@ final class FullBlockLever1202Cases {
             if (st != null) {
                 SameTick s2 = st;
                 st = null;
-                // CLICK has not met yet: his open screen holds the lever click back.
+                // CLICK has not met yet (1 server tick apart at the nearest), so only that both acted is required.
                 SameTick.judge(c, s2, "Full Block 1.8.9 lever click with his " + act, act == SameTick.Act.CLICK ? SameTick.Expect.ACTED : SameTick.Expect.MET);
             }
             c.check(c.scenario().flags().size() == flags0, "GrimAC flagged the 1.8.9 lever click"

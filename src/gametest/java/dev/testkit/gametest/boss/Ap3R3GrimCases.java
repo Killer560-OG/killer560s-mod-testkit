@@ -434,7 +434,7 @@ final class Ap3R3GrimCases {
             if (st != null) {
                 SameTick s2 = st;
                 st = null;
-                // TP has not met yet: a route node never sends beside an unsettled teleport of his.
+                // TP has not met yet (11 or more server ticks apart at the nearest), so only that both acted is required.
                 SameTick.judge(c, s2, spec.route + " route", act == SameTick.Act.TP ? SameTick.Expect.ACTED : SameTick.Expect.MET);
                 c.note("same-tick: " + s2.report());
             }

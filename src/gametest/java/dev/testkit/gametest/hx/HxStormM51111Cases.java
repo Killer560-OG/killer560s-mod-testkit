@@ -467,7 +467,7 @@ final class HxStormM51111Cases {
             c.note("Storm Bow releases " + releases + ", deferred (total) " + deferred + ", arrows left " + arrows);
             c.check(arrows > 0, "no arrow left, so the bow could not draw again (" + releases + " release(s))");
             c.check(releases >= 2, "Storm Bow released " + releases + " times in " + rounds * 10 + " ticks (the feature barely acted)");
-            // SWAP has not met yet: his scroll lands between two releases.
+            // SWAP has not met yet (7 server ticks apart at the nearest), so only that both acted is required.
             SameTick.judge(c, cur, "storm bow", act == SameTick.Act.SWAP ? SameTick.Expect.ACTED : SameTick.Expect.MET);
             c.check(cur.playerAfterFeature() == 0, "his packet went after the release in one server tick ("
                     + cur.report() + ")");
@@ -812,7 +812,7 @@ final class HxStormM51111Cases {
             if (st != null) {
                 SameTick cur = st;
                 st = null;
-                // The debuff rows have not met yet: the feature acts in one tick only.
+                // The debuff rows have not met yet: the feature acts in one server tick and his action misses it by one.
                 SameTick.judge(c, cur, "auto m5", spray > 0 ? SameTick.Expect.SHARE : debuff ? SameTick.Expect.ACTED : SameTick.Expect.MET);
             }
         } finally {

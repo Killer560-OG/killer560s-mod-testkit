@@ -377,7 +377,7 @@ final class HxHideLow1129Cases {
                 }
             }
             if (st != null) {
-                // The click has not met yet: the feature sends nothing in the ticks he clicks.
+                // The click has not met yet (1 server tick apart at the nearest), so only that both acted is required.
                 SameTick.judge(c, st, "Hide When Low wait", "click".equals(a) ? SameTick.Expect.ACTED : SameTick.Expect.MET);
                 st = null;
             }

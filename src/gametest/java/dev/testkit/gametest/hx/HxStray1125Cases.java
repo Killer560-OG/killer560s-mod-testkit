@@ -479,7 +479,7 @@ final class HxStray1125Cases {
                 c.check(reaims >= cycles, "the first hop was not aimed again from where the server had him (" + reaims + ")");
             }
             if (st != null) {
-                // TP has not met yet: the feature's own warps are teleports and his come after its last one.
+                // TP has not met yet (1 server tick apart at the nearest), so only that both acted is required.
                 SameTick.judge(c, st, "Mid-air first hops", act == SameTick.Act.TP ? SameTick.Expect.ACTED : SameTick.Expect.MET);
                 st = null;
             }
