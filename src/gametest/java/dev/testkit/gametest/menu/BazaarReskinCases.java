@@ -114,7 +114,7 @@ final class BazaarReskinCases {
         return c.onClient(mc -> (List<String>) Mod.staticCall(RESKIN, "layoutReportForTest"));
     }
 
-    private static String plainTitle(JsonObject spec) {
+    static String plainTitle(JsonObject spec) {
         return spec.get("title").getAsString().replaceAll("§.", "");
     }
 
