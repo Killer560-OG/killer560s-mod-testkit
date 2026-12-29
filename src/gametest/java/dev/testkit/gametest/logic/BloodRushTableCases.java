@@ -89,7 +89,7 @@ public final class BloodRushTableCases {
                     Mod.staticCall(LOOKS, "resetForTest", false);
                     Mod.staticCall(LOOKS, "putForTest", room, (b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2,
                             "minecraft:skeleton", "Skeleton Master", null, 0f);
-                    if (Mod.staticCall(LOOKS, "lookIn", room, b) == null) {
+                    if (Mod.staticCall(LOOKS, "recordIn", room, b) == null) {
                         lost.add(room + " " + (i + 1));
                     }
                 }
