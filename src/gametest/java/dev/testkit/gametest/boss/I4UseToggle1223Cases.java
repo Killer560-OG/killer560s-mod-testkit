@@ -1,7 +1,9 @@
 package dev.testkit.gametest.boss;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 
 import dev.testkit.gametest.hx.HxKit;
@@ -10,6 +12,7 @@ import dev.testkit.gametest.mod.Mod;
 import dev.testkit.harness.PacketTrace;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ServerboundAcceptTeleportationPacket;
 import net.minecraft.network.protocol.game.ServerboundClientTickEndPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
@@ -48,6 +51,7 @@ final class I4UseToggle1223Cases {
         List<Integer> releases = new ArrayList<>();
         List<Integer> keyDown = new ArrayList<>(); // client ticks that ended with the use key down
         int[] tick = new int[1];
+        Map<String, Integer> states = new LinkedHashMap<>(); // what Auto i4 saw at each client tick's end, with the tick count
         try (HxKit.Settings off = GrimTickCases.gateOff(c);
              HxKit.Settings ip = GrimTickCases.hypixelIp(c);
              HxKit.Settings on = settings(c, stun)) {
@@ -78,6 +82,11 @@ final class I4UseToggle1223Cases {
                             keyDown.add(tick[0]);
                         }
                         tick[0]++;
+                        if (!stun) {
+                            states.merge(i4State(), 1, Integer::sum);
+                        }
+                    } else if (p instanceof ServerboundAcceptTeleportationPacket) {
+                        states.merge("teleport accepted at tick " + tick[0], 1, Integer::sum);
                     } else if (p instanceof ServerboundUseItemPacket) {
                         uses.add(tick[0]);
                     } else if (p instanceof ServerboundPlayerActionPacket a
@@ -91,18 +100,32 @@ final class I4UseToggle1223Cases {
                 c.hx().chat("[BOSS] Storm: I should have known that I stood no chance.");
                 c.ctx().waitTicks(80);
             } else {
+                String before4 = c.onClient(mc -> i4State());
+                c.check((Boolean) c.onClient(mc -> Mod.field("i4sensors.AutoI4Feature", "wasRunning")),
+                        "Auto i4 is not running before the light: " + before4);
                 light(c, "emerald_block");
                 c.ctx().waitTicks(60);
                 light(c, "blue_terracotta"); // no new shot, so the last one's release is in the count too
                 c.ctx().waitTicks(12);
             }
-            boolean down = c.onClient(mc -> {
+            // It may draw again in the window's last tick, and that release is due the tick after. A stuck key never comes up.
+            boolean down = true;
+            for (int i = 0; down && i <= RELEASE_MAX; i++) {
+                down = c.onClient(mc -> mc.options.keyUse.isDown());
+                if (down) {
+                    c.ctx().waitTicks(1);
+                }
+            }
+            c.onClient(mc -> {
                 PacketTrace.tap = before;
-                return mc.options.keyUse.isDown();
+                return null;
             });
             c.note("client ticks " + tick[0] + ", item uses " + uses + ", releases " + releases + ", use key "
                     + (down ? "DOWN" : "up") + " at the end");
             c.check(tick[0] > 0, "no client tick seen on the wire - nothing tested");
+            if (!stun) {
+                c.note("Auto i4's state by tick: " + states);
+            }
             if (stun) {
                 int shots = c.onClient(mc -> (Integer) Mod.staticCall(STUN, "shots")) - shots0;
                 c.check(shots == 1, "Auto Stun Goldor shot " + shots + " times, want 1");
@@ -141,6 +164,28 @@ final class I4UseToggle1223Cases {
             });
             GrimTickCases.i4Cleanup(c);
         }
+    }
+
+    /** Why Auto i4 is or is not running, on the client thread. */
+    private static String i4State() {
+        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+        String feature = "i4sensors.AutoI4Feature";
+        String gate;
+        try {
+            var m = Mod.cls(feature).getDeclaredMethod("gateReason", net.minecraft.client.Minecraft.class, Mod.cls(CFG),
+                    net.minecraft.client.player.LocalPlayer.class);
+            m.setAccessible(true);
+            gate = (String) m.invoke(null, mc, Mod.cfg(CFG), mc.player);
+        } catch (ReflectiveOperationException e) {
+            gate = e.toString();
+        }
+        var p = mc.player;
+        BlockPos t = GrimTickCases.I4_TARGETS[0];
+        return "gate '" + gate + "' running " + Mod.field(feature, "wasRunning") + " started " + Mod.field(feature, "deviceStarted")
+                + " done " + Mod.field(feature, "completed") + " at " + String.format(java.util.Locale.ROOT, "%.2f %.2f %.2f",
+                p.getX(), p.getY(), p.getZ()) + " target " + mc.level.getBlockState(t).getBlock().getDescriptionId()
+                + " held " + p.getMainHandItem().getItem().getDescriptionId() + " macro hold "
+                + Mod.staticCall("macrostop.MacroStop", "automationHeld");
     }
 
     private static void light(Session c, String block) {

@@ -27,4 +27,17 @@ public abstract class MixinEnderpearlSpread {
         PearlSpread.removed++;
         return 0f;
     }
+
+    /** The same call's power (1.5): a case throws the next pearls short, a miss that leaves him on the floor he threw from. */
+    @ModifyArg(method = "use", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/projectile/Projectile;"
+            + "spawnProjectileFromRotation(Lnet/minecraft/world/entity/projectile/Projectile$ProjectileFactory;"
+            + "Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/item/ItemStack;"
+            + "Lnet/minecraft/world/entity/LivingEntity;FFF)Lnet/minecraft/world/entity/projectile/Projectile;"), index = 5)
+    private float testkit$missPower(float power) {
+        if (PearlSpread.misses <= 0) {
+            return power;
+        }
+        PearlSpread.misses--;
+        return PearlSpread.MISS_POWER;
+    }
 }

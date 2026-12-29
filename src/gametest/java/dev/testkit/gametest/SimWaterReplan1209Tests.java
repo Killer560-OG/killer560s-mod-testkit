@@ -344,6 +344,14 @@ public final class SimWaterReplan1209Tests {
         /** Auto Charge banks his still ticks through the board; what it had banked before the auto went on. */
         private boolean charge;
         private long banked0;
+        /** Auto Water Board on one of Hypixel's boards with Optimized Solutions off: the most ticks from the water to the last door, 0 for no such case. */
+        private int most;
+        /** The solver's card is off through the whole board. */
+        private boolean cardOff;
+        /** The eye height the sim casts Auto Water Board's first warp from, NaN for its own: one too high lands it past the spot, one under the floor drops it. Then the tick to put it back. */
+        private double castEye = Double.NaN;
+        private int castBack = -1;
+        private boolean castSet;
         private String doorsNow = "";
         /** Ticks from the board being read to a click being shown. */
         private int waited;
@@ -386,6 +394,41 @@ public final class SimWaterReplan1209Tests {
             plansSeen = plans0;
         }
 
+        /** The eye height the sim's next etherwarps are cast from. */
+        private static void castEye(double eye) {
+            try {
+                Class.forName("com.killer560.hub.roomsim.SimAbilities").getField("etherwarpEyeForTest").setDouble(null, eye);
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError("the sim's etherwarp eye", e);
+            }
+        }
+
+        private static final java.util.regex.Pattern CLIENT_TICK = java.util.regex.Pattern.compile(" tick=(\\d+)");
+
+        /** The client tick of the first line with {@code what}, -1 without one. */
+        private static long tickOf(List<String> log, String what) {
+            for (String l : log) {
+                java.util.regex.Matcher m = CLIENT_TICK.matcher(l);
+                if (l.contains(what) && m.find()) return Long.parseLong(m.group(1));
+            }
+            return -1;
+        }
+
+        /** The first warp went past its spot or nowhere: seen at once, and the first lever clicked soon after. */
+        private String castVerdict() {
+            List<String> log = LogTap.since(mark).stream().filter(l -> l.contains("[AutoPuzzles] Water:")).toList();
+            boolean past = castEye > 0;
+            long from = tickOf(log, "out of reach from");
+            long click = tickOf(log, "click detail");
+            boolean refused = LogTap.since(mark).stream().anyMatch(l -> l.contains("[Sim] etherwarp refused"));
+            boolean seen = log.stream().anyMatch(l -> l.contains(past ? " instead, " : "sending the use again"));
+            summary += "; the first warp " + (past ? "cast from too high" : "dropped") + ": first lever " + (click - from) + " ticks after it was decided, seen " + seen;
+            if (from < 0 || click < 0 || castBack < 0) return "no warp to a lever went out: the case did not act";
+            if (!past && !refused) return "the sim did not drop the warp: the case did not act";
+            if (click - from > 30) return "the first lever was clicked " + (click - from) + " ticks after its warp " + (past ? "landed past the spot" : "was dropped") + " (want 30 at most)";
+            return seen ? null : "the log does not name the warp that " + (past ? "landed elsewhere" : "was sent again") + ": the case did not act";
+        }
+
         /** Sets Replan Reaction Time and gives what it was; -1 on a jar without it, whose new clicks are then judged by the same times. */
         private static int setReaction(int ticks) {
             Object cfg = ModUnderTest.config("com.killer560.hub.puzzlesolvers.WaterSolverConfig");
@@ -414,6 +457,14 @@ public final class SimWaterReplan1209Tests {
             });
             ctx.waitTicks(3);
             if (real >= 0) writeMaze(ctx);
+            if (most > 0) ctx.runOnClient(mc -> {
+                optimizedBefore = ModUnderTest.getBoolean(cfg, "isOptimizedPath");
+                ModUnderTest.set(cfg, "setOptimizedPath", false);
+            });
+            if (cardOff) {
+                ServerGates.watch();
+                return;
+            }
             // 10 minutes without a key the client draws 10 frames a second, and with a tick a frame everything runs at half speed.
             ctx.runOnClient(mc -> mc.getFramerateLimitTracker().onInputReceived());
             if (precision >= 0 || real >= 0) ServerGates.watch(); // the board is built: its gates only move for clicks from here on
@@ -559,6 +610,15 @@ public final class SimWaterReplan1209Tests {
         @Override
         void tick(ClientGameTestContext ctx, int t, int solvedAt, boolean container) {
             lastT = t;
+            if (!Double.isNaN(castEye)) {
+                // Only now: the trip into the room warps with the sim's own eye.
+                if (!castSet && LogTap.since(mark).stream().anyMatch(l -> l.contains("Water: repositioning onto"))) {
+                    castSet = true;
+                    castEye(castEye);
+                }
+                if (castBack < 0 && LogTap.since(mark).stream().anyMatch(l -> l.contains("Water: warp sent onto"))) castBack = t + 2;
+                if (t == castBack) castEye(Double.NaN);
+            }
             if (noChat && t % 10 == 0) scanChat(ctx);
             ctx.runOnClient(mc -> checkModel());
             if (gateClickT >= 0 && openGates(ctx) != gatesBefore) {
@@ -882,8 +942,9 @@ public final class SimWaterReplan1209Tests {
         @Override
         void end() {
             ModUnderTest.staticCall(SIM, "clearForTest");
+            if (!Double.isNaN(castEye)) castEye(Double.NaN);
             if (reactionBefore >= 0) setReaction(reactionBefore);
-            if (precision >= 0) {
+            if (precision >= 0 || most > 0) {
                 Object cfg = ModUnderTest.config("com.killer560.hub.puzzlesolvers.WaterSolverConfig");
                 ModUnderTest.set(cfg, "setOptimizedPath", optimizedBefore);
                 if (precisionBefore >= 0) ModUnderTest.set(cfg, "setPrecisionTicks", precisionBefore);
@@ -912,6 +973,7 @@ public final class SimWaterReplan1209Tests {
                     + doors + ", " + resets + " reset(s), " + plans + " new plan(s) (" + plan + "); " + checks;
             if (real >= 0) {
                 String wrong = realVerdict(solvedAt);
+                if (wrong == null && !Double.isNaN(castEye)) wrong = castVerdict();
                 if (wrong != null) return wrong;
             }
             // A board its bundled clicks finish shows them the tick it is read; another marker's has to be solved first.
@@ -991,6 +1053,7 @@ public final class SimWaterReplan1209Tests {
                     + (lastDoor - openedTick) + " (the solver said by " + (finish < 0 ? "nothing" : finish - openedTick) + ")";
             if (!read.contains("] board " + real + " ")) return "the solver did not read Hypixel's board " + real + " with wool " + slots + ": " + read;
             if (!read.contains("-> bundled lever times")) return "Hypixel's board " + real + " with wool " + slots + " had nothing to click for " + waited + " ticks: its clicks were worked out instead of bundled";
+            if (most > 0 && took > most) return "Auto Water Board had the doors open " + took + " ticks after the water with Optimized Solutions off (want " + most + " at most)";
             if (searches > 0) return "the clicks were worked out again " + searches + " time(s) on a board nothing went wrong on";
             if (solvedAt < 0) return null; // the general verdict names it
             if (finish != openedTick + planned && Math.abs(finish - openedTick - planned) > 20) return "the solver said the last door opens " + (finish - openedTick) + " ticks after the water and its log " + planned;
@@ -1228,6 +1291,80 @@ public final class SimWaterReplan1209Tests {
     /** "93-solve-waterboard-real3-1223" */
     public static final class Real3 extends Real {
         public Real3() { super(3, "134", 270); }
+    }
+
+    /** Hypixel's board {@code real} with Auto Water Board on and Optimized Solutions off, the solver's card on or off: its fastest clicks all the same. */
+    private abstract static class Fast extends Case {
+        private final int most;
+        private final boolean cardOff;
+
+        Fast(String slug, int real, String slots, int most, boolean cardOff) {
+            super(slug, -1, real, slots, Mistake.NONE, 60, false, false, -1, -1);
+            this.most = most;
+            this.cardOff = cardOff;
+        }
+
+        @Override
+        SolveExtra extra() {
+            Live live = (Live) super.extra();
+            live.most = most;
+            live.cardOff = cardOff;
+            return live;
+        }
+    }
+
+    /** "93-solve-waterboard-fastauto1227": the usual clicks take 213 ticks here, the fast ones 176. */
+    public static final class FastAuto extends Fast {
+        public FastAuto() { super("waterboard-fastauto1227", 0, "124", 180, false); }
+    }
+
+    /** "93-solve-waterboard-fastautocardoff1227" */
+    public static final class FastAutoCardOff extends Fast {
+        public FastAutoCardOff() { super("waterboard-fastautocardoff1227", 0, "124", 180, true); }
+    }
+
+    /** "93-solve-waterboard-warpauto0-1227": the clicks a walk allows take 216 ticks here, those made for the auto's warps 181. */
+    public static final class FastAuto0 extends Fast {
+        public FastAuto0() { super("waterboard-warpauto0-1227", 0, "013", 188, false); }
+    }
+
+    /** "93-solve-waterboard-warpauto1-1227": the clicks a walk allows take 223 ticks here, those made for the auto's warps 212. */
+    public static final class FastAuto1 extends Fast {
+        public FastAuto1() { super("waterboard-warpauto1-1227", 1, "012", 218, false); }
+    }
+
+    /** "93-solve-waterboard-warpauto2-1227": the clicks a walk allows take 215 ticks here, those made for the auto's warps 195. */
+    public static final class FastAuto2 extends Fast {
+        public FastAuto2() { super("waterboard-warpauto2-1227", 2, "123", 200, false); }
+    }
+
+    /** "93-solve-waterboard-warpauto3-1227": the clicks a walk allows take 209 ticks here, those made for the auto's warps 195. */
+    public static final class FastAuto3 extends Fast {
+        public FastAuto3() { super("waterboard-warpauto3-1227", 3, "124", 202, false); }
+    }
+
+    /** "93-solve-waterboard-warppast-1227": his 12:01 AM clear on 12-28, a warp Hypixel cast from the standing eye landed 3 blocks past its spot and he stood there for 55 ticks. */
+    public static final class WarpPast extends Fast {
+        public WarpPast() { super("waterboard-warppast-1227", 3, "124", 230, false); }
+
+        @Override
+        SolveExtra extra() {
+            Live live = (Live) super.extra();
+            live.castEye = 1.95; // on this short a warp the standing eye's 1.62 still hits the spot
+            return live;
+        }
+    }
+
+    /** "93-solve-waterboard-warpdrop-1227": the first warp does nothing at all. */
+    public static final class WarpDrop extends Fast {
+        public WarpDrop() { super("waterboard-warpdrop-1227", 3, "124", 230, false); }
+
+        @Override
+        SolveExtra extra() {
+            Live live = (Live) super.extra();
+            live.castEye = -3.0;
+            return live;
+        }
     }
 
     /** "93-solve-waterboard-model1209a" */
