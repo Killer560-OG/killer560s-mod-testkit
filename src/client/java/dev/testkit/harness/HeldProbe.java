@@ -14,7 +14,7 @@ import java.util.function.BiConsumer;
  */
 public final class HeldProbe {
 
-    /** Takes (what it saw, who asked): "deny " + the gate's reason with the actor, or "attack" / "use" / "hotbar" with the asking feature. */
+    /** Takes (what it saw, who asked): "deny " + the gate's reason with the actor, or "attack" / "use" / "key" (drop, offhand) / "hotbar" with the asking feature. */
     public static volatile BiConsumer<String, String> sink;
 
     /** Askers that hold no act of their own for his click: camera drift, his own dig's look, the item he will hold, the breaker's aim, AP3's walk bend, Lever Aura's choice of look. */
@@ -40,7 +40,8 @@ public final class HeldProbe {
                 .limit(2).map(e -> e.getClassName().substring(e.getClassName().lastIndexOf('.') + 1) + "." + e.getMethodName()).toList());
         if (who.isEmpty() || NO_ACT.contains(who.get(0))) return;
         var o = Minecraft.getInstance().options;
-        s.accept(key == o.keyAttack ? "attack" : key == o.keyUse ? "use" : "hotbar",
+        s.accept(key == o.keyAttack ? "attack" : key == o.keyUse ? "use"
+                        : key == o.keyDrop || key == o.keySwapOffhand ? "key" : "hotbar",
                 who.get(0).startsWith("TurnFirst.") ? String.join(" < ", who) : who.get(0));
     }
 }
