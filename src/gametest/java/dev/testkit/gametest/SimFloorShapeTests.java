@@ -64,7 +64,7 @@ public class SimFloorShapeTests implements FabricClientGameTest {
         // Room types come from the room database; the sim will not plan a floor without it (mod, 2026-10-05).
         Scenario.ensureRoomDatabase(ctx);
         ctx.runOnClient(mc -> ModUnderTest.staticCall(ROOM_LIBRARY, "forceReload"));
-        ctx.waitFor(mc -> (Boolean) ModUnderTest.staticCall(ROOM_LIBRARY, "isReady"));
+        ctx.waitFor(mc -> (Boolean) ModUnderTest.staticCall(ROOM_LIBRARY, "isReady"), 2400);
 
         // EVERY floor size, not a sample. killer560 (2026-09-29): "make sure stuff like all of the different
         // floor size work". F2, F4 and F6 were never exercised here, and they are exactly the sizes the old

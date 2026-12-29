@@ -21,7 +21,8 @@ import static dev.testkit.gametest.hx.HxKit.*;
  * the server's teleport accept land in the same ticks. Pass: GrimAC (default and experimental checkouts) silent, both on
  * the wire in shared ticks ({@code SameTick.Expect.ACTED}), at least 3 casts and 1 Healing Circle sent.
  * Names: 1129-hx-hidelow-same-idle, 1129-hx-hidelow-same-use, 1129-hx-hidelow-same-attack, 1129-hx-hidelow-same-swap,
- * 1129-hx-hidelow-same-click, 1129-hx-hidelow-same-tp.
+ * 1129-hx-hidelow-same-click, 1129-hx-hidelow-same-tp. {@code 1223-hx-hidelow-keep-slot}: the slot he picks during the wait
+ * is the one its end leaves him on, not the one he had before it.
  */
 final class HxHideLow1129Cases {
 
@@ -37,6 +38,44 @@ final class HxHideLow1129Cases {
             s.test("1129-hx-hidelow-same-" + a, c -> same(c, a));
         }
         s.test("1224-hx-hidelow-togglesneak", HxHideLow1129Cases::toggleSneak);
+        s.test("1223-hx-hidelow-keep-slot", HxHideLow1129Cases::keepSlot);
+    }
+
+    private static int held(net.minecraft.client.Minecraft mc) {
+        return mc.player.getInventory().getSelectedSlot();
+    }
+
+    private static void keepSlot(Session c) {
+        if (!Mod.isCheat()) {
+            c.skipLegit("legit jar: Hide When Low is cheat-only (Dungeons Autopilot)");
+            return;
+        }
+        try {
+            stage(c, false);
+            c.onClient(mc -> Mod.staticCall(HIDE, "testHealHere", Boolean.FALSE)); // no Healer: Healing Circle would drop what he holds
+            c.waitUntil("the blade in his hand", mc -> held(mc) == 2, 100);
+            c.onClient(mc -> {
+                net.minecraft.client.KeyMapping.click(mc.options.keyHotbarSlots[5].getDefaultKey());
+                return null;
+            });
+            c.waitUntil("his slot 6 in hand", mc -> held(mc) == 5, 20);
+            int casts = count(c, "casts");
+            c.waitUntil("the next Wither Impact", mc -> (Integer) Mod.staticCall(HIDE, "casts") > casts && held(mc) == 2, 100);
+            c.onClient(mc -> {
+                Mod.setField(HIDE, "state", Mod.enumValue(HIDE + "$State", "RESTORE")); // its end on health, which a test wait never reaches
+                return null;
+            });
+            c.waitUntil("the wait over", mc -> "IDLE".equals(String.valueOf(Mod.staticCall(HIDE, "state"))), 100);
+            c.ctx().waitTicks(5);
+            int slot = c.onClient(HxHideLow1129Cases::held);
+            c.check(slot == 5, "the wait ended on slot " + (slot + 1) + ", want the 6 he picked during it");
+        } finally {
+            c.onClient(mc -> {
+                Mod.setField(HIDE, "test", false);
+                return null;
+            });
+            clean(c);
+        }
     }
 
     private static void stage(Session c, boolean target) {
@@ -49,6 +88,7 @@ final class HxHideLow1129Cases {
         c.server().command(String.format("fill %d 69 %d %d 75 %d air", x - 6, z - 6, x + 6, z + 6));
         c.ctx().waitTicks(5);
         c.hx().call("dungeon.tp", "x", x + 0.5, "y", 69.0, "z", z + 0.5, "yaw", 90f, "pitch", 0f);
+        noBlade(c);
         c.hx().give(2, BLADE);
         c.hx().give(4, "minecraft:stick");
         c.hx().give(5, "minecraft:stick");
@@ -58,6 +98,7 @@ final class HxHideLow1129Cases {
             c.server().command(String.format(java.util.Locale.ROOT, "summon minecraft:interaction %.2f 66 %.2f "
                     + "{width:12f,height:8f,response:true,Tags:[\"sametick\"]}", x + 0.5, z + 0.5));
         }
+        c.waitUntil("one blade, in slot 3", mc -> (Integer) Mod.staticCall("autoroutes.ItemIdentity", "findHotbarSlot", mc.player, "HYPERION") == 2, 100);
         c.waitUntil("the floor on the client", mc -> !mc.level.getBlockState(new BlockPos(x, 68, z)).isAir(), 200);
         c.onClient(mc -> {
             mc.player.getInventory().setSelectedSlot(4);
@@ -66,6 +107,25 @@ final class HxHideLow1129Cases {
         c.waitUntil("standing on the floor", mc -> mc.player.onGround() && Math.abs(mc.player.getY() - 69) < 0.01
                 && mc.player.getDeltaMovement().horizontalDistanceSqr() < 1e-6, 200);
         c.ctx().waitTicks(20);
+    }
+
+    /**
+     * Healing Circle is Drop Stack, and this server really drops the blade: he picks it up into slot 1, and as the mod rightly predicts
+     * no drop, a ghost of it stays in the client's slot. The next case would use one of those instead of its own.
+     */
+    private static void noBlade(Session c) {
+        c.server().command("kill @e[type=minecraft:item]");
+        c.server().command("clear @a minecraft:iron_sword[custom_data~{id:\"HYPERION\"}]");
+        c.ctx().waitTicks(10); // console commands run after a give sent behind them, and would take that blade
+        c.onClient(mc -> {
+            var inv = mc.player.getInventory();
+            for (int i = 0; i < 9; i++) {
+                if (inv.getItem(i).is(net.minecraft.world.item.Items.IRON_SWORD)) {
+                    inv.setItem(i, net.minecraft.world.item.ItemStack.EMPTY);
+                }
+            }
+            return null;
+        });
     }
 
     private static void clean(Session c) {
@@ -77,6 +137,7 @@ final class HxHideLow1129Cases {
         c.hx().call("dungeon.abilities", "enabled", false);
         c.server().command("kill @e[tag=sametick]");
         c.server().command("forceload remove all");
+        noBlade(c);
         for (int s : new int[]{2, 4, 5}) {
             c.hx().give(s, "minecraft:air");
         }

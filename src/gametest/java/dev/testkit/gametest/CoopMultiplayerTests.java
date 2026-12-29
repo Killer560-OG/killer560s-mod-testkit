@@ -340,6 +340,18 @@ public class CoopMultiplayerTests implements FabricClientGameTest {
             expect(f, facts, "725 retry, renew, delete", gw.actions().subList(before, gw.actions().size()), List.of(
                     "AddPortMapping 25995", "AddPortMapping 25995", "GetExternalIPAddress ", "AddPortMapping 25995",
                     "DeletePortMapping 25995"));
+            // The same router when it sends its errors with HTTP 200, as an eero does.
+            gw.eero = true;
+            long stuckMark = LogTap.mark();
+            expect(f, facts, "errors with 200: permanent-only router mapped", map(ctx, 25994), "Port 25994 is open on " + FakeGateway.EXTERNAL_IP);
+            expect(f, facts, "errors with 200: permanent lease after 725", ModUnderTest.staticCall(R + "SimUpnp", "leaseForTest"), 0);
+            gw.stuck = true;
+            ModUnderTest.staticCall(R + "SimUpnp", "unmap");
+            paceUntil(ctx, () -> logSeen(stuckMark, "[SimCoop] port 25994 could not be removed"), 5_000);
+            expect(f, facts, "errors with 200: a refused delete is said", logSeen(stuckMark, "[SimCoop] port 25994 could not be removed"), true);
+            gw.permanentOnly = gw.stuck = false;
+            gw.refuse = true;
+            expect(f, facts, "errors with 200: router refused", map(ctx, 25993).startsWith("Your router did not open the port (it refused: error 718"), true);
         } finally {
             gw.stop();
             System.clearProperty(SSDP);
