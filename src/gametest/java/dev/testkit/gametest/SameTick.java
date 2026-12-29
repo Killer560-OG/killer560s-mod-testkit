@@ -49,13 +49,25 @@ import java.util.function.Predicate;
  *   <li>{@link Act#USE_CLICK} (argrim-planuse-exp-1125): his right click pressed at END (START actors see it queued), sent
  *       at the next START LATE as vanilla's {@code startUseItem} on that tick's own pick, so its packets are his. Use it,
  *       not USE, where his crosshair may be on a block: USE's bare use_item before a block click is PacketOrderN.</li>
+ *   <li>{@link Act#USE_FIRST}: USE's right click, sent only by {@link #injectNow}: the case puts it ahead of the
+ *       feature's packets in the tick (a hotbar swap behind it is PacketOrderE).</li>
  * </ul>
  * Packets sent while the player's action runs (or, for SWAP / ATTACK / DIG, the packet vanilla sends for it next tick)
- * are his; a teleport accept is marked (T) and is neither. Everything else matching the case's predicate is the feature's.
+ * are his, except the {@link #NEVER_HIS} types; a teleport accept is marked (T) and is neither. Everything else matching the case's predicate is the feature's.
  */
 public final class SameTick implements AutoCloseable {
 
-    public enum Act { USE, ATTACK, DIG, SWAP, CLICK, SCREEN_CLICK, TP, DIG_HELD, USE_KEY, OPEN_CLICK, CLOSE, USE_CLICK, KEY_OPEN_CLICK, MOVE, HOTBAR_USE }
+    public enum Act { USE, ATTACK, DIG, SWAP, CLICK, SCREEN_CLICK, TP, DIG_HELD, USE_KEY, OPEN_CLICK, CLOSE, USE_CLICK, KEY_OPEN_CLICK, MOVE, USE_FIRST, HOTBAR_USE }
+
+    /**
+     * Types no click, swap or screen action of his sends: vanilla sends them from the tick loop or in answer to the server.
+     * The mod can flush ones it held (Blink's pongs) inside his action, which proves nothing about where his click went.
+     */
+    private static final java.util.Set<String> NEVER_HIS = java.util.Set.of("pong", "keep_alive", "ping_request",
+            "chunk_batch_received", "client_tick_end", "move_player_pos", "move_player_pos_rot", "move_player_rot",
+            "move_player_status_only", "player_input", "player_loaded");
+    /** {@link #NEVER_HIS} packets that went out while his action ran, by type, for the report. */
+    private final java.util.Map<String, Integer> flushed = new java.util.TreeMap<>();
 
     private static final Identifier LATE = Identifier.parse("testkit:sametick_late");
     private static boolean hooked;
@@ -73,6 +85,8 @@ public final class SameTick implements AutoCloseable {
     private String injectHit;
     /** USE_CLICK: his press queued at END, sent at the next START LATE. */
     private boolean clickQueued;
+    private volatile boolean ghostGuard = true;
+    private volatile int ghostSkips;
     private int tick;
     /** Injections still allowed; -1 (the default) is no limit. See {@link #allow}. */
     private volatile int left = -1;
@@ -129,7 +143,7 @@ public final class SameTick implements AutoCloseable {
             };
             ClientTickEvents.END_CLIENT_TICK.register(mc -> {
                 SameTick s = active;
-                if (s != null && s.act != Act.USE && !s.behindFeature) s.inject(mc);
+                if (s != null && s.act != Act.USE && s.act != Act.USE_FIRST && !s.behindFeature) s.inject(mc);
             });
         }
         SameTick s = new SameTick(act, every, feature, slotA, slotB);
@@ -183,7 +197,7 @@ public final class SameTick implements AutoCloseable {
         injecting = true;
         try {
             switch (act) {
-                case USE -> {
+                case USE, USE_FIRST -> {
                     // A stick's use passes, so vanilla sends the use_item and no swing. Its crosshair is the one from before
                     // this tick's pick, and a block under it gets no use_item_on: see USE_CLICK.
                     injectHit = hitType(mc);
@@ -314,6 +328,10 @@ public final class SameTick implements AutoCloseable {
             java.lang.reflect.Method pick = Minecraft.class.getDeclaredMethod("pick", float.class);
             pick.setAccessible(true);
             pick.invoke(mc, 1.0f);
+            if (ghostGuard && onUnconfirmedBlock(mc)) {
+                ghostSkips++;
+                return;
+            }
             injectHit = hitType(mc);
             java.lang.reflect.Method use = Minecraft.class.getDeclaredMethod("startUseItem");
             use.setAccessible(true);
@@ -416,7 +434,9 @@ public final class SameTick implements AutoCloseable {
             // MOVE: his own walking, a position packet that is not the echo of a teleport.
             boolean walk = act == Act.MOVE && p instanceof ServerboundMovePlayerPacket && !echo;
             if (walk) done++;
-            boolean mine = walk || (injecting && !accept && !carried) || (accept && act == Act.TP)
+            boolean never = injecting && NEVER_HIS.contains(name);
+            if (never) flushed.merge(name, 1, Integer::sum);
+            boolean mine = walk || (injecting && !never && !accept && !carried) || (accept && act == Act.TP)
                     || ((act == Act.SWAP || act == Act.HOTBAR_USE) && p instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket h
                     && (h.getSlot() == slotA || h.getSlot() == slotB))
                     || (act == Act.ATTACK && "attack".equals(name) && !feature.test(p))
@@ -623,6 +643,37 @@ public final class SameTick implements AutoCloseable {
         left = n;
     }
 
+    /**
+     * USE_CLICK, on by default: his click is left out while his crosshair is on a block only his client has (one his own
+     * earlier click placed and the server has not answered yet, as the Superboom's TNT that the server refuses). GrimAC
+     * learns a placed block from the movement packet after the click, so a standing player's next click on it is judged
+     * against air (AirLiquidPlace) with or without the mod. {@code false} sends those clicks too.
+     */
+    public SameTick ghostGuard(boolean on) {
+        ghostGuard = on;
+        return this;
+    }
+
+    /** His clicks {@link #ghostGuard} left out. */
+    public int ghostSkips() {
+        return ghostSkips;
+    }
+
+    /** The block under his crosshair is a client prediction the server has not acknowledged yet. */
+    private static boolean onUnconfirmedBlock(Minecraft mc) throws ReflectiveOperationException {
+        if (mc.level == null || !(mc.hitResult instanceof net.minecraft.world.phys.BlockHitResult hit)
+                || hit.getType() != net.minecraft.world.phys.HitResult.Type.BLOCK) {
+            return false;
+        }
+        java.lang.reflect.Field handler = net.minecraft.client.multiplayer.ClientLevel.class
+                .getDeclaredField("blockStatePredictionHandler");
+        handler.setAccessible(true);
+        Object predictions = handler.get(mc.level);
+        java.lang.reflect.Field pending = predictions.getClass().getDeclaredField("serverVerifiedStates");
+        pending.setAccessible(true);
+        return ((java.util.Map<?, ?>) pending.get(predictions)).containsKey(hit.getBlockPos().asLong());
+    }
+
     private volatile int freeEvery;
     private volatile java.util.function.BooleanSupplier keepWhen;
 
@@ -702,7 +753,7 @@ public final class SameTick implements AutoCloseable {
         synchronized (window) {
             return act + ": his action x" + done + (armedAtOnce ? " (its start signal held from the first tick)" : "")
                     + ", feature ticks " + featureWindows + ", his ticks " + playerWindows + ", his input in a feature tick x" + inputMet
-                    + (inputMet > 0 ? " [" + inputMetWindow + "]" : "") + ", his after the feature's " + playerAfterFeature + ", SHARED " + both.size() + (both.isEmpty() ? " (the feature's first tick: " + firstFeature() + ", his first tick [" + firstPlayerWindow + "]; his ticks e.g. " + hisOnly + ")" : " e.g. [" + String.join("] [",
+                    + (inputMet > 0 ? " [" + inputMetWindow + "]" : "") + ", his after the feature's " + playerAfterFeature + (flushed.isEmpty() ? "" : ", not counted as his (flushed during it) " + flushed) + ", SHARED " + both.size() + (both.isEmpty() ? " (the feature's first tick: " + firstFeature() + ", his first tick [" + firstPlayerWindow + "]; his ticks e.g. " + hisOnly + ")" : " e.g. [" + String.join("] [",
                     both.subList(0, Math.min(3, both.size()))) + "]");
         }
     }

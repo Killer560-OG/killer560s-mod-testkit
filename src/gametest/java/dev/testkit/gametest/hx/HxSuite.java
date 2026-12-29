@@ -67,6 +67,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxToggleRest1224Cases.register(s); // features' keys with Minecraft's controls on Toggle
                     HxMapSettle1225Cases.register(s); // a puzzle click right after a map trip (aclt-puzzlesettle-1225)
                     HxHideLow1129Cases.register(s);   // 1129-hx-hidelow-same-* (ac-hide-low-1129)
+                    HxGreenHome1227Cases.register(s);   // 1227-hx-greenhome-same-* (clear-end-greenroom-1227)
                     HxSellFull1223Cases.register(s);   // 1223-hx-sellfull-* (ac-autosell-full-1223)
                     HxSocialCases.register(s);
                     HxThornParty1223Cases.register(s); // thorn-overkill-party-1223
@@ -248,6 +249,7 @@ public class HxSuite implements FabricClientGameTest {
                     // Highlight Optimal Blocks: practical picks and every tree of the kind last broken (mod optimal-blocks-reachable-1124).
                     s.register20(HxSweepReach1124Cases::register);
                     HxKitCheck1124Cases.register(s);
+                    HxArrowPoison1225Cases.register(s); // 1225-hx-arrow-poison (mod arrowpoison-1225)
                     // Crystal Hollows Map HUD (1104-chmap-hud, mod chhud-1104).
                     s.register20(HxChMapHud1104Cases::register);
                     // Structure Scanner: every loaded chunk once, named waypoints (1104-chscan-scan, mod chscan-1104).
@@ -298,6 +300,7 @@ public class HxSuite implements FabricClientGameTest {
                     // Auto Superboom, cheat only, with his dig / use / scroll / teleport in the swap tick (1108-same-superboom-*, featD-1108).
                     HxSuperboom1108Cases.register(s);
                     HxSuperboomRange1118Cases.register(s);
+                    HxBreakerMerge1225Cases.register(s);
                     HxSimHeadName1204Cases.register(s);
                     // Storm Bow release and Auto M5, idle and with his actions in their ticks (1111-*stormbow*, 1111-*autom5*, mod stormm5-1111).
                     HxStormM51111Cases.register(s);
