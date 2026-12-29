@@ -263,6 +263,7 @@ final class HxLuckCases {
         int ex0 = c.onClient(mc -> (Integer) Mod.field(LD, "excludedPickups"));
         // Items left lying in the server's world would be picked up too and push the dye into a slot given below.
         c.server().command("kill @e[type=item]");
+        c.server().sync(30); // the console runs late: an unwaited kill can take the dye thrown below
         c.ctx().getInput().pressKey(o -> o.keyDrop);
         c.waitUntil("the dye left the inventory", mc -> mc.player.getInventory().getItem(5).isEmpty(), 40);
         c.ctx().waitTicks(10);
