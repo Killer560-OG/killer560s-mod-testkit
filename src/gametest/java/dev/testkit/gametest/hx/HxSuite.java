@@ -245,6 +245,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxCommandUsage1205Cases.register(s);
                     HxWarpout1222Cases.register(s); // 1222-hx-warpout-command, -suggest (mod warpout-cmd-1222, warpout-autofill-1222)
                     HxPhone1225Cases.register(s); // 1225-hx-phonelink-send (mod phone-app-link-1225)
+                    HxPhoneAway1228Cases.register(s); // 1228-hx-phonelink-away (mod phone-autoclose-1228)
                     HxNameShare1222Cases.register(s); // 1222-hx-names-share (mod warpout-autofill-1222)
                     s.register20(HxSweepOverlay1124Cases::register);
                     // Highlight Optimal Blocks: practical picks and every tree of the kind last broken (mod optimal-blocks-reachable-1124).
@@ -269,6 +270,8 @@ public class HxSuite implements FabricClientGameTest {
                     // Auto Water Board lever clicks (the board recovery sends many) with his use / swap / attack in their ticks (1129-same-waterlever-*, mod waterboard-fail-1129).
                     HxBreakerDefault1225Cases.register(s);
                     HxWaterLever1129Cases.register(s);
+                    // Auto Three Weirdos and Auto Boulder clicks with his own actions in their ticks (1222-same-weirdos-*, 1222-same-boulder-*).
+                    HxSameTickGaps1222Cases.register(s);
                     // Auto Restart Failed Puzzles: the draft swap and use with his use / dig / teleport / scroll in their ticks (1127-same-puzzlerestart-*, mod blazefail-restart-1127pm).
                     HxPuzzleRestart1127Cases.register(s);
                     HxPuzzleRestart1210Cases.register(s);
@@ -360,6 +363,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxStarredMatch1125Cases.register(s);
                     HxStreamSafe1214Cases.register(s); // 1214-esp-streamsafe (mod streamsafe-1214)
                     HxStreamSafeMore1215Cases.register(s); // 1215-hx-streamsafe-* (mod streamsafe-more-1215)
+                    HxMobStyle1222Cases.register(s); // 1222-hx-mobstyle-model (mod boxstyles-1118-w22)
                     HxArrowParticles1117Cases.register(s);
                     // mod invisibug-1122: Invisibug Highlight.
                     s.register20(HxInvisibug1122Cases::register);
@@ -368,6 +372,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxRuneDisabler1222Cases.register(s); // 1222-hx-rune-* (mod rune-disabler-1222: Rune Disabler)
                     // mod featC-1108: Puzzle HUD, Reparty, Watcher Helper.
                     HxFeatC1108Cases.register(s);
+                    HxCursorStay1225Cases.register(s); // 1225-hx-cursor-stay (mod cursorstay-1225)
                     // mod featG-1109: Carry Tracker.
                     HxFeatG1109Cases.register(s);
                     // mod staging-coopsim: the co-op sim's guest channels stay shut on a Hypixel-labeled server.
