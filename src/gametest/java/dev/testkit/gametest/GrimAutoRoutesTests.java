@@ -14069,6 +14069,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         ctx.runOnClient(mc -> {
             ModUnderTest.call(ModUnderTest.config(AR_CONFIG), "setCryptWeapon", new Class<?>[]{enumClass("CryptWeapon")},
                     new Object[]{ModUnderTest.enumValue(AR_CONFIG + "$CryptWeapon", "HYPERION")});
+            ModUnderTest.set(ModUnderTest.config(AR_CONFIG), "setCryptAttackTicks", 100);
             mc.player.getInventory().setSelectedSlot(3);
         });
         JsonObject crypt = node("CRYPT", 14, 14, 0f, 10f);
@@ -14083,13 +14084,22 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         ctx.runOnClient(mc -> net.minecraft.client.KeyMapping.click(mc.options.keyHotbarSlots[7].getDefaultKey()));
         ctx.waitTicks(3);
         int picked = ctx.computeOnClient(mc -> mc.player.getInventory().getSelectedSlot());
+        ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.start());
+        ctx.waitTicks(12); // three repeats of a held use
+        long his = ctx.computeOnClient(mc -> {
+            long n = dev.testkit.harness.WireCapture.snapshot().stream().filter(x -> x.type().contains("use_item")).count();
+            dev.testkit.harness.WireCapture.stop();
+            return n;
+        });
         c.hx().chat("A Prince falls. +1 Bonus Score");
         boolean done = waitFor(ctx, 40, () -> logHas(m, "CRYPT: 1 kill(s)"));
         ctx.waitTicks(10);
         int end = ctx.computeOnClient(mc -> mc.player.getInventory().getSelectedSlot());
         List<Sample> s = stopSampling(ctx);
-        c.note("crypt node in slot " + (weapon + 1) + ", he picked slot " + (picked + 1) + ", ends on slot " + (end + 1));
+        c.note("crypt node in slot " + (weapon + 1) + ", he picked slot " + (picked + 1) + ", use packets with his item " + his
+                + ", ends on slot " + (end + 1));
         check(weapon == 4 && picked == 7, "want the Hyperion's slot 5 in hand and then his 8 (nothing tested): " + (weapon + 1) + ", " + (picked + 1));
+        check(his == 0, "the crypt node went on using what he picked (" + his + " use packets)");
         check(done, "the crypt node did not finish on the prince kill");
         check(end == 7, "the crypt node took him off the slot he picked (holding slot " + (end + 1) + ")");
         noteFlags(c, s);
@@ -14242,18 +14252,21 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 crypt.addProperty("start", true);
                 writeRoute(ctx, List.of(crypt));
                 ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(3));
-                if (act != null) {
+                if (act == dev.testkit.gametest.SameTick.Act.SWAP) {
+                    c.server().command("item replace entity @a hotbar.7 with stick");
+                    ctx.waitTicks(5);
+                    st = swapBehindUse(ctx, 1);
+                } else if (act != null) {
                     // Every few ticks, from the tick the route runs. USE_CLICK every 5: vanilla's use delay is 4 and one startUseItem
                     // goes per tick, so his click takes the held cast's tick and a click every 3 starves it (nothing tested).
                     // SWAP moves between the Hyperion's slot (4) and 8: a swap to slots 7/8 took the weapon out of his hand for good.
                     // DIG: his left click goes in the air (the held pick is a miss over the lever), counted by its swing.
-                    int every = act == dev.testkit.gametest.SameTick.Act.SWAP ? 7 : act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK
+                    int every = act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK
                             || act == dev.testkit.gametest.SameTick.Act.USE_CLICK || act == dev.testkit.gametest.SameTick.Act.DIG ? 5 : 3;
-                    boolean swap = act == dev.testkit.gametest.SameTick.Act.SWAP;
                     boolean dig = act == dev.testkit.gametest.SameTick.Act.DIG;
                     st = ctx.computeOnClient(mc -> {
                         var t = dev.testkit.gametest.SameTick.start(act, every,
-                                p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, swap ? 4 : 7, 8)
+                                p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 7, 8)
                                 .armedBy(() -> (Boolean) ModUnderTest.staticCall(EXECUTOR, "isRunning"));
                         return dig ? t.digAnywhereWhen(() -> true) : t;
                     });
@@ -14285,14 +14298,20 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     // His click takes vanilla's one use of that tick, so the held cast comes in the ticks between: both on the wire.
                     // DIG: his left click skips the node's wait (takeSkipClick), so the cast ends with it and no dig follows it.
                     check(act == dev.testkit.gametest.SameTick.Act.USE_CLICK || act == dev.testkit.gametest.SameTick.Act.DIG
-                            || (act == dev.testkit.gametest.SameTick.Act.SWAP ? s2.playerAfterFeature() == 0 : s2.both() > 0), act + (act == dev.testkit.gametest.SameTick.Act.SWAP ? ": his swap went out behind the node's use in one server tick (PacketOrderE) (" : ": no server tick carried both his " + act + " and the node's use (") + rep + ")");
+                            || (act == dev.testkit.gametest.SameTick.Act.SWAP ? s2.playerRightAfterFeature() > 0 : s2.both() > 0),
+                            act + ": no server tick carried both his " + act + " and the node's use (" + rep + ")");
+                    if (act == dev.testkit.gametest.SameTick.Act.SWAP) {
+                        checkHisItemUnused(ctx);
+                        ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.stop());
+                        c.server().command("clear @a stick");
+                    }
                 }
                 int uses = count(sm, "use_item");
                 println("cryptlever-grim " + block + " " + act + " run " + run + ": acted " + acted + ", use_item " + uses
                         + " " + rep);
                 check(acted, block + ": the crypt node never used its weapon");
                 boolean skipped = act == dev.testkit.gametest.SameTick.Act.DIG;
-                check(uses >= (skipped ? 1 : 3), block + " under the node: only " + uses + " use_item packet(s) went out - the cast was eaten by the block");
+                check(uses >= (skipped || act == dev.testkit.gametest.SameTick.Act.SWAP ? 1 : 3), block + " under the node: only " + uses + " use_item packet(s) went out - the cast was eaten by the block");
                 check(skipped ? logHas(m, "left click skipped the kill wait") : done, block + (skipped
                         ? ": his left click did not skip the crypt node's wait" : ": the crypt node did not finish on the prince kill"));
                 noteFlags(c, sm);
@@ -14454,7 +14473,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 check(s2.done() > 0 && s2.playerWindows() > 0 && s2.featureWindows() > 0, act
                         + ": his action or the node's use never reached the wire - nothing tested (" + rep + ")");
                 check(act == dev.testkit.gametest.SameTick.Act.SWAP ? s2.both() == 0 : s2.both() > 0, act + (act == dev.testkit.gametest.SameTick.Act.SWAP
-                        ? ": his swap shared a server tick with the node's use (PacketOrderE) (" : ": no server tick carried both his action and the node's use (") + rep + ")");
+                        ? ": his swap went out after the node's use in one server tick (PacketOrderE) (" : ": no server tick carried both his action and the node's use (") + rep + ")");
             }
             check(logHas(m, "out of order - firing"), "#1 was not fired as an out-of-order step ("
                     + LogTap.since(m).stream().filter(l -> l.contains("AutoRoutes")).limit(6).toList() + ")");
@@ -14471,6 +14490,33 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(AR_CONFIG), "setStartFromStartNodeOnly", true));
             resetRoutes(ctx);
         }
+    }
+
+    /** SWAP: his one hotbar key (slot 8), in the tick the node's {@code uses}-th use is on the wire, right behind it. */
+    private static dev.testkit.gametest.SameTick swapBehindUse(ClientGameTestContext ctx, int uses) {
+        return ctx.computeOnClient(mc -> {
+            dev.testkit.harness.WireCapture.start();
+            return dev.testkit.gametest.SameTick.start(dev.testkit.gametest.SameTick.Act.SWAP, 1000,
+                    p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 7, 8)
+                    .armedBy(() -> dev.testkit.harness.WireCapture.snapshot().stream()
+                            .filter(x -> x.type().contains("use_item") && !x.type().contains("use_item_on")).count() >= uses);
+        });
+    }
+
+    /** Behind his swap (slots 8 and 9, indexes 7 and 8) the node uses nothing: his item is never used. */
+    private static void checkHisItemUnused(ClientGameTestContext ctx) {
+        List<dev.testkit.harness.WireCapture.Sent> wire = ctx.computeOnClient(mc -> dev.testkit.harness.WireCapture.snapshot());
+        int cur = -1;
+        int his = 0;
+        for (dev.testkit.harness.WireCapture.Sent x : wire) {
+            if (x.type().contains("set_carried_item") && x.bytes().length > 0) {
+                cur = x.bytes()[x.bytes().length - 1];
+            } else if (x.type().contains("use_item") && (cur == 7 || cur == 8)) {
+                his++;
+            }
+        }
+        ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.stop());
+        check(his == 0, "SWAP: the node went on using the item he picked (" + his + " use packets)");
     }
 
     /**
@@ -14516,8 +14562,12 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             JsonObject bat = node("BAT", 14, 14, 0f, 10f);
             bat.addProperty("start", true);
             writeRoute(ctx, List.of(bat));
+            forgetRunMemory(ctx); // the last case's killed bat is counted a few ticks after it goes
             ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(7));
-            if (act != null) {
+            boolean swaps = act == dev.testkit.gametest.SameTick.Act.SWAP;
+            if (swaps) {
+                st = swapBehindUse(ctx, 3); // two straight down, then the aimed one
+            } else if (act != null) {
                 dev.testkit.gametest.SameTick s1 = ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act, 1,
                         p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 7, 8));
                 st = s1;
@@ -14543,7 +14593,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 rep = s2.report();
                 check(s2.done() > 0 && s2.playerWindows() > 0 && s2.featureWindows() > 0, act
                         + ": his action or the node's use never reached the wire - nothing tested (" + rep + ")");
-                check(s2.both() > 0, act + ": no server tick carried both his " + act + " and the node's use (" + rep + ")");
+                check(swaps ? s2.playerRightAfterFeature() > 0 : s2.both() > 0, act
+                        + ": no server tick carried both his " + act + " and the node's use (" + rep + ")");
+                if (swaps) {
+                    checkHisItemUnused(ctx);
+                }
             }
             println("batpresent-grim " + act + ": aimed " + aimed + ", uses before aiming " + down + ", use_item "
                     + count(sm, "use_item") + " " + rep);
@@ -14638,13 +14692,18 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                         + "Tags:[\"bbothhit\"]}");
                 ctx.waitTicks(2);
             }
-            if (act != null) {
+            boolean swaps = act == dev.testkit.gametest.SameTick.Act.SWAP;
+            if (swaps) {
+                st = swapBehindUse(ctx, 1);
+            } else if (act != null) {
                 dev.testkit.gametest.SameTick s1 = ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act, act == dev.testkit.gametest.SameTick.Act.USE_CLICK ? 2 : 1,
                         p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 7, 8));
                 st = s1;
             }
             long m = LogTap.mark();
-            ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.start());
+            if (!swaps) {
+                ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.start());
+            }
             startSampling(ctx);
             boolean tp = act == dev.testkit.gametest.SameTick.Act.TP;
             if (tp) {
@@ -14718,9 +14777,21 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                             .filter(java.util.regex.Matcher::find).mapToInt(k -> Integer.parseInt(k.group(1))).findFirst().orElse(-1);
                     check(after >= 0 && after <= 8, act + ": his clicks held the node's use back " + after + " ticks");
                 } else if (!merged) {
-                    // the Hyperion's one use can end the node: his swap is then in its tick or the one before it
-                    check(s2.both() > 0 || act == dev.testkit.gametest.SameTick.Act.SWAP && s2.firstFeatureMet(), act
+                    check(swaps ? s2.playerRightAfterFeature() > 0 : s2.both() > 0, act
                             + ": no server tick carried both his action and the node's use (" + rep + ")");
+                }
+                if (swaps) {
+                    int at2 = -1;
+                    int his = 0;
+                    for (dev.testkit.harness.WireCapture.Sent x : wire) {
+                        if (x.type().contains("set_carried_item") && x.bytes().length > 0) {
+                            at2 = x.bytes()[x.bytes().length - 1];
+                        } else if (x.type().contains("use_item") && (at2 == 7 || at2 == 8)) {
+                            his++;
+                        }
+                    }
+                    // the stick was in his hand before the node took its weapon out: only uses behind that count
+                    check(his == 0, "SWAP: the node went on using the item he picked (" + his + " use packets)");
                 }
             }
             println("batboth-grim " + act + " " + expect + ": acted " + acted + ", last swap slot before the first use " + lastSlot
