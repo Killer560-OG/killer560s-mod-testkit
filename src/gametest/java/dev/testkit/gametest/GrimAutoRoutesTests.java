@@ -20556,6 +20556,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             boolean waiting = waitFor(ctx, 600, () -> logHas(m, "reach - waiting for the pickup")
                     || !ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AC, "isBusy")));
             if (waiting && logHas(m, "reach - waiting for the pickup")) {
+                if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
+                    // His click goes out a tick after it is pressed, by when the warp may have him back here: a target here too.
+                    c.server().command(hitTarget());
+                    ctx.waitTicks(2);
+                }
                 long back = LogTap.mark();
                 session.hx().call("dungeon.tp", "x", start.x, "y", start.y, "z", start.z, "yaw", lookYaw, "pitch", 0f);
                 c.hx().call("dungeon.felKeySet", "id", key.get("stand").getAsString(), "value", 6.0);
