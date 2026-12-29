@@ -115,7 +115,10 @@ final class CardResetShared1229Cases {
                 Object live = instance(cfg);
                 for (Field f : fields(live.getClass())) {
                     Object d = defaults.get(cfg + "#" + f.getName());
-                    f.set(live, other(f, d));
+                    // Share My Song cannot be pressed back on by an account that is no supporter, so it stays as it is.
+                    if (!f.getName().equals("shareSong")) {
+                        f.set(live, other(f, d));
+                    }
                 }
                 call(cfg, "save");
                 call(cfg, "load");
@@ -156,7 +159,7 @@ final class CardResetShared1229Cases {
             bad.add("too little was exercised: " + cards.size() + " cards, " + reset + " settings");
         }
         String map = "com.killer560.hub.livemap.LiveMapConfig#";
-        for (String key : new String[] {"mapTheme", "mapScale", "roomPx"}) {
+        for (String key : new String[] {"mapTheme", "mapScale", "showTeammates"}) {
             if (!owned.getOrDefault("com.killer560.hub.livemap.LiveMapConfig", new TreeSet<>()).contains(key)) {
                 bad.add("no card resets " + shorten(map + key));
             }
