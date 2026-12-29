@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-28T18:24:11",
- "modSource": "phone-tries-1228",
- "modGitSha": "0eaacaf7c46cd970b59e637ee5015cd3cef9078b",
+ "generatedAt": "2026-12-28T18:41:39",
+ "modSource": "phone-port-1228",
+ "modGitSha": "3f27d1776d3231ad78236b8e1c5a5f580aab9746",
  "modSourceDirty": false,
  "count": 1131,
  "byKind": {
@@ -403,7 +403,7 @@
    "field": "PET_LEVEL",
    "index": null,
    "file": "src/main/java/com/killer560/hub/auction/AuctionHouseApi.java",
-   "line": 81,
+   "line": 80,
    "regex": "^\\[Lvl (\\d+)]",
    "flags": null,
    "kind": "field",
