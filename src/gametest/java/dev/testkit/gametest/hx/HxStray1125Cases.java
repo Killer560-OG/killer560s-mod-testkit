@@ -479,7 +479,7 @@ final class HxStray1125Cases {
                 c.check(reaims >= cycles, "the first hop was not aimed again from where the server had him (" + reaims + ")");
             }
             if (st != null) {
-                SameTick.judge(c, st, "Mid-air first hops", SameTick.Expect.ACTED);
+                SameTick.judge(c, st, "Mid-air first hops", SameTick.Expect.MET);
                 st = null;
             }
         } finally {

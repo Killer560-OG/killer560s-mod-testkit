@@ -119,7 +119,7 @@ final class HxQuizWarp1129Cases {
                     + " rode the warp item)");
             c.check(landed <= legs + 1, landed + " warps landed for " + legs + " leg(s) (his clicks warped him)");
             if (st != null) {
-                SameTick.judge(c, st, "quiz warp", SameTick.Expect.ACTED);
+                SameTick.judge(c, st, "quiz warp", SameTick.Expect.MET);
                 st = null;
             }
         } finally {

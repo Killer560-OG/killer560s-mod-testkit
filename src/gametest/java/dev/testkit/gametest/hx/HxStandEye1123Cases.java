@@ -222,7 +222,7 @@ final class HxStandEye1123Cases {
                 }
             }
             if (st != null) {
-                SameTick.judge(c, st, "Standing-eye hops", SameTick.Expect.ACTED);
+                SameTick.judge(c, st, "Standing-eye hops", SameTick.Expect.MET);
                 st = null;
             }
         } finally {

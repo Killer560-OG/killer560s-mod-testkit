@@ -108,7 +108,7 @@ final class InvSortGfs1202GrimCases {
             }
             List<String> gfs = c.hx().commands(since).stream().filter(x -> x.startsWith("gfs ")).toList();
             c.check(gfs.equals(List.of("gfs ender_pearl 5")), "want exactly one /gfs ender_pearl 5: " + gfs);
-            SameTick.judge(c, st, act + " in the /gfs tick", act.equals("attack") ? SameTick.Expect.ACTED : SameTick.Expect.SHARE);
+            SameTick.judge(c, st, act + " in the /gfs tick", act.equals("attack") ? SameTick.Expect.MET : SameTick.Expect.SHARE);
         } finally {
             SameTick fst = st;
             if (fst != null) {

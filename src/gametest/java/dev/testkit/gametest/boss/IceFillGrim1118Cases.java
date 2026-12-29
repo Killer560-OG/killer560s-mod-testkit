@@ -268,7 +268,7 @@ final class IceFillGrim1118Cases {
                 SameTick s2 = st;
                 st = null;
                 SameTick.judge(c, s2, "auto ice fill hop", locked ? SameTick.Expect.SHARE
-                        : a == SameTick.Act.USE ? SameTick.Expect.ACTED
+                        : a == SameTick.Act.USE ? SameTick.Expect.MET
                         : a == SameTick.Act.USE_CLICK || a == SameTick.Act.DIG ? SameTick.Expect.APART : SameTick.Expect.SHARE);
             }
             c.check(c.scenario().flags().size() == flags0, "GrimAC flagged Auto Ice Fill's hops (" + act + ")");

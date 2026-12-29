@@ -305,7 +305,7 @@ final class BossAuraTurnCases {
                 if (noRotate) {
                     c.check(rots == 0, "No Rotate sent " + rots + " rotation move(s)");
                     dev.testkit.gametest.SameTick.judge(c, st, "lever aura no rotate, his " + act,
-                            act == dev.testkit.gametest.SameTick.Act.USE ? dev.testkit.gametest.SameTick.Expect.SHARE : dev.testkit.gametest.SameTick.Expect.ACTED);
+                            act == dev.testkit.gametest.SameTick.Act.USE ? dev.testkit.gametest.SameTick.Expect.SHARE : dev.testkit.gametest.SameTick.Expect.MET);
                     st = null;
                     return; // flags are the documented cost: listed above, never judged
                 }
@@ -316,7 +316,7 @@ final class BossAuraTurnCases {
             }
             dev.testkit.gametest.SameTick.judge(c, st, "lever aura 50 ms, his " + act,
                     act == dev.testkit.gametest.SameTick.Act.SWAP || act == dev.testkit.gametest.SameTick.Act.TP
-                            ? dev.testkit.gametest.SameTick.Expect.ACTED
+                            ? dev.testkit.gametest.SameTick.Expect.MET
                             : act == dev.testkit.gametest.SameTick.Act.ATTACK ? dev.testkit.gametest.SameTick.Expect.APART
                             : dev.testkit.gametest.SameTick.Expect.SHARE);
             st = null;
