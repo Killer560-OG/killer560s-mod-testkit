@@ -17765,7 +17765,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                         p -> left ? dev.testkit.compat.McPackets.isSwing(p)
                                 : p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 3, 4)
                         .digAnywhereWhen(() -> true)
-                        .forceWhen(() -> o.acting || o.inSwingTick == null && (o.due || o.owed))) : null; : null;
+                        .forceWhen(() -> o.acting || o.inSwingTick == null && (o.due || o.owed))) : null;
         // A swap or a menu before the swing's own tick is taken back by Auto Clear or makes vanilla ignore his press.
         if (left && (swap || act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK)) {
             o.inSwingTick = () -> st.injectNow(net.minecraft.client.Minecraft.getInstance());
