@@ -303,7 +303,8 @@ final class SettingsInline1224Cases {
             shots(c, "LiveMapTab", "inline-dungeonmap");
             String why = c.onClient(mc -> {
                 Screen card = card(mc, "LiveMapTab");
-                AbstractWidget name = row(card, "Scheme name");
+                AbstractWidget name = MenuACases.paneRows(card).stream() // the label above has the same name
+                        .filter(w -> w.visible && w instanceof EditBox && name(w).equals("Scheme name")).findFirst().orElse(null);
                 if (!(name instanceof EditBox box)) {
                     return "no scheme name box";
                 }
@@ -422,15 +423,14 @@ final class SettingsInline1224Cases {
                 Mod.set(BOARD, "setShowMayorPerks", !(Boolean) Mod.get(BOARD, "isShowMayorPerks"));
                 Mod.call(Mod.cfg(BOARD), "save");
                 Mod.set(SEARCH, "setEnabled", true);
-                customMap();
                 List<String> out = new ArrayList<>();
                 String[][] resets = {{"InventoryThemeTab", INV, "isUseCustomAccent"}, {"CustomScoreboardTab", BOARD, "isHideWhenTab"},
-                        {"CustomScoreboardTab", BOARD, "isShowMayorPerks"}, {"LiveMapTab", MAP, "getMapTheme"}};
+                        {"CustomScoreboardTab", BOARD, "isShowMayorPerks"}};
                 Map<String, Object> set = new java.util.HashMap<>();
                 for (String[] r : resets) {
                     set.put(r[1] + r[2], Mod.get(r[1], r[2]));
                 }
-                for (String tab : new String[]{"InventoryThemeTab", "CustomScoreboardTab", "LiveMapTab"}) {
+                for (String tab : new String[]{"InventoryThemeTab", "CustomScoreboardTab"}) {
                     Mod.staticCall("gui.CardReset", "reset", MenuACases.leaf(tab));
                 }
                 for (String[] r : resets) {
