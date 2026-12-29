@@ -332,9 +332,10 @@ final class AhPolish1214Cases {
 
     static void bazaar(Session c) throws Exception {
         try (BazaarV3Cases.Env env = new BazaarV3Cases.Env(c)) {
-            String huge = "ENCHANTED_DIAMOND";
+            // In the tab's first group, so the huge numbers are on screen at every size.
+            String huge = "ENCHANTED_COBBLESTONE";
             String cat = BazaarV3Cases.categoryOf(c, huge);
-            BazaarV3Cases.feedAll(c, Map.of(huge, new double[]{1.0, 16_000_000.0}, "ENCHANTED_DIAMOND_BLOCK",
+            BazaarV3Cases.feedAll(c, Map.of(huge, new double[]{1.0, 16_000_000.0}, "COBBLESTONE",
                     new double[]{0.1, 160_000_000_000.0}));
             c.ctx().runOnClient(mc -> Mod.set("auction.AuctionConfig", "setLastBazaarSort",
                     Mod.enumValue("auction.AuctionConfig$BazaarSortMode", "SPREAD_HIGH")));
@@ -385,7 +386,7 @@ final class AhPolish1214Cases {
             }
             BazaarV3Cases.setWindow(c, 1920, 1080, 2);
             BazaarV3Cases.openScreen(c);
-            String[][] views = {{"farming", "Farming"}, {"search", "diamond"}, {"product", huge}};
+            String[][] views = {{"farming", "Farming"}, {"search", "cobble"}, {"product", huge}};
             for (String[] v : views) {
                 c.ctx().runOnClient(mc -> {
                     switch (v[0]) {
