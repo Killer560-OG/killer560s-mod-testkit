@@ -16240,6 +16240,79 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
      * reach from where he stands: Auto Secret warps onto a stand by it first. His action then starts with the plan, so it
      * meets that warp, the swap to the breaker, the turn and the dig.
      */
+    /** WireCapture with each dig's block and each move's look and place written out. */
+    private static void startDigWire() {
+        dev.testkit.harness.WireCapture.describe = p -> {
+            if (p instanceof net.minecraft.network.protocol.game.ServerboundPlayerActionPacket a) {
+                return a.getAction() + " " + a.getPos().getX() + " " + a.getPos().getY() + " " + a.getPos().getZ();
+            }
+            if (p instanceof net.minecraft.network.protocol.game.ServerboundMovePlayerPacket m) {
+                return (m.hasRotation() ? "r " + m.getYRot(0) + " " + m.getXRot(0) : "r - -")
+                        + (m.hasPosition() ? " " + m.getX(0) + " " + m.getY(0) + " " + m.getZ(0) : "");
+            }
+            return String.valueOf(p);
+        };
+        dev.testkit.harness.WireCapture.start();
+    }
+
+    /** On the wire: every dig's block is struck by the look the server heard last or the one before it, and his click and a dig
+     *  shared a tick. */
+    private static void checkDigWire(ClientGameTestContext ctx, Session c) {
+        List<dev.testkit.harness.WireCapture.Sent> wire = ctx.computeOnClient(mc -> {
+            List<dev.testkit.harness.WireCapture.Sent> l = dev.testkit.harness.WireCapture.snapshot();
+            dev.testkit.harness.WireCapture.stop();
+            return l;
+        });
+        float[] look = null;
+        float[] before = null;
+        Vec3 feet = null;
+        int digs = 0;
+        int together = 0;
+        List<String> off = new ArrayList<>();
+        boolean dug = false;
+        boolean used = false;
+        for (dev.testkit.harness.WireCapture.Sent x : wire) {
+            if (x.type().contains("client_tick_end")) {
+                together += dug && used ? 1 : 0;
+                dug = used = false;
+            }
+            used |= x.type().equals("minecraft:use_item_on") || x.type().equals("minecraft:use_item");
+            String[] t = x.text().split(" ");
+            if (x.type().startsWith("minecraft:move_player")) {
+                if (!t[1].equals("-")) {
+                    before = look;
+                    look = new float[]{Float.parseFloat(t[1]), Float.parseFloat(t[2])};
+                }
+                if (t.length > 3) {
+                    feet = new Vec3(Double.parseDouble(t[3]), Double.parseDouble(t[4]), Double.parseDouble(t[5]));
+                }
+            } else if (x.type().equals("minecraft:player_action") && t[0].equals("START_DESTROY_BLOCK")) {
+                digs++;
+                dug = true;
+                net.minecraft.core.BlockPos at = new net.minecraft.core.BlockPos(Integer.parseInt(t[1]), Integer.parseInt(t[2]),
+                        Integer.parseInt(t[3]));
+                if (!digStruck(feet, look, at) && !digStruck(feet, before, at)) {
+                    off.add(at.toShortString() + " looks " + java.util.Arrays.toString(look) + " then " + java.util.Arrays.toString(before));
+                }
+            }
+        }
+        c.note("dig wire: " + digs + " dig(s), " + together + " tick(s) with a dig and his click, off their look " + off);
+        check(digs > 0 && together > 0, "no tick carried a dig and his click (digs " + digs + ")");
+        check(off.isEmpty(), "a dig went on a look the server had not heard: " + off);
+    }
+
+    private static boolean digStruck(Vec3 feet, float[] look, net.minecraft.core.BlockPos at) {
+        if (feet == null || look == null) return false;
+        for (double eye : new double[]{1.62, 1.27, 0.4}) {
+            if ((Boolean) ModUnderTest.staticCall("com.killer560.hub.util.DigAim", "strikes",
+                    new Class<?>[]{Vec3.class, double.class, float.class, float.class, net.minecraft.core.BlockPos.class},
+                    new Object[]{feet, eye, look[0], look[1], at})) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static void casePocket(Session c, boolean breaker, dev.testkit.gametest.SameTick.Act act, boolean hall) {
         ClientGameTestContext ctx = c.ctx();
         String as = "com.killer560.hub.autosecret.AutoSecretFeature";
@@ -16291,6 +16364,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 t.allow(NOWAY_ACT_TICKS);
                 return t;
             });
+            boolean wired = breaker && act == dev.testkit.gametest.SameTick.Act.USE_CLICK;
+            if (wired) {
+                ctx.runOnClient(mc -> startDigWire());
+            }
             Boolean started = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(as, "start"));
             check(Boolean.TRUE.equals(started), "Auto Secret refused to start");
             Runnable perTick = () -> {
@@ -16321,6 +16398,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 ctx.runOnClient(mc -> his.close());
             }
             s = stopSampling(ctx);
+            if (wired) {
+                checkDigWire(ctx, c);
+            }
             printTrace("pocket", s);
             for (String l : LogTap.since(m)) {
                 if (l.contains("[AutoSecret]") || l.contains("[Path] ") || l.contains("Breaker dig")) {
@@ -16357,6 +16437,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 c.server().command("kill @e[tag=nowayhit]");
             }
             setBlocks(ctx, gone);
+            ctx.runOnClient(mc -> {
+                dev.testkit.harness.WireCapture.stop();
+                dev.testkit.harness.WireCapture.describe = null;
+            });
             writeRoute(ctx, null);
         }
     }
