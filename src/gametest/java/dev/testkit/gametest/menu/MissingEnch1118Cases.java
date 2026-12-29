@@ -99,7 +99,9 @@ final class MissingEnch1118Cases {
             c.check(!has(miss, "Knockback"), "Knockback must never be listed: " + miss);
             c.check(!has(miss, "Sharpness") && !has(miss, "Critical"), "an enchant the item has was listed: " + miss);
             c.check(!has(miss, "Triple-Strike"), "Triple-Strike conflicts with First Strike: " + miss);
-            c.check(!has(miss, "Drain") && !has(miss, "Mana Steal"), "Drain / Mana Steal conflict with Life Steal: " + miss);
+            c.check(!has(miss, "Mana Steal"), "Mana Steal conflicts with Life Steal: " + miss);
+            c.check(has(miss, "Drain"), "Drain no longer conflicts with Life Steal: " + miss);
+            c.check(!has(miss, "Luck") && !has(miss, "Divine Gift"), "an enchant that left the game was listed: " + miss);
             c.check(!miss.toLowerCase().contains("soul eater") && !miss.toLowerCase().contains("chimera") && !miss.toLowerCase().contains("ultimate"),
                     "an ultimate was listed: " + miss);
             c.check(section(t, "Below Max Level").isEmpty(), "below-max list shown while its switch is off: " + t);

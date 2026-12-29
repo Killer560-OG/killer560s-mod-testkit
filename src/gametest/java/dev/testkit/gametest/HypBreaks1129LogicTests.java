@@ -82,7 +82,7 @@ public class HypBreaks1129LogicTests implements FabricClientGameTest {
         int[] looting = tiers.get("looting");
         if (looting == null || looting[1] != 7) p.add("Enchant Colors' Looting top is " + (looting == null ? "missing" : looting[1]) + ", expected 7");
         int[] butcher = tiers.get("butcher");
-        if (butcher == null || butcher[1] != 6) p.add("Enchant Colors has no Butcher range (1-6): " + (butcher == null ? "missing" : butcher[1]));
+        if (butcher == null || butcher[1] != 7) p.add("Enchant Colors has no Butcher range (1-7): " + (butcher == null ? "missing" : butcher[1]));
         Map<String, String> abbr = (Map<String, String>) Mod.field("slottext.SlotTextFeature", "ABBREVIATIONS");
         if (!"LO".equals(abbr.get("looting_new"))) p.add("Slot Text has no looting_new abbreviation: " + abbr.get("looting_new"));
         if (abbr.get("butcher") == null) p.add("Slot Text has no butcher abbreviation");
