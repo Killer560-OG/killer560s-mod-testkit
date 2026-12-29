@@ -1,14 +1,14 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-29T14:29:27",
- "modSource": "batch",
- "modGitSha": "c740043bdf6450a5d1194e23fd9b967cebb958ff",
+ "generatedAt": "2026-12-29T14:35:12",
+ "modSource": "batchb",
+ "modGitSha": "f46748153c6c2400b451c336dd9d3621c0313421",
  "modSourceDirty": false,
- "count": 1134,
+ "count": 1136,
  "byKind": {
   "dynamic": 18,
   "element": 63,
-  "field": 1004,
+  "field": 1006,
   "local": 49
  },
  "unresolved": 185,
@@ -3103,7 +3103,7 @@
    "field": "GAINED",
    "index": null,
    "file": "src/main/java/com/killer560/hub/chocolatefactory/CfStrays.java",
-   "line": 25,
+   "line": 27,
    "regex": "(?:(?:gained|received) \\+?|^\\+)([\\d,]+) Chocolate",
    "flags": null,
    "kind": "field",
@@ -3115,7 +3115,7 @@
    "field": "AMOUNT",
    "index": null,
    "file": "src/main/java/com/killer560/hub/chocolatefactory/CfStrays.java",
-   "line": 26,
+   "line": 28,
    "regex": "\\+([\\d,]+) Chocolate",
    "flags": null,
    "kind": "field",
@@ -13512,6 +13512,30 @@
    "flags": null,
    "kind": "field",
    "expr": "\"[A-Za-z0-9_]{1,16}\""
+  },
+  {
+   "id": "whatsnew.WhatsNewData#BRACKETS",
+   "cls": "whatsnew.WhatsNewData",
+   "field": "BRACKETS",
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/whatsnew/WhatsNewData.java",
+   "line": 34,
+   "regex": " ?\\([^()]*\\)?",
+   "flags": null,
+   "kind": "field",
+   "expr": "\" ?\\\\([^()]*\\\\)?\""
+  },
+  {
+   "id": "whatsnew.WhatsNewData#PHRASE_END",
+   "cls": "whatsnew.WhatsNewData",
+   "field": "PHRASE_END",
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/whatsnew/WhatsNewData.java",
+   "line": 36,
+   "regex": "(?<=\\w{4})\\.(?= )|[;:](?= )|, (?=(?:and|so|but|which|with|instead|even|not) )|$",
+   "flags": null,
+   "kind": "field",
+   "expr": "\"(?<=\\\\w{4})\\\\.(?= )|[;:](?= )|, (?=(?:and|so|but|which|with|instead|even|not) )|$\""
   },
   {
    "id": "witherdoors.WitherDoorsFeature#MORT_START",
