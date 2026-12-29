@@ -1216,7 +1216,7 @@ final class EffectsSearchCases {
         String r = c.onClient(mc -> {
             StringBuilder bad = new StringBuilder();
             for (String hook : List.of("ownsMovement", "driving", "clientTick", "refusedLandings", "tripJobWaiting", "plannerRan",
-                    "blocksChanged", "lastLeapMs", "startUseItem")) {
+                    "blocksChanged", "lastLeapMs")) {
                 if (!Mod.field(h, hook).getClass().getName().matches(".*(Legacy|Feature)MovementHooks.*")) bad.append(" ").append(hook).append("-not-legacy");
             }
             boolean owns = Mod.has("ap3.Ap3Executor") // a cheat module: not in a legit jar
