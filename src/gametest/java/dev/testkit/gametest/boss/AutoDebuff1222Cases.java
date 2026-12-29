@@ -912,8 +912,9 @@ final class AutoDebuff1222Cases {
             int hit = 0;
             int asked = 0;      // mask swaps
             double top = FLOOR;
-            // His use key takes ticks of the hand Human Mode locks: the same three Wither Impacts need the dragon longer.
-            int stay = kind.ticks() + (human && kind == Kind.WALK && act == SameTick.Act.USE_KEY ? 15 : 0);
+            // His use key and scrolls take ticks of the hand Human Mode locks: the same hits need the dragon longer.
+            boolean longer = human && kind == Kind.WALK && (act == SameTick.Act.USE_KEY || act == SameTick.Act.SWAP);
+            int stay = kind.ticks() + (longer ? 30 : 0);
             for (int i = 0; i < 420 && !(!two && came == 1 && w.age >= stay); i++) {
                 int left = c.onClient(mc -> left());
                 if (act == SameTick.Act.TP) {
@@ -1012,6 +1013,13 @@ final class AutoDebuff1222Cases {
                     }
                     burst(c, spots[spots.length - 1]);
                     w.secondAt = c.onClient(mc -> w.now) + 103;
+                }
+                // The ice Hypixel's spray leaves: without it the wand goes again off cooldown, inside the longer stay.
+                if (longer && !w.sprays.isEmpty()) {
+                    c.onClient(mc -> {
+                        Mod.setField(Mod.enumValue(DRAGON, "RED"), "sprayed", true);
+                        return null;
+                    });
                 }
                 if (redAt > 0 && w.now >= redAt) {
                     redAt = -1;
