@@ -289,13 +289,23 @@ public class SimMobGround1228Tests implements FabricClientGameTest {
                 }
             }
         }
+        // The room's own tiles only: past the grid's edge roomAtWorld still names it, and the flood never ends.
+        int[] box = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
+        for (int t : (int[]) Mod.call(layout, "tiles", r)) {
+            BlockPos c = (BlockPos) Mod.staticCall(LAYOUT, "cellCenter", t % GRID, t / GRID);
+            box[0] = Math.min(box[0], c.getX() - 16);
+            box[1] = Math.min(box[1], c.getZ() - 16);
+            box[2] = Math.max(box[2], c.getX() + 16);
+            box[3] = Math.max(box[3], c.getZ() + 16);
+        }
         Map<Long, Boolean> inRoom = new java.util.HashMap<>();
         int top = ((BlockPos) Mod.staticCall(LAYOUT, "cellCenter", 0, 0)).getY() + 40;
         while (!queue.isEmpty()) {
             BlockPos p = queue.poll();
             for (Direction d : Direction.values()) {
                 BlockPos n = p.relative(d);
-                if (n.getY() > level.getMinY() && n.getY() < top && !seen.contains(n) && passable(level, n)
+                if (n.getY() > level.getMinY() && n.getY() < top && !seen.contains(n)
+                        && n.getX() >= box[0] && n.getZ() >= box[1] && n.getX() <= box[2] && n.getZ() <= box[3] && passable(level, n)
                         && inRoom.computeIfAbsent(BlockPos.asLong(n.getX(), 0, n.getZ()), k ->
                         (Integer) Mod.call(layout, "roomAtWorld", n.getX() + 0.5, n.getZ() + 0.5) == r)) {
                     seen.add(n);
