@@ -76,6 +76,25 @@ public class SimMapWarmingTests extends SimMapWarpTests {
                     failures.add("tile " + t[0] + ": he did not get into the room");
                 }
             }
+            // A press whose search ran out of time on the half-built graph is planned again once the graph is warm.
+            if (targets.isEmpty() || !awaitWarm(ctx)) {
+                failures.add("no room left, or no warm graph, for the press that finds nothing");
+                return;
+            }
+            int[] t = farthest(ctx, targets);
+            long mark = LogTap.mark();
+            inPressTask = () -> {
+                dropEdges();
+                field("com.killer560.hub.livemap.autoclear.ClearExecutor", "testColdMiss", true);
+            };
+            String done = press(ctx, t[0], t[1], "press that finds nothing", new ArrayList<>(), false);
+            boolean again = LogTap.since(mark).stream().anyMatch(l -> l.contains("planning again once it is"));
+            System.out.println("[" + NAME + "] tile " + t[0] + " with nothing found: planned again " + again + ", "
+                    + (done == null ? "NOT there" : "there"));
+            if (!again || done == null) {
+                failures.add("tile " + t[0] + ": a press that found nothing on the warming graph was "
+                        + (again ? "planned again and did not get there" : "given up"));
+            }
         } finally {
             inPressTask = null;
             ctx.runOnClient(mc -> field("com.killer560.hub.livemap.autoclear.TripCache", "testDisabled", false));
