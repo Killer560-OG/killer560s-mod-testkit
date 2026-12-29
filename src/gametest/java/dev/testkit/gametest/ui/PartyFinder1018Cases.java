@@ -2,6 +2,7 @@ package dev.testkit.gametest.ui;
 
 import com.google.gson.JsonObject;
 import dev.testkit.compat.McCompat;
+import dev.testkit.gametest.hx.HxBlacklist1225Cases;
 import dev.testkit.gametest.mod.Mod;
 import dev.testkit.harness.PacketTrace;
 
@@ -784,6 +785,67 @@ final class PartyFinder1018Cases {
                 return null;
             });
         }
+    }
+
+    /**
+     * 1225-pf-blacklist (mod sweepfeat-blacklist-1225): a player on Player Blacklist who asks to join is turned away - the
+     * relay is told no, the inbox shows why with no Accept button - while the next one with the same stats is not; with
+     * Player Blacklist OFF they are judged like anyone else. No command goes to the server either way.
+     */
+    static void blacklisted(UiCase c) throws Exception {
+        List<String> sent = tapCommands();
+        byte[][] was = new byte[1][];
+        try {
+            reset(c);
+            String me = self(c);
+            c.onClient(mc -> {
+                was[0] = HxBlacklist1225Cases.take(true, false, "Bob_J griefer");
+                putStats("Bob_J", 45.0, 9000);
+                putStats("Carl_Z", 45.0, 9000);
+                Map<String, Integer> reqs = new LinkedHashMap<>();
+                reqs.put("cata", 40);
+                Mod.staticCall(F, "list", Mod.staticCall(F, "spec", Mod.enumValue(CAT, "DUNGEONS"), "M7", "s+ only", reqs, 5, false));
+                return null;
+            });
+            String listing = listingJson("aaaaaaaa0009", me, "M7", "{\"cata\":40}", 1, 5, "mod");
+            c.onClient(mc -> {
+                Mod.staticCall(F, "onUpsertForTest", "{\"listing\":" + listing + "}");
+                return null;
+            });
+            me(c, "{\"listing\":" + listing + ",\"requests\":[" + request("bbbbbbbb0091", "Bob_J") + ","
+                    + request("bbbbbbbb0092", "Carl_Z") + "],\"outgoing\":[]}");
+            c.ticks(5);
+            List<String> rows = rows(c);
+            List<String> answers = calls(c).stream().filter(x -> x.startsWith("POST /lfg/respond")).toList();
+            c.note("inbox " + rows + "; answers " + answers);
+            c.check(rows.contains("Bob_J REJECTED on your blacklist") && rows.contains("Carl_Z OK ") && rows.size() == 2, "the inbox shows " + rows);
+            c.check(answers.equals(List.of("POST /lfg/respond {\"requestId\":\"bbbbbbbb0091\",\"accept\":false}")), "the relay was told " + answers);
+            String why = c.onClient(mc -> String.valueOf(Mod.staticCall(F, "accept", "bbbbbbbb0091")));
+            c.check(sent.isEmpty() && !why.equals("null"), "Bob_J could still be accepted (" + why + "), sent " + sent);
+
+            c.onClient(mc -> {
+                Mod.call(HxBlacklist1225Cases.cfg(), "setEnabled", false);
+                return null;
+            });
+            me(c, "{\"listing\":" + listing + ",\"requests\":[" + request("bbbbbbbb0093", "Bob_J") + "],\"outgoing\":[]}");
+            c.ticks(5);
+            List<String> off = rows(c);
+            c.check(off.contains("Bob_J OK "), "with Player Blacklist OFF the inbox shows " + off);
+        } finally {
+            PacketTrace.tap = null;
+            c.onClient(mc -> {
+                HxBlacklist1225Cases.giveBack(was[0]);
+                Mod.staticCall(F, "resetForTest");
+                restoreGate();
+                return null;
+            });
+        }
+    }
+
+    /** The leader's inbox as the menu shows it: "NAME VERDICT why". */
+    private static List<String> rows(UiCase c) {
+        return c.onClient(mc -> ((List<?>) Mod.staticCall(F, "inboxRows")).stream()
+                .map(r -> Mod.call(Mod.call(r, "request"), "joiner") + " " + Mod.call(r, "verdict") + " " + Mod.call(r, "why")).toList());
     }
 
     static void noLabel(UiCase c) throws Exception {

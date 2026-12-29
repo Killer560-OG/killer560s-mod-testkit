@@ -17,7 +17,7 @@ import java.util.Map;
  *   <li>defaults: with its config file deleted and reloaded, Chunk Cache, Party Interop and Dungeon Queue's
  *       "Disable on Leave/Kick" read ON - and the file really was gone (the load did not just keep the old instance);</li>
  *   <li>removed: Party Interop's "Log Pickups", Auto Kick's "Action Mode" (Warn Only), Dungeon Queue's "Style Preview"
- *       toggle (the preview itself is always built) and Wither Doors' "Through Walls" - each tab is opened through the
+ *       toggle (the preview itself is always built) and Wither Doors' "Show All Doors" - each tab is opened through the
  *       real menu and must build rows (so an empty list cannot pass);</li>
  *   <li>Architect's First Draft: "Auto Get From Sack" only on the cheat jar, last, under a red cheat header.</li>
  * </ul>
@@ -79,7 +79,7 @@ final class DocSmall1014Cases {
             c.check(q.stream().anyMatch(l -> l.equals("Party Finder Style Preview")),
                     "Dungeon Queue: the style preview panel is not built (it should always show)");
             if (cheat) {
-                gone(c, "Wither Doors", "Show All Doors:", "through walls");
+                gone(c, "Wither Doors", "Show All Doors:");
             }
             List<String> a = new ArrayList<>(DungeonB2Cases.labels(c, DungeonB2Cases.openTab(c, "Architect's First Draft")));
             // the menu's own Toggle Keybind row ends the drawer (mod doc-menu-1101); the feature's rows come before it
