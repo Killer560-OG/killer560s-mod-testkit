@@ -45,6 +45,8 @@ final class IceFillGrim1118Cases {
     private static volatile int chestStep; // 0 no, 1 start this tick, 2 running
     private static volatile int chestTicks;
     private static volatile int chestClickAt;
+    /** What the chest step in the tick hook threw (a jar without the methods): a hook that throws takes the client down. */
+    private static volatile Throwable broke;
 
     private IceFillGrim1118Cases() {
     }
@@ -81,16 +83,20 @@ final class IceFillGrim1118Cases {
                 }
                 return;
             }
-            if (withChest && driving && mc.player != null) {
-                if (!landed && sentTo == TILES - 1) {
-                    Mod.staticCall(AUTO, "aimAheadForTest", mc, CHEST, point(TILES - 1));
-                } else if (chestStep > 0) {
-                    Mod.staticCall(AUTO, "chestForTest", mc, CHEST, chestStep == 1);
-                    chestStep = 2;
-                    chestTicks++;
-                    if (chestTicks == 1) {
-                        chestClickAt = (Integer) Mod.staticCall(AUTO, "chestClicksForTest") > 0 ? 1 : 0;
+            if (withChest && broke == null && driving && mc.player != null) {
+                try {
+                    if (!landed && sentTo == TILES - 1) {
+                        Mod.staticCall(AUTO, "aimAheadForTest", mc, CHEST, point(TILES - 1));
+                    } else if (chestStep > 0) {
+                        Mod.staticCall(AUTO, "chestForTest", mc, CHEST, chestStep == 1);
+                        chestStep = 2;
+                        chestTicks++;
+                        if (chestTicks == 1) {
+                            chestClickAt = (Integer) Mod.staticCall(AUTO, "chestClicksForTest") > 0 ? 1 : 0;
+                        }
                     }
+                } catch (Throwable t) {
+                    broke = t;
                 }
             }
             if (!driving || mc.player == null || !landed || at >= TILES - 1 || sentTo >= 0) {
@@ -116,6 +122,7 @@ final class IceFillGrim1118Cases {
         chaining = act.startsWith("chain");
         withChest = act.startsWith("chest");
         chestStep = 0;
+        broke = null;
         mostAhead = 0;
         SameTick.Act a = switch (act.startsWith("chain-") || act.startsWith("chest-") ? act.substring(6) : act) {
             case "use" -> SameTick.Act.USE;
@@ -196,6 +203,7 @@ final class IceFillGrim1118Cases {
                     }
                     c.ctx().waitTick();
                 }
+                c.check(broke == null, "the chest step hook threw: " + broke);
                 if (withChest) {
                     long since = c.hx().head();
                     chestTicks = 0;

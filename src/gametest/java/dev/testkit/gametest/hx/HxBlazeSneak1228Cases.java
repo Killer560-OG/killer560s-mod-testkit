@@ -22,6 +22,8 @@ final class HxBlazeSneak1228Cases {
     private static volatile int tick;
     private static volatile int span;
     private static boolean hooked;
+    /** What the tick hook threw (a jar without the method): a hook that throws takes the whole client down. */
+    private static volatile Throwable broke;
 
     private HxBlazeSneak1228Cases() {
     }
@@ -42,9 +44,14 @@ final class HxBlazeSneak1228Cases {
                 return;
             }
             // Within the entry's 40 ticks it holds the sneak, past them it lets go.
-            Mod.setField(BLAZE, "ticks", tick++ / span % 2 == 0 ? 1 : 99);
-            Mod.setField(BLAZE, "endedSent", false);
-            Mod.staticCall(BLAZE, "entrySneak", mc, mc.player, "Lower Blaze");
+            try {
+                Mod.setField(BLAZE, "ticks", tick++ / span % 2 == 0 ? 1 : 99);
+                Mod.setField(BLAZE, "endedSent", false);
+                Mod.staticCall(BLAZE, "entrySneak", mc, mc.player, "Lower Blaze");
+            } catch (Throwable t) {
+                broke = t;
+                driving = false;
+            }
         });
     }
 
@@ -54,6 +61,7 @@ final class HxBlazeSneak1228Cases {
             return;
         }
         hook();
+        broke = null;
         BlockPos door = null;
         SameTick st = null;
         try (HxKit.Settings on = new HxKit.Settings(c).with("autopuzzles.AutoPuzzlesConfig", "AutoPuzzlesMasterEnabled", true)
@@ -82,6 +90,7 @@ final class HxBlazeSneak1228Cases {
                     }
                     driving = false;
                 }
+                c.check(broke == null, "the entry sneak hook threw: " + broke);
                 SameTick s2 = st;
                 st = null;
                 SameTick.judge(c, s2, "blaze entry sneak " + (start ? "start" : "end"), SameTick.Expect.SHARE);
