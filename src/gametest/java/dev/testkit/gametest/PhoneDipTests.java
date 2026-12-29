@@ -16,15 +16,19 @@ import java.util.concurrent.CompletableFuture;
 /**
  * 1228-phone-dip (mod phone-recover-1228): the picture on a phone whose signal is weak or drops for a moment. The stand-in router carries every
  * packet both ways at a set speed, with the delay and the loss a full line has; the game turns, so that there is always much to send.
+ * 1229-phone-late: a line that stands for a moment now and then does not make the phone show every picture later.
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class PhoneDipTests implements FabricClientGameTest {
 
-    private static final String NAME = "1228-phone-dip", TEST = "killer560.phoneport.gateway";
+    private static final String DIP = "1228-phone-dip", LATE = "1229-phone-late", TEST = "killer560.phoneport.gateway";
+    private static final List<String> ALL = List.of(DIP, LATE);
+    private static String NAME = DIP;
 
     private ClientGameTestContext ctx;
     private FakeGateway gw;
     private Object line;
+    private PhoneBrowser phone;
 
     /** One second of the picture. */
     private record Second(int air, int w, int h, double fps, double sent, double room, double trip, double lost, double qp, double target, String by, double took) {
@@ -36,6 +40,21 @@ public class PhoneDipTests implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
+        Throwable red = null;
+        for (String name : ALL) {
+            NAME = name;
+            try {
+                one(ctx);
+            } catch (Throwable t) {
+                // The others still run.
+                if (red == null) red = t;
+            }
+        }
+        if (red instanceof Error e) throw e;
+        if (red != null) throw new AssertionError(red);
+    }
+
+    private void one(ClientGameTestContext ctx) {
         if (Scenario.skip(NAME)) return;
         if (!Mod.has("phonelink.PhoneQuality") || !PhoneBrowser.here()) {
             Scenario.skipped(NAME, "needs a jar that measures the picture, and Chrome");
@@ -58,8 +77,8 @@ public class PhoneDipTests implements FabricClientGameTest {
                     Mod.set(PhoneKit.CFG, "setPort", true);
                 });
                 ctx.getInput().resizeWindow(1280, 720);
-                PhoneKit phone = PhoneKit.attach(ctx, false, false);
-                try (PhoneBrowser b = new PhoneBrowser(phone)) {
+                try (PhoneBrowser b = new PhoneBrowser(PhoneKit.attach(ctx, false, false))) {
+                    phone = b;
                     // Only the way through the router, so that all of it goes over the air.
                     b.offer = t -> t.replaceAll("(?m)^a=candidate:(?!560 ).*\\R", "");
                     b.answer = t -> t.replaceAll("(?m)^a=candidate:.*\\R", "");
@@ -69,7 +88,10 @@ public class PhoneDipTests implements FabricClientGameTest {
                     b.say(ctx, PhoneKit.body("view", "on", true, "fps", 60));
                     for (int i = 0; i < 200 && Mod.field("phonelink.PhoneDirect", "viewer") == null; i++) ctx.waitTick();
                     line = Mod.field(Mod.field("phonelink.PhoneDirect", "viewer"), "line");
-                    judge();
+                    switch (NAME) {
+                        case LATE -> late();
+                        default -> judge();
+                    }
                 }
             } catch (java.io.IOException e) {
                 throw new AssertionError(e);
@@ -91,6 +113,31 @@ public class PhoneDipTests implements FabricClientGameTest {
     private static void check(boolean ok, String what) {
         if (!ok) throw new AssertionError("[" + NAME + "] " + what);
         System.out.println("[" + NAME + "] ok: " + what);
+    }
+
+    private void late() {
+        run("start", 6000, 10);
+        for (int i = 0; i < 10; i++) {
+            gw.stand(180);
+            run("standing now and then", 6000, 1);
+        }
+        double[] a = held();
+        List<Second> all = new ArrayList<>();
+        for (int i = 0; i < 10; i++) {
+            gw.stand(180);
+            all.addAll(run("measured", 6000, 1));
+        }
+        double[] b = held();
+        double ms = (b[0] - a[0]) * 1000 / (b[1] - a[1]);
+        System.out.println(String.format(Locale.ROOT, "[%s] FACT the phone holds a picture back for %.0f ms, %.0f pictures in 10 s", NAME, ms, b[1] - a[1]));
+        check(b[1] - a[1] >= 300 && mean(all, Second::fps) >= 40, "pictures arrive: " + (b[1] - a[1]));
+        check(ms < 60, "the phone shows a picture when it has it, not " + Math.round(ms) + " ms later");
+    }
+
+    /** Seconds the phone held its pictures back in all, and how many it let go. */
+    private double[] held() {
+        String s = String.valueOf(phone.js(ctx, "[...(await pc.getStats()).values()].filter(o=>o.type=='inbound-rtp'&&o.kind=='video').map(o=>o.jitterBufferDelay+' '+o.jitterBufferEmittedCount)[0]", 400));
+        return java.util.Arrays.stream(s.split(" ")).mapToDouble(Double::parseDouble).toArray();
     }
 
     private void judge() {
