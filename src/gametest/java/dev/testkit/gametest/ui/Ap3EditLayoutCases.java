@@ -16,9 +16,9 @@ import java.util.TreeMap;
 
 /**
  * 1110-ui-ap3-edit-layout (mod ap3editspace-1110, cheat jar): the AP3 node editor's panel grows with the rows laid out, for
- * every node type, so nothing hangs below the border (Save and Cancel sat half outside it) and no row leaves a half empty.
+ * every node type, so nothing hangs below the border (Save and Cancel once sat half outside it) and no row leaves a half empty.
  * Per type, with the editor open (and again with the type dropdown open): every widget inside the panel, no two widgets
- * overlap, the Save/Cancel bottom sits 6-14 px above the panel's bottom edge, the panel is on screen, and each row of
+ * overlap, the lowest row ends just over the footer (the status line; a Crystal's is two lines high), the panel is on screen, and each row of
  * widgets reaches the panel's right padding (an empty right half would stop short).
  */
 final class Ap3EditLayoutCases {
@@ -27,7 +27,7 @@ final class Ap3EditLayoutCases {
     private static final String[] TYPES = {"ALIGN", "AXIS_ALIGN", "WALK", "RUN", "LEAP", "LEAP_COUNTER", "TERMINAL", "STOP", "LOOK",
             "BOOM", "STOPWATCH", "JUMP", "EDGE", "BLOCK", "FAST_ALIGN", "PATH", "NO_GO", "TERM_AURA", "USE", "BLINK_CHARGE",
             "BLINK_RELEASE", "CRYSTAL"};
-    private static final int PAD = 10;
+    private static final int PAD = 8;
 
     private Ap3EditLayoutCases() {
     }
@@ -124,17 +124,21 @@ final class Ap3EditLayoutCases {
                 c.check(!overlap, what + ": widgets overlap " + java.util.Arrays.toString(a) + " / " + java.util.Arrays.toString(b));
             }
         }
-        int pad = p[1] + p[3] - bottom;
-        c.check(pad >= 6 && pad <= 14, what + ": bottom padding " + pad + " (panel " + java.util.Arrays.toString(p) + ")");
+        // Under the lowest row: a gap of 1 to 4, the footer's status line, the panel's padding.
+        int gap = p[1] + p[3] - PAD - (what.startsWith("CRYSTAL") ? 18 : 10) - bottom;
+        c.check(gap >= 1 && gap <= 4, what + ": the lowest row ends " + gap + " over the footer (panel " + java.util.Arrays.toString(p) + ")");
         c.check(p[1] >= 0 && (p[1] + p[3] <= sh || p[1] <= 4), what + ": panel " + java.util.Arrays.toString(p) + " off a " + sh + " high screen");
         Map<Integer, Integer> rightByRow = new TreeMap<>();
         Map<Integer, Boolean> gridRow = new TreeMap<>();
         for (int[] a : r) {
+            if (a[1] < p[1] + 26) {
+                continue; // the header's Back
+            }
             // A ThemedEditBox is inset 5 px each side and 9 high inside its cell: its right edge is 5 px further out; rows go by centre.
             boolean box = a[3] == 9;
             rightByRow.merge(a[1] + a[3] / 2, a[0] + a[2] + (box ? 5 : 0), Math::max);
             // The open type list is a 4-column grid of equal buttons: its last row may legitimately stop short.
-            gridRow.merge(a[1] + a[3] / 2, a[2] == 67, Boolean::logicalAnd);
+            gridRow.merge(a[1] + a[3] / 2, a[2] == 73, Boolean::logicalAnd);
         }
         for (Map.Entry<Integer, Integer> e : rightByRow.entrySet()) {
             c.check(gridRow.get(e.getKey()) || Math.abs(e.getValue() - (p[0] + p[2] - PAD)) <= 1,

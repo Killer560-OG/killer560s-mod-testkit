@@ -477,9 +477,9 @@ final class ScreenSweepCases {
                     new Class<?>[]{Screen.class, String.class, String.class, String.class}, null, "abc1234", "dev-build", notes));
             themed(c, up, "Updated Popup", true);
             menuTheme(c, "AMBER");
-            press(c, widget(c, up, "OK"));
-            c.check(SocialCases.current(c) == null, "OK did not close the popup");
-            c.note("a real press on OK closed the popup");
+            press(c, widget(c, up, "Back"));
+            c.check(SocialCases.current(c) == null, "Back did not close the popup");
+            c.note("a real press on Back closed the popup");
 
             Object wl = c.onClient(mc -> Mod.cfg("windowlayout.WindowLayoutConfig"));
             int count = c.onClient(mc -> ((Number) Mod.call(wl, "getWindowsPerMonitor")).intValue());
@@ -492,8 +492,8 @@ final class ScreenSweepCases {
                 c.check(after != count, "a press on Windows: left the count at " + after);
                 c.note("Windows: stepped " + count + " -> " + after);
                 shot(c, "Window Layout", "Stepped Amber");
-                press(c, widget(c, w, "Cancel"));
-                c.check(SocialCases.current(c) == null, "Cancel did not close Window Layout");
+                press(c, widget(c, w, "Back"));
+                c.check(SocialCases.current(c) == null, "Back did not close Window Layout");
             } finally {
                 c.ctx().runOnClient(mc -> {
                     Mod.call(wl, "setWindowsPerMonitor", count);

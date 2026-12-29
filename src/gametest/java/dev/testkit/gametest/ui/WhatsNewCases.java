@@ -52,6 +52,13 @@ final class WhatsNewCases {
         return (Integer) Mod.field(s, f);
     }
 
+    /** How far the open update scrolls, once a frame has drawn it. */
+    private static int maxScroll(net.minecraft.client.Minecraft mc, Screen s) {
+        Frames.extract(mc, s, -1, -1);
+        Object page = Mod.field(s, "page");
+        return Math.max(0, (Integer) Mod.field(page, "total") - (Integer) Mod.field(page, "h"));
+    }
+
     private static Path shot(UiCase c, String label) {
         Path p = c.ctx().takeScreenshot(Report.fileName(c.name() + "-" + label));
         Path kept = Report.screenshot(c.name() + "-" + label, p);
@@ -108,10 +115,16 @@ final class WhatsNewCases {
             if (named(s, "< Newer").active || !named(s, "Older >").active) {
                 return "on the newest update Newer should be off and Older on";
             }
-            int cx = i(s, "chipX");
-            int cy = i(s, "chipY");
-            int cw = i(s, "chipW");
-            click(s, cx + cw + 4 + cw / 2, cy + 5);
+            List<AbstractWidget> chips = new java.util.ArrayList<>();
+            for (AbstractWidget w : Screens.getWidgets(s)) {
+                if (w.getY() == i(s, "top")) {
+                    chips.add(w);
+                }
+            }
+            if (chips.size() < 2) {
+                return "only " + chips.size() + " date chip(s)";
+            }
+            click(s, chips.get(1).getX() + chips.get(1).getWidth() / 2.0, chips.get(1).getY() + 5);
             if (i(s, "selected") != 1) {
                 return "clicking the second date chip selected " + i(s, "selected");
             }
@@ -127,15 +140,16 @@ final class WhatsNewCases {
             int best = 0;
             for (int k = 0; k < ups.size(); k++) {
                 Mod.call(s, "select", k);
-                if ((Integer) Mod.call(s, "maxScroll") > 0) {
+                if (maxScroll(mc, s) > 0) {
                     best = k;
                     break;
                 }
             }
             Mod.call(s, "select", best);
-            if ((Integer) Mod.call(s, "maxScroll") > 0) {
-                s.mouseScrolled(i(s, "boxX") + 20, i(s, "boxY") + 40, 0, -1);
-                if (i(s, "scroll") <= 0) {
+            if (maxScroll(mc, s) > 0) {
+                int[] at = Mod.area(s, "page");
+                s.mouseScrolled(at[0] + 20, at[1] + 40, 0, -1);
+                if ((Integer) Mod.field(Mod.field(s, "page"), "scroll") <= 0) {
                     return "the wheel did not scroll update " + best;
                 }
             } else {
@@ -149,9 +163,10 @@ final class WhatsNewCases {
         Path wn = shot(c, "screen");
         String box = c.onClient(mc -> {
             Screen s = McCompat.screen(mc);
-            int bx = i(s, "boxX");
-            int by = i(s, "boxY");
-            int bh = i(s, "boxH");
+            int[] at = Mod.area(s, "page");
+            int bx = at[0];
+            int by = at[1];
+            int bh = at[3];
             int accent = (Integer) Mod.field("gui.MenuStyle", "OR");
             try {
                 // The shot may be scaled from the window: map GUI units through its own size.

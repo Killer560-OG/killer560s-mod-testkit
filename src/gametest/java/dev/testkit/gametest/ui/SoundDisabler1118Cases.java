@@ -95,6 +95,18 @@ final class SoundDisabler1118Cases {
 
     static void tabCase(UiCase c) {
         try {
+            // Switched off, the card keeps only its own switch and what works without it, whatever Volume Sliders is set to.
+            c.onClient(mc -> {
+                Object cfg = Mod.cfg(CFG);
+                Mod.call(cfg, "setEnabled", false);
+                Mod.call(cfg, "setVolumeSliders", true);
+                return null;
+            });
+            List<String> closed = c.onClient(mc -> labels());
+            c.note("rows with Sound Disabler OFF: " + closed);
+            c.check(closed.contains("Custom Sounds"), "no Custom Sounds button while Sound Disabler is off: " + closed);
+            c.check(closed.stream().noneMatch(l -> l.startsWith("Volume Sliders")) && volumeRows(closed) == 0,
+                    "Sound Disabler OFF still shows Volume Sliders or a slider: " + closed);
             c.onClient(mc -> {
                 Object cfg = Mod.cfg(CFG);
                 Mod.call(cfg, "setEnabled", true);
@@ -186,16 +198,6 @@ final class SoundDisabler1118Cases {
         });
     }
 
-    private static int priv(Object screen, String name) {
-        try {
-            Method m = screen.getClass().getDeclaredMethod(name);
-            m.setAccessible(true);
-            return (Integer) m.invoke(screen);
-        } catch (ReflectiveOperationException e) {
-            throw new AssertionError("no " + name + " on the screen", e);
-        }
-    }
-
     private static boolean click(Screen s, double x, double y) {
         MouseButtonEvent ev = new MouseButtonEvent(x, y, new MouseButtonInfo(dev.testkit.compat.McKeys.mouse(0), 0));
         boolean took = s.mouseClicked(ev, false);
@@ -263,9 +265,10 @@ final class SoundDisabler1118Cases {
             search(c, "note block harp");
             c.check(listed(c).get(0).equals(harp), "row 0 is " + listed(c).get(0) + ", wanted " + harp);
             int[] p = c.onClient(mc -> {
-                Screen s = McCompat.screen(mc);
-                int[] b = (int[]) Mod.call(s, "themedPanelBounds");
-                return new int[]{b[1] + 70 + 10, priv(s, "sliderX"), priv(s, "muteX"), priv(s, "playX")};
+                // Row 0 from its right end: Preview (18 wide), Mute (44), then the slider.
+                int[] row = Mod.row(McCompat.screen(mc), "list", 0);
+                int right = row[0] + row[2];
+                return new int[]{row[1] + row[3] / 2, right - 166, right - 66, right - 20};
             });
             int sliderW = 96;
             c.onClient(mc -> click(McCompat.screen(mc), p[1] + sliderW * 0.75, p[0]));
@@ -298,7 +301,7 @@ final class SoundDisabler1118Cases {
             press(c, "Reset all");
             int still = c.onClient(mc -> (Integer) Mod.call(Mod.cfg(CFG), "soundCount"));
             c.check(still == 1, "the first Reset all click cleared the list (" + still + " left): it needs a confirming second click");
-            press(c, "Click again");
+            press(c, "Sure?");
             int left = c.onClient(mc -> (Integer) Mod.call(Mod.cfg(CFG), "soundCount"));
             c.check(left == 0, "Reset all after the second click left " + left + " changed sound(s)");
             c.check(listed(c).isEmpty(), "Changed only still lists " + listed(c) + " after Reset all");

@@ -26,7 +26,7 @@ final class BfScroll1130Cases {
     }
 
     private static int scroll(Session c, Screen s) {
-        return c.onClient(mc -> SocialCases.intField(s, "scroll"));
+        return c.onClient(mc -> SocialCases.intField(Mod.field(s, "list"), "scroll"));
     }
 
     private static void cursor(Session c, double gx, double gy) {
@@ -56,16 +56,23 @@ final class BfScroll1130Cases {
             });
             Screen s = SocialCases.open(c, BF_SCREEN);
             c.ctx().waitTicks(2);
-            int listX = c.onClient(mc -> SocialCases.intField(s, "listX"));
-            int listY = c.onClient(mc -> SocialCases.intField(s, "listY"));
-            int listW = c.onClient(mc -> SocialCases.intField(s, "listW"));
-            int listH = c.onClient(mc -> SocialCases.intField(s, "listH"));
-            int trackX = c.onClient(mc -> (Integer) Mod.call(s, "trackX"));
-            int max = c.onClient(mc -> (Integer) Mod.call(s, "maxScroll"));
-            c.check(listX + listW - trackX == 8, "the bar is " + (listX + listW - trackX) + " px wide, not 8");
+            Object list = c.onClient(mc -> Mod.field(s, "list"));
+            Object bar = c.onClient(mc -> Mod.field(list, "bar"));
+            int trackX = c.onClient(mc -> SocialCases.intField(bar, "x"));
+            int listY = c.onClient(mc -> SocialCases.intField(bar, "y"));
+            int listH = c.onClient(mc -> SocialCases.intField(bar, "h"));
+            int barW = c.onClient(mc -> SocialCases.intField(bar, "w"));
+            int shown = c.onClient(mc -> SocialCases.intField(list, "rows"));
+            int max = c.onClient(mc -> (Integer) Mod.call(list, "size")) - shown;
+            int[] box = c.onClient(mc -> Mod.area(s, "list"));
+            c.check(barW == 8, "the bar is " + barW + " px wide, not 8");
+            int off = box[0] + box[2] - trackX - barW;
+            c.check(off >= 0 && off <= 2 && listY >= box[1] && listY + listH <= box[1] + box[3],
+                    "the bar is not the list's right edge: x " + trackX + " y " + listY + " h " + listH + " in "
+                            + java.util.Arrays.toString(box));
             c.check(max > 0, "40 records did not make the list scroll (max " + max + ")");
             double barX = trackX + 4.0;
-            int thumbH = Math.min(listH, Math.max(8, listH * listH / (listH + max))); // the shared DragScrollbar's thumb
+            int thumbH = Math.min(listH, Math.max(8, listH * shown / (shown + max))); // the shared DragScrollbar's thumb
 
             // wheel with the cursor on the bar
             cursor(c, barX, listY + listH / 2.0);
@@ -80,7 +87,7 @@ final class BfScroll1130Cases {
             button(c, 1);
             c.ctx().waitTicks(2);
             c.check(c.onClient(mc -> Mod.field(s, "selected")) == null, "a press on the bar selected a row");
-            c.check((Boolean) c.onClient(mc -> Mod.call(Mod.field(s, "bar"), "dragging")), "a press on the thumb did not start a drag: bar x " + barX + " thumb y " + ty
+            c.check((Boolean) c.onClient(mc -> Mod.call(bar, "dragging")), "a press on the thumb did not start a drag: bar x " + barX + " thumb y " + ty
                     + " h " + thumbH + " cursor " + c.onClient(mc -> mc.mouseHandler.xpos() / mc.getWindow().getGuiScale() + ","
                     + mc.mouseHandler.ypos() / mc.getWindow().getGuiScale())
                     + " screen " + SocialCases.current(c) + " scroll " + scroll(c, s) + "/" + max);
@@ -100,7 +107,8 @@ final class BfScroll1130Cases {
             c.check(c.onClient(mc -> Mod.field(s, "selected")) == null, "a track click selected a row");
 
             // a row click still selects (the bar did not eat the whole list)
-            SocialCases.pressAt(c, new int[]{listX + 40, listY, listW - 80, 20});
+            int[] row = c.onClient(mc -> Mod.row(s, "list", 0));
+            SocialCases.pressAt(c, new int[]{row[0] + 40, row[1], row[2] - 80, row[3]});
             c.check(c.onClient(mc -> Mod.field(SocialCases.current(c), "selected")) != null, "a row press no longer opens the detail");
         }
     }

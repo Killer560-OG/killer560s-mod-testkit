@@ -170,15 +170,14 @@ final class TermismStreamSafeCases {
             double gui = mc.getWindow().getGuiScale() * ((Number) Mod.staticCall("hud.AutoScale", "appliedFactor", s)).doubleValue();
             int ox = i(s, "gridOriginX");
             int oy = i(s, "gridOriginY");
-            boolean custom = (Boolean) Mod.get(CONFIG, "isCustomGuiEnabled");
-            float scale = custom ? ((Number) Mod.get(CONFIG, "getScale")).floatValue() : 1f;
+            float scale = ((Number) Mod.field(s, "boardScale")).floatValue();
             for (int n = 0; n < Math.min(count, slots.length); n++) {
                 int slot = slots[n];
                 double ex = (ox + ((slot % 9) * 18 + 8) * scale) * gui;
                 double ey = (oy + ((slot / 9) * 18 + 8) * scale) * gui;
                 double half = 8 * scale * gui;
                 // The cell must be on the board as drawn: inside the screen's own panel, in window pixels.
-                int[] b = (int[]) Mod.field(s, "themedBounds");
+                int[] b = (int[]) Mod.call(s, "themedPanelBounds");
                 if (ex < b[0] * gui || ey < b[1] * gui || ex > (b[0] + b[2]) * gui || ey > (b[1] + b[3]) * gui
                         || ex > mc.getWindow().getWidth() || ey > mc.getWindow().getHeight()) {
                     out.add(String.format("click %d slot %d: cell center (%.1f,%.1f) is off the drawn panel %s x %.2f",
@@ -382,7 +381,7 @@ final class TermismStreamSafeCases {
             float[] at = c.onClient(mc -> new float[]{(Float) Mod.field(CURSOR, "curX"), (Float) Mod.field(CURSOR, "curY"),
                     (Boolean) Mod.staticCall(CURSOR, "active") ? 1f : 0f, mc.getWindow().getWidth(),
                     (float) (mc.getWindow().getGuiScale() * ((Number) Mod.staticCall("hud.AutoScale", "appliedFactor", s)).doubleValue())});
-            int[] b = c.onClient(mc -> ((int[]) Mod.field(s, "themedBounds")).clone());
+            int[] b = c.onClient(mc -> ((int[]) Mod.call(s, "themedPanelBounds")).clone());
             String name = c.name() + "-" + n;
             java.nio.file.Path p = c.ctx().takeScreenshot(dev.testkit.harness.Report.fileName(name));
             dev.testkit.harness.Report.screenshot(name, p);

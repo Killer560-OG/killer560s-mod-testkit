@@ -84,10 +84,15 @@ final class ColourCopyCases {
         return picker;
     }
 
-    /** A real press at the center of one of the picker's widgets, through the screen. */
-    static void pressWidget(Screen picker, String field) {
-        AbstractWidget w = (AbstractWidget) Mod.field(picker, field);
-        MenuACases.press(picker, w.getX() + w.getWidth() / 2.0, w.getY() + w.getHeight() / 2.0);
+    /** A real press at the center of the picker's button with this label, through the screen. */
+    static void pressButton(Screen picker, String label) {
+        for (var child : picker.children()) {
+            if (child instanceof AbstractWidget w && w.visible && ModScreenDriver.label(w).equals(label)) {
+                MenuACases.press(picker, w.getX() + w.getWidth() / 2.0, w.getY() + w.getHeight() / 2.0);
+                return;
+            }
+        }
+        throw new AssertionError("no " + label + " button on the color picker");
     }
 
     static int argb(Screen picker) {
@@ -95,11 +100,12 @@ final class ColourCopyCases {
     }
 
     static String status(Screen picker) {
-        return (String) Mod.field(picker, "status");
+        String s = (String) Mod.field(picker, "status");
+        return s == null ? "" : s;
     }
 
     static boolean statusBad(Screen picker) {
-        return (Boolean) Mod.field(picker, "statusBad");
+        return Mod.field(picker, "statusColor").equals(Mod.staticCall("gui.ScreenChrome", "bad"));
     }
 
     static int realTimeOnDisk() throws Exception {
@@ -156,7 +162,7 @@ final class ColourCopyCases {
                     c.check((argb(a) & 0xFFFFFF) == (accent & 0xFFFFFF), "the Accent picker opened on " + hex(argb(a))
                             + ", the accent is " + hex(accent));
                     mc.keyboardHandler.setClipboard("before copy");
-                    pressWidget(a, "copyButton");
+                    pressButton(a, "Copy");
                     return mc.keyboardHandler.getClipboard();
                 } catch (Exception e) {
                     throw new AssertionError(e);
@@ -187,7 +193,7 @@ final class ColourCopyCases {
             for (String junk : new String[]{"not a color", "#12345", "", "   \n"}) {
                 Boolean took = c.onClient(mc -> {
                     mc.keyboardHandler.setClipboard(junk);
-                    pressWidget(b, "pasteButton");
+                    pressButton(b, "Paste");
                     return argb(b) != bBefore;
                 });
                 c.check(!took, "pasting \"" + junk + "\" changed the color to " + hex(argb(b)));
@@ -199,7 +205,7 @@ final class ColourCopyCases {
             shot(c, "refused");
             c.onClient(mc -> {
                 mc.keyboardHandler.setClipboard(copied);
-                pressWidget(b, "pasteButton");
+                pressButton(b, "Paste");
                 return null;
             });
             int pastedOnDisk = realTimeOnDisk();

@@ -224,9 +224,9 @@ final class ScreenSweepBCases {
             InvBatchCases.awaitScreen(c, "ExperimentsProfitScreen");
             Screen et = InvBatchCases.screen(c);
             c.note("a real click on the Experimentation Table card opened " + et.getClass().getSimpleName());
-            InvBatchCases.clickWidget(c, et, need(c, et, "< Back"));
+            InvBatchCases.clickWidget(c, et, need(c, et, "Back"));
             InvBatchCases.awaitScreen(c, "ProfitHubScreen");
-            c.note("< Back returned to the hub");
+            c.note("Back returned to the hub");
 
             Screen cr = open(c, p -> construct("croesus.CroesusTrackerScreen", new Class<?>[]{Screen.class,
                     Mod.cls("croesus.CroesusTrackerScreen$View")}, p,
@@ -252,8 +252,7 @@ final class ScreenSweepBCases {
             Screen s = open(c, make, "StorageSearchScreen");
             EditBox box = InvBatchCases.editBox(c, s);
             c.check(box != null, "no search box");
-            int[] well = c.onClient(mc -> new int[]{intField(s, "boxX"), intField(s, "boxY"), intField(s, "boxW"),
-                    intField(s, "boxH")});
+            int[] well = c.onClient(mc -> (int[]) Mod.call(box, "drawnBox"));
             c.onClient(mc -> {
                 s.setFocused(null); // the screen opens with the box focused; clear it so the click has to focus it
                 return null;
@@ -361,11 +360,11 @@ final class ScreenSweepBCases {
                         "a click on the hotbar's leather chestplate reached nothing (no selection, no status)");
                 c.note("a real click on hotbar 1 selected key " + key + " (status '" + status + "')");
                 shotAndPanel(c, s2, "custom-items-selected-light", "LIGHT", shots);
-                InvBatchCases.clickWidget(c, s2, need(c, s2, "Done"));
+                InvBatchCases.clickWidget(c, s2, need(c, s2, "Back"));
                 c.ticks(2);
                 boolean closed = c.onClient(mc -> !(McCompat.screen(mc) != null
                         && McCompat.screen(mc).getClass().getSimpleName().equals("CustomItemsScreen")));
-                c.check(closed, "Done did not close Custom Items");
+                c.check(closed, "Back did not close Custom Items");
             });
         } finally {
             c.onClient(mc -> {
