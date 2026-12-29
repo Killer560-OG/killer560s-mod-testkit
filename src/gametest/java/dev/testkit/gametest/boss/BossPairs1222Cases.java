@@ -70,6 +70,11 @@ final class BossPairs1222Cases {
                     {sv, "AutoNumbersEnabled", true}, {sv, "BlockInputWhileAutoClicking", false}, {sv, "FirstClickDelayMs", 0}}) {
                 undo.add(c.onClient(mc -> Mod.with((String) k[0], (String) k[1], k[2])));
             }
+            if (!breaker) { // clicks apart, so the bank has withheld ticks before each
+                for (String k : new String[]{"AutoClickMinDelayMs", "AutoClickMaxDelayMs"}) {
+                    undo.add(c.onClient(mc -> Mod.with(sv, k, 250)));
+                }
+            }
             if (breaker) {
                 c.server().command("item replace entity @p hotbar.2 with " + Ap3R3GrimCases.BREAKER);
                 c.server().command(wall);

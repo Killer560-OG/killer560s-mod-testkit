@@ -121,8 +121,10 @@ public final class Pairs1222 {
             return;
         }
         Mod.staticCall(HOLD, "hold");
-        if (Boolean.TRUE.equals(Mod.staticCall(HOLD, "stopped", mc.player))
-                && ((Number) Mod.staticCall("autopuzzles.PuzzleRestart", "useStepForTest", mc)).intValue() == 2) {
+        boolean stopped = Boolean.TRUE.equals(Mod.staticCall(HOLD, "stopped", mc.player));
+        int step = stopped ? ((Number) Mod.staticCall("autopuzzles.PuzzleRestart", "useStepForTest", mc)).intValue() : -1;
+        System.out.println("[pairs1222-draft] step " + step + " keys " + mc.player.input.keyPresses + " at " + mc.player.position());
+        if (step == 2) {
             rest = DRAFT_REST;
         }
     }
@@ -153,6 +155,7 @@ public final class Pairs1222 {
                 Mod.set(BLINK, "setChargeMode", Mod.enumValue("blink.BlinkConfig$Mode", "TOGGLE"));
                 Mod.set(BLINK, "setChargeTicks", 20);
                 Mod.set(BLINK, "setChatMessages", false);
+                Mod.set(BLINK, "setDebugLog", true);
             } else {
                 Mod.staticCall(CHARGE, "reset", "test teardown");
             }
