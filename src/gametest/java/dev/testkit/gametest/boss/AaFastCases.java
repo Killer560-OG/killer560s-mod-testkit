@@ -85,8 +85,11 @@ public final class AaFastCases {
     private static final Mode[] MODES = {new Mode("cpt1", 1, false, 1), new Mode("cpt4", 4, false, 1),
             new Mode("cpt7", 7, false, 1), new Mode("same1", 1, true, 1), new Mode("same7", 7, true, 1)};
 
-    /** Whether the test server's GrimAC runs its experimental checks (MultiInteractA/B among them): its config.yml. */
+    /** Whether GrimAC runs its experimental checks (MultiInteractA/B among them): the pair row's switch, else the server's config.yml. */
     public static boolean experimentalChecks() {
+        if (dev.testkit.gametest.Pairs1222.experimental() != null) {
+            return dev.testkit.gametest.Pairs1222.experimental();
+        }
         try {
             java.util.Properties props = new java.util.Properties();
             try (var in = java.nio.file.Files.newInputStream(java.nio.file.Path.of(
