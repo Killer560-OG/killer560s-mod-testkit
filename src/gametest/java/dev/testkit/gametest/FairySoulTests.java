@@ -1320,7 +1320,7 @@ public class FairySoulTests implements FabricClientGameTest {
             // A teleport takes a tick or two to arrive, so it goes every third tick of the whole aim, not from the lock.
             java.util.function.BooleanSupplier aiming = () -> pearl ? (Boolean) Mod.staticCall(hopper, "isBusy")
                     && (Long) Mod.field(hopper, "thrownAtTick") == Long.MIN_VALUE
-                    : "COLLECT".equals(String.valueOf(Mod.field(RUNNER, "state"))) && (Integer) Mod.staticCall(RUNNER, "clicksSent") == clicksStart
+                    : "COLLECTING".equals(String.valueOf(Mod.field(RUNNER, "state"))) && (Integer) Mod.staticCall(RUNNER, "clicksSent") == clicksStart
                     || (Boolean) Mod.staticCall("pathfinding.WalkCamera", "isLocked") && (Integer) Mod.staticCall(RUNNER, "clicksSent") == clicksStart;
             java.util.function.Predicate<net.minecraft.network.protocol.Packet<?>> feature = p -> pearl
                     ? p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket
@@ -1346,8 +1346,9 @@ public class FairySoulTests implements FabricClientGameTest {
                 ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(4));
                 ctx.waitTicks(20);
                 st = ctx.computeOnClient(mc -> second ? SameTickActs.watch(feature) : SameTickActs.start(act, when, feature, 4, 5));
+                int[] aimTicks = {0};   // from the aim's first tick: one on the run's own count can land after the click
                 r = runSouls(ctx, scenario, route, pearl ? 700 : 300, tick -> {
-                    if (act == SameTick.Act.TP && tick % 3 == 0 && ctx.computeOnClient(mc -> aiming.getAsBoolean())) {
+                    if (act == SameTick.Act.TP && ctx.computeOnClient(mc -> aiming.getAsBoolean()) && aimTicks[0]++ % 3 == 0) {
                         server.command(SameTickActs.TP_HERE);
                     } else if (second && pearl) {
                         secondPearls[0] += ctx.computeOnClient(mc -> (Boolean) Mod.staticCall(hopper, "isBusy")
