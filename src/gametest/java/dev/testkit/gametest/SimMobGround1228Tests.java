@@ -153,7 +153,6 @@ public class SimMobGround1228Tests implements FabricClientGameTest {
                 System.out.println("[" + CASE + "] FLOOR " + out.getLast());
             }
         }
-        out.addAll(drawn(left));
         return out;
     }
 
@@ -164,12 +163,29 @@ public class SimMobGround1228Tests implements FabricClientGameTest {
                 .findFirst().orElseThrow();
     }
 
-    /** A room a drawn floor left with no doorway, on a floor of its own right beside the Entrance. */
+    /**
+     * A room no generated floor held, on a floor of its own with the Entrance beyond one of its real doorways. A drawn
+     * floor never turns a room, so anywhere else the door is in a solid wall and nothing inside leads to it.
+     */
     private static List<String> alone(Set<String> left) {
+        int[] dx = {0, 1, 0, -1};
+        int[] dz = {-1, 0, 1, 0};
         List<String> out = new ArrayList<>();
         for (String name : left) {
-            for (int slot : new int[]{1, 6}) {
-                Object p = Mod.staticCall("roomsim.SimFloorGen", "planExplicit", new LinkedHashMap<>(Map.of(0, entrance(), slot, name)), true);
+            Object mask = Mod.staticCall("roomsim.RoomDoors", "of", name);
+            int wide = (Integer) Mod.call(mask, "tilesX");
+            int deep = (Integer) Mod.call(mask, "tilesZ");
+            for (Object edge : (Set<?>) Mod.call(mask, "edges")) {
+                int side = (Integer) Mod.staticCall("roomsim.RoomDoors", "sideOf", edge);
+                int[] tile = (int[]) Mod.staticCall("roomsim.RoomDoors", "doorCell", 1, 1, wide, deep, side,
+                        Mod.staticCall("roomsim.RoomDoors", "indexOf", edge));
+                int x = tile[0] + dx[side];
+                int z = tile[1] + dz[side];
+                if (x >= 1 && x <= wide && z >= 1 && z <= deep) {
+                    continue; // an L's notch: the Entrance would touch two tiles and the door could go to the other
+                }
+                Object p = Mod.staticCall("roomsim.SimFloorGen", "planExplicit",
+                        new LinkedHashMap<>(Map.of(z * 6 + x, entrance(), 7, name)), true);
                 if (((Object[]) Mod.call(Mod.call(p, "decoded"), "nameTable")).length == 2) {
                     out.add((String) Mod.call(p, "code"));
                     System.out.println("[" + CASE + "] FLOOR " + out.getLast());
@@ -191,40 +207,6 @@ public class SimMobGround1228Tests implements FabricClientGameTest {
             }
         }
         return false;
-    }
-
-    /** The rooms the generator never picked, on drawn floors beside an Entrance. */
-    private static List<String> drawn(Set<String> left) {
-        String entrance = entrance();
-        List<String> out = new ArrayList<>();
-        List<String> todo = new ArrayList<>(left);
-        while (!todo.isEmpty()) {
-            Map<Integer, String> map = new LinkedHashMap<>(Map.of(0, entrance));
-            Object plan = null;
-            for (var it = todo.iterator(); it.hasNext(); ) {
-                String name = it.next();
-                for (int slot = 1; slot < 36; slot++) {
-                    if (map.containsKey(slot)) {
-                        continue;
-                    }
-                    map.put(slot, name);
-                    Object p = Mod.staticCall("roomsim.SimFloorGen", "planExplicit", map, true);
-                    if (((Object[]) Mod.call(Mod.call(p, "decoded"), "nameTable")).length == map.size()) {
-                        plan = p;
-                        it.remove();
-                        break;
-                    }
-                    map.remove(slot);
-                }
-            }
-            if (plan == null) {
-                System.out.println("[" + CASE + "] on no floor: " + todo);
-                return out;
-            }
-            out.add((String) Mod.call(plan, "code"));
-            System.out.println("[" + CASE + "] FLOOR " + out.getLast());
-        }
-        return out;
     }
 
     /** Room to {mobs, mobs shut in}; the shut-in ones go in {@code bad}. */
