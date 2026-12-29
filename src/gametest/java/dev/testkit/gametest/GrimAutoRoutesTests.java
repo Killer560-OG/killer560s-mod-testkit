@@ -17686,7 +17686,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             check(swings.size() == 1 && swings.get(0).packets().stream().filter("SWING"::equals).count() == 1,
                     "one left click swung " + swings.size() + " tick(s): " + swings);
         } else if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
-            check(swings.size() >= 2, "his second attack did not reach the wire (nothing tested): " + near);
+            // Vanilla ignores a second click in the tick of a miss, so both swings that go out may share one tick.
+            check(swings.stream().flatMap(t -> t.packets().stream()).filter("SWING"::equals).count() >= 2,
+                    "his second attack did not reach the wire (nothing tested): " + near);
         } else if (act != OwnCast.TP) { // TP: his press goes in behind the accept itself
             String his = act == dev.testkit.gametest.SameTick.Act.USE_KEY ? "USE " : act == dev.testkit.gametest.SameTick.Act.SWAP
                     ? "SLOT" : "CLICK";
@@ -17740,7 +17742,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         startSampling(ctx);
         OwnCast o = new OwnCast(act, onBlock, left, second ? clear : null);
         int turnsBefore = swingTurns(ctx);
-        if (left) { // SWAP's other slot is empty in this suite, and an empty hand shoots nothing
+        if (left && !swap) { // an empty hand shoots nothing; SWAP keeps the second Hyperion, Auto Clear takes any other slot back
             c.hx().give(3, "minecraft:bow[custom_data={id:\"TERMINATOR\"},unbreakable={}]");
             ctx.waitTicks(5);
         }
@@ -17750,7 +17752,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 ? ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act, Integer.MAX_VALUE,
                         p -> left ? dev.testkit.compat.McPackets.isSwing(p)
                                 : p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 3, 4)
-                        .digAnywhereWhen(() -> true).forceWhen(() -> o.due || o.owed)) : null;
+                        .digAnywhereWhen(() -> true)
+                        // A menu opened before his press makes vanilla ignore it: with a left click it opens over the held swing.
+                        .forceWhen(() -> o.owed || o.due && !(left && act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK))) : null;
         ctx.runOnClient(mc -> clear.run());
         int[] tps = {12};
         boolean finished = waitFor(ctx, 600, () -> {
