@@ -3719,6 +3719,8 @@ final class HxBloodCampCases {
     private static void rememberAs(int v) {
         try {
             Mod.setField(AC, "remembered", v);
+            // the reading belongs to a connection: without this the first read on a fresh one drops it and takes the cap
+            Mod.setField(AC, "rememberedFor", Minecraft.getInstance().getConnection());
         } catch (AssertionError | RuntimeException e) {
             // an older jar: it has no remembered reading
         }
