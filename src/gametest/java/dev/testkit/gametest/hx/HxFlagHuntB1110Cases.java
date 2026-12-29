@@ -75,7 +75,8 @@ final class HxFlagHuntB1110Cases {
             }
             c.ctx().waitTicks(10);
             double[] at = c.onClient(mc -> new double[]{mc.player.getX(), mc.player.getY(), mc.player.getZ()});
-            String tp = String.format(Locale.ROOT, "tp @p %.3f %.3f %.3f ~ ~", at[0], at[1], at[2]);
+            // no rotation: the console's "~ ~" is its own, which turned him off the chest
+            String tp = String.format(Locale.ROOT, "tp @p %.3f %.3f %.3f", at[0], at[1], at[2]);
             java.util.Set<Long> chestSet = new java.util.HashSet<>();
             for (int[] p : chests) {
                 chestSet.add(new BlockPos(p[0], p[1], p[2]).asLong());

@@ -1639,7 +1639,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             st = ctx.computeOnClient(mc -> {
                 SameTick s = SameTick.start(SameTick.Act.CLICK, 1,
                         p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 7, 8);
-                s.untilMet(8);
+                s.untilMet(60); // his clicks go from the start; the warp is some ticks later
                 return s;
             });
             // Not typed into chat (cmd()): the chat screen would close the inventory.
@@ -7477,7 +7477,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 walkOnto(ctx, 6.5, 4.4, 6, 6);
                 // Armed once the route runs: his own action is not in the walk-on.
                 if (act != null) {
-                    st = ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act, 1,
+                    // a dig click in every tick holds the route's turn for good (it gives way to his attack): every 2nd
+                    st = ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act,
+                            act == dev.testkit.gametest.SameTick.Act.DIG ? 2 : 1,
                             p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 0, 4)
                             .digAnywhereWhen(() -> true)); // a route holds his click whatever his crosshair is on
                 }
@@ -16637,9 +16639,14 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             Boolean started = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(as, "start"));
             check(Boolean.TRUE.equals(started), "Auto Secret refused to start");
             boolean[] again = {false};
+            int[] tpsLeft = {4};
             Runnable perTick = () -> {
                 if (!armed.get() && logHas(m, "shut in by a cracked-brick wall")) {
                     armed.set(true);
+                }
+                if (act == dev.testkit.gametest.SameTick.Act.TP && armed.get() && again[0] == false && tpsLeft[0] > 0) {
+                    tpsLeft[0]--;
+                    c.server().command("execute as @a at @s run tp @s ~ ~ ~");
                 }
                 if (!hits) {
                     actArmed.set(armed.get());

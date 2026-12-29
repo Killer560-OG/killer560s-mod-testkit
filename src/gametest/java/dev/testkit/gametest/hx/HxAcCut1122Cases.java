@@ -55,6 +55,17 @@ final class HxAcCut1122Cases {
                 st = c.onClient(mc -> SameTick.start(act, act == SameTick.Act.USE ? 2 : 3,
                         p -> p instanceof ServerboundUseItemOnPacket, 4, 5));
             }
+            // Door Only waits 40 ticks for the mobs of a room nobody has stood in; a cut in every 20 never gets past it
+            c.onClient(mc -> {
+                try {
+                    var ready = Class.forName("com.killer560.hub.instaclearwarning.BlockInstaClear").getDeclaredField("READY");
+                    ready.setAccessible(true);
+                    java.util.Arrays.fill((boolean[]) ready.get(null), true);
+                } catch (ReflectiveOperationException e) {
+                    throw new AssertionError(e);
+                }
+                return null;
+            });
             int cuts = 0;
             int offset = 1;
             int sinceStart = 0;
@@ -72,7 +83,7 @@ final class HxAcCut1122Cases {
                     c.ctx().waitTick();
                     startAc(c);           // the next action, on the next tick (as the trip back after a cut)
                     sinceStart = 0;
-                    offset = offset % 7 + 1;
+                    offset = offset % 20 + 1;   // a door click is about 12 ticks after a start
                 }
                 c.ctx().waitTick();
             }

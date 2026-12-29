@@ -248,7 +248,7 @@ public final class SameTick implements AutoCloseable {
     public boolean met() {
         synchronized (window) {
             return !both.isEmpty() || inputMet > 0 || held > 0 || act == Act.TP && featureRightAfterHis > 0
-                    || tookBackMet > 0;
+                    || tookBackMet > 0 || act == Act.TP && landedSoon > 0;
         }
     }
 
@@ -260,6 +260,13 @@ public final class SameTick implements AutoCloseable {
     /** The slot his last scroll chose, -1 once looked at; and the server tick the mod took it back in. */
     private int swappedTo = -1;
     private int tookBackTick = -10;
+
+    /**
+     * TP: the feature's packet went 2 to {@link #SETTLE} server ticks after his accept - the landing was in its way and the
+     * mod waited it out (ActionGate.TELEPORT_SETTLE_TICKS), so the two cannot share a tick.
+     */
+    private int landedSoon;
+    private static final int SETTLE = 6;
 
     private void checkTakenBack(Minecraft mc) {
         if (swappedTo < 0 || mc.player == null) return;
@@ -604,6 +611,8 @@ public final class SameTick implements AutoCloseable {
                     || (act == Act.DIG && digAnywhere != null && dev.testkit.compat.McPackets.isSwing(p))
                     || ((act == Act.DIG || act == Act.DIG_HELD) && p instanceof net.minecraft.network.protocol.game.ServerboundPlayerActionPacket
                     && !feature.test(p))
+                    // his container click can be held until he stands still (Inventory Walk) and leave outside the inject
+                    || (act == Act.CLICK && p instanceof net.minecraft.network.protocol.game.ServerboundContainerClickPacket && !feature.test(p))
                     || lateKeyPacket(p);
             // BOW: the use that starts his draw is neither the feature's nor the action under test.
             boolean draw = act == Act.BOW && p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket && heldSlot() == slotA;
@@ -714,6 +723,7 @@ public final class SameTick implements AutoCloseable {
             tookBackMet++;
             tookBackTick = -10;
         }
+        if (winFeature && !winPlayer && lastHisTick >= 0 && tickNo - lastHisTick <= SETTLE) landedSoon++;
         if (winPlayer) lastHisTick = tickNo;
         if (winFeature) lastFeatureTick = tickNo;
         if ((winPlayer || winFeature) && lastHisTick >= 0 && lastFeatureTick >= 0) {
@@ -977,7 +987,7 @@ public final class SameTick implements AutoCloseable {
                     + ", feature ticks " + featureWindows + " (at most " + burst + " packets in one" + (burstMet ? ", with his" : "") + ")"
                     + ", his ticks " + playerWindows + ", his input in a feature tick x" + inputMet
                     + (inputMet > 0 ? " [" + inputMetWindow + "]" : "")
-                    + ", the mod took its slot back over his x" + tookBackMet + ", the mod held its act for his x" + held + (held > 0 ? " [" + heldBy + "]" : "") + ", the feature's right after his x" + featureRightAfterHis + ", his after the feature's " + playerAfterFeature + (flushed.isEmpty() ? "" : ", not counted as his (flushed during it) " + flushed) + ", nearest " + nearest + ", SHARED " + both.size() + (both.isEmpty() ? " (the feature's first tick: " + firstFeature() + ", his first tick [" + firstPlayerWindow + "]; his ticks e.g. " + hisOnly + ")" : " e.g. [" + String.join("] [",
+                    + ", the feature sent within " + SETTLE + " ticks after his x" + landedSoon + ", the mod took its slot back over his x" + tookBackMet + ", the mod held its act for his x" + held + (held > 0 ? " [" + heldBy + "]" : "") + ", the feature's right after his x" + featureRightAfterHis + ", his after the feature's " + playerAfterFeature + (flushed.isEmpty() ? "" : ", not counted as his (flushed during it) " + flushed) + ", nearest " + nearest + ", SHARED " + both.size() + (both.isEmpty() ? " (the feature's first tick: " + firstFeature() + ", his first tick [" + firstPlayerWindow + "]; his ticks e.g. " + hisOnly + ")" : " e.g. [" + String.join("] [",
                     both.subList(0, Math.min(3, both.size()))) + "]");
         }
     }
