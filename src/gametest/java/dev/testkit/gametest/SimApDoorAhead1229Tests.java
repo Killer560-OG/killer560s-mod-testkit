@@ -194,7 +194,7 @@ public class SimApDoorAhead1229Tests implements FabricClientGameTest {
         ctx.runOnClient(mc -> ModUnderTest.staticCall(PILOT, "setOn", new Class<?>[]{boolean.class}, new Object[]{true}));
         BlockPos block = ctx.computeOnClient(mc -> (BlockPos) ModUnderTest.staticCall(LAYOUT, "doorBlock",
                 new Class<?>[]{int.class}, new Object[]{DOOR}));
-        int opened = -1;
+        int opened = -1;   // the first tick its blocks are barriers or gone: the server took a click
         int inNear = -1;
         int inBehind = -1;
         boolean dropped = false;
@@ -214,7 +214,9 @@ public class SimApDoorAhead1229Tests implements FabricClientGameTest {
             }
             int[] now = ctx.computeOnClient(mc -> {
                 String room = SimApDoorLeave1225Tests.roomAt(mc);
-                return new int[]{mc.level.getBlockState(block).isAir() ? 1 : 0, near.equals(room) ? 1 : 0,
+                var at = mc.level.getBlockState(block);
+                return new int[]{at.isAir() || at.is(net.minecraft.world.level.block.Blocks.BARRIER) ? 1 : 0,
+                        near.equals(room) ? 1 : 0,
                         behind.equals(room) ? 1 : 0};
             });
             opened = opened < 0 && now[0] == 1 ? t : opened;
@@ -229,7 +231,7 @@ public class SimApDoorAhead1229Tests implements FabricClientGameTest {
         }
         int clicks = (int) log.stream().filter(l -> l.contains("opening the wither door at cell " + DOOR + " (click")).count();
         boolean ahead = saw(mark, "on the way, ahead of");
-        String said = "in " + near + " at tick " + inNear + ", door open at " + opened + ", in " + behind + " at " + inBehind
+        String said = "in " + near + " at tick " + inNear + ", door opening at " + opened + ", in " + behind + " at " + inBehind
                 + ", " + clicks + " click(s), ahead " + ahead;
         System.out.println("[" + name + "] " + said);
         if (inNear < 0 || inBehind < 0 || opened < 0) {
