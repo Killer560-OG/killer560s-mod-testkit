@@ -17,12 +17,47 @@ public final class WarpDrop {
     /** The refused use gets no ack either: what Hypixel does with a use it takes in the tick of a block click it handled late. */
     public static volatile boolean unanswered;
 
+    /** 1229-stale-refire: the server takes the sneaking use at this 1-based index {@link #lateTicks} connection ticks late,
+     *  and every use behind it in its order; -1 = off. */
+    public static volatile int lateAt = -1;
+    public static volatile int lateTicks;
+    private static final java.util.ArrayDeque<Runnable> late = new java.util.ArrayDeque<>();
+    private static int lateLeft;
+    private static boolean replaying;
+
     private WarpDrop() {
+    }
+
+    /** Server thread, after {@link #drop}: true when {@code use} is kept to run later. */
+    public static boolean hold(Runnable use) {
+        if (replaying || late.isEmpty() && (lateAt < 0 || seen != lateAt)) {
+            return false;
+        }
+        if (late.isEmpty()) {
+            lateLeft = lateTicks;
+            lateAt = -1;
+        }
+        late.add(use);
+        return true;
+    }
+
+    /** Server thread, every tick of the player's connection. */
+    public static void tickLate() {
+        if (late.isEmpty() || --lateLeft > 0) {
+            return;
+        }
+        replaying = true;
+        while (!late.isEmpty()) {
+            late.poll().run();
+        }
+        replaying = false;
     }
 
     public static void arm(int at) {
         seen = 0;
         dropped = 0;
+        lateAt = -1;
+        late.clear();
         count = 1;
         unanswered = false;
         dropAt = at;
@@ -41,7 +76,7 @@ public final class WarpDrop {
     }
 
     public static boolean drop(ServerPlayer sp, float useYaw, float usePitch) {
-        if (sp == null || !sp.isShiftKeyDown()) {
+        if (replaying || sp == null || !sp.isShiftKeyDown()) {
             return false;
         }
         if (oneLook) {
