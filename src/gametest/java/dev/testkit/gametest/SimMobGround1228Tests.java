@@ -57,7 +57,9 @@ public class SimMobGround1228Tests implements FabricClientGameTest {
         Set<String> left = ctx.computeOnClient(mc -> mobRooms());
         int rooms = left.size();
         List<String> codes = new ArrayList<>(codes());
-        boolean soloDone = !codes.isEmpty();
+        // A room no floor of the fixture holds (the testkit's Lava Ravine capture is only sometimes thrown out as junk)
+        // gets a floor of its own after the last one.
+        boolean soloDone = false;
         if (codes.isEmpty()) {
             codes = ctx.computeOnClient(mc -> cover(new TreeSet<>(left)));
         }
@@ -187,7 +189,9 @@ public class SimMobGround1228Tests implements FabricClientGameTest {
                 }
                 Object p = Mod.staticCall("roomsim.SimFloorGen", "planExplicit",
                         new LinkedHashMap<>(Map.of(z * 6 + x, entrance(), 7, name)), true);
-                if (((Object[]) Mod.call(Mod.call(p, "decoded"), "nameTable")).length == 2) {
+                Object floor = Mod.call(p, "decoded");
+                if (((Object[]) Mod.call(floor, "nameTable")).length == 2
+                        && java.util.Arrays.stream((int[]) Mod.call(floor, "cellDoor")).anyMatch(d -> d != 0)) {
                     out.add((String) Mod.call(p, "code"));
                     System.out.println("[" + CASE + "] FLOOR " + out.getLast());
                     break;
