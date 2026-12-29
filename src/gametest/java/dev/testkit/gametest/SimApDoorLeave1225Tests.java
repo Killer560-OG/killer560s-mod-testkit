@@ -54,7 +54,7 @@ public class SimApDoorLeave1225Tests implements FabricClientGameTest {
     private static final String PUZZLES = "com.killer560.hub.autopuzzles.AutoPuzzlesConfig";
     /** Puzzles with an auto that starts by itself, and that auto's switch. */
     private static final Map<String, String> AUTOS = new LinkedHashMap<>(Map.of("Boulder", "setAutoBoulderEnabled"));
-    private static final List<String> LIKED = List.of("Gravel", "Logs", "Painting", "Steps", "Leaves", "Long Hall", "Dip", "Hall",
+    static final List<String> LIKED = List.of("Gravel", "Logs", "Painting", "Steps", "Leaves", "Long Hall", "Dip", "Hall",
             "Mirror", "Melon", "Slabs", "Diagonal");
 
     static {
@@ -312,7 +312,7 @@ public class SimApDoorLeave1225Tests implements FabricClientGameTest {
                         new Object[]{e}) == side);
     }
 
-    private static boolean oneCell(String room) {
+    static boolean oneCell(String room) {
         Class<?>[] s = {String.class};
         Object[] a = {room};
         String type = (String) ModUnderTest.staticCall(SIM + "SimFloorGen", "typeOf", s, a);
@@ -326,23 +326,23 @@ public class SimApDoorLeave1225Tests implements FabricClientGameTest {
         return mc.level.getChunkSource().hasChunk(at.getX() >> 4, at.getZ() >> 4);
     }
 
-    private static String roomAt(Minecraft mc) {
+    static String roomAt(Minecraft mc) {
         Object layout = ModUnderTest.staticCall(LAYOUT, "capture");
         int r = (Integer) ModUnderTest.call(layout, "roomAtWorld", new Class<?>[]{double.class, double.class},
                 new Object[]{mc.player.getX(), mc.player.getZ()});
         return r < 0 ? null : (String) ModUnderTest.call(layout, "name", new Class<?>[]{int.class}, new Object[]{r});
     }
 
-    private static boolean saw(long mark, String needle) {
+    static boolean saw(long mark, String needle) {
         return LogTap.since(mark).stream().anyMatch(l -> l.contains(needle));
     }
 
-    private static void clearOnEntry(ClientGameTestContext ctx, boolean on) {
+    static void clearOnEntry(ClientGameTestContext ctx, boolean on) {
         ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM + "SimMobs", "setClearRoomsOnEntry", new Class<?>[]{boolean.class},
                 new Object[]{on}));
     }
 
-    private static void loadout(ClientGameTestContext ctx) {
+    static void loadout(ClientGameTestContext ctx) {
         AtomicReference<Boolean> given = new AtomicReference<>();
         ctx.runOnClient(mc -> {
             var server = mc.getSingleplayerServer();
