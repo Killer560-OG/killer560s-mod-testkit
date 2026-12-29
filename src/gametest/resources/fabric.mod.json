@@ -251,6 +251,7 @@
 			"dev.testkit.gametest.SimPredictLook1227Tests",
 			"dev.testkit.gametest.SimMapBloodTests",
 			"dev.testkit.gametest.SimMapPrerunTests",
+			"dev.testkit.gametest.SimMapOpened1222Tests",
 			"dev.testkit.gametest.SimMapDoorColorTests",
 			"dev.testkit.gametest.SimMapFairyFarDoorTests",
 			"dev.testkit.gametest.MapInfoScale1209Tests",
