@@ -50,7 +50,8 @@ final class HxStormM51111Cases {
     }
 
     static void register(Session s) {
-        s.test("1111-stormbow-release", HxStormM51111Cases::stormRelease);
+        s.test("1111-stormbow-release", c -> stormRelease(c, false));
+        s.test("1223-stormbow-keep-slot", c -> stormRelease(c, true));
         s.test("1111-same-stormbow-dig", c -> stormSame(c, SameTick.Act.DIG));
         s.test("1111-same-stormbow-swap", c -> stormSame(c, SameTick.Act.SWAP));
         s.test("1111-same-stormbow-usekey", c -> stormSame(c, SameTick.Act.USE_KEY));
@@ -94,6 +95,7 @@ final class HxStormM51111Cases {
         s.test("1215-autolivid-builtin-mid", HxStormM51111Cases::builtinMid);
         s.testExpectingFlags("1216-autolivid-stop-slotback", c -> stopSlotBack(c, null));
         s.testExpectingFlags("1216-same-autolivid-stop-use", c -> stopSlotBack(c, SameTick.Act.USE));
+        s.testExpectingFlags("1223-autolivid-keep-slot", HxStormM51111Cases::keepSlot);
     }
 
     private static void builtinMid(Session c) throws Exception {
@@ -327,7 +329,8 @@ final class HxStormM51111Cases {
 
     // ---- Storm Bow ------------------------------------------------------------------------------------------------
 
-    private static void stormRelease(Session c) {
+    /** {@code keep}: he scrolls to slot 6 between the release and the Terminator swap: no swap, he stays there. */
+    private static void stormRelease(Session c, boolean keep) {
         if (!Mod.isCheat()) {
             c.skipLegit("legit jar: Storm Bow is cheat-only");
             return;
@@ -335,13 +338,14 @@ final class HxStormM51111Cases {
         boolean gateWas = c.onClient(mc -> (Boolean) Mod.staticCall("util.SkyblockGate", "isEnabled"));
         java.util.function.Consumer<Packet<?>> prev = PacketTrace.tap;
         int[] wire = new int[2]; // [releases, carried=2 after a release]
+        SameTick pick = null;
         try (Settings set = new Settings(c).with(F7, "StormBow", true).with(F7, "StormBowTerminator", true)
                 .with(F7, "StormBowWalk", true).with(F7, "StormBowWalkTicks", 6)
                 .with(F7, "StormBowReleaseTicks", 34.25f)) {
             run(c, () -> Mod.staticCall("util.SkyblockGate", "setEnabled", false));
             c.hx().give(1, LB);
             c.hx().give(2, TERM);
-            c.hx().give(7, "minecraft:arrow 64");
+            c.hx().give(7, "minecraft:arrow"); // one: with a second the Terminator would draw and slow his walk
             c.server().command("fill ~-3 ~-1 ~-3 ~3 ~-1 ~12 minecraft:stone");
             c.server().command("fill ~-3 ~ ~-3 ~3 ~3 ~12 minecraft:air");
             int r0 = c.onClient(mc -> intOf(STORM, "releases"));
@@ -362,8 +366,22 @@ final class HxStormM51111Cases {
                 mc.options.keyUse.setDown(true);
                 return null;
             });
+            if (keep) {
+                pick = c.onClient(mc -> SameTick.start(SameTick.Act.SWAP, 1, HxStormM51111Cases::release, 1, 5)
+                        .armedBy(() -> intOf(STORM, "releases") > r0));
+                pick.allow(1);
+            }
             c.waitUntil("Storm Bow released the Last Breath", mc -> intOf(STORM, "releases") > r0, 120);
             int charge = c.onClient(mc -> intOf(STORM, "lastReleaseCharge"));
+            if (keep) {
+                c.ctx().waitTicks(30);
+                int slot = c.onClient(mc -> mc.player.getInventory().getSelectedSlot());
+                int swaps = c.onClient(mc -> intOf(STORM, "swaps")) - s0;
+                c.note("his scroll x" + pick.done() + " after the release: " + swaps + " Terminator swap(s), ends on slot " + (slot + 1));
+                c.check(pick.done() == 1, "he never scrolled (nothing tested)");
+                c.check(slot == 5 && swaps == 0, "he picked slot 6 and ends on slot " + (slot + 1) + " (" + swaps + " swap(s))");
+                return;
+            }
             c.waitUntil("the Terminator swap", mc -> intOf(STORM, "swaps") > s0, 40);
             c.ctx().waitTicks(12);
             c.onClient(mc -> {
@@ -383,7 +401,11 @@ final class HxStormM51111Cases {
             c.check(moved > 0.5, "Walk After Release did not move him (" + moved + " blocks)");
             c.check(!fwd, "the forward key is still held after the walk");
         } finally {
+            SameTick p = pick;
             c.onClient(mc -> {
+                if (p != null) {
+                    p.close();
+                }
                 PacketTrace.tap = prev;
                 mc.options.keyUse.setDown(false);
                 Mod.staticCall("util.SkyblockGate", "setEnabled", gateWas);
@@ -407,7 +429,7 @@ final class HxStormM51111Cases {
             run(c, () -> Mod.staticCall("util.SkyblockGate", "setEnabled", false));
             c.hx().give(1, LB);
             c.hx().give(3, LB);
-            c.hx().give(7, "minecraft:arrow 64");
+            c.hx().give(7, "minecraft:arrow 64"); // he picks his arrows up again only where he stands close to the stone
             double[] at = c.onClient(mc -> {
                 mc.player.setYRot(0f);
                 mc.player.setXRot(0f);
@@ -441,7 +463,9 @@ final class HxStormM51111Cases {
             });
             int releases = c.onClient(mc -> intOf(STORM, "releases")) - r0;
             int deferred = c.onClient(mc -> intOf(STORM, "deferred"));
-            c.note("Storm Bow releases " + releases + ", deferred (total) " + deferred);
+            int arrows = c.onClient(mc -> mc.player.getInventory().countItem(net.minecraft.world.item.Items.ARROW));
+            c.note("Storm Bow releases " + releases + ", deferred (total) " + deferred + ", arrows left " + arrows);
+            c.check(arrows > 0, "no arrow left, so the bow could not draw again (" + releases + " release(s))");
             c.check(releases >= 2, "Storm Bow released " + releases + " times in " + rounds * 10 + " ticks (the feature barely acted)");
             SameTick.judge(c, cur, "storm bow", act == SameTick.Act.TP ? SameTick.Expect.ACTED : SameTick.Expect.ACTED);
             c.check(cur.playerAfterFeature() == 0, "his packet went after the release in one server tick ("
@@ -498,6 +522,18 @@ final class HxStormM51111Cases {
         } finally {
             stopCase = false;
             stopAct = null;
+        }
+    }
+
+    /** Set while {@link #keepSlot} runs: he presses hotbar key 2 while the Ragnarock channels, and fights on with that sword. */
+    private static boolean keepCase;
+
+    private static void keepSlot(Session c) {
+        keepCase = true;
+        try {
+            m5(c, null);
+        } finally {
+            keepCase = false;
         }
     }
 
@@ -671,6 +707,14 @@ final class HxStormM51111Cases {
                 c.check(!"DONE".equals(c.onClient(mc -> (String) Mod.staticCall(M5, "phaseName"))),
                         "Auto Livid ended (Livid gone) when the real Livid entity was replaced");
             }
+            if (keepCase) {
+                c.waitUntil("the Ragnarock cast and in hand", mc -> "BACK".equals(Mod.staticCall(M5, "phaseName"))
+                        && mc.player.getInventory().getSelectedSlot() == 3, 400);
+                c.onClient(mc -> {
+                    net.minecraft.client.KeyMapping.click(mc.options.keyHotbarSlots[1].getDefaultKey());
+                    return null;
+                });
+            }
             if (act == SameTick.Act.ATTACK) {
                 // His sprinting hit on a Livid the server never sent slows him on the client only (Simulation); on
                 // Hypixel the server knows the Livid and slows him too. So his clicks start once the walk is over.
@@ -755,7 +799,7 @@ final class HxStormM51111Cases {
             }
             c.check(pos[2] >= -90 && pos[2] <= 90, "pitch out of range: " + pos[2]);
             if (act != SameTick.Act.SWAP && !debuff && !key) {
-                c.check(held == 0, "held slot is " + held + ", want the sword back in 0");
+                c.check(held == (keepCase ? 1 : 0), "held slot is " + held + (keepCase ? ", want the 1 he picked" : ", want the sword back in 0"));
                 c.check(fromMid < 2.5, "he did not walk to mid (" + fromMid + " blocks off)");
             }
             // The Livids are client-side players the server never sent, so experimental Grim flags each hit on one as

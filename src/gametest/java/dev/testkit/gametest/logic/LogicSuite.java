@@ -38,6 +38,8 @@ import java.util.Map;
  * 776..786-logic-autoupdate-*  Auto Update against a fake GitHub (asset choice, checksum, same hash, gates, installer):
  *                              AutoUpdateCases; they run on the TEST thread (the installer cases wait seconds)
  * 991..993-logic-reboot-*     /reboot's launcher detection and its relauncher process (RebootCases), TEST thread
+ * 1222-logic-stabboot-*        one broken part never takes the rest down and the log names it: ModBoot's steps, HUD elements,
+ *                              chat readers (StabBoot1222Cases); 1223-logic-hud-layers the same for HUD layers (StabBoot1223Cases)
  * 1223-logic-settings-survive-exit a setting changed right before a crash or a quit is on the disk (SettingsExit1223Cases), TEST thread
  * 1225-logic-save-whole       data files take the old file's place whole (SaveDurable1225Cases), TEST thread
  * 1225-logic-save-flushed     what is saved is on the disk itself before it counts, never on the game's thread (same class)
@@ -100,6 +102,9 @@ public class LogicSuite implements FabricClientGameTest {
         ModuleAloneCases.run(ctx);
         SimModuleBootCases.run(ctx);
         CoreMenuCases.run(ctx);
+        LogicCase.runOffClient(ctx, "1223-logic-backoff-prices", BackoffCases::backoffPrices);
+        LogicCase.runOffClient(ctx, "1223-logic-backoff-lists", BackoffCases::backoffLists);
+        LogicCase.runOffClient(ctx, "1223-logic-net-packed", PackedDownloadCases::packed);
         LogicCase.run(ctx, "1209-logic-denick-detect", Denick1209Cases::detect);
         LogicCase.run(ctx, "1209-logic-denick-party", Denick1209Cases::party);
         LogicCase.run(ctx, "1209-logic-denick-skin", Denick1209Cases::skin);
@@ -116,6 +121,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.run(ctx, "2775-logic-bazaarflip", BazaarFlipLogicCases::run);
         LogicCase.run(ctx, "2797-logic-flip-1101", Flip1101LogicCases::run);
         LogicCase.run(ctx, "1210-logic-bzflip-unstackable", Bzflip1210Cases::run);
+        LogicCase.run(ctx, "1222-logic-bzscan-most-profit", Bzflip1210Cases::mostProfit);
         LogicCase.run(ctx, "1215-logic-bzflip-orders", BzOrders1215Cases::run);
         LogicCase.run(ctx, "1216-logic-bzflip-order-fallback", BzOrders1215Cases::fallback);
         LogicCase.run(ctx, "1216-logic-bzflip-junk-bids", BzOrders1215Cases::junk);
@@ -163,6 +169,10 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.run(ctx, "1105-discordlink-payload", CrashReportCases::discordPayload);
         LogicCase.run(ctx, "1110-logic-crashguard-shutdown", CrashReportCases::crashguardShutdown);
         LogicCase.run(ctx, "1210-logic-heapshrink-guard", HeapShrinkCases::guard);
+        LogicCase.runBreaking(ctx, "1222-logic-stabboot-parts", StabBoot1222Cases::parts);
+        LogicCase.runBreaking(ctx, "1222-logic-stabboot-hud", StabBoot1222Cases::hud);
+        LogicCase.runBreaking(ctx, "1222-logic-stabboot-chat", StabBoot1222Cases::chat);
+        LogicCase.runBreaking(ctx, "1223-logic-hud-layers", StabBoot1223Cases::hudLayers);
         LogicCase.runOffClient(ctx, SettingsExit1223Cases.NAME, SettingsExit1223Cases::run);
         LogicCase.runOffClient(ctx, SettingsExit1223Cases.PAGE, SettingsExit1223Cases::page);
         LogicCase.runOffClient(ctx, "1225-logic-save-whole", SaveDurable1225Cases::whole);
@@ -187,6 +197,8 @@ public class LogicSuite implements FabricClientGameTest {
         Phone1226Cases.ctx = ctx;
         LogicCase.runOffClient(ctx, "1226-logic-phonelink-pc", Phone1226Cases::pc);
         LogicCase.runOffClient(ctx, "1226-logic-phonelink-app", Phone1226Cases::app);
+        PhoneAway1228Cases.ctx = ctx;
+        LogicCase.runOffClient(ctx, "1228-logic-phonelink-away", PhoneAway1228Cases::away);
         // Share Extra Data (mod shareextra-mod-1211): off the client thread, against a stub relay and a test key.
         ShareExtra1211Cases.register(ctx);
         ChainSelfCases.register(ctx);
@@ -261,6 +273,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.run(ctx, "1126-logic-pathfind-shortcut", PathfindBenchCases::shortcut);
         LogicCase.run(ctx, "1225-logic-pathfind-prefer", PathfindBenchCases::prefer);
         LogicCase.run(ctx, "1126-logic-pathfind-tour", PathfindBenchCases::tour);
+        LogicCase.run(ctx, "1223-logic-pv-numbers", PvNumbers1223Cases::numbers);
         Denick1213Cases.ctx = ctx;
         LogicCase.runOffClient(ctx, "1213-logic-denick-everyone", Denick1213Cases::everyone);
         LogicCase.runOffClient(ctx, "1213-logic-denick-backoff", Denick1213Cases::backoff);
