@@ -17947,6 +17947,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         }
         ctx.runOnClient(mc -> o.start());
         dev.testkit.gametest.SameTick st = act == dev.testkit.gametest.SameTick.Act.ATTACK || act == dev.testkit.gametest.SameTick.Act.SWAP
+                || act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK
                 || act == dev.testkit.gametest.SameTick.Act.KEY_OPEN_CLICK
                 ? ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act, Integer.MAX_VALUE,
                         p -> left ? dev.testkit.compat.McPackets.isSwing(p)
