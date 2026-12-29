@@ -7,6 +7,7 @@ import com.google.gson.JsonObject;
 import dev.testkit.compat.McCompat;
 import dev.testkit.gametest.LogTap;
 import dev.testkit.gametest.SameTick;
+import dev.testkit.gametest.SameTickActs;
 import dev.testkit.gametest.hx.Hx;
 import dev.testkit.gametest.hx.Session;
 import dev.testkit.gametest.mod.Mod;
@@ -51,6 +52,10 @@ final class AhBids1215MenuCases {
         MenuSuite.test(s, "1215-menu-ahbids-same-click", c -> claim(c, SameTick.Act.SCREEN_CLICK));
         MenuSuite.test(s, "1215-menu-ahbids-same-swap", c -> claim(c, SameTick.Act.SWAP));
         MenuSuite.test(s, "1215-menu-ahbids-same-use", c -> claim(c, SameTick.Act.USE));
+        // grim-sametick-gaps-1222: the clicks around a teleport, and /ah with his hotbar key, right click or left click in its tick
+        for (String how : List.of("tp", "swap", "use", "attack")) {
+            MenuSuite.test(s, "1222-menu-ahrelist-same-" + how, c -> claim(c, null, how));
+        }
     }
 
     private static JsonObject goBackCloses() {
@@ -92,10 +97,12 @@ final class AhBids1215MenuCases {
     }
 
     private static void waitDone(Session c, int ticks) throws Exception {
-        c.waitUntil("the cycle to finish", mc -> {
-            String s = String.valueOf(Mod.staticCall(MACRO, "statusForTest"));
-            return s.contains("|IDLE|") && !s.endsWith("|");
-        }, ticks);
+        c.waitUntil("the cycle to finish", mc -> cycleOver(), ticks);
+    }
+
+    private static boolean cycleOver() {
+        String s = String.valueOf(Mod.staticCall(MACRO, "statusForTest"));
+        return s.contains("|IDLE|") && !s.endsWith("|");
     }
 
     private static void cleanup(Session c, boolean gate) {
@@ -112,6 +119,11 @@ final class AhBids1215MenuCases {
     }
 
     static void claim(Session c, SameTick.Act act) throws Exception {
+        claim(c, act, null);
+    }
+
+    /** {@code how} (1222-menu-ahrelist-same-*): his own action beside the macro's, see {@link SameTickActs#menuRound}. */
+    static void claim(Session c, SameTick.Act act, String how) throws Exception {
         if (legit(c)) {
             return;
         }
@@ -119,6 +131,7 @@ final class AhBids1215MenuCases {
         c.server().command("clear @a");
         boolean gate = c.onClient(mc -> (Boolean) Mod.staticCall("util.SkyblockGate", "isEnabled"));
         SameTick tick = null;
+        SameTickActs.Round round = null;
         try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
             LogTap.install();
             String flip = Relist1102MenuCases.stack(KEY);
@@ -145,11 +158,21 @@ final class AhBids1215MenuCases {
             if (act != null) {
                 tick = c.onClient(mc -> SameTick.start(act, 1, p -> p instanceof ServerboundContainerClickPacket, 4, 5));
             }
+            if (how != null) {
+                round = SameTickActs.menuRound(c, how);
+            }
             c.ctx().runOnClient(mc -> {
                 Mod.staticCall("util.SkyblockGate", "setEnabled", false);
                 Mod.staticCall(MACRO, "resetForTest");
                 Mod.staticCall(MACRO, "noteBoughtForTest", KEY, "Paper"); // what the buying macro leaves after a buy
             });
+            if (round != null) {
+                round.until("the first listing page clicked", mc -> !c.events("menu.click").isEmpty(), 600);
+                if ("tp".equals(how)) {
+                    round.until("the relist cycle over", mc -> cycleOver(), 2400);
+                }
+                round.judgeMenu("AH relist, his " + how);
+            }
             waitDone(c, 2400);
             String status = Relist1102MenuCases.status(c);
             List<Integer> onBids = FlipCroesusCases.clicksOn(c, "Your Bids");
@@ -175,6 +198,9 @@ final class AhBids1215MenuCases {
                 tick = null;
             }
         } finally {
+            if (round != null) {
+                round.close();
+            }
             if (tick != null) {
                 SameTick t = tick;
                 c.onClient(mc -> {
