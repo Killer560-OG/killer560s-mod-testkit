@@ -51,6 +51,8 @@ public final class ShareSiteCases {
         public final List<String> calls = new CopyOnWriteArrayList<>();
         public final List<JsonObject> bodies = new CopyOnWriteArrayList<>();
         volatile String answer = "{\"ok\":true}";
+        /** "METHOD path auth body" of every request. */
+        final List<String> lines = new CopyOnWriteArrayList<>();
         final HttpServer server;
         final String before;
 
@@ -60,8 +62,10 @@ public final class ShareSiteCases {
             server.createContext("/", ex -> {
                 try {
                     String body = new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
-                    calls.add(ex.getRequestMethod() + " " + ex.getRequestURI().getPath() + " "
-                            + ex.getRequestHeaders().getFirst("Authorization"));
+                    String call = ex.getRequestMethod() + " " + ex.getRequestURI().getPath() + " "
+                            + ex.getRequestHeaders().getFirst("Authorization");
+                    calls.add(call);
+                    lines.add(call + " " + body);
                     if (!body.isBlank()) {
                         bodies.add(JsonParser.parseString(body).getAsJsonObject());
                     }
@@ -76,7 +80,7 @@ public final class ShareSiteCases {
                 }
             });
             server.start();
-            System.setProperty("killer560.net.sharesite-relay", "http://127.0.0.1:" + server.getAddress().getPort());
+            System.setProperty("killer560.net.sharesite-relay", url());
             Mod.staticCall(FEATURE, "resetForTest");
             Mod.staticCall(CALLS, "setTokenForTest", TOKEN);
             Mod.staticCall(FEATURE, "setNoticeForTest", true); // the notice is answered unless a case says otherwise
@@ -84,6 +88,19 @@ public final class ShareSiteCases {
 
         public long count(String prefix) {
             return calls.stream().filter(s -> s.startsWith(prefix)).count();
+        }
+
+        String url() {
+            return "http://127.0.0.1:" + server.getAddress().getPort();
+        }
+
+        /** A request under {@code token} whose line holds every one of {@code parts}. */
+        boolean got(String token, String... parts) {
+            return lines.stream().anyMatch(l -> l.contains(" Bearer " + token + " ") && java.util.Arrays.stream(parts).allMatch(l::contains));
+        }
+
+        String all() {
+            return String.join("\n", lines);
         }
 
         @Override
