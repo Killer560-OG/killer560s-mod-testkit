@@ -10104,7 +10104,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 c.server().command("execute as " + mcName(ctx) + " at @s run tp @s ~ ~ ~");
             }
             if (act == dev.testkit.gametest.SameTick.Act.USE) {
-                st.allow(4); // his few uses go in the flip's own ticks
+                st.allow(start ? 12 : 4); // his few uses go in the flip's own ticks
+                if (start) {
+                    ctx.waitTicks(6); // no answer goes out once it charges: the ticks ahead of the flip are where they can meet
+                }
             }
             autoChargeSet(ctx, start, true); // the flip (its switch; this arena is always floor F7): starts or ends next tick
             ctx.waitTicks(start ? 60 : 20);

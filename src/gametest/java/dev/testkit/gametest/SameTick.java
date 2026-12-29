@@ -182,6 +182,7 @@ public final class SameTick implements AutoCloseable {
             };
             ClientTickEvents.END_CLIENT_TICK.register(mc -> {
                 SameTick s = active;
+                if (s != null && s.act == Act.SWAP) s.checkTakenBack(mc);
                 if (s != null && s.act != Act.USE && s.act != Act.USE_FIRST && !s.behindFeature) s.inject(mc);
             });
         }
@@ -246,7 +247,28 @@ public final class SameTick implements AutoCloseable {
      */
     public boolean met() {
         synchronized (window) {
-            return !both.isEmpty() || inputMet > 0 || held > 0 || act == Act.TP && featureRightAfterHis > 0;
+            return !both.isEmpty() || inputMet > 0 || held > 0 || act == Act.TP && featureRightAfterHis > 0
+                    || tookBackMet > 0;
+        }
+    }
+
+    /**
+     * SWAP: the mod put its own slot back over his scroll before vanilla could send it, so the two never share a wire tick.
+     * Counted as met when a packet of the feature's followed within two server ticks.
+     */
+    private int tookBackMet;
+    /** The slot his last scroll chose, -1 once looked at; and the server tick the mod took it back in. */
+    private int swappedTo = -1;
+    private int tookBackTick = -10;
+
+    private void checkTakenBack(Minecraft mc) {
+        if (swappedTo < 0 || mc.player == null) return;
+        boolean back = mc.player.getInventory().getSelectedSlot() != swappedTo;
+        swappedTo = -1;
+        synchronized (window) {
+            if (!back) return;
+            if (winFeature || prevFeature) tookBackMet++;
+            else tookBackTick = tickNo;
         }
     }
 
@@ -368,6 +390,7 @@ public final class SameTick implements AutoCloseable {
                 case SWAP -> {
                     var inv = mc.player.getInventory();
                     inv.setSelectedSlot(inv.getSelectedSlot() == slotA ? slotB : slotA);
+                    swappedTo = inv.getSelectedSlot();
                     done++;
                 }
                 case CLICK -> {
@@ -687,6 +710,10 @@ public final class SameTick implements AutoCloseable {
         prevFeature = winFeature;
         prevPlayer = winPlayer;
         tickNo++;
+        if (winFeature && tickNo - tookBackTick <= 2) {
+            tookBackMet++;
+            tookBackTick = -10;
+        }
         if (winPlayer) lastHisTick = tickNo;
         if (winFeature) lastFeatureTick = tickNo;
         if ((winPlayer || winFeature) && lastHisTick >= 0 && lastFeatureTick >= 0) {
@@ -950,7 +977,7 @@ public final class SameTick implements AutoCloseable {
                     + ", feature ticks " + featureWindows + " (at most " + burst + " packets in one" + (burstMet ? ", with his" : "") + ")"
                     + ", his ticks " + playerWindows + ", his input in a feature tick x" + inputMet
                     + (inputMet > 0 ? " [" + inputMetWindow + "]" : "")
-                    + ", the mod held its act for his x" + held + (held > 0 ? " [" + heldBy + "]" : "") + ", the feature's right after his x" + featureRightAfterHis + ", his after the feature's " + playerAfterFeature + (flushed.isEmpty() ? "" : ", not counted as his (flushed during it) " + flushed) + ", nearest " + nearest + ", SHARED " + both.size() + (both.isEmpty() ? " (the feature's first tick: " + firstFeature() + ", his first tick [" + firstPlayerWindow + "]; his ticks e.g. " + hisOnly + ")" : " e.g. [" + String.join("] [",
+                    + ", the mod took its slot back over his x" + tookBackMet + ", the mod held its act for his x" + held + (held > 0 ? " [" + heldBy + "]" : "") + ", the feature's right after his x" + featureRightAfterHis + ", his after the feature's " + playerAfterFeature + (flushed.isEmpty() ? "" : ", not counted as his (flushed during it) " + flushed) + ", nearest " + nearest + ", SHARED " + both.size() + (both.isEmpty() ? " (the feature's first tick: " + firstFeature() + ", his first tick [" + firstPlayerWindow + "]; his ticks e.g. " + hisOnly + ")" : " e.g. [" + String.join("] [",
                     both.subList(0, Math.min(3, both.size()))) + "]");
         }
     }
@@ -968,7 +995,9 @@ public final class SameTick implements AutoCloseable {
         /** The feature acted and none of his action reached the wire (the feature holds it). */
         HELD,
         /** His action went in for one of the feature's own server ticks, where vanilla may drop it; GrimAC's flags decide the rest. */
-        INPUT
+        INPUT,
+        /** His action went out in the server tick right after one of the feature's: a scroll behind a use has no earlier tick. */
+        NEXT
     }
 
     private static volatile int lastBoth;
@@ -1000,6 +1029,7 @@ public final class SameTick implements AutoCloseable {
             case MET -> c.check(st.met(), what + ": his action never met the feature's in a server tick - nothing tested (" + r + ")");
             case APART -> c.check(st.playerWindows() > 0 && st.both() == 0, what + ": want both apart (" + r + ")");
             case INPUT -> c.check(st.inputMet() > 0, what + ": his action never went in for a server tick of the feature's (" + r + ")");
+            case NEXT -> c.check(st.playerRightAfterFeature() > 0, what + ": his action never followed the feature's tick (" + r + ")");
             case HELD -> c.check(st.playerWindows() == 0, what + ": his action reached the wire (" + r + ")");
         }
     }

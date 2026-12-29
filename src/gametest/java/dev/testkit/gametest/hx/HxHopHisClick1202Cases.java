@@ -122,7 +122,8 @@ final class HxHopHisClick1202Cases {
                 c.check(blockUses.get() >= 3, "his block click reached the wire only " + blockUses.get() + " time(s) (nothing tested)");
             }
             if (act == SameTick.Act.USE_CLICK) c.check(st.offThread() >= 3, "only " + st.offThread() + " packet(s) from another thread inside his click's stall (nothing tested)");
-            SameTick.judge(c, st, "hop " + after + " tick(s) before his action", SameTick.Expect.MET);
+            SameTick.judge(c, st, "hop " + after + " tick(s) before his action",
+                    act == SameTick.Act.SWAP ? SameTick.Expect.NEXT : SameTick.Expect.MET);
             st = null;
         } finally {
             if (st != null) {
