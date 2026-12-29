@@ -60,6 +60,9 @@ final class TripSamePlan1229Cases {
         Field any = g.getClass().getDeclaredField("anyLanding");
         any.setAccessible(true);
         any.setBoolean(g, true);
+        Field startN = g.getClass().getDeclaredField("startN");   // plan() resets it; planCut alone would keep 0 starts
+        startN.setAccessible(true);
+        startN.setInt(g, -1);
         Object goal = goal(CENTER_X, clickedZ, a -> (int) a[0] == CENTER_X && ((int) a[2] == LOW_Z || (int) a[2] == HIGH_Z));
         List<?> path = (List<?>) PathfindBenchCases.method(g.getClass(), "planCut", 5).invoke(g, grid, start(), goal,
                 System.nanoTime() + 2_000_000_000L, 16);
