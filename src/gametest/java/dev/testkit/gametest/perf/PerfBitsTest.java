@@ -90,6 +90,7 @@ public class PerfBitsTest implements FabricClientGameTest {
         GATED.put("Trail render", new String[]{"trail.RibbonTrailConfig", "setEnabled|trail.TrailConfig#setEnabled",
                 "isEnabledRaw|trail.TrailConfig#isEnabledRaw"});
         GATED.put("Fingerprint Scramble", new String[]{"privacy.Fingerprint@CFG", "setEnabled", "isEnabledRaw"});
+        GATED.put("Arrow Poison", new String[]{"arrowpoison.ArrowPoison@CFG", "setEnabled", "isEnabledRaw"});
         GATED.put("Storm Bow tick", new String[]{"f7spots.WitherAimSpotsConfig", "setStormBow", "getStormBowRaw"});
         GATED.put("Maxor Aggro Sphere render", new String[]{"maxor.MaxorConfig", "setAggroSphere", "getAggroSphereRaw"});
         GATED.put("Boss Health tick", new String[]{"bosshealth.BossHealthConfig", "setEnabled", "isEnabledRaw"});

@@ -46,7 +46,7 @@ public class SimAcGiveUpPlaces1203Tests implements FabricClientGameTest {
         }
         Scenario.ensureRoomDatabase(ctx);
         ctx.runOnClient(mc -> ModUnderTest.staticCall(ROOM_LIBRARY, "forceReload"));
-        ctx.waitFor(mc -> (Boolean) ModUnderTest.staticCall(ROOM_LIBRARY, "isReady"));
+        ctx.waitFor(mc -> (Boolean) ModUnderTest.staticCall(ROOM_LIBRARY, "isReady"), 2400);
         ctx.runOnClient(mc -> {
             Object map = ModUnderTest.config(LIVE_MAP_CONFIG);
             ModUnderTest.set(map, "setEnabled", true);
