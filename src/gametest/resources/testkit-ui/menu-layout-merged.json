@@ -75,6 +75,7 @@
     "gui.tab.CalculatorTab": "Misc > Calculator",
     "gui.tab.RemindersTab": "Misc > Reminders",
     "gui.tab.ScreenshotCopyTab": "Misc > Screenshots",
+    "gui.tab.CursorStayTab": "Misc > Keep Cursor Position",
     "gui.tab.WikiLookupTab": "Items > Wiki Lookup",
     "gui.tab.MentionAlertTab": "Chat > Chat Mention Alert",
     "gui.tab.PickupLogTab": "HUD > Item Pickup Log",
@@ -465,10 +466,38 @@
       "gone": "bz-reskin c13a41e8: the Hypixel Menu key row sat beside Reskin Real Bazaar and showed with the Bazaar off; with one switch it shows only while the Bazaar is on (the walk has it off)"
     },
     {
+      "owner": "Dungeon Mob Highlight",
+      "key": "style",
+      "text": "How starred mobs and bats are highlighted: Outline, Fill or Fill + Outline on the hitbox, Glow, or the Mob styles, which follow the mob's model.",
+      "why": "boxstyles-1118-w22: mob highlights also offer the Mob styles, drawn on the model (killer560 2026-11-18)",
+      "variant": "cheat"
+    },
+    {
+      "owner": "Dungeon Mob Highlight",
+      "key": "wither style",
+      "text": "How the wither highlight is drawn: Outline, Fill or Fill + Outline on the hitbox, Glow, or the Mob styles, which follow the wither's model.",
+      "why": "boxstyles-1118-w22: mob highlights also offer the Mob styles, drawn on the model (killer560 2026-11-18)",
+      "variant": "cheat"
+    },
+    {
+      "owner": "Starred Mob Hitboxes",
+      "key": "style",
+      "text": "How starred mobs and bats are highlighted: Outline, Fill or Fill + Outline on the hitbox, Glow, or the Mob styles, which follow the mob's model.",
+      "why": "boxstyles-1118-w22: mob highlights also offer the Mob styles, drawn on the model (killer560 2026-11-18)",
+      "variant": "legit"
+    },
+    {
+      "owner": "Starred Mob Hitboxes",
+      "key": "wither style",
+      "text": "Picks how the wither highlight is drawn: Outline, Fill or Fill + Outline on the hitbox, Glow, or the Mob styles, which follow the wither's model.",
+      "why": "boxstyles-1118-w22: mob highlights also offer the Mob styles, drawn on the model (killer560 2026-11-18)",
+      "variant": "legit"
+    },
+    {
       "owner": "Thorn (F4)",
       "key": "thorn esp style",
-      "text": "How Thorn highlights are drawn: Outline, Fill, Fill + Outline or Glow; left click cycles forward, right click back.",
-      "why": "outline-sweep-1214: every box style offers Outline, Fill and Fill + Outline (killer560 2026-12-14)"
+      "text": "How Thorn highlights are drawn: Outline, Fill or Fill + Outline on the hitbox, Glow, or the Mob styles, which follow the mob's model; left click cycles forward, right click back.",
+      "why": "boxstyles-1118-w22: mob highlights also offer the Mob styles, drawn on the model (killer560 2026-11-18)"
     },
     {
       "owner": "Mod & HUD",
@@ -773,13 +802,55 @@
     {
       "owner": "Auto Trap",
       "key": "auto trap",
-      "text": "Cheat build: plays your New Trap and Old Trap routes through Auto Routes. Dungeons Autopilot uses trap rooms only with this on. No route nodes are drawn in New Trap or Old Trap outside route editing and recording.",
-      "why": "hover rewritten: 1c10b812 2026-10-20 Settings sweep: hover text, missing tooltips, spelling, dead code; apmenu-1121 (killer560 2026-11-21): the one card is Dungeons Autopilot; newtrap-nonodes-1226: trap rooms show no nodes"
+      "text": "Cheat build: runs a built-in path through New Trap and Old Trap. It only completes the trap and does not collect the secrets, and you cannot record your own path. Dungeons Autopilot uses trap rooms only with this on.",
+      "why": "trap-settings-1227 (killer560 2026-12-27): three switches only, built-in paths"
+    },
+    {
+      "owner": "Auto Trap",
+      "key": "new trap",
+      "text": "Run New Trap's built-in path. Off: Auto Trap leaves New Trap alone. Completes the trap only, no secrets.",
+      "why": "trap-settings-1227 (killer560 2026-12-27): three switches only, built-in paths"
+    },
+    {
+      "owner": "Auto Trap",
+      "key": "old trap",
+      "text": "Run Old Trap's built-in path. Off: Auto Trap leaves Old Trap alone. Completes the trap only, no secrets.",
+      "why": "trap-settings-1227 (killer560 2026-12-27): three switches only, built-in paths"
     },
     {
       "owner": "Auto Trap",
       "key": "mode",
-      "gone": "newtrap-1121: Just Cleared is the only mode until you capture your own Full Trap route, so Mode shows only then (killer560 2026-11-21)"
+      "gone": "trap-settings-1227 (killer560 2026-12-27): three switches only, built-in paths"
+    },
+    {
+      "owner": "Auto Trap",
+      "key": "capture full trap",
+      "gone": "trap-settings-1227 (killer560 2026-12-27): three switches only, built-in paths"
+    },
+    {
+      "owner": "Auto Trap",
+      "key": "clear full trap",
+      "gone": "trap-settings-1227 (killer560 2026-12-27): three switches only, built-in paths"
+    },
+    {
+      "owner": "Auto Trap",
+      "key": "full trap",
+      "gone": "trap-settings-1227 (killer560 2026-12-27): three switches only, built-in paths"
+    },
+    {
+      "owner": "Auto Trap",
+      "key": "just cleared",
+      "gone": "trap-settings-1227 (killer560 2026-12-27): three switches only, built-in paths"
+    },
+    {
+      "owner": "Auto Trap",
+      "key": "plays through auto routes (switch it on). one warp onto the start node, none inside.",
+      "gone": "trap-settings-1227 (killer560 2026-12-27): three switches only, built-in paths"
+    },
+    {
+      "owner": "Auto Trap",
+      "key": "saved in killer560smod-autotrap-routes.json; bundled",
+      "gone": "trap-settings-1227 (killer560 2026-12-27): three switches only, built-in paths"
     },
     {
       "owner": "Best Friends",

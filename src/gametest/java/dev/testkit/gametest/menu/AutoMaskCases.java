@@ -4,6 +4,8 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
 import dev.testkit.compat.McCompat;
+import dev.testkit.gametest.SameTick;
+import dev.testkit.gametest.SameTickActs;
 import dev.testkit.gametest.hx.Session;
 import dev.testkit.gametest.mod.Mod;
 import dev.testkit.harness.FrameClock;
@@ -101,6 +103,10 @@ final class AutoMaskCases {
         // audit-auto-maskrod (12-16): the cast never uses an item he switched to after the rod was selected
         MenuSuite.test(s, "1216-menu-automask-rod-scrolled", AutoMaskCases::rodScrolled);
         MenuSuite.test(s, "1216-menu-automask-rod-same-swap", AutoMaskCases::rodSameSwap);
+        // grim-sametick-gaps-1222: the cast with his other actions in its ticks
+        for (String how : List.of("use", "attack", "click", "tp", "second")) {
+            MenuSuite.test(s, "1222-menu-automask-rod-same-" + how, c -> rodSame(c, how));
+        }
     }
 
     /** The mod screen a case opened and expects back once the swap's menu closes (menuclose-1129); null: none expected. */
@@ -821,6 +827,54 @@ final class AutoMaskCases {
                         return null;
                     });
                 }
+                rodCleanup(c, returnWas);
+            }
+        });
+    }
+
+    /**
+     * The rod's slot change, cast and way back with his right click, left click, inventory click or a server teleport in
+     * their ticks; {@code second}: his key pressed again while the cast is still to go (one cast, no other swap).
+     */
+    private static void rodSame(Session c, String how) throws Exception {
+        with(c, "KEYBIND", "PHOENIX_FIRST", true, "ROD", s -> {
+            boolean returnWas = c.onClient(mc -> (Boolean) Mod.call(Mod.cfg(CFG), "isRodReturnToPreviousSlot"));
+            SameTick.Act act = SameTickActs.WORLD.get(how);
+            boolean slow = act == null || act == SameTick.Act.TP;
+            try {
+                c.ctx().runOnClient(mc -> {
+                    Mod.call(Mod.cfg(CFG), "setRodReturnToPreviousSlot", true);
+                    // room for the teleports, or his second press, before the cast
+                    Mod.call(Mod.cfg(CFG), "setSwapStepDelayTicks", slow ? 8 : 2);
+                });
+                rodSetup(c);
+                long mark = c.hx().head();
+                java.util.function.BooleanSupplier when = SameTickActs.firstTicks(() -> {
+                    String stage = String.valueOf(Mod.field(SW, "stage"));
+                    return stage.startsWith("ROD_") ? stage : null;
+                }, slow ? 10 : 2);
+                try (SameTickActs.Round r = SameTickActs.round(c, act, when,
+                        p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 0, 1)) {
+                    press(c);
+                    if (act == null) {
+                        c.waitUntil("the rod selected", mc -> "ROD_CAST".equals(String.valueOf(Mod.field(SW, "stage"))), 40);
+                        press(c);
+                    }
+                    r.until("the rod cast and the swapper idle", mc -> !(Boolean) Mod.staticCall(SW, "isBusy")
+                            && (Long) Mod.field(SW, "lastPhoenixRodThrowMs") > 0L, 200);
+                    c.ctx().waitTicks(5);
+                    List<String> uses = c.hx().events(mark, "use_item").stream().map(e -> e.get("item").getAsString()).toList();
+                    c.note("rod cast, " + how + ": server use_item " + uses + ", casts by the mod " + r.tick.featurePackets());
+                    c.check(uses.contains("minecraft:fishing_rod"), "the server never saw the rod cast: " + uses);
+                    c.check(r.tick.featurePackets() == 1, "want one cast by the mod, got " + r.tick.featurePackets());
+                    c.check(count(c, "stats") == 0 && petClicks(c) == 0, "another swap ran: " + c.commands());
+                    if (act == null) {
+                        r.judgeSecond("rod cast, key pressed again", 1);
+                    } else {
+                        r.judgeWorld("rod cast, his " + how, false);
+                    }
+                }
+            } finally {
                 rodCleanup(c, returnWas);
             }
         });
