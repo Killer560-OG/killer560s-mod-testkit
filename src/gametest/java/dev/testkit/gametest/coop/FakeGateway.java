@@ -263,6 +263,13 @@ public final class FakeGateway {
         });
     }
 
+    /** Nothing gets to the phone for this long, as when it changes cells; what comes meanwhile waits. */
+    public void stand(int ms) {
+        synchronized (busy) {
+            busy[0] = Math.max(System.nanoTime(), busy[0]) + ms * 1_000_000L;
+        }
+    }
+
     private void over(int way, DatagramSocket by, DatagramPacket p) throws IOException {
         int kbit = air;
         if (kbit == 0) {
