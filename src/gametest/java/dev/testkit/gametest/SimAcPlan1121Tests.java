@@ -1713,10 +1713,8 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
      * rooms armed, each run stopped once its goal is reached.
      */
     /**
-     * 1127-sim-ap-icefill-solver (autopilot-icefill-solver-off-1127): Auto Ice Fill is on but the Ice Fill Solver is off, so the
-     * auto only waits ("waiting: Ice Fill Solver is off"); the Autopilot must plan no trip to Ice Fill and carry on with the
-     * rest. Run 1 solver off: no "Ice Fill first" and no PUZZLE pick of Ice Fill, with the floor having one and the run
-     * picking 3+ other rooms. Run 2 solver on: the trip goes out.
+     * 1127-sim-ap-icefill-solver: Auto Ice Fill works with the Ice Fill Solver off (mod autos-solver-off-1229), so the
+     * Autopilot plans the trip with the solver off as with it on. Run 1 off and run 2 on: the trip goes out in both.
      */
     private void iceSolver(ClientGameTestContext ctx) {
         try {
@@ -1736,7 +1734,7 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
             iceSolverOn = true;
             one(ctx, ICE_SOLVER);
             boolean onOk = goalTick >= 0;
-            row(ICE_SOLVER, room && offGoal < 0 && !pickedIce && others >= 3 && onOk, "floor has Ice Fill " + room
+            row(ICE_SOLVER, room && offGoal >= 0 && onOk, "floor has Ice Fill " + room
                     + "; solver OFF: Ice Fill first at " + offGoal + ", Ice Fill picked " + pickedIce + ", other picks " + others
                     + "; solver ON: Ice Fill first at " + goalTick);
         } finally {
