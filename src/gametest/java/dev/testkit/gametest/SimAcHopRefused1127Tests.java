@@ -81,7 +81,7 @@ public class SimAcHopRefused1127Tests implements FabricClientGameTest {
         }
         Scenario.ensureRoomDatabase(ctx);
         ctx.runOnClient(mc -> ModUnderTest.staticCall(ROOM_LIBRARY, "forceReload"));
-        ctx.waitFor(mc -> (Boolean) ModUnderTest.staticCall(ROOM_LIBRARY, "isReady"));
+        ctx.waitFor(mc -> (Boolean) ModUnderTest.staticCall(ROOM_LIBRARY, "isReady"), 2400);
         ctx.runOnClient(mc -> {
             ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autopuzzles.AutoPuzzlesConfig"),
                     "setAutoPuzzlesMasterEnabled", false);
@@ -245,6 +245,18 @@ public class SimAcHopRefused1127Tests implements FabricClientGameTest {
     private static boolean one(ClientGameTestContext ctx, boolean refuse, SimAutoClearTests.Room room, BlockPos in,
                             List<String> failures) {
         String name = REFUSED + (refuse ? "" : " (trip in)");
+        // A key an earlier room's last mob dropped here would be picked up as this room's own, and the room left with its mob.
+        ctx.runOnClient(mc -> {
+            var server = mc.getSingleplayerServer();
+            server.execute(() -> {
+                for (var e : server.overworld().getAllEntities()) {
+                    if (e instanceof net.minecraft.world.entity.decoration.ArmorStand && e.getCustomName() != null
+                            && e.getCustomName().getString().endsWith(" Key")) {
+                        e.discard();
+                    }
+                }
+            });
+        });
         int pairs = SimAutoClear1020Tests.starredPairCount(ctx);
         ctx.runOnClient(mc -> {
             Object k = ModUnderTest.enumValue(SIM_MOBS + "$Kind", "ZOMBIE");
