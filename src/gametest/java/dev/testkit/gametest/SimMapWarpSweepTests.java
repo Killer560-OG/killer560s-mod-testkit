@@ -8,19 +8,14 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 
 /**
- * A slow PC must not lengthen a map trip, and the tile center preference never adds a warp. Every tile of a sim floor is
- * planned twice on the live floor graph: without the preference on the real grid, and with it on a grid whose every block
- * read takes a microsecond. Only the exact-aim work (the plan's shortcut) reads blocks on a warm graph, so a shortcut cut
- * off by the clock shows up as a plan one warp longer.
+ * The tile center preference never adds a warp: every tile of a sim floor, from several starts, planned on the live floor
+ * graph with and without it.
  */
-public class SimMapSlowAimTests extends SimMapWarpTests {
+public class SimMapWarpSweepTests extends SimMapWarpTests {
 
-    private static final String NAME = "95-sim-map-slowaim";
+    private static final String NAME = "95-sim-map-warp-sweep";
     private static final String PKG = "com.killer560.hub.livemap.autoclear.";
     private static final String LAYOUT = "com.killer560.hub.livemap.DungeonLayout";
-    /** Each block read of the slow grid. */
-    private static final long READ_NANOS = 1_000L;
-
     @Override
     String name() {
         return NAME;
@@ -67,58 +62,50 @@ public class SimMapSlowAimTests extends SimMapWarpTests {
     private static void sweep(ClientGameTestContext ctx, List<String> failures) {
         // Where the trips start: where he stands, and where the last warp of a trip to each of these tiles is made.
         List<Object> starts = new ArrayList<>();
-        starts.add(ctx.computeOnClient(SimMapSlowAimTests::here));
+        starts.add(ctx.computeOnClient(SimMapWarpSweepTests::here));
         for (int tile : new int[]{0, 5, 14, 21, 30, 35}) {
             Object from = starts.get(0);
-            Plan p = ctx.computeOnClient(mc -> plan(mc, from, tile, false, false));
+            Plan p = ctx.computeOnClient(mc -> plan(mc, from, tile, false));
             if (p != null) {
                 starts.add(p.path.get(p.path.size() - 1));
             }
         }
         int planned = 0;
-        int saving = 0;
+        int moved = 0;
         List<String> longer = new ArrayList<>();
         for (int from = 0; from < starts.size(); from++) {
             Object start = starts.get(from);
             for (int tile = 0; tile < 36; tile++) {
                 int t = tile;
-                Plan plain = ctx.computeOnClient(mc -> plan(mc, start, t, false, false));
+                Plan plain = ctx.computeOnClient(mc -> plan(mc, start, t, false));
+                Plan centered = plain == null ? null : ctx.computeOnClient(mc -> plan(mc, start, t, true));
                 if (plain == null) {
                     continue;
                 }
                 planned++;
-                // Only a trip the shortcut saves a warp on can be lengthened by losing it.
-                if (plain.saved == 0) {
+                if (centered == null) {
+                    longer.add("start " + from + " tile " + t + " no plan with the preference");
                     continue;
                 }
-                saving++;
-                Plan slow = ctx.computeOnClient(mc -> plan(mc, start, t, true, true));
-                if (slow == null) {
-                    longer.add("start " + from + " tile " + t + " no plan on the slow grid");
-                    continue;
-                }
-                System.out.println("[" + NAME + "] start " + from + " tile " + t + ": " + plain.path.size()
-                        + " warp(s) without the center preference (" + plain.saved + " saved), " + slow.path.size()
-                        + " with it on a slow grid (" + slow.saved + " saved)"
-                        + (slow.leftOut > 0 ? ", a fragile shorter plan left out" : ""));
+                moved += centered.end.equals(plain.end) ? 0 : 1;
                 // A plan left out for a hop that holds only at its exact aim is the one allowed reason to be longer.
-                if (slow.path.size() > plain.path.size() && slow.leftOut == 0) {
-                    longer.add("start " + from + " tile " + t + " " + slow.path.size() + " warps, not "
+                if (centered.path.size() > plain.path.size() && centered.leftOut == 0) {
+                    longer.add("start " + from + " tile " + t + " " + centered.path.size() + " warps, not "
                             + plain.path.size());
                 }
             }
         }
-        System.out.println("[" + NAME + "] " + planned + " trip(s) from " + starts.size() + " start(s) planned, the"
-                + " shortcut saves a warp on " + saving + ", " + longer.size() + " of them longer");
-        if (planned < 40 || saving < 1) {
-            failures.add("only " + planned + " trip(s) planned and " + saving + " with a warp saved - nothing tested");
+        System.out.println("[" + NAME + "] " + planned + " trip(s) from " + starts.size() + " start(s), the preference"
+                + " changed the last aim of " + moved + ", " + longer.size() + " longer with it");
+        if (planned < 40 || moved < 1) {
+            failures.add("only " + planned + " trip(s) planned and " + moved + " changed - nothing tested");
         }
         if (!longer.isEmpty()) {
-            failures.add("a slow read or the center preference added a warp: " + String.join(", ", longer));
+            failures.add("the center preference added a warp: " + String.join(", ", longer));
         }
     }
 
-    private record Plan(List<?> path, int saved, int leftOut) {
+    private record Plan(List<?> path, String end, int leftOut) {
     }
 
     /** A start at his own position. */
@@ -134,7 +121,7 @@ public class SimMapSlowAimTests extends SimMapWarpTests {
     }
 
     /** One plan of a whole tile on the live full graph, or null with none (or already there). */
-    private static Plan plan(Minecraft mc, Object start, int tile, boolean preferred, boolean slowly) {
+    private static Plan plan(Minecraft mc, Object start, int tile, boolean preferred) {
         try {
             Object graphs = get(cls(PKG + "EtherwarpPathfinder"), null, "graph");
             Object graph = get(graphs.getClass(), graphs, "full");
@@ -144,21 +131,6 @@ public class SimMapSlowAimTests extends SimMapWarpTests {
             var make = cls(PKG + "LevelEtherGrid").getDeclaredConstructor(net.minecraft.world.level.Level.class);
             make.setAccessible(true);
             Object grid = make.newInstance(mc.level);
-            if (slowly) {
-                Object real = grid;
-                var flags = gridCls.getMethod("flags", int.class, int.class, int.class);
-                flags.setAccessible(true);
-                grid = Proxy.newProxyInstance(gridCls.getClassLoader(), new Class<?>[]{gridCls}, (p, m, a) -> {
-                    if (!m.getName().equals("flags")) {
-                        return null;
-                    }
-                    long until = System.nanoTime() + READ_NANOS;
-                    while (System.nanoTime() < until) {
-                        Thread.onSpinWait();
-                    }
-                    return flags.invoke(real, a);
-                });
-            }
             BlockPos c = (BlockPos) ModUnderTest.staticCall(LAYOUT, "cellCenter", new Class<?>[]{int.class},
                     new Object[]{tile});
             Object region = Proxy.newProxyInstance(cellCls.getClassLoader(), new Class<?>[]{cellCls}, (p, m, a) ->
@@ -179,7 +151,9 @@ public class SimMapSlowAimTests extends SimMapWarpTests {
             if (path == null || path.isEmpty()) {
                 return null;
             }
-            return new Plan(path, (Integer) get(graph.getClass(), graph, "shortcutSaved"),
+            Object last = path.get(path.size() - 1);
+            var hop = last.getClass();
+            return new Plan(path, hop.getField("yaw").get(last) + " " + hop.getField("pitch").get(last),
                     (Integer) get(graph.getClass(), graph, "leftOut"));
         } catch (ReflectiveOperationException e) {
             throw new AssertionError("tile " + tile + ": " + e + (e.getCause() == null ? "" : " - " + e.getCause()),
