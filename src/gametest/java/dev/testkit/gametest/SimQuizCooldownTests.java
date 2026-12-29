@@ -933,7 +933,7 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
             ModUnderTest.set(ar, "setEnabled", true);
             ModUnderTest.set(ar, "setLegitMode", false);
             ModUnderTest.set(ar, "setStartFromStartNodeOnly", true);
-            ModUnderTest.call(ar, "setHeight", new Class<?>[]{float.class}, new Object[]{1.0f});
+            ModUnderTest.call(ar, "setHeight", new Class<?>[]{float.class}, new Object[]{0.1f});
             Object as = ModUnderTest.config(AS_CONFIG);
             boolean iceRun = name.equals(ICE_PILOT) || name.equals(ICE_HANDOFF);
             ModUnderTest.set(as, "setQuizFirst", !iceRun);

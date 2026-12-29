@@ -813,6 +813,8 @@ final class HudFixCases {
      *  clock marked as having seen real server ticks. Returns the split count. */
     static int injectRun(UiCase c) {
         return c.onClient(mc -> {
+            // A run an earlier case left mid-dungeon is held for 10 minutes and hides the Split Timers.
+            Mod.staticCall("secrets.DungeonRun", "resetForTest");
             try {
                 Class<?> f = R.cls("splittimers.SplitTimersFeature");
                 Class<?> rs = R.cls("splittimers.SplitTimersFeature$RunState");

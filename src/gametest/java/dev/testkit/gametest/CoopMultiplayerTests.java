@@ -211,31 +211,36 @@ public class CoopMultiplayerTests implements FabricClientGameTest {
             String otherMc = mcv.equals("26.3") ? "26.2" : "26.3";
             stub.addRoom(UUID.randomUUID().toString(), "TkOwnerD", "Tk Other Version Room", null, 4, otherMc, protocol);
 
-            // The sim menu: Multiplayer between its own separator and Back, set apart from F7 Boss above it.
+            // The sim menu: Multiplayer alone at the column's foot, set apart from F7 Boss above it; Back is in the header.
             ctx.runOnClient(mc -> McCompat.setScreen(mc, (Screen) ModUnderTest.staticCall(R + "SimMenuNav", "open",
                     new Class<?>[]{Screen.class}, new Object[]{new TitleScreen()})));
             ctx.waitTicks(5);
             int[] ys = ctx.computeOnClient(mc -> {
                 AbstractWidget mp = widget(mc, "Multiplayer"), boss = widget(mc, "F7 Boss"), back = widget(mc, "Back");
+                Object nav = DesignerKit.reflect(McCompat.screen(mc), "nav");
+                int side = (Integer) DesignerKit.reflect(nav, "sideY");
                 return mp == null || boss == null || back == null ? null
-                        : new int[]{boss.getY() + boss.getHeight(), mp.getY(), mp.getY() + mp.getHeight(), back.getY()};
+                        : new int[]{boss.getY() + boss.getHeight(), mp.getY(), mp.getY() + mp.getHeight(),
+                                back.getY() + back.getHeight(), side, side + (Integer) DesignerKit.reflect(nav, "sideH")};
             });
             if (ys == null) {
                 f.add("no Multiplayer / F7 Boss / Back entry in the sim menu: " + DesignerKit.labels(ctx));
                 return;
             }
-            facts.add("F7 Boss ends y " + ys[0] + ", Multiplayer y " + ys[1] + "-" + ys[2] + ", Back y " + ys[3]);
+            facts.add("F7 Boss ends y " + ys[0] + ", Multiplayer y " + ys[1] + "-" + ys[2] + ", Back ends y " + ys[3] + ", column y " + ys[4] + "-" + ys[5]);
             expect(f, facts, "Multiplayer set apart below F7 Boss (gap > the 3 px item gap)", ys[1] - ys[0] > 6, true);
-            expect(f, facts, "Multiplayer 12 px above Back (its separator between)", ys[3] - ys[2], 12);
+            expect(f, facts, "Multiplayer 6 px over the column's end", ys[5] - ys[2], 6);
+            expect(f, facts, "Back over the column, in the header", ys[3] <= ys[4], true);
             expect(f, facts, "clicked Multiplayer", DesignerKit.click(ctx, "Multiplayer"), true);
             ctx.waitTicks(3);
             expect(f, facts, "screen after Multiplayer", screenName(ctx), "SimMultiplayerScreen");
-            expect(f, facts, "Create page open first", has(ctx, "> Create <") && has(ctx, "Create Room"), true);
+            expect(f, facts, "Create page open first, its chip lit", lit(ctx, "Create") && !lit(ctx, "Join") && has(ctx, "Create Room"), true);
 
             int lists0 = stub.calls("GET /simrooms/list").size();
             DesignerKit.click(ctx, "Join");
             boolean rows = paceUntil(ctx, () -> rowLabel(ctx, "[Locked] Tk Locked Room") != null, 10_000);
             expect(f, facts, "Join fetched the list", stub.calls("GET /simrooms/list").size() - lists0 >= 1, true);
+            expect(f, facts, "Join lit, Create not", lit(ctx, "Join") && !lit(ctx, "Create"), true);
             expect(f, facts, "locked room row", rows ? rowLabel(ctx, "[Locked] Tk Locked Room") : null,
                     "[" + mcv + "] [Locked] Tk Locked Room  -  TkOwnerA  1/4  F7 Boss  v1.1.0  [Relay]");
             // coopnet-1110: every version is listed (all=1), a room on another version says so and Join is refused.
@@ -256,11 +261,11 @@ public class CoopMultiplayerTests implements FabricClientGameTest {
             clickRow(ctx, "[Locked] Tk Locked Room");
             expect(f, facts, "password prompt", message(ctx), "Type the password for Tk Locked Room.");
             expect(f, facts, "password box shown", setBox(ctx, "Password", "nope"), true);
-            DesignerKit.click(ctx, "Join");
+            pressJoin(ctx);
             paceUntil(ctx, () -> message(ctx).equals("Wrong password."), 5_000);
             expect(f, facts, "wrong password", message(ctx), "Wrong password.");
             setBox(ctx, "Password", "sesame");
-            DesignerKit.click(ctx, "Join");
+            pressJoin(ctx);
             // coopproxy-1120: the ticket is issued, the relay's proxy cannot reach this room's gateway (502): the guest is told what the host can do.
             String noWay = "Can't reach Tk Locked Room: the host's router blocks connections from outside. The host can turn on UPnP or forward their co-op TCP port, or a friend can host.";
             paceUntil(ctx, () -> message(ctx).equals(noWay), 5_000);
@@ -1251,7 +1256,7 @@ public class CoopMultiplayerTests implements FabricClientGameTest {
             ModUnderTest.staticCall(R + "SimRooms", "clearCallsForTest");
             clickRow(ctx, "[Locked] " + XROOM);
             setBox(ctx, "Password", PW);
-            DesignerKit.click(ctx, "Join");
+            pressJoin(ctx);
             if (mode.equals(FULL)) {
                 String full = "The co-op relay is full for this month.";
                 expect(f, facts, "full-this-month text", paceUntil(ctx, () -> message(ctx).equals(full), 30_000) ? full : message(ctx), full);
@@ -1388,11 +1393,11 @@ public class CoopMultiplayerTests implements FabricClientGameTest {
             expect(f, facts, "room row on the Join page", row ? "found" : rowLabel(ctx, "[Locked] " + ROOM), "found");
             clickRow(ctx, "[Locked] " + ROOM);
             setBox(ctx, "Password", "wrong-one");
-            DesignerKit.click(ctx, "Join");
+            pressJoin(ctx);
             paceUntil(ctx, () -> message(ctx).equals("Wrong password."), 10_000);
             expect(f, facts, "wrong password", message(ctx), "Wrong password.");
             expect(f, facts, "password box for the right one", setBox(ctx, "Password", PW), true);
-            expect(f, facts, "clicked Join (right password)", DesignerKit.click(ctx, "Join"), true);
+            expect(f, facts, "clicked Join (right password)", pressJoin(ctx), true);
             facts.add("after the click: " + message(ctx) + " / " + screenName(ctx));
             if (!inWorld(ctx)) {
                 f.add("did not join with the right password: " + message(ctx) + " / " + screenName(ctx));
@@ -1559,7 +1564,7 @@ public class CoopMultiplayerTests implements FabricClientGameTest {
             paceUntil(ctx, () -> rowLabel(ctx, "[Locked] " + ROOM) != null, 20_000);
             clickRow(ctx, "[Locked] " + ROOM);
             setBox(ctx, "Password", PW);
-            DesignerKit.click(ctx, "Join");
+            pressJoin(ctx);
             if (!inWorld(ctx)) {
                 f.add("rejoin failed: " + message(ctx) + " / " + screenName(ctx));
                 return;
@@ -1943,6 +1948,31 @@ public class CoopMultiplayerTests implements FabricClientGameTest {
         if (c != null) {
             DesignerKit.clickAt(ctx, c[0], c[1], 0);
         }
+    }
+
+    /** Whether the page chip {@code label} is there and lit. */
+    private static boolean lit(ClientGameTestContext ctx, String label) {
+        return ctx.computeOnClient(mc -> {
+            AbstractWidget w = widget(mc, label);
+            return w != null && Boolean.TRUE.equals(DesignerKit.reflect(w, "toggled"));
+        });
+    }
+
+    /** Presses the Join beside the password box (beside the address when no password is asked), not the page chip of that name. */
+    private static boolean pressJoin(ClientGameTestContext ctx) {
+        double[] c = ctx.computeOnClient(mc -> {
+            for (var ch : McCompat.screen(mc).children()) {
+                if (ch instanceof AbstractWidget w && w.active && w.visible && DesignerKit.label(w).equals("Join")
+                        && DesignerKit.reflect(w, "toggled") == null) {
+                    return new double[]{w.getX() + w.getWidth() / 2.0, w.getY() + w.getHeight() / 2.0};
+                }
+            }
+            return null;
+        });
+        if (c != null) {
+            DesignerKit.clickAt(ctx, c[0], c[1], 0);
+        }
+        return c != null;
     }
 
     private static void clickLast(ClientGameTestContext ctx, String label) {

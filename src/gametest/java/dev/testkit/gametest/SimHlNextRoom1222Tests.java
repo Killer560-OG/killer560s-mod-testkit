@@ -300,7 +300,8 @@ public class SimHlNextRoom1222Tests implements FabricClientGameTest {
         });
     }
 
-    /** Client thread: the room he is in, a room a door from it the map shows unopened, and a room a door past that one. */
+    /** Client thread: the room he is in, a room a door from it (one the map shows
+     *  unopened where there is one: the room behind the gate reads opened from the start), and a room a door past that one. */
     private static Scene scene() {
         Object layout = ModUnderTest.staticCall(LAYOUT, "current");
         int here = (Integer) ModUnderTest.call(layout, "currentRoom", new Class<?>[]{}, new Object[]{});
@@ -308,9 +309,12 @@ public class SimHlNextRoom1222Tests implements FabricClientGameTest {
             return new Scene("none", null, null, null, null, "he stands in no room");
         }
         List<Integer> around = neighbors(layout, here);
-        for (int next : around) {
-            if (frame(layout, next) == null || (Boolean) ModUnderTest.staticCall(HELD_MAP, "roomOpened",
-                    new Class<?>[]{int.class}, new Object[]{tiles(layout, next)[0]})) {
+        // Unopened first; the highlight itself does not read it (the room behind the gate is opened on Hypixel too).
+        List<Integer> order = new ArrayList<>(around);
+        order.sort(java.util.Comparator.comparing(r -> (Boolean) ModUnderTest.staticCall(HELD_MAP, "roomOpened",
+                new Class<?>[]{int.class}, new Object[]{tiles(layout, r)[0]})));
+        for (int next : order) {
+            if (frame(layout, next) == null) {
                 continue;
             }
             for (int far : neighbors(layout, next)) {
@@ -324,7 +328,7 @@ public class SimHlNextRoom1222Tests implements FabricClientGameTest {
             }
         }
         return new Scene(roomName(layout, here), null, null, null, null, "rooms a door from " + roomName(layout, here) + ": "
-                + around.stream().map(r -> roomName(layout, r)).toList() + ", none unopened with a room behind it");
+                + around.stream().map(r -> roomName(layout, r)).toList() + ", none with a room behind it");
     }
 
     /** Gives the room one spawn spot, the block at its first cell's center, and returns that block. */
@@ -372,7 +376,7 @@ public class SimHlNextRoom1222Tests implements FabricClientGameTest {
     }
 
     /** The room's RouteCoords.Frame, or null while its rotation is not known. */
-    private static Object frame(Object layout, int room) {
+    static Object frame(Object layout, int room) {
         int[] cr = (int[]) ModUnderTest.call(layout, "clayRotation", new Class<?>[]{int.class}, new Object[]{room});
         if (cr == null) {
             return null;
@@ -386,7 +390,7 @@ public class SimHlNextRoom1222Tests implements FabricClientGameTest {
         }
     }
 
-    private static void zombie(Minecraft mc, int id, double x, double y, double z) {
+    static void zombie(Minecraft mc, int id, double x, double y, double z) {
         put(mc, new net.minecraft.world.entity.monster.zombie.Zombie(dev.testkit.compat.McEntities.ZOMBIE, mc.level), id, x, y, z);
     }
 
@@ -406,7 +410,7 @@ public class SimHlNextRoom1222Tests implements FabricClientGameTest {
     }
 
     @SuppressWarnings("unchecked")
-    private static Map<Integer, Integer> drawn(ClientGameTestContext ctx) {
+    static Map<Integer, Integer> drawn(ClientGameTestContext ctx) {
         return ctx.computeOnClient(mc -> Map.copyOf((Map<Integer, Integer>) ModUnderTest.staticCall(ESP, "drawnColors")));
     }
 
@@ -415,7 +419,7 @@ public class SimHlNextRoom1222Tests implements FabricClientGameTest {
     }
 
     /** Puts him on the standable floor nearest the block and waits for the room to settle; false when there is none. */
-    private static boolean moveTo(ClientGameTestContext ctx, BlockPos near) {
+    static boolean moveTo(ClientGameTestContext ctx, BlockPos near) {
         BlockPos stand = floor(ctx, near.getX(), near.getY(), near.getZ());
         if (stand == null) {
             return false;

@@ -29,6 +29,7 @@ public final class HxBossModule implements HxModule {
         HxBridge.register("boss.ss.clear", HxSimonSays::clear);
         HxBridge.register("boss.grim.block", HxBossModule::grimBlock);
         HxBridge.register("boss.grim.state", HxBossModule::grimState);
+        HxBridge.register("boss.grim.experimental", HxBossModule::grimExperimental);
         ServerTickEvents.END_SERVER_TICK.register(HxSimonSays::tick);
         HxBridge.register("boss.term.build", HxTerminalStand::build);
         HxBridge.register("boss.term.spawn", HxTerminalStand::spawn);
@@ -50,6 +51,34 @@ public final class HxBossModule implements HxModule {
         HxBridge.register("boss.bar.clear", HxBossBar::clear);
     }
 
+    /** GrimAC's own record of the player, null when it has none yet. */
+    private static Object grimPlayer(net.minecraft.server.MinecraftServer server, com.google.gson.JsonObject a)
+            throws ReflectiveOperationException {
+        Object api = Class.forName("ac.grim.grimac.GrimAPI").getField("INSTANCE").get(null);
+        Object mgr = api.getClass().getMethod("getPlayerDataManager").invoke(api);
+        return mgr.getClass().getMethod("getPlayer", java.util.UUID.class)
+                .invoke(mgr, dev.testkit.server.hx.HxPrimitives.player(server, a).getUUID());
+    }
+
+    /**
+     * {@code on}: GrimAC's experimental checks for this player from now on, so one server judges a case under both sets.
+     * Answers what they were before ("no GrimAC" without one). A new connection starts from the server's own config again.
+     */
+    private static com.google.gson.JsonElement grimExperimental(net.minecraft.server.MinecraftServer server,
+                                                                com.google.gson.JsonObject a) {
+        try {
+            Object gp = grimPlayer(server, a);
+            if (gp == null) {
+                return new JsonPrimitive("no GrimAC");
+            }
+            Object was = gp.getClass().getMethod("isExperimentalChecks").invoke(gp);
+            gp.getClass().getMethod("setExperimentalChecks", boolean.class).invoke(gp, a.get("on").getAsBoolean());
+            return new JsonPrimitive((Boolean) was);
+        } catch (ReflectiveOperationException | LinkageError e) {
+            return new JsonPrimitive("no GrimAC");
+        }
+    }
+
     /**
      * The block state id GrimAC's own copy of the world holds at x/y/z (0 = air, -1 above or below the world, -2 no chunk, -3 no player yet, -9 no anticheat on this server). A client
      * that has a block is no proof the anticheat does: it applies a chunk or block change only when the client's answer to
@@ -58,10 +87,7 @@ public final class HxBossModule implements HxModule {
     private static com.google.gson.JsonElement grimBlock(net.minecraft.server.MinecraftServer server,
                                                          com.google.gson.JsonObject a) {
         try {
-            Object api = Class.forName("ac.grim.grimac.GrimAPI").getField("INSTANCE").get(null);
-            Object mgr = api.getClass().getMethod("getPlayerDataManager").invoke(api);
-            Object gp = mgr.getClass().getMethod("getPlayer", java.util.UUID.class)
-                    .invoke(mgr, dev.testkit.server.hx.HxPrimitives.player(server, a).getUUID());
+            Object gp = grimPlayer(server, a);
             if (gp == null) {
                 return new JsonPrimitive(-1);
             }
@@ -81,10 +107,7 @@ public final class HxBossModule implements HxModule {
                                                          com.google.gson.JsonObject a) {
         com.google.gson.JsonObject o = new com.google.gson.JsonObject();
         try {
-            Object api = Class.forName("ac.grim.grimac.GrimAPI").getField("INSTANCE").get(null);
-            Object mgr = api.getClass().getMethod("getPlayerDataManager").invoke(api);
-            Object gp = mgr.getClass().getMethod("getPlayer", java.util.UUID.class)
-                    .invoke(mgr, dev.testkit.server.hx.HxPrimitives.player(server, a).getUUID());
+            Object gp = grimPlayer(server, a);
             o.addProperty("grim", gp != null);
             if (gp != null) {
                 Class<?> k = gp.getClass();

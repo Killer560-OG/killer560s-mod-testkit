@@ -547,7 +547,7 @@ final class HxScoreboardCases {
                     "Number Style:", "Date Format:", "24h SkyBlock Time:", "Line Spacing:", "Text Shadow:",
                     "Background Image", "Image Background:", "Image Opacity:", "Reload Image", "Open Image Folder",
                     "Visibility", "Hide With Tab List:", "Hide With Chat Open:", "Hide In Menus:", "Outside Skyblock:",
-                    "Clickable Lines:", "▶ Advanced", "Done");
+                    "Clickable Lines:", "▶ Advanced", "Back");
             boolean inOrder = closed.size() == want.size();
             for (int i = 0; inOrder && i < want.size(); i++) {
                 inOrder = closed.get(i).startsWith(want.get(i));
@@ -592,8 +592,7 @@ final class HxScoreboardCases {
                     if (child instanceof net.minecraft.client.gui.components.AbstractWidget w
                             && !(w instanceof net.minecraft.client.gui.components.EditBox)
                             && !(w instanceof net.minecraft.client.gui.components.StringWidget)) {
-                        String tip = (String) Mod.staticCall("gui.SettingTooltips", "describe", "Custom Scoreboard",
-                                w.getMessage().getString());
+                        String tip = tip(w, "Custom Scoreboard");
                         if (tip == null || tip.isBlank()) {
                             out.add(w.getMessage().getString());
                         }

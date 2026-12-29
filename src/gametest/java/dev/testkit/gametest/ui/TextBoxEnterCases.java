@@ -161,11 +161,14 @@ final class TextBoxEnterCases {
      * row, or directly above it. Search boxes are not settings.
      */
     static void boxLabels(UiCase c, Deny deny) throws Exception {
-        Path root = c.onClient(mc -> (Path) Mod.staticCall("util.ModPaths", "root"));
-        Map<Path, byte[]> before = snapshot(root);
         List<String> bare = new ArrayList<>();
         int[] seen = {0};
         List<String> audit = new ArrayList<>();
+        // The walk presses every master switch; one left on (Dark Mode) dims the pictures of every later case.
+        Path root = c.onClient(mc -> (Path) Mod.staticCall("util.ModPaths", "root"));
+        Map<Path, byte[]> before = snapshot(root);
+        boolean streamerBefore = streamer(c);
+        boolean darkBefore = dark(c);
         try (AutoCloseable all = MenuLayoutCases.allTested(c)) {
             ModScreenDriver d = c.onClient(mc -> unchecked(() -> {
                 R.setStatic(R.cls(ModScreenDriver.MOD_SCREEN), "tabs", null);
@@ -207,6 +210,7 @@ final class TextBoxEnterCases {
         } finally {
             putBack(c, root, before);
         }
+        c.check(streamer(c) == streamerBefore && dark(c) == darkBefore, "the walk left Streamer Mode or Dark Mode switched");
         c.note("audited boxes: " + audit);
         c.note("settings boxes checked " + seen[0] + ", without a label " + bare.size());
         c.check(seen[0] >= 20, "only " + seen[0] + " text boxes were reached (expected 20+)");
@@ -418,7 +422,7 @@ final class TextBoxEnterCases {
         return s;
     }
 
-    /** The color picker: Enter in the hex box applies the typed color (its onChange gets it) and closes, as Done does. */
+    /** The color picker: Enter in the hex box applies the typed color (its onChange gets it) and closes, as Back does. */
     private static void picker(UiCase c, int[] stats) {
         int[] got = {0};
         boolean[] called = {false};
@@ -455,7 +459,7 @@ final class TextBoxEnterCases {
         c.note("color picker: Enter -> onChange " + (called[0] ? String.format("#%08X", got[0]) : "not called")
                 + ", closed " + closed + ", commits +" + (commitCount(c) - commitsBefore));
         c.check(commitCount(c) == commitsBefore + 1, "color picker: Enter in the hex box ran no commit");
-        c.check(closed, "color picker: Enter did not close it like Done");
+        c.check(closed, "color picker: Enter did not close it like Back");
         c.check(called[0] && (got[0] & 0xFFFFFF) == 0x33CC66, "color picker: Enter did not apply #33CC66");
         if (called[0] && closed) {
             stats[1]++;
@@ -602,6 +606,27 @@ final class TextBoxEnterCases {
         return ok;
     }
 
+    /** Closes the open screen and puts every settings file back, and what the mod had read from them. */
+    private static void putBack(UiCase c, Path root, Map<Path, byte[]> before) throws IOException {
+        c.onClient((Minecraft mc) -> {
+            McCompat.setScreen(mc, null);
+            return null;
+        });
+        restore(root, before);
+        c.onClient(mc -> {
+            try {
+                Mod.staticCall("profiles.ProfileManager", "reloadAllConfigs");
+            } catch (Throwable t) {
+                c.note("reloadAllConfigs after the walk: " + UiCase.describe(t));
+            }
+            return null;
+        });
+    }
+
+    private static boolean dark(UiCase c) {
+        return c.onClient(mc -> Mod.has("darkmode.DarkModeConfig") && (Boolean) Mod.call(Mod.cfg("darkmode.DarkModeConfig"), "isEnabled"));
+    }
+
     private static boolean streamer(UiCase c) {
         return c.onClient(mc -> Mod.has("streamer.StreamerMode") && (Boolean) Mod.staticCall("streamer.StreamerMode", "active"));
     }
@@ -703,23 +728,6 @@ final class TextBoxEnterCases {
                 Files.write(e.getKey(), e.getValue());
             }
         }
-    }
-
-    /** Closes the menu and puts every setting a walk changed back, on disk and in memory: the cases after it run in the same client. */
-    private static void putBack(UiCase c, Path root, Map<Path, byte[]> before) throws IOException {
-        c.onClient((Minecraft mc) -> {
-            McCompat.setScreen(mc, null);
-            return null;
-        });
-        restore(root, before);
-        c.onClient(mc -> {
-            try {
-                Mod.staticCall("profiles.ProfileManager", "reloadAllConfigs");
-            } catch (Throwable t) {
-                c.problem("reloadAllConfigs after the walk: " + UiCase.describe(t));
-            }
-            return null;
-        });
     }
 
     private interface Body<T> {

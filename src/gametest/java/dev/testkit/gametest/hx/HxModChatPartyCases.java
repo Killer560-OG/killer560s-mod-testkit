@@ -620,7 +620,7 @@ final class HxModChatPartyCases {
                     try {
                         Object auth = Mod.cls("accounts.core.AuthResult").getConstructors()[0]
                                 .newInstance(ALT, "HxAltAcct", ALT_TOKEN, null, null, null);
-                        Mod.staticCall("accounts.AccountApplier", "apply", auth);
+                        Mod.staticCall("accounts.AccountApplier", "apply", Mod.staticCall("accounts.AccountApplier", "ready", auth));
                     } catch (ReflectiveOperationException e) {
                         throw new AssertionError("AuthResult", e);
                     }

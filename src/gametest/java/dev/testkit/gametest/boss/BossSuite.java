@@ -85,6 +85,7 @@ public class BossSuite implements FabricClientGameTest {
                     CrystalLeap1112Cases.register(s); // crystalleap-1112
                     CrystalLeap1124Cases.register(s); // crystalleap-fast-1124
                     I3Leap1124Cases.register(s); // leap-p3-labels-i3-1124
+                    SsMessages1223Cases.register(s); // Simon Says reset line and Restart Key
                     QueueLeap1119Cases.register(s); // queueleap-1119
                     // His own use / attack / hotbar swap in the same tick as each P3 aura's packet (1105-same-*, grimsame-1105).
                     SameTickCases.register(s);
@@ -115,6 +116,7 @@ public class BossSuite implements FabricClientGameTest {
                     LeverAllP3Cases.register(s); // leveraura-allp3-1130
                     Ap3AuraLook1116Cases.register(s); // ap3auralook-1116
                     Ap3HiddenMenu1222Cases.register(s); // a hidden leap or pets menu clicked while AP3 drives (1222-ap3-fastleap-*, 1222-ap3-petwheel-*)
+                    BossPairs1222Cases.register(s); // two automations at once in a boss fight (1222-pairs-*)
                     LeverReach1130Cases.register(s); // leverreach-1130
                     TermCloseCases.register(s); // mod lines wait out a terminal opening (1111-termclose-*, termclose-1111)
                     MelodyProgressNow1124Cases.register(s); // melodyprogress-now-1124 / melodycustom-1124

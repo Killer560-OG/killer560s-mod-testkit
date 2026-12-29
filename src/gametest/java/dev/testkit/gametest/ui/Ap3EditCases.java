@@ -73,7 +73,8 @@ final class Ap3EditCases {
             Screen s = open(c, 0);
             List<String> labels = buttonLabels(c, s);
             c.check(labels.stream().noneMatch(l -> l.contains("Save") || l.contains("Cancel")), "the editor still has Save or Cancel: " + labels);
-            c.check(button(c, s, "Done") != null, "no Done button: " + labels);
+            c.check(button(c, s, "Back") != null, "no Back button: " + labels);
+            c.check(button(c, s, "Done") == null, "Done is still there beside Back: " + labels);
             // Enter after real typing.
             typeInto(c, s, "X", "905.5");
             c.ctx().getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_RETURN);
@@ -91,10 +92,10 @@ final class Ap3EditCases {
             c.check(node(file, 0).has("termClose"), "the After terminal switch did not save: " + node(file, 0));
             // Closing with a half-finished box.
             typeInto(c, s, "Z", "-12.5");
-            click(c, s, button(c, s, "Done"));
+            click(c, s, button(c, s, "Back"));
             c.ticks(3);
-            c.check(node(file, 0).get("z").getAsDouble() == -12.5, "Done did not keep the typed Z: " + node(file, 0));
-            c.check(c.onClient(McCompat::screen) != s, "Done did not close the editor");
+            c.check(node(file, 0).get("z").getAsDouble() == -12.5, "Back did not keep the typed Z: " + node(file, 0));
+            c.check(c.onClient(McCompat::screen) != s, "Back did not close the editor");
         });
     }
 
@@ -112,7 +113,7 @@ final class Ap3EditCases {
             Screen s = open(c, 0);
             click(c, s, button(c, s, "Type:"));
             click(c, s, button(c, s, "Look"));
-            click(c, s, button(c, s, "Done"));
+            click(c, s, button(c, s, "Back"));
             JsonObject look = node(file, 0);
             c.note("saved Look: " + look);
             c.check("LOOK".equals(look.get("type").getAsString()), "setup: the node did not save as LOOK: " + look);
@@ -124,7 +125,7 @@ final class Ap3EditCases {
             click(c, s, button(c, s, "Align"));
             click(c, s, button(c, s, "Type:"));
             click(c, s, button(c, s, "Look"));
-            click(c, s, button(c, s, "Done"));
+            click(c, s, button(c, s, "Back"));
             JsonObject back = node(file, 0);
             c.note("after Look -> Align -> Look: " + back);
             c.check("LOOK".equals(back.get("type").getAsString()), "the node did not end as LOOK: " + back);
@@ -269,7 +270,7 @@ final class Ap3EditCases {
         setBox(c, s, "Yaw", "123.456789");
         setBox(c, s, "Pitch", "-45.123456");
         setBox(c, s, "X", "900.123457");
-        click(c, s, button(c, s, "Done"));
+        click(c, s, button(c, s, "Back"));
         JsonObject saved = node(file, 0);
         c.note("saved Look: " + saved);
         c.check("LOOK".equals(str(saved, "type")), "the saved type is " + str(saved, "type") + ", expected LOOK");
@@ -298,7 +299,7 @@ final class Ap3EditCases {
         if (back.contains("Yaw") || back.contains("Pitch")) {
             c.problem("Yaw / Pitch stayed after switching to Align: " + back);
         }
-        click(c, s, button(c, s, "Done"));
+        click(c, s, button(c, s, "Back"));
         JsonObject align = node(file, 0);
         c.note("saved Align: " + align);
         c.check("ALIGN".equals(str(align, "type")), "the saved type is " + str(align, "type") + ", expected ALIGN");
@@ -338,7 +339,7 @@ final class Ap3EditCases {
         click(c, s, button(c, s, "3: Testkit Wand"));
         c.check(String.valueOf(label(button(c, s, "Item:"))).contains("Testkit Wand"),
                 "after the pick the Item button reads '" + label(button(c, s, "Item:")) + "'");
-        click(c, s, button(c, s, "Done"));
+        click(c, s, button(c, s, "Back"));
         JsonObject use = node(file, 1);
         c.note("saved Use: " + use);
         c.check("TESTKIT_WAND".equals(str(use, "useItemId")), "useItemId saved as " + str(use, "useItemId"));
@@ -351,7 +352,7 @@ final class Ap3EditCases {
         s = open(c, 1);
         click(c, s, button(c, s, "Item:"));
         click(c, s, button(c, s, "Held item / none"));
-        click(c, s, button(c, s, "Done"));
+        click(c, s, button(c, s, "Back"));
         JsonObject held = node(file, 1);
         if (held.has("useItemId")) {
             c.problem("'Held item / none' still saved useItemId " + held.get("useItemId"));

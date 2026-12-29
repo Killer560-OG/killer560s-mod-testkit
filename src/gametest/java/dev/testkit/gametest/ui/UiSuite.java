@@ -94,6 +94,7 @@ public class UiSuite implements FabricClientGameTest {
     static final String[] TITLE_CASES = {"1222-ui-boot-release110", "1225-ui-invsort-preload", "340-ui-mainmenu", "330-ui-migrate", "1222-ui-release110", "1223-ui-release2612", "1223-ui-cache-badentry", "310-ui-config-file-roundtrip",
             "1222-ui-config-badvalue", "1222-ui-config-atomic-save",
             "311-ui-config-setters", "1216-ui-config-setters-enumstr", "320-ui-profiles", "1216-ui-profile-reload-all", "1102-ui-profile-streamer", "380-ui-autoscale",
+            "1223-ui-firstuse-automations", "1223-ui-firstuse-warm", "1223-ui-firstuse-packages", "1223-ui-menu-first-look",
             // title-262 (2026-10-13)
             "341-ui-title-widgets", "1116-ui-vanilla-menu"};
     static final String[] WORLD_CASES = {"301-ui-smoke-tabs", "302-ui-smoke-search", "303-ui-smoke-toggles", "1216-ui-toggle-saves",
@@ -176,10 +177,11 @@ public class UiSuite implements FabricClientGameTest {
     /** killer560's 2026-10-11 Auto Kick Judge By + Detect Queued Floor ({@link AutoKick2Cases}). Own block for merges. */
     static final String[] AUTOKICK2_CASES = {"801-ui-autokick-judge-by", "802-ui-autokick-detect-pf",
             "803-ui-autokick-joininstance-ignored", "804-ui-autokick-forged-queue", "805-ui-autokick-floor-source",
-            "806-ui-autokick-floor-switch", "807-ui-autokick-populate"};
+            "806-ui-autokick-floor-switch", "807-ui-autokick-populate", "1225-ui-autokick-needs-tab"};
     /** killer560's 2026-10-18 to-do item 1, the Custom Party Finder ({@link PartyFinder1018Cases}). Own block for merges. */
     static final String[] PARTY_FINDER_1018_CASES = {"1018-pf-leader-accept", "1018-pf-joiner-accept", "1018-pf-dual-list",
-            "1018-pf-requirements", "1018-pf-settings", "1018-pf-nokuudra", "1022-pf-dropdown", "1022-pf-no-label", "1209-pf-never-full"};
+            "1018-pf-requirements", "1018-pf-settings", "1018-pf-nokuudra", "1022-pf-dropdown", "1022-pf-no-label", "1209-pf-never-full",
+            "1225-pf-blacklist", "1225-ui-blacklist-tab"};
     /** 2026-11-01: the mod never opens or signs into NoammAddons' socket ({@link NoammNever1101Cases}). Own block for merges. */
     static final String[] NOAMM_NEVER_CASES = {"1101-noamm-never", "1112-mojang-budget", "1112-mojang-relay", "1204-ac-nodraw"};
     /** killer560's 2026-10-11 "left click forward, right click backward" for every cycling setting ({@link CycleButtonCases}). Own block. */
@@ -396,6 +398,10 @@ public class UiSuite implements FabricClientGameTest {
             System.out.println("[ui] QUIET profile: " + quiet.size() + " switch(es) off; SkyblockGate off; "
                     + (Mod.isCheat() ? "cheat" : "legit") + " jar");
 
+            UiCase.run(ctx, "1223-ui-firstuse-automations", FirstAutomation1223Cases::automations);
+            UiCase.run(ctx, "1223-ui-firstuse-warm", FirstUse1223Cases::warm);
+            UiCase.run(ctx, "1223-ui-firstuse-packages", FirstUse1223Cases::packages);
+            UiCase.run(ctx, "1223-ui-menu-first-look", FirstUse1223Cases::firstLook);
             UiCase.run(ctx, "340-ui-mainmenu", MiscCases::mainMenu);
             UiCase.run(ctx, "330-ui-migrate", MiscCases::migrate);
             UiCase.run(ctx, "1222-ui-release110", Release110Cases::update);
@@ -702,6 +708,7 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "805-ui-autokick-floor-source", AutoKick2Cases::floorSourceSettings);
                     UiCase.run(ctx, "806-ui-autokick-floor-switch", AutoKick2Cases::floorSwitch);
                     UiCase.run(ctx, "807-ui-autokick-populate", AutoKick2Cases::populate);
+                    UiCase.run(ctx, "1225-ui-autokick-needs-tab", AutoKickTab1225Cases::tab);
                     UiCase.run(ctx, "1109-ui-autokick-joined-other-party", AutoKick2Cases::joinedOtherParty);
                     UiCase.run(ctx, "1216-ui-autokick-not-leader", AutoKick2Cases::notLeader);
                     UiCase.run(ctx, "1216-ui-autokick-refused", AutoKick2Cases::refused);
@@ -717,6 +724,8 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "1022-pf-dropdown", PartyFinder1018Cases::dropdown);
                     UiCase.run(ctx, "1022-pf-no-label", PartyFinder1018Cases::noLabel);
                     UiCase.run(ctx, "1209-pf-never-full", PartyFinder1018Cases::neverFull);
+                    UiCase.run(ctx, "1225-pf-blacklist", PartyFinder1018Cases::blacklisted);
+                    UiCase.run(ctx, "1225-ui-blacklist-tab", PlayerBlacklist1225Cases::tab);
                     // ---- noamm-never (1101) ----
                     UiCase.run(ctx, "1101-noamm-never", NoammNever1101Cases::noammNever);
                     UiCase.run(ctx, "1112-mojang-budget", Mojang4291112Cases::budget);
@@ -806,6 +815,7 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "1212-ui-valuehover", ValueHover1212Cases::hover);
                     UiCase.run(ctx, "1213-ui-tooltipstyle", TooltipStyle1213Cases::missing);
                     UiCase.run(ctx, "1117-accbag-owned-missing", AccBag1117Cases::ownedMissing);
+                    UiCase.run(ctx, "1223-accbag-families", AccBag1117Cases::families);
                     UiCase.run(ctx, "1115-ui-bugcmd", BugCmd1115Cases::bugCmd);
                     UiCase.run(ctx, "1124-ui-gardencopper", GardenCopper1124Cases::copper);
                     UiCase.run(ctx, "1122-ui-bugreport-menu", BugReportMenu1122Cases::menu);

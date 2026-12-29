@@ -53,6 +53,7 @@ public class SimApFix1123Tests implements FabricClientGameTest {
     private static final String OFF = "1130-sim-ap-startnode-off";
     /** afterblood-1203: from 300 a room whose route ran with nothing to name is gone back to once more, never blood. */
     private static final String AFTER = "1203-sim-ap-afterblood";
+    private static final String ZERO = "1229-sim-ap-zerolearned";
     /** ap-unknown-rotation-1202: a routed room whose rotation is not known yet is gone to first, then its route runs. */
     private static final String UNKROT = "1203-sim-ap-unknown-rotation";
     /**
@@ -110,7 +111,7 @@ public class SimApFix1123Tests implements FabricClientGameTest {
     private static final String GOSTALL = "1225-sim-ap-goback-stall";
     /** sim300-real-1225: more walk gaps than the walk warp limit, each warp firing a node: all of them are warped. */
     private static final String MANY = "1225-sim-ap-walk-many";
-    private static final List<String> ALL = List.of(WALK, HOLD, BELOW, ABOVE, PARTIAL, SHORT, OFF, AFTER, UNKROT, WALK_NEAR,
+    private static final List<String> ALL = List.of(WALK, HOLD, BELOW, ABOVE, PARTIAL, SHORT, OFF, AFTER, ZERO, UNKROT, WALK_NEAR,
             SEALED, GIVEUP, COVERAGE, CARRIED, EXPLORE, LEFT, ROOMTIME, LEFTOVER, GOSTALL, MANY);
     /** The walk node of the last {@link #twoNodeRoute}. */
     private static BlockPos lastWalkNode;
@@ -162,7 +163,7 @@ public class SimApFix1123Tests implements FabricClientGameTest {
             ModUnderTest.set(ar, "setEnabled", true);
             ModUnderTest.set(ar, "setLegitMode", false);
             ModUnderTest.set(ar, "setStartFromStartNodeOnly", true);   // the walk node must fire though it is not a start
-            ModUnderTest.call(ar, "setHeight", new Class<?>[]{float.class}, new Object[]{1.0f});
+            ModUnderTest.call(ar, "setHeight", new Class<?>[]{float.class}, new Object[]{0.1f});
             Object as = ModUnderTest.config(AS_CONFIG);
             ModUnderTest.set(as, "setPuzzleWaitSeconds", 0);
             ModUnderTest.set(as, "setRouteStallSeconds", 10);
@@ -303,8 +304,10 @@ public class SimApFix1123Tests implements FabricClientGameTest {
         if (Scenario.named(ROOMTIME)) {
             roomTimeCase(ctx, used);
         }
-        if (Scenario.named(AFTER)) {
-            afterBloodCase(ctx, used);
+        for (String name : List.of(AFTER, ZERO)) {
+            if (Scenario.named(name)) {
+                afterBloodCase(ctx, name, used);
+            }
         }
         if (Scenario.named(GOSTALL)) {
             walkStallCase(ctx, GOSTALL, 4, used);
@@ -1280,8 +1283,14 @@ public class SimApFix1123Tests implements FabricClientGameTest {
      * room stays short. After the route's first run it must go back to that room once more ("the sweep's one more visit")
      * and fire its nodes again, and he must never stand in the blood room. Origin ends after the first run ("no node can
      * be named").
+     *
+     * <p>ZERO: the same run, but the route's one earlier run counted none of the room's secrets. It must still go there and
+     * run the route; on origin the room was worth nothing from then on ("1 candidate(s), none worth score") in every run.
      */
-    private static void afterBloodCase(ClientGameTestContext ctx, Set<String> used) {
+    private static void afterBloodCase(ClientGameTestContext ctx, String name, Set<String> used) {
+        boolean zero = ZERO.equals(name);
+        // What an earlier case's run of a route in the same room taught would decide this one.
+        ctx.runOnClient(mc -> forgetCoverage());
         String preBlood = ctx.computeOnClient(SimAutoSecretTests::preBloodName);
         int here = ctx.computeOnClient(mc -> (Integer) ModUnderTest.call(ModUnderTest.staticCall(LAYOUT, "capture"),
                 "currentRoom", new Class<?>[]{}, new Object[]{}));
@@ -1295,14 +1304,26 @@ public class SimApFix1123Tests implements FabricClientGameTest {
                     || List.of("PUZZLE", "TRAP", "BLOOD", "ENTRANCE").contains(r.type())) {
                 continue;
             }
-            route = ctx.computeOnClient(mc -> spreadRoute(r, AFTER, 3, 0, -1));
+            // The route must stand by one of the room's secrets: the sweep does not go back for a route that has none.
+            String spot = zero ? "" : ctx.computeOnClient(mc -> firstSecretSpot(r.name()));
+            route = spot == null ? null : ctx.computeOnClient(mc -> spreadRoute(r, name, 3, 0, -1));
+            if (route != null && zero) {
+                SimAutoSecretTests.writeRoutes(ctx, Map.of(r.name(), route));
+                if (!ctx.computeOnClient(mc -> learnsNothing(r))) {
+                    route = null;   // the room's data decides: what a run counted is never asked
+                    continue;
+                }
+                room = r.name();
+                break;
+            }
             if (route != null) {
+                route.getAsJsonArray("nodes").get(0).getAsJsonObject().addProperty("landing", spot);
                 room = r.name();
                 break;
             }
         }
         if (room == null) {
-            row(AFTER, "FAIL|no reachable room on this floor has 3 standable blocks 6+ apart in its main tile");
+            row(name, "FAIL|no reachable room on this floor has 3 standable blocks 6+ apart in its main tile");
             return;
         }
         used.add(room);
@@ -1322,7 +1343,13 @@ public class SimApFix1123Tests implements FabricClientGameTest {
         ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.doorkeys.DungeonKeys", "onChat",
                 new Class<?>[]{String.class}, new Object[]{"Tester has obtained Blood Key!"}));
         long mark = LogTap.mark();
-        ctx.runOnClient(mc -> ModUnderTest.staticCall(AS, "startAutopilot"));
+        // 305 before the first decision: one taken on the floor's real score may open the blood door on the way ("blood
+        // any time (Solo 300)"), and then no "300 reached: the blood door" step is left to see.
+        ctx.waitFor(mc -> force305(), 200);
+        ctx.runOnClient(mc -> {
+            force305();
+            ModUnderTest.staticCall(AS, "startAutopilot");
+        });
         String target = room;
         int finishes = 0;
         long blood = -1;
@@ -1330,7 +1357,7 @@ public class SimApFix1123Tests implements FabricClientGameTest {
         boolean inBlood = false;
         int held = 0;
         boolean stopped = false;
-        for (int t = 0; t < 20 * 240 && finishes < 2 && !stopped; t++) {
+        for (int t = 0; t < 20 * 240 && finishes < (zero ? 1 : 2) && !stopped; t++) {
             ctx.waitTicks(1);
             held += Boolean.TRUE.equals(ctx.computeOnClient(mc -> force305())) ? 1 : 0;
             if (t % 5 != 0) {
@@ -1369,13 +1396,52 @@ public class SimApFix1123Tests implements FabricClientGameTest {
             }
         }
         boolean refired = again[0] + again[1] + again[2] >= 1;
-        boolean pass = held > 0 && blood >= 0 && firstDone >= 0 && sweep > blood && sweep > firstDone && refired && finishes >= 2
-                && !inBlood;
-        row(AFTER, (pass ? "PASS" : "FAIL") + "|route in " + room + " (3 nodes, no waits): calculator held at 305 on "
+        boolean pass = held > 0 && firstDone >= 0 && !inBlood
+                && (zero || blood >= 0 && firstDone > blood && sweep > firstDone && refired && finishes >= 2);
+        row(name, (pass ? "PASS" : "FAIL") + "|route in " + room + " (3 nodes, no waits): calculator held at 305 on "
                 + held + " tick(s); blood door step " + (blood >= 0) + " (line " + blood + "), first run finished at line "
                 + firstDone + ", the sweep went back " + (sweep >= 0) + " (line " + sweep + "), nodes fired again "
                 + java.util.Arrays.toString(again) + ", route finished " + finishes + " time(s), stood in the blood room "
                 + inBlood);
+    }
+
+    private static void forgetCoverage() {
+        String cov = "autoroutes.SecretCoverage";
+        dev.testkit.gametest.mod.Mod.call(dev.testkit.gametest.mod.Mod.field(cov, "LEARNED"), "clearForTest");
+        ((Map<?, ?>) dev.testkit.gametest.mod.Mod.field(cov, "CACHE")).clear();
+    }
+
+    /** One run of {@code r}'s written route that counted nothing is recorded; false when the room's data decides instead. */
+    private static boolean learnsNothing(SimAutoSecretTests.Room r) {
+        String cov = "autoroutes.SecretCoverage";
+        Object store = ModUnderTest.staticCall("com.killer560.hub.autoroutes.RouteStore", "getInstance");
+        Object route = ModUnderTest.call(store, "forRoom", new Class<?>[]{String.class}, new Object[]{r.name()});
+        dev.testkit.gametest.mod.Mod.staticCall(cov, "learn", r.name(), route, r.unfound(), 0);
+        return (Integer) dev.testkit.gametest.mod.Mod.staticCall(cov, "covered", r.name(), route, r.unfound()) == 0;
+    }
+
+    /** "x y z" (room-relative) of one secret of a room whose bundled spots are its whole secret count, or null. */
+    private static String firstSecretSpot(String name) {
+        try {
+            Object entry = ModUnderTest.staticCall("com.killer560.hub.roomdatabase.RoomDatabase", "lookupByName",
+                    new Class<?>[]{String.class}, new Object[]{name});
+            Object sc = entry == null ? null : entry.getClass().getField("secretCoords").get(entry);
+            List<Object> spots = new ArrayList<>();
+            for (String kind : List.of("chest", "wither", "item", "bat")) {
+                Object ps = sc == null ? null : sc.getClass().getField(kind).get(sc);
+                if (ps != null) {
+                    spots.addAll((List<?>) ps);
+                }
+            }
+            if (spots.isEmpty() || spots.size() != (Integer) entry.getClass().getField("secrets").get(entry)) {
+                return null;
+            }
+            Object p = spots.get(0);
+            return (p.getClass().getField("x").getInt(p) + 0.5) + " " + p.getClass().getField("y").getInt(p) + " "
+                    + (p.getClass().getField("z").getInt(p) + 0.5);
+        } catch (ReflectiveOperationException e) {
+            throw new RuntimeException(e);
+        }
     }
 
     /** The calculator's last result held at 305 (it recalculates about once a second); false while it has none. */

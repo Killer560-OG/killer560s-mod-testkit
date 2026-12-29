@@ -56,6 +56,16 @@ final class SecretCoverageLearn1222Cases {
         learn(small, route(small, 2), 3, 7);
         c.eq("never more than the room has", 3, covered(small, route(small, 2), 3));
 
+        String none = room + "None";
+        Object bare = route(none, 2);
+        for (int run = 1; run <= 3; run++) {
+            learn(none, bare, 1, 0);
+            c.eq("runs that counted nothing: " + run, 0, covered(none, bare, 1));
+            c.eq("the next run still goes there until three did: " + run, run < 3 ? 1 : 0,
+                    Mod.staticCall(COV, "worth", none, bare, 1, 1));
+        }
+        c.eq("nothing unfound is worth nothing", 0, Mod.staticCall(COV, "worth", none, bare, 1, 0));
+
         Object learned = Mod.field(COV, "LEARNED");
         Mod.call(learned, "reloadForTest");
         ((Map<?, ?>) Mod.field(COV, "CACHE")).clear();
@@ -74,6 +84,12 @@ final class SecretCoverageLearn1222Cases {
             learn(known, there, 2, 2);
             c.eq("a run that counted both teaches nothing", 1, covered(known, there, 2));
             c.eq("and leaves no record", 0, Mod.call(learned, "count", known));
+            Object node = ((List<?>) Mod.call(there, "nodes")).get(0);
+            Mod.setField(node, "hasLanding", true);
+            Mod.setField(node, "landingX", 200.5);
+            Mod.setField(node, "landingY", 70.0);
+            Mod.setField(node, "landingZ", 10.5);
+            c.eq("a landing saved beside the far chest counts at once", 2, covered(known, there, 2));
         } finally {
             Mod.setField(DATA, "byName", byName);
         }

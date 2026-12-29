@@ -49,7 +49,7 @@ public class ModScreensLogicTests implements FabricClientGameTest {
             "autosuperboom/", "bloodcamp/", "boss/", "cheatutils/SecretAuraFeature.java", "dungeonextras/", "goldor/",
             "i4sensors/", "lightsdevice/", "terminalaura/", "terminaltrigger/", "thorn/", "witherdragons/", "powdermining/",
             "miningqol/PigeonDrillSwap.java", "leftclickew/", "pathfinding/", "livemap/autoclear/", "zpew/", "blink/",
-            "terminatorclicker/", "f7spots/", "fastleap/", "maskinvincibility/");
+            "terminatorclicker/", "f7spots/", "fastleap/", "maskinvincibility/", "autodebuff/");
 
     /** file -> the text of each allowed raw screen test, with why. */
     private static final Map<String, List<String>> ALLOWED = Map.ofEntries(
@@ -87,6 +87,9 @@ public class ModScreensLogicTests implements FabricClientGameTest {
             Map.entry("thorn/ThornTriggerbot.java", List.of(
                     "McCompat.screen(client) == null && Islands.physical(client, use)")), // his own use button
             Map.entry("f7spots/StormBowFeature.java", List.of("!player.isUsingItem() || McCompat.screen(client) != null")), // his held bow
+            Map.entry("autodebuff/AutoDebuffFeature.java", List.of(
+                    "if (McCompat.screen(client) != null) {",                          // the bow's release by hand under any screen
+                    "return McCompat.screen(client) == null && Islands.physical(client, key)")), // how he holds his own key
             // vanilla's own bow release (handleKeybinds) runs under no screen at all, so any screen means releasing by hand
             Map.entry("i4sensors/GoldorStun.java", List.of("McCompat.screen(client) != null) {")),
             // Fast Leap / Queue Leap / Auto Mask (killer560 2026-11-26: "no they should close the menus"): the leap and the

@@ -429,7 +429,7 @@ final class AutoScaleCases {
                     case "hashCode" -> System.identityHashCode(self);
                     case "equals" -> self == args[0];
                     case "toString" -> "TestkitAutoScaleProbe";
-                    default -> null;
+                    default -> m.isDefault() ? java.lang.reflect.InvocationHandler.invokeDefault(self, m, args) : null;
                 });
         HudProbe.element = p;
         return p;
