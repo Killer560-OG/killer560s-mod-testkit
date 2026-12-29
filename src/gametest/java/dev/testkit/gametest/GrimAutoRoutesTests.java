@@ -20510,6 +20510,17 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         caseAutoClearKey(c, walk, null);
     }
 
+    private static boolean warpedSinceCorrection(long m) {
+        boolean corrected = false;
+        for (String l : LogTap.since(m)) {
+            corrected |= l.contains("[AutoClear] server correction #");
+            if (corrected && l.contains("[Path] running ")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Ticks from the correction to the pickup: a warp back takes a few, the 16 blocks on foot took 53. */
     private static final int KEY_AFTER_SETBACK = 20;
 
@@ -20543,6 +20554,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                         || (p instanceof net.minecraft.network.protocol.game.ServerboundMovePlayerPacket mp && mp.hasRotation()), 7, 8)
                 .armedBy(() -> logHas(m, "server correction #")));
         if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
+            // The warp back starts one or two ticks after the correction (its search has its own thread): pressed as it starts,
+            // his click goes out in the tick of its landing and turn.
+            int[] pressed = {0};
+            st.forceWhen(() -> pressed[0] < 2 && warpedSinceCorrection(m) && pressed[0]++ >= 0);
             c.server().command(hitTarget());   // his attack lands on something, so it goes out
             ctx.waitTicks(2);
         }
