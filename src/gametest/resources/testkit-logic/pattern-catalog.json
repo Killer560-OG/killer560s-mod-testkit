@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-28T20:31:57",
+ "generatedAt": "2026-12-28T23:33:18",
  "modSource": "hitches-bc2",
- "modGitSha": "b328cc8176d5e9e644744f6b5a10148af0332a99",
+ "modGitSha": "b806d58e57d2fc908740fd1aa557c11ec6a879ae",
  "modSourceDirty": false,
  "count": 1131,
  "byKind": {
@@ -5287,7 +5287,7 @@
    "field": "DESCRIPTION_TOKEN",
    "index": null,
    "file": "src/main/java/com/killer560/hub/itembrowser/SkyblockItemRepository.java",
-   "line": 70,
+   "line": 73,
    "regex": "%%([a-z_]+)%%",
    "flags": null,
    "kind": "field",
@@ -8438,12 +8438,12 @@
    "expr": "\"^\\\\[Lvl (\\\\d+)]\\\\s*(.*)$\""
   },
   {
-   "id": "phonelink.PhoneApp$Link@405",
+   "id": "phonelink.PhoneApp$Link@412",
    "cls": "phonelink.PhoneApp$Link",
    "field": null,
    "index": null,
    "file": "src/main/java/com/killer560/hub/phonelink/PhoneApp.java",
-   "line": 405,
+   "line": 412,
    "regex": "(\\d{1,3}) s$",
    "flags": null,
    "kind": "local",

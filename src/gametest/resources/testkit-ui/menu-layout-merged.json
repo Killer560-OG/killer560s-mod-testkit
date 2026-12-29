@@ -801,13 +801,55 @@
     {
       "owner": "Auto Trap",
       "key": "auto trap",
-      "text": "Cheat build: plays your New Trap and Old Trap routes through Auto Routes. Dungeons Autopilot uses trap rooms only with this on. No route nodes are drawn in New Trap or Old Trap outside route editing and recording.",
-      "why": "hover rewritten: 1c10b812 2026-10-20 Settings sweep: hover text, missing tooltips, spelling, dead code; apmenu-1121 (killer560 2026-11-21): the one card is Dungeons Autopilot; newtrap-nonodes-1226: trap rooms show no nodes"
+      "text": "Cheat build: runs a built-in path through New Trap and Old Trap. It only completes the trap and does not collect the secrets, and you cannot record your own path. Dungeons Autopilot uses trap rooms only with this on.",
+      "why": "trap-settings-1227 (killer560 2026-12-27): three switches only, built-in paths"
+    },
+    {
+      "owner": "Auto Trap",
+      "key": "new trap",
+      "text": "Run New Trap's built-in path. Off: Auto Trap leaves New Trap alone. Completes the trap only, no secrets.",
+      "why": "trap-settings-1227 (killer560 2026-12-27): three switches only, built-in paths"
+    },
+    {
+      "owner": "Auto Trap",
+      "key": "old trap",
+      "text": "Run Old Trap's built-in path. Off: Auto Trap leaves Old Trap alone. Completes the trap only, no secrets.",
+      "why": "trap-settings-1227 (killer560 2026-12-27): three switches only, built-in paths"
     },
     {
       "owner": "Auto Trap",
       "key": "mode",
-      "gone": "newtrap-1121: Just Cleared is the only mode until you capture your own Full Trap route, so Mode shows only then (killer560 2026-11-21)"
+      "gone": "trap-settings-1227 (killer560 2026-12-27): three switches only, built-in paths"
+    },
+    {
+      "owner": "Auto Trap",
+      "key": "capture full trap",
+      "gone": "trap-settings-1227 (killer560 2026-12-27): three switches only, built-in paths"
+    },
+    {
+      "owner": "Auto Trap",
+      "key": "clear full trap",
+      "gone": "trap-settings-1227 (killer560 2026-12-27): three switches only, built-in paths"
+    },
+    {
+      "owner": "Auto Trap",
+      "key": "full trap",
+      "gone": "trap-settings-1227 (killer560 2026-12-27): three switches only, built-in paths"
+    },
+    {
+      "owner": "Auto Trap",
+      "key": "just cleared",
+      "gone": "trap-settings-1227 (killer560 2026-12-27): three switches only, built-in paths"
+    },
+    {
+      "owner": "Auto Trap",
+      "key": "plays through auto routes (switch it on). one warp onto the start node, none inside.",
+      "gone": "trap-settings-1227 (killer560 2026-12-27): three switches only, built-in paths"
+    },
+    {
+      "owner": "Auto Trap",
+      "key": "saved in killer560smod-autotrap-routes.json; bundled",
+      "gone": "trap-settings-1227 (killer560 2026-12-27): three switches only, built-in paths"
     },
     {
       "owner": "Best Friends",

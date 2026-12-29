@@ -102,6 +102,8 @@ public class LogicSuite implements FabricClientGameTest {
         ModuleAloneCases.run(ctx);
         SimModuleBootCases.run(ctx);
         CoreMenuCases.run(ctx);
+        LogicCase.runOffClient(ctx, "1223-logic-backoff-prices", BackoffCases::backoffPrices);
+        LogicCase.runOffClient(ctx, "1223-logic-backoff-lists", BackoffCases::backoffLists);
         LogicCase.runOffClient(ctx, "1223-logic-net-packed", PackedDownloadCases::packed);
         LogicCase.run(ctx, "1209-logic-denick-detect", Denick1209Cases::detect);
         LogicCase.run(ctx, "1209-logic-denick-party", Denick1209Cases::party);
@@ -195,6 +197,8 @@ public class LogicSuite implements FabricClientGameTest {
         Phone1226Cases.ctx = ctx;
         LogicCase.runOffClient(ctx, "1226-logic-phonelink-pc", Phone1226Cases::pc);
         LogicCase.runOffClient(ctx, "1226-logic-phonelink-app", Phone1226Cases::app);
+        PhoneAway1228Cases.ctx = ctx;
+        LogicCase.runOffClient(ctx, "1228-logic-phonelink-away", PhoneAway1228Cases::away);
         // Share Extra Data (mod shareextra-mod-1211): off the client thread, against a stub relay and a test key.
         ShareExtra1211Cases.register(ctx);
         ChainSelfCases.register(ctx);

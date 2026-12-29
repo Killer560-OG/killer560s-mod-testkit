@@ -359,8 +359,8 @@ public class MenuSuite implements FabricClientGameTest {
                     ArmorHud1103Cases.register(s);
                     // ---- 1130-menu-inveq-* inv-equipment-1130: Inventory Equipment slots beside the inventory armor ----
                     InvEquipment1130Cases.register(s);
-                    // ---- 1121-menu-autotrap-cleared newtrap-1121: Auto Trap is Just Cleared only out of the box ----
-                    AutoTrap1121MenuCases.register(s);
+                    // ---- 1227-menu-autotrap-card trap-settings-1227: Auto Trap and one switch per trap room ----
+                    AutoTrap1227MenuCases.register(s);
                     ScoreAlerts1209MenuCases.register(s);   // 1209-menu-scorealerts-sections (scorealerts-1209)
                     Autopilot1126MenuCases.register(s);
                     HideLow1129MenuCases.register(s);   // 1129-menu-autopilot-hidelow (ac-hide-low-1129)
@@ -379,6 +379,7 @@ public class MenuSuite implements FabricClientGameTest {
                     // ---- 1104-menu-friends-* friendsfilter-1104: area drop-down and /pv on the friends list ----
                     Friends1104Cases.register(s);
                     BfScroll1130Cases.register(s);
+                    SameTickGaps1222Cases.register(s); // his own actions in Bazaar Flip's and Slot Binds' ticks (1222-menu-bzflip-same-*, 1222-menu-slotbinds-same-*)
                 });
     }
 }

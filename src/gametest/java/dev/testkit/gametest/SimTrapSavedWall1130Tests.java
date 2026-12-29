@@ -127,9 +127,7 @@ public class SimTrapSavedWall1130Tests implements FabricClientGameTest {
         n2.addProperty("walk", turned.toString());
         Object route = ModUnderTest.staticCall(STORE, "routeFromJson", new Class<?>[]{String.class, JsonObject.class},
                 new Object[]{"Old Trap", json});
-        Object store = ModUnderTest.staticCall(STORE, "getInstance");
-        ModUnderTest.call(store, "put", new Class<?>[]{bundled.getClass()}, new Object[]{route});
-        Object back = ModUnderTest.call(store, "ownRoute", new Class<?>[]{String.class}, new Object[]{"Old Trap"});
-        return back == null ? "ownRoute is still empty" : "ok, #2's saved walk turned round: " + turned;
+        SimTrapRoutes1121Tests.putBuiltIn("Old Trap", route);
+        return "ok, #2's saved walk turned round: " + turned;
     }
 }

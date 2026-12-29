@@ -244,6 +244,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxBanStore1223Cases.register(s); // 1223-hx-banstore-thread (mod firstuse-1223)
                     HxFirstUse1223Cases.register(s); // 1223-hx-firstuse-ticks (mod firstuse-rest-1223)
                     HxPhone1225Cases.register(s); // 1225-hx-phonelink-send (mod phone-app-link-1225)
+                    HxPhoneAway1228Cases.register(s); // 1228-hx-phonelink-away (mod phone-autoclose-1228)
                     HxNameShare1222Cases.register(s); // 1222-hx-names-share (mod warpout-autofill-1222)
                     s.register20(HxSweepOverlay1124Cases::register);
                     // Highlight Optimal Blocks: practical picks and every tree of the kind last broken (mod optimal-blocks-reachable-1124).
@@ -268,6 +269,8 @@ public class HxSuite implements FabricClientGameTest {
                     // Auto Water Board lever clicks (the board recovery sends many) with his use / swap / attack in their ticks (1129-same-waterlever-*, mod waterboard-fail-1129).
                     HxBreakerDefault1225Cases.register(s);
                     HxWaterLever1129Cases.register(s);
+                    // Auto Three Weirdos and Auto Boulder clicks with his own actions in their ticks (1222-same-weirdos-*, 1222-same-boulder-*).
+                    HxSameTickGaps1222Cases.register(s);
                     // Auto Restart Failed Puzzles: the draft swap and use with his use / dig / teleport / scroll in their ticks (1127-same-puzzlerestart-*, mod blazefail-restart-1127pm).
                     HxPuzzleRestart1127Cases.register(s);
                     HxPuzzleRestart1210Cases.register(s);

@@ -23,19 +23,35 @@ import static dev.testkit.gametest.hx.HxKit.*;
  * Names: 1129-hx-hidelow-same-idle, 1129-hx-hidelow-same-use, 1129-hx-hidelow-same-attack, 1129-hx-hidelow-same-swap,
  * 1129-hx-hidelow-same-click, 1129-hx-hidelow-same-tp. {@code 1223-hx-hidelow-keep-slot}: the slot he picks during the wait
  * is the one its end leaves him on, not the one he had before it.
+ * <p>
+ * <b>1222-hx-hidelow-defend-*</b> (mod hidelow-defend-1129): the same six with a no-AI husk 1.5 blocks behind him, a mob
+ * that followed him in. The wait must also melee it ({@code DefendMelee.hits()} kind 2, attack packets on the wire), with
+ * GrimAC silent on both configs, and the idle row proves the hits cost no cast its tick: with a mob in the blast a Wither
+ * Impact goes every 15 ticks, and no gap between two casts may be longer. The origin jar of 12-22 sends no hit.
  */
 final class HxHideLow1129Cases {
 
     private static final String HIDE = "autosecret.HideWhenLow";
+    private static final String DEFEND = "autoclear.DefendMelee";
     private static final String BLADE = "minecraft:iron_sword[custom_data={id:\"HYPERION\"}]";
     private static final int TICKS = 240;
+    /** With a mob within the blast the wait casts on every 15th tick (10 ticks apart at least, on a tick count of 5). */
+    private static final int MOB_CAST_GAP = 15;
+
+    private static boolean hooked;
+    private static volatile boolean sampling;
+    private static int sampleTick;
+    private static int sampleCasts;
+    /** The END tick (counted from the wait's start) of every Wither Impact of the running defend case. */
+    private static final java.util.List<Integer> CAST_AT = new java.util.ArrayList<>();
 
     private HxHideLow1129Cases() {
     }
 
     static void register(Session s) {
         for (String a : new String[]{"idle", "use", "attack", "swap", "click", "tp"}) {
-            s.test("1129-hx-hidelow-same-" + a, c -> same(c, a));
+            s.test("1129-hx-hidelow-same-" + a, c -> same(c, a, false));
+            s.test("1222-hx-hidelow-defend-" + a, c -> same(c, a, true));
         }
         s.test("1224-hx-hidelow-togglesneak", HxHideLow1129Cases::toggleSneak);
         s.test("1223-hx-hidelow-keep-slot", HxHideLow1129Cases::keepSlot);
@@ -76,6 +92,53 @@ final class HxHideLow1129Cases {
             });
             clean(c);
         }
+    }
+
+    /** Hide-wait melee hits (kind 2) on entity {@code id} among the mod's newest 64 hits; every row has its own husk. */
+    @SuppressWarnings("unchecked")
+    private static int hideHits(Session c, int id) {
+        return c.onClient(mc -> (int) ((java.util.List<long[]>) Mod.staticCall(DEFEND, "hits")).stream()
+                .filter(h -> h[2] == 2 && h[1] == id).count());
+    }
+
+    private static int huskId(Session c) {
+        return c.onClient(mc -> husk(mc).getId());
+    }
+
+    private static void onEndTick(net.minecraft.client.Minecraft mc) {
+        if (!sampling) {
+            return;
+        }
+        sampleTick++;
+        int n = (Integer) Mod.staticCall(HIDE, "casts");
+        if (n != sampleCasts) {
+            sampleCasts = n;
+            CAST_AT.add(sampleTick);
+        }
+    }
+
+    private static void stage(Session c, boolean target, boolean mob) {
+        stage(c, target);
+        if (!mob) {
+            return;
+        }
+        BlockPos door = (BlockPos) Mod.staticCall("livemap.DungeonLayout", "doorBlock", 1);
+        // Behind him (he faces -x), 1.5 blocks from his eye to its box: every hit turns the body right round.
+        c.server().command(String.format(java.util.Locale.ROOT, "summon minecraft:husk %.2f 69 %.2f {NoAI:1b,Silent:1b,Invulnerable:1b,"
+                + "PersistenceRequired:1b,Health:1000f,attributes:[{id:\"minecraft:max_health\",base:1000}],"
+                + "Tags:[\"sametick\"]}", door.getX() + 2.3, door.getZ() + 0.5));
+        c.waitUntil("the husk beside him on the client", mc -> husk(mc) != null, 200);
+        c.ctx().waitTicks(10);
+    }
+
+    private static net.minecraft.world.entity.LivingEntity husk(net.minecraft.client.Minecraft mc) {
+        for (net.minecraft.world.entity.Entity e : mc.level.entitiesForRendering()) {
+            if (e.getType().getDescriptionId().equals("entity.minecraft.husk") && e.isAlive() && e.distanceToSqr(mc.player) < 16
+                    && e instanceof net.minecraft.world.entity.LivingEntity h) {
+                return h;
+            }
+        }
+        return null;
     }
 
     private static void stage(Session c, boolean target) {
@@ -132,6 +195,10 @@ final class HxHideLow1129Cases {
         c.onClient(mc -> {
             Mod.staticCall(HIDE, "testHealHere", (Object) null);
             mc.options.keyShift.setDown(false);
+            if (sampling) {   // a defend row that threw
+                sampling = false;
+                dev.testkit.harness.WireCapture.stop();
+            }
             return null;
         });
         c.hx().call("dungeon.abilities", "enabled", false);
@@ -196,7 +263,7 @@ final class HxHideLow1129Cases {
         }
     }
 
-    private static void same(Session c, String a) {
+    private static void same(Session c, String a, boolean defend) {
         if (!Mod.isCheat()) {
             c.note("legit jar: Hide When Low is cheat-only (Dungeons Autopilot)");
             return;
@@ -211,7 +278,7 @@ final class HxHideLow1129Cases {
         };
         SameTick st = null;
         try {
-            stage(c, act == SameTick.Act.ATTACK);
+            stage(c, act == SameTick.Act.ATTACK, defend);
             if (act == SameTick.Act.USE_CLICK) {
                 // After our first cast the blade stays in hand, so his click is a Wither Impact too. With nothing to stop
                 // it each one moves him 10 blocks and our cast waits out a teleport settle that never ends. Walls 5 out
@@ -225,6 +292,21 @@ final class HxHideLow1129Cases {
             }
             int casts0 = count(c, "casts");
             int circles0 = count(c, "circles");
+            int huskId = defend ? huskId(c) : 0;
+            if (defend) {
+                c.onClient(mc -> {
+                    if (!hooked) {
+                        hooked = true;
+                        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK
+                                .register(HxHideLow1129Cases::onEndTick);
+                    }
+                    CAST_AT.clear();
+                    sampleTick = 0;
+                    sampleCasts = casts0;
+                    dev.testkit.harness.WireCapture.start();
+                    return null;
+                });
+            }
             if (act != null) {
                 // His click every 3rd tick for a use or an attack: the wait gives his click its tick (the body goes back to
                 // his look, our use waits), and its turn-then-use needs two ticks free of his click, which a click every
@@ -234,6 +316,7 @@ final class HxHideLow1129Cases {
             }
             c.onClient(mc -> {
                 Mod.staticCall(HIDE, "testHealHere", Boolean.TRUE);
+                sampling = defend;
                 return null;
             });
             for (int i = 0; i < TICKS; i++) {
@@ -252,6 +335,10 @@ final class HxHideLow1129Cases {
                 if (act == SameTick.Act.TP && i % 4 == 1) {
                     c.server().command("execute as @a at @s run tp @s ~ ~ ~");
                 }
+                if (defend && act == SameTick.Act.USE_CLICK) {
+                    // His own click is a Wither Impact and carries him off: the mob follows him.
+                    c.server().command("execute at @a run tp @e[tag=sametick,type=husk] ~1.8 69 ~");
+                }
                 c.ctx().waitTick();
             }
             int casts = count(c, "casts") - casts0;
@@ -260,6 +347,35 @@ final class HxHideLow1129Cases {
             c.note("hide wait " + a + ": " + casts + " Wither Impact(s), " + circles + " Healing Circle(s), state " + state);
             c.check(casts >= 3, "only " + casts + " Wither Impact(s) in " + TICKS + " ticks (nothing tested)");
             c.check(circles >= 1, "no Healing Circle in " + TICKS + " ticks as Healer");
+            if (defend) {
+                String facts = c.onClient(mc -> {
+                    sampling = false;
+                    dev.testkit.harness.WireCapture.stop();
+                    // 26.3: ServerboundAttackPacket; 26.2: the interact packet (his own attack row sends them too)
+                    long wire = dev.testkit.harness.WireCapture.snapshot().stream().filter(x -> "play".equalsIgnoreCase(x.phase())
+                            && (x.className().contains("AttackPacket") || x.className().contains("InteractPacket"))).count();
+                    int gap = 0;
+                    for (int i = 1; i < CAST_AT.size(); i++) {
+                        gap = Math.max(gap, CAST_AT.get(i) - CAST_AT.get(i - 1));
+                    }
+                    net.minecraft.world.entity.LivingEntity h = husk(mc);
+                    return wire + ";" + gap + ";" + (h == null ? -1 : (int) h.getHealth()) + ";" + CAST_AT;
+                });
+                String[] f = facts.split(";");
+                int hits = hideHits(c, huskId);
+                c.note("hide wait defend " + a + ": " + hits + " melee hit(s) on the husk, " + f[0] + " attack packet(s) on the"
+                        + " wire, husk health " + f[2] + " of 1000, longest gap between two casts " + f[1] + " tick(s), casts at "
+                        + f[3]);
+                c.check(Integer.parseInt(f[2]) > 0, "setup: the husk beside him is gone, so no mob stood in reach to the end");
+                c.check(hits >= (act == null ? 8 : 1), "only " + hits + " melee hit(s) on the mob beside him in " + TICKS
+                        + " ticks of the hide wait");
+                c.check(Long.parseLong(f[0]) >= hits, hits + " hit(s) counted, " + f[0] + " attack packet(s) on the wire");
+                if (act == null) {
+                    c.check(casts >= TICKS / MOB_CAST_GAP - 1 && Integer.parseInt(f[1]) <= MOB_CAST_GAP, casts
+                            + " Wither Impact(s), longest gap " + f[1] + " ticks: a melee hit cost a cast its tick (a mob in the"
+                            + " blast brings one every " + MOB_CAST_GAP + " ticks)");
+                }
+            }
             if (st != null) {
                 SameTick.judge(c, st, "Hide When Low wait", SameTick.Expect.ACTED);
                 st = null;
