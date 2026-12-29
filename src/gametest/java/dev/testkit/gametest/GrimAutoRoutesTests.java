@@ -3680,7 +3680,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 check(around.equals("[1, 0, 2]"), label + ": his attack must go before the throw and, held one tick, after it " + around);
             }
             if (act != null) {
-                dev.testkit.gametest.SameTick.judge(c, st, label, dev.testkit.gametest.SameTick.Expect.ACTED);
+                dev.testkit.gametest.SameTick.judge(c, st, label, dev.testkit.gametest.SameTick.Expect.MET);
                 st = null;
             }
             if (ownClickFlags) {
@@ -16337,7 +16337,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             check(atEnd != null, "the route's etherwarp did not land on (24,22) - at " + relPos(ctx));
             check(stopped, "Auto Secret was still running with nothing left to do");
             if (st != null) {
-                dev.testkit.gametest.SameTick.judge(c, st, "pocket " + act, dev.testkit.gametest.SameTick.Expect.ACTED);
+                dev.testkit.gametest.SameTick.judge(c, st, "pocket " + act, dev.testkit.gametest.SameTick.Expect.MET);
             }
             noteFlags(c, s);
         } finally {
