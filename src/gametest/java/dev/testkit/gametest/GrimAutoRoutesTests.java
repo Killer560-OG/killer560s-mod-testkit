@@ -80,7 +80,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     /** Feet height of the arena floor: relative y is world y outside the sim, and 69 is a Catacombs floor. */
     static final int F = 69;
 
-    private static String room;
+    static String room;
     private static Session session;
 
     // ============================================================================================ per-tick sampler
@@ -1076,6 +1076,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             TurnSneak1229Cases.register(s); // the aura turn and the route sneak go ahead (62-argrim-1229-turnsneak*)
             SneakAhead1229Cases.register(s); // a stacked warp's sneak goes while its boom or breaker waits (62-argrim-1229-turnsneak-warp*)
             BackpackKit1230Cases.register(s); // a boom skipped for a Superboom in the backpack says so once
+            AcWalkOut1230Cases.register(s); // Auto Clear walks out of a post before it plans again
             s.test("62-argrim-1020-autoclearaura", GrimAutoRoutesTests::caseAutoClearAura); // mod ac-aura-memory-1020
             s.test("62-argrim-1020-acbat", GrimAutoRoutesTests::caseAutoClearBat); // ac-1020
             // sceptre-onetap-seen-bat-1127: the Spirit Sceptre cast with his own action (or a second clearRoom) in the same ticks
