@@ -119,7 +119,8 @@ final class HxTallExit1229Cases {
                 c.waitUntil("both blocks in the way", mc -> !mc.level.getBlockState(w1).isAir() && !mc.level.getBlockState(w2).isAir(), 200);
                 c.ctx().waitTicks(8);
                 if (act != null && st == null) {
-                    st = c.onClient(mc -> SameTick.start(act, act == SameTick.Act.TP ? 1 : 2, HxTallExit1229Cases::feature,
+                    st = c.onClient(mc -> SameTick.start(act,
+                            act == SameTick.Act.TP || act == SameTick.Act.OPEN_CLICK ? 1 : 2, HxTallExit1229Cases::feature,
                             act == SameTick.Act.USE_CLICK ? BREAKER_SLOT : STICK_SLOT, STICK_SLOT + 1));
                     st.allow(0);
                     if (act == SameTick.Act.USE_CLICK) {
@@ -140,7 +141,8 @@ final class HxTallExit1229Cases {
                         Mod.staticCall(CE, "sendFromThisTick", run);
                     }
                     if (his != null) {
-                        his.allow(act == SameTick.Act.SWAP || act == SameTick.Act.OPEN_CLICK ? 3 : 6);
+                        // Few enough left clicks that he stops before the dig is given up on: each turns the look back to his view.
+                        his.allow(act == SameTick.Act.OPEN_CLICK ? 8 : act == SameTick.Act.USE_CLICK ? 6 : 3);
                     }
                     return null;
                 });
@@ -173,7 +175,8 @@ final class HxTallExit1229Cases {
             c.check(bad.isEmpty(), String.join("; ", bad));
             c.check(warps >= 4 * LEGS, "only " + warps + " warp(s) landed");
             if (st != null) {
-                SameTick.judge(c, st, "tall exit", act == SameTick.Act.TP ? SameTick.Expect.ACTED : SameTick.Expect.MET);
+                SameTick.judge(c, st, "tall exit", act == SameTick.Act.TP ? SameTick.Expect.ACTED
+                        : act == SameTick.Act.OPEN_CLICK ? SameTick.Expect.APART : SameTick.Expect.MET);   // the trip waits out his inventory click
                 st = null;
             }
         } finally {

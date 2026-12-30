@@ -49,6 +49,7 @@ public class SimTallExit1229Tests implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
+        AssertionError red = null;
         for (String c : new String[]{"r0", "r90", "r180", "r270", "nobreaker", "fallback", "room"}) {
             String name = PREFIX + c;
             if (System.getProperty("testkit.scenario", "").isBlank() || Scenario.skip(name)) {
@@ -58,7 +59,14 @@ public class SimTallExit1229Tests implements FabricClientGameTest {
                 Scenario.skipped(name, "the Dungeon Breaker way is cheat build only");
                 continue;
             }
-            run(ctx, name, c);
+            try {
+                run(ctx, name, c);
+            } catch (AssertionError e) {
+                red = red == null ? e : red;   // the other turns still run
+            }
+        }
+        if (red != null) {
+            throw red;
         }
     }
 
