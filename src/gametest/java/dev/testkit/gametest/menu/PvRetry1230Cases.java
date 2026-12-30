@@ -79,8 +79,7 @@ final class PvRetry1230Cases {
 
     /** The server is down for the first 10 s; the Pets page's own drawing has to bring the head in afterwards. */
     static void head(Session c) throws Exception {
-        String json = PvStyle1104Cases.PROFILE.replace("\"currencies\"",
-                "\"pets_data\":{\"pets\":[{\"type\":\"WOLF\",\"tier\":\"EPIC\",\"exp\":1000,\"active\":false}]},\"currencies\"");
+        String json = PvStyle1104Cases.PROFILE; // its one pet is a Legendary Ender Dragon
         Object oldStyle = c.onClient(mc -> Mod.call(Mod.cfg(PvStyle1104Cases.PVCFG), "getStyle"));
         long[] start = {0};
         forget(c);
@@ -117,7 +116,8 @@ final class PvRetry1230Cases {
             }
             long took = System.currentTimeMillis() - start[0];
             c.check(loaded, "the head never arrived with the Pets page open, " + repo.requests.get() + " requests");
-            c.check(!bone(c), "the texture arrived but the icon is still a bone");
+            c.check(!c.onClient(mc -> ((ItemStack) Mod.staticCall(ICONS, "icon", "ENDER_DRAGON", "LEGENDARY", null)).is(Items.BONE)),
+                    "the texture arrived but the icon is still a bone");
             c.check(repo.requests.get() == 2, "expected the refused request and one retry, got " + repo.requests.get());
             c.check(took >= 28_000, "retried after only " + took + " ms");
             c.note("head arrived after " + took + " ms, 2 requests");
