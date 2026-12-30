@@ -670,6 +670,10 @@ final class HxDocDhud1101Cases {
                         "loot beside a chest clicked 2.3 s ago is no secret: " + beside);
                 return;
             }
+            String before = c.onClient(mc -> (String) Mod.staticCall(AWAIT, "notASecretItem",
+                    item(mc, "Decoy", -416.5, 151, -420.5, maxId + 2004)));
+            c.check(before != null && before.contains("came out of the chest"),
+                    "the click was never remembered, so the world change proves nothing: " + before);
             run(c, () -> Mod.setField("dungeon.SecretDrops", "level", new Object()));
             String stale = c.onClient(mc -> (String) Mod.staticCall(AWAIT, "notASecretItem",
                     item(mc, "Decoy", -416.5, 151, -420.5, maxId + 2002)));

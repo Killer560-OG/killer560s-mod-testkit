@@ -45,7 +45,7 @@ final class HxPuzzleDone1226Cases {
     }
 
     /** A done room must not stay marked for the next case in this world. */
-    private static void once(Session c, String room, Runnable body) {
+    static void once(Session c, String room, Runnable body) {
         try {
             inRoom(c, room, body);
         } finally {
@@ -179,11 +179,11 @@ final class HxPuzzleDone1226Cases {
         return c.onClient(mc -> (Boolean) Mod.staticCall(MAP, "isRoomCleared", 0));
     }
 
-    private static int mapState(Session c) {
+    static int mapState(Session c) {
         return c.onClient(mc -> (Integer) Mod.staticCall(SCANNER, "stateAt", 0));
     }
 
-    private static int state(Session c, String name) {
+    static int state(Session c, String name) {
         return c.onClient(mc -> (Integer) Mod.field(SCANNER, name));
     }
 
@@ -224,7 +224,7 @@ final class HxPuzzleDone1226Cases {
         return List.of(Map.of("name", "Higher Or Lower", "state", blaze), Map.of("name", "Creeper Beams", "state", beams));
     }
 
-    private static void newRun(Session c) {
+    static void newRun(Session c) {
         c.ctx().runOnClient(mc -> {
             for (String type : new String[]{SCF, DONE_CLASS, "puzzlehud.PuzzleHudFeature"}) {
                 try {
@@ -244,7 +244,7 @@ final class HxPuzzleDone1226Cases {
         c.ctx().waitTicks(15);
     }
 
-    private static void summon(Session c, int n) {
+    static void summon(Session c, int n) {
         for (int i = 0; i < n; i++) {
             c.server().command("summon minecraft:blaze " + (-190 + i) + " 101 -180 {NoAI:1b,NoGravity:1b,Silent:1b,Tags:[\"pz\"]}");
         }
@@ -253,7 +253,7 @@ final class HxPuzzleDone1226Cases {
         c.ctx().waitTicks(15);
     }
 
-    private static void kill(Session c, int n) {
+    static void kill(Session c, int n) {
         for (int i = 0; i < n; i++) {
             c.server().command("kill @e[type=minecraft:blaze,tag=pz,limit=1]");
         }
@@ -278,6 +278,8 @@ final class HxPuzzleDone1226Cases {
             e.getClass().getField("name").set(e, name);
             e.getClass().getField("type").set(e, "PUZZLE");
             e.getClass().getField("shape").set(e, "1x1");
+            // as the room database has them: these two rooms hold one secret, the other puzzle rooms none
+            e.getClass().getField("secrets").setInt(e, name.endsWith("Blaze") || "Tic Tac Toe".equals(name) ? 1 : 0);
             Array.set(Mod.field(MAP, "roomEntryGrid"), 0, e);
         } catch (ReflectiveOperationException x) {
             throw new AssertionError(x);
