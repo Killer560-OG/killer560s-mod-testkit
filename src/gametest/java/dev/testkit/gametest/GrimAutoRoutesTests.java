@@ -12674,6 +12674,16 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
 
     private static boolean awaitLanding;
 
+    /** Whether the jar's aura clicks on a warp landing's own tick: his action must be on its way before the landing then. */
+    private static boolean clicksOnLanding() {
+        try {
+            ModUnderTest.staticCall("com.killer560.hub.cheatutils.SecretAuraFeature", "landingClicks");
+            return true;
+        } catch (AssertionError e) {
+            return false;
+        }
+    }
+
     /** {@link #awaitLook} warped, with Secret Aura's "pause while sneaking" on. */
     private static void awaitSneakPause(Runnable body) {
         auraSneakPause = true;
@@ -12785,7 +12795,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                                     stick ? 7 : 0, act == dev.testkit.gametest.SameTick.Act.SWAP ? 8 : BREAKER_SLOT)
                             // By a warp the node begins (and the aura turns) in the tick after the accept; his action goes in at
                             // that tick's END, right before the tick of the click
-                            .armedBy(() -> awaitLanding ? logHas(m, "Node #1 ETHERWARP acted")
+                            .armedBy(() -> awaitLanding || awaitWarped && clicksOnLanding() ? logHas(m, "Node #1 ETHERWARP acted")
                                     : awaitWarped ? logHas(m, "Node #2 ETHERWARP begins")
                                     : Math.abs(net.minecraft.util.Mth.wrapDegrees(mc.player.getYRot() - yaw)) > 1f
                                     || Math.abs(mc.player.getXRot() - 55f) > 1f);
@@ -13563,7 +13573,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.start());
             if (act != null && act != dev.testkit.gametest.SameTick.Act.TP) {
                 // His attack on the click's tick would skip the await, so it arms behind the click.
-                String arm = act == dev.testkit.gametest.SameTick.Act.ATTACK ? "[SecretAura] click sent" : "[SecretAura] chosen";
+                String arm = act == dev.testkit.gametest.SameTick.Act.ATTACK ? "[SecretAura] click sent"
+                        : act != dev.testkit.gametest.SameTick.Act.USE && clicksOnLanding() ? "Node #1 ETHERWARP acted" : "[SecretAura] chosen";
                 st = ctx.computeOnClient(mc -> {
                     var x = dev.testkit.gametest.SameTick.start(act, 1,
                             p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemOnPacket, 0, 8);
