@@ -5650,8 +5650,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             // GrimAC MultiActionsC/D), so it never shares a tick with the dig; it must go out held, in the tick right after the feature's.
             boolean apart = oneTick && act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK;
             boolean share = act != null && act != dev.testkit.gametest.SameTick.Act.ATTACK && !apart;
+            // One Tick + his teleport: the burst is one tick (the landing's), so the server sends a second position packet
+            // with that landing; a teleport of the case's own timing only met it by luck.
+            boolean echo = oneTick && act == dev.testkit.gametest.SameTick.Act.TP;
             boolean shared = false;
-            for (int run = 1; run <= (share ? 6 : apart ? 3 : again ? 2 : 1) && !shared; run++) {
+            for (int run = 1; run <= (echo ? 1 : share ? 6 : apart ? 3 : again ? 2 : 1) && !shared; run++) {
                 long heldBefore = apart ? ctx.computeOnClient(mc -> ((Number) ModUnderTest.staticCall(
                         "com.killer560.hub.invwalk.InventoryWalkFeature", "clicksHeld")).longValue()) : 0;
                 setBlocks(ctx, put);
@@ -5671,6 +5674,14 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                             p -> p instanceof net.minecraft.network.protocol.game.ServerboundPlayerActionPacket pa
                                     && pos.contains(pa.getPos()), 2, 3).armedBy(() -> logHas(m, "Node #1 ETHERWARP acted")));
                 }
+                JsonObject stats0 = null;
+                if (echo) {
+                    stats0 = stats();
+                    JsonObject on = new JsonObject();
+                    on.addProperty("on", true);
+                    c.hx().call("dungeon.warpEcho", on);
+                    ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.start());
+                }
                 warpOnto(ctx, 12.5, over ? 24.5 : 4.5, 12, fromZ);
                 if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
                     // Six clicks, then none: his click holds the dig, so one every tick for good would hold it for good.
@@ -5678,7 +5689,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     waitFor(ctx, 60, () -> clicks.done() >= 6);
                     st.allow(0);
                 }
-                if (act == dev.testkit.gametest.SameTick.Act.TP) {
+                if (act == dev.testkit.gametest.SameTick.Act.TP && !echo) {
                     for (int k = 0; k < 4; k++) {
                         c.server().command("execute as @a at @s run tp @s ~ ~ ~");
                         ctx.waitTick();
@@ -5697,6 +5708,28 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     return true;
                 });
                 ctx.waitTicks(10);
+                if (echo) {
+                    c.hx().call("dungeon.warpEcho", new JsonObject());
+                    ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.stop());
+                    int accepts = 0;
+                    int digs = 0;
+                    int met = 0;
+                    for (var x : dev.testkit.harness.WireCapture.snapshot()) {
+                        accepts += x.type().equals("minecraft:accept_teleportation") ? 1 : 0;
+                        digs += x.type().equals("minecraft:player_action") ? 1 : 0;
+                        if (x.type().equals("minecraft:client_tick_end")) {
+                            met += accepts >= 2 && digs > 0 ? 1 : 0;
+                            accepts = 0;
+                            digs = 0;
+                        }
+                    }
+                    int echoes = delta(stats0, "warpEchoes");
+                    println(c.name() + ": landings sent twice " + echoes + ", ticks on the wire with both accepts and a dig " + met);
+                    if (echoes < 1 || met < 1) {
+                        bad.add("run " + run + ": no tick on the wire carried the landing's accept, his accept and a dig (sent twice "
+                                + echoes + ")");
+                    }
+                }
                 if (st != null) {
                     dev.testkit.gametest.SameTick s1 = st;
                     ctx.runOnClient(mc -> s1.close());
@@ -5750,7 +5783,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 ctx.waitTicks(10);
             }
             if (share && !shared) {
-                bad.add(act + " never shared a server tick with a dig in 6 runs");
+                bad.add(act + " never shared a server tick with a dig");
             }
             List<String> flags = c.scenario().flags();
             println(c.name() + ": GrimAC " + (flags.isEmpty() ? "silent" : flags.size() + " line(s)"));
@@ -5767,6 +5800,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 ctx.runOnClient(mc -> s3.close());
             }
             ctx.runOnClient(mc -> ModUnderTest.setIfPresent(ar, "setBreakOneTick", false));
+            if (oneTick && act == dev.testkit.gametest.SameTick.Act.TP) {
+                c.hx().call("dungeon.warpEcho", new JsonObject());
+            }
             ctx.runOnClient(mc -> ModUnderTest.call(ar, "setBreakStyle", new Class<?>[]{ModUnderTest.enumValue(styleClass, "BURST").getClass()},
                     new Object[]{ModUnderTest.enumValue(styleClass, "BREAKER_AURA")}));
             c.server().command("kill @e[tag=sametick]");
