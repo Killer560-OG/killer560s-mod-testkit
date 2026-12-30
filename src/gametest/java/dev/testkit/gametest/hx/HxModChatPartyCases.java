@@ -194,6 +194,13 @@ final class HxModChatPartyCases {
 
     private static void killer560ChatGone(Session s) {
         s.test("574-hx-mcp-killer560-chat-gone", c -> {
+            // /kc exists only while Mod Chat is on; off, a typed /kc goes to the server.
+            try (Settings off = new Settings(c).with(MC, "Enabled", false)) {
+                c.ctx().waitTicks(3);
+                c.check(!c.onClient(mc -> kcParses()), "/kc is still a client command with Mod Chat off");
+            }
+            try (Settings on = new Settings(c).with(MC, "Enabled", true)) {
+            c.ctx().waitTicks(3);
             List<String> problems = c.onClient(mc -> {
                 List<String> out = new ArrayList<>();
                 try {
@@ -230,7 +237,22 @@ final class HxModChatPartyCases {
             });
             c.check(problems.isEmpty(), String.join("; ", problems));
             c.note("/killer560 chat gone, /kc <message> and /kc parse, /chat not client-registered");
+            }
         });
+    }
+
+    private static boolean kcParses() {
+        try {
+            var d = (com.mojang.brigadier.CommandDispatcher<?>) Class
+                    .forName("net.fabricmc.fabric.impl.command.client.ClientCommandInternals")
+                    .getMethod("getActiveDispatcher").invoke(null);
+            @SuppressWarnings("unchecked")
+            var any = (com.mojang.brigadier.CommandDispatcher<Object>) d;
+            var parsed = any.parse("kc", net.minecraft.client.Minecraft.getInstance().player.connection.getSuggestionsProvider());
+            return !parsed.getReader().canRead() && parsed.getContext().getCommand() != null;
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError("no client dispatcher: " + e, e);
+        }
     }
 
     // ---- 575 ------------------------------------------------------------------------------------------------------
