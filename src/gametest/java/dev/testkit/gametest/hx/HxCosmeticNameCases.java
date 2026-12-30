@@ -759,6 +759,10 @@ final class HxCosmeticNameCases {
                 return info == null ? null : nameForDisplay(mc, info).getString();
             });
             String tag = tagOf(c, botName);
+            // Vanilla shows no name tag past 64 blocks, so a tag read from further off would prove nothing.
+            double away = c.onClient(mc -> mc.level.players().stream().filter(p -> p.getGameProfile().name().equals(botName))
+                    .mapToDouble(p -> (double) p.distanceTo(mc.player)).findFirst().orElse(-1));
+            c.check(away >= 0 && away < 32, "the bot is " + away + " blocks away (premise)");
             int color = colorAt(row, "HxSupp");
             c.note("text row '" + row.getString() + "' name color " + Integer.toHexString(color) + " (Mage "
                     + Integer.toHexString(mage) + "); real row '" + real + "'; name tag '" + tag + "'");
