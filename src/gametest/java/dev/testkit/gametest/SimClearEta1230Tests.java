@@ -27,7 +27,7 @@ public class SimClearEta1230Tests implements FabricClientGameTest {
     private static final String AS = "com.killer560.hub.autosecret.AutoSecretFeature";
     private static final String PILOT = "com.killer560.hub.autosecret.DungeonsAutopilot";
     /** Seconds the shown number may be off on average over a run, and may climb in one tick. */
-    private static final double MEAN_BOUND = 14.0;
+    private static final double MEAN_BOUND = 9.0;
     private static final double JUMP_BOUND = 2.0;
 
     @Override
@@ -226,7 +226,7 @@ public class SimClearEta1230Tests implements FabricClientGameTest {
             expect(failures, "and is held while the time closes on it", 30.0, left(source, 5000));
             Mod.staticCall("autoroutes.RunPlan", "publish", source, rooms, null, 2, 5.0);
             expect(failures, "a shorter estimate does not drop at once", 30.0, left(source, 0));
-            expect(failures, "it runs down twice as fast", 20.0, left(source, 5000));
+            expect(failures, "it runs down four times as fast", 10.0, left(source, 5000));
             expect(failures, "never under a warp a room while rooms are left", 0.6, left(source, 60000));
             Mod.staticCall("autoroutes.RunPlan", "clear", source);
         });
