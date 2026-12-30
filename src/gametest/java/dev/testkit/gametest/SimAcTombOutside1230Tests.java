@@ -8,6 +8,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
@@ -21,8 +22,8 @@ import static dev.testkit.gametest.SimKit.princeBlocks;
 
 /**
  * 1230-sim-tomb-outside (Chambers): a tomb's boom stand can lie over the wall in the next room. He is moved out of the room
- * once Auto Clear's tomb step has read the prince, and the map says the room is cleared while he is out. The room is not
- * finished there; back in it, the prince is opened, killed, and only then is clearRoom done.
+ * as Auto Clear Superbooms the prince's tomb (down a straight open way he can warp back along), the map already saying the
+ * room is cleared. clearRoom is done only once the prince has fallen.
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class SimAcTombOutside1230Tests implements FabricClientGameTest {
@@ -117,12 +118,62 @@ public class SimAcTombOutside1230Tests implements FabricClientGameTest {
             return "";
         }
         Vec3 home = ctx.computeOnClient(mc -> mc.player.position());
-        Vec3 out = home.add(48, 0, 0);
+        // Out past the room's edge, away from the tomb, down a straight open way he can warp back along.
+        double side = ctx.computeOnClient(mc -> {
+            var at = (List<?>) ModUnderTest.staticCall("com.killer560.hub.secretwaypoints.CryptScanner", "scan",
+                    new Class<?>[]{net.minecraft.world.level.Level.class, int[].class}, new Object[]{mc.level,
+                            new int[]{(int) home.x - 40, (int) home.z - 40, (int) home.x + 40, (int) home.z + 40}});
+            for (Object f : at) {
+                if ("PRINCE".equals(String.valueOf(ModUnderTest.call(f, "type", new Class<?>[]{}, new Object[]{})))) {
+                    return ((BlockPos) ModUnderTest.call(f, "anchor", new Class<?>[]{}, new Object[]{})).getX() > home.x ? -1.0 : 1.0;
+                }
+            }
+            return 1.0;
+        });
+        int reach = ctx.computeOnClient(mc -> {
+            int room = roomAt(home.x, home.z);
+            int d = 1;
+            while (d < 90 && roomAt(home.x + d * side, home.z) == room) {
+                d++;
+            }
+            return d < 90 && room >= 0 ? d + 2 : -1;
+        });
+        if (reach < 0) {
+            failures.add("premise: no edge of " + ROOM + " found from " + home);
+            return "";
+        }
+        Vec3 out = home.add(reach * side, 0, 0);
+        AtomicReference<Boolean> dug = new AtomicReference<>();
+        ctx.runOnClient(mc -> {
+            var server = mc.getSingleplayerServer();
+            UUID me = mc.player.getUUID();
+            server.execute(() -> {
+                var level = server.getPlayerList().getPlayer(me).level();
+                BlockPos from = BlockPos.containing(home);
+                for (int d = 2; d <= reach + 1; d++) {
+                    for (int w = -1; w <= 1; w++) {
+                        BlockPos at = from.offset(d * (int) side, 0, w);
+                        level.setBlockAndUpdate(at.below(), Blocks.STONE.defaultBlockState());
+                        for (int y = 0; y < 4; y++) {
+                            level.setBlockAndUpdate(at.above(y), Blocks.AIR.defaultBlockState());
+                        }
+                    }
+                }
+                dug.set(true);
+            });
+        });
+        ctx.waitFor(mc -> dug.get() != null, 200);
+        ctx.waitTicks(20);
         AtomicReference<Boolean> moved = new AtomicReference<>();
         LogTap.onModLine = line -> {
-            if (moved.get() == null && line.contains("[AutoClear] Prince:") && line.contains("- opening it (")) {
+            // The map's checkmark while he is still in the room, then out of it with the tomb still shut.
+            if (line.contains("[AutoClear] Prince:") && line.contains("- opening it (")) {
+                Minecraft.getInstance().execute(() -> ModUnderTest.staticCall("com.killer560.hub.roomsim.SimRoomState",
+                        "markCleared", new Class<?>[]{String.class}, new Object[]{ROOM}));
+            }
+            if (moved.get() == null && line.contains("[AutoClear] Prince: Superboom 1 on the tomb")) {
                 moved.set(true);
-                move(Minecraft.getInstance(), out, true);
+                move(Minecraft.getInstance(), out);
             }
         };
         AtomicReference<String> done = new AtomicReference<>();
@@ -140,21 +191,9 @@ public class SimAcTombOutside1230Tests implements FabricClientGameTest {
                 new Object[]{ROOM, (Runnable) () -> done.set("done"), (Consumer<String>) why -> done.set("gave up: " + why)}));
         ctx.waitFor(mc -> moved.get() != null || done.get() != null, 200);
         if (moved.get() == null) {
-            failures.add("premise: the tomb step never read the prince, clearRoom " + done.get());
+            failures.add("premise: no Superboom at the tomb, clearRoom " + done.get());
             return "";
         }
-        ctx.waitTicks(3);
-        if (ctx.computeOnClient(mc -> mc.player.position().distanceTo(out) > 4)) {
-            failures.add("premise: he is not outside the room");
-        }
-        ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.SimRoomState", "clearRoom",
-                new Class<?>[]{String.class}, new Object[]{ROOM}));
-        ctx.waitTicks(10);
-        String outside = done.get();
-        if (outside != null) {
-            failures.add("clearRoom ended (" + outside + ") while he stood out of the room with the tomb step unfinished");
-        }
-        ctx.runOnClient(mc -> move(mc, home, false));
         for (int t = 0; t < 600 && done.get() == null; t++) {
             ctx.waitTicks(1);
         }
@@ -169,22 +208,20 @@ public class SimAcTombOutside1230Tests implements FabricClientGameTest {
             failures.add("clearRoom ended " + done.get());
         }
         if (log.stream().noneMatch(l -> l.contains("A Prince falls"))) {
-            failures.add("the prince never fell");
+            failures.add("clearRoom ended with the prince never fallen");
         }
-        int after = princeBlocks(ctx);
-        return "prince blocks " + tomb + " -> " + after + ", out of the room: clearRoom " + outside + ", at the end " + done.get();
+        return "prince blocks " + tomb + " at the start, out " + reach + " blocks, clearRoom " + done.get();
     }
 
-    /** Server-side: puts him at {@code to}, on a stone block of its own when that is out in the void. */
-    private static void move(Minecraft mc, Vec3 to, boolean floor) {
+    private static int roomAt(double x, double z) {
+        Object layout = ModUnderTest.staticCall("com.killer560.hub.livemap.DungeonLayout", "current");
+        return (Integer) ModUnderTest.call(layout, "roomAtWorld", new Class<?>[]{double.class, double.class}, new Object[]{x, z});
+    }
+
+    /** Server-side: puts him at {@code to}. */
+    private static void move(Minecraft mc, Vec3 to) {
         var server = mc.getSingleplayerServer();
         UUID me = mc.player.getUUID();
-        server.execute(() -> {
-            var sp = server.getPlayerList().getPlayer(me);
-            if (floor) {
-                sp.level().setBlockAndUpdate(net.minecraft.core.BlockPos.containing(to).below(), Blocks.STONE.defaultBlockState());
-            }
-            sp.teleportTo(to.x, to.y, to.z);
-        });
+        server.execute(() -> server.getPlayerList().getPlayer(me).teleportTo(to.x, to.y, to.z));
     }
 }
