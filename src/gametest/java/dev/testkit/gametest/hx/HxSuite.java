@@ -80,6 +80,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxBatCases.register(s); // 521-523, the Murkbat bat bonus (own block)
                     HxScoreChatDone1126Cases.register(s);
                     HxPuzzleDone1226Cases.register(s); // 1226-hx-puzzledone-* (puzzle-instant-score-1226)
+                    HxBlazeGreen1230Cases.register(s); // 1230-hx-puzzlegreen-* (blaze-green-1230)
                     // Mod Chat + Party Commands (571-580, branch nt-modchat-party), before the hostile case that
                     // deliberately pollutes party state.
                     HxModChatPartyCases.register(s);
@@ -334,6 +335,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxPartyFloor1104Cases.register(s);
                     PartyWords1229Cases.register(s);
                     HxHypLanding1229Cases.register(s);
+                    HxPlain1230Cases.register(s);
                     HxLagCost1225Cases.register(s); // 1225-hx-lag-cost (mod lagcost-1225)
                     HxOfficerCmd1118Cases.register(s);
                     // Resume Held Break After Menus (1103-mining-hold-*, mod mithril-hold-1103).

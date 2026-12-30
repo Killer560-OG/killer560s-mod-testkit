@@ -65,6 +65,7 @@ final class LeverReachAuraAct1202Cases {
             cells.add(cell(i).asLong());
         }
         SameTick st = null;
+        double[] home = c.scenario().playerPosition();
         try (HxKit.Settings d = HxTriggerDelayCases.dungeon(c);
              HxKit.Settings on = new HxKit.Settings(c).with(CU, "SecretAuraEnabled", true).with(CU, "AuraCooldownMs", 50)
                      .with(CU, "AuraRange", 4.5).with(CU, "AuraSkullRange", 4.5).with(CU, "AuraChests", true)
@@ -148,6 +149,9 @@ final class LeverReachAuraAct1202Cases {
             }
             HxTriggerDelayCases.closeScreen(c);
             c.server().command("kill @e[type=zombie,tag=leverreach2]");
+            // Back before the platform goes: left on it he falls, and the next case builds around a falling player.
+            c.hx().call("dungeon.tp", "x", home[0], "y", home[1], "z", home[2], "yaw", 0f, "pitch", 0f);
+            c.ctx().waitTicks(10);
             c.server().command(PLATFORM + "minecraft:air replace minecraft:stone");
             for (int i = 0; i < n; i++) {
                 BlockPos p = cell(i);
