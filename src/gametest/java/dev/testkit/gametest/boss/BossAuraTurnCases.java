@@ -279,12 +279,16 @@ final class BossAuraTurnCases {
                     p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemOnPacket, 4, 5));
             undo.add(c.onClient(mc -> Mod.with(LEVER_CONFIG, "Enabled", true)));
             int flicks = 0;
-            for (int r = 0; r < 12; r++) {
+            // His swap every 3rd tick and rounds of 12 ticks lock the phase: a run could put every click right after his
+            // swap and never in its tick. A 13th tick walks the phase, and rounds go on (36 at most) until the two met.
+            int roundTicks = act == dev.testkit.gametest.SameTick.Act.SWAP ? 13 : 12;
+            int rounds = 0;
+            for (int r = 0; r < 12 || r < 36 && !st.met(); r++, rounds++) {
                 c.server().command("setblock 27 124 127 minecraft:lever[face=wall,facing=west,powered=false]");
                 c.hx().chat(TerminalAuraCases.GOLDOR); // a new run: the Aura forgets which levers it flicked
                 c.waitUntil("Floor7Tracker phase P3",
                         mc -> "P3".equals(String.valueOf(Mod.staticCall(TerminalAuraCases.TRACKER, "getPhase"))), 100);
-                for (int t = 0; t < 12; t++) {
+                for (int t = 0; t < roundTicks; t++) {
                     if (act == dev.testkit.gametest.SameTick.Act.TP && t % 2 == 0) {
                         c.server().command("execute as @a at @s run tp @s ~ ~ ~");
                     }
@@ -292,7 +296,7 @@ final class BossAuraTurnCases {
                 }
                 if (c.onClient(mc -> mc.level.getBlockState(LEVER).getValue(LeverBlock.POWERED))) flicks++;
             }
-            c.note("lever flicked in " + flicks + " of 12 rounds at 50 ms");
+            c.note("lever flicked in " + flicks + " of " + rounds + " rounds at 50 ms");
             if (noRotate != null) {
                 int rots = 0;
                 int clicks = 0;
@@ -312,7 +316,7 @@ final class BossAuraTurnCases {
                 c.check(rots >= 1, "Rotate mode sent no rotation move for a lever behind him");
                 c.check(flicks >= 1, "Rotate mode never flipped the lever");
             } else {
-                c.check(flicks >= 3, "the Lever Aura flicked the lever in only " + flicks + " of 12 rounds (the feature did not act)");
+                c.check(flicks >= 3, "the Lever Aura flicked the lever in only " + flicks + " of " + rounds + " rounds (the feature did not act)");
             }
             dev.testkit.gametest.SameTick.judge(c, st, "lever aura 50 ms, his " + act,
                     act == dev.testkit.gametest.SameTick.Act.TP || act == dev.testkit.gametest.SameTick.Act.SWAP
