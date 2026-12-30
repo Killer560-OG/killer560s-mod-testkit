@@ -22,8 +22,7 @@ public final class SimSeed1230Tests implements FabricClientGameTest {
         }
         SuiteVerdict.expect(NAME);
         Report.caseStarted(NAME);
-        ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomdatabase.RoomDatabase", "ensureLoading"));
-        ctx.waitFor(mc -> (Boolean) ModUnderTest.staticCall("com.killer560.hub.roomdatabase.RoomDatabase", "isReady"), 2400);
+        Scenario.ensureRoomDatabase(ctx);   // the shipped saved database: alone, nothing else has loaded it
         List<String> wrong = new ArrayList<>();
         ctx.runOnClient(mc -> {
             String first = plan();
