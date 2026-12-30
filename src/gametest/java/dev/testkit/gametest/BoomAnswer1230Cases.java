@@ -26,6 +26,7 @@ final class BoomAnswer1230Cases {
         if (!Mod.isCheat()) {
             return;
         }
+        Pairs1222.both(s, "62-argrim-1230-boomlid-lag", c -> GrimAutoRoutesTests.caseBoomLid(c, "lag", null));
         Pairs1222.both(s, "62-argrim-1230-boomanswer", c -> row(c, null, 1));
         Pairs1222.both(s, "62-argrim-1230-boomanswer-same-second", c -> row(c, null, 2));
         Pairs1222.both(s, "62-argrim-1230-boomanswer-same-use", c -> row(c, SameTick.Act.USE_CLICK, 1));

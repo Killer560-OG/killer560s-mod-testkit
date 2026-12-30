@@ -4583,10 +4583,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
      * later, then the warp. {@code once}: every later boom is dropped too, and there is still only one resend.
      * {@code late}: the server takes boom #2, but everything it sends arrives 800 ms late: no resend.
      */
-    private static void caseBoomLid(Session c, String how, dev.testkit.gametest.SameTick.Act act) {
+    static void caseBoomLid(Session c, String how, dev.testkit.gametest.SameTick.Act act) {
         ClientGameTestContext ctx = c.ctx();
         boolean once = how.equals("once");
         boolean late = how.equals("late");
+        boolean lag = how.equals("lag"); // the first boom's explosion is still on its way when the second goes
         resetRoutes(ctx);
         arena(ctx, false);
         setBlocks(ctx, Map.of(new int[]{10, F, 17}, "minecraft:cracked_stone_bricks",
@@ -4618,6 +4619,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.start());
             }
             startSampling(ctx);
+            if (lag) {
+                ctx.runOnClient(mc -> dev.testkit.harness.Latency.install(150));
+                ctx.waitTicks(20);
+            }
             warpOnto(ctx, 6.5, 18.5, 6, 14);
             if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
                 for (String d : new String[]{"~1.2 ~ ~", "~-1.2 ~ ~", "~ ~ ~1.2", "~ ~ ~-1.2"}) {
@@ -4663,6 +4668,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 check(drops == 0, "the server dropped a boom, so the case proves nothing");
                 check(again == 0 && sends == 2, "a boom was sent again while its block change was on the way (" + sends
                         + " sends, " + again + " resends)");
+            } else if (lag) {
+                check(drops >= 1, "the server dropped no boom, so the case proves nothing");
             } else {
                 check(drops >= 1, "the server dropped no boom, so the case proves nothing");
                 // his own right click with the superboom may open the lid first: then the resend digs nothing and the warp goes
@@ -4673,7 +4680,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             check(once || act != null || landed, "the warp behind the boom did not land on (10,8): " + at);
             noteFlags(c, s);
         } finally {
-            if (late) {
+            if (late || lag) {
                 ctx.runOnClient(mc -> dev.testkit.harness.Latency.remove());
             }
             c.server().command("kill @e[type=minecraft:zombie]"); // a left one takes the next case's right click
