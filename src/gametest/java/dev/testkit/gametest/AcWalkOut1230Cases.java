@@ -76,7 +76,7 @@ final class AcWalkOut1230Cases {
             check(ctx.computeOnClient(mc -> !mc.level.getBlockState(mc.player.blockPosition())
                     .getCollisionShape(mc.level, mc.player.blockPosition()).isEmpty()), "his feet block holds no post");
             Vec3 at = ctx.computeOnClient(mc -> {
-                Object frame = ModUnderTest.staticCall("com.killer560.hub.autoroutes.RouteCoords", "current");
+                Object frame = ModUnderTest.staticCall("com.killer560.hub.autoroutes.RouteCoords$Frame", "current");
                 return (Vec3) ModUnderTest.staticCall("com.killer560.hub.autoroutes.RouteCoords", "toReal",
                         new Class<?>[]{frame.getClass(), double.class, double.class, double.class},
                         new Object[]{frame, 24.5, (double) f, 15.5});
