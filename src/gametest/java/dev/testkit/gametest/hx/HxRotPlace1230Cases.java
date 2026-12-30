@@ -145,7 +145,8 @@ final class HxRotPlace1230Cases {
             c.check(warps >= CYCLES - 1, "only " + warps + " warp(s) landed:" + per);
             c.check(turned >= CYCLES - 1, "the server had the warp's look at his press in only " + turned + " cycle(s):" + per);
             if (a.equals("idle")) {
-                // His own flick and click in one tick, no warp: nothing waits.
+                // His own flick and click in one tick, no warp: nothing waits. No stall: a flick is vanilla's own order.
+                stall(c, false);
                 back(c, door);
                 c.onClient(mc -> {
                     mc.player.setYRot(mc.player.getYRot() - 90f);
