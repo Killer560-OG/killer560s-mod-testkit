@@ -24,18 +24,24 @@ final class LandTick1230Cases {
         if (!Mod.isCheat()) {
             return;
         }
+        // The click rows first: what a cast row's mobs drop is picked up on the landing and meets the await in the click's place.
         Pairs1222.both(s, "62-argrim-1230-landtick-click", c -> click(c, null, false, false));
         Pairs1222.both(s, "62-argrim-1230-landtick-click-sneakpause", c -> click(c, null, true, false));
         Pairs1222.both(s, "62-argrim-1230-landtick-click-same-second", c -> click(c, null, false, true));
+        Pairs1222.both(s, "62-argrim-1230-landtick-click-same-use", c -> click(c, SameTick.Act.USE, false, false));
+        for (SameTick.Act a : ACTS) {
+            Pairs1222.both(s, "62-argrim-1230-landtick-click" + suffix(a), c -> click(c, a, false, false));
+        }
         Pairs1222.both(s, "62-argrim-1230-landtick-cast", c -> cast(c, null, false));
         Pairs1222.both(s, "62-argrim-1230-landtick-cast-same-second", c -> cast(c, null, true));
-        Pairs1222.both(s, "62-argrim-1230-landtick-click-same-use", c -> click(c, SameTick.Act.USE, false, false));
         Pairs1222.both(s, "62-argrim-1230-landtick-cast-same-useclick", c -> cast(c, SameTick.Act.USE_CLICK, false));
         for (SameTick.Act a : ACTS) {
-            String on = "-same-" + a.name().toLowerCase(Locale.ROOT).replace("_", "");
-            Pairs1222.both(s, "62-argrim-1230-landtick-click" + on, c -> click(c, a, false, false));
-            Pairs1222.both(s, "62-argrim-1230-landtick-cast" + on, c -> cast(c, a, false));
+            Pairs1222.both(s, "62-argrim-1230-landtick-cast" + suffix(a), c -> cast(c, a, false));
         }
+    }
+
+    private static String suffix(SameTick.Act a) {
+        return "-same-" + a.name().toLowerCase(Locale.ROOT).replace("_", "");
     }
 
     /** -1 on a jar without the counter. */
@@ -53,8 +59,8 @@ final class LandTick1230Cases {
         int looks = count(c, EXECUTOR, "secretAnswerTurns");
         int clicks = count(c, AURA, "landingClicks");
         GrimAutoRoutesTests.teleportRow(c, act, () -> {
-            // What the mobs of a cast row dropped would meet the await as a picked up item, and nothing is left to click.
             c.server().command("kill @e[type=item]");
+            c.ctx().waitTicks(3);
             if (act == SameTick.Act.USE) {   // right behind the aura's click, the breaker in hand
                 GrimAutoRoutesTests.caseAwaitSneak(c, act, 1, true);
                 return;
