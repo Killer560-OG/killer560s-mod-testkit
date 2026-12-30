@@ -48,6 +48,11 @@ import java.util.stream.Stream;
  * fails unless the good ones are seen applied and all five broken ones are reported, so a vacuous audit cannot pass.
  *
  * <p>{@link #EXCEPTIONS}: handlers that legitimately never apply in this run, each with its reason.
+ *
+ * <p>Other mods: an injector whose target method another mod replaces from its own mixin is only allowed in when our
+ * mixin's priority is higher (same priority = refused: a crash in a required config, a silent loss in the others).
+ * testkit-logic/replaced-methods.tsv lists the vanilla methods that about 260 popular mods replace on 26.2 and 26.3, so
+ * this fails without having those mods in the run.
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class MixinAppliedTest implements FabricClientGameTest {
@@ -250,6 +255,7 @@ public class MixinAppliedTest implements FabricClientGameTest {
             }
         }
 
+        Map<String, Map<String, Integer>> replaced = control ? Map.of() : replacedMethods();
         int handlers = 0;
         int pairs = 0;
         int applied = 0;
@@ -265,6 +271,12 @@ public class MixinAppliedTest implements FabricClientGameTest {
             for (Injector inj : injectors(mx, simple, targets)) {
                 handlers++;
                 for (String target : inj.targets()) {
+                    replaced.getOrDefault(target, Map.of()).forEach((method, theirs) -> {
+                        if (priorityOf(mx) <= theirs && inj.selectors().stream().anyMatch(sel -> selects(sel, method))) {
+                            structure.add(simple + "#" + inj.handler() + " (priority " + priorityOf(mx) + ") -> " + target + "."
+                                    + method + ": another mod replaces that method at priority " + theirs + " and Mixin then refuses this one");
+                        }
+                    });
                     ClassNode post = postCache.computeIfAbsent(target, t -> {
                         try {
                             return read(postMixinBytes(t));
@@ -278,7 +290,8 @@ public class MixinAppliedTest implements FabricClientGameTest {
                     pairs++;
                     List<String> reasons = new ArrayList<>();
                     for (String sel : inj.selectors()) {
-                        String why = check(post, inj, sel);
+                        // Mixin reads a trailing * as "any number of them": every overload of the name. A lone * is every method.
+                        String why = check(post, inj, sel.length() > 1 && sel.endsWith("*") ? sel.substring(0, sel.length() - 1) : sel);
                         if (why != null) {
                             reasons.add(sel + ": " + why);
                         }
@@ -357,7 +370,7 @@ public class MixinAppliedTest implements FabricClientGameTest {
         }
         List<MethodNode> matched = new ArrayList<>();
         for (MethodNode mn : post.methods) {
-            if (mn.name.equals(name) && (desc == null || mn.desc.equals(desc))) {
+            if (selects(selector, mn.name + mn.desc)) {
                 matched.add(mn);
             }
         }
@@ -387,6 +400,45 @@ public class MixinAppliedTest implements FabricClientGameTest {
             }
         }
         return "no call to the handler anywhere in the target (the @At found nothing)";
+    }
+
+    private static String withoutOwner(String selector) {
+        int semi = selector.indexOf(';');
+        return selector.startsWith("L") && semi > 0 && selector.indexOf('(') > semi ? selector.substring(semi + 1) : selector;
+    }
+
+    /** Whether a {@code method} selector (name, or name and descriptor) names {@code method} (name + descriptor). */
+    private static boolean selects(String selector, String method) {
+        String s = withoutOwner(selector);
+        if (s.endsWith("*")) { // every overload of the name; a lone * is every method
+            return s.length() == 1 || method.startsWith(s.substring(0, s.length() - 1) + "(");
+        }
+        return s.indexOf('(') >= 0 ? s.equals(method) : method.startsWith(s + "(");
+    }
+
+    private static Map<String, Map<String, Integer>> replacedMethods() throws IOException {
+        Map<String, Map<String, Integer>> out = new HashMap<>();
+        try (java.io.InputStream in = MixinAppliedTest.class.getResourceAsStream("/testkit-logic/replaced-methods.tsv")) {
+            for (String line : new String(in.readAllBytes(), StandardCharsets.UTF_8).lines().toList()) {
+                String[] f = line.split("\t");
+                if (f.length == 3) {
+                    out.computeIfAbsent(f[0].replace('/', '.'), k -> new HashMap<>()).put(f[1], Integer.parseInt(f[2]));
+                }
+            }
+        }
+        return out;
+    }
+
+    private static int priorityOf(ClassNode mx) {
+        for (List<AnnotationNode> list : new List[]{mx.visibleAnnotations, mx.invisibleAnnotations}) {
+            for (AnnotationNode an : list == null ? List.<AnnotationNode>of() : list) {
+                int i = an.desc.equals("Lorg/spongepowered/asm/mixin/Mixin;") && an.values != null ? an.values.indexOf("priority") : -1;
+                if (i >= 0) {
+                    return (Integer) an.values.get(i + 1);
+                }
+            }
+        }
+        return 1000;
     }
 
     private static boolean calls(MethodNode mn, String handler) {

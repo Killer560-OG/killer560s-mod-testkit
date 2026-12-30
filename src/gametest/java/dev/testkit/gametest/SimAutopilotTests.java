@@ -175,6 +175,7 @@ public class SimAutopilotTests implements FabricClientGameTest {
             ModUnderTest.set(as, "setInstaClear", false);
             ModUnderTest.set(as, "setDoPuzzles", true);
             setStatusHud(as);
+            dev.testkit.gametest.mod.Needs.before("autopilot");
         });
         int renderBefore = ctx.computeOnClient(mc -> mc.options.renderDistance().get());
         ctx.runOnClient(mc -> mc.options.renderDistance().set(16));
