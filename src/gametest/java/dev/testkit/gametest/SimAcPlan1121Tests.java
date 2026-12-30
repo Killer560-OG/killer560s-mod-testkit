@@ -1481,6 +1481,16 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                         }
                     }
                 }
+                if (far) {
+                    // What unsent rooms could break: the saved room's hold and the trips. The room by room order is the
+                    // near case's: a mob he is never shown makes Auto Clear hand a room back to a later visit.
+                    long unreached = LogTap.since(mark).stream().filter(l -> l.contains("[Autopilot] Couldn't get to")).count();
+                    row(name, acted && after != null && after.isEmpty() && preBlood.equals(savedLast) && simCleared.size() >= 12
+                            && routesDone.size() >= 11 && unreached == 0, "saved for last: " + savedLast + "; picked after "
+                            + preBlood + "'s secrets: " + after + "; rooms it could not get to " + unreached + ", sim cleared "
+                            + simCleared.size() + ", routes run " + routesDone.size() + "; " + did);
+                    break;
+                }
                 row(name, acted && simCleared.size() >= 6 && routesDone.size() >= 3 && perRoom >= 3 && broken.isEmpty()
                         && planTwice.isEmpty() && planResumed == null && armsInClear.isEmpty()
                         && (name.equals(HERE) || after == null || after.isEmpty())
