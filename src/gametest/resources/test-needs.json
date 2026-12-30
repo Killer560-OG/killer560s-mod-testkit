@@ -23,5 +23,5 @@
   "hud": {"at": "case", "by": {"menu-armorhud-armor": ["on:armorhud.ArmorHudConfig#enabled"], "menu-armorhud-equipment": ["on:armorhud.ArmorHudConfig#enabled"]}},
   "bazaar-inventory": {"at": "case", "by": {"1105-same-autosell": ["on:autosell.AutoSellConfig#enabled", "list:autosell.AutoSellConfig#sellIdentities"], "240-menu-autosell-sell-menu": ["on:autosell.AutoSellConfig#enabled", "list:autosell.AutoSellConfig#sellIdentities"], "240-menu-autosell-npc-menu": ["on:autosell.AutoSellConfig#enabled", "list:autosell.AutoSellConfig#sellIdentities"], "1105-same-invsort": ["on:invsort.InventorySorterConfig#enabled"], "242-menu-invsort-swap": ["on:invsort.InventorySorterConfig#enabled"]}}
  },
- "quiet": {}
+ "quiet": {"-logic-": "checks computed values", "525-ui-menu-every-master": "switches each tab's rows and reads the card state, no screen opened"}
 }
