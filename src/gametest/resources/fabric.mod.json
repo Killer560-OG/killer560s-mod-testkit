@@ -18,6 +18,7 @@
 			"dev.testkit.gametest.ArmourHeadStandTest",
 			"dev.testkit.gametest.FairySoulTests",
 			"dev.testkit.gametest.FairyIslandTests",
+			"dev.testkit.gametest.FairyReplanTests",
 			"dev.testkit.gametest.FairyGrimTests",
 			"dev.testkit.gametest.FairyTightTests",
 			"dev.testkit.gametest.FreelookTests",

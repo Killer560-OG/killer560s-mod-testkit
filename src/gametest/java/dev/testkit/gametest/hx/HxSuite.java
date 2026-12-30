@@ -62,6 +62,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxAcSpawnTrip1202Cases.register(s);
                     HxZpewOffLog1223Cases.register(s); // zpew-off-log-1223: no [ZPEW] lines while the feature is off
                     HxAirStart1223Cases.register(s);
+                    HxPlanFirst1230Cases.register(s);
                     HxHopHisClick1202Cases.register(s);
                     HxQuizWarp1129Cases.register(s);
                     HxNpcWarp1224Cases.register(s); // warps while the heard look is on an NPC (weirdos-npcaim-1224)
