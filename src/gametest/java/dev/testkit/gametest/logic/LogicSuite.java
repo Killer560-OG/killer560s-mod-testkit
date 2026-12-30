@@ -273,6 +273,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.run(ctx, "1216-logic-ac3fix", Ac3Fix1216Cases::ac3fix);
         LogicCase.run(ctx, "1216-logic-autopilot-cryptcap", CryptCap1216Cases::cryptcap);
         LogicCase.run(ctx, "1226-logic-autocrypt-notomb", CryptNoTomb1226Cases::noTomb);
+        LogicCase.run(ctx, "1230-logic-ap-cryptprice", CryptPrice1230Cases::cryptprice);
         // ---- a trip search queued behind the floor graph warm-up starts within one slice (mod acwaits5-1122), TEST thread
         LogicCase.runOffClient(ctx, "1122-logic-warm-yield", WarmYieldCases::yieldToTrip);
         // ---- the aim's block test and a block reader make no garbage to speak of (mod etheralloc-1229), TEST thread
