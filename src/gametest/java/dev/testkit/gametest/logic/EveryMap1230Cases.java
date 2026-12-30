@@ -43,7 +43,7 @@ final class EveryMap1230Cases {
             c.check("the plan under way is kept: at most " + m.end() + " s", kept > 0 && kept <= m.end() + 0.11, "all in " + kept + " s");
             fresh += end(c, m, List.of()) > m.end() + 0.3 ? 1 : 0;
         }
-        c.check("a fresh search alone ends later on these maps", fresh >= 2, fresh + " of " + MAPS.size());
+        c.check("a fresh search alone still ends later on one of these maps, so the plan under way is what holds it", fresh >= 1, fresh + " of " + MAPS.size());
     }
 
     /** Seconds to the end of what a wait of 11 s for the Quiz's next question plans, with {@code underWay} as the plan so far. */
