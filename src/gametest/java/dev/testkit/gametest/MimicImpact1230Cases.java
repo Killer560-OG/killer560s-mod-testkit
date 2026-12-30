@@ -3,6 +3,7 @@ package dev.testkit.gametest;
 import com.google.gson.JsonObject;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.testkit.gametest.hx.Session;
+import dev.testkit.compat.McCompat;
 import dev.testkit.gametest.mod.Mod;
 import dev.testkit.harness.Latency;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -67,19 +68,26 @@ final class MimicImpact1230Cases {
                     "the warp node never began its wait");
             ctx.waitTicks(5);
             ctx.runOnClient(mc -> {
-                Latency.install(LATENCY_MS);
                 BlockPos chest = GrimAutoRoutesTests.real(ModUnderTest.staticCall(
                         "com.killer560.hub.autoroutes.RouteCoords$Frame", "current"), 13, f, 22);
                 mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, new BlockHitResult(
                         new Vec3(chest.getX() + 0.5, chest.getY() + 0.875, chest.getZ() + 0.5), Direction.UP, chest, false));
             });
-            GrimAutoRoutesTests.check(GrimAutoRoutesTests.waitFor(ctx, 80, () -> GrimAutoRoutesTests.logHas(m, "used straight down")),
-                    "Kill Mimic never used the Hyperion (nothing tested)");
-            // His left click skips the wait while the cast's answer is still on its way, so the warp goes right behind it.
+            // The chest's window first, then the slow answers: a window that lands later than the warp would stop the route.
+            GrimAutoRoutesTests.waitFor(ctx, 20, () -> ctx.computeOnClient(mc -> McCompat.screen(mc) != null));
             ctx.runOnClient(mc -> {
                 if (mc.player.containerMenu != mc.player.inventoryMenu) {
                     mc.player.closeContainer();
                 }
+                Latency.install(LATENCY_MS);
+            });
+            GrimAutoRoutesTests.check(GrimAutoRoutesTests.waitFor(ctx, 80, () -> GrimAutoRoutesTests.logHas(m, "used straight down")),
+                    "Kill Mimic never used the Hyperion (nothing tested)");
+            // Hypixel answers a Wither Impact straight down by setting him a few hundredths up; this server's does not move
+            // him, so the answer is sent here.
+            c.server().command("execute as @a at @s run tp @s ~ ~0.05 ~");
+            // His left click skips the wait while the cast's answer is still on its way, so the warp goes right behind it.
+            ctx.runOnClient(mc -> {
                 mc.player.setXRot(-60f);
             });
             ctx.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
