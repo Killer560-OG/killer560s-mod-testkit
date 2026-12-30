@@ -750,6 +750,7 @@
 			"dev.testkit.gametest.perf.FileCallsTest",
 			"dev.testkit.gametest.perf.PerfPredictTest",
 			"dev.testkit.gametest.perf.PerfLayoutGuessTest",
+			"dev.testkit.gametest.perf.PerfWitherDoorsTest",
 			"dev.testkit.gametest.perf.PerfIdleTest",
 			"dev.testkit.gametest.perf.PerfStutterTest",
 			"dev.testkit.gametest.perf.PerfBitsTest"
