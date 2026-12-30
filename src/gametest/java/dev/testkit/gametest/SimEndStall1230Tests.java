@@ -32,6 +32,8 @@ public class SimEndStall1230Tests implements FabricClientGameTest {
     private static final String COORDS = "autoroutes.RouteCoords";
     private static final String OVER = "the run is over";
     private static final String ROOM = "Museum";
+    /** Blocks from the wall to the node: past five a landing outside no longer counts as near it. */
+    private static final int DEEP = 8;
     /** From the first trip that found no way to the run being over: "within a second". */
     private static final int OVER_TICKS = 20;
 
@@ -108,9 +110,13 @@ public class SimEndStall1230Tests implements FabricClientGameTest {
             }
         }
         SimAutopilotTests.Status room = null;
+        SimAutopilotTests.Status other = null;   // REOPEN: its route waits three seconds, during which the wall opens
         for (SimAutopilotTests.Status s : ctx.computeOnClient(SimAutopilotTests::readStatus)) {
             if (s.name().equals(ROOM)) {
                 room = s;
+            } else if (name.equals(REOPEN) && other == null && s.unfound() > 0 && s.type().equals("NORMAL")
+                    && !s.name().equals("Flags") && SimAutopilotTests.routeFor(ctx, s) != null) {
+                other = s;
             } else if (s.unfound() > 0) {
                 ctx.runOnClient(mc -> Mod.staticCall("roomsim.SimScore", "creditRoomSecrets", s.name(), s.unfound()));
             }
@@ -120,18 +126,19 @@ public class SimEndStall1230Tests implements FabricClientGameTest {
             failures.add("premise: no " + ROOM + " with a secret left on this floor: " + ctx.computeOnClient(SimAutopilotTests::readStatus));
             return;
         }
-        BlockPos in = land.above();             // the pocket's near end (feet)
+        SimGreenRoom1227Tests.openDoors(ctx);
+        BlockPos in = land.above().offset(1 - DEEP, 0, 0);   // the tunnel's near end (feet)
         BlockPos lead = in.offset(-2, 0, 0);    // the open spot before its wall
         BlockPos[] wall = {in.offset(-1, 0, 0), in.offset(-1, 1, 0)};
         AtomicBoolean built = new AtomicBoolean();
         ctx.runOnClient(mc -> {
             var server = mc.getSingleplayerServer();
             server.execute(() -> {
-                for (int dx = -4; dx <= 6; dx++) {
-                    for (int dz = -3; dz <= 3; dz++) {
-                        for (int dy = -1; dy <= 4; dy++) {
-                            boolean shell = dx >= -1 && dx <= 4 && Math.abs(dz) <= 1 && dy <= 3;
-                            boolean inside = dx >= 0 && dx <= 3 && dz == 0 && dy >= 0 && dy <= 1;
+                for (int dx = -4; dx <= DEEP + 5; dx++) {
+                    for (int dz = -6; dz <= 6; dz++) {
+                        for (int dy = -1; dy <= 9; dy++) {
+                            boolean shell = dx >= -1 && dy <= 8;
+                            boolean inside = dx >= 0 && dx < DEEP && dz == 0 && dy >= 0 && dy <= 1;
                             server.overworld().setBlockAndUpdate(in.offset(dx, dy, dz),
                                     (dy == -1 || shell && !inside ? Blocks.STONE : Blocks.AIR).defaultBlockState());
                         }
@@ -142,7 +149,17 @@ public class SimEndStall1230Tests implements FabricClientGameTest {
         });
         ctx.waitFor(mc -> built.get(), 200);
         SimAutopilotTests.Status at = room;
-        SimAutoSecretTests.writeRoutes(ctx, Map.of(ROOM, ctx.computeOnClient(mc -> route(at, name, in, lead, wall))));
+        Map<String, JsonObject> routes = new java.util.HashMap<>();
+        routes.put(ROOM, ctx.computeOnClient(mc -> route(at, name, in, lead, wall)));
+        if (other != null) {
+            JsonObject wait = SimAutopilotTests.routeFor(ctx, other);
+            JsonObject n = wait.getAsJsonArray("nodes").get(0).getAsJsonObject();
+            n.addProperty("awaitEnabled", true);
+            n.addProperty("await", "DELAY");
+            n.addProperty("amount", 3000);
+            routes.put(other.name(), wait);
+        }
+        SimAutoSecretTests.writeRoutes(ctx, routes);
         List<BlockPos> open = new ArrayList<>();
         for (SimAutopilotTests.Status s : ctx.computeOnClient(SimAutopilotTests::readStatus)) {
             if (s.name().equals("Flags")) {
@@ -154,11 +171,10 @@ public class SimEndStall1230Tests implements FabricClientGameTest {
             failures.add("premise: he does not stand in Flags (" + stand + ")");
             return;
         }
-        String oracle = SimPlannerGapsTests.bfsOracle(ctx, stand, in.below());
-        String way = SimPlannerGapsTests.bfsOracle(ctx, stand, lead.below());
-        facts.append("the pocket ").append(oracle).append(", the spot before it ").append(way).append("; ");
-        if (oracle.startsWith("REACHABLE") || !way.startsWith("REACHABLE")) {
-            failures.add("premise: the pocket must be sealed and the spot before it open");
+        String oracle = SimPlannerGapsTests.bfsOracle(ctx, Vec3.atBottomCenterOf(in), lead.below());
+        facts.append("the pocket: ").append(oracle).append("; ");
+        if (!oracle.startsWith("sealed")) {
+            failures.add("premise: the pocket is not sealed");
             return;
         }
         ctx.runOnClient(mc -> {
@@ -171,6 +187,7 @@ public class SimEndStall1230Tests implements FabricClientGameTest {
                     "setInstaClear", "setAutoCrypt", "setMissedSecrets"}) {
                 ModUnderTest.set(as, off, false);
             }
+            ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autoroutes.AutoRoutesConfig"), "setEnabled", true);
             if (name.equals(GOBACK)) {
                 Object route = Mod.call(Mod.staticCall("autoroutes.RouteStore", "getInstance"), "forRoom", ROOM);
                 List<?> nodes = (List<?>) Mod.call(route, "nodes");
@@ -182,6 +199,12 @@ public class SimEndStall1230Tests implements FabricClientGameTest {
         });
         SimAutoClearTests.setMode(ctx, "ANY_MOB_ROOM", "SPIRIT_SCEPTRE");
         ctx.waitTicks(20);
+        ctx.runOnClient(mc -> {
+            Object map = ModUnderTest.config("com.killer560.hub.livemap.LiveMapConfig");
+            ModUnderTest.set(map, "setEnabled", true);
+            ModUnderTest.set(map, "setInteractiveMapEnabled", true);
+        });
+        SimAutoSecretOptimizeTests.awaitWarmGraph(ctx, name);
         long mark = LogTap.mark();
         ctx.runOnClient(mc -> ModUnderTest.staticCall(PILOT, "setOn", new Class<?>[]{boolean.class}, new Object[]{true}));
         int failed = -1;
@@ -189,7 +212,7 @@ public class SimEndStall1230Tests implements FabricClientGameTest {
         int inside = -1;
         for (int t = 0; t < 1600 && over < 0; t++) {
             ctx.waitTicks(1);
-            if (failed < 0 && (logged(mark, "trip to " + ROOM + " failed") || logged(mark, "no warp chain out of"))) {
+            if (failed < 0 && (logged(mark, "trip to " + ROOM + " failed") || logged(mark, "no warp chain out of") || logged(mark, "going back in by another node"))) {
                 failed = t;
                 if (name.equals(REOPEN)) {
                     ctx.runOnClient(mc -> mc.getSingleplayerServer().execute(() -> {
@@ -199,7 +222,7 @@ public class SimEndStall1230Tests implements FabricClientGameTest {
                     }));
                 }
             }
-            if (inside < 0 && ctx.computeOnClient(mc -> mc.player.blockPosition().distManhattan(in) <= 3
+            if (inside < 0 && ctx.computeOnClient(mc -> mc.player.blockPosition().distManhattan(in) < DEEP
                     && mc.player.blockPosition().getX() >= in.getX() && mc.player.blockPosition().getZ() == in.getZ()
                     && mc.player.blockPosition().getY() == in.getY())) {
                 inside = t;
@@ -211,6 +234,12 @@ public class SimEndStall1230Tests implements FabricClientGameTest {
         long tries = LogTap.since(mark).stream().filter(l -> l.contains("trip to " + ROOM + " failed")).count();
         facts.append("first failed trip at tick ").append(failed).append(", ").append(tries).append(" failed, in the pocket at tick ")
                 .append(inside).append(", run over at tick ").append(over);
+        if (name.equals(REOPEN) && other == null) {
+            failures.add("premise: no second room with a route");
+        }
+        if (name.equals(REOPEN) && failed < 0) {
+            failures.add("premise: no trip to " + ROOM + " failed before its wall opened");
+        }
         if (over < 0) {
             failures.add("the run was not over after 1600 ticks");
         }
@@ -247,11 +276,11 @@ public class SimEndStall1230Tests implements FabricClientGameTest {
             }
             dig.add("blocks", blocks);
             nodes.add(dig);
-            // The crouched eye 1.27 up, the floor of the pocket's second block 3 away.
-            nodes.add(node(frame, "ETHERWARP", lead, -90f, (float) Math.toDegrees(Math.atan2(1.27, 3))));
-            nodes.add(node(frame, "ROTATE", in.offset(1, 0, 0), 0f, 0f));
+            // The crouched eye 1.27 up, the floor of the tunnel's end DEEP + 1 away.
+            nodes.add(node(frame, "ETHERWARP", lead, -90f, (float) Math.toDegrees(Math.atan2(1.27, DEEP + 1))));
+            nodes.add(node(frame, "ROTATE", in.offset(DEEP - 1, 0, 0), 0f, 0f));
         } else {
-            JsonObject start = node(frame, "ROTATE", in.offset(1, 0, 0), 0f, 0f);
+            JsonObject start = node(frame, "ROTATE", in.offset(DEEP - 1, 0, 0), 0f, 0f);
             start.addProperty("start", true);
             nodes.add(start);
         }
