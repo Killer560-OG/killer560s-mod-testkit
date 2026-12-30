@@ -41,21 +41,21 @@ final class HxShortHop1225Cases {
             + "\"Ability: Ether Transmission  SNEAK RIGHT CLICK\",\"Mana Cost: 72\"]]";
     private static final double Y = HxStray1125Cases.Y;
     private static final double Z = HxStray1125Cases.ZA;
-    private static final Vec3 S = new Vec3(HxStray1125Cases.XA, Y, Z);
-    private static final BlockPos A = new BlockPos(-446, 156, -421);
-    private static final BlockPos B = new BlockPos(-442, 150, -421);
-    private static final BlockPos C = new BlockPos(-432, 151, -421);
+    static final Vec3 S = new Vec3(HxStray1125Cases.XA, Y, Z);
+    static final BlockPos A = new BlockPos(-446, 156, -421);
+    static final BlockPos B = new BlockPos(-442, 150, -421);
+    static final BlockPos C = new BlockPos(-432, 151, -421);
 
     /** Every use: {client tick of the round, 1 sent sneaking / 0 not}. */
     private static final List<int[]> USES = new ArrayList<>();
     private static volatile int tick;
-    private static volatile boolean shift;
+    static volatile boolean shift;
     /** The tick of every teleport accept (each landing has one too). */
     private static final List<Integer> ACCEPTS = new java.util.concurrent.CopyOnWriteArrayList<>();
     /** Run once, at the end of the tick of the first plain use. */
     private static volatile Runnable atPlain;
     /** Run once, at the end of the tick of the round's first use. */
-    private static volatile Runnable atFirst;
+    static volatile Runnable atFirst;
     /** The tick of every attack he sent. */
     private static final List<Integer> ATTACKS = new java.util.concurrent.CopyOnWriteArrayList<>();
     private static boolean plainNow;
@@ -74,7 +74,7 @@ final class HxShortHop1225Cases {
         s.test("1225-hx-shorthop-same-attack", HxShortHop1225Cases::attack);
     }
 
-    private static void onSent(Packet<?> p) {
+    static void onSent(Packet<?> p) {
         if (p instanceof ServerboundClientTickEndPacket) {
             tick++;
         } else if (p instanceof ServerboundPlayerInputPacket in) {
@@ -96,7 +96,7 @@ final class HxShortHop1225Cases {
     private static final List<Integer> SWINGS = new java.util.concurrent.CopyOnWriteArrayList<>();
     private static volatile String crosshair = "";
 
-    private static int count(Session c, String getter) {
+    static int count(Session c, String getter) {
         return c.onClient(mc -> {
             try {
                 return ((Number) Mod.staticCall(CE, getter)).intValue();
@@ -106,12 +106,12 @@ final class HxShortHop1225Cases {
         });
     }
 
-    private static int stat(Session c, String key) {
+    static int stat(Session c, String key) {
         return c.hx().call("dungeon.stats").getAsJsonObject().get(key).getAsInt();
     }
 
     /** Etherwarp nodes from {@code from} onto each block, each with its eye and its block as the planner gives them. */
-    private static List<Object> nodes(Vec3 from, BlockPos... blocks) {
+    static List<Object> nodes(Vec3 from, BlockPos... blocks) {
         try {
             Class<?> ether = Mod.cls("livemap.autoclear.ClearNode$EtherNode");
             Class<?> tu = Mod.cls("livemap.autoclear.TeleportUtils");
@@ -137,7 +137,7 @@ final class HxShortHop1225Cases {
         }
     }
 
-    private static void stage(Session c) {
+    static void stage(Session c) {
         HxStray1125Cases.area(c);
         c.server().command("setblock " + A.getX() + " " + A.getY() + " " + A.getZ() + " smooth_stone");
         c.server().command("setblock " + C.getX() + " " + C.getY() + " " + C.getZ() + " smooth_stone");
@@ -163,7 +163,7 @@ final class HxShortHop1225Cases {
     }
 
     /** Stands him, not sneaking, at {@code at}. */
-    private static void stand(Session c, Vec3 at) {
+    static void stand(Session c, Vec3 at) {
         c.server().command(String.format(Locale.ROOT, "tp @p %.2f %.2f %.2f -90 0", at.x, at.y, at.z));
         c.onClient(mc -> {
             mc.player.getInventory().setSelectedSlot(2);
@@ -175,11 +175,11 @@ final class HxShortHop1225Cases {
         c.ctx().waitTicks(8);
     }
 
-    private static Vec3 top(BlockPos b) {
+    static Vec3 top(BlockPos b) {
         return new Vec3(b.getX() + 0.5, b.getY() + 1.0, b.getZ() + 0.5);
     }
 
-    private static void reset() {
+    static void reset() {
         synchronized (USES) {
             USES.clear();
         }
@@ -189,13 +189,13 @@ final class HxShortHop1225Cases {
         plainNow = false;
     }
 
-    private static List<int[]> uses() {
+    static List<int[]> uses() {
         synchronized (USES) {
             return new ArrayList<>(USES);
         }
     }
 
-    private static String show(List<int[]> uses) {
+    static String show(List<int[]> uses) {
         StringBuilder b = new StringBuilder();
         for (int[] u : uses) {
             b.append(" tick ").append(u[0]).append(u[1] == 1 ? " sneaking" : " plain");
@@ -203,7 +203,7 @@ final class HxShortHop1225Cases {
         return b.toString();
     }
 
-    private static boolean onBlock(Vec3 at, BlockPos b) {
+    static boolean onBlock(Vec3 at, BlockPos b) {
         return Math.abs(at.x - (b.getX() + 0.5)) < 0.1 && Math.abs(at.z - (b.getZ() + 0.5)) < 0.1
                 && Math.abs(at.y - (b.getY() + 1.0)) < 0.08;
     }
