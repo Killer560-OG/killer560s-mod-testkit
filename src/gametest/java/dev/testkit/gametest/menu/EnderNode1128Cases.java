@@ -135,6 +135,15 @@ final class EnderNode1128Cases {
                     }
                 }
                 Mod.call(cfg, "set", "enabled", true);
+                // style, count and color rows show only under their own switch
+                for (String label : new String[]{"Box Style", "Fill Opacity", "Box Color", "Path Color", "Tracer Count"}) {
+                    if (row(widgets(false), label) != null) {
+                        return "the card shows " + label + " with its part switched off";
+                    }
+                }
+                for (String key : new String[]{"boxes", "tracers", "path"}) {
+                    Mod.call(cfg, "set", key, true);
+                }
                 for (String label : new String[]{"Box Style", "Fill Opacity", "Box Color", "Path Color", "Tracer Count"}) {
                     if (row(widgets(false), label) == null) {
                         return "the card has no " + label + " row";
