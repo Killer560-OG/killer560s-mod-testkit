@@ -291,6 +291,7 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
     }
 
     private static void one(ClientGameTestContext ctx, String name, boolean withMobs) {
+        Report.caseStarted(name);
         List<String> failures = new ArrayList<>();
         String before = System.getProperty("testkit.mobfloorCode", "");
         String pin = name.equals(EARLY) ? EARLY_PIN : PINS.get(name.equals(POCKET) || name.equals(NOWAIT) || name.equals(BATCH) || name.equals(ANCHOR) ? PIN_PARTY
@@ -356,6 +357,7 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
     private static final String[][] QUIZ_ICE_FLOORS = {{"0", "1", "35", "false"}, {"5", "4", "30", "true"}};
 
     private static void quizIce(ClientGameTestContext ctx) {
+        Report.caseStarted(QUIZ_ICE);
         List<String> failures = new ArrayList<>();
         String before = System.getProperty("testkit.mobfloorCode", "");
         int judged = 0;
@@ -1661,7 +1663,6 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
     /** One row and one verdict per case, so a failure is named by its own id and not by the last case that ran. */
     private static void row(String name, List<String> failures) {
         String detail = failures.isEmpty() ? "PASS" : failures.size() + " problem(s): " + String.join("; ", failures);
-        Report.caseStarted(name);
         Report.caseFinished(name, failures.isEmpty() ? "PASS" : "FAIL", "n/a (singleplayer)", detail, List.of(), List.of());
         SuiteVerdict.finished(name);
         if (!failures.isEmpty()) {
