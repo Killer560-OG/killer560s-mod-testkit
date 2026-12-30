@@ -74,7 +74,8 @@ public final class Acted {
         }
     }
 
-    private static Map<String, Long> now() {
+    /** The counts so far, to hand to {@link #idle}. */
+    public static Map<String, Long> now() {
         Map<String, Long> out = new HashMap<>();
         COUNTS.forEach((k, v) -> out.put(k, v.get()));
         return out;
@@ -90,7 +91,28 @@ public final class Acted {
      */
     static synchronized String finished(String name) {
         Map<String, Long> before = STARTED.remove(name);
-        if (before == null || table() == null) {
+        String why = before == null ? null : idle(name, before);
+        if (why == null) {
+            return null;
+        }
+        Map.Entry<String, JsonElement> family = family(name);
+        JsonObject row = family.getValue().getAsJsonObject();
+        if (row.has("enforce") && row.get("enforce").getAsBoolean()) {
+            return why;
+        }
+        System.out.println("[needs] " + name + " would fail: " + why);
+        write(Report.dir().resolve("needs.tsv"), name + "\t" + family.getKey() + "\n");
+        Path logs = Path.of(System.getProperty("user.home"), "killer560s-mod-logs");
+        if (Files.isDirectory(logs)) {
+            write(logs.resolve("needs-found.tsv"),
+                    java.time.LocalDateTime.now().withNano(0) + "\t" + name + "\t" + family.getKey() + "\n");
+        }
+        return null;
+    }
+
+    /** Null when the client did one of the things the case's family asks for since {@code before}, or it asks for none. */
+    public static String idle(String name, Map<String, Long> before) {
+        if (table() == null) {
             return null;
         }
         Map.Entry<String, JsonElement> family = family(name);
@@ -105,19 +127,8 @@ public final class Acted {
                 return null;
             }
         }
-        String why = "PROVES NOTHING (" + family.getKey() + "): the client sent and opened none of "
+        return "PROVES NOTHING (" + family.getKey() + "): the client sent and opened none of "
                 + row.getAsJsonArray("acted");
-        if (row.has("enforce") && row.get("enforce").getAsBoolean()) {
-            return why;
-        }
-        System.out.println("[needs] " + name + " would fail: " + why);
-        write(Report.dir().resolve("needs.tsv"), name + "\t" + family.getKey() + "\n");
-        Path logs = Path.of(System.getProperty("user.home"), "killer560s-mod-logs");
-        if (Files.isDirectory(logs)) {
-            write(logs.resolve("needs-found.tsv"),
-                    java.time.LocalDateTime.now().withNano(0) + "\t" + name + "\t" + family.getKey() + "\n");
-        }
-        return null;
     }
 
     private static void write(Path file, String line) {
