@@ -39,6 +39,8 @@ public class WaterAnchor1216LogicTests implements FabricClientGameTest {
         Field opened = field(WS, "openedWaterTick");
         Field cache = field(WS, "remainingCache");
         Field clicked = field(LB, "clicked");
+        Field coalLast = field(WS, "coalLast");   // left on by an Auto Water board earlier in the client
+        boolean coalLastWas = coalLast.getBoolean(null);
         Map<Object, List<Double>> solWas = new java.util.LinkedHashMap<>(solutions);
         Object anchorWas = anchor.get(null);
         long openedWas = opened.getLong(null);
@@ -46,6 +48,7 @@ public class WaterAnchor1216LogicTests implements FabricClientGameTest {
         int[] clickedWas = new int[all.length];
         for (int i = 0; i < all.length; i++) clickedWas[i] = clicked.getInt(all[i]);
         try {
+            coalLast.setBoolean(null, false);
             solutions.clear();
             for (Object l : all) clicked.setInt(l, 0);
             solutions.put(gold, new ArrayList<>(List.of(0.0)));
@@ -77,6 +80,7 @@ public class WaterAnchor1216LogicTests implements FabricClientGameTest {
             solutions.putAll(solWas);
             for (int i = 0; i < all.length; i++) clicked.setInt(all[i], clickedWas[i]);
             anchor.set(null, anchorWas);
+            coalLast.setBoolean(null, coalLastWas);
             opened.setLong(null, openedWas);
             cache.set(null, null);
         }
