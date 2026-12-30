@@ -5,6 +5,7 @@ import dev.testkit.gametest.Machine;
 import dev.testkit.gametest.ModUnderTest;
 import dev.testkit.gametest.Scenario;
 import dev.testkit.gametest.mod.Mod;
+import dev.testkit.gametest.mod.Needs;
 import dev.testkit.gametest.mod.Quiet;
 import dev.testkit.gametest.ui.JarIndex;
 import dev.testkit.harness.BenchCamera;
@@ -521,6 +522,10 @@ final class PerfBench {
             }
             long[] f = FrameClock.frameSamples();
             long[] t = FrameClock.tickSamples();
+            String idle = Needs.recorded("frames and ticks (" + label + ")", Math.min(f.length, t.length));
+            if (idle != null) {
+                throw new AssertionError(idle);
+            }
             return new Phase(label, FrameClock.stats(f, f.length), FrameClock.stats(t, t.length), bytes, wall, keys, spans);
         });
     }

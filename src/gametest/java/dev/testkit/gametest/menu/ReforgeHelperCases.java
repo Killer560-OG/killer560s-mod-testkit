@@ -21,10 +21,10 @@ import java.util.Map;
  */
 final class ReforgeHelperCases {
 
-    private static final String CFG = "reforge.ReforgeHelperConfig";
+    static final String CFG = "reforge.ReforgeHelperConfig";
     private static final String FEATURE = "reforge.ReforgeHelperFeature";
     private static final String TITLE = "Reforge Item";
-    private static final List<String> SWORD = List.of("Epic", "Sharp", "Spicy", "Odd", "Fast", "Gentle", "Heroic",
+    static final List<String> SWORD = List.of("Epic", "Sharp", "Spicy", "Odd", "Fast", "Gentle", "Heroic",
             "Fair", "Legendary");
     private static final List<String> ARMOR = List.of("Fierce", "Titanic", "Heavy", "Clean", "Wise", "Smart", "Pure",
             "Mythic", "Light");
@@ -38,7 +38,7 @@ final class ReforgeHelperCases {
         MenuSuite.test(s, "2851-menu-reforge-tab", ReforgeHelperCases::tab);
     }
 
-    private static JsonObject screen(String item, String name, String rarityLine) {
+    static JsonObject screen(String item, String name, String rarityLine) {
         return FlipCroesusCases.menu(TITLE, 6, Map.of(
                 13, FlipCroesusCases.item(item, name, "§7Damage: §c+310", "", rarityLine),
                 22, FlipCroesusCases.item("minecraft:anvil", "§aReforge Item", "§7Reforges the above item.", "",
@@ -46,7 +46,7 @@ final class ReforgeHelperCases {
                 Map.of(22, new JsonObject()));
     }
 
-    private static void open(Session c, JsonObject screen) {
+    static void open(Session c, JsonObject screen) {
         MenuKit.reset(c);
         MenuKit.show(c, screen);
         MenuKit.awaitScreen(c, TITLE, 100);
@@ -54,7 +54,7 @@ final class ReforgeHelperCases {
     }
 
     /** A real mouse press on the Reforge button; returns how many clicks the server recorded on it. */
-    private static int press(Session c) {
+    static int press(Session c) {
         int before = (int) FlipCroesusCases.clicksOn(c, TITLE).stream().filter(s -> s == 22).count();
         CroesusUiCases.hover(c, 22);
         c.ctx().getInput().pressMouse(dev.testkit.compat.McKeys.mouse(0));
@@ -77,15 +77,15 @@ final class ReforgeHelperCases {
     }
 
     @SuppressWarnings("unchecked")
-    private static List<String> rows(Session c) {
+    static List<String> rows(Session c) {
         return c.onClient(mc -> (List<String>) Mod.staticCall(FEATURE, "rowsForTest"));
     }
 
-    private static int blocked(Session c) {
+    static int blocked(Session c) {
         return c.onClient(mc -> (Integer) Mod.staticCall(FEATURE, "blockedClicks"));
     }
 
-    private static String wanted(Session c) {
+    static String wanted(Session c) {
         return c.onClient(mc -> (String) Mod.call(Mod.cfg(CFG), "getWanted"));
     }
 
