@@ -33,13 +33,16 @@ public class BeamsReaim1229Tests implements FabricClientGameTest {
         try (TestSingleplayerContext sp = ctx.worldBuilder().create()) {
             ctx.waitTicks(20);
             sp.getServer().runCommand("gamemode creative @a");
+            // Twice over: the first teleport loads the chunks, so that the blocks can be set at all.
+            sp.getServer().runCommand("tp @a -29.5 105 -110.5");
+            ctx.waitTicks(60);
             // Under his feet, clear of every ray: they leave this column well above it.
             sp.getServer().runCommand("setblock -30 104 -111 minecraft:stone");
-            sp.getServer().runCommand("tp @a -29.5 105 -110.5");
-            ctx.waitTicks(20);
             for (int[] b : BLOCKS) {
                 sp.getServer().runCommand("setblock " + b[0] + " " + b[1] + " " + b[2] + " minecraft:stone");
             }
+            ctx.waitTicks(20);
+            sp.getServer().runCommand("tp @a -29.5 105 -110.5");
             ctx.waitTicks(20);
             String failure = ctx.computeOnClient(mc -> run(mc.player));
             if (failure != null) {
