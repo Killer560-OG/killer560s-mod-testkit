@@ -247,7 +247,7 @@ final class HxStormM51111Cases {
                 if (st != null) {
                     SameTick cur = st;
                     st = null;
-                    SameTick.judge(c, cur, "auto livid mage spray", SameTick.Expect.ACTED);
+                    SameTick.judge(c, cur, "auto livid mage spray", SameTick.Expect.MET);
                 }
                 return;
             }
@@ -284,7 +284,7 @@ final class HxStormM51111Cases {
             if (st != null) {
                 SameTick cur = st;
                 st = null;
-                SameTick.judge(c, cur, "auto livid beam", SameTick.Expect.ACTED);
+                SameTick.judge(c, cur, "auto livid beam", SameTick.Expect.MET);
             }
         } finally {
             if (st != null) {
@@ -446,7 +446,12 @@ final class HxStormM51111Cases {
                 mc.options.keyUse.setDown(true);
                 // A slot change ends a draw (the server stops the use and tells the client), so his swaps are
                 // spaced past one 20-tick draw; every 3 ticks no draw would ever reach its release.
-                return SameTick.start(act, act == SameTick.Act.SWAP ? 30 : 3, HxStormM51111Cases::release, 1, 3);
+                if (act != SameTick.Act.SWAP) {
+                    return SameTick.start(act, 3, HxStormM51111Cases::release, 1, 3);
+                }
+                // A slot change ends a draw, so his scroll goes only in the gap before a release (20 ticks drawn).
+                return SameTick.start(act, Integer.MAX_VALUE, HxStormM51111Cases::release, 1, 3)
+                        .forceWhen(() -> mc.player.isUsingItem() && mc.player.getTicksUsingItem() >= 20);
             });
             int rounds = act == SameTick.Act.SWAP ? 18 : 12;
             for (int i = 0; i < rounds; i++) {
@@ -467,7 +472,7 @@ final class HxStormM51111Cases {
             c.note("Storm Bow releases " + releases + ", deferred (total) " + deferred + ", arrows left " + arrows);
             c.check(arrows > 0, "no arrow left, so the bow could not draw again (" + releases + " release(s))");
             c.check(releases >= 2, "Storm Bow released " + releases + " times in " + rounds * 10 + " ticks (the feature barely acted)");
-            SameTick.judge(c, cur, "storm bow", act == SameTick.Act.TP ? SameTick.Expect.ACTED : SameTick.Expect.ACTED);
+            SameTick.judge(c, cur, "storm bow", SameTick.Expect.MET);
             c.check(cur.playerAfterFeature() == 0, "his packet went after the release in one server tick ("
                     + cur.report() + ")");
         } finally {
@@ -718,12 +723,19 @@ final class HxStormM51111Cases {
             if (act == SameTick.Act.ATTACK) {
                 // His sprinting hit on a Livid the server never sent slows him on the client only (Simulation); on
                 // Hypixel the server knows the Livid and slows him too. So his clicks start once the walk is over.
-                c.waitUntil("walk to mid over", mc -> !mc.player.isSprinting()
+                // Arrived too: still and not sprinting is also true before the walk starts, and his click then lands mid-sprint.
+                c.waitUntil("walk to mid over", mc -> (debuff || key || Math.hypot(mc.player.getX() - 5.5, mc.player.getZ() - 42.5) < 2.5)
+                        && !mc.player.isSprinting()
                         && mc.player.getDeltaMovement().horizontalDistanceSqr() < 1e-4, 100);
             }
             if (act != null) {
-                st = c.onClient(mc -> spray == 0 ? SameTick.start(act, 3, feature, 0, 1)
-                        : SameTick.start(act, 1, feature, 0, 1).behindFeature());
+                // Debuff Only acts in one server tick, so there his use or scroll goes right behind it.
+                boolean behind = spray > 0 || debuff && (act == SameTick.Act.USE || act == SameTick.Act.SWAP);
+                st = c.onClient(mc -> behind ? SameTick.start(act, 1, feature, 0, 1).behindFeature()
+                        : SameTick.start(act, 3, feature, 0, 1));
+                if (debuff && act == SameTick.Act.SWAP) {
+                    st.allow(1); // one scroll: one behind every select of the mod's would keep the wand from ever being used
+                }
             }
             for (int i = 0; i < 30 && c.onClient(mc -> debuff ? intOf(M5, "sprays") - sprays0 < 1
                     : intOf(M5, "hits") - hits0 < 3 || spray == 1 && intOf(M5, "sprays") == sprays0); i++) {
@@ -811,7 +823,7 @@ final class HxStormM51111Cases {
             if (st != null) {
                 SameTick cur = st;
                 st = null;
-                SameTick.judge(c, cur, "auto m5", spray > 0 ? SameTick.Expect.SHARE : SameTick.Expect.ACTED);
+                SameTick.judge(c, cur, "auto m5", spray > 0 ? SameTick.Expect.SHARE : SameTick.Expect.MET);
             }
         } finally {
             if (st != null) {

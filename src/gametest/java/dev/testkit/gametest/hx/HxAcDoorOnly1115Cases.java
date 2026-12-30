@@ -122,7 +122,7 @@ final class HxAcDoorOnly1115Cases {
             c.waitUntil("Door Only running", mc -> (Boolean) Mod.staticCall(AC, "isBusy"), 40);
             if (act != null) {
                 // every 3rd tick for his attack and scroll (the feature's turn and swap need the ticks between), every 2nd for use
-                st = c.onClient(mc -> SameTick.start(act, act == SameTick.Act.USE || act == SameTick.Act.USE_CLICK ? 2 : 3,
+                st = c.onClient(mc -> SameTick.start(act, act == SameTick.Act.USE_CLICK ? 2 : act == SameTick.Act.USE ? 5 : 3,   // 5: the door click comes every 12 or so
                         p -> p instanceof ServerboundUseItemOnPacket, 4, 5));
             }
             for (int i = 0; i < 260; i++) {
@@ -141,7 +141,7 @@ final class HxAcDoorOnly1115Cases {
                 // both must go out and never share one; so for his right click seen queued (USE_CLICK, 1105-same-ac-door-use).
                 // Any other act may share.
                 SameTick.judge(c, st, "Door Only click", act == SameTick.Act.ATTACK || act == SameTick.Act.USE_CLICK
-                        ? SameTick.Expect.APART : SameTick.Expect.ACTED);
+                        ? SameTick.Expect.APART : SameTick.Expect.MET);
                 st = null;
             }
         } finally {

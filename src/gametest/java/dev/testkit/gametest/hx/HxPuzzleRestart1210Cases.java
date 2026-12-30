@@ -303,7 +303,7 @@ final class HxPuzzleRestart1210Cases {
                 round(c, i);
             }
             SameTick.judge(c, st, "draft give-back", act == SameTick.Act.ATTACK || act == SameTick.Act.TP
-                    ? SameTick.Expect.ACTED : SameTick.Expect.SHARE);
+                    ? SameTick.Expect.MET : SameTick.Expect.SHARE);
             st = null;
         } finally {
             SameTick open = st;

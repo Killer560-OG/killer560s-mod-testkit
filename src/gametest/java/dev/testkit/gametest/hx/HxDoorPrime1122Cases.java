@@ -124,7 +124,7 @@ final class HxDoorPrime1122Cases {
                     + " tested: AOTV " + heldAotv + ", sneak " + sneaking + ")");
             if (st != null) {
                 SameTick.judge(c, st, "Door prime", act == SameTick.Act.CLICK ? SameTick.Expect.APART
-                        : SameTick.Expect.ACTED);
+                        : SameTick.Expect.MET);
                 st = null;
             }
         } finally {

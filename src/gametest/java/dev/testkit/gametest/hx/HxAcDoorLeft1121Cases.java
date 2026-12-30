@@ -127,7 +127,7 @@ final class HxAcDoorLeft1121Cases {
             c.check(hits > 0, "the server saw no door attack (nothing tested)");
             c.check(uses == 0, "the blood door was right-clicked " + uses + " time(s); a left click needs none");
             if (st != null) {
-                SameTick.judge(c, st, "left door click", SameTick.Expect.ACTED);
+                SameTick.judge(c, st, "left door click", SameTick.Expect.MET);
                 st = null;
             }
         } finally {

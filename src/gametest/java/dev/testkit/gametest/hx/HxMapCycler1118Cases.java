@@ -702,7 +702,7 @@ final class HxMapCycler1118Cases {
             int before = (Integer) c.onClient(mc -> Mod.field(FEAT, "undersizedClicks"));
             c.waitUntil("the play anyway click", mc -> (Integer) Mod.field(FEAT, "undersizedClicks") > before, 60);
             c.ctx().waitTicks(20);
-            dev.testkit.gametest.SameTick.judge(c, st, "the Undersized party click beside his " + act, dev.testkit.gametest.SameTick.Expect.ACTED);
+            dev.testkit.gametest.SameTick.judge(c, st, "the Undersized party click beside his " + act, dev.testkit.gametest.SameTick.Expect.MET);
         } finally {
             if (st != null) {
                 dev.testkit.gametest.SameTick st0 = st;

@@ -262,7 +262,7 @@ final class ShotCdGrim1130Cases {
             if (st != null) {
                 SameTick s2 = st;
                 st = null;
-                SameTick.judge(c, s2, "shortbow shot at the computed interval", a == SameTick.Act.USE || a == SameTick.Act.TP ? SameTick.Expect.ACTED
+                SameTick.judge(c, s2, "shortbow shot at the computed interval", a == SameTick.Act.USE || a == SameTick.Act.TP ? SameTick.Expect.MET
                         : SameTick.Expect.SHARE);
             }
             c.check(c.scenario().flags().size() == flags0, "GrimAC flagged the shots at the computed interval (" + act + ")");
