@@ -62,7 +62,10 @@ final class PvBasic1213Cases {
             String[] p = e.split(":");
             for (char r : p[1].toCharArray()) repo.put(p[0] + ";" + r, p[0]);
         }
-        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 1024);
+        // every pet asks at once: a refused connection is a null the mod keeps, so the fake repo must take them all
+        var pool = java.util.concurrent.Executors.newFixedThreadPool(8);
+        server.setExecutor(pool);
         server.createContext("/", ex -> {
             String path = ex.getRequestURI().getPath();
             String type = repo.get(path.substring(path.lastIndexOf('/') + 1).replace(".json", ""));
@@ -108,6 +111,7 @@ final class PvBasic1213Cases {
                 return null;
             });
             server.stop(0);
+            pool.shutdown();
         }
     }
 
