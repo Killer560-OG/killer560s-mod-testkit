@@ -108,6 +108,8 @@ public class SimQuizLast1230Tests implements FabricClientGameTest {
         });
         SimAutoClearTests.setMode(ctx, "ANY_MOB_ROOM", "SPIRIT_SCEPTRE");
         ctx.waitFor(mc -> (Boolean) ModUnderTest.staticCall("com.killer560.hub.roomsim.SimRun", "hasStarted"), 400);
+        // Behind a shut wither door no room is open to him, so he is back at the Quiz before question 3 opens and the case proves nothing.
+        SimGreenRoom1227Tests.openDoors(ctx);
         long mark = LogTap.mark();
         if (!Boolean.TRUE.equals(ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS, "startAutopilot")))) {
             failures.add("the Autopilot refused to start");
