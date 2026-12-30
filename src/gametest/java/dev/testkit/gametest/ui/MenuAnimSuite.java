@@ -516,6 +516,8 @@ public class MenuAnimSuite implements FabricClientGameTest {
     static void finalStates(UiCase c) throws Exception {
         String was = mode();
         mode("SMOOTH");
+        Object map = Mod.cfg("livemap.LiveMapConfig");
+        boolean mapWas = (Boolean) Mod.call(map, "isEnabledRaw");
         try {
             base += 50_000;
             // ---- a menu at rest draws everything fully: a fresh menu's page, nothing left half faded ----
@@ -589,6 +591,8 @@ public class MenuAnimSuite implements FabricClientGameTest {
             List<AbstractWidget> rows = switchRows(c, s);
             if (rows.isEmpty()) {
                 // A drawer shows no row for the card's own switch (mod offbanner-1209): use one with a second switch.
+                // ... and whose switch is on: its other rows are hidden while it is off (mod e42811bf92).
+                c.onClient(mc -> Mod.call(map, "setEnabled", true) == null);
                 Object mapTab = MenuACases.leaf("LiveMapTab");
                 c.onClient(mc -> Mod.call(s, "openFeature", mapTab) == null);
                 frame(c, d0 + 600);
@@ -701,6 +705,7 @@ public class MenuAnimSuite implements FabricClientGameTest {
             c.check(!after, "the closed menu's picture is still drawn after 140 ms");
         } finally {
             cursorAway(c);
+            Mod.call(map, "setEnabled", mapWas);
             mode(was);
             releaseClock(c);
         }

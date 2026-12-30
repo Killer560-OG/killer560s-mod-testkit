@@ -136,6 +136,8 @@ final class MenuAnim2Cases {
 
     /** The animationSpeed killer560smod-menu.json holds on disk right now. */
     static String menuFile() {
+        // Settings are written off-thread: finish any queued write, so "not written yet" cannot pass by being early.
+        Mod.staticCall("shared.SharedWriter", "drainSettings", 10_000L);
         try {
             java.nio.file.Path p = (java.nio.file.Path) Mod.staticCall("gui.MenuConfig", "path");
             if (!java.nio.file.Files.exists(p)) {
@@ -159,7 +161,8 @@ final class MenuAnim2Cases {
     static void saveOnRelease(UiCase c) throws Exception {
         String wasMode = MenuAnimSuite.mode();
         String wasSpeed = speed();
-        MenuAnimSuite.mode("OFF");
+        // The Animation Speed row is hidden while Animations is Off (mod e42811bf92); the clock is fixed, so nothing glides.
+        MenuAnimSuite.mode("SMOOTH");
         try {
             speed("FAST");
             c.onClient(mc -> Mod.call(Mod.cfg("gui.MenuConfig"), "save") == null);
