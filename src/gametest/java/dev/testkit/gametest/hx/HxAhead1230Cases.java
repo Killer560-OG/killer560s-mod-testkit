@@ -66,8 +66,8 @@ final class HxAhead1230Cases {
             c.note(String.format(Locale.ROOT, "landing %s, ended %.2f,%.2f,%.2f, completions %d, corrections %d",
                     land[0], end.x, end.y, end.z, done[0], corr));
             c.check(land[0] != null, "no use went ahead of the landing");
-            c.check(end.distanceTo(land[0]) > 2, "the use ahead did not move him off the landing: " + end);
             c.check(corr == 0, "a correction for his own use: " + corr);
+            c.check(end.distanceTo(land[0]) > 2, "the use ahead did not move him off the landing: " + end);
             c.check(done[0] == 1, "the trip did not end as arrived: completions " + done[0]);
         } finally {
             HxStray1125Cases.cleanup(c);
