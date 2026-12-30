@@ -291,3 +291,7 @@ Movement and click cases (`.claude/rules/cases-grim.md`):
 GrimAC is not Hypixel's Watchdog. A clean run means the traffic is not obviously impossible and survives a
 well-known movement and interaction model. It is a useful lower bound, not a safety certificate, and it must
 never be described as one. The numbers transfer between anticheats; the verdict does not.
+
+- SIM FLOORS REPLAY (samefloor-1230): each floor a case plans is printed `[simfloor] case= seed= code=`; rerun it with
+  `TESTKIT_SIMSEED=case=seed+seed` (`off` = the mod rolls). Recency memory is emptied before each seeded floor; a case
+  that seeds SimFloorGen.RNG itself is left alone. Lanes and prove.py hand a red case its floor back by themselves.
