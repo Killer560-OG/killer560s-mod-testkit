@@ -107,7 +107,13 @@ public final class Acted {
         }
     }
 
+    /** False for a case reported after the fact (started and finished with no client tick between): nothing was watched. */
+    public static boolean watched(Map<String, Long> since) {
+        return now().getOrDefault("tick", 0L) > since.getOrDefault("tick", 0L);
+    }
+
     private static synchronized void sample() {
+        count("tick");
         for (Map<String, String> checks : PENDING.values()) {
             checks.keySet().removeIf(check -> {
                 breakForProof(check);
@@ -208,6 +214,10 @@ public final class Acted {
      */
     static synchronized String finished(String name) {
         Map<String, Long> before = STARTED.remove(name);
+        if (before != null && !watched(before)) {
+            PENDING.remove(name);
+            return null;
+        }
         String setup = unmet(name);
         if (setup != null) {
             return setup;

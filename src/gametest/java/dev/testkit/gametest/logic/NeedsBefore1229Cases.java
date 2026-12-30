@@ -11,6 +11,7 @@ final class NeedsBefore1229Cases {
     }
 
     static void run(LogicCase c) {
+        c.check("a case reported with no tick since its start is not judged", !Acted.watched(Acted.now()), "");
         Object was = Mod.field(Mod.cfg(CFG), "enabled");
         try {
             Mod.set(CFG, "setEnabled", false);
