@@ -1316,10 +1316,17 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     long w0 = c.ctx().computeOnClient(mc -> ((Number) ModUnderTest.staticCall(
                             "com.killer560.hub.pathfinding.ShortWalk", "walksStarted")).longValue());
                     acTripPrice = 300;
+                    // Once per walk, two ticks ahead of its cast: the mod holds that click through one keyless tick and
+                    // sends it at the start of the cast's tick. Clicking every tick shared one only by chance.
+                    acForce = WALK_CAST_CLICK;
+                    long mark = LogTap.mark();
                     walkForTest(c.ctx(), true);
                     try {
                         caseAutoClearHype(c, dev.testkit.gametest.SameTick.Act.OPEN_CLICK, false, false, true, "- walking (");
+                        check(logHas(mark, "menu packet(s) sent after the walk's keyless tick"),
+                                "no click of his was held for the walk (the hold was not tested)");
                     } finally {
+                        acForce = null;
                         acTripPrice = 0;
                         walkForTest(c.ctx(), false);
                     }
@@ -16388,6 +16395,22 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     /** {@link #caseAutoClearHype}'s SameTick also puts his action in on every tick this holds; null = never. */
     private static java.util.function.BooleanSupplier acForce;
 
+    /**
+     * Client tick end: the walk to a mob is not in reach here, but one keyless tick's slide on it is, so the walk ends and
+     * its cast goes at the start of the tick after next.
+     */
+    private static final java.util.function.BooleanSupplier WALK_CAST_CLICK = () -> {
+        String ac = "autoclear.AutoClearFeature";
+        @SuppressWarnings("unchecked")
+        var done = (java.util.function.Predicate<Vec3>) dev.testkit.gametest.mod.Mod.field(ac, "walkDoneAt");
+        var p = net.minecraft.client.Minecraft.getInstance().player;
+        if (done == null || p == null || !(Boolean) dev.testkit.gametest.mod.Mod.field(ac, "walkForMob")) {
+            return false;
+        }
+        Vec3 v = p.getDeltaMovement();
+        return !done.test(p.position()) && done.test(p.position().add(v.x, 0, v.z));
+    };
+
     /** Run every tick {@link #caseAutoClearHype} waits (62-argrim-1128-castahead-stall's lag spike); null = nothing. */
     private static Runnable acEachTick;
 
@@ -18420,7 +18443,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             // path's etherwarp yields to each (its sneak waits a tick after his menu packet, its hop after his queued attack).
             int every = (act == dev.testkit.gametest.SameTick.Act.USE || act == dev.testkit.gametest.SameTick.Act.USE_CLICK) || plan && (act == dev.testkit.gametest.SameTick.Act.SWAP
                     || act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK || act == dev.testkit.gametest.SameTick.Act.ATTACK) ? 3 : 1;
-            st = ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act, every,
+            st = ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act,
+                    acForce == WALK_CAST_CLICK ? Integer.MAX_VALUE : every,
                     p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket
                             || p instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket, 7, 8)
                     .armedBy(() -> logHas(m, armLine)
