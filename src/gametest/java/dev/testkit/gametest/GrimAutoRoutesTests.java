@@ -1432,7 +1432,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             if (dev.testkit.gametest.mod.Mod.isCheat()) s.test("62-argrim-1027-zpew-routes", GrimAutoRoutesTests::caseZpewRoutes);
             if (dev.testkit.gametest.mod.Mod.isCheat()) s.test("62-argrim-1027-zpew-secret", GrimAutoRoutesTests::caseZpewSecret);
             // autocrypt-grim-1205: the tomb step an Auto Crypt pick hands over to, with his own action in its ticks.
-            for (String a : new String[]{"idle", "use", "click", "attack", "swap", "tp", "again"}) {
+            for (String a : new String[]{"idle", "use", "click", "attack", "turn-attack", "swap", "tp", "again"}) {
                 s.test("62-argrim-1205-accrypt-same-" + a, c -> caseAcCrypt(c, a));
             }
             s.test("62-argrim-1224-accrypt-heard", c -> caseAcCrypt(c, "heard"));
@@ -19180,8 +19180,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             case "attack" -> dev.testkit.gametest.SameTick.Act.ATTACK;
             case "swap" -> dev.testkit.gametest.SameTick.Act.SWAP;
             case "tp" -> dev.testkit.gametest.SameTick.Act.TP;
+            // His click in the air in the very tick the step turns the body down for its Wither Impact.
+            case "turn-attack" -> dev.testkit.gametest.SameTick.Act.ATTACK;
             default -> null;
         };
+        boolean turnAttack = a.equals("turn-attack");
         resetRoutes(ctx);
         arena(ctx, false);
         c.hx().call("dungeon.felKeyReset");
@@ -19233,7 +19236,18 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                                 || p instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket, 7, 8)
                         .armedBy(() -> logHas(m, "[AutoClear] Prince: crypt of")));
             }
-            if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
+            if (turnAttack) {
+                boolean[] shot = {false};
+                ctx.runOnClient(mc -> dev.testkit.gametest.SameTick.start(act, Integer.MAX_VALUE,
+                        p -> p instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket, 7, 8)
+                        .armedBy(() -> logHas(m, "[AutoClear] Prince: tomb at"))
+                        .behindFeature().digAnywhereWhen(() -> true).forceWhen(() -> {
+                            boolean go = !shot[0] && mc.player.getXRot() > 89f;
+                            shot[0] |= go;
+                            return go;
+                        }));
+                st = ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.current());
+            } else if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
                 c.server().command(hitTarget());   // his attack lands on something, so it goes out
                 ctx.waitTicks(2);
             }
@@ -19337,6 +19351,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             }
             check(delta(before, "witherImpacts") >= 1, "no Wither Impact reached the server: the kill was not Auto Clear's");
             check(sawGone, "the step never saw its crypt's undead dead");
+            check(!turnAttack || !logHas(m, "[AutoClear] server correction"), "the Wither Impact left along his look, not down");
             check(!heard || bodyStood, "the undead's body was gone before the step went on, so the case proves nothing");
             check(act == dev.testkit.gametest.SameTick.Act.ATTACK || interacts - hisEntity == 0, interacts - hisEntity
                     + " entity packet(s): a melee hit or an entity click (his own right clicks on the mob left out)");

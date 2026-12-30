@@ -292,6 +292,9 @@ public final class SameTick implements AutoCloseable {
         return this;
     }
 
+    /** The one started last. */
+    public static SameTick current() { return active; }
+
     /** See {@link #behindFeature()}. */
     private volatile boolean behindFeature;
 
