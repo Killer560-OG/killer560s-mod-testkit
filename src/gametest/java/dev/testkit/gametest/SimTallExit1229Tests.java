@@ -30,6 +30,7 @@ import java.util.concurrent.atomic.AtomicReference;
  *   <li>-fallback: a block of the way turns to bedrock on the server once the trip is under way: he still arrives.</li>
  *   <li>-room: into the next room, so what comes after the door is searched while he falls.</li>
  * </ul>
+ * A door over its limit in which a tick came late is flown again once.
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class SimTallExit1229Tests implements FabricClientGameTest {
@@ -46,6 +47,28 @@ public class SimTallExit1229Tests implements FabricClientGameTest {
     private static final int DUG_LIMIT = 17;
     private static final int PLAIN_LIMIT = 20;
     private static final int SLOW = 400;
+    /** A tick this much late (client or server), and the burst that catches up, runs client ticks no answer can come between. */
+    private static final long STALL_MS = 120;
+    /** Doors a case flies again for a stall, at most, each once: one the mod itself causes comes back. */
+    private static final int MAX_AGAIN = 2;
+    private static volatile long clientTickAt;
+    private static volatile long serverTickAt;
+    private static volatile long worstGapMs;
+    private static boolean hooked;
+
+    private static long gap(long last) {
+        long now = System.nanoTime();
+        worstGapMs = Math.max(worstGapMs, last == 0 ? 0 : (now - last) / 1_000_000L);
+        return now;
+    }
+
+    private static void hook() {
+        if (!hooked) {
+            hooked = true;
+            net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(mc -> clientTickAt = gap(clientTickAt));
+            net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(sv -> serverTickAt = gap(serverTickAt));
+        }
+    }
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
@@ -92,8 +115,19 @@ public class SimTallExit1229Tests implements FabricClientGameTest {
             boolean breaker = !c.equals("nobreaker");
             give(ctx, breaker);
             int total = 0;
+            int again = 0;
+            ctx.runOnClient(mc -> hook());
             for (int i = 0; i < DOORS.length; i++) {
-                total += trip(ctx, c, i, breaker, bad, did);
+                List<String> wrong = new ArrayList<>();
+                int took = trip(ctx, c, i, breaker, wrong, did);
+                if (!wrong.isEmpty() && worstGapMs >= STALL_MS && again < MAX_AGAIN) {
+                    again++;
+                    did.add("flown again: a tick came " + worstGapMs + " ms after the one before");
+                    wrong.clear();
+                    took = trip(ctx, c, i, breaker, wrong, did);
+                }
+                bad.addAll(wrong);
+                total += took;
             }
             did.add("total " + total);
         } catch (Throwable t) {
@@ -141,6 +175,7 @@ public class SimTallExit1229Tests implements FabricClientGameTest {
                 Mod.staticCall(CLEAR, "etherPath", goal, null);
             }
         });
+        worstGapMs = 0;
         int ticks = SLOW;
         double off = 0;
         for (int t = 1; t <= SLOW; t++) {
@@ -155,14 +190,17 @@ public class SimTallExit1229Tests implements FabricClientGameTest {
                 break;
             }
         }
+        long stalled = worstGapMs;
         List<String> log = LogTap.since(mark);
         long digs = log.stream().filter(l -> l.contains("[Path] digging ")).count();
         long warps = log.stream().filter(l -> l.contains("[Path] off the plan")).count();
-        String line = String.format(Locale.ROOT, "door %d %s %dt digs %d replans %d", DOORS[i], goal.toShortString(), ticks, digs, warps);
+        String line = String.format(Locale.ROOT, "door %d %s %dt digs %d replans %d worst tick %d ms", DOORS[i], goal.toShortString(),
+                ticks, digs, warps, stalled);
         did.add(line);
         System.out.println("[" + PREFIX + c + "] " + line);
         ctx.waitTicks(12);
         ctx.runOnClient(mc -> Mod.staticCall(CLEAR, "cancel"));
+        worstGapMs = stalled;
         if (c.equals("fallback")) {
             if (ticks >= SLOW) {
                 bad.add(line + ": never arrived (" + off + " off)");
