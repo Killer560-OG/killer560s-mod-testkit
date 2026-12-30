@@ -467,6 +467,7 @@
 			"dev.testkit.gametest.SimWaypointRoomsTests",
 			"dev.testkit.gametest.SimStaticWaterTests",
 			"dev.testkit.gametest.SimWorldTests",
+			"dev.testkit.gametest.SimBatSpot1229Tests",
 			"dev.testkit.gametest.SimResetTests",
 			"dev.testkit.gametest.SimLeverGateTests",
 			"dev.testkit.gametest.InventorySorterTests",
