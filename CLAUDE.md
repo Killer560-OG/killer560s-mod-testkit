@@ -79,6 +79,8 @@ machine-config block, scenarios ask `dev.testkit.gametest.Machine`.
   fixtures; opt out: `-PnetOnline`, `-PallowExternalOpen`, or `-PnoQuiet` for all). `-PnetOverride=svc=url;...` points
   mod services at fakes, `-PseedConfig=<dir>` copies into the client's config after the wipe, `-Psuite=<name>` reads
   `suites.properties`, `-PtestServerJvmArgs="-Dx=y@@-Dz=w"` adds server JVM flags.
+- Full-floor cases (1016-sim-fullclear, 1020-sim-300): seed them with `-PseedConfig=%USERPROFILE%/killer560s-mod-logs/fullclear-seed`, taken from
+  killer560's 26.3 settings by `python -I tools/fullclear-seed.py make` (never hand-edit it; `check` says when it is behind, and run-scenario runs it).
 - From Bash: `powershell -NoProfile -ExecutionPolicy Bypass -File ./run-scenario.ps1 -Scenario "<parts>" -TimeoutSeconds
   <n> -Minecraft 26.3 -ModUnderTest C:/<path>.jar < /dev/null > <log> 2>&1`. Write straight to the file: `| tr` never
   returns after a freeze, `| Out-File` leaves an empty log or only the script's own lines. `-File` binds only one

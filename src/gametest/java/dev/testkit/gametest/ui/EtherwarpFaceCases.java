@@ -1392,56 +1392,13 @@ final class EtherwarpFaceCases {
 
     private static BufferedImage grab(UiCase c, String label, boolean keep) {
         String name = c.name() + "-" + label;
-        Path taken = SODIUM ? vanillaShot(c, name) : c.ctx().takeScreenshot(dev.testkit.harness.Report.fileName(name));
+        Path taken = c.ctx().takeScreenshot(dev.testkit.harness.Report.fileName(name));
         TAKEN.put(name, taken);
         try {
             return javax.imageio.ImageIO.read(taken.toFile());
         } catch (java.io.IOException e) {
             throw new AssertionError("could not read " + taken + ": " + e);
         }
-    }
-
-    /**
-     * With Sodium loaded the gametest API's screenshot (a level render outside the frame) throws "Global terrain uniforms
-     * have not been updated" (Sodium 0.9.2-alpha.4, 2026-10-13), so read back the main target the last real frame drew.
-     */
-    private static final boolean SODIUM = net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("sodium");
-
-    private static Path vanillaShot(UiCase c, String name) {
-        c.ticks(2);
-        Path out;
-        try {
-            out = java.nio.file.Files.createTempFile("ew-face-", ".png");
-        } catch (java.io.IOException e) {
-            throw new AssertionError(e);
-        }
-        java.util.concurrent.atomic.AtomicBoolean done = new java.util.concurrent.atomic.AtomicBoolean();
-        java.util.concurrent.atomic.AtomicReference<String> err = new java.util.concurrent.atomic.AtomicReference<>();
-        c.onClient(mc -> {
-            // 26.1.2 only (the Sodium jar here is 26.1.2's): 26.2's Minecraft has no getMainRenderTarget (javap)
-            com.mojang.blaze3d.pipeline.RenderTarget target;
-            try {
-                target = (com.mojang.blaze3d.pipeline.RenderTarget) Minecraft.class.getMethod("getMainRenderTarget")
-                        .invoke(mc);
-            } catch (ReflectiveOperationException e) {
-                throw new AssertionError("no Minecraft.getMainRenderTarget on this version", e);
-            }
-            net.minecraft.client.Screenshot.takeScreenshot(target, img -> {
-                try (img) {
-                    img.writeToFile(out);
-                } catch (Exception e) {
-                    err.set(e.toString());
-                } finally {
-                    done.set(true);
-                }
-            });
-            return null;
-        });
-        c.ctx().waitFor(mc -> done.get(), 100);
-        if (err.get() != null) {
-            throw new AssertionError("screenshot of " + name + " failed: " + err.get());
-        }
-        return out;
     }
 
     private static void keep(UiCase c, String label, BufferedImage img) {

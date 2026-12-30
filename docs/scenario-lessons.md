@@ -587,9 +587,7 @@ baseline per Minecraft version first, see docs/scenario-lessons.md).
   predicts it consumed until the slot comes back) and zero `LeapManager.leapCdTicks` (983, 2026-10-13).
 - 1321-ui-etherwarp-box-faces samples each camera-facing face of the Etherwarp box where it projects (camera from
   `Camera.position()/yRot()/xRot()`, vertical FOV from options with FOV effects 0), skipping samples a client raycast says
-  are occluded. Sodium (0.9.2-alpha.4, `-ModUnderTest "mod.jar,sodium.jar"`) breaks the gametest `takeScreenshot` with
-  "Global terrain uniforms have not been updated"; the case reads the main target back with `Screenshot.takeScreenshot`
-  then (26.1.2 only: 26.2's `Minecraft` has no `getMainRenderTarget`). A compile error in a -Minecraft 26.2 run makes
+  are occluded. A compile error in a -Minecraft 26.2 run makes
   run-scenario exit 1 in seconds and leaves the PREVIOUS run's report in place: check the log's "Loading Minecraft" line.
 - 1324-ui-etherwarp-nonfull (mod ew-chest-1015, 2026-10-15): the Etherwarp box on a chest, ender chest, trapped chest, slab, stair,
   hopper, cauldron, carpet, stone under a player head and plain stone, from a one-high step at 0 and 40 degrees. An outline sample
@@ -652,7 +650,7 @@ baseline per Minecraft version first, see docs/scenario-lessons.md).
   `AutoPuzzleUtil.useItemRotated` called as an auto calls it, heard look on the floor: no click sends at tick 0; an AOTV-held
   click turns first and sends at tick 1, lands; the raw use after the click is ignored. Click-gap jar sent at tick 5 and was
   ignored; pre-gap at tick 0, ignored; both FAIL.
-- 1015-sim-pathland (cheat jar, sim F7 x `-PpathlandFloors` (3), room captures; ~15 min): per room a route PATH S0->S1, ETHERWARP
+- 1015-sim-pathland (cheat jar, sim F7 x `-PpathlandFloors` (3), room captures; ~6 min): per room a route PATH S0->S1, ETHERWARP
   S1->S2, PATH S2->S3, ... so every pair after the first fires on the etherwarp's landing tick (0.05 up, the run-time re-aim).
   Pass 1 plans (he settles while it plans, so no re-aim), 2 flies the saved plans, 3 adds `ClickPrimer`. Each hop is judged
   against its saved plan's target block (RouteNode.PathHop.target), not the mod's 2-block "landed"; a correction during a

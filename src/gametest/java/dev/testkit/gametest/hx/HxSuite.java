@@ -36,6 +36,7 @@ public class HxSuite implements FabricClientGameTest {
                 s -> {
                     ModUnderTest.require("killer560smod");
                     HxDungeonCases.register(s);
+                    HxShareSite1229Cases.register(s); // 1229-hx-sharesite-stale-clock (mod sharesiteflake-1229)
                     HxTimerbugs1216Cases.register(s);
                     HxAcDoorOnly1115Cases.register(s);
                     HxAcDoorLand1228Cases.register(s);
@@ -45,6 +46,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxHalfTaken1222Cases.register(s);
                     HxStray1125Cases.register(s);
                     HxShortHop1225Cases.register(s);
+                    HxPlainDoor1229Cases.register(s);
                     HxWarp1224Cases.register(s);
                     HxAuraClose1203Cases.register(s);
                     HxPuzzleClose1202Cases.register(s);
