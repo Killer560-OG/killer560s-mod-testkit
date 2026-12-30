@@ -350,17 +350,23 @@ public class SimAutoCryptPrince1225Tests implements FabricClientGameTest {
     }
 
     /**
-     * Slabs is left to clear with crypt tombs beside it, Flags (cleared) has the Prince, the tab counts four crypts and the
+     * One room is left to clear, ahead of Flags on the way; Flags (cleared) has the Prince, the tab counts four crypts and the
      * secrets found leave no point short with him and the crypt he counts as, one short without them.
      */
     private static String spare(ClientGameTestContext ctx, List<String> failures, boolean walled) {
         String name = walled ? UNREACH : SPARE;
-        Set<String> rooms = Set.of("Slabs");
         bareFloor(ctx, SimAcBloodFirst1118Tests.FIXED_FLOOR);
         if (!Set.of("Flags").equals(princeRooms(ctx))) {
             failures.add("the floor's Princes are in " + princeRooms(ctx) + ", not in Flags alone");
             return "";
         }
+        // The room left to clear. For the spare crypt it must be taken before the Prince: the mob room the most doors from
+        // Flags, started from the room behind it, so going for him first would cross the floor twice.
+        Map<String, Integer> fromFlags = ctx.computeOnClient(mc -> hops("Flags"));
+        String near = walled ? "Slabs" : SimAutoClearTests.floor(ctx).stream().filter(SimAutoClearTests.Room::mob)
+                .map(SimAutoClearTests.Room::name)
+                .max(java.util.Comparator.comparingInt((String n) -> fromFlags.getOrDefault(n, 0))).orElse("Slabs");
+        Set<String> rooms = Set.of(near);
         SimMobFloorTests.giveItems(ctx, "ASPECT_OF_THE_VOID", "BAT_WAND", "HYPERION", "SUPERBOOM_TNT", "DUNGEONBREAKER",
                 "ENDER_PEARL");
         for (SimAutoClearTests.Room r : SimAutoClearTests.floor(ctx)) {
@@ -399,7 +405,7 @@ public class SimAutoCryptPrince1225Tests implements FabricClientGameTest {
             failures.add("the Prince's tomb could not be walled in");
             return "";
         }
-        if (walled ? !"Entrance".equals(stand(ctx, "Entrance", 5, 3)) : !standBeside(ctx, name, "Slabs", "Flags")) {
+        if (walled ? !"Entrance".equals(stand(ctx, "Entrance", 5, 3)) : !standBeside(ctx, name, near, "Flags")) {
             failures.add("no way to stand at the start");
             return "";
         }
@@ -409,7 +415,7 @@ public class SimAutoCryptPrince1225Tests implements FabricClientGameTest {
                     && ctx.computeOnClient(mc -> (Integer) score("cryptsBlown")) >= 5 : at(l, 0, PRINCE_FELL) >= 0);
         });
         int blown = ctx.computeOnClient(mc -> (Integer) score("cryptsBlown"));
-        int slabs = at(log, 0, "[Sim] room cleared: Slabs (");
+        int cleared = at(log, 0, "[Sim] room cleared: " + near + " (");
         int dead = at(log, 0, PRINCE_FELL);
         int opening = at(log, 0, CRYPT_OPENING);
         everyRoom(log, rooms, "", failures);
@@ -430,14 +436,14 @@ public class SimAutoCryptPrince1225Tests implements FabricClientGameTest {
             }
             if (dead < 0) {
                 failures.add("the Prince of Flags was never killed");
-            } else if (slabs < 0 || dead < slabs) {
-                failures.add("he did not clear Slabs before the Prince died: the case could not act");
+            } else if (cleared < 0 || dead < cleared) {
+                failures.add("he did not clear " + near + " before the Prince died: the case could not act");
             }
             if (blown != 5) {
                 failures.add("the sim counts " + blown + " crypts, not 5");
             }
         }
-        return "Slabs cleared at line " + slabs + ", Prince fell at " + dead + ", first crypt opening at " + opening
+        return near + " cleared at line " + cleared + ", Prince fell at " + dead + ", first crypt opening at " + opening
                 + ", sim crypts " + blown;
     }
 
