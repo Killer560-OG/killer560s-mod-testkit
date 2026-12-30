@@ -176,12 +176,15 @@ public class FairyIslandTests implements FabricClientGameTest {
         Scenario.run(ctx, name, (server, scenario) -> TestMap.on(server).survival().build(), (server, scenario) -> {
             startOverride = "47.5,186.0,-5.5,-90,-28";
             stopAfterSouls = 1;
+            // soul 3 alone: from here the shortest tour of all five opens with soul 1, so the premise is not the planner's to give
+            onlySouls = java.util.Set.of(3);
             Outcome o;
             try {
                 o = runIsland(ctx, server, scenario, "BAYOU_SPILL", meta("BAYOU_SPILL"), 100, 1800);
             } finally {
                 startOverride = null;
                 stopAfterSouls = Integer.MAX_VALUE;
+                onlySouls = null;
             }
             scenario.log(o.line());
             scenario.log(String.format(Locale.US, "ladder ticks %d, on a ladder in water %d, highest y %.2f, "
@@ -210,6 +213,8 @@ public class FairyIslandTests implements FabricClientGameTest {
     static java.util.Set<Integer> onlySouls;
     /** Set by a case: keep a 45-tick detailed trace and log it when the first anticheat line shows up. */
     static boolean ringTrace;
+    /** The soul the guide was leading to just before Auto Fairy Souls started (its node position), or null for no guide. */
+    static double[] guideHeadAtStart;
     static final List<String> ring = new ArrayList<>();
     static int ringFlagTick = -1;
 
@@ -228,6 +233,7 @@ public class FairyIslandTests implements FabricClientGameTest {
         Scenario.run(ctx, name, (server, scenario) -> TestMap.on(server).survival().build(), (server, scenario) -> {
             startOverride = System.getProperty("testkit.fairy.soul3Start", "53.5,192.0,-8.5,180,10");
             stopAfterSouls = 1;
+            onlySouls = java.util.Set.of(3);
             ringTrace = true;
             ring.clear();
             ringFlagTick = -1;
@@ -237,6 +243,7 @@ public class FairyIslandTests implements FabricClientGameTest {
             } finally {
                 startOverride = null;
                 stopAfterSouls = Integer.MAX_VALUE;
+                onlySouls = null;
                 ringTrace = false;
             }
             scenario.log(o.line());
@@ -462,6 +469,11 @@ public class FairyIslandTests implements FabricClientGameTest {
                 scenario.log("replaying " + replay.size() + " ticks from " + replayFrom + " with Auto Fairy Souls off");
                 maxTicks = Math.min(maxTicks, replay.size());
             } else {
+                guideHeadAtStart = ctx.computeOnClient(mc -> {
+                    Object n = Mod.staticCall("pathfinding.FairySoulsFeature", "currentSoul");
+                    return n == null ? null : new double[]{((Number) Mod.field(n, "x")).doubleValue(),
+                            ((Number) Mod.field(n, "y")).doubleValue(), ((Number) Mod.field(n, "z")).doubleValue()};
+                });
                 ctx.runOnClient(mc -> Mod.staticCall(RUNNER, "start"));
             }
             double[] prev = null;
