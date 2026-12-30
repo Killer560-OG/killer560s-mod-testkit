@@ -291,6 +291,7 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
     }
 
     private static void one(ClientGameTestContext ctx, String name, boolean withMobs) {
+        Report.caseStarted(name);
         List<String> failures = new ArrayList<>();
         String before = System.getProperty("testkit.mobfloorCode", "");
         String pin = name.equals(EARLY) ? EARLY_PIN : PINS.get(name.equals(POCKET) || name.equals(NOWAIT) || name.equals(BATCH) || name.equals(ANCHOR) ? PIN_PARTY
@@ -356,6 +357,7 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
     private static final String[][] QUIZ_ICE_FLOORS = {{"0", "1", "35", "false"}, {"5", "4", "30", "true"}};
 
     private static void quizIce(ClientGameTestContext ctx) {
+        Report.caseStarted(QUIZ_ICE);
         List<String> failures = new ArrayList<>();
         String before = System.getProperty("testkit.mobfloorCode", "");
         int judged = 0;
@@ -790,6 +792,7 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
         List<String> quizLog = null;   // the lines from Oruo's start to the Quiz done (LogTap keeps only the newest lines)
         boolean started = false;
         boolean stranded = false;
+        int endedAt = -1;
         int inQuiz = 0;   // STAY: ticks in the Quiz between Oruo's start and the last answer, and the rooms he was in instead
         java.util.Set<String> away = new java.util.LinkedHashSet<>();
         for (; ticks < minutes * 1200; ticks += 5) {
@@ -839,7 +842,14 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
                 }
             }
             if (started && !busy) {
-                break;
+                // With nothing else left it ends in the tick of the last press, before the sim has answered it.
+                if (endedAt < 0) {
+                    endedAt = ticks;
+                }
+                if (!secret || quizMark < 0 || ticks - endedAt >= 100) {
+                    break;
+                }
+                println(name, "Auto Secret ended at tick " + endedAt + ", waiting for the sim to answer the last press (tick " + ticks + ")");
             }
             if (ticks % 1200 == 1195) {
                 println(name, String.format(Locale.US, "t=%ds: %s", (ticks + 5) / 20,
@@ -1661,7 +1671,6 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
     /** One row and one verdict per case, so a failure is named by its own id and not by the last case that ran. */
     private static void row(String name, List<String> failures) {
         String detail = failures.isEmpty() ? "PASS" : failures.size() + " problem(s): " + String.join("; ", failures);
-        Report.caseStarted(name);
         Report.caseFinished(name, failures.isEmpty() ? "PASS" : "FAIL", "n/a (singleplayer)", detail, List.of(), List.of());
         SuiteVerdict.finished(name);
         if (!failures.isEmpty()) {

@@ -186,11 +186,14 @@ public class SimAcGhostMob1223Tests implements FabricClientGameTest {
 
         // ---- 1: his Waterfall. The first blast that reaches the two kills them, only by sound. ----
         Spots one = rooms.get(0);
+        // The bodies go on the client before the zombie: Auto Clear's first plan scans its mobs in that order under a time
+        // budget, and with the zombie first a slow scan sent him there and the room cleared with nothing cast at the two.
+        Watch w = new Watch(ctx, one, IDS, true, null);
         UUID zombie = zombie(ctx, one, failures);
         if (zombie == null) {
             return;
         }
-        Watch w = new Watch(ctx, one, IDS, true, zombie);
+        w.zombie = zombie;
         AtomicReference<String> end = new AtomicReference<>();
         var r = SimAutoClear1020Tests.runCaseWith(ctx, "killed on landing", single(one, end), t -> w.tick());
         String line = w.done("killed on landing", r, end.get());
@@ -261,7 +264,7 @@ public class SimAcGhostMob1223Tests implements FabricClientGameTest {
         final ClientGameTestContext ctx;
         final Spots s;
         final int id;
-        final UUID zombie;
+        UUID zombie;
         boolean dying;
         boolean liveJudged;
         int casts;

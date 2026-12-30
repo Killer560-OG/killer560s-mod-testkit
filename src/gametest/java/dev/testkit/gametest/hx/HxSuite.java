@@ -292,6 +292,7 @@ public class HxSuite implements FabricClientGameTest {
                     // Creeper Beams exit: the warp handed over in the last hit's tick, with his use / dig / scroll / teleport in its ticks (1129-hx-beamsexit-same-*, mod beams-exit-1129).
                     HxBeamsExit1129Cases.register(s);
                     HxChestExit1223Cases.register(s);
+                    HxTallExit1229Cases.register(s);
                     HxIcePath1223Cases.register(s);
                     // Reward chest step closes the window it opened itself, waits on his own screen (1126-same-rewardchest-close-*, 1126-rewardchest-player-screen).
                     HxRewardChestClose1126Cases.register(s);

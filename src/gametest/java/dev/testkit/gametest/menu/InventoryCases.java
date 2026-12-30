@@ -77,6 +77,7 @@ final class InventoryCases {
         LoadoutModeCases.register(s);
         WardrobeKeyCases.register(s);
         MenuPageKeys1229Cases.register(s);
+        RuneCount1230Cases.register(s);
     }
 
     static void clearInv(Session c) {
