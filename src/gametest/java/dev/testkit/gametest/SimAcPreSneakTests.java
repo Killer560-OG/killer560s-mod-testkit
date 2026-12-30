@@ -75,7 +75,9 @@ import java.util.List;
  * <p>
  * Auto Clear leaves the mobs a cast surely kills to it and goes on at once (mod castleave-1223), so it turns ahead of an
  * awaited death only when it does not know what a cast does. 1126-sim-ac-preturn and -prehop keep it from learning that
- * ({@link #unsure}).
+ * ({@link #unsure}), and 1225-sim-ac-hypecrouch too: sure of a cast it goes on from the landing in flight with a warp, where
+ * it used to cast across. Both pin the price of a trip ({@link #PICK_TRIP_PRICE}): a trip leaves from the air at once and
+ * is cheaper than a hop on this floor, so without it there is no hop and no cast across to judge.
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class SimAcPreSneakTests implements FabricClientGameTest {
@@ -145,6 +147,8 @@ public class SimAcPreSneakTests implements FabricClientGameTest {
     private static final int MAX_LATE_TICKS = 30;
     /** Ticks a trip costs Auto Clear in {@link #NEARPRIME}: at its own prices (about 3) no hop flies on most floors. */
     private static final int HOP_TRIP_PRICE = 6;
+    /** The trip price of prehop and hypecrouch: over a one-hop dash with its landing. */
+    private static final int PICK_TRIP_PRICE = 12;
     private static boolean prevShift;
     private static boolean killUnsneaked;
     private static int killTrips;
@@ -266,7 +270,7 @@ public class SimAcPreSneakTests implements FabricClientGameTest {
             java.util.Arrays.fill(CAST_GAPS, 0);
             java.util.Arrays.fill(SETTLE_GAPS, 0);
             java.util.Arrays.fill(PLAN_GAPS, 0);
-            unsure = NAME.equals(PRETURN) || NAME.equals(PREHOP);
+            unsure = NAME.equals(PRETURN) || NAME.equals(PREHOP) || NAME.equals(HYPE);
             lineMark = LogTap.mark();
             backInLines = 0;
             deadTick = -1;
@@ -280,9 +284,9 @@ public class SimAcPreSneakTests implements FabricClientGameTest {
         });
         List<SimAutoClearSpeedTests.RoomTime> rooms = new ArrayList<>();
         List<String> problems = new ArrayList<>();
-        boolean pinned = NAME.equals(NEARPRIME);
+        boolean pinned = NAME.equals(NEARPRIME) || NAME.equals(PREHOP) || NAME.equals(HYPE);
         if (pinned) {
-            SimKit.pinTripPrice(ctx, HOP_TRIP_PRICE);
+            SimKit.pinTripPrice(ctx, NAME.equals(NEARPRIME) ? HOP_TRIP_PRICE : PICK_TRIP_PRICE);
         }
         try {
             println("SUMMARY " + SimAutoClearSpeedTests.oneFloor(ctx, 1, CODE, rooms, problems));
