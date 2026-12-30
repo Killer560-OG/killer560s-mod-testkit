@@ -48,7 +48,7 @@ final class Pv0273Cases {
             "PV_RING_A", "Pv Ring|COMMON", "PV_RING_B", "Pv Ring Plus|RARE",
             "PV_CHARM", "Pv Charm|UNCOMMON",
             "PV_TALI_1", "Pv Tali|COMMON", "PV_TALI_2", "Pv Tali Plus|RARE",
-            "PV_ARTI", "Pv Artifact|EPIC",
+            "PV_ARTI", "Pv Arcane Artifact|EPIC",
             "PV_IGNORED", "Pv Ignored|COMMON",
             "PV_RIFT_ACC", "Pv Rift Ring|RARE");
 
@@ -56,7 +56,7 @@ final class Pv0273Cases {
     static final String ITEMS = PriceTooltipCases.ITEMS.substring(0, PriceTooltipCases.ITEMS.length() - 2)
             + "," + acc("PV_RING_A", "Pv Ring", "COMMON", false) + "," + acc("PV_RING_B", "Pv Ring Plus", "RARE", false)
             + "," + acc("PV_CHARM", "Pv Charm", "UNCOMMON", false) + "," + acc("PV_TALI_1", "Pv Tali", "COMMON", false)
-            + "," + acc("PV_TALI_2", "Pv Tali Plus", "RARE", false) + "," + acc("PV_ARTI", "Pv Artifact", "EPIC", false)
+            + "," + acc("PV_TALI_2", "Pv Tali Plus", "RARE", false) + "," + acc("PV_ARTI", "Pv Arcane Artifact", "EPIC", false)
             + "," + acc("PV_IGNORED", "Pv Ignored", "COMMON", false) + "," + acc("PV_RIFT_ACC", "Pv Rift Ring", "RARE", true)
             + "," + acc("PV_ENRICH_A", "Pv Enriched", "LEGENDARY", false) + "," + acc("PV_ENRICH_B", "Pv Plain", "LEGENDARY", false)
             + "]}";
