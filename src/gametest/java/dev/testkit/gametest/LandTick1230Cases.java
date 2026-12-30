@@ -127,15 +127,19 @@ final class LandTick1230Cases {
         int clicks0 = count(c, AURA, "landingClicks");
         int kept0 = count(c, EXECUTOR, "pickupCrouchTicks");
         try {
-            GrimAutoRoutesTests.tpRel(ctx, 6.5, 6.5, GrimAutoRoutesTests.relYawTo(6, 6, 14, 6), GrimAutoRoutesTests.pitchTo(6, 6, 14, 6));
+            GrimAutoRoutesTests.tpRel(ctx, 10.5, 12.5, 180f, 55f);
             ctx.runOnClient(mc -> {
                 Object cfg = ModUnderTest.config(cheat);
                 ModUnderTest.set(cfg, "setAuraLevers", true);
                 ModUnderTest.set(cfg, "setSecretAuraEnabled", true);
             });
             long m = LogTap.mark();
-            GrimAutoRoutesTests.startSampling(ctx);
             GrimAutoRoutesTests.writeRoute(ctx, java.util.List.of(GrimAutoRoutesTests.ew(6, 6, 14, 6, true), both, one));
+            c.check(GrimAutoRoutesTests.waitFor(ctx, 100, () -> GrimAutoRoutesTests.logHas(m, "Loaded 1 route")), "the route never loaded");
+            ctx.waitTicks(10);
+            GrimAutoRoutesTests.startSampling(ctx);
+            // Onto the start node from outside: that warp goes standing, and the next node's sneak goes out right behind its use.
+            GrimAutoRoutesTests.tpRel(ctx, 6.5, 6.5, 180f, 55f);
             c.check(GrimAutoRoutesTests.waitLanded(ctx, 14, 6, 60) != null, "never landed on the first lever's node");
             ctx.waitTicks(15);   // past the ticks a secret click alone keeps the sneak for
             c.server().command("execute at @p run summon minecraft:item ~ ~0.1 ~ {Item:{id:\"minecraft:stone\",count:1,"
