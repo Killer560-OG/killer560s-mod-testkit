@@ -229,7 +229,7 @@ final class HxCover1225Cases {
                 c.waitUntil(when + "the 270 line in party chat", mc -> said(c, "cov 270 line") > at270, 100);
                 c.check(said(c, "cov 300 line") == at300, when + "the 300 line went out under 300, at " + total(c));
                 int low = total(c);
-                dungeon(c, "crypts", 5, "secrets", 60, "secretsPercent", "100.0", "rooms", 25);
+                clearRun(c, 60, "100.0");
                 c.waitUntil(when + "the 300 line in party chat", mc -> said(c, "cov 300 line") > at300, 100);
                 c.ctx().waitTicks(40);
                 c.check(said(c, "cov 270 line") == at270 + 1 && said(c, "cov 300 line") == at300 + 1,
@@ -254,9 +254,14 @@ final class HxCover1225Cases {
 
     /** A new run with a full clear and five crypts at this secrets percentage. */
     private static void score(Session c, String secretsPercent) {
-        dungeon(c, "crypts", 5, "secrets", 45, "secretsPercent", secretsPercent, "rooms", 25);
-        sidebar(c, "template", "dungeon", "floor", "F7", "time", "05m 10s", "cleared", 100);
+        clearRun(c, 45, secretsPercent);
         run(c, () -> Mod.staticCall(SCORE, "resetRun"));
+    }
+
+    /** The tab and sidebar of that clear. dungeon() resets the sidebar to 12% cleared, so it is sent again after it. */
+    private static void clearRun(Session c, int secrets, String secretsPercent) {
+        dungeon(c, "crypts", 5, "secrets", secrets, "secretsPercent", secretsPercent, "rooms", 25);
+        sidebar(c, "template", "dungeon", "floor", "F7", "time", "05m 10s", "cleared", 100);
     }
 
     private static int said(Session c, String line) {

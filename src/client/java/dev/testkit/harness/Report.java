@@ -66,6 +66,7 @@ public final class Report {
 
     public static synchronized void caseStarted(String name) {
         STARTED.put(name, System.nanoTime());
+        SimSeed.caseStarted(name);
         Acted.started(name);
     }
 

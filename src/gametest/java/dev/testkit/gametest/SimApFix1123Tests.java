@@ -314,7 +314,7 @@ public class SimApFix1123Tests implements FabricClientGameTest {
         }
         for (String name : List.of(GIVEUP, LEFT)) {
             if (Scenario.named(name)) {
-                giveUpCase(ctx, name, used);
+                giveUpCase(ctx, name, used, 0);
             }
         }
         for (String name : List.of(UNKROT, EXPLORE)) {
@@ -1208,7 +1208,7 @@ public class SimApFix1123Tests implements FabricClientGameTest {
      * block. Passes when the route is left with "cannot aim its warp" 55-90 ticks after the hold began and #4 never fired;
      * origin held until Route Stall (10 s here) or his click.
      */
-    private static void giveUpCase(ClientGameTestContext ctx, String name, Set<String> used) {
+    private static void giveUpCase(ClientGameTestContext ctx, String name, Set<String> used, int tries) {
         Map.Entry<String, JsonObject> pick = sealedPick(ctx, used);
         if (pick == null) {
             row(name, "FAIL|no reachable room on this floor fits the six-node route");
@@ -1230,7 +1230,8 @@ public class SimApFix1123Tests implements FabricClientGameTest {
         int left = -1;
         boolean stalled = false;
         boolean fourFired = false;
-        for (int t = 0; t < 20 * 60 && left < 0 && !stalled && Boolean.TRUE.equals(started); t++) {
+        boolean offStart = false;
+        for (int t = 0; t < 20 * 60 && left < 0 && !stalled && !offStart && Boolean.TRUE.equals(started); t++) {
             ctx.waitTicks(1);
             for (String l : LogTap.since(mark)) {
                 if (held < 0 && l.contains("[AutoRoutes] Etherwarp (node #3): no look from")) {
@@ -1239,6 +1240,8 @@ public class SimApFix1123Tests implements FabricClientGameTest {
                 if (left < 0 && l.contains("[AutoSecret] route " + room + ": a warp has had no landing look")) {
                     left = t;
                 }
+                offStart |= l.contains("[AutoSecret] " + room + ": landed off its start node")
+                        || l.contains("[AutoSecret] " + room + ": could not warp to its start node");
                 stalled |= l.contains("[AutoSecret] route " + room + " stalled");
                 fourFired |= l.contains("[AutoRoutes] Node #4 ROTATE finished");
             }
@@ -1252,6 +1255,12 @@ public class SimApFix1123Tests implements FabricClientGameTest {
         ctx.runOnClient(mc -> ModUnderTest.staticCall(AS, "stop", new Class<?>[]{String.class, boolean.class},
                 new Object[]{"test over", true}));
         shell(ctx, c, false);
+        if (offStart && tries < 2) {
+            // No warp leads to this room's start node with the shell up: the scene never began.
+            System.out.println("[" + name + "] " + room + ": no warp onto the start node, trying another room");
+            giveUpCase(ctx, name, used, tries + 1);
+            return;
+        }
         int after = held >= 0 && left >= 0 ? left - held : -1;
         boolean pass = Boolean.TRUE.equals(started) && held >= 0 && after >= 55 && after <= 90 && !fourFired && !stalled
                 && (!name.equals(LEFT) || settled <= SETTLE_LEFT);
@@ -1344,7 +1353,8 @@ public class SimApFix1123Tests implements FabricClientGameTest {
         return null;
     }
 
-    /** {@link #roofOver}'s shell round {@code node} put up, or its walls and roof taken away again (the floor stays). */
+    /** {@link #roofOver}'s shell round {@code node} put up, or its walls and roof taken away again (the floor stays).
+     *  The floor is two thick: a warp from a basement under one layer lands on top of it, inside the shell. */
     private static void shell(ClientGameTestContext ctx, BlockPos node, boolean shut) {
         AtomicBoolean done = new AtomicBoolean();
         ctx.runOnClient(mc -> {
@@ -1354,8 +1364,8 @@ public class SimApFix1123Tests implements FabricClientGameTest {
                 var level = server.getLevel(key);
                 for (int dx = -3; dx <= 3; dx++) {
                     for (int dz = -3; dz <= 3; dz++) {
-                        for (int dy = shut ? -1 : 0; dy <= 3; dy++) {
-                            if (dy == 3 || Math.abs(dx) == 3 || Math.abs(dz) == 3 || dy == -1) {
+                        for (int dy = shut ? -2 : 0; dy <= 3; dy++) {
+                            if (dy == 3 || Math.abs(dx) == 3 || Math.abs(dz) == 3 || dy < 0) {
                                 level.setBlock(node.offset(dx, dy, dz), (shut ? net.minecraft.world.level.block.Blocks.STONE
                                         : net.minecraft.world.level.block.Blocks.AIR).defaultBlockState(), 3);
                             }
