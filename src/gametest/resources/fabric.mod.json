@@ -468,6 +468,7 @@
 			"dev.testkit.gametest.SimStaticWaterTests",
 			"dev.testkit.gametest.SimWorldTests",
 			"dev.testkit.gametest.SimResetTests",
+			"dev.testkit.gametest.SimEssenceLeave1229Tests",
 			"dev.testkit.gametest.SimLeverGateTests",
 			"dev.testkit.gametest.InventorySorterTests",
 			"dev.testkit.gametest.SimPuzzleSolveTests$TicTacToe",
