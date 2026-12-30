@@ -329,7 +329,7 @@ public class SimAutoClearTomb1223Tests implements FabricClientGameTest {
     }
 
     /** Runs {@code clearRoom(room)} to its end; gives its log lines and prints the tomb step's. */
-    private static List<String> clear(ClientGameTestContext ctx, String room, List<String> failures) {
+    static List<String> clear(ClientGameTestContext ctx, String room, List<String> failures) {
         AtomicReference<String> done = new AtomicReference<>();
         AtomicReference<String> gaveUp = new AtomicReference<>();
         OUT.clear();
@@ -356,7 +356,7 @@ public class SimAutoClearTomb1223Tests implements FabricClientGameTest {
     private static BlockPos startAt;
 
     /** Loads {@code room} alone, gives the loadout and puts one starred zombie beside him. */
-    private static boolean enter(ClientGameTestContext ctx, String room, List<String> failures) {
+    static boolean enter(ClientGameTestContext ctx, String room, List<String> failures) {
         long before = Scenario.simBuildCount(ctx);
         ctx.runOnClient(mc -> mc.execute(() -> ModUnderTest.staticCall("com.killer560.hub.roomsim.SimBuilder", "buildSingleRoom",
                 new Class<?>[]{Minecraft.class, String.class}, new Object[]{mc, room})));
@@ -425,7 +425,7 @@ public class SimAutoClearTomb1223Tests implements FabricClientGameTest {
         ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(0));
     }
 
-    private static void clearOnEntry(ClientGameTestContext ctx, boolean on) {
+    static void clearOnEntry(ClientGameTestContext ctx, boolean on) {
         ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_MOBS, "setClearRoomsOnEntry", new Class<?>[]{boolean.class},
                 new Object[]{on}));
     }
