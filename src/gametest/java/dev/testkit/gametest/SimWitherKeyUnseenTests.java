@@ -164,6 +164,8 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
             if (Scenario.named(RACE)) rows.put(RACE, true);
             if (Scenario.named(BK)) rows.put(BK, true);
             if (Scenario.named(GO)) rows.put(GO, true);
+            if (Scenario.named(DoorWarp1230.AP)) rows.put(DoorWarp1230.AP, true);
+            if (Scenario.named(DoorWarp1230.AC)) rows.put(DoorWarp1230.AC, false);
             if (Scenario.named(PREOPEN)) rows.put(PREOPEN, true);
             if (Scenario.named(JUDGE)) rows.put(JUDGE, false);
             if (Scenario.named(STOP)) rows.put(STOP, true);
@@ -213,11 +215,15 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
             for (Map.Entry<String, Boolean> e : rows.entrySet()) {
                 List<String> failures = new ArrayList<>();
                 try {
+                    boolean floors = e.getKey().startsWith("1230-");   // every one of three floors is judged
                     for (int i = 1; i <= 3; i++) {
                         List<String> mine = new ArrayList<>();
                         oneCase(ctx, mine, e.getKey(), e.getValue());
                         boolean premise = !mine.isEmpty() && mine.stream().allMatch(f -> f.contains("the premise failed"));
-                        if (!premise || i == 3) {
+                        if (floors) {
+                            failures.addAll(mine);
+                            stopAll(ctx);
+                        } else if (!premise || i == 3) {
                             failures.addAll(mine);
                             break;
                         }
@@ -449,6 +455,10 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
         }
         if (both) {
             hurtable(ctx, mobsInK.get(0).id(), false);
+        }
+        if (label.startsWith("1230-")) {
+            DoorWarp1230.run(ctx, failures, label, pilot);
+            return;
         }
         long mark = LogTap.mark();
         ctx.runOnClient(mc -> {
