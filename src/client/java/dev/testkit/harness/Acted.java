@@ -208,10 +208,9 @@ public final class Acted {
      */
     static synchronized String finished(String name) {
         Map<String, Long> before = STARTED.remove(name);
-        Map<String, String> unmet = PENDING.remove(name);
-        if (unmet != null && !unmet.isEmpty()) {
-            return "MISSING SETUP (" + String.join(", ", new TreeSet<>(unmet.values())) + ", " + name
-                    + "): never on during the case: " + String.join(", ", unmet.keySet());
+        String setup = unmet(name);
+        if (setup != null) {
+            return setup;
         }
         String why = before == null ? null : idle(name, before);
         if (why == null) {
@@ -232,11 +231,15 @@ public final class Acted {
         return null;
     }
 
-    /** A skipped or failed case is judged by neither check. */
-    static synchronized String dropped(String name) {
-        STARTED.remove(name);
-        PENDING.remove(name);
-        return null;
+    /**
+     * Forgets the case and names what its "case" rows never saw on, or null. A case that failed on its own wait usually
+     * failed for that reason, so its report says it.
+     */
+    static synchronized String unmet(String name) {
+        Map<String, String> unmet = PENDING.remove(name);
+        return unmet == null || unmet.isEmpty() ? null
+                : "MISSING SETUP (" + String.join(", ", new TreeSet<>(unmet.values())) + ", " + name
+                        + "): never on during the case: " + String.join(", ", unmet.keySet());
     }
 
     /** Null when the client did one of the things the case's family asks for since {@code before}, or it asks for none. */
