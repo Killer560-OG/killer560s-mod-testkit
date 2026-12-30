@@ -37,6 +37,7 @@
 		"MixinScreenshotClose",
 		"MixinServerGamePacketListenerUse",
 		"MixinServerPlayerTeleport",
+		"MixinSimFloorSeed",
 		"MixinSoundEngineProbe"
 	],
 	"injectors": {
