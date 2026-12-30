@@ -1,5 +1,7 @@
 package dev.testkit.gametest;
 
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
+import dev.testkit.harness.WireCapture;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 
@@ -475,7 +477,21 @@ public class FairySoulTests implements FabricClientGameTest {
                     // Server teleports seen, ticks still to stay keyless after the last one, keys pressed in them.
                     int[] teleports = {-1, 0, 0, 0};
                     int[] sinceRespawn = {0};
+                    // Each tick after the death and every move and teleport answer he sent, logged only if GrimAC speaks.
+                    List<String> ticks = new ArrayList<>();
                     Result r = runSouls(ctx, scenario, g, 900, tick -> {
+                        if (tick == 40) {
+                            WireCapture.describe = p -> p instanceof ServerboundMovePlayerPacket m
+                                    ? String.format(Locale.US, "move y=%.4f g=%s pos=%s rot=%s", m.getY(0), m.isOnGround(), m.hasPosition(), m.hasRotation())
+                                    : p.getClass().getSimpleName().replace("Serverbound", "").replace("Packet", "");
+                            WireCapture.start();
+                        }
+                        if (tick > 40 && tick < 160) {
+                            ticks.add(ctx.computeOnClient(mc -> mc.player == null ? "no player" : String.format(Locale.US,
+                                    "t%d pos %.4f %.4f %.4f g=%s keys W%s", tick, mc.player.getX(), mc.player.getY(), mc.player.getZ(),
+                                    mc.player.onGround(), mc.player.input.keyPresses.forward())) + " flags " + scenario.flags().size()
+                                    + " sent " + WireCapture.snapshot().size());
+                        }
                         if (tick == 40) {
                             alarmsAtDeath[0] = alarms(ctx);
                             reportsAtDeath[0] = ctx.computeOnClient(mc -> (Integer) Mod.staticCall("util.ServerCorrections", "reports"));
@@ -509,6 +525,17 @@ public class FairySoulTests implements FabricClientGameTest {
                             });
                         }
                     });
+                    WireCapture.stop();
+                    WireCapture.describe = null;
+                    if (!scenario.flags().isEmpty()) {
+                        ticks.forEach(t -> scenario.log("FLAGGED " + t));
+                        var sent = WireCapture.snapshot();
+                        for (int i = 0; i < Math.min(sent.size(), 600); i++) {
+                            if (!sent.get(i).text().equals("Pong")) {
+                                scenario.log("FLAGGED wire " + i + " " + sent.get(i).text());
+                            }
+                        }
+                    }
                     int deaths = walkerInt(ctx, "deaths") - deathsBefore;
                     int fs = walkerInt(ctx, "failsafes") - fsBefore;
                     int alarmDelta = alarms(ctx) - alarmsAtDeath[0];
