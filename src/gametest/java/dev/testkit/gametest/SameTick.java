@@ -100,6 +100,8 @@ public final class SameTick implements AutoCloseable {
     private volatile boolean ghostGuard = true;
     private volatile int ghostSkips;
     private int tick;
+    /** The {@link #done} count the phase was last walked at. */
+    private int walkedAt;
     /** Injections still allowed; -1 (the default) is no limit. See {@link #allow}. */
     private volatile int left = -1;
     private int done;
@@ -143,6 +145,31 @@ public final class SameTick implements AutoCloseable {
     private final java.util.Queue<Boolean> answers = new java.util.concurrent.ConcurrentLinkedQueue<>();
     private int ownWarps;
 
+    /** The spot the case's own server teleport goes to, until that position packet is here. */
+    private volatile net.minecraft.world.phys.Vec3 hisTo;
+
+    /**
+     * A case's own server teleport ({@code Hx.call("dungeon.tp")}): the position packet that puts him there is his. A warp
+     * the server never answered leaves a use open, and by that count alone his teleport read as that warp's landing.
+     */
+    public static void announceTeleport(double x, double y, double z) {
+        SameTick s = active;
+        if (s != null && s.act == Act.TP) s.hisTo = new net.minecraft.world.phys.Vec3(x, y, z);
+    }
+
+    /**
+     * TP: one teleport can fall between two of the feature's acts, so {@code teleport} goes again, {@code max} times at
+     * most, until a server tick carried both. The case still judges.
+     */
+    public void teleportUntilShared(net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext ctx,
+            Runnable teleport, int max) {
+        for (int i = 0; i < max; i++) {
+            ctx.waitTicks(5);
+            if (both() > 0) return;
+            teleport.run();
+        }
+    }
+
     /**
      * TP (network thread): a position packet that puts him more than a block off while an item use is unanswered is the
      * landing of a warp the feature cast. Every route has those, so counted as his they would pass any case by themselves.
@@ -150,6 +177,13 @@ public final class SameTick implements AutoCloseable {
     private void onReceived(Packet<?> p) {
         if (prevInTap != null) prevInTap.accept(p);
         if (!(p instanceof net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket pos)) return;
+        net.minecraft.world.phys.Vec3 to = hisTo;
+        if (to != null && !pos.relatives().contains(net.minecraft.world.entity.Relative.X)
+                && pos.change().position().distanceToSqr(to) < 1.0e-6) {
+            hisTo = null;
+            answers.add(false);
+            return;
+        }
         net.minecraft.client.player.LocalPlayer me = Minecraft.getInstance().player;
         boolean far = me != null && !pos.relatives().contains(net.minecraft.world.entity.Relative.X)
                 && me.position().distanceTo(pos.change().position()) > 1.0;
@@ -329,6 +363,12 @@ public final class SameTick implements AutoCloseable {
             armAsked = true;
             if (!go) return;
             armed = true;
+        }
+        // every > 1 against a feature with its own period can lock in phase and never meet it: while unmet, one tick in
+        // four of his actions comes a tick later (never sooner, so the free ticks between stay).
+        if (every > 1 && every != Integer.MAX_VALUE && done > 0 && done % 4 == 0 && done != walkedAt && !met()) {
+            walkedAt = done;
+            return;
         }
         int k = tick++;
         java.util.function.BooleanSupplier fw = forceWhen;
