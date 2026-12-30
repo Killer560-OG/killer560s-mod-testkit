@@ -29,25 +29,25 @@ final class PhoneAway1228Cases {
         try {
             // Opened at the PC: no mark, one of an older process with this number, one of another process.
             for (String mark : new String[]{null, PhoneAwayKit.mine(-5_000), "1" + PhoneAwayKit.mine(0), "x"}) {
-                PhoneAwayKit g = new PhoneAwayKit(ctx, mark, false);
+                PhoneAwayKit g = new PhoneAwayKit(ctx, mark, false, true);
                 c.check("opened at the PC (" + (mark == null ? "no mark" : mark.length() + " characters") + "): stays open", !g.fromPhone() && g.later(600, 0) == 0, "closed " + g.closes);
             }
 
             Files.createDirectories(note.getParent());
             Files.writeString(note, "5");
-            PhoneAwayKit g = new PhoneAwayKit(ctx, PhoneAwayKit.mine(0), false);
+            PhoneAwayKit g = new PhoneAwayKit(ctx, PhoneAwayKit.mine(0), false, true);
             c.check("the helper's mark is taken", g.fromPhone(), "");
             c.check("an open game takes the old reason away", !Files.exists(note), "");
             c.eq("no phone ever came, 4:59 after it was ready", 0, g.later(4, 59));
             long log = LogTap.mark(), at = System.currentTimeMillis();
-            c.eq("5:00: it closes", 1, g.later(0, 1));
+            c.eq("5:00: it closes", 1, g.closedByItself(0, 1));
             c.eq("only once", 1, g.later(60, 0));
             c.eq("one log line says why", 1L, LogTap.since(log).stream().filter(l -> l.contains("closing the game: a phone opened it")).count());
             c.check("the reason is left for the phone", Files.exists(note) && Long.parseLong(Files.readString(note)) >= at, "");
 
-            g = new PhoneAwayKit(ctx, PhoneAwayKit.mine(0), false);
+            g = new PhoneAwayKit(ctx, PhoneAwayKit.mine(0), false, true);
             PhoneKit p = PhoneKit.attach(ctx, false, false);
-            ctx.waitTicks(45);
+            g.awaitConnected(true); // the link's thread looks once a second: the wiring
             c.check("the phone is connected", g.connected(), "");
             c.eq("connected for an hour: open", 0, g.later(60, 0));
             g.leaves(p);
@@ -59,7 +59,7 @@ final class PhoneAway1228Cases {
             c.eq("gone again for 4:50: open", 0, g.later(4, 50));
             c.eq("and for 5:00: closed", 1, g.later(0, 10));
 
-            g = new PhoneAwayKit(ctx, PhoneAwayKit.mine(0), false);
+            g = new PhoneAwayKit(ctx, PhoneAwayKit.mine(0), false, true);
             ctx.runOnClient(mc -> Mod.set(PhoneKit.CFG, "setCloseAway", false));
             c.check("switch off: stays open", g.fromPhone() && g.later(600, 0) == 0, "closed " + g.closes);
             ctx.runOnClient(mc -> {
