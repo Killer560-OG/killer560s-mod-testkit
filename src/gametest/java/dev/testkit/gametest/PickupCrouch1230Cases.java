@@ -68,10 +68,16 @@ final class PickupCrouch1230Cases {
         int[][] stops = {{14, 6}, {14, 14}};
         int kept = kept(ctx);
         SameTick st = null;
+        // His action goes out before the warp does only if it starts while the item still waits to be taken.
+        boolean early = act == SameTick.Act.ATTACK || act == SameTick.Act.SWAP || act == SameTick.Act.OPEN_CLICK;
         try {
             GrimAutoRoutesTests.tpRel(ctx, 6.5, 6.5, GrimAutoRoutesTests.relYawTo(6, 6, 14, 6),
                     GrimAutoRoutesTests.pitchTo(6, 6, 14, 6));
             ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(CHEAT), "setSecretAuraEnabled", true));
+            if (act == SameTick.Act.ATTACK) {
+                c.server().command("summon husk " + behind(ctx)
+                        + " {NoAI:1b,Invulnerable:1b,Silent:1b,Tags:[\"sametick\"]}");
+            }
             long m = LogTap.mark();
             GrimAutoRoutesTests.startSampling(ctx);
             ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.start());
@@ -82,8 +88,8 @@ final class PickupCrouch1230Cases {
                     if (act == SameTick.Act.USE) {
                         x.behindFeature();
                     }
-                    x.armedBy(() -> GrimAutoRoutesTests.logHas(m, "item picked up by you"));
-                    x.allow(act == SameTick.Act.OPEN_CLICK ? 3 : 1);
+                    x.armedBy(() -> early ? itemSeen() : GrimAutoRoutesTests.logHas(m, "item picked up by you"));
+                    x.allow(act == SameTick.Act.OPEN_CLICK ? 3 : early ? 12 : 1);
                     return x;
                 });
             }
@@ -93,7 +99,7 @@ final class PickupCrouch1230Cases {
                 ctx.waitTicks(20);   // well past the ticks a secret click's sneak is kept for
                 c.server().command("execute at @p run summon minecraft:item ~ ~"
                         + (where == Where.ABOVE_CROUCH ? "2.15" : "0.1") + " ~ {Item:{id:\"minecraft:stone\",count:1,"
-                        + "components:{\"minecraft:custom_name\":\"Decoy\"}},PickupDelay:0s,NoGravity:1b,Motion:[0d,0d,0d]}");
+                        + "components:{\"minecraft:custom_name\":\"Decoy\"}},PickupDelay:" + (early && act != SameTick.Act.OPEN_CLICK ? "4" : "0") + "s,NoGravity:1b,Motion:[0d,0d,0d]}");
                 if (act == SameTick.Act.TP && i == 0) {
                     c.server().command("execute as @a at @s run tp @s ~ ~ ~");
                 }
@@ -133,8 +139,13 @@ final class PickupCrouch1230Cases {
             }
             if (st != null) {
                 c.note(label + " " + st.report());
-                if (act != SameTick.Act.TP) {
-                    String why = st.verdict(label);
+                if (act == SameTick.Act.SWAP || act == SameTick.Act.ATTACK) {
+                    // The route overrides his slot in the warp's tick and holds the warp for his queued click: only his
+                    // input can meet it.
+                    check(st.inputMet() > 0, label + ": his action never met a tick of the warp's - " + st.report());
+                } else if (act != SameTick.Act.TP) {
+                    // An open menu holds the warp: both must go out, never in one tick.
+                    String why = st.verdict(label, act == SameTick.Act.OPEN_CLICK);
                     check(why == null, why);
                 }
             }
@@ -148,9 +159,32 @@ final class PickupCrouch1230Cases {
                 ModUnderTest.turnOff(CHEAT, "setSecretAuraEnabled");
             });
             c.server().command("kill @e[type=item]");
+            c.server().command("kill @e[tag=sametick]");
             GrimAutoRoutesTests.setBlocks(ctx, Map.of(new int[]{20, F + 1, 6}, "minecraft:air"));
             GrimAutoRoutesTests.resetRoutes(ctx);
         }
+    }
+
+    /** Where the husk for his attack stands: in front of the crosshair he lands with. */
+    private static String behind(ClientGameTestContext ctx) {
+        return ctx.computeOnClient(mc -> {
+            Object frame = ModUnderTest.staticCall("com.killer560.hub.autoroutes.RouteCoords$Frame", "current");
+            net.minecraft.world.phys.Vec3 v = (net.minecraft.world.phys.Vec3) ModUnderTest.staticCall(
+                    "com.killer560.hub.autoroutes.RouteCoords", "toReal",
+                    new Class<?>[]{frame.getClass(), double.class, double.class, double.class},
+                    new Object[]{frame, 16.0, (double) F + 1, 6.5});
+            return v.x + " " + v.y + " " + v.z;
+        });
+    }
+
+    private static boolean itemSeen() {
+        var level = net.minecraft.client.Minecraft.getInstance().level;
+        for (var e : level.entitiesForRendering()) {
+            if (e instanceof net.minecraft.world.entity.item.ItemEntity) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** -1 on a jar without the counter. */
