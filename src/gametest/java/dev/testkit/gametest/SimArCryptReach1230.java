@@ -94,6 +94,7 @@ final class SimArCryptReach1230 {
             SimAutoRoutesTests.check(far > 6.8, "premise: the mob stands in the blast: " + seen);
             SimAutoRoutesTests.check(there >= 0, "the node behind the crypt never got him to its end: " + seen);
             SimAutoRoutesTests.check(left >= 0 && left <= 14, "the crypt node stood on a mob out of its reach: " + seen);
+            SimAutoRoutesTests.check(!SimAutoRoutesTests.logHas(m, "[Correction]"), "his own landing was called a server correction: " + seen);
             SimAutoRoutesTests.check(path == (alive == 0), (path ? "the mob is still alive: " : "premise: something killed the mob: ") + seen);
         } finally {
             SimAutoRoutesTests.stopRoute(ctx);

@@ -5,6 +5,7 @@ import dev.testkit.gametest.hx.Session;
 import dev.testkit.harness.WireCapture;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
+import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
@@ -22,6 +23,10 @@ final class GrimCryptReach1230 {
     private GrimCryptReach1230() {
     }
 
+    private static long uses() {
+        return WireCapture.snapshot().stream().filter(x -> x.type().contains("use_item") && !x.type().contains("use_item_on")).count();
+    }
+
     static void run(Session c, SameTick.Act act) {
         ClientGameTestContext ctx = c.ctx();
         GrimAutoRoutesTests.resetRoutes(ctx);
@@ -36,6 +41,8 @@ final class GrimCryptReach1230 {
         });
         JsonObject mob = null;
         SameTick st = null;
+        // A click or an open inventory goes in at a tick's end for the next one: from the tick the mob is seen, the hop's is among them.
+        boolean late = act != SameTick.Act.ATTACK && act != SameTick.Act.OPEN_CLICK;
         try {
             JsonObject crypt = GrimAutoRoutesTests.node("CRYPT", 14, 14, 0f, 10f);
             crypt.addProperty("start", true);
@@ -48,9 +55,12 @@ final class GrimCryptReach1230 {
             });
             if (act != null) {
                 st = ctx.computeOnClient(mc -> SameTick.start(act, 1, p -> p instanceof ServerboundUseItemPacket, 7, 8)
-                        .armedBy(() -> WireCapture.snapshot().stream().filter(x -> x.type().contains("use_item")
-                                && !x.type().contains("use_item_on")).count() >= 2));
-                st.allow(2);
+                        .armedBy(() -> late ? uses() >= 2 : uses() >= 1 && mc.level.getEntitiesOfClass(Zombie.class,
+                                mc.player.getBoundingBox().inflate(12)).stream().anyMatch(Zombie::isAlive)));
+                st.allow(late ? 2 : 3);
+                if (act == SameTick.Act.ATTACK) {
+                    st.digAnywhereWhen(() -> true); // no mob in his crosshair: a swing in the air
+                }
             }
             Vec3 spot = ctx.computeOnClient(mc -> {
                 Object frame = ModUnderTest.staticCall(COORDS + "$Frame", "current");
@@ -92,6 +102,8 @@ final class GrimCryptReach1230 {
             c.note("cryptreach " + act + ": " + seen);
             GrimAutoRoutesTests.check(hopped && near[0] < 6.5, "the cast did not land him beside the mob: " + seen);
             GrimAutoRoutesTests.check(bad == null, bad);
+            GrimAutoRoutesTests.check(act == SameTick.Act.TP || LogTap.since(m).stream().noneMatch(l -> l.contains("[Correction]")
+                    && l.contains("node #1 crypt") && !l.contains("moved you 0.")), "his own landing was called a server correction: " + seen);
             GrimAutoRoutesTests.check(end || act == SameTick.Act.SWAP || act == SameTick.Act.OPEN_CLICK, "the path was not flown from there: " + seen);
             GrimAutoRoutesTests.noteFlags(c, List.of());
         } finally {
