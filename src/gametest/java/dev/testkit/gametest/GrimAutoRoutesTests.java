@@ -1002,6 +1002,12 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             s.test("62-argrim-crypt", GrimAutoRoutesTests::caseCrypt);
             s.test("62-argrim-1227-cryptmana", GrimAutoRoutesTests::caseCryptMana);
             s.test("62-argrim-1228-cryptmanaleave", GrimAutoRoutesTests::caseCryptManaLeave);
+            s.test("62-argrim-1230-cryptreach", c -> GrimCryptReach1230.run(c, null));
+            s.test("62-argrim-1230-cryptreach-same-use", c -> GrimCryptReach1230.run(c, SameTick.Act.USE));
+            s.test("62-argrim-1230-cryptreach-same-attack", c -> GrimCryptReach1230.run(c, SameTick.Act.ATTACK));
+            s.test("62-argrim-1230-cryptreach-same-swap", c -> GrimCryptReach1230.run(c, SameTick.Act.SWAP));
+            s.test("62-argrim-1230-cryptreach-same-click", c -> GrimCryptReach1230.run(c, SameTick.Act.OPEN_CLICK));
+            s.test("62-argrim-1230-cryptreach-same-tp", c -> GrimCryptReach1230.run(c, SameTick.Act.TP));
             s.test("62-argrim-1223-crypt-keep-slot", GrimAutoRoutesTests::caseCryptKeepSlot);
             s.test("62-argrim-1015-cryptaim", GrimAutoRoutesTests::caseCryptAim); // crypt-aim-1015
             // mineslever-1202 (written out for a ready line's preflight): 62-argrim-1202-cryptlever,
@@ -22608,7 +22614,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 || logHas(m, "the route stopped (left the trap room)");
     }
 
-    private static boolean logHas(long mark, String text) {
+    static boolean logHas(long mark, String text) {
         return logIndex(mark, text) >= 0;
     }
 
