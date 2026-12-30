@@ -63,6 +63,9 @@ public class BlinkCampaign1027Tests implements FabricClientGameTest {
                 c.accept(ctx);
             } catch (AssertionError e) {
                 first = first == null ? e : first;
+            } catch (RuntimeException e) {
+                // A dropped connection fails its own case; the later cases still run.
+                first = first == null ? new AssertionError(e) : first;
             }
         }
         if (first != null) {
@@ -688,8 +691,17 @@ public class BlinkCampaign1027Tests implements FabricClientGameTest {
                         Terrain t = TERRAINS.get(i);
                         tp(server, ctx, x0 + 0.5, SURFACE_Y, z - 33 + 7 * i + 0.5, -90f);
                         server.mark();
+                        long stalls0 = cnum(ctx, "stallsSeen");
                         chargeOn(ctx);
                         long bank = waitBank(ctx, 20, 50);
+                        // A stalled machine pauses banking: that bank measures the load, so fill it once more.
+                        if (bank < 20 && BlinkTests.stalledSince(ctx, stalls0)) {
+                            scenario.log(t.name() + " / " + sp.name() + ": server stall at bank " + bank + ", charging again");
+                            chargeOff(ctx);
+                            ctx.waitTicks(20);
+                            chargeOn(ctx);
+                            bank = waitBank(ctx, 20, 50);
+                        }
                         long split0 = cnum(ctx, "shots");
                         double[] a = here(ctx);
                         double[] s = shoot(ctx, sp.sprint(), false);
