@@ -815,6 +815,10 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
         beamsSolver(on);
     }
 
+    private static void beamsSolver(boolean on) {
+        ModUnderTest.set(ModUnderTest.config("com.killer560.hub.puzzlesolvers.BeamsSolverConfig"), "setEnabled", on);
+    }
+
     /** Every serverbound packet as the connection is handed it (singleplayer encodes nothing, so not WireCapture). */
     private static final List<String> WIRE = new ArrayList<>();
     private static java.util.function.Consumer<net.minecraft.network.protocol.Packet<?>> prevTap;
