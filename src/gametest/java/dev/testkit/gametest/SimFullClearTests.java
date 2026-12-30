@@ -26,8 +26,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * 1016-sim-fullclear: killer560's own routes and dungeon settings (fed with {@code -PseedConfig}) on a generated sim
- * floor, Auto Secret started at GO and left to finish on its own, as he plays it (killer560, 2026-10-16: "Do not have it
+ * 1016-sim-fullclear: killer560's own routes and dungeon settings (fed with {@code -PseedConfig}, the seed
+ * {@code tools/fullclear-seed.py} takes from his settings) on a generated sim floor, Dungeons Autopilot with Blood Rush
+ * Clear turned on at GO and left to finish on its own, as he plays it (killer560, 2026-10-16: "Do not have it
  * stop the auto routes/auto clear testing till it can full clear a sim map").
  *
  * <p>Per run it writes a tally ({@code -PfullclearOut=<dir>}, file {@code run-NNN.md}, next free number) and a copy of
@@ -76,7 +77,7 @@ public class SimFullClearTests implements FabricClientGameTest {
                     if (!revealRun || reveal == null) {
                         return;
                     }
-                    if ((Boolean) ModUnderTest.staticCall(AS, "isRunning")) {
+                    if (autoRunning()) {
                         reveal.showNear(c, chunks);
                     } else {
                         println("map at the run's end: " + reveal.hidden.size() + " cell(s) were still hidden");
@@ -98,6 +99,31 @@ public class SimFullClearTests implements FabricClientGameTest {
     private static final String SIM_RUN = "com.killer560.hub.roomsim.SimRun";
     private static final String ROOM_STATUS = "com.killer560.hub.livemap.RoomStatus";
     private static final String AS = "com.killer560.hub.autosecret.AutoSecretFeature";
+    private static final String DAP = "com.killer560.hub.autosecret.DungeonsAutopilot";
+    private static final String AS_CONFIG = "com.killer560.hub.autosecret.AutoSecretConfig";
+
+    /** His flow: Blood Rush Clear, then the Dungeons Autopilot switch. Returns whether it is on. */
+    private static boolean dungeonsAutopilot(boolean on) {
+        if (on) {
+            Object clear = ModUnderTest.enumValue(AS_CONFIG + "$BloodRush", "CLEAR");
+            ModUnderTest.call(ModUnderTest.config(AS_CONFIG), "setBloodRush", new Class<?>[]{clear.getClass()},
+                    new Object[]{clear});
+        }
+        ModUnderTest.staticCall(DAP, "setOn", new Class<?>[]{boolean.class}, new Object[]{on});
+        return (Boolean) ModUnderTest.staticCall(DAP, "isOn");
+    }
+
+    /** The switch off first, or it would start Auto Secret again. */
+    private static void stopAll(Minecraft mc) {
+        dungeonsAutopilot(false);
+        if (mc.level != null && (Boolean) ModUnderTest.staticCall(AS, "isRunning")) {
+            ModUnderTest.staticCall(AS, "stop", new Class<?>[]{String.class, boolean.class}, new Object[]{"test over", true});
+        }
+    }
+
+    private static boolean autoRunning() {
+        return (Boolean) ModUnderTest.staticCall(AS, "isRunning") || (Boolean) ModUnderTest.staticCall(DAP, "isOn");
+    }
     private static final String STORE = "com.killer560.hub.autoroutes.RouteStore";
     private static final String DUNGEON_INFO = "com.killer560.hub.dungeoninfo.DungeonInfoFeature";
 
@@ -573,10 +599,10 @@ public class SimFullClearTests implements FabricClientGameTest {
         }
         long mark = LogTap.mark();
         revealNearOnly(ctx);
-        Boolean started = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS, mode300 ? "startAutopilot" : "start"));
+        Boolean started = ctx.computeOnClient(mc -> dungeonsAutopilot(true));
         revealRun = Boolean.TRUE.equals(started);
         if (!Boolean.TRUE.equals(started)) {
-            t.problems.add("Auto Secret refused to start: " + String.join(" | ", LogTap.since(mark)));
+            t.problems.add("Dungeons Autopilot did not turn on: " + String.join(" | ", LogTap.since(mark)));
             return;
         }
         Vec3 last = ctx.computeOnClient(mc -> mc.player.position());
@@ -615,7 +641,7 @@ public class SimFullClearTests implements FabricClientGameTest {
                 room(t, here).visited = true;
             }
             String phase = ctx.computeOnClient(mc -> (String) ModUnderTest.staticCall(AS, "phaseName"));
-            boolean running = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS, "isRunning"));
+            boolean running = ctx.computeOnClient(mc -> autoRunning());
             if (at.distanceTo(stillAt) < 0.3) {
                 stillTicks += 5;
             } else {
@@ -636,13 +662,11 @@ public class SimFullClearTests implements FabricClientGameTest {
                     stillAt.x, stillAt.y, stillAt.z, stillPhase));
         }
         t.seconds = ticks / 20.0;
-        boolean stillRunning = ctx.computeOnClient(mc -> mc.level != null
-                && (Boolean) ModUnderTest.staticCall(AS, "isRunning"));
+        boolean stillRunning = ctx.computeOnClient(mc -> mc.level != null && autoRunning());
         if (stillRunning) {
-            t.problems.add(String.format(Locale.US, "Auto Secret still running after %.0f s", t.seconds));
-            ctx.runOnClient(mc -> ModUnderTest.staticCall(AS, "stop", new Class<?>[]{String.class, boolean.class},
-                    new Object[]{"test over", true}));
+            t.problems.add(String.format(Locale.US, "Dungeons Autopilot still running after %.0f s", t.seconds));
         }
+        ctx.runOnClient(mc -> stopAll(mc));
         ctx.waitTicks(40);
         t.log.addAll(LogTap.since(readMark));
         if (ctx.computeOnClient(mc -> mc.level == null)) {
@@ -1344,12 +1368,7 @@ public class SimFullClearTests implements FabricClientGameTest {
 
     private static void leave(ClientGameTestContext ctx) {
         try {
-            ctx.runOnClient(mc -> {
-                if (mc.level != null && (Boolean) ModUnderTest.staticCall(AS, "isRunning")) {
-                    ModUnderTest.staticCall(AS, "stop", new Class<?>[]{String.class, boolean.class},
-                            new Object[]{"test over", true});
-                }
-            });
+            ctx.runOnClient(mc -> stopAll(mc));
             ctx.runOnClient(mc -> {
                 try {
                     ModUnderTest.staticCall(SIM_LIVE, "configure", new Class<?>[]{int.class, double.class, boolean.class,
