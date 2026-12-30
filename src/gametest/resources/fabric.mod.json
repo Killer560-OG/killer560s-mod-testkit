@@ -150,6 +150,7 @@
 			"dev.testkit.gametest.SecretCoverage1202LogicTests",
 			"dev.testkit.gametest.SimAutoSecretOptimizeTests",
 			"dev.testkit.gametest.SimMapPrecomputeTests",
+			"dev.testkit.gametest.SimMapStoredTrip1230Tests",
 			"dev.testkit.gametest.SimAutopilotTests",
 			"dev.testkit.gametest.SimAutopilot2Tests",
 			"dev.testkit.gametest.SimAutoSecretBloodFirstTests",

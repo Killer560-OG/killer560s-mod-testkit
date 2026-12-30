@@ -242,12 +242,19 @@ public class SimMapPrecomputeTests implements FabricClientGameTest {
                 backTo(ctx, spot);
                 awaitPhase1(ctx);
                 on = press(ctx, t[0], t[1], "ON", failures);
-                if (on != null && !on.cached && on.warmedDuring) {
-                    // The full floor graph warmed between phase 1's check and the press: the mod does not fly a quick
-                    // graph trip then (fps-fix-1016) and searches; once the cache has planned it again, press again.
-                    println("  ON tile " + t[0] + ": the full graph warmed during the press - pressing again");
+                for (int again = 0; again < 3 && on != null && !on.cached && (on.warmedDuring || on.outgrown); again++) {
+                    // The full floor graph warmed, or grew by a tenth, between the trip's plan and the press: the mod does
+                    // not fly a trip from before that and searches; once the cache has planned it again, press again. Its
+                    // warps are judged like any other's.
+                    println("  ON tile " + t[0] + ": the full graph " + (on.warmedDuring ? "warmed" : "grew")
+                            + " before the press - pressing again");
+                    if (on.fresh > 0 && on.warps > on.fresh) {
+                        failures.add("tile " + t[0] + ": the press that searched took " + on.warps + " warps where fresh"
+                                + " planning takes " + on.fresh);
+                    }
                     backTo(ctx, spot);
                     awaitPhase1(ctx);
+                    awaitCurrent(ctx, t[0]);
                     on = press(ctx, t[0], t[1], "ON", failures);
                 }
             }
@@ -420,7 +427,8 @@ public class SimMapPrecomputeTests implements FabricClientGameTest {
         }
     }
 
-    private record Press(int ticks, int warps, int fresh, boolean cached, boolean arrived, boolean warmedDuring) {
+    private record Press(int ticks, int warps, int fresh, boolean cached, boolean arrived, boolean warmedDuring,
+                         boolean outgrown) {
     }
 
     private static boolean fullWarm(ClientGameTestContext ctx) {
@@ -513,6 +521,7 @@ public class SimMapPrecomputeTests implements FabricClientGameTest {
         int warps = -1;
         boolean cached = false;
         boolean offPlan = false;
+        boolean outgrown = false;
         for (String l : LogTap.since(mark)) {
             Matcher m = RUNNING.matcher(l);
             if (m.find() && warps < 0) {
@@ -520,6 +529,7 @@ public class SimMapPrecomputeTests implements FabricClientGameTest {
                 cached = l.contains("precomputed") && l.contains("no search");
             }
             offPlan |= l.contains("[Path] off the plan");
+            outgrown |= l.contains("is from before the full graph");
             if (l.contains("precomputed trip to") || l.contains("[Path] running") || l.contains("off the plan")) {
                 println("    " + l.replaceAll("^.*?\\[Path\\]", "[Path]"));
             }
@@ -532,7 +542,8 @@ public class SimMapPrecomputeTests implements FabricClientGameTest {
         if (offPlan && !cornerLine(ctx, mark)) {
             failures.add(label + " tile " + tile + ": the trip went off the plan");
         }
-        return new Press(ticks, warps, fresh, cached, arrived, warmAtPress[0] && !warmBefore);
+        return new Press(ticks, warps, fresh, cached, arrived, warmAtPress[0] && !warmBefore,
+                outgrown);
     }
 
     /**
@@ -804,6 +815,16 @@ public class SimMapPrecomputeTests implements FabricClientGameTest {
             ctx.waitTicks(1);
         }
         println("  (phase 1 from " + fmt(at) + " still had trips missing after 5 s)");
+    }
+
+    /** Waits (at most 5 s) until the trip to {@code tile} from where he stands is one the mod flies. */
+    private static void awaitCurrent(ClientGameTestContext ctx, int tile) {
+        for (int i = 0; i < 100 && ctx.computeOnClient(mc -> {
+            Object e = entryOf(mc.player.position(), tile);
+            return e == null || (Boolean) ModUnderTest.call(e, "outgrown", new Class<?>[]{}, new Object[]{});
+        }); i++) {
+            ctx.waitTicks(1);
+        }
     }
 
     private static Object entryOf(Vec3 at, int tile) {
