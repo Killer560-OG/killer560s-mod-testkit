@@ -358,6 +358,11 @@ if ($hidden) { $gradleArgs += "-PhiddenWindow=true" }
 # Idle Gradle daemons exit after 10 min (memgate-1123: 10 idle daemons held 9.7 GB).
 $gradleArgs += "-Dorg.gradle.daemon.idletimeout=600000"
 $gradleArgs += $Extra
+# The full-floor cases play on his settings: say when the seed (tools/fullclear-seed.py) is behind them.
+if ($Scenario -match '1016-sim-fullclear|1020-sim-300') {
+    & python -I (Join-Path $here "tools/fullclear-seed.py") check
+    if (-not ($Extra -match 'seedConfig')) { Write-Host "no -PseedConfig: pass -PseedConfig=$env:USERPROFILE/killer560s-mod-logs/fullclear-seed" }
+}
 # KM_NODAEMON (tknodaemon-1201; default ON since testing-best-1215, KM_NODAEMON=0 turns it off): Gradle prepares the run as always, then writes the client's command line to a spec file
 # instead of starting it (-PclientLaunchSpec, build.gradle) and exits; this script starts that java itself. The daemon is
 # then idle during the run (the next run reuses it) instead of busy holding ~1.7 GB until the client exits.
