@@ -8662,6 +8662,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         boolean tp = act == dev.testkit.gametest.SameTick.Act.TP;
         dev.testkit.gametest.SameTick st = null;
         long[] heldBefore = {0};
+        // The stall twist: when the client got the server's put-back (0 until then).
+        java.util.concurrent.atomic.AtomicLong putBackAt = new java.util.concurrent.atomic.AtomicLong();
+        java.util.function.Consumer<net.minecraft.network.protocol.Packet<?>> tapWas = dev.testkit.harness.PacketTrace.inTap;
         boolean invWalkWas = ctx.computeOnClient(mc -> (Boolean) dev.testkit.gametest.mod.Mod.get(
                 "invwalk.InventoryWalkConfig", "isEnabled"));
         List<Sample> all = new ArrayList<>();
@@ -8686,6 +8689,19 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             JsonObject before = stats();
             long m = LogTap.mark();
             startSampling(ctx);
+            Vec3[] putBackTo = {null};
+            if ("stall".equals(twist)) {   // ahead of SameTick, which chains to the tap it finds
+                dev.testkit.harness.PacketTrace.inTap = x -> {
+                    if (tapWas != null) {
+                        tapWas.accept(x);
+                    }
+                    Vec3 to = putBackTo[0];
+                    if (to != null && x instanceof net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket pos
+                            && pos.change().position().distanceToSqr(to) < 1.0e-6) {
+                        putBackAt.compareAndSet(0L, System.nanoTime());
+                    }
+                };
+            }
             warpOnto(ctx, 6.5, 10.5, 6, 6);
             if (click) {
                 ctx.waitTicks(12);   // landed and standing: a sneaking click would not open the chest
@@ -8735,7 +8751,6 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                         tag + ": the lever click never left the client - nothing tested");
             }
             String third = path ? "(path warp " : "ETHERWARP acted";
-            long tpNanos = 0L;
             if (tp || twist != null && !slab) {
                 check(waitFor(ctx, 200, () -> LogTap.since(m).stream().filter(l -> l.contains(third)).count() >= 3),
                         tag + ": premise: the route never sent its third warp");
@@ -8744,9 +8759,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     // does (a real stall delivers the same burst). Only a TimerLimit or GroundSpoof stamped within 2 s of the release is accepted.
                     Scenario.acceptedFlag = l -> (l.contains("TimerLimit") || l.contains("GroundSpoof")) && stampNearSpikeRelease(l);
                     ctx.runOnClient(mc -> dev.testkit.harness.LagSpike.start(2000L));
-                    ctx.waitTicks(46);
                     Vec3 to = relFeet(ctx, pts[1][0] + 0.5, pts[1][1] + 0.5);
-                    tpNanos = System.nanoTime();
+                    putBackTo[0] = to;
+                    // Right on the release, not a tick count: the spike is wall-clock time, and a put-back sent later can find
+                    // the route already finished.
+                    check(waitFor(ctx, 200, () -> dev.testkit.harness.LagSpike.releasedAt() > 0), tag + ": the stall never ended");
                     session.hx().call("dungeon.tp", "x", to.x, "y", to.y, "z", to.z, "yaw", lookYaw, "pitch", lookPitch);
                 } else if ("spike".equals(twist)) {
                     ctx.runOnClient(mc -> dev.testkit.harness.LagSpike.start(400L));
@@ -8844,11 +8861,14 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 check(serverWarps >= pts.length + 1, tag + ": the server made " + serverWarps + " etherwarps");
             }
             if ("stall".equals(twist)) {
-                final long tpAt = tpNanos;
+                // From the client's receipt: a use sent before it was already on its way and says nothing about the put-back.
+                long tpAt = putBackAt.get();
+                check(tpAt > 0, tag + ": the client never got the put-back - nothing tested");
                 long next = java.util.Arrays.stream(useAt).filter(u -> u > tpAt).findFirst().orElse(0L);
-                long ms1 = next == 0L ? -1L : (next - tpAt) / 1_000_000L;
-                println(tag + ": first warp use " + ms1 + " ms after the server put him back");
-                check(ms1 >= 0 && ms1 <= 1500, tag + ": the first warp after the broken chain went " + ms1 + " ms after the "
+                check(next > 0, tag + ": no warp after the client got the put-back (the route had finished) - nothing tested");
+                long ms1 = (next - tpAt) / 1_000_000L;
+                println(tag + ": first warp use " + ms1 + " ms after the put-back reached the client");
+                check(ms1 <= 1500, tag + ": the first warp after the broken chain went " + ms1 + " ms after the "
                         + "server put him back (the stall was waited out twice)");
             }
             if ("correction".equals(twist) || "stall".equals(twist)) {
@@ -8898,6 +8918,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 dev.testkit.gametest.SameTick s3 = st;
                 ctx.runOnClient(mc -> s3.close());
             }
+            dev.testkit.harness.PacketTrace.inTap = tapWas;
             ctx.runOnClient(mc -> {
                 ModUnderTest.staticCall(EXECUTOR, "stop", new Class<?>[]{String.class}, new Object[]{"test"});
                 McCompat.setScreen(mc, null);
