@@ -283,9 +283,6 @@ final class IceFillGrim1118Cases {
             if (act.endsWith("-locked")) {
                 c.server().command("setblock " + CHEST.getX() + " " + (CHEST.getY() + 1) + " " + CHEST.getZ() + " minecraft:air");
             }
-            if (a == SameTick.Act.DIG) {
-                c.server().command("gamemode creative @a");
-            }
             WireCapture.stop();
             if (st != null) {
                 SameTick s2 = st;
