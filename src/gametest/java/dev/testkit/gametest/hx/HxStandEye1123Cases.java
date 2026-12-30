@@ -86,7 +86,8 @@ final class HxStandEye1123Cases {
 
     /** One hop (dig: he looks at the floor, so his left click has a block under the crosshair): sneak down, {@code after}
      *  ticks after it goes out queue the hop at {@code d} blocks; returns {ticks to the use, land}. */
-    private static double[] hop(Session c, double d, int cycle, boolean dig, int after) {
+    private static double[] hop(Session c, double d, int cycle, SameTick.Act act, int after) {
+        boolean dig = act == SameTick.Act.DIG;
         c.ctx().getInput().releaseKey(o -> o.keyShift);
         c.server().command(String.format(Locale.ROOT, "tp @p %.2f %.2f %.2f -90 %d", X0, Y, Z0, dig ? 45 : 0));
         c.ctx().waitTicks(8);
@@ -103,6 +104,9 @@ final class HxStandEye1123Cases {
         c.ctx().waitTicks(after); // the sneak goes out at the end of the first tick; the hop is queued for the one after
         float pitch = (float) Math.toDegrees(Math.atan2(1.27, d));
         BlockPos block = BlockPos.containing(X0 + d, Y - 1, Z0);
+        if (act == SameTick.Act.TP) {
+            c.server().command("execute as @a at @s run tp @s ~ ~ ~"); // accepted in the tick the hop goes
+        }
         c.onClient(mc -> {
             Mod.staticCall(CE, "queueInteract", -90f, pitch, new Vec3(X0, Y, Z0), block, new String[]{"ASPECT_OF_THE_VOID"});
             return null;
@@ -142,7 +146,7 @@ final class HxStandEye1123Cases {
             c.hx().call("dungeon.abilities", "enabled", true);
             c.hx().call("dungeon.standingEye", "fresh", true, "ticks", 2);
             c.ctx().waitTicks(10);
-            double[] far = hop(c, 14.0, 0, false, 2);
+            double[] far = hop(c, 14.0, 0, null, 2);
             c.note(String.format(Locale.ROOT, "far 14: use after %.0f tick(s), landed %.2f,%.2f, %.0f standing cast(s), %.0f warp(s)",
                     far[0], far[1], far[2], far[3], far[4]));
             c.check(far[0] >= 2 && far[3] == 0 && far[4] == 1 && Math.abs(far[1] - (X0 + 14.0)) < 0.1 && Math.abs(far[2] - Z0) < 0.1,
@@ -192,8 +196,8 @@ final class HxStandEye1123Cases {
             double[] near = null;
             int cycles = act == null ? 1 : 4;
             for (int i = 0; i < cycles; i++) {
-                far = hop(c, 6.0, i, a == SameTick.Act.DIG, after);
-                near = hop(c, 2.0, i, a == SameTick.Act.DIG, after);
+                far = hop(c, 6.0, i, a, after);
+                near = hop(c, 2.0, i, a, after);
                 c.note(String.format(Locale.ROOT, "%s cycle %d: far use after %.0f tick(s), landed %.2f,%.2f, %.0f standing cast(s), "
                                 + "%.0f warp(s), %.0f re-aim(s); near use after %.0f tick(s), landed %.2f,%.2f, %.0f standing cast(s), "
                                 + "%.0f warp(s), %.0f re-aim(s)", act == null ? "aim" : act, i, far[0], far[1], far[2], far[3],
@@ -222,8 +226,7 @@ final class HxStandEye1123Cases {
                 }
             }
             if (st != null) {
-                // TP has not met yet (7 server ticks apart at the nearest), so only that both acted is required.
-                SameTick.judge(c, st, "Standing-eye hops", "tp".equals(act) ? SameTick.Expect.ACTED : SameTick.Expect.MET);
+                SameTick.judge(c, st, "Standing-eye hops", SameTick.Expect.MET);
                 st = null;
             }
         } finally {

@@ -413,13 +413,16 @@ final class HxStray1125Cases {
     }
 
     /** One hop planned in mid-air: {land x, land z, sent airborne 1/0, the client's y at the plan, y when sent, warps}. */
-    private static double[] airHop(Session c, double d) {
+    private static double[] airHop(Session c, double d, boolean tpHim) {
         standAt(c, XA, Y, ZA);
         int warps0 = warps(c);
         long sent0 = lastSend(c);
         c.server().command(String.format(Locale.ROOT, "tp @p %.2f %.2f %.2f -90 0", XA, Y + 12, ZA));
         c.ctx().waitTicks(10);   // falling ~0.7 a tick by now
         BlockPos block = floor(XA + d, ZA);
+        if (tpHim) {
+            c.server().command("execute as @a at @s run tp @s ~ ~ ~"); // accepted in the tick the hop goes
+        }
         double[] plan = c.onClient(mc -> {
             Vec3 at = mc.player.position();
             run(mc, nodes(at, block));
@@ -461,7 +464,7 @@ final class HxStray1125Cases {
             int cycles = act == null ? 2 : 4;
             for (int i = 0; i < cycles; i++) {
                 double d = i % 2 == 0 ? 16.0 : 12.0;
-                double[] r = airHop(c, d);
+                double[] r = airHop(c, d, a == SameTick.Act.TP);
                 c.note(String.format(Locale.ROOT, "%s cycle %d: planned at y %.2f (on ground %.0f), use sent airborne %.0f at "
                         + "y %.2f, %.0f server warp(s), landed %.2f,%.2f (block center x %.2f)", act == null ? "aim" : act, i,
                         r[3], r[6], r[2], r[4], r[5], r[0], r[1], floor(XA + d, ZA).getX() + 0.5));
@@ -479,8 +482,7 @@ final class HxStray1125Cases {
                 c.check(reaims >= cycles, "the first hop was not aimed again from where the server had him (" + reaims + ")");
             }
             if (st != null) {
-                // TP has not met yet (1 server tick apart at the nearest), so only that both acted is required.
-                SameTick.judge(c, st, "Mid-air first hops", "tp".equals(act) ? SameTick.Expect.ACTED : SameTick.Expect.MET);
+                SameTick.judge(c, st, "Mid-air first hops", SameTick.Expect.MET);
                 st = null;
             }
         } finally {

@@ -272,7 +272,7 @@ final class HxHideLow1129Cases {
             case "use" -> SameTick.Act.USE_CLICK;
             case "attack" -> SameTick.Act.ATTACK;
             case "swap" -> SameTick.Act.SWAP;
-            case "click" -> SameTick.Act.SCREEN_CLICK;
+            case "click" -> SameTick.Act.OPEN_CLICK;
             case "tp" -> SameTick.Act.TP;
             default -> null;
         };
@@ -320,18 +320,6 @@ final class HxHideLow1129Cases {
                 return null;
             });
             for (int i = 0; i < TICKS; i++) {
-                if (act == SameTick.Act.SCREEN_CLICK && i % 30 == 1) {
-                    c.onClient(mc -> {
-                        dev.testkit.compat.McCompat.setScreen(mc,
-                                new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
-                        return null;
-                    });
-                } else if (act == SameTick.Act.SCREEN_CLICK && i % 30 == 7) {
-                    c.onClient(mc -> {
-                        dev.testkit.compat.McCompat.setScreen(mc, null);
-                        return null;
-                    });
-                }
                 if (act == SameTick.Act.TP && i % 4 == 1) {
                     c.server().command("execute as @a at @s run tp @s ~ ~ ~");
                 }
@@ -377,8 +365,7 @@ final class HxHideLow1129Cases {
                 }
             }
             if (st != null) {
-                // The click has not met yet (1 server tick apart at the nearest), so only that both acted is required.
-                SameTick.judge(c, st, "Hide When Low wait", "click".equals(a) ? SameTick.Expect.ACTED : SameTick.Expect.MET);
+                SameTick.judge(c, st, "Hide When Low wait", SameTick.Expect.MET);
                 st = null;
             }
         } finally {

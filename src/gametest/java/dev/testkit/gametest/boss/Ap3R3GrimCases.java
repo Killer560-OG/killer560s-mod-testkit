@@ -346,9 +346,9 @@ final class Ap3R3GrimCases {
             StringBuilder fine = new StringBuilder();
             int firstFlag = -1;
             List<String> preParkFlags = null;
-            double[] prev = null;
             int lastTp = -99;
             int tps = 0;
+            int dug = 0;
             for (int t = 0; t < 450 && arrive < 0 && (leapAt < 0 || t < leapAt + 40); t++) {
                 c.ctx().waitTick();
                 if (t == leapAt) {
@@ -379,13 +379,13 @@ final class Ap3R3GrimCases {
                 if (firstFlag < 0 && !c.scenario().flags().isEmpty()) {
                     firstFlag = t;
                 }
-                // his teleport accept: the server puts him where it has him, at each Fast Align stop (a tp into a run is a leap)
-                if (act == SameTick.Act.TP && prev != null && s[3] > 0 && t - lastTp >= 12 && Math.hypot(s[0] - prev[0], s[2] - prev[2]) < 1e-3) {
+                // his teleport accept: the server puts him where it has him, while the Breaker is digging (a tick that dug a new pick)
+                if (act == SameTick.Act.TP && s[3] > 0 && t - lastTp >= 12 && digs.distinct() > dug) {
                     c.server().command("execute as @a at @s run tp @s ~ ~ ~");
                     lastTp = t;
                     tps++;
                 }
-                prev = s;
+                dug = digs.distinct();
                 if (t0 < 0 && Math.hypot(s[0] - spec.start[0], s[2] - spec.start[2]) > 0.2) {
                     t0 = t;
                 }
@@ -434,8 +434,7 @@ final class Ap3R3GrimCases {
             if (st != null) {
                 SameTick s2 = st;
                 st = null;
-                // TP has not met yet (11 or more server ticks apart at the nearest), so only that both acted is required.
-                SameTick.judge(c, s2, spec.route + " route", act == SameTick.Act.TP ? SameTick.Expect.ACTED : SameTick.Expect.MET);
+                SameTick.judge(c, s2, spec.route + " route", SameTick.Expect.MET);
                 c.note("same-tick: " + s2.report());
             }
             List<String> stops = LogTap.since(m1).stream().filter(l -> l.contains("[AP3] Stopped:") && !l.contains("test over")).toList();

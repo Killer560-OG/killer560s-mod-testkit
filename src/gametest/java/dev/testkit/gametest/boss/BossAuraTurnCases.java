@@ -274,7 +274,7 @@ final class BossAuraTurnCases {
             int flags0 = c.scenario().flags().size();
             // His click every 2nd tick is phase-locked with the Aura's turn-then-click (two ticks, the click tick is the one his
             // queued click holds): it never flicks (fhA2-1111, 0 of 12). Every 3rd leaves a free tick behind each turn.
-            int every = act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK || Boolean.TRUE.equals(noRotate) && act == dev.testkit.gametest.SameTick.Act.USE ? 1 : act == dev.testkit.gametest.SameTick.Act.ATTACK ? 3 : 2;
+            int every = act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK || Boolean.TRUE.equals(noRotate) && act == dev.testkit.gametest.SameTick.Act.USE ? 1 : act == dev.testkit.gametest.SameTick.Act.ATTACK || act == dev.testkit.gametest.SameTick.Act.SWAP ? 3 : 2;
             st = c.onClient(mc -> dev.testkit.gametest.SameTick.start(act, every,
                     p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemOnPacket, 4, 5));
             undo.add(c.onClient(mc -> Mod.with(LEVER_CONFIG, "Enabled", true)));
@@ -314,12 +314,10 @@ final class BossAuraTurnCases {
             } else {
                 c.check(flicks >= 3, "the Lever Aura flicked the lever in only " + flicks + " of 12 rounds (the feature did not act)");
             }
-            // SWAP meets the flick only in some runs, so it is not required: its report line says whether it did.
             dev.testkit.gametest.SameTick.judge(c, st, "lever aura 50 ms, his " + act,
-                    act == dev.testkit.gametest.SameTick.Act.TP
+                    act == dev.testkit.gametest.SameTick.Act.TP || act == dev.testkit.gametest.SameTick.Act.SWAP
                             ? dev.testkit.gametest.SameTick.Expect.MET
                             : act == dev.testkit.gametest.SameTick.Act.ATTACK ? dev.testkit.gametest.SameTick.Expect.APART
-                            : act == dev.testkit.gametest.SameTick.Act.SWAP ? dev.testkit.gametest.SameTick.Expect.ACTED
                             : dev.testkit.gametest.SameTick.Expect.SHARE);
             st = null;
             c.check(c.scenario().flags().size() == flags0, "GrimAC flagged during the levers with his " + act + " in the same ticks");

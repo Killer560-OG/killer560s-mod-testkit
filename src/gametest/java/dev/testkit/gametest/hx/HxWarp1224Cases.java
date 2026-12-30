@@ -96,6 +96,9 @@ final class HxWarp1224Cases {
                 BlockPos last = HxStray1125Cases.floor(XA + 36, ZA);
                 int warps0 = HxStray1125Cases.warps(c);
                 int corr0 = count(c, "serverCorrections");
+                if (a == SameTick.Act.TP) {
+                    c.server().command("execute as @a at @s run tp @s ~ ~ ~"); // accepted in the tick the path starts
+                }
                 c.onClient(mc -> {
                     HxStray1125Cases.run(mc, HxStray1125Cases.nodes(mc.player.position(), first, last));
                     return null;
@@ -118,8 +121,7 @@ final class HxWarp1224Cases {
                 c.check(reaims >= cycles, "the second warp was not aimed again (" + reaims + ")");
             }
             if (st != null) {
-                // TP has not met yet (2 server ticks apart at the nearest), so only that both acted is required.
-                SameTick.judge(c, st, "Settled second warps", "tp".equals(act) ? SameTick.Expect.ACTED : SameTick.Expect.MET);
+                SameTick.judge(c, st, "Settled second warps", SameTick.Expect.MET);
                 st = null;
             }
         } catch (Exception e) {
