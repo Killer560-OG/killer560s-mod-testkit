@@ -1008,8 +1008,40 @@ public class SimApFix1123Tests implements FabricClientGameTest {
     }
 
     /** A room that fits {@link #sealedRoute} and its route (marked used), or null. */
+    /** A room whose nodes a warp leads to from one another; without one on the floor, any whose blocks fit. */
     private static Map.Entry<String, JsonObject> sealedPick(ClientGameTestContext ctx, Set<String> used) {
-        return pick(ctx, used, SimApFix1123Tests::sealedRoute);
+        Map.Entry<String, JsonObject> led = pick(ctx, used, r -> sealedRoute(r, true));
+        return led != null ? led : pick(ctx, used, r -> sealedRoute(r, false));
+    }
+
+    /** The look of one etherwarp from standing on {@code from} onto {@code to}, null without one. */
+    private static Object warpLook(BlockPos from, BlockPos to) {
+        double eye = (Double) ModUnderTest.staticCall(TELEPORT_UTILS, "eyeHeight", new Class<?>[]{boolean.class},
+                new Object[]{true});
+        return ModUnderTest.staticCall(TELEPORT_UTILS, "getEtherwarpDirection",
+                new Class<?>[]{Vec3.class, BlockPos.class, double.class},
+                new Object[]{new Vec3(from.getX() + 0.5, from.getY() + 1 + eye, from.getZ() + 0.5), to, 61.0});
+    }
+
+    /**
+     * {start, first, second} of {@code others} that the run and its go-back reach by one warp each: the start from {@code b}
+     * and back, the two last from {@code c} and from each other (the nearer one is taken first). Null when none are.
+     */
+    private static List<BlockPos> ledTo(List<BlockPos> others, BlockPos b, BlockPos c) {
+        for (BlockPos s : others) {
+            if (warpLook(b, s) == null || warpLook(s, b) == null) {
+                continue;
+            }
+            for (BlockPos x : others) {
+                for (BlockPos y : others) {
+                    if (x != s && y != s && x != y && warpLook(c, x) != null && warpLook(c, y) != null
+                            && warpLook(x, y) != null && warpLook(y, x) != null) {
+                        return List.of(s, x, y);
+                    }
+                }
+            }
+        }
+        return null;
     }
 
     private static Map.Entry<String, JsonObject> pick(ClientGameTestContext ctx, Set<String> used,
@@ -1200,7 +1232,7 @@ public class SimApFix1123Tests implements FabricClientGameTest {
     }
 
     /** {@link #sealedCase}'s route; null when the room's main tile does not fit it. Client thread. */
-    private static JsonObject sealedRoute(SimAutoSecretTests.Room r) {
+    private static JsonObject sealedRoute(SimAutoSecretTests.Room r, boolean led) {
         Object layout = ModUnderTest.staticCall(LAYOUT, "capture");
         int[] cr = (int[]) ModUnderTest.call(layout, "clayRotation", new Class<?>[]{int.class}, new Object[]{r.id()});
         if (cr == null) {
@@ -1219,8 +1251,6 @@ public class SimApFix1123Tests implements FabricClientGameTest {
                 spots.add(p);
             }
         }
-        double eye = (Double) ModUnderTest.staticCall(TELEPORT_UTILS, "eyeHeight", new Class<?>[]{boolean.class},
-                new Object[]{true});
         // b warps onto c; every other node stands clear of c's shell.
         for (BlockPos c : spots) {
             List<BlockPos> rest = new ArrayList<>();
@@ -1230,14 +1260,15 @@ public class SimApFix1123Tests implements FabricClientGameTest {
                 }
             }
             for (BlockPos b : rest) {
-                Object look = ModUnderTest.staticCall(TELEPORT_UTILS, "getEtherwarpDirection",
-                        new Class<?>[]{Vec3.class, BlockPos.class, double.class},
-                        new Object[]{new Vec3(b.getX() + 0.5, b.getY() + 1 + eye, b.getZ() + 0.5), c, 61.0});
+                Object look = warpLook(b, c);
                 if (look == null || rest.size() < 4) {
                     continue;
                 }
                 List<BlockPos> others = new ArrayList<>(rest);
                 others.remove(b);
+                if (led && (others = ledTo(others, b, c)) == null) {
+                    continue;
+                }
                 try {
                     Object frame = Class.forName(FRAME).getConstructor(String.class, int.class, int.class, int.class)
                             .newInstance(r.name(), cr[0], cr[1], cr[2]);
