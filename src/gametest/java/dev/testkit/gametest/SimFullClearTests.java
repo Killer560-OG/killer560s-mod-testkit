@@ -270,11 +270,12 @@ public class SimFullClearTests implements FabricClientGameTest {
         int routes = ctx.computeOnClient(mc -> routedRooms().size());
         println("routes file holds " + routes + " room(s)");
         if (fullClear && routes < 20) { // the highblaze trip uses no routes
-            if (mode300) {
+            // A whole-suite run names no scenario and has no routes: skipped there, refused when asked for by name.
+            if (mode300 && !System.getProperty("testkit.scenario", "").contains(NAME_300)) {
                 Scenario.skipped(NAME_300, "needs his routes: run with -PseedConfig=<his config>");
                 return;
             }
-            throw new AssertionError("only " + routes + " routed room(s) - run with -PseedConfig=<his config>");
+            throw new AssertionError("PROVES NOTHING: only " + routes + " routed room(s) - run with -PseedConfig=<his config>");
         }
         if (highBlaze) {
             String why = null;
@@ -597,6 +598,7 @@ public class SimFullClearTests implements FabricClientGameTest {
                 }
             }
         }
+        ctx.runOnClient(mc -> dev.testkit.gametest.mod.Needs.before("fullfloor"));
         long mark = LogTap.mark();
         revealNearOnly(ctx);
         Boolean started = ctx.computeOnClient(mc -> dungeonsAutopilot(true));
@@ -669,6 +671,11 @@ public class SimFullClearTests implements FabricClientGameTest {
         ctx.runOnClient(mc -> stopAll(mc));
         ctx.waitTicks(40);
         t.log.addAll(LogTap.since(readMark));
+        String nothing = dev.testkit.gametest.mod.Needs.recorded("secret counted by the sim",
+                t.log.stream().filter(l -> SECRET_COUNTED.matcher(l).find()).count());
+        if (nothing != null) {
+            t.problems.add(nothing);
+        }
         if (ctx.computeOnClient(mc -> mc.level == null)) {
             return;
         }

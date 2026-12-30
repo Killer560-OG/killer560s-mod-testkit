@@ -23,7 +23,7 @@ KEEP += ["dungeons/breakeraura/killer560smod-breakeraura/*.json", "dungeons/ap3/
          "dungeons/runs/killer560smod-bloodrush.json", "dungeons/runs/killer560smod-scorecalc.json",
          "dungeons/sim/killer560smod-sim-menu.json", "dungeons/sim/killer560smod-sim-loadout.json",
          "dungeons/sim/killer560smod-sim-speed.txt"]
-KEEP += [f"skyblock/{d}/*.json" for d in ("abilities", "autoclosechest", "cheatutils", "invwalk", "maskinvincibility")]
+KEEP += [f"skyblock/{d}/*.json" for d in ("abilities", "autoclosechest", "autosell", "cheatutils", "invwalk", "maskinvincibility")]
 
 # What a test needs that differs from his play: floors of rooms he has routes for, and no start before the case says so.
 FORCED = {"dungeons/autosecret/killer560smod-autosecret.json": {"autoEnable": False},
