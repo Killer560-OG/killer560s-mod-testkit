@@ -76,6 +76,7 @@ final class InventoryCases {
         // ---- 1361-1364 Loadout Keybinds per-key mode (loadout-modes, 2026-10-13) ----
         LoadoutModeCases.register(s);
         WardrobeKeyCases.register(s);
+        MenuPageKeys1229Cases.register(s);
     }
 
     static void clearInv(Session c) {

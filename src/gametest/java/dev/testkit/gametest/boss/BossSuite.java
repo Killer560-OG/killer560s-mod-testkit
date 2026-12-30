@@ -85,7 +85,8 @@ public class BossSuite implements FabricClientGameTest {
                     CrystalLeap1112Cases.register(s); // crystalleap-1112
                     CrystalLeap1124Cases.register(s); // crystalleap-fast-1124
                     I3Leap1124Cases.register(s); // leap-p3-labels-i3-1124
-                    SsMessages1223Cases.register(s); // Simon Says reset line and Restart Key
+                    I4LeapOut1223Cases.register(s); // I4 Leap Out: 1223-i4out-*, 1223-same-i4out-* (tkcover2-1222)
+                    SsMessages1223Cases.register(s); // Simon Says reset line and Restart Key (tkcover2-1222)
                     QueueLeap1119Cases.register(s); // queueleap-1119
                     // His own use / attack / hotbar swap in the same tick as each P3 aura's packet (1105-same-*, grimsame-1105).
                     SameTickCases.register(s);
@@ -105,6 +106,7 @@ public class BossSuite implements FabricClientGameTest {
                     // M7 P5 with Hypixel's floorless P5 sidebar: dragons tracked, box, tracer, title, end splits (1108-boss-dragons-p5, dragons1108).
                     WitherDragonsP5Cases.register(s);
                     M7Dragons1204Cases.register(s); // m7dragons-fix-1204 (1204-boss-relics-prestart, 1204-boss-dragon-noburst)
+                    DragonLines1229Cases.register(s);
                     AutoDebuff1222Cases.register(s); // autodebuff-restore-1222 (1222-autodebuff-*, 1222-same-autodebuff-*)
                     Ee3RouteGrimCases.register(s); // ee3route-1109
                     R1RouteGrim1203Cases.register(s); // ap3-newroutes-1203-r1 (AP3 route i4 -> S1, crouch through the Breaker window)
