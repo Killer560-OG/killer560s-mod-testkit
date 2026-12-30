@@ -1066,6 +1066,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             s.test("62-argrim-1223-autoclear-keep-slot", c -> caseAutoClear(c, null, false, true));
             RoomPairs1222Cases.register(s); // two automations at once in a clear (1222-pairs-*)
             LateChest1229Cases.register(s); // a chest window 2.5 and 5 s late (62-argrim-1229-latechest*)
+            SneakAhead1229Cases.register(s); // a stacked warp's sneak goes while its boom or breaker waits (62-argrim-1229-turnsneak-warp*)
             s.test("62-argrim-1020-autoclearaura", GrimAutoRoutesTests::caseAutoClearAura); // mod ac-aura-memory-1020
             s.test("62-argrim-1020-acbat", GrimAutoRoutesTests::caseAutoClearBat); // ac-1020
             // sceptre-onetap-seen-bat-1127: the Spirit Sceptre cast with his own action (or a second clearRoom) in the same ticks
@@ -22017,7 +22018,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 new Object[]{frame, new BlockPos(x, y, z)});
     }
 
-    private static void setBlocks(ClientGameTestContext ctx, Map<int[], String> blocks) {
+    static void setBlocks(ClientGameTestContext ctx, Map<int[], String> blocks) {
         List<String> set = ctx.computeOnClient(mc -> {
             Object frame = ModUnderTest.staticCall(FRAME, "current");
             List<String> out = new ArrayList<>();
@@ -22261,7 +22262,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
 
     // ============================================================================================ routes
 
-    private static float relYawTo(int fx, int fz, int tx, int tz) {
+    static float relYawTo(int fx, int fz, int tx, int tz) {
         return (float) Math.toDegrees(Math.atan2(-(tx - fx), tz - fz));
     }
 
@@ -22271,7 +22272,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         return (float) Math.toDegrees(Math.atan2(1.27, horiz));
     }
 
-    private static JsonObject node(String type, int x, int z, float yaw, float pitch) {
+    static JsonObject node(String type, int x, int z, float yaw, float pitch) {
         JsonObject o = new JsonObject();
         o.addProperty("type", type);
         o.addProperty("x", x + 0.5);
@@ -22471,7 +22472,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 label + ": the mob for his attack never came under his crosshair");
     }
 
-    private static boolean waitFor(ClientGameTestContext ctx, int ticks, Supplier<Boolean> cond) {
+    static boolean waitFor(ClientGameTestContext ctx, int ticks, Supplier<Boolean> cond) {
         for (int i = 0; i < ticks; i++) {
             if (cond.get()) {
                 return true;
