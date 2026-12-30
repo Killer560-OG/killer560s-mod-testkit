@@ -163,6 +163,7 @@
 			"dev.testkit.gametest.GrimClearWitherDoorsDig1202Tests",
 			"dev.testkit.gametest.SimAcDoorFace1202Tests",
 			"dev.testkit.gametest.SimApDoorAhead1229Tests",
+			"dev.testkit.gametest.SimImpactGapTests",
 			"dev.testkit.gametest.SimApDoorLeave1225Tests",
 			"dev.testkit.gametest.SimAcTripRetry1126Tests",
 			"dev.testkit.gametest.SimClearNoChain1224Tests",
