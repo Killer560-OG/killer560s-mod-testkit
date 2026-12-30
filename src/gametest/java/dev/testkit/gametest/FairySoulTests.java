@@ -472,6 +472,8 @@ public class FairySoulTests implements FabricClientGameTest {
                     int[] reportsAtDeath = new int[1];
                     long[] logAtDeath = new long[1];
                     boolean[] activeWhileDead = new boolean[1];
+                    // Server teleports seen, ticks still to stay keyless after the last one, keys pressed in them.
+                    int[] teleports = {-1, 0, 0, 0};
                     Result r = runSouls(ctx, scenario, g, 900, tick -> {
                         if (tick == 40) {
                             alarmsAtDeath[0] = alarms(ctx);
@@ -483,6 +485,18 @@ public class FairySoulTests implements FabricClientGameTest {
                         }
                         if (tick > 40) {
                             ctx.runOnClient(mc -> {
+                                int packets = (Integer) Mod.staticCall("util.ServerCorrections", "packetCount");
+                                if (teleports[0] >= 0 && packets != teleports[0]) {
+                                    teleports[1] = 2;
+                                    teleports[3]++;
+                                } else if (teleports[1] > 0 && mc.player != null) {
+                                    teleports[1]--;
+                                    var in = mc.player.input.keyPresses;
+                                    if (in.forward() || in.backward() || in.left() || in.right() || in.jump()) {
+                                        teleports[2]++;
+                                    }
+                                }
+                                teleports[0] = packets;
                                 if (mc.player != null && mc.player.isDeadOrDying()
                                         && dev.testkit.compat.McCompat.screen(mc) instanceof net.minecraft.client.gui.screens.DeathScreen) {
                                     mc.player.respawn();
@@ -498,6 +512,8 @@ public class FairySoulTests implements FabricClientGameTest {
                     boolean staffOrCorrection = log.stream().anyMatch(l -> l.contains("Server correction")
                             || l.contains("turned your camera") || l.contains("[Correction] Auto Fairy Souls: server moved"));
                     boolean respawned = log.stream().anyMatch(l -> l.contains("[AutoWalker] respawned"));
+                    check(teleports[3] > 0, "no respawn teleport seen");
+                    check(teleports[2] == 0, "movement keys held on " + teleports[2] + " tick(s) right after a respawn teleport");
                     scenario.log(r.summary() + String.format(", deaths %d, failsafes %d, active while dead %s, respawned "
                                     + "line %s, alarms since death %d, correction reports since death %d, correction/staff "
                                     + "line %s", deaths, fs, activeWhileDead[0], respawned, alarmDelta, reportDelta,
