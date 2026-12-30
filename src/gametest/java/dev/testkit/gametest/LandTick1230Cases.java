@@ -50,12 +50,16 @@ final class LandTick1230Cases {
     private static void click(Session c, SameTick.Act act, boolean pause, boolean again) {
         int looks = count(c, EXECUTOR, "secretAnswerTurns");
         int clicks = count(c, AURA, "landingClicks");
-        GrimAutoRoutesTests.teleportRow(c, act, () -> GrimAutoRoutesTests.awaitLanding(pause, again,
-                () -> GrimAutoRoutesTests.caseAwaitClick(c, false, act, 250)));
+        GrimAutoRoutesTests.teleportRow(c, act, () -> {
+            // What the mobs of a cast row dropped would meet the await as a picked up item, and nothing is left to click.
+            c.server().command("kill @e[type=item]");
+            GrimAutoRoutesTests.awaitLanding(pause, again, () -> GrimAutoRoutesTests.caseAwaitClick(c, false, act, 250));
+        });
         looks = count(c, EXECUTOR, "secretAnswerTurns") - looks;
         clicks = count(c, AURA, "landingClicks") - clicks;
         c.note("looks inside a teleport answer: " + looks + ", clicks on a landing's own tick: " + clicks);
-        c.check(looks > 0, "no answer carried the click's look");
+        // His press waiting for the tick goes first there: the turn stays out of the answer.
+        c.check(act == SameTick.Act.USE_CLICK || looks > 0, "no answer carried the click's look");
         // Beside his own use, swap or attack the click may give way; the plain rows must have made it on the landing.
         c.check(act != null || clicks > 0, "no click went on the landing's own tick");
     }

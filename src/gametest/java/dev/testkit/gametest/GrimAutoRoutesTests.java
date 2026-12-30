@@ -12649,7 +12649,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         }
     }
 
-    /** {@link #awaitLook} warped, the click due in the landing's own tick (the tick after the accept), his action going in there. */
+    /** {@link #awaitLook} warped, the click due in the landing's own tick (the client tick that also carries the accept), his action going in there. */
     static void awaitLanding(boolean pause, boolean again, Runnable body) {
         awaitLanding = true;
         auraSneakPause = pause;
@@ -12659,7 +12659,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         }
         awaitAgain = again;
         try {
-            awaitClickMax = 1;
+            awaitClickMax = 0;
             awaitWarped = true;
             body.run();
         } finally {
@@ -12858,10 +12858,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     + ": Secret Aura did not flip the lever");
             check(logHas(m, "secrets met"), label + ": the lever click did not meet the await");
             check(landed != null, label + ": the warp did not land (at " + relPos(ctx) + ")");
-            check(land >= 0 && click > land && use > click, label + ": landing, aura click and warp use not on the wire in "
+            check(land >= 0 && (awaitWarped ? click >= land : click > land) && use > click, label + ": landing, aura click and warp use not on the wire in "
                     + "that order (accept t" + land + ", click t" + click + ", use t" + use + ")");
             if (act == null) {
-                if (awaitWarped) {
+                if (awaitWarped && !awaitLanding) {
                     int turn = -1;
                     for (Sample x : s) {
                         if (turn < 0 && x.tick() > land && (x.out().contains("move_player_pos_rot") || x.out().contains("move_player_rot"))) {
