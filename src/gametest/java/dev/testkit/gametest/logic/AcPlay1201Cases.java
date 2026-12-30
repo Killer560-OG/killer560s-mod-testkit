@@ -11,9 +11,9 @@ import java.util.Map;
 /**
  * acplay-1201 (killer560's four Auto Clear runs of 2026-12-01), pure, both jars:
  * <ul>
- *   <li>1201-logic-acplay-insta: an insta clear is worth at least the kill clear it replaces, measured from the landing
- *   (Autopilot.instaSave; 1.9 s median kill against 0.55 s insta in his insta-clear.json). Before, a room with a ~1 s
- *   learned clear was credited about 0.4 s or nothing, so Mossy went last and was shown by the Waterfall visit.</li>
+ *   <li>1201-logic-acplay-insta: an insta clear is credited what it saves of the clear the plan charges, times how often it
+ *   comes (Autopilot.instaSave; 26 of 41 in 37 clears of 2026-12-29 and 30), never nothing. Credited 1.2 s flat for a fast
+ *   room, the plan took detours for insta clears that saved 0.5 s.</li>
  *   <li>1201-logic-acplay-keyhold: "nothing left" after a clear does not wait for a key that was already picked up during
  *   it (Autopilot.keyHoldAfterClear; run 1 held 19 ticks after Granite with the Blood Key in hand).</li>
  *   <li>1201-logic-acplay-quiz: the Quiz Solver never takes Oruo's "Question #1" header as the question (run 2 learned an
@@ -31,7 +31,9 @@ final class AcPlay1201Cases {
         double fast = ((Number) Mod.staticCall(A, "instaSave", 1.0)).doubleValue();
         double slow = ((Number) Mod.staticCall(A, "instaSave", 6.0)).doubleValue();
         c.note("insta saving: 1.0 s clear " + fast + " s, 6.0 s clear " + slow + " s");
-        c.check("a 1 s learned clear still saves over a second as an insta clear", fast >= 1.0, String.valueOf(fast));
+        double tiny = ((Number) Mod.staticCall(A, "instaSave", 0.1)).doubleValue();
+        c.check("a 1 s clear saves about half a second, not more than it costs", fast > 0.4 && fast < 0.7, String.valueOf(fast));
+        c.check("the fastest room is still credited", tiny > 0 && tiny < fast, String.valueOf(tiny));
         c.check("a slow room saves more", slow > fast, slow + " vs " + fast);
         c.check("never more than the clear itself", slow < 6.0, String.valueOf(slow));
     }
