@@ -40,6 +40,7 @@ public final class LagSpike {
     private static final String BEFORE = "packet_handler";
 
     private static volatile long armedMs = 0L;
+    private static volatile boolean pearlOnly = false;
     private static volatile long startedAt = 0L;
     private static volatile long releasedAt = 0L;
     private static volatile int held = 0;
@@ -52,7 +53,14 @@ public final class LagSpike {
         startedAt = 0L;
         releasedAt = 0L;
         held = 0;
+        pearlOnly = false;
         armedMs = ms;
+    }
+
+    /** As {@link #armOnNextUse}, but only a use with an ender pearl in hand starts the spike. */
+    public static void armOnNextPearl(long ms) {
+        armOnNextUse(ms);
+        pearlOnly = true;
     }
 
     /** Cancels an armed spike that has not started. */
@@ -78,7 +86,8 @@ public final class LagSpike {
     /** From the outbound tap, on whatever thread sends. */
     public static void onOutbound(Packet<?> packet) {
         long ms = armedMs;
-        if (ms <= 0L || !(packet instanceof ServerboundUseItemPacket)) {
+        if (ms <= 0L || !(packet instanceof ServerboundUseItemPacket)
+                || pearlOnly && !Minecraft.getInstance().player.getMainHandItem().is(net.minecraft.world.item.Items.ENDER_PEARL)) {
             return;
         }
         armedMs = 0L;
