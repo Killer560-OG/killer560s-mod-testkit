@@ -1834,7 +1834,9 @@ public final class SimPuzzleSolveTests {
             countEarlyWorking(ctx);
             ctx.runOnClient(mc -> {
                 configure(true, true);
-                dev.testkit.gametest.mod.Needs.need("puzzle", spec.slug());
+                if (caseExtra == null || !caseExtra.autoOff()) {
+                    dev.testkit.gametest.mod.Needs.need("puzzle", spec.slug());
+                }
             });
             if (atMapDoor) {
                 // Stands in for the Interactive Map's path ending here: ClearExecutor moves these three when a path ends
