@@ -112,6 +112,7 @@ public class SimAcRushTick1228Tests implements FabricClientGameTest {
     }
 
     private void floor(ClientGameTestContext ctx, String name) {
+        Report.caseStarted(name);
         List<String> bad = new ArrayList<>();
         List<String> facts = new ArrayList<>();
         Deque<AutoCloseable> back = new ArrayDeque<>();
@@ -157,7 +158,6 @@ public class SimAcRushTick1228Tests implements FabricClientGameTest {
             }
             String detail = String.join("; ", facts) + (bad.isEmpty() ? "" : " | FAILED: " + String.join("; ", bad));
             System.out.println("[" + name + "] " + (bad.isEmpty() ? "PASS" : "FAIL") + " - " + detail);
-            Report.caseStarted(name);
             Report.caseFinished(name, bad.isEmpty() ? "PASS" : "FAIL", "n/a (singleplayer)", detail, List.of(), List.of());
             SuiteVerdict.finished(name);
             bad.forEach(b -> all.add(name + ": " + b));
