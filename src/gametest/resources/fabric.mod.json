@@ -337,6 +337,7 @@
 			"dev.testkit.gametest.SimSellFull1223Tests",
 			"dev.testkit.gametest.SimMobFloorTests",
 			"dev.testkit.gametest.SimAcQuiz1117Tests",
+			"dev.testkit.gametest.SimQuizLast1230Tests",
 			"dev.testkit.gametest.SimAp1126Tests",
 			"dev.testkit.gametest.SimApRoomPick1130Tests",
 			"dev.testkit.gametest.SimStcPuzzles1228Tests",
