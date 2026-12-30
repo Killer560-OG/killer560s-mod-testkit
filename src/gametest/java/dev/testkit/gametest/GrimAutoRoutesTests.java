@@ -1075,6 +1075,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             LateChest1229Cases.register(s); // a chest window 2.5 and 5 s late (62-argrim-1229-latechest*)
             TurnSneak1229Cases.register(s); // the aura turn and the route sneak go ahead (62-argrim-1229-turnsneak*)
             SneakAhead1229Cases.register(s); // a stacked warp's sneak goes while its boom or breaker waits (62-argrim-1229-turnsneak-warp*)
+            BackpackKit1230Cases.register(s); // a boom skipped for a Superboom in the backpack says so once
             s.test("62-argrim-1020-autoclearaura", GrimAutoRoutesTests::caseAutoClearAura); // mod ac-aura-memory-1020
             s.test("62-argrim-1020-acbat", GrimAutoRoutesTests::caseAutoClearBat); // ac-1020
             // sceptre-onetap-seen-bat-1127: the Spirit Sceptre cast with his own action (or a second clearRoom) in the same ticks
