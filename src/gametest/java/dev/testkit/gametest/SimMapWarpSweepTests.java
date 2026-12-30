@@ -88,6 +88,14 @@ public class SimMapWarpSweepTests extends SimMapWarpTests {
                     continue;
                 }
                 moved += centered.end.equals(plain.end) ? 0 : 1;
+                // Edges with no firm aim are banned as searches meet them, so a plan made first can use what no later one
+                // may: a shorter plain count stands only if plain still finds it after the preferred plan.
+                if (centered.path.size() > plain.path.size()) {
+                    plain = ctx.computeOnClient(mc -> plan(mc, start, t, false));
+                    if (plain == null) {
+                        continue;
+                    }
+                }
                 // A hop that holds only at its exact aim is the one allowed reason to be longer: left out by this plan, or
                 // the plain one ran out of firm-up attempts and kept it while this one is firm.
                 if (centered.path.size() > plain.path.size() && centered.leftOut == 0 && (!plain.fragile || centered.fragile)) {

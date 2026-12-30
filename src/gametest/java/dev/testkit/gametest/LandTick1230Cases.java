@@ -1,5 +1,6 @@
 package dev.testkit.gametest;
 
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import dev.testkit.gametest.hx.Session;
 import dev.testkit.gametest.mod.Mod;
 
@@ -30,6 +31,7 @@ final class LandTick1230Cases {
         Pairs1222.both(s, "62-argrim-1230-landtick-click-same-swap", c -> click(c, SameTick.Act.SWAP, false, false));
         Pairs1222.both(s, "62-argrim-1230-landtick-click-same-openclick", c -> click(c, SameTick.Act.OPEN_CLICK, false, false));
         Pairs1222.both(s, "62-argrim-1230-landtick-click-same-tp", c -> click(c, SameTick.Act.TP, false, false));
+        Pairs1222.both(s, "62-argrim-1230-landtick-click-same-resneak", LandTick1230Cases::resneak);
         Pairs1222.both(s, "62-argrim-1230-landtick-cast", c -> cast(c, null, false));
         Pairs1222.both(s, "62-argrim-1230-landtick-cast-same-second", c -> cast(c, null, true));
         Pairs1222.both(s, "62-argrim-1230-landtick-cast-same-useclick", c -> cast(c, SameTick.Act.USE_CLICK, false));
@@ -79,5 +81,100 @@ final class LandTick1230Cases {
         c.note("landings answered with the cast's look: " + looks + ", casts in the tick of their own swap: " + casts);
         c.check(act != null || looks > 0 && casts > 0, "no cast went on a landing's own tick (" + looks + " look(s) in an answer, "
                 + casts + " cast(s) with their swap)");
+    }
+
+    /**
+     * The sneak goes down again right behind the first warp's use, and the landing's click falls in that tick. The node waits
+     * for the lever and an item: the click stays on the landing's tick, the sneak stays down for the pickup, and the warp
+     * behind it lands on a second lever, clicked on that landing's tick too.
+     */
+    private static void resneak(Session c) {
+        for (int attempt = 1; !resneakOnce(c); attempt++) {
+            c.check(attempt < 6, "no try had the sneak and the click in one tick (nothing tested)");
+            c.note("try " + attempt + ": the landing came a tick behind the sneak, staged again");
+        }
+    }
+
+    /** False when the server answered the warp a tick later, so the sneak and the click had a tick each. */
+    private static boolean resneakOnce(Session c) {
+        ClientGameTestContext ctx = c.ctx();
+        int f = GrimAutoRoutesTests.F;
+        String cheat = "com.killer560.hub.cheatutils.CheatUtilsConfig";
+        GrimAutoRoutesTests.resetRoutes(ctx);
+        GrimAutoRoutesTests.arena(ctx, false);
+        c.server().command("kill @e[type=item]");
+        ctx.runOnClient(mc -> {
+            ModUnderTest.staticCall("com.killer560.hub.autoroutes.RouteRunMemory", "reset", new Class<?>[]{}, new Object[]{});
+            ModUnderTest.staticCall(AURA, "reset", new Class<?>[]{String.class}, new Object[]{"testkit resneak"});
+        });
+        int[][] levers = {{16, 4}, {16, 16}};
+        java.util.Map<int[], String> on = new java.util.LinkedHashMap<>();
+        java.util.Map<int[], String> off = new java.util.LinkedHashMap<>();
+        for (int[] l : levers) {
+            on.put(new int[]{l[0], f, l[1]}, "minecraft:stone");
+            on.put(new int[]{l[0], f + 1, l[1]}, "minecraft:lever[face=floor,facing=north,powered=false]");
+            off.put(new int[]{l[0], f + 1, l[1]}, "minecraft:air");
+            off.put(new int[]{l[0], f, l[1]}, "minecraft:air");
+        }
+        GrimAutoRoutesTests.setBlocks(ctx, on);
+        com.google.gson.JsonObject both = GrimAutoRoutesTests.ew(14, 6, 14, 14, false);
+        com.google.gson.JsonObject one = GrimAutoRoutesTests.ew(14, 14, 6, 14, false);
+        for (com.google.gson.JsonObject w : java.util.List.of(both, one)) {
+            w.addProperty("awaitEnabled", true);
+            w.addProperty("await", "SECRET");
+            w.addProperty("amount", w == both ? 2 : 1);
+        }
+        int clicks0 = count(c, AURA, "landingClicks");
+        int kept0 = count(c, EXECUTOR, "pickupCrouchTicks");
+        try {
+            GrimAutoRoutesTests.tpRel(ctx, 6.5, 6.5, GrimAutoRoutesTests.relYawTo(6, 6, 14, 6), GrimAutoRoutesTests.pitchTo(6, 6, 14, 6));
+            ctx.runOnClient(mc -> {
+                Object cfg = ModUnderTest.config(cheat);
+                ModUnderTest.set(cfg, "setAuraLevers", true);
+                ModUnderTest.set(cfg, "setSecretAuraEnabled", true);
+            });
+            long m = LogTap.mark();
+            GrimAutoRoutesTests.startSampling(ctx);
+            GrimAutoRoutesTests.writeRoute(ctx, java.util.List.of(GrimAutoRoutesTests.ew(6, 6, 14, 6, true), both, one));
+            c.check(GrimAutoRoutesTests.waitLanded(ctx, 14, 6, 60) != null, "never landed on the first lever's node");
+            ctx.waitTicks(15);   // past the ticks a secret click alone keeps the sneak for
+            c.server().command("execute at @p run summon minecraft:item ~ ~0.1 ~ {Item:{id:\"minecraft:stone\",count:1,"
+                    + "components:{\"minecraft:custom_name\":\"Decoy\"}},PickupDelay:0s,NoGravity:1b,Motion:[0d,0d,0d]}");
+            boolean done = GrimAutoRoutesTests.waitFor(ctx, 80, () -> GrimAutoRoutesTests.logHas(m, "complete"));
+            ctx.waitTicks(10);
+            java.util.List<GrimAutoRoutesTests.Sample> s = GrimAutoRoutesTests.stopSampling(ctx);
+            GrimAutoRoutesTests.printTrace("resneak", s);
+            java.util.List<Integer> uses = new java.util.ArrayList<>();
+            java.util.List<Integer> hits = new java.util.ArrayList<>();
+            java.util.List<Integer> inputs = new java.util.ArrayList<>();
+            java.util.List<Integer> standing = new java.util.ArrayList<>();
+            for (GrimAutoRoutesTests.Sample x : s) {
+                for (String p : x.out()) {
+                    if (p.equals("use_item")) uses.add(x.tick());
+                    if (p.equals("use_item_on")) hits.add(x.tick());
+                    if (p.equals("player_input")) inputs.add(x.tick());
+                }
+                if (!x.shift()) standing.add(x.tick());
+            }
+            int clicks = count(c, AURA, "landingClicks") - clicks0;
+            int kept = count(c, EXECUTOR, "pickupCrouchTicks") - kept0;
+            String line = "warps " + uses + ", lever clicks " + hits + ", inputs " + inputs + ", standing " + standing
+                    + ", clicks on a landing's tick " + clicks + ", wait ticks kept crouched " + kept;
+            c.note(line);
+            c.check(done && uses.size() == 3 && hits.size() == 2, "the route did not make 3 warps and 2 clicks - " + line);
+            c.check(clicks == 2, "a lever was not clicked on its landing's own tick - " + line);
+            c.check(kept > 0, "no tick of the item wait was kept crouched - " + line);
+            int down = inputs.stream().filter(t -> t > uses.get(0)).findFirst().orElse(-1);
+            c.check(down >= 0 && down <= hits.get(0), "the sneak did not go down behind the first warp - " + line);
+            c.check(inputs.stream().noneMatch(t -> t > down && t <= uses.get(2)) && standing.stream().noneMatch(t -> t > down && t <= uses.get(2)),
+                    "the sneak was let go before the last warp - " + line);
+            GrimAutoRoutesTests.noteFlags(c, s);
+            return down == hits.get(0);
+        } finally {
+            ctx.runOnClient(mc -> ModUnderTest.turnOff(cheat, "setSecretAuraEnabled"));
+            c.server().command("kill @e[type=item]");
+            GrimAutoRoutesTests.setBlocks(ctx, off);
+            GrimAutoRoutesTests.resetRoutes(ctx);
+        }
     }
 }

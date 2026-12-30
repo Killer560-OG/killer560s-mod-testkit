@@ -88,18 +88,11 @@ final class LastRoom1202Cases {
                 "Entrance");
         c.check("a cheaper room behind it (0.8 s) does not stop it", like != null
                 && "Chains".equals(Mod.call(like, "room")), String.valueOf(like));
-        if (!has("autosecret.Autopilot", "handClear")) {
-            c.check("the saving is priced by killing the room (Autopilot.handClear)", false, "missing");
-            return;
-        }
-        double mines = hand("Mines");
-        double wizard = hand("Wizard");
-        double chains = hand("Overgrown Chains");
-        c.note("killing by hand: Mines " + mines + " s, Wizard " + wizard + " s, Overgrown Chains " + chains + " s");
-        c.check("Mines costs about its 4.4 s", mines > 3.6 && mines < 5.4, String.valueOf(mines));
-        c.check("Mines costs more than Wizard, Wizard more than Overgrown Chains", mines > wizard && wizard > chains, "");
-        c.check("a room the table lacks keeps its estimate",
-                (Double) Mod.staticCall("autosecret.Autopilot", "handClear", Double.NaN, 2.5) == 2.5, "");
+        double mines = saved("Mines");
+        double wizard = saved("Wizard");
+        double chains = saved("Overgrown Chains");
+        c.note("saved: Mines " + mines + " s, Wizard " + wizard + " s, Overgrown Chains " + chains + " s");
+        c.check("Mines saves more than Wizard, Wizard more than Overgrown Chains", mines > wizard && wizard > chains, "");
     }
 
     static void bloodKeyHeld(LogicCase c) throws Exception {
@@ -162,9 +155,10 @@ final class LastRoom1202Cases {
         c.check("between two rooms left it adds only the stop", onWay == 10.0, String.valueOf(onWay));
     }
 
-    private static double hand(String room) throws Exception {
-        double t = (Double) Mod.staticCall("autoclear.RoomClearTable", "seconds", room);
-        return (Double) Mod.staticCall("autosecret.Autopilot", "handClear", t, 1.0);
+    /** What an insta clear of {@code room} is credited while a clear is learned at 1 s. */
+    private static double saved(String room) throws Exception {
+        double t = (Double) Mod.staticCall("autoclear.RoomClearTable", "scaled", room, 1.0);
+        return ((Number) Mod.staticCall("autosecret.Autopilot", "instaSave", t)).doubleValue();
     }
 
     private static boolean has(String cls, String method) throws Exception {

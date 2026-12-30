@@ -130,7 +130,7 @@ final class TurnSneak1229Cases {
         }
     }
 
-    /** Seven levers round him with his inventory click until it meets a lever click, or a teleport onto his own spot every fourth tick. */
+    /** Seven levers round him with his inventory click, or a teleport onto his own spot, every fourth tick. */
     private static void around(Session c, SameTick.Act act) {
         ClientGameTestContext ctx = c.ctx();
         GrimAutoRoutesTests.resetRoutes(ctx);
@@ -144,11 +144,9 @@ final class TurnSneak1229Cases {
         GrimAutoRoutesTests.setBlocks(ctx, levers);
         GrimAutoRoutesTests.tpRel(ctx, 15.5, z + 0.5, 0f, 0f);
         ctx.waitTicks(10);
-        // His menu click in every tick until one shares the aura's: every 4th could keep between two of its clicks for good.
-        SameTick st = ctx.computeOnClient(mc -> {
-            SameTick t = SameTick.start(act, act == SameTick.Act.OPEN_CLICK ? 1 : 4, p -> p instanceof ServerboundUseItemOnPacket, 7, 8);
-            return act == SameTick.Act.OPEN_CLICK ? t.untilMet(40) : t;
-        });
+        SameTick st = ctx.computeOnClient(mc -> SameTick.start(act,
+                // His inventory every tick: the aura clicks its seven levers once each, and every fourth tick could miss all of them.
+                act == SameTick.Act.OPEN_CLICK ? 1 : 4, p -> p instanceof ServerboundUseItemOnPacket, 7, 8));
         try {
             ctx.runOnClient(mc -> {
                 ModUnderTest.staticCall(AURA, "reset", new Class<?>[]{String.class}, new Object[]{"testkit turnsneak " + act});

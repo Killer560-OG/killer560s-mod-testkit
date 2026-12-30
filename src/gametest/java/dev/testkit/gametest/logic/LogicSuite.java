@@ -273,6 +273,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.run(ctx, "1216-logic-ac3fix", Ac3Fix1216Cases::ac3fix);
         LogicCase.run(ctx, "1216-logic-autopilot-cryptcap", CryptCap1216Cases::cryptcap);
         LogicCase.run(ctx, "1226-logic-autocrypt-notomb", CryptNoTomb1226Cases::noTomb);
+        LogicCase.run(ctx, "1230-logic-ap-cryptprice", CryptPrice1230Cases::cryptprice);
         // ---- a trip search queued behind the floor graph warm-up starts within one slice (mod acwaits5-1122), TEST thread
         LogicCase.runOffClient(ctx, "1122-logic-warm-yield", WarmYieldCases::yieldToTrip);
         // ---- the aim's block test and a block reader make no garbage to speak of (mod etheralloc-1229), TEST thread
@@ -411,6 +412,11 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.runOffClient(ctx, "1227-logic-ap-quizfill", RoomOrder1227Cases::quizFill);
         LogicCase.runOffClient(ctx, "1228-logic-ap-ttttail", RoomOrder1227Cases::tttTail);
         LogicCase.runOffClient(ctx, QuizWait1230Cases.NAME, QuizWait1230Cases::run);
+        LogicCase.runOffClient(ctx, "1230-logic-everymap-wait", EveryMap1230Cases::inWait);
+        LogicCase.runOffClient(ctx, "1230-logic-everymap-ways", EveryMap1230Cases::ways);
+        LogicCase.runOffClient(ctx, Playout1230Cases.NAME, Playout1230Cases::run);
+        LogicCase.runOffClient(ctx, "1230-logic-ap-instaorder", EveryMapB1230Cases::instaOrder);
+        LogicCase.runOffClient(ctx, "1230-logic-ap-herecharges", EveryMapB1230Cases::hereCharges);
         LogicCase.run(ctx, "1227-logic-ap-doorprice", RoomOrder1227Cases::doorPrice);
         LogicCase.run(ctx, "1227-logic-ap-missedorder", RoomOrder1227Cases::missedOrder);
         LogicCase.runOffClient(ctx, "1208-logic-icepath-hitbox-config", IcePathHitbox1208Cases::config);

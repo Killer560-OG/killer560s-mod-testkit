@@ -158,7 +158,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     }
 
     /** The trace of a sampled stretch, for the log: every tick that sent something other than a plain move. */
-    private static void printTrace(String label, List<Sample> s) {
+    static void printTrace(String label, List<Sample> s) {
         for (Sample x : s) {
             List<String> interesting = x.out().stream()
                     .filter(p -> !p.startsWith("move_player") && !p.equals("client_tick_end") && !p.equals("pong")
@@ -1085,6 +1085,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             BackpackKit1230Cases.register(s); // a boom skipped for a Superboom in the backpack says so once
             AcWalkOut1230Cases.register(s); // Auto Clear walks out of a post before it plans again
             LandTick1230Cases.register(s); // an await click and a cast in place on the landing's own tick (62-argrim-1230-landtick*)
+            PickupCrouch1230Cases.register(s); // a pickup await keeps the route sneak (62-argrim-1230-pickupcrouch*)
             BoomAnswer1230Cases.register(s); // a landing on a Superboom node taps on the answer's own look (62-argrim-1230-boomanswer*)
             s.test("62-argrim-1020-autoclearaura", GrimAutoRoutesTests::caseAutoClearAura); // mod ac-aura-memory-1020
             s.test("62-argrim-1020-acbat", GrimAutoRoutesTests::caseAutoClearBat); // ac-1020
@@ -11760,6 +11761,18 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             long mark = LogTap.mark();
             tpRelNow(ctx, 5.5, 6.5, 0f, 0f);
             waitFor(ctx, 20, () -> ctx.computeOnClient(mc -> mc.player.position().distanceTo(spot) < 0.5));
+            if (act == dev.testkit.gametest.SameTick.Act.TP) {
+                // The teleport onto the node is ticks ahead of the use (the sneak goes first): teleport him where he is,
+                // once a tick, until one of his accepts is in a tick the route sends in.
+                dev.testkit.gametest.SameTick tp = st;
+                int[] sent = {0};
+                waitFor(ctx, 20, () -> {
+                    if (tp.both() == 0 && sent[0]++ < 14) {
+                        c.server().command("execute as @a at @s run tp @s ~ ~ ~");
+                    }
+                    return tp.both() > 0 || sent[0] > 14;
+                });
+            }
             Vec3 first = ctx.computeOnClient(mc -> mc.player.position());
             boolean landed = waitFor(ctx, 120, () -> ctx.computeOnClient(mc -> mc.player.position().distanceTo(at3[1]) < 0.6));
             boolean back = again && waitFor(ctx, 60, () -> ctx.computeOnClient(mc -> mc.player.position().distanceTo(at3[2]) < 0.6));
@@ -22580,7 +22593,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     }
 
     /** Pitch from a sneaking eye over block (fx,fz) down onto the top center of the floor block at (tx,tz). */
-    private static float pitchTo(int fx, int fz, int tx, int tz) {
+    static float pitchTo(int fx, int fz, int tx, int tz) {
         double horiz = Math.hypot(tx - fx, tz - fz);
         return (float) Math.toDegrees(Math.atan2(1.27, horiz));
     }
