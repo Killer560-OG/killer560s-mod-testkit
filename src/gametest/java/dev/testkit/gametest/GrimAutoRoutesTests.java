@@ -12846,6 +12846,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                         t.allow(3);
                     } else if (stick) {
                         t.heldOnly();
+                    } else if (awaitLanding && act == dev.testkit.gametest.SameTick.Act.SWAP) {
+                        t.untilMet(4);   // the server may answer the warp a tick later: his one swap would fall before the landing
                     } else {
                         t.allow(1);
                     }
