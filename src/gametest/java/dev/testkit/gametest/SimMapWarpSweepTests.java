@@ -88,8 +88,9 @@ public class SimMapWarpSweepTests extends SimMapWarpTests {
                     continue;
                 }
                 moved += centered.end.equals(plain.end) ? 0 : 1;
-                // A plan left out for a hop that holds only at its exact aim is the one allowed reason to be longer.
-                if (centered.path.size() > plain.path.size() && centered.leftOut == 0) {
+                // A hop that holds only at its exact aim is the one allowed reason to be longer: left out by this plan, or
+                // the plain one ran out of firm-up attempts and kept it while this one is firm.
+                if (centered.path.size() > plain.path.size() && centered.leftOut == 0 && (!plain.fragile || centered.fragile)) {
                     longer.add("start " + from + " tile " + t + " " + centered.path.size() + " warps, not "
                             + plain.path.size());
                 }
@@ -105,7 +106,7 @@ public class SimMapWarpSweepTests extends SimMapWarpTests {
         }
     }
 
-    private record Plan(List<?> path, String end, int leftOut) {
+    private record Plan(List<?> path, String end, int leftOut, boolean fragile) {
     }
 
     /** A start at his own position. */
@@ -154,7 +155,7 @@ public class SimMapWarpSweepTests extends SimMapWarpTests {
             Object last = path.get(path.size() - 1);
             var hop = last.getClass();
             return new Plan(path, hop.getField("yaw").get(last) + " " + hop.getField("pitch").get(last),
-                    (Integer) get(graph.getClass(), graph, "leftOut"));
+                    (Integer) get(graph.getClass(), graph, "leftOut"), (Boolean) get(graph.getClass(), graph, "fragileLeft"));
         } catch (ReflectiveOperationException e) {
             throw new AssertionError("tile " + tile + ": " + e + (e.getCause() == null ? "" : " - " + e.getCause()),
                     e);
