@@ -70,15 +70,20 @@ public class SimAcStrayCleared1227Tests implements FabricClientGameTest {
                             premise[0] = ctx.computeOnClient(mc -> p.a().equals(home(mc.level, a1[0]))
                                     && p.a().equals(home(mc.level, a2[0])) ? null : "A's mobs lost their home");
                             SimAcLooking1127.kill(ctx, own[0]);
-                            roomState(ctx, "markCleared", p.b());
-                            ctx.runOnClient(mc -> tombToDo(p.b(), p.in().below()));
+                            // One client task: a tick between the two ends the clear before the tomb is there.
+                            ctx.runOnClient(mc -> {
+                                ModUnderTest.staticCall("com.killer560.hub.roomsim.SimRoomState", "markCleared",
+                                        new Class<?>[]{String.class}, new Object[]{p.b()});
+                                tombToDo(p.b(), p.in().below());
+                            });
                         }
                     } else if (t - at[2] > HUNG) {
                         ctx.runOnClient(mc -> ModUnderTest.staticCall(AUTO, "cancel"));
                     }
                 });
         long taken = LogTap.since(mark).stream().filter(l -> l.contains("counts as " + p.b() + "'s mob (wandered out)")).count();
-        long tomb = LogTap.since(mark).stream().filter(l -> l.contains("[AutoClear] Prince: ")).count();
+        long tomb = LogTap.since(mark).stream().filter(l -> l.contains("[AutoClear] Prince: tomb at "
+                + p.in().below().toShortString() + " opened")).count();
         boolean stand = ctx.computeOnClient(mc -> SimAcLooking1127.aliveOnClient(mc, a1[0])
                 && SimAcLooking1127.aliveOnClient(mc, a2[0]));
         int took = r.ticks - at[2];
