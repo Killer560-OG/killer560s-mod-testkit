@@ -36,6 +36,7 @@ public class HxSuite implements FabricClientGameTest {
                 s -> {
                     ModUnderTest.require("killer560smod");
                     HxDungeonCases.register(s);
+                    HxShareSite1229Cases.register(s); // 1229-hx-sharesite-stale-clock (mod sharesiteflake-1229)
                     HxTimerbugs1216Cases.register(s);
                     HxAcDoorOnly1115Cases.register(s);
                     HxAcDoorLand1228Cases.register(s);
@@ -45,6 +46,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxHalfTaken1222Cases.register(s);
                     HxStray1125Cases.register(s);
                     HxShortHop1225Cases.register(s);
+                    HxPlainDoor1229Cases.register(s);
                     HxWarp1224Cases.register(s);
                     HxAuraClose1203Cases.register(s);
                     HxPuzzleClose1202Cases.register(s);
@@ -294,6 +296,8 @@ public class HxSuite implements FabricClientGameTest {
                     HxChestLid1223Cases.register(s);
                     // Auto Blaze closes its secret chest's window (1202-same-blazechest-*, 1202-blazechest-his-window, mod blazechest-1202).
                     HxBlazeChest1202Cases.register(s);
+                    // An aura and a puzzle click one chest before its window is back: still closed (1229-chest-twoclicks-*, mod acloss-1229).
+                    HxChestTwoClicks1229Cases.register(s);
                     // Auto Creeper Beams' melee solving a room, with his use / dig / scroll / forward key / teleport in its ticks (1223-hx-beamsmelee-same-*, mod puzzlespeed-beams-1223).
                     HxBeamsMelee1223Cases.register(s);
                     // ShortWalk crouches the step a full key would overshoot at speed 0.6 (1216-hx-shortwalk-highspeed, 1216-same-shortwalk-crouch-*, mod blazewalk-crouch-1216).

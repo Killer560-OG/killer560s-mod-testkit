@@ -1,5 +1,7 @@
 package dev.testkit.gametest;
 
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.decoration.ArmorStand;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 
 import java.util.ArrayList;
@@ -466,6 +468,88 @@ public final class SimPuzzleSpeedTests {
         @Override
         SolveExtra extra() {
             return new BlazeLate();
+        }
+    }
+
+    /**
+     * 93-solve-lowerblaze-resent (mod realpuzzles-1229; his clear of 2026-12-29: Hypixel sent the room's name stands again
+     * under the same ids right after the solver listed them, the list read empty until its every-5th-tick scan and the
+     * entry warp's arrival and first shot waited with it). Five times, at different phases of that scan, every listed stand
+     * is replaced by a copy under its id as the client does for a repeated spawn packet, and one tick later the solver
+     * must list all ten again, as new objects. A mod before the fix lists none on most of the rounds. The room is then solved.
+     */
+    static final class BlazeResent extends BlazeTimed {
+        private final List<Integer> after = new ArrayList<>();
+        private final List<Integer> before = new ArrayList<>();
+
+        private static int listed(ClientGameTestContext ctx) {
+            return ctx.computeOnClient(mc -> ((List<?>) ModUnderTest.staticCall(
+                    "com.killer560.hub.puzzlesolvers.BlazeSolverFeature", "getOrderedBlazes", new Class<?>[0], new Object[0])).size());
+        }
+
+        private static void resend(ClientGameTestContext ctx) {
+            ctx.runOnClient(mc -> {
+                List<ArmorStand> stands = new ArrayList<>();
+                for (Entity e : mc.level.entitiesForRendering()) {
+                    if (e instanceof ArmorStand a && a.getCustomName() != null && a.getCustomName().getString().contains("Blaze")) {
+                        stands.add(a);
+                    }
+                }
+                for (ArmorStand o : stands) {
+                    ArmorStand n = new ArmorStand(mc.level, o.getX(), o.getY(), o.getZ());
+                    n.setId(o.getId());
+                    n.setUUID(o.getUUID());
+                    // What the spawn and data packets carry: name, marker, invisible, floating, and where relative moves start.
+                    n.getEntityData().assignValues(o.getEntityData().getNonDefaultValues());
+                    n.syncPacketPositionCodec(o.getX(), o.getY(), o.getZ());
+                    mc.level.addEntity(n);
+                }
+            });
+        }
+
+        @Override
+        void beforeAutoOn(ClientGameTestContext ctx) {
+            ctx.waitTicks(20);
+            for (int round = 0; round < 5; round++) {
+                ctx.waitTicks(6 + round);
+                before.add(listed(ctx));
+                resend(ctx);
+                ctx.waitTicks(1);
+                after.add(listed(ctx));
+            }
+            ctx.waitTicks(10);
+        }
+
+        @Override
+        String verdict(ClientGameTestContext ctx, int solvedAt) {
+            List<String> bad = new ArrayList<>();
+            if (!before.equals(List.of(10, 10, 10, 10, 10))) {
+                bad.add("premise: the list did not hold the room's 10 before each resend " + before);
+            }
+            if (!after.equals(List.of(10, 10, 10, 10, 10))) {
+                bad.add("one tick after the stands were sent again the solver listed " + after + ", not 10 each time");
+            }
+            String rest = super.verdict(ctx, solvedAt);
+            if (rest != null) {
+                bad.add(rest);
+            }
+            return bad.isEmpty() ? null : String.join("; ", bad);
+        }
+
+        @Override
+        String summary() {
+            return "listed before each resend " + before + ", one tick after " + after + "; " + super.summary();
+        }
+    }
+
+    public static final class LowerBlazeResent extends BlazeSpeedBase {
+        public LowerBlazeResent() {
+            super("lowerblaze-resent", "Lower Blaze");
+        }
+
+        @Override
+        SolveExtra extra() {
+            return new BlazeResent();
         }
     }
 

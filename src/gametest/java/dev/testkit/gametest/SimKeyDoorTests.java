@@ -79,6 +79,9 @@ public class SimKeyDoorTests implements FabricClientGameTest {
         Scenario.ensureRoomDatabase(ctx);
         ctx.runOnClient(mc -> ModUnderTest.staticCall(ROOM_LIBRARY, "forceReload"));
         ctx.waitFor(mc -> (Boolean) ModUnderTest.staticCall(ROOM_LIBRARY, "isReady"), 2400);
+        // The two doors can lie a long room apart: the whole floor has to be on the client, set before the world opens.
+        int renderBefore = ctx.computeOnClient(mc -> mc.options.renderDistance().get());
+        ctx.runOnClient(mc -> mc.options.renderDistance().set(16));
         try {
             body(ctx);
         } catch (Throwable t) {
@@ -96,6 +99,7 @@ public class SimKeyDoorTests implements FabricClientGameTest {
                 }
             });
             leave(ctx);
+            ctx.runOnClient(mc -> mc.options.renderDistance().set(renderBefore));
         }
         if (!all.isEmpty()) {
             throw new AssertionError(String.join(" | ", all));
@@ -127,6 +131,7 @@ public class SimKeyDoorTests implements FabricClientGameTest {
         ctx.waitFor(mc -> McCompat.screen(mc) == null, 1200);
         ctx.waitFor(mc -> mc.player.onGround() && !mc.level.getBlockState(mc.player.blockPosition().below()).isAir(), 2400);
         ctx.waitTicks(40);
+        FloorChunks.await(ctx);
         Plan p = ctx.computeOnClient(SimKeyDoorTests::plan);
         println("plan: " + p);
         if (p.problem != null) {
