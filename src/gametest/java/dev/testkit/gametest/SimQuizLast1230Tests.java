@@ -22,8 +22,6 @@ public class SimQuizLast1230Tests implements FabricClientGameTest {
     private static final String AS = "com.killer560.hub.autosecret.AutoSecretFeature";
     private static final String QUIZ_STATE = "com.killer560.hub.puzzlesolvers.QuizState";
     private static final String SIM_FLOOR = "com.killer560.hub.roomsim.SimMobFloor";
-    /** Ticks before question 3 opens in which no room fits any more: the shortest trip there and back on this floor takes 3.2 s. */
-    private static final int TOO_SHORT = 60;
     /** Ticks after the opening the answer comes at the soonest when a room was done first. */
     private static final int LATE = 20;
     private static final Pattern ONWARD = Pattern.compile("Quiz: (-?\\d+) tick\\(s\\) until question 3 opens; (?:clearing|doing) (.+?) meanwhile");
@@ -138,20 +136,25 @@ public class SimQuizLast1230Tests implements FabricClientGameTest {
             }
         }
         Set<String> onward = new LinkedHashSet<>();
+        String in = null;   // the room he was in as it opened: every jar finishes that one
         for (String l : log) {
             Matcher m = ONWARD.matcher(l);
-            if (m.find() && Integer.parseInt(m.group(1)) <= TOO_SHORT) {
-                onward.add(m.group(2));
-                println("log: " + l);
+            if (m.find()) {
+                if (Integer.parseInt(m.group(1)) > 0) {
+                    in = m.group(2);
+                } else if (!m.group(2).equals(in)) {
+                    onward.add(m.group(2));
+                    println("log: " + l);
+                }
             }
         }
-        println("question 3 open at " + openAt / 20.0 + " s, answered at " + doneAt / 20.0 + " s, set out too late to be back for " + onward);
+        println("question 3 open at " + openAt / 20.0 + " s, answered at " + doneAt / 20.0 + " s, set out once it was open for " + onward);
         if (openAt < 0) {
             failures.add("question 3 never opened");
         } else if (doneAt < 0) {
             failures.add("the last answer was never given (set out after it opened for " + onward + ")");
         } else if (onward.isEmpty() || doneAt - openAt < LATE) {
-            failures.add("the last answer timed the route: set out for " + onward + " with no time to be back, answered "
+            failures.add("the last answer timed the route: set out for " + onward + " once it was open, answered "
                     + (doneAt - openAt) + " tick(s) after it opened");
         }
     }
