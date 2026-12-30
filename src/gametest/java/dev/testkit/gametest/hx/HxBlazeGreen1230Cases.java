@@ -48,7 +48,7 @@ final class HxBlazeGreen1230Cases {
             blazesDead(c);
             is(c, "STATE_CLEARED", "with the chest not taken");
             // look at the chest's top first: a click on a block he does not look at is an anticheat flag
-            c.server().command("tp @a -185.5 100 -185.5 facing -183.5 100.875 -185.5");
+            c.server().command("tp @a -185.5 100 -185.5 -90 20.4");
             c.ctx().waitTicks(10);
             c.onClient(mc -> mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND,
                     new BlockHitResult(new Vec3(-183.5, 100.875, -185.5), Direction.UP, CHEST, false)));
