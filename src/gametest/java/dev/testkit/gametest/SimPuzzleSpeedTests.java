@@ -502,6 +502,9 @@ public final class SimPuzzleSpeedTests {
                     n.setCustomName(o.getCustomName());
                     n.setCustomNameVisible(true);
                     n.setInvisible(o.isInvisible());
+                    // What a spawn packet carries: the stand floats, and the server's relative moves start from here.
+                    n.setNoGravity(true);
+                    n.syncPacketPositionCodec(o.getX(), o.getY(), o.getZ());
                     mc.level.addEntity(n);
                 }
             });
