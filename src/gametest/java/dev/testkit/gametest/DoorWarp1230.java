@@ -17,7 +17,7 @@ import java.util.regex.Pattern;
  * F is the first tick that starts with the door open, U the tick an item use left in; U - F must be 0. No use may go
  * while a block of the door's middle column stands.
  */
-final class DoorWarp1230 {
+public final class DoorWarp1230 {
 
     static final String AP = "1230-sim-ap-doorwarp";
     static final String AC = "1230-sim-ac-doorwarp";
@@ -79,21 +79,33 @@ final class DoorWarp1230 {
         usesAtStart = uses;
     }
 
-    static void run(ClientGameTestContext ctx, List<String> failures, String label, boolean pilot) {
+    /** Starts counting on wither door {@code door}. Client thread. */
+    public static void arm(int door) {
         if (!registered) {
             registered = true;
             ClientTickEvents.START_CLIENT_TICK.register(DoorWarp1230::start);
             ClientTickEvents.END_CLIENT_TICK.register(DoorWarp1230::end);
         }
+        tick = 0;
+        barrier = -1;
+        open = -1;
+        use = -1;
+        usesShut = 0;
+        TRACE.clear();
+        usesAtStart = (Integer) ModUnderTest.staticCall(RIGHT_CLICK, "itemUsesSent");
+        cell = door;
+    }
+
+    /** Stops counting: {ticks from the first open tick to the first use (-99: none), uses while shut}. Client thread. */
+    public static int[] result() {
+        cell = -1;
+        return new int[]{open < 0 || use < 0 ? -99 : use - open, usesShut};
+    }
+
+    static void run(ClientGameTestContext ctx, List<String> failures, String label, boolean pilot) {
         ctx.runOnClient(mc -> {
-            cell = -1;
+            arm(-1);
             mark = LogTap.mark();
-            tick = 0;
-            barrier = -1;
-            open = -1;
-            use = -1;
-            usesShut = 0;
-            TRACE.clear();
             if (pilot) {
                 ModUnderTest.staticCall("com.killer560.hub.autosecret.DungeonsAutopilot", "setOn",
                         new Class<?>[]{boolean.class}, new Object[]{true});
