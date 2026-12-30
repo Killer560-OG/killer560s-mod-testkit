@@ -102,6 +102,16 @@ public final class SameTick implements AutoCloseable {
     private int tick;
     /** The {@link #done} count the phase was last walked at. */
     private int walkedAt;
+    private boolean phaseWalk;
+
+    /**
+     * For {@code every > 1} against a feature with its own period, which can lock in phase and never meet it: while unmet,
+     * one of his actions in four comes a tick later (never sooner, so the free ticks between stay).
+     */
+    public SameTick phaseWalk() {
+        phaseWalk = true;
+        return this;
+    }
     /** Injections still allowed; -1 (the default) is no limit. See {@link #allow}. */
     private volatile int left = -1;
     private int done;
@@ -370,9 +380,7 @@ public final class SameTick implements AutoCloseable {
             if (!go) return;
             armed = true;
         }
-        // every > 1 against a feature with its own period can lock in phase and never meet it: while unmet, one tick in
-        // four of his actions comes a tick later (never sooner, so the free ticks between stay).
-        if (every > 1 && every != Integer.MAX_VALUE && done > 0 && done % 4 == 0 && done != walkedAt && !met()) {
+        if (phaseWalk && every > 1 && every != Integer.MAX_VALUE && done > 0 && done % 4 == 0 && done != walkedAt && !met()) {
             walkedAt = done;
             return;
         }
