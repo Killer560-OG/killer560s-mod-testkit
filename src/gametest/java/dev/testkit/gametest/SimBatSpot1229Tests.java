@@ -37,10 +37,25 @@ public class SimBatSpot1229Tests implements FabricClientGameTest {
         Scenario.ensureRoomDatabase(ctx);
         ctx.runOnClient(mc -> ModUnderTest.staticCall(ROOM_LIBRARY, "forceReload"));
         ctx.waitFor(mc -> (Boolean) ModUnderTest.staticCall(ROOM_LIBRARY, "isReady"), 2400);
-        // room, the spot the bat spawns on Hypixel (from real clears), room-relative
-        check(ctx, "Water", 12, 67, 5);
-        check(ctx, "Dome", 25, 73, 25);
-        check(ctx, "Market", 8, 63, 47);
+        try {
+            // room, the spot the bat spawns on Hypixel (from real clears), room-relative
+            check(ctx, "Water", 12, 67, 5);
+            check(ctx, "Dome", 25, 73, 25);
+            check(ctx, "Market", 8, 63, 47);
+        } finally {
+            ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.SimState", "leave",
+                    new Class<?>[]{}, new Object[]{}));
+            ctx.runOnClient(mc -> mc.execute(() -> {
+                if (mc.level != null) {
+                    mc.level.disconnect(net.minecraft.network.chat.Component.literal("scenario over"));
+                    mc.disconnectWithSavingScreen();
+                }
+            }));
+            ctx.waitFor(mc -> mc.level == null && mc.getSingleplayerServer() == null, 1200);
+            ctx.waitTicks(40);
+            ctx.runOnClient(mc -> mc.execute(() ->
+                    McCompat.setScreen(mc, new net.minecraft.client.gui.screens.TitleScreen())));
+        }
         System.out.println("[" + NAME + "] PASS");
     }
 
