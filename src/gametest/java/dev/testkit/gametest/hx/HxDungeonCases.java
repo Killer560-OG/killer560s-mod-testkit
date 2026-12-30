@@ -379,7 +379,7 @@ final class HxDungeonCases {
 
     /** One run through the real chat path with Run Summary OFF and sharing ON: Defeated, EXTRA STATS, the Stats block's
      *  own "Secrets Found: 8" and the Team Score; the run is moved back 5 minutes so it is long enough to count. */
-    private static void shareRun(Session c, boolean sharing) {
+    static void shareRun(Session c, boolean sharing) {
         run(c, () -> Mod.staticCall("runsummary.RunSummaryFeature", "resetRun"));
         send(c, "chat.run-start");
         if (sharing) {

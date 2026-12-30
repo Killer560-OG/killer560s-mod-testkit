@@ -14,6 +14,8 @@ import java.util.UUID;
  * (2) LocalModBridge reads NoammAddons' {@code ScoreTracker} (it was {@code ScoreCalculation} before 1.3.x): a stand-in
  * object of that name (this source set) must reach PartyInteropState as mimic, bat (getBatCount above 0), not prince,
  * and the secrets, crypts and deaths counters.
+ * (3) The same for Odin's {@code DungeonUtils}, whose bat getter is a count on 26.2 and a boolean on 26.3: the stand-in
+ * returns the count, and it must still set the bat flag. Both stand-ins stay out of a run with -PextraMods.
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class InteropCheck1202LogicTests implements FabricClientGameTest {
@@ -57,14 +59,20 @@ public class InteropCheck1202LogicTests implements FabricClientGameTest {
                 ModUnderTest.staticCall(CODEC, "party", new Class<?>[]{String.class},
                         new Object[]{"b3cb6ef3f560892388b33d2c1dc019996d0c84a503e6ed73939872345f8305cd"}));
 
-        ModUnderTest.staticCall(STATE, "reset");
-        ModUnderTest.staticCall(LMB, "pollNoammAddons", new Class<?>[]{boolean.class}, new Object[]{false});
         Class<?> flagType;
         try {
             flagType = Class.forName(STATE + "$Flag");
         } catch (ClassNotFoundException e) {
             throw new AssertionError(e);
         }
+        ModUnderTest.staticCall(STATE, "reset");
+        ModUnderTest.staticCall(LMB, "pollOdin", new Class<?>[0], new Object[0]);
+        for (String[] w : new String[][]{{"MIMIC_KILLED", "false"}, {"BAT_KILLED", "true"}, {"PRINCE_KILLED", "true"}, {"BLOOD_DONE", "false"}}) {
+            eq(problems, "Odin flag " + w[0], w[1], ModUnderTest.staticCall(STATE, "flag", new Class<?>[]{flagType},
+                    new Object[]{ModUnderTest.enumValue(STATE + "$Flag", w[0])}));
+        }
+        ModUnderTest.staticCall(STATE, "reset");
+        ModUnderTest.staticCall(LMB, "pollNoammAddons", new Class<?>[]{boolean.class}, new Object[]{false});
         for (String[] w : new String[][]{{"MIMIC_KILLED", "true"}, {"BAT_KILLED", "true"}, {"PRINCE_KILLED", "false"}}) {
             eq(problems, "flag " + w[0], w[1], ModUnderTest.staticCall(STATE, "flag", new Class<?>[]{flagType},
                     new Object[]{ModUnderTest.enumValue(STATE + "$Flag", w[0])}));

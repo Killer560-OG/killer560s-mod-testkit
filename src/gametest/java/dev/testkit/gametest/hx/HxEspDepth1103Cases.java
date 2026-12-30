@@ -34,18 +34,44 @@ final class HxEspDepth1103Cases {
 
     static void register(Session s) {
         for (String fam : FAMILIES) {
-            s.test("1103-esp-depth-" + fam, c -> run(c, fam, false));
+            s.test("1103-esp-depth-" + fam, c -> run(c, fam, "control", "behind", "front", "around"));
         }
         // highlight-water-1212 (killer560, 2026-12-12: the pink Fairy door box read blue): a through-walls shape behind a
         // stone wall, without and with water between the wall and the shape. That water is hidden by the wall.
         for (String fam : new String[]{"thru-fill", "thru-outline", "thru-line", "waypoint-fill"}) {
-            s.test("1212-esp-thru-wallwater-" + fam, c -> run(c, fam, true));
+            s.test("1212-esp-thru-wallwater-" + fam, c -> run(c, fam, "control", "wallwater"));
         }
         // diorite-glass-cutoff-1222 (killer560, 2026-12-22: "Why is this cutting off the glass too"): stained glass behind a
         // through-walls fill stays drawn under it.
         for (String fam : new String[]{"thru-fill", "waypoint-fill"}) {
             s.test("1222-esp-glass-" + fam, c -> glass(c, fam));
         }
+        // modcompat-1223: every family still draws with a shader pack on (a run with -PextraMods and -PseedRun, docs/LESSONS-RUNNING.md).
+        s.test("1223-esp-shaderpack", c -> {
+            if (!shaderPackOn()) {
+                c.skipCase("no shader pack in this run");
+                return;
+            }
+            List<String> fails = new ArrayList<>();
+            for (String fam : FAMILIES) {
+                try {
+                    run(c, fam, "control");
+                } catch (AssertionError e) {
+                    fails.add(fam + ": " + e.getMessage());
+                }
+            }
+            c.check(fails.isEmpty(), String.join("; ", fails));
+        });
+    }
+
+    private static boolean shaderPackOn() throws ReflectiveOperationException {
+        Class<?> api;
+        try {
+            api = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
+        } catch (ClassNotFoundException e) {
+            return false;
+        }
+        return (Boolean) api.getMethod("isShaderPackInUse").invoke(api.getMethod("getInstance").invoke(null));
     }
 
     /** Looks at the box's center. */
@@ -226,11 +252,11 @@ final class HxEspDepth1103Cases {
         return ((a >> 8) & 255) - Math.max((a >> 16) & 255, a & 255);
     }
 
-    private static void run(Session c, String family, boolean walled) throws Exception {
+    private static void run(Session c, String family, String... scenes) throws Exception {
+        boolean walled = List.of(scenes).contains("wallwater");
         BlockPos f = c.onClient(mc -> mc.player.blockPosition());
         boolean hideGui = c.onClient(mc -> dev.testkit.compat.McCompat.hudHidden(mc));
         Boolean itBefore = c.onClient(mc -> improvedTransparency(mc));
-        String[] scenes = walled ? new String[]{"control", "wallwater"} : new String[]{"control", "behind", "front", "around"};
         List<String> fails = new ArrayList<>();
         boolean oitClass;
         try {
@@ -242,6 +268,8 @@ final class HxEspDepth1103Cases {
         final AABB box = new AABB(f.getX() - 0.75, f.getY() + 1.25, f.getZ() - 6.25, f.getX() + 0.75, f.getY() + 2.75, f.getZ() - 4.75);
         boolean line = family.endsWith("line");
         boolean outline = family.endsWith("outline");
+        // A shader pack draws lines at its own width (about 2 px here): a line then counts the rows it shows in.
+        boolean thinLine = line && shaderPackOn();
         try {
             fill(c, f, -6, -1, -14, 6, -1, 2, "minecraft:stone");
             fill(c, f, -6, 0, -14, 6, 9, 2, "minecraft:air");
@@ -258,7 +286,7 @@ final class HxEspDepth1103Cases {
             } catch (Throwable t) {
                 fixed = false;
             }
-            List<String> modes = itBefore == null || !fixed ? List.of("off") : List.of("off", "on");
+            List<String> modes = itBefore == null || !fixed || shaderPackOn() ? List.of("off") : List.of("off", "on");
             for (String m : modes) {
                 c.ctx().runOnClient(mc -> Mod.staticCall(HOOK, "setForced", (Object) null, (Object) null));
                 c.ctx().waitTicks(5);
@@ -305,8 +333,8 @@ final class HxEspDepth1103Cases {
                         int x0, x1;
                         if (line) {
                             int cx = (r[0] + r[2]) / 2;
-                            x0 = (int) ((cx - 2) * sx);
-                            x1 = (int) ((cx + 2) * sx);
+                            x0 = (int) ((cx - (thinLine ? 8 : 2)) * sx);
+                            x1 = (int) ((cx + (thinLine ? 8 : 2)) * sx);
                         } else if (outline) {
                             x0 = (int) (r[0] * sx);
                             x1 = (int) (r[2] * sx);
@@ -322,9 +350,21 @@ final class HxEspDepth1103Cases {
                         y1 = Math.min(img.getHeight() - 1, y1);
                         int tinted = 0, total = 0;
                         for (int y = y0; y <= y1; y += outline ? 1 : 2) {
+                            boolean any = false;
                             for (int x = x0; x <= x1; x += 1) {
-                                total++;
+                                if (!thinLine) {
+                                    total++;
+                                }
                                 if (greenness(img.getRGB(x, y)) - greenness(base.getRGB(x, y)) >= 25) {
+                                    any = true;
+                                    if (!thinLine) {
+                                        tinted++;
+                                    }
+                                }
+                            }
+                            if (thinLine) {
+                                total++;
+                                if (any) {
                                     tinted++;
                                 }
                             }
