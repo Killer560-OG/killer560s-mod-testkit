@@ -121,7 +121,7 @@ public class SimDoorReopen1230Tests implements FabricClientGameTest {
         SimKeyDoorTests.Plan p = ctx.computeOnClient(SimKeyDoorTests::plan);
         System.out.println("[" + NAME + "] plan: " + p);
         if (p.problem != null) {
-            row(R_NOKEY, false, "premise: " + p.problem);
+            row(R_REOPEN, false, "premise: " + p.problem);
             return;
         }
         ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.livemap.HeldMap", "resetSimVisits"));
