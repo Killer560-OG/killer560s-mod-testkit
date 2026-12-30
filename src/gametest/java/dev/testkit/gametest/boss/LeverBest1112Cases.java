@@ -359,7 +359,7 @@ final class LeverBest1112Cases {
         }
     }
 
-    /** Full Block on, Range at its slider maximum: a flick at cube entry 4.499 goes out clean, 4.52 is held (no turn, no flick). */
+    /** Full Block on, Range at its slider maximum: a flick at cube entry 4.479 goes out clean, 4.499 is held (no turn, no flick). */
     static void fullBlockEdge(Session c) throws Exception {
         List<AutoCloseable> undo = new ArrayList<>();
         try {
@@ -369,7 +369,7 @@ final class LeverBest1112Cases {
             fullBlock(c, undo, true);
             final double max = 99.0; // the setter clamps to the slider maximum (4.5)
             c.note("Lever Aura Range set to " + max + " (clamped to the slider maximum)");
-            double xa = xFor(c, 4.499);
+            double xa = xFor(c, 4.479); // the mod sends a click from 4.48 at most (GrimAC flags one at 4.50)
             standAt(c, xa, 124, 127.5, 90f, 0f);
             double[] e = c.onClient(mc -> entries(mc, mc.player.getX(), mc.player.getY(), mc.player.getZ()));
             c.note(String.format(Locale.ROOT, "A: feet x %.4f, Full Block cube: best ray enters %.4f, middle aim %.4f", xa, e[0], e[1]));
@@ -400,20 +400,20 @@ final class LeverBest1112Cases {
             WireCapture.stop();
             List<String> wire = WireCapture.snapshot().stream().map(WireCapture.Sent::text).filter(t -> t.startsWith("use_item_on")).toList();
             int flagsA = c.scenario().flags().size() - f0;
-            c.note("A at 4.499: lever flicked " + (flipped ? "YES" : "NO") + ", wire " + wire + ", flags " + flagsA
+            c.note("A at 4.479: lever flicked " + (flipped ? "YES" : "NO") + ", wire " + wire + ", flags " + flagsA
                     + (flagsA > 0 ? " " + c.scenario().flags().subList(f0, c.scenario().flags().size()) : "")
                     + ", log " + LogTap.since(mark).stream().filter(l -> l.contains("[LeverAura]")).toList());
-            c.check(flipped, "A: the lever did not flip at entry 4.499");
+            c.check(flipped, "A: the lever did not flip at entry 4.479");
             c.check(wire.size() == 1, "A: want one use_item_on on the wire, got " + wire.size());
             double we = Double.parseDouble(wire.get(0).replaceAll(".*entry=([0-9.]+).*", "$1"));
-            c.check(we > 4.49 && we <= 4.5, "A: the wire entry " + we + " is not in (4.49, 4.5]");
+            c.check(we > 4.47 && we <= 4.48, "A: the wire entry " + we + " is not in (4.47, 4.48]");
             c.check(flagsA == 0, "A: GrimAC flagged " + flagsA + " time(s)");
 
-            // Part B: lever reset, new run, 4.52 away: held, no turn, no flick.
+            // Part B: lever reset, new run, 4.499 away (inside the server's 4.5, past the mod's 4.48): held, no turn, no flick.
             c.server().command("setblock 27 124 127 " + FLOOR_LEVER);
             c.waitUntil("B: the lever reset", mc -> !mc.level.getBlockState(LEVER).getValue(LeverBlock.POWERED), 60);
             newRun(c);
-            double xb = xFor(c, 4.52);
+            double xb = xFor(c, 4.499);
             standAt(c, xb, 124, 127.5, 90f, 0f);
             double[] eb = c.onClient(mc -> entries(mc, mc.player.getX(), mc.player.getY(), mc.player.getZ()));
             int fb = c.scenario().flags().size();
@@ -441,9 +441,9 @@ final class LeverBest1112Cases {
             List<String> wireB = WireCapture.snapshot().stream().map(WireCapture.Sent::text).filter(t -> t.startsWith("use_item_on")).toList();
             c.note(String.format(Locale.ROOT, "B: feet x %.4f, best ray enters %.4f: lever %s, body turned at most %.3f deg, wire %s, flags %d",
                     xb, eb[0], onB ? "ON" : "off", body[2], wireB, c.scenario().flags().size() - fb));
-            c.check(!onB, "B: the lever flipped at entry 4.52");
+            c.check(!onB, "B: the lever flipped at entry 4.499");
             c.check(body[2] < 0.01f, "B: the body turned for a flick that cannot go");
-            c.check(wireB.isEmpty(), "B: use_item_on went out at entry 4.52: " + wireB);
+            c.check(wireB.isEmpty(), "B: use_item_on went out at entry 4.499: " + wireB);
         } finally {
             WireCapture.describe = null;
             WireCapture.stop();
