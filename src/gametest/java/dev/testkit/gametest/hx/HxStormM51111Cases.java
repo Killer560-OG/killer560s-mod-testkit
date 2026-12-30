@@ -723,7 +723,9 @@ final class HxStormM51111Cases {
             if (act == SameTick.Act.ATTACK) {
                 // His sprinting hit on a Livid the server never sent slows him on the client only (Simulation); on
                 // Hypixel the server knows the Livid and slows him too. So his clicks start once the walk is over.
-                c.waitUntil("walk to mid over", mc -> !mc.player.isSprinting()
+                // Arrived too: still and not sprinting is also true before the walk starts, and his click then lands mid-sprint.
+                c.waitUntil("walk to mid over", mc -> (debuff || key || Math.hypot(mc.player.getX() - 5.5, mc.player.getZ() - 42.5) < 2.5)
+                        && !mc.player.isSprinting()
                         && mc.player.getDeltaMovement().horizontalDistanceSqr() < 1e-4, 100);
             }
             if (act != null) {
