@@ -102,6 +102,9 @@ public class SimClearNoChain1224Tests implements FabricClientGameTest {
     private void body(ClientGameTestContext ctx) {
         long seed = 4224L;
         ctx.runOnClient(mc -> {
+            // The floor also depends on the rooms of the floors before it: emptied, the seed alone makes it.
+            ModUnderTest.staticCall("com.killer560.hub.roomsim.SimRecencyStore", "ensureLoaded");
+            ((java.util.Map<?, ?>) dev.testkit.gametest.mod.Mod.field("roomsim.SimFloorLayout", "RECENT")).clear();
             try {
                 var f = Class.forName(FLOOR_GEN).getDeclaredField("RNG");
                 f.setAccessible(true);
@@ -206,8 +209,9 @@ public class SimClearNoChain1224Tests implements FabricClientGameTest {
             problems.add("Auto Clear never gave " + room + " up for no path (nothing tested)");
             return;
         }
-        long tileTries = log.subList(0, at).stream()
-                .filter(l -> l.contains("[AutoClear] trip etherwarp to " + room + " failed (")).count();
+        // Behind a shut blood door the trip goes to the door of the room with its key instead.
+        long tileTries = log.subList(0, at).stream().filter(l -> l.contains("[AutoClear] trip etherwarp to " + room + " failed (")
+                || l.contains("[AutoClear] trip etherwarp to ") && l.contains("'s door (walking in from there) failed (")).count();
         if (tileTries < 1 || tileTries > 2) {
             problems.add("the same refused trip to " + room + " went out " + tileTries + " time(s) (1..2 wanted)");
         }
