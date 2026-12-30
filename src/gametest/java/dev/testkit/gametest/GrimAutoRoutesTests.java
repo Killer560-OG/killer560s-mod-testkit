@@ -8756,7 +8756,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 }
             }
             if (tp && st != null) {
-                st.teleportUntilShared(ctx, () -> {
+                st.teleportUntilShared(ctx, () -> ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(
+                        "com.killer560.hub.util.RightClick", "itemUsesSent")), () -> {
                     Vec3 here = ctx.computeOnClient(mc -> mc.player.position());
                     session.hx().call("dungeon.tp", "x", here.x, "y", here.y, "z", here.z, "yaw", lookYaw, "pitch", lookPitch);
                 }, 4);
