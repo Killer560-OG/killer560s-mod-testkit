@@ -8534,7 +8534,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
     }
 
     /** Loads {@link #room} alone through a map code at {@code rotation}, the way a code he pastes is built. */
-    private static void buildRoom(ClientGameTestContext ctx, int rotation) {
+    static void buildRoom(ClientGameTestContext ctx, int rotation) {
         int cells = 121;
         int idx = 4 * 11 + 4;
         int[] cellRoom = new int[cells];
