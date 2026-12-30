@@ -272,7 +272,7 @@ final class HxHideLow1129Cases {
             case "use" -> SameTick.Act.USE_CLICK;
             case "attack" -> SameTick.Act.ATTACK;
             case "swap" -> SameTick.Act.SWAP;
-            case "click" -> SameTick.Act.OPEN_CLICK;
+            case "click" -> SameTick.Act.SCREEN_CLICK;
             case "tp" -> SameTick.Act.TP;
             default -> null;
         };
@@ -311,7 +311,7 @@ final class HxHideLow1129Cases {
                 // His click every 3rd tick for a use or an attack: the wait gives his click its tick (the body goes back to
                 // his look, our use waits), and its turn-then-use needs two ticks free of his click, which a click every
                 // 2nd tick never leaves; the other acts stay every 2nd tick.
-                int every = act == SameTick.Act.USE_CLICK || act == SameTick.Act.ATTACK ? 3 : 2;
+                int every = act == SameTick.Act.USE_CLICK || act == SameTick.Act.ATTACK ? 3 : act == SameTick.Act.SCREEN_CLICK ? 1 : 2;
                 st = c.onClient(mc -> SameTick.start(act, every, HxHideLow1129Cases::feature, 4, 5));
             }
             c.onClient(mc -> {
@@ -320,6 +320,15 @@ final class HxHideLow1129Cases {
                 return null;
             });
             for (int i = 0; i < TICKS; i++) {
+                // His screen opens, he clicks every tick and Escape follows a click in the same gap, so the next tick has both.
+                if (act == SameTick.Act.SCREEN_CLICK && (i % 10 == 1 || i % 10 == 4)) {
+                    boolean open = i % 10 == 1;
+                    c.onClient(mc -> {
+                        dev.testkit.compat.McCompat.setScreen(mc, open
+                                ? new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player) : null);
+                        return null;
+                    });
+                }
                 if (act == SameTick.Act.TP && i % 4 == 1) {
                     c.server().command("execute as @a at @s run tp @s ~ ~ ~");
                 }

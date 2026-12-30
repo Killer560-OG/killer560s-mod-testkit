@@ -731,6 +731,9 @@ final class HxStormM51111Cases {
                 boolean behind = spray > 0 || debuff && (act == SameTick.Act.USE || act == SameTick.Act.SWAP);
                 st = c.onClient(mc -> behind ? SameTick.start(act, 1, feature, 0, 1).behindFeature()
                         : SameTick.start(act, 3, feature, 0, 1));
+                if (debuff && act == SameTick.Act.SWAP) {
+                    st.allow(1); // one scroll: one behind every select of the mod's would keep the wand from ever being used
+                }
             }
             for (int i = 0; i < 30 && c.onClient(mc -> debuff ? intOf(M5, "sprays") - sprays0 < 1
                     : intOf(M5, "hits") - hits0 < 3 || spray == 1 && intOf(M5, "sprays") == sprays0); i++) {

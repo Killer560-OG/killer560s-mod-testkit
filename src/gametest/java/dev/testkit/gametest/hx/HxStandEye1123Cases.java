@@ -101,12 +101,13 @@ final class HxStandEye1123Cases {
             return null;
         });
         c.ctx().getInput().holdKey(o -> o.keyShift);
-        c.ctx().waitTicks(after); // the sneak goes out at the end of the first tick; the hop is queued for the one after
+        c.ctx().waitTicks(after - 1);
+        if (act == SameTick.Act.TP) {
+            c.server().command("execute as @a at @s run tp @s ~ ~ ~"); // a tick on the way, accepted by the time the hop goes
+        }
+        c.ctx().waitTick(); // the sneak goes out at the end of the first tick; the hop is queued for the one after
         float pitch = (float) Math.toDegrees(Math.atan2(1.27, d));
         BlockPos block = BlockPos.containing(X0 + d, Y - 1, Z0);
-        if (act == SameTick.Act.TP) {
-            c.server().command("execute as @a at @s run tp @s ~ ~ ~"); // accepted in the tick the hop goes
-        }
         c.onClient(mc -> {
             Mod.staticCall(CE, "queueInteract", -90f, pitch, new Vec3(X0, Y, Z0), block, new String[]{"ASPECT_OF_THE_VOID"});
             return null;
