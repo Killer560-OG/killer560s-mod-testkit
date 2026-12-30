@@ -37,14 +37,14 @@ import java.util.List;
  */
 final class WardrobeKeyCases {
 
-    private static final String WCFG = "loadoutkeybinds.WardrobeKeybindsConfig";
-    private static final String LCFG = "loadoutkeybinds.LoadoutKeybindsConfig";
+    static final String WCFG = "loadoutkeybinds.WardrobeKeybindsConfig";
+    static final String LCFG = "loadoutkeybinds.LoadoutKeybindsConfig";
     private static final String MODE = LCFG + "$Mode";
     private static final String TITLE = "Wardrobe (1/2)";
     /** GLFW number-row codes: 1 is 49. */
     private static final int KEY_1 = 49;
-    private static final int RIGHT = 262;
-    private static final int LEFT = 263;
+    static final int RIGHT = 262;
+    static final int LEFT = 263;
 
     private WardrobeKeyCases() {
     }
@@ -70,7 +70,7 @@ final class WardrobeKeyCases {
         return "{\"item\":\"minecraft:" + item + "\",\"name\":\"" + name + "\",\"lore\":[\"" + lore + "\"]}";
     }
 
-    private static JsonObject wardrobe(boolean confirms) {
+    static JsonObject wardrobe(boolean confirms) {
         String on1 = confirms ? "\"on\":{\"36\":{\"set\":{\"36\":" + dye("lime_dye", "§7Slot 1: §aEquipped", "§7On") + "}},"
                 + "\"40\":{\"set\":{\"40\":" + dye("lime_dye", "§7Slot 5: §aEquipped", "§7On") + "}}}," : "";
         return MenuKit.obj("{\"title\":\"" + TITLE + "\",\"rows\":6,\"fill\":true," + on1 + "\"slots\":{"
@@ -83,7 +83,7 @@ final class WardrobeKeyCases {
     }
 
     /** Runs {@code body} with {@code cfgName} on, {@code autoClose} and slot 1/2/3/5 in {@code mode}; restores after. */
-    private static void with(Session c, String cfgName, String command, boolean autoClose, String mode, Session.Case body)
+    static void with(Session c, String cfgName, String command, boolean autoClose, String mode, Session.Case body)
             throws Exception {
         MenuKit.reset(c);
         int held = c.onClient(mc -> mc.player.getInventory().getSelectedSlot());
@@ -108,23 +108,23 @@ final class WardrobeKeyCases {
         });
     }
 
-    private static void press(Session c, int glfw) {
+    static void press(Session c, int glfw) {
         c.ctx().getInput().holdKeyFor(dev.testkit.compat.McKeys.nat(glfw), 3);
     }
 
-    private static void key(Session c, int slot) {
+    static void key(Session c, int slot) {
         press(c, KEY_1 + slot - 1);
     }
 
-    private static long sent(Session c, String command) {
+    static long sent(Session c, String command) {
         return c.commands().stream().filter(command::equals).count();
     }
 
-    private static int clicks(Session c) {
+    static int clicks(Session c) {
         return c.events("container.click").size();
     }
 
-    private static void open(Session c, JsonObject spec) {
+    static void open(Session c, JsonObject spec) {
         MenuKit.show(c, spec);
         MenuKit.awaitScreen(c, spec.get("title").getAsString(), 100);
         c.ctx().waitTicks(5);
@@ -307,7 +307,7 @@ final class WardrobeKeyCases {
     }
 
     /** Hypixel's renamed menu as captured on 12-14: "(1/3) Armor Sets", gray Ready dyes, previous 45, next 53. */
-    private static JsonObject armorSets(int page) {
+    static JsonObject armorSets(int page) {
         String worn = dye("lime_dye", "§7Slot 2: §aEquipped", "§eClick to unequip!");
         return MenuKit.obj("{\"title\":\"(" + page + "/3) Armor Sets\",\"rows\":6,\"fill\":true,"
                 + "\"on\":{\"37\":{\"set\":{\"37\":" + worn + "}}},\"slots\":{"
