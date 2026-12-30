@@ -1,5 +1,7 @@
 package dev.testkit.gametest;
 
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
+import dev.testkit.harness.WireCapture;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 
@@ -472,7 +474,24 @@ public class FairySoulTests implements FabricClientGameTest {
                     int[] reportsAtDeath = new int[1];
                     long[] logAtDeath = new long[1];
                     boolean[] activeWhileDead = new boolean[1];
+                    // Server teleports seen, ticks still to stay keyless after the last one, keys pressed in them.
+                    int[] teleports = {-1, 0, 0, 0};
+                    int[] sinceRespawn = {0};
+                    // Each tick after the death and every move and teleport answer he sent, logged only if GrimAC speaks.
+                    List<String> ticks = new ArrayList<>();
                     Result r = runSouls(ctx, scenario, g, 900, tick -> {
+                        if (tick == 40) {
+                            WireCapture.describe = p -> p instanceof ServerboundMovePlayerPacket m
+                                    ? String.format(Locale.US, "move y=%.4f g=%s pos=%s rot=%s", m.getY(0), m.isOnGround(), m.hasPosition(), m.hasRotation())
+                                    : p.getClass().getSimpleName().replace("Serverbound", "").replace("Packet", "");
+                            WireCapture.start();
+                        }
+                        if (tick > 40 && tick < 160) {
+                            ticks.add(ctx.computeOnClient(mc -> mc.player == null ? "no player" : String.format(Locale.US,
+                                    "t%d pos %.4f %.4f %.4f g=%s keys W%s", tick, mc.player.getX(), mc.player.getY(), mc.player.getZ(),
+                                    mc.player.onGround(), mc.player.input.keyPresses.forward())) + " flags " + scenario.flags().size()
+                                    + " sent " + WireCapture.snapshot().size());
+                        }
                         if (tick == 40) {
                             alarmsAtDeath[0] = alarms(ctx);
                             reportsAtDeath[0] = ctx.computeOnClient(mc -> (Integer) Mod.staticCall("util.ServerCorrections", "reports"));
@@ -481,8 +500,24 @@ public class FairySoulTests implements FabricClientGameTest {
                         } else if (tick == 45) {
                             activeWhileDead[0] = isActive(ctx);
                         }
+                        // One more teleport inside the respawn grace, mid-walk: the server does not always send one itself.
+                        if (teleports[3] > 0 && ++sinceRespawn[0] == 12) {
+                            server.command("tp @p -865.5 151 1296.5");
+                        }
                         if (tick > 40) {
                             ctx.runOnClient(mc -> {
+                                int packets = (Integer) Mod.staticCall("util.ServerCorrections", "packetCount");
+                                if (teleports[0] >= 0 && packets != teleports[0]) {
+                                    teleports[1] = 2;
+                                    teleports[3]++;
+                                } else if (teleports[1] > 0 && mc.player != null) {
+                                    teleports[1]--;
+                                    var in = mc.player.input.keyPresses;
+                                    if (in.forward() || in.backward() || in.left() || in.right() || in.jump()) {
+                                        teleports[2]++;
+                                    }
+                                }
+                                teleports[0] = packets;
                                 if (mc.player != null && mc.player.isDeadOrDying()
                                         && dev.testkit.compat.McCompat.screen(mc) instanceof net.minecraft.client.gui.screens.DeathScreen) {
                                     mc.player.respawn();
@@ -490,6 +525,17 @@ public class FairySoulTests implements FabricClientGameTest {
                             });
                         }
                     });
+                    WireCapture.stop();
+                    WireCapture.describe = null;
+                    if (!scenario.flags().isEmpty()) {
+                        ticks.forEach(t -> scenario.log("FLAGGED " + t));
+                        var sent = WireCapture.snapshot();
+                        for (int i = 0; i < Math.min(sent.size(), 600); i++) {
+                            if (!sent.get(i).text().equals("Pong")) {
+                                scenario.log("FLAGGED wire " + i + " " + sent.get(i).text());
+                            }
+                        }
+                    }
                     int deaths = walkerInt(ctx, "deaths") - deathsBefore;
                     int fs = walkerInt(ctx, "failsafes") - fsBefore;
                     int alarmDelta = alarms(ctx) - alarmsAtDeath[0];
@@ -498,6 +544,8 @@ public class FairySoulTests implements FabricClientGameTest {
                     boolean staffOrCorrection = log.stream().anyMatch(l -> l.contains("Server correction")
                             || l.contains("turned your camera") || l.contains("[Correction] Auto Fairy Souls: server moved"));
                     boolean respawned = log.stream().anyMatch(l -> l.contains("[AutoWalker] respawned"));
+                    check(teleports[3] > 0, "no respawn teleport seen");
+                    check(teleports[2] == 0, "movement keys held on " + teleports[2] + " tick(s) right after a respawn teleport");
                     scenario.log(r.summary() + String.format(", deaths %d, failsafes %d, active while dead %s, respawned "
                                     + "line %s, alarms since death %d, correction reports since death %d, correction/staff "
                                     + "line %s", deaths, fs, activeWhileDead[0], respawned, alarmDelta, reportDelta,
@@ -884,6 +932,8 @@ public class FairySoulTests implements FabricClientGameTest {
                             resetKnobs();
                         }
                         // setup's found-log reset stopped the guide that came up on its first arrival: arrive again
+                        // the last case's line must not pass for this one's
+                        ctx.runOnClient(mc -> Mod.setField("com.killer560.hub.pathfinding.PathWorldRenderer", "lastLineStart", null));
                         hx.tab(List.of("Area: Somewhere Else", "Profile: Test"), null, null);
                         ctx.waitTicks(30);
                         hx.tab(List.of("Area: Hub", "Profile: Test"), null, null);
