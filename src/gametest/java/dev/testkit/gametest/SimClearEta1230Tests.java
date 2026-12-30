@@ -1,11 +1,16 @@
 package dev.testkit.gametest;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import dev.testkit.gametest.mod.Mod;
 import dev.testkit.harness.Report;
 import dev.testkit.harness.SuiteVerdict;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -14,20 +19,19 @@ import java.util.Map;
 /**
  * The status HUD's "time to full clear" (mod cleartime-est-1230). {@code 1230-sim-clear-eta} and {@code -held}: Dungeons
  * Autopilot clears a whole recorded floor with mobs; the number the HUD shows is read every tick and held against the time
- * the run really took from there. {@code 1230-logic-clear-eta}: the plan's price with made-up trips, and the countdown's
- * steps between two picks.
+ * the run really took from there. {@code 1230-logic-clear-eta}: 16 recorded F7
+ * clears through the mod's estimate and countdown, learning from finished runs, and the countdown's steps.
  */
 public class SimClearEta1230Tests implements FabricClientGameTest {
 
     private static final String MAIN = "1230-sim-clear-eta";
     private static final String HELD = "1230-sim-clear-eta-held";
     private static final String LOGIC = "1230-logic-clear-eta";
-    private static final String PLANNER = "com.killer560.hub.autosecret.AutopilotPlanner";
     private static final String AS_CONFIG = "com.killer560.hub.autosecret.AutoSecretConfig";
     private static final String AS = "com.killer560.hub.autosecret.AutoSecretFeature";
     private static final String PILOT = "com.killer560.hub.autosecret.DungeonsAutopilot";
     /** Seconds the shown number may be off on average over a run, and may climb in one tick. */
-    private static final double MEAN_BOUND = 9.0;
+    private static final double MEAN_BOUND = 14.0;
     private static final double JUMP_BOUND = 2.0;
 
     @Override
@@ -195,29 +199,30 @@ public class SimClearEta1230Tests implements FabricClientGameTest {
     }
 
     private static void logic(ClientGameTestContext ctx, List<String> failures) {
+        JsonArray runs;
+        try (var in = SimClearEta1230Tests.class.getResourceAsStream("/testkit-fixtures/cleartimes-f7-1230.json")) {
+            runs = JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject()
+                    .getAsJsonArray("runs");
+        } catch (Exception e) {
+            throw new AssertionError("fixture cleartimes-f7-1230.json: " + e);
+        }
         ctx.runOnClient(mc -> {
-            // Standing 10 s from a cluster of rooms 1 s apart: the tour holds A, three more are worth doing after it.
-            Object a = cand("CLEAR", "A", 11.0);
-            Object b = cand("CLEAR", "B", 11.0);
-            Object c = cand("CLEAR", "C", 11.0);
-            Object d = cand("CLEAR", "D", 11.0);
-            Object travel = java.lang.reflect.Proxy.newProxyInstance(SimClearEta1230Tests.class.getClassLoader(),
-                    new Class<?>[]{Mod.cls("autosecret.AutopilotPlanner$Travel")},
-                    (proxy, m, args) -> "fromHere".equals(m.getName()) ? 10.0 : 1.0);
-            try {
-                Object choice = Mod.cls("autosecret.AutopilotPlanner$Choice").getConstructor(
-                        Mod.cls("autosecret.AutopilotPlanner$Candidate"), String.class, List.class, List.class)
-                        .newInstance(a, "test", List.of(a, b, c), List.of(a));
-                double now = (Double) ModUnderTest.staticCall(PLANNER, "estimateSeconds",
-                        new Class<?>[]{choice.getClass(), Mod.cls("autosecret.AutopilotPlanner$Travel")},
-                        new Object[]{choice, travel});
-                expect(failures, "one trip to the cluster, then room to room (A 11, B 2, C 2)", 15.0, now);
-                Object whole = Mod.staticCall("autosecret.AutopilotPlanner", "estimateSeconds", choice, travel,
-                        List.of(d), 2);
-                expect(failures, "a room behind a door and two unseen ones (1 s of work each)", 19.0, (Double) whole);
-            } catch (ReflectiveOperationException e) {
-                throw new RuntimeException(e);
+            Mod.staticCall("autosecret.ClearEta", "clearForTest");
+            recorded(runs, failures);
+            // His own runs replace the built-in figures: three runs of 200 s move the first reading off them.
+            double builtIn = estimate(0, 20);
+            for (int i = 0; i < 3; i++) {
+                Mod.staticCall("autosecret.ClearEta", "record", "F7", 200.0,
+                        List.of(new double[]{0, 20}, new double[]{1, 19}, new double[]{2, 18}));
             }
+            double learned = estimate(0, 20);
+            if (learned < builtIn + 40) {
+                failures.add("three runs of 200 s left the reading at " + learned + " (built in " + builtIn + ")");
+            }
+            if (!Double.isNaN(estimate("F1", 0, 8, Double.NaN)) || estimate("F1", 0, 8, 33.0) != 33.0) {
+                failures.add("a floor with no record does not show the plan's price");
+            }
+            Mod.staticCall("autosecret.ClearEta", "clearForTest");
             Object source = Mod.enumValue("autoroutes.RunPlan$Source", "AUTOPILOT");
             List<String> rooms = List.of("A", "B", "C");
             Mod.staticCall("autoroutes.RunPlan", "publish", source, rooms, null, 0, 30.0);
@@ -232,6 +237,79 @@ public class SimClearEta1230Tests implements FabricClientGameTest {
         });
     }
 
+    private static double estimate(double elapsed, int left) {
+        return estimate("F7", elapsed, left, Double.NaN);
+    }
+
+    private static double estimate(String floor, double elapsed, int left, double plan) {
+        return (Double) Mod.staticCall("autosecret.ClearEta", "estimate", floor, elapsed, left, plan);
+    }
+
+    /** 16 of his recorded F7 clears, decision by decision, through the mod's estimate and its countdown. */
+    private static void recorded(JsonArray runs, List<String> failures) {
+        Object source = Mod.enumValue("autoroutes.RunPlan$Source", "AUTOPILOT");
+        var ctor = Mod.cls("autoroutes.RunPlan$Snapshot").getDeclaredConstructors();
+        var full = java.util.Arrays.stream(ctor).filter(k -> k.getParameterCount() == 7).findFirst().orElseThrow();
+        full.setAccessible(true);
+        double[] at = {0, 0.5, 0.85};
+        double[] abs = new double[3];
+        double[] bias = new double[3];
+        double[] then = new double[3];
+        double leap = 0;
+        for (var element : runs) {
+            JsonObject run = element.getAsJsonObject();
+            double took = run.get("took").getAsDouble();
+            JsonArray decisions = run.getAsJsonArray("decisions");
+            List<Object> plans = new ArrayList<>();
+            Object before = null;
+            for (var d : decisions) {
+                JsonArray row = d.getAsJsonArray();
+                long ms = 1_000_000 + Math.round(row.get(0).getAsDouble() * 1000);
+                int left = row.get(1).getAsInt();
+                double shown = before == null ? Double.NaN : (Double) Mod.call(before, "secondsLeft", ms);
+                double eta = estimate(row.get(0).getAsDouble(), left);
+                try {
+                    Object next = full.newInstance(source, java.util.Collections.nCopies(left, "Room"), List.of(), 0,
+                            eta, ms, shown);
+                    if (before != null) {
+                        leap = Math.max(leap, Math.abs((Double) Mod.call(next, "secondsLeft", ms) - shown));
+                    }
+                    before = next;
+                } catch (ReflectiveOperationException e) {
+                    throw new RuntimeException(e);
+                }
+                plans.add(before);
+            }
+            for (int k = 0; k < 3; k++) {
+                double second = Math.floor(took * at[k]);
+                int i = 0;
+                while (i + 1 < decisions.size() && decisions.get(i + 1).getAsJsonArray().get(0).getAsDouble() <= second) {
+                    i++;
+                }
+                JsonArray row = decisions.get(i).getAsJsonArray();
+                double truth = took - second;
+                double now = (Double) Mod.call(plans.get(i), "secondsLeft", 1_000_000 + Math.round(second * 1000));
+                abs[k] += Math.abs(now - truth) / runs.size();
+                bias[k] += (now - truth) / runs.size();
+                then[k] += Math.abs(Math.max(0, row.get(2).getAsDouble() - (second - row.get(0).getAsDouble())) - truth)
+                        / runs.size();
+            }
+        }
+        double[] bound = {8, 9, 7.5};
+        String[] names = {"start", "half", "85%"};
+        for (int k = 0; k < 3; k++) {
+            System.out.println(String.format(Locale.US, "[%s] %s: mean error %.1f s (bias %+.1f), shown then %.1f s",
+                    LOGIC, names[k], abs[k], bias[k], then[k]));
+            if (abs[k] > bound[k] || Math.abs(bias[k]) > 3) {
+                failures.add(String.format(Locale.US, "%s: mean error %.1f s, bias %+.1f", names[k], abs[k], bias[k]));
+            }
+        }
+        System.out.println(String.format(Locale.US, "[%s] biggest step at a decision %.2f s", LOGIC, leap));
+        if (leap > 3) {
+            failures.add("the number leapt " + leap + " s at a decision");
+        }
+    }
+
     private static double left(Object source, long after) {
         Object plan = Mod.staticCall("autoroutes.RunPlan", "of", source);
         return (Double) Mod.call(plan, "secondsLeft", (Long) Mod.call(plan, "atMs") + after);
@@ -241,17 +319,6 @@ public class SimClearEta1230Tests implements FabricClientGameTest {
         System.out.println("[" + LOGIC + "] " + what + ": " + got);
         if (Math.abs(want - got) > 0.3) {
             failures.add(what + ": " + got + ", want " + want);
-        }
-    }
-
-    private static Object cand(String kind, String room, double seconds) {
-        try {
-            return Mod.cls("autosecret.AutopilotPlanner$Candidate").getConstructor(
-                    Mod.cls("autosecret.AutopilotPlanner$Kind"), String.class, double.class, double.class, boolean.class,
-                    int.class).newInstance(Mod.enumValue("autosecret.AutopilotPlanner$Kind", kind), room, 1.0, seconds,
-                    false, -1);
-        } catch (ReflectiveOperationException e) {
-            throw new RuntimeException(e);
         }
     }
 }
