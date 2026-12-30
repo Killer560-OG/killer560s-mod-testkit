@@ -652,7 +652,7 @@ baseline per Minecraft version first, see docs/scenario-lessons.md).
   `AutoPuzzleUtil.useItemRotated` called as an auto calls it, heard look on the floor: no click sends at tick 0; an AOTV-held
   click turns first and sends at tick 1, lands; the raw use after the click is ignored. Click-gap jar sent at tick 5 and was
   ignored; pre-gap at tick 0, ignored; both FAIL.
-- 1015-sim-pathland (cheat jar, sim F7 x `-PpathlandFloors` (3), room captures; ~15 min): per room a route PATH S0->S1, ETHERWARP
+- 1015-sim-pathland (cheat jar, sim F7 x `-PpathlandFloors` (3), room captures; ~6 min): per room a route PATH S0->S1, ETHERWARP
   S1->S2, PATH S2->S3, ... so every pair after the first fires on the etherwarp's landing tick (0.05 up, the run-time re-aim).
   Pass 1 plans (he settles while it plans, so no re-aim), 2 flies the saved plans, 3 adds `ClickPrimer`. Each hop is judged
   against its saved plan's target block (RouteNode.PathHop.target), not the mod's 2-block "landed"; a correction during a

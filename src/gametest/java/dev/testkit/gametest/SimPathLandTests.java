@@ -528,11 +528,15 @@ public class SimPathLandTests implements FabricClientGameTest {
         teleport(ctx, start);
         int idle = 0;
         boolean began = false;
+        // A route that said "Stopped:" sends nothing more: 1 s is enough for it, anything else waits the 3 s.
         for (int t = 0; t < 20 * 90 && idle < 60; t++) {
             ctx.waitTicks(1);
             boolean running = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(EXECUTOR, "isSessionActive"));
             began |= running;
             idle = began && !running ? idle + 1 : 0;
+            if (idle == 20 && LogTap.since(mark).stream().anyMatch(l -> l.contains("[AutoRoutes] Stopped: "))) {
+                break;
+            }
             if (running && t % 20 == 0 && LogTap.since(mark).stream().filter(l -> l.contains("Etherwarp: no landing after"))
                     .count() >= 2) {
                 break;   // a warp the server keeps dropping: counted below, not waited out again and again
