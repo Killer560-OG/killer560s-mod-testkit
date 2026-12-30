@@ -241,9 +241,14 @@ public class SimGateFewest1229Tests implements FabricClientGameTest {
         ctx.runOnClient(mc -> PacketTrace.start());
         int gateAirTick = -1;
         int firstUseTick = -1;
+        // The held trip may still shorten after pressHeld read it: count what is queued as the gate opens.
+        int q = r[1];
         for (int t = 1; t <= 600; t++) {
             ctx.waitTick();
             boolean air = ctx.computeOnClient(mc -> gate.stream().allMatch(p -> mc.level.getBlockState(p).isAir()));
+            if (!air) {
+                q = ctx.computeOnClient(SimGateFewest1229Tests::queued);
+            }
             if (air && gateAirTick < 0) {
                 gateAirTick = t;
             }
@@ -260,8 +265,8 @@ public class SimGateFewest1229Tests implements FabricClientGameTest {
         int here = ctx.computeOnClient(mc -> (Integer) ModUnderTest.call(ModUnderTest.staticCall(LAYOUT, "capture"),
                 "currentRoom", new Class<?>[]{}, new Object[]{}));
         int lag = firstUseTick < 0 || gateAirTick < 0 ? -99 : firstUseTick - gateAirTick;
-        boolean ok = uses == r[1] && lag >= 0 && lag <= 1 && here == room[1];
-        return (ok ? "OK " : "") + "room " + room[1] + ": " + r[0] + " warps planned, " + r[1] + " queued, " + uses
+        boolean ok = uses == q && q <= r[1] && lag >= 0 && lag <= 1 && here == room[1];
+        return (ok ? "OK " : "") + "room " + room[1] + ": " + r[0] + " warps planned, " + r[1] + " queued, " + q + " at the gate, " + uses
                 + " use_item sent, the first " + lag + " tick(s) after the gate was air, ended in room " + here + "; " + sum;
     }
 }
