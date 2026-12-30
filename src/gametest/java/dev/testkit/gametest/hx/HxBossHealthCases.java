@@ -14,7 +14,7 @@ import static dev.testkit.gametest.hx.HxKit.*;
  * <p>
  * The boss room is the mod's own per-floor box ({@code LiveMapFeature.isInBoss}); F1's is x -72..-14, y 55..146,
  * z -40..49, and (-30, 141, 0) stands on HxSuite's catch floor (y 140, |x|,|z| <= 64) outside F1's 4x5 room grid.
- * The latch it sets lasts until the dungeon is left, so the last case leaves it (hub sidebar) and goes back to the
+ * The latch it sets lasts until the dungeon is left, and every case that needs it enters itself; the last case leaves it (hub sidebar) and goes back to the
  * platform, and the cases after this block start as before.
  */
 final class HxBossHealthCases {
@@ -129,8 +129,8 @@ final class HxBossHealthCases {
     }
 
     private static void f3Minions(Session c) {
-        settings(c, true, true, false, true);
-        floor(c, "F3");
+        enterF1BossRoom(c);
+        bossFloor(c, "F3");
         c.hx().removeStands();
         c.hx().stand(-28.5, 142, 0.5, "§e﴾ §c§lThe Professor§r §a3M§c❤ §e﴿");
         c.hx().stand(-26.5, 142, 0.5, "§cHealthy Guardian §a1M§c❤");
@@ -142,18 +142,18 @@ final class HxBossHealthCases {
         settings(c, true, true, false, false);
         expect(c, "F3 minions off", "The Professor 3M/3M❤ | ");
         // Master Mode max.
-        floor(c, "M3");
+        bossFloor(c, "M3");
         expect(c, "M3 Professor max", "The Professor 3M/600M❤ | ");
         c.note("F3: Professor + four Guardians in order, Reinforced max 1.2M (wiki); minions off -> Professor only; M3 max 600M");
     }
 
     private static void f5f6(Session c) {
-        settings(c, true, true, false, true);
-        floor(c, "F5");
+        enterF1BossRoom(c);
+        bossFloor(c, "F5");
         c.hx().removeStands();
         c.hx().stand(-28.5, 142, 0.5, "§e﴾ §c§lLivid§r §a3.5M§c❤ §e﴿");
         expect(c, "F5 one Livid", "Livid 3.5M/7M❤ | ");
-        floor(c, "F6");
+        bossFloor(c, "F6");
         c.hx().removeStands();
         c.hx().stand(-28.5, 142, 0.5, "§e﴾ §c§lSadan§r §a40M§c❤ §e﴿");
         c.hx().stand(-26.5, 142, 0.5, "§c§3§lThe Diamond Giant §a12.5M§c❤");
@@ -164,25 +164,38 @@ final class HxBossHealthCases {
     }
 
     private static void bars(Session c) {
-        settings(c, true, true, false, true);
+        enterF1BossRoom(c);
         c.hx().removeStands();
-        floor(c, "F7");
+        bossFloor(c, "F7");
         c.hx().call("boss.bar.set", "key", "w", "name", "§c§lMaxor", "progress", 0.5);
         expect(c, "F7 Maxor at half", "Maxor 50M/100M❤ | ");
-        floor(c, "M7");
+        bossFloor(c, "M7");
         c.hx().call("boss.bar.set", "key", "w", "name", "§d§lNecron", "progress", 0.25);
         expect(c, "M7 Necron at a quarter", "Necron 350M/1.4B❤ | ");
         // A bar that is not a boss's (Sadan's interest bar) shows nothing on F7.
         c.hx().call("boss.bar.set", "key", "w", "name", "§cSadan's Interest Level", "progress", 0.5);
         c.ctx().waitTicks(20);
         c.check(lines(c).isEmpty(), "a non-boss bar showed: " + plain(lines(c)));
-        floor(c, "F4");
+        bossFloor(c, "F4");
         c.hx().call("boss.bar.set", "key", "w", "name", "§c§lThorn", "progress", 0.75);
         expect(c, "F4 Thorn three lives of four", "Thorn 3/4 lives | ");
         c.hx().call("boss.bar.clear");
         c.ctx().waitTicks(10);
         c.check(lines(c).isEmpty(), "the bar was removed but it still showed: " + plain(lines(c)));
         c.note("F7 Maxor 50M/100M; M7 Necron 350M/1.4B; Sadan's Interest bar ignored; F4 Thorn 3/4 lives; bar removed -> none");
+    }
+
+    /**
+     * On floor {@code f} with the boss latched. A floor change that passes through "not in a dungeon" resets the map and
+     * with it the latch, and F1's room is outside the other floors' boss boxes, so it never latches again by position.
+     * Every change goes through the hub so that reset always happens first.
+     */
+    private static void bossFloor(Session c, String f) {
+        hub(c);
+        c.waitUntil("out of the dungeon", mc -> !(Boolean) Mod.staticCall("secrets.DungeonState", "isInDungeon"), 100);
+        floor(c, f);
+        c.ctx().waitTicks(5);
+        run(c, () -> Mod.setField("livemap.LiveMapFeature", "bossLatched", true));
     }
 
     private static void enterF1BossRoom(Session c) {

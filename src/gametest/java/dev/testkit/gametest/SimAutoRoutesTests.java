@@ -239,7 +239,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             // awaitletgo-1203: an await with nothing countable in reach lets go in the same tick; an item by him still waits
             "1203-ar-awaitletgo", "1205-ar-pit-chest-await", "1225-ar-essence-await", "1225-ar-standeye-await",
             // ap-roomtimes-1223: a secret bat out of the range an await counts holds none
-            "1224-ar-await-batfar",
+            "1224-ar-await-batfar", "1230-ar-await-batseen",
             // ar-unsneak-node-1223: /ar add unsneak; a node in the middle of a route; his Chains and Pit routes with one at the end
             "1223-ar-unsneak-add", "1223-ar-unsneak-mid", "1224-ar-unsneak-slab", "1223-ar-unsneak-chains", "1223-ar-unsneak-pit",
             // awaitbat-latehealth-1225: a secret bat whose health comes after the bat is counted, and gone it holds no BAT node
@@ -511,6 +511,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "1225-ar-essence-await" -> ArMainServerCases.secretAwait(ctx, new int[]{11, F, 9}, true, 2);
                         case "1225-ar-standeye-await" -> ArMainServerCases.secretAwait(ctx, new int[]{17, F + 5, 7}, false, 0);
                         case "1224-ar-await-batfar" -> ArMainServerCases.awaitBatFar(ctx);
+                        case "1230-ar-await-batseen" -> ArMainServerCases.awaitBatSeen(ctx);
                         case "1223-ar-unsneak-add" -> ArUnsneakCases.add(ctx);
                         case "1223-ar-unsneak-mid" -> ArUnsneakCases.mid(ctx);
                         case "1224-ar-unsneak-slab" -> ArUnsneakCases.slab(ctx);
@@ -11717,6 +11718,51 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 check(away > 10, "no secret bat in the box's corner - the case proves nothing");
                 check(logHas(m, "await let go"), "#2's await never let go");
                 check(warped && waited <= 12, "#2 stood " + waited + " tick(s) for a bat no await counts");
+            } finally {
+                driven(ctx, false);
+                stopRoute(ctx);
+                resetRoutes(ctx);
+                clearAllBats(ctx);
+            }
+        }
+
+        /**
+         * {@code 1230-ar-await-batseen}: a secret bat that appeared under the node before, too far from #2 to be remembered for
+         * it (over 6 blocks) but inside the 10 an await counts, stays alive: neither its sight nor its kill counts again, so
+         * driven by Auto Secret #2 lets go at once. An origin jar stood there until Route Stall.
+         */
+        static void awaitBatSeen(ClientGameTestContext ctx) {
+            ctx.runOnClient(mc -> ModUnderTest.turnOff(CHEAT_CFG, "setSecretAuraEnabled"));
+            resetRoutes(ctx);
+            forgetRunMemory(ctx);
+            arena(ctx, false);
+            giveHotbar(ctx);
+            ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(3));
+            clearItems(ctx);
+            clearAllBats(ctx);
+            writeChain(ctx);
+            try {
+                driven(ctx, true);
+                stillBat(ctx, realNow(ctx, 10, F + 2, 13));
+                long m = LogTap.mark();
+                check(armChain(ctx), "the route did not start");
+                check(waitLanded(ctx, 14, 6, 60) != null, "#1 never warped him onto #2");
+                long t0 = ctx.computeOnClient(mc -> mc.level.getGameTime());
+                double away = ctx.computeOnClient(mc -> {
+                    for (var b : mc.level.getEntitiesOfClass(net.minecraft.world.entity.ambient.Bat.class,
+                            mc.player.getBoundingBox().inflate(10), b -> b.getMaxHealth() == 100f)) {
+                        return (double) b.distanceTo(mc.player);
+                    }
+                    return -1.0;
+                });
+                boolean warped = waitLanded(ctx, 14, 14, 260) != null;
+                long waited = ctx.computeOnClient(mc -> mc.level.getGameTime()) - t0;
+                println(String.format(Locale.US, "awaitbatseen: a secret bat seen before, %.1f blocks away, #2 warped on %s after %d tick(s)",
+                        away, warped, waited));
+                check(logHas(m, "remembered secret bat spawned"), "the bat was never seen under #1 - the case proves nothing");
+                check(away > 6 && away <= 10, "the bat is not between 6 and 10 blocks off - the case proves nothing");
+                check(logHas(m, "await let go"), "#2's await never let go");
+                check(warped && waited <= 12, "#2 stood " + waited + " tick(s) for a bat that had already counted");
             } finally {
                 driven(ctx, false);
                 stopRoute(ctx);

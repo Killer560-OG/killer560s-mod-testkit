@@ -341,8 +341,15 @@ final class ThemeAssetsCases {
                 c.eq("rejected for its hash", 1, (Integer) Mod.staticCall(A, "rejectedForTest"));
                 // rejectedForTest counts only checksum mismatches; lastResultForTest is not checked, the title screen's own
                 // request for Dark's loop lands meanwhile and overwrites it.
-                c.check("nothing kept (no file, no .part)", cached().stream().noneMatch(f -> f.startsWith("milkyway")),
-                        String.valueOf(cached()));
+                // The state turns FAILED just before the asset thread removes its .part: give it that moment.
+                boolean gone = waitFor(5_000, () -> {
+                    try {
+                        return cached().stream().noneMatch(f -> f.startsWith("milkyway"));
+                    } catch (Exception e) {
+                        throw new AssertionError(e);
+                    }
+                });
+                c.check("nothing kept (no file, no .part)", gone, String.valueOf(cached()));
                 c.check("not ready", Mod.staticCall(A, "ready", "milkyway.webp") == null);
             } finally {
                 ThemeAssetFeed.CORRUPT.remove("milkyway.webp");

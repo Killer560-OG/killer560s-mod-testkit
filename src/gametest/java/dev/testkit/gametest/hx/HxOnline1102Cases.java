@@ -426,8 +426,13 @@ final class HxOnline1102Cases {
             c.note("results: " + results + "; sent " + sent.size());
             c.check(results.stream().noneMatch(r -> r.startsWith("HTTP")), "a send reached something: " + results);
             c.check(sent.size() >= 3, "the mod stopped trying after a failure: " + sent.size() + " sends");
-            List<String> warns = logLines(logMark, "[OnlineCount]");
-            c.check(warns.size() <= 1, "more than one OnlineCount log line: " + warns);
+            // A new location has its own INFO line, so only the failure's warnings are counted.
+            List<String> warns = logLines(logMark, "[OnlineCount]").stream().filter(l -> l.contains(" WARN ")).toList();
+            c.check(warns.size() <= 1, "more than one OnlineCount warning: " + warns);
+            for (int i = 1; i < sent.size(); i++) {
+                long gap = Long.parseLong(sent.get(i).split(" ")[0]) - Long.parseLong(sent.get(i - 1).split(" ")[0]);
+                c.check(gap >= INTERVAL - 100, "sent again after " + gap + " ms while the relay is down");
+            }
             List<String> chat = logLines(logMark, "[CHAT]").stream()
                     .filter(l -> l.toLowerCase().contains("online") || l.toLowerCase().contains("relay") || l.toLowerCase().contains("presence"))
                     .toList();

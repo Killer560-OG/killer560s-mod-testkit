@@ -229,6 +229,7 @@ public class MenuSuite implements FabricClientGameTest {
                     PvSbpv1215Cases.register(s); // 1215-menu-pvsbpv-pages: SkyBlockPV Pets item, Collections, Minions, Bestiary
                     PvSbpvMuseum1215Cases.register(s); // 1215-menu-pvsbpv-museum: SkyBlockPV Museum page
                     PvBasic1213Cases.register(s); // 1213-menu-pvbasic-*
+                    PvRetry1230Cases.register(s); // 1230-menu-pvretry-* (headretry-1230)
                     PvCoop1214Cases.register(s); // 1214-menu-pv-coop-socials
                     PvList1202Cases.register(s); // 1202-menu-pvlist-*: Bank row shapes, no stripe flicker (pvlist-1202)
                     PvPanorama1124Cases.register(s); // 1124-menu-pvexact-neupano: NEU Classic's panorama (pv-styles-exact-1124k)
