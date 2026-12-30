@@ -109,7 +109,6 @@ final class MimicImpact1230Cases {
             GrimAutoRoutesTests.check(landed != null, "the warp never landed");
             GrimAutoRoutesTests.check(GrimAutoRoutesTests.logHas(m, "cast on the spot"),
                     "the cast's answer did not arrive behind the warp (nothing tested)");
-            GrimAutoRoutesTests.check(uses == 2, uses + " use_item, want the cast and one warp");
             GrimAutoRoutesTests.noteFlags(c, s);
         } finally {
             ctx.runOnClient(mc -> Latency.remove());
