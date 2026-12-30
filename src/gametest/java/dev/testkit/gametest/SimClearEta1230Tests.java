@@ -223,7 +223,7 @@ public class SimClearEta1230Tests implements FabricClientGameTest {
             Mod.staticCall("autoroutes.RunPlan", "publish", source, rooms, null, 0, 30.0);
             Mod.staticCall("autoroutes.RunPlan", "publish", source, rooms, null, 1, 80.0);
             expect(failures, "a longer estimate does not leap", 30.0, left(source, 0));
-            expect(failures, "and is held while the time closes on it", 30.0, left(source, 5000));
+            expect(failures, "it climbs a second a second toward it", 35.0, left(source, 5000));
             Mod.staticCall("autoroutes.RunPlan", "publish", source, rooms, null, 2, 5.0);
             expect(failures, "a shorter estimate does not drop at once", 30.0, left(source, 0));
             expect(failures, "it runs down four times as fast", 10.0, left(source, 5000));
