@@ -29,9 +29,12 @@ final class LandTick1230Cases {
         Pairs1222.both(s, "62-argrim-1230-landtick-click-same-second", c -> click(c, null, false, true));
         Pairs1222.both(s, "62-argrim-1230-landtick-cast", c -> cast(c, null, false));
         Pairs1222.both(s, "62-argrim-1230-landtick-cast-same-second", c -> cast(c, null, true));
+        Pairs1222.both(s, "62-argrim-1230-landtick-click-same-use", c -> click(c, SameTick.Act.USE, false, false));
         for (SameTick.Act a : ACTS) {
             String on = "-same-" + a.name().toLowerCase(Locale.ROOT).replace("_", "");
-            Pairs1222.both(s, "62-argrim-1230-landtick-click" + on, c -> click(c, a, false, false));
+            if (a != SameTick.Act.USE_CLICK) {   // the warp leaves its Aspect in his hand: his use would be a warp of his own
+                Pairs1222.both(s, "62-argrim-1230-landtick-click" + on, c -> click(c, a, false, false));
+            }
             Pairs1222.both(s, "62-argrim-1230-landtick-cast" + on, c -> cast(c, a, false));
         }
     }
@@ -53,15 +56,18 @@ final class LandTick1230Cases {
         GrimAutoRoutesTests.teleportRow(c, act, () -> {
             // What the mobs of a cast row dropped would meet the await as a picked up item, and nothing is left to click.
             c.server().command("kill @e[type=item]");
+            if (act == SameTick.Act.USE) {   // right behind the aura's click, the breaker in hand
+                GrimAutoRoutesTests.caseAwaitSneak(c, act, 1, true);
+                return;
+            }
             GrimAutoRoutesTests.awaitLanding(pause, again, () -> GrimAutoRoutesTests.caseAwaitClick(c, false, act, 250));
         });
         looks = count(c, EXECUTOR, "secretAnswerTurns") - looks;
         clicks = count(c, AURA, "landingClicks") - clicks;
         c.note("looks inside a teleport answer: " + looks + ", clicks on a landing's own tick: " + clicks);
-        // His press waiting for the tick goes first there: the turn stays out of the answer.
-        c.check(act == SameTick.Act.USE_CLICK || looks > 0, "no answer carried the click's look");
-        // Beside his own use, swap or attack the click may give way; the plain rows must have made it on the landing.
-        c.check(act != null || clicks > 0, "no click went on the landing's own tick");
+        c.check(looks > 0, "no answer carried the click's look");
+        // Beside his swap, attack or menu the click may give way; the plain and use rows must have made it on the landing.
+        c.check(act != null && act != SameTick.Act.USE || clicks > 0, "no click went on the landing's own tick");
     }
 
     private static void cast(Session c, SameTick.Act act, boolean second) {

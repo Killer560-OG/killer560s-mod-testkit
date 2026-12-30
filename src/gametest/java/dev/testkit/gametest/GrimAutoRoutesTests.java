@@ -13514,7 +13514,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
      * the last one: no player_input on the wire, the click goes crouched and still flips the lever. With it off the await
      * lets the sneak go as before. With {@code act}, his own action goes into the click's ticks.
      */
-    private static void caseAwaitSneak(Session c, dev.testkit.gametest.SameTick.Act act, int awaits, boolean aura) {
+    static void caseAwaitSneak(Session c, dev.testkit.gametest.SameTick.Act act, int awaits, boolean aura) {
         ClientGameTestContext ctx = c.ctx();
         String label = "await sneak " + awaits + (aura ? "" : " aura off") + (act == null ? "" : " " + act);
         String cheat = "com.killer560.hub.cheatutils.CheatUtilsConfig";
