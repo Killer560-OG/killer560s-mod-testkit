@@ -11433,13 +11433,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 check(l != null, "replay " + run + " did not land on path #2's block (at " + relPos(ctx) + ")");
                 check(useTicks(s).size() == hops, "replay " + run + " sent " + useTicks(s).size() + " warps, saved " + hops);
                 check(!logHas(mr, "planning with the Interactive Map"), "replay " + run + " planned again");
-                for (Sample x : s) {
-                    if (!useTicks(s).isEmpty() && x.tick() >= useTicks(s).get(0).tick()
-                            && x.tick() <= useTicks(s).get(useTicks(s).size() - 1).tick()) {
-                        check(x.shift(), "shift up between two path warps on tick " + x.tick());
-                    }
-                }
-                check(delta(before, "etherwarps") == hops, "server made " + delta(before, "etherwarps") + " of " + hops);
+                List<Sample> uses = useTicks(s);
+                long up = s.stream().filter(x -> !x.shift() && x.tick() >= uses.get(0).tick() && x.tick() <= uses.get(uses.size() - 1).tick()).count();
+                long plain = LogTap.since(mr).stream().filter(x -> x.contains("| plain teleport, no sneak")).count();
+                check(up == plain, "shift up on " + up + " tick(s) between the path warps, " + plain + " plain teleport(s)");
+                check(serverWarps(before, mr) == hops, "server made " + serverWarps(before, mr) + " of " + hops);
                 notes.append("run ").append(run).append(": ").append(hops).append(" warps; ");
                 waitFor(ctx, 60, () -> !ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(EXECUTOR, "isRunning")));
             }
