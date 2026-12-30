@@ -395,14 +395,10 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
             return;
         }
         boolean air = air(name);
-        if (air) {
-            lightHisPairs(ctx);
-        }
+        // Every lantern out: Auto Beams has no pair to hit until the autopilot waits on the puzzle.
+        Runnable lightHis = air ? darkenForHisPairs(ctx) : null;
         ctx.runOnClient(mc -> {
             puzzles(true);
-            if (air) {
-                beamsSolver(false); // Auto Beams waits for it, so the autopilot is at the puzzle first
-            }
             if (AIR_PUZZLE.equals(name)) {
                 ModUnderTest.set(ModUnderTest.config(PUZZLES), "setAutoWeirdosEnabled", true);
             }
@@ -454,7 +450,7 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
                 failures.add("the autopilot did not wait on " + ROOM + " (" + phase + ") - nothing measured");
                 return;
             }
-            ctx.runOnClient(mc -> beamsSolver(true));
+            lightHis.run();
         }
         int solvedAt = -1;
         int t = 0;
@@ -711,7 +707,9 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
     }
 
     /** Only {@link #HIS_PAIRS} left lit, as in his room. The others turn to a block no hit leaves: prismarine reads as a joined pair. */
-    private static void lightHisPairs(ClientGameTestContext ctx) {
+    /** Turns every lantern to stone; the returned step lights the four pairs of his run. */
+    private static Runnable darkenForHisPairs(ClientGameTestContext ctx) {
+        java.util.Set<BlockPos> lit = new java.util.HashSet<>();
         java.util.Set<BlockPos> dark = ctx.computeOnClient(mc -> {
             Object layout = ModUnderTest.staticCall(LAYOUT, "capture");
             int[] cr = (int[]) ModUnderTest.call(layout, "clayRotation", new Class<?>[]{int.class},
@@ -728,13 +726,18 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
             if (!all.containsAll(his)) {
                 throw new AssertionError("his lanterns are not this room's: " + his + " in " + all);
             }
-            all.removeAll(his);
-            var server = mc.getSingleplayerServer();
-            server.execute(() -> all.forEach(p -> server.overworld().setBlockAndUpdate(p,
-                    net.minecraft.world.level.block.Blocks.STONE_BRICKS.defaultBlockState())));
+            lit.addAll(his);
+            setAll(mc, all, net.minecraft.world.level.block.Blocks.STONE_BRICKS);
             return all;
         });
         ctx.waitFor(mc -> dark.stream().noneMatch(p -> mc.level.getBlockState(p).is(net.minecraft.world.level.block.Blocks.SEA_LANTERN)));
+        return () -> ctx.runOnClient(mc -> setAll(mc, lit, net.minecraft.world.level.block.Blocks.SEA_LANTERN));
+    }
+
+    private static void setAll(net.minecraft.client.Minecraft mc, java.util.Set<BlockPos> at,
+                               net.minecraft.world.level.block.Block block) {
+        var server = mc.getSingleplayerServer();
+        server.execute(() -> at.forEach(p -> server.overworld().setBlockAndUpdate(p, block.defaultBlockState())));
     }
 
     /** One route, in {@code room}: its start node is the only thing for Dungeon Autopilot to go to. */
@@ -810,10 +813,6 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
             throw new IllegalStateException(e);
         }
         beamsSolver(on);
-    }
-
-    private static void beamsSolver(boolean on) {
-        ModUnderTest.set(ModUnderTest.config("com.killer560.hub.puzzlesolvers.BeamsSolverConfig"), "setEnabled", on);
     }
 
     /** Every serverbound packet as the connection is handed it (singleplayer encodes nothing, so not WireCapture). */
