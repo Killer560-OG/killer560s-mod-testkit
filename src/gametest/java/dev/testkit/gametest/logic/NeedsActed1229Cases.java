@@ -2,8 +2,7 @@ package dev.testkit.gametest.logic;
 
 import dev.testkit.harness.Acted;
 
-import net.minecraft.network.protocol.game.ServerboundSwingPacket;
-import net.minecraft.world.InteractionHand;
+import net.minecraft.network.protocol.game.ServerboundChatCommandPacket;
 
 import java.util.Map;
 
@@ -17,8 +16,8 @@ final class NeedsActed1229Cases {
             Map<String, Long> before = Acted.now();
             String idle = Acted.idle(name, before);
             c.check(name + " that sends nothing proves nothing", idle != null && idle.startsWith("PROVES NOTHING"), idle);
-            Acted.sent(new ServerboundSwingPacket(InteractionHand.MAIN_HAND));
-            c.check(name + " that swung has acted", Acted.idle(name, before) == null, Acted.idle(name, before));
+            Acted.sent(new ServerboundChatCommandPacket("needsprobe"));
+            c.check(name + " that sent a command has acted", Acted.idle(name, before) == null, Acted.idle(name, before));
         }
         c.check("a logic case needs no packet", Acted.idle("1229-logic-probe", Acted.now()) == null, "");
     }

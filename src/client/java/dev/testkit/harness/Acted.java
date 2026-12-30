@@ -62,7 +62,7 @@ public final class Acted {
             case "ServerboundUseItemPacket", "ServerboundUseItemOnPacket" -> "use";
             case "ServerboundInteractPacket", "ServerboundAttackPacket" -> "attack";
             case "ServerboundPlayerActionPacket" -> "dig";
-            case "ServerboundSwingPacket" -> "swing";
+            case "ServerboundPunchPacket" -> "swing";
             case "ServerboundContainerClickPacket", "ServerboundContainerButtonClickPacket" -> "click";
             case "ServerboundSetCarriedItemPacket" -> "swap";
             case "ServerboundChatPacket", "ServerboundChatCommandPacket", "ServerboundChatCommandSignedPacket" -> "chat";
