@@ -121,6 +121,7 @@
 			"dev.testkit.gametest.SimAutoClearPrinceLastTests",
 			"dev.testkit.gametest.SimAutoClearTomb1223Tests",
 			"dev.testkit.gametest.SimAcTombNoWay1229Tests",
+			"dev.testkit.gametest.SimTallExit1229Tests",
 			"dev.testkit.gametest.SimNoway1224Tests",
 			"dev.testkit.gametest.SimAutoClearMidasLoopTests",
 			"dev.testkit.gametest.SimPuzzleTests",
