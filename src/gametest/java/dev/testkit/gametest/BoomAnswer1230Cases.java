@@ -26,6 +26,7 @@ final class BoomAnswer1230Cases {
         if (!Mod.isCheat()) {
             return;
         }
+        s.test("62-logic-1230-boomsound-earlier", BoomAnswer1230Cases::earlierSound);
         Pairs1222.both(s, "62-argrim-1230-boomanswer", c -> row(c, null, 1));
         Pairs1222.both(s, "62-argrim-1230-boomanswer-same-second", c -> row(c, null, 2));
         Pairs1222.both(s, "62-argrim-1230-boomanswer-same-use", c -> row(c, SameTick.Act.USE_CLICK, 1));
@@ -33,6 +34,27 @@ final class BoomAnswer1230Cases {
         Pairs1222.both(s, "62-argrim-1230-boomanswer-same-swap", c -> row(c, SameTick.Act.SWAP, 1));
         Pairs1222.both(s, "62-argrim-1230-boomanswer-same-openclick", c -> row(c, SameTick.Act.OPEN_CLICK, 1));
         Pairs1222.both(s, "62-argrim-1230-boomanswer-same-tp", c -> row(c, SameTick.Act.TP, 1));
+    }
+
+    /** A second tap goes before the first one's explosion is heard: that sound must still start the cooldown. */
+    private static void earlierSound(Session c) {
+        String tap = "com.killer560.hub.util.BoomTap";
+        int left = c.ctx().computeOnClient(mc -> {
+            net.minecraft.core.BlockPos first = mc.player.blockPosition().offset(3, 0, 0);
+            for (net.minecraft.core.BlockPos at : new net.minecraft.core.BlockPos[]{first, first.offset(0, 0, 3)}) {
+                ModUnderTest.staticCall(tap, "note", new Class<?>[]{net.minecraft.core.BlockPos.class,
+                        net.minecraft.core.Direction.class}, new Object[]{at, net.minecraft.core.Direction.UP});
+            }
+            net.minecraft.world.phys.Vec3 front = net.minecraft.world.phys.Vec3.atCenterOf(first.above());
+            ModUnderTest.staticCall(tap, "onSound",
+                    new Class<?>[]{net.minecraft.network.protocol.game.ClientboundSoundPacket.class},
+                    new Object[]{new net.minecraft.network.protocol.game.ClientboundSoundPacket(
+                            net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE, net.minecraft.sounds.SoundSource.BLOCKS,
+                            front.x, front.y, front.z, 1f, 1f, 0L)});
+            return (Integer) ModUnderTest.staticCall(tap, "cooldownLeft");
+        });
+        c.note("cooldown after the first tap's late explosion: " + left + " tick(s)");
+        c.check(left > 0, "the first tap's explosion, heard after a second tap, started no cooldown");
     }
 
     private static int answerTurns(ClientGameTestContext ctx) {

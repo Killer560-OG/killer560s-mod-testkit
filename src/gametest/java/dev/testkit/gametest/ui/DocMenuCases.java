@@ -700,7 +700,8 @@ final class DocMenuCases {
                     List<String> rows = new ArrayList<>(rowLabels(s));
                     // the menu's own Toggle Keybind row ends every switched feature's drawer (mod doc-menu-1101)
                     rows.removeIf(l -> l.startsWith("Mark ") || l.contains("tested") || l.startsWith("Toggle Keybind:"));
-                    if (rows.size() != 1 || !rows.get(0).startsWith(m.label() + ": OFF")) {
+                    // mod b69e198b03: an off card's drawer is the banner and its button; these three hide their settings while off
+                    if (!rows.equals(List.of("OFF: these settings do nothing", "Turn on"))) {
                         return m.tab() + ": switched off, its drawer shows " + rows;
                     }
                     Mod.call(s, "closeDrawer");
