@@ -71,11 +71,7 @@ import java.util.List;
  * {@code AutoClearFeature.preHopUses} (hops that went along such a turn with no turn of their own) went up by at least
  * {@link #MIN_PREHOP}.
  * <p>
- * <b>1126-sim-ac-settlehop</b> (mod acoptimal-1126b), the same floor: coming down onto a block after a kill, the Hyperion
- * hop count for the next mob is worked out from where he will stand, not from the air. From the air the dash lands elsewhere,
- * so origin chose a hop, waited 3 ticks to land, and the trip went then anyway (1-3 times a floor, 4 a run). Asserts the
- * floor cleared and {@code AutoClearFeature.settledHopCounts} (counts from the landing that differ from the count from the
- * air) went up by at least {@link #MIN_SETTLEHOP}. All three new cases give their own PASS row on a legit jar.
+ * ("1126-sim-ac-settlehop" stages its own spot in {@link SimAcHopFall1128Tests}.) All three new cases give their own PASS row on a legit jar.
  * <p>
  * Auto Clear leaves the mobs a cast surely kills to it and goes on at once (mod castleave-1223), so it turns ahead of an
  * awaited death only when it does not know what a cast does. 1126-sim-ac-preturn and -prehop keep it from learning that
@@ -92,7 +88,6 @@ public class SimAcPreSneakTests implements FabricClientGameTest {
     private static final String PRETURN = "1126-sim-ac-preturn";
     private static final String SIGHT = "1126-sim-ac-sightleave";
     private static final String PREHOP = "1126-sim-ac-prehop";
-    private static final String SETTLEHOP = "1126-sim-ac-settlehop";
     /** The sneak in a room being cleared: kept between two trips with a mob alive, up for every cast that is not straight down. */
     private static final String GATE = "1224-sim-ac-killsneak";
     /** The same floor: Hyperion casts go under the kept sneak, so fewer stand-up and crouch-again pairs. */
@@ -124,8 +119,6 @@ public class SimAcPreSneakTests implements FabricClientGameTest {
     /** The kept-sneak row's round trip: with the server's answers in the same tick no trip is ever waited for. */
     private static final int GATE_PING_MS = 60;
     private static Object lagged;
-    /** Hop counts the landing changed, at least (settlehop). */
-    private static final int MIN_SETTLEHOP = 1;
     /** Last-death leaves only the tiles seen earlier in the visit allowed, at least (sightleave). */
     private static final int MIN_SIGHT = 1;
     /** Hops that went on a pre-turned look, at least (prehop). */
@@ -193,11 +186,10 @@ public class SimAcPreSneakTests implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
-        for (String name : new String[]{PRESNEAK, SEARCHTICK, WARMYIELD, NEARPRIME, SETTLE, PRETURN, SIGHT, PREHOP, SETTLEHOP, GATE, HYPE}) {
+        for (String name : new String[]{PRESNEAK, SEARCHTICK, WARMYIELD, NEARPRIME, SETTLE, PRETURN, SIGHT, PREHOP, GATE, HYPE}) {
             if (!System.getProperty("testkit.scenario", "").isBlank() && !Scenario.skip(name)) {
                 NAME = name;
-                if ((name.equals(SETTLE) || name.equals(PRETURN) || name.equals(SIGHT) || name.equals(PREHOP)
-                        || name.equals(SETTLEHOP))
+                if ((name.equals(SETTLE) || name.equals(PRETURN) || name.equals(SIGHT) || name.equals(PREHOP))
                         && !Ap3Crystal1109Cases.cheatBuild()) {
                     legitRow(ctx);
                     continue;
@@ -382,11 +374,6 @@ public class SimAcPreSneakTests implements FabricClientGameTest {
                         + prehopAfter + " (turns " + preturnHopBefore + " -> " + preturnHopAfter + "), want at least "
                         + MIN_PREHOP + " more");
             }
-        } else if (NAME.equals(SETTLEHOP)) {
-            if (settleHopBefore < 0 || settleHopAfter - settleHopBefore < MIN_SETTLEHOP) {
-                problems.add("hop counts worked out from the landing that differ from the air's " + settleHopBefore + " -> "
-                        + settleHopAfter + ", want at least " + MIN_SETTLEHOP + " more");
-            }
         } else if (NAME.equals(NEARPRIME)) {
             if (killTrips < MIN_KILL_TRIPS) {
                 problems.add(killTrips + " trip(s) after a kill, want at least " + MIN_KILL_TRIPS);
@@ -455,7 +442,6 @@ public class SimAcPreSneakTests implements FabricClientGameTest {
                     + MIN_SEARCHED + " more");
         }
         if (!searchTick && !NAME.equals(HYPE) && !NAME.equals(SETTLE) && !NAME.equals(PRETURN) && !NAME.equals(SIGHT) && !NAME.equals(PREHOP)
-                && !NAME.equals(SETTLEHOP)
                 && (primedBefore < 0 || primedAfter <= primedBefore)) {
             problems.add("the sneak was never primed after a cast (primed ticks " + primedBefore + " -> " + primedAfter + ")");
         }

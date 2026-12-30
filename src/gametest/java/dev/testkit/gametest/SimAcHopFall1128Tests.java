@@ -24,11 +24,22 @@ import java.util.function.Consumer;
  * off and not one warp off (the lip hides the pit floor). Asserted: the zombie dies, Auto Clear sent uses, and he spent
  * at most {@value #MAX_LANDING_TICKS} ticks on "landing" (falling with nothing sent). An origin jar hops over the pit
  * and falls.
+ * <p>
+ * <b>1126-sim-ac-settlehop</b> (mod acoptimal-1126b): in the air the Hyperion hop count for the next mob is worked out from
+ * where he will stand. He comes down slowly behind a wall two blocks high: over it from the air, his eye in it once he
+ * stands, so the two counts always differ. (On a whole floor they do 3 times in 535 since the landing is exact.) Asserted:
+ * the two counts differ on the tick, {@code AutoClearFeature.settledHopCounts} went up, no hop went for the count from the
+ * air, and the zombie dies.
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class SimAcHopFall1128Tests implements FabricClientGameTest {
 
     static final String REFUSED = "1128-sim-ac-hop-fall";
+    static final String SETTLEHOP = "1126-sim-ac-settlehop";
+    /** Feet over the ground when the clear starts: under 5 ticks of fall, the eye still over the wall. */
+    private static final double SETTLE_FROM = 0.74;
+    private static final double SETTLE_TO = 0.45;
+    private static String name = REFUSED;
     private static final int MAX_LANDING_TICKS = 3;
     private static final String SIM_STATE = "com.killer560.hub.roomsim.SimState";
     private static final String SIM_MOBS = "com.killer560.hub.roomsim.SimMobs";
@@ -44,9 +55,19 @@ public class SimAcHopFall1128Tests implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
-        if (System.getProperty("testkit.scenario", "").isBlank() || Scenario.skip(REFUSED)) {
-            return;
+        for (String n : new String[]{REFUSED, SETTLEHOP}) {
+            if (!System.getProperty("testkit.scenario", "").isBlank() && !Scenario.skip(n)) {
+                name = n;
+                try {
+                    arena(ctx);
+                } catch (RuntimeException | AssertionError e) {   // one red row must not leave the other unrun
+                    dev.testkit.harness.SuiteVerdict.fail(n, e);
+                }
+            }
         }
+    }
+
+    private void arena(ClientGameTestContext ctx) {
         ModUnderTest.require("killer560smod");
         if (!dev.testkit.gametest.mod.Mod.isCheat()) { // Auto Clear is cheat build only
             skipBoth("Auto Clear is cheat build only");
@@ -101,14 +122,14 @@ public class SimAcHopFall1128Tests implements FabricClientGameTest {
             ctx.waitFor(mc -> McCompat.screen(mc) instanceof net.minecraft.client.gui.screens.TitleScreen);
         }
         if (!refused.isEmpty()) {
-            System.out.println("[" + REFUSED + "] FAIL " + String.join("; ", refused));
-            throw new AssertionError(REFUSED + ": " + String.join("; ", refused));
+            System.out.println("[" + name + "] FAIL " + String.join("; ", refused));
+            throw new AssertionError(name + ": " + String.join("; ", refused));
         }
-        System.out.println("[" + REFUSED + "] PASS");
+        System.out.println("[" + name + "] PASS");
     }
 
     private static void skipBoth(String why) {
-        Scenario.skipped(REFUSED, why);
+        Scenario.skipped(name, why);
     }
 
     private static void body(ClientGameTestContext ctx, List<String> refused) {
@@ -194,7 +215,8 @@ public class SimAcHopFall1128Tests implements FabricClientGameTest {
             int cz = (int) Math.floor(c[2]);
             int f = in.getY();
             BlockPos pad = new BlockPos(cx - 12, f, cz);
-            BlockPos mob = new BlockPos(cx + 5, f - 6, cz);
+            boolean settle = name.equals(SETTLEHOP);
+            BlockPos mob = settle ? new BlockPos(cx + 2, f, cz) : new BlockPos(cx + 5, f - 6, cz);
             if (!room.name().equals(ctx.computeOnClient(mc -> SimAutoClear1020Tests.roomNameAt(pad.getX() + 0.5, cz + 0.5)))
                     || !room.name().equals(ctx.computeOnClient(mc -> SimAutoClear1020Tests.roomNameAt(cx + 13.5, cz + 0.5)))) {
                 continue;
@@ -242,7 +264,7 @@ public class SimAcHopFall1128Tests implements FabricClientGameTest {
                 var air = net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
                 for (int x = cx - 13; x <= cx + 13; x++) {
                     for (int z = cz - 4; z <= cz + 4; z++) {
-                        boolean pit = x >= cx - 9 && x <= cx + 12 && Math.abs(z - cz) <= 2;
+                        boolean pit = !name.equals(SETTLEHOP) && x >= cx - 9 && x <= cx + 12 && Math.abs(z - cz) <= 2;
                         for (int y = f - 7; y <= f + 3; y++) {
                             boolean solid = pit ? y == f - 7 : y <= f - 1;
                             level.setBlock(new BlockPos(x, y, z), solid ? stone : air, 3);
@@ -250,7 +272,12 @@ public class SimAcHopFall1128Tests implements FabricClientGameTest {
                     }
                 }
                 for (int z = cz - 3; z <= cz + 3; z++) {
-                    level.setBlock(new BlockPos(cx - 10, f, z), stone, 3);
+                    if (name.equals(SETTLEHOP)) {
+                        level.setBlock(new BlockPos(cx - 11, f, z), stone, 3);
+                        level.setBlock(new BlockPos(cx - 11, f + 1, z), stone, 3);
+                    } else {
+                        level.setBlock(new BlockPos(cx - 10, f, z), stone, 3);
+                    }
                 }
                 done.set(true);
             });
@@ -260,7 +287,6 @@ public class SimAcHopFall1128Tests implements FabricClientGameTest {
 
     /** One clear of {@code room} with a starred zombie on {@code in}, counting the ticks he falls with nothing sent. */
     private static void one(ClientGameTestContext ctx, SimAutoClearTests.Room room, BlockPos in, List<String> failures) {
-        String name = REFUSED;
         int pairs = SimAutoClear1020Tests.starredPairCount(ctx);
         ctx.runOnClient(mc -> {
             Object k = ModUnderTest.enumValue(SIM_MOBS + "$Kind", "ZOMBIE");
@@ -275,6 +301,14 @@ public class SimAcHopFall1128Tests implements FabricClientGameTest {
         }
         ctx.waitTicks(20);
         int hops0 = counter(ctx, "hopCasts");
+        int settled0 = counter(ctx, "settledHopCounts");
+        if (name.equals(SETTLEHOP)) {
+            comeDown(ctx, pair[0], failures);
+        }
+        Vec3[] was = {ctx.computeOnClient(mc -> mc.player.position())};
+        double padX = was[0].x;
+        double padZ = was[0].z;
+        boolean[] padHop = {false};
         int[] landing = {0, 0};
         AtomicReference<String> done = new AtomicReference<>();
         AtomicReference<String> gaveUp = new AtomicReference<>();
@@ -289,13 +323,18 @@ public class SimAcHopFall1128Tests implements FabricClientGameTest {
             if (air) {
                 landing[1]++;
             }
+            if (counter(ctx, "hopCasts") > hops0 && Math.hypot(was[0].x - padX, was[0].z - padZ) < 0.5) {
+                padHop[0] = true;
+            }
+            was[0] = ctx.computeOnClient(mc -> mc.player.position());
         });
         Map<UUID, String> alive = SimAutoClearTests.aliveReport(ctx, List.of(new SimAutoClearTests.Placed(room.name(),
                 false, pair[0], in)));
         int hops = counter(ctx, "hopCasts") - hops0;
         String line = String.format(Locale.US, "RESULT %s in %s: mob %s, onDone=%s onGiveUp=%s, %d tick(s), uses %d, hop casts"
-                + " %d, ticks on 'landing' %d, ticks off the ground %d", name, room.name(), alive.get(pair[0]),
-                done.get(), gaveUp.get(), r.ticks, r.uses, hops, landing[0], landing[1]);
+                + " %d, ticks on 'landing' %d, ticks off the ground %d, hop counts the landing changed %d", name, room.name(), alive.get(pair[0]),
+                done.get(), gaveUp.get(), r.ticks, r.uses, hops, landing[0], landing[1],
+                counter(ctx, "settledHopCounts") - settled0);
         System.out.println("[" + name + "] " + line);
         if (!"dead".equals(alive.get(pair[0])) || done.get() == null) {
             failures.add("the zombie was not killed: " + line);
@@ -303,9 +342,64 @@ public class SimAcHopFall1128Tests implements FabricClientGameTest {
         if (r.uses == 0) {
             failures.add("Auto Clear sent no use packet: " + line);
         }
+        if (name.equals(SETTLEHOP)) {
+            if (counter(ctx, "settledHopCounts") - settled0 < 1) {
+                failures.add("the hop count was not worked out from the landing: " + line);
+            }
+            if (padHop[0]) {
+                failures.add("a hop went from behind the wall, for the count from the air: " + line);
+            }
+        }
         if (landing[0] > MAX_LANDING_TICKS) {
             failures.add("he stood " + landing[0] + " ticks falling after a hop (limit " + MAX_LANDING_TICKS + "): " + line);
         }
+    }
+
+    /** Lifts him off the pad under Slow Falling and returns with his eye over the wall, the two counts seen to differ. */
+    private static void comeDown(ClientGameTestContext ctx, UUID mob, List<String> failures) {
+        Vec3 pad = ctx.computeOnClient(mc -> mc.player.position());
+        ctx.runOnClient(mc -> {
+            var server = mc.getSingleplayerServer();
+            UUID id = mc.player.getUUID();
+            server.execute(() -> {
+                var sp = server.getPlayerList().getPlayer(id);
+                sp.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.SLOW_FALLING, 40));
+                sp.teleportTo(server.overworld(), pad.x, pad.y + 0.95, pad.z, java.util.Set.of(net.minecraft.world.entity.Relative.Y_ROT,
+                        net.minecraft.world.entity.Relative.X_ROT), 0f, 0f, false);
+            });
+        });
+        double[] up = {0};
+        for (int i = 0; i < 60; i++) {
+            ctx.waitTicks(1);
+            double y = ctx.computeOnClient(mc -> mc.player.position().y - pad.y);
+            up[0] = Math.max(up[0], y);
+            if (up[0] > SETTLE_FROM && y <= SETTLE_FROM) {
+                break;
+            }
+        }
+        String counts = ctx.computeOnClient(mc -> {
+            Vec3 feet = mc.player.position();
+            for (var e : mc.level.entitiesForRendering()) {
+                if (e.getUUID().equals(mob)) {
+                    int air = hops(mc, feet, e.getBoundingBox());
+                    int land = hops(mc, pad, e.getBoundingBox());
+                    System.out.printf(Locale.US, "[%s] %.2f over the ground (on it %s): %d hop(s) from the air, %d from the landing%n",
+                            name, feet.y - pad.y, mc.player.onGround(), air, land);
+                    return feet.y - pad.y < SETTLE_TO || mc.player.onGround() ? "he is " + (feet.y - pad.y) + " over the ground"
+                            : air == land ? "both counts are " + air : null;
+                }
+            }
+            return "the client has no zombie";
+        });
+        if (counts != null) {
+            failures.add("setup: " + counts);
+        }
+    }
+
+    private static int hops(Minecraft mc, Vec3 feet, net.minecraft.world.phys.AABB mob) {
+        return (Integer) ModUnderTest.staticCall("com.killer560.hub.autoclear.WeaponReach", "hyperionHopsNeeded",
+                new Class<?>[]{net.minecraft.world.level.Level.class, net.minecraft.world.entity.player.Player.class, Vec3.class,
+                        net.minecraft.world.phys.AABB.class, int.class}, new Object[]{mc.level, mc.player, feet, mob, 4});
     }
 
     /** A counter of the mod's, or 0 on a jar that does not have it. */
