@@ -53,6 +53,11 @@ final class HxAhead1230Cases {
                         LagSpike.start(250L);   // the warp's answer waits for the use's
                     }
                     Vec3 ahead = (Vec3) Mod.staticCall(CE, "landingAhead");
+                    if (ahead != null) {
+                        // As the mod's caller: his look is turned first, the movement packet after the use reports it.
+                        mc.player.setYRot(-90f);
+                        mc.player.setXRot(20f);
+                    }
                     if (ahead != null && (Boolean) Mod.staticCall(CE, "useAhead", mc, mc.player, -90f, 20f)) {
                         land[0] = ahead;
                     }
