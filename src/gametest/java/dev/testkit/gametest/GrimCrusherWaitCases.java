@@ -14,7 +14,7 @@ import static dev.testkit.gametest.SimKit.waitFor;
 /**
  * 62-argrim-1230-wayround*: a saved pair (6,20) -> (24,10) with a mover held across its line, so the route flies the
  * two-warp way round, with his own use, attack, hotbar swap, container click or a teleport accept in a tick of one of
- * its warps (his attack never shares one: the route's warp waits out that tick). GrimAC (default and experimental): nothing.
+ * its warps. His attack and his screen click never share one (the route waits them out). GrimAC (default and experimental): nothing.
  */
 final class GrimCrusherWaitCases {
 
@@ -53,6 +53,8 @@ final class GrimCrusherWaitCases {
             List<dev.testkit.harness.WireCapture.Sent> wire = List.of();
             String report = "";
             boolean swap = act == SameTick.Act.SWAP;
+            // The route never sends in the tick of his click or screen, so those two are judged as both sent, apart.
+            boolean rests = act == SameTick.Act.ATTACK || act == SameTick.Act.OPEN_CLICK;
             for (int attempt = 1; attempt <= 6 && !shared; attempt++) {
                 ctx.runOnClient(mc -> ModUnderTest.staticCall(EXECUTOR, "stop", new Class<?>[]{String.class}, new Object[]{"test"}));
                 ctx.waitTicks(20);
@@ -61,13 +63,11 @@ final class GrimCrusherWaitCases {
                 wall(ctx);
                 int base = rounds(ctx);
                 int[] turn = {0};
-                // His click or screen holds the route's warp for that tick, so those two leave every other tick free.
-                boolean rests = act == SameTick.Act.ATTACK || act == SameTick.Act.OPEN_CLICK;
                 ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.start());
                 if (act != null) {
                     st = ctx.computeOnClient(mc -> SameTick.start(act, Integer.MAX_VALUE,
                             p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 0, 4)
-                            .forceWhen(() -> wallRounds() > base && (!rests || turn[0]++ % 2 == 0)));
+                            .forceWhen(() -> wallRounds() > base && (!rests || turn[0]++ % (act == SameTick.Act.ATTACK ? 2 : 8) == 0)));
                     // His use with the AOTV in hand is his own warp: a few round the route's.
                     st.allow(act == SameTick.Act.USE ? 4 : -1);
                     if (act == SameTick.Act.ATTACK) {
@@ -88,8 +88,7 @@ final class GrimCrusherWaitCases {
                     ctx.runOnClient(mc -> s.close());
                     report = s.report();
                     check(s.done() > 0 && s.featureWindows() > 0, act + ": his action or the route's use never went: " + report);
-                    shared = swap ? s.inputMet() > 0 && s.playerAfterFeature() == 0
-                            : act == SameTick.Act.ATTACK ? s.playerWindows() > 0 && s.both() == 0 : s.both() > 0;
+                    shared = swap ? s.inputMet() > 0 && s.playerAfterFeature() == 0 : rests || s.both() > 0;
                 }
                 ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.stop());
                 wire = dev.testkit.harness.WireCapture.snapshot();
@@ -108,13 +107,16 @@ final class GrimCrusherWaitCases {
             check(landed, "the way round did not end on #2: " + line);
             check(act == SameTick.Act.USE || warps >= 2, "the way round's two warps were not flown: " + line);
             check(shared, "no server tick carried both: " + line);
-            if (act != null && !swap && act != SameTick.Act.ATTACK) {
+            if (act != null && !swap) {
                 String his = switch (act) {
                     case USE -> "use_item";
+                    case ATTACK -> "swing";
                     case OPEN_CLICK -> "container_click";
                     default -> "accept_teleportation";
                 };
-                check(together(wire, his), "WireCapture: no client tick holds a use_item and his " + his + ": " + ticksWith(wire));
+                check(wire.stream().anyMatch(x -> x.type().endsWith(":" + his)), "WireCapture: his " + his + " never went out");
+                check(together(wire, his) != rests, "WireCapture: a use_item and his " + his + (rests ? " shared a client tick: "
+                        : " never shared a client tick: ") + ticksWith(wire));
             }
             c.note(line);
             GrimAutoRoutesTests.noteFlags(c, samples);
