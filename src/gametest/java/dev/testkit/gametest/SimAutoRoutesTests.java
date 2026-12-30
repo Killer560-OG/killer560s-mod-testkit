@@ -180,7 +180,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             // path-wait (2026-10-11): legit warps land exactly where obvious ones do
             "96-ar-639-legit-warp-exact",
             // hype-down (2026-10-11)
-            "96-ar-653-crypt-straight-down", "96-ar-1013-bat", "96-ar-1013-breakerfall", "96-ar-1201-spider-burst", "96-ar-1201-breaker-regrow", "96-ar-1202-burst-looks", "96-ar-1202-onetick",
+            "96-ar-653-crypt-straight-down", "96-ar-1013-bat", "96-ar-1013-breakerfall", "96-ar-1201-spider-burst", "96-ar-1229-crouchpick", "96-ar-1201-breaker-regrow", "96-ar-1202-burst-looks", "96-ar-1202-onetick",
             // arnoback-1115: a bat node the route gave up on is never fired again; a bat killed in time is not given up
             "96-ar-1115-arnoback-giveup", "96-ar-1115-arnoback-control",
             // ar-obvious-only (2026-10-11): legit mode exists only in -PtestingBuild jars
@@ -542,6 +542,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "96-ar-1129-simskipkills" -> caseSimSkipKills(ctx);
                         case "96-ar-1013-breakerfall" -> caseBreakerFall(ctx);
                         case "96-ar-1201-spider-burst" -> caseBreakerSpiderBurst(ctx);
+                        case "96-ar-1229-crouchpick" -> caseCrouchPick(ctx);
                         case "96-ar-1201-breaker-regrow" -> caseBreakerRegrow(ctx);
                         case "96-ar-1202-burst-looks" -> caseBurstLooks(ctx);
                         case "96-ar-1202-onetick" -> caseOneTickBreaker(ctx);
@@ -7505,6 +7506,69 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             check(standing == 0, standing + " of the node's blocks are still standing:" + left);
         } finally {
             ctx.getInput().releaseKey(o -> o.keyShift);
+            stopRoute(ctx);
+        }
+    }
+
+    /**
+     * spider-pick-hold-1229: his Spider node #14 lists two blocks the breaker reaches only from the crouched eye (4.43
+     * against 4.65 standing). He lands on it from a warp, sneaking, and its await takes a tick or two: the await let go
+     * of the sneak, those two were left standing, and the path behind it waited 10 ticks on one. Every listed block must
+     * be gone once the node is done.
+     */
+    private void caseCrouchPick(ClientGameTestContext ctx) {
+        // Node #14 blocks relative to his node (24, 92, 34): the two crouched-only ones and two near ones.
+        int[][] rel = {{2, -2, 4}, {2, -3, 3}, {1, 0, 2}, {0, 0, 1}};
+        List<String> bad = new ArrayList<>();
+        try {
+            for (String style : new String[]{"BURST", "LEGIT_MULTI"}) {
+                resetRoutes(ctx);
+                arena(ctx, false);
+                giveHotbar(ctx);
+                setArEnum(ctx, "setBreakStyle", "BreakStyle", style);
+                Map<int[], BlockState> put = new HashMap<>();
+                JsonArray blocks = new JsonArray();
+                for (int[] b : rel) {
+                    int[] c = {10 + b[0], F + b[1], 10 + b[2]};
+                    put.put(c, Blocks.STONE.defaultBlockState());
+                    blocks.add(c[0] + " " + c[1] + " " + c[2]);
+                }
+                setBlocks(ctx, put);
+                JsonObject br = node("DUNGEON_BREAKER", 10, 10, 0f, 0f);
+                br.add("blocks", blocks);
+                br.addProperty("awaitEnabled", true);
+                br.addProperty("await", "DELAY");
+                br.addProperty("amount", 100);
+                writeRoute(ctx, List.of(ew(10, 5, 10, 10, true), br, ew(10, 10, 18, 10, false)));
+                float yaw = relYawTo(10, 5, 10, 10);
+                float pitch = pitchTo(10, 5, 10, 10);
+                tpRel(ctx, 7.5, 5.5, yaw, pitch);
+                ctx.waitTicks(60);   // charges back up
+                long m = LogTap.mark();
+                tpRel(ctx, 10.5, 5.5, yaw, pitch);
+                boolean finished = waitFor(ctx, 120, () -> logHas(m, "DUNGEON_BREAKER finished"));
+                ctx.waitTicks(20);
+                StringBuilder left = new StringBuilder();
+                for (int[] b : rel) {
+                    if (!blockAir(ctx, 10 + b[0], F + b[1], 10 + b[2])) {
+                        left.append(" (").append(b[0]).append(',').append(b[1]).append(',').append(b[2]).append(')');
+                    }
+                }
+                println("crouch pick " + style + ": finished " + finished + ", still standing" + (left.isEmpty() ? " none" : left));
+                for (String l : LogTap.since(m)) {
+                    if (l.contains("DUNGEON_BREAKER") || l.contains("Breaker") || l.contains("Sneak ")) {
+                        println("  " + l);
+                    }
+                }
+                if (!finished) {
+                    bad.add(style + ": the breaker node never finished");
+                } else if (!left.isEmpty()) {
+                    bad.add(style + ": still standing after the node:" + left);
+                }
+                stopRoute(ctx);
+            }
+            check(bad.isEmpty(), String.join("; ", bad));
+        } finally {
             stopRoute(ctx);
         }
     }

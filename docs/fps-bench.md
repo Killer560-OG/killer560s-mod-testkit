@@ -40,8 +40,7 @@ frame-mean deltas: with ~1.5 frames a tick the frame means of two cells drift by
 where the others rendered 900). `-PnametagShots=<dir>` writes screenshots and `glyphs-*.txt` (every glyph the Font is
 handed, with what of its Style reaches the pixels) per cell at a frozen animation clock; `-PnametagShotsOnly=true` skips
 the timing. Compare two jars by the glyph files: screenshots from two runs are never exact (sky shading and the player's
-idle pose differ by a few levels over the whole frame, even with names off). Under Sodium the gametest screenshot throws
-"Global terrain uniforms have not been updated", so the bench skips shots when Sodium is loaded.
+idle pose differ by a few levels over the whole frame, even with names off). The bench skips shots when Sodium is loaded.
 
 ## Per-feature cost (95-perf-features) and the regression gate (95-perf-gate)
 

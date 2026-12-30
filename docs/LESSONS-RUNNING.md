@@ -56,7 +56,8 @@ a later one replaced says "Superseded", or "Since <job>" with what holds now.
 - Never start two `run-sharded.ps1` at once: both use the same shard worktrees (`<shardsDir>/<mc>-1`...), and two
   started in the same second share one `build/sharded-<timestamp>` folder - on 2026-10-07 the menu run quietly died
   under the ui run.
-- `-PseedConfig=<dir>` copies into the client's config after the wipe. Every run points
+- `-PseedConfig=<dir>` copies into the client's config after the wipe, `-PseedRun=<dir>` into its whole game folder
+  (`shaderpacks/`, `resourcepacks/`, `config/`). Every run points
   `prismaccountswitcher.accountsFile` at an empty fixture, `prismaccountswitcher.universalProxyFile` into build/ (the
   real one is Prism's shared file every instance reads) and passes `killer560.net.offline=true` and
   `killer560.test.noExternalOpen=true` (opt out: `-PnetOnline`, `-PallowExternalOpen`, or `-PnoQuiet` for all, which
@@ -66,8 +67,14 @@ a later one replaced says "Superseded", or "Since <job>" with what holds now.
 - `-PextraMods` adds every jar it names (or every jar in a folder) to `fabric.addMods`, skipping `fabric-api*` (the
   testkit runs its own) and any jar with the mod under test's file name. 306 leaves out command roots another mod
   registered (Flashback's `/flashback`). Give it a path with no spaces or brackets: `run-scenario.ps1` hands gradle its
-  arguments through `Start-Process -ArgumentList`, which does not quote them. Lithium makes the mod's
-  `ChunkCacheLevelMixin` fail to apply (logged as a WARN, 2026-10-20); the smoke suite passes regardless.
+  arguments through `Start-Process -ArgumentList`, which does not quote them. The stand-in
+  classes that carry another mod's class names are left out of such a run, so `1202-logic-interopcheck` fails in it.
+  With Sodium in the run `takeScreenshot` gives the last frame the game drew (`MixinGametestScreenshot`): wait 2 ticks
+  after a change. A shader pack run is Sodium, Iris and Mod Menu with `-PseedRun=<dir>` holding `shaderpacks/<pack>.zip`
+  and `config/iris.properties` (`shaderPack=<pack>.zip`, `enableShaders=true`): `100-hx-session:,1223-esp-shaderpack`.
+- An injector into a method that another mod replaces (overwrite, or an override merged by its mixin) needs a mixin
+  priority ABOVE that mod's: at the same priority Mixin refuses it, a crash in a required config and a silent loss in the
+  others. `1104-mixin-applied` checks ours against `testkit-logic/replaced-methods.tsv` without those mods in the run.
 - Versions from `gradle.properties`: Minecraft 26.3 (the main version since 2026-11-01; 26.2 the second, 26.1.2
   dropped), GrimAC pinned to the `2.3.74` release (was the alpha `2.3.74-8eb5f28` until 2026-11-01, which stops at
   `<26.3`) downloaded from Modrinth once into the Gradle user home (`caches/testkit-grim/`, shared by every checkout and
@@ -457,6 +464,18 @@ a later one replaced says "Superseded", or "Since <job>" with what holds now.
   (`internalEnvironmentVars`) and the classpath (empty when `useArgFile`, the classpath being in Loom's
   `@build/loom-cache/argFiles/runClientGameTest`); the spec action reads those directly. Adding `-cp` next to the
   @argfile made a 29k-char command line.
+
+## What a client start costs (testJars)
+
+- Client and server load the testkit's own classes from `build/packed/*.jar`. With the class folders on the class path the
+  loader asked Windows for a file in each folder for every class and resource the game looks up. Medians of the first test
+  line, old and new in turn: 16.7 s to 12.7 s with few other clients (6 pairs), 21.6 s to 15.3 s with four at once (20 pairs).
+  Off: `testJars=off` in testkit.local.properties (the main checkout's counts everywhere) or `TESTKIT_TEST_JARS=off`.
+  A `95-` perf run keeps the folders by itself, as its baselines were taken with them.
+- Never put a folder on either class path again: 1229-logic-packed-classes fails then.
+- Tried and dropped (clientstart-1229): a class archive (`-XX:ArchiveClassesAtExit`, 206 MB, 18,039 classes used) saved nothing
+  on top; quick compiler only made the start 5 s longer; later C2 saved 10 CPU-s and cost 2 s; ParallelGC changed nothing.
+- JFR's native samples overstate file calls: compare the main thread's CPU time (`jcmd Thread.print -e`) and paired starts.
 
 ## Prepared runs (TESTKIT_PREPARE)
 
