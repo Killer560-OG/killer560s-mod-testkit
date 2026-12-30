@@ -752,7 +752,8 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
             cacheWas = ctx.computeOnClient(mc -> ModUnderTest.getBoolean(ModUnderTest.config(CHUNK_CACHE), "isEnabled"));
             ctx.runOnClient(mc -> {
                 mc.options.renderDistance().set(2);
-                ModUnderTest.set(ModUnderTest.config(CHUNK_CACHE), "setEnabled", false);
+                // Chunk Cache on, its default: a room he has been sent stays his to plan in.
+                ModUnderTest.set(ModUnderTest.config(CHUNK_CACHE), "setEnabled", true);
             });
             SimMobFloorTests.buildMobFloor(ctx, problems, new ArrayList<>());
             List<String> unsent = ctx.computeOnClient(mc -> goals.entrySet().stream().filter(e -> !mc.level
