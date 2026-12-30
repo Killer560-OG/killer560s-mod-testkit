@@ -12677,6 +12677,22 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         return -1;
     }
 
+    /** Every hotbar slot sent (0 to 8), with the block clicks, uses, teleport accepts and tick ends between them. */
+    private static String slotsSent() {
+        StringBuilder b = new StringBuilder();
+        for (dev.testkit.harness.WireCapture.Sent x : dev.testkit.harness.WireCapture.snapshot()) {
+            switch (x.type()) {
+                case "minecraft:set_carried_item" -> b.append(" slot ").append(x.bytes()[x.bytes().length - 1]);
+                case "minecraft:use_item_on" -> b.append(" CLICK");
+                case "minecraft:use_item" -> b.append(" USE");
+                case "minecraft:accept_teleportation" -> b.append(" accept");
+                case "minecraft:client_tick_end" -> b.append(" |");
+                default -> { }
+            }
+        }
+        return b.toString().trim();
+    }
+
     /** {@link #caseAwaitClick} with its click due the tick after the landing's; {@code warped}: he comes by a route warp. */
     private static void awaitLook(boolean warped, Runnable body) {
         // By a warp the route sees the landing in the first client tick after the teleport accept, turns the body in that tick
@@ -12846,7 +12862,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                         t.allow(3);
                     } else if (stick) {
                         t.heldOnly();
-                    } else if (awaitLanding && act == dev.testkit.gametest.SameTick.Act.SWAP) {
+                    } else if (awaitWarped && act == dev.testkit.gametest.SameTick.Act.SWAP) {
                         t.untilMet(4);   // the server may answer the warp a tick later: his one swap would fall before the landing
                     } else {
                         t.allow(1);
@@ -12932,6 +12948,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 if (act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK) {
                     long iwHeld = iwClicksHeld(ctx) - iwHeld0;
                     c.note(label + ": " + iwHeld + " of his menu click(s) held for the sneak to go");
+                }
+                if (act == dev.testkit.gametest.SameTick.Act.SWAP) {
+                    c.note(label + ": hotbar slots and clicks on the wire " + slotsSent() + ", held at the end "
+                            + ctx.computeOnClient(mc -> mc.player.getInventory().getSelectedSlot()));
                 }
                 dev.testkit.gametest.SameTick.judge(c, st, label, awaitClickWants(act));
                 st = null;
@@ -13628,7 +13648,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     }
                     x.armedBy(() -> logHas(m, arm));
                     // OPEN_CLICK: the first two go out ahead of the held aura click, the third in the tick it clicks in.
-                    x.allow(act == dev.testkit.gametest.SameTick.Act.USE ? 1 : act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK ? 3 : 2);
+                    if (act == dev.testkit.gametest.SameTick.Act.SWAP) {
+                        x.untilMet(4);   // a landing can come a tick late, see caseAwaitClick
+                    } else {
+                        x.allow(act == dev.testkit.gametest.SameTick.Act.USE ? 1 : act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK ? 3 : 2);
+                    }
                     return x;
                 });
             }

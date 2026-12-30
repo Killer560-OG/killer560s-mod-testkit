@@ -144,7 +144,8 @@ final class TurnSneak1229Cases {
         GrimAutoRoutesTests.setBlocks(ctx, levers);
         GrimAutoRoutesTests.tpRel(ctx, 15.5, z + 0.5, 0f, 0f);
         ctx.waitTicks(10);
-        SameTick st = ctx.computeOnClient(mc -> SameTick.start(act, 4, p -> p instanceof ServerboundUseItemOnPacket, 7, 8));
+        SameTick st = ctx.computeOnClient(mc -> SameTick.start(act, 4, p -> p instanceof ServerboundUseItemOnPacket, 7, 8)
+                .phaseWalk());   // his click every 4th tick can lock in between its clicks
         try {
             ctx.runOnClient(mc -> {
                 ModUnderTest.staticCall(AURA, "reset", new Class<?>[]{String.class}, new Object[]{"testkit turnsneak " + act});
