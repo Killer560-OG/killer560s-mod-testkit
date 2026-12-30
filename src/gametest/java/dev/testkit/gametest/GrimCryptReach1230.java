@@ -43,14 +43,6 @@ final class GrimCryptReach1230 {
         SameTick st = null;
         // His left click skips a crypt node's wait, so in the hop's tick it takes the hop's place: pressed from the tick the mob is seen.
         boolean skip = act == SameTick.Act.ATTACK;
-        // Inventory Walk holds his container click for a still tick, so it is off while the click has to share the hop's.
-        String walk = "com.killer560.hub.invwalk.InventoryWalkConfig";
-        boolean walkOn = act == SameTick.Act.OPEN_CLICK && ctx.computeOnClient(mc -> {
-            Object iw = ModUnderTest.config(walk);
-            boolean on = Boolean.TRUE.equals(ModUnderTest.call(iw, "isEnabled", new Class<?>[0], new Object[0]));
-            ModUnderTest.set(iw, "setEnabled", false);
-            return on;
-        });
         try {
             JsonObject crypt = GrimAutoRoutesTests.node("CRYPT", 14, 14, 0f, 10f);
             crypt.addProperty("start", true);
@@ -101,7 +93,10 @@ final class GrimCryptReach1230 {
                 st = null;
                 rep = s.report();
                 bad = act == SameTick.Act.SWAP || act == SameTick.Act.TP ? s.done() == 0 || s.featureWindows() == 0
-                        ? act + ": nothing met (" + rep + ")" : null : s.verdict("cryptreach");
+                        ? act + ": nothing met (" + rep + ")" : null
+                        // Made in the hop's tick; the mod may hold it for a still tick (Inventory Walk: the server still has his sneak).
+                        : act == SameTick.Act.OPEN_CLICK ? s.inputMet() == 0 || s.playerWindows() == 0
+                        ? "his click was not made in the hop's tick, or never went out (" + rep + ")" : null : s.verdict("cryptreach");
             }
             String seen = String.format(Locale.US, "hopped %s, nearest %.1f blocks from the mob, route done %s %s", hopped, near[0], end, rep);
             for (String l : LogTap.since(m)) {
@@ -128,9 +123,6 @@ final class GrimCryptReach1230 {
             }
             ctx.runOnClient(mc -> {
                 WireCapture.stop();
-                if (walkOn) {
-                    ModUnderTest.set(ModUnderTest.config(walk), "setEnabled", true);
-                }
                 ModUnderTest.staticCall("com.killer560.hub.autoroutes.RouteExecutor", "stop", new Class<?>[]{String.class}, new Object[]{"test"});
                 ModUnderTest.set(ModUnderTest.config(CONFIG), "setCryptAttackTicks", 100);
                 mc.player.getInventory().setSelectedSlot(3);
