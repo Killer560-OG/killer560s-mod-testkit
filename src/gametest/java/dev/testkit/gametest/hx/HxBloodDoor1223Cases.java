@@ -133,6 +133,10 @@ final class HxBloodDoor1223Cases {
                         mc.player.getInventory().setSelectedSlot(4);
                         return null;
                     });
+                    // GrimAC drops his click while a warp's teleport is unanswered and writes the server's held AOTV into the
+                    // key's slot on the client alone (GhostSlot): the server still has the key, so have it send the slot again.
+                    c.hx().give(0, "minecraft:air");
+                    c.hx().give(0, HxAcDoorOnly1115Cases.KEY);
                     c.ctx().waitTicks(3);
                     c.server().command(String.format(java.util.Locale.ROOT, "tp @a %.1f 69 %.1f", at.getX() + 0.5, at.getZ() + 3.5));
                     c.waitUntil("back in front of the door", mc -> mc.player.onGround()

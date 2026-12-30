@@ -27,7 +27,7 @@ final class HxAcDoorOnly1115Cases {
 
     static final String CFG = "autoclear.AutoClearConfig";
     static final String AC = "autoclear.AutoClearFeature";
-    private static final String KEY = "minecraft:prismarine_shard[custom_data={id:\"WITHER_KEY\"},item_name=\"Wither Key\"]";
+    static final String KEY = "minecraft:prismarine_shard[custom_data={id:\"WITHER_KEY\"},item_name=\"Wither Key\"]";
 
     private HxAcDoorOnly1115Cases() {
     }
