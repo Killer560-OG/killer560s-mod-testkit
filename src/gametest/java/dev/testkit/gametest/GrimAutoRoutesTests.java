@@ -1068,6 +1068,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             RoomPairs1222Cases.register(s); // two automations at once in a clear (1222-pairs-*)
             LateChest1229Cases.register(s); // a chest window 2.5 and 5 s late (62-argrim-1229-latechest*)
             TurnSneak1229Cases.register(s); // the aura turn and the route sneak go ahead (62-argrim-1229-turnsneak*)
+            SneakAhead1229Cases.register(s); // a stacked warp's sneak goes while its boom or breaker waits (62-argrim-1229-turnsneak-warp*)
             s.test("62-argrim-1020-autoclearaura", GrimAutoRoutesTests::caseAutoClearAura); // mod ac-aura-memory-1020
             s.test("62-argrim-1020-acbat", GrimAutoRoutesTests::caseAutoClearBat); // ac-1020
             // sceptre-onetap-seen-bat-1127: the Spirit Sceptre cast with his own action (or a second clearRoom) in the same ticks
@@ -22315,7 +22316,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
 
     // ============================================================================================ routes
 
-    private static float relYawTo(int fx, int fz, int tx, int tz) {
+    static float relYawTo(int fx, int fz, int tx, int tz) {
         return (float) Math.toDegrees(Math.atan2(-(tx - fx), tz - fz));
     }
 
@@ -22325,7 +22326,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         return (float) Math.toDegrees(Math.atan2(1.27, horiz));
     }
 
-    private static JsonObject node(String type, int x, int z, float yaw, float pitch) {
+    static JsonObject node(String type, int x, int z, float yaw, float pitch) {
         JsonObject o = new JsonObject();
         o.addProperty("type", type);
         o.addProperty("x", x + 0.5);

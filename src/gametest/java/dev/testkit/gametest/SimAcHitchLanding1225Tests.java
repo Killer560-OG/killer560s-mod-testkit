@@ -102,6 +102,12 @@ public class SimAcHitchLanding1225Tests implements FabricClientGameTest {
         return null;
     }
 
+    /** Client thread: a block 8 to 30 off that one warp from {@code from} lands on, or null. */
+    static BlockPos landingInSight(Vec3 from) {
+        Object[] way = sight(from, from);
+        return way == null ? null : (BlockPos) way[0];
+    }
+
     private static BlockPos landing(Vec3 feet, float yaw, float pitch) {
         double eh = (Double) ModUnderTest.staticCall(SimAcAudit1216Kit.TP, "eyeHeight", new Class<?>[]{boolean.class}, new Object[]{true});
         Object hit = ModUnderTest.staticCall(SimAcAudit1216Kit.TP, "getEtherPos", new Class<?>[]{Vec3.class, float.class, float.class,

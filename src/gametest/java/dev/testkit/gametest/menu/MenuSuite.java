@@ -204,6 +204,7 @@ public class MenuSuite implements FabricClientGameTest {
                     TermismStreamSafeCases.register(s); // 1102-menu-termism-ss-*: Stream Safe in Termism (termismss-1102)
                     TermismRealDeal1208Cases.register(s); // 1208-menu-termism-real-deal-*: Termism deals the real boards (termismreal-1208)
                     ExperimentCases.register(s);
+                    SuperpairsSkip1229Cases.register(s);
                     DungeonMenuCases.register(s);
                     InventoryCases.register(s);
                     FullBlockLeverShape1202Cases.register(s); // 1202-menu-fullblock-lever-shape
@@ -253,6 +254,7 @@ public class MenuSuite implements FabricClientGameTest {
                     SlotStyle1215Cases.register(s); // 1215-menu-slotstyle-rows (slothl-1215)
                     BazaarOrderHelperCases.register(s); // 2810: Bazaar Order Helper colors in Manage Orders (bzorders-1102)
                     ReforgeHelperCases.register(s); // 2851: Reforge Helper panel and Block When Wanted (reforge-1104)
+                    ReforgeTyped1229Cases.register(s);
                     // ---- 591-596 social (Best Friends, Friends List), killer560 2026-10-08 ----
                     SocialCases.register(s);
                     // 554-555: dungeon-fixes (2026-10-08), terminals behind a decorated title.
@@ -279,8 +281,10 @@ public class MenuSuite implements FabricClientGameTest {
                     ProfitAccountCases.register(s);
                     // ---- 761-767 bz-croesus (2026-10-11): Bazaar flipper cycle, Auto Croesus key revisit ----
                     FlipCroesusCases.register(s);
+                    BzScan1229Cases.register(s);
                     // ---- 2761-2772 bazaarflip-custom-1016: cut titles, Custom Amount's sign, NPC sell limit, tab ----
                     BazaarFlipCustomCases.register(s);
+                    EconGaps1206Cases.register(s); // 1206-menu-*: economy coverage gaps (covgap-economy)
                     // ---- 2790-2796 doc-flip-1101: Bazaar Flipper sizing/reserve/min profit/rounds, AH Flipper, AH Price Copier ----
                     Flip1101MenuCases.register(s);
                     // ---- 1214 bzflip-nosell-1214: confirm once, sell before stop, NPC pace, order slider ----

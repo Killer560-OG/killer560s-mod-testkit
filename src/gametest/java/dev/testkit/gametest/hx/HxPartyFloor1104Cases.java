@@ -26,7 +26,7 @@ import static dev.testkit.gametest.hx.HxKit.*;
  */
 final class HxPartyFloor1104Cases {
 
-    private static final String PCC = "partycommands.PartyCommandsConfig";
+    static final String PCC = "partycommands.PartyCommandsConfig";
     private static final String CC = "creationcooldown.CreationCooldownFeature";
     private static final String CC_CFG = "creationcooldown.CreationCooldownConfig";
 
@@ -57,7 +57,7 @@ final class HxPartyFloor1104Cases {
     private static final String RP = "reparty.RepartyFeature";
     private static final String RP_CFG = "reparty.RepartyConfig";
 
-    private static Settings reinvSettings(Session c, boolean kick) {
+    static Settings reinvSettings(Session c, boolean kick) {
         return ptSettings(c).with(RP_CFG, "Enabled", true).with(RP_CFG, "AutoRejoin", false)
                 .with(RP_CFG, "RejoinOnKick", kick).with(PCC, "ReinvDelay", 2).with(RP_CFG, "RejoinWindow", 60);
     }
@@ -71,7 +71,7 @@ final class HxPartyFloor1104Cases {
         c.ctx().waitTicks(10);
     }
 
-    private static int count(Session c, String cmd) {
+    static int count(Session c, String cmd) {
         return (int) c.commands().stream().filter(s -> s.equals(cmd)).count();
     }
 
@@ -320,9 +320,9 @@ final class HxPartyFloor1104Cases {
 
     // ---- ptself-1106: own party commands run; !reinv survives a disband and the former party's invites are accepted ----
 
-    private static final String PARTY_LINE = "§9Party §8> §b[MVP§c+§b] ";
+    static final String PARTY_LINE = "§9Party §8> §b[MVP§c+§b] ";
 
-    private static Settings ptSettings(Session c) {
+    static Settings ptSettings(Session c) {
         Object cfg = c.onClient(mc -> Mod.cfg(PCC));
         Object party = c.onClient(mc -> Mod.enumValue(PCC + "$Channel", "PARTY"));
         Settings set = new Settings(c).with(PCC, "Enabled", true)
@@ -337,7 +337,7 @@ final class HxPartyFloor1104Cases {
         return set.custom(() -> pings[0] = new GapMeter(), () -> pings[0].acceptStall(c::note));
     }
 
-    private static void ptPrepare(Session c) {
+    static void ptPrepare(Session c) {
         c.hx().stub(null, "p");
         dungeon(c);
         run(c, () -> {
