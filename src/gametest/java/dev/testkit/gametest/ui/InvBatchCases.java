@@ -458,6 +458,7 @@ final class InvBatchCases {
             items.put(9, sb(Items.BOW, "TERMINATOR", "mig-9", 0));
             items.put(12, new ItemStack(Items.STONE));
             inventory(c, items);
+            Files.createDirectories(cfgPath.getParent()); // the mod makes a config's folder only when it saves there
             Files.writeString(cfgPath, "{\"enabled\":true,\"slotLockEnabled\":true,\"slotLockKey\":76,\"lockStyle\":\"BOTH\","
                     + "\"lockColor\":-43691,\"lockedSlots\":[0,9,12],\"protectItemEnabled\":false,\"protectKey\":-1,"
                     + "\"peekKey\":80,\"protectedIconEnabled\":true,\"protectedKeys\":[\"old-key\"],\"protectedNames\":[]}");
