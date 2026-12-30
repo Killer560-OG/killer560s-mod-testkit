@@ -8757,10 +8757,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             }
             if (tp && st != null) {
                 st.teleportUntilShared(ctx, () -> ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(
-                        "com.killer560.hub.util.RightClick", "itemUsesSent")), () -> {
-                    Vec3 here = ctx.computeOnClient(mc -> mc.player.position());
-                    session.hx().call("dungeon.tp", "x", here.x, "y", here.y, "z", here.z, "yaw", lookYaw, "pitch", lookPitch);
-                }, 4);
+                        "com.killer560.hub.util.RightClick", "itemUsesSent")),
+                        () -> c.server().command("execute as @a at @s run tp @s ~ ~ ~"), 8);
             }
             boolean ownWarps = act == dev.testkit.gametest.SameTick.Act.USE;
             Vec3 landed = waitLanded(ctx, end[0], end[1], 600);

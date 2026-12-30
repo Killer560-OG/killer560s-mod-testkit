@@ -159,19 +159,18 @@ public final class SameTick implements AutoCloseable {
 
     /**
      * TP: one teleport can fall between two of the feature's acts, so {@code teleport} goes again until a server tick
-     * carried both: only in a tick {@code firing} saw the feature act, 10 ticks apart (past a route's hold after a
-     * teleport), {@code max} times at most. The case still judges.
+     * carried both: only in a tick {@code firing} saw the feature act, {@code max} times at most. {@code teleport} must
+     * leave him where he is (a relative one), or each repeat breaks what the feature is doing. The case still judges.
      */
     public void teleportUntilShared(net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext ctx,
             java.util.function.IntSupplier firing, Runnable teleport, int max) {
         int acts = firing.getAsInt();
-        for (int t = 0, sent = 0, last = 0; t < 100 && sent < max && both() == 0; t++) {
+        for (int t = 0, sent = 0; t < 100 && sent < max && both() == 0; t++) {
             ctx.waitTicks(1);
             int now = firing.getAsInt();
-            if (now != acts && t - last >= 10 && both() == 0) {
+            if (now != acts && both() == 0) {
                 teleport.run();
                 sent++;
-                last = t;
             }
             acts = now;
         }
