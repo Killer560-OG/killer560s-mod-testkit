@@ -399,7 +399,7 @@ final class HxAuraClose1203Cases {
                 // His attack cannot share the close's tick: the chest screen opening drops a click queued before it, so his
                 // attacks start the tick after the close. Both must reach the wire, the close first.
                 SameTick.judge(c, st, "automation chest close",
-                        act == SameTick.Act.ATTACK ? SameTick.Expect.ACTED : SameTick.Expect.SHARE);
+                        act == SameTick.Act.ATTACK ? SameTick.Expect.MET : SameTick.Expect.SHARE);
                 st.close();
                 st = null;
             }

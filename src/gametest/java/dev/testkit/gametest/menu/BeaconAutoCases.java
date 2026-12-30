@@ -449,7 +449,7 @@ final class BeaconAutoCases {
             if (act != null) {
                 SameTick s2 = st;
                 st = null;
-                SameTick.judge(c, s2, "auto tune " + act, act == SameTick.Act.CLICK ? SameTick.Expect.SHARE : SameTick.Expect.ACTED);
+                SameTick.judge(c, s2, "auto tune " + act, act == SameTick.Act.CLICK ? SameTick.Expect.SHARE : SameTick.Expect.MET);
             }
             return new Result(done ? c.hx().events(mark, "beacon.done").get(0) : null, btn);
         } finally {

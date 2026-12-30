@@ -184,7 +184,7 @@ final class HxRewardChestClose1126Cases {
                 driving = false;
                 c.ctx().waitTicks(30); // the lid shuts before the next claim
             }
-            SameTick.judge(c, st, "reward chest close", act == SameTick.Act.DIG || act == SameTick.Act.TP ? SameTick.Expect.ACTED : SameTick.Expect.SHARE);
+            SameTick.judge(c, st, "reward chest close", act == SameTick.Act.DIG || act == SameTick.Act.TP ? SameTick.Expect.MET : SameTick.Expect.SHARE);
             st = null;
         } finally {
             driving = false;

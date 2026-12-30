@@ -291,7 +291,7 @@ final class HxGreenWarp1126Cases {
             // etherwarp of his (wire t195 on 0745f7232, greenroom-fix2-1126).
             c.check(aotvLevelUses == 0, aotvLevelUses + " use(s) went with the AOTV in hand on his level look (his click rode the warp item)");
             if (st != null) {
-                SameTick.judge(c, st, "green room warp", SameTick.Expect.ACTED);
+                SameTick.judge(c, st, "green room warp", SameTick.Expect.MET);
                 st = null;
             }
         } finally {

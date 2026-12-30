@@ -19,7 +19,7 @@ import static dev.testkit.gametest.hx.HxKit.*;
  * turns the body straight down and casts Wither Impact once a second, and sends Healing Circle (Drop Stack) every 2 s. His
  * own right click, a hit on an interaction entity round him, a hotbar scroll between slots 4 and 5, an inventory click or
  * the server's teleport accept land in the same ticks. Pass: GrimAC (default and experimental checkouts) silent, both on
- * the wire in shared ticks ({@code SameTick.Expect.ACTED}), at least 3 casts and 1 Healing Circle sent.
+ * the wire in shared ticks ({@code SameTick.Expect.MET}), at least 3 casts and 1 Healing Circle sent.
  * Names: 1129-hx-hidelow-same-idle, 1129-hx-hidelow-same-use, 1129-hx-hidelow-same-attack, 1129-hx-hidelow-same-swap,
  * 1129-hx-hidelow-same-click, 1129-hx-hidelow-same-tp. {@code 1223-hx-hidelow-keep-slot}: the slot he picks during the wait
  * is the one its end leaves him on, not the one he had before it.
@@ -377,7 +377,9 @@ final class HxHideLow1129Cases {
                 }
             }
             if (st != null) {
-                SameTick.judge(c, st, "Hide When Low wait", SameTick.Expect.ACTED);
+                // A click of his needs his screen open, and the wait sends nothing under it nor for the ticks it settles after
+                // (ActionGate.SCREEN_SETTLE_TICKS): the two can never share a server tick, so that they stay apart is checked.
+                SameTick.judge(c, st, "Hide When Low wait", "click".equals(a) ? SameTick.Expect.APART : SameTick.Expect.MET);
                 st = null;
             }
         } finally {

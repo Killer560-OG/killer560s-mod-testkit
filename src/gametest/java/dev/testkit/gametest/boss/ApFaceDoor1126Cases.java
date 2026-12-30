@@ -173,7 +173,7 @@ final class ApFaceDoor1126Cases {
             c.check(turns == ROUNDS, "only " + turns + " of " + ROUNDS + " landings ran the turn");
             c.check(sameTick == ROUNDS, "the door look went out in the landing's own tick for only " + sameTick + " of " + ROUNDS);
             if (st != null) {
-                SameTick.judge(c, st, "face door on landing", SameTick.Expect.ACTED);
+                SameTick.judge(c, st, "face door on landing", SameTick.Expect.MET);
                 st = null;
             }
         } finally {
@@ -307,7 +307,7 @@ final class ApFaceDoor1126Cases {
                 c.check(onWire == ROUNDS, "Face Door on Arrival ON: the door look was on the wire for only " + onWire + " of " + ROUNDS);
             }
             if (st != null) {
-                SameTick.judge(c, st, "face door", SameTick.Expect.ACTED);
+                SameTick.judge(c, st, "face door", SameTick.Expect.MET);
                 st = null;
             }
         } finally {

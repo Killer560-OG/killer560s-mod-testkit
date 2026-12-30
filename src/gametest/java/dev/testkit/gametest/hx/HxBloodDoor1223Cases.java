@@ -213,7 +213,7 @@ final class HxBloodDoor1223Cases {
                 c.check(landed >= CYCLES - 2, "only " + landed + " warp(s) from the falling door landed on the server:" + per);
             }
             if (st != null) {
-                SameTick.judge(c, st, blood ? "Blood door" : "Wither door", act == SameTick.Act.CLICK && blood ? SameTick.Expect.APART : SameTick.Expect.ACTED);
+                SameTick.judge(c, st, blood ? "Blood door" : "Wither door", act == SameTick.Act.CLICK && blood ? SameTick.Expect.APART : SameTick.Expect.MET);
                 c.note("server ticks shared: " + SameTick.lastBoth());
                 st = null;
             }

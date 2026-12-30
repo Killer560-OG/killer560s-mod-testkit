@@ -102,7 +102,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
     // he has been through one (the map-arrival interlock), so the cases that arm non-start nodes run before it.
     private static final String[] CASES = {"96-ar-add", "96-ar-play", "96-ar-interact", "96-ar-await",
             "96-ar-awaitskip", "96-ar-leverwp", "96-ar-complete", "96-ar-mimic",
-            "96-ar-crypt", "96-ar-breaker", "96-ar-breakerwait", "96-ar-vanillabreak", "96-ar-pingpong", "96-ar-chain", "96-ar-1225-heldpace", "96-ar-stackorder", "96-ar-crypthold",
+            "96-ar-crypt", "96-ar-breaker", "96-ar-breakerwait", "96-ar-vanillabreak", "96-ar-pingpong", "96-ar-chain", "96-ar-1229-chainlag", "96-ar-1225-heldpace", "96-ar-stackorder", "96-ar-crypthold",
             "96-ar-1128-cryptnokill", "96-ar-1202-cryptlever", "96-ar-1223-crypthold", "96-ar-1223-bathold", "96-ar-1223-cryptsecond",
             "96-ar-1225-princecast", "96-ar-1225-princeline",
             "96-ar-1223-lowblock", "96-ar-1223-usetoggle",
@@ -392,6 +392,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "96-ar-vanillabreak" -> caseVanillaBreak(ctx);
                         case "96-ar-pingpong" -> casePingPong(ctx);
                         case "96-ar-chain" -> caseChain(ctx);
+                        case "96-ar-1229-chainlag" -> SimArChainLag1229.run(ctx);
                         case "96-ar-1225-heldpace" -> caseHeldPace(ctx);
                         case "96-ar-stackorder" -> caseStackOrder(ctx);
                         case "96-ar-1115-stack-return" -> caseStackReturn(ctx);
@@ -8594,7 +8595,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
 
     /** The arena: relative x,z 4..26 cleared from F to F+8 on a stone floor at F-1, stone walls round it, and with
      *  {@code wall} a 4-high wall across x 15 (z 4..26) the path has to go over. */
-    private static void arena(ClientGameTestContext ctx, boolean wall) {
+    static void arena(ClientGameTestContext ctx, boolean wall) {
         ctx.runOnClient(mc -> {
             Object frame = ModUnderTest.staticCall(FRAME, "current");
             var server = mc.getSingleplayerServer();
@@ -8680,7 +8681,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
     }
 
     /** Server teleport to relative feet (x, F, z), looking along a RELATIVE yaw. */
-    private static void tpRel(ClientGameTestContext ctx, double x, double z, float relYaw, float pitch) {
+    static void tpRel(ClientGameTestContext ctx, double x, double z, float relYaw, float pitch) {
         AtomicReference<Boolean> done = new AtomicReference<>();
         ctx.runOnClient(mc -> {
             Object frame = ModUnderTest.staticCall(FRAME, "current");
@@ -8729,7 +8730,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
     /** How far above the floor {@link #waitLanded} looks for him (a case with a raised landing sets it). */
     private static int landUp;
 
-    private static Vec3 waitLanded(ClientGameTestContext ctx, int x, int z, int ticks) {
+    static Vec3 waitLanded(ClientGameTestContext ctx, int x, int z, int ticks) {
         for (int i = 0; i <= ticks; i++) {
             Vec3 p = relPos(ctx);
             if (Math.floor(p.x) == x && Math.floor(p.z) == z && Math.abs(p.y - F - landUp) < 0.2) {
@@ -8774,7 +8775,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         return o;
     }
 
-    private static JsonObject ew(int fx, int fz, int tx, int tz, boolean start) {
+    static JsonObject ew(int fx, int fz, int tx, int tz, boolean start) {
         JsonObject o = node("ETHERWARP", fx, fz, relYawTo(fx, fz, tx, tz), pitchTo(fx, fz, tx, tz));
         o.addProperty("landing", String.format(Locale.US, "%.3f %.3f %.3f", tx + 0.5, F + 0.05, tz + 0.5));
         if (start) {
@@ -9140,7 +9141,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         ctx.waitTicks(20);
     }
 
-    private static void writeRoute(ClientGameTestContext ctx, List<JsonObject> nodes) {
+    static void writeRoute(ClientGameTestContext ctx, List<JsonObject> nodes) {
         // The reload can land seconds after the write (2026-10-14/15: 1013-bat, 1014-batmem, 1014-awaitmem each armed
         // outside their window once). Every caller gets the route in memory before it moves on.
         long loadMark = LogTap.mark();
@@ -9176,7 +9177,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         }
     }
 
-    private static void resetRoutes(ClientGameTestContext ctx) {
+    static void resetRoutes(ClientGameTestContext ctx) {
         ctx.runOnClient(mc -> {
             McCompat.setScreen(mc, null);
             ModUnderTest.staticCall(EXECUTOR, "stop", new Class<?>[]{String.class}, new Object[]{"test reset"});

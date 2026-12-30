@@ -127,6 +127,7 @@ final class HxTickLedger1127Cases {
                 c.check(clicked >= 3, "secret aura clicked only " + clicked + " of " + N + " chests (the feature did not act)");
                 c.check(cur.done() > 0, "his " + act + " never went in (nothing tested)");
             }
+            c.check(cur.met(), "his " + act + " never met a click (nothing tested): " + cur.report());
         } finally {
             if (st != null) {
                 SameTick s2 = st;

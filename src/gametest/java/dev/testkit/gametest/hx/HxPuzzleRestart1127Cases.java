@@ -152,7 +152,7 @@ final class HxPuzzleRestart1127Cases {
             }
             c.note("draft pull: " + pulled + " of 10 rounds swapped the draft into his hand");
             c.check(pulled == 10, "the draft was swapped into the hotbar in " + pulled + " of 10 rounds");
-            SameTick.judge(c, st, "draft pull", SameTick.Expect.ACTED);
+            SameTick.judge(c, st, "draft pull", SameTick.Expect.MET);
             st = null;
         } finally {
             pullRoom = null;
@@ -422,7 +422,7 @@ final class HxPuzzleRestart1127Cases {
             } else {
                 // His use_item follows the step's packet in the same server tick; his dig is queued where the action gate
                 // sees it and his teleport accept lands on either side: both on the wire, GrimAC judges the tick.
-                SameTick.judge(c, st, "draft step", act == SameTick.Act.USE ? SameTick.Expect.SHARE : SameTick.Expect.ACTED);
+                SameTick.judge(c, st, "draft step", act == SameTick.Act.USE ? SameTick.Expect.SHARE : SameTick.Expect.MET);
                 if (act == SameTick.Act.USE_FIRST) {
                     c.note("draft swaps on the wire " + wireSwaps + ", " + swapsAfterUse + " in a GrimAC tick that already carried a use_item");
                     c.check(wireSwaps >= 3, "only " + wireSwaps + " draft swap(s) on the wire: nothing to judge");
