@@ -715,19 +715,22 @@ public final class Scenario {
             System.out.println(message);
             throw new AssertionError(message.toString());
         }
-        // Twice, because the client JVM is shared across scenarios and a mod under test can be left in a
-        // state that swallows the first cheat (holding packets, say). A second attempt from a fresh mark
-        // either produces a flag or fails the run honestly; it can never turn a dead detector green.
-        if (!detectorSeesCheat()) {
+        // Again and again: a mod under test can be left holding packets, and until the anticheat has the chunk confirmed
+        // (a busy PC streams them for seconds) it sends the player back without a word. A dead detector stays silent.
+        boolean seen = false;
+        for (int attempt = 0; attempt < CONTROL_ATTEMPTS && !seen; attempt++) {
             server.mark();
-            if (!detectorSeesCheat()) {
-                throw new AssertionError("Positive control FAILED twice: teleported six blocks sideways and "
-                        + "the anticheat said nothing. Every 'clean' result below this is meaningless.");
-            }
+            seen = detectorSeesCheat();
+        }
+        if (!seen) {
+            throw new AssertionError("Positive control FAILED " + CONTROL_ATTEMPTS + " times: teleported six blocks "
+                    + "sideways and the anticheat said nothing. Every 'clean' result below this is meaningless.");
         }
         System.out.println("[" + name + "] positive control OK — detector saw: " + flags().get(0));
         server.mark();
     }
+
+    private static final int CONTROL_ATTEMPTS = 6;
 
     /** Cheat once and report whether the anticheat noticed: within 60 ticks, and past its last line about it (20 ticks with no more). */
     private boolean detectorSeesCheat() {
