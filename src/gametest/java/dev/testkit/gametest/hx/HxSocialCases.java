@@ -947,29 +947,40 @@ final class HxSocialCases {
         });
     }
 
+    /** The Performance HUD's ping, checked in the same client task against the measurement it is meant to show. */
+    private static int measured(Session c) {
+        int[] v = c.onClient(mc -> new int[]{((Number) Mod.staticCall("lagdisplay.LagDisplayFeature", "ping")).intValue(),
+                ((Number) Mod.staticCall("util.PingTracker", "measuredMs")).intValue()});
+        c.check(v[0] == v[1], "LagDisplay ping " + v[0] + " vs the measured round trip " + v[1]);
+        return v[0];
+    }
+
     // ---- 134 lagdisplay --------------------------------------------------------------------------------------------
 
     private static void lagDisplay(Session s) {
         s.test("134-hx-lagdisplay-ping", c -> {
-            int own = c.onClient(mc -> {
-                PlayerInfo info = mc.getConnection().getPlayerInfo(mc.player.getUUID());
-                return info == null ? -2 : info.getLatency();
-            });
-            int ping = c.onClient(mc -> ((Number) Mod.staticCall("lagdisplay.LagDisplayFeature", "ping")).intValue());
-            c.check(ping == own && ping >= 0, "LagDisplay ping " + ping + " vs own tab latency " + own);
-            // Fake tab entries with a huge latency are someone else's row, not ours.
-            JsonArray entries = new JsonArray();
-            for (int i = 0; i < 5; i++) {
-                JsonObject e = new JsonObject();
-                e.addProperty("text", "§r[42] §r§aHxLag" + i + " §r§f(§r§dMage L§r§f)");
-                e.addProperty("latency", 9999);
-                entries.add(e);
+            // The ping is a measured round trip (Hypixel never fills in the own tab latency), asked for only while the line shows.
+            try (Settings set = new Settings(c).with("lagdisplay.LagDisplayConfig", "Enabled", true)
+                    .with("lagdisplay.LagDisplayConfig", "ShowPing", true)) {
+                int pongs = c.onClient(mc -> (Integer) Mod.staticCall("util.PingTracker", "pongsReceived"));
+                c.waitUntil("a ping of our own answered",
+                        mc -> (Integer) Mod.staticCall("util.PingTracker", "pongsReceived") > pongs, 100);
+                int ping = measured(c);
+                c.check(ping >= 0, "LagDisplay ping " + ping + " after a measured round trip");
+                // Fake tab entries with a huge latency are someone else's row, not ours.
+                JsonArray entries = new JsonArray();
+                for (int i = 0; i < 5; i++) {
+                    JsonObject e = new JsonObject();
+                    e.addProperty("text", "§r[42] §r§aHxLag" + i + " §r§f(§r§dMage L§r§f)");
+                    e.addProperty("latency", 9999);
+                    entries.add(e);
+                }
+                c.hx().call("tab.set", Hx.args("entries", entries));
+                c.ctx().waitTicks(10);
+                int after = measured(c);
+                c.check(after >= 0 && after < 9999, "fake rows with latency 9999 changed the ping to " + after);
+                c.note("ping() is the measured round trip (" + ping + " ms); 9999-ms fake rows ignored");
             }
-            c.hx().call("tab.set", Hx.args("entries", entries));
-            c.ctx().waitTicks(10);
-            int after = c.onClient(mc -> ((Number) Mod.staticCall("lagdisplay.LagDisplayFeature", "ping")).intValue());
-            c.check(after == own, "fake rows with latency 9999 changed the ping to " + after);
-            c.note("ping() == own tab latency (" + own + " ms); 9999-ms fake rows ignored");
         });
     }
 }
