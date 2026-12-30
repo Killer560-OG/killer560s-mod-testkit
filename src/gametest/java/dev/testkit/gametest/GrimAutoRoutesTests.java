@@ -4492,7 +4492,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                                     .Action.START_DESTROY_BLOCK, 0, 1)
                             .armedBy(() -> LogTap.since(m).stream().anyMatch(l -> l.contains("sending it again")
                                     || cool && l.contains("too close behind the last Superboom")));
-                    t.allow(6);
+                    // armed by "the tap goes in 7 tick(s)": 6 scrolls can end the tick before it, so he scrolls past it
+                    t.allow(act == dev.testkit.gametest.SameTick.Act.SWAP ? 14 : 6);
                     t.ghostGuard(guard);
                     return t;
                 });
