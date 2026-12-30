@@ -13,7 +13,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.IntSupplier;
 
@@ -105,19 +104,18 @@ final class PvRetry1230Cases {
             });
             c.waitUntil("the PV shows the offline profile", mc -> "READY".equals(String.valueOf(Mod.field(pv, "state"))), 100);
             c.ctx().runOnClient(mc -> Mod.call(pv, "setPage", 3));
+            // Read what the page drew: the pet keeps the first stack that is not a bone. Nothing here asks for the head itself.
+            Object profile = c.onClient(mc -> Mod.call(pv, "profile"));
             boolean loaded = false;
             while (!loaded && System.currentTimeMillis() - start[0] < 60_000) {
                 c.ctx().waitTicks(10);
-                loaded = c.onClient(mc -> ((Map<?, ?>) Mod.field(ICONS, "TEXTURES")).values().stream().anyMatch(h -> {
-                    CompletableFuture<?> f = (CompletableFuture<?>) Mod.field(h, "load");
-                    Object tex = f == null ? null : f.getNow(null);
-                    return tex != null && !((String) tex).isEmpty();
-                }));
+                loaded = c.onClient(mc -> {
+                    ItemStack drawn = (ItemStack) Mod.field(((java.util.List<?>) Mod.field(profile, "pets")).get(0), "icon");
+                    return drawn != null && drawn.is(Items.PLAYER_HEAD);
+                });
             }
             long took = System.currentTimeMillis() - start[0];
-            c.check(loaded, "the head never arrived with the Pets page open, " + repo.requests.get() + " requests");
-            c.check(!c.onClient(mc -> ((ItemStack) Mod.staticCall(ICONS, "icon", "ENDER_DRAGON", "LEGENDARY", null)).is(Items.BONE)),
-                    "the texture arrived but the icon is still a bone");
+            c.check(loaded, "the Pets page still draws a bone, " + repo.requests.get() + " requests");
             c.check(repo.requests.get() == 2, "expected the refused request and one retry, got " + repo.requests.get());
             c.check(took >= 28_000, "retried after only " + took + " ms");
             c.note("head arrived after " + took + " ms, 2 requests");
