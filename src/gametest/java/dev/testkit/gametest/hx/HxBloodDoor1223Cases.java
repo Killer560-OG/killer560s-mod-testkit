@@ -247,7 +247,7 @@ final class HxBloodDoor1223Cases {
     }
 
     /** Auto Secret stands at the blood door now, as after its trip there. Client thread. */
-    private static void begin(BlockPos lock, boolean blood) {
+    static void begin(BlockPos lock, boolean blood) {
         Mod.setField(AS, "level", net.minecraft.client.Minecraft.getInstance().level);
         Mod.staticCall(AS, "resetDoor");
         Mod.setField(AS, "doorCell", DOOR);
@@ -261,7 +261,7 @@ final class HxBloodDoor1223Cases {
         }
     }
 
-    private static void door(Session c, BlockPos lock, String block) {
+    static void door(Session c, BlockPos lock, String block) {
         c.server().command(String.format("fill %d %d %d %d %d %d %s", lock.getX(), lock.getY(), lock.getZ(), lock.getX(),
                 lock.getY() + 2, lock.getZ(), block));
     }
