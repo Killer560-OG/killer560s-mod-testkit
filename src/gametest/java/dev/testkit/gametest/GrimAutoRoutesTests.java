@@ -8756,6 +8756,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     session.hx().call("dungeon.tp", "x", to.x, "y", to.y, "z", to.z, "yaw", lookYaw, "pitch", lookPitch);
                 }
             }
+            if (tp && st != null && !"stall".equals(twist)) {
+                st.teleportUntilShared(ctx, () -> ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(
+                        "com.killer560.hub.util.RightClick", "itemUsesSent")),
+                        () -> c.server().command("execute as @a at @s run tp @s ~ ~ ~"), 8);
+            }
             boolean ownWarps = act == dev.testkit.gametest.SameTick.Act.USE;
             Vec3 landed = waitLanded(ctx, end[0], end[1], 600);
             ctx.waitTicks(20);
@@ -8879,8 +8884,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                         && (click || act != dev.testkit.gametest.SameTick.Act.OPEN_CLICK)) {
                     // Without a click: an opened inventory lets go of sneak, so no etherwarp can share that tick: the route sneaks again
                     // and warps in the ticks between his clicks (its landing still chained), and must reach the end.
-                    check(s2.both() > 0, tag + ": no server tick carried both a chain warp and his " + act + " ("
-                            + s2.report() + ")");
+                    // A put-back that breaks the chain holds the route past his accept's tick, so there the two can only be
+                    // neighbors (the passes with a shared tick had counted a warp's own landing as his).
+                    boolean putBack = tp && "stall".equals(twist);
+                    check(s2.both() > 0 || putBack && s2.nearest() == 1, tag + ": no server tick carried both a chain warp and "
+                            + "his " + act + (putBack ? ", nor the tick next to it" : "") + " (" + s2.report() + ")");
                 }
             }
             noteFlags(c, all);

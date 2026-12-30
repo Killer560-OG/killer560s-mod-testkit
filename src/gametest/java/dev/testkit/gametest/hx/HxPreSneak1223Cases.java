@@ -152,7 +152,7 @@ final class HxPreSneak1223Cases {
             c.ctx().waitTicks(5);
             int due = c.onClient(mc -> (Integer) Mod.staticCall("autopuzzles.RewardChest", "answerTicks"));
             if (act != null) {
-                st = c.onClient(mc -> SameTick.start(act, act == SameTick.Act.USE ? 1 : 3, HxPreSneak1223Cases::ours, 4, 5));
+                st = c.onClient(mc -> SameTick.start(act, act == SameTick.Act.USE ? 1 : 3, HxPreSneak1223Cases::ours, 4, 5).phaseWalk());
             }
             int clicked = 0;
             int inTick = 0;
