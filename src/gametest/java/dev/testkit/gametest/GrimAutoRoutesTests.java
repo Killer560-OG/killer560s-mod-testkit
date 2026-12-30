@@ -8436,7 +8436,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     }
 
     /** A PATH node at {@code pts[from]} whose saved hops fly the chain's points up to {@code to} (a point, or END). */
-    static JsonObject pathSource(int[][] pts, int from, int[] to, int count, boolean start) {
+    private static JsonObject pathSource(int[][] pts, int from, int[] to, int count, boolean start) {
         JsonObject o = node("PATH", pts[from][0], pts[from][1], 0f, 0f);
         o.addProperty("planFrom", String.format(Locale.US, "%.6f %.6f %.6f", pts[from][0] + 0.5, (double) F, pts[from][1] + 0.5));
         o.addProperty("planTo", String.format(Locale.US, "%.6f %.6f %.6f", to[0] + 0.5, (double) F, to[1] + 0.5));
