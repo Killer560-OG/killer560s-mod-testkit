@@ -1084,6 +1084,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             SneakAhead1229Cases.register(s); // a stacked warp's sneak goes while its boom or breaker waits (62-argrim-1229-turnsneak-warp*)
             BackpackKit1230Cases.register(s); // a boom skipped for a Superboom in the backpack says so once
             AcWalkOut1230Cases.register(s); // Auto Clear walks out of a post before it plans again
+            PickupCrouch1230Cases.register(s); // a pickup await keeps the route sneak (62-argrim-1230-pickupcrouch*)
             BoomAnswer1230Cases.register(s); // a landing on a Superboom node taps on the answer's own look (62-argrim-1230-boomanswer*)
             s.test("62-argrim-1020-autoclearaura", GrimAutoRoutesTests::caseAutoClearAura); // mod ac-aura-memory-1020
             s.test("62-argrim-1020-acbat", GrimAutoRoutesTests::caseAutoClearBat); // ac-1020
@@ -22515,7 +22516,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     }
 
     /** Pitch from a sneaking eye over block (fx,fz) down onto the top center of the floor block at (tx,tz). */
-    private static float pitchTo(int fx, int fz, int tx, int tz) {
+    static float pitchTo(int fx, int fz, int tx, int tz) {
         double horiz = Math.hypot(tx - fx, tz - fz);
         return (float) Math.toDegrees(Math.atan2(1.27, horiz));
     }
