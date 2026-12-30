@@ -400,6 +400,7 @@
 			"dev.testkit.gametest.SimButtonsStrand1202Tests",
 			"dev.testkit.gametest.SimPocketTwo1224Tests",
 			"dev.testkit.gametest.SimBoomWall1203Tests",
+			"dev.testkit.gametest.SimBoomPlan1230Tests",
 			"dev.testkit.gametest.SimRouteStopPocket1130Tests",
 			"dev.testkit.gametest.SimImapGapTests",
 			"dev.testkit.gametest.SimImapNookTests",
