@@ -110,7 +110,7 @@ final class GrimCrusherWaitCases {
             if (act != null && !swap) {
                 String his = switch (act) {
                     case USE -> "use_item";
-                    case ATTACK -> "swing";
+                    case ATTACK -> "punch";
                     case OPEN_CLICK -> "container_click";
                     default -> "accept_teleportation";
                 };
