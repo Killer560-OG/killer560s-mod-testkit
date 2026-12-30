@@ -2,7 +2,6 @@ package dev.testkit.gametest;
 
 import dev.testkit.gametest.hx.Session;
 import dev.testkit.gametest.mod.Mod;
-import java.util.Locale;
 
 /**
  * What a warp's landing leads to goes on the landing's own tick where its look rode in the teleport answer: Secret Aura's
@@ -14,8 +13,6 @@ final class LandTick1230Cases {
     private static final String AUTO = "com.killer560.hub.autoclear.AutoClearFeature";
     private static final String EXECUTOR = "com.killer560.hub.autoroutes.RouteExecutor";
     private static final String AURA = "com.killer560.hub.cheatutils.SecretAuraFeature";
-    private static final SameTick.Act[] ACTS = {SameTick.Act.ATTACK, SameTick.Act.SWAP,
-            SameTick.Act.OPEN_CLICK, SameTick.Act.TP};
 
     private LandTick1230Cases() {
     }
@@ -29,19 +26,17 @@ final class LandTick1230Cases {
         Pairs1222.both(s, "62-argrim-1230-landtick-click-sneakpause", c -> click(c, null, true, false));
         Pairs1222.both(s, "62-argrim-1230-landtick-click-same-second", c -> click(c, null, false, true));
         Pairs1222.both(s, "62-argrim-1230-landtick-click-same-use", c -> click(c, SameTick.Act.USE, false, false));
-        for (SameTick.Act a : ACTS) {
-            Pairs1222.both(s, "62-argrim-1230-landtick-click" + suffix(a), c -> click(c, a, false, false));
-        }
+        Pairs1222.both(s, "62-argrim-1230-landtick-click-same-attack", c -> click(c, SameTick.Act.ATTACK, false, false));
+        Pairs1222.both(s, "62-argrim-1230-landtick-click-same-swap", c -> click(c, SameTick.Act.SWAP, false, false));
+        Pairs1222.both(s, "62-argrim-1230-landtick-click-same-openclick", c -> click(c, SameTick.Act.OPEN_CLICK, false, false));
+        Pairs1222.both(s, "62-argrim-1230-landtick-click-same-tp", c -> click(c, SameTick.Act.TP, false, false));
         Pairs1222.both(s, "62-argrim-1230-landtick-cast", c -> cast(c, null, false));
         Pairs1222.both(s, "62-argrim-1230-landtick-cast-same-second", c -> cast(c, null, true));
         Pairs1222.both(s, "62-argrim-1230-landtick-cast-same-useclick", c -> cast(c, SameTick.Act.USE_CLICK, false));
-        for (SameTick.Act a : ACTS) {
-            Pairs1222.both(s, "62-argrim-1230-landtick-cast" + suffix(a), c -> cast(c, a, false));
-        }
-    }
-
-    private static String suffix(SameTick.Act a) {
-        return "-same-" + a.name().toLowerCase(Locale.ROOT).replace("_", "");
+        Pairs1222.both(s, "62-argrim-1230-landtick-cast-same-attack", c -> cast(c, SameTick.Act.ATTACK, false));
+        Pairs1222.both(s, "62-argrim-1230-landtick-cast-same-swap", c -> cast(c, SameTick.Act.SWAP, false));
+        Pairs1222.both(s, "62-argrim-1230-landtick-cast-same-openclick", c -> cast(c, SameTick.Act.OPEN_CLICK, false));
+        Pairs1222.both(s, "62-argrim-1230-landtick-cast-same-tp", c -> cast(c, SameTick.Act.TP, false));
     }
 
     /** -1 on a jar without the counter. */
