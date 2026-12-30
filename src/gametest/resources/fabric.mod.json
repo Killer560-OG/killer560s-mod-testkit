@@ -335,6 +335,7 @@
 			"dev.testkit.gametest.SimHideLow1129Tests",
 			"dev.testkit.gametest.SimGreenRoom1227Tests",
 			"dev.testkit.gametest.SimEndStall1230Tests",
+			"dev.testkit.gametest.SimClearEta1230Tests",
 			"dev.testkit.gametest.SimSellFull1223Tests",
 			"dev.testkit.gametest.SimMobFloorTests",
 			"dev.testkit.gametest.SimAcQuiz1117Tests",
