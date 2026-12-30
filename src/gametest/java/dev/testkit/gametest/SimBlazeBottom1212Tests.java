@@ -17,6 +17,26 @@ public final class SimBlazeBottom1212Tests {
 
     static final class Bottom extends SimPuzzleSpeedTests.BlazeTimed {
         private boolean searched;
+        private Object plan;
+
+        /** The room's plan warps straight to a spot; without it (its table not there) the auto has to search. */
+        @Override
+        void beforeAutoOn(ClientGameTestContext ctx) {
+            plan = swapPlanField("rooms", null);
+            swapPlanField("asked", true);
+        }
+
+        private static Object swapPlanField(String name, Object to) {
+            try {
+                java.lang.reflect.Field f = Class.forName("com.killer560.hub.autopuzzles.BlazePlan").getDeclaredField(name);
+                f.setAccessible(true);
+                Object was = f.get(null);
+                f.set(null, to);
+                return was;
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError("no BlazePlan." + name + " to switch the plan off with", e);
+            }
+        }
 
         @Override
         void line(int t, String l) {
@@ -28,6 +48,8 @@ public final class SimBlazeBottom1212Tests {
 
         @Override
         String verdict(ClientGameTestContext ctx, int solvedAt) {
+            swapPlanField("rooms", plan);
+            swapPlanField("asked", plan != null);
             String base = super.verdict(ctx, solvedAt);
             if (!searched) {
                 return "the auto never searched the room for a spot: the first blaze was not at the bottom, nothing tested";

@@ -13,7 +13,8 @@ import java.util.Set;
  * Auto Blaze never takes a shot that only just passes when one move gives a shot with room to spare. Each time the auto
  * arrives on a spot, one stone goes into the client's world beside its line of fire, chosen with the mod's own judge
  * ({@code AutoBlaze.testShot}) so that the shot still passes but has no margin. The auto must then move first ("has no
- * margin - moving first"), the room must be solved in order, and no volley may miss (one shot per blaze).
+ * margin - moving first", or a move of the room's plan), never shoot from the grazed spot, and the room must be solved in
+ * order with no volley missed (one shot per blaze).
  */
 public final class SimBlazeSure1206Tests {
 
@@ -28,6 +29,8 @@ public final class SimBlazeSure1206Tests {
         int unsureShots;
         int stillAlive;
         boolean hookMissing;
+        int shotGrazed;
+        private boolean onGrazed; // a stone took the margin here and he has neither moved nor shot since
         final List<BlockPos> stones = new ArrayList<>();
 
         @Override
@@ -37,7 +40,16 @@ public final class SimBlazeSure1206Tests {
                 if (mc.level == null || mc.player == null || !mc.isSameThread() || !msg.contains("Blaze: ")) {
                     return;
                 }
+                if (onGrazed && (msg.contains("has no margin - moving first") || msg.contains("for the plan of the room")
+                        || msg.contains("Blaze: walking to "))) {
+                    onGrazed = false;
+                    sureMoves++;
+                }
                 if (msg.contains("Blaze: shot at") || msg.contains("walk ended - ")) {
+                    if (onGrazed && msg.contains("Blaze: shot at")) {
+                        shotGrazed++;
+                    }
+                    onGrazed = false;
                     clearStones(mc);
                     return;
                 }
@@ -105,6 +117,7 @@ public final class SimBlazeSure1206Tests {
                 if (now != null && now[0] && !now[1]) {
                     stones.add(c);
                     grazed++;
+                    onGrazed = true;
                     SimPuzzleSpeedTests.say(name, "stone at " + c.toShortString() + " leaves the shot from "
                             + feet.toShortString() + " with no margin");
                     return;
@@ -117,9 +130,6 @@ public final class SimBlazeSure1206Tests {
 
         @Override
         void line(int t, String l) {
-            if (l.contains("has no margin - moving first")) {
-                sureMoves++;
-            }
             if (l.contains("[AutoPuzzles] Blaze: shot at") && l.contains(", with no margin")) {
                 unsureShots++;
             }
@@ -144,6 +154,9 @@ public final class SimBlazeSure1206Tests {
                 bad.add("no shot was left without a margin - nothing was tested");
             } else if (sureMoves == 0) {
                 bad.add("a shot was left with no margin " + grazed + " time(s) and Auto Blaze never moved first");
+            }
+            if (shotGrazed > 0) {
+                bad.add(shotGrazed + " shot(s) taken from a spot the stone had left with no margin");
             }
             if (stillAlive > 0) {
                 bad.add(stillAlive + " volley(s) called a miss on a blaze that was alive");
