@@ -42,6 +42,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxAcDoorLand1228Cases.register(s);
                     HxDoorPrime1122Cases.register(s);
                     HxBloodDoor1223Cases.register(s);
+                    HxDoorCrouch1230Cases.register(s); // 1230-hx-doorcrouch-* (mod door-crouch-1230)
                     HxStandEye1123Cases.register(s);
                     HxHalfTaken1222Cases.register(s);
                     HxStray1125Cases.register(s);
@@ -61,6 +62,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxAcSpawnTrip1202Cases.register(s);
                     HxZpewOffLog1223Cases.register(s); // zpew-off-log-1223: no [ZPEW] lines while the feature is off
                     HxAirStart1223Cases.register(s);
+                    HxPlanFirst1230Cases.register(s);
                     HxHopHisClick1202Cases.register(s);
                     HxQuizWarp1129Cases.register(s);
                     HxNpcWarp1224Cases.register(s); // warps while the heard look is on an NPC (weirdos-npcaim-1224)

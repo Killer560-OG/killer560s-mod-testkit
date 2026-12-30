@@ -1084,6 +1084,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             SneakAhead1229Cases.register(s); // a stacked warp's sneak goes while its boom or breaker waits (62-argrim-1229-turnsneak-warp*)
             BackpackKit1230Cases.register(s); // a boom skipped for a Superboom in the backpack says so once
             AcWalkOut1230Cases.register(s); // Auto Clear walks out of a post before it plans again
+            BoomAnswer1230Cases.register(s); // a landing on a Superboom node taps on the answer's own look (62-argrim-1230-boomanswer*)
             s.test("62-argrim-1020-autoclearaura", GrimAutoRoutesTests::caseAutoClearAura); // mod ac-aura-memory-1020
             s.test("62-argrim-1020-acbat", GrimAutoRoutesTests::caseAutoClearBat); // ac-1020
             // sceptre-onetap-seen-bat-1127: the Spirit Sceptre cast with his own action (or a second clearRoom) in the same ticks
@@ -1273,8 +1274,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 s.test("62-argrim-1127-same-decide-tp", c -> caseDecideTick(c, dev.testkit.gametest.SameTick.Act.TP, false));
                 s.test("62-argrim-1127-same-decide-second", c -> caseDecideTick(c, null, true));
                 // castleave-1223: the view given back and the body turned on in one tick, and the other way round, is one turn.
-                s.test("62-argrim-1225-turnback", c -> caseTurnBack(c, false));
-                s.test("62-argrim-1225-same-turnback-use", c -> caseTurnBack(c, true));
+                s.test("62-argrim-1225-turnback", c -> caseTurnBack(c, false, false));
+                s.test("62-argrim-1225-same-turnback-use", c -> caseTurnBack(c, true, false));
+                s.test("62-argrim-1230-same-turnback-cast", c -> caseTurnBack(c, true, true));
                 // rlfc-noway-b: Auto Secret sealed in a cell (no way out), the server opens it, and the first warp out goes
                 // on that block change instead of after the settle - with his own action in those ticks.
                 s.test("62-argrim-1128-same-noway-use", c -> caseNoWay(c, dev.testkit.gametest.SameTick.Act.USE_CLICK, false));
@@ -17553,11 +17555,14 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
      * degrees (GrimAC AimModulo360). Every look on the wire must be within half a turn of the one before it. {@code use}: his
      * right click goes out in each of those ticks, with the look its movement packet reports.
      */
-    private static void caseTurnBack(Session c, boolean use) {
+    private static void caseTurnBack(Session c, boolean use, boolean cast) {
         ClientGameTestContext ctx = c.ctx();
         resetRoutes(ctx);
         arena(ctx, false);
-        c.server().command("item replace entity @a hotbar.7 with stick");
+        // A right click that casts takes the body onto his view (HandDigAim); a Dungeonbreaker's casts nothing and rides
+        // the turned body, which is what the use row needs.
+        c.server().command("item replace entity @a hotbar.7 with "
+                + (cast ? "stick" : "stick[custom_data={id:\"DUNGEONBREAKER\"}]"));
         tpRel(ctx, 9.5, 9.5, 0f, 0f);
         ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(7));
         ctx.waitTicks(10);
@@ -17620,6 +17625,16 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 moved.add(Math.floorMod(Math.round(yaw - view), 360));
                 if (i > 0 && looks.get(i - 1).equals("use " + yaw)) withUse++;
             }
+        }
+        if (cast) {
+            // Every cast goes where he looks, and the view given back is not undone by the click's turn put back.
+            check(looks.stream().filter(x -> x.startsWith("use ")).count() >= steps.length, "his casts did not go: " + looks);
+            check(looks.stream().allMatch(x -> Math.abs(net.minecraft.util.Mth.wrapDegrees(
+                    Float.parseFloat(x.substring(x.indexOf(' ') + 1)) - view)) < 0.5f), "a look off his view went out: " + looks);
+            float left = ctx.computeOnClient(mc -> mc.player.getYRot());
+            check(Math.abs(net.minecraft.util.Mth.wrapDegrees(left - view)) < 0.5f,
+                    "the view was given back but he is left looking " + net.minecraft.util.Mth.wrapDegrees(left - view) + " degrees off");
+            return;
         }
         check(moved.equals(java.util.Arrays.stream(wanted).boxed().toList()), "the body's looks went out as " + moved
                 + " degrees from his view, not " + java.util.Arrays.toString(wanted));
