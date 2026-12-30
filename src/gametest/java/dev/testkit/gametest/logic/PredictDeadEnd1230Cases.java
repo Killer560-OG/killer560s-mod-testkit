@@ -35,7 +35,7 @@ public final class PredictDeadEnd1230Cases {
     private static final String[] TYPES = {"NORMAL", "PUZZLE", "TRAP", "CHAMPION", "BLOOD", "FAIRY"};
     private static final String LETTERS = "NPTCBFRE";
     /** The state whose picture is written to pd1230.png: {floor, rooms opened}. */
-    private static final int[] SHOWN = {0, 4};
+    private static final int[] SHOWN = {2, 17};
     /** Held-out floors of tools/mapguess/layouts.txt. */
     private static final String[] FLOORS = {
             "F7|H|N0010;E20;P30;P40;P50;N01020304;N11;N213141;N51;N12131415;N22;N32334243;F52;P23;N53;C24;N3435;N445455;P05;T25;B45|12n21n23n32n41n43n54n61n81n45na1n94na3na5na7n67n38n89n1an5an",
@@ -332,6 +332,7 @@ public final class PredictDeadEnd1230Cases {
         List<int[]> links = new ArrayList<>();
         List<String> broken = new ArrayList<>();
         for (int e = 0; e < 72; e++) {
+            boolean across = (e & 1) == 0;
             int a = e / 2;
             int b = other(e);
             if (a % 6 >= f.cols || a / 6 >= f.rows || b >= 36 || (e & 1) == 0 && a % 6 == 5) {
@@ -343,7 +344,7 @@ public final class PredictDeadEnd1230Cases {
             int w = (e & 1) == 0 ? 4 : 16;
             int h = (e & 1) == 0 ? 16 : 4;
             boolean painted = fills.stream().anyMatch(fl -> fl[0] >= x && fl[1] >= y && fl[2] <= x + w && fl[3] <= y + h
-                    && ((e & 1) == 0 ? fl[3] - fl[1] < 16 && fl[3] - fl[1] > 1 : fl[2] - fl[0] < 16 && fl[2] - fl[0] > 1));
+                    && (across ? fl[3] - fl[1] < 16 && fl[3] - fl[1] > 1 : fl[2] - fl[0] < 16 && fl[2] - fl[0] > 1));
             if (!fact && !painted || node[a] == node[b]) {
                 continue;
             }
