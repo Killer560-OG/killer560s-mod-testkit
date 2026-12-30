@@ -50,7 +50,7 @@ final class HxAhead1230Cases {
                     }
                     if (!spiked[0]) {
                         spiked[0] = true;
-                        LagSpike.start(900L);   // the warp's answer waits for the use's
+                        LagSpike.start(250L);   // the warp's answer waits for the use's
                     }
                     Vec3 ahead = (Vec3) Mod.staticCall(CE, "landingAhead");
                     if (ahead != null && (Boolean) Mod.staticCall(CE, "useAhead", mc, mc.player, -90f, 20f)) {
