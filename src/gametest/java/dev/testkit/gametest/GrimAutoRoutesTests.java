@@ -87,14 +87,14 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
 
     /** One client tick, sampled at its END (see 96-ar's Sample: {@code shift} is the sneak the server had for every use
      *  in {@code out}). */
-    private record Sample(int tick, boolean shift, boolean sprint, Vec3 pos, List<String> out) {
+    record Sample(int tick, boolean shift, boolean sprint, Vec3 pos, List<String> out) {
     }
 
     private static final List<Sample> SAMPLES = new ArrayList<>();
     private static volatile boolean sampling;
     private static boolean hooked;
 
-    private static void startSampling(ClientGameTestContext ctx) {
+    static void startSampling(ClientGameTestContext ctx) {
         ctx.runOnClient(mc -> {
             if (!hooked) {
                 hooked = true;
@@ -121,7 +121,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         });
     }
 
-    private static List<Sample> stopSampling(ClientGameTestContext ctx) {
+    static List<Sample> stopSampling(ClientGameTestContext ctx) {
         ctx.runOnClient(mc -> {
             sampling = false;
             PacketTrace.stop();
@@ -139,7 +139,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         return out;
     }
 
-    private static List<Sample> useTicks(List<Sample> s) {
+    static List<Sample> useTicks(List<Sample> s) {
         List<Sample> out = new ArrayList<>();
         for (Sample x : s) {
             if (x.out().contains("use_item")) {
@@ -828,6 +828,12 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 s.test("62-argrim-1123-holdreplan", c -> caseHoldReplan(c, null));
                 s.test("62-argrim-1123-holdreplan-same-use", c -> caseHoldReplan(c, dev.testkit.gametest.SameTick.Act.USE));
                 s.test("62-argrim-1123-holdreplan-same-swap", c -> caseHoldReplan(c, dev.testkit.gametest.SameTick.Act.SWAP));
+                // crusher-wait-1230: the way round a crusher, with his own action in the tick of one of its warps.
+                s.test("62-argrim-1230-wayround", c -> GrimCrusherWaitCases.wayRound(c, null));
+                for (dev.testkit.gametest.SameTick.Act a : List.of(dev.testkit.gametest.SameTick.Act.USE, dev.testkit.gametest.SameTick.Act.ATTACK,
+                        dev.testkit.gametest.SameTick.Act.SWAP, dev.testkit.gametest.SameTick.Act.OPEN_CLICK, dev.testkit.gametest.SameTick.Act.TP)) {
+                    s.test("62-argrim-1230-wayround-same-" + a.name().toLowerCase(Locale.ROOT).replace("_", ""), c -> GrimCrusherWaitCases.wayRound(c, a));
+                }
                 // mod arstuck-1125: his left click on a held warp sends it in its own tick, never as an attack.
                 s.test("62-argrim-1125-heldclick", GrimAutoRoutesTests::caseHeldClick);
                 // mod arstall-1202: a warp over a chunk the client was never sent goes at once. In the -stand row the chunk he
@@ -22587,7 +22593,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     // ============================================================================================ input
 
     /** Types a line into a real ChatScreen and submits it. An /ar add is typed facing the way the last tpRel asked. */
-    private static void cmd(ClientGameTestContext ctx, String line) {
+    static void cmd(ClientGameTestContext ctx, String line) {
         if (line.startsWith("/ar add")) {
             waitFor(ctx, 200, () -> !ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(EXECUTOR, "isRunning")));
         }
@@ -22657,7 +22663,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     }
 
     /** A mob for his attack, waited for until it is under his crosshair: his attacks go in from the case's first tick. */
-    private static void summonInCrosshair(Session c, String label) {
+    static void summonInCrosshair(Session c, String label) {
         c.server().command("execute as @a at @s run summon zombie ^ ^ ^1.5 {NoAI:1b,Invulnerable:1b,Silent:1b,Tags:[\"sametick\"]}");
         check(waitFor(c.ctx(), 40, () -> c.ctx().computeOnClient(mc -> mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult)),
                 label + ": the mob for his attack never came under his crosshair");
