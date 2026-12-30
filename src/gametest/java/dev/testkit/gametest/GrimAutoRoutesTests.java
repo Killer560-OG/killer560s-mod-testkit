@@ -1315,10 +1315,13 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     long w0 = c.ctx().computeOnClient(mc -> ((Number) ModUnderTest.staticCall(
                             "com.killer560.hub.pathfinding.ShortWalk", "walksStarted")).longValue());
                     acTripPrice = 300;
+                    // The walk casts only a few times, so a click every third tick met one by chance: every tick until one did.
+                    acForce = () -> dev.testkit.gametest.SameTick.current().both() == 0;
                     walkForTest(c.ctx(), true);
                     try {
                         caseAutoClearHype(c, dev.testkit.gametest.SameTick.Act.OPEN_CLICK, false, false, true, "- walking (");
                     } finally {
+                        acForce = null;
                         acTripPrice = 0;
                         walkForTest(c.ctx(), false);
                     }
