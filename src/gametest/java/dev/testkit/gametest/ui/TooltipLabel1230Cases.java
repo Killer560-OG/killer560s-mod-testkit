@@ -2,6 +2,7 @@ package dev.testkit.gametest.ui;
 
 import dev.testkit.gametest.mod.Mod;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.StringWidget;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -63,6 +64,9 @@ final class TooltipLabel1230Cases {
                         List<AbstractWidget> scan = (List<AbstractWidget>) n.tab().getClass()
                                 .getMethod("searchScanWidgets").invoke(n.tab());
                         for (AbstractWidget w : scan) {
+                            if (w instanceof StringWidget) {
+                                continue; // a section header, not a setting: the red one is only built in cheat jars
+                            }
                             String text = w.getMessage().getString();
                             String tip = (String) Mod.staticCall("gui.SettingTooltips", "describeScoped",
                                     name, category, text);
