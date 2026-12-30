@@ -125,7 +125,8 @@ public class UiSuite implements FabricClientGameTest {
      *  Own block for merges. */
     static final String[] MENU_LAYOUT_CASES = {"511-ui-menu-layout", "512-ui-menu-cheat-order", "513-ui-menu-tooltips",
             "514-ui-menu-shots", "1209-ui-tooltips-all", "1213-ui-hover-every-control",
-            "1222-ui-search-mode-rows", "1222-ui-legit-dependents", "1222-ui-spotify-f5-colors"};
+            "1222-ui-search-mode-rows", "1222-ui-legit-dependents", "1222-ui-spotify-f5-colors",
+            "1230-ui-tooltip-shared-labels"};
     /** Map Extra Info in two rows with M/P/B (mod map-info-bat, {@link MapInfoBatCases}). Own block for merges. */
     static final String[] MAPINFO_CASES = {"524-ui-map-info-rows"};
     /** killer560's 2026-10-08 chat batch, the menu half ({@link ChatBatchUiCases}; the chat half is
@@ -569,6 +570,7 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "1222-ui-search-mode-rows", c -> ModeRowsCases.searchRows(c, deny));
                     UiCase.run(ctx, "1222-ui-legit-dependents", ModeRowsCases::legitDependents);
                     UiCase.run(ctx, "1222-ui-spotify-f5-colors", ModeRowsCases::spotifyF5);
+                    UiCase.run(ctx, "1230-ui-tooltip-shared-labels", TooltipLabel1230Cases::shared);
                     // ---- map info rows (524) ----
                     UiCase.run(ctx, "524-ui-map-info-rows", MapInfoBatCases::rows);
                     // ---- chat batch (565, 569) ----
