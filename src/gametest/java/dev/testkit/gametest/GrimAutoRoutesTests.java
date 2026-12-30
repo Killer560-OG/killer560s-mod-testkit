@@ -1066,6 +1066,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             s.test("62-argrim-1223-autoclear-keep-slot", c -> caseAutoClear(c, null, false, true));
             RoomPairs1222Cases.register(s); // two automations at once in a clear (1222-pairs-*)
             LateChest1229Cases.register(s); // a chest window 2.5 and 5 s late (62-argrim-1229-latechest*)
+            TurnSneak1229Cases.register(s); // the aura turn and the route sneak go ahead (62-argrim-1229-turnsneak*)
             s.test("62-argrim-1020-autoclearaura", GrimAutoRoutesTests::caseAutoClearAura); // mod ac-aura-memory-1020
             s.test("62-argrim-1020-acbat", GrimAutoRoutesTests::caseAutoClearBat); // ac-1020
             // sceptre-onetap-seen-bat-1127: the Spirit Sceptre cast with his own action (or a second clearRoom) in the same ticks
@@ -13696,7 +13697,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     }
 
     /** cd > 0: Secret Aura at that Click Cooldown (1117-secretcd50: the 50 ms minimum), and it must be settable. */
-    private static void caseSecretAuraSame(Session c, dev.testkit.gametest.SameTick.Act act, int cd) {
+    static void caseSecretAuraSame(Session c, dev.testkit.gametest.SameTick.Act act, int cd) {
         caseSecretAuraSame(c, act, cd, act == dev.testkit.gametest.SameTick.Act.ATTACK ? 3 : 1, 0);
     }
 
@@ -22017,7 +22018,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 new Object[]{frame, new BlockPos(x, y, z)});
     }
 
-    private static void setBlocks(ClientGameTestContext ctx, Map<int[], String> blocks) {
+    static void setBlocks(ClientGameTestContext ctx, Map<int[], String> blocks) {
         List<String> set = ctx.computeOnClient(mc -> {
             Object frame = ModUnderTest.staticCall(FRAME, "current");
             List<String> out = new ArrayList<>();
@@ -22471,7 +22472,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 label + ": the mob for his attack never came under his crosshair");
     }
 
-    private static boolean waitFor(ClientGameTestContext ctx, int ticks, Supplier<Boolean> cond) {
+    static boolean waitFor(ClientGameTestContext ctx, int ticks, Supplier<Boolean> cond) {
         for (int i = 0; i < ticks; i++) {
             if (cond.get()) {
                 return true;
