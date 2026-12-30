@@ -116,31 +116,8 @@ public class SimGreenRoom1227Tests implements FabricClientGameTest {
         }
         ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_SCORE, "creditRoomSecrets", new Class<?>[]{String.class, int.class},
                 new Object[]{"test", ModUnderTest.staticCall(SIM_SCORE, "secretsTotal")}));
-        // Every wither and blood door open, as at the end of his run: the way to the Entrance is clear.
-        List<BlockPos> doors = ctx.computeOnClient(mc -> {
-            Object layout = ModUnderTest.staticCall(LAYOUT, "capture");
-            List<BlockPos> out = new ArrayList<>();
-            for (int idx = 0; idx < 121; idx++) {
-                if ((Boolean) ModUnderTest.staticCall("com.killer560.hub.livemap.HeldMap", "isDoorCell",
-                        new Class<?>[]{int.class}, new Object[]{idx}) && (Integer) ModUnderTest.call(layout, "doorType",
-                        new Class<?>[]{int.class}, new Object[]{idx}) % 4 >= 2) {
-                    out.add((BlockPos) ModUnderTest.staticCall(LAYOUT, "doorBlock", new Class<?>[]{int.class},
-                            new Object[]{idx}));
-                }
-            }
-            return out;
-        });
-        ctx.runOnClient(mc -> {
-            var server = mc.getSingleplayerServer();
-            server.execute(() -> {
-                for (BlockPos door : doors) {
-                    for (BlockPos p : BlockPos.betweenClosed(door.offset(-1, 0, -1), door.offset(1, 3, 1))) {
-                        server.overworld().setBlockAndUpdate(p, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
-                    }
-                }
-            });
-        });
-        facts.append(doors.size()).append(" door(s) opened; ");
+        int doors = openDoors(ctx);
+        facts.append(doors).append(" door(s) opened; ");
         int gx = (int) Math.round((bridges.x + 185) / 32.0);
         int gz = (int) Math.round((bridges.z + 185) / 32.0);
         String in = null;
@@ -238,6 +215,34 @@ public class SimGreenRoom1227Tests implements FabricClientGameTest {
         if (moved > 0.5) {
             failures.add("he did not stay in the green room (moved " + moved + ")");
         }
+    }
+
+    /** Every wither and blood door open, as at the end of his run: the way to the Entrance is clear. */
+    static int openDoors(ClientGameTestContext ctx) {
+        List<BlockPos> doors = ctx.computeOnClient(mc -> {
+            Object layout = ModUnderTest.staticCall(LAYOUT, "capture");
+            List<BlockPos> out = new ArrayList<>();
+            for (int idx = 0; idx < 121; idx++) {
+                if ((Boolean) ModUnderTest.staticCall("com.killer560.hub.livemap.HeldMap", "isDoorCell",
+                        new Class<?>[]{int.class}, new Object[]{idx}) && (Integer) ModUnderTest.call(layout, "doorType",
+                        new Class<?>[]{int.class}, new Object[]{idx}) % 4 >= 2) {
+                    out.add((BlockPos) ModUnderTest.staticCall(LAYOUT, "doorBlock", new Class<?>[]{int.class},
+                            new Object[]{idx}));
+                }
+            }
+            return out;
+        });
+        ctx.runOnClient(mc -> {
+            var server = mc.getSingleplayerServer();
+            server.execute(() -> {
+                for (BlockPos door : doors) {
+                    for (BlockPos p : BlockPos.betweenClosed(door.offset(-1, 0, -1), door.offset(1, 3, 1))) {
+                        server.overworld().setBlockAndUpdate(p, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+                    }
+                }
+            });
+        });
+        return doors.size();
     }
 
     private static boolean logged(long mark, String part) {

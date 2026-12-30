@@ -298,6 +298,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.run(ctx, "1126-logic-pathfind-shortcut", PathfindBenchCases::shortcut);
         LogicCase.run(ctx, "1225-logic-pathfind-prefer", PathfindBenchCases::prefer);
         LogicCase.run(ctx, "1229-logic-trip-same-plan", TripSamePlan1229Cases::samePlan);
+        LogicCase.run(ctx, "1230-logic-boomplan", BoomPlan1230Cases::run);
         LogicCase.run(ctx, "1229-logic-packed-classes", PackedClasses1229Cases::run);
         LogicCase.run(ctx, "1229-logic-needs-acted", NeedsActed1229Cases::run);
         LogicCase.run(ctx, "1229-logic-needs-before", NeedsBefore1229Cases::run);
