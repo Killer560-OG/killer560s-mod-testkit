@@ -106,7 +106,7 @@ public class UiSuite implements FabricClientGameTest {
             "399-ui-hud-editor-resize", "399-ui-hud-editor-snap",
             "399-ui-stat-bars-vitality-xp", "407-ui-stat-bars-layout", "401-ui-scoreboard-editor",
             "1104-ui-mining-pulled-jar", "1104-ui-mining-pulled-menu", "1104-ui-mining-pulled-tabs",
-            "1224-ui-light-gold-text", "1118-ui-sounddisabler-tab", "1118-ui-sounddisabler-screen", "1104-ui-mining-pulled-profit", "1104-ui-mining-chmap", "1105-ui-chmap-tab", "1104-ui-themematch-pixels", "1104-ui-themematch-audit", "1108-ui-lightcontrast", "1108-ui-salvage-highlight", "1113-ui-accadvisor", "1213-ui-accadv-soulbound", "1214-ui-accadv-layout", "1114-ui-accadv-drag", "1114-ui-accadv-mode", "1114-ui-accadv-copy", "1115-ui-bugcmd", "1124-ui-gardencopper", "1124-ui-gaps-rows", "1210-ui-dupclass-one-tab", "1211-ui-cardreset", "1211-ui-cardreset-menu", "1216-ui-cardreset-backup", "1223-ui-cardreset-others", "1223-ui-cardreset-alerts", "1223-ui-cardreset-profile", "1223-ui-cardreset-remigrate", "1211-ui-cardreset-crash", "1122-ui-bugreport-menu", "1122-ui-bugreport-parts", "1205-ui-bugreport-content", "1210-ui-bugreport-private", "1122-ui-bugreport-text", "1122-ui-bugreport-bg", "1118-ui-ttt-walkout-gone", "412-ui-no-new-tab", "413-ui-testing-variant",
+            "1224-ui-light-gold-text", "1118-ui-sounddisabler-tab", "1118-ui-sounddisabler-screen", "1104-ui-mining-pulled-profit", "1104-ui-mining-chmap", "1105-ui-chmap-tab", "1104-ui-themematch-pixels", "1104-ui-themematch-audit", "1108-ui-lightcontrast", "1108-ui-salvage-highlight", "1113-ui-accadvisor", "1213-ui-accadv-soulbound", "1214-ui-accadv-layout", "1114-ui-accadv-drag", "1114-ui-accadv-mode", "1114-ui-accadv-copy", "1115-ui-bugcmd", "1124-ui-gardencopper", "1124-ui-gaps-rows", "1210-ui-dupclass-one-tab", "1211-ui-cardreset", "1211-ui-cardreset-menu", "1216-ui-cardreset-backup", "1223-ui-cardreset-others", "1223-ui-cardreset-alerts", "1223-ui-cardreset-profile", "1223-ui-cardreset-remigrate", "1229-ui-cardreset-shared", "1211-ui-cardreset-crash", "1122-ui-bugreport-menu", "1122-ui-bugreport-parts", "1205-ui-bugreport-content", "1210-ui-bugreport-private", "1122-ui-bugreport-text", "1122-ui-bugreport-bg", "1118-ui-ttt-walkout-gone", "412-ui-no-new-tab", "413-ui-testing-variant",
             "1126-ui-testjar-no-mining-foraging", "1213-ui-antimacro-held", "1213-ui-wproutes-held", "1223-ui-spotcards", "1223-ui-spotcards-migrate", "1223-ui-spotcards-restart", "1213-ui-aura-delay-slider", "1126-ui-craftcost", "1126-ui-craftcost-real", "1126-ui-screenshot-edit", "1211-ui-tradetotal", "1216-ui-tradetotal-gridcoins", "1216-ui-lowball-traderating", "1216-ui-lowball-calc", "1216-ui-tradelog", "1222-ui-tradelog-flip", "1216-ui-lowball-partner", "1119-ui-chestvalue", "1125-ui-chestvalue-scroll", "1125-ui-chestvalue-minion", "1212-ui-valuehover", "1213-ui-tooltipstyle", "1108-ui-itemquality", "1108-ui-chestclick", "1108-ui-icedmobs", "1213-ui-iced-over-esp", "1108-ui-roomname",
             "1213-ui-screenshot-editor-cover", "1213-ui-screenshot-delete",
             "425-ui-bazaar-icons", "427-ui-pack-disabler-models",
@@ -117,14 +117,15 @@ public class UiSuite implements FabricClientGameTest {
             "451-ui-hotbar-theme", "1213-ui-hover-pulse", "452-ui-inventory-theme-settings", "453-ui-storage-overlay-centre",
             "454-ui-storage-overlay-themes",
             "441-ui-bars-under-screens", "1104-ui-barsedit-panel", "1209-ui-drillfuel-mining", "1110-ui-skillxp-text", "1104-ui-maniac-mana", "1117-ui-maniac-replay", "442-ui-bars-absorption", "443-ui-bars-predefined-scale", "444-ui-bars-padding",
-            "445-ui-map-info", "446-ui-split-format", "447-ui-scoreboard-solo", "1223-ui-flipper-inline", "1223-ui-flipper-inline-keys", "1223-ui-flipper-inline-find", "1223-ui-flipper-inline-reset", "1216-ui-audit-npc-others", "1216-ui-audit-flipspeed-preload", "1216-ui-audit-hub-priority", "1216-ui-audit-tradelog-clear", "1216-ui-autosell-title-words", "1223-ui-lowball-soulbound", "1223-ui-lowball-realsales", "1223-ui-tradetotal-lowballrate", "1223-ui-lowball-recentsales"};
+            "445-ui-map-info", "446-ui-split-format", "447-ui-scoreboard-solo", "1223-ui-flipper-inline", "1223-ui-flipper-inline-keys", "1223-ui-flipper-inline-find", "1223-ui-flipper-inline-reset", "1224-ui-inline-inventorytheme", "1224-ui-inline-dungeonmap", "1224-ui-inline-storagesearch", "1224-ui-inline-find", "1224-ui-inline-reset", "1216-ui-audit-npc-others", "1216-ui-audit-flipspeed-preload", "1216-ui-audit-hub-priority", "1216-ui-audit-tradelog-clear", "1216-ui-autosell-title-words", "1223-ui-lowball-soulbound", "1223-ui-lowball-realsales", "1223-ui-tradetotal-lowballrate", "1223-ui-lowball-recentsales"};
     /** killer560's 2026-10-07 22:08 polish report ({@link PolishCases}); 472 is in the menu suite. Own block for merges. */
     static final String[] POLISH_CASES = {"471-ui-held-item-name", "473-ui-inventory-line-pixels",
             "474-ui-inventory-shared-lines", "475-ui-inventory-armour-model", "476-ui-bars-text-centred"};
     /** killer560's 2026-10-07 menu layout report ({@link MenuLayoutCases}): structure, cheat order, tooltips, screenshots.
      *  Own block for merges. */
     static final String[] MENU_LAYOUT_CASES = {"511-ui-menu-layout", "512-ui-menu-cheat-order", "513-ui-menu-tooltips",
-            "514-ui-menu-shots", "1209-ui-tooltips-all", "1213-ui-hover-every-control"};
+            "514-ui-menu-shots", "1209-ui-tooltips-all", "1213-ui-hover-every-control",
+            "1222-ui-search-mode-rows", "1222-ui-legit-dependents", "1222-ui-spotify-f5-colors"};
     /** Map Extra Info in two rows with M/P/B (mod map-info-bat, {@link MapInfoBatCases}). Own block for merges. */
     static final String[] MAPINFO_CASES = {"524-ui-map-info-rows"};
     /** killer560's 2026-10-08 chat batch, the menu half ({@link ChatBatchUiCases}; the chat half is
@@ -315,7 +316,7 @@ public class UiSuite implements FabricClientGameTest {
     /** killer560's 2026-10-14 menu order + independent masters list ({@link MenuOrderCases}). Own block for merges. */
     static final String[] MENU_ORDER_CASES = {"515-ui-menu-order", "516-ui-menu-order-settings",
             "517-ui-menu-queue-masters", "518-ui-menu-independent-masters",
-            "519-ui-home-cleanup", "525-ui-menu-every-master", "526-ui-ban-report-text", "1214-ui-streamsafe-onlycertain", "1214-ui-hide-dependents", "1215-ui-hide-dependents-audit", "1208-ui-tab-spacing", "1209-ui-row-spacing", "1210-ui-multimode-blocks",
+            "519-ui-home-cleanup", "525-ui-menu-every-master", "526-ui-ban-report-text", "1214-ui-streamsafe-onlycertain", "1214-ui-hide-dependents", "1215-ui-hide-dependents-audit", "1222-ui-dependents-labels", "1208-ui-tab-spacing", "1209-ui-row-spacing", "1210-ui-multimode-blocks",
             "527-ui-thorn-triggerbot-fold", "528-ui-split-counting-legit", "529-ui-sidebar-scroll-spy",
             "530-ui-menu-real-switch", "1215-ui-tab-name-header", "539-ui-chat-history-switch", "540-ui-cape-switch", "1209-ui-off-banner", "1215-ui-off-banner-live",
             "1210-ui-profit-no-off-banner", "1210-ui-profile-keeps-marks",
@@ -497,6 +498,7 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "1223-ui-cardreset-alerts", CardResetCases::alertsKept);
                     UiCase.run(ctx, "1223-ui-cardreset-profile", CardResetCases::profileKept);
                     UiCase.run(ctx, "1223-ui-cardreset-remigrate", CardResetCases::remigrate);
+                    UiCase.run(ctx, "1229-ui-cardreset-shared", CardResetShared1229Cases::shared);
                     UiCase.run(ctx, "1214-ui-noresetpos", MenuRemovals1214Cases::noResetPosition);
                     UiCase.run(ctx, "1214-ui-reset-spots", MenuRemovals1214Cases::resetSpots);
                     UiCase.run(ctx, "1104-ui-themematch-pixels", ThemeMatchCases::pixels);
@@ -563,6 +565,10 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "514-ui-menu-shots", MenuLayoutCases::screenshots);
                     UiCase.run(ctx, "1209-ui-tooltips-all", c -> MenuLayoutCases.tooltipsAll(c, deny));
                     UiCase.run(ctx, "1213-ui-hover-every-control", c -> HoverEveryControlCases.run(c, deny));
+                    // rows that come and go with another row (menurows-1222)
+                    UiCase.run(ctx, "1222-ui-search-mode-rows", c -> ModeRowsCases.searchRows(c, deny));
+                    UiCase.run(ctx, "1222-ui-legit-dependents", ModeRowsCases::legitDependents);
+                    UiCase.run(ctx, "1222-ui-spotify-f5-colors", ModeRowsCases::spotifyF5);
                     // ---- map info rows (524) ----
                     UiCase.run(ctx, "524-ui-map-info-rows", MapInfoBatCases::rows);
                     // ---- chat batch (565, 569) ----
@@ -800,6 +806,11 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "1223-ui-flipper-inline-keys", FlipperInline1223Cases::keys);
                     UiCase.run(ctx, "1223-ui-flipper-inline-find", FlipperInline1223Cases::find);
                     UiCase.run(ctx, "1223-ui-flipper-inline-reset", FlipperInline1223Cases::reset);
+                    UiCase.run(ctx, "1224-ui-inline-inventorytheme", SettingsInline1224Cases::inventoryTheme);
+                    UiCase.run(ctx, "1224-ui-inline-dungeonmap", SettingsInline1224Cases::dungeonMap);
+                    UiCase.run(ctx, "1224-ui-inline-storagesearch", SettingsInline1224Cases::storageSearch);
+                    UiCase.run(ctx, "1224-ui-inline-find", SettingsInline1224Cases::find);
+                    UiCase.run(ctx, "1224-ui-inline-reset", SettingsInline1224Cases::reset);
                     UiCase.run(ctx, "1216-ui-audit-npc-others", FlipAudit1216UiCases::npcOthers);
                     UiCase.run(ctx, "1216-ui-audit-flipspeed-preload", FlipAudit1216UiCases::flipSpeedPreload);
                     UiCase.run(ctx, "1216-ui-audit-hub-priority", FlipAudit1216UiCases::hubPriority);
@@ -1046,6 +1057,7 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "1215-ui-hide-dependents-audit", HideDependentsCases::audit);
                     UiCase.run(ctx, "1223-ui-reinv-delay-row", ReinvDelay1223Cases::row);
                     UiCase.run(ctx, "1223-ui-reinv-delay-carry", ReinvDelay1223Cases::carry);
+                    UiCase.run(ctx, "1222-ui-dependents-labels", HideDependentsCases::labels);
                     UiCase.run(ctx, "1208-ui-tab-spacing", TabSpacingCases::spacing);
                     UiCase.run(ctx, "1209-ui-row-spacing", TabSpacingCases::rowSpacing);
                     UiCase.run(ctx, "1210-ui-multimode-blocks", TabSpacingCases::multiModeBlocks);

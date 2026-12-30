@@ -9,11 +9,14 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.state.BlockState;
 
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 import static dev.testkit.gametest.hx.HxKit.*;
 
@@ -30,6 +33,7 @@ final class HxConnectedTextures1213Cases {
     static void register(Session s) {
         s.test("1213-hx-ctm-mesh", HxConnectedTextures1213Cases::mesh);
         s.test("1213-hx-ctm-chunks", HxConnectedTextures1213Cases::chunks);
+        s.test("1223-hx-ctm-oldworld", HxConnectedTextures1213Cases::oldWorld);
     }
 
     /** A 3x2 glass wall, a lone glass block, a pane row, a sandstone column and a bookshelf row in front of the player. */
@@ -166,6 +170,43 @@ final class HxConnectedTextures1213Cases {
         java.nio.file.Path p = c.ctx().takeScreenshot(dev.testkit.harness.Report.fileName(name));
         dev.testkit.harness.Report.screenshot(name, p);
         c.note("screenshot " + p);
+    }
+
+    /** How many falling blocks the feature keeps: of the world we are in, or of worlds already left. */
+    private static int kept(Minecraft mc, boolean ofThisWorld) {
+        int n = 0;
+        for (Object o : ((Map<?, ?>) Mod.field("connectedtextures.FallingSheet", "FALLING")).values()) {
+            if ((((Entity) o).level() == mc.level) == ofThisWorld) {
+                n++;
+            }
+        }
+        return n;
+    }
+
+    /** A falling block holds its whole world: one kept after the world is left keeps that world in memory, switch on or off. */
+    private static void oldWorld(Session c) throws Exception {
+        try (Settings s = new Settings(c).with(CT, "Enabled", false)) {
+            for (int x = -424; x <= -414; x += 2) {
+                c.server().command(String.format("summon falling_block %d 165 %d", x, Z));
+            }
+            c.waitUntil("the falling blocks reached the feature", mc -> kept(mc, true) >= 5, 100);
+            WeakReference<Object> left = c.onClient(mc -> new WeakReference<>(mc.level));
+            c.ctx().waitTicks(60); // all of them land
+            HxRejoin1111Cases.awayAndBack(c, -419.5, 151, -419.5);
+            c.check(!c.onClient(mc -> left.get() == mc.level), "the world did not change");
+            int old = -1;
+            for (int i = 0; i < 20 && old != 0; i++) {
+                old = c.onClient(mc -> {
+                    System.gc();
+                    return kept(mc, false);
+                });
+                c.ctx().waitTicks(5);
+            }
+            c.note("the world that was left is " + (left.get() == null ? "gone from memory" : "still held by something"));
+            c.check(old == 0, old + " falling blocks of a world already left are still kept, and each one holds that whole world");
+        } finally {
+            clear(c);
+        }
     }
 
     /** The real chunk mesher goes through the feature after the switch, and stops going through it when off. */

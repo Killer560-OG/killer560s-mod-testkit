@@ -367,7 +367,7 @@
       "auto mask": "Cheat build: puts on your next death item (Phoenix, then the mask in Order) after Storm dies. Uses the Auto Mask tab's Phoenix Route and Swap Step Delay.",
       "auto melody's harp": "Plays any song you open in Melody's Harp by itself, to the end (cheat build only).",
       "auto meow": "Replies with a random cat line when a chat message says meow, purr, nya or mew.",
-      "auto puzzles": "Cheat build only. Solves dungeon puzzle rooms for you; each puzzle's solver must also be on, except for Auto Water Board.",
+      "auto puzzles": "Cheat build only. Solves dungeon puzzle rooms for you, with each puzzle's solver on or off.",
       "auto routes": "Cheat build: records what you do in a dungeon room and replays it when you land on its start node.",
       "auto sell": "Sells items on your sell list automatically while a sell screen is open; start it with /autosell start.",
       "auto simon says": "",
@@ -1471,7 +1471,7 @@
       "tick timers": "Shows a countdown HUD for the F7/M7 boss phases."
     },
     "Timers, Score & Boss": {
-      "auto blood camp": "Cheat build: Blood Camp's Trigger Bot and Aura - they act on Blood Camp's predictions, so Blood Camp must be on too.",
+      "auto blood camp": "Cheat build: Blood Camp's Trigger Bot and Aura - they act on Blood Camp's predictions, with Blood Camp on or off.",
       "auto close chest": "Stops secret chest menus opening in dungeons; the loot is still collected (cheat build only).",
       "auto ult": "Uses your class Ultimate on chosen F7/M7 boss lines (cheat build only).",
       "blessings": "Shows your five dungeon blessing levels on a HUD and can announce each level up.",

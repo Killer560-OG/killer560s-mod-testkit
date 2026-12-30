@@ -41,6 +41,17 @@ public class SimLightStepTests implements FabricClientGameTest {
     /** Vanilla's own "Caught exception in thread" lines (LogTap keeps only the mod's loggers and chat). */
     private static final List<String> WORKER_ERRORS = new CopyOnWriteArrayList<>();
 
+    private static String firstBlock(net.minecraft.world.level.chunk.LevelChunk chunk) {
+        var sections = chunk.getSections();
+        for (int i = 0; i < sections.length; i++) {
+            for (int j = 0; !sections[i].hasOnlyAir() && j < 4096; j++) {
+                var s = sections[i].getBlockState(j & 15, j >> 8, j >> 4 & 15);
+                if (!s.isAir()) return s.getBlock() + " y " + ((chunk.getSectionYFromSectionIndex(i) << 4) + (j >> 8));
+            }
+        }
+        return "none";
+    }
+
     private static void tapWorkerErrors() {
         var tap = new AbstractAppender("simlight-tap", null, null, true, Property.EMPTY_ARRAY) {
             @Override
@@ -81,6 +92,10 @@ public class SimLightStepTests implements FabricClientGameTest {
             for (var section : chunk.getSections()) {
                 if (!section.hasOnlyAir()) {
                     UNLOADED.incrementAndGet();
+                    System.out.println("[" + NAME + "] unload " + chunk.getPos() + " in " + stage + " bounds "
+                            + java.util.Arrays.toString((int[]) ModUnderTest.staticCall(SIM + "SimBuildQueue", "touchedBounds"))
+                            + " player " + level.players().stream().map(x -> x.blockPosition().toShortString()).toList()
+                            + " first " + firstBlock(chunk));
                     return;
                 }
             }

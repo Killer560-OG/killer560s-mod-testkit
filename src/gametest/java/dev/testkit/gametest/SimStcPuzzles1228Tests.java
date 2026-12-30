@@ -16,7 +16,7 @@ import java.util.regex.Pattern;
  * <ul>
  *   <li>1228-sim-ap-stcpuzzles-on: Puzzles With Secrets on: Ice Fill is solved before any clear starts, then a clear starts.</li>
  *   <li>1228-sim-ap-stcpuzzles-off: off: the puzzle is planned with the clears, as before.</li>
- *   <li>1228-sim-ap-stcpuzzles-stuck: on, with a puzzle that never finishes (Auto Ice Fill refuses the solver's Alternate Path): it is
+ *   <li>1228-sim-ap-stcpuzzles-stuck: on, with a puzzle that never finishes (Auto Ice Fill is switched off as the trip starts): it is
  *   given up and a clear starts all the same.</li>
  * </ul>
  */
@@ -123,8 +123,6 @@ public class SimStcPuzzles1228Tests implements FabricClientGameTest {
             Mod.set(CFG, "setInstaClear", false);
             Mod.set(CFG, "setMode", Mod.enumValue(CFG + "$Mode", "SECRET_THEN_CLEAR"));
             Mod.set(CFG, "setPuzzlesWithSecrets", !off);
-            // The solver stays on, so the puzzle is still planned; Auto Ice Fill will not walk its Alternate Path.
-            Mod.set("puzzlesolvers.IceFillSolverConfig", "setOptimizedPath", stuck);
             ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autoroutes.AutoRoutesConfig"), "setEnabled", false);
         });
         ctx.waitTicks(10);
@@ -136,6 +134,7 @@ public class SimStcPuzzles1228Tests implements FabricClientGameTest {
         int puzzleAt = -1;
         int filledAt = -1;
         int clearAt = -1;
+        boolean cut = false;
         for (int t = 0; t < 4 * 1200; t += 2) {
             ctx.waitTicks(2);
             List<String> log = LogTap.since(mark);
@@ -144,6 +143,12 @@ public class SimStcPuzzles1228Tests implements FabricClientGameTest {
                 puzzleAt = puzzleAt < 0 && l.contains("[AutoSecret] autopilot: puzzle Ice Fill (") ? i : puzzleAt;
                 filledAt = filledAt < 0 && l.contains(FILLED) ? i : filledAt;
                 clearAt = clearAt < 0 && CLEAR.matcher(l).find() ? i : clearAt;
+            }
+            if (stuck && !cut && puzzleAt >= 0) {
+                // The puzzle that never finishes: its auto goes off as the trip to it starts.
+                cut = true;
+                ctx.runOnClient(mc -> ModUnderTest.set(
+                        ModUnderTest.config("com.killer560.hub.autopuzzles.AutoPuzzlesConfig"), "setAutoIceFillEnabled", false));
             }
             boolean done = off ? t > 100 && log.stream().anyMatch(l -> l.contains("[Autopilot] tour: "))
                     : clearAt >= 0 && puzzleAt >= 0;

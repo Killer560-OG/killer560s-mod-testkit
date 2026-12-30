@@ -2,6 +2,7 @@ package dev.testkit.gametest.ui;
 
 import dev.testkit.compat.McCompat;
 import dev.testkit.gametest.mod.Mod;
+import dev.testkit.harness.DependentsProbe;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -149,6 +150,7 @@ final class HideDependentsCases {
         "MenuThemeTab||Theme Music|Music;Play Preview;Music Volume",
         "MenuThemeTab||Themed Main Menu|Main Menu Style;Main Menu Scene",
         "MobEspTab||Wither Boss Highlight|Wither Style",
+        "MobEspTab||Wither ESP;Wither Boss Highlight|Wither Style",
         "ModTagTab||Show Me As A Mod User|Show As",
         "RagAxeTab||M7 Wither King Line|M7 Wither King Line Lead",
         "RagAxeTab||M7 Dragon Spawns|M7 Dragon Spawns Lead",
@@ -169,6 +171,7 @@ final class HideDependentsCases {
         "ScoreWarningTab||Crypt Reminder|Remind At;Tell Party",
         "SpotifyTab||Send Lyrics To Chat|Chat Destination;Lyrics Mode;Chat Censor",
         "SpotifyTab||My Lyrics In F5;Highlight Word In F5;Song In F5;My Name in F5|F5 Colors",
+        "SpotifyTab||Spotify HUD;Send Lyrics To Chat;My Lyrics In F5;Show Others' Songs|Hide In Dungeons",
         "SplitTimersTab||P5 Dragon Lines;P5 Relic Lines|P5 Lines Position",
         "TerracottaTimerTab||Terracotta Timer|*",
         "ThornTab||Thorn Highlight|Thorn Color",
@@ -212,6 +215,8 @@ final class HideDependentsCases {
         "AutoClearTab||Do Puzzles|Puzzle Stall Timeout",
         "DoorKeysTab||Blood Key|Blood Circle Color",
         "DoorKeysTab||Wither Key|Wither Circle Color",
+        "DoorKeysTab|Pickup Shape=Sphere|Blood Key|Blood Sphere Color",
+        "DoorKeysTab|Pickup Shape=Sphere|Wither Key|Wither Sphere Color",
         "IcePathSolverTab|Solver Highlight|Outline Next Stop|Solver Next Box Color",
         "IcePathSolverTab|Solver Highlight|Show Silverfish Hitbox|Solver Hitbox Color",
         "WeirdosSolverTab|Solver Highlight|Show Ruled-Out Chests|Solver Wrong Chest Color",
@@ -227,6 +232,8 @@ final class HideDependentsCases {
             gate[0] = c.onClient(mc -> {
                 Object was = Mod.staticCall("util.SkyblockGate", "isEnabled");
                 Mod.staticCall("util.SkyblockGate", "setEnabled", false);
+                // Other players' lines keep the F5 colors on the page, and this switch starts on.
+                Mod.set("spotify.SongShareConfig", "setShowOthers", false);
                 return was;
             });
             List<String> names = c.onClient(mc -> {
@@ -248,6 +255,10 @@ final class HideDependentsCases {
                     problems.add(f[0] + " [" + f[2] + "] " + why);
                 }
             }
+            String key = c.onClient(mc -> resetBox());
+            if (key != null) {
+                problems.add("SimonSaysTab [Announce Key] " + key);
+            }
         } finally {
             MasterSweepCases.restoreTree(root, files);
             c.onClient(mc -> {
@@ -265,7 +276,7 @@ final class HideDependentsCases {
     }
 
     /** Parents off: no dependent row. First parent on: every dependent row, and the press asked for a rebuild. */
-    private static String check(String[] f, int[] done) {
+    static String check(String[] f, int[] done) {
         try {
             Object tab = MenuACases.leaf(f[0]);
             int[] rebuilds = new int[1];
@@ -281,7 +292,9 @@ final class HideDependentsCases {
                 }
             }
             for (String pre : f[1].split(";")) {
-                if (!pre.isEmpty()) {
+                if (pre.contains("=")) {
+                    pick(tab, pre.substring(0, pre.indexOf('=')), pre.substring(pre.indexOf('=') + 1), rebuild);
+                } else if (!pre.isEmpty()) {
                     set(tab, pre, true, rebuild);
                 }
             }
@@ -314,8 +327,24 @@ final class HideDependentsCases {
         }
     }
 
+    /** tkcover2-smalls-1223: Simon Says' Announce Key sends the Reset Message too, so with only the key set its box is there. */
+    private static String resetBox() {
+        try {
+            Object tab = MenuACases.leaf("SimonSaysTab");
+            set(tab, "Auto Message", false, NOOP);
+            Mod.call(tab, "onKeyCaptured", 75); // K
+            if (!has(build(tab, NOOP), "Reset Message")) {
+                return "'Reset Message' missing with the Announce Key set and Auto Message off";
+            }
+            Mod.call(tab, "onKeyCaptured", (Integer) Mod.field("util.Keys", "ESCAPE"));
+            return has(build(tab, NOOP), "Reset Message") ? "'Reset Message' shows with the key cleared and Auto Message off" : null;
+        } catch (RuntimeException | AssertionError e) {
+            return UiCase.describe(e);
+        }
+    }
+
     @SuppressWarnings("unchecked")
-    private static List<AbstractWidget> build(Object tab, Runnable rebuild) {
+    static List<AbstractWidget> build(Object tab, Runnable rebuild) {
         return (List<AbstractWidget>) Mod.call(tab, "buildWidgets", 0, 0, 340, rebuild);
     }
 
@@ -325,17 +354,11 @@ final class HideDependentsCases {
         return (colon < 0 ? t : t.substring(0, colon)).strip();
     }
 
-    private static boolean has(List<AbstractWidget> widgets, String name) {
-        for (AbstractWidget w : widgets) {
-            String t = ChatFormatting.stripFormatting(w.getMessage().getString()).strip();
-            if (t.equals(name) || t.startsWith(name + ":")) {
-                return true;
-            }
-        }
-        return false;
+    static boolean has(List<AbstractWidget> widgets, String name) {
+        return widgets.stream().anyMatch(w -> DependentsProbe.named(w, name));
     }
 
-    private static void set(Object tab, String name, boolean on, Runnable rebuild) {
+    static void set(Object tab, String name, boolean on, Runnable rebuild) {
         for (AbstractWidget w : build(tab, rebuild)) {
             if (w.getClass().getSimpleName().equals("SettingsButtonWidget") && label(w).equals(name)) {
                 if ((Boolean) Mod.call(w, "isOn") != on) {
@@ -345,6 +368,19 @@ final class HideDependentsCases {
             }
         }
         throw new AssertionError("no switch '" + name + "'");
+    }
+
+    /** Steps the selector until it shows {@code value}. */
+    private static void pick(Object tab, String name, String value, Runnable rebuild) {
+        for (int step = 0; step < 12; step++) {
+            AbstractWidget row = build(tab, rebuild).stream().filter(w -> label(w).equals(name)).findFirst()
+                    .orElseThrow(() -> new AssertionError("no selector '" + name + "'"));
+            if (ChatFormatting.stripFormatting(row.getMessage().getString()).strip().equals(name + ": " + value)) {
+                return;
+            }
+            Mod.call(row, "press");
+        }
+        throw new AssertionError("'" + name + "' never showed " + value);
     }
 
     // ---- 1215-ui-hide-dependents-audit ------------------------------------------------------------------------------
@@ -377,6 +413,7 @@ final class HideDependentsCases {
         "AutoClearTab|Clear Weapon", "AutoClearTab|Mob Timeout", "AutoClearTab|Mode",
         "AutoClearTab|Route Stall Timeout", "AutoClearTab|Wait Until",
         "ThornTab|Thorn ESP Line Width", "ThornTab|Thorn ESP Style", "LagDisplayTab|Stutter Threshold",
+        "SpotifyTab|F5 Colors", "SpotifyTab|F5 Text Color", "SpotifyTab|F5 Highlight Color", // also other players' lines
         "InteractiveMapTab|Double-Press Window", "FlipperTab|Max Hold Time",
         "PriceTooltipTab|Average Over", "PriceTooltipTab|Value Mode", "RunSummaryTab|PB Minimum Score",
         // Applies while that switch is OFF (the switch replaces the row).
@@ -388,6 +425,9 @@ final class HideDependentsCases {
         "CosmeticsTab|My Size", "CosmeticsTab|Others' Size", "CosmeticsTab|Width", "CosmeticsTab|Height",
         "CosmeticsTab|Thickness",
         // Only a word in common with the switch.
+        "AutoKickTab|Floor Source", // picks the floor whose switch and requirements apply, times judged or not
+        "AutoKickTab|Runs On The Floor", // a requirement of its own, not the floor time
+        "FlipperTab|Sell To", // Bazaar Advisor's section, not the Bazaar Flipper's Claim My Sell Offers
         "Ap3Tab|Default Node Size", "Ap3Tab|Node Messages", "AutoCroesusTab|Reroll Below",
         "ChocolateFactoryTab|Slot Highlight Style", // follows Highlight Best Upgrade / Highlight Strays, not Hitman Slot Costs
         "AutoExperimentsTab|First Click Delay", "AutoI4Tab|Aim Shake", "AutoRoutesTab|Kill Mimic",
@@ -410,12 +450,37 @@ final class HideDependentsCases {
      * switches of its tab must be hidden unless one of them is on; with everything off, any value row is a dependent.
      */
     static void audit(UiCase c) throws Exception {
+        java.util.Set<String> suspects = new java.util.TreeSet<>();
+        int[] counts = new int[3];
+        List<String> errors = everyTab(c, name -> walk(name, suspects, counts));
+        List<String> bad = new ArrayList<>();
+        for (String s : suspects) {
+            String[] f = s.split("\\|", -1);
+            boolean ok = ALLOW.contains(f[0] + "|*") || ALLOW.contains(f[0] + "|" + f[3]);
+            for (String a : ALLOW) {
+                ok |= a.endsWith("*") && (f[0] + "|" + f[3]).startsWith(a.substring(0, a.length() - 1));
+            }
+            System.out.println("[hideaudit] " + (ok ? "allowed " : "SUSPECT ") + s);
+            String line = f[0] + " '" + f[3] + "' shows while '" + f[2] + "' is off";
+            if (!ok && !bad.contains(line)) {
+                bad.add(line);
+            }
+        }
+        errors.forEach(e -> System.out.println("[hideaudit] ERROR " + e));
+        c.note(counts[0] + " tabs walked, " + counts[1] + " switches pressed, " + counts[2] + " value rows seen, "
+                + suspects.size() + " suspect rows, " + bad.size() + " tab rows not allowed");
+        c.check(counts[0] >= 150 && counts[1] >= 500 && counts[2] >= 80, "the walk did not cover the menu: " + counts[0]
+                + " tabs, " + counts[1] + " presses, " + counts[2] + " value rows");
+        c.check(errors.isEmpty(), errors.size() + " tab(s) could not be walked: " + String.join(" | ", errors));
+        c.check(bad.isEmpty(), bad.size() + " dependent row(s) not hidden: " + String.join(" | ", bad));
+    }
+
+    /** Runs {@code visit} for every tab of the menu, off the Skyblock gate, and puts every setting back; returns what threw. */
+    private static List<String> everyTab(UiCase c, java.util.function.Consumer<String> visit) throws Exception {
         Path root = c.onClient(mc -> (Path) Mod.staticCall("util.ModPaths", "root"));
         Map<Path, byte[]> files = MasterSweepCases.snapshotTree(root);
         Object[] gate = new Object[1];
-        java.util.Set<String> suspects = new java.util.TreeSet<>();
         List<String> errors = new ArrayList<>();
-        int[] counts = new int[3];
         try {
             gate[0] = c.onClient(mc -> {
                 Object was = Mod.staticCall("util.SkyblockGate", "isEnabled");
@@ -432,7 +497,7 @@ final class HideDependentsCases {
             for (String name : names) {
                 String err = c.onClient(mc -> {
                     try {
-                        walk(name, suspects, counts);
+                        visit.accept(name);
                         return null;
                     } catch (RuntimeException | AssertionError e) {
                         return name + ": " + UiCase.describe(e);
@@ -455,26 +520,57 @@ final class HideDependentsCases {
                 return null;
             });
         }
-        List<String> bad = new ArrayList<>();
-        for (String s : suspects) {
-            String[] f = s.split("\\|", -1);
-            boolean ok = ALLOW.contains(f[0] + "|*") || ALLOW.contains(f[0] + "|" + f[3]);
-            for (String a : ALLOW) {
-                ok |= a.endsWith("*") && (f[0] + "|" + f[3]).startsWith(a.substring(0, a.length() - 1));
-            }
-            System.out.println("[hideaudit] " + (ok ? "allowed " : "SUSPECT ") + s);
-            String line = f[0] + " '" + f[3] + "' shows while '" + f[2] + "' is off";
-            if (!ok && !bad.contains(line)) {
-                bad.add(line);
-            }
+        return errors;
+    }
+
+    // ---- 1222-ui-dependents-labels ----------------------------------------------------------------------------------
+
+    /**
+     * Every label a tab hands to dependents(), switch or row, is on a row that tab builds. A label no row has hides
+     * nothing, so its row stays on screen while the switch is off. Player Cosmetics' own page is not read (its build asks the relay).
+     */
+    static void labels(UiCase c) throws Exception {
+        if (!Mod.isCheat()) {
+            c.skipLegit("the lists also name cheat rows");
+            return;
         }
-        errors.forEach(e -> System.out.println("[hideaudit] ERROR " + e));
-        c.note(counts[0] + " tabs walked, " + counts[1] + " switches pressed, " + counts[2] + " value rows seen, "
-                + suspects.size() + " suspect rows, " + bad.size() + " tab rows not allowed");
-        c.check(counts[0] >= 150 && counts[1] >= 500 && counts[2] >= 80, "the walk did not cover the menu: " + counts[0]
-                + " tabs, " + counts[1] + " presses, " + counts[2] + " value rows");
-        c.check(errors.isEmpty(), errors.size() + " tab(s) could not be walked: " + String.join(" | ", errors));
-        c.check(bad.isEmpty(), bad.size() + " dependent row(s) not hidden: " + String.join(" | ", bad));
+        DependentsProbe.LABELS.clear();
+        DependentsProbe.calls = 0;
+        List<String> errors = everyTab(c, HideDependentsCases::buildAll);
+        List<String> missing = new ArrayList<>();
+        DependentsProbe.LABELS.forEach((label, found) -> {
+            if (!found) {
+                missing.add(label);
+            }
+        });
+        missing.forEach(m -> System.out.println("[hidelabels] on no row: " + m));
+        c.note(DependentsProbe.calls + " dependents() calls, " + DependentsProbe.LABELS.size() + " labels, "
+                + missing.size() + " on no row");
+        c.check(DependentsProbe.LABELS.size() >= 300, "the probe saw only " + DependentsProbe.LABELS.size() + " labels");
+        c.check(errors.isEmpty(), errors.size() + " tab(s) could not be built: " + String.join(" | ", errors));
+        c.check(missing.isEmpty(), missing.size() + " label(s) in a dependents list on no row of the tab: "
+                + String.join(", ", missing));
+    }
+
+    /** Builds every row of a tab; while a label is still on none, again with its switches on and its selectors stepped. */
+    @SuppressWarnings("unchecked")
+    private static void buildAll(String name) {
+        Object tab = MenuACases.leaf(name);
+        DependentsProbe.tab = name;
+        try {
+            List<AbstractWidget> rows = (List<AbstractWidget>) Mod.call(tab, "searchScanWidgets");
+            for (int step = 0; step < 8 && DependentsProbe.missing(); step++) {
+                for (AbstractWidget w : rows) {
+                    if (isSwitch(w) ? !(Boolean) Mod.call(w, "isOn")
+                            : w.getClass().getSimpleName().equals("SettingsButtonWidget") && (Boolean) Mod.call(w, "isCycling")) {
+                        Mod.call(w, "press");
+                    }
+                }
+                rows = (List<AbstractWidget>) Mod.call(tab, "searchScanWidgets");
+            }
+        } finally {
+            DependentsProbe.tab = null;
+        }
     }
 
     private static boolean isSwitch(AbstractWidget w) {

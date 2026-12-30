@@ -271,6 +271,8 @@ public class HxSuite implements FabricClientGameTest {
                     HxWaterChest1115Cases.register(s);
                     // The next trip's sneak goes down with a puzzle's last click (1223-hx-presneak-same-*, mod aclt-presneak-1223).
                     HxPreSneak1223Cases.register(s);
+                    // Auto Blaze's entry sneak with his action in the ticks it starts and ends (1228-hx-blazesneak-same-*, mod onetick2-1228).
+                    HxBlazeSneak1228Cases.register(s);
                     HxQuizPress1129Cases.register(s);
                     // Auto Water Board lever clicks (the board recovery sends many) with his use / swap / attack in their ticks (1129-same-waterlever-*, mod waterboard-fail-1129).
                     HxBreakerDefault1225Cases.register(s);
@@ -292,6 +294,8 @@ public class HxSuite implements FabricClientGameTest {
                     HxChestLid1223Cases.register(s);
                     // Auto Blaze closes its secret chest's window (1202-same-blazechest-*, 1202-blazechest-his-window, mod blazechest-1202).
                     HxBlazeChest1202Cases.register(s);
+                    // An aura and a puzzle click one chest before its window is back: still closed (1229-chest-twoclicks-*, mod acloss-1229).
+                    HxChestTwoClicks1229Cases.register(s);
                     // Auto Creeper Beams' melee solving a room, with his use / dig / scroll / forward key / teleport in its ticks (1223-hx-beamsmelee-same-*, mod puzzlespeed-beams-1223).
                     HxBeamsMelee1223Cases.register(s);
                     // ShortWalk crouches the step a full key would overshoot at speed 0.6 (1216-hx-shortwalk-highspeed, 1216-same-shortwalk-crouch-*, mod blazewalk-crouch-1216).

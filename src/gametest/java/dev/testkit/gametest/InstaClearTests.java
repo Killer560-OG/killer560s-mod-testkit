@@ -69,7 +69,7 @@ public class InstaClearTests implements FabricClientGameTest {
         runCase(ctx, "98-sim-insta-clear", InstaClearTests::simCase, failed);
         runCase(ctx, "98-sim-insta-clear-live", InstaClearTests::liveCase, failed);
         if (!failed.isEmpty()) {
-            throw new AssertionError(failed.size() + " insta-clear case(s) failed:\n" + String.join("\n", failed));
+            throw new AssertionError(String.join("\n", failed));
         }
     }
 
@@ -135,6 +135,9 @@ public class InstaClearTests implements FabricClientGameTest {
             int[] c1 = counts(ctx, r, k1);
             check(problems, "counts 2/0/3 for k1 (got " + c1[0] + "/" + c1[1] + "/" + c1[2] + ")",
                     c1[0] == 2 && c1[1] == 0 && c1[2] == 3);
+            // A writer as slow as a loaded disk: the saves below are still queued when the file is read back.
+            ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.shared.SharedWriter", "submit",
+                    new Class<?>[]{Runnable.class}, new Object[]{(Runnable) InstaClearTests::slowWrite}));
             ctx.runOnClient(mc -> {
                 for (int i = 0; i < 3; i++) {
                     add(r, k2, "INSTA", 500);
@@ -173,12 +176,12 @@ public class InstaClearTests implements FabricClientGameTest {
             // Persistence: the file holds it, and a reload (a restart) gives back the same answers.
             ctx.runOnClient(mc -> call("testSetMinSuccesses", new Class<?>[]{int.class}, 4));
             int sizeBefore = size(ctx);
-            ctx.runOnClient(mc -> call("testReload", new Class<?>[]{}));
+            reload(ctx);
             check(problems, "reload keeps every observation (" + sizeBefore + " -> " + size(ctx) + ")",
                     size(ctx) == sizeBefore && sizeBefore == 18);
             check(problems, "reload keeps the threshold 4", minSuccesses(ctx) == 4);
             ctx.runOnClient(mc -> call("testSetMinSuccesses", new Class<?>[]{int.class}, 2));
-            ctx.runOnClient(mc -> call("testReload", new Class<?>[]{}));
+            reload(ctx);
             check(problems, "after reload k1 is known again at threshold 2", known(ctx, r, k1));
             String text = Files.readString(Path.of(file));
             check(problems, "file is JSON with rooms and settings", text.contains("\"rooms\"")
@@ -192,7 +195,7 @@ public class InstaClearTests implements FabricClientGameTest {
             ctx.runOnClient(mc -> add(r, k1, "INSTA", 100));
             check(problems, "unreadable file left untouched after a write",
                     Files.readString(bad).equals("{ this is not json"));
-            ctx.runOnClient(mc -> call("testFlush", new Class<?>[]{}));
+            drain(ctx);
             String redirected = ctx.computeOnClient(mc -> (String) call("testFilePath", new Class<?>[]{}));
             check(problems, "writes went to a sibling (" + redirected + ")",
                     redirected.contains("insta-clear.unreadable-") && Files.exists(Path.of(redirected)));
@@ -210,6 +213,25 @@ public class InstaClearTests implements FabricClientGameTest {
             throw new AssertionError("insta-clear logic:\n    " + String.join("\n    ", problems));
         }
         System.out.println("[361-logic-insta-clear] PASS - rule, threshold, readout, persistence and bad-file safety");
+    }
+
+    /** The mod's own test flush gives up after 2 s, which a busy disk exceeds: the file read back was then old. */
+    private static void drain(ClientGameTestContext ctx) {
+        ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.shared.SharedWriter", "drain",
+                new Class<?>[]{long.class}, new Object[]{60_000L}));
+    }
+
+    private static void reload(ClientGameTestContext ctx) {
+        drain(ctx);
+        ctx.runOnClient(mc -> call("testReload", new Class<?>[]{}));
+    }
+
+    private static void slowWrite() {
+        try {
+            Thread.sleep(3000);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     /** King Midas never insta clears: successes already in a store for it are ignored, and it is no bad room. */
@@ -289,6 +311,7 @@ public class InstaClearTests implements FabricClientGameTest {
             check(problems, "the v1 file was copied aside once (" + asides.size() + ")", asides.size() == 1);
             check(problems, "the copy aside is the v1 file byte for byte",
                     asides.size() == 1 && Files.readString(asides.get(0)).equals(v1));
+            drain(ctx);
             String now = Files.readString(file);
             check(problems, "the file itself is now version 2", now.contains("\"version\": 2"));
             int[] flags = counts(ctx, "Flags", kFlags);
@@ -308,7 +331,7 @@ public class InstaClearTests implements FabricClientGameTest {
                     && lastFor(ctx, "Entrance") == null);
             check(problems, "7 observations left of 8, the Entrance's gone (" + size(ctx) + ")", size(ctx) == 7);
             // A reload of the (now version 2) file migrates nothing and copies nothing again.
-            ctx.runOnClient(mc -> call("testReload", new Class<?>[]{}));
+            reload(ctx);
             check(problems, "a reload copies nothing aside again (" + asides(dir).size() + ")", asides(dir).size() == 1);
             check(problems, "a reload keeps Flags LEGACY (" + c(counts(ctx, "Flags", kFlags)) + ")",
                     counts(ctx, "Flags", kFlags)[1] == 0);
@@ -369,7 +392,7 @@ public class InstaClearTests implements FabricClientGameTest {
             check(problems, "a KILLED on an unshown room still fails its entry (" + c(cc) + ")", cc[1] == 1
                     && !known(ctx, "Big Room", kC));
             check(problems, "a KILLED with no map state (older record) still fails", !known(ctx, "Big Room", kD));
-            ctx.runOnClient(mc -> call("testReload", new Class<?>[]{}));
+            reload(ctx);
             check(problems, "the file is not rewritten: the shown-room KILLEDs are still there after a reload",
                     counts(ctx, "Big Room", kB)[2] == 3 && Files.readString(file).contains("\"before\": \"discovered\""));
         } catch (java.io.IOException e) {
@@ -695,7 +718,7 @@ public class InstaClearTests implements FabricClientGameTest {
 
             // ---- 5. Persisted: reload from disk and the evidence is all there.
             int size = ctx.computeOnClient(mc -> (Integer) call("testSize", new Class<?>[]{}));
-            ctx.runOnClient(mc -> call("testReload", new Class<?>[]{}));
+            reload(ctx);
             int reloaded = ctx.computeOnClient(mc -> (Integer) call("testSize", new Class<?>[]{}));
             String text = Files.readString(Path.of(file));
             System.out.println("[" + name + "] file " + file + ": " + text.length() + " chars, " + reloaded

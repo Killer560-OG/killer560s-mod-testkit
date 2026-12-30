@@ -453,6 +453,7 @@ public class SimKeyRoomTests implements FabricClientGameTest {
         boolean otherWalk = false;
         boolean keyWalk = false;
         boolean insta = false;
+        boolean diedFirst = false;
         boolean onFoot = false;
         boolean dropped = false;
         boolean noFootWay = false;
@@ -479,7 +480,9 @@ public class SimKeyRoomTests implements FabricClientGameTest {
             keyWalk |= l.contains("[AutoClear] key room: walking into " + setup.key() + " ");
             insta |= l.contains("Sim key room: " + setup.key() + " insta cleared");
             onFoot |= l.contains("Sim key room: " + setup.key() + " entered on foot");
-            dropped |= l.contains("Sim key room: " + setup.key() + "'s last starred mob died");
+            boolean died = l.contains("Sim key room: " + setup.key() + "'s last starred mob died");
+            diedFirst |= died && !insta;
+            dropped |= died;
             if (l.contains("[AutoClear] done:") || l.contains("[AutoClear] stopped:")) {
                 lastLine = l.replaceAll("^.*\\[AutoClear\\] ", "");
             }
@@ -499,6 +502,11 @@ public class SimKeyRoomTests implements FabricClientGameTest {
         }
         if (uses == 0) {
             failures.add(label + ": no use-item packet at all - nothing ran");
+        }
+        // A one-mob key room can die to the arrival cast before the insta clear's 3 ticks: then there was no key to lose.
+        if (!rule && diedFirst) {
+            failures.add("control: the premise failed - " + setup.key() + "'s mob died before the insta clear");
+            return;
         }
         if (!rule) {
             // The control must show the loss the rule is there to prevent, or the next case proves nothing.

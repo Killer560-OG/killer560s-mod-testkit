@@ -319,10 +319,15 @@ public class SimLayoutGuess1222Tests implements FabricClientGameTest {
     /** The map with Stream Safe on (the game's own copy) draws it; the sim's Interactive Map shows the whole floor, so no guess. */
     private static void elsewhere(ClientGameTestContext ctx, List<String> failures) {
         List<int[]> safe = ctx.computeOnClient(mc -> {
+            // the map's own Stream Safe switch acts only under the card's Only Certain Features
+            boolean only = (Boolean) Mod.staticCall("streamer.StreamerMode", "streamSafeOnly");
             try (AutoCloseable funny = Mod.with(MAP, "FunnyMap", true); AutoCloseable stream = Mod.with(MAP, "StreamSafe", true)) {
+                Mod.staticCall("streamer.StreamerMode", "setStreamSafeOnly", true);
                 return SimMapItemTests.extract(mc);
             } catch (Exception e) {
                 throw new AssertionError("Stream Safe draw failed", e);
+            } finally {
+                Mod.staticCall("streamer.StreamerMode", "setStreamSafeOnly", only);
             }
         });
         ctx.runOnClient(mc -> {

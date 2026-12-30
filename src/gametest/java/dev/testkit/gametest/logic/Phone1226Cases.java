@@ -88,6 +88,28 @@ final class Phone1226Cases {
         return o;
     }
 
+    /** A test write on the link's own thread: another game writes under a lock and at once, never into a read or a change here. */
+    private static void onLink(Runnable r) {
+        java.util.concurrent.CompletableFuture<Void> done = new java.util.concurrent.CompletableFuture<>();
+        Mod.staticCall(PhoneKit.APP, "run", (Runnable) () -> {
+            try {
+                r.run();
+                done.complete(null);
+            } catch (Throwable t) {
+                done.completeExceptionally(t);
+            }
+        });
+        done.orTimeout(10, TimeUnit.SECONDS).join();
+    }
+
+    private static void otherGame(java.util.function.Consumer<JsonObject> change) {
+        onLink(() -> {
+            JsonObject d = disk();
+            change.accept(d);
+            write(keys(), d.toString());
+        });
+    }
+
     private static List<?> paired() { return (List<?>) Mod.staticCall(PhoneKit.APP, "paired"); }
 
     private static Object pairedBy(String room) {
@@ -234,39 +256,35 @@ final class Phone1226Cases {
             c.eq("five adds an hour at most", "rate", p.code(ctx, letIn(p)));
 
             // One that never came.
-            JsonObject d = disk();
-            d.getAsJsonArray("devices").forEach(e -> {
+            otherGame(d -> d.getAsJsonArray("devices").forEach(e -> {
                 JsonObject o = e.getAsJsonObject();
                 if (o.get("seenAt").getAsLong() == 0) o.addProperty("pairedAt", System.currentTimeMillis() - 11 * 60_000);
-            });
-            write(keys(), d.toString());
+            }));
             wait(() -> paired().size() == 1);
             c.check("devices let in and never seen are dropped, the seen one stays", paired().size() == 1 && pairedBy(p.room) != null, paired().toString());
 
             // Another game's changes.
             byte[] other = random(32);
-            d = disk();
-            d.getAsJsonArray("devices").add(device(other, "From another game", now, now));
-            write(keys(), d.toString());
+            otherGame(d -> d.getAsJsonArray("devices").add(device(other, "From another game", now, now)));
             wait(() -> pairedBy(room(other)) != null);
             c.check("a device another game let in is here", pairedBy(room(other)) != null, "");
-            d = disk();
-            JsonArray keep = new JsonArray();
-            for (JsonElement e : d.getAsJsonArray("devices")) {
-                if (!e.getAsJsonObject().get("root").getAsString().equals(hex(p.root))) keep.add(e);
-            }
-            d.add("devices", keep);
-            write(keys(), d.toString());
+            otherGame(d -> {
+                JsonArray keep = new JsonArray();
+                for (JsonElement e : d.getAsJsonArray("devices")) {
+                    if (!e.getAsJsonObject().get("root").getAsString().equals(hex(p.root))) keep.add(e);
+                }
+                d.add("devices", keep);
+            });
             wait(() -> p.find(o -> PhoneKit.is(o, "unpaired")) != null);
             c.check("one it removed is told and dropped here", p.find(o -> PhoneKit.is(o, "unpaired")) != null && pairedBy(p.room) == null, paired().toString());
 
             // Stop from another game.
             ctx.waitTicks(30);
             int stops = stops();
-            write(keys().resolveSibling("stop.txt"), System.currentTimeMillis() + " ffffffffffffffff");
+            onLink(() -> write(keys().resolveSibling("stop.txt"), System.currentTimeMillis() + " ffffffffffffffff"));
             wait(() -> stops() > stops);
             c.eq("a Stop in another game stops this one", stops + 1, stops());
-            write(keys().resolveSibling("stop.txt"), (System.currentTimeMillis() + 1) + " " + game);
+            onLink(() -> write(keys().resolveSibling("stop.txt"), (System.currentTimeMillis() + 1) + " " + game));
             ctx.waitTicks(45);
             c.eq("its own note does not", stops + 1, stops());
 

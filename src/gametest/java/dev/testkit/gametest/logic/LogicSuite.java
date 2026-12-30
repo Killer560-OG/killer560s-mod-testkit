@@ -82,6 +82,7 @@ public class LogicSuite implements FabricClientGameTest {
         PickedLinks1222Cases.run(ctx);
         PickedCalls1222Cases.run(ctx);
         LogicCase.run(ctx, PlainLanding1225Cases.NAME, PlainLanding1225Cases::casts);
+        LogicCase.run(ctx, "1229-logic-hopper-teleport", PlainLanding1225Cases::hoppers);
         LogicCase.run(ctx, ModuleSplit1206Cases.NAME, ModuleSplit1206Cases::run);
         LogicCase.run(ctx, ModuleCheatAutoCases.NAME, ModuleCheatAutoCases::run);
         LogicCase.run(ctx, ModuleChatCases.NAME, ModuleChatCases::run);
@@ -118,6 +119,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.run(ctx, "353-logic-hostile-anchors", HostileCases::sweep);
         LogicCase.run(ctx, "355-logic-experiments-puzzles", SolverCases::experimentsAndPuzzles);
         LogicCase.run(ctx, "356-logic-score-blessings", DomainCases::scoreAndBlessings);
+        LogicCase.run(ctx, "1222-logic-blessings-rows", BlessingsRows1222Cases::run);
         LogicCase.run(ctx, "358-logic-mapcode-floorlayout", DomainCases::mapCodeAndLayout);
         LogicCase.run(ctx, "1224-logic-sim-sealedcut", DomainCases::sealedCuts);
         LogicCase.run(ctx, "359-logic-bazaar-party", DomainCases::bazaarAndParty);
@@ -142,6 +144,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.run(ctx, "1215-logic-freeze-async-save", FreezeAsyncSaveCases::run);
         LogicCase.run(ctx, "1104-logic-scanaudit", ScanAuditCases::scanAudit);
         LogicCase.run(ctx, "1116-logic-bloodrush-table", BloodRushTableCases::table);
+        LogicCase.run(ctx, "1223-logic-bloodrush-corners", BloodRushTableCases::corners);
         LogicCase.run(ctx, "1117-logic-onejar", OneJarCases::run);
         LogicCase.run(ctx, "1225-logic-ticks-guarded", TicksGuarded1225Cases::run);
         LogicCase.run(ctx, "1117-logic-rngmeter-superpairs", RngMeterListCases::superpairs);
@@ -155,8 +158,16 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.run(ctx, "1223-logic-gamedata-names", GameData1223Cases::names);
         LogicCase.run(ctx, "1223-logic-gamedata-pricefeed", GameData1223Cases::priceFeed);
         LogicCase.runOffClient(ctx, "1223-logic-gamedata-parsers", GameData1223Cases::parsers);
+        LogicCase.run(ctx, "1222-logic-datafix", DataFix1222Cases::run);
         DeadListenerCases.ctx = ctx;
         LogicCase.runOffClient(ctx, "1118-logic-deadlisteners-bar", DeadListenerCases::bar);
+        AuditLeak1216Cases.ctx = ctx;
+        LogicCase.runOffClient(ctx, "1216-logic-leak-cfdata", AuditLeak1216Cases::cfdata);
+        LogicCase.runOffClient(ctx, "1216-logic-leak-runhistory", AuditLeak1216Cases::runhistory);
+        LogicCase.runOffClient(ctx, "1216-logic-leak-lazystores", AuditLeak1216Cases::lazystores);
+        LogicCase.run(ctx, "1216-logic-leak-garden", AuditLeak1216Cases::garden);
+        LogicCase.run(ctx, "1216-logic-leak-hasadvanced", AuditLeak1216Cases::hasadvanced);
+        LogicCase.run(ctx, "1216-logic-leak-fplang", AuditLeak1216Cases::fplang);
         // ---- Auto Report Bans (mod doc-ban-1101) - own block
         LogicCase.run(ctx, "4101-logic-banreport-fake-ban", BanReportCases::fakeBan);
         LogicCase.run(ctx, "4102-logic-banreport-off", BanReportCases::off);
@@ -206,6 +217,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.runOffClient(ctx, "1226-logic-phonelink-app", Phone1226Cases::app);
         PhoneAway1228Cases.ctx = ctx;
         LogicCase.runOffClient(ctx, "1228-logic-phonelink-away", PhoneAway1228Cases::away);
+        LogicCase.runOffClient(ctx, "1223-logic-discordlink-account", DiscordLinkCases::account);
         // Share Extra Data (mod shareextra-mod-1211): off the client thread, against a stub relay and a test key.
         ShareExtra1211Cases.register(ctx);
         ChainSelfCases.register(ctx);
@@ -219,6 +231,9 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.runOffClient(ctx, "1126-logic-share-fields", ModBoardsCases::fields);
         LogicCase.runOffClient(ctx, "1126-logic-share-sim", ModBoardsCases::sim);
         LogicCase.runOffClient(ctx, "1126-logic-p3-resync", ModBoardsCases::p3Resync);
+        LogicCase.runOffClient(ctx, "1223-logic-boardtimes-account", ShareAccount1223Cases::boardTimes);
+        LogicCase.runOffClient(ctx, "1223-logic-sharesite-account", ShareAccount1223Cases::runs);
+        LogicCase.runOffClient(ctx, "1223-logic-sharesite-delete-account", ShareAccount1223Cases::delete);
         // ---- end Auto Crash Reports
         // ---- Auto Update (nt-auto-update, 2026-10-11) - own block
         AutoUpdateCases.ctx = ctx;
@@ -260,6 +275,9 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.run(ctx, "1226-logic-autocrypt-notomb", CryptNoTomb1226Cases::noTomb);
         // ---- a trip search queued behind the floor graph warm-up starts within one slice (mod acwaits5-1122), TEST thread
         LogicCase.runOffClient(ctx, "1122-logic-warm-yield", WarmYieldCases::yieldToTrip);
+        // ---- the aim's block test and a block reader make no garbage to speak of (mod etheralloc-1229), TEST thread
+        EtherAlloc1229Cases.ctx = ctx;
+        LogicCase.runOffClient(ctx, "1229-logic-ether-alloc", EtherAlloc1229Cases::alloc);
         // ---- his 11-22 live clears (mod acrev-clear-1122), client thread
         LogicCase.run(ctx, "1122-logic-acrev-lastdeath", AcRevClearCases::lastDeath);
         LogicCase.run(ctx, "1122-logic-acrev-refused-direct", AcRevClearCases::refusedDirect);
@@ -279,6 +297,8 @@ public class LogicSuite implements FabricClientGameTest {
         // ---- long-trip pathfinding (mod pathfind-bench-1126): exact-aim shortcut, exact Fairy Soul route order
         LogicCase.run(ctx, "1126-logic-pathfind-shortcut", PathfindBenchCases::shortcut);
         LogicCase.run(ctx, "1225-logic-pathfind-prefer", PathfindBenchCases::prefer);
+        LogicCase.run(ctx, "1229-logic-trip-same-plan", TripSamePlan1229Cases::samePlan);
+        LogicCase.run(ctx, "1229-logic-packed-classes", PackedClasses1229Cases::run);
         LogicCase.run(ctx, "1126-logic-pathfind-tour", PathfindBenchCases::tour);
         LogicCase.run(ctx, "1223-logic-walkplan-far-goal", WalkPlan1223Cases::farGoal); // mod automation-start-hitches-1223
         LogicCase.run(ctx, "1223-logic-pv-numbers", PvNumbers1223Cases::numbers);
@@ -522,6 +542,8 @@ public class LogicSuite implements FabricClientGameTest {
                 LogicCase.run(ctx, "357-logic-items-ap3-routes", DomainCases::itemsAp3Routes);
                 LogicCase.run(ctx, "1225-logic-fragged-items", FraggedItems1225Cases::fragged);
                 LogicCase.run(ctx, "1129-logic-trap-missing-item", TrapItem1129Cases::missingItem);
+                LogicCase.run(ctx, "1216-logic-glow-order", GlowOrder1216Cases::run);
+                LogicCase.run(ctx, "1229-logic-glow-handlers", GlowHandlers1229Cases::run);
                 LogicCase.run(ctx, "362-logic-boss-timers", BossTimerCases::bossTimers);
                 LogicCase.run(ctx, "1201-logic-i4-solver", I4Solver1201Cases::solver);
                 LogicCase.run(ctx, "1205-logic-i4-popup", I4Popup1205Cases::popup);

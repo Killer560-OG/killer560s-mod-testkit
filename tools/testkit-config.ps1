@@ -70,6 +70,7 @@ function Get-TestkitConfig([string]$root) {
         simInstance    = "Map Logger"
         windowScreen   = "auto"
         speed          = "1"
+        testJars       = "on"
         windowSlotsDir = ""
         shardsDir      = (Join-Path $parent "$name-shards")
         worktreesDir   = (Join-Path $parent "$name-wt")

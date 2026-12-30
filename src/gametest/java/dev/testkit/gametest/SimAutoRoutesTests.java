@@ -136,6 +136,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             "96-ar-1225-phonestop",
             // arwrong-1118: a node chain turns in the landing's teleport answer (96-ar-1118-freshsneak is on arwrong-1118-tk-sneak)
             "96-ar-1118-nodechain",
+            "96-ar-1229-lookform",
             // secretfade-1102: a taken secret's waypoint goes within 2 ticks, and Secret Clicked leaves no gold box
             "96-ar-1102-secrettaken",
             // evestalls-1202: a breaker stacked on a pair's destination tile fires after it arrives, so its blocks are not planned as gone
@@ -179,7 +180,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             // path-wait (2026-10-11): legit warps land exactly where obvious ones do
             "96-ar-639-legit-warp-exact",
             // hype-down (2026-10-11)
-            "96-ar-653-crypt-straight-down", "96-ar-1013-bat", "96-ar-1013-breakerfall", "96-ar-1201-spider-burst", "96-ar-1201-breaker-regrow", "96-ar-1202-burst-looks", "96-ar-1202-onetick",
+            "96-ar-653-crypt-straight-down", "96-ar-1013-bat", "96-ar-1013-breakerfall", "96-ar-1201-spider-burst", "96-ar-1229-crouchpick", "96-ar-1201-breaker-regrow", "96-ar-1202-burst-looks", "96-ar-1202-onetick",
             // arnoback-1115: a bat node the route gave up on is never fired again; a bat killed in time is not given up
             "96-ar-1115-arnoback-giveup", "96-ar-1115-arnoback-control",
             // ar-obvious-only (2026-10-11): legit mode exists only in -PtestingBuild jars
@@ -248,7 +249,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             // ac-worse-1227: the search for the replacement holds up no trip
             "1227-ar-repair-aside",
             // warp-held-replan-1228: his Slime pair behind a BOOM, no way round until the wall is blown
-            "1228-ar-nolook-boom"};
+            "1228-ar-nolook-boom", "1229-ar-crusher-replan"};
 
     /** Relative feet height of the arena floor's top (the room's own spawn height). */
     private static int F;
@@ -443,6 +444,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "96-ar-1101-ecancel" -> caseEmergencyCancel(ctx);
                         case "96-ar-1225-phonestop" -> casePhoneStop(ctx);
                         case "96-ar-1118-nodechain" -> Ar1118Cases.nodeChain(ctx);
+                        case "96-ar-1229-lookform" -> caseLookForm(ctx);
                         case "96-ar-1102-secrettaken" -> caseSecretTaken(ctx);
                         case "96-ar-1202-breakerdest" -> caseBreakerDest(ctx);
                         case "96-ar-1015-warpclick" -> ArMainServerCases.warpAfterClick(ctx);
@@ -516,6 +518,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "1225-ar-nolook-archway" -> caseNoLook(ctx, "Archway", NOLOOK_ARCHWAY, null);
                         case "1227-ar-repair-aside" -> caseRepairAside(ctx);
                         case "1228-ar-nolook-boom" -> caseNoLookBoom(ctx);
+                        case "1229-ar-crusher-replan" -> caseCrusherReplan(ctx);
                         case "1225-ar-nolook-spider" -> caseNoLook(ctx, "Spider", NOLOOK_SPIDER, null);
                         case "1225-ar-nolook-unloaded" -> caseNoLook(ctx, "Archway", NOLOOK_ARCHWAY, new int[]{55, 82, 16});
                         case "96-ar-1017-mimicaim" -> caseMimicAim(ctx);
@@ -539,6 +542,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "96-ar-1129-simskipkills" -> caseSimSkipKills(ctx);
                         case "96-ar-1013-breakerfall" -> caseBreakerFall(ctx);
                         case "96-ar-1201-spider-burst" -> caseBreakerSpiderBurst(ctx);
+                        case "96-ar-1229-crouchpick" -> caseCrouchPick(ctx);
                         case "96-ar-1201-breaker-regrow" -> caseBreakerRegrow(ctx);
                         case "96-ar-1202-burst-looks" -> caseBurstLooks(ctx);
                         case "96-ar-1202-onetick" -> caseOneTickBreaker(ctx);
@@ -7507,6 +7511,69 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
     }
 
     /**
+     * spider-pick-hold-1229: his Spider node #14 lists two blocks the breaker reaches only from the crouched eye (4.43
+     * against 4.65 standing). He lands on it from a warp, sneaking, and its await takes a tick or two: the await let go
+     * of the sneak, those two were left standing, and the path behind it waited 10 ticks on one. Every listed block must
+     * be gone once the node is done.
+     */
+    private void caseCrouchPick(ClientGameTestContext ctx) {
+        // Node #14 blocks relative to his node (24, 92, 34): the two crouched-only ones and two near ones.
+        int[][] rel = {{2, -2, 4}, {2, -3, 3}, {1, 0, 2}, {0, 0, 1}};
+        List<String> bad = new ArrayList<>();
+        try {
+            for (String style : new String[]{"BURST", "LEGIT_MULTI"}) {
+                resetRoutes(ctx);
+                arena(ctx, false);
+                giveHotbar(ctx);
+                setArEnum(ctx, "setBreakStyle", "BreakStyle", style);
+                Map<int[], BlockState> put = new HashMap<>();
+                JsonArray blocks = new JsonArray();
+                for (int[] b : rel) {
+                    int[] c = {10 + b[0], F + b[1], 10 + b[2]};
+                    put.put(c, Blocks.STONE.defaultBlockState());
+                    blocks.add(c[0] + " " + c[1] + " " + c[2]);
+                }
+                setBlocks(ctx, put);
+                JsonObject br = node("DUNGEON_BREAKER", 10, 10, 0f, 0f);
+                br.add("blocks", blocks);
+                br.addProperty("awaitEnabled", true);
+                br.addProperty("await", "DELAY");
+                br.addProperty("amount", 100);
+                writeRoute(ctx, List.of(ew(10, 5, 10, 10, true), br, ew(10, 10, 18, 10, false)));
+                float yaw = relYawTo(10, 5, 10, 10);
+                float pitch = pitchTo(10, 5, 10, 10);
+                tpRel(ctx, 7.5, 5.5, yaw, pitch);
+                ctx.waitTicks(60);   // charges back up
+                long m = LogTap.mark();
+                tpRel(ctx, 10.5, 5.5, yaw, pitch);
+                boolean finished = waitFor(ctx, 120, () -> logHas(m, "DUNGEON_BREAKER finished"));
+                ctx.waitTicks(20);
+                StringBuilder left = new StringBuilder();
+                for (int[] b : rel) {
+                    if (!blockAir(ctx, 10 + b[0], F + b[1], 10 + b[2])) {
+                        left.append(" (").append(b[0]).append(',').append(b[1]).append(',').append(b[2]).append(')');
+                    }
+                }
+                println("crouch pick " + style + ": finished " + finished + ", still standing" + (left.isEmpty() ? " none" : left));
+                for (String l : LogTap.since(m)) {
+                    if (l.contains("DUNGEON_BREAKER") || l.contains("Breaker") || l.contains("Sneak ")) {
+                        println("  " + l);
+                    }
+                }
+                if (!finished) {
+                    bad.add(style + ": the breaker node never finished");
+                } else if (!left.isEmpty()) {
+                    bad.add(style + ": still standing after the node:" + left);
+                }
+                stopRoute(ctx);
+            }
+            check(bad.isEmpty(), String.join("; ", bad));
+        } finally {
+            stopRoute(ctx);
+        }
+    }
+
+    /**
      * 96-ar-1202-burst-looks (breakerburst-1202): Burst breaker nodes shaped like two of killer560's own from his 12-02 run.
      * List A (his #3, eleven blocks, 5 ticks in his log) needs two looks (nine blocks, then two) and he lands on it by
      * etherwarp: two ticks, the first on the tick the node fires. List B (his #6, eight blocks, 6 ticks) needs two looks and is
@@ -8737,6 +8804,83 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                     + "\"2.500000 72.050000 2.500000 -33.168423 -82.104538 3 86 4 3.500000 87.050000 4.500000\","
                     + "\"3.500000 87.050000 4.500000 0.000000 21.388622 3 85 10 3.500000 86.050000 10.500000\"]}",
             "{\"type\":\"PATH\",\"x\":3.5,\"y\":86.0,\"z\":10.5,\"yaw\":-133.48793,\"pitch\":15.385087,\"at\":0,\"pair\":3,\"pairEnd\":true}"};
+
+    /**
+     * A PATH pair across Bridges' crushers, started while a slice is in its first warp's line: the warp waits for the
+     * slice to move on, and the saved plan is flown as saved (no plan round it).
+     */
+    private static void caseCrusherReplan(ClientGameTestContext ctx) {
+        String before = room;
+        room = "Bridges";
+        try {
+            buildRoom(ctx, 0);
+            giveHotbar(ctx);
+            forgetRunMemory(ctx);
+            List<JsonObject> nodes = new ArrayList<>();
+            for (double[] at : new double[][]{{21.5, 52, 15.5}, {54.5, 53, 15.5}}) {
+                JsonObject o = node("PATH", 0, 0, 0f, 0f);
+                o.addProperty("x", at[0]);
+                o.addProperty("y", at[1]);
+                o.addProperty("z", at[2]);
+                if (nodes.isEmpty()) {
+                    o.addProperty("start", true);
+                }
+                nodes.add(o);
+            }
+            Vec3 end = new Vec3(54.5, 53, 15.5);
+            java.util.function.Supplier<Boolean> there = () -> relPos(ctx).distanceTo(end) < 1.5;
+            tpRelY(ctx, 21.5, 52, 15.5, -90f, 0f);
+            ctx.waitTicks(100); // the movers are learned from two moves
+            tpRelY(ctx, 18.5, 52, 15.5, -90f, 0f);
+            writeRoute(ctx, nodes);
+            tpRelY(ctx, 21.5, 52, 15.5, -90f, 0f);
+            check(waitFor(ctx, 900, there), "premise: the pair was never flown (at " + relPos(ctx) + ")");
+            stopRoute(ctx);
+            ctx.waitTicks(20);
+            JsonObject first = fileNodes(ctx).get(0).getAsJsonObject();
+            check(first.has("hops"), "premise: no plan was saved: " + first);
+            JsonArray hops = first.getAsJsonArray("hops");
+            String[] h = hops.get(0).getAsString().split(" ");
+            java.util.function.Supplier<Boolean> blocked = () -> ctx.computeOnClient(mc -> {
+                Object frame = ModUnderTest.staticCall(FRAME, "current");
+                Vec3 land = (Vec3) ModUnderTest.staticCall(COORDS, "toReal", new Class<?>[]{frame.getClass(), double.class,
+                        double.class, double.class}, new Object[]{frame, Double.parseDouble(h[8]), Double.parseDouble(h[9]),
+                        Double.parseDouble(h[10])});
+                return (Boolean) ModUnderTest.staticCall("com.killer560.hub.crushers.CrusherField", "warpBlocked",
+                        new Class<?>[]{Vec3.class, Vec3.class}, new Object[]{mc.player.getEyePosition(), land});
+            });
+            for (int run = 1; run <= 3; run++) {
+                tpRelY(ctx, 21.5, 52, 15.5, -90f, 0f);
+                stopRoute(ctx);
+                // Off the node, from a spot with the node's eye line, until a slice comes into it.
+                check(waitFor(ctx, 400, () -> !blocked.get()), "premise: the line is never free");
+                check(waitFor(ctx, 400, blocked), "premise: no slice ever stands in the saved first warp's line");
+                tpRelY(ctx, 18.5, 52, 15.5, -90f, 0f);
+                int replans0 = counter(ctx, "hopReplans");
+                check(waitFor(ctx, 400, () -> !blocked.get()) && waitFor(ctx, 400, blocked),
+                        "premise: the slice does not cycle");
+                long m = LogTap.mark();
+                tpRelY(ctx, 21.5, 52, 15.5, -90f, 0f);
+                boolean arrived = waitFor(ctx, 900, there);
+                int replans = counter(ctx, "hopReplans") - replans0;
+                for (String l : LogTap.since(m)) {
+                    if (l.contains("crusher") || l.contains("planning") || l.contains("use sent")) {
+                        println("  " + l);
+                    }
+                }
+                println("RESULT crusher run " + run + ": arrived=" + arrived + " replans=" + replans);
+                check(logHas(m, "a crusher is in the line"), "run " + run + ": the warp never met a slice");
+                check(replans == 0, "run " + run + ": planned again " + replans + " time(s) round a moving slice");
+                check(arrived, "run " + run + " did not arrive (at " + relPos(ctx) + ")");
+                stopRoute(ctx);
+                ctx.waitTicks(10);
+            }
+        } finally {
+            resetRoutes(ctx);
+            room = before;
+            buildRoom(ctx, 0);
+        }
+    }
 
     /**
      * His Slime pair holds a warp nothing lands, and the way round is behind the wall its BOOM blows: the way on is planned
@@ -12831,6 +12975,83 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             }
             return null;
         }
+    }
+
+    /**
+     * acwarp-1229: Hypixel casts an etherwarp along Math.sin's look (his recordings: right where vanilla's sine table was
+     * not), and so do the planner, the sim's server and the overlay's box. On a look whose two forms land on different
+     * blocks, the box and the server's landing must both be the planner's block.
+     */
+    private static void caseLookForm(ClientGameTestContext ctx) {
+        resetRoutes(ctx);
+        arena(ctx, false);
+        giveHotbar(ctx);
+        ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(0));
+        tpRel(ctx, 6.5, 6.5, 0f, 0f);
+        ctx.waitTicks(5);
+        record Aim(float yaw, float pitch, BlockPos sin, BlockPos table) {
+        }
+        Aim aim = ctx.computeOnClient(mc -> {
+            Vec3 eye = mc.player.position().add(0, 1.27, 0);
+            float yaw0 = net.minecraft.util.Mth.wrapDegrees(relToRealYaw(-45f));
+            java.util.Random rnd = new java.util.Random(1229);
+            for (int i = 0; i < 40000; i++) {
+                float yaw = yaw0 + (rnd.nextFloat() - 0.5f) * 50f;
+                float pitch = 5f + rnd.nextFloat() * 4f;
+                BlockPos sin = lookHit(eye, (Vec3) ModUnderTest.staticCall("com.killer560.hub.livemap.autoclear.TeleportUtils",
+                        "getLook", new Class<?>[]{float.class, float.class}, new Object[]{yaw, pitch}));
+                BlockPos table = lookHit(eye, Vec3.directionFromRotation(pitch, yaw));
+                if (sin != null && table != null && !sin.equals(table)) {
+                    return new Aim(yaw, pitch, sin, table);
+                }
+            }
+            return null;
+        });
+        check(aim != null, "no look found whose two forms land on different blocks - nothing tested");
+        ctx.getInput().holdKey(options -> options.keyShift);
+        try {
+            ctx.waitTicks(10);
+            ctx.runOnClient(mc -> {
+                mc.player.setYRot(aim.yaw);
+                mc.player.setXRot(aim.pitch);
+            });
+            ctx.waitTicks(3);
+            BlockPos box = ctx.computeOnClient(mc -> (BlockPos) ModUnderTest.staticCall(
+                    "com.killer560.hub.etherwarpoverlay.EtherwarpOverlayFeature", "resolveTargetAlong",
+                    new Class<?>[]{net.minecraft.world.level.Level.class, Vec3.class, net.minecraft.world.entity.player.Player.class,
+                            double.class, float.class, float.class, boolean.class},
+                    new Object[]{mc.level, mc.player.position(), mc.player, 57.0, aim.yaw, aim.pitch, true}));
+            Vec3 from = ctx.computeOnClient(mc -> mc.player.position());
+            ctx.getInput().holdKey(options -> options.keyUse);
+            ctx.waitTicks(1);
+            ctx.getInput().releaseKey(options -> options.keyUse);
+            waitFor(ctx, 40, () -> ctx.computeOnClient(mc -> mc.player.position().distanceTo(from) > 1.0));
+            Vec3 at = ctx.computeOnClient(mc -> mc.player.position());
+            BlockPos landed = BlockPos.containing(at.x, at.y - 0.5, at.z);
+            println("lookform: " + aim + ", box " + box + ", landed " + landed);
+            check(at.distanceTo(from) > 1.0, "the warp never went - nothing tested");
+            check(aim.sin.equals(landed), "the server's warp landed on " + landed + ", the planner's block is " + aim.sin);
+            check(aim.sin.equals(box), "the overlay's box is on " + box + ", the planner's block is " + aim.sin);
+        } finally {
+            ctx.getInput().releaseKey(options -> options.keyShift);
+            ctx.waitTicks(3);
+        }
+    }
+
+    private static float relToRealYaw(float yaw) {
+        Object frame = ModUnderTest.staticCall(FRAME, "current");
+        return (Float) ModUnderTest.staticCall(COORDS, "toRealYaw", new Class<?>[]{frame.getClass(), float.class},
+                new Object[]{frame, yaw});
+    }
+
+    /** The block the planner's own walk ends on from {@code eye} along {@code look}, null when it takes none. */
+    private static BlockPos lookHit(Vec3 eye, Vec3 look) {
+        Vec3 to = eye.add(look.scale(57.0));
+        Object hit = ModUnderTest.staticCall("com.killer560.hub.livemap.autoclear.TeleportUtils", "traverseVoxels",
+                new Class<?>[]{double.class, double.class, double.class, double.class, double.class, double.class, boolean.class},
+                new Object[]{eye.x, eye.y, eye.z, to.x, to.y, to.z, true});
+        return (Boolean) ModUnderTest.call(hit, "succeeded", new Class<?>[]{}, new Object[]{})
+                ? (BlockPos) ModUnderTest.call(hit, "pos", new Class<?>[]{}, new Object[]{}) : null;
     }
 
     /**

@@ -1019,21 +1019,21 @@ final class AutoUpdateCases {
 
     /**
      * 786-logic-autoupdate-stall (mod sweep-fix-1021): the download gives up only when no byte has arrived for the stall
-     * limit, never on the whole download's length. The limit is shortened to 1.5 s through the mod's
-     * {@code killer560.test.autoUpdateStallMillis} hook. A jar that drips 8 KiB every 0.4 s takes about three stall
-     * limits end to end and must still stage; one that stops after 16 KiB must give up with the stall message, soon
+     * limit, never on the whole download's length. The limit is shortened through the mod's
+     * {@code killer560.test.autoUpdateStallMillis} hook (the game's own is 60 s). A jar that drips 8 KiB every second takes
+     * longer than a 6 s limit end to end and must still stage, under a limit a busy PC's hitch cannot reach; one that stops after 16 KiB must give up with the stall message, soon
      * after the limit, leaving nothing in staging.
      */
     static void stall(LogicCase c) throws Exception {
         String key = "killer560.test.autoUpdateStallMillis";
         String old = System.getProperty(key);
-        System.setProperty(key, "1500");
+        System.setProperty(key, "6000");
         try {
             String name = jarName("26.1.2", "cheat");
             try (Fake f = new Fake()) {
                 Release rel = new Release("dev-latest", true, 31);
                 rel.publish(f);
-                f.dripMs.put(f.dlPath("dev-latest", name), 400L);
+                f.dripMs.put(f.dlPath("dev-latest", name), 1000L);
                 Path staging = tempDir("drip");
                 try {
                     long t0 = System.nanoTime();
@@ -1041,13 +1041,14 @@ final class AutoUpdateCases {
                     double s = (System.nanoTime() - t0) / 1e9;
                     c.note(String.format(java.util.Locale.ROOT, "slow but moving: %s in %.1f s", out, s));
                     c.check("a slow download that keeps moving stages", out.startsWith("STAGED"), out);
-                    c.check("it really took longer than the stall limit (else this proves nothing)", s > 2.5,
+                    c.check("it really took longer than the stall limit (else this proves nothing)", s > 6.5,
                             String.format(java.util.Locale.ROOT, "%.1f s", s));
                     c.eq("the jar was downloaded once", 1, f.hits(f.dlPath("dev-latest", name)));
                 } finally {
                     deleteTree(staging);
                 }
             }
+            System.setProperty(key, "1500");
             try (Fake f = new Fake()) {
                 Release rel = new Release("dev-latest", true, 32);
                 rel.publish(f);
