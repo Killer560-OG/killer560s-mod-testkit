@@ -49,6 +49,17 @@ final class HxPlain1230Cases {
         return new BlockPos(Integer.parseInt(p[0]), Integer.parseInt(p[1]), Integer.parseInt(p[2]));
     }
 
+    private static boolean around(ClientLevel level, BlockPos at) {
+        for (int x = -16; x <= 16; x += 16) {
+            for (int z = -16; z <= 16; z += 16) {
+                if (!level.getChunkSource().hasChunk((at.getX() + x) >> 4, (at.getZ() + z) >> 4)) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
     private static void leaves(Session c) {
         List<String> lines = new ArrayList<>();
         try (InputStream in = HxPlain1230Cases.class.getResourceAsStream("/testkit-logic/plainleaves1230-casts.txt.gz");
@@ -59,7 +70,12 @@ final class HxPlain1230Cases {
         }
         StringBuilder misses = new StringBuilder();
         int[] n = new int[4];   // leaves, leaves right, others, others right
+        // A block set in a chunk the client does not have yet is lost, and the walk then reads void air there.
+        for (int i = 0; i < 200 && !c.onClient(mc -> around(mc.level, mc.player.blockPosition())); i++) {
+            c.ctx().waitTick();
+        }
         c.onClient(mc -> {
+            c.check(around(mc.level, mc.player.blockPosition()), "the chunks around him never came");
             ClientLevel level = mc.level;
             BlockPos base = mc.player.blockPosition().above(UP);
             String[] names = lines.get(0).split(";");
