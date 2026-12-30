@@ -13659,8 +13659,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             writeRoute(ctx, route);
             boolean tped = false;
             for (int i = 0; i < 80 && !logHas(m, "complete"); i++) {
-                if (act == dev.testkit.gametest.SameTick.Act.TP && !tped && logHas(m, "[SecretAura] chosen")) {
+                if (act == dev.testkit.gametest.SameTick.Act.TP && !tped && logHas(m, "[SecretAura] click sent")) {
                     tped = true;
+                    ctx.waitTicks(1);   // a teleport that overtakes the click makes the server drop it
                     c.server().command("execute as @a at @s run tp @s ~ ~ ~");
                 }
                 ctx.waitTicks(1);
