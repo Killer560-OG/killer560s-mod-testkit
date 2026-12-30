@@ -199,6 +199,7 @@
 			"dev.testkit.gametest.SimAcStalehold1216Tests",
 			"dev.testkit.gametest.SimAcChaser1123Tests",
 			"dev.testkit.gametest.SimAcHopRefused1127Tests",
+			"dev.testkit.gametest.SimAcSlowAhead1229Tests",
 			"dev.testkit.gametest.SimAcHitchLanding1225Tests",
 			"dev.testkit.gametest.SimAcSaLeapMelee1129Tests",
 			"dev.testkit.gametest.SimTttDefend1129Tests$Defend",
