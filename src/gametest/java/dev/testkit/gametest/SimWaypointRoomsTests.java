@@ -60,7 +60,7 @@ public class SimWaypointRoomsTests implements FabricClientGameTest {
     private static final String[] CASES = {"1223-wp-ether-add-refused", "1101-wp-pressure-levers", "1101-wp-mines-levers", "1101-wp-waterboard",
             "1101-wp-prison-crypt", "1101-wp-teleport-nocrypt", "1101-wp-item-walkaway", "1101-wp-flags",
             "1102-diag-wp-roomchange", "1102-diag-wp-gold", "1113-wp-community", "1113-wp-community-fetch", "1118-wp-gold-essence", "1211-wp-own-routes", "1214-wp-ether-nodefaults",
-            "1213-wp-ether-odin-import"};
+            "1213-wp-ether-odin-import", "1223-wp-ether-commands"};
 
     private static final String BUILDER = "com.killer560.hub.roomsim.SimBuilder";
     private static final String ROOM_LIBRARY = "com.killer560.hub.roomsim.RoomLibrary";
@@ -127,6 +127,7 @@ public class SimWaypointRoomsTests implements FabricClientGameTest {
                         case "1211-wp-own-routes" -> ownRoutes(ctx);
                         case "1214-wp-ether-nodefaults" -> etherNoDefaults(ctx);
                         case "1213-wp-ether-odin-import" -> etherImport(ctx);
+                        case "1223-wp-ether-commands" -> etherCommands(ctx);
                         case "1118-wp-gold-essence" -> goldEssence(ctx);
                         default -> throw new AssertionError("no such case " + c);
                     }
@@ -396,6 +397,112 @@ public class SimWaypointRoomsTests implements FabricClientGameTest {
         } finally {
             ewReset(ctx);
         }
+    }
+
+    /** /ew delete, remove, clear, undo and redo: the right waypoint goes, the other room's stays, a refusal deletes nothing,
+     *  and what is left is what the file holds. */
+    private void etherCommands(ClientGameTestContext ctx) {
+        String room = "Redstone Crypt";
+        ctx.runOnClient(mc -> {
+            ewClear();
+            ModUnderTest.set(ModUnderTest.config(EW + "EtherwarpWaypointsConfig"), "setHighlightBlocks", true);
+            ewAdd("tk-far", room, 3, 90, 3);
+            ewAdd("tk-other", "Andesite", 4, 80, 4);
+        });
+        try {
+            build(ctx, room);
+            standNear(ctx, capW(ctx, 16, 69, 16));
+            ctx.waitTicks(20);
+            command(ctx, "ew waypoint add near");
+            ewWant(ctx, room, "after /ew waypoint add", "#1 mine", "#2 near");
+
+            ewSay(ctx, "ew delete 99", "No waypoint #99 in " + room);
+            ewWant(ctx, room, "after a number that is not there", "#1 mine", "#2 near");
+            ewSay(ctx, "ew delete", "Deleted #2 near");
+            ewWant(ctx, room, "after /ew delete beside #2", "#1 mine");
+            ewSay(ctx, "ew undo", "Undid delete #2 near");
+            ewWant(ctx, room, "after /ew undo", "#1 mine", "#2 near");
+            ewSay(ctx, "ew redo", "Redid delete #2 near");
+            ewWant(ctx, room, "after /ew redo", "#1 mine");
+            ewSay(ctx, "ew waypoint undo", "Undid delete #2 near");
+            ewSay(ctx, "ew waypoint redo", "Redid delete #2 near");
+            ewWant(ctx, room, "after /ew waypoint redo", "#1 mine");
+            ewSay(ctx, "ew undo", "Undid delete #2 near");
+            ewSay(ctx, "ew remove 1", "Deleted #1 mine");
+            ewWant(ctx, room, "after /ew remove 1", "#2 near");
+            ewSay(ctx, "ew undo", "Undid delete #1 mine");
+
+            command(ctx, "ew waypoint add twin");
+            ewSay(ctx, "ew remove", "Two waypoints are about as close");
+            ewWant(ctx, room, "with two on one block", "#1 mine", "#2 near", "#3 twin");
+            standNear(ctx, ctx.computeOnClient(mc -> mc.player.blockPosition()), 5);
+            ewSay(ctx, "ew delete", "No waypoint within 3 blocks");
+            ewWant(ctx, room, "with none in reach", "#1 mine", "#2 near", "#3 twin");
+            command(ctx, "ew waypoint remove");
+            ewWant(ctx, room, "after /ew waypoint remove (the closest at any distance)", "#1 mine", "#3 twin");
+            ewSay(ctx, "ew undo", "Undid delete #2 near");
+
+            ctx.waitTicks(10);
+            check(!ewDrawn(ctx).isEmpty(), "no waypoint is drawn before the clear");
+            ewSay(ctx, "ew waypoint clear", "Cleared 3 waypoints in " + room);
+            ewWant(ctx, room, "after /ew waypoint clear");
+            ctx.waitTicks(10);
+            check(ewDrawn(ctx).isEmpty(), "still drawn after the clear: " + ewDrawn(ctx));
+            ewSay(ctx, "ew clear", "No waypoints in " + room + " to clear");
+            ewSay(ctx, "ew undo", "Undid clear (3 waypoints)");
+            ewWant(ctx, room, "after undoing the clear", "#1 mine", "#2 near", "#3 twin");
+            ewSay(ctx, "ew clear", "Cleared 3 waypoints in " + room);
+            ewSay(ctx, "ew undo", "Undid clear (3 waypoints)");
+            command(ctx, "ew waypoint add last");
+            ewSay(ctx, "ew redo", "Nothing to redo.");
+
+            // A reload drops the history: undo then takes the last waypoint of this room, and redo brings it back.
+            ctx.runOnClient(mc -> ewStore("load"));
+            ewWant(ctx, room, "read back from the file", "#1 mine", "#2 near", "#3 twin", "#4 last");
+            ewSay(ctx, "ew undo", "Deleted #4 last");
+            ewWant(ctx, room, "after undo with no history", "#1 mine", "#2 near", "#3 twin");
+            ewSay(ctx, "ew redo", "Redid add #4 last");
+            ewWant(ctx, room, "after that redo", "#1 mine", "#2 near", "#3 twin", "#4 last");
+            ewWant(ctx, "Andesite", "through every command", "#1 mine");
+        } finally {
+            ewReset(ctx);
+        }
+    }
+
+    /** Runs a client command on a cleared chat and waits for the mod's line with {@code part}. */
+    private static void ewSay(ClientGameTestContext ctx, String cmd, String part) {
+        ctx.runOnClient(mc -> McCompat.clearChatAndToasts(mc));
+        command(ctx, cmd);
+        List<String> said = List.of();
+        for (int t = 0; t < 20; t++) {
+            said = ctx.computeOnClient(SimWaypointRoomsTests::chatNow);
+            if (said.stream().anyMatch(l -> l.contains(part))) {
+                return;
+            }
+            ctx.waitTicks(1);
+        }
+        check(false, "/" + cmd + " did not say \"" + part + "\": " + said);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<String> chatNow(Minecraft mc) {
+        List<String> out = new ArrayList<>();
+        for (var g : (List<net.minecraft.client.multiplayer.chat.GuiMessage>) dev.testkit.gametest.mod.Mod.field(McCompat.chat(mc), "allMessages")) {
+            out.add(g.content().getString().replaceAll("§.", ""));
+        }
+        return out;
+    }
+
+    private static void ewWant(ClientGameTestContext ctx, String room, String when, String... want) {
+        List<String> got = ctx.computeOnClient(mc -> {
+            List<String> out = new ArrayList<>();
+            for (Object w : (List<?>) ModUnderTest.staticCall(EW + "EtherwarpWaypointsStore", "forRoom",
+                    new Class<?>[]{String.class}, new Object[]{room})) {
+                out.add("#" + dev.testkit.gametest.mod.Mod.field(w, "order") + " " + dev.testkit.gametest.mod.Mod.field(w, "name"));
+            }
+            return out;
+        });
+        check(got.equals(List.of(want)), when + " " + room + " holds " + got + ", want " + List.of(want));
     }
 
     /** /ew import of a real Odin export (file, then export string): counts, positions, his own waypoint kept, a second

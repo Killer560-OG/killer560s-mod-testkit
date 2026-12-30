@@ -32,6 +32,7 @@ public abstract class MixinOutboundPackets {
     private void testkit$tapOutbound(Packet<?> packet, CallbackInfo ci) {
         try {
             PacketWatch.record(packet);
+            dev.testkit.harness.Acted.sent(packet);
             dev.testkit.harness.ClickPrimer.onOutbound(packet);
             dev.testkit.harness.LagSpike.onOutbound(packet);
             dev.testkit.harness.AnswerGate.onOutbound(packet);
