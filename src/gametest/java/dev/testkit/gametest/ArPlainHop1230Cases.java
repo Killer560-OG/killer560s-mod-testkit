@@ -25,20 +25,20 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * 62-argrim-1230-plainhop* (mod manaspend-1230): Auto Routes' short path hops go as a plain teleport, a quarter of the mana.
+ * 62-argrim-1230-plainhop* (mod manaspend-1230): the warp that opens a path goes as a plain teleport, a quarter of the mana.
  * <ul>
- *   <li>plainhop: six saved hops at 150 ms, every second one down from a block: one use a tick as before, the server
- *       makes those down as transmissions (not one whose next hop has no look for a fresh sneak), every landing as predicted.</li>
- *   <li>plainhop-low / -full: a one-hop pair chained behind a warp. With 900 mana it goes one tick later without sneak, with 5,000 in
- *       its own tick as an etherwarp.</li>
- *   <li>plainhop-same-*: his use, menu click, scroll, or a server teleport's accept in a plain hop's own server tick.</li>
+ *   <li>plainhop: five saved hops at 150 ms from a node a server teleport puts him on with no sneak down: the first goes without
+ *       sneak in the tick that answers it, the four behind it as etherwarps, one a tick, the sneak never let go again.</li>
+ *   <li>plainhop-low / -full: a route's warp onto a block, a crypt node there, then a path begun with the sneak still held. With
+ *       900 mana it is let go for one tick and the path's first hop goes plain; with 5,000 all stay etherwarps.</li>
+ *   <li>plainhop-same-*: his use, menu click, scroll, or that teleport's accept in the plain hop's own server tick.</li>
  * </ul>
  */
 final class ArPlainHop1230Cases {
 
     private static final String EXECUTOR = "com.killer560.hub.autoroutes.RouteExecutor";
     private static final String STATS = "playerstats.PlayerStatsFeature";
-    private static final Pattern SENT = Pattern.compile("use sent \\((#1 ETHERWARP|#2 PATH hop 1)\\) at tick (\\d+)");
+    private static final Pattern SENT = Pattern.compile("use sent \\(#3 PATH hop (\\d+)\\) at tick (\\d+)");
 
     private static final int F = GrimAutoRoutesTests.F;
     /** Where the path stands: block x, feet y, block z. From a block six up onto the floor four away goes without sneak. */
@@ -174,13 +174,33 @@ final class ArPlainHop1230Cases {
         return false;
     }
 
-    /** Six hops, every second one down from a block; {@code act}: his own in the plain hops' ticks. */
+    /** The server puts him on the path's first node, a block six up, with no sneak down. False when the route did not start. */
+    private static boolean open(Session c) {
+        ClientGameTestContext ctx = c.ctx();
+        GrimAutoRoutesTests.tpRel(ctx, 8.5, 12.5, 0f, 0f);
+        ctx.waitTicks(30);
+        Vec3 on = ctx.computeOnClient(mc -> {
+            Object frame = ModUnderTest.staticCall("com.killer560.hub.autoroutes.RouteCoords$Frame", "current");
+            return (Vec3) ModUnderTest.staticCall("com.killer560.hub.autoroutes.RouteCoords", "toReal", new Class<?>[]{
+                    frame.getClass(), double.class, double.class, double.class}, new Object[]{frame, SPOTS[1][0] + 0.5,
+                    (double) SPOTS[1][1], SPOTS[1][2] + 0.5});
+        });
+        c.hx().call("dungeon.tp", "x", on.x, "y", on.y, "z", on.z, "yaw", 0f, "pitch", 20f);
+        boolean ran = false;
+        for (int i = 0; i < 40 && !ran; i++) {
+            ctx.waitTicks(1);
+            ran = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(EXECUTOR, "isRunning"));
+        }
+        return ran;
+    }
+
+    /** Five hops, the first down from a block; {@code act}: his own in that hop's tick. */
     private static void chain(Session c, SameTick.Act act) {
         ClientGameTestContext ctx = c.ctx();
         Consumer<Packet<?>> before = PacketTrace.tap;
         SameTick st = null;
         try {
-            JsonObject src = path(act == SameTick.Act.TP ? 1 : 0, SPOTS.length - 1);
+            JsonObject src = path(1, SPOTS.length - 1);
             src.addProperty("start", true);
             stage(c, List.of(src, node("PATH", SPOTS[SPOTS.length - 1])));
             ctx.runOnClient(mc -> Latency.install(150));
@@ -200,9 +220,6 @@ final class ArPlainHop1230Cases {
             }
             tick = 0;
             shift = false;
-            if (act != SameTick.Act.TP) {
-                GrimAutoRoutesTests.warpOnto(ctx, 6.5, 10.5, 6, 6);
-            }
             if (act != null) {
                 st = ctx.computeOnClient(mc -> {
                     SameTick s = SameTick.start(act, 1, p -> p instanceof ServerboundUseItemPacket && !shift, 0, 4);
@@ -214,25 +231,14 @@ final class ArPlainHop1230Cases {
                     return s;
                 });
             }
-            boolean landed = act != SameTick.Act.TP && waitAt(ctx, SPOTS[SPOTS.length - 1], 400);
-            for (int round = 0; round < 4 && act == SameTick.Act.TP && st.both() == 0; round++) {
-                // Put on the start node with no sneak: its first hop goes in the tick that answers this teleport.
-                GrimAutoRoutesTests.tpRel(ctx, 8.5, 12.5, 0f, 0f);
-                ctx.waitTicks(30);
-                Vec3 on = ctx.computeOnClient(mc -> {
-                    Object frame = ModUnderTest.staticCall("com.killer560.hub.autoroutes.RouteCoords$Frame", "current");
-                    return (Vec3) ModUnderTest.staticCall("com.killer560.hub.autoroutes.RouteCoords", "toReal", new Class<?>[]{
-                            frame.getClass(), double.class, double.class, double.class}, new Object[]{frame, SPOTS[1][0] + 0.5,
-                            (double) SPOTS[1][1], SPOTS[1][2] + 0.5});
-                });
-                c.hx().call("dungeon.tp", "x", on.x, "y", on.y, "z", on.z, "yaw", 0f, "pitch", 20f);
-                landed = waitAt(ctx, SPOTS[SPOTS.length - 1], 200);
+            boolean landed = false;
+            for (int round = 0; round < (act == null ? 1 : 6) && (st == null || st.both() == 0); round++) {
+                landed = open(c) && waitAt(ctx, SPOTS[SPOTS.length - 1], 200);
             }
             ctx.waitTicks(20);
             List<int[]> uses = uses();
-            List<int[]> route = uses.subList(Math.min(1, uses.size()), uses.size());
             int plain = GrimAutoRoutesTests.delta(stats, "transmissions");
-            int ether = GrimAutoRoutesTests.delta(stats, "etherwarps") - 1;   // less his hand's, onto the start
+            int ether = GrimAutoRoutesTests.delta(stats, "etherwarps");
             int hops = count(ctx, "plainHops") - plain0;
             int broken = count(ctx, "zeroPingBroken") - broken0;
             String line = (act == null ? "alone" : act.name()) + ": uses" + show(uses) + "; plain hops " + hops + ", server "
@@ -241,12 +247,12 @@ final class ArPlainHop1230Cases {
             c.note(line);
             check(hops > 0 && plain > 0, "no hop went without sneak: " + line);
             if (act == null) {
-                check(route.size() == SPOTS.length - 1 && plain + ether == route.size() && plain == hops && plain >= 2, "not one use and one landing a hop: " + line);
-                int slow = 0;
-                for (int i = 1; i < route.size(); i++) {
-                    slow += route.get(i)[0] - route.get(i - 1)[0] == 1 ? 0 : 1;
+                check(uses.size() == SPOTS.length - 2 && plain == 1 && hops == 1 && ether == uses.size() - 1, "not one plain "
+                        + "teleport and an etherwarp for every other hop: " + line);
+                for (int i = 0; i < uses.size(); i++) {
+                    check(uses.get(i)[1] == (i == 0 ? 0 : 1), "the sneak was let go between two chained warps: " + line);
+                    check(uses.get(i)[0] == uses.get(0)[0] + i, "a hop did not go on its tick: " + line);
                 }
-                check(slow == 0, slow + " gap(s) longer than a tick: " + line);
                 check(broken == 0, "a landing was not as predicted: " + line);
             }
             if (act != SameTick.Act.USE) {   // his use with the item in hand is a warp of his own
@@ -274,7 +280,7 @@ final class ArPlainHop1230Cases {
         }
     }
 
-    /** A one-hop pair down from a block, chained behind the warp onto that block (so the sneak is heard), {@code mana} on the bar. */
+    /** A path begun with the route's sneak held from a warp some ticks ago, {@code mana} on the bar. */
     private static void first(Session c, long mana) {
         ClientGameTestContext ctx = c.ctx();
         try {
@@ -283,30 +289,35 @@ final class ArPlainHop1230Cases {
             up.addProperty("pitch", (float) pitch(SPOTS[0], SPOTS[1]));
             up.addProperty("landing", feet(SPOTS[1], 0.05));
             up.addProperty("start", true);
-            stage(c, List.of(up, path(1, 2), node("PATH", SPOTS[2])));
+            List<JsonObject> nodes = new ArrayList<>(List.of(up));
+            nodes.add(node("CRYPT", SPOTS[1]));
+            nodes.add(path(1, 3));
+            nodes.add(node("PATH", SPOTS[3]));
+            stage(c, nodes);
+            c.hx().give(1, "minecraft:iron_sword[custom_data={id:\"HYPERION\",ability_scroll:[\"IMPLOSION_SCROLL\",\"WITHER_SHIELD_SCROLL\",\"SHADOW_WARP_SCROLL\"]},unbreakable={}]");
             ctx.waitTicks(20);
             stop(ctx);
             JsonObject stats = GrimAutoRoutesTests.stats();
             long mark = LogTap.mark();
             GrimAutoRoutesTests.warpOnto(ctx, 6.5, 10.5, 6, 6, () -> Mod.setField(STATS, "manaSeen", mana));
-            boolean landed = waitAt(ctx, SPOTS[2], 100);
+            boolean landed = waitAt(ctx, SPOTS[3], 200);
             ctx.waitTicks(10);
             int plain = GrimAutoRoutesTests.delta(stats, "transmissions");
-            int[] at = {-1, -1};
+            int[] at = {-1, -1, -1};
             for (String l : LogTap.since(mark)) {
                 Matcher m = SENT.matcher(l);
                 if (m.find()) {
-                    at[m.group(1).startsWith("#1") ? 0 : 1] = Integer.parseInt(m.group(2));
+                    at[Integer.parseInt(m.group(1))] = Integer.parseInt(m.group(2));
                 }
             }
             boolean low = mana < 1_000L;
-            String line = String.format(Locale.ROOT, "%d mana: warp on route tick %d, the hop behind it on %d, %d transmission(s), "
-                    + "landed %s", mana, at[0], at[1], plain, landed);
+            String line = String.format(Locale.ROOT, "%d mana: first hop on route tick %d, the next on %d, %d transmission(s), "
+                    + "landed %s", mana, at[1], at[2], plain, landed);
             System.out.println("[62-argrim-1230-plainhop] " + line);
             c.note(line);
-            check(landed && at[0] >= 0 && at[1] >= 0, "the hop did not land: " + line);
-            check(plain == (low ? 1 : 0), "want " + (low ? "a plain teleport: " : "an etherwarp: ") + line);
-            check(at[1] - at[0] == (low ? 2 : 1), "the hop did not go on its tick: " + line);
+            check(landed && at[1] >= 0 && at[2] >= 0, "the path was not flown: " + line);
+            check(plain == (low ? 1 : 0), "want " + (low ? "a plain teleport: " : "etherwarps: ") + line);
+            check(at[2] - at[1] == 1, "the hop behind it did not go on its tick: " + line);
             check(c.scenario().flags().isEmpty(), "GrimAC flagged: " + c.scenario().flags());
         } finally {
             stop(ctx);
