@@ -5,8 +5,6 @@ import static dev.testkit.gametest.GrimAutoRoutesTests.F;
 import com.google.gson.JsonObject;
 import dev.testkit.gametest.hx.Session;
 import dev.testkit.gametest.mod.Mod;
-import dev.testkit.harness.LogTap;
-import dev.testkit.harness.ModUnderTest;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
