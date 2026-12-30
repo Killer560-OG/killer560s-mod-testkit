@@ -334,6 +334,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxPartyFloor1104Cases.register(s);
                     PartyWords1229Cases.register(s);
                     HxHypLanding1229Cases.register(s);
+                    HxAhead1230Cases.register(s);
                     HxLagCost1225Cases.register(s); // 1225-hx-lag-cost (mod lagcost-1225)
                     HxOfficerCmd1118Cases.register(s);
                     // Resume Held Break After Menus (1103-mining-hold-*, mod mithril-hold-1103).
