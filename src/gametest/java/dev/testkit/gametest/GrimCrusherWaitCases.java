@@ -114,7 +114,7 @@ final class GrimCrusherWaitCases {
                     case OPEN_CLICK -> "container_click";
                     default -> "accept_teleportation";
                 };
-                check(wire.stream().anyMatch(x -> x.type().endsWith(":" + his)), "WireCapture: his " + his + " never went out");
+                check(wire.stream().anyMatch(x -> x.type().endsWith(":" + his)), "WireCapture: his " + his + " never went out; sent " + wire.stream().map(x -> x.type()).distinct().toList() + " in " + wire.size() + " packets");
                 check(together(wire, his) != rests, "WireCapture: a use_item and his " + his + (rests ? " shared a client tick: "
                         : " never shared a client tick: ") + ticksWith(wire));
             }
