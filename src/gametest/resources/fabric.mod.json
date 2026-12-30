@@ -344,6 +344,7 @@
 			"dev.testkit.gametest.SimTttRearm1229Tests",
 			"dev.testkit.gametest.SimTttChest1130Tests",
 			"dev.testkit.gametest.SimLeaveWaits1129Tests",
+			"dev.testkit.gametest.SimWaterGaps1230Tests",
 			"dev.testkit.gametest.SimPuzzleEnded1223Tests",
 			"dev.testkit.gametest.SimAcSlow1121Tests",
 			"dev.testkit.gametest.SimAcLooking1127$Tagless",
