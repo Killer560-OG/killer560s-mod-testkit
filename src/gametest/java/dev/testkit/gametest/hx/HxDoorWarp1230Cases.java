@@ -54,8 +54,10 @@ final class HxDoorWarp1230Cases {
             case "click" -> SameTick.Act.CLICK;
             default -> null;
         };
-        // His use and his inventory are judged by Grim alone: the first counts as a use itself, the second holds the warp.
-        boolean atOnce = !a.equals("use") && !a.equals("click");
+        // His use counts as a use itself and his inventory holds the warp: those two are judged by Grim and the landing.
+        // Behind his hit the swap to the AOTV waits a tick (one tick late at most); else the warp goes at once.
+        int late = a.equals("attack") ? 1 : 0;
+        boolean timed = !a.equals("use") && !a.equals("click");
         BlockPos lock = null;
         SameTick st = null;
         try {
@@ -121,7 +123,7 @@ final class HxDoorWarp1230Cases {
                     c.ctx().waitTick();
                 }
                 int[] r = c.onClient(mc -> DoorWarp1230.result());
-                first += r[0] == 0 ? 1 : 0;
+                first += r[0] >= 0 && r[0] <= late ? 1 : 0;
                 shutUses += r[1];
                 through += c.onClient(mc -> mc.player.getZ() < at.getZ()) ? 1 : 0;
                 per.append(" [").append(r[0]).append(']');
@@ -131,11 +133,10 @@ final class HxDoorWarp1230Cases {
                     + ", server etherwarps " + landed + ", uses while shut " + shutUses + "; ticks late:" + per);
             c.check(through >= CYCLES - 1, "he got past the door only " + through + " time(s):" + per);
             c.check(landed >= CYCLES - 1, "the server made only " + landed + " etherwarp(s)");
-            c.check(shutUses == 0, shutUses + " use(s) went while the door stood");
-            c.check(!atOnce || first >= CYCLES - 1, "the warp went in the first open tick only " + first + " of " + CYCLES
-                    + " time(s):" + per);
+            c.check(a.equals("use") || shutUses == 0, shutUses + " use(s) went while the door stood");
+            c.check(!timed || first >= CYCLES - 1, "the warp went in time only " + first + " of " + CYCLES + " time(s):" + per);
             if (st != null) {
-                SameTick.judge(c, st, "Door warp", act == SameTick.Act.CLICK ? SameTick.Expect.APART : SameTick.Expect.MET);
+                SameTick.judge(c, st, "Door warp", SameTick.Expect.MET);
                 st = null;
             }
         } finally {

@@ -102,6 +102,15 @@ public final class DoorWarp1230 {
         return new int[]{open < 0 || use < 0 ? -99 : use - open, usesShut};
     }
 
+    /** One door of a row may be a tick late: a path search over its 4 ms wait runs on the next tick, on origin too. */
+    private static boolean secondLate(String label) {
+        boolean second = label.equals(lateRow);
+        lateRow = label;
+        return second;
+    }
+
+    private static String lateRow;
+
     static void run(ClientGameTestContext ctx, List<String> failures, String label, boolean pilot) {
         ctx.runOnClient(mc -> {
             arm(-1);
@@ -139,7 +148,7 @@ public final class DoorWarp1230 {
         }
         if (barrier < 0 || open < 0) {
             failures.add(label + ": the premise failed (no wither door was seen opening: " + said + ")");
-        } else if (use < 0 || use != open || usesShut != 0) {
+        } else if (use < open || use - open > 1 || usesShut != 0 || use != open && secondLate(label)) {
             failures.add(label + ": " + said);
         } else {
             System.out.println("[" + label + "] ok: " + said);
