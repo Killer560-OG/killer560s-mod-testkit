@@ -130,7 +130,7 @@ final class TurnSneak1229Cases {
         }
     }
 
-    /** Seven levers round him with his inventory click, or a teleport onto his own spot, every fourth tick. */
+    /** Seven levers round him with his inventory click until it meets a lever click, or a teleport onto his own spot every fourth tick. */
     private static void around(Session c, SameTick.Act act) {
         ClientGameTestContext ctx = c.ctx();
         GrimAutoRoutesTests.resetRoutes(ctx);
@@ -144,11 +144,11 @@ final class TurnSneak1229Cases {
         GrimAutoRoutesTests.setBlocks(ctx, levers);
         GrimAutoRoutesTests.tpRel(ctx, 15.5, z + 0.5, 0f, 0f);
         ctx.waitTicks(10);
-        float[] look = ctx.computeOnClient(mc -> new float[]{mc.player.getYRot(), mc.player.getXRot()});
-        SameTick st = ctx.computeOnClient(mc -> SameTick.start(act, 4, p -> p instanceof ServerboundUseItemOnPacket, 7, 8)
-                // From the tick the body turns for the first lever: a free phase can keep every click of his between two of the aura's.
-                .armedBy(() -> act != SameTick.Act.OPEN_CLICK || Math.abs(net.minecraft.util.Mth.wrapDegrees(mc.player.getYRot() - look[0])) > 1f
-                        || Math.abs(mc.player.getXRot() - look[1]) > 1f));
+        // His menu click in every tick until one shares the aura's: every 4th could keep between two of its clicks for good.
+        SameTick st = ctx.computeOnClient(mc -> {
+            SameTick t = SameTick.start(act, act == SameTick.Act.OPEN_CLICK ? 1 : 4, p -> p instanceof ServerboundUseItemOnPacket, 7, 8);
+            return act == SameTick.Act.OPEN_CLICK ? t.untilMet(40) : t;
+        });
         try {
             ctx.runOnClient(mc -> {
                 ModUnderTest.staticCall(AURA, "reset", new Class<?>[]{String.class}, new Object[]{"testkit turnsneak " + act});
