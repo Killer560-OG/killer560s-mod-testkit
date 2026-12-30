@@ -1832,7 +1832,10 @@ public final class SimPuzzleSolveTests {
                 caseExtra.beforeAutoOn(ctx);
             }
             countEarlyWorking(ctx);
-            ctx.runOnClient(mc -> configure(true, true));
+            ctx.runOnClient(mc -> {
+                configure(true, true);
+                dev.testkit.gametest.mod.Needs.need("puzzle", spec.slug());
+            });
             if (atMapDoor) {
                 // Stands in for the Interactive Map's path ending here: ClearExecutor moves these three when a path ends
                 // where it planned, and Auto Boulder's map trigger reads them (fixture, see BoulderMapDoor).

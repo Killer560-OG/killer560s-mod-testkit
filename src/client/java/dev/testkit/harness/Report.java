@@ -93,7 +93,7 @@ public final class Report {
      */
     public static synchronized void caseFinished(String name, String status, String anticheat, String detail,
                                                  List<String> serverLines, List<String> clientLines) {
-        String idle = status.equals("SKIP") || status.equals("FAIL") ? null : Acted.finished(name);
+        String idle = status.equals("SKIP") || status.equals("FAIL") ? Acted.dropped(name) : Acted.finished(name);
         if (idle != null) {
             status = "FAIL";
             detail = idle;

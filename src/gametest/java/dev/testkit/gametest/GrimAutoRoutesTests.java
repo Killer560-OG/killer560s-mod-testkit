@@ -22158,6 +22158,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         float yaw = (float) Math.toDegrees(Math.atan2(-(tx + 0.5 - fx), tz + 0.5 - fz));
         tpRel(ctx, fx, fz, yaw, 0f);
         ctx.waitTicks(10);
+        ctx.runOnClient(mc -> dev.testkit.gametest.mod.Needs.need("autoroutes", "62-argrim-"));
         ctx.getInput().holdKey(o -> o.keyUp);
         try {
             waitFor(ctx, 40, () -> ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(EXECUTOR, "isRunning")));

@@ -562,6 +562,7 @@ public class Ap3RuntimeTests implements FabricClientGameTest {
             ModUnderTest.staticCall(EXEC, "stop", new Class<?>[]{String.class}, new Object[]{"test lane"});
             ModUnderTest.staticCall(FEATURE, "setForceDungeon", new Class<?>[]{boolean.class}, new Object[]{true});
             setChain();
+            dev.testkit.gametest.mod.Needs.need("ap3", "63-ap3-");
             return null;
         });
         // Slot 1 is meant to be empty: an item picked up off the world (wildflowers, 2026-10-18) made every Block case
