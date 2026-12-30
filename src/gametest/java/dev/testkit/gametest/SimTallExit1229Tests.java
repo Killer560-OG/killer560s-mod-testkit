@@ -28,7 +28,8 @@ import java.util.concurrent.atomic.AtomicReference;
  *   <li>-r0, -r90, -r180, -r270: with the Dungeon Breaker, the room at each turn; the two blocks are really dug.</li>
  *   <li>-nobreaker: none in the hotbar, no block dug.</li>
  *   <li>-fallback: a block of the way turns to bedrock on the server once the trip is under way: he still arrives.</li>
- *   <li>-room: into the next room, so what comes after the door is searched while he falls.</li>
+ *   <li>-room: into the next room, with the Interactive Map open all the way: what comes after the door is
+ *       searched while he falls, and a screen only the client knows of holds no dig.</li>
  * </ul>
  * A door over its limit in which a tick came late is flown again once.
  */
@@ -169,6 +170,12 @@ public class SimTallExit1229Tests implements FabricClientGameTest {
         ctx.runOnClient(mc -> {
             mc.player.getInventory().setSelectedSlot(0);
             if (room) {
+                try {
+                    dev.testkit.compat.McCompat.setScreen(mc, (net.minecraft.client.gui.screens.Screen)
+                            Mod.cls("livemap.InteractiveMapScreen").getConstructor(boolean.class).newInstance(true));
+                } catch (ReflectiveOperationException e) {
+                    throw new IllegalStateException(e);
+                }
                 ModUnderTest.staticCall("com.killer560.hub." + CLEAR, "etherPathToTile", new Class<?>[]{BlockPos.class, int.class,
                         Runnable.class}, new Object[]{goal, ROOMS[i], null});   // as a click on the room on the map
             } else {
@@ -199,7 +206,15 @@ public class SimTallExit1229Tests implements FabricClientGameTest {
         did.add(line);
         System.out.println("[" + PREFIX + c + "] " + line);
         ctx.waitTicks(12);
-        ctx.runOnClient(mc -> Mod.staticCall(CLEAR, "cancel"));
+        boolean mapUp = ctx.computeOnClient(mc -> {
+            boolean up = dev.testkit.compat.McCompat.screen(mc) != null;
+            Mod.staticCall(CLEAR, "cancel");
+            dev.testkit.compat.McCompat.setScreen(mc, null);
+            return up;
+        });
+        if (room && !mapUp) {
+            bad.add(line + ": the map closed on the way (nothing tested under it)");
+        }
         worstGapMs = stalled;
         if (c.equals("fallback")) {
             if (ticks >= SLOW) {
