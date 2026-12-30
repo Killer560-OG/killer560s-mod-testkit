@@ -900,6 +900,8 @@ public class FairySoulTests implements FabricClientGameTest {
                             resetKnobs();
                         }
                         // setup's found-log reset stopped the guide that came up on its first arrival: arrive again
+                        // the last case's line must not pass for this one's
+                        ctx.runOnClient(mc -> Mod.setField("com.killer560.hub.pathfinding.PathWorldRenderer", "lastLineStart", null));
                         hx.tab(List.of("Area: Somewhere Else", "Profile: Test"), null, null);
                         ctx.waitTicks(30);
                         hx.tab(List.of("Area: Hub", "Profile: Test"), null, null);
