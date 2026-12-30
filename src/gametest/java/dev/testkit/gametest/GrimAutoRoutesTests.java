@@ -1066,6 +1066,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             s.test("62-argrim-autoclear", GrimAutoRoutesTests::caseAutoClear);
             s.test("62-argrim-1223-autoclear-keep-slot", c -> caseAutoClear(c, null, false, true));
             RoomPairs1222Cases.register(s); // two automations at once in a clear (1222-pairs-*)
+            ArPlainHop1230Cases.register(s); // a path's short hops without sneak (62-argrim-1230-plainhop*)
             LateChest1229Cases.register(s); // a chest window 2.5 and 5 s late (62-argrim-1229-latechest*)
             TurnSneak1229Cases.register(s); // the aura turn and the route sneak go ahead (62-argrim-1229-turnsneak*)
             SneakAhead1229Cases.register(s); // a stacked warp's sneak goes while its boom or breaker waits (62-argrim-1229-turnsneak-warp*)
@@ -8429,7 +8430,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     }
 
     /** A PATH node at {@code pts[from]} whose saved hops fly the chain's points up to {@code to} (a point, or END). */
-    private static JsonObject pathSource(int[][] pts, int from, int[] to, int count, boolean start) {
+    static JsonObject pathSource(int[][] pts, int from, int[] to, int count, boolean start) {
         JsonObject o = node("PATH", pts[from][0], pts[from][1], 0f, 0f);
         o.addProperty("planFrom", String.format(Locale.US, "%.6f %.6f %.6f", pts[from][0] + 0.5, (double) F, pts[from][1] + 0.5));
         o.addProperty("planTo", String.format(Locale.US, "%.6f %.6f %.6f", to[0] + 0.5, (double) F, to[1] + 0.5));
@@ -8781,7 +8782,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 stopLine |= l.contains("[AutoRoutes] Stopped: ") && !l.contains("[AutoRoutes] Stopped: null");
             }
             int oneTick = (int) chain.gaps().stream().filter(g -> g == 1).count();
-            int serverWarps = delta(before, "etherwarps");
+            int serverWarps = serverWarps(before, m);
             int chained = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(EXECUTOR, "zeroPingChained")) - chained0;
             int confirmed = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(EXECUTOR, "zeroPingConfirmed")) - confirmed0;
             int broken = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(EXECUTOR, "zeroPingBroken")) - broken0;
@@ -22154,7 +22155,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
 
     /** The mod's own plain (no sneak) teleports logged since {@code mark}: its short hops use one when it lands just as well. */
     private static int plainWarps(long mark) {
-        return (int) LogTap.since(mark).stream().filter(l -> l.contains("[Path] Warp: plain teleport onto")).count();
+        return (int) LogTap.since(mark).stream().filter(l -> l.contains("[Path] Warp: plain teleport onto")
+                || l.contains("| plain teleport, no sneak")).count();
     }
 
     /** Server-made warps: etherwarps, plus the transmissions the mod's plain teleports account for (never his own). */
@@ -22231,7 +22233,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     }
 
     /** {@code beforeUse} runs on the client right before the use key is pressed. */
-    private static void warpOnto(ClientGameTestContext ctx, double sx, double sz, int tx, int tz, Runnable beforeUse) {
+    static void warpOnto(ClientGameTestContext ctx, double sx, double sz, int tx, int tz, Runnable beforeUse) {
         int fx = (int) Math.floor(sx);
         int fz = (int) Math.floor(sz);
         tpRel(ctx, sx, sz, relYawTo(fx, fz, tx, tz), pitchTo(fx, fz, tx, tz));
