@@ -43,9 +43,8 @@ import java.util.Set;
  *       server teleport (relative rotation, so the camera is untouched) - a position packet and its confirmation, as
  *       Hypixel does. Same walk as {@code TeleportUtils.traverseVoxels}, except "passable" here means "no collision
  *       box" rather than the mod's block list; the two agree for every block the scenarios use.</li>
- *   <li><b>Instant Transmission</b>: the same items without sneak: along the look in quarter-block steps, up to
- *       8 + tuners, to the last block-centered spot the player's box fits ({@code SimAbilities.dashTarget}'s level
- *       walk, without its settle-on-blocked-vertical refinements).</li>
+ *   <li><b>Instant Transmission</b>: the same items without sneak: along the look in whole blocks, up to
+ *       8 + tuners ({@link #transmission}).</li>
  *   <li><b>Superboom</b>: a START_DESTROY_BLOCK (left click) or a use on a block with {@code SUPERBOOM_TNT} /
  *       {@code INFINITE_SUPERBOOM_TNT}: the cracked stone bricks hit and every cracked stone brick connected to it
  *       within two blocks are destroyed; vanilla's own break / TNT placement is canceled.</li>
@@ -608,7 +607,7 @@ public final class HxAbilities {
     }
 
     /**
-     * The plain teleport as measured on Hypixel (960 of 968 recorded landings): whole blocks along the look from the eye. At
+     * The plain teleport and the Wither Impact dash as measured on Hypixel (99 in 100 of the recorded landings): whole blocks along the look from the eye. At
      * each one the feet go in the block under it when that is free and seen from the eye, else in the block itself with head
      * room over it; the first block that is taken or out of sight ends it. Carpets and ladders do not count.
      */
@@ -671,7 +670,7 @@ public final class HxAbilities {
      * one nor leaves a mob to one.
      */
     private static void witherImpact(ServerPlayer sp) {
-        witherDash(sp, 10.0);
+        transmission(sp, 10.0);
         ServerLevel level = (ServerLevel) sp.level();
         Vec3 centre = sp.position().add(0, sp.getBbHeight() / 2.0, 0);
         double r = 6.0;
@@ -695,54 +694,6 @@ public final class HxAbilities {
         if (hit > 0) {   // Hypixel's line; the use's own answer goes out behind it, at the end of the server tick
             sp.sendSystemMessage(net.minecraft.network.chat.Component.literal(String.format(java.util.Locale.US,
                     "Your Implosion hit %d %s for %,.1f damage.", hit, hit == 1 ? "enemy" : "enemies", hit * 10_000.0)));
-        }
-    }
-
-    /**
-     * The Wither Impact dash with the one refinement of {@code SimAbilities.dashTarget} that matters for a look a little
-     * below level (measured on Hypixel: 35 degrees down moved him 1.6 blocks at the SAME height): once the look drives
-     * him into the floor he settles at his own height and carries on along the look, as far as the eye's own look
-     * reaches.
-     */
-    private static void witherDash(ServerPlayer sp, double range) {
-        Level level = sp.level();
-        Vec3 dir = look(sp.getYRot(), sp.getXRot());
-        Vec3 from = sp.position();
-        AABB box = sp.getBoundingBox();
-        Vec3 eye = sp.getEyePosition();
-        var eyeHit = level.clip(new net.minecraft.world.level.ClipContext(eye, eye.add(dir.scale(range)),
-                net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, sp));
-        double settledLimit = eyeHit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK
-                ? eyeHit.getLocation().distanceTo(eye) : range;
-        Vec3 best = null;
-        Double lockedY = null;
-        for (double d = 0.25; d <= range + 1.0e-6; d += 0.25) {
-            if (lockedY != null && d > settledLimit + 1.0e-6) {
-                break;
-            }
-            Vec3 full = from.add(dir.scale(d));
-            Vec3 candidate = new Vec3(Math.floor(full.x) + 0.5, lockedY == null ? Math.floor(full.y) : lockedY,
-                    Math.floor(full.z) + 0.5);
-            if (candidate.equals(best)) {
-                continue;
-            }
-            if (level.noCollision(sp, box.move(candidate.subtract(from)))) {
-                best = candidate;
-                continue;
-            }
-            if (lockedY == null) {
-                Vec3 level0 = new Vec3(candidate.x, Math.floor(from.y), candidate.z);
-                if (level.noCollision(sp, box.move(level0.subtract(from)))) {
-                    lockedY = level0.y;
-                    best = level0;
-                    continue;
-                }
-            }
-            break;
-        }
-        if (best != null && best.distanceToSqr(from) > 0.01) {
-            teleport(sp, best.x, best.y, best.z);
-            transmissions++;
         }
     }
 
