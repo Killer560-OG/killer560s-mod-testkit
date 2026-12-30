@@ -373,6 +373,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.runOffClient(ctx, "1223-logic-ap-roomtimes", AdaptiveEst1129Cases::roomTimes);
         LogicCase.runOffClient(ctx, "1224-logic-ap-userstop", ApUserStop1224Cases::userStop);
         LogicCase.run(ctx, "1225-logic-ap-paused-mark", ApPaused1225Cases::dropped);
+        LogicCase.run(ctx, "1230-logic-ap-laststep", ApPaused1225Cases::lastStep);
         LogicCase.runOffClient(ctx, "1216-logic-costsamples-coalesce", CostSamplesCoalesce1216Cases::coalesce);
         LogicCase.runOffClient(ctx, "1222-logic-costsamples-early", SharedLoss1222Cases::costSamplesEarly);
         LogicCase.runOffClient(ctx, "1222-logic-practice-early", SharedLoss1222Cases::practiceEarly);
