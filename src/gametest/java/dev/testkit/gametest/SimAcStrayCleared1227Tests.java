@@ -37,7 +37,7 @@ public class SimAcStrayCleared1227Tests implements FabricClientGameTest {
         roomState(ctx, "clearRoom", p.a());
         UUID[] a1 = SimAcStraySolved1129Tests.spawn(ctx, p.a(), p.deep());
         UUID[] a2 = SimAcStraySolved1129Tests.spawn(ctx, p.a(), p.deep());
-        UUID[] own = SimAcStraySolved1129Tests.spawn(ctx, p.b(), p.in());
+        UUID[] own = SimAcStraySolved1129Tests.spawn(ctx, p.b(), inside(ctx, p));
         if (a1 == null || a2 == null || own == null) {
             failures.add("setup: could not spawn the three zombies");
             return;
@@ -105,6 +105,15 @@ public class SimAcStrayCleared1227Tests implements FabricClientGameTest {
         if (done.get() == null || took > MAX_TICKS) {
             failures.add("the clear did not end within " + MAX_TICKS + " ticks: " + line);
         }
+    }
+
+    /** B's own mob stands this far past the door: by it, the block to hit it from can be across the door in A. */
+    private static BlockPos inside(ClientGameTestContext ctx, SimAcStraySolved1129Tests.Pair p) {
+        BlockPos at = p.in().offset(p.in().getX() - p.out().getX(), 0, p.in().getZ() - p.out().getZ());
+        BlockPos floor = SimBloodRushTests.onServer(ctx, (level, sp) ->
+                SimAutoClear1020Tests.floorNear(level, at.getX() + 0.5, at.getZ() + 0.5, p.in().getY(), 0, 0));
+        return floor != null && p.b().equals(ctx.computeOnClient(mc ->
+                SimAutoClear1020Tests.roomNameAt(floor.getX() + 0.5, floor.getZ() + 0.5))) ? floor : p.in();
     }
 
     /** The room {@code mob} counts for in Auto Clear's own table, null for none. Client thread. */
