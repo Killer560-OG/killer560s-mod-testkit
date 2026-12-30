@@ -37,7 +37,7 @@ public class SimAcStrayCleared1227Tests implements FabricClientGameTest {
         roomState(ctx, "clearRoom", p.a());
         UUID[] a1 = SimAcStraySolved1129Tests.spawn(ctx, p.a(), p.deep());
         UUID[] a2 = SimAcStraySolved1129Tests.spawn(ctx, p.a(), p.deep());
-        UUID[] own = SimAcStraySolved1129Tests.spawn(ctx, p.b(), p.in());
+        UUID[] own = SimAcStraySolved1129Tests.spawn(ctx, p.b(), inside(ctx, p));
         if (a1 == null || a2 == null || own == null) {
             failures.add("setup: could not spawn the three zombies");
             return;
@@ -70,15 +70,20 @@ public class SimAcStrayCleared1227Tests implements FabricClientGameTest {
                             premise[0] = ctx.computeOnClient(mc -> p.a().equals(home(mc.level, a1[0]))
                                     && p.a().equals(home(mc.level, a2[0])) ? null : "A's mobs lost their home");
                             SimAcLooking1127.kill(ctx, own[0]);
-                            roomState(ctx, "markCleared", p.b());
-                            ctx.runOnClient(mc -> tombToDo(p.b(), p.in().below()));
+                            // One client task: a tick between the two ends the clear before the tomb is there.
+                            ctx.runOnClient(mc -> {
+                                ModUnderTest.staticCall("com.killer560.hub.roomsim.SimRoomState", "markCleared",
+                                        new Class<?>[]{String.class}, new Object[]{p.b()});
+                                tombToDo(p.b(), p.in());   // air: the floor below is tomb stone in some rooms
+                            });
                         }
                     } else if (t - at[2] > HUNG) {
                         ctx.runOnClient(mc -> ModUnderTest.staticCall(AUTO, "cancel"));
                     }
                 });
         long taken = LogTap.since(mark).stream().filter(l -> l.contains("counts as " + p.b() + "'s mob (wandered out)")).count();
-        long tomb = LogTap.since(mark).stream().filter(l -> l.contains("[AutoClear] Prince: ")).count();
+        long tomb = LogTap.since(mark).stream().filter(l -> l.contains("[AutoClear] Prince: tomb at "
+                + p.in().toShortString() + " opened")).count();
         boolean stand = ctx.computeOnClient(mc -> SimAcLooking1127.aliveOnClient(mc, a1[0])
                 && SimAcLooking1127.aliveOnClient(mc, a2[0]));
         int took = r.ticks - at[2];
@@ -100,6 +105,15 @@ public class SimAcStrayCleared1227Tests implements FabricClientGameTest {
         if (done.get() == null || took > MAX_TICKS) {
             failures.add("the clear did not end within " + MAX_TICKS + " ticks: " + line);
         }
+    }
+
+    /** B's own mob stands this far past the door: by it, the block to hit it from can be across the door in A. */
+    private static BlockPos inside(ClientGameTestContext ctx, SimAcStraySolved1129Tests.Pair p) {
+        BlockPos at = p.in().offset(p.in().getX() - p.out().getX(), 0, p.in().getZ() - p.out().getZ());
+        BlockPos floor = SimBloodRushTests.onServer(ctx, (level, sp) ->
+                SimAutoClear1020Tests.floorNear(level, at.getX() + 0.5, at.getZ() + 0.5, p.in().getY(), 0, 0));
+        return floor != null && p.b().equals(ctx.computeOnClient(mc ->
+                SimAutoClear1020Tests.roomNameAt(floor.getX() + 0.5, floor.getZ() + 0.5))) ? floor : p.in();
     }
 
     /** The room {@code mob} counts for in Auto Clear's own table, null for none. Client thread. */
