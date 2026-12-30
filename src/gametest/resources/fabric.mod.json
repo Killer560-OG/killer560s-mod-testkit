@@ -423,6 +423,7 @@
 			"dev.testkit.gametest.SimTrapCredit1202Tests",
 			"dev.testkit.gametest.SimTrapPearlSpread1129Tests",
 			"dev.testkit.gametest.SimTrapPearlBack1222Tests",
+			"dev.testkit.gametest.SmoothFirm1229Tests",
 			"dev.testkit.gametest.SimTrapPearlLag1229Tests",
 			"dev.testkit.gametest.SimKeyRoomWalkWarp1229Tests",
 			"dev.testkit.gametest.SimTrapNoWarp1129Tests",
