@@ -96,8 +96,9 @@ final class BoomAnswer1230Cases {
                         bad.add(act + " never went in (nothing tested)");
                     }
                     report += " | shared tick(s) " + st.both();
-                    if (act != SameTick.Act.TP && st.both() == 0) {
-                        bad.add(act + " never shared a tick with the tap");
+                    // The mod holds the tap for his click or attack and goes beside his swap or menu click: one of the two must show.
+                    if (act != SameTick.Act.TP && !report.matches("(?s).*(his input in a feature tick x[1-9]|held its act for his x[1-9]).*")) {
+                        bad.add(act + " never met the tap");
                     }
                     st = null;
                 }
