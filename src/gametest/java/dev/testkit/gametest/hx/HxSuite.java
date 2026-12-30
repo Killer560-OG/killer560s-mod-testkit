@@ -44,6 +44,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxBloodDoor1223Cases.register(s);
                     HxDoorCrouch1230Cases.register(s); // 1230-hx-doorcrouch-* (mod door-crouch-1230)
                     HxDoorWarp1230Cases.register(s); // 1230-hx-doorwarp-* (mod doorwarp-1230)
+                    HxRotPlace1230Cases.register(s); // 1230-hx-rotplace-* (mod flake-witherdoor-rotplace-1230)
                     HxStandEye1123Cases.register(s);
                     HxHalfTaken1222Cases.register(s);
                     HxStray1125Cases.register(s);
