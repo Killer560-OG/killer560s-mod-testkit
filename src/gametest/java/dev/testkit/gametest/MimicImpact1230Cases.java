@@ -33,6 +33,7 @@ final class MimicImpact1230Cases {
             return;
         }
         Pairs1222.both(s, "62-argrim-1230-mimicimpact", MimicImpact1230Cases::run);
+        Pairs1222.both(s, "62-argrim-1230-mimicimpact-onspot", MimicImpact1230Cases::onSpot);
     }
 
     private static void killMimic(ClientGameTestContext ctx, String mode) {
@@ -106,13 +107,52 @@ final class MimicImpact1230Cases {
             GrimAutoRoutesTests.check(!GrimAutoRoutesTests.logHas(m, "Server correction"),
                     "the Wither Impact's own move was called a server correction");
             GrimAutoRoutesTests.check(landed != null, "the warp never landed");
-            GrimAutoRoutesTests.check(GrimAutoRoutesTests.logHas(m, "own Wither Impact"),
+            GrimAutoRoutesTests.check(GrimAutoRoutesTests.logHas(m, "cast on the spot"),
                     "the cast's answer did not arrive behind the warp (nothing tested)");
             GrimAutoRoutesTests.check(uses == 2, uses + " use_item, want the cast and one warp");
             GrimAutoRoutesTests.noteFlags(c, s);
         } finally {
             ctx.runOnClient(mc -> Latency.remove());
             killMimic(ctx, "OFF");
+            GrimAutoRoutesTests.resetRoutes(ctx);
+        }
+    }
+
+    /**
+     * The same move from a warp onto the block he stands on: taken as landed at once, its answer arrives behind the next
+     * warp and is that warp's own, not a correction.
+     */
+    private static void onSpot(Session c) {
+        ClientGameTestContext ctx = c.ctx();
+        GrimAutoRoutesTests.resetRoutes(ctx);
+        GrimAutoRoutesTests.arena(ctx, false);
+        try {
+            JsonObject down = GrimAutoRoutesTests.ew(10, 22, 10, 22, true);
+            down.addProperty("pitch", 90f);
+            JsonObject again = GrimAutoRoutesTests.ew(10, 22, 10, 22, false);
+            again.addProperty("pitch", 90f);
+            // A short wait of its own, so the second warp's late answer arrives while this one is out.
+            JsonObject on = GrimAutoRoutesTests.ew(10, 22, 10, 15, false);
+            on.addProperty("awaitEnabled", true);
+            on.addProperty("await", "DELAY");
+            on.addProperty("amount", 150);
+            GrimAutoRoutesTests.writeRoute(ctx, List.of(down, again, on));
+            long m = LogTap.mark();
+            GrimAutoRoutesTests.startSampling(ctx);
+            ctx.runOnClient(mc -> Latency.install(LATENCY_MS));
+            GrimAutoRoutesTests.walkOnto(ctx, 7.5, 22.5, 10, 22);
+            Vec3 landed = GrimAutoRoutesTests.waitLanded(ctx, 10, 15, 100);
+            ctx.waitTicks(20);
+            List<GrimAutoRoutesTests.Sample> s = GrimAutoRoutesTests.stopSampling(ctx);
+            c.note("mimicimpact-onspot: landed " + (landed != null));
+            GrimAutoRoutesTests.check(!GrimAutoRoutesTests.logHas(m, "Server correction"),
+                    "the warp's own move onto his spot was called a server correction");
+            GrimAutoRoutesTests.check(landed != null, "the second warp never landed");
+            GrimAutoRoutesTests.check(GrimAutoRoutesTests.logHas(m, "cast on the spot"),
+                    "the first warp's answer did not arrive behind the second (nothing tested)");
+            GrimAutoRoutesTests.noteFlags(c, s);
+        } finally {
+            ctx.runOnClient(mc -> Latency.remove());
             GrimAutoRoutesTests.resetRoutes(ctx);
         }
     }
