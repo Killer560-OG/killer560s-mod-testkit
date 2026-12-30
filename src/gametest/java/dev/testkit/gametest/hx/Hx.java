@@ -151,6 +151,10 @@ public final class Hx implements AutoCloseable {
 
     /** Send one op and wait for its reply. Throws AssertionError with the server's message on failure. */
     public synchronized JsonElement call(String op, JsonObject args) {
+        if ("dungeon.tp".equals(op)) {
+            dev.testkit.gametest.SameTick.announceTeleport(args.get("x").getAsDouble(), args.get("y").getAsDouble(),
+                    args.get("z").getAsDouble());
+        }
         long id = nextId++;
         JsonObject request = new JsonObject();
         request.addProperty("id", id);
