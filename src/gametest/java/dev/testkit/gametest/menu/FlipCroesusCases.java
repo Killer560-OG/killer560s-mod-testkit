@@ -594,6 +594,10 @@ final class FlipCroesusCases {
      * 1M). With F7 switched off under Reroll Floors (control): no reroll, the Obsidian chest is claimed as before.
      */
     static void kismetFirst(Session c, boolean f7On) throws Exception {
+        kismetFirst(c, f7On, 1000, f7On);
+    }
+
+    static void kismetFirst(Session c, boolean f7On, int belowK, boolean reroll) throws Exception {
         MenuKit.reset(c);
         Object prices = c.onClient(mc -> Mod.field(Mod.field("rngmeter.RngMeterEngine", "PRICES"), "bazaarSellPrice"));
         @SuppressWarnings("unchecked")
@@ -606,7 +610,7 @@ final class FlipCroesusCases {
                     .set("croesus.CroesusConfig", "AutoKeyMinProfitK", 500)
                     .set("croesus.CroesusConfig", "AutoUseChestKeys", false)
                     .set("croesus.CroesusConfig", "AutoUseKismets", true)
-                    .set("croesus.CroesusConfig", "AutoRerollBelowK", 1000)
+                    .set("croesus.CroesusConfig", "AutoRerollBelowK", belowK)
                     .set("croesus.CroesusConfig", "ChestKeyMode", Mod.enumValue("croesus.CroesusConfig$ChestKeyMode", "SET_PROFIT"))
                     .set("croesus.CroesusConfig", "AutoMinDelayMs", 100)
                     .set("croesus.CroesusConfig", "AutoMaxDelayMs", 150);
@@ -649,13 +653,13 @@ final class FlipCroesusCases {
             List<Integer> bedrock = clicksOn(c, "Bedrock Chest");
             List<Integer> obsidian = clicksOn(c, "Obsidian Chest");
             List<Integer> run = clicksOn(c, RUN_TITLE);
-            if (f7On) {
+            if (reroll) {
                 c.check(bedrock.equals(List.of(50, 31)), "Bedrock clicks " + bedrock + " (want reroll 50, then claim 31); all "
                         + allClicks(c));
                 c.check(obsidian.isEmpty(), "claimed the Obsidian chest instead of rerolling Bedrock first: " + obsidian);
                 c.check(!run.isEmpty() && run.get(0) == 10, "the run view's first click was " + run + ", want Bedrock (10)");
             } else {
-                c.check(!bedrock.contains(50), "rerolled on F7 with F7 switched off: " + bedrock);
+                c.check(!bedrock.contains(50), "rerolled a chest it had to keep: " + bedrock);
                 c.check(obsidian.equals(List.of(31)), "Obsidian clicks " + obsidian + " (want the claim); all " + allClicks(c));
             }
             c.note((f7On ? "F7 on: " : "F7 off: ") + "server got " + allClicks(c));

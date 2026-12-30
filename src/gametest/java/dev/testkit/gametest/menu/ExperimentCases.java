@@ -62,12 +62,12 @@ final class ExperimentCases {
 
     // ---- 280-283: Superpairs deductions and priority (mod branch etable-deduce) -------------------------------------
 
-    private static final String P6 = "Power VI";
-    private static final String S5 = "Sharpness V";
+    static final String P6 = "Power VI";
+    static final String S5 = "Sharpness V";
     private static final String X100 = "100k Enchanting Exp";
     private static final String X50 = "50k Enchanting Exp";
 
-    private static JsonObject book(String name) {
+    static JsonObject book(String name) {
         return tile("minecraft:enchanted_book", name);
     }
 
@@ -85,7 +85,7 @@ final class ExperimentCases {
         return up;
     }
 
-    private static com.google.gson.JsonArray board(JsonObject... tiles) {
+    static com.google.gson.JsonArray board(JsonObject... tiles) {
         com.google.gson.JsonArray a = new com.google.gson.JsonArray();
         for (JsonObject t : tiles) {
             a.add(t);
@@ -401,7 +401,7 @@ final class ExperimentCases {
 
     // ---- 1222: Explore Before Claiming with the clicks running short ---------------------------------------------
 
-    private static String exp(int thousands) {
+    static String exp(int thousands) {
         return thousands + "k Enchanting Exp";
     }
 

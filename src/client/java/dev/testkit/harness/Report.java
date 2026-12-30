@@ -66,6 +66,7 @@ public final class Report {
 
     public static synchronized void caseStarted(String name) {
         STARTED.put(name, System.nanoTime());
+        Acted.started(name);
     }
 
     /** Whether a row was already written for {@code name} (so a later generic failure does not add a second). */
@@ -92,6 +93,12 @@ public final class Report {
      */
     public static synchronized void caseFinished(String name, String status, String anticheat, String detail,
                                                  List<String> serverLines, List<String> clientLines) {
+        String idle = status.equals("SKIP") || status.equals("FAIL") ? null : Acted.finished(name);
+        if (idle != null) {
+            status = "FAIL";
+            detail = idle;
+            SuiteVerdict.failCase(name, new AssertionError(idle));
+        }
         Long start = STARTED.remove(name);
         double seconds = start == null ? 0 : (System.nanoTime() - start) / 1e9;
         String oneLine = detail == null ? "" : detail.lines().findFirst().orElse("");
