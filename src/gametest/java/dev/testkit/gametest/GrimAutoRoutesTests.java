@@ -546,6 +546,13 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             s.test("62-argrim-1126-digwindow", c -> caseDigWindow(c, false));
             s.testExpectingFlags("62-argrim-1126-digwindow-burst", c -> caseDigWindow(c, true));
             s.test("62-argrim-1020-breakerstand", GrimAutoRoutesTests::caseBreakerStand); // stall-1020 (his Wizard #1)
+            s.test("62-argrim-1229-crouchpick", c -> caseBreakerCrouch(c, null, false)); // spider-pick-hold-1229
+            s.test("62-argrim-1229-crouchpick-again", c -> caseBreakerCrouch(c, null, true));
+            for (dev.testkit.gametest.SameTick.Act a : new dev.testkit.gametest.SameTick.Act[]{
+                    dev.testkit.gametest.SameTick.Act.USE_CLICK, dev.testkit.gametest.SameTick.Act.DIG,
+                    dev.testkit.gametest.SameTick.Act.SWAP, dev.testkit.gametest.SameTick.Act.TP}) {
+                s.test("62-argrim-1229-crouchpick-same-" + a.name().toLowerCase(Locale.ROOT), c -> caseBreakerCrouch(c, a, false));
+            }
             // painting-breaker-nodig-1127: a dig stamp from an earlier dungeon's later clock must not hold a breaker node.
             s.test("62-argrim-1127-staledig", c -> caseBreakerStaleDig(c, "LEGIT_MULTI", null, false));
             s.test("62-argrim-1127-staledig-burst", c -> caseBreakerStaleDig(c, "BURST", null, false));
@@ -19623,6 +19630,98 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 + "crouched) - the case proves nothing");
         check(gone, "the block 6 over his feet was never broken");
         noteFlags(c, s);
+    }
+
+    /**
+     * spider-pick-hold-1229 (his Spider #14): a route warp lands him sneaking on a breaker node whose await takes two
+     * ticks, which lets go of the sneak, and two of its blocks are in reach only from the crouched eye. Both must be dug,
+     * against GrimAC, with {@code act} his own action in the dig's tick and {@code again} a second run.
+     */
+    private static void caseBreakerCrouch(Session c, dev.testkit.gametest.SameTick.Act act, boolean again) {
+        ClientGameTestContext ctx = c.ctx();
+        resetRoutes(ctx);
+        arena(ctx, false);
+        int[][] picks = {{16, F - 2, 18}, {16, F - 3, 17}};
+        JsonObject br = node("DUNGEON_BREAKER", 14, 14, 0f, 0f);
+        JsonArray blocks = new JsonArray();
+        for (int[] b : picks) {
+            blocks.add(b[0] + " " + b[1] + " " + b[2]);
+        }
+        br.add("blocks", blocks);
+        br.addProperty("awaitEnabled", true);
+        br.addProperty("await", "DELAY");
+        br.addProperty("amount", 100);
+        dev.testkit.gametest.SameTick st = null;
+        StringBuilder notes = new StringBuilder();
+        try {
+            for (int run = 0; run < (again ? 2 : 1); run++) {
+                ctx.runOnClient(mc -> ModUnderTest.staticCall(EXECUTOR, "stop", new Class<?>[]{String.class}, new Object[]{"test"}));
+                ensureInRoom(ctx);
+                tpRel(ctx, 6.5, 10.5, 0f, 0f); // off the start node: a route written under him fires at once
+                ctx.waitTicks(3);
+                for (int[] b : picks) {
+                    setBlocks(ctx, Map.of(b, "minecraft:snow_block"));
+                }
+                writeRoute(ctx, List.of(ew(14, 8, 14, 14, true), br, ew(14, 14, 20, 14, false)));
+                List<BlockPos> real = ctx.computeOnClient(mc -> {
+                    Object frame = ModUnderTest.staticCall(FRAME, "current");
+                    List<BlockPos> out = new ArrayList<>();
+                    for (int[] b : picks) {
+                        out.add(real(frame, b[0], b[1], b[2]));
+                    }
+                    return out;
+                });
+                ctx.waitTicks(50); // charges back up
+                long m = LogTap.mark();
+                startSampling(ctx);
+                if (act != null) {
+                    final dev.testkit.gametest.SameTick.Act a = act;
+                    st = ctx.computeOnClient(mc -> {
+                        dev.testkit.gametest.SameTick t = dev.testkit.gametest.SameTick.start(a, 1,
+                                p -> p instanceof net.minecraft.network.protocol.game.ServerboundPlayerActionPacket pa
+                                        && real.contains(pa.getPos()), 3, 6);
+                        t.digAnywhereWhen(() -> true); // DIG: a click in the air is still his click
+                        t.allow(4);
+                        return t;
+                    });
+                }
+                tpRel(ctx, 14.5, 8.5, relYawTo(14, 8, 14, 14), pitchTo(14, 8, 14, 14));
+                boolean done = waitFor(ctx, 100, () -> logHas(m, "DUNGEON_BREAKER finished"));
+                ctx.waitTicks(10);
+                if (st != null) {
+                    dev.testkit.gametest.SameTick s2 = st;
+                    ctx.runOnClient(mc -> s2.close());
+                }
+                List<Sample> s = stopSampling(ctx);
+                printTrace(c.name() + " run " + run, s);
+                boolean sneaked = logHas(m, "in reach only from the crouched eye");
+                boolean gone = blockAir(ctx, picks[0][0], picks[0][1], picks[0][2])
+                        && blockAir(ctx, picks[1][0], picks[1][1], picks[1][2]);
+                notes.append(String.format(Locale.ROOT, "run %d: finished %s, both gone %s, sneaked for them %s, player_action %d%s; ",
+                        run, done, gone, sneaked, count(s, "player_action"), st == null ? "" : ", same-tick " + st.report()));
+                check(logHas(m, "DUNGEON_BREAKER begins"), "run " + run + ": the breaker node never fired: " + notes);
+                check(done && gone, "run " + run + ": a block in reach only crouched was left standing: " + notes);
+                check(sneaked, "run " + run + ": they were in reach without sneaking again - the case proves nothing: " + notes);
+                if (st != null) {
+                    check(st.done() > 0, act + ": his action never went in (nothing tested): " + notes);
+                    st = null;
+                }
+                noteFlags(c, s);
+            }
+            c.note("crouch pick: " + notes);
+            println(c.name() + ": " + notes);
+            List<String> flags = c.scenario().flags();
+            check(flags.isEmpty(), "GrimAC flagged: " + flags);
+        } finally {
+            if (st != null) {
+                dev.testkit.gametest.SameTick s3 = st;
+                ctx.runOnClient(mc -> s3.close());
+            }
+            ctx.runOnClient(mc -> {
+                ModUnderTest.staticCall(EXECUTOR, "stop", new Class<?>[]{String.class}, new Object[]{"test"});
+                mc.player.getInventory().setSelectedSlot(3);
+            });
+        }
     }
 
     /**
