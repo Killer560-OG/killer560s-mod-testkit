@@ -192,7 +192,7 @@ public class SimDoorReopen1230Tests implements FabricClientGameTest {
         boolean open = ctx.computeOnClient(mc -> mc.level.getBlockState(dBlock).isAir());
         long clicks = LogTap.since(mark).stream().filter(l -> l.contains("clicked wither door " + p.openDoor)).count();
         int held = keys(ctx);
-        ctx.runOnClient(mc -> ModUnderTest.staticCall(AUTO, "stopQuietly"));
+        ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(AUTO_CONFIG), "setEnabled", false));
         row(R_FALLING, waited && open && clicks == 0 && held == 1, "waited on the falling door " + waited + ", it is open "
                 + open + ", clicks on it " + clicks + ", team keys " + held);
     }
