@@ -123,7 +123,7 @@ final class HxWaterLever1129Cases {
             if (runTwice) {
                 c.check(distinct == ct.size(), "two lever clicks left in one client tick: " + ct);
             }
-            SameTick.judge(c, st, "water board lever", act == SameTick.Act.ATTACK ? SameTick.Expect.ACTED
+            SameTick.judge(c, st, "water board lever", act == SameTick.Act.ATTACK ? SameTick.Expect.MET
                     : SameTick.Expect.SHARE);
             if (act == SameTick.Act.SWAP) {
                 c.check(st.playerAfterFeature() == 0, "his slot went out after the lever click in a server tick: " + st.report());

@@ -128,7 +128,7 @@ final class HxQuizPress1129Cases {
                 }
             }
             SameTick.judge(c, st, "auto quiz press", act == SameTick.Act.DIG ? SameTick.Expect.APART
-                    : act == SameTick.Act.ATTACK || act == SameTick.Act.TP ? SameTick.Expect.ACTED : SameTick.Expect.SHARE);
+                    : act == SameTick.Act.ATTACK || act == SameTick.Act.TP ? SameTick.Expect.MET : SameTick.Expect.SHARE);
             st = null;
         } finally {
             driving = false;

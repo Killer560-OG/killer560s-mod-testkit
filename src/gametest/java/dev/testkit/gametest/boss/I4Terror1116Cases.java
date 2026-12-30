@@ -158,7 +158,7 @@ final class I4Terror1116Cases {
                 SameTick s2 = st;
                 st = null;
                 SameTick.judge(c, s2, "auto i4 terror aim", act == SameTick.Act.ATTACK || act == SameTick.Act.USE
-                        ? SameTick.Expect.ACTED : SameTick.Expect.SHARE);
+                        ? SameTick.Expect.MET : SameTick.Expect.SHARE);
                 if (act != SameTick.Act.ATTACK && act != SameTick.Act.USE) {
                     c.check(wire[1] > 0, "the wire never carried his " + act + " and a use_item in one server tick (nothing tested)");
                 }

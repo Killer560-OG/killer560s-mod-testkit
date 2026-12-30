@@ -75,7 +75,8 @@ final class HxFlagHuntB1110Cases {
             }
             c.ctx().waitTicks(10);
             double[] at = c.onClient(mc -> new double[]{mc.player.getX(), mc.player.getY(), mc.player.getZ()});
-            String tp = String.format(Locale.ROOT, "tp @p %.3f %.3f %.3f ~ ~", at[0], at[1], at[2]);
+            // no rotation: the console's "~ ~" is its own, which turned him off the chest
+            String tp = String.format(Locale.ROOT, "tp @p %.3f %.3f %.3f", at[0], at[1], at[2]);
             java.util.Set<Long> chestSet = new java.util.HashSet<>();
             for (int[] p : chests) {
                 chestSet.add(new BlockPos(p[0], p[1], p[2]).asLong());
@@ -89,7 +90,7 @@ final class HxFlagHuntB1110Cases {
                 // The aura turns his body to each chest and clicks it; he closes each chest it opens.
                 java.util.Set<Integer> seen = new java.util.HashSet<>();
                 for (int t = 0; t < 400 && seen.size() < n; t++) {
-                    if (act == SameTick.Act.TP && t % 20 == 10) {
+                    if (act == SameTick.Act.TP && t % 5 == 0) {
                         c.server().command(tp);
                     }
                     c.ctx().waitTicks(1);
@@ -105,7 +106,7 @@ final class HxFlagHuntB1110Cases {
                 TriggerTiming.look(c, at2);
                 boolean got = false;
                 for (int t = 0; t < 80 && !got; t++) {
-                    if (act == SameTick.Act.TP && t % 20 == 10) {
+                    if (act == SameTick.Act.TP && (t < 3 || t % 20 == 10)) { // the bot clicks 1-3 ticks after the look
                         c.server().command(tp);
                     }
                     c.ctx().waitTicks(1);
@@ -132,9 +133,9 @@ final class HxFlagHuntB1110Cases {
                 c.check(fired >= 4, what + ": clicked only " + fired + " of " + n + " chests (the feature did not act)");
                 c.check(cur.featureWindows() > 0, what + ": no use_item_on of the bot on the wire (" + cur.report() + ")");
             }
-            if (act != SameTick.Act.TP) {
-                c.check(cur.done() > 0, what + ": his action never went in (nothing tested)");
-            }
+            c.check(cur.done() > 0, what + ": his action never went in (nothing tested)");
+            // Swapping every tick keeps the bot off its slot, so there is no click of its own to meet.
+            c.check(swapOn && act == SameTick.Act.SWAP || cur.met(), what + ": his action never met a click (nothing tested): " + cur.report());
         } finally {
             if (st != null) {
                 SameTick s2 = st;

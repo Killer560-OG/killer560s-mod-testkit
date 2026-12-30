@@ -186,7 +186,10 @@ public class SimResetTests implements FabricClientGameTest {
         BlockPos essence = base.essences.get(0);
         standNear(ctx, essence);
         click(ctx, essence);
-        ctx.waitTicks(5);
+        // Hypixel takes the skull about 1.1 s after the click, and so does the sim.
+        for (int t = 0; t < 30 && !blockName(ctx, essence).equals("air"); t++) {
+            ctx.waitTicks(1);
+        }
         String essenceAfter = blockName(ctx, essence);
         say("clicked the essence at " + essence.toShortString() + ": now " + essenceAfter);
         check(essenceAfter.equals("air"), "the essence at " + essence.toShortString() + " is still " + essenceAfter);
@@ -596,7 +599,7 @@ public class SimResetTests implements FabricClientGameTest {
     }
 
     /** One room on its own, as the picker loads it, and waits until he stands in it. */
-    private static void build(ClientGameTestContext ctx, String room) {
+    static void build(ClientGameTestContext ctx, String room) {
         long before = Scenario.simBuildCount(ctx);
         ctx.runOnClient(mc -> mc.execute(() -> ModUnderTest.staticCall(BUILDER, "buildSingleRoom",
                 new Class<?>[]{Minecraft.class, String.class}, new Object[]{mc, room})));
@@ -688,7 +691,7 @@ public class SimResetTests implements FabricClientGameTest {
         return l;
     }
 
-    private static Object staticField(String cls, String field) {
+    static Object staticField(String cls, String field) {
         try {
             var f = Class.forName(cls).getDeclaredField(field);
             f.setAccessible(true);
@@ -698,7 +701,24 @@ public class SimResetTests implements FabricClientGameTest {
         }
     }
 
-    /** Every block state id in the box, read on the server (loading chunks if it must). */
+    /** The cells the crushers move through: air or solid with the clock, so neither says anything about a reset. */
+    private static java.util.Set<BlockPos> crusherCells() {
+        java.util.Set<BlockPos> cells = new java.util.HashSet<>();
+        try {
+            for (Object piston : (List<?>) staticField("com.killer560.hub.roomsim.SimCrushers", "PISTONS")) {
+                var f = piston.getClass().getDeclaredField("slices");
+                f.setAccessible(true);
+                for (BlockPos[] slice : (BlockPos[][]) f.get(piston)) {
+                    cells.addAll(java.util.Arrays.asList(slice));
+                }
+            }
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError("the crushers' cells are not readable", e);
+        }
+        return cells;
+    }
+
+    /** Every block state id in the box, read on the server (loading chunks if it must). A crusher's own block reads as air. */
     private static int[] snapshotBlocks(ClientGameTestContext ctx, AABB box) {
         return onServer(ctx, (level, sp) -> {
             int x0 = (int) box.minX;
@@ -709,12 +729,17 @@ public class SimResetTests implements FabricClientGameTest {
             int nz = (int) box.maxZ - z0;
             int[] out = new int[nx * ny * nz];
             var pos = new BlockPos.MutableBlockPos();
+            java.util.Set<BlockPos> moving = crusherCells();
             int i = 0;
             for (int x = 0; x < nx; x++) {
                 for (int z = 0; z < nz; z++) {
                     for (int y = 0; y < ny; y++) {
                         pos.set(x0 + x, y0 + y, z0 + z);
-                        out[i++] = Block.getId(level.getBlockState(pos));
+                        var state = level.getBlockState(pos);
+                        // only the crusher's own block: room terrain inside a sweep is still compared
+                        boolean crusher = (state.is(net.minecraft.world.level.block.Blocks.POLISHED_GRANITE)
+                                || state.is(net.minecraft.world.level.block.Blocks.POLISHED_ANDESITE)) && moving.contains(pos);
+                        out[i++] = crusher ? 0 : Block.getId(state);
                     }
                 }
             }
@@ -841,7 +866,7 @@ public class SimResetTests implements FabricClientGameTest {
      * Stands him on a free spot within reach of {@code target}: feet and head clear, something solid underfoot,
      * nearest first.
      */
-    private static void standNear(ClientGameTestContext ctx, BlockPos target) {
+    static void standNear(ClientGameTestContext ctx, BlockPos target) {
         BlockPos spot = onServer(ctx, (level, sp) -> {
             BlockPos best = null;
             double bestD = Double.MAX_VALUE;
@@ -929,7 +954,7 @@ public class SimResetTests implements FabricClientGameTest {
         return (T) box.get()[0];
     }
 
-    private static void teardown(ClientGameTestContext ctx) {
+    static void teardown(ClientGameTestContext ctx) {
         playerId = null;
         ctx.runOnClient(mc -> {
             try {

@@ -290,7 +290,7 @@ final class Ap3HandoverGrim1203Cases {
             if (st != null) {
                 SameTick s2 = st;
                 st = null;
-                SameTick.Expect want = act == SameTick.Act.USE || act == SameTick.Act.SWAP ? SameTick.Expect.SHARE : SameTick.Expect.ACTED;
+                SameTick.Expect want = act == SameTick.Act.USE || act == SameTick.Act.SWAP ? SameTick.Expect.SHARE : SameTick.Expect.MET;
                 SameTick.judge(c, s2, "AP3 hand-over move", want);
             }
             // The feature acted: an align handed over to the run and the echoed sprint was cleared.

@@ -159,13 +159,16 @@ public class InvWalkArrowTurnTests implements FabricClientGameTest {
                 SameTick[] use = new SameTick[1];
                 use[0] = ctx.computeOnClient(mc -> SameTick.start(SameTick.Act.USE_KEY, 1, InvWalkArrowTurnTests::turning, 8, 8));
                 use[0].allow(3);
-                ctx.runOnClient(mc -> McCompat.screen(mc).onClose());
+                ctx.runOnClient(mc -> {
+                    McCompat.screen(mc).onClose();
+                    use[0].injectNow(mc); // his click right behind Escape, for the tick after the last turning one
+                });
                 ctx.waitTicks(8);
                 ctx.getInput().releaseKey(right);
                 ctx.runOnClient(mc -> use[0].close());
                 boolean closed = ctx.computeOnClient(mc -> McCompat.screen(mc) == null);
                 SameTick u = use[0];
-                rows.end("turn + Escape, then his use", closed && u.done() > 0 && u.featureWindows() > 0 && u.playerWindows() > 0,
+                rows.end("turn + Escape, then his use", closed && u.done() > 0 && u.nearest() >= 0 && u.nearest() <= 1,
                         "screen closed " + closed + ", " + u.report(), null);
             } finally {
                 for (int k : new int[]{right, left, down}) {

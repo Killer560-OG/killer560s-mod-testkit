@@ -300,6 +300,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.run(ctx, "1229-logic-trip-same-plan", TripSamePlan1229Cases::samePlan);
         LogicCase.run(ctx, "1229-logic-packed-classes", PackedClasses1229Cases::run);
         LogicCase.run(ctx, "1229-logic-needs-acted", NeedsActed1229Cases::run);
+        LogicCase.run(ctx, "1229-logic-needs-before", NeedsBefore1229Cases::run);
         LogicCase.run(ctx, "1126-logic-pathfind-tour", PathfindBenchCases::tour);
         LogicCase.run(ctx, "1223-logic-walkplan-far-goal", WalkPlan1223Cases::farGoal); // mod automation-start-hitches-1223
         LogicCase.run(ctx, "1223-logic-pv-numbers", PvNumbers1223Cases::numbers);
