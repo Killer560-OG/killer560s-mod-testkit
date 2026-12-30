@@ -104,7 +104,7 @@ public class SimKeyRoomWalkWarp1229Tests implements FabricClientGameTest {
         int y = ctx.computeOnClient(mc -> ((BlockPos) ModUnderTest.staticCall(LAYOUT, "cellCenter",
                 new Class<?>[]{int.class}, new Object[]{0})).getY()) + 1;
         // the tile's box is 15 blocks each way from its center: half a block outside its west side
-        tp(ctx, new SimAutoClearTests.Room(x.name(), x.x() - 16, x.z(), x.mob()), y);
+        tp(ctx, x.x() - 15.5, y, x.z() + 0.5);
         ctx.waitTicks(10);
         boolean armed = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(SIM_KEY_ROOM, "armForTest",
                 new Class<?>[]{Minecraft.class, String.class}, new Object[]{mc, x.name()}));
@@ -139,14 +139,14 @@ public class SimKeyRoomWalkWarp1229Tests implements FabricClientGameTest {
         return ctx.computeOnClient(mc -> (String) ModUnderTest.staticCall(SIM_KEY_ROOM, "testState"));
     }
 
-    private static void tp(ClientGameTestContext ctx, SimAutoClearTests.Room r, int y) {
+    private static void tp(ClientGameTestContext ctx, double x, int y, double z) {
         ctx.runOnClient(mc -> {
             var server = mc.getSingleplayerServer();
             UUID me = mc.player.getUUID();
             server.execute(() -> {
                 var sp = server.getPlayerList().getPlayer(me);
                 if (sp != null) {
-                    sp.teleportTo(server.overworld(), r.x() + 0.5, y, r.z() + 0.5,
+                    sp.teleportTo(server.overworld(), x, y, z,
                             java.util.Set.of(net.minecraft.world.entity.Relative.Y_ROT,
                                     net.minecraft.world.entity.Relative.X_ROT), 0f, 0f, false);
                 }
