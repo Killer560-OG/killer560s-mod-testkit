@@ -392,7 +392,7 @@ final class HxCovCommands1206Cases {
         if (!need(c, "bazaarflip") || !need(c, "bzscan")) {
             return;
         }
-        // /bazaarflip only answers while the Bazaar Flipper, and the Flipper card over it, are on.
+        // /bazaarflip and /bzscan only answer while the Bazaar Flipper, and the Flipper card over it, are on.
         Object hub = c.onClient(mc -> Mod.staticCall("fliphub.FlipHubConfig", "getInstance"));
         Object hubWas = c.onClient(mc -> Mod.field(hub, "enabled"));
         c.ctx().runOnClient(mc -> HxKit.setInstanceField(hub, "enabled", Boolean.TRUE));
@@ -400,15 +400,15 @@ final class HxCovCommands1206Cases {
             typeExpectChat(c, "/bazaarflip", "/bzscan [n]");
             c.check(!(Boolean) c.onClient(mc -> Mod.staticCall("bazaarflip.BazaarFlipFeature", "isRunning")), "premise: Bazaar Flip is running");
             typeExpectChat(c, "/bazaarflip stop", "Not running.");
+            // No Purse line in the dungeon sidebar: the scan must say so instead of pricing with a made-up purse.
+            dungeon(c);
+            c.check(c.onClient(mc -> Mod.staticCall("bazaarflip.BazaarFlipFeature", "readPurse")) == null, "premise: a purse was read in the dungeon");
+            typeExpectChat(c, "/bzscan", "Couldn't read your purse");
+            typeExpectChat(c, "/bzscan 5", "Couldn't read your purse");
+            c.check(!(Boolean) c.onClient(mc -> Mod.staticCall("bazaarflip.BazaarFlipFeature", "isRunning")), "a command started Bazaar Flip");
         } finally {
             c.ctx().runOnClient(mc -> HxKit.setInstanceField(hub, "enabled", hubWas));
         }
-        // No Purse line in the dungeon sidebar: the scan must say so instead of pricing with a made-up purse.
-        dungeon(c);
-        c.check(c.onClient(mc -> Mod.staticCall("bazaarflip.BazaarFlipFeature", "readPurse")) == null, "premise: a purse was read in the dungeon");
-        typeExpectChat(c, "/bzscan", "Couldn't read your purse");
-        typeExpectChat(c, "/bzscan 5", "Couldn't read your purse");
-        c.check(!(Boolean) c.onClient(mc -> Mod.staticCall("bazaarflip.BazaarFlipFeature", "isRunning")), "a command started Bazaar Flip");
         c.note("/bazaarflip printed its help, stop said Not running, /bzscan and /bzscan 5 refused without a purse");
     }
 
