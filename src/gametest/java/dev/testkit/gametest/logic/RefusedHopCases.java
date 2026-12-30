@@ -211,7 +211,10 @@ final class RefusedHopCases {
         Object goal = gc.newInstance(BlockPos.ZERO, tile, false);
         Constructor<?> ec = Mod.cls(TC + "$Entry").getDeclaredConstructors()[0];
         ec.setAccessible(true);
-        Object e = ec.newInstance(from, goal, List.of(), landing, new double[0], true, true, 0L, 1, RANGE);
+        // Since tripwarps-1230 it also holds how much of the full floor graph was known.
+        Object e = ec.getParameterCount() == 11
+                ? ec.newInstance(from, goal, List.of(), landing, new double[0], true, true, 0, 0L, 1, RANGE)
+                : ec.newInstance(from, goal, List.of(), landing, new double[0], true, true, 0L, 1, RANGE);
         Map<String, Map<String, Object>> trips = (Map<String, Map<String, Object>>) Mod.field(TC, "TRIPS");
         String fromKey = (int) Math.floor(from.x) + "," + (int) Math.floor(from.y) + "," + (int) Math.floor(from.z);
         trips.computeIfAbsent("T" + tile, k -> new ConcurrentHashMap<>()).put(fromKey, e);
