@@ -53,7 +53,20 @@ final class ScoreAlerts1209MenuCases {
     static void sections(Session c) throws Exception {
         Object cfg = c.onClient(mc -> Mod.staticCall(CFG, "getInstance"));
         boolean was = c.onClient(mc -> (Boolean) Mod.call(cfg, "isEnabled"));
+        boolean t270 = c.onClient(mc -> (Boolean) Mod.call(cfg, "isTitle270"));
+        boolean t300 = c.onClient(mc -> (Boolean) Mod.call(cfg, "isTitle300"));
         try {
+            c.ctx().runOnClient(mc -> {
+                Mod.call(cfg, "setTitle270", false);
+                Mod.call(cfg, "setTitle300", false);
+            });
+            List<String> off = labels(c);
+            c.check(at(off, "270 Title Text") < 0 && at(off, "300 Title Text") < 0,
+                    "a title text box shows with its title off: " + off);
+            c.ctx().runOnClient(mc -> {
+                Mod.call(cfg, "setTitle270", true);
+                Mod.call(cfg, "setTitle300", true);
+            });
             for (boolean on : new boolean[]{false, true}) {
                 c.ctx().runOnClient(mc -> Mod.call(cfg, "setEnabled", on));
                 List<String> l = labels(c);
@@ -71,7 +84,11 @@ final class ScoreAlerts1209MenuCases {
                         "a title text box label is missing from its section, " + where);
             }
         } finally {
-            c.ctx().runOnClient(mc -> Mod.call(cfg, "setEnabled", was));
+            c.ctx().runOnClient(mc -> {
+                Mod.call(cfg, "setEnabled", was);
+                Mod.call(cfg, "setTitle270", t270);
+                Mod.call(cfg, "setTitle300", t300);
+            });
         }
     }
 }
