@@ -792,6 +792,7 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
         List<String> quizLog = null;   // the lines from Oruo's start to the Quiz done (LogTap keeps only the newest lines)
         boolean started = false;
         boolean stranded = false;
+        int endedAt = -1;
         int inQuiz = 0;   // STAY: ticks in the Quiz between Oruo's start and the last answer, and the rooms he was in instead
         java.util.Set<String> away = new java.util.LinkedHashSet<>();
         for (; ticks < minutes * 1200; ticks += 5) {
@@ -841,7 +842,14 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
                 }
             }
             if (started && !busy) {
-                break;
+                // With nothing else left it ends in the tick of the last press, before the sim has answered it.
+                if (endedAt < 0) {
+                    endedAt = ticks;
+                }
+                if (!secret || quizMark < 0 || ticks - endedAt >= 100) {
+                    break;
+                }
+                println(name, "Auto Secret ended at tick " + endedAt + ", waiting for the sim to answer the last press (tick " + ticks + ")");
             }
             if (ticks % 1200 == 1195) {
                 println(name, String.format(Locale.US, "t=%ds: %s", (ticks + 5) / 20,
