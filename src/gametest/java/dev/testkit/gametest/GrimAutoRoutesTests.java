@@ -234,6 +234,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             s.test("62-argrim-1213-mapcycler", dev.testkit.gametest.mod.Mod.isCheat() ? GrimAutoRoutesTests::caseMapCycler
                     : c -> c.note("SKIP: Map Cycler is cheat-only"));
             s.test("62-argrim-walk", GrimAutoRoutesTests::caseWalk);
+            s.test("62-argrim-1229-batstall", GrimAutoRoutesTests::caseBatStall);
             if (dev.testkit.gametest.mod.Mod.isCheat()) s.test("62-argrim-1226-newtrapup", c -> caseNewTrapUp(c, null, false));
             if (dev.testkit.gametest.mod.Mod.isCheat()) s.test("62-argrim-1226-newtrapup-same-use", c -> caseNewTrapUp(c, dev.testkit.gametest.SameTick.Act.USE, false));
             if (dev.testkit.gametest.mod.Mod.isCheat()) s.test("62-argrim-1226-newtrapup-same-attack", c -> caseNewTrapUp(c, dev.testkit.gametest.SameTick.Act.ATTACK, false));
@@ -1066,6 +1067,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             s.test("62-argrim-1223-autoclear-keep-slot", c -> caseAutoClear(c, null, false, true));
             RoomPairs1222Cases.register(s); // two automations at once in a clear (1222-pairs-*)
             LateChest1229Cases.register(s); // a chest window 2.5 and 5 s late (62-argrim-1229-latechest*)
+            TurnSneak1229Cases.register(s); // the aura turn and the route sneak go ahead (62-argrim-1229-turnsneak*)
             s.test("62-argrim-1020-autoclearaura", GrimAutoRoutesTests::caseAutoClearAura); // mod ac-aura-memory-1020
             s.test("62-argrim-1020-acbat", GrimAutoRoutesTests::caseAutoClearBat); // ac-1020
             // sceptre-onetap-seen-bat-1127: the Spirit Sceptre cast with his own action (or a second clearRoom) in the same ticks
@@ -13696,7 +13698,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     }
 
     /** cd > 0: Secret Aura at that Click Cooldown (1117-secretcd50: the 50 ms minimum), and it must be settable. */
-    private static void caseSecretAuraSame(Session c, dev.testkit.gametest.SameTick.Act act, int cd) {
+    static void caseSecretAuraSame(Session c, dev.testkit.gametest.SameTick.Act act, int cd) {
         caseSecretAuraSame(c, act, cd, act == dev.testkit.gametest.SameTick.Act.ATTACK ? 3 : 1, 0);
     }
 
@@ -14548,6 +14550,57 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
      * act, his own right click / hotbar swap lands in the same tick as the node's use (WireCapture, both() > 0). The
      * server emulates no sceptre, so the bat never dies: the node ends on its attack ticks.
      */
+    /** A BAT node that gives its bat up: the await stacked on it counts that bat, and still waits for the lever. */
+    private static void caseBatStall(Session c) {
+        ClientGameTestContext ctx = c.ctx();
+        String cheat = "com.killer560.hub.cheatutils.CheatUtilsConfig";
+        String label = "batstall";
+        resetRoutes(ctx);
+        arena(ctx, false);
+        c.hx().give(5, "minecraft:iron_sword[custom_data={id:\"BAT_WAND\"},unbreakable={}]");
+        ctx.runOnClient(mc -> {
+            Object ar = ModUnderTest.config(AR_CONFIG);
+            ModUnderTest.call(ar, "setBatWeapon", new Class<?>[]{enumClass("CryptWeapon")},
+                    new Object[]{ModUnderTest.enumValue(AR_CONFIG + "$CryptWeapon", "SPIRIT_SCEPTRE")});
+            ModUnderTest.set(ar, "setBatAttackTicks", 20);
+            ModUnderTest.staticCall("com.killer560.hub.cheatutils.SecretAuraFeature", "reset",
+                    new Class<?>[]{String.class}, new Object[]{"testkit batstall"});
+            ModUnderTest.set(ModUnderTest.config(cheat), "setAuraLevers", true);
+        });
+        setBlocks(ctx, Map.of(new int[]{16, F, 14}, "minecraft:lever[face=floor,facing=north,powered=false]"));
+        try {
+            JsonObject bat = node("BAT", 14, 14, 0f, 10f);
+            bat.addProperty("start", true);
+            JsonObject w = ew(14, 14, 20, 14, false);
+            w.addProperty("awaitEnabled", true);
+            w.addProperty("await", "SECRET");
+            w.addProperty("amount", 2);
+            writeRoute(ctx, List.of(bat, w));
+            forgetRunMemory(ctx);
+            long m = LogTap.mark();
+            startSampling(ctx);
+            walkOnto(ctx, 14.5, 11.5, 14, 14);
+            check(waitFor(ctx, 60, () -> logHas(m, "Node #1 BAT begins")), label + ": the BAT node never began");
+            ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(cheat), "setSecretAuraEnabled", true));
+            Vec3 landed = waitLanded(ctx, 20, 14, 120);
+            ctx.waitTicks(5);
+            List<Sample> sm = stopSampling(ctx);
+            check(logHas(m, "no kill in"), label + ": premise: the BAT node never gave its bat up");
+            check(String.valueOf(blockState(ctx, 16, F, 14)).contains("powered=true"), label + ": the lever was left behind");
+            check(logHas(m, "await counts the bat"), label + ": the await node still waits for the given-up bat");
+            check(landed != null, label + ": the warp did not go (at " + relPos(ctx) + ")");
+            c.note(label + ": given-up bat counted, lever on, warped");
+            noteFlags(c, sm);
+        } finally {
+            ctx.runOnClient(mc -> {
+                ModUnderTest.staticCall(EXECUTOR, "stop", new Class<?>[]{String.class}, new Object[]{"test"});
+                ModUnderTest.turnOff(cheat, "setSecretAuraEnabled");
+                ModUnderTest.set(ModUnderTest.config(AR_CONFIG), "setBatAttackTicks", 100);
+                mc.player.getInventory().setSelectedSlot(3);
+            });
+        }
+    }
+
     private static void caseBatPresent(Session c, dev.testkit.gametest.SameTick.Act act) {
         ClientGameTestContext ctx = c.ctx();
         resetRoutes(ctx);
@@ -22017,7 +22070,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 new Object[]{frame, new BlockPos(x, y, z)});
     }
 
-    private static void setBlocks(ClientGameTestContext ctx, Map<int[], String> blocks) {
+    static void setBlocks(ClientGameTestContext ctx, Map<int[], String> blocks) {
         List<String> set = ctx.computeOnClient(mc -> {
             Object frame = ModUnderTest.staticCall(FRAME, "current");
             List<String> out = new ArrayList<>();
@@ -22471,7 +22524,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 label + ": the mob for his attack never came under his crosshair");
     }
 
-    private static boolean waitFor(ClientGameTestContext ctx, int ticks, Supplier<Boolean> cond) {
+    static boolean waitFor(ClientGameTestContext ctx, int ticks, Supplier<Boolean> cond) {
         for (int i = 0; i < ticks; i++) {
             if (cond.get()) {
                 return true;

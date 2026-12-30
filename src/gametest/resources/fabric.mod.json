@@ -318,6 +318,7 @@
 			"dev.testkit.gametest.ShaderPipelines1223LogicTests",
 			"dev.testkit.gametest.AuditNet1216LogicTests",
 			"dev.testkit.gametest.OdinMapSync1202LogicTests",
+			"dev.testkit.gametest.SimAcLateMob1229Tests",
 			"dev.testkit.gametest.SimAcStraySolved1129Tests",
 			"dev.testkit.gametest.SimAcStrayNeighbor1206Tests",
 			"dev.testkit.gametest.SimAcStrayCleared1227Tests",
