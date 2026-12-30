@@ -414,6 +414,9 @@ public class SimKeyRoomTests implements FabricClientGameTest {
             ctx.runOnClient(mc -> ModUnderTest.staticCall(AUTO, "cancel"));
         }
         PacketWatch.stop();
+        if (handover && handoverSetupFailed(ctx, failures, label, setup, mark, droppedAt, pickedAt, leftAt)) {
+            return;
+        }
         if (handoverFar) {
             println("handover-far: key dropped at tick " + droppedAt + ", picked up at " + pickedAt + ", room left at "
                     + leftAt);
@@ -589,6 +592,44 @@ public class SimKeyRoomTests implements FabricClientGameTest {
      * and a third mob room O whose room path from him does not cross K or X. Null when the floor has none.
      */
     @SuppressWarnings("unchecked")
+    /**
+     * The handover parts test leaving on the key's drop, so a floor where no such drop happened is run again. The walk
+     * into the key room is the "keyroom" part's to prove.
+     */
+    private static boolean handoverSetupFailed(ClientGameTestContext ctx, List<String> failures, String label, Setup setup,
+            long mark, int droppedAt, int pickedAt, int leftAt) {
+        if (pickedAt >= 0) {
+            return false;
+        }
+        ctx.waitTicks(5);
+        boolean walked = false;
+        boolean insta = false;
+        boolean obtained = false;
+        boolean roamed = false;
+        boolean roamedBeforeDrop = false;
+        for (String l : LogTap.since(mark)) {
+            walked |= l.contains("[AutoClear] key room: walked into " + setup.key() + " at");
+            insta |= l.contains("Sim key room: " + setup.key() + " insta cleared");
+            obtained |= l.contains("has obtained Wither Key!");
+            roamed |= l.contains("[AutoClear] roam ");
+            roamedBeforeDrop |= roamed && l.contains("its Wither Key drops at");
+        }
+        String why = null;
+        if (walked && insta) {
+            // The sim looks once a server tick: a slow one takes the walk in and the next warp together.
+            why = "the sim never saw him walk in and insta cleared the room";
+        } else if (handoverFar && roamedBeforeDrop && leftAt - droppedAt > 2) {
+            // The sim drops on its 10-tick clear pass (Hypixel: on the death), with a roam already in the air.
+            why = "the key dropped during a warp (drop " + droppedAt + ", left " + leftAt + ")";
+        } else if (!handoverFar && droppedAt >= 0 && !obtained) {
+            why = "the key dropped behind him, mid-warp, and was never his (drop " + droppedAt + ", left " + leftAt + ")";
+        }
+        if (why != null) {
+            failures.add(label + ": the premise failed - " + why);
+        }
+        return why != null;
+    }
+
     /** The key the handover left lying is fetched by the next run, and opens the door it is for. */
     private static void fetchedForDoor(ClientGameTestContext ctx, List<String> failures) {
         ctx.waitTicks(100);   // the map shows the key room cleared first: only the door sends him back
