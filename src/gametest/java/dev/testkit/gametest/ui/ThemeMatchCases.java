@@ -118,7 +118,7 @@ final class ThemeMatchCases {
                 "gui.SectionHeaders", 1, "bloodrush.BloodRushHelperFeature", 2, "experiments.ExperimentsFeature", 2,
                 "arrowalign.ArrowAlignFeature", 1, "f7spots.AimSpots", 2);
         // Drawn in the world (nodes, paths, waypoints), not the mod's GUI chrome.
-        allow("world render", "livemap.autoclear.ClearExecutor", 2, "livemap.autoclear.ClearNode", 1,
+        allow("world render", "livemap.autoclear.ClearExecutor", 2, "livemap.autoclear.ClearNode", 1, "livemap.autoclear.TallExit", 1,
                 "pathfinding.EtherwarpHopper", 1, "pathfinding.PathWorldRenderer", 1, "routes.WaypointRoutesFeature", 1);
     }
 

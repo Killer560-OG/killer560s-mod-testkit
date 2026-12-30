@@ -220,8 +220,14 @@ final class DocSmall1101Cases {
         String cls = "window.ConfineMouseConfig";
         Map<Path, byte[]> saved = DungeonB2Cases.snapshotConfig(c, cls);
         try {
-            List<String> rows = c.onClient(mc -> labels(build("gui.tab.DisplayOptionsTab")));
-            c.check(rows.stream().anyMatch(l -> l.startsWith("Only In Dungeons")), "Display Options rows: " + rows);
+            for (boolean on : new boolean[]{false, true}) {
+                List<String> rows = c.onClient(mc -> {
+                    Mod.call(Mod.cfg(cls), "setEnabled", on);
+                    return labels(build("gui.tab.DisplayOptionsTab"));
+                });
+                c.check(rows.stream().anyMatch(l -> l.startsWith("Only In Dungeons")) == on,
+                        "Display Options rows with Confine Mouse " + on + ": " + rows);
+            }
             boolean back = c.onClient(mc -> {
                 Mod.call(Mod.cfg(cls), "setOnlyInDungeons", true);
                 Mod.call(Mod.cfg(cls), "save");
@@ -1093,7 +1099,15 @@ final class DocSmall1101Cases {
     // ---- commands ------------------------------------------------------------------------------------------------------
 
     static void commands(UiCase c) {
-        List<String> roots = commandRoots(c);
+        // /pv is only registered while Profile Viewer is on (off by default).
+        boolean pv = c.onClient(mc -> (Boolean) Mod.call(Mod.cfg("profileviewer.ProfileViewerConfig"), "isEnabled"));
+        List<String> roots;
+        profileViewer(c, true);
+        try {
+            roots = commandRoots(c);
+        } finally {
+            profileViewer(c, pv);
+        }
         java.util.Collections.sort(roots);
         c.note(roots.size() + " command roots registered (" + (Mod.isCheat() ? "cheat" : "legit") + ", dev tools "
                 + Mod.isDevTools() + "): " + String.join(" ", roots));
@@ -1120,6 +1134,14 @@ final class DocSmall1101Cases {
         for (String kept : List.of("pv", "ah", "bz", "killer560")) {
             c.check(roots.contains(kept), "/" + kept + " is gone");
         }
+    }
+
+    private static void profileViewer(UiCase c, boolean on) {
+        c.onClient(mc -> {
+            Mod.call(Mod.cfg("profileviewer.ProfileViewerConfig"), "setEnabled", on);
+            Mod.staticCall("profileviewer.ProfileViewerFeature", "syncCommand");
+            return null;
+        });
     }
 
     private static List<String> commandRoots(UiCase c) {

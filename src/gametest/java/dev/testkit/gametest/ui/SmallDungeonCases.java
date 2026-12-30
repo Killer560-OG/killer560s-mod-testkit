@@ -549,6 +549,11 @@ final class SmallDungeonCases {
             c.check(has, "DungeonInfoConfig has no setTextColor");
             // Since mod doc-auto-1101 (killer560 2026-11-01: merge Secret Clicked, Secret Sound and Secret HUD) the Secrets
             // HUD is a section of the one "Secret" tab (Dungeons > Secrets > Secret), with its own header and switch.
+            // The colour row shows only while the HUD is on.
+            c.onClient(mc -> {
+                Mod.call(cfg, "setSecretsHudEnabled", true);
+                return null;
+            });
             Screen s = DungeonB2Cases.openTab(c, "Secret");
             List<String> rows = DungeonB2Cases.labels(c, s);
             c.note("Secret tab rows: " + rows);
@@ -562,7 +567,6 @@ final class SmallDungeonCases {
                 return;
             }
             c.onClient(mc -> {
-                Mod.call(cfg, "setSecretsHudEnabled", true);
                 Mod.staticCall("secrets.DungeonState", "setRoomSim", true);
                 Mod.call(cfg, "setTextColor", 0xFFFFFFFF);
                 return null;
