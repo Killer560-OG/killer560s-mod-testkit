@@ -71,6 +71,13 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
     private static final String CLEAR_FIRST = "1121-sim-acplan-clearfirst";
     /** Save Room Before Blood off: that room's secrets come when their turn does and other rooms follow them. */
     private static final String SAVE_OFF = "1225-sim-acplan-saveblood-off";
+    /** The solo case (Save Room Before Blood on) on a client that is never sent the far rooms. */
+    private static final String FAR = "1229-sim-acplan-saveblood-far";
+    private static final String CHUNK_CACHE = "com.killer560.hub.chunkcache.ChunkCacheConfig";
+    private boolean far;
+    private String farFacts = "";
+    private int farUnloaded;
+    private boolean cacheWas;
     /**
      * Auto Crypt (Dungeons Autopilot switch, Solo 300). Runs on the fixed floor with a Superboom in the hotbar; the
      * floor's routes never reach the S+ need.
@@ -327,7 +334,7 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
             Scenario.skipped(CLEAR_FIRST, "Clear First was removed (autopilot-menu-1126): Clear Then Secret is the"
                     + " clear-everything-first order (1121-sim-acplan-clearthensecret)");
         }
-        for (String n : new String[]{SOLO, PARTY_ON, PARTY_OFF, CLEAR_THEN, SAVE_OFF, INSTA, INSTA_AP, COST_ALL, COST_BIG, BADROOMS,
+        for (String n : new String[]{SOLO, PARTY_ON, PARTY_OFF, CLEAR_THEN, SAVE_OFF, FAR, INSTA, INSTA_AP, COST_ALL, COST_BIG, BADROOMS,
                 COST_QUIZ, COST_ICE, COST_BLOOD, ICE_SOLVER, MAPWAIT, QUIZ_TOMBS, MID300, NEED, CHESTBLOOD, MW_FLOORS, SOLO_BLOOD,
                 TRIP_WAIT, ICE_LAST, CRYPT_KILL, CRYPT_COVER, CRYPT_MET, CRYPT_OFF, CRYPT_FIVE, CRYPT_ONCE, CRYPT_HEARD, CRYPT_COUNTED}) {
             if (!System.getProperty("testkit.scenario", "").isBlank() && !Scenario.skip(n)) {
@@ -597,14 +604,22 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                         if (c.equals(HERE)) {
                             forgetCoverage(ctx);   // rooms remembered as 0 secrets are worth nothing: no order to judge
                         }
-                        one(ctx, c);
+                        far = c.equals(FAR);
+                        one(ctx, far ? SOLO : c);
                     }
                 } catch (Throwable t) {
                     t.printStackTrace(System.out);
-                    row(c, false, "threw: " + t);
+                    row(far ? SOLO : c, false, "threw: " + t);
                 } finally {
                     stop(ctx);
                     SimMobFloorTests.leave(ctx);
+                    if (far) {
+                        far = false;
+                        ctx.runOnClient(mc -> {
+                            mc.options.renderDistance().set(16);
+                            ModUnderTest.set(ModUnderTest.config(CHUNK_CACHE), "setEnabled", cacheWas);
+                        });
+                    }
                 }
             }
         } finally {
@@ -723,6 +738,29 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
             }
         }
         SimAutopilotTests.writeRoutes(ctx, routes);
+        if (far) {
+            // The routes are made from blocks, so from a fully loaded floor; then the same floor again, far rooms unsent.
+            Map<String, BlockPos> goals = new HashMap<>();
+            for (SimAutopilotTests.Status s : ctx.computeOnClient(SimAutopilotTests::readStatus)) {
+                if (routes.containsKey(s.name())) {
+                    goals.put(s.name(), ctx.computeOnClient(mc -> (BlockPos) ModUnderTest.staticCall(LAYOUT,
+                            "cellCenter", new Class<?>[]{int.class}, new Object[]{s.mainTile()})));
+                }
+            }
+            SimMobFloorTests.leave(ctx);
+            cacheWas = ctx.computeOnClient(mc -> ModUnderTest.getBoolean(ModUnderTest.config(CHUNK_CACHE), "isEnabled"));
+            ctx.runOnClient(mc -> {
+                mc.options.renderDistance().set(2);
+                ModUnderTest.set(ModUnderTest.config(CHUNK_CACHE), "setEnabled", false);
+            });
+            SimMobFloorTests.buildMobFloor(ctx, problems, new ArrayList<>());
+            List<String> unsent = ctx.computeOnClient(mc -> goals.entrySet().stream().filter(e -> !mc.level
+                    .getChunkSource().hasChunk(e.getValue().getX() >> 4, e.getValue().getZ() >> 4))
+                    .map(Map.Entry::getKey).sorted().toList());
+            farUnloaded = unsent.size();
+            farFacts = farUnloaded + " of " + goals.size() + " secret rooms never sent to the client " + unsent;
+            System.out.println("[" + FAR + "] " + farFacts);
+        }
         if (name.equals(CRYPT_COUNTED)) {
             ctx.runOnClient(mc -> {
                 for (int i = 0; i < 5; i++) {
@@ -2522,6 +2560,11 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
     }
 
     private void row(String name, boolean pass, String detail) {
+        if (far) {
+            name = FAR;
+            pass &= farUnloaded >= 3;
+            detail = farFacts + "; " + detail;
+        }
         if (!Scenario.named(name)) {
             return;
         }
