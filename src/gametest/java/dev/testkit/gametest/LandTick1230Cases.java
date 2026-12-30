@@ -107,7 +107,7 @@ final class LandTick1230Cases {
             ModUnderTest.staticCall("com.killer560.hub.autoroutes.RouteRunMemory", "reset", new Class<?>[]{}, new Object[]{});
             ModUnderTest.staticCall(AURA, "reset", new Class<?>[]{String.class}, new Object[]{"testkit resneak"});
         });
-        int[][] levers = {{16, 4}, {16, 16}};
+        int[][] levers = {{4, 4}, {16, 4}};
         java.util.Map<int[], String> on = new java.util.LinkedHashMap<>();
         java.util.Map<int[], String> off = new java.util.LinkedHashMap<>();
         for (int[] l : levers) {
@@ -117,8 +117,8 @@ final class LandTick1230Cases {
             off.put(new int[]{l[0], f, l[1]}, "minecraft:air");
         }
         GrimAutoRoutesTests.setBlocks(ctx, on);
-        com.google.gson.JsonObject both = GrimAutoRoutesTests.ew(14, 6, 14, 14, false);
-        com.google.gson.JsonObject one = GrimAutoRoutesTests.ew(14, 14, 6, 14, false);
+        com.google.gson.JsonObject both = GrimAutoRoutesTests.ew(6, 6, 14, 6, false);
+        com.google.gson.JsonObject one = GrimAutoRoutesTests.ew(14, 6, 14, 14, false);
         for (com.google.gson.JsonObject w : java.util.List.of(both, one)) {
             w.addProperty("awaitEnabled", true);
             w.addProperty("await", "SECRET");
@@ -127,20 +127,20 @@ final class LandTick1230Cases {
         int clicks0 = count(c, AURA, "landingClicks");
         int kept0 = count(c, EXECUTOR, "pickupCrouchTicks");
         try {
-            GrimAutoRoutesTests.tpRel(ctx, 10.5, 12.5, 180f, 55f);
+            GrimAutoRoutesTests.tpRel(ctx, 10.5, 16.5, 180f, 55f);
             ctx.runOnClient(mc -> {
                 Object cfg = ModUnderTest.config(cheat);
                 ModUnderTest.set(cfg, "setAuraLevers", true);
                 ModUnderTest.set(cfg, "setSecretAuraEnabled", true);
             });
             long m = LogTap.mark();
-            GrimAutoRoutesTests.writeRoute(ctx, java.util.List.of(GrimAutoRoutesTests.ew(6, 6, 14, 6, true), both, one));
+            GrimAutoRoutesTests.writeRoute(ctx, java.util.List.of(GrimAutoRoutesTests.ew(14, 14, 6, 6, true), both, one));
             c.check(GrimAutoRoutesTests.waitFor(ctx, 100, () -> GrimAutoRoutesTests.logHas(m, "Loaded 1 route")), "the route never loaded");
             ctx.waitTicks(10);
             GrimAutoRoutesTests.startSampling(ctx);
-            // Onto the start node from outside: that warp goes standing, and the next node's sneak goes out right behind its use.
-            GrimAutoRoutesTests.tpRel(ctx, 6.5, 6.5, 180f, 55f);
-            c.check(GrimAutoRoutesTests.waitLanded(ctx, 14, 6, 60) != null, "never landed on the first lever's node");
+            // 11 blocks, in a plain teleport's reach: that warp goes standing, and the next node's sneak goes out right behind its use.
+            GrimAutoRoutesTests.tpRel(ctx, 14.5, 14.5, 180f, 55f);
+            c.check(GrimAutoRoutesTests.waitLanded(ctx, 6, 6, 60) != null, "never landed on the first lever's node");
             ctx.waitTicks(15);   // past the ticks a secret click alone keeps the sneak for
             c.server().command("execute at @p run summon minecraft:item ~ ~0.1 ~ {Item:{id:\"minecraft:stone\",count:1,"
                     + "components:{\"minecraft:custom_name\":\"Decoy\"}},PickupDelay:0s,NoGravity:1b,Motion:[0d,0d,0d]}");
