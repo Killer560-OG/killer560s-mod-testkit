@@ -31,13 +31,12 @@ public class BeamsReaim1229Tests implements FabricClientGameTest {
         }
         ModUnderTest.require("killer560smod");
         try (TestSingleplayerContext sp = ctx.worldBuilder().create()) {
-            sp.getClientLevel().waitForChunksDownload();
+            ctx.waitTicks(20);
             sp.getServer().runCommand("gamemode creative @a");
             // Under his feet, clear of every ray: they leave this column well above it.
             sp.getServer().runCommand("setblock -30 104 -111 minecraft:stone");
             sp.getServer().runCommand("tp @a -29.5 105 -110.5");
             ctx.waitTicks(20);
-            sp.getClientLevel().waitForChunksDownload();
             for (int[] b : BLOCKS) {
                 sp.getServer().runCommand("setblock " + b[0] + " " + b[1] + " " + b[2] + " minecraft:stone");
             }
