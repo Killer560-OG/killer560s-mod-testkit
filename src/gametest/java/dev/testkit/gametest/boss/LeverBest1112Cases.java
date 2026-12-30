@@ -517,7 +517,7 @@ final class LeverBest1112Cases {
             }), "a flick went out at an entry outside 4.45-4.5: " + sent);
             SameTick.judge(c, st, "lever aura at its longest reach, his " + act,
                     act == SameTick.Act.USE ? SameTick.Expect.SHARE
-                            : act == SameTick.Act.ATTACK ? SameTick.Expect.APART : SameTick.Expect.ACTED);
+                            : act == SameTick.Act.ATTACK ? SameTick.Expect.APART : SameTick.Expect.MET);
             st = null;
             c.check(c.scenario().flags().size() == flags0, "GrimAC flagged with his " + act + " in the flicks' ticks");
         } finally {

@@ -42,6 +42,10 @@ public final class SimBlazeWalk1204Tests {
         void beforeAutoOn(ClientGameTestContext ctx) {
             java.util.regex.Pattern at = java.util.regex.Pattern.compile("Blaze: (?:moving to standing spot \\d+ (-?\\d+), (-?\\d+), (-?\\d+), which has a shot at '[^']*?(Blaze \\d+/\\d+)"
                     + "|no listed spot has a clean shot at '[^']*?(Blaze \\d+/\\d+)[^']*'.*? - moving to (-?\\d+), (-?\\d+), (-?\\d+))");
+            // A move of the room's plan names no blaze: the one it is for is the first listed one not already shot at.
+            java.util.regex.Pattern plan = java.util.regex.Pattern.compile("Blaze: moving to (-?\\d+), (-?\\d+), (-?\\d+) for the plan of the room");
+            java.util.regex.Pattern shot = java.util.regex.Pattern.compile("Blaze: shot at '[^']*?(Blaze \\d+/\\d+)");
+            String[] shotAt = {null};
             String[] pending = {null, null}; // the "arrived on x, y, z" text awaited, and the blaze it is for
             dev.testkit.gametest.LogTap.onModLine = msg -> {
                 net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
@@ -56,6 +60,17 @@ public final class SimBlazeWalk1204Tests {
                     return;
                 }
                 if (walking) {
+                    return;
+                }
+                java.util.regex.Matcher s = shot.matcher(msg);
+                if (s.find()) {
+                    shotAt[0] = s.group(1);
+                }
+                java.util.regex.Matcher p = plan.matcher(msg);
+                if (p.find()) {
+                    clearStones(mc);
+                    pending[0] = "Blaze: arrived on " + p.group(1) + ", " + p.group(2) + ", " + p.group(3) + " (";
+                    pending[1] = null;
                     return;
                 }
                 java.util.regex.Matcher m = at.matcher(msg);
@@ -82,7 +97,8 @@ public final class SimBlazeWalk1204Tests {
                 }
                 net.minecraft.world.entity.Entity e = null;
                 for (Object o : l) {
-                    if (o instanceof net.minecraft.world.entity.Entity en && en.getDisplayName().getString().contains(name)) {
+                    if (o instanceof net.minecraft.world.entity.Entity en && (name != null ? en.getDisplayName().getString().contains(name)
+                            : shotAt[0] == null || !en.getDisplayName().getString().contains(shotAt[0]))) {
                         e = en;
                         break;
                     }

@@ -3,14 +3,12 @@ package dev.testkit.gametest.mod;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
 
-import dev.testkit.gametest.ModUnderTest;
+import dev.testkit.harness.Acted;
 
 import java.io.InputStreamReader;
 import java.io.Reader;
-import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.List;
 
 /**
@@ -26,15 +24,24 @@ public final class Needs {
     public static void before(String family) {
         List<String> missing = new ArrayList<>();
         for (JsonElement e : checks(family)) {
-            String[] c = e.getAsString().split("[:#]");
-            Object value = read(ModUnderTest.config("com.killer560.hub." + c[1]), c[2]);
-            boolean ok = c[0].equals("list") ? !((Collection<?>) value).isEmpty() : Boolean.TRUE.equals(value);
-            if (!ok) {
-                missing.add(c[1] + "." + c[2] + (c[0].equals("list") ? " is empty" : " is off"));
+            String why = Acted.missing(e.getAsString());
+            if (why != null) {
+                missing.add(why);
             }
         }
         if (!missing.isEmpty()) {
             throw new AssertionError("PROVES NOTHING (" + family + "): " + String.join("; ", missing));
+        }
+    }
+
+    /**
+     * Client thread, from a family's shared setup once its switches are set: fails the case at once, naming what is off.
+     * {@code key} is the case name or slug the area's rows are matched against; a word of it like "off" lets it through.
+     */
+    public static void need(String area, String key) {
+        String why = Acted.lacking(area, key);
+        if (why != null) {
+            throw new AssertionError(why);
         }
     }
 
@@ -50,20 +57,5 @@ public final class Needs {
         } catch (java.io.IOException e) {
             throw new AssertionError("test-needs.json not read: " + e);
         }
-    }
-
-    private static Object read(Object config, String name) {
-        for (Class<?> c = config.getClass(); c != null; c = c.getSuperclass()) {
-            try {
-                Field f = c.getDeclaredField(name);
-                f.setAccessible(true);
-                return f.get(config);
-            } catch (NoSuchFieldException e) {
-                // a superclass may hold it
-            } catch (IllegalAccessException e) {
-                throw new AssertionError(e);
-            }
-        }
-        throw new AssertionError("test-needs.json names no field " + config.getClass().getName() + "#" + name);
     }
 }

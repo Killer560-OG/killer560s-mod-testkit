@@ -236,7 +236,7 @@ final class HxWaterLeave1223Cases {
             if (st != null) {
                 SameTick judged = st;
                 st = null;
-                SameTick.judge(c, judged, "water leave", act == SameTick.Act.ATTACK ? SameTick.Expect.ACTED : SameTick.Expect.SHARE);
+                SameTick.judge(c, judged, "water leave", act == SameTick.Act.ATTACK ? SameTick.Expect.MET : SameTick.Expect.SHARE);
                 if (act == SameTick.Act.SWAP) {
                     c.check(judged.playerAfterFeature() == 0, "his slot went out after a click of the feature in a server tick: " + judged.report());
                 }

@@ -379,7 +379,7 @@ final class CrystalLeap1124Cases {
                     + CrystalLeap1112Cases.ticks());
             if (st != null) {
                 dev.testkit.gametest.SameTick.judge(c, st, act + " in the swap/use and click ticks",
-                        act.equals("attack") || act.equals("tp") ? dev.testkit.gametest.SameTick.Expect.ACTED
+                        act.equals("attack") || act.equals("tp") ? dev.testkit.gametest.SameTick.Expect.MET
                                 : dev.testkit.gametest.SameTick.Expect.SHARE);
             }
             rec = false;

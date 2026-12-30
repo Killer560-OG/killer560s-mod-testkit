@@ -287,7 +287,7 @@ final class FullBlockLever1202Cases {
             WireCapture.describe = LeverBest1112Cases::describe;
             WireCapture.start();
             if (act != null) {
-                st = c.onClient(mc -> SameTick.start(act, act == SameTick.Act.ATTACK ? 3 : 1,
+                st = c.onClient(mc -> SameTick.start(act == SameTick.Act.CLICK ? SameTick.Act.OPEN_CLICK : act, act == SameTick.Act.ATTACK ? 3 : 1,
                         p -> p instanceof ServerboundUseItemOnPacket, 4, 5));
             }
             int rounds = act == null ? 1 : 12;
@@ -296,17 +296,6 @@ final class FullBlockLever1202Cases {
                 c.server().command("setblock " + lever.getX() + " " + lever.getY() + " " + lever.getZ() + " "
                         + (wall ? "minecraft:lever[face=wall,facing=east,powered=false]" : "minecraft:lever[face=floor,facing=north,powered=false]"));
                 c.waitUntil("the lever reset", mc -> !mc.level.getBlockState(lever).getValue(LeverBlock.POWERED), 60);
-                if (act == SameTick.Act.CLICK) {
-                    c.onClient(mc -> {
-                        dev.testkit.compat.McCompat.setScreen(mc, new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
-                        return null;
-                    });
-                    c.ctx().waitTicks(3);
-                    c.onClient(mc -> {
-                        dev.testkit.compat.McCompat.setScreen(mc, null);
-                        return null;
-                    });
-                }
                 if (act == SameTick.Act.TP) {
                     c.server().command("execute as @a at @s run tp @s ~ ~ ~");
                 }
@@ -331,7 +320,7 @@ final class FullBlockLever1202Cases {
             if (st != null) {
                 SameTick s2 = st;
                 st = null;
-                SameTick.judge(c, s2, "Full Block 1.8.9 lever click with his " + act, SameTick.Expect.ACTED);
+                SameTick.judge(c, s2, "Full Block 1.8.9 lever click with his " + act, SameTick.Expect.MET);
             }
             c.check(c.scenario().flags().size() == flags0, "GrimAC flagged the 1.8.9 lever click"
                     + (act == null ? "" : " with his " + act) + ": " + c.scenario().flags().subList(flags0, c.scenario().flags().size()));

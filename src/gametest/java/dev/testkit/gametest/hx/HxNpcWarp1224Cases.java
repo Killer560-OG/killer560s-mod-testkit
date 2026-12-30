@@ -129,7 +129,7 @@ final class HxNpcWarp1224Cases {
             c.check(l.landed >= 3, "only " + l.landed + " warp(s) landed");
             if (st != null) {
                 // His own right click and attack go ahead of the hop by design (it waits a tick), so only those may miss it.
-                SameTick.judge(c, st, "npc warp", a.equals("use") || a.equals("attack") ? SameTick.Expect.ACTED
+                SameTick.judge(c, st, "npc warp", a.equals("use") || a.equals("attack") ? SameTick.Expect.MET
                         : SameTick.Expect.SHARE);
                 st = null;
             }
