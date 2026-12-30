@@ -143,6 +143,8 @@ final class LandTick1230Cases {
             // 11 blocks, in a plain teleport's reach: that warp goes standing, and the next node's sneak goes out right behind its use.
             GrimAutoRoutesTests.tpRel(ctx, 14.5, 14.5, 180f, 55f);
             c.check(GrimAutoRoutesTests.waitLanded(ctx, 6, 6, 60) != null, "never landed on the first lever's node");
+            // An orb he picks up is no secret: it must not end the wait.
+            c.server().command("execute at @p run summon minecraft:experience_orb ~ ~0.1 ~ {Value:1}");
             ctx.waitTicks(15);   // past the ticks a secret click alone keeps the sneak for
             c.server().command("execute at @p run summon minecraft:item ~ ~0.1 ~ {Item:{id:\"minecraft:stone\",count:1,"
                     + "components:{\"minecraft:custom_name\":\"Decoy\"}},PickupDelay:0s,NoGravity:1b,Motion:[0d,0d,0d]}");
@@ -170,6 +172,7 @@ final class LandTick1230Cases {
             c.check(done && uses.size() == 3 && hits.size() == 2, "the route did not make 3 warps and 2 clicks - " + line);
             c.check(clicks == 2, "a lever was not clicked on its landing's own tick - " + line);
             c.check(kept > 0, "no tick of the item wait was kept crouched - " + line);
+            c.check(uses.get(1) - uses.get(0) >= 14, "the experience orb was taken for the item - " + line);
             int down = inputs.stream().filter(t -> t > uses.get(0)).findFirst().orElse(-1);
             c.check(down >= 0 && down <= hits.get(0), "the sneak did not go down behind the first warp - " + line);
             c.check(inputs.stream().noneMatch(t -> t > down && t <= uses.get(2)) && standing.stream().noneMatch(t -> t > down && t <= uses.get(2)),
