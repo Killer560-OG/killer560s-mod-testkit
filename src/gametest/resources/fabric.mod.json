@@ -163,6 +163,7 @@
 			"dev.testkit.gametest.StreamSafeMapTests",
 			"dev.testkit.gametest.SimKeyDoorTests",
 			"dev.testkit.gametest.SimAcDoorOnly1115Tests",
+			"dev.testkit.gametest.SimDoorReopen1230Tests",
 			"dev.testkit.gametest.SimClearWitherDoors1201Tests",
 			"dev.testkit.gametest.GrimClearWitherDoorsDig1202Tests",
 			"dev.testkit.gametest.SimAcDoorFace1202Tests",
