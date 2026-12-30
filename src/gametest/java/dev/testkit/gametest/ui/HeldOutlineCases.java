@@ -5,6 +5,7 @@ import dev.testkit.gametest.mod.Mod;
 import net.minecraft.client.CameraType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.scores.DisplaySlot;
 
 import java.awt.image.BufferedImage;
 import java.nio.file.Files;
@@ -63,6 +64,8 @@ final class HeldOutlineCases {
             McCompat.setScreen(mc, null);
             McCompat.clearChatAndToasts(mc);
             mc.options.setCameraType(CameraType.FIRST_PERSON);
+            // The UI world starts with a SKYBLOCK sidebar, drawn over the held item: these frames need it gone.
+            mc.level.getScoreboard().setDisplayObjective(DisplaySlot.SIDEBAR, null);
             if (savedInv == null) {
                 var inv = mc.player.getInventory();
                 savedInv = new ItemStack[42];
@@ -378,6 +381,10 @@ final class HeldOutlineCases {
                 return null;
             });
             try {
+                // With no sidebar the gate holds its last SkyBlock verdict for 10 s before it refuses.
+                for (int i = 0; i < 600 && c.onClient(mc -> (Boolean) Mod.staticCall("util.SkyblockGate", "allows")); i++) {
+                    c.ticks(1);
+                }
                 boolean gateAllows = c.onClient(mc -> (Boolean) Mod.staticCall("util.SkyblockGate", "allows"));
                 configure(c, true, "FILLED_OUTLINE", 0xFFFF0000, 0xFF0000FF, 3f);
                 long g0 = frames();

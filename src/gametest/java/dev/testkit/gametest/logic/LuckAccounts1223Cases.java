@@ -60,6 +60,8 @@ final class LuckAccounts1223Cases {
             onClient(() -> Mod.staticCall(CFG, "load"));
             c.eq("a mod profile made on another account brings no bonuses", "0/1", bonuses());
 
+            // Its records are queued on the shared writer: a switch back no real sign-in is fast enough for reads the old file.
+            Mod.staticCall(STORE, "drain");
             signIn(first);
             c.eq("the first account has its own back", "3/4", bonuses());
             Mod.staticCall(STORE, "drain");

@@ -555,7 +555,6 @@ final class DungeonB2Cases {
                 Mod.call(t, "setEnabled", true);
                 Mod.call(t, "setShowPrediction", true);
                 Mod.call(t, "setPreventMisclicks", true);
-                Mod.call(t, "setFill", false);
                 Mod.staticCall("secrets.DungeonState", "setRoomSim", true);
                 Mod.setField(Mod.ROOT + TTT, "boardCr", cr);
                 Mod.setField(Mod.ROOT + TTT, "bestMove", null);

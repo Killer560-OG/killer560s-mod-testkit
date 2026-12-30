@@ -193,6 +193,15 @@ final class ChatBatchUiCases {
             c.check(!sections.contains("Chat Tidy") && !sections.contains("Hide Chat Messages"),
                     "an old section is still there: " + sections);
 
+            // Off, the card is its switch alone: a sub-row stays hidden until the switch it belongs to is on (mod e42811bf92).
+            setHider(c, false);
+            List<String> offRows = new ArrayList<>(rows(c, open(c, "Chat Hider")).keySet());
+            c.check(offRows.stream().noneMatch(l -> l.startsWith("Hide ")), "rows shown with Chat Hider OFF: " + offRows);
+            c.onClient(mc -> {
+                McCompat.setScreen(mc, null);
+                return null;
+            });
+            setHider(c, true);
             Screen s = open(c, "Chat Hider");
             Map<String, AbstractWidget> rows = rows(c, s);
             List<String> toggles = new ArrayList<>();
@@ -266,6 +275,13 @@ final class ChatBatchUiCases {
                 return null;
             });
         }
+    }
+
+    private static void setHider(UiCase c, boolean on) {
+        c.onClient(mc -> {
+            Mod.call(Mod.cfg(HIDER), "setEnabled", on);
+            return null;
+        });
     }
 
     // ==== shared =====================================================================================================
