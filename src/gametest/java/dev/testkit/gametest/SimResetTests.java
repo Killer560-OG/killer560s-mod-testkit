@@ -186,7 +186,10 @@ public class SimResetTests implements FabricClientGameTest {
         BlockPos essence = base.essences.get(0);
         standNear(ctx, essence);
         click(ctx, essence);
-        ctx.waitTicks(5);
+        // Hypixel takes the skull about 1.1 s after the click, and so does the sim.
+        for (int t = 0; t < 30 && !blockName(ctx, essence).equals("air"); t++) {
+            ctx.waitTicks(1);
+        }
         String essenceAfter = blockName(ctx, essence);
         say("clicked the essence at " + essence.toShortString() + ": now " + essenceAfter);
         check(essenceAfter.equals("air"), "the essence at " + essence.toShortString() + " is still " + essenceAfter);
@@ -596,7 +599,7 @@ public class SimResetTests implements FabricClientGameTest {
     }
 
     /** One room on its own, as the picker loads it, and waits until he stands in it. */
-    private static void build(ClientGameTestContext ctx, String room) {
+    static void build(ClientGameTestContext ctx, String room) {
         long before = Scenario.simBuildCount(ctx);
         ctx.runOnClient(mc -> mc.execute(() -> ModUnderTest.staticCall(BUILDER, "buildSingleRoom",
                 new Class<?>[]{Minecraft.class, String.class}, new Object[]{mc, room})));
@@ -688,7 +691,7 @@ public class SimResetTests implements FabricClientGameTest {
         return l;
     }
 
-    private static Object staticField(String cls, String field) {
+    static Object staticField(String cls, String field) {
         try {
             var f = Class.forName(cls).getDeclaredField(field);
             f.setAccessible(true);
@@ -841,7 +844,7 @@ public class SimResetTests implements FabricClientGameTest {
      * Stands him on a free spot within reach of {@code target}: feet and head clear, something solid underfoot,
      * nearest first.
      */
-    private static void standNear(ClientGameTestContext ctx, BlockPos target) {
+    static void standNear(ClientGameTestContext ctx, BlockPos target) {
         BlockPos spot = onServer(ctx, (level, sp) -> {
             BlockPos best = null;
             double bestD = Double.MAX_VALUE;
@@ -929,7 +932,7 @@ public class SimResetTests implements FabricClientGameTest {
         return (T) box.get()[0];
     }
 
-    private static void teardown(ClientGameTestContext ctx) {
+    static void teardown(ClientGameTestContext ctx) {
         playerId = null;
         ctx.runOnClient(mc -> {
             try {
