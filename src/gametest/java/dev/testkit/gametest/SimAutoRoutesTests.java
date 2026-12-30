@@ -249,11 +249,12 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             // ac-worse-1227: the search for the replacement holds up no trip
             "1227-ar-repair-aside",
             // warp-held-replan-1228: his Slime pair behind a BOOM, no way round until the wall is blown
-            "1228-ar-nolook-boom", "1229-ar-crusher-replan"};
+            "1228-ar-nolook-boom", "1229-ar-crusher-replan",
+            "1230-ar-cryptreach-path", "1230-ar-cryptreach-leave"};
 
     /** Relative feet height of the arena floor's top (the room's own spawn height). */
     private static int F;
-    private static String room;
+    static String room;
     private static final List<String> RESULTS = new ArrayList<>();
 
     // ============================================================================================ per-tick sampler
@@ -519,6 +520,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "1225-ar-nolook-archway" -> caseNoLook(ctx, "Archway", NOLOOK_ARCHWAY, null);
                         case "1227-ar-repair-aside" -> caseRepairAside(ctx);
                         case "1228-ar-nolook-boom" -> caseNoLookBoom(ctx);
+                        case "1230-ar-cryptreach-path" -> SimArCryptReach1230.run(ctx, true);
+                        case "1230-ar-cryptreach-leave" -> SimArCryptReach1230.run(ctx, false);
                         case "1229-ar-crusher-replan" -> caseCrusherReplan(ctx);
                         case "1225-ar-nolook-spider" -> caseNoLook(ctx, "Spider", NOLOOK_SPIDER, null);
                         case "1225-ar-nolook-unloaded" -> caseNoLook(ctx, "Archway", NOLOOK_ARCHWAY, new int[]{55, 82, 16});
@@ -2401,7 +2404,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
     }
 
     /** Waits for one of the texts in the log since {@code mark}; the index of the one seen, or -1. */
-    private static int waitLog(ClientGameTestContext ctx, long mark, int ticks, String... texts) {
+    static int waitLog(ClientGameTestContext ctx, long mark, int ticks, String... texts) {
         for (int i = 0; i <= ticks; i++) {
             for (int k = 0; k < texts.length; k++) {
                 if (logHas(mark, texts[k])) {
@@ -3361,7 +3364,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             """;
 
     /** Server teleport to relative feet (x, y, z) - {@link #tpRel} at a height of the caller's choosing. */
-    private static void tpRelY(ClientGameTestContext ctx, double x, double y, double z, float relYaw, float pitch) {
+    static void tpRelY(ClientGameTestContext ctx, double x, double y, double z, float relYaw, float pitch) {
         AtomicReference<Boolean> done = new AtomicReference<>();
         ctx.runOnClient(mc -> {
             Object frame = ModUnderTest.staticCall(FRAME, "current");
@@ -4833,7 +4836,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         return o;
     }
 
-    private static void giveSlot(ClientGameTestContext ctx, int slot, String id) {
+    static void giveSlot(ClientGameTestContext ctx, int slot, String id) {
         AtomicReference<Boolean> given = new AtomicReference<>();
         ctx.runOnClient(mc -> {
             var server = mc.getSingleplayerServer();
@@ -4899,7 +4902,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         return ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(EXECUTOR, "isRunning"));
     }
 
-    private static void stopRoute(ClientGameTestContext ctx) {
+    static void stopRoute(ClientGameTestContext ctx) {
         ctx.runOnClient(mc -> {
             McCompat.setScreen(mc, null);
             ModUnderTest.staticCall(EXECUTOR, "stop", new Class<?>[]{String.class}, new Object[]{"test"});
@@ -4925,7 +4928,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         ctx.waitTicks(2);
     }
 
-    private static BlockPos realNow(ClientGameTestContext ctx, int x, int y, int z) {
+    static BlockPos realNow(ClientGameTestContext ctx, int x, int y, int z) {
         return ctx.computeOnClient(mc -> real(ModUnderTest.staticCall(FRAME, "current"), x, y, z));
     }
 
@@ -4944,7 +4947,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         }
     }
 
-    private static void setArEnum(ClientGameTestContext ctx, String setter, String enumName, String constant) {
+    static void setArEnum(ClientGameTestContext ctx, String setter, String enumName, String constant) {
         ctx.runOnClient(mc -> ModUnderTest.call(ModUnderTest.config(AR_CONFIG), setter,
                 new Class<?>[]{enumClass(AR_CONFIG + "$" + enumName)},
                 new Object[]{ModUnderTest.enumValue(AR_CONFIG + "$" + enumName, constant)}));
@@ -6908,7 +6911,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
     }
 
     /** Every sim crypt mob (a zombie named "Crypt ...") removed on the server. */
-    private static void clearCryptMobs(ClientGameTestContext ctx) {
+    static void clearCryptMobs(ClientGameTestContext ctx) {
         serverRun(ctx, (server, sp) -> {
             List<net.minecraft.world.entity.Entity> gone = new ArrayList<>();
             for (var e : server.overworld().getAllEntities()) {
@@ -6922,7 +6925,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
     }
 
     /** The client's living crypt mobs (named "Crypt ..."): id to its real position. */
-    private static Map<Integer, Vec3> clientCryptMobs(ClientGameTestContext ctx) {
+    static Map<Integer, Vec3> clientCryptMobs(ClientGameTestContext ctx) {
         return ctx.computeOnClient(mc -> {
             Map<Integer, Vec3> out = new LinkedHashMap<>();
             for (var e : mc.level.entitiesForRendering()) {
@@ -8711,7 +8714,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
     private static float lookPitch;
     private static boolean lookSet;
 
-    private static Vec3 relPos(ClientGameTestContext ctx) {
+    static Vec3 relPos(ClientGameTestContext ctx) {
         return ctx.computeOnClient(mc -> {
             Object frame = ModUnderTest.staticCall(FRAME, "current");
             if (frame == null) {
@@ -8764,7 +8767,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         return (float) Math.toDegrees(Math.atan2(1.27, horiz));
     }
 
-    private static JsonObject node(String type, int x, int z, float yaw, float pitch) {
+    static JsonObject node(String type, int x, int z, float yaw, float pitch) {
         JsonObject o = new JsonObject();
         o.addProperty("type", type);
         o.addProperty("x", x + 0.5);
@@ -9367,7 +9370,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
 
     // ============================================================================================ helpers
 
-    private static boolean logHas(long mark, String text) {
+    static boolean logHas(long mark, String text) {
         return logIndex(mark, text) >= 0;
     }
 
@@ -9399,7 +9402,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         return l.subList(Math.max(0, l.size() - n), l.size());
     }
 
-    private static void check(boolean ok, String what) {
+    static void check(boolean ok, String what) {
         if (!ok) {
             throw new AssertionError(what);
         }
