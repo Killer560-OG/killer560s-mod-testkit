@@ -30,7 +30,9 @@ import java.util.Map;
  * <ol>
  *   <li><b>the same map</b>, {@link #ROUNDS} rounds: the hidden rooms are drawn, no guess is worked out again, and the
  *       cheapest round of the map's package costs the client thread at most {@link #SAME_PCT} percent and {@link #SAME_US}
- *       us a frame (144 fps), and {@link #SAME_BYTES} bytes a tick, more than the cheapest one with the switch off;</li>
+ *       us a frame (144 fps) more than the cheapest one with the switch off; its median round allocates at most
+ *       {@link #SAME_BYTES} bytes a tick more than the median one with the switch off (a round's tick allocations move by
+ *       a few hundred bytes either way, so two lucky or unlucky rounds are not compared);</li>
  *   <li><b>the map changes</b> every {@link #WINDOW} ticks, {@link #CHANGES} times: each change is guessed once, on the
  *       mod's own thread, and the longest single callback on the client thread is at most {@link #CHANGE_US} us longer
  *       than with the switch off (medians over the changes).</li>
@@ -43,7 +45,7 @@ public class PerfLayoutGuessTest implements FabricClientGameTest {
     private static final String PL = "livemap.PredictedLayout";
     private static final String PCFG = "livemap.predict.PredictiveRoomsConfig";
     private static final String WORKER = "killer560smod-layout-guess";
-    private static final int ROUNDS = 3;
+    private static final int ROUNDS = 5;
     private static final int TICKS = 200;
     private static final int CHANGES = 10;
     private static final int WINDOW = 20;
@@ -99,7 +101,8 @@ public class PerfLayoutGuessTest implements FabricClientGameTest {
     }
 
     private static void sameMap(ClientGameTestContext ctx, double[] cal, List<String> report, List<String> failures) {
-        double[][] best = {{Double.MAX_VALUE, Double.MAX_VALUE}, {Double.MAX_VALUE, Double.MAX_VALUE}};
+        double[] best = {Double.MAX_VALUE, Double.MAX_VALUE};
+        double[][] alloc = new double[2][ROUNDS];
         for (int r = 1; r <= ROUNDS; r++) {
             for (int on = 0; on < 2; on++) {
                 int tiles = turn(ctx, on == 1);
@@ -108,11 +111,11 @@ public class PerfLayoutGuessTest implements FabricClientGameTest {
                 int again = computes(ctx) - before;
                 double us = p.byFeature().getOrDefault("livemap", 0.0);
                 double bytes = bytesAt144(p);
-                best[on][0] = Math.min(best[on][0], us);
-                best[on][1] = Math.min(best[on][1], bytes);
+                best[on] = Math.min(best[on], us);
+                alloc[on][r - 1] = bytes;
                 report.add(p.line());
-                report.add(String.format(Locale.ROOT, "  %d hidden tile(s) drawn, livemap %.2f us/frame@144, %.0f B/tick, %d"
-                        + " guess(es) worked out", tiles, us, bytes, again));
+                report.add(String.format(Locale.ROOT, "  %d hidden tile(s) drawn, livemap %.2f us/frame@144, %.0f B/tick"
+                        + " (%.0f a frame of its frame callbacks), %d guess(es) worked out", tiles, us, bytes, frameBytes(p), again));
                 if (on == 1 ? tiles < 20 : tiles > 0) {
                     failures.add("round " + r + ": " + tiles + " hidden tile(s) drawn with the switch " + (on == 1 ? "on" : "off"));
                 }
@@ -124,12 +127,14 @@ public class PerfLayoutGuessTest implements FabricClientGameTest {
                 }
             }
         }
-        double limitUs = best[0][0] * (1 + SAME_PCT / 100) + SAME_US;
-        double limitBytes = best[0][1] + SAME_BYTES;
+        double limitUs = best[0] * (1 + SAME_PCT / 100) + SAME_US;
+        double offBytes = median(alloc[0]);
+        double onBytes = median(alloc[1]);
+        double limitBytes = offBytes + SAME_BYTES;
         String line = String.format(Locale.ROOT, "same map: livemap %.2f us/frame@144 and %.0f B/tick with the guess on, %.2f and"
-                        + " %.0f off (limit %.2f and %.0f)", best[1][0], best[1][1], best[0][0], best[0][1], limitUs, limitBytes);
+                        + " %.0f off (limit %.2f and %.0f)", best[1], onBytes, best[0], offBytes, limitUs, limitBytes);
         report.add(line);
-        if (best[1][0] > limitUs || best[1][1] > limitBytes) {
+        if (best[1] > limitUs || onBytes > limitBytes) {
             failures.add(line);
         }
     }
@@ -197,6 +202,12 @@ public class PerfLayoutGuessTest implements FabricClientGameTest {
             }
         }
         return sum;
+    }
+
+    /** The frame callbacks' share of {@link #bytesAt144}, per frame: the drawing, which does not move with the tick. */
+    private static double frameBytes(Phase p) {
+        return p.keys().values().stream().filter(k -> k.feature().equals("livemap") && k.kind().equals("frame"))
+                .mapToDouble(Key::bytes).sum() / Math.max(1, p.frames());
     }
 
     private static int computes(ClientGameTestContext ctx) {
