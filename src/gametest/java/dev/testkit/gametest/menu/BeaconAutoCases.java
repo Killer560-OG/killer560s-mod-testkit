@@ -301,7 +301,7 @@ final class BeaconAutoCases {
 
     /** {@code budget} > 0: the tune must complete within that many server ticks of the menu opening; {@code jitter}: latency 0-120 ms, changed every 10 ticks. */
     private static Result run(Session c, String spec, boolean auto, int delay, SameTick.Act act, int maxTicks, int budget, boolean jitter) throws Exception {
-        boolean has = Mod.isCheat();
+        boolean has = Mod.isCheat() && !Mod.removedFor20();
         Object cfg = Mod.field(TUNER, "CFG");
         boolean wasOn = (Boolean) Mod.call(cfg, "on", "enabled");
         boolean wasAuto = has && (Boolean) Mod.call(cfg, "on", "autoTune");
