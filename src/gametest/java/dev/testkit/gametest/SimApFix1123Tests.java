@@ -372,6 +372,11 @@ public class SimApFix1123Tests implements FabricClientGameTest {
             }
         }
         if (room == null) {
+            if (!used.isEmpty()) {
+                used.clear();   // the cases before took every room: one is run again
+                walkStallCase(ctx, name, count, used);
+                return;
+            }
             row(name, "FAIL|no reachable room on this floor has " + count + " standable blocks 6+ apart in its main tile");
             return;
         }
@@ -469,6 +474,11 @@ public class SimApFix1123Tests implements FabricClientGameTest {
             }
         }
         if (room == null) {
+            if (!used.isEmpty()) {
+                used.clear();   // the cases before took every room: one is run again
+                startNodeCase(ctx, name, used);
+                return;
+            }
             row(name, "FAIL|no reachable room on this floor has 2 standable blocks 6+ apart in its main tile");
             return;
         }
@@ -570,6 +580,11 @@ public class SimApFix1123Tests implements FabricClientGameTest {
             }
         }
         if (room == null) {
+            if (!used.isEmpty()) {
+                used.clear();   // the cases before took every room: one is run again
+                unknownRotationCase(ctx, name, used);
+                return;
+            }
             row(name, "FAIL|no reachable room on this floor has 2 standable blocks 6+ apart in its main tile");
             return;
         }
@@ -707,6 +722,11 @@ public class SimApFix1123Tests implements FabricClientGameTest {
             }
         }
         if (room == null) {
+            if (!used.isEmpty()) {
+                used.clear();   // the cases before took every room: one is run again
+                wrapCase(ctx, name, count, startIdx, used);
+                return;
+            }
             row(name, "FAIL|no reachable room on this floor has " + count + " standable blocks 6+ apart in its main tile");
             return;
         }
@@ -787,11 +807,17 @@ public class SimApFix1123Tests implements FabricClientGameTest {
             }
         }
         if (room == null) {
+            if (!used.isEmpty()) {
+                used.clear();   // the cases before took every room: one is run again
+                partialCase(ctx, used);
+                return;
+            }
             row(PARTIAL, "FAIL|no reachable room on this floor has 4 standable blocks 6+ apart in its main tile");
             return;
         }
         used.add(room);
         SimAutoSecretTests.writeRoutes(ctx, Map.of(room, route));
+        freshRun(ctx);
         ctx.runOnClient(mc -> dev.testkit.gametest.mod.Mod.staticCall(TIMES, "resetForTest"));   // an earlier case's times for this room
         long mark = LogTap.mark();
         Boolean started = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS, "start"));
@@ -1063,6 +1089,10 @@ public class SimApFix1123Tests implements FabricClientGameTest {
                 used.add(r.name());
                 return Map.entry(r.name(), route);
             }
+        }
+        if (!used.isEmpty()) {
+            used.clear();   // the cases before took every room: one is run again
+            return pick(ctx, used, maker);
         }
         return null;
     }
@@ -1388,6 +1418,11 @@ public class SimApFix1123Tests implements FabricClientGameTest {
             }
         }
         if (room == null) {
+            if (!used.isEmpty()) {
+                used.clear();   // the cases before took every room: one is run again
+                afterBloodCase(ctx, name, used);
+                return;
+            }
             row(name, "FAIL|no reachable room on this floor has 3 standable blocks 6+ apart in its main tile");
             return;
         }
