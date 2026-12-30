@@ -270,6 +270,11 @@ public class SimFullClearTests implements FabricClientGameTest {
         int routes = ctx.computeOnClient(mc -> routedRooms().size());
         println("routes file holds " + routes + " room(s)");
         if (fullClear && routes < 20) { // the highblaze trip uses no routes
+            // A whole-suite run names no scenario and has no routes: skipped there, refused when asked for by name.
+            if (mode300 && !System.getProperty("testkit.scenario", "").contains(NAME_300)) {
+                Scenario.skipped(NAME_300, "needs his routes: run with -PseedConfig=<his config>");
+                return;
+            }
             throw new AssertionError("PROVES NOTHING: only " + routes + " routed room(s) - run with -PseedConfig=<his config>");
         }
         if (highBlaze) {
