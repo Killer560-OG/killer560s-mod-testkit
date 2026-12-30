@@ -51,12 +51,18 @@ final class BoomAnswer1230Cases {
         GrimAutoRoutesTests.arena(ctx, false);
         List<String> bad = new ArrayList<>();
         SameTick st = null;
+        boolean menu = act == SameTick.Act.OPEN_CLICK;
         try {
+            if (menu) {
+                // Inventory Walk holds his menu click while the route's sneak is at the server.
+                ctx.runOnClient(mc -> Mod.set("com.killer560.hub.invwalk.InventoryWalkConfig", "setEnabled", true));
+            }
             for (int run = 1; run <= runs; run++) {
                 GrimAutoRoutesTests.ensureInRoom(ctx);
-                GrimAutoRoutesTests.setBlocks(ctx, Map.of(new int[]{15, F + 1, 6}, "minecraft:cracked_stone_bricks"));
-                GrimAutoRoutesTests.writeRoute(ctx, List.of(GrimAutoRoutesTests.ew(6, 6, 12, 6, true),
-                        GrimAutoRoutesTests.node("BOOM", 12, 6, GrimAutoRoutesTests.relYawTo(12, 6, 15, 6),
+                int z = run == 1 ? 6 : 12; // a wall blown once is not tapped again, so the second run has its own
+                GrimAutoRoutesTests.setBlocks(ctx, Map.of(new int[]{15, F + 1, z}, "minecraft:cracked_stone_bricks"));
+                GrimAutoRoutesTests.writeRoute(ctx, List.of(GrimAutoRoutesTests.ew(6, z, 12, z, true),
+                        GrimAutoRoutesTests.node("BOOM", 12, z, GrimAutoRoutesTests.relYawTo(12, z, 15, z),
                                 (float) Math.toDegrees(Math.atan2(0.27, 3)))));
                 ctx.runOnClient(mc -> ModUnderTest.staticCall(EXECUTOR, "stop", new Class<?>[]{String.class},
                         new Object[]{"test"}));
@@ -64,13 +70,21 @@ final class BoomAnswer1230Cases {
                 JsonObject before = GrimAutoRoutesTests.stats();
                 int turnsBefore = answerTurns(ctx);
                 long m = LogTap.mark();
+                if (act == SameTick.Act.ATTACK) {
+                    // In his held camera's line once he has landed, so his click has something to hit.
+                    net.minecraft.core.BlockPos at = ctx.computeOnClient(mc -> GrimAutoRoutesTests.real(
+                            ModUnderTest.staticCall("com.killer560.hub.autoroutes.RouteCoords$Frame", "current"), 14, F, z));
+                    c.server().command("summon husk " + (at.getX() + 0.5) + " " + at.getY() + " " + (at.getZ() + 0.5)
+                            + " {NoAI:1b,Invulnerable:1b,Silent:1b,Tags:[\"sametick\"]}");
+                    ctx.waitTicks(5);
+                }
                 if (act != null) {
-                    st = ctx.computeOnClient(mc -> SameTick.start(act, 1,
+                    st = ctx.computeOnClient(mc -> SameTick.start(act, act == SameTick.Act.USE_CLICK ? 2 : 1,
                             p -> p instanceof ServerboundPlayerActionPacket a
                                     && a.getAction() == ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK, 0, 4)
                             .armedBy(() -> GrimAutoRoutesTests.logHas(m, "Node #1 ETHERWARP acted")));
                 }
-                GrimAutoRoutesTests.warpOnto(ctx, 6.5, 6.5, 12, 6);
+                GrimAutoRoutesTests.warpOnto(ctx, 6.5, z + 0.5, 12, z);
                 GrimAutoRoutesTests.waitFor(ctx, 100, () -> GrimAutoRoutesTests.delta(before, "superbooms") > 0);
                 ctx.waitTicks(10);
                 String report = "";
@@ -80,6 +94,10 @@ final class BoomAnswer1230Cases {
                     report = st.report();
                     if (st.done() == 0) {
                         bad.add(act + " never went in (nothing tested)");
+                    }
+                    report += " | shared tick(s) " + st.both();
+                    if (act != SameTick.Act.TP && st.both() == 0) {
+                        bad.add(act + " never shared a tick with the tap");
                     }
                     st = null;
                 }
@@ -102,6 +120,10 @@ final class BoomAnswer1230Cases {
                 ctx.waitTicks(40); // the Superboom's own cooldown
             }
         } finally {
+            if (menu) {
+                ctx.runOnClient(mc -> Mod.set("com.killer560.hub.invwalk.InventoryWalkConfig", "setEnabled", false));
+            }
+            c.server().command("kill @e[tag=sametick]");
             if (st != null) {
                 SameTick s2 = st;
                 ctx.runOnClient(mc -> s2.close());
