@@ -8,13 +8,13 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 1229-bat-spots: the room data every feature reads lists each secret bat where Hypixel spawns it (spots read off bat
+ * 1229-logic-bat-spots: the room data every feature reads lists each secret bat where Hypixel spawns it (spots read off bat
  * spawns in real runs, room-relative), and leaves the ones it already had right alone.
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class BatSpots1229Tests implements FabricClientGameTest {
 
-    private static final String NAME = "1229-bat-spots";
+    private static final String NAME = "1229-logic-bat-spots";
 
     /** room x y z */
     private static final String[] MOVED = {
