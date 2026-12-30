@@ -65,6 +65,8 @@ public class SimPathLandTests implements FabricClientGameTest {
     private static final Pattern SENT = Pattern.compile("\\[AutoRoutes\\] Etherwarp use sent \\(#(\\d+) (\\w+)(?: hop (\\d+))?\\)");
     private static final Pattern TAKEN = Pattern.compile("the server put him on .* own landing .* the (\\d+) warp\\(s\\) in flight before it are taken as landed");
     private static final Pattern LANDED = Pattern.compile("\\[AutoRoutes\\] (?:Etherwarp: landed at|Zero Ping Chain: .*landing confirmed by the server at) \\((-?[\\d.]+), (-?[\\d.]+), (-?[\\d.]+)\\)");
+    private static final Pattern OFF = Pattern.compile("\\(([\\d.]+) off the prediction");
+    private static final String BATCHED = "answered in a batch";
     private static final Pattern SAVED_FROM = Pattern.compile("firing the saved look from \\(-?[\\d.]+, (-?[\\d.]+), -?[\\d.]+\\)");
     private static final Pattern PREP = Pattern.compile("Etherwarp PREP \\(#(\\d+) \\w+ hop (\\d+)/(\\d+)\\).*, target (-?\\d+), (-?\\d+), (-?\\d+),");
     private static final Pattern CORRECTED = Pattern.compile("during path #(\\d+)'s warp (\\d+) \\(([\\d.]+) from its landing\\)");
@@ -110,6 +112,7 @@ public class SimPathLandTests implements FabricClientGameTest {
         Scenario.ensureRoomDatabase(ctx);
         ctx.runOnClient(mc -> ModUnderTest.staticCall(ROOM_LIBRARY, "forceReload"));
         ctx.waitFor(mc -> (Boolean) ModUnderTest.staticCall(ROOM_LIBRARY, "isReady"), 2400);
+        checkParser();
         int floors = Integer.getInteger("testkit.pathlandFloors", 3);
         long seed = Long.getLong("testkit.pathlandSeed", 1015L);
         int renderBefore = ctx.computeOnClient(mc -> mc.options.renderDistance().get());
@@ -528,11 +531,15 @@ public class SimPathLandTests implements FabricClientGameTest {
         teleport(ctx, start);
         int idle = 0;
         boolean began = false;
+        // A route that said "Stopped:" sends nothing more: 1 s is enough for it, anything else waits the 3 s.
         for (int t = 0; t < 20 * 90 && idle < 60; t++) {
             ctx.waitTicks(1);
             boolean running = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(EXECUTOR, "isSessionActive"));
             began |= running;
             idle = began && !running ? idle + 1 : 0;
+            if (idle == 20 && LogTap.since(mark).stream().anyMatch(l -> l.contains("[AutoRoutes] Stopped: "))) {
+                break;
+            }
             if (running && t % 20 == 0 && LogTap.since(mark).stream().filter(l -> l.contains("Etherwarp: no landing after"))
                     .count() >= 2) {
                 break;   // a warp the server keeps dropping: counted below, not waited out again and again
@@ -586,8 +593,9 @@ public class SimPathLandTests implements FabricClientGameTest {
         totals[3] += reaimed;
         totals[4] += unpairable;
         println(String.format(Locale.US, "%s: %s; %d hop(s) flown, %d on another block, %d never landed; first-warp "
-                        + "re-aims %d, unpairable re-aims %d%s", label, began ? "ran" : "NEVER STARTED", hops.size(),
-                wrong.size(), never, reaimed, unpairable, stop == null ? "" : "; stopped: " + stop));
+                        + "re-aims %d, unpairable re-aims %d, %d %s%s", label, began ? "ran" : "NEVER STARTED", hops.size(),
+                wrong.size(), never, reaimed, unpairable, hops.stream().filter(h -> BATCHED.equals(h.note())).count(),
+                BATCHED, stop == null ? "" : "; stopped: " + stop));
     }
 
     /** Null when the hop landed on its planned block; else what happened. Client thread. */
@@ -624,6 +632,9 @@ public class SimPathLandTests implements FabricClientGameTest {
             }
             target = h.flown().target();
         }
+        if (BATCHED.equals(h.note())) {
+            return null;
+        }
         if (h.landed() == null) {
             return String.format(Locale.US, "node #%d hop %d planned onto %s: %s", h.node(), h.hop(), target.toShortString(),
                     h.note());
@@ -653,7 +664,8 @@ public class SimPathLandTests implements FabricClientGameTest {
         // Every warp sent, path or not, in order: a chained warp's landing is logged after later warps went out, and the
         // server answers them in order, so each landing line is the oldest open warp's.
         java.util.ArrayDeque<int[]> open = new java.util.ArrayDeque<>();
-        for (String l : log) {
+        for (int k = 0; k < log.size(); k++) {
+            String l = log.get(k);
             int again = l.indexOf("planning the rest of node #");
             if (again >= 0) {
                 replanned.add(Integer.parseInt(l.substring(again + 27, l.indexOf('\'', again + 27))));
@@ -697,7 +709,9 @@ public class SimPathLandTests implements FabricClientGameTest {
                 }
                 continue;
             }
-            if (landed) {
+            if (landed && batched(log, k)) {
+                out.add(new Hop(room, w[0], w[1], null, BATCHED, flown.get(w)));
+            } else if (landed) {
                 out.add(new Hop(room, w[0], w[1], new Vec3(Double.parseDouble(m.group(1)), Double.parseDouble(m.group(2)),
                         Double.parseDouble(m.group(3))), "landed", flown.get(w)));
             } else if (corrected) {
@@ -713,6 +727,46 @@ public class SimPathLandTests implements FabricClientGameTest {
             }
         }
         return out;
+    }
+
+    /**
+     * Several answers in one client tick: the mod logs a confirmation for each warp but only the last spot is where he is,
+     * so an earlier one reads as that spot, far off its own prediction. It says nothing of where that warp landed (as with
+     * TAKEN); the last of them is judged, and a wrong one would have left the later warps off their plan.
+     */
+    private static boolean batched(List<String> log, int k) {
+        Matcher m = LANDED.matcher(log.get(k));
+        Matcher off = OFF.matcher(log.get(k));
+        if (!m.find() || !off.find() || Double.parseDouble(off.group(1)) <= 0.05) {
+            return false;
+        }
+        String spot = m.group(1) + " " + m.group(2) + " " + m.group(3);
+        for (int i = k + 1; i < log.size() && !SENT.matcher(log.get(i)).find(); i++) {
+            Matcher n = LANDED.matcher(log.get(i));
+            if (n.find()) {
+                return spot.equals(n.group(1) + " " + n.group(2) + " " + n.group(3));
+            }
+        }
+        return false;
+    }
+
+    /** {@link #batched} on the lines of a red run: three answers in one tick, then one lone answer off its prediction. */
+    private static void checkParser() {
+        List<String> log = new ArrayList<>();
+        for (int hop = 1; hop <= 4; hop++) {
+            log.add("[AutoRoutes] Etherwarp use sent (#7 PATH hop " + hop + ") at tick " + hop);
+        }
+        for (String off : new String[]{"18.28", "22.23", "0.00"}) {
+            log.add("[AutoRoutes] Zero Ping Chain: #7 PATH's landing confirmed by the server at (-49.50, 1.05, -13.50) ("
+                    + off + " off the prediction, 2 tick(s) after its use)");
+        }
+        log.add("[AutoRoutes] Zero Ping Chain: #7 PATH's landing confirmed by the server at (-21.50, -3.95, -116.50) "
+                + "(1.41 off the prediction, 1 tick(s) after its use)");
+        List<Hop> hops = parse("x", log);
+        String got = hops.stream().map(h -> h.landed() == null ? h.note() : "judged").toList().toString();
+        if (!got.equals("[" + BATCHED + ", " + BATCHED + ", judged, judged]")) {
+            throw new AssertionError("the log reader reads a tick's batched answers as " + got);
+        }
     }
 
     /** A server teleport (as a /tp would), then two ticks. */

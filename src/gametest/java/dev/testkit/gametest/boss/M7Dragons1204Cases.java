@@ -25,7 +25,7 @@ import java.util.List;
  */
 final class M7Dragons1204Cases {
 
-    private static final String CFG = "witherdragons.WitherDragonsConfig";
+    static final String CFG = "witherdragons.WitherDragonsConfig";
     private static final String RELICS = "witherdragons.KingRelicsFeature";
 
     private M7Dragons1204Cases() {
@@ -37,16 +37,16 @@ final class M7Dragons1204Cases {
         s.test("1204-boss-dragon-noburst", M7Dragons1204Cases::noBurst);
     }
 
-    private static List<String> plain(List<String> lines) {
+    static List<String> plain(List<String> lines) {
         return lines.stream().map(l -> l.replaceAll("§.", "")).toList();
     }
 
     @SuppressWarnings("unchecked")
-    private static int chatSize(Session c) {
+    static int chatSize(Session c) {
         return c.onClient(mc -> ((List<GuiMessage>) Mod.field(dev.testkit.compat.McCompat.chat(mc), "allMessages")).size());
     }
 
-    private static void bossPhase(Session c) {
+    static void bossPhase(Session c) {
         c.hx().call("boss.relic.build");
         c.hx().sidebar("SKYBLOCK", "The Catac§combs §7(M7)");
         c.waitUntil("DungeonState M7", mc -> "M7".equals(Mod.staticCall("secrets.DungeonState", "getFloor")), 100);
