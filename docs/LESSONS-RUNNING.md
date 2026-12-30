@@ -458,6 +458,18 @@ a later one replaced says "Superseded", or "Since <job>" with what holds now.
   `@build/loom-cache/argFiles/runClientGameTest`); the spec action reads those directly. Adding `-cp` next to the
   @argfile made a 29k-char command line.
 
+## What a client start costs (testJars)
+
+- Client and server load the testkit's own classes from `build/packed/*.jar`. With the class folders on the class path the
+  loader asked Windows for a file in each folder for every class and resource the game looks up. Medians of the first test
+  line, old and new in turn: 16.7 s to 12.7 s with few other clients (6 pairs), 21.6 s to 15.3 s with four at once (20 pairs).
+  Off: `testJars=off` in testkit.local.properties (the main checkout's counts everywhere) or `TESTKIT_TEST_JARS=off`.
+  A `95-` perf run keeps the folders by itself, as its baselines were taken with them.
+- Never put a folder on either class path again: 1229-logic-packed-classes fails then.
+- Tried and dropped (clientstart-1229): a class archive (`-XX:ArchiveClassesAtExit`, 206 MB, 18,039 classes used) saved nothing
+  on top; quick compiler only made the start 5 s longer; later C2 saved 10 CPU-s and cost 2 s; ParallelGC changed nothing.
+- JFR's native samples overstate file calls: compare the main thread's CPU time (`jcmd Thread.print -e`) and paired starts.
+
 ## Prepared runs (TESTKIT_PREPARE)
 
 - A run waits hours for its client slot and then spent 16 s (median; one in ten over 35 s) of it in Gradle before the client
