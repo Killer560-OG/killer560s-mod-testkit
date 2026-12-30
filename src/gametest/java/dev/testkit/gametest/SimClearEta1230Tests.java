@@ -108,6 +108,16 @@ public class SimClearEta1230Tests implements FabricClientGameTest {
             return;
         }
         SimMobFloorTests.giveItems(ctx, "ASPECT_OF_THE_VOID", "HYPERION");
+        // A route of one look at a warpable spot in every room with secrets: the secret visits are planned and made.
+        Map<String, com.google.gson.JsonObject> routes = new java.util.LinkedHashMap<>();
+        for (SimAutopilotTests.Status room : ctx.computeOnClient(SimAutopilotTests::readStatus)) {
+            com.google.gson.JsonObject route = room.unfound() > 0 ? SimAutopilotTests.routeFor(ctx, room) : null;
+            if (route != null) {
+                routes.put(room.name(), route);
+            }
+        }
+        facts.append(routes.size()).append(" rooms with a route; ");
+        SimAutoSecretTests.writeRoutes(ctx, routes);
         ctx.runOnClient(mc -> {
             Object as = ModUnderTest.config(AS_CONFIG);
             Object solo = ModUnderTest.enumValue(AS_CONFIG + "$RunMode", "SOLO");
