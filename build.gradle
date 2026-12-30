@@ -787,6 +787,7 @@ tasks.matching { it.name == "runClientGameTest" }.configureEach {
 		systemProperty "fabric.addMods", addMods.join(File.pathSeparator)
 	}
 	dependsOn "writeTestServerLaunch"
+	systemProperty "testkit.packed", packTestClasses.toString()
 	systemProperty "testkit.testserver.launch",
 			layout.buildDirectory.file("testserver-launch.properties").get().asFile.absolutePath
 	// A failing test no longer ends the run (dev.testkit.harness.SuiteVerdict): the run carries on and writes

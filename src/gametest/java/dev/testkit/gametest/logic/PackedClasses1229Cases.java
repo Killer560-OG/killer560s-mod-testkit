@@ -17,9 +17,8 @@ final class PackedClasses1229Cases {
     }
 
     static void run(LogicCase c) throws Exception {
-        String from = PackedClasses1229Cases.class.getProtectionDomain().getCodeSource().getLocation().toString();
-        if (!from.endsWith(".jar")) {
-            c.skip("no folders on the class path", "the test classes come from " + from + ": testJars=off or a perf run");
+        if ("false".equals(System.getProperty("testkit.packed"))) {
+            c.skip("no folders on the class path", "testJars=off or a perf run");
             return;
         }
         Properties server = new Properties();
