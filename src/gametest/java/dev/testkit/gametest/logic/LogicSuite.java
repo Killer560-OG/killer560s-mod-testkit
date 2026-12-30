@@ -409,6 +409,8 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.runOffClient(ctx, "1227-logic-ap-quizfill", RoomOrder1227Cases::quizFill);
         LogicCase.runOffClient(ctx, "1228-logic-ap-ttttail", RoomOrder1227Cases::tttTail);
         LogicCase.runOffClient(ctx, QuizWait1230Cases.NAME, QuizWait1230Cases::run);
+        LogicCase.runOffClient(ctx, "1230-logic-everymap-wait", EveryMap1230Cases::inWait);
+        LogicCase.runOffClient(ctx, "1230-logic-everymap-ways", EveryMap1230Cases::ways);
         LogicCase.run(ctx, "1227-logic-ap-doorprice", RoomOrder1227Cases::doorPrice);
         LogicCase.run(ctx, "1227-logic-ap-missedorder", RoomOrder1227Cases::missedOrder);
         LogicCase.runOffClient(ctx, "1208-logic-icepath-hitbox-config", IcePathHitbox1208Cases::config);
