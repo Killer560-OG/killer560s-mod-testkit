@@ -274,7 +274,8 @@ final class LeverReach1130Cases {
             SameTick s2 = st;
             c.onClient(mc -> {
                 pendingSent = false;
-                pendingFor = act == SameTick.Act.ATTACK ? s2 : null;
+                // His scroll and his attack are queued between ticks: the click waits for one, or it can leave before it.
+                pendingFor = act == SameTick.Act.ATTACK || act == SameTick.Act.SWAP ? s2 : null;
                 pendingDone = s2.done();
                 pending = click;
                 return null;
