@@ -47,8 +47,8 @@ public class SimTallExit1229Tests implements FabricClientGameTest {
     private static final int DUG_LIMIT = 17;
     private static final int PLAIN_LIMIT = 20;
     private static final int SLOW = 400;
-    /** A tick this much late (client or server), and the burst that catches up, runs client ticks no answer can come between. */
-    private static final long STALL_MS = 120;
+    /** Two ticks: from here on the ones missed run in a burst, with no time for an answer between them. */
+    private static final long STALL_MS = 100;
     /** Doors a case flies again for a stall, at most, each once: one the mod itself causes comes back. */
     private static final int MAX_AGAIN = 2;
     private static volatile long clientTickAt;
