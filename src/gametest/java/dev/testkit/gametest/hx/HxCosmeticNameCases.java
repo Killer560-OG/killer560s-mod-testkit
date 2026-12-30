@@ -490,6 +490,7 @@ final class HxCosmeticNameCases {
         c.waitUntil("the menu's drawn scroll reaches its laid-out scroll", mc ->
                 ((Number) Mod.field(screen, "drawnScroll")).intValue()
                         == ((Number) Mod.field("gui.ModScreen", "scrollOffset")).intValue(), 100);
+        c.ctx().getInput().setCursorPos(4, 4); // a card's hover tooltip would cover the line
         c.ctx().waitTicks(2);
         int[] rect = c.onClient(mc -> {
             StringWidget w = previewWidget(screen);
@@ -842,7 +843,7 @@ final class HxCosmeticNameCases {
         camera(c, CameraType.FIRST_PERSON);
         look(c, 0f, -12f);
         clearChat(c);
-        BufferedImage base = shot(c, "no-bot");
+        BufferedImage base = settledSky(c);
         TestEnemy bot = TestEnemy.named("Ct", "S").at(at[0], at[1], at[2] + 5).frozen(true).spawn(c.ctx(), c.server());
         try (Settings s = new Settings(c).with(SC, "ShowSupporterSizes", true)) {
             String botName = bot.name();
@@ -893,6 +894,24 @@ final class HxCosmeticNameCases {
             });
             bot.remove();
         }
+    }
+
+    /** The sky still brightens for a while after a world loads, which a diff against an early frame reads as a tag. */
+    private static BufferedImage settledSky(Session c) throws Exception {
+        BufferedImage last = shot(c, "no-bot");
+        for (int i = 0; i < 30; i++) {
+            c.ctx().waitTicks(40);
+            BufferedImage next = shot(c, "no-bot");
+            int x = next.getWidth() / 2, moved = 0;
+            for (int shift = 0; shift <= 16; shift += 8) {
+                moved = Math.max(moved, Math.abs((next.getRGB(x, 0) >> shift & 255) - (last.getRGB(x, 0) >> shift & 255)));
+            }
+            last = next;
+            if (moved <= 1) {
+                return next;
+            }
+        }
+        throw new AssertionError("[" + c.name() + "] the sky never stopped changing");
     }
 
     // ---- 817 own name in F5 -----------------------------------------------------------------------------------------
