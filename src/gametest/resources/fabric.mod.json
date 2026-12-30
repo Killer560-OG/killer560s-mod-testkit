@@ -463,6 +463,7 @@
 			"dev.testkit.gametest.SkullEdgeLogicTests",
 			"dev.testkit.gametest.Ap3BoomChat1216LogicTests",
 			"dev.testkit.gametest.WaterAnchor1216LogicTests",
+			"dev.testkit.gametest.BatSpots1229Tests",
 			"dev.testkit.gametest.TpMazeYaw1216LogicTests",
 			"dev.testkit.gametest.SimAuraSkipTests",
 			"dev.testkit.gametest.SimDummyLeverTests",
