@@ -310,6 +310,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.runOffClient(ctx, "1213-logic-denick-backoff", Denick1213Cases::backoff);
         LogicCase.runOffClient(ctx, "1214-logic-denick-v1", Denick1213Cases::v1);
         LogicCase.runOffClient(ctx, "1214-logic-denick-ownskin", Denick1213Cases::ownSkin);
+        LogicCase.runOffClient(ctx, "1230-logic-path-defer", PathDefer1230Cases::run);
         LogicCase.runOffClient(ctx, "1224-logic-ac-tripfirst", TripFirst1224Cases::tripFirst);
         LogicCase.runOffClient(ctx, "1228-logic-ac-quickwait", TripFirst1224Cases::quickWait);
         LogicCase.runOffClient(ctx, "1225-logic-ac-cachewait", TripFirst1224Cases::cacheWait);
