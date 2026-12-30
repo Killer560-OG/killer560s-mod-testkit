@@ -1317,10 +1317,17 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     long w0 = c.ctx().computeOnClient(mc -> ((Number) ModUnderTest.staticCall(
                             "com.killer560.hub.pathfinding.ShortWalk", "walksStarted")).longValue());
                     acTripPrice = 300;
+                    // Once per walk, two ticks ahead of its cast: the mod holds that click through one keyless tick and
+                    // sends it at the start of the cast's tick. Clicking every tick shared one only by chance.
+                    acForce = WALK_CAST_CLICK;
+                    long mark = LogTap.mark();
                     walkForTest(c.ctx(), true);
                     try {
                         caseAutoClearHype(c, dev.testkit.gametest.SameTick.Act.OPEN_CLICK, false, false, true, "- walking (");
+                        check(logHas(mark, "menu packet(s) sent after the walk's keyless tick"),
+                                "no click of his was held for the walk (the hold was not tested)");
                     } finally {
+                        acForce = null;
                         acTripPrice = 0;
                         walkForTest(c.ctx(), false);
                     }
@@ -16389,6 +16396,32 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     /** {@link #caseAutoClearHype}'s SameTick also puts his action in on every tick this holds; null = never. */
     private static java.util.function.BooleanSupplier acForce;
 
+    /** {@link #WALK_CAST_CLICK}'s wrap of the walk's reach check. */
+    private static java.util.function.Predicate<Vec3> walkDoneLate;
+
+    /**
+     * Client tick end, the tick he first stands in reach of the walk's mob: the walk's own reach check is made to say no
+     * once, so the walk and its cast end at the start of the tick after next, where the mod's two-tick hold sends this click.
+     */
+    private static final java.util.function.BooleanSupplier WALK_CAST_CLICK = () -> {
+        String ac = "autoclear.AutoClearFeature";
+        @SuppressWarnings("unchecked")
+        var done = (java.util.function.Predicate<Vec3>) dev.testkit.gametest.mod.Mod.field(ac, "walkDoneAt");
+        var p = net.minecraft.client.Minecraft.getInstance().player;
+        if (done == null || done == walkDoneLate || p == null || !p.onGround()
+                || !(Boolean) dev.testkit.gametest.mod.Mod.field(ac, "walkForMob") || !done.test(p.position())) {
+            return false;
+        }
+        boolean[] asked = {false};
+        walkDoneLate = at -> {
+            boolean first = !asked[0];
+            asked[0] = true;
+            return !first && done.test(at);
+        };
+        dev.testkit.gametest.mod.Mod.setField(ac, "walkDoneAt", walkDoneLate);
+        return true;
+    };
+
     /** Run every tick {@link #caseAutoClearHype} waits (62-argrim-1128-castahead-stall's lag spike); null = nothing. */
     private static Runnable acEachTick;
 
@@ -18421,7 +18454,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             // path's etherwarp yields to each (its sneak waits a tick after his menu packet, its hop after his queued attack).
             int every = (act == dev.testkit.gametest.SameTick.Act.USE || act == dev.testkit.gametest.SameTick.Act.USE_CLICK) || plan && (act == dev.testkit.gametest.SameTick.Act.SWAP
                     || act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK || act == dev.testkit.gametest.SameTick.Act.ATTACK) ? 3 : 1;
-            st = ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act, every,
+            st = ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act,
+                    acForce == WALK_CAST_CLICK ? Integer.MAX_VALUE : every,
                     p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket
                             || p instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket, 7, 8)
                     .armedBy(() -> logHas(m, armLine)
