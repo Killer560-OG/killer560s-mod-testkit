@@ -14,7 +14,7 @@ final class LandTick1230Cases {
     private static final String AUTO = "com.killer560.hub.autoclear.AutoClearFeature";
     private static final String EXECUTOR = "com.killer560.hub.autoroutes.RouteExecutor";
     private static final String AURA = "com.killer560.hub.cheatutils.SecretAuraFeature";
-    private static final SameTick.Act[] ACTS = {SameTick.Act.USE_CLICK, SameTick.Act.ATTACK, SameTick.Act.SWAP,
+    private static final SameTick.Act[] ACTS = {SameTick.Act.ATTACK, SameTick.Act.SWAP,
             SameTick.Act.OPEN_CLICK, SameTick.Act.TP};
 
     private LandTick1230Cases() {
@@ -30,11 +30,10 @@ final class LandTick1230Cases {
         Pairs1222.both(s, "62-argrim-1230-landtick-cast", c -> cast(c, null, false));
         Pairs1222.both(s, "62-argrim-1230-landtick-cast-same-second", c -> cast(c, null, true));
         Pairs1222.both(s, "62-argrim-1230-landtick-click-same-use", c -> click(c, SameTick.Act.USE, false, false));
+        Pairs1222.both(s, "62-argrim-1230-landtick-cast-same-useclick", c -> cast(c, SameTick.Act.USE_CLICK, false));
         for (SameTick.Act a : ACTS) {
             String on = "-same-" + a.name().toLowerCase(Locale.ROOT).replace("_", "");
-            if (a != SameTick.Act.USE_CLICK) {   // the warp leaves its Aspect in his hand: his use would be a warp of his own
-                Pairs1222.both(s, "62-argrim-1230-landtick-click" + on, c -> click(c, a, false, false));
-            }
+            Pairs1222.both(s, "62-argrim-1230-landtick-click" + on, c -> click(c, a, false, false));
             Pairs1222.both(s, "62-argrim-1230-landtick-cast" + on, c -> cast(c, a, false));
         }
     }
