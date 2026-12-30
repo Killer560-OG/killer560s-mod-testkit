@@ -11760,6 +11760,18 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             long mark = LogTap.mark();
             tpRelNow(ctx, 5.5, 6.5, 0f, 0f);
             waitFor(ctx, 20, () -> ctx.computeOnClient(mc -> mc.player.position().distanceTo(spot) < 0.5));
+            if (act == dev.testkit.gametest.SameTick.Act.TP) {
+                // The teleport onto the node is ticks ahead of the use (the sneak goes first): teleport him where he is,
+                // once a tick, until one of his accepts is in a tick the route sends in.
+                dev.testkit.gametest.SameTick tp = st;
+                int[] sent = {0};
+                waitFor(ctx, 20, () -> {
+                    if (tp.both() == 0 && sent[0]++ < 14) {
+                        c.server().command("execute as @a at @s run tp @s ~ ~ ~");
+                    }
+                    return tp.both() > 0 || sent[0] > 14;
+                });
+            }
             Vec3 first = ctx.computeOnClient(mc -> mc.player.position());
             boolean landed = waitFor(ctx, 120, () -> ctx.computeOnClient(mc -> mc.player.position().distanceTo(at3[1]) < 0.6));
             boolean back = again && waitFor(ctx, 60, () -> ctx.computeOnClient(mc -> mc.player.position().distanceTo(at3[2]) < 0.6));
