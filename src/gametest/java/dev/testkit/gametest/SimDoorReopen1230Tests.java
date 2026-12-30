@@ -146,8 +146,8 @@ public class SimDoorReopen1230Tests implements FabricClientGameTest {
         });
 
         // ---- a fallen door is clicked again ----
-        ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_DOORS, "openForTest", new Class<?>[]{BlockPos.class},
-                new Object[]{xBlock}));
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_DOORS, "openForTest", new Class<?>[]{Minecraft.class, BlockPos.class},
+                new Object[]{mc, xBlock}));
         SimKeyDoorTests.place(ctx, ctx.computeOnClient(mc -> SimKeyDoorTests.standPoint(p, p.decoyDoor)));
         ctx.waitFor(mc -> mc.level.getBlockState(xBlock).isAir(), 200);
         ctx.waitTicks(20);
@@ -181,7 +181,7 @@ public class SimDoorReopen1230Tests implements FabricClientGameTest {
         ctx.waitTicks(10);
         long mark = LogTap.mark();
         ctx.runOnClient(mc -> {
-            ModUnderTest.staticCall(SIM_DOORS, "openForTest", new Class<?>[]{BlockPos.class}, new Object[]{dBlock});
+            ModUnderTest.staticCall(SIM_DOORS, "openForTest", new Class<?>[]{Minecraft.class, BlockPos.class}, new Object[]{mc, dBlock});
             ModUnderTest.staticCall(AUTO, "start");
         });
         boolean waited = false;
