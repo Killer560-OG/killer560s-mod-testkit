@@ -14,7 +14,7 @@ import static dev.testkit.gametest.hx.HxKit.*;
  * <p>
  * The boss room is the mod's own per-floor box ({@code LiveMapFeature.isInBoss}); F1's is x -72..-14, y 55..146,
  * z -40..49, and (-30, 141, 0) stands on HxSuite's catch floor (y 140, |x|,|z| <= 64) outside F1's 4x5 room grid.
- * The latch it sets lasts until the dungeon is left, so the last case leaves it (hub sidebar) and goes back to the
+ * The latch it sets lasts until the dungeon is left, and every case that needs it enters itself; the last case leaves it (hub sidebar) and goes back to the
  * platform, and the cases after this block start as before.
  */
 final class HxBossHealthCases {
@@ -129,7 +129,7 @@ final class HxBossHealthCases {
     }
 
     private static void f3Minions(Session c) {
-        settings(c, true, true, false, true);
+        enterF1BossRoom(c);
         floor(c, "F3");
         c.hx().removeStands();
         c.hx().stand(-28.5, 142, 0.5, "§e﴾ §c§lThe Professor§r §a3M§c❤ §e﴿");
@@ -148,7 +148,7 @@ final class HxBossHealthCases {
     }
 
     private static void f5f6(Session c) {
-        settings(c, true, true, false, true);
+        enterF1BossRoom(c);
         floor(c, "F5");
         c.hx().removeStands();
         c.hx().stand(-28.5, 142, 0.5, "§e﴾ §c§lLivid§r §a3.5M§c❤ §e﴿");
@@ -164,7 +164,7 @@ final class HxBossHealthCases {
     }
 
     private static void bars(Session c) {
-        settings(c, true, true, false, true);
+        enterF1BossRoom(c);
         c.hx().removeStands();
         floor(c, "F7");
         c.hx().call("boss.bar.set", "key", "w", "name", "§c§lMaxor", "progress", 0.5);

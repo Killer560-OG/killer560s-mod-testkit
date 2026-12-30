@@ -231,13 +231,19 @@ final class HxStutterCases {
         settings(c, true, 50);
         c.ctx().waitTicks(20);
         long before = total(c);
-        run(c, () -> {
+        Runnable task = () -> {
             System.gc();
             try {
                 Thread.sleep(60);
             } catch (InterruptedException ignored) {
                 Thread.currentThread().interrupt();
             }
+        };
+        // Queued from another thread, so the game drains it in its packets/tasks phase; a testkit client task runs
+        // outside every phase.
+        run(c, () -> {
+            Minecraft mc = Minecraft.getInstance();
+            new Thread(() -> mc.execute(task)).start();
         });
         String s = awaitStutter(c, before, "System.gc() + 60 ms in a client task");
         c.note("recorded: " + s);
