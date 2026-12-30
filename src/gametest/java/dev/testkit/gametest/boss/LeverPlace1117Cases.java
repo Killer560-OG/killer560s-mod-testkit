@@ -26,6 +26,8 @@ import java.util.Locale;
  * (what RotationPlace judges, not the small outline), or the full aim on a key-free tick. A flick the server did not take
  * (lever unchanged after the round trip) is sent again. Every case primes the buffer with one missed click first, so the
  * held path is what runs; the only flag allowed is that priming click's own RotationPlace.
+ * <p>Teleports (the -tp case) are a chain of warps that ends: while answers arrive the server has his own level look, so the
+ * flick cannot share a tick with one; it goes within a tick of the last.
  */
 final class LeverPlace1117Cases {
 
@@ -142,7 +144,8 @@ final class LeverPlace1117Cases {
             long hx0 = c.hx().head();
             WireCapture.describe = LeverPlace1117Cases::describe;
             WireCapture.start();
-            if (act != null) {
+            boolean warps = act == SameTick.Act.TP;
+            if (act != null && !warps) {
                 // Every 2nd tick (3rd for an attack), as Ap3AuraLook1116Cases: an act on every tick leaves the aura no tick
                 // its pitch-only look may ride (a use carries a look, an attack takes no turn under it).
                 st = c.onClient(mc -> SameTick.start(act, act == SameTick.Act.ATTACK ? 3 : 2,
@@ -152,8 +155,9 @@ final class LeverPlace1117Cases {
             undo.add(c.onClient(mc -> Mod.with(BossAuraTurnCases.LEVER_CONFIG, "Enabled", true)));
             boolean flicked = false;
             float worstYaw = 0f;
-            for (int t = 0; t < 22 && !flicked; t++) {
-                if (act == SameTick.Act.TP) c.server().command("execute as @a at @s run tp @s ~ ~ ~");
+            for (int t = 0; t < (warps ? 40 : 22) && !flicked; t++) {
+                // A warp a tick from before the lever is in reach until after it is.
+                if (warps && t >= 2 && t < 12) c.server().command("execute as @a at @s run tp @s ~ ~ ~");
                 keys(c, true, false);
                 c.ctx().waitTick();
                 float y = c.onClient(mc -> mc.player.getYRot());
@@ -192,7 +196,20 @@ final class LeverPlace1117Cases {
             c.check(lines.stream().noneMatch(l -> l.contains("with no look")), "a no-look lever click went with the buffer at 1");
             c.check(worstYaw < 0.01f, "his yaw moved " + worstYaw + " degrees while W was held");
             Ap3AuraLook1116Cases.noLookTaken(c, hx0, lines, "Lever Aura walking");
-            if (act != null) {
+            if (warps) {
+                StringBuilder order = new StringBuilder(); // t tick end, A teleport answer, U lever use
+                for (String w : wire) {
+                    if (w.startsWith("ServerboundClientTickEnd")) order.append('t');
+                    else if (w.startsWith("ServerboundAcceptTeleportation")) order.append('A');
+                    else if (w.startsWith("use_item_on") && w.contains(LEVER.toShortString())) order.append('U');
+                }
+                String before = order.substring(0, Math.max(0, order.indexOf("U")));
+                long answers = before.chars().filter(x -> x == 'A').count();
+                long since = before.substring(before.lastIndexOf('A') + 1).chars().filter(x -> x == 't').count();
+                c.note(answers + " teleport(s) answered before the flick, " + since + " tick end(s) after the last: " + order);
+                c.check(answers >= 3, "only " + answers + " teleport(s) answered before the flick: the chain did not meet it");
+                c.check(since <= 1, "the flick waited " + since + " ticks after the last teleport answer");
+            } else if (act != null) {
                 SameTick s2 = st;
                 st = null;
                 c.onClient(mc -> {
@@ -200,7 +217,7 @@ final class LeverPlace1117Cases {
                     return null;
                 });
                 c.note(s2.report());
-                // A use, swap or teleport accept shares a server tick with the flick; an attack holds the actor, so apart.
+                // A use or swap shares a server tick with the flick; an attack holds the actor, so apart.
                 String v = s2.verdict("Lever Aura with his " + act);
                 c.check(v == null, v);
             }
