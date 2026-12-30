@@ -17624,9 +17624,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             check(looks.stream().filter(x -> x.startsWith("use ")).count() >= steps.length, "his casts did not go: " + looks);
             check(looks.stream().allMatch(x -> Math.abs(net.minecraft.util.Mth.wrapDegrees(
                     Float.parseFloat(x.substring(x.indexOf(' ') + 1)) - view)) < 0.5f), "a look off his view went out: " + looks);
-            float body = ctx.computeOnClient(mc -> mc.player.getYRot());
-            check(Math.abs(net.minecraft.util.Mth.wrapDegrees(body - view)) < 0.5f,
-                    "the view was given back but he is left looking " + net.minecraft.util.Mth.wrapDegrees(body - view) + " degrees off");
+            float left = ctx.computeOnClient(mc -> mc.player.getYRot());
+            check(Math.abs(net.minecraft.util.Mth.wrapDegrees(left - view)) < 0.5f,
+                    "the view was given back but he is left looking " + net.minecraft.util.Mth.wrapDegrees(left - view) + " degrees off");
             return;
         }
         check(moved.equals(java.util.Arrays.stream(wanted).boxed().toList()), "the body's looks went out as " + moved
