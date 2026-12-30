@@ -1068,6 +1068,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             RoomPairs1222Cases.register(s); // two automations at once in a clear (1222-pairs-*)
             LateChest1229Cases.register(s); // a chest window 2.5 and 5 s late (62-argrim-1229-latechest*)
             TurnSneak1229Cases.register(s); // the aura turn and the route sneak go ahead (62-argrim-1229-turnsneak*)
+            SneakAhead1229Cases.register(s); // a stacked warp's sneak goes while its boom or breaker waits (62-argrim-1229-turnsneak-warp*)
             s.test("62-argrim-1020-autoclearaura", GrimAutoRoutesTests::caseAutoClearAura); // mod ac-aura-memory-1020
             s.test("62-argrim-1020-acbat", GrimAutoRoutesTests::caseAutoClearBat); // ac-1020
             // sceptre-onetap-seen-bat-1127: the Spirit Sceptre cast with his own action (or a second clearRoom) in the same ticks
@@ -15875,13 +15876,19 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             // A hold lasts until something needs the hand: his click in the inventory and a teleport do not, so after each of
             // those holds he also uses an item, or a wait would have only its one hold.
             boolean keeps = act != null && (act.equals("openclick") || act.equals("tp"));
+            boolean[] useNext = {false};
             if (act != null && !skips) {
                 dev.testkit.harness.KeybindHook.at = mc -> {
                     int n = acCount(mc, hand);
                     boolean began = n > last[0];
                     last[0] = n;
                     if (act.equals("drop") && mc.player.getInventory().getItem(aotv).isEmpty()) {
-                        last[2] = began ? 4 : last[2]; // a hold may begin on the empty hand: its drop follows the new item
+                        // A hold may begin on the emptied hand. His use of the new item takes the sword back, so the next
+                        // hold begins on a filled hand and his drop can share its tick.
+                        if (began) {
+                            last[2] = 4;
+                            useNext[0] = true;
+                        }
                         return;
                     }
                     if (began && keeps) {
@@ -15898,7 +15905,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                             last[2] = 4;
                         }
                     } else if (last[2] > 0 && --last[2] == 0) {
-                        idleAct(mc, keeps ? "use" : act, secondHeld);
+                        idleAct(mc, keeps || useNext[0] ? "use" : act, secondHeld);
+                        useNext[0] = false;
                         last[3]++;
                     }
                     // His hotbar key, offhand swap or select left another item in hand: back to the Aspect, ten ticks on.
@@ -22370,7 +22378,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
 
     // ============================================================================================ routes
 
-    private static float relYawTo(int fx, int fz, int tx, int tz) {
+    static float relYawTo(int fx, int fz, int tx, int tz) {
         return (float) Math.toDegrees(Math.atan2(-(tx - fx), tz - fz));
     }
 
@@ -22380,7 +22388,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         return (float) Math.toDegrees(Math.atan2(1.27, horiz));
     }
 
-    private static JsonObject node(String type, int x, int z, float yaw, float pitch) {
+    static JsonObject node(String type, int x, int z, float yaw, float pitch) {
         JsonObject o = new JsonObject();
         o.addProperty("type", type);
         o.addProperty("x", x + 0.5);
