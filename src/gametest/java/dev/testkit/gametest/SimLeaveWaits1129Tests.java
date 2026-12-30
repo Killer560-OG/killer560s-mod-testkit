@@ -80,11 +80,14 @@ public class SimLeaveWaits1129Tests implements FabricClientGameTest {
                 Scenario.skipped(name, "Dungeons Autopilot is cheat build only");
                 continue;
             }
-            one(ctx, name);
+            one(ctx, name, WATER_BOARD, WATER_WOOLS, false);
         }
     }
 
-    private static void one(ClientGameTestContext ctx, String name) {
+    /** The rooms gone on to straight from another gap room in the last run judged. */
+    static int chained;
+
+    static void one(ClientGameTestContext ctx, String name, int board, String wools, boolean more) {
         ModUnderTest.require("killer560smod");
         LogTap.install();
         ctx.waitTicks(40);
@@ -109,7 +112,7 @@ public class SimLeaveWaits1129Tests implements FabricClientGameTest {
             }
             System.setProperty("testkit.mobfloorCode", code);
             ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_WATER, "forceBoardForTest",
-                    new Class<?>[]{int.class, String.class}, new Object[]{WATER_BOARD, WATER_WOOLS}));
+                    new Class<?>[]{int.class, String.class}, new Object[]{board, wools}));
             List<String> problems = new ArrayList<>();
             List<String> facts = new ArrayList<>();
             SimMobFloorTests.buildMobFloor(ctx, problems, facts);
@@ -117,7 +120,11 @@ public class SimLeaveWaits1129Tests implements FabricClientGameTest {
                 failures.add("the floor did not load: " + problems);
                 return;
             }
+            chained = 0;
             body(ctx, name, !name.equals(OFF), failures);
+            if (more && chained == 0) {
+                failures.add("no wait went on a second room before the board");
+            }
         } catch (Throwable t) {
             failures.add("threw: " + t);
             t.printStackTrace(System.out);
@@ -342,8 +349,8 @@ public class SimLeaveWaits1129Tests implements FabricClientGameTest {
             int window = Integer.parseInt(m.group(2));
             int visit = Integer.parseInt(m.group(4));
             int back = Integer.parseInt(m.group(5));
-            if (visit * 1.3 + back + 20 > window) {
-                failures.add("a gap that does not fit its wait (visit " + visit + " x1.3 + back " + back + " + 20 > " + window
+            if (visit + back + 9 > window) {   // the mod's margin is 10, the printed numbers are rounded
+                failures.add("a gap that does not fit its wait (visit " + visit + " + back " + back + " + 9 > " + window
                         + "): " + strip(l));
             }
             boolean clearedIt = false;
@@ -361,6 +368,10 @@ public class SimLeaveWaits1129Tests implements FabricClientGameTest {
                 kills += n.contains("starred kill(s) this run") && !cut ? 1 : 0;
                 cut |= n.contains(PUZZLE + " gap: " + room + " cut short");
                 home = n.contains(PUZZLE + " gap: " + room + " done - back to the board");
+                if (n.contains(PUZZLE + " gap: " + room + " done - ") && n.contains(" before the board")) {
+                    home = true;   // on to another room; that one's own gap is judged for the way back
+                    chained++;
+                }
             }
             if (!home) {
                 failures.add("the gap for " + room + " never came back to the board");

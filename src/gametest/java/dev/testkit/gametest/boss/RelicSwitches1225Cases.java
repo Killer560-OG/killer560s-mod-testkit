@@ -136,6 +136,8 @@ final class RelicSwitches1225Cases {
 
         // The same with the switch on: the click comes with the relic in hand.
         set(c, "SwapToRelic", true);
+        // The first relic now stands on its cauldron, in the crosshair's way; no run places the same one twice.
+        c.hx().call("boss.relic.clear");
         face(c, RELIC);
         int again = c.events("relic.pickup").size();
         spawnRelic(c);
