@@ -15794,13 +15794,19 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             // A hold lasts until something needs the hand: his click in the inventory and a teleport do not, so after each of
             // those holds he also uses an item, or a wait would have only its one hold.
             boolean keeps = act != null && (act.equals("openclick") || act.equals("tp"));
+            boolean[] useNext = {false};
             if (act != null && !skips) {
                 dev.testkit.harness.KeybindHook.at = mc -> {
                     int n = acCount(mc, hand);
                     boolean began = n > last[0];
                     last[0] = n;
                     if (act.equals("drop") && mc.player.getInventory().getItem(aotv).isEmpty()) {
-                        last[2] = began ? 4 : last[2]; // a hold may begin on the empty hand: its drop follows the new item
+                        // A hold may begin on the emptied hand. His use of the new item takes the sword back, so the next
+                        // hold begins on a filled hand and his drop can share its tick.
+                        if (began) {
+                            last[2] = 4;
+                            useNext[0] = true;
+                        }
                         return;
                     }
                     if (began && keeps) {
@@ -15817,7 +15823,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                             last[2] = 4;
                         }
                     } else if (last[2] > 0 && --last[2] == 0) {
-                        idleAct(mc, keeps ? "use" : act, secondHeld);
+                        idleAct(mc, keeps || useNext[0] ? "use" : act, secondHeld);
+                        useNext[0] = false;
                         last[3]++;
                     }
                     // His hotbar key, offhand swap or select left another item in hand: back to the Aspect, ten ticks on.
