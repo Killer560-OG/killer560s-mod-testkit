@@ -474,6 +474,7 @@ public class FairySoulTests implements FabricClientGameTest {
                     boolean[] activeWhileDead = new boolean[1];
                     // Server teleports seen, ticks still to stay keyless after the last one, keys pressed in them.
                     int[] teleports = {-1, 0, 0, 0};
+                    int[] sinceRespawn = {0};
                     Result r = runSouls(ctx, scenario, g, 900, tick -> {
                         if (tick == 40) {
                             alarmsAtDeath[0] = alarms(ctx);
@@ -482,6 +483,10 @@ public class FairySoulTests implements FabricClientGameTest {
                             server.command("kill @p");
                         } else if (tick == 45) {
                             activeWhileDead[0] = isActive(ctx);
+                        }
+                        // One more teleport inside the respawn grace, mid-walk: the server does not always send one itself.
+                        if (teleports[3] > 0 && ++sinceRespawn[0] == 12) {
+                            server.command("tp @p -865.5 151 1296.5");
                         }
                         if (tick > 40) {
                             ctx.runOnClient(mc -> {
