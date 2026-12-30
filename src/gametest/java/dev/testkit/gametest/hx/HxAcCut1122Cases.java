@@ -83,7 +83,7 @@ final class HxAcCut1122Cases {
                     c.ctx().waitTick();
                     startAc(c);           // the next action, on the next tick (as the trip back after a cut)
                     sinceStart = 0;
-                    offset = offset % 7 + 1;
+                    offset = offset % 20 + 1;   // a door click is about 12 ticks after a start
                 }
                 c.ctx().waitTick();
             }
@@ -93,7 +93,7 @@ final class HxAcCut1122Cases {
             c.check(uses > 0, "the server saw no door click (nothing tested)");
             if (st != null) {
                 SameTick.judge(c, st, "Door Only click around a cut",
-                        act == SameTick.Act.ATTACK ? SameTick.Expect.APART : SameTick.Expect.ACTED);
+                        act == SameTick.Act.ATTACK ? SameTick.Expect.APART : SameTick.Expect.MET);
                 st = null;
             }
         } finally {

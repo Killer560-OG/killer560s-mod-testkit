@@ -104,7 +104,7 @@ final class HxMazeWalk1202Cases {
                 c.check(dev <= 0.5, "trial " + trial + ": the run bent " + dev + " blocks off the straight line");
             }
             if (st != null) {
-                SameTick.judge(c, st, "boulder run", act == SameTick.Act.ATTACK ? SameTick.Expect.ACTED : SameTick.Expect.SHARE);
+                SameTick.judge(c, st, "boulder run", act == SameTick.Act.ATTACK ? SameTick.Expect.MET : SameTick.Expect.SHARE);
                 st.close();
                 st = null;
             }

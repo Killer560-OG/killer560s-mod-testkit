@@ -609,7 +609,7 @@ final class HarpRepeatCases {
                     c.ctx().runOnClient(mc -> one.close());
                 } else {
                     SameTick.judge(c, st[0], what, act == SameTick.Act.SWAP ? SameTick.Expect.SHARE
-                            : act == SameTick.Act.ATTACK ? SameTick.Expect.APART : SameTick.Expect.ACTED);
+                            : act == SameTick.Act.ATTACK ? SameTick.Expect.APART : SameTick.Expect.MET);
                 }
                 st[0] = null;
                 if (i < inList.length) {

@@ -155,7 +155,7 @@ final class HxGreenStart1122Cases {
                     a, legs, walked, result(c)));
             c.check(walked >= 15, String.format(java.util.Locale.US, "walked only %.1f blocks (nothing tested)", walked));
             if (st != null) {
-                SameTick.judge(c, st, "green room walk", act == SameTick.Act.SCREEN_CLICK ? SameTick.Expect.ACTED
+                SameTick.judge(c, st, "green room walk", act == SameTick.Act.SCREEN_CLICK ? SameTick.Expect.MET
                         : SameTick.Expect.SHARE);
                 st = null;
             }

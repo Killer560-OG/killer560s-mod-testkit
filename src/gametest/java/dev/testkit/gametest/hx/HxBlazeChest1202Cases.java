@@ -305,7 +305,7 @@ final class HxBlazeChest1202Cases {
             }
             if (st != null) {
                 boolean atk = act == SameTick.Act.ATTACK;
-                SameTick.judge(c, st, "blaze chest close", atk ? SameTick.Expect.ACTED : SameTick.Expect.SHARE);
+                SameTick.judge(c, st, "blaze chest close", atk ? SameTick.Expect.MET : SameTick.Expect.SHARE);
                 if (atk) {
                     c.check(st.playerWithinTwoAfterFeature() > 0, "his left click never went out in the two ticks after the close");
                 }

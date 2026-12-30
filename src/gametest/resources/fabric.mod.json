@@ -425,6 +425,7 @@
 			"dev.testkit.gametest.SimTrapPearlSpread1129Tests",
 			"dev.testkit.gametest.SimTrapPearlBack1222Tests",
 			"dev.testkit.gametest.SmoothFirm1229Tests",
+			"dev.testkit.gametest.BeamsReaim1229Tests",
 			"dev.testkit.gametest.SimTrapPearlLag1229Tests",
 			"dev.testkit.gametest.SimKeyRoomWalkWarp1229Tests",
 			"dev.testkit.gametest.SimTrapNoWarp1129Tests",
@@ -436,6 +437,7 @@
 			"dev.testkit.gametest.SimWalkKey1229Tests",
 			"dev.testkit.gametest.SimTrapPitRepin1130Tests",
 			"dev.testkit.gametest.SimTrapPrePlan1130Tests",
+			"dev.testkit.gametest.SimTrapTableWarm1229Tests",
 			"dev.testkit.gametest.SimTrapAllSpeeds1201Tests",
 			"dev.testkit.gametest.SimTrapPrePlanGen1130Tests",
 			"dev.testkit.gametest.SimLeaveLoopTests",
@@ -749,6 +751,7 @@
 			"dev.testkit.gametest.perf.FileCallsTest",
 			"dev.testkit.gametest.perf.PerfPredictTest",
 			"dev.testkit.gametest.perf.PerfLayoutGuessTest",
+			"dev.testkit.gametest.perf.PerfWitherDoorsTest",
 			"dev.testkit.gametest.perf.PerfIdleTest",
 			"dev.testkit.gametest.perf.PerfStutterTest",
 			"dev.testkit.gametest.perf.PerfBitsTest"

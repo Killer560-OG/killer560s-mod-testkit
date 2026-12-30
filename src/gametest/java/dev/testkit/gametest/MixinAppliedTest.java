@@ -76,7 +76,6 @@ public class MixinAppliedTest implements FabricClientGameTest {
 
     static {
         EXCEPTIONS.put("ArrayBackedEventProbeMixin", "perfprobe/PerfProbeMixinPlugin applies the Perf Probe mixins only when PerfProbe.ENABLED (a dev property)");
-        EXCEPTIONS.put("HudLayerProbeMixin", "Perf Probe, see ArrayBackedEventProbeMixin");
         EXCEPTIONS.put("ScreenProbeMixin", "Perf Probe, see ArrayBackedEventProbeMixin");
         if (!FabricLoader.getInstance().isModLoaded("modmenu")) {
             EXCEPTIONS.put("MenuModMenuListMixin", "@Pseudo: its target is Mod Menu's ModListWidget (same drawSelectionHighlight on Mod Menu 20.0.2 and 21.0.0), and Mod Menu is not in this run; run with -ModUnderTest mod.jar,modmenu.jar and the exception drops away (1104-ui-modmenu-list-theme proves the effect)");

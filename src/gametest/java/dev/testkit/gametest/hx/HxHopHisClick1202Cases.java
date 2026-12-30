@@ -122,7 +122,8 @@ final class HxHopHisClick1202Cases {
                 c.check(blockUses.get() >= 3, "his block click reached the wire only " + blockUses.get() + " time(s) (nothing tested)");
             }
             if (act == SameTick.Act.USE_CLICK) c.check(st.offThread() >= 3, "only " + st.offThread() + " packet(s) from another thread inside his click's stall (nothing tested)");
-            SameTick.judge(c, st, "hop " + after + " tick(s) before his action", SameTick.Expect.ACTED);
+            SameTick.judge(c, st, "hop " + after + " tick(s) before his action",
+                    act == SameTick.Act.SWAP ? SameTick.Expect.NEXT : SameTick.Expect.MET);
             st = null;
         } finally {
             if (st != null) {
@@ -301,7 +302,7 @@ final class HxHopHisClick1202Cases {
             if (kind.equals("tp")) c.check(withAcc >= 1, "no tick carried his block click and the teleport accept together");
             if (kind.equals("second")) c.check(hops >= 3, "only " + hops + " hop use(s) (nothing tested)");
             c.check(st.offThread() >= 3, "only " + st.offThread() + " packet(s) from another thread inside his click's stall (nothing tested)");
-            SameTick.judge(c, st, "held block click + " + kind, SameTick.Expect.ACTED);
+            SameTick.judge(c, st, "held block click + " + kind, SameTick.Expect.MET);
             st = null;
         } finally {
             if (st != null) {

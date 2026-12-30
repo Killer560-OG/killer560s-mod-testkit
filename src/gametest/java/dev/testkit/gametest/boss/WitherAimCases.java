@@ -255,7 +255,7 @@ final class WitherAimCases {
                     });
                     c.note("tp " + done.report());
                 } else if (act == SameTick.Act.CLICK) {
-                    SameTick.judge(c, done, "wither aimbot", SameTick.Expect.ACTED);
+                    SameTick.judge(c, done, "wither aimbot", SameTick.Expect.MET);
                 } else {
                     SameTickCases.judge(c, done, "wither aimbot");
                 }

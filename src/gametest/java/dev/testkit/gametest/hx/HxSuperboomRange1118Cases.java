@@ -204,7 +204,7 @@ final class HxSuperboomRange1118Cases {
                 }
             }
             SameTick.judge(c, st, "auto superboom in range, his " + act,
-                    act == SameTick.Act.SWAP || act == SameTick.Act.USE_KEY ? SameTick.Expect.ACTED : SameTick.Expect.SHARE);
+                    act == SameTick.Act.SWAP || act == SameTick.Act.USE_KEY ? SameTick.Expect.MET : SameTick.Expect.SHARE);
             st = null;
             c.ctx().waitTicks(10);
             int n = swaps(c, since);

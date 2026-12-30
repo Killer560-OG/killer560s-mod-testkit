@@ -81,8 +81,10 @@ final class Ap3InvWalkCases {
             }
             if (act != null) {
                 st = onClient(ctx, mc -> {
-                    SameTick s = SameTick.start(act, 1, feature, 7, 8);
-                    s.allow(1);
+                    // His one click goes in between the tick that takes him into the first node and the tick the node acts in.
+                    SameTick s = SameTick.start(act, 1, feature, 7, 8)
+                            .armedBy(() -> Ap3RuntimeTests.contains(first, mc.player.position()));
+                    s.untilMet(10);
                     return s;
                 });
             }
@@ -104,9 +106,9 @@ final class Ap3InvWalkCases {
                 c.check(inInventory, "the inventory did not stay open");
                 c.check(uses == 2 && moved > 8, "the route did not carry on under his inventory: " + uses + " node use(s), moved "
                         + moved);
-                c.check(st.done() == 1, "his click never went in (nothing tested)");
-                c.check(clicks.size() == 1 && InvWalkCampaignTests.movingClicks(clicks) == 0, "the click did not reach the server"
-                        + " once, standing: " + clicks.size() + " click(s)");
+                c.check(st.done() > 0 && st.met(), "his click never met the feature's packet (nothing tested): " + st.report());
+                c.check(clicks.size() == st.done() && InvWalkCampaignTests.movingClicks(clicks) == 0, "his " + st.done()
+                        + " click(s) did not reach the server once each, standing: " + clicks.size());
             }
         } finally {
             SameTick done = st;

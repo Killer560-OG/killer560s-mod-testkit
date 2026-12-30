@@ -251,7 +251,7 @@ final class Ap3CrouchGrim1203Cases {
             if (st != null) {
                 SameTick s2 = st;
                 st = null;
-                SameTick.Expect want = act == SameTick.Act.USE || act == SameTick.Act.SWAP ? SameTick.Expect.SHARE : SameTick.Expect.ACTED;
+                SameTick.Expect want = act == SameTick.Act.USE || act == SameTick.Act.SWAP ? SameTick.Expect.SHARE : SameTick.Expect.MET;
                 SameTick.judge(c, s2, "AP3 crouch sneak input", want);
             }
             List<String> stops = logs.stream().filter(l -> l.contains("[AP3] Stopped:") && !l.contains("test over")).toList();
