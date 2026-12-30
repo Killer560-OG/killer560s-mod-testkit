@@ -427,7 +427,13 @@ public class SimKeyRoomTests implements FabricClientGameTest {
         }
         if (handover) {
             println("handover: key picked up at tick " + pickedAt + ", room left at tick " + leftAt);
-            if (pickedAt < 0) {
+            ctx.waitTicks(5);
+            // The sim clears a room on a 10-tick pass, so "under him" can be a hop of a warp he has already left.
+            if (pickedAt < 0 && droppedAt >= 0 && LogTap.since(mark).stream()
+                    .noneMatch(l -> l.contains("has obtained Wither Key!"))) {
+                failures.add("handover: the premise failed - the key dropped behind him and was never his (drop tick "
+                        + droppedAt + ", left " + leftAt + ")");
+            } else if (pickedAt < 0) {
                 failures.add("handover: Auto Clear never logged the Wither Key pickup (nothing ran)");
             } else if (leftAt < 0 || leftAt - pickedAt > 1) {
                 failures.add("handover: the key room was not left on the pickup tick or the next (pickup " + pickedAt
