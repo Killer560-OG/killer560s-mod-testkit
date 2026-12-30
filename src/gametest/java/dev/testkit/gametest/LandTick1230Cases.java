@@ -92,6 +92,8 @@ final class LandTick1230Cases {
         for (int attempt = 1; !resneakOnce(c); attempt++) {
             c.check(attempt < 6, "no try had the sneak and the click in one tick (nothing tested)");
             c.note("try " + attempt + ": the landing came a tick behind the sneak, staged again");
+            c.server().command("tick sprint " + attempt + "t");   // moves the server's tick against the client's
+            c.ctx().waitTicks(5);
         }
     }
 
