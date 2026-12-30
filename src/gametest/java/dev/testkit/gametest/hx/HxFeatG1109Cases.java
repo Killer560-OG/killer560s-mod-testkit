@@ -10,6 +10,6 @@ final class HxFeatG1109Cases {
         HxCarry1213Cases.register(s);
         HxCarryPaid1223Cases.register(s);
         HxBloodRushHud1210Cases.register(s);
-        HxBeaconHud1125Cases.register(s);
+        s.register20(HxBeaconHud1125Cases::register);
     }
 }
