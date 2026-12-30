@@ -118,7 +118,7 @@ final class LandTick1230Cases {
         }
         GrimAutoRoutesTests.setBlocks(ctx, on);
         com.google.gson.JsonObject both = GrimAutoRoutesTests.ew(6, 6, 14, 6, false);
-        com.google.gson.JsonObject one = GrimAutoRoutesTests.ew(14, 6, 14, 14, false);
+        com.google.gson.JsonObject one = GrimAutoRoutesTests.ew(14, 6, 10, 12, false);
         for (com.google.gson.JsonObject w : java.util.List.of(both, one)) {
             w.addProperty("awaitEnabled", true);
             w.addProperty("await", "SECRET");
