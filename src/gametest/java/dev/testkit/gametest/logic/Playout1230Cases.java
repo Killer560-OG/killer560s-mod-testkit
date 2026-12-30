@@ -68,7 +68,7 @@ final class Playout1230Cases {
         Object ahead = made(O + "$Ahead");
         Object now = made(O, start);
         for (int i = 0; i < 80 && end(now) == Double.MAX_VALUE; i++) {
-            Mod.call(ahead, "ready", now, 0L);
+            Mod.call(ahead, "ready", now, 0L, 0L);
             List<?> steps = (List<?>) Mod.call(ahead, "choose", now, i == 0 ? null : order(now, random));
             Object step = steps.get(0);
             went.add(step);
