@@ -56,7 +56,7 @@ public class SimTttGaps1129Tests implements FabricClientGameTest {
     private static final String CHESTFAR = "1226-sim-ttt-chestfar";
     /** {@link #FIXED_FLOOR} with New Trap where the Entrance was, so Bridges is next to Tic Tac Toe and New Trap and Crypt are next
      * to Bridges, every door between them a real doorway. (No floor of the sim can hold Layers, an L of three tiles.) */
-    private static final String LAST_FLOOR = "MC2:CxYLVGljIFRhYyBUb2UIRW50cmFuY2UFTW9zc3kGTXVzZXVtBUZsYWdzB0J1dHRvbnMGUml0dWFsBUZhaXJ5BlRlbXBsZQVCbG9vZA1UZWxl"
+    static final String LAST_FLOOR = "MC2:CxYLVGljIFRhYyBUb2UIRW50cmFuY2UFTW9zc3kGTXVzZXVtBUZsYWdzB0J1dHRvbnMGUml0dWFsBUZhaXJ5BlRlbXBsZQVCbG9vZA1UZWxl"
             + "cG9ydCBNYXplBFF1aXoITmV3IFRyYXALUHJpc29uIENlbGwMU21hbGwgU3RhaXJzBUNyeXB0B0JyaWRnZXMEQ2FnZQRMb2dzCEFuZGVzaXRlBkxl"
             + "YXZlcwlUb21ic3RvbmUAAwMAAAAADQEBAAAAEQEBAAAAEAAAEAAAEAABAAAAFAMAAwMAAAAAAAAAAAAAEQEAAAAAAAAAAAABAAAAAAAAAAAAAwME"
             + "AAAAAgIAAAAAEQEAAAAAFgIAAAAABgEABgEABgEAAwMAAAAAAAAAAAABAAAAAAABAAAAAAAABgEABgEABgEAAwMBAAAACwMAAAAAAQIAAAAAFQMA"
