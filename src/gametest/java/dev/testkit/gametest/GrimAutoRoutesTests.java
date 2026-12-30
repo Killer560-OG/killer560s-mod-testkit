@@ -14599,6 +14599,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 return false;
             })), "the 100-health bat never reached the client - nothing measured");
             ctx.waitTicks(20);
+            // Off the spot the case before left him on, or the node fires before the walk and its tp ends it.
+            tpRel(ctx, 14.5, 11.5, 0f, 0f);
+            ctx.waitTicks(10);
             JsonObject bat = node("BAT", 14, 14, 0f, 10f);
             bat.addProperty("start", true);
             writeRoute(ctx, List.of(bat));
@@ -16429,7 +16432,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         if (act == dev.testkit.gametest.SameTick.Act.TP) {
             acEachTick = () -> {
                 int n = acCount(ctx, auto, "tripsAhead");
-                seen[2] = n > seen[1] ? 4 : seen[2] - 1;
+                seen[2] = 1000;   // the whole clear: his teleport takes 3 ticks to arrive at this ping, the trips ahead a few ticks each
                 seen[1] = n;
                 if (seen[2] > 0) {
                     c.server().command("execute as @a at @s run tp @s ~ ~ ~");
