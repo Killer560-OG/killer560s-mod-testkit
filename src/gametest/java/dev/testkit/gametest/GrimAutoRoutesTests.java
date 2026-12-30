@@ -16395,20 +16395,30 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     /** {@link #caseAutoClearHype}'s SameTick also puts his action in on every tick this holds; null = never. */
     private static java.util.function.BooleanSupplier acForce;
 
+    /** {@link #WALK_CAST_CLICK}'s wrap of the walk's reach check. */
+    private static java.util.function.Predicate<Vec3> walkDoneLate;
+
     /**
-     * Client tick end: the walk to a mob is not in reach here, but one keyless tick's slide on it is, so the walk ends and
-     * its cast goes at the start of the tick after next.
+     * Client tick end, the tick he first stands in reach of the walk's mob: the walk's own reach check is made to say no
+     * once, so the walk and its cast end at the start of the tick after next, where the mod's two-tick hold sends this click.
      */
     private static final java.util.function.BooleanSupplier WALK_CAST_CLICK = () -> {
         String ac = "autoclear.AutoClearFeature";
         @SuppressWarnings("unchecked")
         var done = (java.util.function.Predicate<Vec3>) dev.testkit.gametest.mod.Mod.field(ac, "walkDoneAt");
         var p = net.minecraft.client.Minecraft.getInstance().player;
-        if (done == null || p == null || !(Boolean) dev.testkit.gametest.mod.Mod.field(ac, "walkForMob")) {
+        if (done == null || done == walkDoneLate || p == null || !p.onGround()
+                || !(Boolean) dev.testkit.gametest.mod.Mod.field(ac, "walkForMob") || !done.test(p.position())) {
             return false;
         }
-        Vec3 v = p.getDeltaMovement();
-        return !done.test(p.position()) && done.test(p.position().add(v.x, 0, v.z));
+        boolean[] asked = {false};
+        walkDoneLate = at -> {
+            boolean first = !asked[0];
+            asked[0] = true;
+            return !first && done.test(at);
+        };
+        dev.testkit.gametest.mod.Mod.setField(ac, "walkDoneAt", walkDoneLate);
+        return true;
     };
 
     /** Run every tick {@link #caseAutoClearHype} waits (62-argrim-1128-castahead-stall's lag spike); null = nothing. */
