@@ -499,11 +499,8 @@ public final class SimPuzzleSpeedTests {
                     ArmorStand n = new ArmorStand(mc.level, o.getX(), o.getY(), o.getZ());
                     n.setId(o.getId());
                     n.setUUID(o.getUUID());
-                    n.setCustomName(o.getCustomName());
-                    n.setCustomNameVisible(true);
-                    n.setInvisible(o.isInvisible());
-                    // What a spawn packet carries: the stand floats, and the server's relative moves start from here.
-                    n.setNoGravity(true);
+                    // What the spawn and data packets carry: name, marker, invisible, floating, and where relative moves start.
+                    n.getEntityData().assignValues(o.getEntityData().getNonDefaultValues());
                     n.syncPacketPositionCodec(o.getX(), o.getY(), o.getZ());
                     mc.level.addEntity(n);
                 }
