@@ -701,7 +701,24 @@ public class SimResetTests implements FabricClientGameTest {
         }
     }
 
-    /** Every block state id in the box, read on the server (loading chunks if it must). */
+    /** The cells the crushers move through: air or solid with the clock, so neither says anything about a reset. */
+    private static java.util.Set<BlockPos> crusherCells() {
+        java.util.Set<BlockPos> cells = new java.util.HashSet<>();
+        try {
+            for (Object piston : (List<?>) staticField("com.killer560.hub.roomsim.SimCrushers", "PISTONS")) {
+                var f = piston.getClass().getDeclaredField("slices");
+                f.setAccessible(true);
+                for (BlockPos[] slice : (BlockPos[][]) f.get(piston)) {
+                    cells.addAll(java.util.Arrays.asList(slice));
+                }
+            }
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError("the crushers' cells are not readable", e);
+        }
+        return cells;
+    }
+
+    /** Every block state id in the box, read on the server (loading chunks if it must). A crusher's own block reads as air. */
     private static int[] snapshotBlocks(ClientGameTestContext ctx, AABB box) {
         return onServer(ctx, (level, sp) -> {
             int x0 = (int) box.minX;
@@ -712,12 +729,17 @@ public class SimResetTests implements FabricClientGameTest {
             int nz = (int) box.maxZ - z0;
             int[] out = new int[nx * ny * nz];
             var pos = new BlockPos.MutableBlockPos();
+            java.util.Set<BlockPos> moving = crusherCells();
             int i = 0;
             for (int x = 0; x < nx; x++) {
                 for (int z = 0; z < nz; z++) {
                     for (int y = 0; y < ny; y++) {
                         pos.set(x0 + x, y0 + y, z0 + z);
-                        out[i++] = Block.getId(level.getBlockState(pos));
+                        var state = level.getBlockState(pos);
+                        // only the crusher's own block: room terrain inside a sweep is still compared
+                        boolean crusher = (state.is(net.minecraft.world.level.block.Blocks.POLISHED_GRANITE)
+                                || state.is(net.minecraft.world.level.block.Blocks.POLISHED_ANDESITE)) && moving.contains(pos);
+                        out[i++] = crusher ? 0 : Block.getId(state);
                     }
                 }
             }
