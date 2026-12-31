@@ -288,6 +288,17 @@ public final class Scenario {
                 .anyMatch(part -> !part.isBlank() && name.contains(part.trim()));
     }
 
+    /** True when the filter has a part {@code !x} and {@code name} contains {@code x}. */
+    public static boolean excluded(String name) {
+        for (String raw : System.getProperty("testkit.scenario", "").split(",")) {
+            String part = raw.trim();
+            if (part.length() > 1 && part.charAt(0) == '!' && name.contains(part.substring(1))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public static boolean skip(String name) {
         String filter = System.getProperty("testkit.scenario", "");
         if (ScenarioList.active()) {
@@ -298,7 +309,7 @@ public final class Scenario {
                     selected = true;
                 }
             }
-            ScenarioList.record(name, selected ? "all" : "no", "scenario");
+            ScenarioList.record(name, selected && !excluded(name) ? "all" : "no", "scenario");
             return true;
         }
         boolean selected = filter.isBlank();
@@ -307,7 +318,7 @@ public final class Scenario {
                 selected = true;
             }
         }
-        if (!selected) {
+        if (!selected || excluded(name)) {
             return true;
         }
         if (legitSkip(name)) {

@@ -1,14 +1,14 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-30T18:29:56",
+ "generatedAt": "2026-12-30T20:11:10",
  "modSource": "batch",
- "modGitSha": "3d2e42bfb5c1fddf079b65b6e1768cc7bed06b62",
+ "modGitSha": "452289b0637787825d52c73f736efb66e4dd72fb",
  "modSourceDirty": false,
- "count": 1138,
+ "count": 1139,
  "byKind": {
   "dynamic": 18,
   "element": 63,
-  "field": 1008,
+  "field": 1009,
   "local": 49
  },
  "unresolved": 185,
@@ -780,6 +780,18 @@
    "flags": null,
    "kind": "field",
    "expr": "\"^Unknown command\\\\. Type \\\"/help\\\" for help\\\\. \\\\('(.{1,256})'\\\\)$\""
+  },
+  {
+   "id": "autocorrect.CommandFixer#FLOOR",
+   "cls": "autocorrect.CommandFixer",
+   "field": "FLOOR",
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/autocorrect/CommandFixer.java",
+   "line": 49,
+   "regex": "([fm])([0-9]+)",
+   "flags": null,
+   "kind": "field",
+   "expr": "\"([fm])([0-9]+)\""
   },
   {
    "id": "autodebuff.AutoDebuffFeature#ON_COOLDOWN",
