@@ -78,6 +78,14 @@ public class SimAcWarpLost1121Tests implements FabricClientGameTest {
 
     /** One scenario of this class's sim flight set-up. */
     static void runCase(ClientGameTestContext ctx, String NAME) {
+        runCase(ctx, NAME, NAME.equals(REFUSED) ? SimAcWarpLost1121Tests::measureRefused : NAME.equals(STALL)
+                ? SimAcWarpLost1121Tests::measureStall : NAME.equals(TRAP) ? SimAcWarpLost1121Tests::measureTrap
+                : SimAcWarpLost1121Tests::measure);
+    }
+
+    /** {@code flights} on this class's floor, one warp a tick: what it saw, its problems added to the list. */
+    static void runCase(ClientGameTestContext ctx, String NAME,
+                        java.util.function.BiFunction<ClientGameTestContext, List<String>, String> flights) {
         if (Scenario.skip(NAME)) {
             return;
         }
@@ -135,8 +143,7 @@ public class SimAcWarpLost1121Tests implements FabricClientGameTest {
                 ctx.waitTicks(1);
             }
             ctx.waitTicks(100);   // the floor graph warms (Interactive Map on, in a dungeon)
-            detail = NAME.equals(REFUSED) ? measureRefused(ctx, failures) : NAME.equals(STALL) ? measureStall(ctx, failures)
-                    : NAME.equals(TRAP) ? measureTrap(ctx, failures) : measure(ctx, failures);
+            detail = flights.apply(ctx, failures);
         } catch (Throwable t) {
             failures.add("scenario threw: " + t);
             t.printStackTrace(System.out);
@@ -295,7 +302,7 @@ public class SimAcWarpLost1121Tests implements FabricClientGameTest {
         return "";
     }
 
-    private static void precompute(boolean on) {
+    static void precompute(boolean on) {
         try {
             Class.forName("com.killer560.hub.livemap.autoclear.TripCache").getField("testDisabled").set(null, !on);
         } catch (ReflectiveOperationException e) {
@@ -440,14 +447,14 @@ public class SimAcWarpLost1121Tests implements FabricClientGameTest {
     }
 
     /** A warp that never landed is not planned again from that spot, so a retry may land on another block of the tile. */
-    private static boolean sameTile(ClientGameTestContext ctx, int[] t, Vec3 a, Vec3 b) {
+    static boolean sameTile(ClientGameTestContext ctx, int[] t, Vec3 a, Vec3 b) {
         BlockPos cell = ctx.computeOnClient(mc -> (BlockPos) ModUnderTest.staticCall(LAYOUT, "cellCenter",
                 new Class<?>[]{int.class}, new Object[]{t[0]}));
         return Math.round((a.x - cell.getX()) / 32.0) == Math.round((b.x - cell.getX()) / 32.0)
                 && Math.round((a.z - cell.getZ()) / 32.0) == Math.round((b.z - cell.getZ()) / 32.0);
     }
 
-    private static void backTo(ClientGameTestContext ctx, Vec3 start, float yaw) {
+    static void backTo(ClientGameTestContext ctx, Vec3 start, float yaw) {
         String tp = String.format(java.util.Locale.US, "tp @a %.3f %.3f %.3f %.2f 0", start.x, start.y, start.z, yaw);
         ctx.runOnClient(mc -> {
             var server = mc.getSingleplayerServer();
@@ -460,14 +467,14 @@ public class SimAcWarpLost1121Tests implements FabricClientGameTest {
     }
 
     /** {@code landTick}: the trace tick he first stood within a block of where the flight ended. */
-    private record Flight(boolean taken, List<Integer> wire, Vec3 end, int landTick, int most) {
+    record Flight(boolean taken, List<Integer> wire, Vec3 end, int landTick, int most) {
     }
 
-    private static Flight fly(ClientGameTestContext ctx, int[] t) {
+    static Flight fly(ClientGameTestContext ctx, int[] t) {
         return fly(ctx, t, () -> { });
     }
 
-    private static Flight fly(ClientGameTestContext ctx, int[] t, Runnable eachTick) {
+    static Flight fly(ClientGameTestContext ctx, int[] t, Runnable eachTick) {
         ctx.runOnClient(mc -> PacketTrace.start());
         Boolean ok = ctx.computeOnClient(mc -> {
             Object layout = ModUnderTest.staticCall(LAYOUT, "capture");
@@ -512,7 +519,7 @@ public class SimAcWarpLost1121Tests implements FabricClientGameTest {
         return new Flight(Boolean.TRUE.equals(ok), wire, end, landTick, most[0]);
     }
 
-    private static void awaitGround(ClientGameTestContext ctx) {
+    static void awaitGround(ClientGameTestContext ctx) {
         for (int i = 0; i < 100 && !ctx.computeOnClient(mc -> mc.player.onGround()); i++) {
             ctx.waitTicks(1);
         }
