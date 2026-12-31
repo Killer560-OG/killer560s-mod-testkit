@@ -1,5 +1,6 @@
 package dev.testkit.gametest.hx;
 
+import dev.testkit.gametest.LogTap;
 import dev.testkit.gametest.mod.Mod;
 
 import static dev.testkit.gametest.hx.HxKit.*;
