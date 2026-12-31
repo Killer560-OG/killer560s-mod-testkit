@@ -100,6 +100,20 @@ final class SimBossClicks1230 {
                 ctx.runOnClient(mc -> channel(mc).pipeline().remove("testkit-cancel"));
             }
 
+            // The report's own spots and looks at T3: nothing of the sim's but a terminal stand may be in that line.
+            for (float[] s : new float[][]{{46.90f, 108.5f, 123.94f, 189.4f, 30.3f}, {48.69f, 109.0f, 123.27f, 140.4f, 44.4f}}) {
+                SimBossTests.tp(ctx, s[0], s[1], s[2], s[3], s[4]);
+                ctx.waitTicks(8);
+                String seen = ctx.computeOnClient(SimBossClicks1230::target);
+                String what = "report look " + s[3] + "/" + s[4] + " from " + s[0] + "," + s[2];
+                println(NAME, what + " holds " + seen);
+                boolean stand = seen.contains("Inactive Terminal") || seen.contains("CLICK HERE");
+                expect(f, what + " is held by no other entity", stand || !seen.startsWith("entity."), true);
+                if (stand) {
+                    click(ctx, f, what, 1);
+                }
+            }
+
             body(ctx, f, "a sim teammate in the line", true);
             body(ctx, f, "a wither in the line", false);
             // Things that must never block in the first place.
@@ -245,7 +259,8 @@ final class SimBossClicks1230 {
         } else {
             SimBossTests.command(ctx, "kill @e[tag=byst]");
         }
-        ctx.waitTicks(10);
+        // A killed wither stays in the crosshair for its 20-tick death.
+        ctx.waitTicks(40);
     }
 
     /** Halfway between his eye and what he is looking at. */
