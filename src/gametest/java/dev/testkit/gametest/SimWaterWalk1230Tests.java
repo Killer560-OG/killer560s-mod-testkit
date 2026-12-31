@@ -22,8 +22,8 @@ public class SimWaterWalk1230Tests implements FabricClientGameTest {
 
     private static final String[] SLOTS = {"124", "124", "134", "134"};
     private static final int[] ROTATIONS = {0, 180, 90, 270};
-    private static final int[] MOST = {188, 218, 200, 202};
-    private static final int[] MOST_WARPS = {99, 99, 99, 99};
+    /** The warps each board takes at his speed with walking (7 and 5 without on the first two). */
+    private static final int[] MOST_WARPS = {4, 0, 99, 99};
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
@@ -53,7 +53,7 @@ public class SimWaterWalk1230Tests implements FabricClientGameTest {
         private final boolean judged;
 
         Walk(String slug, int board, int turned, int ping, boolean judged) {
-            super(slug, board, SLOTS[board], judged ? MOST[board] : 999, false);
+            super(slug, board, SLOTS[board], 999, false); // the door ticks are compared jar against jar
             this.board = board;
             this.turned = turned;
             this.ping = ping;
