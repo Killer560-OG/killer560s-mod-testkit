@@ -62,6 +62,7 @@ final class DropTap1222Cases {
 
     static void register(Session s) {
         MenuSuite.test(s, "1222-menu-quickdrop-doubletap", DropTap1222Cases::doubleTap);
+        MenuSuite.test(s, "1231-menu-quickdrop-slow-tap", DropTap1222Cases::slowTap);
         MenuSuite.test(s, "1222-menu-quickdrop-singletap", DropTap1222Cases::singleTap);
         MenuSuite.test(s, "1222-menu-quickdrop-tap-listed-only", DropTap1222Cases::listedOnly);
         MenuSuite.test(s, "1222-menu-invsort-drop-doubletap", DropTap1222Cases::sorter);
@@ -261,6 +262,37 @@ final class DropTap1222Cases {
         } finally {
             WireCapture.stop();
             WireCapture.describe = null;
+            server(c, false, 0, 20);
+            forget(c);
+            list(c, cfgObj, false);
+            MenuKit.reset(c);
+            InventoryCases.clearInv(c);
+        }
+    }
+
+    /** 600 ms round trip: the refusal comes 12 ticks after a press, and no other stack may be pressed before it. */
+    static void slowTap(Session c) throws Exception {
+        MenuKit.reset(c);
+        if (skip(c)) {
+            return;
+        }
+        Object cfgObj = c.onClient(mc -> Mod.cfg(CFG));
+        try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
+            cfg.set(CFG, "QuickDropEnabled", true).set(CFG, "QuickDropDelayTenths", 0);
+            list(c, cfgObj, true);
+            server(c, true, 0, 30);
+            give(c, DIAMOND, IRON);
+            c.ctx().runOnClient(mc -> Latency.install(600));
+            c.ctx().waitTicks(100);
+            c.ctx().runOnClient(mc -> Mod.setField(QD, "doubleTap", true));
+            openInventory(c);
+            c.waitUntil("both stacks gone", mc -> held(mc, 0, 2) == 0, 300);
+            c.ctx().waitTicks(60);
+            c.note("600 ms: drop presses on slots " + slots(drops(c)) + " at server ticks "
+                    + drops(c).stream().map(DropTap1222Cases::tick).toList());
+            c.check(slots(drops(c)).equals(List.of(36, 36, 37, 37)), "want each stack's two presses together, got " + slots(drops(c)));
+        } finally {
+            c.ctx().runOnClient(mc -> Latency.remove());
             server(c, false, 0, 20);
             forget(c);
             list(c, cfgObj, false);
