@@ -95,6 +95,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxCmdShortcutsCases.register(s);
                     // Chat Keybinds with Command Shortcuts merged in (623-625), own block.
                     HxChatKeybindsCases.register(s);
+                    HxFloorFix1230Cases.register(s); // Command Auto Correct floor typos (1230-hx-cmdtypo-floor)
                     // Lowball Ads and Seller Highlight (1222-hx-lowball-ad-send, 1222-hx-seller-highlight), own block.
                     HxLowball1222Cases.register(s);
                     HxLowballAuto1223Cases.register(s); // Lowball Ads' Auto In New Hub (lowball-autosend-1223)
