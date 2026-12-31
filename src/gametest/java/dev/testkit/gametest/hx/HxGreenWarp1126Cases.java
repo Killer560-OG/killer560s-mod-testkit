@@ -228,7 +228,9 @@ final class HxGreenWarp1126Cases {
             int openAt = -1;
             int heldTicks = 0;
             int released = 0;
-            for (int i = 0; i < 240; i++) {
+            // His clicks come on their own beat, the warps on theirs: on until one of each went out in one tick.
+            SameTick meets = st;
+            for (int i = 0; i < 240 || i < 960 && meets != null && !meets.met(); i++) {
                 String r = result(c);
                 if (!"warping".equals(r) && !"armed".equals(r) && (settled++ > 6 || legs == 0)) {
                     warped += "warped".equals(r) ? 1 : 0;
