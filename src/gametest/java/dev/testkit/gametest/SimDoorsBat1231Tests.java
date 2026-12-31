@@ -281,11 +281,8 @@ public class SimDoorsBat1231Tests implements FabricClientGameTest {
                         chests.clear();
                     }
                     if (unkillable) {
-                        for (var e : level.getAllEntities()) {
-                            if (e instanceof net.minecraft.world.entity.ambient.Bat bat) {
-                                bat.setInvulnerable(true);
-                            }
-                        }
+                        server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(),
+                                "execute as @e[type=minecraft:bat] run data merge entity @s {Invulnerable:1b}");
                     }
                 } catch (ReflectiveOperationException e) {
                     throw new AssertionError(e);
