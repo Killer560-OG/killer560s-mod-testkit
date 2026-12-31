@@ -225,7 +225,9 @@ final class IceFillGrim1118Cases {
                     chestTicks = 0;
                     chestStep = 1;
                     for (int k = 0; k < 40 && c.hx().events(since, "use_block").size() < (locked ? 2 : 1); k++) {
-                        if (a == SameTick.Act.TP && k % 2 == 0) {
+                        // The server drops a click while a teleport is unanswered, and clicks are 4 ticks apart: an even period
+                        // puts all three in teleport ticks. 3 gives one in a teleport tick and ones outside it.
+                        if (a == SameTick.Act.TP && k % 3 == 0) {
                             c.server().command("execute as @a at @s run tp @s ~ ~ ~");
                         }
                         c.ctx().waitTick();
