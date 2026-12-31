@@ -154,6 +154,8 @@ final class SimLeapSpots1117 {
     private static Map<String, Integer> openMenu(ClientGameTestContext ctx, Map<String, String> classOf, int wait) {
         if (wait > 0) ctx.waitTicks(wait);
         SimLeap1116.use(ctx);
+        // the first menu after an arena build can take longer than use's own wait
+        for (int t = 0; t < 60 && SimLeap1116.heads(ctx).isEmpty(); t++) ctx.waitTicks(1);
         Map<String, Integer> slots = new HashMap<>();
         ctx.runOnClient(mc -> {
             for (int i = 0; i < 36; i++) {
