@@ -44,11 +44,11 @@ final class GrimGateWayCases {
         GrimAutoRoutesTests.resetRoutes(ctx);
         GrimAutoRoutesTests.arena(ctx, false);
         int which = KINDS.indexOf(kind);
-        ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(AR), "setStartFromStartNodeOnly", false));
+        ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(AR), "setStartFromStartNodeOnly", true));
         Map<String, Boolean> aura = new LinkedHashMap<>();
         for (String s : List.of("SecretAuraEnabled", "AuraChests", "AuraNoRotate")) {
             aura.put(s, ctx.computeOnClient(mc -> ModUnderTest.getBoolean(ModUnderTest.config(CHEAT), "is" + s)));
-            boolean on = which > 1;
+            boolean on = which > 1 && !s.equals("AuraNoRotate"); // a click without the turn flags by itself
             ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(CHEAT), "set" + s, on));
         }
         SameTick st = null;
@@ -61,6 +61,8 @@ final class GrimGateWayCases {
             for (int attempt = 1; attempt <= 6 && (attempt == 1 || !met); attempt++) {
                 GrimAutoRoutesTests.resetRoutes(ctx);
                 GrimAutoRoutesTests.setBlocks(ctx, wall(kind, "minecraft:stone"));
+                // Just short of the start node; the gate starts to fall as he walks on, and stands when that node's warp lands.
+                GrimAutoRoutesTests.tpRel(ctx, 8.5, 15.1, 0f, 0f);
                 GrimAutoRoutesTests.writeRoute(ctx, route(ctx, kind));
                 int base = taken(ctx, which);
                 long m = LogTap.mark();
@@ -69,13 +71,11 @@ final class GrimGateWayCases {
                     st = ctx.computeOnClient(mc -> SameTick.start(act, Integer.MAX_VALUE, p -> p instanceof ServerboundUseItemPacket
                                     || p instanceof ServerboundPlayerActionPacket a && a.getAction() == ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK, 0, 4)
                             .forceWhen(() -> takenNow(which) > base && running() && turn[0]++ % (act == SameTick.Act.OPEN_CLICK ? 8 : 2) == 0));
-                    st.allow(act == SameTick.Act.USE ? 4 : -1);
+                    st.allow(act == SameTick.Act.USE ? 4 : act == SameTick.Act.OPEN_CLICK ? 3 : -1);
                     if (act == SameTick.Act.ATTACK) {
                         st.digAnywhereWhen(() -> true);
                     }
                 }
-                // Just short of the start node; the gate starts to fall as he walks on, and stands when that node's warp lands.
-                GrimAutoRoutesTests.tpRel(ctx, 8.5, 15.1, 0f, 0f);
                 ctx.waitTicks(10);
                 GrimAutoRoutesTests.setBlocks(ctx, wall(kind, "minecraft:barrier"));
                 int age = 4;
@@ -110,7 +110,7 @@ final class GrimGateWayCases {
                 } finally {
                     ctx.getInput().releaseKey(o -> o.keyUp);
                 }
-                boolean landed = GrimAutoRoutesTests.waitLanded(ctx, 24, 10, 10) != null;
+                boolean landed = GrimAutoRoutesTests.waitLanded(ctx, kind.equals("secret") ? 20 : 24, kind.equals("secret") ? 14 : 10, 10) != null;
                 String report = "";
                 if (st != null) {
                     SameTick s = st;
@@ -189,7 +189,7 @@ final class GrimGateWayCases {
         // The chest: on this side for the last node, or behind the gate, where the run then ends.
         GrimAutoRoutesTests.setBlocks(ctx, Map.of(rest ? new int[]{24, F, 7} : new int[]{8, F, 6}, "minecraft:chest"));
         JsonObject back = GrimAutoRoutesTests.ew(24, 10, 8, 8, false);
-        JsonObject last = rest ? GrimAutoRoutesTests.ew(8, 8, 5, 12, false) : GrimAutoRoutesTests.ew(8, 8, 24, 10, false);
+        JsonObject last = rest ? GrimAutoRoutesTests.ew(8, 8, 5, 12, false) : GrimAutoRoutesTests.ew(8, 8, 20, 14, false);
         JsonObject waits = rest ? back : last;
         waits.addProperty("awaitEnabled", true);
         waits.addProperty("await", "SECRET");
