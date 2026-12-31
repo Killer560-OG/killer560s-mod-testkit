@@ -246,6 +246,7 @@
 			"dev.testkit.gametest.SimAsUnsneakEnd1223Tests",
 			"dev.testkit.gametest.SimAsUnsneakEnd1223Tests$EndChest",
 			"dev.testkit.gametest.SimApDomeGate1129Tests",
+			"dev.testkit.gametest.SimLeverGateWays1231Tests",
 			"dev.testkit.gametest.SimAcWandered1126Tests",
 			"dev.testkit.gametest.SimAcGiveUp1127Tests",
 			"dev.testkit.gametest.SimAcNoAotv1216Tests",
