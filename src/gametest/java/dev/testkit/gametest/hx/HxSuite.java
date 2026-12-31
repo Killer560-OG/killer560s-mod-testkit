@@ -86,6 +86,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxScoreChatDone1126Cases.register(s);
                     HxPuzzleDone1226Cases.register(s); // 1226-hx-puzzledone-* (puzzle-instant-score-1226)
                     HxBlazeGreen1230Cases.register(s); // 1230-hx-puzzlegreen-* (blaze-green-1230)
+                    HxMapFull1231Cases.register(s); // 1231-hx-map-fullreveal (mazemarket-1231)
                     HxTttClick1230Cases.register(s); // 1230-hx-tttclick-* (mod ttt-lastclick-1230)
                     // Mod Chat + Party Commands (571-580, branch nt-modchat-party), before the hostile case that
                     // deliberately pollutes party state.
