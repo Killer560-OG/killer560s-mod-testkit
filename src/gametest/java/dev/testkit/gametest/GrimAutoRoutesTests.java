@@ -2975,6 +2975,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             if (hole) {
                 holeUnder(ctx, 7, F - 6, F - 1);
                 holeUnder(ctx, 8, F - 12, F - 6);
+                setBlocks(ctx, Map.of(new int[]{8, F - 5, 6}, "minecraft:air")); // the way into it from the first one's bottom: two high
                 n2 = node("ROTATE", 7, 6, 90f, 0f);
                 n2.addProperty("y", (double) F - 6);
                 n3 = node("ROTATE", 8, 6, 90f, 0f);
