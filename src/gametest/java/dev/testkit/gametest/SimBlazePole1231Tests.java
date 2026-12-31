@@ -71,6 +71,9 @@ public class SimBlazePole1231Tests implements FabricClientGameTest {
                 new Class<?>[]{Minecraft.class, String.class}, new Object[]{mc, higher ? "Higher Blaze" : "Lower Blaze"})));
         ctx.waitFor(mc -> mc.level != null && mc.player != null, 2400);
         Scenario.awaitSimBuild(ctx, before);
+        // The build is done before the player and the chunks are there: until then the room reads as air and every shot as clear.
+        ctx.waitFor(mc -> mc.player.onGround() && !mc.level.getBlockState(mc.player.blockPosition().below()).isAir(), 1800);
+        ctx.waitTicks(100);
         ctx.waitFor(mc -> ModUnderTest.staticCall(MODEL, "currentRoomClayAndRotation") != null, 1800);
         ctx.waitFor(mc -> stands(mc).size() == 10, 1800);
         return ctx.computeOnClient(mc -> {
