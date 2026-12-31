@@ -66,6 +66,7 @@ public class SimCryptDigout1231Tests implements FabricClientGameTest {
                 ctx.runOnClient(mc -> {
                     SimAutoCryptPrince1225Tests.stop();
                     Mod.staticCall(CLEAR, "cancel");
+                    Mod.staticCall("dungeonbreaker.BreakerCharges", "setTestClock", -1L);
                     SimAutoCryptPrince1225Tests.configure(false, false, "SOLO_300");
                     SimAutoCryptPrince1225Tests.paul("AUTO");
                     ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autoclear.AutoClearConfig"), "setEnabled", false);
@@ -114,15 +115,15 @@ public class SimCryptDigout1231Tests implements FabricClientGameTest {
                 onServer(ctx, mc -> mc.setBlockAndUpdate(b, Blocks.BEDROCK.defaultBlockState()));
             }
         }
+        for (int i = 0; i < 1200 && !ctx.computeOnClient(mc -> (Boolean) Mod.staticCall("livemap.autoclear.EtherwarpPathfinder",
+                "fullWarm")); i++) {
+            ctx.waitTicks(1);   // from the green room, as in a run: it starts where he stands
+        }
         if (!SimPlannerGapsTests.place(ctx, stand)) {
             bad.add("could not stand him in Gravel's chamber at " + stand);
             return "";
         }
         ctx.runOnClient(mc -> SimAutoCryptPrince1225Tests.configure(c.equals("crypt"), false, "SOLO_300"));
-        for (int i = 0; i < 600 && !ctx.computeOnClient(mc -> (Boolean) Mod.staticCall("livemap.autoclear.EtherwarpPathfinder",
-                "graphWarm")); i++) {
-            ctx.waitTicks(1);
-        }
         long mark = LogTap.mark();
         boolean pilot = !c.equals("charges");
         if (pilot) {
@@ -132,6 +133,10 @@ public class SimCryptDigout1231Tests implements FabricClientGameTest {
                 return "";
             }
         } else {
+            for (int i = 0; i < 20; i++) {   // until the breaker's lore reads 0
+                ctx.runOnClient(mc -> spend());
+                ctx.waitTicks(1);
+            }
             ctx.runOnClient(mc -> {
                 spend();
                 ModUnderTest.staticCall("com.killer560.hub." + CLEAR, "etherPath", new Class<?>[]{BlockPos.class, Runnable.class},
@@ -143,6 +148,9 @@ public class SimCryptDigout1231Tests implements FabricClientGameTest {
         int cap = c.equals("crypt") ? 1200 : 400;
         int blown = 3;
         for (int t = 1; t <= cap; t++) {
+            if (!pilot && t == 21) {
+                ctx.runOnClient(mc -> Mod.staticCall("dungeonbreaker.BreakerCharges", "setTestClock", -1L));
+            }
             if (!pilot && t <= 20) {
                 ctx.runOnClient(mc -> spend());
                 early = digs(mark);
@@ -197,10 +205,11 @@ public class SimCryptDigout1231Tests implements FabricClientGameTest {
         return (int) LogTap.since(mark).stream().filter(l -> l.contains("[Path] digging ")).count();
     }
 
+    /** Client thread: no charge, and none comes back this tick, neither in the sim nor in the mod's own count. */
     private static void spend() {
-        for (int i = 0; i < 40 && (Boolean) Mod.staticCall(BREAKER, "trySpend"); i++) {
-            // until it is empty
-        }
+        Mod.setField(BREAKER, "charges", 0);
+        Mod.setField(BREAKER, "rechargeCounter", 0);
+        Mod.staticCall("dungeonbreaker.BreakerCharges", "setTestClock", 1000L);
     }
 
     /** Client thread. */
