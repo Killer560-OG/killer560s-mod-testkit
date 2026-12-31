@@ -23,6 +23,7 @@ import java.util.regex.Pattern;
  * <ul>
  *   <li>1231-sim-gapstale-ttt: Tic Tac Toe's reply wait.</li>
  *   <li>1231-sim-gapstale-quiz: the Quiz's countdown.</li>
+ *   <li>1231-sim-gapstale-away: Leaves was cleared long ago and its Prince still lives: the reply wait goes for him alone.</li>
  * </ul>
  * An origin jar still puts the dead Prince first in the next plan ("the plan's order 999.0 s") and goes to the room behind the board.
  */
@@ -30,6 +31,7 @@ import java.util.regex.Pattern;
 public class SimGapStale1231Tests implements FabricClientGameTest {
     private static final String TTT = "1231-sim-gapstale-ttt";
     private static final String QUIZ = "1231-sim-gapstale-quiz";
+    private static final String AWAY = "1231-sim-gapstale-away";
     private static final String ROOM = "Leaves";
     private static final Set<String> ROOMS = Set.of(ROOM, "Crypt", "Andesite");
     private static final String AS = "autosecret.AutoSecretFeature";
@@ -40,7 +42,7 @@ public class SimGapStale1231Tests implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
-        for (String name : List.of(TTT, QUIZ)) {
+        for (String name : List.of(TTT, QUIZ, AWAY)) {
             if (System.getProperty("testkit.scenario", "").isBlank() || Scenario.skip(name)) {
                 continue;
             }
@@ -99,8 +101,10 @@ public class SimGapStale1231Tests implements FabricClientGameTest {
 
     private static String gap(ClientGameTestContext ctx, String name, List<String> bad) {
         boolean quiz = name.equals(QUIZ);
+        boolean away = name.equals(AWAY);
+        Set<String> rooms = away ? Set.of("Crypt", "Andesite") : ROOMS;
         String board = quiz ? "Quiz" : "Tic Tac Toe";
-        if (!SimAutoCryptPrince1225Tests.board(ctx, ROOMS, bad)) {
+        if (!SimAutoCryptPrince1225Tests.board(ctx, rooms, bad)) {
             return "";
         }
         ctx.runOnClient(mc -> {
@@ -142,11 +146,21 @@ public class SimGapStale1231Tests implements FabricClientGameTest {
                 ctx.runOnClient(mc -> Mod.staticCall("autosecret.AutoCrypt", "look",
                         Mod.staticCall("livemap.DungeonLayout", "capture"), Mod.staticCall("livemap.RoomStatus", "rooms"), Map.of()));
             }
-            return SimAutoCryptPrince1225Tests.cleared(l, ROOMS) && l.get(l.size() - 1).tick()
+            return SimAutoCryptPrince1225Tests.cleared(l, rooms) && l.get(l.size() - 1).tick()
                         > l.get(SimAutoCryptPrince1225Tests.at(l, 0, "[Sim] room cleared: ")).tick() + 100;
         });
         int fell = SimAutoCryptPrince1225Tests.at(log, 0, SimAutoCryptPrince1225Tests.PRINCE_FELL);
-        int clear = SimAutoCryptPrince1225Tests.at(log, 0, "[Sim] room cleared: " + ROOM + " (");
+        if (away) {
+            int over = Math.max(SimAutoCryptPrince1225Tests.at(log, 0, "TicTacToeSolver] game over"),
+                    SimAutoCryptPrince1225Tests.at(log, 0, "TicTacToe: game over"));
+            int went = SimAutoCryptPrince1225Tests.at(log, 0, "- the Prince in " + ROOM + " meanwhile");
+            if (fell < 0 || over >= 0 && over < fell) {
+                bad.add("the Prince of " + ROOM + " was not taken while the board waited (dead at line " + fell + ", game over at " + over + ")");
+            } else if (went < 0 || went > fell) {
+                bad.add("nothing proved: no wait went for him alone (" + went + ", dead at " + fell + ")");
+            }
+        }
+        int clear = away ? 0 : SimAutoCryptPrince1225Tests.at(log, 0, "[Sim] room cleared: " + ROOM + " (");
         if (fell < 0 || clear < 0) {
             bad.add("nothing proved: " + ROOM + " cleared at line " + clear + ", its Prince dead at " + fell);
             return "";
@@ -179,7 +193,7 @@ public class SimGapStale1231Tests implements FabricClientGameTest {
         if (plans == 0) {
             bad.add("nothing proved: no run was weighed after the Prince's death");
         }
-        SimAutoCryptPrince1225Tests.everyRoom(log, ROOMS, "", bad);
+        SimAutoCryptPrince1225Tests.everyRoom(log, rooms, "", bad);
         return plans + " plan(s) after the Prince of " + ROOM + " fell at tick " + log.get(from).tick() + ", the first: " + first
                 + "; run over at tick " + log.get(log.size() - 1).tick();
     }
