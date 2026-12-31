@@ -89,7 +89,7 @@ public class SimBlazeWalk1230Tests implements FabricClientGameTest {
         }
         ctx.runOnClient(mc -> ModUnderTest.staticCall(BUILDER, "setSingleRoomRotationForTest",
                 new Class<?>[]{int.class}, new Object[]{0}));
-        ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.SimState", "leave"));
+        SimMapPrecomputeTests.leaveSim(ctx);
         wrong.stream().limit(20).forEach(SimBlazeWalk1230Tests::println);
         if (!wrong.isEmpty()) {
             throw new AssertionError(wrong.size() + " of " + checked + " walk(s) of the table are not the planner's, e.g. "
