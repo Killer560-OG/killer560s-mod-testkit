@@ -63,7 +63,7 @@ final class LightTextBox1224Cases {
                     Mod.call(menu, "setCustomColour", Mod.enumValue("gui.MenuTheme$Slot", "PANEL"), 0xFFCFE8D0);
                 }
                 Screen open = MenuACases.open(mc);
-                Mod.call(open, "navigateTo", MenuACases.leaf("NickhiderTab"));
+                Mod.call(open, "openFeature", MenuACases.leaf("NickhiderTab"));
                 return open;
             } catch (Exception e) {
                 throw new AssertionError(e);
