@@ -254,7 +254,7 @@ public final class SimIceFillPace1230Tests {
                     int off = sent.size() - 1 - spread.getOrDefault(delay, 0);
                     return switch (kind) {
                         // Two hops of the pace 1 can share a server tick and break a section, as on Hypixel.
-                        case PACE -> off > breaks || breaks > (delay == 1 ? 1 : 0)
+                        case PACE -> off > breaks || delay > 1 && breaks > 0
                                 ? "not one hop every " + delay + " tick(s): gaps (ticks=count) " + gaps + ", " + breaks
                                 + " break(s)" : doneAt == null ? "never done" : null;
                         // A dropped use is seen as a pause (he is waited for until still) before the hops go on.

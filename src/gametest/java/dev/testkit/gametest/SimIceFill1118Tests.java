@@ -28,7 +28,8 @@ import java.util.List;
  *   while the first had landed where it was aimed (5:17:44 PM: a second, straight-down warp because a landing 0.05
  *   over the tile did not count as on it). With the sim casting from 1.54 the warp must also land where it was aimed.</li>
  *   <li>{@code 93-solve-icefill-1118-sweep}: every rotation of the room from three start spots (on the start, 0.05 over it
- *   as an etherwarp leaves him, and on the floor below it) at Delay 1 / Adaptive off: solved, no break, no bunched tick.
+ *   as an etherwarp leaves him, and on the floor below it) at Delay 1 / Adaptive off: solved; a break only from two hops
+ *   in one server tick.
  *   Run with {@code -PsolveRepeat=12}.</li>
  * </ul>
  */
@@ -732,12 +733,12 @@ public final class SimIceFill1118Tests {
                     if (hops < 20) {
                         return "only " + hops + " sim landing(s) - the auto did not play";
                     }
+                    // At delay 1 with Adaptive off two hops may share a server tick and break a section, as on Hypixel; the
+                    // puzzle must still be finished (the base), and no section may break without such a tick.
                     String b = bunchedVerdict();
-                    if (b != null) {
-                        return b;
-                    }
                     int broke = sim(ctx, "breaks") - breaks0;
-                    return broke == 0 ? null : "the sim broke a section " + broke + " time(s)";
+                    return broke <= bunched ? null : "the sim broke a section " + broke + " time(s) with only " + bunched
+                            + " doubled server tick(s)" + (b == null ? "" : ": " + b);
                 }
 
                 @Override
