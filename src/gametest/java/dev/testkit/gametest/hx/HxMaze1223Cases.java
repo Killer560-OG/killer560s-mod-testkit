@@ -81,6 +81,8 @@ final class HxMaze1223Cases {
     private static volatile int keyless;
     private static volatile int clicks;
     private static volatile int clickAt;
+    /** The tick of the first click: a slow answer brings more, half a second apart, and those are not late. */
+    private static volatile int firstClickAt;
     private static volatile int closes;
     /** The server's own close of the window: it does that once he is out of the chest's reach, and the mod then drops a close it held. */
     private static volatile int serverCloses;
@@ -310,6 +312,7 @@ final class HxMaze1223Cases {
                 if (p instanceof ServerboundUseItemOnPacket u && McPackets.useItemOnHitResult(u).getBlockPos().equals(chest)) {
                     clicks++;
                     clickAt = tickNo + 1; // the auto clicks at START, before this tick is counted
+                    firstClickAt = clicks == 1 ? clickAt : firstClickAt;
                 } else if (p instanceof ServerboundContainerClosePacket cc && cc.getContainerId() != 0) {
                     closes++;
                 }
@@ -414,6 +417,7 @@ final class HxMaze1223Cases {
             keyless = 0;
             clicks = 0;
             clickAt = -1;
+            firstClickAt = -1;
             closes = 0;
             serverCloses = 0;
             landedAt = -1;
@@ -504,7 +508,7 @@ final class HxMaze1223Cases {
         c.note(String.format(Locale.ROOT, "speed %.1f step %.1f: %d landing(s), %d without a key in their own tick, chest clicked %d "
                         + "tick(s) after the last one, sent out after %d, %d chest click(s), %d window(s), %d close(s), %d by the server, %s after %d tick(s), "
                         + "off the start pad %d of the 4 ticks after he got on it",
-                speed, step, landings, keyless, clickAt - endAt, outAt - endAt, clicks, opened, closes, serverCloses, stage, t, startOff));
+                speed, step, landings, keyless, firstClickAt - endAt, outAt - endAt, clicks, opened, closes, serverCloses, stage, t, startOff));
         if (landings < 3 || endAt < 0) {
             return "the auto never got to the last cell (" + landings + " landing(s), hop " + hop + ")";
         }
@@ -520,8 +524,8 @@ final class HxMaze1223Cases {
         if (act == SameTick.Act.TP && c.onClient(mc -> corrections()) - reports0 < 3) {
             return "fewer than 3 server corrections were reported";
         }
-        if (act == null && !twice && (keyless > 0 || clickAt - endAt > 2 || startOff > 0)) {
-            return keyless + " landing(s) without a key in their own tick, chest clicked " + (clickAt - endAt)
+        if (act == null && !twice && (keyless > 0 || firstClickAt - endAt > 2 || startOff > 0)) {
+            return keyless + " landing(s) without a key in their own tick, chest clicked " + (firstClickAt - endAt)
                     + " tick(s) after the last landing, off the start pad " + startOff
                     + " of the 4 ticks after he got on it (want 0, 2 or less, and 0)";
         }
