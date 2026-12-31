@@ -316,13 +316,13 @@ public final class SimIceFillPace1230Tests {
 
     public static final class Break extends Fill {
         public Break() {
-            super(Kind.BREAK, 1);
+            super(Kind.BREAK, 2);
         }
     }
 
     public static final class Hold extends Fill {
         public Hold() {
-            super(Kind.HOLD, 1);
+            super(Kind.HOLD, 2);
         }
     }
 
