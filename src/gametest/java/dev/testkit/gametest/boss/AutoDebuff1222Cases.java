@@ -191,6 +191,7 @@ final class AutoDebuff1222Cases {
         for (int ms : new int[]{40, 100, 200}) {
             s.test("1222-autodebuff-ping-" + ms, c -> lagged(c, Kind.WALK, ms, 0));
         }
+        s.test("1231-autodebuff-slow-mana", c -> lagged(c, Kind.NO_MANA, 600, 0));
         s.test("1222-autodebuff-ping-spike", c -> lagged(c, Kind.WALK, 40, 300));
         s.test("1223-autodebuff-draw-ping-40", c -> lagged(c, Kind.DRAW, 40, 0));
         s.test("1223-autodebuff-draw-ping-200", c -> lagged(c, Kind.DRAW, 200, 0));
@@ -1403,7 +1404,7 @@ final class AutoDebuff1222Cases {
             want(bad, w.sprays.size() == sprays && (act == SameTick.Act.USE_KEY || seen.applyAsLong("blaze_rod") == sprays),
                     "want " + sprays + " spray(s), got " + w.sprays);
             // of two 60 ticks apart he sprays both, 53 blocks between them; Human reacts 1-4 ticks late and may still be busy with the bow
-            int late = kind == Kind.HIGH ? 10 : kind.leaps() || kind == Kind.LATE ? 4 : kind == Kind.CHAT ? 14 : kind == Kind.NO_MANA ? 18 : kind == Kind.COOLDOWN ? 70 : kind == Kind.RAG ? human ? 55 : 45 : kind == Kind.DEAD ? 6 : kind == Kind.KNOCKED ? 4 : (kind == Kind.TWO_DRAGONS ? 10 : act == null ? 1 : 14) + (human ? 8 : 0);
+            int late = kind == Kind.HIGH ? 10 : kind.leaps() || kind == Kind.LATE ? 4 : kind == Kind.CHAT ? 14 : kind == Kind.NO_MANA ? 18 + (Math.max(lagMs, spikeMs) + 49) / 50 : kind == Kind.COOLDOWN ? 70 : kind == Kind.RAG ? human ? 55 : 45 : kind == Kind.DEAD ? 6 : kind == Kind.KNOCKED ? 4 : (kind == Kind.TWO_DRAGONS ? 10 : act == null ? 1 : 14) + (human ? 8 : 0);
             want(bad, kind != Kind.NO_MANA || w.sprays.size() == 2 && w.sprays.get(0).age <= 1 && w.sprays.get(1).age >= 10, "want the refused spray"
                     + " tried again after 10 ticks: " + w.sprays);
             if (kind == Kind.COOLDOWN && w.sprays.size() == 3) {

@@ -32,7 +32,8 @@ import java.util.regex.Pattern;
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class SimAcSceptreSeenBat1127Tests implements FabricClientGameTest {
 
-    private static final String NAME = "1127-sim-acsceptre-seenbat";
+    private static String NAME = "1127-sim-acsceptre-seenbat";
+    private static int LAG_MS;
     private static final String SIM_STATE = "com.killer560.hub.roomsim.SimState";
     private static final String SIM_MOBS = "com.killer560.hub.roomsim.SimMobs";
     private static final String SIM_ITEMS = "com.killer560.hub.roomsim.SimItems";
@@ -48,6 +49,13 @@ public class SimAcSceptreSeenBat1127Tests implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
+        run(ctx, "1127-sim-acsceptre-seenbat", 0);
+    }
+
+    /** {@code lagMs} more round trip: only the good phase, under the case name {@code name}. */
+    static void run(ClientGameTestContext ctx, String name, int lagMs) {
+        NAME = name;
+        LAG_MS = lagMs;
         if (System.getProperty("testkit.scenario", "").isBlank() || Scenario.skip(NAME)) {
             return;
         }
@@ -94,6 +102,7 @@ public class SimAcSceptreSeenBat1127Tests implements FabricClientGameTest {
             failures.add("scenario threw: " + t);
             t.printStackTrace(System.out);
         } finally {
+            ctx.runOnClient(mc -> dev.testkit.harness.Latency.remove());
             ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_MOBS, "setClearRoomsOnEntry", new Class<?>[]{boolean.class},
                     new Object[]{true}));
             ctx.runOnClient(mc -> ModUnderTest.staticCall(AUTO, "cancel"));
@@ -186,7 +195,7 @@ public class SimAcSceptreSeenBat1127Tests implements FabricClientGameTest {
         int phase = 0;
         List<String> lines = new ArrayList<>();
         for (SimAutoClearTests.Room room : mobRooms) {
-            if (room.name().equals(standing) || phase >= 2) {
+            if (room.name().equals(standing) || phase >= (LAG_MS > 0 ? 1 : 2)) {
                 continue;
             }
             List<BlockPos> spots = SimAutoClear1020Tests.spreadSpots(ctx, room, 5, 8.0);
@@ -199,6 +208,9 @@ public class SimAcSceptreSeenBat1127Tests implements FabricClientGameTest {
                     new Object[]{room.name()}));
             List<SimAutoClearTests.Placed> placed = SimAutoClear1020Tests.spawnAt(ctx, room.name(), spots);
             ctx.waitTicks(30);
+            if (LAG_MS > 0) {
+                SimSlowLine1230Tests.line(ctx, LAG_MS);
+            }
             int unseenBefore = unseen(ctx);
             ctx.runOnClient(mc -> ModUnderTest.staticCall(SCEPTRE, "dropNextCasts", new Class<?>[]{int.class},
                     new Object[]{drop ? 2 : 0}));
@@ -251,7 +263,7 @@ public class SimAcSceptreSeenBat1127Tests implements FabricClientGameTest {
                 failures.add("dropped casts were not noticed and cast again: " + line);
             }
         }
-        if (phase == 2) {
+        if (phase == (LAG_MS > 0 ? 1 : 2)) {
             return String.join(" | ", lines);
         }
         failures.add("setup: fewer than 2 mob rooms with 4 open floor spots 8 blocks apart (" + phase + ")");
