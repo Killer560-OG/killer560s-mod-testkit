@@ -191,12 +191,16 @@ final class ProfileFiles1223Cases {
                 "png", file.toFile());
     }
 
-    /** Whether the board has a background after reading the file again. */
+    /** Whether the board has a background after reading the file again (the read is on another thread). */
     private static boolean shown(UiCase c, String image) {
-        return c.onClient(mc -> {
+        c.onClient(mc -> {
             Mod.staticCall(image, "reload");
-            return Mod.staticCall(image, "texture") != null;
+            return Mod.staticCall(image, "texture");
         });
+        for (int i = 0; i < 600 && c.onClient(mc -> (Boolean) Mod.field(Mod.staticField(image, "FILE_POLL"), "reading")); i++) {
+            c.ticks(1);
+        }
+        return c.onClient(mc -> Mod.staticCall(image, "texture") != null);
     }
 
     /** The address the Video Browser would open now. */
