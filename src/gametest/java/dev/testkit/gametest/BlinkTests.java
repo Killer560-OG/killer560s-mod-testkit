@@ -1716,7 +1716,7 @@ public class BlinkTests implements FabricClientGameTest {
                     }
                     scenario.log("predict-step: server stall in that attempt (bank " + bank + ", shot " + ticks + " tick(s)): redone");
                     chargeOff(ctx);
-                    tp(server, ctx, x + 0.5, SURFACE_Y, z + 0.5, -90f);
+                    server.command("tp @a " + (x + 0.5) + " " + SURFACE_Y + " " + (z + 0.5) + " -90 0");
                     ctx.waitTicks(20);
                 }
                 double err = est == null ? -1 : Math.sqrt(Math.pow(est[0] - landed[0], 2) + Math.pow(est[1] - landed[1], 2)
