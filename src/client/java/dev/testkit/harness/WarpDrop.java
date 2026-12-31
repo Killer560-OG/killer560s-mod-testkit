@@ -27,45 +27,20 @@ public final class WarpDrop {
 
     /** 1230-sim-icefill-drop: the plain (not sneaking) use at this 1-based index is refused (acked, no teleport); -1 = off. */
     public static volatile int plainDropAt = -1;
-    /** 1230-sim-icefill-jitter: of the plain uses, this share arrives one server tick late and a fifth of it two, every use
-     *  behind a late one in its order (so two can run in one server tick); null = off. */
-    public static volatile java.util.Random jitter;
-    public static volatile double jitterShare;
     public static volatile int plainSeen;
 
     private WarpDrop() {
     }
 
-    public static boolean plainArmed() {
-        return plainDropAt >= 0 || jitter != null;
-    }
-
-    public static void armPlain(int dropAt, java.util.Random random, double share) {
+    public static void armPlain(int dropAt) {
         plainSeen = 0;
         dropped = 0;
-        late.clear();
-        jitterShare = share;
-        jitter = random;
         plainDropAt = dropAt;
     }
 
     /** Server thread, after {@link #drop}: true when {@code use} is kept to run later. */
     public static boolean hold(Runnable use) {
-        if (replaying) {
-            return false;
-        }
-        java.util.Random r = jitter;
-        if (late.isEmpty() && r != null) {
-            double roll = r.nextDouble();
-            if (roll >= jitterShare) {
-                return false;
-            }
-            // Released by the connection's tick, which comes after that server tick's packets: 2 = the next tick's.
-            lateLeft = roll < jitterShare / 5 ? 3 : 2;
-            late.add(use);
-            return true;
-        }
-        if (late.isEmpty() && (lateAt < 0 || seen != lateAt)) {
+        if (replaying || late.isEmpty() && (lateAt < 0 || seen != lateAt)) {
             return false;
         }
         if (late.isEmpty()) {

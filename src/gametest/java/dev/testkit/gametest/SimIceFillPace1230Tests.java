@@ -24,12 +24,12 @@ import java.util.function.Consumer;
  * <ul>
  *   <li>{@code pace1/2/3}: Adaptive off, one hop exactly every 1, 2, 3 client ticks through the whole path, never two in a
  *   tick, no section broken, and done only once he stands on the last tile.</li>
- *   <li>{@code drop}: the server drops one hop (acked, no teleport); the fill must still be solved, going on from where he
- *   stands.</li>
+ *   <li>{@code drop}: the server drops the last hop (acked, no teleport): no landing, so it goes again from where he
+ *   stands. {@code droppath}: it drops a hop before a turn, so the next lands off the path: held until he is still, then
+ *   on from there.</li>
  *   <li>{@code break}: pace 1 with a mistake forced into sections 1 and 2 while hops are in flight (the 93 sim break check).</li>
  *   <li>{@code hold}: pace 1, asked to stop after the section: no hop past its last tile, then on again.</li>
  *   <li>{@code adaptive}: Adaptive on, unchanged: each hop waits for the server (the same wire before and after).</li>
- *   <li>{@code jitter1/2/3}: a tenth of the uses a server tick late and one in fifty two; reports the sections broken.</li>
  * </ul>
  */
 public final class SimIceFillPace1230Tests {
@@ -40,7 +40,7 @@ public final class SimIceFillPace1230Tests {
     private static final String SIM = "com.killer560.hub.roomsim.puzzles.SimIceFillPuzzle";
     private static final String PUZZLES = "com.killer560.hub.autopuzzles.AutoPuzzlesFeature";
 
-    enum Kind { PACE, DROP, BREAK, HOLD, ADAPTIVE, JITTER }
+    enum Kind { PACE, DROP, DROPPATH, BREAK, HOLD, ADAPTIVE }
 
     abstract static class Fill extends SimPuzzleSolveTests.Base {
         private final Kind kind;
@@ -54,7 +54,7 @@ public final class SimIceFillPace1230Tests {
             this.kind = kind;
             this.delay = delay;
             this.scenario = "1230-sim-icefill-" + kind.name().toLowerCase(java.util.Locale.ROOT)
-                    + (kind == Kind.PACE || kind == Kind.JITTER ? Integer.toString(delay) : "");
+                    + (kind == Kind.PACE ? Integer.toString(delay) : "");
         }
 
         @Override
@@ -124,9 +124,9 @@ public final class SimIceFillPace1230Tests {
                     ctx.waitTicks(20);
                     breaksBase = sim(ctx, "breaks");
                     if (kind == Kind.DROP) {
-                        WarpDrop.armPlain(10, null, 0);
-                    } else if (kind == Kind.JITTER) {
-                        WarpDrop.armPlain(-1, new java.util.Random(), 0.10);
+                        WarpDrop.armPlain(79); // the sim's path has 80 points: the 79th hop is the last
+                    } else if (kind == Kind.DROPPATH) {
+                        WarpDrop.armPlain(6); // the 7th turns, so from a tile behind it lands off the path
                     } else if (kind == Kind.HOLD) {
                         hold(ctx, true);
                     }
@@ -224,8 +224,7 @@ public final class SimIceFillPace1230Tests {
                         }
                     });
                     int dropped = WarpDrop.dropped;
-                    WarpDrop.armPlain(-1, null, 0);
-                    System.clearProperty("testkit.icefillControl");
+                    WarpDrop.armPlain(-1);
                     List<Integer> sent;
                     synchronized (uses) {
                         sent = new ArrayList<>(uses);
@@ -258,13 +257,15 @@ public final class SimIceFillPace1230Tests {
                         case PACE -> off > breaks || breaks > (delay == 1 ? 1 : 0)
                                 ? "not one hop every " + delay + " tick(s): gaps (ticks=count) " + gaps + ", " + breaks
                                 + " break(s)" : doneAt == null ? "never done" : null;
-                        case DROP -> dropped != 1 ? "no hop was dropped (" + dropped + ")" : null;
+                        // A dropped use is seen as a pause (he is waited for until still) before the hops go on.
+                        case DROP, DROPPATH -> dropped != 1 ? "no hop was dropped (" + dropped + ")"
+                                : spread.keySet().stream().noneMatch(g -> g >= 10) ? "the drop was never noticed: gaps " + gaps
+                                : null;
                         case HOLD -> heldTick < 0 ? "never held after a section" : holdBad;
                         case BREAK -> forcedTick < 0 ? "no mistake was forced" : breakBad;
                         case ADAPTIVE -> spread.keySet().stream().anyMatch(g -> g < 3)
                                 ? "a hop did not wait for the server: gaps " + gaps
                                 : breaks != 0 ? breaks + " section break(s)" : null;
-                        case JITTER -> null;
                     };
                 }
 
@@ -307,6 +308,12 @@ public final class SimIceFillPace1230Tests {
         }
     }
 
+    public static final class DropPath extends Fill {
+        public DropPath() {
+            super(Kind.DROPPATH, 2);
+        }
+    }
+
     public static final class Break extends Fill {
         public Break() {
             super(Kind.BREAK, 1);
@@ -322,24 +329,6 @@ public final class SimIceFillPace1230Tests {
     public static final class Adaptive extends Fill {
         public Adaptive() {
             super(Kind.ADAPTIVE, 2);
-        }
-    }
-
-    public static final class Jitter1 extends Fill {
-        public Jitter1() {
-            super(Kind.JITTER, 1);
-        }
-    }
-
-    public static final class Jitter2 extends Fill {
-        public Jitter2() {
-            super(Kind.JITTER, 2);
-        }
-    }
-
-    public static final class Jitter3 extends Fill {
-        public Jitter3() {
-            super(Kind.JITTER, 3);
         }
     }
 }

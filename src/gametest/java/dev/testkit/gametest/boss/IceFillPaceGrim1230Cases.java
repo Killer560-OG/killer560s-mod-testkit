@@ -102,7 +102,9 @@ final class IceFillPaceGrim1230Cases {
             WireCapture.start();
             if (a != null) {
                 SameTick.Act aa = a;
-                st = c.onClient(mc -> SameTick.start(aa, 1, p -> driving && p instanceof ServerboundUseItemPacket, 0, 1));
+                // His use and attack click hold the hop for their tick, so every other tick: every tick would hold them all.
+                int every = aa == SameTick.Act.USE || aa == SameTick.Act.ATTACK ? 2 : 1;
+                st = c.onClient(mc -> SameTick.start(aa, every, p -> driving && p instanceof ServerboundUseItemPacket, 0, 1));
                 if (aa == SameTick.Act.ATTACK) {
                     st.digAnywhereWhen(() -> driving); // nothing under the crosshair: his click is a swing
                 }
