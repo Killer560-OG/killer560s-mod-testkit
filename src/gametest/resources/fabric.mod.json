@@ -202,6 +202,7 @@
 			"dev.testkit.gametest.SimWalkLadder1229Tests",
 			"dev.testkit.gametest.SimAcTeamkey1216Tests",
 			"dev.testkit.gametest.SimAutoCryptPrince1225Tests",
+			"dev.testkit.gametest.SimGapStale1231Tests",
 			"dev.testkit.gametest.SimAcLastKey1225Tests",
 			"dev.testkit.gametest.SimAcKeyTwice1225Tests",
 			"dev.testkit.gametest.SimAcStalehold1216Tests",

@@ -62,7 +62,7 @@ public class SimAutoCryptPrince1225Tests implements FabricClientGameTest {
             + "AAAAAAAAAAAAAAAAAQAAAAAAAQAAAAAAAQAAAAMDAQAAAAQCAAQCAAQCAAAAAAUCAAUCAAUCAAAAAAcCAAAAAAAAAAQCAAQCAAQCAAAAAAUCAAUCAAUCAA"
             + "AAAQAAAAwCAQAAAAQCAAQCAAQCAQAAAAUCAAUCAAUCAAAAAAgCAAAAAAAAAQAAAAAAAQAAAAAAAQAAAAAAAAAAAAAAAQAAABIBAQAAAA4CAAAAABMAAAAA"
             + "AA8DAAAAAAoCAwAAAAkB";
-    private static final String PRINCE_FELL = "A Prince falls. +1 Bonus Score";
+    static final String PRINCE_FELL = "A Prince falls. +1 Bonus Score";
     private static final String AS = "com.killer560.hub.autosecret.AutoSecretFeature";
     private static final String AS_CONFIG = "com.killer560.hub.autosecret.AutoSecretConfig";
     private static final String AC_CONFIG = "com.killer560.hub.autoclear.AutoClearConfig";
@@ -78,7 +78,7 @@ public class SimAutoCryptPrince1225Tests implements FabricClientGameTest {
     private static final Pattern SHOWN = Pattern.compile("\\| pick |\\[Autopilot\\] (tour|Auto Crypt)|room cleared: |Prince"
             + "|Tic Tac Toe gap: .*(meanwhile|back to the board)|game over|\\[Autopilot\\] score");
 
-    private record Line(int tick, String text) {
+    record Line(int tick, String text) {
     }
 
     @Override
@@ -221,7 +221,7 @@ public class SimAutoCryptPrince1225Tests implements FabricClientGameTest {
     }
 
     /** The solver's line or the auto's: the auto logs none when the game ended on a reply that came while he was away. */
-    private static boolean boardDone(List<Line> log) {
+    static boolean boardDone(List<Line> log) {
         return at(log, 0, "TicTacToeSolver] game over") >= 0 || at(log, 0, "TicTacToe: game over") >= 0;
     }
 
@@ -647,7 +647,7 @@ public class SimAutoCryptPrince1225Tests implements FabricClientGameTest {
     // ---- floors and runs ----------------------------------------------------------------------------------------------
 
     /** The floor with live mobs around the board, everything done but {@code rooms}, he in Tic Tac Toe. */
-    private static boolean board(ClientGameTestContext ctx, Set<String> rooms, List<String> failures) {
+    static boolean board(ClientGameTestContext ctx, Set<String> rooms, List<String> failures) {
         String before = System.getProperty("testkit.mobfloorCode");
         System.setProperty("testkit.mobfloorCode", BOARD_FLOOR);
         try {
@@ -757,7 +757,7 @@ public class SimAutoCryptPrince1225Tests implements FabricClientGameTest {
     }
 
     /** One Autopilot run until {@code over} or its own end, at most {@code cap} ticks: every log line with its tick. */
-    private static List<Line> run(ClientGameTestContext ctx, String name, String tag, int cap, boolean at300, List<String> failures,
+    static List<Line> run(ClientGameTestContext ctx, String name, String tag, int cap, boolean at300, List<String> failures,
                                   Predicate<List<Line>> over) {
         List<Line> log = new ArrayList<>();
         for (int i = 0; i < 10 && at300 && !ctx.computeOnClient(mc -> force300()); i++) {
@@ -869,11 +869,11 @@ public class SimAutoCryptPrince1225Tests implements FabricClientGameTest {
         });
     }
 
-    private static boolean cleared(List<Line> log, Set<String> rooms) {
+    static boolean cleared(List<Line> log, Set<String> rooms) {
         return rooms.stream().allMatch(r -> at(log, 0, "[Sim] room cleared: " + r + " (") >= 0);
     }
 
-    private static void everyRoom(List<Line> log, Set<String> rooms, String tag, List<String> failures) {
+    static void everyRoom(List<Line> log, Set<String> rooms, String tag, List<String> failures) {
         for (String r : rooms) {
             if (at(log, 0, "[Sim] room cleared: " + r + " (") < 0) {
                 failures.add(tag + r + " was never cleared");
@@ -882,7 +882,7 @@ public class SimAutoCryptPrince1225Tests implements FabricClientGameTest {
     }
 
     /** The first line from {@code from} on that has {@code text}, or -1. */
-    private static int at(List<Line> log, int from, String text) {
+    static int at(List<Line> log, int from, String text) {
         for (int i = from; i < log.size(); i++) {
             if (log.get(i).text().contains(text)) {
                 return i;
@@ -895,7 +895,7 @@ public class SimAutoCryptPrince1225Tests implements FabricClientGameTest {
         return ModUnderTest.call(ModUnderTest.config(config), getter, new Class<?>[0], new Object[0]);
     }
 
-    private static String strip(String l) {
+    static String strip(String l) {
         return l.replaceAll("^.*?(?=\\[(Autopilot|AutoSecret|AutoClear|Sim|CHAT)\\])", "").trim();
     }
 

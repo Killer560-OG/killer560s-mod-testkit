@@ -163,6 +163,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             "96-ar-1015-batpresent", "96-ar-1015-batseek",
             // batnode-nobat-1129: a secret bat Hypixel removes alive after our hit is the kill; a counted, gone bat is no wait
             "96-ar-1129-batvanish", "96-ar-1129-batgone",
+            // batdead-1231: a secret bat the client loses for a few ticks and gets back is not dead
+            "96-ar-1231-batalive",
             // awaitbat-1202: a bat meeting an await does not leave a chest Secret Aura picked; no wait when none is pending
             "96-ar-1202-awaitbat-race", "96-ar-1202-awaitbat-batonly", "96-ar-1202-awaitbat-nopending",
             // crypt-aim (2026-10-15): a Spirit Sceptre crypt node aims at each crypt mob, two uses each
@@ -486,6 +488,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "96-ar-1015-batseek" -> caseBatSeek(ctx);
                         case "96-ar-1129-batvanish" -> caseBatVanish(ctx, true);
                         case "96-ar-1129-batgone" -> caseBatVanish(ctx, false);
+                        case "96-ar-1231-batalive" -> ArBatAliveCases.batAlive(ctx);
                         case "96-ar-1202-awaitbat-race" -> caseAwaitBat(ctx, true);
                         case "96-ar-1202-awaitbat-batonly", "96-ar-1202-awaitbat-nopending" -> caseAwaitBat(ctx, false);
                         case "96-ar-1017-bridges" -> caseBridges(ctx);
@@ -4876,7 +4879,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
     }
 
     /** Steps off (2 blocks -z), then onto the start node at (x,z): true once the route has started. */
-    private static boolean arm(ClientGameTestContext ctx, int x, int z, float yaw, float pitch) {
+    static boolean arm(ClientGameTestContext ctx, int x, int z, float yaw, float pitch) {
         if (!keepRunMemory) {
             // Each arm is its own run unless a run-memory case says otherwise: the mod remembers a met await for the rest
             // of a run (RouteRunMemory), and the cases re-arm one node with a different secret each time.
@@ -4890,7 +4893,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
     }
 
     /** No secret bat - pending or alive - from an earlier case: one hit beside his made run 1 read "2 kill(s)" (1015a). */
-    private static void clearSecretBats(ClientGameTestContext ctx) {
+    static void clearSecretBats(ClientGameTestContext ctx) {
         serverRun(ctx, (server, sp) -> {
             ModUnderTest.staticCall("com.killer560.hub.roomsim.SimSecretItems", "reset");
             List<net.minecraft.world.entity.Entity> bats = new java.util.ArrayList<>();
@@ -4904,7 +4907,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         ctx.waitTicks(2);
     }
 
-    private static boolean running(ClientGameTestContext ctx) {
+    static boolean running(ClientGameTestContext ctx) {
         return ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(EXECUTOR, "isRunning"));
     }
 
@@ -4916,7 +4919,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         ctx.waitTicks(3);
     }
 
-    private static void serverRun(ClientGameTestContext ctx, java.util.function.BiConsumer<net.minecraft.server.MinecraftServer,
+    static void serverRun(ClientGameTestContext ctx, java.util.function.BiConsumer<net.minecraft.server.MinecraftServer,
             net.minecraft.server.level.ServerPlayer> task) {
         AtomicReference<Boolean> done = new AtomicReference<>();
         ctx.runOnClient(mc -> {
@@ -4938,7 +4941,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         return ctx.computeOnClient(mc -> real(ModUnderTest.staticCall(FRAME, "current"), x, y, z));
     }
 
-    private static void spawnBatAt(ClientGameTestContext ctx, int x, int y, int z) {
+    static void spawnBatAt(ClientGameTestContext ctx, int x, int y, int z) {
         BlockPos p = realNow(ctx, x, y, z);
         ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_MOBS, "spawn",
                 new Class<?>[]{Minecraft.class, BlockPos.class, enumClass(SIM_MOBS + "$Kind")},
@@ -10863,11 +10866,11 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
     // ============================================================================================ run memory (2026-10-14)
 
     /** Set by the run-memory cases, so {@link #arm} does not forget the run between their arms. */
-    private static boolean keepRunMemory;
+    static boolean keepRunMemory;
 
     /** What Auto Routes remembers for the run (RouteRunMemory), forgotten as a new run would - a mod jar from before
      *  the class existed has nothing to forget. */
-    private static void forgetRunMemory(ClientGameTestContext ctx) {
+    static void forgetRunMemory(ClientGameTestContext ctx) {
         ctx.runOnClient(mc -> {
             try {
                 Class.forName(ArRouteMemoryCases.MEMORY);

@@ -1798,6 +1798,7 @@ final class EffectsSearchCases {
                     List<?> r = MenuACases.results(s);
                     return r.isEmpty() ? null : Mod.call(r.get(0), "label") + " @ " + MenuACases.tabId(r.get(0));
                 });
+                c.note("search  " + name + " -> " + top);
                 if (top == null) {
                     missing.add(name);
                 } else {
