@@ -18,6 +18,7 @@ import java.util.Locale;
  * arrive later, and together they must arrive sooner.
  * <ul>
  *   <li>1230-hx-walkstrafe-flat: distances 2 to 28, speeds 100 to 500, many angles, open ground.</li>
+ *   <li>1230-hx-walkstrafe-walkout: walks that never sprint, as Auto Clear's walk out of a room's post is.</li>
  *   <li>1230-hx-walkstrafe-ways: corners, a doorway, jumps up steps, a drop, lava beside the way.</li>
  *   <li>1230-same-walkstrafe-*: the walk with his right click / attack / scroll / container click in every tick, or a server
  *       teleport of where he stands during it.</li>
@@ -50,6 +51,7 @@ final class HxWalkStrafe1230Cases {
         }
         s.test("1230-hx-walkstrafe-flat", HxWalkStrafe1230Cases::flat);
         s.test("1230-hx-walkstrafe-ways", HxWalkStrafe1230Cases::ways);
+        s.test("1230-hx-walkstrafe-walkout", HxWalkStrafe1230Cases::walkOut);
         s.test("1230-same-walkstrafe-use", c -> same(c, SameTick.Act.USE));
         s.test("1230-same-walkstrafe-attack", c -> same(c, SameTick.Act.ATTACK));
         s.test("1230-same-walkstrafe-swap", c -> same(c, SameTick.Act.SWAP));
@@ -138,14 +140,15 @@ final class HxWalkStrafe1230Cases {
     }
 
     /** Starts the walk to {@code to}; false: no plan. */
-    private static boolean start(Session c, BlockPos to) {
+    private static boolean start(Session c, BlockPos to, boolean sprint) {
         return c.onClient(mc -> {
             Object plan = ModUnderTest.staticCall(WALK, "plan",
                     new Class<?>[]{net.minecraft.world.level.Level.class, net.minecraft.client.player.LocalPlayer.class,
                             BlockPos.class, java.util.function.Predicate.class},
                     new Object[]{mc.level, mc.player, to, null});
             if (plan == null) return false;
-            ModUnderTest.staticCall(WALK, "start", new Class<?>[]{plan.getClass(), String.class}, new Object[]{plan, "Testkit"});
+            ModUnderTest.staticCall(WALK, "start", new Class<?>[]{plan.getClass(), String.class, boolean.class},
+                    new Object[]{plan, "Testkit", sprint});
             goal = Vec3.atBottomCenterOf(to);
             status = "";
             ticks = 0;
@@ -157,10 +160,11 @@ final class HxWalkStrafe1230Cases {
         });
     }
 
-    private static Run walk(Session c, String what, double fx, double fy, double fz, BlockPos to, int speed, boolean off) {
+    private static Run walk(Session c, String what, double fx, double fy, double fz, BlockPos to, int speed, boolean off,
+                            boolean sprint) {
         straight(off);
         place(c, fx, fy, fz, speed);
-        if (!start(c, to)) return new Run("NO PLAN", 0, 0, 0, "");
+        if (!start(c, to, sprint)) return new Run("NO PLAN", 0, 0, 0, "");
         c.waitUntil(what + " over", mc -> !driving, 400);
         return new Run(status, ticks, near, strafed, TRACE.toString());
     }
@@ -169,10 +173,11 @@ final class HxWalkStrafe1230Cases {
         int walks, straightTicks, strafeTicks, strafed, straightStrafed;
         final List<String> slower = new ArrayList<>();
         final List<String> failed = new ArrayList<>();
+        boolean sprint = true;
 
         void pair(Session c, String what, double fx, double fy, double fz, BlockPos to, int speed) {
-            Run off = walk(c, what, fx, fy, fz, to, speed, true);
-            Run on = walk(c, what, fx, fy, fz, to, speed, false);
+            Run off = walk(c, what, fx, fy, fz, to, speed, true, sprint);
+            Run on = walk(c, what, fx, fy, fz, to, speed, false, sprint);
             walks++;
             straightTicks += off.ticks;
             strafeTicks += on.ticks;
@@ -217,6 +222,32 @@ final class HxWalkStrafe1230Cases {
                         fz -= Math.cos(a) * len / 2;
                         BlockPos to = BlockPos.containing(fx - Math.sin(a) * len, Y, fz + Math.cos(a) * len);
                         t.pair(c, String.format(Locale.ROOT, "flat %.0f blocks at %d from %.2f,%.2f to %d,%d", len, speed,
+                                fx - X, fz - Z, to.getX() - X, to.getZ() - Z), fx, Y, fz, to, speed);
+                    }
+                }
+            }
+            t.judge(c);
+        } finally {
+            done(c);
+        }
+    }
+
+    private static void walkOut(Session c) {
+        arena(c);
+        Tally t = new Tally();
+        t.sprint = false;
+        double[] lengths = {2, 3, 4.5, 6, 8, 11, 15};
+        double[] angles = {0, 17, 45, 90, 133, 180, 222, 270, 315, 341};
+        try {
+            int i = 0;
+            for (double len : lengths) {
+                for (int speed : new int[]{100, 200, 300, 400, 500}) {
+                    for (int k = 0; k < 2; k++, i++) {
+                        double a = Math.toRadians(angles[(i * 3 + k) % angles.length]);
+                        double fx = X + 0.5 + 0.11 * (i % 4) + Math.sin(a) * len / 2;
+                        double fz = Z + 0.5 - 0.07 * (i % 5) - Math.cos(a) * len / 2;
+                        BlockPos to = BlockPos.containing(fx - Math.sin(a) * len, Y, fz + Math.cos(a) * len);
+                        t.pair(c, String.format(Locale.ROOT, "walkout %.1f blocks at %d from %.2f,%.2f to %d,%d", len, speed,
                                 fx - X, fz - Z, to.getX() - X, to.getZ() - Z), fx, Y, fz, to, speed);
                     }
                 }
@@ -276,7 +307,7 @@ final class HxWalkStrafe1230Cases {
             for (int n = 0; n < 4; n++) {
                 double a = Math.toRadians(30 + 77 * n);
                 place(c, X + 0.5, Y, Z + 0.5, 100 + 100 * n);
-                boolean planned = start(c, BlockPos.containing(X + 0.5 - Math.sin(a) * 14, Y, Z + 0.5 + Math.cos(a) * 14));
+                boolean planned = start(c, BlockPos.containing(X + 0.5 - Math.sin(a) * 14, Y, Z + 0.5 + Math.cos(a) * 14), true);
                 c.check(planned, "walk " + n + ": no plan");
                 if (!planned) break;
                 if (act == SameTick.Act.TP) {
