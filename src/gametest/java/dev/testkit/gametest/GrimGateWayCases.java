@@ -131,8 +131,10 @@ final class GrimGateWayCases {
                 }
                 check(tookAge > 0, "the way past the gate was not taken: " + line);
                 // His own warps may leave him elsewhere: only the route alone has to end where it was made to.
-                check(landed || act == SameTick.Act.USE, "the route did not end on its last landing: " + line);
-                check(which < 2 || act == SameTick.Act.USE || endAge > 0, "the route never finished, its chest was not opened: " + line);
+                // So may a left click on a warp still waiting for its look: it sends the warp as it is.
+                boolean sent = act == SameTick.Act.ATTACK && LogTap.since(m).stream().anyMatch(l -> l.contains("released its wait"));
+                check(landed || sent || act == SameTick.Act.USE, "the route did not end on its last landing: " + line);
+                check(which < 2 || sent || act == SameTick.Act.USE || endAge > 0, "the route never finished, its chest was not opened: " + line);
                 check(which > 1 || act != null || endAge > 0 && endAge < FALL, "it was no quicker than the gate: " + line);
             }
             var samples = GrimAutoRoutesTests.stopSampling(ctx);

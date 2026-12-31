@@ -836,6 +836,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 }
                 // levergate-1231: the ways past a lever's falling gate, with his own action in their ticks.
                 GrimGateWayCases.add(s);
+                CloseOrder1231Cases.register(s);
                 // mod arstuck-1125: his left click on a held warp sends it in its own tick, never as an attack.
                 s.test("62-argrim-1125-heldclick", GrimAutoRoutesTests::caseHeldClick);
                 // mod arstall-1202: a warp over a chunk the client was never sent goes at once. In the -stand row the chunk he

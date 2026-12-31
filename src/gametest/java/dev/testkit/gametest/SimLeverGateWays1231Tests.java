@@ -25,13 +25,15 @@ public class SimLeverGateWays1231Tests implements FabricClientGameTest {
     private static final String FIXTURE = "/testkit-fixtures/lever-gate-1231.json";
     private static final Pattern STOP = Pattern.compile("stop called: reason=(.*?) by=.*run=(\\d+) tick\\(s\\) next=(\\d+)/(\\d+)");
     private static final int RUNS = 3;
-    /** The most ticks the middle one of the runs may take; -1: the saved warps must be flown. */
+    /** Here the way round the wall, planned as the room is entered, beats digging past the gate. */
+    private static final String NO_DIG = "Grass Ruin";
+    /** The most ticks the middle one of the runs may take. */
     private static final Map<String, Integer> MOST = new LinkedHashMap<>();
 
     static {
         MOST.put("Bridges", 46);
         MOST.put("Logs", 20);
-        MOST.put("Grass Ruin", -1);
+        MOST.put(NO_DIG, 37);
     }
 
     @Override
@@ -85,6 +87,7 @@ public class SimLeverGateWays1231Tests implements FabricClientGameTest {
         }
         List<Integer> ticks = new ArrayList<>();
         int taken = 0;
+        int digs = 0;
         int saw = 0;
         int leaves = 0;
         for (int run = 0; run < RUNS; run++) {
@@ -101,7 +104,8 @@ public class SimLeverGateWays1231Tests implements FabricClientGameTest {
             aura(ctx, false);
             SimAutoRoutesTests.writeRoute(ctx, nodes);
             int found = found(ctx);
-            int ways = ways(ctx);
+            int ways = ways(ctx, -1);
+            int dug = ways(ctx, 1);
             SimRouteSetup.batsThere(ctx);
             SimRouteSetup.secretsThere(ctx);
             ctx.waitTicks(3);
@@ -124,7 +128,8 @@ public class SimLeverGateWays1231Tests implements FabricClientGameTest {
                 ctx.waitTicks(1);
             }
             int got = found(ctx) - found;
-            int took = ways(ctx) - ways;
+            int took = ways(ctx, -1) - ways;
+            digs += ways(ctx, 1) - dug;
             taken += took > 0 ? 1 : 0;
             saw += LogTap.since(m).stream().anyMatch(l -> l.contains("[RoutePlan] past the falling gate")) ? 1 : 0;
             leaves += LogTap.since(m).stream().anyMatch(l -> l.contains("[RoutePlan] past the falling gate, rest: the rest")) ? 1 : 0;
@@ -144,14 +149,16 @@ public class SimLeverGateWays1231Tests implements FabricClientGameTest {
         }
         ticks.sort(null);
         int most = MOST.get(room);
-        if (most < 0) {
+        if (room.equals(NO_DIG)) {
             // Doing the rest first would warp off the route's end before its chest, which no node waits for, is taken.
             if (leaves > 0) {
                 failures.add(leaves + " run(s) offered the rest of the route first, which leaves the last chest behind");
             }
-            // One run may dig: on a busy PC the repaired warps can come too late, and the saved ones wait for the gate.
-            if (taken > 1 || saw == 0) {
-                failures.add("the saved warps are the quickest here: " + taken + " run(s) left them, " + saw + " priced a way");
+            if (digs > 0 || saw == 0) {
+                failures.add("going round the wall is the quickest here: " + digs + " dig(s), " + saw + " run(s) priced a way");
+            }
+            if (ticks.isEmpty() || ticks.get(ticks.size() / 2) > most) {
+                failures.add("ticks " + ticks + ", want the middle at most " + most);
             }
         } else if (ticks.isEmpty() || ticks.get(ticks.size() / 2) > most || taken < ticks.size()) {
             failures.add("ticks " + ticks + ", want the middle at most " + most + "; a way past the gate taken in " + taken + " run(s)");
@@ -163,12 +170,13 @@ public class SimLeverGateWays1231Tests implements FabricClientGameTest {
                 "setSecretAuraEnabled", on));
     }
 
-    /** Ways past a gate taken so far; 0 on a jar that knows none. */
-    private static int ways(ClientGameTestContext ctx) {
+    /** Ways past a gate taken so far, of one kind (1: digs) or of all (-1); 0 on a jar that knows none. */
+    private static int ways(ClientGameTestContext ctx, int kind) {
         return ctx.computeOnClient(mc -> {
             try {
-                return java.util.stream.IntStream.of((int[]) Class.forName("com.killer560.hub.autoroutes.RouteExecutor")
-                        .getMethod("gateWaysTaken").invoke(null)).sum();
+                int[] taken = (int[]) Class.forName("com.killer560.hub.autoroutes.RouteExecutor")
+                        .getMethod("gateWaysTaken").invoke(null);
+                return kind < 0 ? java.util.stream.IntStream.of(taken).sum() : taken[kind];
             } catch (ReflectiveOperationException e) {
                 return 0;
             }
