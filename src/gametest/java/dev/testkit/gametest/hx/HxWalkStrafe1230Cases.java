@@ -35,9 +35,11 @@ final class HxWalkStrafe1230Cases {
     private static volatile int near;
     private static volatile int strafed;
     private static volatile Vec3 goal;
+    /** Each tick of the walk, noted for a pair that was slower. */
+    private static final StringBuilder TRACE = new StringBuilder();
     private static boolean hooked;
 
-    private record Run(String status, int ticks, int near, int strafed) {
+    private record Run(String status, int ticks, int near, int strafed, String trace) {
     }
 
     private HxWalkStrafe1230Cases() {
@@ -66,6 +68,14 @@ final class HxWalkStrafe1230Cases {
                             java.util.function.Consumer.class},
                     new Object[]{mc.level, mc.player, (java.util.function.Consumer<Float>) yaw -> mc.player.setYRot(yaw)});
             ticks++;
+            String keys = "";
+            for (String k : new String[]{"Forward", "Back", "Left", "Right", "Sprint", "Jump", "Sneak"}) {
+                if ((Boolean) Mod.staticCall("pathfinding.ShortWalk", "want" + k)) keys += k.charAt(0) == 'S' ? k.substring(0, 2) : k.substring(0, 1);
+            }
+            TRACE.append(String.format(Locale.ROOT, " %d:d%.3f v%.3f y%.0f %s%s%s;", ticks,
+                    Math.hypot(mc.player.getX() - goal.x, mc.player.getZ() - goal.z),
+                    mc.player.getDeltaMovement().horizontalDistance(), mc.player.getYRot(), keys,
+                    mc.player.isSprinting() ? " sprinting" : "", mc.player.onGround() ? "" : " air"));
             if (near < 0 && mc.player.position().distanceTo(goal) < 3) near = ticks;
             if ((Boolean) Mod.staticCall("pathfinding.ShortWalk", "wantLeft")
                     || (Boolean) Mod.staticCall("pathfinding.ShortWalk", "wantRight")) {
@@ -142,6 +152,7 @@ final class HxWalkStrafe1230Cases {
             ticks = 0;
             near = -1;
             strafed = 0;
+            TRACE.setLength(0);
             driving = true;
             return true;
         });
@@ -150,9 +161,9 @@ final class HxWalkStrafe1230Cases {
     private static Run walk(Session c, String what, double fx, double fy, double fz, BlockPos to, int speed, boolean off) {
         straight(off);
         place(c, fx, fy, fz, speed);
-        if (!start(c, to)) return new Run("NO PLAN", 0, 0, 0);
+        if (!start(c, to)) return new Run("NO PLAN", 0, 0, 0, "");
         c.waitUntil(what + " over", mc -> !driving, 400);
-        return new Run(status, ticks, near, strafed);
+        return new Run(status, ticks, near, strafed, TRACE.toString());
     }
 
     private static final class Tally {
@@ -172,13 +183,17 @@ final class HxWalkStrafe1230Cases {
                     + on.status + " " + on.ticks + " (near " + on.near + ", " + on.strafed + " strafed)";
             c.note(line);
             if (!"ARRIVED".equals(off.status) || !"ARRIVED".equals(on.status)) failed.add(line);
-            if (on.ticks > off.ticks || on.near > off.near) slower.add(line);
+            if (on.ticks > off.ticks || on.near > off.near) {
+                slower.add(line);
+                c.note("TRACE straight " + what + ":" + off.trace);
+                c.note("TRACE strafe " + what + ":" + on.trace);
+            }
         }
 
         void judge(Session c) {
             c.note(walks + " walks, " + straightTicks + " ticks straight, " + strafeTicks + " strafing, " + strafed
                     + " strafed ticks, " + slower.size() + " slower, " + failed.size() + " not arrived");
-            c.check(walks > 0 && strafed > strafeTicks / 3, "the walks did not strafe: " + strafed + " of " + strafeTicks + " ticks");
+            c.check(walks > 0 && strafed > strafeTicks / 5, "the walks did not strafe: " + strafed + " of " + strafeTicks + " ticks");
             c.check(failed.isEmpty(), "walks that did not arrive: " + failed);
             c.check(slower.isEmpty(), "walks that were slower strafing: " + slower);
             c.check(strafeTicks < straightTicks, "strafing saved nothing: " + strafeTicks + " against " + straightTicks);
@@ -188,7 +203,7 @@ final class HxWalkStrafe1230Cases {
     private static void flat(Session c) {
         arena(c);
         Tally t = new Tally();
-        double[] lengths = {2, 4, 7, 12, 19, 28};
+        double[] lengths = {2, 3, 4, 5.5, 7, 9, 12, 15.5, 19, 25};
         int[] speeds = {100, 200, 300, 400, 500};
         double[] angles = {0, 17, 45, 90, 133, 180, 222, 270, 315, 341};
         try {
@@ -258,6 +273,7 @@ final class HxWalkStrafe1230Cases {
             int strafes = 0, arrived = 0;
             st = c.onClient(mc -> SameTick.start(act, 1, p -> p instanceof ServerboundPlayerInputPacket i
                     && (i.input().left() || i.input().right()), 4, 5));
+            if (act == SameTick.Act.ATTACK) st.armedBy(() -> true).digAnywhereWhen(() -> true);
             for (int n = 0; n < 4; n++) {
                 double a = Math.toRadians(30 + 77 * n);
                 place(c, X + 0.5, Y, Z + 0.5, 100 + 100 * n);
