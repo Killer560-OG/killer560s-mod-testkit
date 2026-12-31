@@ -148,6 +148,19 @@ public class SimMapWarmingTests extends SimMapWarpTests {
         return false;
     }
 
+    /** Waits for the planner to be idle, then makes the floor graph cold and has the next trip's search run out of time. */
+    static void coldTrip(ClientGameTestContext ctx) {
+        ctx.waitFor(mc -> {
+            Object g = field(PATHFINDER, "graph");
+            if (g == null || !(Boolean) ModUnderTest.call(g, "idle", new Class<?>[]{}, new Object[]{})) {
+                return false;
+            }
+            dropEdges();
+            field("com.killer560.hub.livemap.autoclear.ClearExecutor", "testColdMiss", true);
+            return true;
+        }, 1200);
+    }
+
     /** Client thread, the planner idle: the full graph loses every edge and its fields; the quick graph is not told. */
     private static void dropEdges() {
         Object full = member(field(PATHFINDER, "graph"), "full");
@@ -168,7 +181,7 @@ public class SimMapWarmingTests extends SimMapWarpTests {
         }
     }
 
-    private static void field(String cls, String name, Object value) {
+    static void field(String cls, String name, Object value) {
         try {
             java.lang.reflect.Field f = Class.forName(cls).getDeclaredField(name);
             f.setAccessible(true);
