@@ -30,6 +30,7 @@ import static dev.testkit.gametest.SimBossTests.until;
 final class SimBossTermAll1231 {
     static final String NAME = "1231-boss-simterm-every";
     private static final String PREFS = "com.killer560.hub.roomsim.SimMenuPrefs";
+    private static final int LEDGES = 4;
     private static final String STATIONS = "com.killer560.hub.bosssim.BossStations";
 
     /** Class then section then its terminals (killer560's table, the guide's order). */
@@ -83,8 +84,12 @@ final class SimBossTermAll1231 {
         SimBossTests.tp(ctx, at[0], at[1] + 3, at[2], 0f, 0f);
         ctx.waitTicks(15);
         List<Spot> spots = ctx.computeOnClient(mc -> spots(mc, at));
-        int n = 0;
+        int n = 0, ledges = 0;
+        double[] ledge = null;
         for (Spot s : spots) {
+            if (ledges == LEDGES && (ledge[0] != s.x || ledge[1] != s.z)) {
+                break;
+            }
             SimBossTests.tp(ctx, s.x, s.y, s.z, s.yaw, s.pitch);
             ctx.waitTicks(6);
             String what = cls + " " + sec + " " + label + " " + s.look + String.format(Locale.ROOT, " from %.2f %.2f %.2f look %.1f/%.1f",
@@ -95,11 +100,18 @@ final class SimBossTermAll1231 {
                 continue;
             }
             n++;
+            if (ledge == null || ledge[0] != s.x || ledge[1] != s.z) {
+                ledges++;
+                ledge = new double[]{s.x, s.z};
+            }
             long mark = LogTap.mark();
             int clicks = 0;
             boolean open = false;
             while (!open && clicks < 5) {
                 clicks++;
+                if (Boolean.getBoolean("testkit.freezeOther")) {
+                    ctx.runOnClient(mc -> freezeOther());
+                }
                 ctx.getInput().pressMouse(McKeys.mouse(1));
                 open = until(ctx, what, mc -> mc.player.containerMenu != mc.player.inventoryMenu, 8);
             }
@@ -121,7 +133,7 @@ final class SimBossTermAll1231 {
         return n;
     }
 
-    /** Up to four ledges in reach, each looked at from high, middle and low: three looks each, the ones the crosshair can hold. */
+    /** Ledges in reach, nearest to two blocks away first, each with a look at the upper stand, the middle and the lower stand. */
     private static List<Spot> spots(Minecraft mc, double[] at) {
         List<double[]> feet = new ArrayList<>();
         for (double dx = -3; dx <= 3; dx += 0.5) {
@@ -136,17 +148,12 @@ final class SimBossTermAll1231 {
                 }
             }
         }
-        feet.sort(Comparator.comparingDouble(p -> Math.hypot(p[0] - at[0], p[2] - at[2])));
+        feet.sort(Comparator.comparingDouble(p -> Math.abs(Math.hypot(p[0] - at[0], p[2] - at[2]) - 2)));
         List<double[]> chosen = new ArrayList<>();
-        for (int pass = 0; pass < 2 && chosen.size() < 4; pass++) {
-            for (double[] p : pass == 0 ? feet : feet.reversed()) {
-                boolean far = chosen.stream().allMatch(c -> Math.hypot(c[0] - p[0], c[2] - p[2]) >= 1.4);
-                if (far && look(mc, p, at, 1.0) != null) {
-                    chosen.add(p);
-                    if (chosen.size() == (pass == 0 ? 2 : 4)) {
-                        break;
-                    }
-                }
+        for (double[] p : feet) {
+            if (chosen.size() < 14 && chosen.stream().allMatch(c -> Math.hypot(c[0] - p[0], c[2] - p[2]) >= 0.9 || c[1] != p[1])
+                    && look(mc, p, at, 1.0) != null) {
+                chosen.add(p);
             }
         }
         List<Spot> out = new ArrayList<>();
@@ -204,6 +211,17 @@ final class SimBossTermAll1231 {
             }
         }
         return out.toString();
+    }
+
+    /** The other mod's click pause held as if no server tick ever reached it (the player's clicks looked like that for 14 s). */
+    private static void freezeOther() {
+        try {
+            var field = Class.forName("com.github.noamm9.features.impl.floor7.terminals.TerminalListener").getDeclaredField("interactCooldown");
+            field.setAccessible(true);
+            field.setInt(null, 15);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError("testkit.freezeOther without that mod loaded", e);
+        }
     }
 
     private static int count(long mark, String text) {
