@@ -164,9 +164,10 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             // batnode-nobat-1129: a secret bat Hypixel removes alive after our hit is the kill; a counted, gone bat is no wait
             "96-ar-1129-batvanish", "96-ar-1129-batgone",
             // batdead-1231: a secret bat the client loses for a few ticks and gets back is not dead
-            "96-ar-1231-batalive", "96-ar-1231-spentbat",
+            "96-ar-1231-batalive",
             // awaitbat-1202: a bat meeting an await does not leave a chest Secret Aura picked; no wait when none is pending
             "96-ar-1202-awaitbat-race", "96-ar-1202-awaitbat-batonly", "96-ar-1202-awaitbat-nopending",
+            "96-ar-1231-spentbat",
             // crypt-aim (2026-10-15): a Spirit Sceptre crypt node aims at each crypt mob, two uses each
             "96-ar-1015-cryptaim",
             // crypt-again: a crypt node run a second time after its kill holds nothing; his Crypt room's undead is reachable
@@ -488,9 +489,9 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "96-ar-1129-batvanish" -> caseBatVanish(ctx, true);
                         case "96-ar-1129-batgone" -> caseBatVanish(ctx, false);
                         case "96-ar-1231-batalive" -> ArBatAliveCases.batAlive(ctx);
-                        case "96-ar-1231-spentbat" -> ArSpentBat1231Cases.spentBat(ctx);
                         case "96-ar-1202-awaitbat-race" -> caseAwaitBat(ctx, true);
                         case "96-ar-1202-awaitbat-batonly", "96-ar-1202-awaitbat-nopending" -> caseAwaitBat(ctx, false);
+                        case "96-ar-1231-spentbat" -> ArSpentBat1231Cases.spentBat(ctx);
                         case "96-ar-1017-bridges" -> caseBridges(ctx);
                         case "1018-ar-keyspot-empty" -> caseKeySpotEmpty(ctx);
                         case "1122-ar-steporder" -> caseStepOrder(ctx);
