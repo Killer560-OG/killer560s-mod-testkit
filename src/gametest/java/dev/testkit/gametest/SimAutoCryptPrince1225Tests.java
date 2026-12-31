@@ -212,7 +212,13 @@ public class SimAutoCryptPrince1225Tests implements FabricClientGameTest {
         } else if (dead < out || dead > back) {
             failures.add("the gap for Leaves left its Prince alive (he died at tick " + log.get(dead).tick() + ")");
         }
-        if (!boardDone(log)) {
+        // The run can stop on the click that ends the game, before anyone logs "game over": ask the sim.
+        boolean done = boardDone(log);
+        for (int i = 0; i < 40 && !done; i++) {
+            done = SimTttGaps1129Tests.tttWon(ctx);
+            ctx.waitTicks(1);
+        }
+        if (!done) {
             failures.add("Tic Tac Toe was never done");
         }
         everyRoom(log, rooms, "", failures);
