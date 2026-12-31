@@ -20,7 +20,11 @@ import net.minecraft.world.phys.Vec3;
 
 import java.lang.reflect.Field;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Mod ac-cast-ahead-1128 (killer560's 11-27 11:18 PM run, ledger item 4: about 99 ticks stood after the last warp of 37
@@ -235,6 +239,11 @@ public class SimAcCastAhead1128Tests implements FabricClientGameTest {
             if (across > 1) {   // 4 or 5 before roomkill-worst-1228, 0 since
                 problems.add(across + " casts across waited for the landing where one warp reaches the same mobs");
             }
+            int waited = goOnsThatWaited(LogTap.since(m));
+            println(name, "RESULT trips from a landing that waited a tick or more for their way-out check " + waited);
+            if (name.equals(SimAcGoOnExit1231Tests.NAME) && waited > 3) {   // 6 to 11 asked on the tick they leave in
+                problems.add(waited + " trips from a landing waited for a way-out check the cast's tick could have asked");
+            }
         }
         long notCleared = rooms.stream().filter(r -> !r.cleared()).count();
         if (rooms.size() < 10 || notCleared > 0) {
@@ -434,6 +443,26 @@ public class SimAcCastAhead1128Tests implements FabricClientGameTest {
             } else if (l.contains("[AutoClear] Wither Impact (room plan) toward ")) {
                 n += left ? 1 : 0;
                 left = false;
+            }
+        }
+        return n;
+    }
+
+    /** Trips from a landing whose stand's way-out verdict came a tick or more late, after the go-on could have left. */
+    private static int goOnsThatWaited(List<String> log) {
+        Pattern late = Pattern.compile("way out of (-?\\d+, -?\\d+, -?\\d+) back to .*answered [1-9]");
+        Set<String> since = new HashSet<>();
+        int n = 0;
+        for (String l : log) {
+            Matcher m = late.matcher(l);
+            if (l.contains("left to the Wither Impact just sent - going on") || l.contains("[Path] arrived")) {
+                since.clear();
+            } else if (m.find()) {
+                since.add(m.group(1));
+            } else if (l.contains("[Path] going on to ")) {
+                String to = l.substring(l.indexOf("going on to ") + 12, l.indexOf(" from the landing"));
+                n += since.contains(to) ? 1 : 0;
+                since.clear();
             }
         }
         return n;
