@@ -30,6 +30,8 @@ import java.util.regex.Pattern;
  *   lists what is left from the start.</li>
  *   <li>{@code 1225-sim-quizkey-icefill}: the same for Ice Fill First, Ice Fill in place of the Quiz.</li>
  *   <li>{@code 1225-sim-quizkey-autoclear}: the same for Auto Clear alone.</li>
+ *   <li>{@code 1231-sim-quizkey-missedbat}: the same with one-bat kills trusted from the start and Well's mobs unhurt by
+ *   the first bats: he waits for them, shoots again and takes the key before any other room.</li>
  *   <li>{@code 1225-sim-quizkey-nokey}: Well gives no key. It is cleared for it once, said once, and other rooms follow; a
  *   key found later opens the door before anything else is picked.</li>
  *   <li>{@code 1225-sim-quizkey-noroom}: Well is cleared already, so no room is known to hold the key. Other rooms run, and
@@ -42,6 +44,7 @@ public class SimAcQuizKey1225Tests implements FabricClientGameTest {
     private static final String CHAIN = "1225-sim-quizkey-chain";
     private static final String ICE = "1225-sim-quizkey-icefill";
     private static final String CLEAR = "1225-sim-quizkey-autoclear";
+    private static final String MISSED = "1231-sim-quizkey-missedbat";
     private static final String NOKEY = "1225-sim-quizkey-nokey";
     private static final String NOROOM = "1225-sim-quizkey-noroom";
     private static final String BOARD = "1225-sim-quizkey-board";
@@ -52,6 +55,8 @@ public class SimAcQuizKey1225Tests implements FabricClientGameTest {
     private static final String AUTO = "autoclear.AutoClearFeature";
     private static final String WELL = "Well";
     private static final int[] DOORS = {29, 27};
+    /** The Well's tiles on this floor. */
+    private static final net.minecraft.world.phys.AABB WELL_BOX = new net.minecraft.world.phys.AABB(-73, -40, -169, -9, 60, -105);
     private static final Set<String> WAY = Set.of("Entrance", WELL, "Overgrown", "Dip", "Perch");
     /** Ticks from a key's pickup to its door open: a trip across one room, the click and the ~14 ticks a door takes. */
     private static final int KEY_TO_DOOR = 100;
@@ -68,7 +73,8 @@ public class SimAcQuizKey1225Tests implements FabricClientGameTest {
     private enum Line {
         KEY(" has obtained Wither Key"), DOOR("opened a WITHER door!"), NO_KEY("first: no key for wither door 29 from Well"),
         NO_WAY(" and no key for it can be had now"), GAP(" meanwhile (visit ~"), LEFT("left for what goes first"),
-        BACK(" done - back to the board"), OVER("[TicTacToeSolver] game over:");
+        BACK(" done - back to the board"), TRUST("trusting the bat, moving on now"), BAT_MISSED("the bat missed; shooting it again"),
+        OVER("[TicTacToeSolver] game over:");
 
         private final String text;
 
@@ -80,7 +86,7 @@ public class SimAcQuizKey1225Tests implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext ctx) {
         List<String> rows = new ArrayList<>();
-        for (String n : new String[]{CHAIN, ICE, CLEAR, NOKEY, NOROOM, BOARD}) {
+        for (String n : new String[]{CHAIN, ICE, CLEAR, MISSED, NOKEY, NOROOM, BOARD}) {
             if (!System.getProperty("testkit.scenario", "").isBlank() && !Scenario.skip(n)) {
                 rows.add(n);
             }
@@ -139,6 +145,9 @@ public class SimAcQuizKey1225Tests implements FabricClientGameTest {
                 try {
                     Mod.staticCall(DA, "setOn", false);
                     Mod.staticCall(AUTO, "cancel");
+                    if (name.equals(MISSED)) {
+                        trustOneBat(false);
+                    }
                 } finally {
                     SimAcRushFirst1223Tests.putBack(back);
                 }
@@ -305,12 +314,19 @@ public class SimAcQuizKey1225Tests implements FabricClientGameTest {
         int givenAt = -1;
         int planAt = -1;
         ctx.runOnClient(mc -> {
-            if (name.equals(CLEAR)) {
+            if (autoClearAlone(name)) {
                 Mod.staticCall(AUTO, "start");
+                if (name.equals(MISSED)) {
+                    trustOneBat(true);
+                }
             } else {
                 Mod.staticCall(DA, "setOn", true);
             }
         });
+        if (name.equals(MISSED)) {
+            ctx.runOnClient(mc -> shieldWell(mc, true));
+        }
+        boolean shielded = name.equals(MISSED);
         int t = 0;
         for (boolean over = false; t < 3000 && !over; t++) {
             ctx.waitTicks(1);
@@ -318,6 +334,10 @@ public class SimAcQuizKey1225Tests implements FabricClientGameTest {
                 ctx.runOnClient(mc -> SimAcBloodFirst1118Tests.drawKeys(mc.getSingleplayerServer()));
             }
             seen.read(t);
+            if (shielded && !seen.at(Line.BAT_MISSED).isEmpty()) {
+                shielded = false;
+                ctx.runOnClient(mc -> shieldWell(mc, false));
+            }
             if (planAt < 0 && ctx.computeOnClient(mc -> Mod.staticCall("autoroutes.RunPlan", "active")) != null) {
                 planAt = t;
             }
@@ -345,12 +365,52 @@ public class SimAcQuizKey1225Tests implements FabricClientGameTest {
         if (chain) {
             chain(name, visits, seen, goalAt, bad, facts);
             facts.add("the tracker's plan is up from " + sec(planAt));
-            if (!name.equals(CLEAR) && (planAt < 0 || planAt > 20)) {
+            if (name.equals(MISSED)) {
+                facts.add("left to a trusted bat at " + sec(seen.first(Line.TRUST, 0)) + ", missed at " + sec(seen.first(Line.BAT_MISSED, 0)));
+                if (seen.at(Line.TRUST).isEmpty() || seen.at(Line.BAT_MISSED).isEmpty()) {
+                    bad.add("no mob was left to a bat that missed");
+                }
+            }
+            if (!autoClearAlone(name) && (planAt < 0 || planAt > 20)) {
                 bad.add("the tracker had no plan in the run's first second");
             }
         } else {
             later(name, seen, givenAt, bad, facts);
         }
+    }
+
+    private static boolean autoClearAlone(String name) {
+        return name.equals(CLEAR) || name.equals(MISSED);
+    }
+
+    /** Two one-bat kills of 3 health seen: what a few rooms into a run Auto Clear leaves a mob to one bat on. */
+    @SuppressWarnings("unchecked")
+    private static void trustOneBat(boolean on) {
+        try {
+            var f = Mod.cls(AUTO).getDeclaredField("oneBatKills");
+            f.setAccessible(true);
+            List<Double> kills = (List<Double>) f.get(null);
+            kills.clear();
+            if (on) {
+                kills.addAll(List.of(3.0, 3.0));
+            }
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** Whether Well's mobs take no damage: a bat that goes off off its mark, as his curve now and then. */
+    private static void shieldWell(Minecraft mc, boolean on) {
+        var server = mc.getSingleplayerServer();
+        var at = mc.player.level().dimension();
+        server.execute(() -> server.getLevel(at).getEntitiesOfClass(net.minecraft.world.entity.Mob.class, WELL_BOX).forEach(m -> {
+            if (on) {
+                m.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.RESISTANCE, 2000, 9,
+                        false, false));
+            } else {
+                m.removeEffect(net.minecraft.world.effect.MobEffects.RESISTANCE);
+            }
+        }));
     }
 
     private static void chain(String name, Map<String, Integer> visits, Seen seen, int goalAt, List<String> bad, List<String> facts) {
