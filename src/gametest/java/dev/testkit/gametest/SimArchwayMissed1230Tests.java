@@ -31,13 +31,19 @@ public class SimArchwayMissed1230Tests implements net.fabricmc.fabric.api.client
     private static final String COORDS = "com.killer560.hub.autoroutes.RouteCoords";
     private static final String AS = "com.killer560.hub.autosecret.AutoSecretFeature";
 
+    static final String R0 = "1230-sim-archway-sunk-r0";
+    static final String R90 = "1230-sim-archway-sunk-r90";
+    static final String R180 = "1230-sim-archway-sunk-r180";
+    static final String R270 = "1230-sim-archway-sunk-r270";
+    static final String LATE = "1230-sim-archway-late";
+
     private record Case(String name, int rotation, boolean sunk) {
     }
 
     private static final List<Case> CASES = List.of(
-            new Case("1230-sim-archway-sunk-r0", 0, true), new Case("1230-sim-archway-sunk-r90", 90, true),
-            new Case("1230-sim-archway-sunk-r180", 180, true), new Case("1230-sim-archway-sunk-r270", 270, true),
-            new Case("1230-sim-archway-late", 0, false));
+            new Case(R0, 0, true), new Case(R90, 90, true),
+            new Case(R180, 180, true), new Case(R270, 270, true),
+            new Case(LATE, 0, false));
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
