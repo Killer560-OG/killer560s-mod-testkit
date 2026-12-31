@@ -120,7 +120,7 @@ public class SimAcCastAhead1128Tests implements FabricClientGameTest {
         }
     }
 
-    private void run(ClientGameTestContext ctx, String name, boolean blocked) {
+    void run(ClientGameTestContext ctx, String name, boolean blocked) {
         if (!Ap3Crystal1109Cases.cheatBuild()) {
             legitRow(ctx, name);
             return;
@@ -180,7 +180,7 @@ public class SimAcCastAhead1128Tests implements FabricClientGameTest {
             clickedTick = -1;
             clicksMade = 0;
             aheadClicked = 0;
-            lagWanted = name.equals(GO_ON) || clickOn;
+            lagWanted = goOn(name) || clickOn;
             probing = true;
         });
         List<SimAutoClearSpeedTests.RoomTime> rooms = new ArrayList<>();
@@ -220,11 +220,11 @@ public class SimAcCastAhead1128Tests implements FabricClientGameTest {
         int[] w = ctx.computeOnClient(mc -> NEXT_WARP.clone());
         println(name, "RESULT trips from a landing in flight " + (trips0 < 0 ? "none (no counter)" : tripsAhead)
                 + "; cast ahead to next warp, ticks 1:" + w[1] + " 2:" + w[2] + " 3:" + w[3] + " 4:" + w[4] + " 5+:" + w[5]);
-        if (name.equals(GO_ON) && (trips0 < 0 || tripsAhead < MIN_TRIPS_AHEAD || w[1] < MIN_TRIPS_AHEAD)) {
+        if (goOn(name) && (trips0 < 0 || tripsAhead < MIN_TRIPS_AHEAD || w[1] < MIN_TRIPS_AHEAD)) {
             problems.add("trips from a landing in flight " + (trips0 < 0 ? "none" : tripsAhead) + ", warps on the tick after a"
                     + " cast ahead " + w[1] + ", want at least " + MIN_TRIPS_AHEAD + " of each");
         }
-        if (name.equals(GO_ON)) {
+        if (goOn(name)) {
             long again = LogTap.since(m).stream().filter(SimAcCastAhead1128Tests::searchedAgain).count();
             println(name, "RESULT paths searched ahead and thrown away for a trip to the same block " + again);
             if (again > 0) {
@@ -291,6 +291,11 @@ public class SimAcCastAhead1128Tests implements FabricClientGameTest {
             throw new AssertionError(problems.size() + " problem(s): " + String.join("; ", problems));
         }
         println(name, "PASS");
+    }
+
+    /** {@code 1228-sim-ac-goonahead} and the same run with slow way-out checks ({@link SimAcGoOnExit1231Tests}). */
+    private static boolean goOn(String name) {
+        return name.equals(GO_ON) || name.equals(SimAcGoOnExit1231Tests.NAME);
     }
 
     /** A static int counter of the mod, or -1 on a jar without it (origin). */
