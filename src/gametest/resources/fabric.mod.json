@@ -500,6 +500,7 @@
 			"dev.testkit.gametest.SimCrusherWaitTests",
 			"dev.testkit.gametest.SimEssenceLeave1229Tests",
 			"dev.testkit.gametest.SimLeverGateTests",
+			"dev.testkit.gametest.SimChestLockTests",
 			"dev.testkit.gametest.InventorySorterTests",
 			"dev.testkit.gametest.SimPuzzleSolveTests$TicTacToe",
 			"dev.testkit.gametest.SimPuzzleSolveTests$TicTacToeMapLanding",
