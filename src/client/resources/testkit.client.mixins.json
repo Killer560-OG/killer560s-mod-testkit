@@ -39,6 +39,8 @@
 		"MixinServerGamePacketListenerUse",
 		"MixinServerPlayerTeleport",
 		"MixinSimFloorSeed",
+		"MixinSimMazeSeed",
+		"MixinSimBoulderSeed",
 		"MixinSoundEngineProbe"
 	],
 	"injectors": {

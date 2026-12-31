@@ -281,7 +281,7 @@ public class SimBlessingChests1226Tests implements FabricClientGameTest {
         }
     }
 
-    private static List<BlockPos> wall() {
+    static List<BlockPos> wall() {
         List<BlockPos> out = new ArrayList<>();
         for (int y = 69; y <= 72; y++) {
             for (int z = 15; z <= 17; z++) {
