@@ -41,7 +41,7 @@ final class HxGhostMob1109Cases {
 
     private static final String GM = "mobesp.GhostMobs";
     private static final String ESP = "mobesp.MobEspFeature";
-    private static final String CFG = "mobesp.MobEspConfig";
+    static final String CFG = "mobesp.MobEspConfig";
     private static final int FAKE = 913_000;
 
     private HxGhostMob1109Cases() {
@@ -117,7 +117,7 @@ final class HxGhostMob1109Cases {
         c.onClient(mc -> Mod.staticCall(ESP, "setTestRoomCleared", mid(f.getX()) + dx, mid(f.getZ()), on));
     }
 
-    private static void cleanup(Session c, BlockPos f, int... ids) {
+    static void cleanup(Session c, BlockPos f, int... ids) {
         c.server().command("kill @e[tag=gm1109]");
         if (f != null) {
             roomCleared(c, f, 0, false);
@@ -261,22 +261,22 @@ final class HxGhostMob1109Cases {
 
     // ---- 1223: rooms that are not cleared ------------------------------------------------------------------------------
 
-    private static final int WITHER = FAKE + 50;      // its tag three ids on, as Hypixel numbers a wither skeleton's
+    static final int WITHER = FAKE + 50;      // its tag three ids on, as Hypixel numbers a wither skeleton's
     private static final int SKELETON = FAKE + 60;
     private static final int IDLE_A = FAKE + 70;
     private static final int IDLE_B = FAKE + 80;
     private static final int MORT = FAKE + 90;        // its own id: a used one is remembered as starred in this world
-    private static final int[] BODIES = {WITHER, WITHER + 3, SKELETON, SKELETON + 1, IDLE_A, IDLE_A + 1, IDLE_B, IDLE_B + 1,
+    static final int[] BODIES = {WITHER, WITHER + 3, SKELETON, SKELETON + 1, IDLE_A, IDLE_A + 1, IDLE_B, IDLE_B + 1,
             MORT, MORT + 1};
 
-    private static Vec3 start(Session c) {
+    static Vec3 start(Session c) {
         dungeon(c);
         c.onClient(mc -> Mod.staticCall(GM, "census"));
         c.waitUntil("he stands", mc -> mc.player.onGround(), 100);
         return c.onClient(mc -> mc.player.position());
     }
 
-    private static void spawn(Session c, String type, int id, Vec3 at, String name) {
+    static void spawn(Session c, String type, int id, Vec3 at, String name) {
         run(c, () -> GhostMobKit.mob(net.minecraft.client.Minecraft.getInstance(), type, id, at,
                 type.equals("wither_skeleton") ? 3 : 1, name));
     }
@@ -291,7 +291,7 @@ final class HxGhostMob1109Cases {
         });
     }
 
-    private static void expect(Session c, String want, int id, int tag, String what) {
+    static void expect(Session c, String want, int id, int tag, String what) {
         String is = state(c, id, tag);
         c.check(want.equals(is), what + ": wanted " + want + ", is " + is);
     }
