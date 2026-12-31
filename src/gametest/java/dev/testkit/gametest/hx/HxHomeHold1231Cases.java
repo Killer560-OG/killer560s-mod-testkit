@@ -1,7 +1,7 @@
 package dev.testkit.gametest.hx;
 
 import dev.testkit.gametest.mod.Mod;
-import dev.testkit.harness.LogTap;
+import dev.testkit.gametest.LogTap;
 import net.minecraft.core.BlockPos;
 
 /**

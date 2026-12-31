@@ -1,7 +1,6 @@
 package dev.testkit.gametest;
 
 import com.google.gson.JsonObject;
-import dev.testkit.harness.LogTap;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.Blocks;
@@ -12,6 +11,7 @@ import net.minecraft.world.level.block.state.properties.AttachFace;
 import java.util.List;
 
 import static dev.testkit.gametest.SimAutoRoutesTests.*;
+import static dev.testkit.gametest.SimKit.waitFor;
 
 /**
  * 96-ar-1231-spentbat (mod f2stalls-1231; his Doors room, 12-31 12:59): a BAT node kills the secret bat, the next node
