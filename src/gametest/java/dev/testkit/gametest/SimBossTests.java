@@ -3160,6 +3160,8 @@ public class SimBossTests implements FabricClientGameTest {
                 ModUnderTest.turnOff(TERM_CFG, "setAutoTerminalsEnabled");
                 ModUnderTest.turnOff(Ap3RuntimeTests.CONFIG, "setEnabled");
             });
+            // A sim case's auras left on own the S4 lever and click without a turn in every later case's client.
+            SimAp3Trace1112.aurasOff(ctx);
         } catch (Throwable ignored) {
             // never let cleanup replace the verdict
         }
