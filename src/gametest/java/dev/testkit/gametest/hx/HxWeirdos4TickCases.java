@@ -70,6 +70,12 @@ final class HxWeirdos4TickCases {
     private static final Leg LAST = new Leg("proof in the last line", 2, new String[]{WRONG, OTHER, SOLUTION}, -1);
     private static final Leg REFUSED = new Leg("second talk lost", 2, new String[]{WRONG, OTHER, SOLUTION}, 1);
     private static final Leg SILENT = new Leg("third talk lost", 2, new String[]{WRONG, OTHER, SOLUTION}, 2);
+    /** His run 12-31 12:51:44: none of the three talks answered, the run's guide speaking into the room meanwhile. */
+    private static final Leg ALL_LOST = new Leg("all three talks lost", 2, new String[]{WRONG, OTHER, SOLUTION}, -2);
+    /** Two weirdos answer and the guide speaks: three lines, but not three weirdos. */
+    private static final Leg THIRD_LOST_GUIDE = new Leg("third talk lost, guide speaks", 2, new String[]{WRONG, OTHER, SOLUTION}, 2);
+    /** The most ticks from a lost round's third talk to the talking again, with no lag. */
+    private static final int AGAIN_WITHIN = 25;
 
     private static boolean hooked;
     private static volatile int tickNo;
@@ -121,6 +127,7 @@ final class HxWeirdos4TickCases {
         for (String a : new String[]{"use", "dig", "swap", "click", "tp"}) {
             s.test("1227-hx-weirdos-same-" + a, c -> run(c, a, List.of(FIRST, TWO_WRONG, LAST)));
         }
+        s.test("1231-hx-weirdos-lost", c -> run(c, null, List.of(ALL_LOST, THIRD_LOST_GUIDE)));
         s.test("1227-hx-weirdos-early", c -> runLate(c, null, List.of(FIRST, TWO_WRONG, LAST)));
         for (String a : new String[]{"use", "dig", "swap", "click", "tp"}) {
             s.test("1227-hx-weirdos-early-same-" + a, c -> runLate(c, a, List.of(FIRST, TWO_WRONG)));
@@ -192,7 +199,10 @@ final class HxWeirdos4TickCases {
             for (int[] d : List.copyOf(due)) {
                 if (d[0] <= tickNo) {
                     due.remove(d);
-                    if (d[1] < 0) {
+                    if (d[1] == -2) {
+                        mc.getConnection().handleSystemChat(new ClientboundSystemChatPacket(
+                                Component.literal("[NPC] Mort: Good luck."), false));
+                    } else if (d[1] < 0) {
                         say(mc, 0, "Talk to all of us first!");
                         refusals++;
                     } else {
@@ -231,7 +241,10 @@ final class HxWeirdos4TickCases {
                 if (role[w] < 0) {
                     role[w] = roles++;
                 }
-                if (talks.size() != l.lost) {
+                if (talks.size() == 2 && (l == ALL_LOST || l == THIRD_LOST_GUIDE)) {
+                    due.add(new int[]{tickNo + LINE_DELAY, -2});
+                }
+                if (l.lost == -2 ? talks.size() >= 3 : talks.size() != l.lost) {
                     spoke[w] = true;
                     due.add(new int[]{tickNo + LINE_DELAY, w});
                 }
@@ -514,7 +527,7 @@ final class HxWeirdos4TickCases {
                     wrong = "a wrong chest was clicked";
                 } else if (got.size() != (l.lost == 1 ? 2 : 1)) {
                     wrong = got.size() + " chest clicks";
-                } else if (l.lost >= 0 && said.size() != 6) {
+                } else if (l.lost != -1 && said.size() != 6) {
                     wrong = said.size() + " talks, want all three again after the lost one";
                 } else if (l.lost == 1 && refusals != 1) {
                     wrong = refusals + " refusals, want 1";
@@ -523,11 +536,13 @@ final class HxWeirdos4TickCases {
                     wrong = "no look toward a weirdo was sent before the stands were";
                 } else if (late && act == null && said.get(0)[0] != seenTick) {
                     wrong = "first talk " + (said.get(0)[0] - seenTick) + " tick(s) after the client had the stands";
+                } else if ((l == ALL_LOST || l == THIRD_LOST_GUIDE) && said.get(3)[0] - said.get(2)[0] > AGAIN_WITHIN) {
+                    wrong = "talked again only " + (said.get(3)[0] - said.get(2)[0]) + " ticks after the lost round";
                 } else if (act == null) {
                     int c3 = said.get(2)[0];
                     if (said.get(1)[0] != t0 + 1 || c3 != t0 + 2) {
                         wrong = "the talks were not in three ticks running";
-                    } else if (l.lost < 0 && got.get(0)[0] > Math.max(c3 + 1, proven + 1)) {
+                    } else if (l.lost == -1 && got.get(0)[0] > Math.max(c3 + 1, proven + 1)) {
                         wrong = "the chest went " + (got.get(0)[0] - t0) + " ticks after the first talk, proven at " + (proven - t0);
                     } else if (l == FIRST && got.get(0)[0] != t0 + 3) {
                         wrong = "the chest went " + (got.get(0)[0] - t0) + " ticks after the first talk, want 3 (four ticks in all)";
