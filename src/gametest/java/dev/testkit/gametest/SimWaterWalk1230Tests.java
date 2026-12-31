@@ -23,7 +23,7 @@ public class SimWaterWalk1230Tests implements FabricClientGameTest {
     private static final String[] SLOTS = {"124", "124", "134", "134"};
     private static final int[] ROTATIONS = {0, 180, 90, 270};
     /** The warps each board takes at his speed with walking (7 and 5 without on the first two). */
-    private static final int[] MOST_WARPS = {4, 0, 99, 99};
+    private static final int[] MOST_WARPS = {4, 1, 2, 2};
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
