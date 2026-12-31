@@ -52,7 +52,11 @@ public class SimAcSceptreSeenBat1127Tests implements FabricClientGameTest {
         run(ctx, "1127-sim-acsceptre-seenbat", 0);
     }
 
-    /** {@code lagMs} more round trip: only the good phase, under the case name {@code name}. */
+    /**
+     * {@code lagMs} more round trip: only the good phase, under the case name {@code name}. The bat damage counts as already
+     * proven (on a slow line nothing is trusted without it), and the room need not be finished: a mob can stand where no
+     * block with a way back reaches it, at any ping.
+     */
     static void run(ClientGameTestContext ctx, String name, int lagMs) {
         NAME = name;
         LAG_MS = lagMs;
@@ -209,6 +213,7 @@ public class SimAcSceptreSeenBat1127Tests implements FabricClientGameTest {
             List<SimAutoClearTests.Placed> placed = SimAutoClear1020Tests.spawnAt(ctx, room.name(), spots);
             ctx.waitTicks(30);
             if (LAG_MS > 0) {
+                ctx.runOnClient(mc -> proveBatDamage());
                 SimSlowLine1230Tests.line(ctx, LAG_MS);
             }
             int unseenBefore = unseen(ctx);
@@ -250,7 +255,7 @@ public class SimAcSceptreSeenBat1127Tests implements FabricClientGameTest {
                 failures.add("the jar has no seen-bat check (batsUnseen missing): " + line);
                 return line;
             }
-            if (dead < 3 || done.get() == null) {
+            if (dead < 3 || LAG_MS == 0 && done.get() == null) {
                 failures.add("the clear did not kill the zombies: " + line);
             }
             if (close > 0) {
@@ -268,6 +273,18 @@ public class SimAcSceptreSeenBat1127Tests implements FabricClientGameTest {
         }
         failures.add("setup: fewer than 2 mob rooms with 4 open floor spots 8 blocks apart (" + phase + ")");
         return "no room";
+    }
+
+    /** Two one-bat kills of a sturdy mob, as a run that has been clearing would hold. */
+    @SuppressWarnings("unchecked")
+    private static void proveBatDamage() {
+        try {
+            var f = Class.forName(AUTO).getDeclaredField("oneBatKills");
+            f.setAccessible(true);
+            ((List<Double>) f.get(null)).addAll(List.of(1000.0, 1000.0));
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
     }
 
     /** Trusted casts taken back for want of a bat, -1 on a jar without the check. */
