@@ -65,7 +65,8 @@ final class BugCmd1115Cases {
         if (screen == null) {
             return;
         }
-        String typed = BugReportMenu1122Cases.field(c, screen, "titleText");
+        var box = (net.minecraft.client.gui.components.EditBox) BugReportMenu1122Cases.titleBox(c, screen);
+        String typed = c.onClient(mc -> box.getValue());
         c.check("the copper line is missing".equals(typed), "the Title box does not hold the command's text: " + typed);
         InvBatchCases.clickWidget(c, screen, BugReportMenu1122Cases.button(c, screen, "Save"));
         String status = BugReportMenu1122Cases.waitDone(c, screen);

@@ -52,7 +52,7 @@ import java.util.function.Consumer;
  *   <li>1223-exit-higherblaze, 1223-exit-lowerblaze (mod puzzlespeed-blaze-1223): the same for the secret chest, which as on Hypixel
  *       stands only {@link #CHEST_AFTER} ticks after the last kill, and the ten blazes' names reach him {@link #NAMES_AT} ticks and
  *       more after he starts, at another point of the solver's old five-tick beat each run. His first shot or warp goes within
- *       {@link #ENTRY_MAX} tick(s) of all ten being there (older jars: up to 6), the chest is clicked at most a tick after he and it
+ *       {@link #ENTRY_MAX} tick(s) of all ten being there (0: in the tick they arrive) (older jars: up to 6), the chest is clicked at most a tick after he and it
  *       are both there.</li>
  *   <li>1223-lostexit-icepath, 1223-lostexit-icefill, 1223-lostexit-tictactoe, 1223-lostexit-higherblaze: the server never gets one
  *       click (Ice Path's, the first of Ice Fill's two, his last square, the secret chest's): he comes back for that one alone, it is
@@ -373,14 +373,25 @@ public class SimChestExit1223Tests implements FabricClientGameTest {
                 click < 0 ? "no click" : sent.get(click), warp < 0 ? "none" : sent.get(warp), CLICKS.get(), LIDS.size(), done, back,
                 filed, endRoom, t));
         int entry = 0;
+        int sameTick = -1;
         int late = 0;
         if (blaze(c)) {
             int first = 0;
             while (first < sent.size() && !sent.get(first).endsWith(NAMES)) {
-                if (sent.get(first++).startsWith("use TERMINATOR")) {
-                    failures.add("he shot before the ten blazes were there");
-                    return;
-                }
+                first++;
+            }
+            // A use after the last tick end without the names went in the very tick they got there: 0 ticks.
+            int before = first - 1;
+            while (before >= 0 && !sent.get(before).startsWith("end")) {
+                sameTick = sent.get(before).startsWith("use ") ? before : sameTick;
+                before--;
+            }
+            if (sent.subList(0, before + 1).stream().anyMatch(l -> l.startsWith("use TERMINATOR"))) {
+                failures.add("he shot before the ten blazes were there");
+                return;
+            }
+            if (sameTick >= 0) {
+                first = sameTick;
             }
             while (first < sent.size() && !sent.get(first).startsWith("use ")) {
                 entry += sent.get(first++).endsWith(NAMES) ? 1 : 0;
@@ -443,8 +454,8 @@ public class SimChestExit1223Tests implements FabricClientGameTest {
         if (click >= 0 && !sent.get(click).endsWith("with " + hand.with)) {
             failures.add("the last click was not made with " + hand.with + ": " + sent.get(click));
         }
-        if (blaze(c) && (entry < 1 || entry > ENTRY_MAX)) {
-            failures.add("the first shot or warp went " + entry + " tick(s) after the ten blazes were there (want 1-" + ENTRY_MAX + ")");
+        if (blaze(c) && (entry < 1 && sameTick < 0 || entry > ENTRY_MAX)) {
+            failures.add("the first shot or warp went " + entry + " tick(s) after the ten blazes were there (want at most " + ENTRY_MAX + ")");
         }
         if (late > 1) {
             failures.add("the chest was clicked " + late + " tick(s) after he and it were there (want 1 or less)");
