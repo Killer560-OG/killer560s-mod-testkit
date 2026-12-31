@@ -84,7 +84,7 @@ public class SimCrusherWaitTests implements FabricClientGameTest {
     }
 
     /** A trapped mimic chest would hold the route for a kill that is luck of the floor, not of the leg. */
-    static void noMimic(ClientGameTestContext ctx) {
+    private static void noMimic(ClientGameTestContext ctx) {
         ctx.runOnClient(mc -> {
             var server = mc.getSingleplayerServer();
             server.execute(() -> {
@@ -116,7 +116,7 @@ public class SimCrusherWaitTests implements FabricClientGameTest {
     }
 
     /** His 26.3 settings that the route depends on. */
-    static void settings(ClientGameTestContext ctx) {
+    private static void settings(ClientGameTestContext ctx) {
         String ar = "com.killer560.hub.autoroutes.AutoRoutesConfig";
         SimAutoRoutesTests.setArEnum(ctx, "setCryptWeapon", "CryptWeapon", "HYPERION");
         SimAutoRoutesTests.setArEnum(ctx, "setBatWeapon", "CryptWeapon", "HYPERION");

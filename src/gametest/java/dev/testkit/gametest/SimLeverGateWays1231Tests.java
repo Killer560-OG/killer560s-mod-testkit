@@ -89,29 +89,39 @@ public class SimLeverGateWays1231Tests implements FabricClientGameTest {
         for (int run = 0; run < RUNS; run++) {
             List<JsonObject> nodes = new ArrayList<>();
             spec.getAsJsonArray("nodes").forEach(n -> nodes.add(n.getAsJsonObject()));
+            aura(ctx, false);   // the sim spawn can be in reach of a secret
             SimAutoRoutesTests.resetRoutes(ctx);
             SimAutoRoutesTests.buildRoom(ctx, run * 90);
-            SimCrusherWaitTests.noMimic(ctx);
+            SimRouteSetup.noMimic(ctx);
             SimMobFloorTests.giveItems(ctx, "HYPERION", "ASPECT_OF_THE_VOID", "BAT_WAND", "SUPERBOOM_TNT", "ENDER_PEARL", "DUNGEONBREAKER");
             ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.autoroutes.RouteRunMemory", "reset"));
             ctx.waitTicks(100);
-            SimCrusherWaitTests.settings(ctx);
+            SimRouteSetup.settings(ctx);
+            aura(ctx, false);
             SimAutoRoutesTests.writeRoute(ctx, nodes);
             int found = found(ctx);
             int ways = ways(ctx);
+            SimRouteSetup.batsThere(ctx);
+            SimRouteSetup.secretsThere(ctx);
+            ctx.waitTicks(3);
             long m = LogTap.mark();
+            aura(ctx, true);
             JsonObject at = nodes.get(0);
             SimAutoRoutesTests.tpRelY(ctx, at.get("x").getAsDouble(), at.get("y").getAsDouble(), at.get("z").getAsDouble(),
                     at.get("yaw").getAsFloat(), at.get("pitch").getAsFloat());
             Matcher stop = null;
-            for (int t = 0; t < 900 && stop == null; t++) {
+            for (int t = 0; t < 500 && stop == null; t++) {
+                SimRouteSetup.batsThere(ctx);
                 ctx.waitTicks(1);
                 for (String l : LogTap.since(m)) {
                     Matcher s = STOP.matcher(l);
                     stop = s.find() ? s : stop;
                 }
             }
-            ctx.waitTicks(15);
+            // The route is over on its landing; the last secret may still be on its way.
+            for (int t = 0; t < 40 && found(ctx) - found < spec.get("secrets").getAsInt(); t++) {
+                ctx.waitTicks(1);
+            }
             int got = found(ctx) - found;
             int took = ways(ctx) - ways;
             taken += took > 0 ? 1 : 0;
@@ -139,6 +149,11 @@ public class SimLeverGateWays1231Tests implements FabricClientGameTest {
         } else if (ticks.isEmpty() || ticks.get(ticks.size() / 2) > most || taken < ticks.size()) {
             failures.add("ticks " + ticks + ", want the middle at most " + most + "; a way past the gate taken in " + taken + " run(s)");
         }
+    }
+
+    private static void aura(ClientGameTestContext ctx, boolean on) {
+        ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config("com.killer560.hub.cheatutils.CheatUtilsConfig"),
+                "setSecretAuraEnabled", on));
     }
 
     /** Ways past a gate taken so far; 0 on a jar that knows none. */
