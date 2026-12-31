@@ -78,7 +78,7 @@ public class SimAcTombSealed1231Tests implements FabricClientGameTest {
                 if (!java.util.Collections.disjoint(tomb, second)) {
                     failures.add("the second visit searched for the shut in tomb again: " + second);
                 }
-                int walls = openWalls(ctx);
+                int walls = openWalls(ctx, tomb);
                 List<String> third = SimAutoClearTomb1223Tests.lastPhase(ctx, "Supertall", failures);
                 boolean again = SimAutoClearTomb1223Tests.tombs(third).containsAll(tomb);
                 boolean opened = third.stream().anyMatch(l -> l.contains("[AutoClear] Prince: tomb at " + tomb.stream().findFirst()
@@ -118,8 +118,13 @@ public class SimAcTombSealed1231Tests implements FabricClientGameTest {
         return -1;
     }
 
-    /** The server takes every cracked brick of the room out, as Superbooms would. */
-    private static int openWalls(ClientGameTestContext ctx) {
+    /** The server takes every cracked brick round the tomb's floor out, as Superbooms would; heights go by the tomb, as rooms stand at any. */
+    private static int openWalls(ClientGameTestContext ctx, Set<String> tomb) {
+        Matcher at = Pattern.compile("(-?\\d+), (-?\\d+), (-?\\d+)").matcher(String.join(";", tomb));
+        if (!at.find()) {
+            return 0;
+        }
+        int y = Integer.parseInt(at.group(2));
         AtomicInteger gone = new AtomicInteger(-1);
         ctx.runOnClient(mc -> {
             var server = mc.getSingleplayerServer();
@@ -128,7 +133,7 @@ public class SimAcTombSealed1231Tests implements FabricClientGameTest {
             server.execute(() -> {
                 var level = server.getLevel(dim);
                 int n = 0;
-                for (BlockPos p : BlockPos.betweenClosed(me.getX() - 66, 60, me.getZ() - 66, me.getX() + 66, 116, me.getZ() + 66)) {
+                for (BlockPos p : BlockPos.betweenClosed(me.getX() - 66, y - 39, me.getZ() - 66, me.getX() + 66, y + 17, me.getZ() + 66)) {
                     if (level.getBlockState(p).is(Blocks.CRACKED_STONE_BRICKS)) {
                         level.setBlockAndUpdate(p, Blocks.AIR.defaultBlockState());
                         n++;
