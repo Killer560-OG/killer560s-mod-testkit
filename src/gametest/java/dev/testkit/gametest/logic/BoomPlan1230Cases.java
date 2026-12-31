@@ -45,6 +45,13 @@ final class BoomPlan1230Cases {
         c.check("without the boom that opens the way nothing is left", kept(noWay, nodes).isEmpty() && worth(noWay, 3, nodes) == 0
                 && !kept(noWay, nodes).contains(waits), kept(noWay, nodes).size() + " nodes, " + worth(noWay, 3, nodes));
 
+        // Secrets come at 0.1 score a second elsewhere. A route worth 2 score in 30 s: without it 20 s go on replacing it, less the 30
+        // it would have taken, nothing lost. One worth 4 score in 10 s: 30 s lost.
+        double slow = price(2, 30, 0, 0);
+        double quick = price(4, 10, 0, 0);
+        c.check("leaving a slow route costs no time, a quick one 30 s", slow == 0 && Math.abs(quick + 30) < 0.01, slow + ", " + quick);
+        c.check("of two parts that lose no time the one with more score", price(2, 30, 2, 30) > slow, price(2, 30, 2, 30) + " " + slow);
+
         // Three rooms: 1 boom for 1.0, 2 booms for 3.0 (none for one), 1 boom for 1.6.
         double[][] rooms = {{0, 1.0}, {0, 0, 3.0}, {0.5, 1.6}};
         c.check("no Superboom: every route without its booms", spend(rooms, 0).equals(List.of(0, 0, 0)), String.valueOf(spend(rooms, 0)));
@@ -54,6 +61,12 @@ final class BoomPlan1230Cases {
         c.check("enough: all of them", spend(rooms, 9).equals(List.of(1, 2, 1)), String.valueOf(spend(rooms, 9)));
         double[][] idle = {{1.0, 1.0}};
         c.check("a boom that buys nothing is kept", spend(idle, 5).equals(List.of(0)), String.valueOf(spend(idle, 5)));
+    }
+
+    private static double price(double whole, double wholeSeconds, double gain, double seconds) throws Exception {
+        var value = Class.forName(PLAN).getDeclaredMethod("value", double.class, double.class, double.class, double.class, double.class);
+        value.setAccessible(true);
+        return (Double) value.invoke(null, whole, wholeSeconds, gain, seconds, 0.1);
     }
 
     private static Object add(Object route, String type, double x, float yaw, int await) throws Exception {
