@@ -39,7 +39,7 @@ public class SimCryptDigout1231Tests implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext ctx) {
         AssertionError red = null;
-        for (String c : new String[]{"crypt", "charges", "walk", "stuck"}) {
+        for (String c : new String[]{"crypt", "charges", "walk", "stuck", "cold"}) {
             String name = PREFIX + c;
             if (System.getProperty("testkit.scenario", "").isBlank() || Scenario.skip(name)) {
                 continue;
@@ -91,7 +91,7 @@ public class SimCryptDigout1231Tests implements FabricClientGameTest {
         switch (c) {
             case "crypt" -> SimMobFloorTests.giveItems(ctx, "ASPECT_OF_THE_VOID", "BAT_WAND", "HYPERION", "SUPERBOOM_TNT",
                     "DUNGEONBREAKER", "ENDER_PEARL");
-            case "charges" -> SimMobFloorTests.giveItems(ctx, "ASPECT_OF_THE_VOID", "DUNGEONBREAKER");
+            case "charges", "cold" -> SimMobFloorTests.giveItems(ctx, "ASPECT_OF_THE_VOID", "DUNGEONBREAKER");
             default -> SimMobFloorTests.giveItems(ctx, "ASPECT_OF_THE_VOID");
         }
         for (SimAutoClearTests.Room r : SimAutoClearTests.floor(ctx)) {
@@ -115,7 +115,7 @@ public class SimCryptDigout1231Tests implements FabricClientGameTest {
                 onServer(ctx, mc -> mc.setBlockAndUpdate(b, Blocks.BEDROCK.defaultBlockState()));
             }
         }
-        for (int i = 0; i < 3600 && !ctx.computeOnClient(mc -> (Boolean) Mod.staticCall("livemap.autoclear.EtherwarpPathfinder",
+        for (int i = 0; !c.equals("cold") && i < 3600 && !ctx.computeOnClient(mc -> (Boolean) Mod.staticCall("livemap.autoclear.EtherwarpPathfinder",
                 "fullWarm")); i++) {
             ctx.waitTicks(1);   // from the green room, as in a run: it starts where he stands
         }
@@ -186,7 +186,10 @@ public class SimCryptDigout1231Tests implements FabricClientGameTest {
                 bad.add("said he is stuck");
             }
         }
-        if ((c.equals("crypt") || c.equals("charges")) && digs < 1) {
+        if (c.equals("cold") && log.stream().noneMatch(l -> l.contains("shut in while the floor graph warms up"))) {
+            bad.add("the graph was warm already, or he waited for it");
+        }
+        if ((c.equals("crypt") || c.equals("charges") || c.equals("cold")) && digs < 1) {
             bad.add("no block was dug");
         }
         if (c.equals("crypt") && blown < 5) {
