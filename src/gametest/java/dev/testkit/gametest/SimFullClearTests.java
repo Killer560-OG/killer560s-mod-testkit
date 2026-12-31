@@ -506,6 +506,7 @@ public class SimFullClearTests implements FabricClientGameTest {
             t.problems.add("no floor could be planned");
             return;
         }
+        dev.testkit.harness.SimSeed.pair(floorCode);
         ctx.runOnClient(mc -> mc.execute(() -> {
             ModUnderTest.staticCall(SIM_STATE, "setFloorLabel", new Class<?>[]{String.class}, new Object[]{"F7"});
             java.util.function.Consumer<Minecraft> build = c -> ModUnderTest.staticCall(
