@@ -72,6 +72,10 @@ public final class SimIceFillPace1230Tests {
                 private Consumer<Packet<?>> tap;
                 private String doneAt;
                 private int breaks;
+                private int breaksBase;
+                private int forcedTick = -1;
+                private int usesSettled = -1;
+                private String breakBad;
                 private int heldTick = -1;
                 private int usesAtHold;
                 private String holdBad;
@@ -101,9 +105,6 @@ public final class SimIceFillPace1230Tests {
                     ModUnderTest.set(auto, "setIceFillDelayTicks", delay);
                     ModUnderTest.set(ModUnderTest.config("com.killer560.hub.zpew.ZeroPingEtherwarpConfig"),
                             "setEnabled", false);
-                    if (kind == Kind.BREAK) {
-                        System.setProperty("testkit.icefillControl", "true");
-                    }
                 }
 
                 @Override
@@ -121,16 +122,50 @@ public final class SimIceFillPace1230Tests {
                         PacketTrace.tap = tap;
                     });
                     ctx.waitTicks(20);
+                    breaksBase = sim(ctx, "breaks");
                     if (kind == Kind.DROP) {
                         WarpDrop.armPlain(10, null, 0);
                     } else if (kind == Kind.JITTER) {
-                        WarpDrop.armPlain(-1, new java.util.Random(1230L), 0.10);
+                        WarpDrop.armPlain(-1, new java.util.Random(), 0.10);
+                    } else if (kind == Kind.HOLD) {
+                        hold(ctx, true);
                     }
                 }
 
                 private Object auto(ClientGameTestContext ctx, String method) {
                     return ctx.computeOnClient(mc -> ModUnderTest.staticCall(PUZZLES, method, new Class<?>[0],
                             new Object[0]));
+                }
+
+                /** "" when he stands on the finish tile (15, 71, 26): done counts only then. */
+                private String standing(ClientGameTestContext ctx) {
+                    return ctx.computeOnClient(mc -> {
+                        BlockPos finish = SimPuzzleSolveTests.rel(mc, 15, 71, 26);
+                        BlockPos under = mc.player.blockPosition().below();
+                        return under.equals(finish) ? "" : "done while standing on " + under.toShortString()
+                                + ", not the finish tile " + finish.toShortString();
+                    });
+                }
+
+                private int sim(ClientGameTestContext ctx, String method) {
+                    return ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(SIM, method, new Class<?>[0],
+                            new Object[0]));
+                }
+
+                /** A mistake while hops are out: the server puts him back on the first tile, already used. */
+                private void forceBreak(ClientGameTestContext ctx) {
+                    ctx.runOnClient(mc -> {
+                        BlockPos first = (BlockPos) ModUnderTest.staticCall(SIM, "entryTile", new Class<?>[]{int.class},
+                                new Object[]{0});
+                        var server = mc.getSingleplayerServer();
+                        var id = mc.player.getUUID();
+                        server.execute(() -> {
+                            var sp = server.getPlayerList().getPlayer(id);
+                            sp.teleportTo(first.getX() + 0.5, first.getY() + 1, first.getZ() + 0.5);
+                            ModUnderTest.staticCall(SIM, "judgeNow",
+                                    new Class<?>[]{net.minecraft.server.level.ServerPlayer.class}, new Object[]{sp});
+                        });
+                    });
                 }
 
                 private void hold(ClientGameTestContext ctx, boolean on) {
@@ -141,41 +176,47 @@ public final class SimIceFillPace1230Tests {
                 @Override
                 void tick(ClientGameTestContext ctx, int t, int solvedAt, boolean container) {
                     if (doneAt == null && (Boolean) auto(ctx, "isIceFillDone")) {
-                        // The finish tile is (15, 71, 26): done counts only with him standing on it.
-                        doneAt = ctx.computeOnClient(mc -> {
-                            BlockPos finish = SimPuzzleSolveTests.rel(mc, 15, 71, 26);
-                            BlockPos under = mc.player.blockPosition().below();
-                            return under.equals(finish) ? "" : "done while standing on " + under.toShortString()
-                                    + ", not the finish tile " + finish.toShortString();
-                        });
+                        doneAt = standing(ctx);
                     }
-                    breaks = (Integer) ctx.computeOnClient(mc -> ModUnderTest.staticCall(SIM, "breaks", new Class<?>[0],
-                            new Object[0]));
-                    if (kind != Kind.HOLD) {
-                        return;
-                    }
-                    if (heldTick < 0 && hops() == 2) {
-                        hold(ctx, true);
-                    }
-                    if (heldTick < 0 && (Integer) auto(ctx, "iceFillHeldAfterSection") > 0) {
-                        heldTick = t;
-                        usesAtHold = hops();
-                    }
-                    if (heldTick >= 0 && t == heldTick + 40) {
-                        int active = (Integer) ctx.computeOnClient(mc -> ModUnderTest.staticCall(SIM, "activeSection",
-                                new Class<?>[0], new Object[0]));
-                        String under = ctx.computeOnClient(mc -> mc.level.getBlockState(mc.player.blockPosition().below())
-                                .getBlock() == Blocks.PACKED_ICE ? "" : "not on packed ice");
-                        if (hops() != usesAtHold || active != 1 || !under.isEmpty() || solvedAt >= 0) {
-                            holdBad = "held after section 1: " + (hops() - usesAtHold) + " hop(s) after it, sim section "
-                                    + (active + 1) + " live, " + under;
+                    breaks = sim(ctx, "breaks") - breaksBase;
+                    if (kind == Kind.BREAK) {
+                        if (forcedTick < 0 && hops() >= 6 && breaks == 0) {
+                            forcedTick = t;
+                            forceBreak(ctx);
+                        } else if (forcedTick >= 0 && t == forcedTick + 10) {
+                            usesSettled = hops();
+                        } else if (forcedTick >= 0 && t == forcedTick + 30) {
+                            breakBad = breaks < 1 ? "the forced mistake broke nothing" : hops() != usesSettled
+                                    ? (hops() - usesSettled) + " hop(s) went while the section was broken" : null;
                         }
-                        hold(ctx, false);
+                    }
+                    if (kind == Kind.HOLD) {
+                        int held = (Integer) auto(ctx, "iceFillHeldAfterSection");
+                        if (heldTick < 0 && held > 0) {
+                            heldTick = t;
+                            usesAtHold = hops();
+                        }
+                        if (heldTick >= 0 && t == heldTick + 40) {
+                            int active = sim(ctx, "activeSection");
+                            boolean packed = ctx.computeOnClient(mc -> mc.level.getBlockState(mc.player.blockPosition()
+                                    .below()).getBlock() == Blocks.PACKED_ICE);
+                            if (hops() != usesAtHold || active != held || !packed || solvedAt >= 0) {
+                                holdBad = "held after section " + held + ": " + (hops() - usesAtHold) + " hop(s) after"
+                                        + " it, sim section " + (active + 1) + " live, on packed ice " + packed;
+                            }
+                            hold(ctx, false);
+                        }
                     }
                 }
 
                 @Override
                 String verdict(ClientGameTestContext ctx, int solvedAt) {
+                    if (solvedAt > 0) {
+                        ctx.waitTicks(10); // the client hears the last landing a round trip after the sim has solved it
+                        if (doneAt == null && (Boolean) auto(ctx, "isIceFillDone")) {
+                            doneAt = standing(ctx);
+                        }
+                    }
                     ctx.runOnClient(mc -> {
                         dev.testkit.harness.Latency.remove();
                         if (PacketTrace.tap == tap) {
@@ -210,16 +251,20 @@ public final class SimIceFillPace1230Tests {
                     if (doneAt != null && !doneAt.isEmpty()) {
                         return doneAt;
                     }
+                    // A break is one long gap (the wait for the section); every other gap is the pace itself.
+                    int off = sent.size() - 1 - spread.getOrDefault(delay, 0);
                     return switch (kind) {
-                        case PACE -> spread.size() != 1 || !spread.containsKey(delay)
-                                ? "not one hop every " + delay + " tick(s): gaps (ticks=count) " + gaps
-                                : breaks != 0 ? breaks + " section break(s)" : doneAt == null ? "never done" : null;
+                        // Two hops of the pace 1 can share a server tick and break a section, as on Hypixel.
+                        case PACE -> off > breaks || breaks > (delay == 1 ? 1 : 0)
+                                ? "not one hop every " + delay + " tick(s): gaps (ticks=count) " + gaps + ", " + breaks
+                                + " break(s)" : doneAt == null ? "never done" : null;
                         case DROP -> dropped != 1 ? "no hop was dropped (" + dropped + ")" : null;
                         case HOLD -> heldTick < 0 ? "never held after a section" : holdBad;
+                        case BREAK -> forcedTick < 0 ? "no mistake was forced" : breakBad;
                         case ADAPTIVE -> spread.keySet().stream().anyMatch(g -> g < 3)
                                 ? "a hop did not wait for the server: gaps " + gaps
                                 : breaks != 0 ? breaks + " section break(s)" : null;
-                        case BREAK, JITTER -> null;
+                        case JITTER -> null;
                     };
                 }
 

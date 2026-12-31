@@ -73,7 +73,7 @@ final class IceFillPaceGrim1230Cases {
         SameTick st = null;
         SameTick.Act a = switch (act) {
             case "use" -> SameTick.Act.USE;
-            case "click" -> SameTick.Act.CLICK;
+            case "click" -> SameTick.Act.OPEN_CLICK; // his inventory opened, a click, closed
             case "attack" -> SameTick.Act.ATTACK;
             case "swap" -> SameTick.Act.SWAP;
             case "tp" -> SameTick.Act.TP;
@@ -103,6 +103,9 @@ final class IceFillPaceGrim1230Cases {
             if (a != null) {
                 SameTick.Act aa = a;
                 st = c.onClient(mc -> SameTick.start(aa, 1, p -> driving && p instanceof ServerboundUseItemPacket, 0, 1));
+                if (aa == SameTick.Act.ATTACK) {
+                    st.digAnywhereWhen(() -> driving); // nothing under the crosshair: his click is a swing
+                }
             }
             for (int lap = 0; lap < laps; lap++) {
                 c.hx().call("dungeon.tp", "x", X0 + 0.5, "y", (double) Y + 1, "z", Z + 0.5, "yaw", -90f, "pitch", 30f);
@@ -152,8 +155,9 @@ final class IceFillPaceGrim1230Cases {
             if (st != null) {
                 SameTick s2 = st;
                 st = null;
-                SameTick.judge(c, s2, "auto ice fill paced hop", a == SameTick.Act.USE ? SameTick.Expect.MET
-                        : SameTick.Expect.SHARE);
+                // His use and attack click make the hop wait for him (the gate): met, not shared.
+                SameTick.judge(c, s2, "auto ice fill paced hop", a == SameTick.Act.USE || a == SameTick.Act.ATTACK
+                        ? SameTick.Expect.MET : SameTick.Expect.SHARE);
             }
             c.check(c.scenario().flags().size() == flags0, "GrimAC flagged Auto Ice Fill's paced hops (" + act + ")");
         } finally {
