@@ -84,6 +84,7 @@ final class GrimGateWayCases {
                 int startAge = -1;
                 int endAge = -1;
                 int tookAge = -1;
+                boolean tped = false;
                 try {
                     for (; age < 140 && endAge < 0; age++) {
                         ctx.waitTicks(1);
@@ -95,11 +96,12 @@ final class GrimGateWayCases {
                         }
                         if (tookAge < 0 && taken(ctx, which) > base) {
                             tookAge = age;
-                            if (act == SameTick.Act.TP) {
-                                ctx.waitTicks((attempt - 1) % 3);
-                                age += (attempt - 1) % 3;
-                                c.server().command("execute as @a at @s run tp @s ~ ~ ~");
-                            }
+                        }
+                        // The way round is over 2 ticks after it is taken: his teleport has to be on its way by then.
+                        int tpFrom = kind.equals("round") ? startAge + 1 : tookAge;
+                        if (act == SameTick.Act.TP && !tped && startAge > 0 && tpFrom > 0 && age >= tpFrom + (attempt - 1) % 3) {
+                            tped = true;
+                            c.server().command("execute as @a at @s run tp @s ~ ~ ~");
                         }
                         if (age == FALL) {
                             GrimAutoRoutesTests.setBlocks(ctx, wall(kind, "minecraft:air"));
@@ -130,6 +132,7 @@ final class GrimGateWayCases {
                 check(tookAge > 0, "the way past the gate was not taken: " + line);
                 // His own warps may leave him elsewhere: only the route alone has to end where it was made to.
                 check(landed || act == SameTick.Act.USE, "the route did not end on its last landing: " + line);
+                check(which < 2 || act == SameTick.Act.USE || endAge > 0, "the route never finished, its chest was not opened: " + line);
                 check(which > 1 || act != null || endAge > 0 && endAge < FALL, "it was no quicker than the gate: " + line);
             }
             var samples = GrimAutoRoutesTests.stopSampling(ctx);
@@ -187,7 +190,12 @@ final class GrimGateWayCases {
             return List.of(start, through);
         }
         // The chest: on this side for the last node, or behind the gate, where the run then ends.
-        GrimAutoRoutesTests.setBlocks(ctx, Map.of(rest ? new int[]{24, F, 7} : new int[]{8, F, 6}, "minecraft:chest"));
+        // A new one each time, and an aura that has not clicked it yet: it never clicks the same chest twice.
+        int[] chest = rest ? new int[]{24, F, 7} : new int[]{8, F, 6};
+        GrimAutoRoutesTests.setBlocks(ctx, Map.of(chest, "minecraft:air"));
+        GrimAutoRoutesTests.setBlocks(ctx, Map.of(chest, "minecraft:chest"));
+        ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.cheatutils.SecretAuraFeature", "reset",
+                new Class<?>[]{String.class}, new Object[]{"test"}));
         JsonObject back = GrimAutoRoutesTests.ew(24, 10, 8, 8, false);
         JsonObject last = rest ? GrimAutoRoutesTests.ew(8, 8, 5, 12, false) : GrimAutoRoutesTests.ew(8, 8, 20, 14, false);
         JsonObject waits = rest ? back : last;
