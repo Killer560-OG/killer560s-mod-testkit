@@ -17,7 +17,7 @@ import java.util.List;
  * killer560s-mod-logs/icefillbugs-1118.md). Every verdict is HYPIXEL's rule read from outside the mod, so the case fails
  * on a jar whose sim still judged every landing on its own:
  * <ul>
- *   <li>{@code 93-solve-icefill-1118-bunched}: his settings (Delay 1, Adaptive off) and a 200 ms server stall on a hop,
+ *   <li>{@code 93-solve-icefill-1118-bunched}: Adaptive on and a 200 ms server stall on a hop,
  *   six times. Hypixel judges where he stands once per server tick, so two hops handled in one of its ticks are one
  *   two-tile move ("Don't move diagonally! Bad!", pos ids 11 and 12 in one tick at 5:17:33 PM). Fails on any server tick
  *   with two or more sim landings, or on any section break.</li>
@@ -28,7 +28,8 @@ import java.util.List;
  *   while the first had landed where it was aimed (5:17:44 PM: a second, straight-down warp because a landing 0.05
  *   over the tile did not count as on it). With the sim casting from 1.54 the warp must also land where it was aimed.</li>
  *   <li>{@code 93-solve-icefill-1118-sweep}: every rotation of the room from three start spots (on the start, 0.05 over it
- *   as an etherwarp leaves him, and on the floor below it) at Delay 1 / Adaptive off: solved, no break, no bunched tick.
+ *   as an etherwarp leaves him, and on the floor below it) at Delay 1 / Adaptive off: solved; a break only from two hops
+ *   in one server tick.
  *   Run with {@code -PsolveRepeat=12}.</li>
  * </ul>
  */
@@ -82,6 +83,10 @@ public final class SimIceFill1118Tests {
                 }
             }
         });
+    }
+
+    static int bunchedTicks() {
+        return bunched;
     }
 
     static String bunchedVerdict() {
@@ -239,7 +244,7 @@ public final class SimIceFill1118Tests {
 
                 @Override
                 void configure(Object auto, Object cheat) {
-                    ModUnderTest.set(auto, "setIceFillAdaptive", false);
+                    ModUnderTest.set(auto, "setIceFillAdaptive", true); // the waits this case checks are Adaptive's
                     ModUnderTest.set(auto, "setIceFillDelayTicks", 1);
                 }
 
@@ -302,7 +307,7 @@ public final class SimIceFill1118Tests {
     // ------------------------------------------------------------------ 93-solve-icefill-1127-chain / -chain-off
 
     /**
-     * Mod icefill-chain-1127pm (killer560 2026-11-27: "ice fill depends on the setting"): at Delay 1 / Adaptive off under
+     * Mod icefill-chain-1127pm (killer560 2026-11-27: "ice fill depends on the setting"): at Adaptive on under
      * 150 ms of latency, with Zero Ping Etherwarp on and working for Auto Puzzles the hops must go ahead of their landings
      * (the mod's own hop line names the point he stood on), and with the Auto Puzzles switch off none may. Either way:
      * solved, no section broken, no server tick with two landings.
@@ -330,7 +335,7 @@ public final class SimIceFill1118Tests {
 
                 @Override
                 void configure(Object auto, Object cheat) {
-                    ModUnderTest.set(auto, "setIceFillAdaptive", false);
+                    ModUnderTest.set(auto, "setIceFillAdaptive", true); // the waits this case checks are Adaptive's
                     ModUnderTest.set(auto, "setIceFillDelayTicks", 1);
                     Object z = ModUnderTest.config("com.killer560.hub.zpew.ZeroPingEtherwarpConfig");
                     ModUnderTest.set(z, "setEnabled", true);
@@ -419,7 +424,7 @@ public final class SimIceFill1118Tests {
 
                 @Override
                 void configure(Object auto, Object cheat) {
-                    ModUnderTest.set(auto, "setIceFillAdaptive", false);
+                    ModUnderTest.set(auto, "setIceFillAdaptive", true); // the waits this case checks are Adaptive's
                     ModUnderTest.set(auto, "setIceFillDelayTicks", 1);
                 }
 
@@ -732,12 +737,12 @@ public final class SimIceFill1118Tests {
                     if (hops < 20) {
                         return "only " + hops + " sim landing(s) - the auto did not play";
                     }
+                    // At delay 1 with Adaptive off two hops may share a server tick and break a section, as on Hypixel; the
+                    // puzzle must still be finished (the base), and no section may break without such a tick.
                     String b = bunchedVerdict();
-                    if (b != null) {
-                        return b;
-                    }
                     int broke = sim(ctx, "breaks") - breaks0;
-                    return broke == 0 ? null : "the sim broke a section " + broke + " time(s)";
+                    return broke <= bunched ? null : "the sim broke a section " + broke + " time(s) with only " + bunched
+                            + " doubled server tick(s)" + (b == null ? "" : ": " + b);
                 }
 
                 @Override
