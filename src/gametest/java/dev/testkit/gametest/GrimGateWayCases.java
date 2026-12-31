@@ -15,7 +15,8 @@ import static dev.testkit.gametest.GrimAutoRoutesTests.F;
 /**
  * 62-argrim-1231-gate-*: a route whose next warp a falling gate (barriers, air 25 ticks later) shuts. {@code round}: a gap
  * leaves a two-warp way round. {@code dig}: a stone wall leaves only a dig beside the gate. {@code secret}: barriers across
- * the whole room, and a later node's chest on this side. Each alone, and with one of his own actions in the ticks the way
+ * the whole room, and a later node's chest on this side. {@code rest}: the same, and all that follows the chest behind the
+ * gate is on this side. Closed in on this side, so nothing else goes past. Each alone, and with one of his own actions in the ticks the way
  * takes. GrimAC (default and experimental): nothing.
  */
 final class GrimGateWayCases {
@@ -23,7 +24,7 @@ final class GrimGateWayCases {
     private static final String AR = "com.killer560.hub.autoroutes.AutoRoutesConfig";
     private static final String EXECUTOR = "com.killer560.hub.autoroutes.RouteExecutor";
     private static final String CHEAT = "com.killer560.hub.cheatutils.CheatUtilsConfig";
-    private static final List<String> KINDS = List.of("round", "dig", "secret");
+    private static final List<String> KINDS = List.of("round", "dig", "secret", "rest");
     private static final int FALL = 25;
 
     private GrimGateWayCases() {
@@ -47,11 +48,12 @@ final class GrimGateWayCases {
         Map<String, Boolean> aura = new LinkedHashMap<>();
         for (String s : List.of("SecretAuraEnabled", "AuraChests", "AuraNoRotate")) {
             aura.put(s, ctx.computeOnClient(mc -> ModUnderTest.getBoolean(ModUnderTest.config(CHEAT), "is" + s)));
-            boolean on = kind.equals("secret");
+            boolean on = which > 1;
             ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(CHEAT), "set" + s, on));
         }
         SameTick st = null;
         try {
+            GrimAutoRoutesTests.setBlocks(ctx, box("minecraft:stone"));
             var before = GrimAutoRoutesTests.stats();
             GrimAutoRoutesTests.startSampling(ctx);
             boolean met = act == null;
@@ -72,9 +74,8 @@ final class GrimGateWayCases {
                         st.digAnywhereWhen(() -> true);
                     }
                 }
-                // Facing the first node, two blocks short of it; the gate starts to fall as he walks on.
-                float yaw = 0f;
-                GrimAutoRoutesTests.tpRel(ctx, 12.5, 17.5, yaw, 0f);
+                // Just short of the start node; the gate starts to fall as he walks on, and stands when that node's warp lands.
+                GrimAutoRoutesTests.tpRel(ctx, 8.5, 15.1, 0f, 0f);
                 ctx.waitTicks(10);
                 GrimAutoRoutesTests.setBlocks(ctx, wall(kind, "minecraft:barrier"));
                 int age = 4;
@@ -129,7 +130,7 @@ final class GrimGateWayCases {
                 check(tookAge > 0, "the way past the gate was not taken: " + line);
                 // His own warps may leave him elsewhere: only the route alone has to end where it was made to.
                 check(landed || act == SameTick.Act.USE, "the route did not end on its last landing: " + line);
-                check(kind.equals("secret") || act != null || endAge > 0 && endAge < FALL, "it was no quicker than the gate: " + line);
+                check(which > 1 || act != null || endAge > 0 && endAge < FALL, "it was no quicker than the gate: " + line);
             }
             var samples = GrimAutoRoutesTests.stopSampling(ctx);
             check(met, "his action and the route's never went out together: " + line);
@@ -137,6 +138,7 @@ final class GrimGateWayCases {
             GrimAutoRoutesTests.noteFlags(c, samples);
             check(c.scenario().flags().isEmpty(), "GrimAC flagged: " + c.scenario().flags());
         } finally {
+            GrimAutoRoutesTests.setBlocks(ctx, box("minecraft:air"));
             SameTick left = st;
             ctx.runOnClient(mc -> {
                 if (left != null) {
@@ -147,6 +149,21 @@ final class GrimGateWayCases {
                 aura.forEach((s, on) -> ModUnderTest.set(ModUnderTest.config(CHEAT), "set" + s, on));
             });
         }
+    }
+
+    /** Walls above the arena's own and a roof, from its side to the gate's wall. */
+    private static Map<int[], String> box(String of) {
+        Map<int[], String> out = new LinkedHashMap<>();
+        for (int x = 3; x <= 15; x++) {
+            for (int z = 3; z <= 27; z++) {
+                for (int y = F + 4; y <= F + 9; y++) {
+                    if (y == F + 9 || x == 3 || z == 3 || z == 27) {
+                        out.put(new int[]{x, y, z}, of);
+                    }
+                }
+            }
+        }
+        return out;
     }
 
     /** The wall across the room at x 15: the gate in it as {@code gate}, the rest as the kind wants it. */
@@ -163,18 +180,21 @@ final class GrimGateWayCases {
     }
 
     private static List<JsonObject> route(ClientGameTestContext ctx, String kind) {
-        JsonObject first = GrimAutoRoutesTests.ew(12, 20, 24, 10, true);
-        if (!kind.equals("secret")) {
-            return List.of(first);
+        JsonObject start = GrimAutoRoutesTests.ew(8, 16, 12, 20, true);
+        JsonObject through = GrimAutoRoutesTests.ew(12, 20, 24, 10, false);
+        boolean rest = kind.equals("rest");
+        if (!rest && !kind.equals("secret")) {
+            return List.of(start, through);
         }
-        // The chest of the last node stands on this side of the gate; the route itself comes back for it.
-        GrimAutoRoutesTests.setBlocks(ctx, Map.of(new int[]{8, F, 6}, "minecraft:chest"));
+        // The chest: on this side for the last node, or behind the gate, where the run then ends.
+        GrimAutoRoutesTests.setBlocks(ctx, Map.of(rest ? new int[]{24, F, 7} : new int[]{8, F, 6}, "minecraft:chest"));
         JsonObject back = GrimAutoRoutesTests.ew(24, 10, 8, 8, false);
-        JsonObject last = GrimAutoRoutesTests.ew(8, 8, 24, 10, false);
-        last.addProperty("awaitEnabled", true);
-        last.addProperty("await", "SECRET");
-        last.addProperty("amount", 1);
-        return List.of(first, back, last);
+        JsonObject last = rest ? GrimAutoRoutesTests.ew(8, 8, 5, 12, false) : GrimAutoRoutesTests.ew(8, 8, 24, 10, false);
+        JsonObject waits = rest ? back : last;
+        waits.addProperty("awaitEnabled", true);
+        waits.addProperty("await", "SECRET");
+        waits.addProperty("amount", 1);
+        return List.of(start, through, back, last);
     }
 
     private static boolean running() {

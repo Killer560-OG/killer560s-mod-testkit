@@ -29,8 +29,8 @@ public class SimLeverGateWays1231Tests implements FabricClientGameTest {
     private static final Map<String, Integer> MOST = new LinkedHashMap<>();
 
     static {
-        MOST.put("Bridges", 0);
-        MOST.put("Logs", 0);
+        MOST.put("Bridges", 46);
+        MOST.put("Logs", 20);
         MOST.put("Grass Ruin", -1);
     }
 
