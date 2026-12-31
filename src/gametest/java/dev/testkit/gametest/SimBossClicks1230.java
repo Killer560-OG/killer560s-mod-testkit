@@ -61,7 +61,7 @@ final class SimBossClicks1230 {
 
     static void run(ClientGameTestContext ctx, List<String> f) {
         try {
-            ctx.runOnClient(mc -> ModUnderTest.staticCall(PREFS, "setTeammates", new Class<?>[]{int.class}, new Object[]{4}));
+            set(ctx, 4);
             start(ctx, "S2", true);
             ctx.waitTicks(20);
             start(ctx, "S2", true);
@@ -123,8 +123,21 @@ final class SimBossClicks1230 {
             expect(f, "a body with no terminal behind opens nothing", count(none, "terminal S2"), 0);
             SimBossTests.command(ctx, "kill @e[tag=byst]");
         } finally {
-            ctx.runOnClient(mc -> ModUnderTest.staticCall(PREFS, "setTeammates", new Class<?>[]{int.class}, new Object[]{0}));
+            set(ctx, 0);
         }
+    }
+
+    private static void set(ClientGameTestContext ctx, int mates) {
+        ctx.runOnClient(mc -> {
+            try {
+                Object p = ModUnderTest.staticCall(PREFS, "load");
+                p.getClass().getField("myClassTerms").setBoolean(p, false);
+                p.getClass().getField("teammates").setInt(p, mates);
+                ModUnderTest.call(p, "save", new Class<?>[]{}, new Object[]{});
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError(e);
+            }
+        });
     }
 
     /** On a server connection the sim flag changes nothing: the gate stays shut and one click is one packet. */
