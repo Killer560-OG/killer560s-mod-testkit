@@ -1,6 +1,7 @@
 package dev.testkit.gametest.ui;
 
 import dev.testkit.compat.McCompat;
+import dev.testkit.gametest.ModUnderTest;
 import dev.testkit.gametest.mod.Mod;
 import dev.testkit.harness.PacketTrace;
 import net.minecraft.client.Minecraft;
@@ -908,7 +909,14 @@ final class DocMiscCases {
     }
 
     static void loadoutsButton(UiCase c) throws Exception {
+        String sc = "com.killer560.hub.commandshortcuts.CommandShortcutsConfig";
+        boolean customs = c.onClient(mc -> ModUnderTest.getBoolean(ModUnderTest.config(sc), "isEnabledRaw"));
         try {
+            // Custom Shortcuts' rows show only while Custom Commands is on.
+            c.onClient(mc -> {
+                ModUnderTest.set(ModUnderTest.config(sc), "setEnabled", true);
+                return null;
+            });
             for (String[] tab : new String[][]{{"Loadout Keybinds", "Open Loadouts"}, {"Wardrobe Keybinds", "Open Wardrobe"}}) {
                 List<String> labels = DungeonB2Cases.labels(c, DungeonB2Cases.openTab(c, tab[0]));
                 c.check(labels.stream().noneMatch(l -> l.equals(tab[1])), tab[0] + " still has the " + tab[1] + " button: " + labels);
@@ -932,6 +940,10 @@ final class DocMiscCases {
             c.check(y[0] >= 0 && y[1] > y[0], "Custom Shortcuts is not below Reparty: " + y[0] + " / " + y[1]);
         } finally {
             closeScreen(c);
+            c.onClient(mc -> {
+                ModUnderTest.set(ModUnderTest.config(sc), "setEnabled", customs);
+                return null;
+            });
         }
     }
 }

@@ -2049,8 +2049,20 @@ public class BlinkStressTests implements FabricClientGameTest {
                 ctx.waitTicks(40);
                 long banked = cnum(ctx, "banked");
                 long gap = maxFlyingGapMs(from);
-                rows.add(server, scenario, "charge", banked <= 17 && gap <= 1100L, String.format(Locale.ROOT,
-                        "banked %d after the freeze (want <= 17), longest gap %d ms (want <= 1100)", banked, gap));
+                rows.add(server, scenario, "charge", banked >= 14 && banked <= 17 && gap <= 1100L, String.format(Locale.ROOT,
+                        "banked %d after the freeze (want 14 to 17), longest gap %d ms (want <= 1100)", banked, gap));
+                long shots0 = cnum(ctx, "shots");
+                ctx.getInput().holdKey(o -> o.keyUp);
+                ctx.getInput().holdKey(o -> o.keySprint);
+                pressCharge(ctx);
+                for (int t = 0; t < 40 && cnum(ctx, "shots") == shots0; t++) {
+                    ctx.waitTicks(1);
+                }
+                long ran = cnum(ctx, "lastShotTicks");
+                releaseKeys(ctx);
+                ctx.waitTicks(45);
+                rows.add(server, scenario, "shot", cnum(ctx, "shots") == shots0 + 1 && ran >= 14, String.format(Locale.ROOT,
+                        "shots %d, ran %d tick(s) (want >= 14)", cnum(ctx, "shots") - shots0, ran));
                 chargeOff(ctx);
                 ctx.waitTicks(10);
                 tp(server, ctx, x - 15.5, SURFACE_Y, z + 6.5, -90f);
@@ -2065,12 +2077,13 @@ public class BlinkStressTests implements FabricClientGameTest {
                 long ticks = num(ctx, "lastHoldTicks");
                 ctx.waitTicks(10);
                 gap = maxFlyingGapMs(from);
-                rows.add(server, scenario, "hold", ticks <= 14 && gap <= 1100L, String.format(Locale.ROOT,
-                        "held %d tick(s) with the freeze (want <= 14), longest gap %d ms (want <= 1100)", ticks, gap));
+                rows.add(server, scenario, "hold", ticks >= 5 && ticks <= 14 && gap <= 1100L, String.format(Locale.ROOT,
+                        "held %d tick(s) with the freeze (want 5 to 14), longest gap %d ms (want <= 1100)", ticks, gap));
             } finally {
                 ctx.runOnClient(mc -> WireCapture.stop());
                 ctx.runOnClient(mc -> Mod.setField(CHARGE, "hypixelForTest", null));
                 holdUp(ctx);
+                releaseKeys(ctx);
                 chargeOff(ctx);
                 tearDown(ctx, gate);
             }
