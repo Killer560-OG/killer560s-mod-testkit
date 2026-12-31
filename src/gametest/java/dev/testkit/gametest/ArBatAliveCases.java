@@ -64,7 +64,7 @@ final class ArBatAliveCases {
                         mc.getConnection().handleRemoveEntities(new ClientboundRemoveEntitiesPacket(b.getId()));
                         back.set(() -> {
                             mc.getConnection().handleAddEntity(add);
-                            mc.getConnection().handleEntityData(data);
+                            mc.getConnection().handleSetEntityData(data);
                             mc.getConnection().handleUpdateAttributes(attributes);
                         });
                         break;
