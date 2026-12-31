@@ -78,6 +78,7 @@ final class ArBatAliveCases {
             ctx.waitTicks(10);
             stopRoute(ctx);
             // ---- 2: the bat node of that bat: it attacks, and the real death counts ----
+            tpRel(ctx, x + 0.5, 8.5, 0f, 30f);   // off the node, or the loaded route fires before the mark
             JsonObject bat = node("BAT", x, 10, 0f, 30f);
             bat.addProperty("start", true);
             long w2 = LogTap.mark();
