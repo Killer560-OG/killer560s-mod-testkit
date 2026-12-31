@@ -32,6 +32,7 @@ public class SimChestLockTests implements FabricClientGameTest {
 
     private static final String LOCKED = "That chest is locked!";
     private static final String OPENING = "You hear the sound of something opening...";
+    private static final String USED = "This lever has already been used.";
     private static final String BUILDER = "com.killer560.hub.roomsim.SimBuilder";
     private static final String LIBRARY = "com.killer560.hub.roomsim.RoomLibrary";
     private static final String SCORE = "com.killer560.hub.roomsim.SimScore";
@@ -57,6 +58,7 @@ public class SimChestLockTests implements FabricClientGameTest {
         names.add("1232-sim-chestlock-unproven");
         names.add("1232-sim-chestlock-aura");
         names.add("1232-sim-chestlock-rows");
+        names.add("1232-sim-chestlock-leverused");
         names.removeIf(Scenario::skip);
         if (names.isEmpty()) return;
         ModUnderTest.require("killer560smod");
@@ -78,6 +80,7 @@ public class SimChestLockTests implements FabricClientGameTest {
                     case "1232-sim-chestlock-unproven" -> unproven(ctx);
                     case "1232-sim-chestlock-aura" -> aura(ctx);
                     case "1232-sim-chestlock-rows" -> rows(ctx);
+                    case "1232-sim-chestlock-leverused" -> leverUsed(ctx);
                     default -> {
                         for (String[] r : ROOMS) {
                             if (!r[0].equals(c)) continue;
@@ -143,6 +146,44 @@ public class SimChestLockTests implements FabricClientGameTest {
             }
             opens(ctx, c, chests.get(i));
         }
+    }
+
+    /** A room lever works once; a Water Board lever keeps toggling and never says it was used. */
+    private static void leverUsed(ClientGameTestContext ctx) {
+        build(ctx, "End", 0);
+        BlockPos lever = lever(ctx, world(ctx, "End", "7,84,5"));
+        pull(ctx, "1232 leverused", lever);
+        String after = state(ctx, lever);
+        for (int again = 0; again < 2; again++) {
+            HEARD.clear();
+            use(ctx, lever);
+            ctx.waitTicks(20);
+            check(HEARD.equals(List.of("red|" + USED)), "a used lever answered " + HEARD);
+            check(state(ctx, lever).equals(after), "a used lever changed: " + after + " -> " + state(ctx, lever));
+        }
+        build(ctx, "Water Board", 0);
+        BlockPos water = SimLeverGateTests.onServer(ctx, (level, sp) -> {
+            for (BlockPos p : BlockPos.betweenClosed(sp.blockPosition().offset(-32, -20, -32),
+                    sp.blockPosition().offset(32, 20, 32))) {
+                if (level.getBlockState(p).is(net.minecraft.world.level.block.Blocks.LEVER)) return p.immutable();
+            }
+            throw new AssertionError("no lever in Water Board");
+        });
+        SimLeverGateTests.standInReach(ctx, water);
+        HEARD.clear();
+        String first = state(ctx, water);
+        use(ctx, water);
+        ctx.waitTicks(20);
+        String second = state(ctx, water);
+        use(ctx, water);
+        ctx.waitTicks(20);
+        check(!first.equals(second) && state(ctx, water).equals(first),
+                "a Water Board lever did not toggle twice: " + first + " / " + second + " / " + state(ctx, water));
+        check(!HEARD.contains("red|" + USED), "a Water Board lever said it was used: " + HEARD);
+    }
+
+    private static String state(ClientGameTestContext ctx, BlockPos p) {
+        return SimLeverGateTests.onServer(ctx, (level, sp) -> level.getBlockState(p).toString());
     }
 
     /** A chest Hypixel was not seen to refuse opens before its lever, and says so in the log. */
