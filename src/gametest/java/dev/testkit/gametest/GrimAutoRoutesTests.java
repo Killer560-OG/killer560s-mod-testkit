@@ -3141,6 +3141,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     /** Auto Secret's route tick, as it runs while it plays a room's route, until the route walks (true) or a warp is started. */
     private static boolean secretStartsWalk(ClientGameTestContext ctx) {
         long mark = LogTap.mark();
+        ctx.runOnClient(mc -> dev.testkit.gametest.mod.Mod.setField("autosecret.AutoSecretFeature", "walkWarps", 0)); // as each new target does
         for (int i = 0; i < 20; i++) {
             ctx.runOnClient(mc -> {
                 dev.testkit.gametest.mod.Mod.setField("autosecret.AutoSecretFeature", "target", room);
