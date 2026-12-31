@@ -23,6 +23,7 @@ final class LightTextBox1224Cases {
     }
 
     static void boxes(UiCase c) throws Exception {
+        c.check(CardResetCases.ready(c), "the card ownership scan never finished"); // no Reset is drawn before it
         Object cfg = Mod.cfg(CFG);
         Object menu = Mod.cfg("gui.MenuConfig");
         Object was = c.onClient(mc -> Mod.call(menu, "getTheme"));
