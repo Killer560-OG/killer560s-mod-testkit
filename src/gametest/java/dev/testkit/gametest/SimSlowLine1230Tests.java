@@ -1,0 +1,105 @@
+package dev.testkit.gametest;
+
+import dev.testkit.gametest.SimAcWarpLost1121Tests.Flight;
+import dev.testkit.harness.Latency;
+import dev.testkit.harness.WarpDrop;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * The connection turns slow ({@value #SLOW_MS} ms a round trip) after warps that landed in a tick or two: an answer still on
+ * its way is not a lost one.
+ * Map trips: every warp is sent once, none is called lost, no trip is planned again, and the trip takes one round trip more than
+ * on a fast line. Judged by the landings before alone, each warp was called lost and sent again from the old spot until the line
+ * got better.
+ */
+@dev.testkit.harness.RequiresMod("killer560smod")
+public class SimSlowLine1230Tests implements FabricClientGameTest {
+
+    private static final String TRIP = "1230-sim-map-slow-line";
+    static final int SLOW_MS = 1300;
+    static final int SLOW_TICKS = SLOW_MS / 50;
+    /** Ticks a slow trip may take over a fast one and the round trip: the answers come a little unevenly. */
+    private static final int SPARE_TICKS = 10;
+    /** By then three pings have been answered on the slow line. */
+    private static final int KNOWN_TICKS = 120;
+    private static final int TRIPS = 3;
+
+    @Override
+    public void runTest(ClientGameTestContext ctx) {
+        if (System.getProperty("testkit.scenario", "").isBlank()) {
+            return;
+        }
+        SimAcWarpLost1121Tests.runCase(ctx, TRIP, SimSlowLine1230Tests::trips);
+    }
+
+    static void line(ClientGameTestContext ctx, int ms) {
+        ctx.runOnClient(mc -> {
+            if (ms > 0) {
+                Latency.install(ms);
+            } else {
+                Latency.remove();
+            }
+        });
+        ctx.waitTicks(KNOWN_TICKS);
+    }
+
+    private static String trips(ClientGameTestContext ctx, List<String> failures) {
+        SimAcWarpLost1121Tests.precompute(false);   // every flight is searched at its press: the same warps each time
+        SimAutoSecretOptimizeTests.awaitWarmGraph(ctx, TRIP);
+        StringBuilder all = new StringBuilder();
+        int flown = 0;
+        try {
+            for (int[] t : ctx.computeOnClient(SimEtherTicksTests::farthestRooms)) {
+                if (flown == TRIPS) {
+                    break;
+                }
+                SimAcWarpLost1121Tests.awaitGround(ctx);
+                Vec3 start = ctx.computeOnClient(mc -> mc.player.position());
+                float yaw = ctx.computeOnClient(mc -> mc.player.getYRot());
+                WarpDrop.arm(0);
+                Flight fast = SimAcWarpLost1121Tests.fly(ctx, t);
+                int hops = WarpDrop.seen;
+                SimAcWarpLost1121Tests.backTo(ctx, start, yaw);
+                if (!fast.taken() || hops < 3) {
+                    continue;
+                }
+                flown++;
+                line(ctx, SLOW_MS);
+                WarpDrop.arm(0);
+                long mark = LogTap.mark();
+                Flight slow = SimAcWarpLost1121Tests.fly(ctx, t);
+                int uses = WarpDrop.seen;
+                long lost = LogTap.since(mark).stream().filter(l -> l.contains("[Path] off the plan")
+                        || l.contains("a landing of the dropped path arrived")).count();
+                line(ctx, 0);
+                int most = fast.landTick() + SLOW_TICKS + SPARE_TICKS;
+                String facts = String.format(Locale.US, "trip %d: %d warp(s) in %d tick(s) on a fast line; %d warp(s) in %d tick(s) on a"
+                        + " slow one (at most %d), %d time(s) called lost or dropped, ended %.1f blocks from the fast one's end", flown,
+                        hops, fast.landTick(), uses, slow.landTick(), most, lost, slow.end().distanceTo(fast.end()));
+                System.out.println("[" + TRIP + "] RESULT " + facts);
+                all.append(facts).append("; ");
+                if (uses != hops || lost > 0) {
+                    failures.add("warps on their way were called lost: " + facts);
+                }
+                if (slow.landTick() < SLOW_TICKS || slow.landTick() > most) {
+                    failures.add("the slow trip took more than its round trip: " + facts);
+                }
+                if (!SimAcWarpLost1121Tests.sameTile(ctx, t, slow.end(), fast.end())) {
+                    failures.add("the slow trip did not get there: " + facts);
+                }
+                SimAcWarpLost1121Tests.backTo(ctx, start, yaw);
+            }
+        } finally {
+            ctx.runOnClient(mc -> Latency.remove());
+        }
+        if (flown < TRIPS) {
+            failures.add("only " + flown + " trip(s) of 3+ warps to measure");
+        }
+        return all.toString();
+    }
+}
