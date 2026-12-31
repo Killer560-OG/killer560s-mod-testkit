@@ -92,7 +92,7 @@ final class SimLeapSpots1117 {
         put("S4", "ARCHER", 44.105, 121.0, 31.766, -173.0, 27.9);
         put("S4", "BERSERKER", 67.224, 109.0, 32.907, -178.5, 20.5);
         put("S4", "HEALER", 72.678, 115.0, 45.725, 1.7, 25.9);
-        put("S4", "MAGE", 54.367, 115.0, 58.454, 179.9, -0.6);
+        put("S4", "MAGE", 54.367, 115.0, 58.454, -0.1, -0.6);
         put("P4", "HEALER", 54.5, 5.0, 76.5, 179.9, -2.3);
         put("P4MAGE", "HEALER", 88.472, 6.0, 95.780, -110.2, 1.7);
         // F7 Necron: every class goes to BossSpots "necron" (/tpto necron), its yaw 180 and a level look.
