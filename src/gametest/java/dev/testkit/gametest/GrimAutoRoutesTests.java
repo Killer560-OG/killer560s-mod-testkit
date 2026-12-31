@@ -1262,6 +1262,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     s.test("62-argrim-1227-same-puzzlehand-" + act, c -> caseIdleHand(c, act, false, "puzzle"));
                 }
                 // manawarps-1228: an auto armed before the run's start has the sword held at a full bar until the first use.
+                ManaGaps1231.register(s); // 62-argrim-1231-*fullhand* (mod managaps-1231)
                 s.test("62-argrim-1228-starthand", c -> caseIdleHand(c, null, false, "start"));
                 for (String act : new String[] {"use", "attack", "dig", "swap", "openclick", "tp", "second"}) {
                     s.test("62-argrim-1228-same-starthand-" + act, c -> caseIdleHand(c, act, false, "start"));
@@ -15928,8 +15929,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
      * ahead of the server's read (650 ms before the line) counts; "start" an auto is armed before the run at a full bar, whose
      * maximum follows the slot the server holds and cuts the mana off, and the start then raises the Aspect's maximum.
      */
-    private static void caseIdleHand(Session c, String act, boolean route, String kind) {
+    static void caseIdleHand(Session c, String act, boolean route, String kind) {
         boolean breaker = kind.equals("breaker"), puzzle = kind.equals("puzzle"), timing = kind.equals("timing"), start = kind.equals("start");
+        boolean full = kind.equals("full"), capped = start || full;   // the bar is cut to the maximum of the item the server holds
         boolean skips = route && "attack".equals(act);
         final int aotv = 2, hype = 4, stick = 7, low = 7526, high = 9494;
         int lowPulse = (int) Math.round(low * 0.022);
@@ -15969,7 +15971,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         int i0 = acCount(ctx, hand, "idles");
         Object wasRunning = ctx.computeOnClient(mc -> dev.testkit.gametest.mod.Mod.field(hooks, "secretRunning"));
         int[] server = {aotv};          // the slot the server holds, from the wire
-        int[] model = {0, low, start ? low : 1000};   // tick, maximum at the sampling moment, mana
+        int[] model = {0, low, capped ? low : 1000};   // tick, maximum at the sampling moment, mana
         int[] cap = {low};              // the Aspect's maximum
         int[] last = {i0, 0, -1, 0};    // holds seen, holds acted on, ticks until a later act, acts done
         boolean[] on = {true};
@@ -16010,7 +16012,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     return;
                 }
                 dev.testkit.gametest.hx.HxManaBar.lore(client);
-                if (start) {
+                if (capped) {
                     model[2] = Math.min(model[2], server[0] == hype ? high : cap[0]);
                 }
                 // A real click lands between ticks, ahead of the route's tick: one queued at the head of handleKeybinds is
@@ -16034,7 +16036,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 if (at == 0) {
                     if (model[0] > 1) {
                         model[2] += (int) Math.round(model[1] * 0.022);
-                        if (start) {
+                        if (capped) {
                             model[2] = Math.min(model[2], server[0] == hype ? high : cap[0]);
                         }
                     }
@@ -16097,10 +16099,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             for (int i = 0; i < ticks; i++) {
                 ctx.waitTick();
                 if ("tp".equals(act) || "drop".equals(act)) // Teleports have left a run with no more holds (rare, not reproduced on demand): say what the mod saw.
-                if (start && "tp".equals(act) && i % 3 == 0) {
+                if (capped && "tp".equals(act) && i % 3 == 0) {
                     c.server().command("execute as @p at @s run tp @s ~ ~ ~");
                 } else if ("tp".equals(act) && server[0] != 4 && (Long) ctx.computeOnClient(mc -> (Long) dev.testkit.gametest.mod.Mod.staticCall(stats, "msToManaPulse")) < 120) c.note("dbg " + ctx.computeOnClient(mc -> dev.testkit.gametest.mod.Mod.field(hand, "lastMiss") + " ms=" + dev.testkit.gametest.mod.Mod.staticCall(stats, "msToManaPulse") + " idles=" + acCount(mc, hand) + " srv=" + server[0] + " sel=" + mc.player.getInventory().getSelectedSlot() + " sp=" + dev.testkit.gametest.mod.Mod.staticCall(hand, "spending") + " shownSlot=" + dev.testkit.gametest.mod.Mod.field("com.killer560.hub.util.HotbarSelect", "shownSlot") + " inTick=" + dev.testkit.gametest.mod.Mod.field("com.killer560.hub.util.HotbarSelect", "inTick") + " pulses=" + dev.testkit.gametest.mod.Mod.field(hand, "pulses") + " last=" + dev.testkit.gametest.mod.Mod.field(hand, "lastShown") + " wh=" + dev.testkit.gametest.mod.Mod.field(hand, "wasHeld")));
-                if (!start && "tp".equals(act)) {
+                if (!capped && "tp".equals(act)) {
                     long ms = ctx.computeOnClient(mc -> (Long) dev.testkit.gametest.mod.Mod.staticCall(stats, "msToManaPulse"));
                     if (ms >= 0 && (ms < 250 || ms > 950)) {
                         c.server().command("execute as @p at @s run tp @s ~ ~ ~");
@@ -16224,9 +16226,23 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             c.check(holds >= least && slotTicks >= least, "the server was not told the Hyperion's slot: " + holds + " holds, " + slotTicks + " ticks");
             if (act == null) {
                 c.check(!puzzle || holds >= 1, "no hold while the puzzle ran");
-                c.check(start || gain >= counted * lowPulse + (counted - 2) * (highPulse - lowPulse),
+                c.check(capped || gain >= counted * lowPulse + (counted - 2) * (highPulse - lowPulse),
                         "no more mana came in: " + gain + " over " + counted + " pulses");
                 c.check(shown == aotv, "the hand shown here moved: slot " + shown);
+                if (full) {
+                    // The pause filled past the Aspect's maximum, and the use after it goes in its own tick behind the Aspect.
+                    c.check(before > low, "the bar never filled past the Aspect's: " + before);
+                    dev.testkit.harness.WireCapture.start();
+                    ctx.runOnClient(mc -> idleUseNextTick());
+                    ctx.waitTicks(3);
+                    List<String> after = dev.testkit.harness.WireCapture.snapshot().stream().map(s -> s.text()).toList();
+                    int use = 0;
+                    while (use < after.size() && !after.get(use).startsWith("ServerboundUseItem")) use++;
+                    int back = after.subList(0, use).lastIndexOf("slot " + aotv);
+                    c.note("mana " + before + " of " + low + " after the pause, the use's wire " + after.subList(0, Math.min(after.size(), use + 1)));
+                    c.check(use < after.size() && back >= 0 && after.subList(back, use).stream().noneMatch(t -> t.contains("ClientTickEnd")),
+                            "the use did not go behind the Aspect's slot in its tick: " + after);
+                }
                 if (kind.isEmpty()) {   // the run's one line, once nothing of it runs
                     long end = LogTap.mark();
                     ctx.runOnClient(mc -> {
@@ -16280,8 +16296,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     }
 
     /**
-     * 62-argrim-1227-idlehand-limit: after some normal pulses (the clock), a bar at 99% of the Aspect's maximum gets no hold (its
-     * own pulse fills it), and one at 96.5% does: the Hyperion's larger pulse still has room there.
+     * 62-argrim-1227-idlehand-limit: after some normal pulses (the clock), a bar at 99% of the Aspect's maximum is held like one at
+     * 96.5%: the Hyperion's maximum still has room there.
      */
     private static void caseIdleLimit(Session c) {
         final int aotv = 2, hype = 4, max = 9494;
@@ -16347,7 +16363,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             int high = acCount(ctx, hand, "idles") - i2;
             c.note("holds in 5 s: rising " + rising + ", at 99% " + full + ", at 96.5% " + high);
             c.check(rising >= 3, "no holds while the bar rose: " + rising);
-            c.check(full == 0, "held at a bar its own pulse fills: " + full);
+            c.check(full >= 3, "no hold at 99%: " + full);
             c.check(high >= 3, "no hold at 96.5%: " + high);
             List<String> flags = c.scenario().flags();
             c.check(flags.isEmpty(), "GrimAC: " + flags);

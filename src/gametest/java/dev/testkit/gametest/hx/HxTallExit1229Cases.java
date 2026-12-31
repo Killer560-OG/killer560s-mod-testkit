@@ -22,6 +22,8 @@ import static dev.testkit.gametest.hx.HxKit.*;
  * each with both digs and every landing. -idle: nothing of his. -use, -dig, -swap, -click: his right click with the breaker in
  * hand, left click, scroll or inventory click in the server tick of a dig or a warp. -tp: a server teleport he answers in the
  * middle of it. -twice: the same trip asked for twice in one tick.
+ * 1231-hx-digout-same-*: the same legs with two blocks one behind the other in the first dug warp, as the way out of a spot no
+ * warp leaves (crypt-digout-1231).
  */
 final class HxTallExit1229Cases {
 
@@ -41,7 +43,8 @@ final class HxTallExit1229Cases {
 
     static void register(Session s) {
         for (String a : new String[]{"idle", "use", "dig", "swap", "click", "tp", "twice"}) {
-            s.test("1229-hx-tallexit-same-" + a, c -> same(c, a));
+            s.test("1229-hx-tallexit-same-" + a, c -> same(c, a, false));
+            s.test("1231-hx-digout-same-" + a, c -> same(c, a, true));
         }
     }
 
@@ -56,13 +59,17 @@ final class HxTallExit1229Cases {
         return p instanceof ServerboundUseItemPacket && pl != null && pl.getInventory().getSelectedSlot() == AOTV_SLOT;
     }
 
-    private static void same(Session c, String a) {
+    private static void same(Session c, String a, boolean deep) {
         if (!Mod.isCheat()) {
             c.skipLegit("legit jar: nothing digs by itself");
             return;
         }
         if (!Mod.has(CE.replace("ClearExecutor", "TallExit"))) {
             c.check(false, "this jar has no dug warps");
+            return;
+        }
+        if (deep && !Mod.has("livemap.autoclear.DigOut")) {
+            c.check(false, "this jar digs one block a warp");
             return;
         }
         SameTick.Act act = switch (a) {
@@ -82,6 +89,8 @@ final class HxTallExit1229Cases {
                 new BlockPos(x - 4, 68, z - 3)};
         BlockPos w1 = new BlockPos(x + 6, 70, z - 4);
         BlockPos w2 = new BlockPos(x + 5, 70, z + 5);
+        BlockPos behind = w1.south();
+        List<BlockPos> all = deep ? List.of(w1, behind, w2) : List.of(w1, w2);
         BlockPos end = stands[3];
         SameTick st = null;
         try {
@@ -113,10 +122,10 @@ final class HxTallExit1229Cases {
                         return out;
                     });
                 }
-                for (BlockPos w : List.of(w1, w2)) {
+                for (BlockPos w : all) {
                     c.server().command(String.format("setblock %d %d %d stone", w.getX(), w.getY(), w.getZ()));
                 }
-                c.waitUntil("both blocks in the way", mc -> !mc.level.getBlockState(w1).isAir() && !mc.level.getBlockState(w2).isAir(), 200);
+                c.waitUntil("both blocks in the way", mc -> all.stream().noneMatch(w -> mc.level.getBlockState(w).isAir()), 200);
                 c.ctx().waitTicks(8);
                 if (act != null && st == null) {
                     st = c.onClient(mc -> SameTick.start(act,
@@ -130,10 +139,14 @@ final class HxTallExit1229Cases {
                 SameTick his = st;
                 List<Object> run = List.copyOf(nodes);
                 c.onClient(mc -> {
-                    walls = List.of(w1, w2);
+                    walls = all;
                     digs = 0;
                     Mod.setField(run.get(1), "dig", w1);
                     Mod.setField(run.get(2), "dig", w2);
+                    if (deep) {
+                        Mod.setField(run.get(1), "digNext", List.of(behind));
+                        Mod.setField(run.get(1), "onlyWay", true);
+                    }
                     mc.player.getInventory().setSelectedSlot(AOTV_SLOT);
                     ModUnderTest.staticCall("com.killer560.hub." + CE, "setExternalOwner", new Class<?>[]{boolean.class}, new Object[]{true});
                     for (int i = 0; i < ("twice".equals(a) ? 2 : 1); i++) {
@@ -155,8 +168,8 @@ final class HxTallExit1229Cases {
                     took = c.onClient(mc -> mc.player.position().distanceTo(Vec3.upFromBottomCenterOf(end, 1.0))) < 1.0 ? t : -1;
                 }
                 int sent = act == null ? 0 : digs;
-                boolean open = c.onClient(mc -> mc.level.getBlockState(w1).isAir() && mc.level.getBlockState(w2).isAir());
-                c.note(String.format(Locale.ROOT, "leg %d: %d tick(s) to the last landing, both blocks gone %s%s", leg + 1, took, open,
+                boolean open = c.onClient(mc -> all.stream().allMatch(w -> mc.level.getBlockState(w).isAir()));
+                c.note(String.format(Locale.ROOT, "leg %d: %d tick(s) to the last landing, blocks gone %s%s", leg + 1, took, open,
                         act == null ? "" : ", " + sent + " dig(s)"));
                 if (took < 0 || !open) {
                     bad.add("leg " + (leg + 1) + ": landed after " + took + " tick(s), blocks gone " + open);

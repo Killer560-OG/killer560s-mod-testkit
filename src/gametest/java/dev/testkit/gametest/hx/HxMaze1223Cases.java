@@ -53,7 +53,12 @@ final class HxMaze1223Cases {
     private static final String MAZE = "autopuzzles.AutoTeleportMaze";
     private static final String ROOM = "Teleport Maze";
     private static final int LATENCY_MS = 50;
-    private static final int ROUND_TICKS = 500;
+    /** HxMazeLag1231Cases plays the same maze with a longer round trip and what it does in the entrance before and after. */
+    static int latencyMs = LATENCY_MS;
+    static int roundTicks = 500;
+    static int rounds = 2;
+    static Consumer<Session> beforeRound = c -> { };
+    static java.util.function.Function<Session, String> afterRound = c -> null;
     private static final double[][] ROUNDS = {{0.3, 0.6}, {0.4, 1.0}};
     /** Room-relative: the start pad, the pads of two chambers in the solver's order, and the end pad. */
     private static final int[] START = {15, 12};
@@ -76,13 +81,15 @@ final class HxMaze1223Cases {
     private static volatile int keyless;
     private static volatile int clicks;
     private static volatile int clickAt;
+    /** The tick of the first click: a slow answer brings more, half a second apart, and those are not late. */
+    private static volatile int firstClickAt;
     private static volatile int closes;
     /** The server's own close of the window: it does that once he is out of the chest's reach, and the mod then drops a close it held. */
     private static volatile int serverCloses;
 
     private final int[] cr;
 
-    private HxMaze1223Cases(int[] cr) {
+    HxMaze1223Cases(int[] cr) {
         this.cr = cr;
     }
 
@@ -213,7 +220,7 @@ final class HxMaze1223Cases {
         Mod.setField(MAP, "groupsDirty", true);
     }
 
-    private static boolean inRoom() {
+    static boolean inRoom() {
         Object e = Mod.staticCall(MAP, "currentRoomEntry");
         return e != null && ROOM.equals(Mod.field(e, "name"));
     }
@@ -232,7 +239,7 @@ final class HxMaze1223Cases {
         return (Integer) Mod.staticCall("util.ChestWindows", "count");
     }
 
-    private void tp(Session c, double x, double y, double z, double yaw) {
+    void tp(Session c, double x, double y, double z, double yaw) {
         c.server().command(String.format(Locale.ROOT, "tp @p %.1f %.1f %.1f %.1f 0", cr[0] + x, y, cr[1] + z, yaw));
     }
 
@@ -251,7 +258,7 @@ final class HxMaze1223Cases {
         return -1;
     }
 
-    private void same(Session c, String a) {
+    void same(Session c, String a) {
         SameTick.Act act = switch (a) {
             case "use" -> SameTick.Act.USE_CLICK;
             case "dig" -> SameTick.Act.DIG;
@@ -284,7 +291,7 @@ final class HxMaze1223Cases {
                 Mod.staticCall("util.RightClick", "reset"); // an earlier case's unpaired block click
                 map();
                 config(true);
-                Latency.install(LATENCY_MS);
+                Latency.install(latencyMs);
                 seq = teleports();
                 return null;
             });
@@ -305,6 +312,7 @@ final class HxMaze1223Cases {
                 if (p instanceof ServerboundUseItemOnPacket u && McPackets.useItemOnHitResult(u).getBlockPos().equals(chest)) {
                     clicks++;
                     clickAt = tickNo + 1; // the auto clicks at START, before this tick is counted
+                    firstClickAt = clicks == 1 ? clickAt : firstClickAt;
                 } else if (p instanceof ServerboundContainerClosePacket cc && cc.getContainerId() != 0) {
                     closes++;
                 }
@@ -325,8 +333,10 @@ final class HxMaze1223Cases {
                 c.server().command("grim consoledebug Player0"); // its predicted and actual move per tick, into the server log
             }
             List<String> bad = new ArrayList<>();
-            for (int round = 0; round < ROUNDS.length; round++) {
+            for (int round = 0; round < rounds; round++) {
+                beforeRound.accept(c);
                 String r = round(c, act, ROUNDS[round][0], ROUNDS[round][1], out);
+                r = r == null ? afterRound.apply(c) : r;
                 if (r != null) {
                     bad.add("round " + (round + 1) + ": " + r);
                 }
@@ -407,6 +417,7 @@ final class HxMaze1223Cases {
             keyless = 0;
             clicks = 0;
             clickAt = -1;
+            firstClickAt = -1;
             closes = 0;
             serverCloses = 0;
             landedAt = -1;
@@ -427,7 +438,7 @@ final class HxMaze1223Cases {
         int t = 0;
         int stepHop = -1;
         int reports0 = c.onClient(mc -> corrections());
-        for (; t < ROUND_TICKS; t++) {
+        for (; t < roundTicks; t++) {
             if (act == SameTick.Act.TP && !sent) {
                 int at = hop;
                 boolean before = stepHop != hop && c.onClient(mc -> stepAhead(mc));
@@ -497,7 +508,7 @@ final class HxMaze1223Cases {
         c.note(String.format(Locale.ROOT, "speed %.1f step %.1f: %d landing(s), %d without a key in their own tick, chest clicked %d "
                         + "tick(s) after the last one, sent out after %d, %d chest click(s), %d window(s), %d close(s), %d by the server, %s after %d tick(s), "
                         + "off the start pad %d of the 4 ticks after he got on it",
-                speed, step, landings, keyless, clickAt - endAt, outAt - endAt, clicks, opened, closes, serverCloses, stage, t, startOff));
+                speed, step, landings, keyless, firstClickAt - endAt, outAt - endAt, clicks, opened, closes, serverCloses, stage, t, startOff));
         if (landings < 3 || endAt < 0) {
             return "the auto never got to the last cell (" + landings + " landing(s), hop " + hop + ")";
         }
@@ -507,14 +518,14 @@ final class HxMaze1223Cases {
         if (act == SameTick.Act.MOVE) {
             return "DONE".equals(stage) ? null : "his key did not end the auto: " + stage;
         }
-        if (outAt < 0 || t >= ROUND_TICKS) {
-            return "not sent out and finished in " + ROUND_TICKS + " ticks (hop " + hop + ", " + stage + ")";
+        if (outAt < 0 || t >= roundTicks) {
+            return "not sent out and finished in " + roundTicks + " ticks (hop " + hop + ", " + stage + ")";
         }
         if (act == SameTick.Act.TP && c.onClient(mc -> corrections()) - reports0 < 3) {
             return "fewer than 3 server corrections were reported";
         }
-        if (act == null && !twice && (keyless > 0 || clickAt - endAt > 2 || startOff > 0)) {
-            return keyless + " landing(s) without a key in their own tick, chest clicked " + (clickAt - endAt)
+        if (act == null && !twice && (keyless > 0 || firstClickAt - endAt > 2 || startOff > 0)) {
+            return keyless + " landing(s) without a key in their own tick, chest clicked " + (firstClickAt - endAt)
                     + " tick(s) after the last landing, off the start pad " + startOff
                     + " of the 4 ticks after he got on it (want 0, 2 or less, and 0)";
         }
