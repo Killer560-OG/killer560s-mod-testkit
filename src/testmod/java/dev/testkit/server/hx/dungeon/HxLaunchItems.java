@@ -44,6 +44,7 @@ final class HxLaunchItems {
     private static int lastBonzo = -100, jerryTick = -1, jerryThisTick;
     private static int springNotes, springTicks;
     static int bonzoShots, jerryShots, launches, springLaunches;
+    private static int bonzoUses, firstUse, lastUse;
     private static boolean registered;
 
     private HxLaunchItems() {
@@ -73,6 +74,10 @@ final class HxLaunchItems {
         if (!"BONZO_STAFF".equals(id) && !"STARRED_BONZO_STAFF".equals(id)) {
             return false;
         }
+        if (bonzoUses++ == 0) {
+            firstUse = now;
+        }
+        lastUse = now;
         if (now - lastBonzo >= 4 && SHOTS.size() < 48) {
             lastBonzo = now;
             Vec3 dir = sp.getLookAngle();
@@ -84,6 +89,8 @@ final class HxLaunchItems {
 
     static void stats(JsonObject o) {
         o.addProperty("bonzoShots", bonzoShots);
+        o.addProperty("bonzoUses", bonzoUses);
+        o.addProperty("bonzoSpan", lastUse - firstUse);
         o.addProperty("jerryShots", jerryShots);
         o.addProperty("launches", launches);
         o.addProperty("springLaunches", springLaunches);
@@ -91,6 +98,7 @@ final class HxLaunchItems {
 
     static void reset() {
         bonzoShots = jerryShots = launches = springLaunches = 0;
+        bonzoUses = firstUse = lastUse = 0;
         SHOTS.clear();
         springNotes = springTicks = 0;
     }
