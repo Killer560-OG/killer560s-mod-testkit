@@ -105,6 +105,34 @@ public final class SimSeed {
         }
     }
 
+    private static Long pair;
+
+    /**
+     * {@code -PfullclearSeed=N}: what the sim rolls on a built floor (mimic chest, Teleport Maze, Boulder, blazes, key spot, Oruo's pillar) comes
+     * from {@code code} and N, so two jars compared run by run play the same floor; another N rolls it all anew. Call it before the build.
+     */
+    public static synchronized void pair(String code) {
+        long n = Long.getLong("testkit.fullclearSeed", 0);
+        pair = n == 0 ? null : code.hashCode() * 31L + n;
+        if (pair == null) {
+            return;
+        }
+        try {
+            ((java.util.Random) field("com.killer560.hub.roomsim.SimMimic", "RNG")).setSeed(pair);
+            ((java.util.Random) field("com.killer560.hub.roomsim.puzzles.SimBlazePuzzle", "RNG")).setSeed(pair);
+            Class.forName("com.killer560.hub.roomsim.SimSecrets").getMethod("setKeySpotForTest", int.class).invoke(null, (int) (n & 1));
+            Class.forName("com.killer560.hub.roomsim.puzzles.SimQuizPuzzle").getField("testSlot").setInt(null, Math.floorMod(pair, 3));
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("fullclearSeed: the sim's rolls could not be held", e);
+        }
+        System.out.println("[simfloor] pair seed=" + pair);
+    }
+
+    /** The held rolls of a puzzle, or {@code own} when none are held. */
+    public static synchronized java.util.Random pairOr(java.util.Random own) {
+        return pair == null ? own : new java.util.Random(pair);
+    }
+
     private static Object field(String type, String name) throws ReflectiveOperationException {
         var f = Class.forName(type).getDeclaredField(name);
         f.setAccessible(true);
