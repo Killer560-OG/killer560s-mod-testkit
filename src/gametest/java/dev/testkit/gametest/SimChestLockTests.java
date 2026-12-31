@@ -340,7 +340,7 @@ public class SimChestLockTests implements FabricClientGameTest {
         ctx.waitTicks(60);
         SimLeverGateTests.takePlayer(ctx);
         ctx.runOnClient(mc -> {
-            var pipeline = mc.getConnection().getConnection().channel.pipeline();
+            var pipeline = channel(mc.getConnection().getConnection()).pipeline();
             if (pipeline.get("chestlock_tap") == null) {
                 pipeline.addBefore("packet_handler", "chestlock_tap", new ChannelDuplexHandler() {
                     @Override
@@ -352,6 +352,16 @@ public class SimChestLockTests implements FabricClientGameTest {
             }
         });
         say("built " + room + " at " + rotation);
+    }
+
+    private static io.netty.channel.Channel channel(Object connection) {
+        try {
+            var f = net.minecraft.network.Connection.class.getDeclaredField("channel");
+            f.setAccessible(true);
+            return (io.netty.channel.Channel) f.get(connection);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
     }
 
     private static void heard(Object msg) {
