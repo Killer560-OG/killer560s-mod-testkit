@@ -639,8 +639,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         ctx.waitTicks(2);
 
         // ---- boom at (20,20) facing +X at cracked bricks at (22,F..F+1,20) ----
-        setBlocks(ctx, Map.of(new int[]{22, F, 20}, Blocks.CRACKED_STONE_BRICKS.defaultBlockState(),
-                new int[]{22, F + 1, 20}, Blocks.CRACKED_STONE_BRICKS.defaultBlockState()));
+        crackedWall(ctx, 22, 20);
         tpRel(ctx, 20.5, 20.5, -90f, 0f);
         ctx.waitTicks(5);
         println("before /ar add boom: at " + relPos(ctx) + ", yaw " + ctx.computeOnClient(mc -> mc.player.getYRot())
@@ -769,9 +768,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         resetRoutes(ctx);
         arena(ctx, false);
         giveHotbar(ctx);
-        setBlocks(ctx, Map.of(new int[]{14, F, 4}, Blocks.CRACKED_STONE_BRICKS.defaultBlockState(),
-                new int[]{14, F + 1, 4}, Blocks.CRACKED_STONE_BRICKS.defaultBlockState(),
-                new int[]{15, F, 8}, Blocks.STONE.defaultBlockState(),
+        crackedWall(ctx, 14, 3);
+        setBlocks(ctx, Map.of(new int[]{15, F, 8}, Blocks.STONE.defaultBlockState(),
                 new int[]{16, F, 8}, Blocks.STONE.defaultBlockState(),
                 new int[]{24, F, 24}, Blocks.CHEST.defaultBlockState()));
         List<JsonObject> n = new ArrayList<>();
@@ -1818,9 +1816,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 // his Slime stack) a boom that blew its wall this run is not sent again ("nothing left to blow"), so the
                 // second pass found both booms remembered from the first and broke nothing.
                 forgetRunMemory(ctx);
-                BlockState cracked = Blocks.CRACKED_STONE_BRICKS.defaultBlockState();
-                setBlocks(ctx, Map.of(new int[]{12, F, 14}, cracked, new int[]{12, F + 1, 14}, cracked,
-                        new int[]{17, F, 14}, cracked, new int[]{17, F + 1, 14}, cracked));
+                crackedWall(ctx, 11, 14);
+                crackedWall(ctx, 17, 14);
                 JsonObject b1 = node("BOOM", 14, 14, 90f, 0f);
                 JsonObject cr = cryptNode(14, 14, 0f, 0f, false, 0);
                 JsonObject b3 = node("BOOM", 14, 14, -90f, 0f);
@@ -1894,8 +1891,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
 
         // control: consecutive same-tile nodes are still one stack
         forgetRunMemory(ctx);
-        BlockState cracked = Blocks.CRACKED_STONE_BRICKS.defaultBlockState();
-        setBlocks(ctx, Map.of(new int[]{12, F, 14}, cracked, new int[]{12, F + 1, 14}, cracked));
+        crackedWall(ctx, 11, 14);
         JsonObject boom = node("BOOM", 14, 14, 90f, 0f);
         boom.addProperty("start", true);
         writeRoute(ctx, List.of(boom, ew(14, 14, 20, 14, false)));
@@ -3773,10 +3769,13 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         arena(ctx, false);
         giveHotbar(ctx);
         forgetRunMemory(ctx);
-        BlockState cracked = Blocks.CRACKED_STONE_BRICKS.defaultBlockState();
-        BlockState wall2 = stone ? Blocks.STONE.defaultBlockState() : cracked;
-        setBlocks(ctx, Map.of(new int[]{12, F, 14}, cracked, new int[]{12, F + 1, 14}, cracked,
-                new int[]{17, F, 14}, wall2, new int[]{17, F + 1, 14}, wall2));
+        crackedWall(ctx, 11, 14);
+        if (stone) {
+            setBlocks(ctx, Map.of(new int[]{17, F, 14}, Blocks.STONE.defaultBlockState(),
+                    new int[]{17, F + 1, 14}, Blocks.STONE.defaultBlockState()));
+        } else {
+            crackedWall(ctx, 17, 14);
+        }
         ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.SimItems", "testBoomGap",
                 new Class<?>[]{int.class}, new Object[]{how.equals("drop") ? 11 : 7}));
         try {
@@ -4667,8 +4666,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             check(waitLanded(ctx, 24, 10, 200) != null, "the path did not fly after its await was met");
             ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(AR_CONFIG), "setStartFromStartNodeOnly", false));
             // ---- a boom on #1's tile fires before the path (stack order: boom 2, path 7) ----
-            setBlocks(ctx, Map.of(new int[]{6, F, 18}, Blocks.CRACKED_STONE_BRICKS.defaultBlockState(),
-                    new int[]{6, F + 1, 18}, Blocks.CRACKED_STONE_BRICKS.defaultBlockState()));
+            crackedWall(ctx, 6, 17);
             tpRel(ctx, 6.5, 20.5, 180f, 0f);
             ctx.waitTicks(4);
             long mb = LogTap.mark();
@@ -8602,6 +8600,15 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         F = (int) Math.floor(rel.y + 0.01);
         println("built " + room + " at paste rotation " + rotation + "; frame " + frameString(ctx) + "; arena floor y "
                 + F + " (relative)");
+    }
+
+    /** The least a Superboom opens: a 2x2x2 of cracked brick from room block (x, F, z) up, east and south. */
+    static void crackedWall(ClientGameTestContext ctx, int x, int z) {
+        Map<int[], BlockState> wall = new java.util.HashMap<>();
+        for (int i = 0; i < 8; i++) {
+            wall.put(new int[]{x + (i & 1), F + (i >> 1 & 1), z + (i >> 2)}, Blocks.CRACKED_STONE_BRICKS.defaultBlockState());
+        }
+        setBlocks(ctx, wall);
     }
 
     /** The arena: relative x,z 4..26 cleared from F to F+8 on a stone floor at F-1, stone walls round it, and with
