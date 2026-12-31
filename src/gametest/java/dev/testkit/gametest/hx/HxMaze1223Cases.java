@@ -106,7 +106,7 @@ final class HxMaze1223Cases {
     }
 
     /** After the mod's own START handlers: what the auto did in this tick is there to read. */
-    static void hook() {
+    private static void hook() {
         if (hooked) {
             return;
         }
@@ -138,7 +138,7 @@ final class HxMaze1223Cases {
         });
     }
 
-    static int teleports() {
+    private static int teleports() {
         return (Integer) Mod.staticCall("puzzlesolvers.TeleportMazeSolverFeature", "getTeleportSeq");
     }
 
@@ -147,7 +147,7 @@ final class HxMaze1223Cases {
                 || p instanceof ServerboundMovePlayerPacket m && m.hasRotation();
     }
 
-    BlockPos at(int x, int y, int z) {
+    private BlockPos at(int x, int y, int z) {
         return new BlockPos(cr[0] + x, y, cr[1] + z);
     }
 

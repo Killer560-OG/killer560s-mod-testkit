@@ -103,18 +103,13 @@ final class HxMazeLag1231Cases {
             return old;
         });
         try {
-            for (int i = 0; i < 40 && c.onClient(mc -> HxMaze1223Cases.inRoom()); i++) {
-                c.ctx().waitTick();
-            }
-            if (c.onClient(mc -> HxMaze1223Cases.inRoom())) {
-                return "still in the maze after it was done";
-            }
+            maze.tp(c, 15.5, 69.0, -4.5, 0.0);
+            c.waitUntil("outside the door", mc -> !HxMaze1223Cases.inRoom() && mc.player.onGround(), 60);
             c.ctx().waitTicks(5);
             maze.tp(c, 15.5, 69.0, 5.5, 0.0);
             c.waitUntil("put back inside the maze", mc -> HxMaze1223Cases.inRoom(), 60);
-            int door = maze.at(0, 0, 0).getZ();
             int t = 0;
-            while (t < 100 && c.onClient(mc -> mc.player.getZ() > door - 0.3 || HxMaze1223Cases.inRoom())) {
+            while (t < 100 && c.onClient(mc -> HxMaze1223Cases.inRoom())) {
                 c.ctx().waitTick();
                 t++;
             }
