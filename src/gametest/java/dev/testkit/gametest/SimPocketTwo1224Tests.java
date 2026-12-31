@@ -239,7 +239,10 @@ public class SimPocketTwo1224Tests implements FabricClientGameTest {
         int digs = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(BREAK_OUT, "started", new Class<?>[0], new Object[0])) - digsBefore;
         System.out.println("[" + name + "] went back " + back + ", no-path trips " + failed + ", counted out " + counted
                 + ", break-outs " + digs + ", out of the pocket " + out);
-        if (failed == 0 && back == 0) {
+        // Since crypt-digout-1231 the first trip digs its own way out: nothing fails before it.
+        long shut = log.stream().filter(l -> l.contains("[Path] shut in: ")).count();
+        digs += (int) log.stream().filter(l -> l.contains("[Path] digging ")).count();
+        if (failed == 0 && back == 0 && shut == 0) {
             failures.add("no trip ever failed for want of a warp chain - not a reproduction");
         }
         if (back > 1) {

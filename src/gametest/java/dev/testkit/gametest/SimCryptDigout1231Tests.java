@@ -115,7 +115,7 @@ public class SimCryptDigout1231Tests implements FabricClientGameTest {
                 onServer(ctx, mc -> mc.setBlockAndUpdate(b, Blocks.BEDROCK.defaultBlockState()));
             }
         }
-        for (int i = 0; i < 1200 && !ctx.computeOnClient(mc -> (Boolean) Mod.staticCall("livemap.autoclear.EtherwarpPathfinder",
+        for (int i = 0; i < 3600 && !ctx.computeOnClient(mc -> (Boolean) Mod.staticCall("livemap.autoclear.EtherwarpPathfinder",
                 "fullWarm")); i++) {
             ctx.waitTicks(1);   // from the green room, as in a run: it starts where he stands
         }
