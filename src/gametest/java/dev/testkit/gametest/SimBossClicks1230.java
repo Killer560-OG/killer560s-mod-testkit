@@ -29,12 +29,12 @@ import static dev.testkit.gametest.SimBossTests.start;
 /**
  * {@code 1230-boss-simterm-clicks}: a sim terminal still opens, once, when something in the client drops the click packet
  * (a stand-in cancels attack and interact on stands named "Inactive Terminal") or a sim body stands in the line.
- * {@code 1230-simterm-clicks-server}: none of that acts on a server connection.
+ * {@code 1230-sim-clicks-server}: none of that acts on a server connection.
  */
 final class SimBossClicks1230 {
 
     static final String NAME = "1230-boss-simterm-clicks";
-    static final String SERVER = "1230-simterm-clicks-server";
+    static final String SERVER = "1230-sim-clicks-server";
     private static final String PREFS = "com.killer560.hub.roomsim.SimMenuPrefs";
     private static final String GATE = "com.killer560.hub.bosssim.BossTermClicks";
     private static final String OPENED = "terminal S2 T3 opened";
@@ -228,10 +228,7 @@ final class SimBossClicks1230 {
             who = ctx.computeOnClient(mc -> (String) ((List<?>) ModUnderTest.staticCall(
                     "com.killer560.hub.roomsim.SimTeammates", "names")).get(0));
             String name = who;
-            ctx.computeOnClient(mc -> mc.getSingleplayerServer().submit(() -> ModUnderTest.staticCall(
-                    "com.killer560.hub.roomsim.SimTeammates", "moveForTest",
-                    new Class<?>[]{String.class, double.class, double.class, double.class},
-                    new Object[]{name, mid.x, mid.y - 1.0, mid.z}))).join();
+            SimLeap1116.move(ctx, name, mid.x, mid.y - 1.0, mid.z, 0f);
         } else {
             SimBossTests.command(ctx, "summon minecraft:wither " + at(mid, -2) + " {NoAI:1b,Silent:1b,NoGravity:1b,Tags:[\"byst\"]}");
         }
@@ -244,10 +241,7 @@ final class SimBossClicks1230 {
         held(ctx, f, what + " held right");
         if (teammate) {
             String name = who;
-            ctx.computeOnClient(mc -> mc.getSingleplayerServer().submit(() -> ModUnderTest.staticCall(
-                    "com.killer560.hub.roomsim.SimTeammates", "moveForTest",
-                    new Class<?>[]{String.class, double.class, double.class, double.class},
-                    new Object[]{name, 39.5, 109.0, 123.5}))).join();
+            SimLeap1116.move(ctx, name, 39.5, 109.0, 123.5, 0f);
         } else {
             SimBossTests.command(ctx, "kill @e[tag=byst]");
         }
