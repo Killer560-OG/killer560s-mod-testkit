@@ -79,6 +79,63 @@ public class SimWaterWalk1230Tests implements FabricClientGameTest {
     private static final Pattern SENT = Pattern.compile("Water: walking onto .* (\\d+) until due\\), no warp tick=(\\d+)");
     private static final Pattern OVER = Pattern.compile("Water: walk onto .* over - arrived tick=(\\d+)");
 
+    /**
+     * Each timed click against both clocks: {@code late} server ticks after its own, {@code held} client ticks after the first
+     * one that saw it due, {@code step} how far the server clock moved in that first one (over 1: the lever came due late).
+     */
+    private static final class ServerClock {
+        private static final String SOLVER = "com.killer560.hub.puzzlesolvers.WaterSolverFeature";
+        private static volatile ServerClock on;
+        private static boolean hooked;
+        private final List<String> clicks = new ArrayList<>();
+        private long ticks, dueSeen = -1, step, last = -1;
+        private int counted;
+        private Object next;
+        int worstHeld;
+
+        void begin() {
+            if (!hooked) {
+                hooked = true;
+                net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+                    ServerClock c = on;
+                    if (c != null) c.tick();
+                });
+            }
+            on = this;
+        }
+
+        private synchronized void tick() {
+            ticks++;
+            int now = (Integer) ModUnderTest.staticCall(SOLVER, "getCountedClicks");
+            long server = (Long) ModUnderTest.staticCall(SOLVER, "getTickCounter");
+            long opened = (Long) ModUnderTest.staticCall(SOLVER, "getOpenedWaterTick");
+            if (next != null && opened != -1) {
+                double time = (Double) ModUnderTest.call(next, "time", new Class<?>[0], new Object[0]);
+                long due = opened + Math.round(time * 20.0);
+                if (time > 0 && server >= due) {
+                    if (dueSeen < 0) {
+                        dueSeen = ticks;
+                        step = server - last;
+                    }
+                    if (now > counted) {
+                        long held = ticks - dueSeen;
+                        worstHeld = (int) Math.max(worstHeld, held);
+                        clicks.add((server - due) + "/" + held + "/" + step);
+                    }
+                }
+            }
+            if (now > counted) dueSeen = -1;
+            counted = now;
+            last = server;
+            next = ModUnderTest.staticCall(SOLVER, "nextClick");
+        }
+
+        @Override
+        public synchronized String toString() {
+            return "late/held/step=" + clicks;
+        }
+    }
+
     /** The board's own checks, and what the run cost: warps, walks, each lever's tick and the chest's. */
     private static final class Count extends SolveExtra {
         private static final Pattern LATE = Pattern.compile("\\((\\d+) tick\\(s\\) late\\)");
@@ -91,6 +148,7 @@ public class SimWaterWalk1230Tests implements FabricClientGameTest {
         private final boolean judged;
         private long chestAfter = -1;
         private String line = "";
+        private final ServerClock clock = new ServerClock();
 
         Count(SolveExtra inner, int board, int ping, boolean judged) {
             this.inner = inner;
@@ -103,10 +161,12 @@ public class SimWaterWalk1230Tests implements FabricClientGameTest {
         void begin(String name, long mark) {
             super.begin(name, mark);
             inner.begin(name, mark);
+            clock.begin();
         }
 
         @Override
         void end() {
+            ServerClock.on = null;
             inner.end();
         }
 
@@ -182,6 +242,7 @@ public class SimWaterWalk1230Tests implements FabricClientGameTest {
             }
             line = "WATERWALK " + name + " warps=" + warps + " walks=" + walks + " firstClick=" + water + " levers=" + after
                     + " chest=" + chestAfter + " solvedAt=" + solvedAt + " worstLate=" + worstLate + " margin=" + margin + " solved=" + (solvedAt >= 0);
+            line += " " + clock;
             System.out.println(line);
             String wrong = inner.verdict(ctx, solvedAt);
             if (wrong != null || !judged) {
@@ -190,9 +251,9 @@ public class SimWaterWalk1230Tests implements FabricClientGameTest {
             if (solvedAt < 0) return null; // the general verdict names it
             if (walks == 0) return "no walk between levers on a board with room for one: " + line;
             if (warps > MOST_WARPS[board]) return warps + " warps (want " + MOST_WARPS[board] + " at most): " + line;
-            // a walk is the walk's own fault only if it ends close to its lever; the sim's server clock alone runs 2 ticks late
             if (margin < 3) return "a walk ended " + margin + " ticks before what it was for: " + line;
-            if (worstLate > 2) return "a timed lever was " + worstLate + " ticks late: " + line;
+            // the server clock the levers are timed by can step 2 at once, so lateness is counted in his own ticks
+            if (clock.worstHeld > 1) return "a lever was clicked " + clock.worstHeld + " client ticks after it was due: " + line;
             return null;
         }
 
