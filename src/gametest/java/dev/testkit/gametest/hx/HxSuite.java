@@ -345,6 +345,7 @@ public class HxSuite implements FabricClientGameTest {
                     PartyWords1229Cases.register(s);
                     HxHypLanding1229Cases.register(s);
                     HxPlain1230Cases.register(s);
+                    HxCorrections1231Cases.register(s);
                     HxAhead1230Cases.register(s);
                     HxLagCost1225Cases.register(s); // 1225-hx-lag-cost (mod lagcost-1225)
                     HxOfficerCmd1118Cases.register(s);
