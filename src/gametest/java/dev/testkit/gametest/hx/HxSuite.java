@@ -422,6 +422,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxCover1225Cases.register(s); // 1225-hx-* (fullusage-cover-1225: /breakeraura, score party lines)
                     HxCover2Sends1223Cases.register(s); // 1223-hx-*, 1223-same-abilitykeys-* (tkcover2-1222)
                     HxMapInfo1225Cases.register(s); // 1225-hx-mapinfo-* (mod mapinfo-slow-1225)
+                    HxManaSplit1230Cases.register(s); // 1230-hx-manahand-split (mod mana-hold-gaps-1230)
                 });
     }
 }
