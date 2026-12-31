@@ -15,7 +15,7 @@ import java.util.Map;
  * 62-argrim-1230-acwalkout* (mod ac-walkout-cut-1230). He stands in a fence post's block, which no warp leaves, and Auto
  * Clear has a mob 18 blocks off: the walk out it starts must be finished before anything new is planned, and a walk that was
  * cut off (a screen, a server teleport) is walked again. {@code -same-*}: his action from the tick the walk starts.
- * {@code 62-logic-1230-acwalkout-keyflag}: a cut walk to the key does not count as the key's one walk.
+ * {@code 62-argrim-1230-acwalkout-keyflag}: a cut walk to the key does not count as the key's one walk.
  */
 final class AcWalkOut1230Cases {
 
@@ -39,7 +39,7 @@ final class AcWalkOut1230Cases {
         Pairs1222.both(s, "62-argrim-1230-acwalkout-same-attack", c -> row(c, SameTick.Act.ATTACK, null));
         Pairs1222.both(s, "62-argrim-1230-acwalkout-same-swap", c -> row(c, SameTick.Act.SWAP, null));
         Pairs1222.both(s, "62-argrim-1230-acwalkout-same-openclick", c -> row(c, SameTick.Act.OPEN_CLICK, null));
-        s.test("62-logic-1230-acwalkout-keyflag", AcWalkOut1230Cases::keyFlag);
+        s.test("62-argrim-1230-acwalkout-keyflag", AcWalkOut1230Cases::keyFlag);
     }
 
     private static void row(Session c, SameTick.Act act, String then) {
