@@ -123,9 +123,28 @@ public class SimGapStale1231Tests implements FabricClientGameTest {
                 return "";
             }
         }
-        List<Line> log = SimAutoCryptPrince1225Tests.run(ctx, name, "", 3000, false, bad,
-                l -> SimAutoCryptPrince1225Tests.cleared(l, ROOMS) && l.get(l.size() - 1).tick()
-                        > l.get(SimAutoCryptPrince1225Tests.at(l, 0, "[Sim] room cleared: ")).tick() + 100);
+        // His tomb is known before the first decision, as it is after a few rooms of a real run: only then a plan holds his step.
+        long mark = LogTap.mark();
+        for (int i = 0; i < 40 && LogTap.since(mark).stream().noneMatch(l -> l.contains("a Prince's tomb in " + ROOM)); i++) {
+            ctx.runOnClient(mc -> Mod.staticCall("autosecret.AutoCrypt", "learn", mc.level,
+                    Mod.staticCall("livemap.DungeonLayout", "capture"), Mod.staticCall("livemap.RoomStatus", "rooms")));
+            ctx.waitTicks(1);
+        }
+        if (LogTap.since(mark).stream().noneMatch(l -> l.contains("a Prince's tomb in " + ROOM))) {
+            bad.add("the tomb in " + ROOM + " was not found");
+            return "";
+        }
+        boolean[] looked = {!quiz};
+        List<Line> log = SimAutoCryptPrince1225Tests.run(ctx, name, "", 3000, false, bad, l -> {
+            if (!looked[0]) {
+                looked[0] = true;
+                // What a decision before the Quiz leaves behind: Quiz First goes there without one when it is open from the start.
+                ctx.runOnClient(mc -> Mod.staticCall("autosecret.AutoCrypt", "look",
+                        Mod.staticCall("livemap.DungeonLayout", "capture"), Mod.staticCall("livemap.RoomStatus", "rooms"), Map.of()));
+            }
+            return SimAutoCryptPrince1225Tests.cleared(l, ROOMS) && l.get(l.size() - 1).tick()
+                        > l.get(SimAutoCryptPrince1225Tests.at(l, 0, "[Sim] room cleared: ")).tick() + 100;
+        });
         int fell = SimAutoCryptPrince1225Tests.at(log, 0, SimAutoCryptPrince1225Tests.PRINCE_FELL);
         int clear = SimAutoCryptPrince1225Tests.at(log, 0, "[Sim] room cleared: " + ROOM + " (");
         if (fell < 0 || clear < 0) {
