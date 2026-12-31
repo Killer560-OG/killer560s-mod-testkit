@@ -26,13 +26,11 @@ public class ItemLetGo1231LogicTests implements FabricClientGameTest {
         List<String> bad = new ArrayList<>();
         ctx.runOnClient(mc -> {
             try {
-                for (int t : new int[]{0, 5, 8, 9, 12}) {
-                    expect(bad, "room left, " + t + " ticks", may(10, t), true);
+                for (int t : new int[]{0, 5, 8, 9}) {
+                    expect(bad, t + " ticks", may(t), true);
                 }
-                expect(bad, "room left, 13 ticks", may(10, 13), false);
-                expect(bad, "room left, 200 ticks", may(1, 200), false);
-                expect(bad, "full, 9 ticks", may(0, 9), true);
-                expect(bad, "full, 10 ticks", may(0, 10), false);
+                expect(bad, "10 ticks", may(10), false);
+                expect(bad, "200 ticks", may(200), false);
                 expect(bad, "2 blocks beside", in(2, 0, 0), true);
                 expect(bad, "3 blocks beside", in(3, 0, 0), true);
                 expect(bad, "3 and 3 across", in(3, 0, 3), true);
@@ -49,8 +47,8 @@ public class ItemLetGo1231LogicTests implements FabricClientGameTest {
         System.out.println("[" + NAME + "] PASS");
     }
 
-    private static boolean may(int free, long waited) {
-        return (Boolean) ModUnderTest.staticCall(ROOM, "magnetMayTake", new Class<?>[]{int.class, long.class}, new Object[]{free, waited});
+    private static boolean may(long waited) {
+        return (Boolean) ModUnderTest.staticCall(ROOM, "magnetMayTake", new Class<?>[]{long.class}, new Object[]{waited});
     }
 
     /** An item on the block at this offset from the one he stands on. */

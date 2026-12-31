@@ -10,6 +10,8 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * item-letgo-1231: #2 of a route Auto Secret drives waits for the item secret 3 blocks beside it, past vanilla's pickup reach
@@ -26,6 +28,9 @@ final class SimArItemLetGo1231 {
 
     private static final String EXECUTOR = "com.killer560.hub.autoroutes.RouteExecutor";
     private static final int STAYS_MAX = 18;
+    /** The most ticks of that the wait itself may take, as the mod logs them; the sneak and the warp are the rest. */
+    private static final int WAIT_MAX = 11;
+    private static final Pattern LET_GO = Pattern.compile("await let go at 0/1 secrets after (\\d+) tick");
     private static final int NEVER = 32767;
 
     private SimArItemLetGo1231() {
@@ -67,13 +72,15 @@ final class SimArItemLetGo1231 {
             land(ctx);
             spawn(ctx, NEVER);
             int first = goesOn(ctx);
+            int held = letGoAfter(m);
             SimAutoRoutesTests.stopRoute(ctx);
             forget(ctx);
             long m2 = LogTap.mark();
             land(ctx);
             int second = goesOn(ctx);
-            say(m, "stays", "went on after " + first + " tick(s), on the next run after " + second);
+            say(m, "stays", "let go after " + held + " tick(s), went on after " + first + ", on the next run after " + second);
             SimAutoRoutesTests.check(!SimAutoRoutesTests.logHas(m, "item picked up by you"), "he took the item - the case proves nothing");
+            SimAutoRoutesTests.check(held >= 0 && held <= WAIT_MAX, "#2 let go of an item that never comes after " + held + " tick(s)");
             SimAutoRoutesTests.check(first >= 0 && first <= STAYS_MAX, "#2 waited " + first + " tick(s) for an item that never comes");
             SimAutoRoutesTests.check(SimAutoRoutesTests.logHas(m2, "lies out of your pickup reach") && second >= 0 && second <= 8,
                     "#2 waited " + second + " tick(s) again for the item it had given up");
@@ -127,6 +134,12 @@ final class SimArItemLetGo1231 {
         ctx.waitTicks(10);
         SimAutoRoutesTests.tpRel(ctx, 6.5, 6.5, -90f, 30f);
         SimAutoRoutesTests.check(SimAutoRoutesTests.waitLanded(ctx, 14, 6, 80) != null, "#1 never warped him onto #2");
+    }
+
+    /** Ticks the mod says it waited before it let the item go, or -1. */
+    private static int letGoAfter(long mark) {
+        return LogTap.since(mark).stream().map(LET_GO::matcher).filter(Matcher::find).mapToInt(x -> Integer.parseInt(x.group(1)))
+                .findFirst().orElse(-1);
     }
 
     /** Ticks until #2 warped on, or -1. */
