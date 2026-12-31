@@ -206,7 +206,7 @@ public final class SimSweepOwed1228Tests implements FabricClientGameTest {
         long mark = LogTap.mark();
         ctx.runOnClient(mc -> {
             check((Boolean) ModUnderTest.staticCall(AS, "startAutopilot"), "Autopilot refused to start");
-            // Every clear, puzzle and trap of the plan is behind him; the owed one was left at its last death 55 ticks ago.
+            // Every clear, puzzle and trap of the plan is behind him.
             Set<String> clears = (Set<String>) Mod.field(AS, "clearsDone");
             Set<String> puzzles = (Set<String>) Mod.field(AS, "puzzlesDone");
             for (SimAutopilotTests.Status s : rooms) {
@@ -216,17 +216,13 @@ public final class SimSweepOwed1228Tests implements FabricClientGameTest {
                     ((Set<String>) Mod.field(AS, "secreted")).add(s.name());
                 }
             }
-            if (OWED.equals(name)) {
-                ((Map<String, long[]>) Mod.field(AUTO, "handedBack")).put(room, new long[]{
-                        ((Number) ModUnderTest.staticCall("com.killer560.hub.livemap.autoclear.ClearExecutor", "clientTick")).longValue() - 50,
-                        ((Number) ModUnderTest.staticCall("com.killer560.hub.util.ServerLag", "mark")).longValue()});
-            }
         });
         List<String> picks = new ArrayList<>();
         boolean usedUp = false;
         boolean back = false;
         String afterBack = null;
         int seen = 0;
+        boolean left = false;
         for (int t = 0; t < 1600 && afterBack == null && !(KEPT.equals(name) && picks.size() >= 4); t++) {
             ctx.waitTicks(1);
             List<String> log = LogTap.since(mark);
@@ -245,6 +241,14 @@ public final class SimSweepOwed1228Tests implements FabricClientGameTest {
                         afterBack = m.group(3) + " " + m.group(4);
                     }
                 }
+            }
+            // The owed room was left at its last death 50 ticks ago, put once the spare secrets have begun: before that
+            // its mobs, all still standing here, can load after it and take it back before the sweep starts.
+            if (OWED.equals(name) && !left && !picks.isEmpty()) {
+                left = true;
+                ctx.runOnClient(mc -> ((Map<String, long[]>) Mod.field(AUTO, "handedBack")).put(room, new long[]{
+                        ((Number) ModUnderTest.staticCall("com.killer560.hub.livemap.autoclear.ClearExecutor", "clientTick")).longValue() - 50,
+                        ((Number) ModUnderTest.staticCall("com.killer560.hub.util.ServerLag", "mark")).longValue()}));
             }
         }
         String got = String.format(Locale.ROOT, "owed room %s (%.0f blocks away), picks %s", room, far, picks);
