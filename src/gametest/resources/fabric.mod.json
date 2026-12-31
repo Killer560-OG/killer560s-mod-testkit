@@ -147,6 +147,7 @@
 			"dev.testkit.gametest.ModScreensLogicTests",
 			"dev.testkit.gametest.HudConfig1216LogicTests",
 			"dev.testkit.gametest.HypBreaks1129LogicTests",
+			"dev.testkit.gametest.ItemLetGo1231LogicTests",
 			"dev.testkit.gametest.ApEstimateReplayLogicTests",
 			"dev.testkit.gametest.RoomCostsLogicTests",
 			"dev.testkit.gametest.RoomOrder1018LogicTests",
