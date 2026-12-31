@@ -112,7 +112,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             // boom-eye-1020: a stack's booms aim at the block they were recorded on, whatever eye the warp's sneak leaves
             "96-ar-1020-boomsneak",
             // sarcophagus-boom-nochange-1126: a boom the server drops while its cracked wall stands is sent again; one with nothing to blow is not
-            "96-ar-1126-boomdrop", "96-ar-1126-boomgone", "96-ar-1203-waterfallbrick",
+            "96-ar-1126-boomdrop", "96-ar-1126-boomgone", "96-ar-1203-waterfallbrick", "96-ar-1231-goneblock",
             "96-ar-1223-boomcool", "96-ar-1223-boomempty",
             "96-ar-398-offnode", "96-ar-398-regrow",
             // ar-nodes block (mod ar-nodes, 2026-10-11): run before 96-ar-edit's Go To, like the cases above.
@@ -419,6 +419,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "96-ar-1223-boomcool" -> caseBoomDrop(ctx, "cool");
                         case "96-ar-1223-boomempty" -> caseBoomDrop(ctx, "empty");
                         case "96-ar-1203-waterfallbrick" -> caseWaterfallBrick(ctx);
+                        case "96-ar-1231-goneblock" -> caseGoneBlock(ctx);
                         case "96-ar-1016-eaten" -> caseEatenHop(ctx);
                         case "1126-arstuck-spendloop" -> caseSpendLoop(ctx);
                         case "96-ar-1016-carry" -> ArMainServerCases.carryPastAwaitless(ctx);
@@ -3878,6 +3879,60 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 }
                 if (sends > 2 || again != 0) {
                     problems.add("run " + run + ": " + sends + " boom click(s), " + again + " resend(s); no resend expected");
+                }
+            }
+        } finally {
+            try {
+                stopRoute(ctx);
+            } catch (Throwable ignored) {
+                // the rebuild below matters more
+            }
+            room = saved;
+            buildRoom(ctx, 0);
+        }
+        check(problems.isEmpty(), String.join("; ", problems));
+    }
+
+    /**
+     * Another player opened Waterfall's wall before he came: the BOOM and the DUNGEON_BREAKER node for it are both done in the tick the
+     * route starts, with no boom sent and no breaker charge asked for (it has none). With the wall standing the same boom still goes out.
+     */
+    private void caseGoneBlock(ClientGameTestContext ctx) {
+        String saved = room;
+        List<String> problems = new ArrayList<>();
+        String boom = "{\"type\":\"BOOM\",\"x\":44.5,\"y\":44.0,\"z\":27.5,\"yaw\":-99.48,\"pitch\":14.21,\"at\":0,\"start\":true}";
+        String dig = "{\"type\":\"DUNGEON_BREAKER\",\"x\":44.5,\"y\":44.0,\"z\":27.5,\"yaw\":-99.48,\"pitch\":14.21,\"at\":0,"
+                + "\"blocks\":[\"47 44 27\",\"47 45 27\",\"47 44 28\",\"47 45 28\"]}";
+        try {
+            for (boolean open : new boolean[]{true, false}) {
+                room = "Waterfall";
+                buildRoom(ctx, 0);
+                resetRoutes(ctx);
+                giveHotbar(ctx);
+                if (open) {
+                    Map<int[], BlockState> air = new HashMap<>();
+                    for (int i = 0; i < 16; i++) {
+                        air.put(new int[]{47 + (i & 1), 44 + ((i >> 1) & 3), 27 + (i >> 3)}, Blocks.AIR.defaultBlockState());
+                    }
+                    setBlocks(ctx, air);
+                    ctx.waitTicks(5);
+                }
+                List<String> l = waterfallRun(ctx, open ? List.of(boom, dig) : List.of(boom));
+                long sends = l.stream().filter(x -> x.contains("BOOM: START+ABORT dig sent")).count();
+                List<String> at = new ArrayList<>();
+                for (String x : l) {
+                    java.util.regex.Matcher m = java.util.regex.Pattern.compile("Node #(\\d) (BOOM|DUNGEON_BREAKER) (?:begins:.*run tick (\\d+)|acted (\\d+) tick)")
+                            .matcher(x);
+                    if (m.find()) {
+                        at.add("#" + m.group(1) + (m.group(3) != null ? " begins at " + m.group(3) : " acted after " + m.group(4)));
+                    }
+                }
+                println("goneblock wall " + (open ? "open" : "standing") + ": boom clicks " + sends + ", " + at);
+                if (sends != (open ? 0 : 1)) {
+                    problems.add((open ? "open" : "standing") + " wall: " + sends + " boom click(s)");
+                }
+                if (open && !at.equals(List.of("#1 begins at 0", "#1 acted after 0", "#2 begins at 0", "#2 acted after 0"))) {
+                    problems.add("open wall: the two nodes were not both done in the first tick: " + at);
                 }
             }
         } finally {
