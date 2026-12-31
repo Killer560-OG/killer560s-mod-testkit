@@ -99,7 +99,7 @@ final class PickupCrouch1230Cases {
                 ctx.waitTicks(20);   // well past the ticks a secret click's sneak is kept for
                 c.server().command("execute at @p run summon minecraft:item ~ ~"
                         + (where == Where.ABOVE_CROUCH ? "2.15" : "0.1") + " ~ {Item:{id:\"minecraft:stone\",count:1,"
-                        + "components:{\"minecraft:custom_name\":\"Decoy\"}},PickupDelay:" + (early && act != SameTick.Act.OPEN_CLICK ? "4" : "0") + "s,NoGravity:1b,Motion:[0d,0d,0d]}");
+                        + "components:{\"minecraft:custom_name\":\"Decoy\"}},PickupDelay:" + (!early ? "0" : act == SameTick.Act.OPEN_CLICK ? "2" : "4") + "s,NoGravity:1b,Motion:[0d,0d,0d]}");
                 if (act == SameTick.Act.TP && i == 0) {
                     c.server().command("execute as @a at @s run tp @s ~ ~ ~");
                 }
