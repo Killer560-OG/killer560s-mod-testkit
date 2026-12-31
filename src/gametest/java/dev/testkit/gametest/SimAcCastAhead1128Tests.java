@@ -20,7 +20,11 @@ import net.minecraft.world.phys.Vec3;
 
 import java.lang.reflect.Field;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Mod ac-cast-ahead-1128 (killer560's 11-27 11:18 PM run, ledger item 4: about 99 ticks stood after the last warp of 37
@@ -120,7 +124,7 @@ public class SimAcCastAhead1128Tests implements FabricClientGameTest {
         }
     }
 
-    private void run(ClientGameTestContext ctx, String name, boolean blocked) {
+    void run(ClientGameTestContext ctx, String name, boolean blocked) {
         if (!Ap3Crystal1109Cases.cheatBuild()) {
             legitRow(ctx, name);
             return;
@@ -180,7 +184,7 @@ public class SimAcCastAhead1128Tests implements FabricClientGameTest {
             clickedTick = -1;
             clicksMade = 0;
             aheadClicked = 0;
-            lagWanted = name.equals(GO_ON) || clickOn;
+            lagWanted = goOn(name) || clickOn;
             probing = true;
         });
         List<SimAutoClearSpeedTests.RoomTime> rooms = new ArrayList<>();
@@ -220,11 +224,11 @@ public class SimAcCastAhead1128Tests implements FabricClientGameTest {
         int[] w = ctx.computeOnClient(mc -> NEXT_WARP.clone());
         println(name, "RESULT trips from a landing in flight " + (trips0 < 0 ? "none (no counter)" : tripsAhead)
                 + "; cast ahead to next warp, ticks 1:" + w[1] + " 2:" + w[2] + " 3:" + w[3] + " 4:" + w[4] + " 5+:" + w[5]);
-        if (name.equals(GO_ON) && (trips0 < 0 || tripsAhead < MIN_TRIPS_AHEAD || w[1] < MIN_TRIPS_AHEAD)) {
+        if (goOn(name) && (trips0 < 0 || tripsAhead < MIN_TRIPS_AHEAD || w[1] < MIN_TRIPS_AHEAD)) {
             problems.add("trips from a landing in flight " + (trips0 < 0 ? "none" : tripsAhead) + ", warps on the tick after a"
                     + " cast ahead " + w[1] + ", want at least " + MIN_TRIPS_AHEAD + " of each");
         }
-        if (name.equals(GO_ON)) {
+        if (goOn(name)) {
             long again = LogTap.since(m).stream().filter(SimAcCastAhead1128Tests::searchedAgain).count();
             println(name, "RESULT paths searched ahead and thrown away for a trip to the same block " + again);
             if (again > 0) {
@@ -234,6 +238,11 @@ public class SimAcCastAhead1128Tests implements FabricClientGameTest {
             println(name, "RESULT casts across that waited for a landing its cast had already gone ahead of " + across);
             if (across > 1) {   // 4 or 5 before roomkill-worst-1228, 0 since
                 problems.add(across + " casts across waited for the landing where one warp reaches the same mobs");
+            }
+            int waited = goOnsThatWaited(LogTap.since(m));
+            println(name, "RESULT trips from a landing that waited a tick or more for their way-out check " + waited);
+            if (name.equals(SimAcGoOnExit1231Tests.NAME) && waited > 3) {   // 6 to 11 asked on the tick they leave in
+                problems.add(waited + " trips from a landing waited for a way-out check the cast's tick could have asked");
             }
         }
         long notCleared = rooms.stream().filter(r -> !r.cleared()).count();
@@ -291,6 +300,11 @@ public class SimAcCastAhead1128Tests implements FabricClientGameTest {
             throw new AssertionError(problems.size() + " problem(s): " + String.join("; ", problems));
         }
         println(name, "PASS");
+    }
+
+    /** {@code 1228-sim-ac-goonahead} and the same run with slow way-out checks ({@link SimAcGoOnExit1231Tests}). */
+    private static boolean goOn(String name) {
+        return name.equals(GO_ON) || name.equals(SimAcGoOnExit1231Tests.NAME);
     }
 
     /** A static int counter of the mod, or -1 on a jar without it (origin). */
@@ -429,6 +443,26 @@ public class SimAcCastAhead1128Tests implements FabricClientGameTest {
             } else if (l.contains("[AutoClear] Wither Impact (room plan) toward ")) {
                 n += left ? 1 : 0;
                 left = false;
+            }
+        }
+        return n;
+    }
+
+    /** Trips from a landing whose stand's way-out verdict came a tick or more late, after the go-on could have left. */
+    private static int goOnsThatWaited(List<String> log) {
+        Pattern late = Pattern.compile("way out of (-?\\d+, -?\\d+, -?\\d+) back to .*answered [1-9]");
+        Set<String> since = new HashSet<>();
+        int n = 0;
+        for (String l : log) {
+            Matcher m = late.matcher(l);
+            if (l.contains("left to the Wither Impact just sent - going on") || l.contains("[Path] arrived")) {
+                since.clear();
+            } else if (m.find()) {
+                since.add(m.group(1));
+            } else if (l.contains("[Path] going on to ")) {
+                String to = l.substring(l.indexOf("going on to ") + 12, l.indexOf(" from the landing"));
+                n += since.contains(to) ? 1 : 0;
+                since.clear();
             }
         }
         return n;
