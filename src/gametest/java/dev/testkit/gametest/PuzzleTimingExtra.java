@@ -40,7 +40,7 @@ import java.util.function.Function;
  */
 final class PuzzleTimingExtra extends SolveExtra {
 
-    enum Kind { CLICK, WARP, SHOT, MAP_WARP, SHIFT_DOWN, SHIFT_UP, LAND, READY, CAMERA_WAIT, VOLLEY_START, VOLLEY_END, GATE, BROKE }
+    enum Kind { CLICK, WARP, SHOT, MAP_WARP, SHIFT_DOWN, SHIFT_UP, LAND, READY, CAMERA_WAIT, VOLLEY_START, VOLLEY_END, GATE, BROKE, MENDED }
 
     record Ev(long tick, Kind kind, String info) {
     }
@@ -150,6 +150,22 @@ final class PuzzleTimingExtra extends SolveExtra {
         return this;
     }
 
+    /** Whether an ice section was broken (from the auto noticing it until its ice was back) anywhere in {@code from..to}. */
+    private static boolean brokenBetween(List<Ev> ev, long from, long to) {
+        long broke = Long.MAX_VALUE;
+        for (Ev b : ev) {
+            if (b.kind() == Kind.BROKE) {
+                broke = b.tick();
+            } else if (b.kind() == Kind.MENDED) {
+                if (broke <= to && b.tick() >= from) {
+                    return true;
+                }
+                broke = Long.MAX_VALUE;
+            }
+        }
+        return broke <= to;
+    }
+
     @Override
     void begin(String name, long mark) {
         super.begin(name, mark);
@@ -212,6 +228,9 @@ final class PuzzleTimingExtra extends SolveExtra {
                 // At delay 1 with Adaptive off two hops may share a server tick and break an ice section, as on Hypixel.
                 if (l.contains("[AutoIceFill] recovery: section") && l.contains(" broke (")) {
                     add(t, Kind.BROKE, "ice section broke");
+                }
+                if (l.contains("[AutoIceFill] recovery: section") && l.contains(" regenerated after ")) {
+                    add(t, Kind.MENDED, "ice section back");
                 }
                 if (l.contains("shot made no arrow")) {
                     noArrowLines++;
@@ -606,15 +625,12 @@ final class PuzzleTimingExtra extends SolveExtra {
                         // (docs/LESSONS-AUTOMATION.md), not the auto's - not judged here.
                         break;
                     }
-                    if (ev.stream().anyMatch(b -> b.kind() == Kind.BROKE && b.tick() == e.tick())) {
-                        break;
-                    }
                     long ready = e.tick();
                     String why = "landing at " + e.tick();
                     for (int j = i + 1; j < ev.size(); j++) {
                         Ev n = ev.get(j);
-                        if (n.kind() == Kind.LAND || n.kind() == Kind.BROKE) {
-                            break; // a broken section's wait for its ice is the room's, not the auto's
+                        if (n.kind() == Kind.LAND) {
+                            break;
                         }
                         if (n.kind() == Kind.READY) {
                             ready = n.tick();
@@ -640,6 +656,9 @@ final class PuzzleTimingExtra extends SolveExtra {
                                     ready = g;
                                     why += ", the walkway cleared at " + g;
                                 }
+                            }
+                            if (brokenBetween(ev, e.tick(), n.tick())) {
+                                break; // a broken section's wait for its ice is the room's, not the auto's
                             }
                             landAct.add(n.tick() - ready, why + " -> " + n.kind().name().toLowerCase(Locale.ROOT)
                                     + " at " + n.tick());
