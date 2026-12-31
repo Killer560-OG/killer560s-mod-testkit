@@ -57,7 +57,12 @@ public class SimThreadTests implements FabricClientGameTest {
         ctx.waitTicks(40);
         ctx.runOnClient(mc -> ModUnderTest.turnOff("com.killer560.hub.auction.AuctionConfig", "setAhEnabled"));
         if (SimMapTests.copyRoomsForOthers() < 20) {
-            Scenario.skipped("97-sim-threads", "needs real room captures and room database");
+            if (doGoto) {
+                Scenario.skipped(GOTO, "needs real room captures and room database");
+            }
+            if (doLeave) {
+                Scenario.skipped(LEAVE, "needs real room captures and room database");
+            }
             return;
         }
         Scenario.ensureRoomDatabase(ctx);

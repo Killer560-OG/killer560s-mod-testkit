@@ -97,7 +97,7 @@ public class SimPredictHypixelTests implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
-        mode = !Scenario.skip(NAME) ? NAME : !Scenario.skip(PINNED) ? PINNED : !Scenario.skip(SWEEP) ? SWEEP
+        mode = !Scenario.skip(NAME, R_FRESH, R_CORRIDOR, R_WALK, R_LATE) ? NAME : !Scenario.skip(PINNED) ? PINNED : !Scenario.skip(SWEEP) ? SWEEP
                 : !Scenario.skip(REBUILD) ? REBUILD : null;
         if (System.getProperty("testkit.scenario", "").isBlank() || mode == null) {
             return;

@@ -63,7 +63,7 @@ public class SimMapRunStartTests implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
-        if (Scenario.skip(NAME)) {
+        if (Scenario.skip(NAME, R_SAME, R_OUTLINE, R_ROWS, R_SAVED)) {
             return;
         }
         ModUnderTest.require("killer560smod");

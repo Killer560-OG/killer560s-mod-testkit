@@ -64,7 +64,7 @@ public class StreamSafeMapTests implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
-        if (Scenario.skip(NAME)) {
+        if (Scenario.skip(NAME, R_GAME, R_MIMIC, R_WINDOW, R_OVERLAY, R_CAPTURE, R_OFF, R_LEGIT)) {
             return;
         }
         ModUnderTest.require("killer560smod");

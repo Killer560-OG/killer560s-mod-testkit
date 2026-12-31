@@ -299,26 +299,23 @@ public final class Scenario {
         return false;
     }
 
-    public static boolean skip(String name) {
+    private static boolean selects(String name) {
         String filter = System.getProperty("testkit.scenario", "");
+        return !excluded(name) && (filter.isBlank()
+                || java.util.Arrays.stream(filter.split(",")).anyMatch(part -> !part.isBlank() && name.contains(part.trim())));
+    }
+
+    public static boolean skip(String name, String... rows) {
         if (ScenarioList.active()) {
-            // List mode (-PlistScenarios): say whether the filter selects this name, and skip it either way.
-            boolean selected = filter.isBlank();
-            for (String part : filter.split(",")) {
-                if (!part.isBlank() && name.contains(part.trim())) {
-                    selected = true;
-                }
+            // List mode (-PlistScenarios): say whether the filter selects each name, and skip it either way.
+            ScenarioList.record(name, selects(name) ? "all" : "no", "scenario");
+            for (String row : rows) {
+                ScenarioList.record(row, selects(row) ? "all" : "no", "scenario");
             }
-            ScenarioList.record(name, selected && !excluded(name) ? "all" : "no", "scenario");
             return true;
         }
-        boolean selected = filter.isBlank();
-        for (String part : filter.split(",")) {
-            if (!part.isBlank() && name.contains(part.trim())) {
-                selected = true;
-            }
-        }
-        if (!selected || excluded(name)) {
+        // rows: the verdict rows the class reports beside its own name, so each one starts it by name too.
+        if (excluded(name) || !(selects(name) || java.util.Arrays.stream(rows).anyMatch(Scenario::selects))) {
             return true;
         }
         if (legitSkip(name)) {
