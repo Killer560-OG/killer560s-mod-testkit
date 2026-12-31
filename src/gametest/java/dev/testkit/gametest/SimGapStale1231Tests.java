@@ -57,7 +57,13 @@ public class SimGapStale1231Tests implements FabricClientGameTest {
             Report.caseStarted(name);
             List<String> bad = new ArrayList<>();
             String detail = "";
+            List<AutoCloseable> back = new ArrayList<>();
             try {
+                // Only with these is the run played on weighed in a wait.
+                ctx.runOnClient(mc -> {
+                    back.add(Mod.with("autosecret.AutoSecretConfig", "SkipUnneededSecrets", true));
+                    back.add(Mod.with("autosecret.AutoSecretConfig", "ClearBeforeSecret", false));
+                });
                 SimAutoSecretTests.writeRoutes(ctx, Map.of());
                 detail = gap(ctx, name, bad);
             } catch (Throwable t) {
@@ -66,6 +72,13 @@ public class SimGapStale1231Tests implements FabricClientGameTest {
             } finally {
                 ctx.runOnClient(mc -> {
                     SimAutoCryptPrince1225Tests.stop();
+                    for (AutoCloseable c : back) {
+                        try {
+                            c.close();
+                        } catch (Exception e) {
+                            bad.add("a setting was not put back: " + e);
+                        }
+                    }
                     SimAutoCryptPrince1225Tests.configure(false, false, "SOLO_300");
                     SimAutoCryptPrince1225Tests.paul("AUTO");
                     Mod.set("autosecret.AutoSecretConfig", "setDoPuzzles", true);
@@ -98,6 +111,7 @@ public class SimGapStale1231Tests implements FabricClientGameTest {
             }
         });
         if (quiz) {
+            SimAutoClearTests.openShutDoors(ctx);
             BlockPos zero = ctx.computeOnClient(mc -> (BlockPos) Mod.staticCall("livemap.DungeonLayout", "cellCenter", 0));
             SimAutoClearTests.Room r = SimAutoClearTests.floor(ctx).stream().filter(x -> x.name().equals("Quiz")).findFirst().orElseThrow();
             String in = SimAutoCryptPrince1225Tests.stand(ctx, "Quiz", Math.round((r.x() - zero.getX()) / 32f),
@@ -140,6 +154,9 @@ public class SimGapStale1231Tests implements FabricClientGameTest {
         int decide = SimAutoCryptPrince1225Tests.at(log, from, "[Autopilot] decide (SOLO)");
         if (gapPlan < 0 || decide >= 0 && decide < gapPlan) {
             bad.add("nothing proved: no plan of the wait between the Prince's death and the next decision (" + gapPlan + ", " + decide + ")");
+        }
+        if (plans == 0) {
+            bad.add("nothing proved: no run was weighed after the Prince's death");
         }
         SimAutoCryptPrince1225Tests.everyRoom(log, ROOMS, "", bad);
         return plans + " plan(s) after the Prince of " + ROOM + " fell at tick " + log.get(from).tick() + ", the first: " + first
