@@ -510,7 +510,7 @@ public class SimAutoCryptPrince1225Tests implements FabricClientGameTest {
         return out;
     }
 
-    private static void paul(String mode) {
+    static void paul(String mode) {
         Object v = ModUnderTest.enumValue(SCORE_CONFIG + "$PaulMode", mode);
         ModUnderTest.call(ModUnderTest.config(SCORE_CONFIG), "setPaulMode", new Class<?>[]{v.getClass()}, new Object[]{v});
     }
@@ -675,7 +675,7 @@ public class SimAutoCryptPrince1225Tests implements FabricClientGameTest {
     }
 
     /** A floor without mobs, keys and wither doors: a room is cleared the moment he is in it. */
-    private static void bareFloor(ClientGameTestContext ctx, String code) {
+    static void bareFloor(ClientGameTestContext ctx, String code) {
         ctx.runOnClient(mc -> {
             ModUnderTest.staticCall(SIM + "SimState", "enter", new Class<?>[]{String.class}, new Object[]{"gametest"});
             ModUnderTest.staticCall(SIM + "SimMobFloor", "setEnabled", new Class<?>[]{boolean.class}, new Object[]{false});
@@ -721,12 +721,12 @@ public class SimAutoCryptPrince1225Tests implements FabricClientGameTest {
         ctx.waitTicks(40);
     }
 
-    private static Object score(String method) {
+    static Object score(String method) {
         return ModUnderTest.staticCall(SIM + "SimScore", method, new Class<?>[0], new Object[0]);
     }
 
     /** Client thread: Dungeons Autopilot Solo in {@code mode}, no Blood First, Tic Tac Toe with its gaps the only puzzle or none. */
-    private static void configure(boolean crypt, boolean board, String mode) {
+    static void configure(boolean crypt, boolean board, String mode) {
         Object puzzles = ModUnderTest.config(PUZ_CONFIG);
         for (String s : new String[]{"setAutoQuizEnabled", "setAutoWeirdosEnabled", "setAutoBlazeEnabled", "setAutoBeamsEnabled",
                 "setAutoIcePathEnabled", "setAutoWaterEnabled", "setAutoBoulderEnabled", "setAutoTeleportMazeEnabled",
@@ -795,7 +795,7 @@ public class SimAutoCryptPrince1225Tests implements FabricClientGameTest {
         return log;
     }
 
-    private static void stop() {
+    static void stop() {
         ModUnderTest.staticCall(AS, "stop", new Class<?>[]{String.class, boolean.class}, new Object[]{"test over", true});
     }
 
@@ -843,7 +843,7 @@ public class SimAutoCryptPrince1225Tests implements FabricClientGameTest {
     }
 
     /** Stands him in {@code room}, whose tile is (gx, gz): the room he is in after it. */
-    private static String stand(ClientGameTestContext ctx, String room, int gx, int gz) {
+    static String stand(ClientGameTestContext ctx, String room, int gx, int gz) {
         String in = null;
         for (int[] d : new int[][]{{0, 0}, {-9, -9}, {9, -9}, {-9, 9}, {9, 9}}) {
             if (!room.equals(in)) {
