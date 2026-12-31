@@ -1237,6 +1237,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 // mana-hand-1223: the trip row with the bar on NOT ENOUGH MANA half the time, so its hops wait with the Hyperion in
                 // hand and go with the Aspect of the Void back in their own tick; his action lands in the ticks of both swaps.
                 // idlehand-1225: while an automation waits, only the server holds the Hyperion when it sizes a second's mana.
+                GrimManaSwap1230Cases.register(s); // 62-argrim-1230-manaswap* (mod manahold-slot-1230)
                 s.test("62-argrim-1225-idlehand", c -> caseIdleHand(c, null));
                 // mana-plan-routes-1226: the same hold while an Auto Route run by hand waits, with no clear running.
                 s.test("62-argrim-1226-routemana", c -> caseIdleHand(c, null, true));
@@ -1651,7 +1652,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     }
 
     /** AOTV slot 0 (ethermerged, 4 tuners), Superboom slot 1, Dungeon Breaker slot 2 (Efficiency V), empty slot 3. */
-    private static void giveHotbar(ClientGameTestContext ctx, Hx hx, Session s) {
+    static void giveHotbar(ClientGameTestContext ctx, Hx hx, Session s) {
         hx.give(0, "minecraft:diamond_shovel[custom_data={id:\"ASPECT_OF_THE_VOID\",ethermerge:1,tuned_transmission:4},"
                 + "unbreakable={}]");
         hx.call("give", "slot", 1, "count", 64, "stack", "minecraft:tnt[custom_data={id:\"SUPERBOOM_TNT\"}]");
@@ -16468,7 +16469,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     }
 
     /** Client thread, at the head of handleKeybinds (the hold's slot packet of this tick is already out). */
-    private static void idleAct(net.minecraft.client.Minecraft mc, String act, boolean[] secondHeld) {
+    static void idleAct(net.minecraft.client.Minecraft mc, String act, boolean[] secondHeld) {
         switch (act) {
             case "use" -> net.minecraft.client.KeyMapping.click(mc.options.keyUse.getDefaultKey());
             case "attack", "dig" -> net.minecraft.client.KeyMapping.click(mc.options.keyAttack.getDefaultKey());

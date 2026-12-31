@@ -5,6 +5,7 @@
 	"compatibilityLevel": "JAVA_25",
 	"client": [
 		"AccessorConnection",
+		"MixinClickEater",
 		"MixinClientCommonPacketListener",
 		"MixinClientGameTestRunner",
 		"MixinClientLevelAmbient",
@@ -38,6 +39,8 @@
 		"MixinServerGamePacketListenerUse",
 		"MixinServerPlayerTeleport",
 		"MixinSimFloorSeed",
+		"MixinSimMazeSeed",
+		"MixinSimBoulderSeed",
 		"MixinSoundEngineProbe"
 	],
 	"injectors": {
