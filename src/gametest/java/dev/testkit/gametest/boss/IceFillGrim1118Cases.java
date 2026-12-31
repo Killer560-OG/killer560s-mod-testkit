@@ -55,6 +55,7 @@ final class IceFillGrim1118Cases {
         if (!dev.testkit.gametest.mod.Mod.isCheat()) {
             return; // Auto Ice Fill is cheat build only
         }
+        IceFillPaceGrim1230Cases.register(s);
         for (String act : new String[]{"use", "hisclick", "swap", "tp", "move", "again", "chain", "chain-use", "chain-swap", "chain-tp",
                 "chest", "chest-use", "chest-hisclick", "chest-swap", "chest-tp",
                 "chest-dig", "chest-locked"}) {

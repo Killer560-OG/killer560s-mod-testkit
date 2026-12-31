@@ -73,7 +73,8 @@ public abstract class MixinServerGamePacketListenerUse {
     @Inject(method = "handleUseItem", at = @At("HEAD"), cancellable = true)
     private void testkit$dropUse(ServerboundUseItemPacket packet, CallbackInfo ci) {
         ServerGamePacketListenerImpl self = (ServerGamePacketListenerImpl) (Object) this;
-        if ((dev.testkit.harness.WarpDrop.dropAt >= 0 || dev.testkit.harness.WarpDrop.oneLook) && self.player != null && self.player.level().getServer().isSameThread()
+        if ((dev.testkit.harness.WarpDrop.dropAt >= 0 || dev.testkit.harness.WarpDrop.oneLook
+                || dev.testkit.harness.WarpDrop.plainArmed()) && self.player != null && self.player.level().getServer().isSameThread()
                 && dev.testkit.harness.WarpDrop.drop(self.player, dev.testkit.compat.McPackets.useItemYRot(packet),
                         dev.testkit.compat.McPackets.useItemXRot(packet))) {
             if (!dev.testkit.harness.WarpDrop.oneLook && !dev.testkit.harness.WarpDrop.unanswered) { // Hypixel main never acks a use its one-look rule drops
