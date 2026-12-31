@@ -181,7 +181,7 @@ public class SimWaterWalk1230Tests implements FabricClientGameTest {
                 if (water < 0 && l.contains("click detail") && e.find()) water = Long.parseLong(e.group(1));
             }
             line = "WATERWALK " + name + " warps=" + warps + " walks=" + walks + " firstClick=" + water + " levers=" + after
-                    + " chest=" + chestAfter + " worstLate=" + worstLate + " margin=" + margin + " solved=" + (solvedAt >= 0);
+                    + " chest=" + chestAfter + " solvedAt=" + solvedAt + " worstLate=" + worstLate + " margin=" + margin + " solved=" + (solvedAt >= 0);
             System.out.println(line);
             String wrong = inner.verdict(ctx, solvedAt);
             if (wrong != null || !judged) {
