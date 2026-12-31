@@ -19,13 +19,15 @@ import net.minecraft.world.phys.Vec3;
 /**
  * Dungeons Autopilot with few Superbooms: a room whose route opens with a boom he cannot make is never gone to, one with a boom
  * for a crypt in the middle is run to its end without it (NONE), a lone Superboom goes where it buys the most (ONE), and with a
- * full stack the plan is the one an infinite Superboom gets (FULL).
+ * full stack the plan is the one an infinite Superboom gets (FULL). With more tombs known than the crypt bonus pays for, ten
+ * Superbooms are enough and nothing is left out (CRYPTS).
  */
 public class SimBoomPlan1230Tests implements FabricClientGameTest {
 
     private static final String NONE = "1230-sim-boomplan-none";
     private static final String ONE = "1230-sim-boomplan-one";
     private static final String FULL = "1230-sim-boomplan-full";
+    private static final String CRYPTS = "1230-sim-boomplan-crypts";
     private static final String AS_CONFIG = "com.killer560.hub.autosecret.AutoSecretConfig";
     private static final String AS = "com.killer560.hub.autosecret.AutoSecretFeature";
     private static final String PILOT = "com.killer560.hub.autosecret.DungeonsAutopilot";
@@ -39,7 +41,7 @@ public class SimBoomPlan1230Tests implements FabricClientGameTest {
         if (System.getProperty("testkit.scenario", "").isBlank()) {
             return;
         }
-        for (String name : new String[]{NONE, ONE, FULL}) {
+        for (String name : new String[]{NONE, ONE, FULL, CRYPTS}) {
             if (!Scenario.skip(name)) {
                 one(ctx, name);
             }
@@ -192,6 +194,23 @@ public class SimBoomPlan1230Tests implements FabricClientGameTest {
             facts.append(routes.size()).append(" routes with a boom; 64: ").append(stack).append("; infinite: ").append(infinite);
             if (stack == null || !stack.equals(infinite)) {
                 failures.add("the plan with 64 Superbooms is not the one with an infinite one");
+            }
+            return;
+        }
+        if (name.equals(CRYPTS)) {
+            kit(ctx, 10, false);
+            ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(AS_CONFIG), "setAutoCrypt", true));
+            firstPlan(ctx, stand);   // the tombs are found and the trips between the rooms read
+            long from = LogTap.mark();
+            String tour = firstPlan(ctx, stand);
+            int known = ctx.computeOnClient(mc -> (Integer) Mod.staticCall("autosecret.AutoCrypt", "knownCount"));
+            List<String> plans = LogTap.since(from).stream().filter(l -> l.contains("[BoomPlan]")).toList();
+            facts.append(known).append(" tombs known, 10 Superbooms, plan ").append(tour).append(", ").append(plans);
+            if (known < 9 || tour == null) {
+                failures.add("premise: " + known + " tomb(s) known, plan " + tour);
+            }
+            if (!plans.isEmpty()) {
+                failures.add("something was left out with Superbooms enough for every route and five crypts");
             }
             return;
         }

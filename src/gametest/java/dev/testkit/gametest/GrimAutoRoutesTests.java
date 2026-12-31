@@ -158,7 +158,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     }
 
     /** The trace of a sampled stretch, for the log: every tick that sent something other than a plain move. */
-    private static void printTrace(String label, List<Sample> s) {
+    static void printTrace(String label, List<Sample> s) {
         for (Sample x : s) {
             List<String> interesting = x.out().stream()
                     .filter(p -> !p.startsWith("move_player") && !p.equals("client_tick_end") && !p.equals("pong")
@@ -1085,6 +1085,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             SneakAhead1229Cases.register(s); // a stacked warp's sneak goes while its boom or breaker waits (62-argrim-1229-turnsneak-warp*)
             BackpackKit1230Cases.register(s); // a boom skipped for a Superboom in the backpack says so once
             AcWalkOut1230Cases.register(s); // Auto Clear walks out of a post before it plans again
+            LandTick1230Cases.register(s); // an await click and a cast in place on the landing's own tick (62-argrim-1230-landtick*)
             PickupCrouch1230Cases.register(s); // a pickup await keeps the route sneak (62-argrim-1230-pickupcrouch*)
             BoomAnswer1230Cases.register(s); // a landing on a Superboom node taps on the answer's own look (62-argrim-1230-boomanswer*)
             s.test("62-argrim-1020-autoclearaura", GrimAutoRoutesTests::caseAutoClearAura); // mod ac-aura-memory-1020
@@ -12690,6 +12691,22 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         return -1;
     }
 
+    /** Every hotbar slot sent (0 to 8), with the block clicks, uses, teleport accepts and tick ends between them. */
+    private static String slotsSent() {
+        StringBuilder b = new StringBuilder();
+        for (dev.testkit.harness.WireCapture.Sent x : dev.testkit.harness.WireCapture.snapshot()) {
+            switch (x.type()) {
+                case "minecraft:set_carried_item" -> b.append(" slot ").append(x.bytes()[x.bytes().length - 1]);
+                case "minecraft:use_item_on" -> b.append(" CLICK");
+                case "minecraft:use_item" -> b.append(" USE");
+                case "minecraft:accept_teleportation" -> b.append(" accept");
+                case "minecraft:client_tick_end" -> b.append(" |");
+                default -> { }
+            }
+        }
+        return b.toString().trim();
+    }
+
     /** {@link #caseAwaitClick} with its click due the tick after the landing's; {@code warped}: he comes by a route warp. */
     private static void awaitLook(boolean warped, Runnable body) {
         // By a warp the route sees the landing in the first client tick after the teleport accept, turns the body in that tick
@@ -12702,6 +12719,41 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         } finally {
             awaitClickMax = 3;
             awaitWarped = false;
+        }
+    }
+
+    /** {@link #awaitLook} warped, the click due in the landing's own tick (the client tick that also carries the accept), his action going in there. */
+    static void awaitLanding(boolean pause, boolean again, Runnable body) {
+        awaitLanding = true;
+        auraSneakPause = pause;
+        awaitAsks = 0;
+        if (again) {
+            hookAwaitAgain();
+        }
+        awaitAgain = again;
+        try {
+            awaitClickMax = 0;
+            awaitWarped = true;
+            body.run();
+        } finally {
+            awaitClickMax = 3;
+            awaitWarped = false;
+            awaitLanding = false;
+            auraSneakPause = false;
+            awaitAgain = false;
+        }
+        check(!again || awaitAsks > 0, "the look was never asked for a second time (nothing tested)");
+    }
+
+    private static boolean awaitLanding;
+
+    /** Whether the jar's aura clicks on a warp landing's own tick: his action must be on its way before the landing then. */
+    private static boolean clicksOnLanding() {
+        try {
+            ModUnderTest.staticCall("com.killer560.hub.cheatutils.SecretAuraFeature", "landingClicks");
+            return true;
+        } catch (AssertionError e) {
+            return false;
         }
     }
 
@@ -12744,7 +12796,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
      * Then as in {@link #caseAuraHandBack}: the lever flips, the await is met, the warp lands, GrimAC stays silent, and
      * with {@code act} his own action shares those ticks on the wire.
      */
-    private static void caseAwaitClick(Session c, boolean stick, dev.testkit.gametest.SameTick.Act act, int cooldownMs) {
+    static void caseAwaitClick(Session c, boolean stick, dev.testkit.gametest.SameTick.Act act, int cooldownMs) {
         ClientGameTestContext ctx = c.ctx();
         String label = "await-click" + (cooldownMs == 250 ? "" : " " + cooldownMs + " ms") + (stick ? " stick" : "")
                 + (auraSneakPause ? " sneak" : "") + (awaitAgain ? " again" : "") + (act == null ? "" : " same " + act);
@@ -12816,13 +12868,16 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                                     stick ? 7 : 0, act == dev.testkit.gametest.SameTick.Act.SWAP ? 8 : BREAKER_SLOT)
                             // By a warp the node begins (and the aura turns) in the tick after the accept; his action goes in at
                             // that tick's END, right before the tick of the click
-                            .armedBy(() -> awaitWarped ? logHas(m, "Node #2 ETHERWARP begins")
+                            .armedBy(() -> awaitLanding || awaitWarped && clicksOnLanding() ? logHas(m, "Node #1 ETHERWARP acted")
+                                    : awaitWarped ? logHas(m, "Node #2 ETHERWARP begins")
                                     : Math.abs(net.minecraft.util.Mth.wrapDegrees(mc.player.getYRot() - yaw)) > 1f
                                     || Math.abs(mc.player.getXRot() - 55f) > 1f);
                     if (act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK) {
                         t.allow(3);
                     } else if (stick) {
                         t.heldOnly();
+                    } else if (awaitWarped && act == dev.testkit.gametest.SameTick.Act.SWAP) {
+                        t.untilMet(4);   // the server may answer the warp a tick later: his one swap would fall before the landing
                     } else {
                         t.allow(1);
                     }
@@ -12888,10 +12943,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     + ": Secret Aura did not flip the lever");
             check(logHas(m, "secrets met"), label + ": the lever click did not meet the await");
             check(landed != null, label + ": the warp did not land (at " + relPos(ctx) + ")");
-            check(land >= 0 && click > land && use > click, label + ": landing, aura click and warp use not on the wire in "
+            check(land >= 0 && (awaitWarped ? click >= land : click > land) && use > click, label + ": landing, aura click and warp use not on the wire in "
                     + "that order (accept t" + land + ", click t" + click + ", use t" + use + ")");
             if (act == null) {
-                if (awaitWarped) {
+                if (awaitWarped && !awaitLanding) {
                     int turn = -1;
                     for (Sample x : s) {
                         if (turn < 0 && x.tick() > land && (x.out().contains("move_player_pos_rot") || x.out().contains("move_player_rot"))) {
@@ -12907,6 +12962,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 if (act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK) {
                     long iwHeld = iwClicksHeld(ctx) - iwHeld0;
                     c.note(label + ": " + iwHeld + " of his menu click(s) held for the sneak to go");
+                }
+                if (act == dev.testkit.gametest.SameTick.Act.SWAP) {
+                    c.note(label + ": hotbar slots and clicks on the wire " + slotsSent() + ", held at the end "
+                            + ctx.computeOnClient(mc -> mc.player.getInventory().getSelectedSlot()));
                 }
                 dev.testkit.gametest.SameTick.judge(c, st, label, awaitClickWants(act));
                 st = null;
@@ -12937,7 +12996,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
      * tick that hears nothing from the server leaves the click's and the warp's ticks without one. The row is then staged again
      * (4 tries at most); every other failure, and a flag in any try, is judged as always.
      */
-    private static void teleportRow(Session c, dev.testkit.gametest.SameTick.Act act, Runnable row) {
+    static void teleportRow(Session c, dev.testkit.gametest.SameTick.Act act, Runnable row) {
         for (int attempt = 1; ; attempt++) {
             try {
                 row.run();
@@ -13534,7 +13593,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
      * the last one: no player_input on the wire, the click goes crouched and still flips the lever. With it off the await
      * lets the sneak go as before. With {@code act}, his own action goes into the click's ticks.
      */
-    private static void caseAwaitSneak(Session c, dev.testkit.gametest.SameTick.Act act, int awaits, boolean aura) {
+    static void caseAwaitSneak(Session c, dev.testkit.gametest.SameTick.Act act, int awaits, boolean aura) {
         ClientGameTestContext ctx = c.ctx();
         String label = "await sneak " + awaits + (aura ? "" : " aura off") + (act == null ? "" : " " + act);
         String cheat = "com.killer560.hub.cheatutils.CheatUtilsConfig";
@@ -13593,7 +13652,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.start());
             if (act != null && act != dev.testkit.gametest.SameTick.Act.TP) {
                 // His attack on the click's tick would skip the await, so it arms behind the click.
-                String arm = act == dev.testkit.gametest.SameTick.Act.ATTACK ? "[SecretAura] click sent" : "[SecretAura] chosen";
+                String arm = act == dev.testkit.gametest.SameTick.Act.ATTACK ? "[SecretAura] click sent"
+                        : act != dev.testkit.gametest.SameTick.Act.USE && clicksOnLanding() ? "Node #1 ETHERWARP acted" : "[SecretAura] chosen";
                 st = ctx.computeOnClient(mc -> {
                     var x = dev.testkit.gametest.SameTick.start(act, 1,
                             p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemOnPacket, 0, 8);
@@ -13602,15 +13662,20 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     }
                     x.armedBy(() -> logHas(m, arm));
                     // OPEN_CLICK: the first two go out ahead of the held aura click, the third in the tick it clicks in.
-                    x.allow(act == dev.testkit.gametest.SameTick.Act.USE ? 1 : act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK ? 3 : 2);
+                    if (act == dev.testkit.gametest.SameTick.Act.SWAP) {
+                        x.untilMet(4);   // a landing can come a tick late, see caseAwaitClick
+                    } else {
+                        x.allow(act == dev.testkit.gametest.SameTick.Act.USE ? 1 : act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK ? 3 : 2);
+                    }
                     return x;
                 });
             }
             writeRoute(ctx, route);
             boolean tped = false;
             for (int i = 0; i < 80 && !logHas(m, "complete"); i++) {
-                if (act == dev.testkit.gametest.SameTick.Act.TP && !tped && logHas(m, "[SecretAura] chosen")) {
+                if (act == dev.testkit.gametest.SameTick.Act.TP && !tped && logHas(m, "[SecretAura] click sent")) {
                     tped = true;
+                    ctx.waitTicks(1);   // a teleport that overtakes the click makes the server drop it
                     c.server().command("execute as @a at @s run tp @s ~ ~ ~");
                 }
                 ctx.waitTicks(1);
@@ -18432,7 +18497,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     }
 
     /** {@code tripArm}: with {@code plan}, his action is armed by this line instead and the plan is not required to act. */
-    private static void caseAutoClearHype(Session c, dev.testkit.gametest.SameTick.Act act, boolean second, boolean chain,
+    static void caseAutoClearHype(Session c, dev.testkit.gametest.SameTick.Act act, boolean second, boolean chain,
             boolean plan, String tripArm) {
         // The room plan beats the old choice in this layout, and a chain the warp, only while a trip costs about 8.
         SimKit.pinTripPrice(c.ctx(), !plan && !chain ? 0 : acTripPrice > 0 ? acTripPrice : 8);

@@ -85,6 +85,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxScoreChatDone1126Cases.register(s);
                     HxPuzzleDone1226Cases.register(s); // 1226-hx-puzzledone-* (puzzle-instant-score-1226)
                     HxBlazeGreen1230Cases.register(s); // 1230-hx-puzzlegreen-* (blaze-green-1230)
+                    HxTttClick1230Cases.register(s); // 1230-hx-tttclick-* (mod ttt-lastclick-1230)
                     // Mod Chat + Party Commands (571-580, branch nt-modchat-party), before the hostile case that
                     // deliberately pollutes party state.
                     HxModChatPartyCases.register(s);
@@ -94,6 +95,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxCmdShortcutsCases.register(s);
                     // Chat Keybinds with Command Shortcuts merged in (623-625), own block.
                     HxChatKeybindsCases.register(s);
+                    HxFloorFix1230Cases.register(s); // Command Auto Correct floor typos (1230-hx-cmdtypo-floor)
                     // Lowball Ads and Seller Highlight (1222-hx-lowball-ad-send, 1222-hx-seller-highlight), own block.
                     HxLowball1222Cases.register(s);
                     HxLowballAuto1223Cases.register(s); // Lowball Ads' Auto In New Hub (lowball-autosend-1223)
@@ -423,6 +425,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxCover1225Cases.register(s); // 1225-hx-* (fullusage-cover-1225: /breakeraura, score party lines)
                     HxCover2Sends1223Cases.register(s); // 1223-hx-*, 1223-same-abilitykeys-* (tkcover2-1222)
                     HxMapInfo1225Cases.register(s); // 1225-hx-mapinfo-* (mod mapinfo-slow-1225)
+                    HxManaSplit1230Cases.register(s); // 1230-hx-manahand-split (mod mana-hold-gaps-1230)
                 });
     }
 }
