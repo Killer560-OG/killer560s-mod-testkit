@@ -280,6 +280,8 @@ public class LogicSuite implements FabricClientGameTest {
         // ---- the aim's block test and a block reader make no garbage to speak of (mod etheralloc-1229), TEST thread
         EtherAlloc1229Cases.ctx = ctx;
         LogicCase.runOffClient(ctx, "1229-logic-ether-alloc", EtherAlloc1229Cases::alloc);
+        EtherStale1231Cases.ctx = ctx;
+        LogicCase.runOffClient(ctx, "1231-logic-ether-stale", EtherStale1231Cases::stale);
         // ---- his 11-22 live clears (mod acrev-clear-1122), client thread
         LogicCase.run(ctx, "1122-logic-acrev-lastdeath", AcRevClearCases::lastDeath);
         LogicCase.run(ctx, "1122-logic-acrev-refused-direct", AcRevClearCases::refusedDirect);
@@ -558,6 +560,9 @@ public class LogicSuite implements FabricClientGameTest {
                 LogicCase.run(ctx, "1129-logic-trap-missing-item", TrapItem1129Cases::missingItem);
                 LogicCase.run(ctx, "1216-logic-glow-order", GlowOrder1216Cases::run);
                 LogicCase.run(ctx, "1229-logic-glow-handlers", GlowHandlers1229Cases::run);
+                if (dev.testkit.gametest.mod.Mod.isCheat()) {
+                    LogicCase.run(ctx, "1231-logic-sim-forget", SimForget1231Cases::forget);
+                }
                 LogicCase.run(ctx, "362-logic-boss-timers", BossTimerCases::bossTimers);
                 LogicCase.run(ctx, "1201-logic-i4-solver", I4Solver1201Cases::solver);
                 LogicCase.run(ctx, "1205-logic-i4-popup", I4Popup1205Cases::popup);

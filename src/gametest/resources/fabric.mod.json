@@ -352,6 +352,7 @@
 			"dev.testkit.gametest.SimApAutoEnable1126Tests",
 			"dev.testkit.gametest.SimTttGaps1129Tests",
 			"dev.testkit.gametest.SimTttRearm1229Tests",
+			"dev.testkit.gametest.SimTttWiped1231Tests",
 			"dev.testkit.gametest.SimTttChest1130Tests",
 			"dev.testkit.gametest.SimLeaveWaits1129Tests",
 			"dev.testkit.gametest.SimWaterGaps1230Tests",
