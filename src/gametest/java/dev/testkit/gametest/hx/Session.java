@@ -67,7 +67,8 @@ import java.util.function.Predicate;
  * <h2>Selection</h2>
  * {@code -Pscenario=part,...}: the session runs if a part is contained in its name, contains its name, or equals its
  * tag ({@code -hx-} for {@code 100-hx-session}). A part that selects the session as a whole (contained in its name, or
- * the tag) runs every case; otherwise only cases whose names contain a part run.
+ * the tag) runs every case; otherwise only cases whose names contain a part run. A part {@code !x} selects nothing and
+ * leaves out every case whose name contains {@code x}, whatever else selects it (a ship lane splits one session over clients).
  *
  * <p>Frozen after WP1.
  */
@@ -401,7 +402,7 @@ public final class Session {
         boolean whole = false;
         for (String raw : filter.split(",")) {
             String part = raw.trim();
-            if (part.isEmpty()) {
+            if (part.isEmpty() || part.startsWith("!")) {
                 continue;
             }
             if (name.contains(part) || (tag != null && part.equals(tag))) {
@@ -419,6 +420,9 @@ public final class Session {
     }
 
     private boolean caseSelected(String caseName) {
+        if (Scenario.excluded(caseName)) {
+            return false;
+        }
         if (wholeSession) {
             return true;
         }
