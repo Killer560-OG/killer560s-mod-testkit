@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-31T08:32:56",
- "modSource": "batchb",
- "modGitSha": "c98ff352e53dbbd1d7c4ad58900208e7edf93f48",
+ "generatedAt": "2026-12-31T11:22:15",
+ "modSource": "batch",
+ "modGitSha": "0523496453d0accd0fe03a79a5d71a732985cb72",
  "modSourceDirty": false,
  "count": 1139,
  "byKind": {
@@ -979,7 +979,7 @@
    "field": "BLOCKS_IN_THE_WAY",
    "index": null,
    "file": "src/main/java/com/killer560/hub/autopuzzles/AutoBeams.java",
-   "line": 496,
+   "line": 500,
    "regex": "^There are blocks in the way!$",
    "flags": null,
    "kind": "field",

@@ -57,6 +57,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxPuzzleClose1202Cases.register(s);
                     HxMazeWalk1202Cases.register(s);
                     HxMaze1223Cases.register(s); // 1223-hx-maze-same-* (puzzlespeed-maze-1223)
+                    HxMazeLag1231Cases.register(s); // 1231-hx-maze-* (mazemarket-1231)
                     HxAcCut1122Cases.register(s);
                     HxAcDoorLeft1121Cases.register(s);
                     HxGreenStart1122Cases.register(s);
@@ -388,6 +389,7 @@ public class HxSuite implements FabricClientGameTest {
                     s.register20(HxMineshaft1114Cases::register);
                     // Hide Ghost Mobs: a silent starred mob in a map-cleared room is hidden, idle, unstarred or later-heard ones never (1109-ghostmob-hide, 1118-ghostmob-*, mod ghostmob-redo-1118).
                     HxGhostMob1109Cases.register(s);
+                    HxSlowLine1231Cases.register(s); // 1231-hx-*-slow-line (mod slowline-others-1231)
                     // mod highlight-random-mobs-1125: a starred tag never moves to a plain mob beside it (1125-esp-starred-*).
                     HxStarredMatch1125Cases.register(s);
                     HxStreamSafe1214Cases.register(s); // 1214-esp-streamsafe (mod streamsafe-1214)

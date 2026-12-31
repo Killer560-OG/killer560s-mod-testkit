@@ -235,6 +235,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             // acslow2-1115: an await Auto Secret drives with nothing in reach lets go after 40 ticks (his log: 243)
             "1115-acslow2-await",
             // ap-item-await-1130: an await by an item secret out of pickup reach goes at once, by one that never appears after 15 ticks
+            "96-ar-1231-item-coming", "96-ar-1231-item-gone", "96-ar-1231-item-stays",
             "1130-ar-item-below", "96-ar-1202-awaitfar", "1130-ar-item-absent", "1228-ar-item-full",
             // awaitletgo-1203: an await with nothing countable in reach lets go in the same tick; an item by him still waits
             "1203-ar-awaitletgo", "1205-ar-pit-chest-await", "1225-ar-essence-await", "1225-ar-standeye-await",
@@ -253,7 +254,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             "1230-ar-cryptreach-path", "1230-ar-cryptreach-leave"};
 
     /** Relative feet height of the arena floor's top (the room's own spawn height). */
-    private static int F;
+    static int F;
     static String room;
     private static final List<String> RESULTS = new ArrayList<>();
 
@@ -395,6 +396,9 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "96-ar-chain" -> caseChain(ctx);
                         case "96-ar-1229-chainlag" -> SimArChainLag1229.run(ctx);
                         case "96-ar-1231-nightmare-well" -> SimNightmare1231Well.run(ctx);
+                        case "96-ar-1231-item-coming" -> SimArItemLetGo1231.coming(ctx);
+                        case "96-ar-1231-item-gone" -> SimArItemLetGo1231.gone(ctx);
+                        case "96-ar-1231-item-stays" -> SimArItemLetGo1231.stays(ctx);
                         case "96-ar-1225-heldpace" -> caseHeldPace(ctx);
                         case "96-ar-stackorder" -> caseStackOrder(ctx);
                         case "96-ar-1115-stack-return" -> caseStackReturn(ctx);
