@@ -111,6 +111,8 @@ public class SimDoorsBat1231Tests implements FabricClientGameTest {
         aura(ctx, false);   // the sim spawn can be in reach of a secret, which the aura would take before the route
         SimAutoRoutesTests.resetRoutes(ctx);
         SimAutoRoutesTests.buildRoom(ctx, rotation);
+        live(ctx, false, true);   // the chests stand first: a pending mimic chest would slip past noMimic
+        ctx.waitTicks(3);
         noMimic(ctx);
         SimMobFloorTests.giveItems(ctx, "HYPERION", "ASPECT_OF_THE_VOID", "BAT_WAND", "SUPERBOOM_TNT", "ENDER_PEARL",
                 "DUNGEONBREAKER");
