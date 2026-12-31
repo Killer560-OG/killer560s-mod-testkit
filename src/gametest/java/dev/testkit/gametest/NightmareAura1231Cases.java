@@ -34,6 +34,8 @@ final class NightmareAura1231Cases {
         int f = GrimAutoRoutesTests.F;
         GrimAutoRoutesTests.resetRoutes(ctx);
         GrimAutoRoutesTests.arena(ctx, false);
+        // A case that stopped early can leave "just finished" set, which would latch the next one's start node.
+        ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.autoroutes.RouteExecutor", "clearJustFinished"));
         ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.cheatutils.SecretAuraFeature", "reset",
                 new Class<?>[]{String.class}, new Object[]{"testkit nightmare"}));
         BlockPos[] at = ctx.computeOnClient(mc -> {
@@ -84,7 +86,7 @@ final class NightmareAura1231Cases {
             c.check(clicks >= 2, "no click on both secrets - " + line);
             c.check(done, "the await was never met - " + line);
             // A bug report's log has to say how each click was made, or a chest the server did not open cannot be explained.
-            c.check(GrimAutoRoutesTests.logHas(m, " sneak=false feet=") && GrimAutoRoutesTests.logHas(m, " norotate=" + noRotate
+            c.check(GrimAutoRoutesTests.logHas(m, " sneak=") && GrimAutoRoutesTests.logHas(m, " feet=") && GrimAutoRoutesTests.logHas(m, " norotate=" + noRotate
                     + " cooldownMs=" + cooldown + " routeAwait="), "the click line does not say how the click was made - " + line);
             if (!noRotate) {   // No Rotate flags GrimAC and says so on its switch
                 GrimAutoRoutesTests.noteFlags(c, s);

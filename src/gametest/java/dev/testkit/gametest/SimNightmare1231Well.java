@@ -64,16 +64,16 @@ final class SimNightmare1231Well {
         SimAutoRoutesTests.resetRoutes(ctx);
         SimAutoRoutesTests.buildRoom(ctx, 0);
         SimAutoRoutesTests.giveHotbar(ctx);
-        // Away from both secrets while the room is checked and the aura set.
-        SimAutoRoutesTests.tpRelY(ctx, 4.5, 100.0, 64.5, 0f, 0f);
-        String captured = block(ctx, FIRST) + " / " + block(ctx, SECOND);
+        // Taken while he stands in the room: the live map has no frame once he is outside it.
+        Object frame = ctx.computeOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.autoroutes.RouteCoords$Frame", "current"));
+        String captured = block(ctx, frame, FIRST) + " / " + block(ctx, frame, SECOND);
         if (!captured.equals("player_head / player_head")) {
             return "setup: the room's essences are not where recorded: " + captured;
         }
         if (r.chest()) {
             AtomicReference<Boolean> done = new AtomicReference<>();
             ctx.runOnClient(mc -> {
-                BlockPos at = real(SECOND);
+                BlockPos at = real(frame, SECOND);
                 var server = mc.getSingleplayerServer();
                 server.execute(() -> {
                     server.overworld().setBlockAndUpdate(at, Blocks.CHEST.defaultBlockState());
@@ -149,14 +149,13 @@ final class SimNightmare1231Well {
         return o;
     }
 
-    private static BlockPos real(int[] rel) {
-        Object frame = ModUnderTest.staticCall("com.killer560.hub.autoroutes.RouteCoords$Frame", "current");
+    private static BlockPos real(Object frame, int[] rel) {
         return (BlockPos) ModUnderTest.staticCall(COORDS, "toRealBlock", new Class<?>[]{frame.getClass(), BlockPos.class},
                 new Object[]{frame, new BlockPos(rel[0], rel[1], rel[2])});
     }
 
-    private static String block(ClientGameTestContext ctx, int[] rel) {
+    private static String block(ClientGameTestContext ctx, Object frame, int[] rel) {
         return ctx.computeOnClient(mc -> net.minecraft.core.registries.BuiltInRegistries.BLOCK
-                .getKey(mc.level.getBlockState(real(rel)).getBlock()).getPath());
+                .getKey(mc.level.getBlockState(real(frame, rel)).getBlock()).getPath());
     }
 }
