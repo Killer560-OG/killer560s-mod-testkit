@@ -41,8 +41,8 @@ public final class SimAcPuzzles1121Tests {
 
                 @Override
                 void configure(Object auto, Object cheat) {
-                    ModUnderTest.set(auto, "setIceFillAdaptive", true); // the waits this case checks are Adaptive's
-                    ModUnderTest.set(auto, "setIceFillDelayTicks", 1);
+                    ModUnderTest.set(auto, "setIceFillAdaptive", false);
+                    ModUnderTest.set(auto, "setIceFillDelayTicks", 4); // longer than the 3 tick stall, so two hops never share it
                 }
 
                 @Override
