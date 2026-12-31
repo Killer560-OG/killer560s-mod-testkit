@@ -215,6 +215,8 @@
 			"dev.testkit.gametest.SimBlessingChests1226Tests",
 			"dev.testkit.gametest.SimChestExit1223Tests",
 			"dev.testkit.gametest.SimBlazeWalk1227Tests",
+			"dev.testkit.gametest.SimBlazeWalk1230Tests",
+			"dev.testkit.gametest.SimBlazeLast1230Tests$Lower",
 			"dev.testkit.gametest.SimBlazeHeights1227Tests",
 			"dev.testkit.gametest.SimBlazePlan1227Tests$LowerSpots",
 			"dev.testkit.gametest.SimBlazePlan1227Tests$HigherSpots",
