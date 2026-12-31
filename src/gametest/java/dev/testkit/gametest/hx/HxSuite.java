@@ -85,6 +85,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxScoreChatDone1126Cases.register(s);
                     HxPuzzleDone1226Cases.register(s); // 1226-hx-puzzledone-* (puzzle-instant-score-1226)
                     HxBlazeGreen1230Cases.register(s); // 1230-hx-puzzlegreen-* (blaze-green-1230)
+                    HxMapFull1231Cases.register(s); // 1231-hx-map-fullreveal (mazemarket-1231)
                     HxTttClick1230Cases.register(s); // 1230-hx-tttclick-* (mod ttt-lastclick-1230)
                     // Mod Chat + Party Commands (571-580, branch nt-modchat-party), before the hostile case that
                     // deliberately pollutes party state.
@@ -315,6 +316,7 @@ public class HxSuite implements FabricClientGameTest {
                     // ShortWalk crouches the step a full key would overshoot at speed 0.6 (1216-hx-shortwalk-highspeed, 1216-same-shortwalk-crouch-*, mod blazewalk-crouch-1216).
                     HxShortWalkCrouch1216Cases.register(s);
                     HxStepAfterTp1226Cases.register(s); // 1226-hx-step-* (step-after-tp-1226)
+                    HxWalkStrafe1230Cases.register(s); // 1230-hx-walkstrafe-*, 1230-same-walkstrafe-* (walk-strafe45-1230)
                     // Powder chests he dug with no line, beside another player's, far, island lapse, section update (1113-chestmiss-*, mod chestmiss-1113).
                     s.register20(HxChestMiss1113Cases::register);
                     // Swap To Drill On Pigeon and Auto Ult, idle and with his use / attack / swap in their ticks (1105-same-*, grimgapC-1105).
