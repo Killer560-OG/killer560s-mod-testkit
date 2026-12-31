@@ -1,5 +1,8 @@
 package dev.testkit.harness;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
@@ -103,6 +106,78 @@ public final class SimSeed {
         } catch (ReflectiveOperationException e) {
             System.out.println("[simfloor] no map code: " + e);
         }
+    }
+
+    private static Long pair;
+
+    /**
+     * {@code -PfullclearSeed=N}: what the sim rolls on a built floor (mimic chest, Teleport Maze, Boulder, blazes, key spot, Oruo's pillar) comes
+     * from {@code code} and N, so two jars compared run by run play the same floor; another N rolls it all anew. Learned times start over too ({@link #forgetLearned}). Call it before the build.
+     */
+    public static synchronized void pair(String code) {
+        long n = Long.getLong("testkit.fullclearSeed", 0);
+        pair = n == 0 ? null : code.hashCode() * 31L + n;
+        if (pair == null) {
+            return;
+        }
+        try {
+            ((java.util.Random) field("com.killer560.hub.roomsim.SimMimic", "RNG")).setSeed(pair);
+            ((java.util.Random) field("com.killer560.hub.roomsim.puzzles.SimBlazePuzzle", "RNG")).setSeed(pair);
+            Class.forName("com.killer560.hub.roomsim.SimSecrets").getMethod("setKeySpotForTest", int.class).invoke(null, (int) (n & 1));
+            Class.forName("com.killer560.hub.roomsim.puzzles.SimQuizPuzzle").getField("testSlot").setInt(null, Math.floorMod(pair, 3));
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("fullclearSeed: the sim's rolls could not be held", e);
+        }
+        forgetLearned();
+        System.out.println("[simfloor] pair seed=" + pair);
+    }
+
+    private static byte[] instaStart;
+
+    /**
+     * What the planner learned from the floors before (clear, puzzle and route times, insta entries) goes back to what this client started with:
+     * two runs of one jar gave a floor other prices, and so another first pick, only for how long the floors before it had happened to take.
+     */
+    public static synchronized void forgetLearned() {
+        String as = "com.killer560.hub.autosecret.";
+        String ar = "com.killer560.hub.autoroutes.";
+        try {
+            for (String[] store : new String[][] {{as + "AutopilotEstimates", "FACTORS"}, {as + "ClearEta", "STORE"}, {ar + "RouteTimes", "STORE"},
+                    {ar + "RouteTimes", "RUNS"}, {ar + "SecretCoverage", "LEARNED"}, {ar + "MissedSecrets", "STORE"},
+                    {"com.killer560.hub.autoclear.RoomCosts", "STORE"}}) {
+                Object samples = field(store[0], store[1]);
+                samples.getClass().getMethod("clearForTest").invoke(samples);
+            }
+            ((Map<?, ?>) field(ar + "SecretCoverage", "CACHE")).clear();
+            Class<?> autopilot = Class.forName(as + "Autopilot");
+            var mean = autopilot.getDeclaredField("clearSeconds");
+            mean.setAccessible(true);
+            mean.setDouble(null, (Double) field(as + "AutopilotEstimates", "CLEAR_SECONDS_START"));
+            var count = autopilot.getDeclaredField("clearsLearned");
+            count.setAccessible(true);
+            count.setInt(null, 0);
+            String insta = as + "InstaClearTracker";
+            call(insta, "testFlush");
+            var path = Class.forName(insta).getDeclaredMethod("path");
+            path.setAccessible(true);
+            Path file = (Path) path.invoke(null);
+            if (instaStart == null) {
+                instaStart = Files.exists(file) ? Files.readAllBytes(file) : new byte[0];
+            } else if (instaStart.length == 0) {
+                call(insta, "testClearAll");
+            } else {
+                Files.write(file, instaStart);
+                call(insta, "testReload");
+            }
+        } catch (ReflectiveOperationException | IOException e) {
+            throw new IllegalStateException("fullclearSeed: what the floors before taught could not be forgotten", e);
+        }
+        System.out.println("[simfloor] learned times forgotten");
+    }
+
+    /** The held rolls of a puzzle, or {@code own} when none are held. */
+    public static synchronized java.util.Random pairOr(java.util.Random own) {
+        return pair == null ? own : new java.util.Random(pair);
     }
 
     private static Object field(String type, String name) throws ReflectiveOperationException {
