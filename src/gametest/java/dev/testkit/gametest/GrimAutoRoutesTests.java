@@ -284,6 +284,14 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             s.test("62-argrim-1231-holedrop-same-swap", c -> caseTrapGapWalk(c, dev.testkit.gametest.SameTick.Act.SWAP, false, false, true));
             s.test("62-argrim-1231-holedrop-same-click", c -> caseTrapGapWalk(c, dev.testkit.gametest.SameTick.Act.OPEN_CLICK, false, false, true));
             s.test("62-argrim-1231-holedrop-same-tp", c -> caseTrapGapWalk(c, dev.testkit.gametest.SameTick.Act.TP, false, false, true));
+            s.test("62-argrim-1231-holedrop-rim", c -> {
+                holeRim = true;
+                try {
+                    caseTrapGapWalk(c, null, false, false, true);
+                } finally {
+                    holeRim = false;
+                }
+            });
             s.test("62-argrim-1231-holedrop-same-again", c -> caseTrapGapWalk(c, null, true, false, true));
             s.test("62-argrim-1227-trappearl", c -> caseTrapRun(c, null, false, false));
             s.test("62-argrim-1227-trappearl-same-use", c -> caseTrapRun(c, dev.testkit.gametest.SameTick.Act.USE, false, false));
@@ -2946,6 +2954,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         caseTrapGapWalk(c, act, again, climb, false);
     }
 
+    /** 62-argrim-1231-holedrop-rim: the walk starts at rest with his box on two of the hole's edges, where a teleport had left it for good. */
+    private static boolean holeRim;
+
     /**
      * {@code hole} (62-argrim-1231-holedrop*, mod tinyopt-1231, his Granite of 12-30): in no trap room, #2 lies at the bottom of a
      * 1x1 hole beside him (#3 of {@code again} at the bottom of a second one beside #2). Auto Secret's own route tick must walk
@@ -3043,6 +3054,12 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 int nodeNo = k + 2;
                 check(waitFor(ctx, 60, () -> ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(EXECUTOR, "awaitingWalk"))),
                         label + ": the route never stood waiting for a walk to #" + nodeNo);
+                if (holeRim) {
+                    tpRel(ctx, 7.185, 6.22, 0f, 0f);
+                    ctx.waitTicks(5);
+                    Vec3 rim = relPos(ctx);
+                    check(rim.y > F - 0.1 && Math.abs(rim.x - 7.185) < 0.02 && Math.abs(rim.z - 6.22) < 0.02, label + ": setup: he is not on the rim, at " + rim);
+                }
                 boolean started = hole ? secretStartsWalk(ctx)
                         : ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(EXECUTOR, "walkGapInTrapRoom"));
                 check(started, label + ": no walk was started onto #" + nodeNo);
