@@ -123,6 +123,7 @@ public final class SimIceFillPace1230Tests {
                     });
                     ctx.waitTicks(20);
                     breaksBase = sim(ctx, "breaks");
+                    ctx.runOnClient(mc -> SimIceFill1118Tests.watchTicks());
                     if (kind == Kind.DROP) {
                         WarpDrop.armPlain(79); // the sim's path has 80 points: the 79th hop is the last
                     } else if (kind == Kind.DROPPATH) {
@@ -254,7 +255,8 @@ public final class SimIceFillPace1230Tests {
                     int off = sent.size() - 1 - spread.getOrDefault(delay, 0);
                     return switch (kind) {
                         // Two hops of the pace 1 can share a server tick and break a section, as on Hypixel.
-                        case PACE -> off > breaks || delay > 1 && breaks > 0
+                        // From 2 ticks up only a server hitch puts two hops in one server tick; no break without one.
+                        case PACE -> off > breaks || delay > 1 && breaks > SimIceFill1118Tests.bunchedTicks()
                                 ? "not one hop every " + delay + " tick(s): gaps (ticks=count) " + gaps + ", " + breaks
                                 + " break(s)" : doneAt == null ? "never done" : null;
                         // A dropped use is seen as a pause (he is waited for until still) before the hops go on.

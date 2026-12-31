@@ -85,6 +85,10 @@ public final class SimIceFill1118Tests {
         });
     }
 
+    static int bunchedTicks() {
+        return bunched;
+    }
+
     static String bunchedVerdict() {
         if (ticks == 0) {
             return "the server-tick watch never ran - nothing measured";
