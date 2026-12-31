@@ -72,6 +72,9 @@ public final class ThemeAssetFeed {
                 if (f != null && !Files.isRegularFile(f) && path.contains("/pv-panorama-")) {
                     f = dir.resolve("pv-panorama").resolve(name); // the Profile Viewer panorama release (pv-panorama-1)
                 }
+                if (f != null && !Files.isRegularFile(f) && path.contains("/aim-bank-")) {
+                    f = dir.resolve("aim-bank").resolve(name); // the aim bank release (aim-bank-1)
+                }
                 if (f == null || !Files.isRegularFile(f)) {
                     ex.sendResponseHeaders(404, -1);
                     return;

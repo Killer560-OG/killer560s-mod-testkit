@@ -353,6 +353,7 @@ public class LogicSuite implements FabricClientGameTest {
         // ---- aim bank player (mod aimbank-player-1127): Java player vs the Python reference, and the no-download fallback
         LogicCase.run(ctx, "1127-logic-aimbank-ref", AimBankCases::ref);
         LogicCase.runOffClient(ctx, "1127-logic-aimbank-fallback", AimBankCases::fallback);
+        LogicCase.runOffClient(ctx, "1231-logic-aimbank-download", AimBankDownload1231Cases::download);
         LogicCase.runOffClient(ctx, "1119-logic-translit", TranslitCases::translit);
         LogicCase.runOffClient(ctx, "1121-apmenu-logic-migrate", ApMenu1121Cases::migrate);
         LogicCase.runOffClient(ctx, "1126-logic-autopilot-instaclear", Autopilot1126Cases::instaClear);
