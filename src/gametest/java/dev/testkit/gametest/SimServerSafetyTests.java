@@ -49,6 +49,7 @@ public class SimServerSafetyTests implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
+        SimBossClicks1230.server(ctx);
         String name = "88-sim-server-safety";
         if (Scenario.skip(name)) {
             return;

@@ -159,9 +159,42 @@ public class PerfHitches1210Tests implements FabricClientGameTest {
             say(INSTA, "reloaded from disk: " + after + " of " + (total + adds));
             check(after == total + adds, "observations lost: " + after + " of " + (total + adds));
             check(median(ms) < 8.0, "a room close still costs " + median(ms) + " ms on the tick");
+            coalesced(ctx, tracker, add, file, after);
         } finally {
             ctx.runOnClient(mc -> invoke(tracker, "testUseFile", new Class<?>[]{String.class}, (Object) null));
         }
+    }
+
+    /**
+     * Closes behind a busy writer write the file ONCE, with all of them: a probe queued right after the first close's
+     * write already finds the last close on disk. One write per close left the file seconds behind on a loaded PC
+     * (flake-1210: "9728 of 9732").
+     */
+    private static void coalesced(ClientGameTestContext ctx, Class<?> tracker, Method add, Path file, int before)
+            throws Exception {
+        Class<?> writer = Class.forName("com.killer560.hub.shared.SharedWriter");
+        CountDownLatch release = holdWriter(writer);
+        long[] onDisk = new long[1];
+        try {
+            ctx.runOnClient(mc -> call(add, null, "Coalesce 0", "from=0,0;land=walk", "INSTA", 500L));
+            invoke(writer, "submit", new Class<?>[]{Runnable.class}, (Runnable) () -> {
+                try {
+                    onDisk[0] = Files.readString(file).split("\"outcome\"", -1).length - 1;
+                } catch (IOException e) {
+                    onDisk[0] = -1;
+                }
+            });
+            for (int i = 1; i < 6; i++) {
+                int n = i;
+                ctx.runOnClient(mc -> call(add, null, "Coalesce " + n, "from=0,0;land=walk", "INSTA", 500L));
+            }
+        } finally {
+            release.countDown();
+        }
+        invoke(writer, "drain", new Class<?>[]{long.class}, 30000L);
+        say(INSTA, "6 closes behind a held writer: " + onDisk[0] + " observations on disk after the first write, "
+                + (before + 6) + " expected");
+        check(onDisk[0] == before + 6, "the closes were written one by one: " + onDisk[0] + " of " + (before + 6));
     }
 
     // ---- map logger -------------------------------------------------------------------------------------

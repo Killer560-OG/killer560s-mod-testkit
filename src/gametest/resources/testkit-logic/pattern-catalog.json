@@ -1,14 +1,14 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-30T19:03:55",
+ "generatedAt": "2026-12-30T23:11:10",
  "modSource": "batch",
- "modGitSha": "2dafcf05191b9954e1a025694b173f3477fb3a20",
+ "modGitSha": "d196bde4367126e9d26db8ba8d1bb211adc52c96",
  "modSourceDirty": false,
- "count": 1138,
+ "count": 1139,
  "byKind": {
   "dynamic": 18,
   "element": 63,
-  "field": 1008,
+  "field": 1009,
   "local": 49
  },
  "unresolved": 185,
@@ -782,6 +782,18 @@
    "expr": "\"^Unknown command\\\\. Type \\\"/help\\\" for help\\\\. \\\\('(.{1,256})'\\\\)$\""
   },
   {
+   "id": "autocorrect.CommandFixer#FLOOR",
+   "cls": "autocorrect.CommandFixer",
+   "field": "FLOOR",
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/autocorrect/CommandFixer.java",
+   "line": 49,
+   "regex": "([fm])([0-9]+)",
+   "flags": null,
+   "kind": "field",
+   "expr": "\"([fm])([0-9]+)\""
+  },
+  {
    "id": "autodebuff.AutoDebuffFeature#ON_COOLDOWN",
    "cls": "autodebuff.AutoDebuffFeature",
    "field": "ON_COOLDOWN",
@@ -1051,7 +1063,7 @@
    "field": "ZERO_HEALTH",
    "index": null,
    "file": "src/main/java/com/killer560/hub/autosecret/InstaClearTracker.java",
-   "line": 45,
+   "line": 46,
    "regex": "(?<![\\d.,])0❤",
    "flags": null,
    "kind": "field",
@@ -1063,7 +1075,7 @@
    "field": "KEY",
    "index": null,
    "file": "src/main/java/com/killer560/hub/autosecret/InstaClearTracker.java",
-   "line": 46,
+   "line": 47,
    "regex": "^from=(\\?|-?\\d{1,3},-?\\d{1,3});land=(walk|-?\\d{1,4},-?\\d{1,4},-?\\d{1,4})$",
    "flags": null,
    "kind": "field",

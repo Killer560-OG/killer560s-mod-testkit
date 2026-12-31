@@ -1679,27 +1679,46 @@ public class BlinkTests implements FabricClientGameTest {
                 scenario.log("predict-step course: " + course);
                 check(course.contains("stone_slab") && course.contains("stone_stairs") && course.contains("Block{minecraft:stone}"),
                         "the slab, stair and raised floor are not there: " + course);
-                chargeOn(ctx);
-                ctx.waitTicks(35);
-                long bank = cnum(ctx, "banked");
-                ctx.getInput().holdKey(o -> o.keyUp);
-                ctx.getInput().holdKey(o -> o.keySprint);
-                ctx.waitTicks(10);
-                double[] est = ctx.computeOnClient(mc -> {
-                    net.minecraft.world.phys.Vec3 v = (net.minecraft.world.phys.Vec3) Mod.staticCall(CHARGE, "landingEstimate");
-                    Mod.setField(CHARGE, "keyHeldForTest", Boolean.TRUE);
-                    return v == null ? null : new double[]{v.x, v.y, v.z};
-                });
-                double[] from = scenario.playerPosition();
-                ctx.waitTicks(1);
-                ctx.runOnClient(mc -> Mod.setField(CHARGE, "keyHeldForTest", Boolean.FALSE));
-                double[] landed = scenario.playerPosition();
-                ctx.getInput().releaseKey(o -> o.keyUp);
-                ctx.getInput().releaseKey(o -> o.keySprint);
-                long ticks = cnum(ctx, "lastShotTicks");
-                ctx.waitTicks(20);
-                double[] client = scenario.playerPosition();
-                double[] srv = serverPos(server, ctx, name);
+                long bank;
+                long ticks;
+                double[] est;
+                double[] from;
+                double[] landed;
+                double[] client;
+                double[] srv;
+                // A stalled server (this PC's load) uncovers the bank, and the shot then waits for cover by design instead
+                // of firing on the press: nothing was measured, so that attempt is made again from the start.
+                for (int attempt = 0; ; attempt++) {
+                    long stalls0 = cnum(ctx, "stallsSeen");
+                    chargeOn(ctx);
+                    ctx.waitTicks(35);
+                    bank = cnum(ctx, "banked");
+                    ctx.getInput().holdKey(o -> o.keyUp);
+                    ctx.getInput().holdKey(o -> o.keySprint);
+                    ctx.waitTicks(10);
+                    est = ctx.computeOnClient(mc -> {
+                        net.minecraft.world.phys.Vec3 v = (net.minecraft.world.phys.Vec3) Mod.staticCall(CHARGE, "landingEstimate");
+                        Mod.setField(CHARGE, "keyHeldForTest", Boolean.TRUE);
+                        return v == null ? null : new double[]{v.x, v.y, v.z};
+                    });
+                    from = scenario.playerPosition();
+                    ctx.waitTicks(1);
+                    ctx.runOnClient(mc -> Mod.setField(CHARGE, "keyHeldForTest", Boolean.FALSE));
+                    landed = scenario.playerPosition();
+                    ctx.getInput().releaseKey(o -> o.keyUp);
+                    ctx.getInput().releaseKey(o -> o.keySprint);
+                    ticks = cnum(ctx, "lastShotTicks");
+                    ctx.waitTicks(20);
+                    client = scenario.playerPosition();
+                    srv = serverPos(server, ctx, name);
+                    if (ticks == 20 || !stalledSince(ctx, stalls0) || attempt == 3) {
+                        break;
+                    }
+                    scenario.log("predict-step: server stall in that attempt (bank " + bank + ", shot " + ticks + " tick(s)): redone");
+                    chargeOff(ctx);
+                    server.command("tp @a " + (x + 0.5) + " " + SURFACE_Y + " " + (z + 0.5) + " -90 0");
+                    ctx.waitTicks(20);
+                }
                 double err = est == null ? -1 : Math.sqrt(Math.pow(est[0] - landed[0], 2) + Math.pow(est[1] - landed[1], 2)
                         + Math.pow(est[2] - landed[2], 2));
                 scenario.log(String.format(Locale.ROOT, "predict-step: bank %d; estimate %s from %s; the shot (%d tick(s)) left "

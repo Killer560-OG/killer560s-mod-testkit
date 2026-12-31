@@ -26,7 +26,7 @@ final class BoomAnswer1230Cases {
         if (!Mod.isCheat()) {
             return;
         }
-        s.test("62-logic-1230-boomsound-earlier", BoomAnswer1230Cases::earlierSound);
+        s.test("62-argrim-1230-boomsound-earlier", BoomAnswer1230Cases::earlierSound);
         Pairs1222.both(s, "62-argrim-1230-boomanswer", c -> row(c, null, 1));
         Pairs1222.both(s, "62-argrim-1230-boomanswer-same-second", c -> row(c, null, 2));
         Pairs1222.both(s, "62-argrim-1230-boomanswer-same-use", c -> row(c, SameTick.Act.USE_CLICK, 1));
