@@ -1190,7 +1190,7 @@ public final class SimWaterReplan1209Tests {
         }
     }
 
-    private abstract static class Case extends SimPuzzleSolveTests.Base {
+    abstract static class Case extends SimPuzzleSolveTests.Base {
         private final int board;
         private final String slots;
         private final Mistake mistake;
@@ -1294,7 +1294,7 @@ public final class SimWaterReplan1209Tests {
     }
 
     /** Hypixel's board {@code real} with Auto Water Board on and Optimized Solutions off, the solver's card on or off: its fastest clicks all the same. */
-    private abstract static class Fast extends Case {
+    abstract static class Fast extends Case {
         private final int most;
         private final boolean cardOff;
 
