@@ -675,7 +675,7 @@ public class SimAutoCryptPrince1225Tests implements FabricClientGameTest {
     }
 
     /** A floor without mobs, keys and wither doors: a room is cleared the moment he is in it. */
-    private static void bareFloor(ClientGameTestContext ctx, String code) {
+    static void bareFloor(ClientGameTestContext ctx, String code) {
         ctx.runOnClient(mc -> {
             ModUnderTest.staticCall(SIM + "SimState", "enter", new Class<?>[]{String.class}, new Object[]{"gametest"});
             ModUnderTest.staticCall(SIM + "SimMobFloor", "setEnabled", new Class<?>[]{boolean.class}, new Object[]{false});
@@ -721,7 +721,7 @@ public class SimAutoCryptPrince1225Tests implements FabricClientGameTest {
         ctx.waitTicks(40);
     }
 
-    private static Object score(String method) {
+    static Object score(String method) {
         return ModUnderTest.staticCall(SIM + "SimScore", method, new Class<?>[0], new Object[0]);
     }
 
