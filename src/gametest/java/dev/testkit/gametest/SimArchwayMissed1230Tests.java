@@ -20,7 +20,8 @@ import java.util.UUID;
 /**
  * archway-missed-1230: Pick Up Missed Secrets warps one block beside his Archway item and said "no way". The item lies
  * two below its spot, as his run logs show it (the Magnetic Talisman still reaches it), in all four room turns; and,
- * "late", an item at its spot that is only shown once he has stood by it. Each must end with the item collected.
+ * "late", an item at its spot that is only shown once he has stood by it. Each must end with the item collected. "gone":
+ * no item ever shows and the tab counts every crypt, so the route's crypt node is not run again for it.
  */
 public class SimArchwayMissed1230Tests implements net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest {
 
@@ -36,6 +37,7 @@ public class SimArchwayMissed1230Tests implements net.fabricmc.fabric.api.client
     static final String R180 = "1230-sim-archway-sunk-r180";
     static final String R270 = "1230-sim-archway-sunk-r270";
     static final String LATE = "1230-sim-archway-late";
+    static final String GONE = "1230-sim-archway-gone";
 
     private record Case(String name, int rotation, boolean sunk) {
     }
@@ -43,7 +45,8 @@ public class SimArchwayMissed1230Tests implements net.fabricmc.fabric.api.client
     private static final List<Case> CASES = List.of(
             new Case(R0, 0, true), new Case(R90, 90, true),
             new Case(R180, 180, true), new Case(R270, 270, true),
-            new Case(LATE, 0, false));
+            new Case(LATE, 0, false),
+            new Case(GONE, 0, false));
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
@@ -238,6 +241,15 @@ public class SimArchwayMissed1230Tests implements net.fabricmc.fabric.api.client
         ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autosecret.AutoSecretConfig"),
                 "setMissedSecrets", true));
         SimAutopilotTests.setMode(ctx, "SOLO", false);
+        boolean gone = GONE.equals(name);
+        if (gone) {
+            ctx.runOnClient(mc -> mc.getSingleplayerServer().execute(() -> {
+                for (int i = 0; i < 5; i++) {
+                    ModUnderTest.staticCall(SCORE, "cryptBlown");
+                }
+            }));
+            ctx.waitTicks(40);
+        }
         long mark = LogTap.mark();
         if (!Boolean.TRUE.equals(ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS, "startAutopilot")))) {
             failures.add("Dungeon Autopilot refused to start");
@@ -256,7 +268,7 @@ public class SimArchwayMissed1230Tests implements net.fabricmc.fabric.api.client
                 var uuid = mc.player.getUUID();
                 server.execute(() -> {
                     ServerPlayer sp = server.getPlayerList().getPlayer(uuid);
-                    if (shown[0] || sp == null) {
+                    if (gone || shown[0] || sp == null) {
                         return;
                     }
                     double flat = Math.hypot(sp.getX() - spot.getX() - 0.5, sp.getZ() - spot.getZ() - 0.5);
@@ -290,7 +302,15 @@ public class SimArchwayMissed1230Tests implements net.fabricmc.fabric.api.client
                 new Class<?>[]{String.class}, new Object[]{"Archway"}));
         System.out.println("[" + name + "] shown " + shown[0] + " at loop " + shownAt[0] + ", collected " + collected
                 + ", Archway secrets found " + found);
-        if (!shown[0]) {
+        if (gone) {
+            List<String> log = LogTap.since(mark);
+            if (log.stream().noneMatch(l -> l.contains("tab counts every crypt"))
+                    || log.stream().noneMatch(l -> l.contains("[MissedSecrets] Archway:") && l.contains(" for item "))) {
+                failures.add("the crypt node was not skipped, or the item never gone to - not a reproduction");
+            } else if (log.stream().anyMatch(l -> l.contains("go-back in Archway: warping onto"))) {
+                failures.add("the route's crypt node was run again for an item no node takes");
+            }
+        } else if (!shown[0]) {
             failures.add("he did not get to, or stay, beside the item's spot");
         } else if (!collected) {
             failures.add("the item was not picked up (Archway secrets " + found + ")");
