@@ -63,6 +63,7 @@ public class SimGapStale1231Tests implements FabricClientGameTest {
                 ctx.runOnClient(mc -> {
                     back.add(Mod.with("autosecret.AutoSecretConfig", "SkipUnneededSecrets", true));
                     back.add(Mod.with("autosecret.AutoSecretConfig", "ClearBeforeSecret", false));
+                    back.add(Mod.with("autosecret.AutoSecretConfig", "LeaveQuiz", true));
                 });
                 SimAutoSecretTests.writeRoutes(ctx, Map.of());
                 detail = gap(ctx, name, bad);
@@ -108,6 +109,7 @@ public class SimGapStale1231Tests implements FabricClientGameTest {
             Mod.set(AP, "setAutoQuizEnabled", quiz);
             if (quiz) {
                 Mod.set("puzzlesolvers.QuizSolverConfig", "setEnabled", true);
+                Mod.set("autosecret.AutoSecretConfig", "setQuizFirst", true);   // else he stays for every question
             }
         });
         if (quiz) {
