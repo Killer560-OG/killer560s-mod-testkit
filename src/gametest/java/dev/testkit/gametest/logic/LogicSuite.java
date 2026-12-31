@@ -558,6 +558,9 @@ public class LogicSuite implements FabricClientGameTest {
                 LogicCase.run(ctx, "1129-logic-trap-missing-item", TrapItem1129Cases::missingItem);
                 LogicCase.run(ctx, "1216-logic-glow-order", GlowOrder1216Cases::run);
                 LogicCase.run(ctx, "1229-logic-glow-handlers", GlowHandlers1229Cases::run);
+                if (dev.testkit.gametest.mod.Mod.isCheat()) {
+                    LogicCase.run(ctx, "1231-logic-sim-forget", SimForget1231Cases::forget);
+                }
                 LogicCase.run(ctx, "362-logic-boss-timers", BossTimerCases::bossTimers);
                 LogicCase.run(ctx, "1201-logic-i4-solver", I4Solver1201Cases::solver);
                 LogicCase.run(ctx, "1205-logic-i4-popup", I4Popup1205Cases::popup);
