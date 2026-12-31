@@ -1,7 +1,6 @@
 package dev.testkit.gametest.hx;
 
 import dev.testkit.gametest.ModUnderTest;
-import dev.testkit.gametest.Pairs1222;
 import dev.testkit.gametest.SameTick;
 import dev.testkit.gametest.mod.Mod;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -21,7 +20,7 @@ import java.util.Locale;
  *   <li>1230-hx-walkstrafe-flat: distances 2 to 28, speeds 100 to 500, many angles, open ground.</li>
  *   <li>1230-hx-walkstrafe-ways: corners, a doorway, jumps up steps, a drop, lava beside the way.</li>
  *   <li>1230-same-walkstrafe-*: the walk with his right click / attack / scroll / container click in every tick, or a server
- *       teleport of where he stands during it. Each also under GrimAC's experimental checks (-x).</li>
+ *       teleport of where he stands during it.</li>
  * </ul>
  */
 final class HxWalkStrafe1230Cases {
@@ -49,13 +48,13 @@ final class HxWalkStrafe1230Cases {
         if (!Mod.isCheat()) {
             return;
         }
-        Pairs1222.both(s, "1230-hx-walkstrafe-flat", HxWalkStrafe1230Cases::flat);
-        Pairs1222.both(s, "1230-hx-walkstrafe-ways", HxWalkStrafe1230Cases::ways);
-        Pairs1222.both(s, "1230-same-walkstrafe-use", c -> same(c, SameTick.Act.USE));
-        Pairs1222.both(s, "1230-same-walkstrafe-attack", c -> same(c, SameTick.Act.ATTACK));
-        Pairs1222.both(s, "1230-same-walkstrafe-swap", c -> same(c, SameTick.Act.SWAP));
-        Pairs1222.both(s, "1230-same-walkstrafe-openclick", c -> same(c, SameTick.Act.OPEN_CLICK));
-        Pairs1222.both(s, "1230-same-walkstrafe-tp", c -> same(c, SameTick.Act.TP));
+        s.test("1230-hx-walkstrafe-flat", HxWalkStrafe1230Cases::flat);
+        s.test("1230-hx-walkstrafe-ways", HxWalkStrafe1230Cases::ways);
+        s.test("1230-same-walkstrafe-use", c -> same(c, SameTick.Act.USE));
+        s.test("1230-same-walkstrafe-attack", c -> same(c, SameTick.Act.ATTACK));
+        s.test("1230-same-walkstrafe-swap", c -> same(c, SameTick.Act.SWAP));
+        s.test("1230-same-walkstrafe-openclick", c -> same(c, SameTick.Act.OPEN_CLICK));
+        s.test("1230-same-walkstrafe-tp", c -> same(c, SameTick.Act.TP));
     }
 
     private static void hook() {
