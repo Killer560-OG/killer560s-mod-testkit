@@ -408,6 +408,7 @@
 			"dev.testkit.gametest.SimAcOutsideMap1223Tests",
 			"dev.testkit.gametest.SimButtonsStrand1202Tests",
 			"dev.testkit.gametest.SimPocketTwo1224Tests",
+			"dev.testkit.gametest.SimCryptDigout1231Tests",
 			"dev.testkit.gametest.SimBoomWall1203Tests",
 			"dev.testkit.gametest.SimBoomPlan1230Tests",
 			"dev.testkit.gametest.SimRouteStopPocket1130Tests",
