@@ -113,9 +113,16 @@ public class GrimLaunchItemsTests implements FabricClientGameTest {
                 double[] f = fly(ctx, start, 40);
                 Vec3 end = ctx.computeOnClient(mc -> mc.player.position());
                 int shots = stat(hx, "bonzoShots"), launches = stat(hx, "launches");
-                scenario.log(String.format(Locale.ROOT, "bonzo: %d shot(s) from 3 clicks in 3 ticks, %d launch(es), "
-                        + "rose %.2f, flew %.2f flat, z %.2f -> %.2f", shots, launches, f[0], f[1], start.z, end.z));
-                check(shots == 1, "the 4-tick gate let " + shots + " balloons out of 3 clicks in 3 ticks");
+                int uses = stat(hx, "bonzoUses"), span = stat(hx, "bonzoSpan");
+                scenario.log(String.format(Locale.ROOT, "bonzo: %d shot(s) from %d use(s) over %d server tick(s), %d "
+                        + "launch(es), rose %.2f, flew %.2f flat, z %.2f -> %.2f", shots, uses, span, launches, f[0], f[1],
+                        start.z, end.z));
+                check(uses == 3, "the server heard " + uses + " use(s) of his 3 clicks");
+                // The server ticks on its own clock: on a loaded PC his 3 client ticks can span 4 of its ticks, and then
+                // the gate is open again for the last click.
+                int allowed = span < 4 ? 1 : 2;
+                check(shots == allowed, "the 4-tick gate let " + shots + " balloon(s) out of 3 uses over " + span
+                        + " server tick(s), want " + allowed);
                 check(launches == 1, "the balloon never launched him");
                 check(end.z < start.z - 2.0, "he was not pushed back (away from the burst)");
                 check(f[0] > 1.0 && f[0] < 2.6, "rise " + f[0] + " (Hypixel: about 1.7)");
