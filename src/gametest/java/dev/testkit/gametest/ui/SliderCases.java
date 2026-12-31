@@ -143,6 +143,77 @@ final class SliderCases {
         }
     }
 
+    /**
+     * 1230-ui-secretaura-delay50 (cheat jar): every ms slider on the Secret Aura tab ends at 1000 ms and stops only on
+     * whole 50 ms steps, wherever the track is clicked; a saved value over 1000 loads as 1000.
+     */
+    static void secretAuraDelays(UiCase c) throws Exception {
+        if (!Mod.isCheat()) {
+            c.skipLegit("legit jar: Secret Aura is cheat-only");
+            return;
+        }
+        String aura = "cheatutils.CheatUtilsConfig";
+        String trigger = "secrettrigger.SecretTriggerbotConfig";
+        String lever = "leveraura.LeverAuraConfig";
+        Object[][] rows = {{aura, "AuraCooldownMs", "Click Cooldown:", 50}, {lever, "CooldownMs", "Boss Lever Cooldown:", 50},
+                {trigger, "DelayMs", "Delay:", 0}, {trigger, "CooldownMs", "Cooldown:", 0}};
+        int[] old = new int[rows.length];
+        for (int i = 0; i < rows.length; i++) {
+            old[i] = (int) value(Mod.cfg((String) rows[i][0]), "get" + rows[i][1]);
+        }
+        boolean auraOn = (Boolean) Mod.call(Mod.cfg(aura), "isSecretAuraEnabled");
+        boolean triggerOn = (Boolean) Mod.call(Mod.cfg(trigger), "isEnabled");
+        boolean bossOn = (Boolean) Mod.call(Mod.cfg(aura), "isAuraBossLevers");
+        try {
+            c.onClient(mc -> {
+                Mod.call(Mod.cfg(aura), "setSecretAuraEnabled", true);
+                Mod.call(Mod.cfg(trigger), "setEnabled", true);
+                Mod.call(Mod.cfg(aura), "setAuraBossLevers", true);
+                Mod.call(Mod.cfg(aura), "setAuraCooldownMs", 1500);
+                return null;
+            });
+            if (value(Mod.cfg(aura), "getAuraCooldownMs") != 1000) {
+                c.problem("a Click Cooldown of 1500 ms reads " + num(value(Mod.cfg(aura), "getAuraCooldownMs")) + ", not 1000");
+            }
+            tab = "Secret Aura";
+            Screen s = open(c);
+            for (Object[] r : rows) {
+                Object cfg = Mod.cfg((String) r[0]);
+                String label = (String) r[2];
+                drive(c, s, () -> value(cfg, "get" + r[1]), (Integer) r[3], 1000, 50, label, "none", () -> 0);
+                StringBuilder seen = new StringBuilder();
+                Set<Integer> stops = new LinkedHashSet<>();
+                for (double at : new double[]{0.07, 0.19, 0.33, 0.46, 0.58, 0.71, 0.88}) {
+                    double[] b = slider(c, s, label);
+                    click(c, s, b[4] + (b[5] - b[4]) * at, b[1] + b[3] / 2);
+                    int ms = (int) value(cfg, "get" + r[1]);
+                    seen.append(' ').append(ms);
+                    stops.add(ms);
+                    if (ms % 50 != 0) {
+                        c.problem(label + " stopped at " + ms + " ms, which is no 50 ms step");
+                    }
+                }
+                c.note(label + " clicked along its track:" + seen);
+                c.check(stops.size() >= 6, label + " barely moved:" + seen);
+            }
+        } finally {
+            tab = TAB;
+            c.onClient(mc -> {
+                McCompat.setScreen(mc, null);
+                for (int i = 0; i < rows.length; i++) {
+                    Mod.call(Mod.cfg((String) rows[i][0]), "set" + rows[i][1], old[i]);
+                }
+                Mod.call(Mod.cfg(aura), "setSecretAuraEnabled", auraOn);
+                Mod.call(Mod.cfg(trigger), "setEnabled", triggerOn);
+                Mod.call(Mod.cfg(aura), "setAuraBossLevers", bossOn);
+                for (String n : new String[]{aura, trigger, lever}) {
+                    Mod.call(Mod.cfg(n), "save");
+                }
+                return null;
+            });
+        }
+    }
+
     // ---- real input on Breaker Aura ----------------------------------------------------------------------------
 
     private static void breakerSliders(UiCase c) throws Exception {
