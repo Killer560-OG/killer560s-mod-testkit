@@ -228,7 +228,14 @@ public class SimClearNoChain1224Tests implements FabricClientGameTest {
         // Given up for another reason: closed while he stands here, open again from another room, once.
         long mark2 = LogTap.mark();
         ctx.runOnClient(mc -> {
+            // A fresh run, so nothing depends on how far the first half's run had got by now.
+            ModUnderTest.staticCall(SECRET, "stop", new Class<?>[]{String.class, boolean.class},
+                    new Object[]{"a fresh run", true});
             ModUnderTest.staticCall(SECRET, "start");
+            // The decision that picks a clear records the room he stands in; this drives startClear without one.
+            Object layout = ModUnderTest.staticCall(LAYOUT, "capture");
+            setSecretField("lastRoomName", SimKeyDoorTests.inv(layout, "name",
+                    SimKeyDoorTests.inv(layout, "currentRoom")));
             @SuppressWarnings("unchecked")
             java.util.Set<String> done = (java.util.Set<String>) secretField("clearsDone");
             done.add(room);
