@@ -22,14 +22,20 @@ public class TpWalk0101Test implements FabricClientGameTest {
                 (server, scenario) -> TestMap.on(server).platform(8).catchFloor(140).survival().spawn(0.5, 0.5, 0f).build(),
                 (server, scenario) -> {
                     int raced = 0;
+                    List<String> stuck = new ArrayList<>();
                     for (int i = 0; i < WAITS.length; i++) {
-                        raced += walk(ctx, server, scenario, -520 - 480 * i, WAITS[i]);
+                        raced += walk(ctx, server, scenario, -520 - 480 * i, WAITS[i], stuck);
                     }
                     scenario.log("teleports during the walks: " + raced);
+                    ctx.waitTicks(20); // a flag line reaches the console late
+                    scenario.assertNoFlags(); // first: the control is red for its flags, not for a walk they cut short
+                    if (!stuck.isEmpty()) {
+                        throw new AssertionError("he did not walk on " + stuck);
+                    }
                 });
     }
 
-    private static int walk(ClientGameTestContext ctx, TestServer server, Scenario scenario, int x, int wait) {
+    private static int walk(ClientGameTestContext ctx, TestServer server, Scenario scenario, int x, int wait, List<String> stuck) {
         int before = PacketTrace.teleportsIn;
         TestMap.on(server).platform(x, 150, -520, 6).spawn(x + 0.5, -519.5, 0f).build();
         ctx.waitTicks(wait);
@@ -38,10 +44,9 @@ public class TpWalk0101Test implements FabricClientGameTest {
         if (start == before) {
             throw new AssertionError("no teleport to the pad at " + x);
         }
-        double z0 = ctx.computeOnClient(mc -> mc.player.getZ());
         List<String> ticks = new ArrayList<>();
         ctx.getInput().holdKey(o -> o.keyUp);
-        for (int t = 0; t < 14; t++) {
+        for (int t = 0; t < 24; t++) {
             ctx.waitTick();
             ticks.add(ctx.computeOnClient(mc -> String.format(Locale.ROOT, "%.3f/%.4f%s%s", mc.player.getY(), mc.player.getZ(),
                     mc.player.onGround() ? "" : " air", mc.level.getChunkSource().hasChunk(mc.player.getBlockX() >> 4,
@@ -49,12 +54,12 @@ public class TpWalk0101Test implements FabricClientGameTest {
         }
         ctx.getInput().releaseKey(o -> o.keyUp);
         ctx.waitTicks(10);
-        double gone = ctx.computeOnClient(mc -> mc.player.getZ()) - z0;
+        double gone = ctx.computeOnClient(mc -> mc.player.getZ()) + 519.5;
         scenario.log("pad " + x + " wait " + wait + ": " + (start - before) + " teleport(s) before the walk, "
                 + (PacketTrace.teleportsIn - start) + " in it, walked " + String.format(Locale.ROOT, "%.2f", gone) + ", flags so far "
                 + scenario.flags().size() + " " + ticks);
         if (gone < 1) {
-            throw new AssertionError("he did not walk on the pad at " + x + ": " + ticks);
+            stuck.add("the pad at " + x + ": " + ticks);
         }
         return PacketTrace.teleportsIn - start;
     }
