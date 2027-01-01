@@ -22,8 +22,8 @@ import java.util.Random;
  *       blend two samples) and CountLook (whole mouse counts, fraction carried): every frame's count step equal to the
  *       reference's, the final look within 1e-6 degrees, the path offsets at fixed times within 1e-9. And TurnBank's pick
  *       filter: the candidate count of eight fixed requests equal to the reference's, at the same widening stage.</li>
- *   <li>fallback: with no bank on disk (the download's release is not published) the bank stays unloaded, nothing is
- *       downloaded, and the manifest names the download in its aim-bank folder.</li>
+ *   <li>fallback: with no bank on disk and its release out of reach the bank stays unloaded (turns use the formula),
+ *       nothing lands in the cache, and the manifest names the download in its aim-bank folder.</li>
  * </ul>
  */
 final class AimBankCases {
@@ -128,7 +128,25 @@ final class AimBankCases {
     }
 
     static void fallback(LogicCase c) throws Exception {
+        // No release in reach (the run is offline without the feed's override) and nothing cached.
+        String feed = System.getProperty("killer560.net.theme-assets");
+        System.clearProperty("killer560.net.theme-assets");
+        try {
+            missing(c);
+        } finally {
+            if (feed != null) {
+                System.setProperty("killer560.net.theme-assets", feed);
+            }
+        }
+    }
+
+    private static void missing(LogicCase c) throws Exception {
         AimBankFixture.unload();
+        Mod.staticCall("mainmenu.ThemeAssets", "resetForTest");
+        Path cached = (Path) Mod.staticCall("mainmenu.ThemeAssets", "fileForTest", "turns-7ms.kmab.gz");
+        if (cached != null) {
+            java.nio.file.Files.deleteIfExists(cached);
+        }
         Object first = Mod.staticCall(AimBankFixture.BANK, "get");
         Mod.staticCall("mainmenu.ThemeAssets", "awaitIdleForTest");
         Object after = Mod.staticCall(AimBankFixture.BANK, "get");
@@ -141,7 +159,9 @@ final class AimBankCases {
                 String.valueOf(path));
         String state = (String) Mod.staticCall("mainmenu.ThemeAssets", "stateForTest", "turns-7ms.kmab.gz");
         c.note("download state " + state + ", downloads " + Mod.staticCall("mainmenu.ThemeAssets", "downloadsForTest"));
-        c.check("unpublished release: not downloaded", !"READY".equals(state), state);
+        c.eq("release out of reach: the download failed", "FAILED", state);
+        c.check("nothing cached", path != null && !java.nio.file.Files.exists((Path) path));
         AimBankFixture.unload();
+        Mod.staticCall("mainmenu.ThemeAssets", "resetForTest");
     }
 }
