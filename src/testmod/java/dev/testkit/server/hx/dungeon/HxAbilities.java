@@ -245,6 +245,11 @@ public final class HxAbilities {
                 // server's block update (and the ping after it). Vanilla-instant blocks (the snow of scenarios 48-52) are
                 // left to vanilla, as before.
                 BlockState st = level.getBlockState(pos);
+                if (breakRefuse > 0 && pos.equals(breakRefusePos) && !st.isAir()) {
+                    breakRefuse--;
+                    breaksRefused++;
+                    return InteractionResult.FAIL;
+                }
                 if (!st.isAir() && st.getDestroySpeed(level, pos) >= 0f && !st.is(Blocks.OBSIDIAN)
                         && st.getDestroyProgress(sp, level, pos) < 1.0f) {
                     level.destroyBlock(pos.immutable(), false, sp, 512);
@@ -274,6 +279,7 @@ public final class HxAbilities {
         o.addProperty("boomDrops", boomDrops);
         o.addProperty("boomBlocks", boomBlocks);
         o.addProperty("dungeonBreaks", dungeonBreaks);
+        o.addProperty("breaksRefused", breaksRefused);
         o.addProperty("witherImpacts", witherImpacts);
         o.addProperty("witherHits", witherHits);
         HxLaunchItems.stats(o);
@@ -544,7 +550,9 @@ public final class HxAbilities {
         var shape = level.getBlockState(hit).getCollisionShape(level, hit);
         double top = shape.isEmpty() ? 1.0 : shape.max(Direction.Axis.Y);
         double standY = hit.getY() + Math.max(1.0, Math.ceil(top));
-        teleport(sp, hit.getX() + 0.5, standY + ETHERWARP_LANDING_OFFSET, hit.getZ() + 0.5);
+        boolean shifted = warpShift > 0 && --warpShift == 0;
+        teleport(sp, hit.getX() + 0.5 + (shifted ? shiftX : 0), standY + ETHERWARP_LANDING_OFFSET,
+                hit.getZ() + 0.5 + (shifted ? shiftZ : 0));
         etherwarps++;
         if (warpEcho) {
             warpEchoes++;
@@ -729,6 +737,27 @@ public final class HxAbilities {
 
     static void setManaRefuse(int nth) {
         manaRefuse = nth;
+    }
+
+    /** The nth etherwarp from now lands this far off its own spot (a landing beside the predicted one); 0 = off. */
+    private static int warpShift;
+    private static int shiftX;
+    private static int shiftZ;
+
+    static void setWarpShift(int nth, int x, int z) {
+        warpShift = nth;
+        shiftX = x;
+        shiftZ = z;
+    }
+
+    /** The block whose next digs with the Dungeon Breaker are put back, as with no charge left, and how many. */
+    private static BlockPos breakRefusePos;
+    private static int breakRefuse;
+    private static int breaksRefused;
+
+    static void setBreakRefuse(BlockPos pos, int times) {
+        breakRefusePos = pos;
+        breakRefuse = times;
     }
 
     static void setWarpPush(int nth, Vec3 to) {
