@@ -20844,13 +20844,20 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             long m = LogTap.mark();
             startSampling(ctx);
             if (act != null && act != dev.testkit.gametest.SameTick.Act.TP) {
+                // DIG wants our click apart from his attack, not the slot swap of the next trip: that one may share his
+                // tick ahead of his punch, as a hotbar key does (asserted on the wire below).
+                boolean clicksOnly = act == dev.testkit.gametest.SameTick.Act.DIG;
                 st = ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act, 1,
                         p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket
                                 || p instanceof net.minecraft.network.protocol.game.ServerboundUseItemOnPacket
-                                || p instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket, 7, 8)
+                                || !clicksOnly && p instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket,
+                        7, 8)
                         // Armed the tick before the click (the warp's landing, where the body turns ahead): a click of his
                         // queued then leaves in the click's own server tick. "click sent" is written inside that tick.
-                        .armedBy(() -> logHas(m, "[AutoRoutes] Etherwarp: landed at")));
+                        // DIG starts with the warp still in flight: the click goes on the landing's own tick, and only
+                        // an attack already under way is there to hold it.
+                        .armedBy(() -> logHas(m, clicksOnly ? "[AutoRoutes] Etherwarp use sent"
+                                : "[AutoRoutes] Etherwarp: landed at")));
                 st.allow(6);
                 st.digAnywhereWhen(() -> true);   // DIG: a pick in the air is still his click
             }
@@ -20882,9 +20889,24 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 // His attack and our click never share a tick: ActionGate denies every world actor while his attack is
                 // queued (vanilla sends it after us, GrimAC PacketOrderI), so ours waits for his.
                 boolean dig = act == dev.testkit.gametest.SameTick.Act.DIG;
+                // The mod gives way to his right click (TurnFirst) and takes its slot back over his scroll before it is
+                // sent, so those two meet without sharing a wire tick; GrimAC's flags decide the rest.
+                boolean givesWay = act == dev.testkit.gametest.SameTick.Act.USE_CLICK
+                        || act == dev.testkit.gametest.SameTick.Act.SWAP;
                 dev.testkit.gametest.SameTick.judge(c, st, "leaveclick " + act,
-                        dig ? dev.testkit.gametest.SameTick.Expect.APART : dev.testkit.gametest.SameTick.Expect.SHARE);
-                check(!dig || logHas(m, "ActionGate refused SECRET_AURA"), "the click was not held for his attack");
+                        dig ? dev.testkit.gametest.SameTick.Expect.APART : givesWay ? dev.testkit.gametest.SameTick.Expect.MET
+                                : dev.testkit.gametest.SameTick.Expect.SHARE);
+                // Held for his attack, by whichever gate: he was already punching when the click went (APART above).
+                List<String> sent = s.stream().flatMap(x -> x.out().stream()).toList();
+                int punchAt = sent.indexOf("punch");
+                check(!dig || punchAt >= 0 && punchAt < sent.indexOf("use_item_on"),
+                        "the click was not held for his attack: it went before he began");
+                boolean punched = false;   // GrimAC PacketOrderE: no slot change behind his punch in one server tick
+                for (String name : sent) {
+                    check(!dig || !punched || !name.equals("set_carried_item"), "a slot change went out behind his punch");
+                    punched = !name.equals("client_tick_end") && !name.startsWith("move_player")
+                            && (punched || name.equals("punch"));
+                }
                 c.note("feature ticks" + st.featureTickList() + " | his ticks" + st.playerTickList());
             }
             for (String l : LogTap.since(m)) {
@@ -20899,7 +20921,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             if (act == dev.testkit.gametest.SameTick.Act.DIG) {
                 // His left click also skips the route's secret wait, so the route ends with the lever still unclicked:
                 // there the warp out has to wait for the aura's click.
-                check(logHas(m, "left click skipped the await") && logHas(m, "the next warp waits for it to register"),
+                // "skipped the await": a click made while the route still warped him is logged with that in between.
+                check(logHas(m, "skipped the await") && logHas(m, "the next warp waits for it to register"),
                         "his left click ended the route early and the warp out did not wait for the lever");
             } else {
                 check(!logHas(m, "the next warp waits for it to register"),
