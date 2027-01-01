@@ -25,6 +25,8 @@ public class SimAcStrayUntagged1228Tests implements FabricClientGameTest {
     private static final String NAME = "1228-sim-ac-stray-untagged";
     private static final String AUTO = SimAcLooking1127.AUTO;
     private static final int NEAR = 10;
+    /** From here on the stray in view is enough: a spawn spot out of sight of the stand he fights from is never judged. */
+    private static final int SPOTS_BY = 60;
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
@@ -57,12 +59,17 @@ public class SimAcStrayUntagged1228Tests implements FabricClientGameTest {
         double[] near = {Double.MAX_VALUE};
         boolean[] early = {false};
         boolean[] seen = {false};
+        String[] wait = {"never looked"};
         long mark = LogTap.mark();
         SimAutoClearTests.Result r = SimAutoClear1020Tests.runCaseWith(ctx, "stray untagged",
                 () -> SimAcLooking1127.startClear(p.b(), done, gaveUp), t -> {
                     ctx.runOnClient(mc -> SimAcStrayNeighbor1206Tests.livedThroughCast(ownId));
                     if (at[0] < 0) {
-                        seen[0] = t >= 10 && ctx.computeOnClient(mc -> SimAcStrayNeighbor1206Tests.notReady(strayId)) == null;
+                        if (t >= 10) {
+                            wait[0] = ctx.computeOnClient(mc -> SimAcStrayNeighbor1206Tests.notReady(strayId));
+                            seen[0] = wait[0] == null || t >= SPOTS_BY
+                                    && ctx.computeOnClient(mc -> SimAcStrayNeighbor1206Tests.notSeen(strayId)) == null;
+                        }
                         if (seen[0] || t >= 300) {
                             at[0] = t;
                             SimBloodRushTests.onServer(ctx, (level, sp) -> {
@@ -106,8 +113,9 @@ public class SimAcStrayUntagged1228Tests implements FabricClientGameTest {
         boolean held = log.stream().anyMatch(l -> l.contains(p.b() + ": not left at a death yet") && l.contains("still alive"));
         // In a key room the leave check returns before it writes its hold line.
         boolean keyRoom = log.stream().anyMatch(l -> l.contains("[AutoClear] key room: " + p.b() + " "));
-        String line = String.format(Locale.US, "%s with its stray in %s: seen %s, tag gone at %d, own died at %d, taken %s, held %s (key room %s),"
-                        + " came within %.1f, done early %s, stray dead %s, end onDone=%s onGiveUp=%s, %d use(s)", p.b(), p.a(), seen[0], at[1],
+        String line = String.format(Locale.US, "%s with its stray in %s: seen %s (%s), tag gone at %d, own died at %d, taken %s, held %s (key room %s),"
+                        + " came within %.1f, done early %s, stray dead %s, end onDone=%s onGiveUp=%s, %d use(s)", p.b(), p.a(), seen[0],
+                wait[0] == null ? "all ready" : wait[0], at[1],
                 at[2], taken, held, keyRoom, near[0], early[0], strayDead, done.get(), gaveUp.get(), r.uses);
         System.out.println("[" + NAME + "] " + line);
         if (!seen[0] || at[2] < 0 || r.uses == 0) {

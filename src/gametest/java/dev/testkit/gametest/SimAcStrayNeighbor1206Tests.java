@@ -165,13 +165,22 @@ public class SimAcStrayNeighbor1206Tests implements FabricClientGameTest {
             Collection<?> timing = timing(ac);
             Collection<?> spots = (Collection<?>) field(ac, "roomSpots");
             Collection<?> spent = (Collection<?>) field(ac, "spotsSeen");
-            Object seen = ((Map<?, ?>) field(ac, "seenMobs")).get(strayId);
             if (!timing.isEmpty()) {
                 return timing.size() + " spawn spot(s) not judged yet";
             }
             if (!spent.containsAll(spots)) {
                 return "a spawn spot is not spent yet (" + spent.size() + " of " + spots.size() + ")";
             }
+            return notSeen(strayId);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError("Auto Clear's state could not be read: " + e, e);
+        }
+    }
+
+    /** Why Auto Clear does not see the stray now, or null while it does. */
+    static String notSeen(int strayId) {
+        try {
+            Object seen = ((Map<?, ?>) field(Class.forName(AUTO), "seenMobs")).get(strayId);
             if (seen == null) {
                 return "the stray is not seen";
             }
