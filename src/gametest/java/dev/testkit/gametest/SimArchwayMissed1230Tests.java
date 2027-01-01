@@ -44,6 +44,11 @@ public class SimArchwayMissed1230Tests implements net.fabricmc.fabric.api.client
         boolean sunk() {
             return below > 0;
         }
+
+        /** On the lower floor: only from down there is it picked up. */
+        boolean under() {
+            return below == 3;
+        }
     }
 
     private static final List<Case> CASES = List.of(
@@ -56,16 +61,16 @@ public class SimArchwayMissed1230Tests implements net.fabricmc.fabric.api.client
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
-        AssertionError first = null;
+        List<String> bad = new ArrayList<>();
         for (Case c : CASES) {
             try {
                 one(ctx, c);
             } catch (AssertionError e) {
-                first = first == null ? e : first;
+                bad.add(c.name() + ": " + e.getMessage());   // each under its own name in the report
             }
         }
-        if (first != null) {
-            throw first;
+        if (!bad.isEmpty()) {
+            throw new AssertionError(String.join(" | ", bad));
         }
     }
 
@@ -142,6 +147,7 @@ public class SimArchwayMissed1230Tests implements net.fabricmc.fabric.api.client
             ModUnderTest.staticCall(SIM_STATE, "enter", new Class<?>[]{String.class}, new Object[]{"gametest"});
         });
         List<String> failures = new ArrayList<>();
+        List<String> facts = new ArrayList<>();
         java.nio.file.Path routesFile = ctx.computeOnClient(mc -> (java.nio.file.Path) ModUnderTest.staticCall(
                 "com.killer560.hub.autoroutes.RouteStore", "routesFile"));
         String routesBefore = null;
@@ -155,7 +161,7 @@ public class SimArchwayMissed1230Tests implements net.fabricmc.fabric.api.client
             ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config("com.killer560.hub.livemap.LiveMapConfig"),
                     "setInteractiveMapEnabled", true));
             ctx.waitTicks(200);
-            body(ctx, c, failures);
+            body(ctx, c, failures, facts);
         } catch (Throwable t) {
             failures.add("scenario threw: " + t);
             t.printStackTrace(System.out);
@@ -191,6 +197,8 @@ public class SimArchwayMissed1230Tests implements net.fabricmc.fabric.api.client
                     new net.minecraft.client.gui.screens.TitleScreen())));
             ctx.waitFor(mc -> dev.testkit.compat.McCompat.screen(mc) instanceof net.minecraft.client.gui.screens.TitleScreen);
         }
+        dev.testkit.harness.Report.caseFinished(name, failures.isEmpty() ? "PASS" : "FAIL", "n/a (singleplayer)",
+                String.join("; ", failures.isEmpty() ? facts : failures), List.of(), List.of());
         if (failures.isEmpty()) {
             System.out.println("[" + name + "] PASS");
         } else {
@@ -200,7 +208,7 @@ public class SimArchwayMissed1230Tests implements net.fabricmc.fabric.api.client
     }
 
     @SuppressWarnings("unchecked")
-    private static void body(ClientGameTestContext ctx, Case c, List<String> failures) {
+    private static void body(ClientGameTestContext ctx, Case c, List<String> failures, List<String> facts) {
         String name = c.name();
         SimAutopilotTests.writeRoutes(ctx, Map.of("Archway",
                 JsonParser.parseString(SimMissedSecrets1226Tests.HIS_ROUTE).getAsJsonObject()));
@@ -265,6 +273,9 @@ public class SimArchwayMissed1230Tests implements net.fabricmc.fabric.api.client
         boolean[] shown = new boolean[1];
         int[] near = new int[1];
         int[] shownAt = {-1};
+        // Where the server had him the tick before, and where a warp of his first put him on the item's floor.
+        Vec3[] was = new Vec3[1];
+        Vec3[] landed = new Vec3[1];
         boolean collected = false;
         for (int t = 0; t < 1600 && !collected; t++) {
             ctx.waitTicks(1);
@@ -274,7 +285,17 @@ public class SimArchwayMissed1230Tests implements net.fabricmc.fabric.api.client
                 var uuid = mc.player.getUUID();
                 server.execute(() -> {
                     ServerPlayer sp = server.getPlayerList().getPlayer(uuid);
-                    if (gone || shown[0] || sp == null) {
+                    if (sp == null) {
+                        return;
+                    }
+                    Vec3 now = sp.position();
+                    if (shown[0] && landed[0] == null && was[0] != null && was[0].y - now.y > 1.5
+                            && Math.abs(now.y - lies.getY() - 0.5) < 0.1
+                            && Math.hypot(now.x - lies.getX() - 0.5, now.z - lies.getZ() - 0.5) < 6.0) {
+                        landed[0] = now;
+                    }
+                    was[0] = now;
+                    if (gone || shown[0]) {
                         return;
                     }
                     double flat = Math.hypot(sp.getX() - spot.getX() - 0.5, sp.getZ() - spot.getZ() - 0.5);
@@ -307,7 +328,8 @@ public class SimArchwayMissed1230Tests implements net.fabricmc.fabric.api.client
         int found = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(SCORE, "foundInRoom",
                 new Class<?>[]{String.class}, new Object[]{"Archway"}));
         System.out.println("[" + name + "] shown " + shown[0] + " at loop " + shownAt[0] + ", collected " + collected
-                + ", Archway secrets found " + found);
+                + ", Archway secrets found " + found + ", landed under at " + landed[0]);
+        facts.add("item at " + lies.toShortString() + " shown " + shown[0] + ", landed under at " + landed[0] + ", secrets " + found);
         if (gone) {
             List<String> log = LogTap.since(mark);
             if (log.stream().noneMatch(l -> l.contains("tab counts every crypt"))
@@ -320,6 +342,8 @@ public class SimArchwayMissed1230Tests implements net.fabricmc.fabric.api.client
             failures.add("he did not get to, or stay, beside the item's spot");
         } else if (!collected) {
             failures.add("the item was not picked up (Archway secrets " + found + ")");
+        } else if (c.under() && landed[0] == null) {
+            failures.add("collected, but no warp put him on the item's own floor (y " + (lies.getY() + 0.5) + ")");
         } else if (found < 3) {
             failures.add("Archway counts " + found + " secret(s), not 3");
         }
