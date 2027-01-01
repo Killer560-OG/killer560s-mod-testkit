@@ -9,6 +9,8 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * The connection turns slow ({@value #SLOW_MS} ms a round trip) after warps that landed in a tick or two: an answer still on
@@ -34,7 +36,7 @@ public class SimSlowLine1230Tests implements FabricClientGameTest {
         if (System.getProperty("testkit.scenario", "").isBlank()) {
             return;
         }
-        SimAcWarpLost1121Tests.runCase(ctx, TRIP, SimSlowLine1230Tests::trips);
+        SimAcWarpLost1121Tests.runCase(ctx, TRIP, (c, f) -> trips(c, f, TRIP, SLOW_MS, 0));
     }
 
     static void line(ClientGameTestContext ctx, int ms) {
@@ -48,9 +50,31 @@ public class SimSlowLine1230Tests implements FabricClientGameTest {
         ctx.waitTicks(KNOWN_TICKS);
     }
 
-    private static String trips(ClientGameTestContext ctx, List<String> failures) {
+    private static final Pattern RUNNING = Pattern.compile("\\[Path] running (\\d+) warp\\(s\\)");
+    private static final Pattern SHORTENED = Pattern.compile("improved the rest of the trip in flight: from warp \\d+, (\\d+) warp\\(s\\) instead of (\\d+)");
+
+    /** Warps the trip should send: the ones it set off with, less what a better way found in flight saves. */
+    private static int planned(List<String> log) {
+        int planned = -1;
+        for (String line : log) {
+            Matcher m = RUNNING.matcher(line);
+            if (m.find()) {
+                planned = Integer.parseInt(m.group(1));
+            }
+            m = SHORTENED.matcher(line);
+            if (m.find()) {
+                planned -= Integer.parseInt(m.group(2)) - Integer.parseInt(m.group(1));
+            }
+        }
+        return planned;
+    }
+
+    /** {@code longest}: one of the trips must have at least this many warps, or the case measured nothing. */
+    static String trips(ClientGameTestContext ctx, List<String> failures, String name, int slowMs, int longest) {
+        int slowTicks = slowMs / 50;
+        int most0 = 0;
         SimAcWarpLost1121Tests.precompute(false);   // every flight is searched at its press: the same warps each time
-        SimAutoSecretOptimizeTests.awaitWarmGraph(ctx, TRIP);
+        SimAutoSecretOptimizeTests.awaitWarmGraph(ctx, name);
         StringBuilder all = new StringBuilder();
         int flown = 0;
         try {
@@ -69,24 +93,27 @@ public class SimSlowLine1230Tests implements FabricClientGameTest {
                     continue;
                 }
                 flown++;
-                line(ctx, SLOW_MS);
+                line(ctx, slowMs);
+                most0 = Math.max(most0, hops);
                 WarpDrop.arm(0);
                 long mark = LogTap.mark();
                 Flight slow = SimAcWarpLost1121Tests.fly(ctx, t);
                 int uses = WarpDrop.seen;
+                int planned = planned(LogTap.since(mark));
                 long lost = LogTap.since(mark).stream().filter(l -> l.contains("[Path] off the plan")
                         || l.contains("a landing of the dropped path arrived")).count();
                 line(ctx, 0);
-                int most = fast.landTick() + SLOW_TICKS + SPARE_TICKS;
+                int most = fast.landTick() + slowTicks + SPARE_TICKS;
                 String facts = String.format(Locale.US, "trip %d: %d warp(s) in %d tick(s) on a fast line; %d warp(s) in %d tick(s) on a"
                         + " slow one (at most %d), %d time(s) called lost or dropped, ended %.1f blocks from the fast one's end", flown,
                         hops, fast.landTick(), uses, slow.landTick(), most, lost, slow.end().distanceTo(fast.end()));
-                System.out.println("[" + TRIP + "] RESULT " + facts);
+                facts += ", slow plan after its shortenings " + planned;
+                System.out.println("[" + name + "] RESULT " + facts);
                 all.append(facts).append("; ");
-                if (uses != hops || lost > 0) {
+                if (uses != planned || lost > 0) {
                     failures.add("warps on their way were called lost: " + facts);
                 }
-                if (slow.landTick() < SLOW_TICKS || slow.landTick() > most) {
+                if (slow.landTick() < slowTicks || slow.landTick() > most) {
                     failures.add("the slow trip took more than its round trip: " + facts);
                 }
                 if (!SimAcWarpLost1121Tests.sameTile(ctx, t, slow.end(), fast.end())) {
@@ -99,6 +126,9 @@ public class SimSlowLine1230Tests implements FabricClientGameTest {
         }
         if (flown < TRIPS) {
             failures.add("only " + flown + " trip(s) of 3+ warps to measure");
+        }
+        if (most0 < longest) {
+            failures.add("no trip of " + longest + "+ warps to measure, the longest had " + most0);
         }
         return all.toString();
     }

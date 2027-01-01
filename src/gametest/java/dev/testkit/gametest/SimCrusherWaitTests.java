@@ -54,6 +54,10 @@ public class SimCrusherWaitTests implements FabricClientGameTest {
             t.printStackTrace(System.out);
         } finally {
             SimAutoRoutesTests.resetRoutes(ctx);
+            ctx.runOnClient(mc -> {
+                ModUnderTest.turnOff("com.killer560.hub.cheatutils.CheatUtilsConfig", "setSecretAuraEnabled");
+                ModUnderTest.auraTurns();
+            });
             SimAutoRoutesTests.room = before;
             SimMobFloorTests.leave(ctx);
             String text = String.join("; ", failures) + " | " + facts;
