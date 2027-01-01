@@ -209,6 +209,7 @@ public final class Session {
             return;
         }
         ctx.runOnClient(mc -> {
+            ModUnderTest.auraTurns();
             Mod.staticCall("secrets.DungeonState", "simBossEnds");
             Mod.staticCall("secrets.DungeonState", "setRoomSim", false);
             if ((Boolean) Mod.staticCall("secrets.DungeonState", "isSimOverrideActive")) {

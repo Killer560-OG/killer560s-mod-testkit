@@ -204,6 +204,11 @@ public final class ModUnderTest {
         }
     }
 
+    /** Secret Aura turns for its clicks, as by default: a case before this one may have left its "No Rotate (flags Grim)" on. */
+    public static void auraTurns() {
+        turnOff("com.killer560.hub.cheatutils.CheatUtilsConfig", "setAuraNoRotate");
+    }
+
     public static void set(Object target, String setter, boolean value) {
         if ("setBloodFirst".equals(setter)) {
             // acmodes-1202: the Autopilot's Blood First switch is gone, Blood Rush Clear is what it was (false: None).

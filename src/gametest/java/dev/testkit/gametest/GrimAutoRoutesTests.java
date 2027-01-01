@@ -1086,6 +1086,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             SneakAhead1229Cases.register(s); // a stacked warp's sneak goes while its boom or breaker waits (62-argrim-1229-turnsneak-warp*)
             BackpackKit1230Cases.register(s); // a boom skipped for a Superboom in the backpack says so once
             AcWalkOut1230Cases.register(s); // Auto Clear walks out of a post before it plans again
+            NoRotateLeft1231Cases.register(s); // the aura's No Rotate left on by an earlier case (62-argrim-1231-norotate-left*)
             LandTick1230Cases.register(s); // an await click and a cast in place on the landing's own tick (62-argrim-1230-landtick*)
             NightmareAura1231Cases.register(s); // his await-2 chest and essence at 150 ms (62-argrim-1231-nightmare*)
             PickupCrouch1230Cases.register(s); // a pickup await keeps the route sneak (62-argrim-1230-pickupcrouch*)
@@ -22681,6 +22682,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             McCompat.setScreen(mc, null);
             ModUnderTest.staticCall(EXECUTOR, "stop", new Class<?>[]{String.class}, new Object[]{"test reset"});
             mc.player.getInventory().setSelectedSlot(3);
+            ModUnderTest.auraTurns();
         });
         forgetRunMemory(ctx);
         writeRoute(ctx, null);
