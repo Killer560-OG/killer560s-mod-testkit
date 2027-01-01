@@ -2170,8 +2170,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                             act == dev.testkit.gametest.SameTick.Act.ATTACK ? 3 : 1,
                             p -> p instanceof net.minecraft.network.protocol.game.ServerboundPlayerInputPacket
                                     || p instanceof net.minecraft.network.protocol.game.ServerboundMovePlayerPacket, 7, 8)
-                            .armedBy(() -> mc.options.keyUp.isDown() || mc.options.keyLeft.isDown()
-                                    || mc.options.keyRight.isDown() || mc.options.keyDown.isDown());
+                            .armedBy(() -> (Boolean) ModUnderTest.staticCall("com.killer560.hub.pathfinding.ShortWalk",
+                                    "isActive", new Class<?>[]{String.class}, new Object[]{"Auto Trap"}));
                     if (act != dev.testkit.gametest.SameTick.Act.ATTACK) {
                         t.allow(4);
                     }
