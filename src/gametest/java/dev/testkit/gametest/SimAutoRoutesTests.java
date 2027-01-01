@@ -102,7 +102,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
     // he has been through one (the map-arrival interlock), so the cases that arm non-start nodes run before it.
     private static final String[] CASES = {"96-ar-add", "96-ar-play", "96-ar-interact", "96-ar-await",
             "96-ar-awaitskip", "96-ar-leverwp", "96-ar-complete", "96-ar-mimic",
-            "96-ar-crypt", "96-ar-breaker", "96-ar-breakerwait", "96-ar-vanillabreak", "96-ar-pingpong", "96-ar-chain", "96-ar-1229-chainlag", "96-ar-1225-heldpace", "96-ar-stackorder", "96-ar-crypthold",
+            "96-ar-crypt", "96-ar-breaker", "96-ar-breakerwait", "96-ar-vanillabreak", "96-ar-pingpong", "96-ar-chain", "96-ar-1229-chainlag", "96-ar-1231-nightmare-well", "96-ar-1225-heldpace", "96-ar-stackorder", "96-ar-crypthold",
             "96-ar-1128-cryptnokill", "96-ar-1202-cryptlever", "96-ar-1223-crypthold", "96-ar-1223-bathold", "96-ar-1223-cryptsecond",
             "96-ar-1225-princecast", "96-ar-1225-princeline",
             "96-ar-1223-lowblock", "96-ar-1223-usetoggle",
@@ -400,6 +400,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "96-ar-pingpong" -> casePingPong(ctx);
                         case "96-ar-chain" -> caseChain(ctx);
                         case "96-ar-1229-chainlag" -> SimArChainLag1229.run(ctx);
+                        case "96-ar-1231-nightmare-well" -> SimNightmare1231Well.run(ctx);
                         case "96-ar-1231-item-coming" -> SimArItemLetGo1231.coming(ctx);
                         case "96-ar-1231-item-gone" -> SimArItemLetGo1231.gone(ctx);
                         case "96-ar-1231-item-stays" -> SimArItemLetGo1231.stays(ctx);
