@@ -99,7 +99,10 @@ final class DigFloor1231Cases {
                     // Every other tick: a click or scroll in every tick holds the digs for good (his click goes first).
                     SameTick s = SameTick.start(act, 2, p -> p instanceof ServerboundUseItemPacket, 0, 4).phaseWalk();
                     if (act == SameTick.Act.ATTACK) {
-                        s.digAnywhereWhen(() -> true); // he looks at air: a swing is his click too
+                        // His left click is also the route's "warp now": a few from the fall on, not one every tick.
+                        s.digAnywhereWhen(() -> true).untilMet(4).armedBy(() -> mc.player.getY()
+                                < GrimAutoRoutesTests.real(ModUnderTest.staticCall(
+                                        "com.killer560.hub.autoroutes.RouteCoords$Frame", "current"), 13, F + TOP, 12).getY() - 1);
                     }
                     if (act == SameTick.Act.USE) {
                         s.behindFeature().allow(2);
@@ -169,7 +172,8 @@ final class DigFloor1231Cases {
             }
             if (st != null) {
                 SameTick.judge(c, st, "Warp after a dug floor", act == SameTick.Act.SWAP ? SameTick.Expect.ACTED
-                        : act == SameTick.Act.TP ? SameTick.Expect.MET : SameTick.Expect.SHARE);
+                        : act == SameTick.Act.TP
+                        || act == SameTick.Act.ATTACK ? SameTick.Expect.MET : SameTick.Expect.SHARE);
                 st = null;
             }
             GrimAutoRoutesTests.check(c.scenario().flags().isEmpty(), "GrimAC flagged: " + c.scenario().flags());
