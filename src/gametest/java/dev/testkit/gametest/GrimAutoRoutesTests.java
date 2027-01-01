@@ -2158,7 +2158,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             double[] at = ctx.computeOnClient(mc -> {
                 Object frame = ModUnderTest.staticCall(FRAME, "current");
                 Vec3 v = (Vec3) ModUnderTest.staticCall(COORDS, "toReal", new Class<?>[]{frame.getClass(), double.class,
-                        double.class, double.class}, new Object[]{frame, 15.5, 69.0, 13.5});
+                        double.class, double.class}, new Object[]{frame, 9.5, 67.0, 27.5});
                 return new double[]{v.x, v.y, v.z};
             });
             ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(7));

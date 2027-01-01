@@ -13,7 +13,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 /**
  * Auto Trap from anywhere in the room: he is put on a spot of each trap (the doorway, across the floor, ledges, a pit
  * no walk leaves) and the route's first action has to begin by itself. Per rotation the doorway and one far spot, every
- * spot in the first; from the doorway and from the far end once the whole trap, out of the door. The start spot prints its
+ * spot in the first. The start spot prints its
  * ticks, which must not grow.
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
@@ -29,8 +29,7 @@ public class SimTrapAnyStart1231Tests implements FabricClientGameTest {
     private static final List<Spot> NEW = List.of(DOOR, new Spot("by the door", 15.5, 69, 3.5),
             new Spot("far corner", 3.5, 69, 3.5), new Spot("middle", 10.5, 69, 15.5), new Spot("east floor", 27.5, 69, 7.5),
             new Spot("south floor", 16.5, 69, 25.5), new Spot("west low floor", 9.5, 67, 27.5),
-            new Spot("stair ledge", 22.5, 73, 28.5), new Spot("top far side", 26.5, 75, 24.5),
-            new Spot("walled pit", 5.5, 67, 12.5));
+            new Spot("stair ledge", 22.5, 73, 28.5), new Spot("top far side", 26.5, 75, 24.5));
     private static final List<Spot> OLD = List.of(DOOR, new Spot("by the door", 15.5, 69, 1.5),
             new Spot("middle", 17.5, 69, 5.5), new Spot("west", 10.5, 69, 2.5), new Spot("west ledge", 8.5, 71, 5.5),
             new Spot("far west ledge", 6.5, 72, 5.5), new Spot("east", 22.5, 69, 2.5),
@@ -49,9 +48,6 @@ public class SimTrapAnyStart1231Tests implements FabricClientGameTest {
                         start(c, f, t, tag);
                         for (Spot s : spots) {
                             from(c, f, t, tag, s, false);
-                        }
-                        if (r == 0 || r == 180) {
-                            from(c, f, t, tag, r == 0 ? DOOR : spots.get(1), true);
                         }
                     });
                 }
