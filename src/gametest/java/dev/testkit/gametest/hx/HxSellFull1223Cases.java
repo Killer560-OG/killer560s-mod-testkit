@@ -407,6 +407,8 @@ final class HxSellFull1223Cases {
         }
         try {
             stage1228(c);
+            // The item secrets come from the room database, which this case may be the first of the session to need.
+            c.check(dev.testkit.gametest.Scenario.ensureRoomDatabase(c.ctx()) > 0, "no saved room database to copy in");
             c.onClient(mc -> {
                 Mod.set(AS, "setSellFreeSlots", 1);
                 return null;
