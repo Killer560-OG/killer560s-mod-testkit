@@ -20831,7 +20831,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                         7, 8)
                         // Armed the tick before the click (the warp's landing, where the body turns ahead): a click of his
                         // queued then leaves in the click's own server tick. "click sent" is written inside that tick.
-                        .armedBy(() -> logHas(m, "[AutoRoutes] Etherwarp: landed at")));
+                        // DIG starts with the warp still in flight: the click goes on the landing's own tick, and only
+                        // an attack already under way is there to hold it.
+                        .armedBy(() -> logHas(m, clicksOnly ? "[AutoRoutes] Etherwarp use sent"
+                                : "[AutoRoutes] Etherwarp: landed at")));
                 st.allow(6);
                 st.digAnywhereWhen(() -> true);   // DIG: a pick in the air is still his click
             }
@@ -20870,9 +20873,13 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 dev.testkit.gametest.SameTick.judge(c, st, "leaveclick " + act,
                         dig ? dev.testkit.gametest.SameTick.Expect.APART : givesWay ? dev.testkit.gametest.SameTick.Expect.MET
                                 : dev.testkit.gametest.SameTick.Expect.SHARE);
-                check(!dig || logHas(m, "ActionGate refused SECRET_AURA"), "the click was not held for his attack");
+                // Held for his attack, by whichever gate: he was already punching when the click went (APART above).
+                List<String> sent = s.stream().flatMap(x -> x.out().stream()).toList();
+                int punchAt = sent.indexOf("punch");
+                check(!dig || punchAt >= 0 && punchAt < sent.indexOf("use_item_on"),
+                        "the click was not held for his attack: it went before he began");
                 boolean punched = false;   // GrimAC PacketOrderE: no slot change behind his punch in one server tick
-                for (String name : s.stream().flatMap(x -> x.out().stream()).toList()) {
+                for (String name : sent) {
                     check(!dig || !punched || !name.equals("set_carried_item"), "a slot change went out behind his punch");
                     punched = !name.equals("client_tick_end") && !name.startsWith("move_player")
                             && (punched || name.equals("punch"));
