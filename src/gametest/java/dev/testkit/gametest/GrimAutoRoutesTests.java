@@ -1098,6 +1098,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             ArPlainHop1230Cases.register(s); // a path's short hops without sneak (62-argrim-1230-plainhop*)
             LateChest1229Cases.register(s); // a chest window 2.5 and 5 s late (62-argrim-1229-latechest*)
             TurnSneak1229Cases.register(s); // the aura turn and the route sneak go ahead (62-argrim-1229-turnsneak*)
+            TeleportFall0101Cases.register(s); // a small teleport up he falls back from (62-argrim-0101-tpfall*)
             MimicImpact1230Cases.register(s); // Kill Mimic's cast answered behind the warp (62-argrim-1230-mimicimpact*)
             SneakAhead1229Cases.register(s); // a stacked warp's sneak goes while its boom or breaker waits (62-argrim-1229-turnsneak-warp*)
             BackpackKit1230Cases.register(s); // a boom skipped for a Superboom in the backpack says so once
