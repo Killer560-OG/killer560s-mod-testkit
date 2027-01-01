@@ -50,8 +50,10 @@ public class SimLRooms1231Tests implements FabricClientGameTest {
                 List<Ell> ells = ells(d, "F7 #" + n + ": ", wrong);
                 sum[0] += ells.size();
                 for (Ell e : ells) {
-                    sum[1] += d.door[e.corner - 1] != 0 && d.room[e.corner - 2] == e.id || e.corner % GRID < GRID - 1
-                            && d.door[e.corner + 1] != 0 && d.room[e.corner + 2] == e.id ? 1 : 0;
+                    int x = e.corner % GRID;
+                    int z = e.corner / GRID;
+                    sum[1] += inward(d, e, x > 0, -1) || inward(d, e, x < GRID - 1, 1) || inward(d, e, z > 0, -GRID)
+                            || inward(d, e, z < GRID - 1, GRID) ? 1 : 0;
                 }
                 if (build[0] == null && ells.size() == 2) {
                     build[0] = d;
@@ -74,6 +76,11 @@ public class SimLRooms1231Tests implements FabricClientGameTest {
             }
         }
         return wrong;
+    }
+
+    /** A door from the L into its empty quarter, {@code step} cells from that quarter's middle. */
+    private static boolean inward(SimRealFloors1231Tests.Drawn d, Ell e, boolean onMap, int step) {
+        return onMap && d.door[e.corner + step] != 0 && d.room[e.corner + 2 * step] == e.id;
     }
 
     private static List<Ell> ells(SimRealFloors1231Tests.Drawn d, String at, List<String> wrong) {
