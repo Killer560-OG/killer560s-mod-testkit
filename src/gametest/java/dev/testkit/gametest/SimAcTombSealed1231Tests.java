@@ -17,7 +17,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * 1231-sim-ac-tomb-sealed (Supertall): the prince's tomb stands on a floor of the room that only a boomed wall opens. The trip
+ * 1231-sim-ac-tomb-sealed (Supertall): the prince's tomb stands on a floor of the room that only a 4 block cracked wall parts from the rest. The trip
  * to it ends at once instead of after the whole search, no later visit searches for that tomb again, and once the walls are
  * open the tomb is gone for again and opened.
  */
@@ -118,13 +118,17 @@ public class SimAcTombSealed1231Tests implements FabricClientGameTest {
         return -1;
     }
 
-    /** The server takes every cracked brick round the tomb's floor out, as Superbooms would; heights go by the tomb, as rooms stand at any. */
+    /**
+     * The server takes every cracked brick round the tomb's floor out, and one block more round the 4 that part it from the rest of
+     * the room: no warp's line leads through a hole of only those 4. Places go by the tomb, as rooms stand at any height.
+     */
     private static int openWalls(ClientGameTestContext ctx, Set<String> tomb) {
         Matcher at = Pattern.compile("(-?\\d+), (-?\\d+), (-?\\d+)").matcher(String.join(";", tomb));
         if (!at.find()) {
             return 0;
         }
-        int y = Integer.parseInt(at.group(2));
+        BlockPos t = new BlockPos(Integer.parseInt(at.group(1)), Integer.parseInt(at.group(2)), Integer.parseInt(at.group(3)));
+        int y = t.getY();
         AtomicInteger gone = new AtomicInteger(-1);
         ctx.runOnClient(mc -> {
             var server = mc.getSingleplayerServer();
@@ -132,6 +136,16 @@ public class SimAcTombSealed1231Tests implements FabricClientGameTest {
             var dim = mc.level.dimension();
             server.execute(() -> {
                 var level = server.getLevel(dim);
+                int parting = 0;
+                for (BlockPos p : BlockPos.betweenClosed(t.offset(38, -16, 25), t.offset(40, -16, 26))) {
+                    parting += level.getBlockState(p).is(Blocks.CRACKED_STONE_BRICKS) ? 1 : 0;
+                }
+                if (parting != 4) {
+                    gone.set(0);
+                    return;
+                }
+                BlockPos.betweenClosed(t.offset(37, -17, 24), t.offset(41, -14, 27))
+                        .forEach(p -> level.setBlockAndUpdate(p, Blocks.AIR.defaultBlockState()));
                 int n = 0;
                 for (BlockPos p : BlockPos.betweenClosed(me.getX() - 66, y - 39, me.getZ() - 66, me.getX() + 66, y + 17, me.getZ() + 66)) {
                     if (level.getBlockState(p).is(Blocks.CRACKED_STONE_BRICKS)) {
