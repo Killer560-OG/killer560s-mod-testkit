@@ -716,14 +716,14 @@ public class SimDoorHeightTests implements FabricClientGameTest {
 
     /** The room's top-left even cell (SimBuilder.anchorOf). */
     private static int anchorCell(int[] cellRoom, int cell) {
-        int idx = cellRoom[cell];
-        int gx = cell % GRID;
-        int gz = cell / GRID;
-        while (gx - 2 >= 0 && cellRoom[gz * GRID + gx - 2] == idx) {
-            gx -= 2;
-        }
-        while (gz - 2 >= 0 && cellRoom[(gz - 2) * GRID + gx] == idx) {
-            gz -= 2;
+        // The corner of the room's box: an L may not stand on it itself.
+        int gx = GRID;
+        int gz = GRID;
+        for (int c = 0; c < GRID * GRID; c++) {
+            if (cellRoom[c] == cellRoom[cell]) {
+                gx = Math.min(gx, c % GRID);
+                gz = Math.min(gz, c / GRID);
+            }
         }
         return gz * GRID + gx;
     }

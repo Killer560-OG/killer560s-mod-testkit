@@ -504,6 +504,7 @@
 			"dev.testkit.gametest.SimResetTests",
 			"dev.testkit.gametest.SimSeed1230Tests",
 			"dev.testkit.gametest.SimRealFloors1231Tests",
+			"dev.testkit.gametest.SimLRooms1231Tests",
 			"dev.testkit.gametest.SimCrusherWaitTests",
 			"dev.testkit.gametest.SimEssenceLeave1229Tests",
 			"dev.testkit.gametest.SimLeverGateTests",

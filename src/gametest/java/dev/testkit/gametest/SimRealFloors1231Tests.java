@@ -55,7 +55,7 @@ public class SimRealFloors1231Tests implements FabricClientGameTest {
         }
     }
 
-    private static void judge(String name, List<String> wrong) {
+    static void judge(String name, List<String> wrong) {
         SimSeed.replay("");
         SuiteVerdict.expect(name);
         Report.caseStarted(name);
@@ -69,7 +69,7 @@ public class SimRealFloors1231Tests implements FabricClientGameTest {
         SuiteVerdict.finished(name);
     }
 
-    private static void prepare(ClientGameTestContext ctx, String name, int seeds) {
+    static void prepare(ClientGameTestContext ctx, String name, int seeds) {
         ctx.waitTicks(20);
         SimMapTests.copyRoomsForOthers();
         Scenario.ensureRoomDatabase(ctx);
@@ -80,7 +80,7 @@ public class SimRealFloors1231Tests implements FabricClientGameTest {
     }
 
     /** A planned floor, its rooms counted by type and by doors. */
-    private static final class Drawn {
+    static final class Drawn {
         String[] names;
         String[] types;
         int[] room;
@@ -99,7 +99,7 @@ public class SimRealFloors1231Tests implements FabricClientGameTest {
         }
     }
 
-    private static Drawn draw(int floor, int puzzles, int toBlood, Map<Integer, String> pins, Predicate<String> allow) {
+    static Drawn draw(int floor, int puzzles, int toBlood, Map<Integer, String> pins, Predicate<String> allow) {
         Object f = Mod.enumValue(GEN + "$Floor", floor == 0 ? "ENTRANCE" : "F" + floor);
         Object planned = ModUnderTest.staticCall(Mod.ROOT + GEN, "plan", new Class<?>[]{f.getClass(), int.class, int.class, Map.class,
                 Predicate.class}, new Object[]{f, puzzles, toBlood, pins, allow});
@@ -242,6 +242,18 @@ public class SimRealFloors1231Tests implements FabricClientGameTest {
         }
     }
 
+    /** Keeps what a door check found, but for the doors the run itself opens: a wither, blood or entrance door is shut. */
+    static void walkable(SimDoorHeightTests.Check check, String at, List<String> wrong) {
+        for (String f : check.failures()) {
+            String label = f.substring(0, f.indexOf(": "));
+            boolean shut = f.contains("the passage is blocked") && check.lines().stream().anyMatch(l -> l.startsWith(label)
+                    && l.matches(".*\\(first [^)]*(coal_block|red_terracotta|infested_chiseled_stone_bricks).*"));
+            if (!shut) {
+                wrong.add(at + f);
+            }
+        }
+    }
+
     private static List<String> doors(ClientGameTestContext ctx) {
         prepare(ctx, DOORS, 8);
         List<String> wrong = new ArrayList<>();
@@ -253,15 +265,7 @@ public class SimRealFloors1231Tests implements FabricClientGameTest {
             for (String name : d.names) {
                 SimDoorHeightTests.Check check = SimDoorHeightTests.check(ctx, d.code, name);
                 doors += check.doors();
-                for (String f : check.failures()) {
-                    // a wither, blood or entrance door is shut until the run opens it
-                    String label = f.substring(0, f.indexOf(": "));
-                    boolean shut = f.contains("the passage is blocked") && check.lines().stream().anyMatch(l -> l.startsWith(label)
-                            && l.matches(".*\\(first [^)]*(coal_block|red_terracotta|infested_chiseled_stone_bricks).*"));
-                    if (!shut) {
-                        wrong.add("floor " + i + " " + f);
-                    }
-                }
+                walkable(check, "floor " + i + " ", wrong);
             }
             SimDoorHeightTests.teardown(ctx);
         }
