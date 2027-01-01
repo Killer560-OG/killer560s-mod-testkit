@@ -2174,6 +2174,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                                     "isActive", new Class<?>[]{String.class}, new Object[]{"Auto Trap"}));
                     if (act != dev.testkit.gametest.SameTick.Act.ATTACK) {
                         t.allow(4);
+                    } else {
+                        t.digAnywhereWhen(() -> true); // the walk outruns a target: a swing at air is his click too
                     }
                     return t;
                 });
