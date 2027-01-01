@@ -52,6 +52,8 @@ public final class PacketTrace {
     /** Every serverbound packet object, as it is handed to the connection (null = none). For a scenario that must
      *  read a packet's FIELDS (a use packet's rotation, a move packet's position), which the name trace drops. */
     public static volatile java.util.function.Consumer<Packet<?>> tap;
+    /** Every packet as it is written to the channel, on the network thread: the order the server gets. */
+    public static volatile java.util.function.Consumer<Packet<?>> wire;
     /** Every clientbound packet object as the connection's own handler receives it (network thread, after
      *  {@link Latency}'s delay), null = none. For a scenario that must read an inbound packet's fields (a teleport's
      *  target). Added for the zpew campaign, 2026-10-27. */
