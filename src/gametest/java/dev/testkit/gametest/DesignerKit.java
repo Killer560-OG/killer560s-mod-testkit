@@ -204,9 +204,10 @@ final class DesignerKit {
      * rectangle at the grid's north-west corner, and every one of its slots holding a room - the compact shape a real
      * floor has, not rooms scattered over the 6x6.
      */
-    static String rectangleProblem(int[] cellRoom, int across, int down) {
+    static String rectangleProblem(int[] cellRoom, int across, int down, int full) {
         int outside = 0;
         int filled = 0;
+        int empty = 0;
         int minX = 99;
         int minZ = 99;
         int maxX = -1;
@@ -215,6 +216,7 @@ final class DesignerKit {
             for (int x = 0; x < 6; x++) {
                 int id = cellRoom[(z * 2) * 11 + x * 2];
                 if (id < 0) {
+                    empty += x < full && z < down ? 1 : 0;
                     continue;
                 }
                 minX = Math.min(minX, x);
@@ -232,7 +234,7 @@ final class DesignerKit {
         if (outside > 0) {
             return outside + " room slot(s) outside the " + across + "x" + down + " floor (" + box + ")";
         }
-        if (filled != across * down) {
+        if (empty > 0) {
             return "only " + filled + " of the " + across * down + " slots of the " + across + "x" + down
                     + " floor hold a room (" + box + ")";
         }

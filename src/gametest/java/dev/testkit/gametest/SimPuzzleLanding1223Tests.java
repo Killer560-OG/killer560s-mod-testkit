@@ -259,7 +259,7 @@ public final class SimPuzzleLanding1223Tests {
     public static final class ThreeWeirdos extends SimPuzzleSolveTests.Base {
         public ThreeWeirdos() {
             super(new SimPuzzleSolveTests.Spec("threeweirdos-1223-landing", "Three Weirdos", "setAutoWeirdosEnabled",
-                    "isAutoWeirdosEnabled", "WeirdosSolverConfig", "SimQuizPuzzle", SimPuzzleSolveTests.AOTV_SLOT, false, 60,
+                    "isAutoWeirdosEnabled", "WeirdosSolverConfig", "SimWeirdosPuzzle", SimPuzzleSolveTests.AOTV_SLOT, false, 60,
                     SimPuzzleSolveTests.Approach.NEAR_WEIRDOS, "WeirdosSolverFeature.getCorrectChestPos",
                     "WeirdosSolverFeature.getWrongChestCount"));
         }
