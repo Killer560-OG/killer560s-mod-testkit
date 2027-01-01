@@ -694,7 +694,7 @@ public class SimBloodCampTests implements FabricClientGameTest {
         int hits = boomers(ctx)[2];
         if (hits > hitsSeen && ctx.computeOnClient(mc -> (Boolean) mc.options.keyUp.isDown() || (Integer) ModUnderTest.staticCall(WALK, "tntFlees") > 0)) {
             TRACE.forEach(l -> System.out.println("[boomtrace] " + l));
-            System.out.println(ctx.computeOnClient(mc -> {
+            String floor = ctx.computeOnClient(mc -> {
                 var at = mc.player.blockPosition();
                 StringBuilder b = new StringBuilder("[boomtrace] floor around " + at.toShortString() + " (rows z-12..z+12, cols x-12..x+12; # wall, . floor, _ hole)");
                 for (int dz = -12; dz <= 12; dz++) {
@@ -706,7 +706,8 @@ public class SimBloodCampTests implements FabricClientGameTest {
                     }
                 }
                 return b.toString();
-            }));
+            });
+            System.out.println(floor);
         }
         hitsSeen = hits;
     }
