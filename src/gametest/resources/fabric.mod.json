@@ -380,6 +380,7 @@
 			"dev.testkit.gametest.SimAcPlan1121Tests",
 			"dev.testkit.gametest.SimAcGaps21121Tests",
 			"dev.testkit.gametest.SimAcWarpLost1121Tests",
+			"dev.testkit.gametest.SimSlowLine2100Tests",
 			"dev.testkit.gametest.SimSlowLine1230Tests",
 			"dev.testkit.gametest.SimAcSlowBat1231Tests",
 			"dev.testkit.gametest.SimAcSlowAnswers1230Tests",
