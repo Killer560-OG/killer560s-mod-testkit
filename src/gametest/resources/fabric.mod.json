@@ -267,6 +267,7 @@
 			"dev.testkit.gametest.SimSmoothTeleportTests",
 			"dev.testkit.gametest.SmoothChain1225Tests",
 			"dev.testkit.gametest.SimEtherwarpCarpetTests",
+			"dev.testkit.gametest.SimTripwireEw1231Tests",
 			"dev.testkit.gametest.SimEtherwarpCarpetRoomTests",
 			"dev.testkit.gametest.SimEtherwarpMatchTests",
 			"dev.testkit.gametest.SimInteractiveMapTests",
