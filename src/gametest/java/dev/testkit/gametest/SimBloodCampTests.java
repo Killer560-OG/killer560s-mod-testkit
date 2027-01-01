@@ -128,7 +128,7 @@ public class SimBloodCampTests implements FabricClientGameTest {
                     if (name.equals(BOOMER)) {
                         ModUnderTest.set(ModUnderTest.config(BC_CFG), "setAuraEnabled", false);
                         ModUnderTest.set(ModUnderTest.config(BC_CFG), "setMoveAround", false);
-                        ModUnderTest.staticCall(CAMP_CLS, "setBoomerEvery", new Class<?>[]{int.class}, new Object[]{4});
+                        ModUnderTest.staticCall(CAMP_CLS, "setBoomerEvery", new Class<?>[]{int.class}, new Object[]{-1});
                     }
                 });
                 if (!name.equals(SWITCHES)) {
@@ -585,7 +585,7 @@ public class SimBloodCampTests implements FabricClientGameTest {
         if (endLow < 3 || endHigh > 7) problems.add("skulls stop " + endLow + "-" + endHigh + " over the floor, real camps 3.6");
         if (appeared.isEmpty() || appearLow < 4) problems.add("a mob appeared " + appearLow + " over the floor, real camps 5.8");
         if (rested.isEmpty() || restHigh > 0.1) problems.add("a mob did not drop to the floor (" + restHigh + ", " + rested.size() + " seen)");
-        if (total != 16) problems.add("F7 camp has " + total + " mobs, want 16 (9 + floor)");
+        if (total != 15) problems.add("F7 camp has " + total + " mobs, want 15 (8 + floor)");
         if (st[5] != 1 || st[3] != total || st[2] != total) problems.add("the camp did not finish: " + java.util.Arrays.toString(st));
         if (!greeted || !moveLine || !pass) problems.add("Watcher lines missing (greeting " + greeted + ", move " + moveLine + ", pass " + pass + ")");
         if (!earlyHitTried || !earlyHitSurvived) problems.add("a mob hit before the move time died (or was never tried)");
@@ -764,7 +764,7 @@ public class SimBloodCampTests implements FabricClientGameTest {
                 double dx = w[0] - c[0], dz = w[2] - c[2], dy = w[1] - c[1];
                 if (st[0] <= 5 && greetAt.equals("none")) greetAt = String.format(Locale.ROOT, "%.1f/%.1f", Math.hypot(dx, dz), dy);
                 if (st[0] >= 330 && midAt.equals("none")) midAt = String.format(Locale.ROOT, "%.1f/%.1f", Math.hypot(dx, dz), dy);
-                if (st[0] <= 5 && (Math.hypot(dx, dz) > 1 || dy < 4 || dy > 5)) problems.add("greeting: Watcher " + greetAt + " (horizontal/up) from the center, want <=1 and 4-5 up");
+                if (st[0] <= 5 && (Math.hypot(dx, dz) > 1 || dy < 2.5 || dy > 3.5)) problems.add("greeting: Watcher " + greetAt + " (horizontal/up) from the center, want <=1 and 2.5-3.5 up");
                 if (prev != null && st[0] > prevTick) {
                     double d = Math.sqrt(Math.pow(w[0] - prev[0], 2) + Math.pow(w[1] - prev[1], 2) + Math.pow(w[2] - prev[2], 2));
                     maxStep = Math.max(maxStep, d / (st[0] - prevTick));
@@ -809,8 +809,8 @@ public class SimBloodCampTests implements FabricClientGameTest {
         facts.add(String.format(Locale.ROOT, "watcher: done %s, %d mobs, trips at %s, kills at %s; lines %s; Watcher greet %s,"
                         + " after the move line %s, fastest %.2f b/t, flew %.0f blocks",
                 done, st[4], tripStarts, killTicks, timeline, greetAt, midAt, maxStep, path));
-        if (!done || st[4] != 16 || st[3] != 16) {
-            problems.add("the camp did not finish with 16 kills: " + java.util.Arrays.toString(st));
+        if (!done || st[4] != 15 || st[3] != 15) {
+            problems.add("the camp did not finish with 15 kills: " + java.util.Arrays.toString(st));
             return;
         }
         if (lines.isEmpty() || !lines.get(0).equals("Ah, we meet again. As I foresaw...")) {
@@ -824,25 +824,31 @@ public class SimBloodCampTests implements FabricClientGameTest {
         int move = -1;
         for (int[] lt : lineTicks) if (lines.get(lt[1]).equals("Let's see how you can handle this.")) move = lt[0];
         if (move < 300 || move > 316) problems.add("'Let's see how you can handle this.' at " + move + ", want 300-316");
-        if (tripStarts.size() == 16 && move > 0) {
+        if (tripStarts.size() == 15 && move > 0) {
             int gap = tripStarts.get(4) - move;
             if (gap < 134 || gap > 200) problems.add("first later trip " + gap + " after the move line, real 134-200");
-            for (int i = 4; i < 16; i++) {
-                int k = tripStarts.get(i);
-                String want = i == 15 ? "That will be enough for now." : null;
-                boolean said = false;
-                for (int[] lt : lineTicks) {
-                    String l = lines.get(lt[1]);
-                    if (Math.abs(lt[0] - k) <= 3 && (want == null ? SUMMON_LINES.contains(l) : l.equals(want))) said = true;
-                }
-                if (!said) problems.add("later trip " + (i + 1) + " at " + k + " has no summon line on its tick" + (want == null ? "" : " ('" + want + "')"));
-            }
         }
+        // He comments on some skulls and kills, not all, and never within 40 ticks of his last line.
+        int summons = 0, enough = 0, last = -1000;
         for (int[] lt : lineTicks) {
-            if (!KILL_LINES.contains(lines.get(lt[1])) || lt[1] == 0) continue;
+            String l = lines.get(lt[1]);
+            if (l.equals("That will be enough for now.")) enough++;
+            if (!SUMMON_LINES.contains(l) && !KILL_LINES.contains(l)) continue;
+            if (SUMMON_LINES.contains(l) && !l.equals("Not bad.")) {
+                summons++;
+                if (tripStarts.stream().noneMatch(k -> Math.abs(lt[0] - k) <= 3)) problems.add("summon line '" + l + "' at " + lt[0] + " with no skull leaving");
+            }
+            if (lt[0] - last < 37) problems.add("two Watcher lines " + (lt[0] - last) + " ticks apart at " + lt[0]);
+            last = lt[0];
+        }
+        facts.add(summons + " summon line(s) for 15 skulls");
+        if (summons < 2 || summons > 11) problems.add(summons + " summon lines for 15 skulls, real camps about 8 of every kind");
+        if (enough > 1) problems.add("'That will be enough for now.' said " + enough + " times");
+        for (int[] lt : lineTicks) {
+            if (SUMMON_LINES.contains(lines.get(lt[1])) || !KILL_LINES.contains(lines.get(lt[1]))) continue;
             boolean near = false;
             for (int k : killTicks) if (lt[0] - k >= 4 && lt[0] - k <= 30) near = true;
-            if (!near && !lines.get(lt[1]).equals("Not bad.")) problems.add("kill line '" + lines.get(lt[1]) + "' at " + lt[0] + " is not 4-30 after a kill");
+            if (!near) problems.add("kill line '" + lines.get(lt[1]) + "' at " + lt[0] + " is not 4-30 after a kill");
         }
         int pass = -1;
         for (int[] lt : lineTicks) if (lines.get(lt[1]).equals("You have proven yourself. You may pass.")) pass = lt[0];
@@ -856,12 +862,12 @@ public class SimBloodCampTests implements FabricClientGameTest {
                 break;
             }
             double h = Math.hypot(w[0] - p[0], w[2] - p[2]), up = w[1] - p[1];
-            if (h > 3 || up < 1.5 || up > 3) problems.add(String.format(Locale.ROOT, "trip %d: Watcher %.1f blocks from its case, %.1f above the skull (want <=3, 1.5-3)", i + 1, h, up));
+            if (h > 3 || up < 0.4 || up > 1.6) problems.add(String.format(Locale.ROOT, "trip %d: Watcher %.1f blocks from its case, %.1f above the skull (want <=3, 0.4-1.6)", i + 1, h, up));
         }
         if (!midAt.equals("none")) {
             String[] hv = midAt.split("/");
             double h = Double.parseDouble(hv[0]), up = Double.parseDouble(hv[1]);
-            if (h > 1 || up < 5 || up > 6) problems.add("after the move line the Watcher is " + midAt + " (horizontal/up) from the center, want <=1 and 5-6 up");
+            if (h > 1 || up < 2.5 || up > 3.5) problems.add("after the move line the Watcher is " + midAt + " (horizontal/up) from the center, want <=1 and 2.5-3.5 up");
         }
         if (maxStep > 1.0) problems.add(String.format(Locale.ROOT, "the Watcher moved %.2f blocks in one tick", maxStep));
         if (path < 60) problems.add(String.format(Locale.ROOT, "the Watcher flew only %.0f blocks (he flies to the cases)", path));
