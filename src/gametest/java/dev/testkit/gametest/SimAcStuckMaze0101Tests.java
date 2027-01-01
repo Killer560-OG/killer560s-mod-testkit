@@ -19,11 +19,12 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
 /**
- * <b>0101-sim-ac-stuckmaze / 0101-sim-ac-mazedoor</b> (mod ac-assassin-nextroom-0101): Rails' Shadow Assassin stood deep in
+ * <b>0101-sim-ac-stuckmaze / 0101-sim-ap-stuckmaze / 0101-sim-ac-mazedoor</b> (mod ac-assassin-nextroom-0101): Rails' Shadow Assassin stood deep in
  * the Teleport Maze next door, where every ability is refused, and Auto Clear looked for it for 160+ ticks three times.
  * On a floor Entrance - B - Teleport Maze with a second mob room C beside B. {@code stuckmaze}: B's starred zombie walks into
  * the middle of the maze and loses its tag; a whole run must give B up at once, go on to C, and take B again after the
- * zombie walked back. {@code mazedoor}: the zombie stands just inside the maze's door, in reach from B's side, and must die.
+ * zombie walked back. {@code ap-stuckmaze}: the same with Autopilot running the floor: with only B's stuck mob left it stays
+ * on, and takes B again once the zombie walked back. {@code mazedoor}: the zombie stands just inside the maze's door, in reach from B's side, and must die.
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class SimAcStuckMaze0101Tests implements FabricClientGameTest {
@@ -33,6 +34,7 @@ public class SimAcStuckMaze0101Tests implements FabricClientGameTest {
     private static final String MAZE = "Teleport Maze";
     private static final String[] ROOMS = {"Temple", "Cages", "Arrow Trap"};
     private static final int GIVE_UP_TICKS = 60;
+    private static final String SECRET = "com.killer560.hub.autosecret.AutoSecretFeature";
 
     private record Floor(String b, String c, Vec3 inB, Vec3 inC, Vec3 deep, Vec3 door) {
     }
@@ -40,6 +42,7 @@ public class SimAcStuckMaze0101Tests implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext ctx) {
         part(ctx, "0101-sim-ac-stuckmaze", SimAcStuckMaze0101Tests::stuck);
+        part(ctx, "0101-sim-ap-stuckmaze", SimAcStuckMaze0101Tests::pilot);
         part(ctx, "0101-sim-ac-mazedoor", SimAcStuckMaze0101Tests::door);
     }
 
@@ -70,6 +73,8 @@ public class SimAcStuckMaze0101Tests implements FabricClientGameTest {
             failures.add("scenario threw: " + t);
             t.printStackTrace(System.out);
         } finally {
+            ctx.runOnClient(mc -> ModUnderTest.staticCall(SECRET, "stop", new Class<?>[]{String.class, boolean.class},
+                    new Object[]{"test over", true}));
             ctx.runOnClient(mc -> ModUnderTest.staticCall(AUTO, "cancel"));
             ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(SimAcLooking1127.AUTO_CONFIG), "setEnabled", false));
             ctx.runOnClient(mc -> ModUnderTest.staticCall(R + "SimMobs", "setClearRoomsOnEntry",
@@ -132,6 +137,69 @@ public class SimAcStuckMaze0101Tests implements FabricClientGameTest {
         }
         if (!otherDead || !dead) {
             failures.add("the run did not clear " + f.c() + " and then the walked-back mob of " + f.b() + ": " + line);
+        }
+    }
+
+    private static void pilot(ClientGameTestContext ctx, List<String> failures, Floor f) {
+        UUID[] z = SimAcStraySolved1129Tests.spawn(ctx, f.b(), BlockPos.containing(f.inB()));
+        if (z == null) {
+            failures.add("setup: no zombie in " + f.b());
+            return;
+        }
+        SimAcStrayNeighbor1206Tests.invulnerable(ctx, z[0], true, null);
+        ctx.waitTicks(10);
+        AtomicReference<Component> tag = new AtomicReference<>();
+        ctx.runOnClient(mc -> {
+            for (String n : new String[]{MAZE, f.c()}) {
+                ModUnderTest.staticCall(R + "SimRoomState", "markCleared", new Class<?>[]{String.class}, new Object[]{n});
+            }
+            ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autopuzzles.AutoPuzzlesConfig"),
+                    "setAutoPuzzlesMasterEnabled", false);
+            Object as = ModUnderTest.config("com.killer560.hub.autosecret.AutoSecretConfig");
+            Object mode = ModUnderTest.enumValue("com.killer560.hub.autosecret.AutoSecretConfig$Mode", "CLEAR_THEN_SECRET");
+            ModUnderTest.call(as, "setMode", new Class<?>[]{((Enum<?>) mode).getDeclaringClass()}, new Object[]{mode});
+            ModUnderTest.set(as, "setAutoClearRooms", true);
+        });
+        ctx.waitTicks(10);
+        long mark = LogTap.mark();
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(SECRET, "startAutopilot"));
+        String handed = "handing " + f.b() + " to Auto Clear";
+        String gave = "Auto Clear gave up on " + f.b() + ":";
+        int moved = -1;
+        int gaveAt = -1;
+        int backAt = -1;
+        boolean dead = false;
+        boolean stayed = false;
+        for (int t = 0; t < 1500 && !dead; t++) {
+            ctx.waitTicks(1);
+            List<String> log = LogTap.since(mark);
+            if (moved < 0 && log.stream().anyMatch(l -> l.contains(handed))) {
+                moved = t + 3;
+            } else if (t == moved) {
+                tag(ctx, z, tag, false);
+                SimAutoClear1020Tests.moveMob(ctx, z, f.deep());
+            } else if (moved >= 0 && t == moved + 2) {
+                SimAcStrayNeighbor1206Tests.invulnerable(ctx, z[0], false, null);
+            } else if (gaveAt < 0 && moved >= 0 && t > moved && log.stream().anyMatch(l -> l.contains(gave))) {
+                gaveAt = t;
+            } else if (gaveAt >= 0 && backAt < 0 && t >= gaveAt + 200) {
+                stayed = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(SECRET, "isRunning"));
+                backAt = t;
+                SimAutoClear1020Tests.moveMob(ctx, z, f.inB());
+                tag(ctx, z, tag, true);
+            }
+            dead = moved >= 0 && t > moved + 2 && !ctx.computeOnClient(mc -> SimAcLooking1127.aliveOnClient(mc, z[0]));
+        }
+        List<String> log = LogTap.since(mark);
+        log.stream().filter(l -> l.contains("[AutoSecret]") || l.contains("gave up on")).limit(40)
+                .forEach(l -> System.out.println("[0101-sim-ap-stuckmaze] log: " + l));
+        String line = f.b() + " handed " + (moved >= 0) + ", given up at " + gaveAt + ", running 200 ticks later " + stayed
+                + ", zombie dead " + dead;
+        System.out.println("[0101-sim-ap-stuckmaze] " + line);
+        if (moved < 0 || gaveAt < 0) {
+            failures.add("setup: Autopilot never handed " + f.b() + " over and got it back: " + line);
+        } else if (!stayed || !dead) {
+            failures.add("Autopilot did not stay on for " + f.b() + "'s mob and take the room again: " + line);
         }
     }
 
