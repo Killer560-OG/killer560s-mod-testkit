@@ -20,7 +20,7 @@ import java.util.concurrent.atomic.AtomicReference;
  * <ul>
  *   <li>1231-sim-prisonstuck-dig: one trip out of it with a Dungeon Breaker.</li>
  *   <li>1231-sim-prisonstuck-pilot: Dungeons Autopilot with three mob rooms left: out at once, no room given up on.</li>
- *   <li>1231-sim-prisonstuck-kept: no tool: no room is written off as shut, and he goes on once the opening is free.</li>
+ *   <li>1231-sim-prisonstuck-walk: the same without a tool, the opening shut all along: out on foot (down the vines), no room blamed.</li>
  * </ul>
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
@@ -37,7 +37,7 @@ public class SimPrisonStuck1231Tests implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext ctx) {
         AssertionError red = null;
-        for (String c : new String[]{"dig", "pilot", "kept"}) {
+        for (String c : new String[]{"dig", "pilot", "walk"}) {
             String name = PREFIX + c;
             if (System.getProperty("testkit.scenario", "").isBlank() || Scenario.skip(name)) {
                 continue;
@@ -87,7 +87,7 @@ public class SimPrisonStuck1231Tests implements FabricClientGameTest {
 
     private static String one(ClientGameTestContext ctx, String c, String name, List<String> bad) {
         boolean pilot = !c.equals("dig");
-        if (c.equals("kept")) {
+        if (c.equals("walk")) {
             SimMobFloorTests.giveItems(ctx, "ASPECT_OF_THE_VOID", "HYPERION");
         } else {
             SimMobFloorTests.giveItems(ctx, "ASPECT_OF_THE_VOID", "HYPERION", "DUNGEONBREAKER");
@@ -110,12 +110,18 @@ public class SimPrisonStuck1231Tests implements FabricClientGameTest {
         Vec3 stand = ctx.computeOnClient(mc -> prison(STAND));
         BlockPos opening = ctx.computeOnClient(mc -> BlockPos.containing(prison(OPENING)));
         opening(ctx, opening, Blocks.STONE_BRICKS);
-        for (int i = 0; i < 3600 && !ctx.computeOnClient(mc -> (Boolean) Mod.staticCall("livemap.autoclear.EtherwarpPathfinder",
-                "fullWarm")); i++) {
-            ctx.waitTicks(1);   // from the green room, as in a run: it starts where he stands
-        }
         if (!SimPlannerGapsTests.place(ctx, stand)) {
             bad.add("could not stand him in the chamber at " + stand);
+            return "";
+        }
+        // As live ("warm-up done"). The blocks put there start the warm-up again a moment later: warm for a second on end.
+        int warm = 0;
+        for (int i = 0; i < 3600 && warm < 20; i++) {
+            ctx.waitTicks(1);
+            warm = ctx.computeOnClient(mc -> (Boolean) Mod.staticCall("livemap.autoclear.EtherwarpPathfinder", "fullWarm")) ? warm + 1 : 0;
+        }
+        if (warm < 20 || ctx.computeOnClient(mc -> mc.player.position()).distanceTo(stand) > 1) {
+            bad.add("the floor graph never stayed warm with him on the stand - not a reproduction");
             return "";
         }
         long mark = LogTap.mark();
@@ -131,11 +137,8 @@ public class SimPrisonStuck1231Tests implements FabricClientGameTest {
                     new Class<?>[]{BlockPos.class, Runnable.class}, new Object[]{goal, null}));
         }
         int left = -1;
-        int freeAt = c.equals("kept") ? 60 : -1;
+        boolean walk = c.equals("walk");
         for (int t = 1; t <= 240 && left < 0; t++) {
-            if (t == freeAt) {
-                opening(ctx, opening, Blocks.AIR);
-            }
             ctx.waitTicks(1);
             Vec3 at = ctx.computeOnClient(mc -> mc.player.position());
             if (Math.hypot(at.x - stand.x, at.z - stand.z) > 16) {
@@ -143,8 +146,8 @@ public class SimPrisonStuck1231Tests implements FabricClientGameTest {
             }
         }
         List<String> log = LogTap.since(mark);
-        log.stream().filter(l -> l.contains("[Path]") || l.contains("trip to ") || l.contains("trip failed") || l.contains("walking to ")
-                || l.contains("Stuck at") || l.contains("iving up") || l.contains("] stopped")).limit(60)
+        log.stream().filter(l -> l.contains("[Path]") || l.contains("[AutoSecret] trip to ") || l.contains("trip failed") || l.contains("walking to ")
+                || l.contains("Stuck at") || l.contains("iving up") || l.contains("] stopped")).limit(120)
                 .forEach(l -> System.out.println("[" + name + "] " + l));
         long shut = log.stream().filter(l -> l.contains("shut in:")).count();
         long wrong = log.stream().filter(l -> l.contains("from the open floor") || l.contains("Giving up on")
@@ -155,16 +158,14 @@ public class SimPrisonStuck1231Tests implements FabricClientGameTest {
         }
         if (left < 0) {
             bad.add("still in the chamber");
-        } else if (freeAt < 0 && left > 60) {
+        } else if (!walk && left > 60) {
             bad.add("out only after " + left + " tick(s)");
-        } else if (left < freeAt) {
-            bad.add("out before the opening was free - not a reproduction");
         }
         if (wrong > 0) {
             bad.add(wrong + " line(s) blame a room he could not set out for");
         }
-        if (freeAt < 0 && digs < 1) {
-            bad.add("no block was dug");
+        if (walk ? log.stream().noneMatch(l -> l.contains("[AutoSecret] walking to ")) : digs < 1) {
+            bad.add(walk ? "he did not walk" : "no block was dug");
         }
         return "out after " + left + " tick(s), " + digs + " dig(s), shut in " + shut + " time(s), blamed " + wrong + ", rooms left " + kept;
     }
