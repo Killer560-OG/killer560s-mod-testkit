@@ -89,6 +89,7 @@ final class HxDraftSell1231Cases {
 
     private static void stage(Session c, boolean sell, int listed) {
         HxSellFull1223Cases.stage(c);
+        c.check(dev.testkit.gametest.Scenario.ensureRoomDatabase(c.ctx()) > 0, "no saved room database to copy in");
         HxSellFull1223Cases.newRun(c);
         HxSellFull1223Cases.fill(c, listed, 0);
         c.onClient(mc -> {
@@ -138,6 +139,7 @@ final class HxDraftSell1231Cases {
                 st = c.onClient(mc -> SameTick.start(act, Integer.MAX_VALUE, HxDraftSell1231Cases::feature, 4, 5)
                         .forceWhen(() -> dev.testkit.compat.McCompat.screen(Minecraft.getInstance()) == null && ++tick[0] % 3 == 0));
             }
+            c.waitUntil("no /gfs of an earlier case outstanding", mc -> !(Boolean) Mod.staticCall("util.SackCommands", "awaiting"), 140);
             // Auto Get From Sack asked on this fail and was refused: no slot.
             c.onClient(mc -> {
                 Mod.staticCall("util.SackCommands", "sendOnce", mc, "architect_first_draft 1");
