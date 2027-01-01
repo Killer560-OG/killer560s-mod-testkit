@@ -96,6 +96,7 @@ final class HxBloodCampCases {
         s.test("1101-bloodcamp-mage-only", HxBloodCampCases::mageOnly);
         s.test("1119-bloodcamp-mage-only-swap", HxBloodCampCases::mageOnlySwap);
         s.test("1101-bloodcamp-teleport-step", HxBloodCampCases::teleportStep);
+        s.test("1231-bloodcamp-resent", HxBloodCampCases::resentStand);
         s.test("1101-bloodcamp-stats", HxBloodCampCases::stats);
         s.test("1123-bloodcamp-nonmage-stats", HxBloodCampCases::nonMageStats);
         s.test("1102-bloodcamp-watcher-bar", HxBloodCampCases::watcherBar);
@@ -2290,6 +2291,39 @@ final class HxBloodCampCases {
                 Trip open = trip(c, Mob.HURTABLE, true, 20, null);
                 c.note("Mage Only off: " + fmt(open));
                 c.check(open.clicks >= 1 && !open.serverAttacks.isEmpty(), "control: with Mage Only off it never clicked");
+            }
+        } finally {
+            c.hx().removeStands();
+        }
+    }
+
+    /** A flying skull stand sent a second time under its id mid-trip (Hypixel does it after a warp in): its box stays and the kill is on time. */
+    private static void resentStand(Session c) {
+        try (HxKit.Settings s = base(c)) {
+            watcher(c, WATCHER_IN);
+            if (Mod.isCheat()) {
+                s.with(BC_CFG, "TriggerBotEnabled", true);
+            }
+            stand(c, 0f, 0f);
+            int[] seen = {0, 0};
+            Trip t = trip(c, Mob.HURTABLE, true, 20, (i, mc) -> {
+                if (i == 10) {
+                    for (Object stand : new ArrayList<>(((Map<?, ?>) Mod.field(Mod.ROOT + BC, "bloodMobs")).keySet())) {
+                        dev.testkit.gametest.Resent.twice(mc, (net.minecraft.world.entity.Entity) stand);
+                        seen[0]++;
+                    }
+                } else if (i == 14) {
+                    for (Object stand : ((Map<?, ?>) Mod.field(Mod.ROOT + BC, "bloodMobs")).keySet()) {
+                        seen[1] += ((net.minecraft.world.entity.Entity) stand).isRemoved() ? 1 : 0;
+                    }
+                }
+            });
+            c.note("sent again mid-trip: " + seen[0] + ", old copies still followed 4 ticks later: " + seen[1] + "; " + fmt(t));
+            c.check(t.tracked && seen[0] == 1, "premise: one tracked stand sent again, got " + seen[0]);
+            c.check(seen[1] == 0, "the old copy of the stand is still the one followed");
+            c.check(!Double.isNaN(t.killAt), "the kill timer never went off for the stand sent twice");
+            if (Mod.isCheat()) {
+                c.check(t.attacks >= 1, "the Trigger Bot never hit the mob whose stand was sent twice");
             }
         } finally {
             c.hx().removeStands();
