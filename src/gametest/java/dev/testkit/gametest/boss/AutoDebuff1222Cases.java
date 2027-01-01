@@ -100,6 +100,8 @@ import java.util.function.Consumer;
  * GrimAC silent in all of them (the session's verdict), on default and on experimental checks.
  */
 final class AutoDebuff1222Cases {
+    private static boolean wall;
+    private static volatile int blockClicks;
 
     private static final String AD = "autodebuff.AutoDebuffConfig";
     private static final String AD_FEATURE = "autodebuff.AutoDebuffFeature";
@@ -183,6 +185,17 @@ final class AutoDebuff1222Cases {
         s.test("1222-autodebuff-no-wand", c -> run(c, Kind.NO_WAND, null));
         s.test("1222-autodebuff-keys", c -> run(c, Kind.KEYS, null));
         s.test("1222-same-autodebuff-use", c -> run(c, Kind.MAGE, SameTick.Act.USE_KEY));
+        // The same with a wall under his view, so each click of his is a block click.
+        s.test("0101-same-autodebuff-blockuse", c -> {
+            wall = true;
+            blockClicks = 0;
+            try {
+                run(c, Kind.MAGE, SameTick.Act.USE_KEY);
+            } finally {
+                wall = false;
+            }
+            c.check(blockClicks >= 5, "only " + blockClicks + " of his clicks were at a block (nothing tested)");
+        });
         s.test("1222-same-autodebuff-attack", c -> run(c, Kind.MAGE, SameTick.Act.ATTACK));
         s.test("1222-same-autodebuff-swap", c -> run(c, Kind.MAGE, SameTick.Act.SWAP));
         s.test("1222-same-autodebuff-click", c -> run(c, Kind.MAGE, SameTick.Act.KEY_OPEN_CLICK));
@@ -676,6 +689,7 @@ final class AutoDebuff1222Cases {
                 now[0] = false;
             }
             w.pressed = (Boolean) Mod.staticCall("util.ActionGate", "hisClickQueued", key);
+            if (wall && w.pressed && mc.hitResult != null && mc.hitResult.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK) blockClicks++;
         };
     }
 
@@ -829,6 +843,15 @@ final class AutoDebuff1222Cases {
                      .with("splittimers.SplitTimersConfig", "Enabled", false).with(AD, "Enabled", false)) {
             arena(c, kind, kind.healer() ? "Healer" : "Mage", kind.healer() ? "FLAMING_FLAY"
                     : kind == Kind.CLAYMORE ? "DARK_CLAYMORE" : "HYPERION", spots);
+            if (wall) { // a block of stone 1 to 3 blocks ahead of his view, up to over his head
+                double[] at = c.onClient(mc -> {
+                    Vec3 ahead = Vec3.directionFromRotation(0f, mc.player.getYRot()).scale(2.0);
+                    return new double[]{mc.player.getX() + ahead.x, mc.player.getZ() + ahead.z};
+                });
+                int x = (int) Math.floor(at[0]), z = (int) Math.floor(at[1]);
+                c.server().command("fill " + (x - 1) + " " + FLOOR + " " + (z - 1) + " " + (x + 1) + " " + (FLOOR + 2) + " " + (z + 1) + " stone");
+                c.server().sync(20);
+            }
             if (kind == Kind.NO_WAND) c.server().command("item replace entity @a hotbar.2 with air");
             if (kind.bare()) c.server().command("item replace entity @a hotbar.3 with air");
             if (kind == Kind.RAG) c.server().command("item replace entity @a hotbar.4 with golden_axe[custom_data={id:\"RAGNAROCK_AXE\"}]");
