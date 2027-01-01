@@ -207,6 +207,11 @@ public class SimArchwayMissed1230Tests implements net.fabricmc.fabric.api.client
         }
     }
 
+    /** Warps ordered once he had waited by the item's spot. */
+    private static long downWarps(List<String> log) {
+        return log.stream().dropWhile(l -> !l.contains("WAIT for item")).filter(l -> l.contains("WARP for item")).count();
+    }
+
     @SuppressWarnings("unchecked")
     private static void body(ClientGameTestContext ctx, Case c, List<String> failures, List<String> facts) {
         String name = c.name();
@@ -277,6 +282,7 @@ public class SimArchwayMissed1230Tests implements net.fabricmc.fabric.api.client
         Vec3[] was = new Vec3[1];
         Vec3[] landed = new Vec3[1];
         boolean collected = false;
+        int ticks = 0;
         for (int t = 0; t < 1600 && !collected; t++) {
             ctx.waitTicks(1);
             int tick = t;
@@ -290,7 +296,7 @@ public class SimArchwayMissed1230Tests implements net.fabricmc.fabric.api.client
                     }
                     Vec3 now = sp.position();
                     if (shown[0] && landed[0] == null && was[0] != null && was[0].y - now.y > 1.5
-                            && Math.abs(now.y - lies.getY() - 0.5) < 0.1
+                            && Math.abs(now.y - lies.getY() - 1.05) < 0.1   // a warp lands a whole block over the slab's base
                             && Math.hypot(now.x - lies.getX() - 0.5, now.z - lies.getZ() - 0.5) < 6.0) {
                         landed[0] = now;
                     }
@@ -316,6 +322,7 @@ public class SimArchwayMissed1230Tests implements net.fabricmc.fabric.api.client
             });
             ctx.waitTicks(1);
             collected = shown[0] && !live.containsValue(lies);
+            ticks = shown[0] ? 2 * (t - shownAt[0]) : 0;
             if (!(Boolean) ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS, "isRunning"))) {
                 break;
             }
@@ -328,8 +335,8 @@ public class SimArchwayMissed1230Tests implements net.fabricmc.fabric.api.client
         int found = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(SCORE, "foundInRoom",
                 new Class<?>[]{String.class}, new Object[]{"Archway"}));
         System.out.println("[" + name + "] shown " + shown[0] + " at loop " + shownAt[0] + ", collected " + collected
-                + ", Archway secrets found " + found + ", landed under at " + landed[0]);
-        facts.add("item at " + lies.toShortString() + " shown " + shown[0] + ", landed under at " + landed[0] + ", secrets " + found);
+                + ", Archway secrets found " + found + ", landed under at " + landed[0] + ", " + ticks + " ticks from shown to the end");
+        facts.add("item at " + lies.toShortString() + " shown " + shown[0] + ", landed under at " + landed[0] + ", secrets " + found + ", " + ticks + " ticks from shown to the end");
         if (gone) {
             List<String> log = LogTap.since(mark);
             if (log.stream().noneMatch(l -> l.contains("tab counts every crypt"))
@@ -343,7 +350,9 @@ public class SimArchwayMissed1230Tests implements net.fabricmc.fabric.api.client
         } else if (!collected) {
             failures.add("the item was not picked up (Archway secrets " + found + ")");
         } else if (c.under() && landed[0] == null) {
-            failures.add("collected, but no warp put him on the item's own floor (y " + (lies.getY() + 0.5) + ")");
+            failures.add("collected, but no warp put him on the item's own floor (y " + (lies.getY() + 1.05) + ")");
+        } else if (c.under() && downWarps(LogTap.since(mark)) != 1) {
+            failures.add(downWarps(LogTap.since(mark)) + " warps to the lower floor, not 1");
         } else if (found < 3) {
             failures.add("Archway counts " + found + " secret(s), not 3");
         }
