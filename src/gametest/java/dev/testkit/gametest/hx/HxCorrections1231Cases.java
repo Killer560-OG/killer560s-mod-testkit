@@ -25,7 +25,7 @@ import java.util.List;
  *   <li>1231-hx-hopper-end: six plain teleports recorded on Hypixel, each ended by a hopper over a cell with no room for his
  *       feet; before, they were walked past it. Per line: feet, yaw and pitch, eye, range, the server's cell, blocks.</li>
  *   <li>1231-hx-hook-eye: with a tripwire hook in his eye's cell an etherwarp stands him on the hook; one further along the line
- *       ends it with no landing. A warp planner never stops him with a hook at his eye.</li>
+ *       is passed (14 of 14 recorded). A warp planner never stops him with a hook at his eye.</li>
  * </ul>
  * The stalled server (sneak and warp heard together) is 1231-hx-standeye-stalled in {@link HxStandEye1123Cases}.
  */
@@ -149,16 +149,16 @@ final class HxCorrections1231Cases {
                 c.note("hook at his eye: " + eye);
                 c.check(own.equals(Mod.call(eye, "pos")) && (boolean) Mod.call(eye, "succeeded"),
                         "a hook at his eye must stand him on it, got " + eye);
-                c.check(!warpsOn(level, floor), "a planner must not stop him on a block with a hook at his eye");
+                c.check(!stopOver(level, floor), "a planner must not stop him on a block with a hook at his eye");
                 level.setBlock(own, Blocks.AIR.defaultBlockState(), KEEP_SHAPE);
-                c.check(warpsOn(level, floor), "with the hook gone the block is a stop again");
+                c.check(stopOver(level, floor), "with the hook gone the block is a stop again");
                 level.setBlock(mid, hook, KEEP_SHAPE);
                 Object way = server(level, ex, ey, ez);
                 c.note("hook on the way: " + way);
-                c.check(mid.equals(Mod.call(way, "pos")) && !(boolean) Mod.call(way, "succeeded"),
-                        "a hook on the way must end the warp with no landing, got " + way);
+                c.check(far.equals(Mod.call(way, "pos")) && (boolean) Mod.call(way, "succeeded"),
+                        "a hook on the way must be passed, got " + way);
                 int cast = (int) Mod.call(search(level), "cast", ex, ey, ez, ex + 20.0, ey, ez);
-                c.check(cast == 1, "the planner's cast must be blocked by a hook on the way (1), got " + cast);
+                c.check(cast == 2, "the planner's cast must pass a hook on the way and land (2), got " + cast);
             } finally {
                 for (BlockPos at : List.of(floor, far, own, mid)) {
                     level.setBlock(at, Blocks.AIR.defaultBlockState(), KEEP_SHAPE);
@@ -173,8 +173,8 @@ final class HxCorrections1231Cases {
         return Mod.staticCall(AC + "TeleportUtils", "traverseVoxels", level, x, y, z, x + 20.0, y, z, true);
     }
 
-    private static boolean warpsOn(Level level, BlockPos block) {
-        return (boolean) Mod.call(search(level), "warpsOn", block.getX(), block.getY(), block.getZ());
+    private static boolean stopOver(Level level, BlockPos block) {
+        return (boolean) Mod.call(search(level), "stopOver", block.getX(), block.getY(), block.getZ());
     }
 
     private static Object search(Level level) {
