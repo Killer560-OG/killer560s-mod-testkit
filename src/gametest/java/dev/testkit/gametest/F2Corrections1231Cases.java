@@ -32,9 +32,8 @@ import java.util.function.Consumer;
 /**
  * f2corrections-1231, two server corrections of his 12-31 F2 runs.
  * <ul>
- *   <li>62-argrim-1231-shorthop: the path's plain first hop lands one block west and two north of its prediction (the
- *       server alone has a block the client does not). The hop behind it is already out; none after it may be cast from a
- *       predicted spot, so the path ends where it should with no broken chain.</li>
+ *   <li>62-argrim-1231-shorthop: the path's plain first hop lands one block short of its prediction (the server alone has a
+ *       block the client does not). The hop behind it is already out; the next may only go once every landing is heard.</li>
  *   <li>62-argrim-1231-lateack: a block click with the AOTV whose ack is late: the Interactive Map's warp goes after the ack.</li>
  * </ul>
  */
@@ -67,75 +66,48 @@ final class F2Corrections1231Cases {
         c.ctx().waitTicks(5);
     }
 
-    private static JsonObject node(String type, int[] at) {
-        JsonObject o = GrimAutoRoutesTests.node(type, at[0], at[2], 0f, 0f);
-        o.addProperty("y", (double) at[1]);
-        return o;
-    }
-
-    private static String feet(int[] at) {
-        return (at[0] + 0.5) + "," + at[1] + "," + (at[2] + 0.5);
-    }
-
-    /** A saved hop from {@code a} (feet) onto the top of the block under {@code b}. */
-    private static JsonObject hop(int[] a, int[] b) {
-        JsonObject o = new JsonObject();
-        o.addProperty("x", a[0] + 0.5);
-        o.addProperty("y", (double) a[1]);
-        o.addProperty("z", a[2] + 0.5);
-        o.addProperty("yaw", GrimAutoRoutesTests.relYawTo(a[0], a[2], b[0], b[2]));
-        o.addProperty("pitch", (float) Math.toDegrees(Math.atan2(a[1] + 1.27 - b[1], Math.hypot(b[0] - a[0], b[2] - a[2]))));
-        o.addProperty("target", b[0] + "," + (b[1] - 1) + "," + b[2]);
-        return o;
-    }
-
     private static void shortHop(Session c) {
         ClientGameTestContext ctx = c.ctx();
-        // his Layers #9: three up, the plain hop goes one east and three south; then back north, far, and onto a pillar
-        int[][] s = {{12, F + 3, 6}, {13, F, 9}, {15, F, 22}, {24, F + 4, 8}, {24, F, 20}};
-        item(c);
-        GrimAutoRoutesTests.resetRoutes(ctx);
-        GrimAutoRoutesTests.arena(ctx, false);
-        GrimAutoRoutesTests.setBlocks(ctx, Map.of(new int[]{12, F + 2, 6}, "minecraft:stone",
-                new int[]{24, F + 3, 8}, "minecraft:stone"));
-        JsonObject path = node("PATH", s[0]);
-        path.addProperty("start", true);
-        path.addProperty("planFrom", feet(s[0]));
-        path.addProperty("planTo", feet(s[s.length - 1]));
-        path.addProperty("planBreakers", 0);
-        com.google.gson.JsonArray hops = new com.google.gson.JsonArray();
-        for (int i = 0; i + 1 < s.length; i++) {
-            hops.add(hop(s[i], s[i + 1]));
-        }
-        path.add("path", hops);
-        GrimAutoRoutesTests.writeRoute(ctx, List.of(path, node("PATH", s[s.length - 1])));
-        BlockPos hidden = arenaBlock(ctx, s[1][0], s[1][1], s[1][2]);
+        int[][] s = ArPlainHop1230Cases.SPOTS;
+        JsonObject src = ArPlainHop1230Cases.path(1, s.length - 1);
+        src.addProperty("start", true);
+        ArPlainHop1230Cases.stage(c, List.of(src, ArPlainHop1230Cases.node("PATH", s[s.length - 1])));
+        // One block west of the planned blocks too, so the warps behind the short one still have something to land on.
+        GrimAutoRoutesTests.setBlocks(ctx, Map.of(new int[]{s[3][0] - 1, s[3][1] - 1, s[3][2]}, "minecraft:stone",
+                new int[]{s[5][0] - 1, s[5][1] - 1, s[5][2]}, "minecraft:stone"));
+        // Over the first hop's planned spot: the plain teleport stops one block short of it, at the same height.
+        BlockPos hidden = arenaBlock(ctx, s[2][0], s[2][1] + 1, s[2][2]);
         try {
             // The server alone keeps the block: the client's copy is taken back out, so its prediction does not know it.
             c.server().command("setblock " + at(hidden) + " minecraft:stone");
             ctx.waitFor(mc -> mc.level.getBlockState(hidden).is(Blocks.STONE), 200);
             ctx.runOnClient(mc -> mc.level.setBlock(hidden, Blocks.AIR.defaultBlockState(), 16));
-            ctx.runOnClient(mc -> Latency.install(50));
+            ctx.runOnClient(mc -> Latency.install(100));
             ctx.waitTicks(40);
             stop(ctx);
             int plain0 = count(ctx, "plainHops");
-            int broken0 = count(ctx, "zeroPingBroken");
             long mark = LogTap.mark();
-            GrimAutoRoutesTests.warpOnto(ctx, 10.5, 6.5, 12, 6, () -> { });
-            for (int i = 0; i < 200 && !at(ctx, s[s.length - 1]); i++) {
-                ctx.waitTicks(1);
-            }
-            ctx.waitTicks(20);
+            boolean ran = ArPlainHop1230Cases.open(c);
+            ctx.waitTicks(100);
             int plain = count(ctx, "plainHops") - plain0;
-            int broken = count(ctx, "zeroPingBroken") - broken0;
-            boolean landed = at(ctx, s[s.length - 1]);
-            boolean off = LogTap.since(mark).stream().anyMatch(l -> l.contains("landing confirmed by the server")
-                    && !l.contains("(0.00 off"));
-            String line = "plain hops " + plain + ", short landing seen " + off + ", broken " + broken + ", landed " + landed;
+            List<String> log = LogTap.since(mark);
+            int off = 0;
+            while (off < log.size() && !(log.get(off).contains("landing confirmed by the server")
+                    && !log.get(off).contains("(0.00 off"))) {
+                off++;
+            }
+            int next = off;
+            boolean waited = false;
+            while (next < log.size() && !log.get(next).contains("use sent (#")) {
+                waited |= log.get(next++).contains("; 0 still in flight");
+            }
+            String line = "ran " + ran + ", plain hops " + plain + ", short landing seen " + (off < log.size())
+                    + ", another warp sent " + (next < log.size()) + ", only after every landing was heard " + waited;
             System.out.println("[62-argrim-1231-shorthop] " + line);
             c.note(line);
-            GrimAutoRoutesTests.check(plain > 0 && off, "not a reproduction, no short plain hop: " + line);
-            GrimAutoRoutesTests.check(broken == 0 && landed, "a warp behind the short one went astray: " + line);
+            GrimAutoRoutesTests.check(plain > 0 && off < log.size() && next < log.size(),
+                    "not a reproduction, no short plain hop with warps behind it: " + line);
+            GrimAutoRoutesTests.check(waited, "a warp went from a predicted spot after the short landing: " + line);
         } finally {
             ctx.runOnClient(mc -> Latency.remove());
             stop(ctx);
