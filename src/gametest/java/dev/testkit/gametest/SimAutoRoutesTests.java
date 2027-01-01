@@ -243,7 +243,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             "1130-ar-item-below", "96-ar-1202-awaitfar", "1130-ar-item-absent", "1228-ar-item-full",
             // awaitletgo-1203: an await with nothing countable in reach lets go in the same tick; an item by him still waits
             "1203-ar-awaitletgo", "1205-ar-pit-chest-await", "1225-ar-essence-await", "1225-ar-standeye-await",
-            "1231-ar-stall-await",
+            "1231-ar-stall-await", "1231-ar-hidden-chest",
             // ap-roomtimes-1223: a secret bat out of the range an await counts holds none
             "1224-ar-await-batfar", "1230-ar-await-batseen",
             // ar-unsneak-node-1223: /ar add unsneak; a node in the middle of a route; his Chains and Pit routes with one at the end
@@ -522,6 +522,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "1205-ar-pit-chest-await" -> ArMainServerCases.secretAwait(ctx, new int[]{11, F, 6}, false, 5, 0);
                         case "1225-ar-essence-await" -> ArMainServerCases.secretAwait(ctx, new int[]{11, F, 9}, true, 2, 0);
                         case "1225-ar-standeye-await" -> ArMainServerCases.secretAwait(ctx, new int[]{17, F + 5, 7}, false, 0, 0);
+                        case "1231-ar-hidden-chest" -> ArMainServerCases.hiddenChest(ctx);
                         case "1231-ar-stall-await" -> ArMainServerCases.secretAwait(ctx, new int[]{11, F, 6}, false, 5, 3000);
                         case "1224-ar-await-batfar" -> ArMainServerCases.awaitBatFar(ctx);
                         case "1230-ar-await-batseen" -> ArMainServerCases.awaitBatSeen(ctx);
@@ -11985,6 +11986,77 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 stopRoute(ctx);
                 resetRoutes(ctx);
                 setBlocks(ctx, Map.of(at, Blocks.AIR.defaultBlockState()));
+                ctx.runOnClient(mc -> ModUnderTest.turnOff(CHEAT_CFG, "setSecretAuraEnabled"));
+            }
+        }
+
+        /**
+         * {@code 1231-ar-hidden-chest} (alpha, 12-31: 15 waits gave up on a chest no look had come within 46 degrees of, while 799
+         * of 810 chests were shown to a look within 30). #1 warps him onto #2 with the chest's spot behind him; the server puts the
+         * chest in only 3 ticks after it has heard a look within 30 degrees of it. The look must be there within 2 ticks of the
+         * landing, the camera must not move, the chest is clicked and #2 warps on.
+         */
+        static void hiddenChest(ClientGameTestContext ctx) {
+            if (!dev.testkit.gametest.mod.Mod.isCheat()) {
+                caseSkip = "Auto Routes fires nodes only in a cheat build";
+                return;
+            }
+            resetRoutes(ctx);
+            forgetRunMemory(ctx);
+            arena(ctx, false);
+            giveHotbar(ctx);
+            ctx.runOnClient(mc -> {
+                mc.player.getInventory().setSelectedSlot(3);
+                ModUnderTest.set(ModUnderTest.config(CHEAT_CFG), "setAuraChests", true);
+                ModUnderTest.set(ModUnderTest.config(CHEAT_CFG), "setSecretAuraEnabled", true);
+            });
+            clearItems(ctx);
+            writeChain(ctx);
+            int[] rel = {11, F, 6};
+            BlockPos at = realNow(ctx, rel[0], rel[1], rel[2]);
+            try {
+                secretSpots(ctx, false, List.of(at));
+                driven(ctx, true);
+                check(armChain(ctx), "the route did not start");
+                check(waitLanded(ctx, 14, 6, 60) != null, "#1 never warped him onto #2");
+                long m = LogTap.mark();
+                float cam = ctx.computeOnClient(mc -> mc.player.getViewYRot(1f));
+                double[] off = {180};
+                int heard = -1;
+                double camMoved = 0;
+                for (int i = 0; i < 60 && ctx.computeOnClient(mc -> mc.player.containerMenu == mc.player.inventoryMenu)
+                        && !logHas(m, "await let go"); i++) {
+                    serverRun(ctx, (server, sp) -> off[0] = HiddenChest1231Cases.off(sp.position(), sp.getYRot(), sp.getXRot(), at));
+                    if (heard < 0 && off[0] <= HiddenChest1231Cases.LOOK_DEGREES) {
+                        heard = i;
+                    }
+                    if (heard >= 0 && i == heard + 3) {
+                        setBlocks(ctx, Map.of(rel, Blocks.CHEST.defaultBlockState()));
+                    }
+                    camMoved = Math.max(camMoved, Math.abs(net.minecraft.util.Mth.wrapDegrees(
+                            ctx.computeOnClient(mc -> mc.player.getViewYRot(1f)) - cam)));
+                    ctx.waitTick();
+                }
+                ctx.runOnClient(mc -> {
+                    if (mc.player.containerMenu != mc.player.inventoryMenu) {
+                        mc.player.closeContainer();
+                    }
+                });
+                boolean warped = waitLanded(ctx, 14, 14, 120) != null;
+                println("hidden chest: heard a look at it " + heard + " tick(s) after the landing, camera moved "
+                        + String.format(Locale.US, "%.2f", camMoved) + ", warped on " + warped);
+                check(heard >= 0, "no look came within 30 degrees of the hidden chest (last " + Math.round(off[0]) + "), so it never showed");
+                check(!logHas(m, "await let go"), "#2 let go of the chest");
+                check(heard <= 2, "the look came " + heard + " ticks after the landing");
+                check(camMoved < 0.5, "the camera turned by " + camMoved);
+                check(logHas(m, "click sent: kind=chest"), "Secret Aura never clicked the chest");
+                check(warped, "#2 never warped on after the chest");
+            } finally {
+                secretSpots(ctx, false, null);
+                driven(ctx, false);
+                stopRoute(ctx);
+                resetRoutes(ctx);
+                setBlocks(ctx, Map.of(rel, Blocks.AIR.defaultBlockState()));
                 ctx.runOnClient(mc -> ModUnderTest.turnOff(CHEAT_CFG, "setSecretAuraEnabled"));
             }
         }
