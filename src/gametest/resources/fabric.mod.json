@@ -324,6 +324,7 @@
 			"dev.testkit.gametest.SimTripFirstUseTests",
 			"dev.testkit.gametest.SimAcCastAhead1128Tests",
 			"dev.testkit.gametest.SimAcGoOnExit1231Tests",
+			"dev.testkit.gametest.SimAcShownClearedMidTrip0101Tests",
 			"dev.testkit.gametest.SimAcBoth1129Tests",
 			"dev.testkit.gametest.AcBoth1129LogicTests",
 			"dev.testkit.gametest.ApBloodMelon1129LogicTests",
