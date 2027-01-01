@@ -404,8 +404,8 @@ public final class SimPuzzleRoundTests {
 
                 @Override
                 void configure(Object auto, Object cheat) {
-                    // His own settings (Mod Only Test, Full Toggle profile): delay 1, adaptive off.
-                    ModUnderTest.set(auto, "setIceFillAdaptive", false);
+                    // His own setting: adaptive on.
+                    ModUnderTest.set(auto, "setIceFillAdaptive", true); // the waits this case checks are Adaptive's
                     ModUnderTest.set(auto, "setIceFillDelayTicks", 1);
                     dev.testkit.harness.HypixelTileRegister.delayTicks = 3;
                 }

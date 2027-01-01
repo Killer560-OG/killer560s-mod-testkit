@@ -30,6 +30,9 @@ public final class ThemeAssetFeed {
     /** Names served with one byte flipped (a bad sha256). */
     public static final Set<String> CORRUPT = ConcurrentHashMap.newKeySet();
 
+    /** Names served from another file than the checkout's (a release the checkout does not hold). */
+    public static final java.util.Map<String, Path> SERVE = new ConcurrentHashMap<>();
+
     private ThemeAssetFeed() {
     }
 
@@ -68,7 +71,8 @@ public final class ThemeAssetFeed {
                 String name = path.substring(path.lastIndexOf('/') + 1);
                 BY_NAME.computeIfAbsent(name, k -> new AtomicInteger()).incrementAndGet();
                 Path dir = folder();
-                Path f = dir == null || name.isEmpty() || name.contains("..") ? null : dir.resolve(name);
+                Path f = SERVE.containsKey(name) ? SERVE.get(name)
+                        : dir == null || name.isEmpty() || name.contains("..") ? null : dir.resolve(name);
                 if (f != null && !Files.isRegularFile(f) && path.contains("/pv-panorama-")) {
                     f = dir.resolve("pv-panorama").resolve(name); // the Profile Viewer panorama release (pv-panorama-1)
                 }
