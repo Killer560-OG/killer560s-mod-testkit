@@ -69,6 +69,8 @@ public class SimDoorHeightTests implements FabricClientGameTest {
     private static final int ROOM_GRID = 6;
     private static final int PLANS = 30;
     private static final int MAX_SOLID_REMOVED = 2;
+    /** What a shut wither, blood and entrance door is made of. */
+    private static final java.util.Set<String> SHUT_DOOR = java.util.Set.of("coal_block", "red_terracotta", "infested_chiseled_stone_bricks");
     /** The opening's lower three rows through a one-thick wall: what a fill-pass carve through a wall must cut. */
     private static final int WALL_PLANE = 9;
     private static final int TUNNEL_PLANS = 1000;
@@ -667,7 +669,45 @@ public class SimDoorHeightTests implements FabricClientGameTest {
                 return true;
             }
         }
+        return walkAround(level, c, alongX, s, f);
+    }
+
+    /** A landing with stairs to its sides: on foot, one up or three down a step and inside this tile, from it to 10 blocks in. */
+    private static boolean walkAround(ServerLevel level, BlockPos c, boolean alongX, int s, int f) {
+        java.util.ArrayDeque<int[]> queue = new java.util.ArrayDeque<>();
+        java.util.Set<List<Integer>> seen = new java.util.HashSet<>();
+        for (int w = -1; w <= 1; w++) {
+            if (stands(level, at(c, alongX, s * 4, w, f)) && seen.add(List.of(4, w, f))) {
+                queue.add(new int[]{4, w, f});
+            }
+        }
+        while (!queue.isEmpty()) {
+            int[] p = queue.poll();
+            if (p[0] >= 10) {
+                return true;
+            }
+            for (int[] v : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                int d = p[0] + v[0];
+                int w = p[1] + v[1];
+                if (d < 4 || w < -14 || w > 14) {
+                    continue;
+                }
+                for (int y = p[2] + 1; y >= p[2] - 3; y--) {
+                    boolean shaft = y <= p[2] || clear(level, at(c, alongX, s * p[0], p[1], p[2] + 2));
+                    for (int yy = y + 2; yy <= p[2] + 1 && shaft; yy++) {
+                        shaft = clear(level, at(c, alongX, s * d, w, yy));
+                    }
+                    if (shaft && stands(level, at(c, alongX, s * d, w, y)) && seen.add(List.of(d, w, y))) {
+                        queue.add(new int[]{d, w, y});
+                    }
+                }
+            }
+        }
         return false;
+    }
+
+    private static boolean stands(ServerLevel level, BlockPos p) {
+        return !clear(level, p.below()) && clear(level, p) && clear(level, p.above());
     }
 
     private static boolean clear(ServerLevel level, BlockPos p) {
@@ -748,7 +788,8 @@ public class SimDoorHeightTests implements FabricClientGameTest {
                 for (int y = f; y <= f + 2; y++) {
                     BlockPos p = at(c, alongX, s * d, w, y);
                     String want = captureAt.apply(p);
-                    if (want == null || !solid(want)) {
+                    // A capture's wall plane can hold its run's shut door, which the sim opens: not the room's own blocks.
+                    if (want == null || !solid(want) || d == 1 && SHUT_DOOR.contains(want)) {
                         continue;
                     }
                     if (level.getBlockState(p).isAir()) {
