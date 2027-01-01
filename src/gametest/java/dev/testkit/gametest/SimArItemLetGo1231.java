@@ -20,7 +20,7 @@ import java.util.regex.Pattern;
  *   <li><b>96-ar-1231-item-coming</b>: it appears as he lands and can be taken 5 ticks later, as on Hypixel: the wait must be met
  *       by it. A jar without the fix lets go in the tick it sees the item.</li>
  *   <li><b>96-ar-1231-item-gone</b>: it vanishes untaken (a teammate's): the route goes on at once.</li>
- *   <li><b>96-ar-1231-item-stays</b>: it never can be taken (no talisman): let go within {@value #STAYS_MAX} ticks, and on the
+ *   <li><b>96-ar-1231-item-stays</b>: it never can be taken (no talisman): let go within {@value #WAIT_MAX} ticks, and on the
  *       next run of the route at once.</li>
  *   <li><b>96-ar-1231-item-full</b>: nothing fits in his inventory (Mines and Pedestal on alpha, 12-31): let go in the same time, and
  *       the line names the full inventory, not the reach.</li>
@@ -29,9 +29,12 @@ import java.util.regex.Pattern;
 final class SimArItemLetGo1231 {
 
     private static final String EXECUTOR = "com.killer560.hub.autoroutes.RouteExecutor";
-    private static final int STAYS_MAX = 18;
-    /** The most ticks of that the wait itself may take, as the mod logs them; the sneak and the warp are the rest. */
+    /** The most ticks the wait itself may take, as the mod logs them. */
     private static final int WAIT_MAX = 11;
+    /** The most ticks from the let-go to the warp's use: the sneak has to reach the server first. The server's answer to the use is
+     *  not the mod's time (1 tick, or 4 on a busy PC), so nothing here is judged by the landing. */
+    private static final int ACT_MAX = 4;
+    private static final Pattern ACTED = Pattern.compile("Node #2 ETHERWARP acted (\\d+) tick");
     private static final Pattern LET_GO = Pattern.compile("await let go at 0/1 secrets after (\\d+) tick");
     private static final int NEVER = 32767;
 
@@ -74,16 +77,18 @@ final class SimArItemLetGo1231 {
             land(ctx);
             spawn(ctx, NEVER);
             int first = goesOn(ctx);
-            int held = letGoAfter(m);
+            int held = ticksIn(m, LET_GO);
+            int acted = ticksIn(m, ACTED);
             SimAutoRoutesTests.stopRoute(ctx);
             forget(ctx);
             long m2 = LogTap.mark();
             land(ctx);
             int second = goesOn(ctx);
-            say(m, "stays", "let go after " + held + " tick(s), went on after " + first + ", on the next run after " + second);
+            say(m, "stays", "let go after " + held + " tick(s), warp sent " + acted + " later, landed after " + first + ", on the next run after " + second);
             SimAutoRoutesTests.check(!SimAutoRoutesTests.logHas(m, "item picked up by you"), "he took the item - the case proves nothing");
             SimAutoRoutesTests.check(held >= 0 && held <= WAIT_MAX, "#2 let go of an item that never comes after " + held + " tick(s)");
-            SimAutoRoutesTests.check(first >= 0 && first <= STAYS_MAX, "#2 waited " + first + " tick(s) for an item that never comes");
+            SimAutoRoutesTests.check(acted >= 0 && acted <= ACT_MAX && first >= 0,
+                    "#2 sent its warp " + acted + " tick(s) after it let go and landed after " + first);
             SimAutoRoutesTests.check(SimAutoRoutesTests.logHas(m2, "lies out of your pickup reach") && second >= 0 && second <= 8,
                     "#2 waited " + second + " tick(s) again for the item it had given up");
         });
@@ -97,13 +102,14 @@ final class SimArItemLetGo1231 {
                 land(ctx);
                 spawn(ctx, 0);
                 int first = goesOn(ctx);
-                int held = letGoAfter(m);
-                say(m, "full", "let go after " + held + " tick(s), went on after " + first);
+                int held = ticksIn(m, LET_GO);
+                int acted = ticksIn(m, ACTED);
+                say(m, "full", "let go after " + held + " tick(s), warp sent " + acted + " later, landed after " + first);
                 SimAutoRoutesTests.check(!SimAutoRoutesTests.logHas(m, "item picked up by you"), "he took the item - the case proves nothing");
                 SimAutoRoutesTests.check(SimAutoRoutesTests.logHas(m, "cannot be picked up: the inventory is full"),
                         "#2 did not say that the inventory is full");
-                SimAutoRoutesTests.check(held >= 0 && held <= WAIT_MAX && first >= 0 && first <= STAYS_MAX,
-                        "#2 let go after " + held + " tick(s) and went on after " + first);
+                SimAutoRoutesTests.check(held >= 0 && held <= WAIT_MAX && acted >= 0 && acted <= ACT_MAX && first >= 0,
+                        "#2 let go after " + held + " tick(s), sent its warp " + acted + " later and landed after " + first);
             } finally {
                 fill(ctx, false);
             }
@@ -174,9 +180,9 @@ final class SimArItemLetGo1231 {
         SimAutoRoutesTests.check(SimAutoRoutesTests.waitLanded(ctx, 14, 6, 80) != null, "#1 never warped him onto #2");
     }
 
-    /** Ticks the mod says it waited before it let the item go, or -1. */
-    private static int letGoAfter(long mark) {
-        return LogTap.since(mark).stream().map(LET_GO::matcher).filter(Matcher::find).mapToInt(x -> Integer.parseInt(x.group(1)))
+    /** The tick count in the first line since {@code mark} that fits, or -1. */
+    private static int ticksIn(long mark, Pattern line) {
+        return LogTap.since(mark).stream().map(line::matcher).filter(Matcher::find).mapToInt(x -> Integer.parseInt(x.group(1)))
                 .findFirst().orElse(-1);
     }
 
