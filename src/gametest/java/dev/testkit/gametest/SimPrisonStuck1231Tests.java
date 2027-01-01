@@ -110,18 +110,17 @@ public class SimPrisonStuck1231Tests implements FabricClientGameTest {
         Vec3 stand = ctx.computeOnClient(mc -> prison(STAND));
         BlockPos opening = ctx.computeOnClient(mc -> BlockPos.containing(prison(OPENING)));
         opening(ctx, opening, Blocks.STONE_BRICKS);
+        // From the green room first, as live: mapped from the shut chamber alone, the "warm" graph is its own 21 nodes and knows no outside.
+        if (!mapped(ctx)) {
+            bad.add("the floor was never mapped from the green room - not a reproduction");
+            return "";
+        }
         if (!SimPlannerGapsTests.place(ctx, stand)) {
             bad.add("could not stand him in the chamber at " + stand);
             return "";
         }
-        // As live ("warm-up done"). The blocks put there start the warm-up again a moment later: warm for a second on end.
-        int warm = 0;
-        for (int i = 0; i < 3600 && warm < 20; i++) {
-            ctx.waitTicks(1);
-            warm = ctx.computeOnClient(mc -> (Boolean) Mod.staticCall("livemap.autoclear.EtherwarpPathfinder", "fullWarm")) ? warm + 1 : 0;
-        }
-        if (warm < 20 || ctx.computeOnClient(mc -> mc.player.position()).distanceTo(stand) > 1) {
-            bad.add("the floor graph never stayed warm with him on the stand - not a reproduction");
+        if (!mapped(ctx) || ctx.computeOnClient(mc -> mc.player.position()).distanceTo(stand) > 1) {
+            bad.add("the floor did not stay mapped with him on the stand - not a reproduction");
             return "";
         }
         long mark = LogTap.mark();
@@ -168,6 +167,17 @@ public class SimPrisonStuck1231Tests implements FabricClientGameTest {
             bad.add(walk ? "he did not walk" : "no block was dug");
         }
         return "out after " + left + " tick(s), " + digs + " dig(s), shut in " + shut + " time(s), blamed " + wrong + ", rooms left " + kept;
+    }
+
+    /** Waits until the mod says its graph is warm and holds the whole floor (15283 nodes on this one), for a second on end. */
+    private static boolean mapped(ClientGameTestContext ctx) {
+        int held = 0;
+        for (int i = 0; i < 3600 && held < 20; i++) {
+            ctx.waitTicks(1);
+            held = ctx.computeOnClient(mc -> (Boolean) Mod.staticCall("livemap.autoclear.EtherwarpPathfinder", "fullWarm")
+                    && (Integer) Mod.staticCall("livemap.autoclear.EtherwarpPathfinder", "fullKnown") > 10_000) ? held + 1 : 0;
+        }
+        return held == 20;
     }
 
     private static void opening(ClientGameTestContext ctx, BlockPos low, net.minecraft.world.level.block.Block block) {
