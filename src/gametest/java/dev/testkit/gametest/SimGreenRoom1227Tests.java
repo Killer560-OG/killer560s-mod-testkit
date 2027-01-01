@@ -115,7 +115,16 @@ public class SimGreenRoom1227Tests implements FabricClientGameTest {
         }
         ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_SCORE, "creditRoomSecrets", new Class<?>[]{String.class, int.class},
                 new Object[]{"test", ModUnderTest.staticCall(SIM_SCORE, "secretsTotal")}));
-        int doors = openDoors(ctx);
+        // Opened with two chunks of view, so a far door (the blood door) is answered by the sim's record, not its blocks.
+        int view = ctx.computeOnClient(mc -> mc.options.renderDistance().get());
+        int doors;
+        try {
+            ctx.runOnClient(mc -> mc.options.renderDistance().set(2));
+            ctx.waitTicks(20);
+            doors = openDoors(ctx);
+        } finally {
+            ctx.runOnClient(mc -> mc.options.renderDistance().set(view));
+        }
         facts.append(doors).append(" door(s) opened; ");
         int gx = (int) Math.round((bridges.x + 185) / 32.0);
         int gz = (int) Math.round((bridges.z + 185) / 32.0);
