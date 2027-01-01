@@ -127,31 +127,29 @@ public class SimPartySafe1231Tests implements FabricClientGameTest {
             return;
         }
         ctx.waitTicks(40);
-        boolean party = !name.equals(SOLO);
-        ctx.runOnClient(mc -> {
-            Object as = ModUnderTest.config(AS_CONFIG);
-            Object mode = ModUnderTest.enumValue(AS_CONFIG + "$RunMode", party ? "PARTY" : "SOLO");
-            ModUnderTest.call(as, "setRunMode", new Class<?>[]{mode.getClass()}, new Object[]{mode});
-            Object none = ModUnderTest.enumValue(AS_CONFIG + "$BloodRush", "NONE");
-            ModUnderTest.call(as, "setBloodRush", new Class<?>[]{none.getClass()}, new Object[]{none});
-            for (String off : new String[]{"setBloodFirst", "setDoPuzzles", "setQuizFirst", "setIceFillFirst",
-                    "setInstaClear", "setAutoCrypt"}) {
-                ModUnderTest.set(as, off, false);
-            }
-            ModUnderTest.set(as, "setChatFeedback", true);
-        });
-        SimAutoClearTests.setMode(ctx, "ANY_MOB_ROOM", "SPIRIT_SCEPTRE");
-        if (!name.equals(STAY)) {
-            Vec3 spot = sweepFloor(ctx, bridges);
-            if (spot == null) {
-                failures.add("no floor in a crusher's sweep found in Bridges");
-                return;
-            }
-            facts.append("put on ").append(BlockPos.containing(spot).toShortString()).append("; ");
-            ctx.runOnClient(mc -> mc.getSingleplayerServer().execute(() -> mc.getSingleplayerServer().getPlayerList()
-                    .getPlayers().get(0).teleportTo(spot.x, spot.y, spot.z)));
-            ctx.waitTicks(4);
+        Vec3 safeSpot = ctx.computeOnClient(mc -> mc.player.position());
+        setUp(ctx, "PARTY");
+        // A first run: it may travel to a door the map has not yet seen open. The run judged ends where he is put.
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(PILOT, "setOn", new Class<?>[]{boolean.class}, new Object[]{true}));
+        ctx.waitTicks(20);
+        for (int t = 0; t < 1200 && (running(ctx) || on(ctx)); t += 5) {
+            ctx.waitTicks(5);
         }
+        if (running(ctx) || on(ctx)) {
+            failures.add("set-up: the first run did not end");
+            return;
+        }
+        boolean party = !name.equals(SOLO);
+        setUp(ctx, party ? "PARTY" : "SOLO");
+        Vec3 spot = name.equals(STAY) ? safeSpot : crusherSpot(ctx);
+        if (spot == null) {
+            failures.add("set-up: Bridges has no placed crusher");
+            return;
+        }
+        facts.append("put on ").append(BlockPos.containing(spot).toShortString()).append("; ");
+        ctx.runOnClient(mc -> mc.getSingleplayerServer().execute(() -> mc.getSingleplayerServer().getPlayerList()
+                .getPlayers().get(0).teleportTo(spot.x, spot.y, spot.z)));
+        ctx.waitTicks(20);
         if (inSweep(ctx) == name.equals(STAY)) {
             failures.add("set-up: in a sweep " + inSweep(ctx));
             return;
@@ -212,23 +210,43 @@ public class SimPartySafe1231Tests implements FabricClientGameTest {
                 new Object[]{mc.player.getX(), mc.player.getY(), mc.player.getZ()}));
     }
 
-    /** The middle of a floor block in Bridges that a crusher sweeps across. */
-    private static Vec3 sweepFloor(ClientGameTestContext ctx, Vec3 mid) {
+    private static void setUp(ClientGameTestContext ctx, String runMode) {
+        ctx.runOnClient(mc -> {
+            Object as = ModUnderTest.config(AS_CONFIG);
+            Object mode = ModUnderTest.enumValue(AS_CONFIG + "$RunMode", runMode);
+            ModUnderTest.call(as, "setRunMode", new Class<?>[]{mode.getClass()}, new Object[]{mode});
+            Object none = ModUnderTest.enumValue(AS_CONFIG + "$BloodRush", "NONE");
+            ModUnderTest.call(as, "setBloodRush", new Class<?>[]{none.getClass()}, new Object[]{none});
+            for (String off : new String[]{"setBloodFirst", "setDoPuzzles", "setQuizFirst", "setIceFillFirst",
+                    "setInstaClear", "setAutoCrypt"}) {
+                ModUnderTest.set(as, off, false);
+            }
+            ModUnderTest.set(as, "setChatFeedback", true);
+        });
+        SimAutoClearTests.setMode(ctx, "ANY_MOB_ROOM", "SPIRIT_SCEPTRE");
+    }
+
+    /**
+     * Where the alpha run ended (room block 40, 52, 19 of Bridges, the far row of a piston), turned and moved as the placed
+     * room is: the same transform the mod places its sweeps with, so it is in one in every rotation.
+     */
+    private static Vec3 crusherSpot(ClientGameTestContext ctx) {
         return ctx.computeOnClient(mc -> {
-            Class<?>[] three = {double.class, double.class, double.class};
-            for (int y = 30; y < 140; y++) {
-                for (int x = (int) mid.x - 30; x <= mid.x + 30; x++) {
-                    for (int z = (int) mid.z - 14; z <= mid.z + 14; z++) {
-                        BlockPos floor = new BlockPos(x, y - 1, z);
-                        if (!mc.level.getBlockState(floor).isAir()
-                                && (Boolean) ModUnderTest.staticCall(FIELD, "inSweep", three,
-                                        new Object[]{x + 0.5, (double) y, z + 0.5})
-                                && !(Boolean) ModUnderTest.staticCall(FIELD, "inSweep", three,
-                                        new Object[]{x + 0.5, y - 2.0, z + 0.5})) {
-                            return new Vec3(x + 0.5, y, z + 0.5);
-                        }
+            String model = "com.killer560.hub.dungeon.DungeonModel";
+            for (Object o : (List<?>) ModUnderTest.staticCall(model, "identifiedRoomsWithRotation")) {
+                int[] r = (int[]) o;
+                Object e = ModUnderTest.staticCall(model, "roomEntryAt", new Class<?>[]{int.class}, new Object[]{r[0]});
+                try {
+                    if (e == null || !"Bridges".equals(e.getClass().getField("name").get(e))) {
+                        continue;
                     }
+                } catch (ReflectiveOperationException x) {
+                    throw new IllegalStateException(x);
                 }
+                BlockPos p = (BlockPos) ModUnderTest.staticCall("com.killer560.hub.crushers.Crushers", "real",
+                        new Class<?>[]{int.class, int.class, int.class, int.class, int.class, int.class},
+                        new Object[]{40, 52, 19, r[1], r[2], r[3]});
+                return new Vec3(p.getX() + 0.5, p.getY(), p.getZ() + 0.5);
             }
             return null;
         });
