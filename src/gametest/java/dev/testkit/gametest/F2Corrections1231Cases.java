@@ -82,7 +82,7 @@ final class F2Corrections1231Cases {
             c.server().command("setblock " + at(hidden) + " minecraft:stone");
             ctx.waitFor(mc -> mc.level.getBlockState(hidden).is(Blocks.STONE), 200);
             ctx.runOnClient(mc -> mc.level.setBlock(hidden, Blocks.AIR.defaultBlockState(), 16));
-            ctx.runOnClient(mc -> Latency.install(50));
+            ctx.runOnClient(mc -> Latency.install(100));
             ctx.waitTicks(40);
             stop(ctx);
             int plain0 = count(ctx, "plainHops");
