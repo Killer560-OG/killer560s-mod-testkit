@@ -73,6 +73,8 @@ final class AcFirstHop1231Cases {
             }
             check(way != null, "setup: no stand behind the wall where only the fine aim sees " + target);
             Vec3 planFrom = from;
+            Vec3 stood = at;
+            Object[] found = way;
             if (hits) {
                 c.server().command("execute at @a[limit=1] run summon interaction ~ ~-1.5 ~ {width:5f,height:5f,"
                         + "Tags:[\"firsthophit\"]}");
@@ -90,14 +92,14 @@ final class AcFirstHop1231Cases {
                 });
             }
             AtomicReference<String> done = new AtomicReference<>();
-            BlockPos goal = (BlockPos) way[0];
+            BlockPos goal = (BlockPos) found[0];
             if ("tp".equals(then)) {
                 c.server().command("execute as @a at @s run tp @s ~ ~ ~");
             }
             ctx.runOnClient(mc -> {
-                SimAcFirstHop1231Tests.go(planFrom, goal, (Float) way[1], (Float) way[2], done);
+                SimAcFirstHop1231Tests.go(planFrom, goal, (Float) found[1], (Float) found[2], done);
                 if ("second".equals(then)) {
-                    SimAcFirstHop1231Tests.go(planFrom, goal, (Float) way[1], (Float) way[2], done);
+                    SimAcFirstHop1231Tests.go(planFrom, goal, (Float) found[1], (Float) found[2], done);
                 }
             });
             boolean finished = GrimAutoRoutesTests.waitFor(ctx, 80, () -> done.get() != null);
@@ -108,7 +110,7 @@ final class AcFirstHop1231Cases {
             }
             replans = SimAcFirstHop1231Tests.replans(ctx) - replans;
             Vec3 end = ctx.computeOnClient(mc -> mc.player.position());
-            String line = "from " + at + " onto " + goal.toShortString() + ", finished " + finished + ", planned again "
+            String line = "from " + stood + " onto " + goal.toShortString() + ", finished " + finished + ", planned again "
                     + replans + ", at " + end;
             c.note(line);
             for (String l : LogTap.since(m)) {
