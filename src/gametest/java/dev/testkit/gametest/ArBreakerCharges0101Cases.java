@@ -157,7 +157,7 @@ final class ArBreakerCharges0101Cases {
                 }
                 if (act == SameTick.Act.OPEN_CLICK) {
                     Mod.set("com.killer560.hub.invwalk.InventoryWalkConfig", "setEnabled", false);
-                    mc.setScreen(null);
+                    mc.player.closeContainer();
                 }
                 ModUnderTest.staticCall(CHARGES, "reset");
             });
