@@ -75,13 +75,29 @@ final class DigFloor1231Cases {
                 "pitch", 10f);
     }
 
+    /** Relative teleports in every tick from the bottom of the drop until the warp's use is out, eight at most. */
+    private static void teleportWhileFalling(Session c) {
+        ClientGameTestContext ctx = c.ctx();
+        java.util.function.IntSupplier uses = () -> ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(
+                "com.killer560.hub.util.RightClick", "itemUsesSent"));
+        int before = uses.getAsInt();
+        for (int t = 0, sent = 0; t < 60 && sent < 8 && uses.getAsInt() == before; t++) {
+            if (GrimAutoRoutesTests.relPos(ctx).y < F + 2) {
+                c.server().command("execute as @a at @s run tp @s ~ ~ ~");
+                sent++;
+            }
+            ctx.waitTicks(1);
+        }
+    }
+
     private static void run(Session c, SameTick.Act act) {
         ClientGameTestContext ctx = c.ctx();
         SameTick st = null;
         try {
             if (act != null) {
                 st = ctx.computeOnClient(mc -> {
-                    SameTick s = SameTick.start(act, 1, p -> p instanceof ServerboundUseItemPacket, 0, 4);
+                    // Every other tick: a click or scroll in every tick holds the digs for good (his click goes first).
+                    SameTick s = SameTick.start(act, 2, p -> p instanceof ServerboundUseItemPacket, 0, 4).phaseWalk();
                     if (act == SameTick.Act.USE) {
                         s.behindFeature().allow(2);
                     }
@@ -94,6 +110,14 @@ final class DigFloor1231Cases {
                 long m = LogTap.mark();
                 GrimAutoRoutesTests.startSampling(ctx);
                 onTop(c);
+                // The last round left him on the landing: wait until he is on the column, or that stale spot passes.
+                GrimAutoRoutesTests.check(GrimAutoRoutesTests.waitFor(ctx, 60, () -> {
+                    Vec3 p = GrimAutoRoutesTests.relPos(ctx);
+                    return Math.abs(p.z - 12.5) < 0.3 && p.y > F + 3;
+                }), "premise: he never got on top of the column");
+                if (act == SameTick.Act.TP) {
+                    teleportWhileFalling(c);
+                }
                 boolean there = GrimAutoRoutesTests.waitFor(ctx, 120, () -> {
                     Vec3 p = GrimAutoRoutesTests.relPos(ctx);
                     return Math.abs(p.x - 13.5) < 0.3 && Math.abs(p.y - F) < 0.2 && Math.abs(p.z - 18.5) < 0.3;
@@ -134,7 +158,7 @@ final class DigFloor1231Cases {
                     GrimAutoRoutesTests.check(left == 0, "blocks of the breaker node were left standing: " + line);
                     GrimAutoRoutesTests.check(waited && uses == 1, "not one warp after a wait: " + line);
                     GrimAutoRoutesTests.check(warpAt - firstDig <= 30, "the warp was late: " + line);
-                } else if (act != SameTick.Act.TP && act != SameTick.Act.USE) {
+                } else {
                     GrimAutoRoutesTests.check(there && left == 0, "the route did not finish: " + line);
                 }
                 ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.autoroutes.RouteExecutor", "stop",
@@ -142,7 +166,7 @@ final class DigFloor1231Cases {
             }
             if (st != null) {
                 SameTick.judge(c, st, "Warp after a dug floor", act == SameTick.Act.SWAP ? SameTick.Expect.ACTED
-                        : SameTick.Expect.SHARE);
+                        : act == SameTick.Act.TP ? SameTick.Expect.MET : SameTick.Expect.SHARE);
                 st = null;
             }
             GrimAutoRoutesTests.check(c.scenario().flags().isEmpty(), "GrimAC flagged: " + c.scenario().flags());
