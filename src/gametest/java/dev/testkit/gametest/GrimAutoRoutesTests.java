@@ -1016,6 +1016,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             s.test("62-argrim-1230-cryptreach-same-tp", c -> GrimCryptReach1230.run(c, SameTick.Act.TP));
             s.test("62-argrim-1223-crypt-keep-slot", GrimAutoRoutesTests::caseCryptKeepSlot);
             s.test("62-argrim-1015-cryptaim", GrimAutoRoutesTests::caseCryptAim); // crypt-aim-1015
+            s.test("62-argrim-1231-cryptmet", GrimCryptMet1231::run);
             // mineslever-1202 (written out for a ready line's preflight): 62-argrim-1202-cryptlever,
             // 62-argrim-1202-cryptlever-same-useclick, 62-argrim-1202-cryptlever-same-dig, 62-argrim-1202-cryptlever-same-swap,
             // 62-argrim-1202-cryptlever-same-openclick, 62-argrim-1202-cryptlever-same-tp, 62-argrim-1202-cryptlever-second,
