@@ -111,7 +111,10 @@ public class SimFloorShapeTests implements FabricClientGameTest {
                     int tx = (Integer) ModUnderTest.staticCall(ROOM_LIBRARY, "tilesX",
                             new Class<?>[]{String.class}, new Object[]{names[n]});
                     int tz = tiles == 0 || tx == 0 ? 0 : tiles / tx;
-                    want[n] = tiles == 0 ? 0 : (2 * tx - 1) * (2 * tz - 1);
+                    // An L is captured with its whole 2x2 box but stands on three tiles and the two connectors between them.
+                    want[n] = "L".equals(ModUnderTest.staticCall("com.killer560.hub.roomsim.SimFloorGen", "shapeOf",
+                            new Class<?>[]{String.class}, new Object[]{names[n]})) ? 5
+                            : tiles == 0 ? 0 : (2 * tx - 1) * (2 * tz - 1);
                 }
                 out[3] = want;
                 out[4] = ModUnderTest.call(decoded, "cellRotation", new Class<?>[]{}, new Object[]{});
@@ -529,7 +532,7 @@ public class SimFloorShapeTests implements FabricClientGameTest {
             int[] next = new int[current.length];
             for (int k = 0; k + 3 < current.length; k += 4) {
                 int side = current[k];
-                int index = current[k + 1];
+                int index = current[k + 1] % INNER;
                 int tilesX = current[k + 2];
                 int tilesZ = current[k + 3];
                 int newSide;
@@ -553,7 +556,7 @@ public class SimFloorShapeTests implements FabricClientGameTest {
                     }
                 }
                 next[k] = newSide;
-                next[k + 1] = newIndex;
+                next[k + 1] = newIndex + current[k + 1] - index;
                 next[k + 2] = tilesZ;
                 next[k + 3] = tilesX;
             }
@@ -563,6 +566,10 @@ public class SimFloorShapeTests implements FabricClientGameTest {
     }
 
     private static int[] doorCell(int originX, int originZ, int tilesX, int tilesZ, int side, int index) {
+        if (index >= INNER) {
+            int[] outer = doorCell(originX, originZ, tilesX, tilesZ, side, index - INNER);
+            return new int[]{outer[0] - (side == 1 ? 1 : side == 3 ? -1 : 0), outer[1] - (side == 2 ? 1 : side == 0 ? -1 : 0)};
+        }
         return switch (side) {
             case 0 -> new int[]{originX + index, originZ};
             case 2 -> new int[]{originX + index, originZ + tilesZ - 1};
@@ -595,6 +602,9 @@ public class SimFloorShapeTests implements FabricClientGameTest {
         }
         return out;
     }
+
+    /** RoomDoors.INNER: added to the index of an L's two edges round its missing quarter, one tile in from its box. */
+    private static final int INNER = 4;
 
     /** One room under the fewest of 1,855 real floors, per floor: the sliders are turned to values no real floor has. */
     private static final int[] LEAST_ROOMS = {9, 10, 13, 13, 14, 16, 16, 18};
