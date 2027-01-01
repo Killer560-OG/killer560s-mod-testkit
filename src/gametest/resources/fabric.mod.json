@@ -198,6 +198,7 @@
 			"dev.testkit.gametest.SimAcHopLine1223Tests",
 			"dev.testkit.gametest.SimAcTripCost1223Tests",
 			"dev.testkit.gametest.SimAcReaimhold1216Tests",
+			"dev.testkit.gametest.SimAcFirstHop1231Tests",
 			"dev.testkit.gametest.SimAcChestUnder1225Tests",
 			"dev.testkit.gametest.SimWalkLadder1229Tests",
 			"dev.testkit.gametest.SimAcTeamkey1216Tests",
