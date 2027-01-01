@@ -30,7 +30,7 @@ final class HiddenChest1231Cases {
     private static final String AURA = "com.killer560.hub.cheatutils.SecretAuraFeature";
     private static final String CHEAT = "com.killer560.hub.cheatutils.CheatUtilsConfig";
     private static final String SPOTS = "autosecret.SecretSpots";
-    private static final Map<String, Integer> EVERY = Map.of("use", 7, "attack", 7, "swap", 2, "click", 5, "tp", 5);
+    private static final Map<String, Integer> EVERY = Map.of("use", 7, "attack", 7, "swap", 1, "click", 5, "tp", 5);
 
     private static volatile boolean again;
     private static boolean hooked;
@@ -56,7 +56,7 @@ final class HiddenChest1231Cases {
     }
 
     /** The look the server was last told meets the rule. */
-    private static boolean looked(Minecraft mc, BlockPos at) {
+    static boolean looked(Minecraft mc, BlockPos at) {
         float[] heard = (float[]) ModUnderTest.staticCall("com.killer560.hub.util.RightClick", "heardLook");
         return heard != null && off(mc.player.position(), heard[0], heard[1], at) <= LOOK_DEGREES;
     }
@@ -97,6 +97,7 @@ final class HiddenChest1231Cases {
         wait.addProperty("await", "SECRET");
         wait.addProperty("amount", 1);
         SameTick.Act act = how == null ? null : SameTickActs.WORLD.get(how);
+        boolean route = act != SameTick.Act.ATTACK; // his left click skips a route's wait: that row looks with nothing waiting
         boolean[] acting = {false};
         BooleanSupplier beat = act == null ? () -> false : SameTickActs.every(EVERY.get(how));
         try {
@@ -108,14 +109,21 @@ final class HiddenChest1231Cases {
                 ModUnderTest.set(cfg, "setSecretAuraEnabled", true);
             });
             long m = LogTap.mark();
-            GrimAutoRoutesTests.writeRoute(ctx, List.of(GrimAutoRoutesTests.ew(14, 14, 6, 6, true), wait));
-            c.check(GrimAutoRoutesTests.waitFor(ctx, 100, () -> GrimAutoRoutesTests.logHas(m, "Loaded 1 route")), "the route never loaded");
+            if (route) {
+                GrimAutoRoutesTests.writeRoute(ctx, List.of(GrimAutoRoutesTests.ew(14, 14, 6, 6, true), wait));
+                c.check(GrimAutoRoutesTests.waitFor(ctx, 100, () -> GrimAutoRoutesTests.logHas(m, "Loaded 1 route")), "the route never loaded");
+            }
             ctx.waitTicks(10);
             GrimAutoRoutesTests.startSampling(ctx);
             asks = 0;
             again = "second".equals(how);
-            GrimAutoRoutesTests.tpRel(ctx, 14.5, 14.5, 180f, 55f);
-            c.check(GrimAutoRoutesTests.waitLanded(ctx, 6, 6, 60) != null, "never landed on the node that waits");
+            if (route) {
+                GrimAutoRoutesTests.tpRel(ctx, 14.5, 14.5, 180f, 55f);
+                c.check(GrimAutoRoutesTests.waitLanded(ctx, 6, 6, 60) != null, "never landed on the node that waits");
+            } else {
+                GrimAutoRoutesTests.tpRel(ctx, 6.5, 6.5, 180f, 55f);
+                ctx.waitTicks(10);
+            }
             int rounds = 0;
             int turned = 0;
             String bad = null;
@@ -125,7 +133,7 @@ final class HiddenChest1231Cases {
                     spots(c, List.of(at));
                     boolean seen = false;
                     for (int i = 0; i < 24; i++) {
-                        if (act == SameTick.Act.TP && i % EVERY.get(how) == 0) {
+                        if (act == SameTick.Act.TP && (i < 4 || i % EVERY.get(how) == 0)) {
                             c.server().command(SameTickActs.TP_HERE);
                         }
                         ctx.waitTick();
@@ -163,7 +171,7 @@ final class HiddenChest1231Cases {
                     mc.player.closeContainer();
                 }
             });
-            boolean done = GrimAutoRoutesTests.waitFor(ctx, 80, () -> GrimAutoRoutesTests.logHas(m, "complete"));
+            boolean done = !route || GrimAutoRoutesTests.waitFor(ctx, 80, () -> GrimAutoRoutesTests.logHas(m, "complete"));
             ctx.waitTicks(10);
             List<GrimAutoRoutesTests.Sample> s = GrimAutoRoutesTests.stopSampling(ctx);
             c.check(GrimAutoRoutesTests.logHas(m, "click sent: kind=chest"), "the chest was never clicked");

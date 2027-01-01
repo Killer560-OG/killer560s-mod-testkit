@@ -12096,17 +12096,18 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 check(waitLanded(ctx, 14, 6, 60) != null, "#1 never warped him onto #2");
                 long m = LogTap.mark();
                 float cam = ctx.computeOnClient(mc -> mc.player.getViewYRot(1f));
-                double[] off = {180};
                 int heard = -1;
                 double camMoved = 0;
                 for (int i = 0; i < 60 && ctx.computeOnClient(mc -> mc.player.containerMenu == mc.player.inventoryMenu)
                         && !logHas(m, "await let go"); i++) {
-                    serverRun(ctx, (server, sp) -> off[0] = HiddenChest1231Cases.off(sp.position(), sp.getYRot(), sp.getXRot(), at));
-                    if (heard < 0 && off[0] <= HiddenChest1231Cases.LOOK_DEGREES) {
+                    if (heard < 0 && ctx.computeOnClient(mc -> HiddenChest1231Cases.looked(mc, at))) {
                         heard = i;
                     }
-                    if (heard >= 0 && i == heard + 3) {
-                        setBlocks(ctx, Map.of(rel, Blocks.CHEST.defaultBlockState()));
+                    if (heard >= 0 && i == heard + 3) { // sent without waiting: setBlocks takes ticks of its own
+                        ctx.runOnClient(mc -> {
+                            var server = mc.getSingleplayerServer();
+                            server.execute(() -> server.overworld().setBlockAndUpdate(at, Blocks.CHEST.defaultBlockState()));
+                        });
                     }
                     camMoved = Math.max(camMoved, Math.abs(net.minecraft.util.Mth.wrapDegrees(
                             ctx.computeOnClient(mc -> mc.player.getViewYRot(1f)) - cam)));
@@ -12120,7 +12121,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 boolean warped = waitLanded(ctx, 14, 14, 120) != null;
                 println("hidden chest: heard a look at it " + heard + " tick(s) after the landing, camera moved "
                         + String.format(Locale.US, "%.2f", camMoved) + ", warped on " + warped);
-                check(heard >= 0, "no look came within 30 degrees of the hidden chest (last " + Math.round(off[0]) + "), so it never showed");
+                check(heard >= 0, "no look came within 30 degrees of the hidden chest, so it never showed");
                 check(!logHas(m, "await let go"), "#2 let go of the chest");
                 check(heard <= 2, "the look came " + heard + " ticks after the landing");
                 check(camMoved < 0.5, "the camera turned by " + camMoved);
