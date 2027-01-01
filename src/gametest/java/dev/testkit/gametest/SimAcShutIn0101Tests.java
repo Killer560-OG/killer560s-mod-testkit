@@ -6,6 +6,8 @@ import dev.testkit.harness.SuiteVerdict;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
@@ -19,7 +21,7 @@ import java.util.Map;
  * <ul>
  *   <li>0101-sim-acshut-dig: out with the Dungeon Breaker.</li>
  *   <li>0101-sim-acshut-walk: no tool: out on foot.</li>
- *   <li>0101-sim-acshut-boom: the opening shut with cracked bricks and a Superboom in the hotbar: out through it.</li>
+ *   <li>0101-sim-acshut-boom: the opening shut with a wall of cracked bricks (2x2x2: fewer are decoration) and a Superboom in the hotbar: out through it.</li>
  *   <li>0101-sim-acshut-stuck: walled in two blocks thick with no tool: it stops and says where he is stuck, naming no room.</li>
  * </ul>
  */
@@ -97,7 +99,11 @@ public class SimAcShutIn0101Tests implements FabricClientGameTest {
         SimAutoClearTests.setMode(ctx, "ANY_MOB_ROOM", "HYPERION");
         Vec3 stand = ctx.computeOnClient(mc -> SimPrisonStuck1231Tests.prison(SimPrisonStuck1231Tests.STAND));
         BlockPos opening = ctx.computeOnClient(mc -> BlockPos.containing(SimPrisonStuck1231Tests.prison(SimPrisonStuck1231Tests.OPENING)));
-        SimPrisonStuck1231Tests.opening(ctx, opening, c.equals("boom") ? Blocks.CRACKED_STONE_BRICKS : Blocks.STONE_BRICKS);
+        if (c.equals("boom")) {
+            crackedWall(ctx, opening, stand);
+        } else {
+            SimPrisonStuck1231Tests.opening(ctx, opening, Blocks.STONE_BRICKS);
+        }
         if (c.equals("stuck")) {
             box(ctx, BlockPos.containing(stand));
         }
@@ -158,6 +164,32 @@ public class SimAcShutIn0101Tests implements FabricClientGameTest {
 
     private static long count(List<String> log, String what) {
         return log.stream().filter(l -> l.contains(what)).count();
+    }
+
+    /** The opening's two blocks, the two beside them and the four behind those on the far side from {@code stand}. */
+    private static void crackedWall(ClientGameTestContext ctx, BlockPos low, Vec3 stand) {
+        SimPrisonStuck1231Tests.onServer(ctx, l -> {
+            Direction out = null;
+            for (Direction d : Direction.Plane.HORIZONTAL) {
+                if (open(l, low.relative(d)) && open(l, low.relative(d.getOpposite()))
+                        && (out == null || Vec3.atCenterOf(low.relative(d)).distanceTo(stand) > Vec3.atCenterOf(low.relative(out)).distanceTo(stand))) {
+                    out = d;
+                }
+            }
+            if (out == null) {
+                throw new AssertionError("nothing leads through the opening at " + low);
+            }
+            Direction side = open(l, low.relative(out.getClockWise())) ? out.getCounterClockWise() : out.getClockWise();
+            System.out.println("[" + PREFIX + "boom] cracked wall at " + low + ", out " + out + ", beside " + side);
+            for (BlockPos b : List.of(low, low.relative(side), low.relative(out), low.relative(side).relative(out))) {
+                l.setBlockAndUpdate(b, Blocks.CRACKED_STONE_BRICKS.defaultBlockState());
+                l.setBlockAndUpdate(b.above(), Blocks.CRACKED_STONE_BRICKS.defaultBlockState());
+            }
+        });
+    }
+
+    private static boolean open(ServerLevel l, BlockPos b) {
+        return l.getBlockState(b).getCollisionShape(l, b).isEmpty();
     }
 
     /** A 3x3x3 space round {@code feet} in two layers of stone bricks: a thin lid would be landed on from below. */

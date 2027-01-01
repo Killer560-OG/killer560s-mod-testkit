@@ -16,7 +16,8 @@ import static dev.testkit.gametest.hx.HxKit.*;
  * 0101-hx-shutboom-same-*: Auto Clear's own way out with a Superboom (swap, turn, tap on the cracked bricks) on GrimAC, default
  * and experimental checkouts. Six legs. -idle: nothing of his. -use, -dig, -swap, -click: his right click, left click, scroll or
  * inventory click in the server tick of a tap. -tp: a server teleport he answers in the middle of it. -twice: asked for twice
- * in one tick.
+ * in one tick. -use looks at the floor behind him, with the server's Superboom on: a click with one in hand is refused there
+ * as on Hypixel, never placed as a TNT block.
  */
 final class HxShutBoom0101Cases {
 
@@ -69,10 +70,18 @@ final class HxShutBoom0101Cases {
         SameTick st = null;
         try (Settings set = new Settings(c).with("autoclear.AutoClearConfig", "Enabled", true)) {
             for (int s = 0; s < 9; s++) {
-                c.hx().give(s, s == BOOM_SLOT ? BOOM : s == 8 ? "minecraft:air" : "minecraft:stick");
+                c.hx().give(s, s == BOOM_SLOT ? BOOM + " 64" : s == 8 ? "minecraft:air" : "minecraft:stick");
             }
             dungeon(c);
             c.server().command("gamemode survival @p");
+            if (act == SameTick.Act.USE_CLICK) {
+                c.hx().call("dungeon.abilities", "enabled", true);
+                c.onClient(mc -> {
+                    mc.player.setYRot(180f);
+                    mc.player.setXRot(60f);
+                    return null;
+                });
+            }
             Vec3 at = c.onClient(mc -> mc.player.position());
             BlockPos feet = BlockPos.containing(at);
             wall = feet.offset(0, 1, 2);
@@ -134,6 +143,7 @@ final class HxShutBoom0101Cases {
                 Mod.staticCall(CLEAR, "stop", "the case is over");
                 return null;
             });
+            c.hx().call("dungeon.abilities", "enabled", false);
             c.server().command("gamemode creative @p");
             for (int s = 0; s < 9; s++) {
                 c.hx().give(s, "minecraft:air");
