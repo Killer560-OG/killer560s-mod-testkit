@@ -642,11 +642,11 @@ public class SimBloodCampTests implements FabricClientGameTest {
             ModUnderTest.set(ModUnderTest.config(BC_CFG), "setMoveAround", true);
         });
         int near = 0;
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < 8; i++) {
             if (killNextTo(ctx, c) >= 0) near++;
         }
         for (int t = 0; t < 1600 && state(ctx)[5] == 0; t += 5) {
-            ctx.waitTicks(5);
+            for (int k = 0; k < 5; k++) tick(ctx);
             List<Integer> live = ctx.computeOnClient(mc -> (List<Integer>) ModUnderTest.staticCall(CAMP_CLS, "liveMobIds"));
             if (t % 100 == 0 && !live.isEmpty()) {
                 SimBloodRushTests.onServer(ctx, (level, sp) -> {
@@ -657,7 +657,7 @@ public class SimBloodCampTests implements FabricClientGameTest {
                 });
             }
         }
-        ctx.waitTicks(80);
+        for (int k = 0; k < 80; k++) tick(ctx);
         int[] b = boomers(ctx);
         int flees = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(WALK, "tntFlees"));
         facts.add(String.format(Locale.ROOT, "boomers %d; Move Around OFF: TNT went off %d ticks after the kill, hits %d, chat line %s;"
@@ -665,13 +665,50 @@ public class SimBloodCampTests implements FabricClientGameTest {
                 b0[0], fuse, a[2], line, near, b[1] - a[1], b[2] - a[2], flees, state(ctx)[5] == 1));
         if (a[1] < 1 || a[2] < 1 || !line) problems.add("Move Around OFF: the Boomer's TNT did not hit him (booms " + a[1] + ", hits " + a[2] + ", chat " + line + ")");
         if (fuse < 55 || fuse > 66) problems.add("the TNT went off " + fuse + " ticks after the kill, want ~60");
-        if (near < 3 || b[1] - a[1] < 3) problems.add("Move Around ON: only " + near + " kills next to him, " + (b[1] - a[1]) + " TNTs - nothing tested");
+        if (near < 8 || b[1] - a[1] < 8) problems.add("Move Around ON: only " + near + " kills next to him, " + (b[1] - a[1]) + " TNTs - nothing tested");
         if (flees == 0) problems.add("Move Around never walked out of a TNT");
         if (b[2] != a[2]) problems.add("Move Around ON: " + (b[2] - a[2]) + " Boomer TNT(s) still hit him");
     }
 
     private static int[] boomers(ClientGameTestContext ctx) {
         return ctx.computeOnClient(mc -> (int[]) ModUnderTest.staticCall(CAMP_CLS, "boomerState"));
+    }
+
+    private static final java.util.ArrayDeque<String> TRACE = new java.util.ArrayDeque<>();
+    private static int hitsSeen;
+
+    /** One tick, kept in a short trace (him, every lit TNT, his keys) that is printed with the floor when a TNT hits him. */
+    private static void tick(ClientGameTestContext ctx) {
+        ctx.waitTicks(1);
+        TRACE.add(ctx.computeOnClient(mc -> {
+            var p = mc.player;
+            StringBuilder b = new StringBuilder(String.format(Locale.ROOT, "me %.2f,%.2f,%.2f yaw %.0f keys %s%s%s%s%s flees %d tnt", p.getX(), p.getY(), p.getZ(),
+                    p.getYRot(), mc.options.keyUp.isDown() ? "W" : "", mc.options.keyDown.isDown() ? "S" : "", mc.options.keyLeft.isDown() ? "A" : "",
+                    mc.options.keyRight.isDown() ? "D" : "", mc.options.keyJump.isDown() ? "J" : "", (Integer) ModUnderTest.staticCall(WALK, "tntFlees")));
+            for (var t : mc.level.getEntitiesOfClass(net.minecraft.world.entity.item.PrimedTnt.class, p.getBoundingBox().inflate(20))) {
+                b.append(String.format(Locale.ROOT, " #%d %.2f,%.2f f%d", t.getId(), t.getX(), t.getZ(), t.getFuse()));
+            }
+            return b.toString();
+        }));
+        while (TRACE.size() > 70) TRACE.removeFirst();
+        int hits = boomers(ctx)[2];
+        if (hits > hitsSeen && ctx.computeOnClient(mc -> (Boolean) mc.options.keyUp.isDown() || (Integer) ModUnderTest.staticCall(WALK, "tntFlees") > 0)) {
+            TRACE.forEach(l -> System.out.println("[boomtrace] " + l));
+            System.out.println(ctx.computeOnClient(mc -> {
+                var at = mc.player.blockPosition();
+                StringBuilder b = new StringBuilder("[boomtrace] floor around " + at.toShortString() + " (rows z-12..z+12, cols x-12..x+12; # wall, . floor, _ hole)");
+                for (int dz = -12; dz <= 12; dz++) {
+                    b.append("\n[boomtrace] ");
+                    for (int dx = -12; dx <= 12; dx++) {
+                        var q = at.offset(dx, 0, dz);
+                        boolean wall = !mc.level.getBlockState(q).getCollisionShape(mc.level, q).isEmpty();
+                        b.append(dx == 0 && dz == 0 ? '@' : wall ? '#' : mc.level.getBlockState(q.below()).getCollisionShape(mc.level, q.below()).isEmpty() ? '_' : '.');
+                    }
+                }
+                return b.toString();
+            }));
+        }
+        hitsSeen = hits;
     }
 
     /** Puts him 1.5 blocks from a live mob, kills it on the server and waits for its TNT: the ticks from the kill to the
@@ -699,7 +736,7 @@ public class SimBloodCampTests implements FabricClientGameTest {
             return null;
         });
         for (int t = 1; t <= 90; t++) {
-            ctx.waitTicks(1);
+            tick(ctx);
             if (boomers(ctx)[1] > before) return t;
         }
         return 90;
