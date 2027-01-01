@@ -21,14 +21,16 @@ import java.util.Map;
  * <ul>
  *   <li>1231-sim-gapdoor-ttt: the door is on its way out before the game is over. On the base he stands through every reply and opens it
  *       after the game. Its detail has the tick X is reached, for the two jars to be compared.</li>
+ *   <li>1231-sim-gapdoor-ttt-played: the same with Skip Unnecessary Secrets on, where the run played on decides the wait.</li>
  *   <li>1231-sim-gapdoor-nokey: the key never comes before the game is over: no trip to the door in a wait.</li>
- *   <li>1231-sim-planahead-clear: K has a mob and a route, and another mob stands in the room below it: the path to that mob is planned while the
+ *   <li>1231-sim-planahead-clear: K has a mob and a route, and another mob stands two rooms below it: the path to that mob is planned while the
  *       route runs, so it is the one taken. On the base the path planned was to the room's tile and the trip searched again.</li>
  * </ul>
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class SimGapDoor1231Tests implements FabricClientGameTest {
     private static final String TTT = "1231-sim-gapdoor-ttt";
+    private static final String PLAYED = "1231-sim-gapdoor-ttt-played";
     private static final String NOKEY = "1231-sim-gapdoor-nokey";
     private static final String AHEAD = "1231-sim-planahead-clear";
     private static final int DOOR = 3;
@@ -37,7 +39,7 @@ public class SimGapDoor1231Tests implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
-        for (String name : List.of(TTT, NOKEY, AHEAD)) {
+        for (String name : List.of(TTT, PLAYED, NOKEY, AHEAD)) {
             if (System.getProperty("testkit.scenario", "").isBlank() || Scenario.skip(name)) {
                 continue;
             }
@@ -52,13 +54,25 @@ public class SimGapDoor1231Tests implements FabricClientGameTest {
             Report.caseStarted(name);
             List<String> bad = new ArrayList<>();
             String detail = "";
+            List<AutoCloseable> back = new ArrayList<>();
             try {
+                ctx.runOnClient(mc -> {
+                    back.add(dev.testkit.gametest.mod.Mod.with("autosecret.AutoSecretConfig", "SkipUnneededSecrets", name.equals(PLAYED)));
+                    back.add(dev.testkit.gametest.mod.Mod.with("autosecret.AutoSecretConfig", "ClearBeforeSecret", false));
+                });
                 detail = body(ctx, name, bad);
             } catch (Throwable t) {
                 t.printStackTrace(System.out);
                 bad.add("threw: " + t);
             } finally {
                 ctx.runOnClient(mc -> {
+                    for (AutoCloseable b : back) {
+                        try {
+                            b.close();
+                        } catch (Exception e) {
+                            throw new IllegalStateException(e);
+                        }
+                    }
                     SimAutoCryptPrince1225Tests.stop();
                     SimAutoCryptPrince1225Tests.configure(false, false, "SOLO_300");
                     ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autosecret.AutoSecretConfig"), "setDoPuzzles", true);
@@ -77,7 +91,7 @@ public class SimGapDoor1231Tests implements FabricClientGameTest {
     private static String body(ClientGameTestContext ctx, String name, List<String> bad) {
         List<String> ones = ctx.computeOnClient(mc -> SimApDoorLeave1225Tests.LIKED.stream()
                 .filter(SimApDoorLeave1225Tests::oneCell).toList());
-        if (ones.size() < 3) {
+        if (ones.size() < 4) {
             bad.add("the premise failed: one-cell rooms " + ones);
             return "";
         }
@@ -86,7 +100,10 @@ public class SimGapDoor1231Tests implements FabricClientGameTest {
         drawn.put(1, ones.get(0));
         drawn.put(2, ones.get(1));
         boolean ahead = name.equals(AHEAD);
-        drawn.put(7, ahead ? ones.get(2) : "Tic Tac Toe");
+        drawn.put(7, ahead ? ones.get(3) : "Tic Tac Toe");
+        if (ahead) {
+            drawn.put(13, ones.get(2));
+        }
         String behind = ones.get(1);
         String mobs = ahead ? ones.get(2) : behind;
         ctx.runOnClient(mc -> {
@@ -176,7 +193,7 @@ public class SimGapDoor1231Tests implements FabricClientGameTest {
                 + " cleared at " + (clear < 0 ? -1 : log.get(clear).tick()) + ", " + clicks + " click(s)";
         if (at[0] < 0 || over < 0 || clear < 0 || clicks != 1) {
             bad.add("the floor was not run through with one click");
-        } else if (name.equals(TTT) && at[0] >= overTick) {
+        } else if (!name.equals(NOKEY) && at[0] >= overTick) {
             bad.add("he stood through the replies with the key in hand and the door shut");
         } else if (name.equals(NOKEY) && (wait >= 0 || at[0] < overTick)) {
             bad.add("he went to the door without a key");
