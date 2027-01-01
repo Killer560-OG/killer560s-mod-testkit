@@ -1,0 +1,10 @@
+{
+  "enabled": true,
+  "audioEnabled": false,
+  "speedMultiplier": 2.5,
+  "volume": 0.5,
+  "gifFileEnabled": {
+    "cute-anime-cat-girl-dancing-qb6oo9cgljjixtqf.gif": false
+  },
+  "audioFileEnabled": {}
+}
