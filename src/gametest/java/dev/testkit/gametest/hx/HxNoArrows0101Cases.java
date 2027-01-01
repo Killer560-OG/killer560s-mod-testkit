@@ -72,7 +72,7 @@ final class HxNoArrows0101Cases {
              AutoCloseable m = Mod.with(PUZZLES, "AutoPuzzlesMasterEnabled", true);
              AutoCloseable a = Mod.with(PUZZLES, "AutoBlazeEnabled", true);
              AutoCloseable beams = Mod.with(PUZZLES, "AutoBeamsEnabled", true);
-             AutoCloseable melee = Mod.with(PUZZLES, "AutoBeamsMelee", false);
+             AutoCloseable melee = Mod.with(PUZZLES, "AutoBeamsMode", Mod.enumValue(PUZZLES + "$BeamsMode", "SHOOT"));
              AutoCloseable ice = Mod.with(PUZZLES, "AutoIcePathEnabled", true);
              AutoCloseable b = Mod.with(PUZZLES, "AutoBlazeSecretEnabled", false);
              AutoCloseable warps = Mod.with(PUZZLES, "EtherwarpReposition", false);
@@ -110,7 +110,7 @@ final class HxNoArrows0101Cases {
                     "the planner still offers a room that needs arrows");
             // Auto Ice Path hits its silverfish, and melee Beams hits its lanterns: neither waits for arrows.
             c.check(planned(c, "ice path"), "the planner left Ice Path out, which needs no arrows");
-            try (AutoCloseable hits = Mod.with(PUZZLES, "AutoBeamsMelee", true)) {
+            try (AutoCloseable hits = Mod.with(PUZZLES, "AutoBeamsMode", Mod.enumValue(PUZZLES + "$BeamsMode", "MELEE"))) {
                 c.check(planned(c, "creeper beams"), "the planner left melee Beams out");
             }
 
