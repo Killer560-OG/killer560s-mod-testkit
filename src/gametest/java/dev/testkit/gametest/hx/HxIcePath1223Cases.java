@@ -10,6 +10,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.monster.Silverfish;
@@ -28,7 +29,8 @@ import static dev.testkit.gametest.hx.HxKit.*;
  * -click, -tp, -twice. Six legs each with the mod's own {@code AutoIcePath}: its etherwarp to {@link #SPOT_BACK} blocks behind a stop, the
  * sneak kept; its turn while a silverfish slides to that stop from the side, 0.4 blocks a tick, its place sent every third tick as on Hypixel; its hit along the board, due in the tick the
  * server's last position comes in, the client still drawing the silverfish 1.2 blocks to the side; and {@link #SLIDE_SEEN} ticks later its
- * warp to the next stop. From the landing to the tick after the hit he right clicks, left clicks (the block under him, or whatever is there),
+ * warp to the next stop. -blockuse is a vanilla right click on a block every third tick: the hit still goes, never in his
+ * click's tick, and every click reaches the wire. From the landing to the tick after the hit he right clicks, left clicks (the block under him, or whatever is there),
  * scrolls, clicks in his inventory, or the server teleports him; -twice asks for a second hit in the hit's own tick, which must not go. In
  * the -idle legs he also lands with a bow in hand, which the hit must not go with. On the wire: one attack a leg, in that tick, or up to
  * {@link #HIS_FIRST} later where his own act went first. The silverfish turns red, both warps land, and GrimAC (default and experimental
@@ -78,6 +80,7 @@ final class HxIcePath1223Cases {
     private static volatile int hits;
     private static volatile boolean again;
     private static volatile boolean red;
+    private static volatile int blockUses;
     /** The mod is being ticked: what goes out now is its own. */
     private static volatile boolean mine;
 
@@ -85,7 +88,7 @@ final class HxIcePath1223Cases {
     }
 
     static void register(Session s) {
-        for (String a : new String[]{"idle", "use", "dig", "attack", "swap", "click", "tp", "twice"}) {
+        for (String a : new String[]{"idle", "use", "blockuse", "dig", "attack", "swap", "click", "tp", "twice"}) {
             s.test("1223-hx-icepath-same-" + a, c -> same(c, a));
         }
     }
@@ -215,6 +218,7 @@ final class HxIcePath1223Cases {
         }
         SameTick.Act own = switch (a) {
             case "use" -> SameTick.Act.USE_CLICK;
+            case "blockuse" -> SameTick.Act.USE_KEY;
             case "dig" -> SameTick.Act.DIG;
             case "attack" -> SameTick.Act.ATTACK;
             case "swap" -> SameTick.Act.SWAP;
@@ -224,6 +228,7 @@ final class HxIcePath1223Cases {
         };
         hook();
         SameTick st = null;
+        blockUses = 0;
         Consumer<Packet<?>> prevTap = null;
         boolean tapped = false;
         dungeon(c);
@@ -278,9 +283,9 @@ final class HxIcePath1223Cases {
                 if (leg == 0) {
                     // His click goes first and turns the look back, and the hit needs a turn and then a tick: every third tick.
                     st = own == null ? null : c.onClient(mc -> SameTick.start(own,
-                            own == SameTick.Act.USE_CLICK || own == SameTick.Act.DIG || own == SameTick.Act.ATTACK ? 3 : 1,
+                            own == SameTick.Act.USE_CLICK || own == SameTick.Act.USE_KEY || own == SameTick.Act.DIG || own == SameTick.Act.ATTACK ? 3 : 1,
                             p -> mine && HxAttack.is(p), STICK_SLOT, STICK_SLOT + 1));
-                    if (own == SameTick.Act.USE_CLICK) {
+                    if (own == SameTick.Act.USE_CLICK || own == SameTick.Act.USE_KEY) {
                         st.heldOnly();
                     }
                     if (own == SameTick.Act.ATTACK) {
@@ -294,6 +299,9 @@ final class HxIcePath1223Cases {
                     PacketTrace.tap = p -> {
                         if (chain != null) {
                             chain.accept(p);
+                        }
+                        if (p instanceof ServerboundUseItemOnPacket) {
+                            blockUses++;
                         }
                         if (mine && HxAttack.is(p)) {
                             hits++;
@@ -353,6 +361,9 @@ final class HxIcePath1223Cases {
                 });
                 c.ctx().waitTicks(4);
             }
+            if (own == SameTick.Act.USE_KEY) {
+                c.check(blockUses >= st.done(), "his clicks: " + st.done() + " pressed, " + blockUses + " block uses on the wire");
+            }
             c.note("Ice Path hit " + a + ": " + (LEGS - bad.size()) + " of " + LEGS + " legs good");
             PacketTrace.tap = prevTap;
             tapped = false;
@@ -361,7 +372,8 @@ final class HxIcePath1223Cases {
             }
             c.check(bad.isEmpty(), String.join("; ", bad));
             if (st != null) {
-                SameTick.judge(c, st, "Ice Path hit", own == SameTick.Act.OPEN_CLICK ? SameTick.Expect.SHARE : SameTick.Expect.ACTED);
+                SameTick.judge(c, st, "Ice Path hit", own == SameTick.Act.OPEN_CLICK ? SameTick.Expect.SHARE
+                        : own == SameTick.Act.USE_KEY ? SameTick.Expect.APART : SameTick.Expect.ACTED);
                 st = null;
             }
         } finally {
