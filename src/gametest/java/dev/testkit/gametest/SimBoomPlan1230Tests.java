@@ -140,7 +140,7 @@ public class SimBoomPlan1230Tests implements FabricClientGameTest {
                         for (int dy = -1; dy <= 9; dy++) {
                             boolean shell = dx >= -1 && dy <= 8;
                             boolean inside = dx >= 0 && dx < DEEP && dz == 0 && dy >= 0 && dy <= 1;
-                            boolean wall = dx == -1 && dz == 0 && dy >= 0 && dy <= 1;
+                            boolean wall = dx >= -1 && dx <= 0 && dz >= 0 && dz <= 1 && dy >= 0 && dy <= 1;
                             server.overworld().setBlockAndUpdate(in.offset(dx, dy, dz),
                                     (wall ? Blocks.CRACKED_STONE_BRICKS : dy == -1 || shell && !inside ? Blocks.STONE : Blocks.AIR)
                                             .defaultBlockState());
