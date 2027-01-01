@@ -129,9 +129,10 @@ final class SimNightmare1231Well {
         return o;
     }
 
-    /** A second warp from the reach spot, held until both secrets are taken. */
+    /** Held at the reach spot until both secrets are taken. It only turns: a warp from here landed back on the start node and looped. */
     private static JsonObject await() {
         JsonObject o = node(NODE, yaw() + 180f, pitch());
+        o.addProperty("type", "ROTATE");
         o.addProperty("awaitEnabled", true);
         o.addProperty("await", "SECRET");
         o.addProperty("amount", 2);
