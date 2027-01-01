@@ -97,8 +97,8 @@ final class GrimGateWayCases {
                         if (tookAge < 0 && taken(ctx, which) > base) {
                             tookAge = age;
                         }
-                        // The way round is over 2 ticks after it is taken: his teleport has to be on its way by then.
-                        int tpFrom = kind.equals("round") ? startAge + 1 : tookAge;
+                        // The way round and the dig are over 2 or 3 ticks after they are taken: his teleport has to be on its way by then.
+                        int tpFrom = kind.equals("round") || kind.equals("dig") ? startAge + 1 : tookAge;
                         if (act == SameTick.Act.TP && !tped && startAge > 0 && tpFrom > 0 && age >= tpFrom + (attempt - 1) % 3) {
                             tped = true;
                             c.server().command("execute as @a at @s run tp @s ~ ~ ~");
