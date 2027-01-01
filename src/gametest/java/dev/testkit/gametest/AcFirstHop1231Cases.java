@@ -38,40 +38,32 @@ final class AcFirstHop1231Cases {
         boolean hits = act == SameTick.Act.ATTACK;
         GrimAutoRoutesTests.resetRoutes(ctx);
         GrimAutoRoutesTests.arena(ctx, false);
-        // The sim case's low wall, across the arena: its far face at relative z 11, the target block the last of FAR behind.
-        Map<int[], String> wall = new LinkedHashMap<>();
+        // The sim case's two posts: rows 11 and 17 of the arena, columns 14 and 15, him in block (15, 8).
+        Map<int[], String> posts = new LinkedHashMap<>();
         Map<int[], String> gone = new LinkedHashMap<>();
-        for (int x = 4; x <= 26; x++) {
-            wall.put(new int[]{x, f, 10}, "minecraft:stone");
-            gone.put(new int[]{x, f, 10}, "minecraft:air");
+        for (int y = f; y <= f + 1; y++) {
+            int[][] cells = {{14, y, 8 + SimAcFirstHop1231Tests.POST_NEAR}, {15, y, 8 + SimAcFirstHop1231Tests.POST_FAR}};
+            for (int[] cell : cells) {
+                posts.put(cell, "minecraft:stone");
+                gone.put(cell, "minecraft:air");
+            }
         }
         SameTick st = null;
         try {
-            GrimAutoRoutesTests.setBlocks(ctx, wall);
+            GrimAutoRoutesTests.setBlocks(ctx, posts);
             ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(0));
-            BlockPos target = ctx.computeOnClient(mc -> {
-                Object frame = ModUnderTest.staticCall("com.killer560.hub.autoroutes.RouteCoords$Frame", "current");
-                return (BlockPos) ModUnderTest.staticCall("com.killer560.hub.autoroutes.RouteCoords", "toRealBlock",
-                        new Class<?>[]{frame.getClass(), BlockPos.class},
-                        new Object[]{frame, new BlockPos(15, f - 1, 11 + SimAcFirstHop1231Tests.FAR - 1)});
-            });
-            Vec3 at = null;
-            Vec3 from = null;
-            Object[] way = null;
-            for (double w : SimAcFirstHop1231Tests.widths(SimAcFirstHop1231Tests.Kind.SETTLE)) {
-                double back = ctx.computeOnClient(mc -> SimAcFirstHop1231Tests.back(w));
-                GrimAutoRoutesTests.tpRel(ctx, 15.5, 11 - back, 0f, 0f);
-                ctx.waitTicks(20);
-                Vec3 here = ctx.computeOnClient(mc -> mc.player.position());
-                at = here;
-                from = here.add(0, 0.05, 0);
-                way = ctx.computeOnClient(mc -> SimAcFirstHop1231Tests.look(here, here.add(0, 0.05, 0), target,
-                        SimAcFirstHop1231Tests.Kind.SETTLE, "62-argrim-1231-firsthop"));
-                if (way != null) {
-                    break;
-                }
-            }
-            check(way != null, "setup: no stand behind the wall where only the fine aim sees " + target);
+            ctx.waitTicks(20);
+            double[] fit = ctx.computeOnClient(mc -> SimAcFirstHop1231Tests.slit((dx, dz) -> real(15 + dx, f, 8 + dz),
+                    d -> realBlock(14, f - 1, 8 + d), "62-argrim-1231-firsthop"));
+            check(fit != null, "setup: no stand behind the posts where only the fine aim sees the block");
+            GrimAutoRoutesTests.tpRel(ctx, 15 + fit[0], 8 + fit[1], 0f, 0f);
+            ctx.waitTicks(20);
+            Vec3 at = ctx.computeOnClient(mc -> mc.player.position());
+            Vec3 from = at.add(0, 0.05, 0);
+            Object[] way = ctx.computeOnClient(mc -> SimAcFirstHop1231Tests.look(at, from,
+                    realBlock(14, f - 1, 8 + (int) fit[2]), SimAcFirstHop1231Tests.Kind.SETTLE, "62-argrim-1231-firsthop",
+                    true));
+            check(way != null, "setup: where he was put is not the stand that fits");
             Vec3 planFrom = from;
             Vec3 stood = at;
             Object[] found = way;
@@ -140,6 +132,18 @@ final class AcFirstHop1231Cases {
             }
             GrimAutoRoutesTests.setBlocks(ctx, gone);
         }
+    }
+
+    private static Vec3 real(double x, double y, double z) {
+        Object frame = ModUnderTest.staticCall("com.killer560.hub.autoroutes.RouteCoords$Frame", "current");
+        return (Vec3) ModUnderTest.staticCall("com.killer560.hub.autoroutes.RouteCoords", "toReal",
+                new Class<?>[]{frame.getClass(), double.class, double.class, double.class}, new Object[]{frame, x, y, z});
+    }
+
+    private static BlockPos realBlock(int x, int y, int z) {
+        Object frame = ModUnderTest.staticCall("com.killer560.hub.autoroutes.RouteCoords$Frame", "current");
+        return (BlockPos) ModUnderTest.staticCall("com.killer560.hub.autoroutes.RouteCoords", "toRealBlock",
+                new Class<?>[]{frame.getClass(), BlockPos.class}, new Object[]{frame, new BlockPos(x, y, z)});
     }
 
     private static void check(boolean ok, String why) {
