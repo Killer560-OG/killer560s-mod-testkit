@@ -58,12 +58,14 @@ public class SimAcFirstHop1231Tests implements FabricClientGameTest {
             return;
         }
         Vec3 from = kind == Kind.PLAIN ? at : at.add(0, 0.05, 0);
-        BlockPos goal = (BlockPos) way[0];
+        Vec3 stood = at;
+        Object[] found = way;
+        BlockPos goal = (BlockPos) found[0];
         AtomicReference<String> done = new AtomicReference<>();
         long mark = LogTap.mark();
         int replans = replans(ctx);
         PacketWatch.start();
-        ctx.runOnClient(mc -> go(from, goal, (Float) way[1], (Float) way[2], done));
+        ctx.runOnClient(mc -> go(from, goal, (Float) found[1], (Float) found[2], done));
         int firstUse = -1;
         int ticks = 0;
         while (ticks < 100 && done.get() == null) {
@@ -77,8 +79,8 @@ public class SimAcFirstHop1231Tests implements FabricClientGameTest {
         replans = replans(ctx) - replans;
         Vec3 end = ctx.computeOnClient(mc -> mc.player.position());
         String line = String.format(Locale.US, "%s: from %s, planned from %s onto %s (%.1f off), yaw %.2f pitch %.2f:"
-                        + " first warp on tick %d, done %s on tick %d, %d use(s), planned again %d, at %s", kind, at, from,
-                goal.toShortString(), Vec3.atCenterOf(goal).distanceTo(at), way[1], way[2], firstUse, done.get(), ticks,
+                        + " first warp on tick %d, done %s on tick %d, %d use(s), planned again %d, at %s", kind, stood, from,
+                goal.toShortString(), Vec3.atCenterOf(goal).distanceTo(stood), found[1], found[2], firstUse, done.get(), ticks,
                 PacketWatch.itemUses(), replans, end);
         System.out.println("[" + name + "] " + line);
         for (String l : LogTap.since(mark)) {
