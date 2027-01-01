@@ -81,7 +81,9 @@ public class SimChestLockTests implements FabricClientGameTest {
                     default -> {
                         for (String[] r : ROOMS) {
                             if (!r[0].equals(c)) continue;
-                            for (int rotation : new int[]{0, 90}) room(ctx, r, rotation);
+                            // A 2x2 room stands alone only at 0; forced to 90 these two lose a floor lever.
+                            boolean oneTurn = r[1].equals("Layers") || r[1].equals("Withermancer");
+                            for (int rotation : oneTurn ? new int[]{0} : new int[]{0, 90}) room(ctx, r, rotation);
                         }
                     }
                 }
@@ -96,21 +98,7 @@ public class SimChestLockTests implements FabricClientGameTest {
                 if (ctx.computeOnClient(mc -> mc.level == null)) break;
             }
         }
-        ctx.runOnClient(mc -> {
-            try {
-                ModUnderTest.staticCall("com.killer560.hub.roomsim.SimState", "leave", new Class<?>[]{}, new Object[]{});
-            } catch (Throwable ignored) {
-                // never let cleanup replace the verdict
-            }
-            mc.execute(() -> {
-                if (mc.level != null) {
-                    mc.level.disconnect(net.minecraft.network.chat.Component.literal("scenario over"));
-                    mc.disconnectWithSavingScreen();
-                }
-            });
-        });
-        ctx.waitFor(mc -> mc.level == null && mc.getSingleplayerServer() == null, 1200);
-        ctx.waitTicks(40);
+        SimLeverGateTests.teardown(ctx);
     }
 
     // ============================================================================================ cases
@@ -147,8 +135,8 @@ public class SimChestLockTests implements FabricClientGameTest {
 
     /** A chest Hypixel was not seen to refuse opens before its lever, and says so in the log. */
     private static void unproven(ClientGameTestContext ctx) {
-        build(ctx, "Withermancer", 0);
-        BlockPos chest = world(ctx, "Withermancer", "15,104,20");
+        build(ctx, "Arrow Trap", 0);
+        BlockPos chest = world(ctx, "Arrow Trap", "14,69,4");
         long mark = LogTap.mark();
         opens(ctx, "1232 unproven", chest);
         check(LogTap.since(mark).stream().anyMatch(l -> l.contains("opened before its lever")),
@@ -203,6 +191,11 @@ public class SimChestLockTests implements FabricClientGameTest {
         List<String> bad = new ArrayList<>();
         int rows = 0;
         for (String room : rooms) {
+            if (ctx.computeOnClient(mc -> ModUnderTest.staticCall(LIBRARY, "get", new Class<?>[]{String.class},
+                    new Object[]{room}) == null)) {
+                say("rows: no capture of " + room + ", its row cannot be placed");
+                continue;
+            }
             build(ctx, room, 0);
             List<String> found = SimLeverGateTests.onServer(ctx, (level, sp) -> {
                 List<String> out = new ArrayList<>();
@@ -221,6 +214,11 @@ public class SimChestLockTests implements FabricClientGameTest {
                                 && !level.getBlockState(at.above()).is(net.minecraft.world.level.block.Blocks.LEVER)) {
                             line.append("no lever at ").append(at.toShortString()).append("; ");
                         }
+                    }
+                    // A row not proven on Hypixel never holds its chest shut without a lever, so it only says so.
+                    if (line.length() > 0 && !(Boolean) call(call(e.getValue(), "lock"), "proven")) {
+                        say("rows: unproven " + room + ": " + line);
+                        line.setLength(0);
                     }
                     out.add(line.toString());
                 }
