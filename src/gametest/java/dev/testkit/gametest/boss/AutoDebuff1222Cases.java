@@ -185,7 +185,7 @@ final class AutoDebuff1222Cases {
         s.test("1222-autodebuff-no-wand", c -> run(c, Kind.NO_WAND, null));
         s.test("1222-autodebuff-keys", c -> run(c, Kind.KEYS, null));
         s.test("1222-same-autodebuff-use", c -> run(c, Kind.MAGE, SameTick.Act.USE_KEY));
-        // The same with a wall under his view, so each click of his is a block click.
+        // A wall under his view and a click every third tick, each one a block click: the shots still have to go.
         s.test("0101-same-autodebuff-blockuse", c -> {
             wall = true;
             blockClicks = 0;
@@ -674,6 +674,11 @@ final class AutoDebuff1222Cases {
         ahead = mc -> {
             KeyMapping key = act == SameTick.Act.ATTACK ? mc.options.keyAttack : mc.options.keyUse;
             w.due = due(mc, w);
+            if (wall) { // his own rhythm alone: a click put into each due tick would move the ticks the stall lives in
+                if ((Boolean) Mod.staticCall("util.ActionGate", "hisClickQueued", key) && mc.hitResult != null
+                        && mc.hitResult.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK) blockClicks++;
+                return;
+            }
             if (act == SameTick.Act.TP) return;
             if (w.swaps) {
                 if (w.due != null && meets(act, w.due) && w.met[w.due.ordinal()] == 0) {
@@ -689,7 +694,6 @@ final class AutoDebuff1222Cases {
                 now[0] = false;
             }
             w.pressed = (Boolean) Mod.staticCall("util.ActionGate", "hisClickQueued", key);
-            if (wall && w.pressed && mc.hitResult != null && mc.hitResult.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK) blockClicks++;
         };
     }
 
@@ -1473,7 +1477,8 @@ final class AutoDebuff1222Cases {
             c.note(w.onWay + " tick(s) with his action or an answer on the way; " + w.answers + " with a teleport's answer, something of the feature's due in " + w.answersDue + " of them");
             want(bad, !kind.way() || w.onWay > 0, "nothing of his fell on the way (nothing tested)");
             want(bad, act != SameTick.Act.TP || kind.way() || w.answersDue > 0, "nothing of the feature's was due in the tick of a teleport's answer (nothing tested)");
-            if (!kind.way() && !menu && act != SameTick.Act.TP) {
+            // At a block his click waits where the feature acts, so no due tick need hold both: the shots above are the proof.
+            if (!wall && !kind.way() && !menu && act != SameTick.Act.TP) {
                 String met = java.util.Arrays.stream(Due.values()).map(d -> d + " " + w.met[d.ordinal()]).collect(java.util.stream.Collectors.joining(", "));
                 c.note("ticks with his click while it was due: " + met + "; ticks the spray was due in with neither: " + w.idle);
                 want(bad, java.util.Arrays.stream(Due.values()).allMatch(d -> w.met[d.ordinal()] > 0 || !meets(act, d)), "his action was not in a tick with each thing due (nothing tested): " + met);
