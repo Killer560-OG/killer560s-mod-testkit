@@ -220,6 +220,8 @@
 			"dev.testkit.gametest.SimChestExit1223Tests",
 			"dev.testkit.gametest.SimBlazeWalk1227Tests",
 			"dev.testkit.gametest.SimBlazeWalk1230Tests",
+			"dev.testkit.gametest.SimBlazePole1231Tests",
+			"dev.testkit.gametest.SimBlazeResent1231Tests",
 			"dev.testkit.gametest.SimBlazeLast1230Tests$Lower",
 			"dev.testkit.gametest.SimBlazeHeights1227Tests",
 			"dev.testkit.gametest.SimBlazePlan1227Tests$LowerSpots",
