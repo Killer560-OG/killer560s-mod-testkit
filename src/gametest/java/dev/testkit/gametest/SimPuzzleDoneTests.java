@@ -154,7 +154,7 @@ public final class SimPuzzleDoneTests {
     public static final class ThreeWeirdosDone extends DoneBase {
         public ThreeWeirdosDone() {
             super(spec("threeweirdos-resume", "Three Weirdos", "setAutoWeirdosEnabled", "isAutoWeirdosEnabled",
-                    "WeirdosSolverConfig", "SimQuizPuzzle", SimPuzzleSolveTests.AOTV_SLOT,
+                    "WeirdosSolverConfig", "SimWeirdosPuzzle", SimPuzzleSolveTests.AOTV_SLOT,
                     SimPuzzleSolveTests.Approach.NEAR_WEIRDOS, "WeirdosSolverFeature.getCorrectChestPos"), 5);
         }
     }

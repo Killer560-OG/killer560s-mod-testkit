@@ -102,10 +102,10 @@ public class SimFullClearTests implements FabricClientGameTest {
     private static final String DAP = "com.killer560.hub.autosecret.DungeonsAutopilot";
     private static final String AS_CONFIG = "com.killer560.hub.autosecret.AutoSecretConfig";
 
-    /** His flow: Blood Rush Clear, then the Dungeons Autopilot switch. Returns whether it is on. */
+    /** His flow: Blood Rush Clear (another with -PfullclearRush), then the Dungeons Autopilot switch. Returns whether it is on. */
     private static boolean dungeonsAutopilot(boolean on) {
         if (on) {
-            Object clear = ModUnderTest.enumValue(AS_CONFIG + "$BloodRush", "CLEAR");
+            Object clear = ModUnderTest.enumValue(AS_CONFIG + "$BloodRush", System.getProperty("testkit.fullclearRush", "CLEAR"));
             ModUnderTest.call(ModUnderTest.config(AS_CONFIG), "setBloodRush", new Class<?>[]{clear.getClass()},
                     new Object[]{clear});
         }
@@ -1242,17 +1242,27 @@ public class SimFullClearTests implements FabricClientGameTest {
 
     private static final java.util.Random RNG = new java.util.Random();
 
+    private static boolean hasOldLayoutSwitch() {
+        try {
+            Class.forName(FLOOR_GEN).getField("oldLayoutForTest");
+            return true;
+        } catch (ReflectiveOperationException e) {
+            return false;
+        }
+    }
+
     /** A planned F7 the way the designer's Generate makes one with his filters; its map code, or null. */
     private static String planFloor() {
         String filters = "com.killer560.hub.roomsim.SimRoomFilters";
         ModUnderTest.staticCall(filters, "load");
         Object floor = ModUnderTest.enumValue(FLOOR_GEN + "$Floor", "F7");
+        boolean any = hasOldLayoutSwitch();   // the sliders' Random: as often as on real floors
         int minBlood = (Integer) staticField(FLOOR_GEN, "MIN_ROOMS_TO_BLOOD");
         int minPuzzles = (Integer) staticField(FLOOR_GEN, "MIN_PUZZLES");
         int maxBlood = (Integer) ModUnderTest.call(floor, "maxRoomsToBlood", new Class<?>[0], new Object[0]);
-        int blood = minBlood + RNG.nextInt(Math.max(1, maxBlood - minBlood + 1));
-        int maxPuzzles = (Integer) ModUnderTest.call(floor, "maxPuzzles", new Class<?>[]{int.class}, new Object[]{blood});
-        int puzzles = minPuzzles + RNG.nextInt(Math.max(1, maxPuzzles - minPuzzles + 1));
+        int blood = any ? Integer.MIN_VALUE : minBlood + RNG.nextInt(Math.max(1, maxBlood - minBlood + 1));
+        int maxPuzzles = (Integer) ModUnderTest.call(floor, "maxPuzzles", new Class<?>[]{int.class}, new Object[]{any ? minBlood : blood});
+        int puzzles = any ? Integer.MIN_VALUE : minPuzzles + RNG.nextInt(Math.max(1, maxPuzzles - minPuzzles + 1));
         boolean isDefault = (Boolean) ModUnderTest.staticCall(filters, "isDefault");
         java.util.function.Predicate<String> allow = isDefault ? null : n -> (Boolean) ModUnderTest.staticCall(filters,
                 "generatorAllows", new Class<?>[]{String.class}, new Object[]{n});
