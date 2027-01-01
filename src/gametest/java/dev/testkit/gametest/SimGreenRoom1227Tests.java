@@ -7,7 +7,6 @@ import java.util.List;
 import java.util.Map;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
-import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -217,31 +216,37 @@ public class SimGreenRoom1227Tests implements FabricClientGameTest {
         }
     }
 
-    /** Every wither and blood door open, as at the end of his run: the way to the Entrance is clear. */
+    /** Every wither and blood door open, as at the end of his run: the way to the Entrance is clear. Through the sim's own
+     *  door code, which tells the map too: a door only set to air stays shut on the map until its chunk is near him. */
     static int openDoors(ClientGameTestContext ctx) {
-        List<BlockPos> doors = ctx.computeOnClient(mc -> {
+        List<Integer> doors = ctx.computeOnClient(mc -> {
             Object layout = ModUnderTest.staticCall(LAYOUT, "capture");
-            List<BlockPos> out = new ArrayList<>();
+            List<Integer> out = new ArrayList<>();
             for (int idx = 0; idx < 121; idx++) {
                 if ((Boolean) ModUnderTest.staticCall("com.killer560.hub.livemap.HeldMap", "isDoorCell",
                         new Class<?>[]{int.class}, new Object[]{idx}) && (Integer) ModUnderTest.call(layout, "doorType",
                         new Class<?>[]{int.class}, new Object[]{idx}) % 4 >= 2) {
-                    out.add((BlockPos) ModUnderTest.staticCall(LAYOUT, "doorBlock", new Class<?>[]{int.class},
-                            new Object[]{idx}));
+                    out.add(idx);
                 }
             }
             return out;
         });
         ctx.runOnClient(mc -> {
-            var server = mc.getSingleplayerServer();
-            server.execute(() -> {
-                for (BlockPos door : doors) {
-                    for (BlockPos p : BlockPos.betweenClosed(door.offset(-1, 0, -1), door.offset(1, 3, 1))) {
-                        server.overworld().setBlockAndUpdate(p, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
-                    }
-                }
-            });
+            for (int idx : doors) {
+                ModUnderTest.staticCall("com.killer560.hub.roomsim.SimDoors", "openDoorAtCell",
+                        new Class<?>[]{net.minecraft.client.Minecraft.class, int.class}, new Object[]{mc, idx});
+            }
         });
+        ctx.waitTicks(ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(
+                "com.killer560.hub.roomsim.SimDoors", "openDelayTicks")) + 5);
+        List<Integer> shut = ctx.computeOnClient(mc -> {
+            Object layout = ModUnderTest.staticCall(LAYOUT, "capture");
+            return doors.stream().filter(idx -> (Boolean) ModUnderTest.call(layout, "isLocked",
+                    new Class<?>[]{int.class}, new Object[]{idx})).toList();
+        });
+        if (!shut.isEmpty()) {
+            throw new AssertionError("the map still shows door cell(s) " + shut + " locked after they were opened");
+        }
         return doors.size();
     }
 
