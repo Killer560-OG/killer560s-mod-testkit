@@ -108,7 +108,8 @@ public class SimWatcherRemake1231Tests implements FabricClientGameTest {
         if (name.equals(DOOR)) {
             BlockPos door = ctx.computeOnClient(mc -> {
                 BlockPos p = (BlockPos) ModUnderTest.staticCall(LAYOUT, "cellCenter", new Class<?>[]{int.class}, new Object[]{doorCell});
-                for (int y = 50; y < 110; y++) {
+                // The sim shifts the whole floor down or up: look around Blood's own height.
+                for (int y = (int) blood[1] - 20; y < blood[1] + 20; y++) {
                     BlockPos at = new BlockPos(p.getX(), y, p.getZ());
                     if ((Boolean) ModUnderTest.staticCall(DOORS, "isLockedDoorBlock", new Class<?>[]{BlockPos.class}, new Object[]{at})) return at;
                 }
