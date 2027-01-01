@@ -87,7 +87,7 @@ final class SimLeapSpots1117 {
         put("S3", "HEALER", 1.200, 119.0, 93.472, 90.1, 17.9);
         put("S3", "BERSERKER", 18.649, 121.5, 91.300, -1.3, -10.2);
         put("S3", "ARCHER", 1.148, 109.0, 77.841, -168.5, -8.7);
-        put("S3", "MAGE", 54.5, 115.0625, 50.5, -0.5, -2.6);
+        put("S3", "MAGE", 54.5, 115.0625, 50.5, 179.5, -2.6);
         put("S4", "TANK", 41.431, 109.0, 32.975, -177.6, 16.8);
         put("S4", "ARCHER", 44.105, 121.0, 31.766, -173.0, 27.9);
         put("S4", "BERSERKER", 67.224, 109.0, 32.907, -178.5, 20.5);
@@ -154,6 +154,8 @@ final class SimLeapSpots1117 {
     private static Map<String, Integer> openMenu(ClientGameTestContext ctx, Map<String, String> classOf, int wait) {
         if (wait > 0) ctx.waitTicks(wait);
         SimLeap1116.use(ctx);
+        // the first menu after an arena build can take longer than use's own wait
+        for (int t = 0; t < 60 && SimLeap1116.heads(ctx).isEmpty(); t++) ctx.waitTicks(1);
         Map<String, Integer> slots = new HashMap<>();
         ctx.runOnClient(mc -> {
             for (int i = 0; i < 36; i++) {

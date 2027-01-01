@@ -25,7 +25,17 @@ public final class WarpDrop {
     private static int lateLeft;
     private static boolean replaying;
 
+    /** 1230-sim-icefill-drop: the plain (not sneaking) use at this 1-based index is refused (acked, no teleport); -1 = off. */
+    public static volatile int plainDropAt = -1;
+    public static volatile int plainSeen;
+
     private WarpDrop() {
+    }
+
+    public static void armPlain(int dropAt) {
+        plainSeen = 0;
+        dropped = 0;
+        plainDropAt = dropAt;
     }
 
     /** Server thread, after {@link #drop}: true when {@code use} is kept to run later. */
@@ -53,6 +63,9 @@ public final class WarpDrop {
         replaying = false;
     }
 
+    /** Count and drop plain teleports too: a trip's last short hop may be one, and its plan again with it. */
+    public static volatile boolean plainToo;
+
     public static void arm(int at) {
         seen = 0;
         dropped = 0;
@@ -76,7 +89,11 @@ public final class WarpDrop {
     }
 
     public static boolean drop(ServerPlayer sp, float useYaw, float usePitch) {
-        if (replaying || sp == null || !sp.isShiftKeyDown()) {
+        if (!replaying && sp != null && !sp.isShiftKeyDown() && plainDropAt > 0 && ++plainSeen == plainDropAt) {
+            dropped++;
+            return true;
+        }
+        if (replaying || sp == null || !(plainToo || sp.isShiftKeyDown())) {
             return false;
         }
         if (oneLook) {

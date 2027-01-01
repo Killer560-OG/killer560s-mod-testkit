@@ -40,7 +40,7 @@ import java.util.function.Function;
  */
 final class PuzzleTimingExtra extends SolveExtra {
 
-    enum Kind { CLICK, WARP, SHOT, MAP_WARP, SHIFT_DOWN, SHIFT_UP, LAND, READY, CAMERA_WAIT, VOLLEY_START, VOLLEY_END, GATE }
+    enum Kind { CLICK, WARP, SHOT, MAP_WARP, SHIFT_DOWN, SHIFT_UP, LAND, READY, CAMERA_WAIT, VOLLEY_START, VOLLEY_END, GATE, BROKE, MENDED }
 
     record Ev(long tick, Kind kind, String info) {
     }
@@ -150,6 +150,22 @@ final class PuzzleTimingExtra extends SolveExtra {
         return this;
     }
 
+    /** Whether an ice section was broken (from the auto noticing it until its ice was back) anywhere in {@code from..to}. */
+    private static boolean brokenBetween(List<Ev> ev, long from, long to) {
+        long broke = Long.MAX_VALUE;
+        for (Ev b : ev) {
+            if (b.kind() == Kind.BROKE) {
+                broke = b.tick();
+            } else if (b.kind() == Kind.MENDED) {
+                if (broke <= to && b.tick() >= from) {
+                    return true;
+                }
+                broke = Long.MAX_VALUE;
+            }
+        }
+        return broke <= to;
+    }
+
     @Override
     void begin(String name, long mark) {
         super.begin(name, mark);
@@ -208,6 +224,13 @@ final class PuzzleTimingExtra extends SolveExtra {
             for (String l : LogTap.since(logMark)) {
                 if (l.contains("[AutoPuzzles]") && l.contains(": reward chest at ")) {   // not the sim's own line
                     add(t, Kind.READY, "reward chest picked"); // logged by the auto at START of this tick
+                }
+                // At delay 1 with Adaptive off two hops may share a server tick and break an ice section, as on Hypixel.
+                if (l.contains("[AutoIceFill] recovery: section") && l.contains(" broke (")) {
+                    add(t, Kind.BROKE, "ice section broke");
+                }
+                if (l.contains("[AutoIceFill] recovery: section") && l.contains(" regenerated after ")) {
+                    add(t, Kind.MENDED, "ice section back");
                 }
                 if (l.contains("shot made no arrow")) {
                     noArrowLines++;
@@ -633,6 +656,9 @@ final class PuzzleTimingExtra extends SolveExtra {
                                     ready = g;
                                     why += ", the walkway cleared at " + g;
                                 }
+                            }
+                            if (brokenBetween(ev, e.tick(), n.tick())) {
+                                break; // a broken section's wait for its ice is the room's, not the auto's
                             }
                             landAct.add(n.tick() - ready, why + " -> " + n.kind().name().toLowerCase(Locale.ROOT)
                                     + " at " + n.tick());
