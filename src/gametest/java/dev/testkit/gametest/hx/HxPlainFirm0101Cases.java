@@ -47,9 +47,13 @@ final class HxPlainFirm0101Cases {
             throw new AssertionError("the recorded cast cannot be read", e);
         }
         HxStray1125Cases.area(c);
+        // No tuners, as recorded: the teleport's range is 8, not the area items' 12.
+        c.hx().give(2, HxStray1125Cases.AOTV.replace(",tuned_transmission:4", ""));
         c.server().command(String.format(java.util.Locale.ROOT, "tp @p %.2f %.2f %.2f -90 0", HxStray1125Cases.XA,
                 HxStray1125Cases.Y, HxStray1125Cases.ZA));
         c.ctx().waitTicks(40);
+        double range = c.onClient(mc -> (Double) Mod.staticCall("livemap.autoclear.TeleportUtils", "etherRange"));
+        c.check(range == 57.0, "the premise failed: ether range " + range + " with an untuned Aspect of the Void");
         String[] out = c.onClient(mc -> {
             ClientLevel level = mc.level;
             BlockPos base = mc.player.blockPosition().above(60);
