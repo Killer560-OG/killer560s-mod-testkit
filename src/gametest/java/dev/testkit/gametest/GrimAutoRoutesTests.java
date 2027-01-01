@@ -20821,10 +20821,14 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             long m = LogTap.mark();
             startSampling(ctx);
             if (act != null && act != dev.testkit.gametest.SameTick.Act.TP) {
+                // DIG wants our click apart from his attack, not the slot swap of the next trip: that one may share his
+                // tick ahead of his punch, as a hotbar key does (asserted on the wire below).
+                boolean clicksOnly = act == dev.testkit.gametest.SameTick.Act.DIG;
                 st = ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act, 1,
                         p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket
                                 || p instanceof net.minecraft.network.protocol.game.ServerboundUseItemOnPacket
-                                || p instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket, 7, 8)
+                                || !clicksOnly && p instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket,
+                        7, 8)
                         // Armed the tick before the click (the warp's landing, where the body turns ahead): a click of his
                         // queued then leaves in the click's own server tick. "click sent" is written inside that tick.
                         .armedBy(() -> logHas(m, "[AutoRoutes] Etherwarp: landed at")));
@@ -20862,6 +20866,12 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 dev.testkit.gametest.SameTick.judge(c, st, "leaveclick " + act,
                         dig ? dev.testkit.gametest.SameTick.Expect.APART : dev.testkit.gametest.SameTick.Expect.SHARE);
                 check(!dig || logHas(m, "ActionGate refused SECRET_AURA"), "the click was not held for his attack");
+                boolean punched = false;   // GrimAC PacketOrderE: no slot change behind his punch in one server tick
+                for (String name : s.stream().flatMap(x -> x.out().stream()).toList()) {
+                    check(!dig || !punched || !name.equals("set_carried_item"), "a slot change went out behind his punch");
+                    punched = !name.equals("client_tick_end") && !name.startsWith("move_player")
+                            && (punched || name.equals("punch"));
+                }
                 c.note("feature ticks" + st.featureTickList() + " | his ticks" + st.playerTickList());
             }
             for (String l : LogTap.since(m)) {
