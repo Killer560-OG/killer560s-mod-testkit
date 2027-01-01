@@ -139,20 +139,20 @@ final class HxCorrections1231Cases {
             double ey = feet.getY() + 0.05 + 1.27;
             double ez = feet.getZ() + 0.5;
             try {
-                level.setBlock(floor, Blocks.STONE.defaultBlockState(), KEEP_SHAPE);
-                level.setBlock(far, Blocks.STONE.defaultBlockState(), KEEP_SHAPE);
+                put(level, floor, Blocks.STONE.defaultBlockState());
+                put(level, far, Blocks.STONE.defaultBlockState());
                 Object clear = server(level, ex, ey, ez);
                 c.check(far.equals(Mod.call(clear, "pos")) && (boolean) Mod.call(clear, "succeeded"),
                         "with no hook the warp must land on the far block, got " + clear);
-                level.setBlock(own, hook, KEEP_SHAPE);
+                put(level, own, hook);
                 Object eye = server(level, ex, ey, ez);
                 c.note("hook at his eye: " + eye);
                 c.check(own.equals(Mod.call(eye, "pos")) && (boolean) Mod.call(eye, "succeeded"),
                         "a hook at his eye must stand him on it, got " + eye);
                 c.check(!stopOver(level, floor), "a planner must not stop him on a block with a hook at his eye");
-                level.setBlock(own, Blocks.AIR.defaultBlockState(), KEEP_SHAPE);
+                put(level, own, Blocks.AIR.defaultBlockState());
                 c.check(stopOver(level, floor), "with the hook gone the block is a stop again");
-                level.setBlock(mid, hook, KEEP_SHAPE);
+                put(level, mid, hook);
                 Object way = server(level, ex, ey, ez);
                 c.note("hook on the way: " + way);
                 c.check(far.equals(Mod.call(way, "pos")) && (boolean) Mod.call(way, "succeeded"),
@@ -161,11 +161,17 @@ final class HxCorrections1231Cases {
                 c.check(cast == 2, "the planner's cast must pass a hook on the way and land (2), got " + cast);
             } finally {
                 for (BlockPos at : List.of(floor, far, own, mid)) {
-                    level.setBlock(at, Blocks.AIR.defaultBlockState(), KEEP_SHAPE);
+                    put(level, at, Blocks.AIR.defaultBlockState());
                 }
             }
             return null;
         });
+    }
+
+    /** Sets a block and tells the planner, whose block cache only block packets drop. */
+    private static void put(Level level, BlockPos at, BlockState state) {
+        level.setBlock(at, state, KEEP_SHAPE);
+        Mod.staticCall(AC + "LevelEtherGrid", "invalidate", at, state);
     }
 
     /** The etherwarp as the server casts it, straight along x. */
