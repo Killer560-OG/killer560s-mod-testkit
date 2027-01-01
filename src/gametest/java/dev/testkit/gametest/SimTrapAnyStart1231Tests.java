@@ -41,7 +41,7 @@ public class SimTrapAnyStart1231Tests implements FabricClientGameTest {
             for (String trap : new String[]{"New Trap", "Old Trap"}) {
                 List<Spot> all = trap.equals("New Trap") ? NEW : OLD;
                 for (int rot = 0; rot < 360; rot += 90) {
-                    List<Spot> spots = rot == 0 ? all : List.of(DOOR, all.get(all.size() - 3));
+                    List<Spot> spots = rot == 0 ? all : List.of(DOOR, all.get(all.size() - (trap.equals("New Trap") ? 2 : 3)));
                     SimTrapRoutes1121Tests.oneFloor(ctx, failures, trap, rot, (c, f, t, r, tag, north) -> {
                         SimTrapPrePlan1130Tests.setSpeed(c, 400);
                         awaitRoom(c, t);
