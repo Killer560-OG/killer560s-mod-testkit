@@ -1,14 +1,14 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2027-01-01T07:09:35",
+ "generatedAt": "2027-01-01T07:52:44",
  "modSource": "batch",
- "modGitSha": "2c2f3cd814b90f6d9121539b9d20054e0f686c0e",
+ "modGitSha": "912117a3d16cc6406fc7a7ef162da0f5096bd8f4",
  "modSourceDirty": false,
- "count": 1139,
+ "count": 1141,
  "byKind": {
   "dynamic": 18,
   "element": 63,
-  "field": 1009,
+  "field": 1011,
   "local": 49
  },
  "unresolved": 185,
@@ -979,7 +979,7 @@
    "field": "BLOCKS_IN_THE_WAY",
    "index": null,
    "file": "src/main/java/com/killer560/hub/autopuzzles/AutoBeams.java",
-   "line": 500,
+   "line": 507,
    "regex": "^There are blocks in the way!$",
    "flags": null,
    "kind": "field",
@@ -13440,6 +13440,30 @@
    "flags": null,
    "kind": "field",
    "expr": "\"[§\\\\p{Cntrl}]\""
+  },
+  {
+   "id": "util.Quiver#EMPTY",
+   "cls": "util.Quiver",
+   "field": "EMPTY",
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/util/Quiver.java",
+   "line": 17,
+   "regex": "QUIVER! You have run out of .+|Your quiver is now completely empty!|Cleared your quiver!",
+   "flags": null,
+   "kind": "field",
+   "expr": "\"QUIVER! You have run out of .+|Your quiver is now completely empty!|Cleared your quiver!\""
+  },
+  {
+   "id": "util.Quiver#FILLED",
+   "cls": "util.Quiver",
+   "field": "FILLED",
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/util/Quiver.java",
+   "line": 19,
+   "regex": "QUIVER! You only have [\\d,]+ .+ left!|You(?:'ve)? (?:filled your quiver|added .+ to your quiver).*",
+   "flags": null,
+   "kind": "field",
+   "expr": "\"QUIVER! You only have [\\\\d,]+ .+ left!|You(?:'ve)? (?:filled your quiver|added .+ to your quiver).*\""
   },
   {
    "id": "util.SackCommands#UNKNOWN_COMMAND",
