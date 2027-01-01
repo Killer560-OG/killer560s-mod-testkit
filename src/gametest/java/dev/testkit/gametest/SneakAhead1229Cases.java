@@ -9,6 +9,7 @@ import dev.testkit.harness.PacketTrace;
 
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerInputPacket;
@@ -22,6 +23,8 @@ import java.util.function.Consumer;
 /**
  * 62-argrim-1229-turnsneak-warp-* (mod turnsneak-1229): an Etherwarp stacked behind a Boom or a Breaker node. The sneak
  * goes on the wire in the tick of the node's last click, so the warp never stands waiting for it. {@code -same-*}: his action there.
+ * 62-argrim-0101-ownfloor-* (mod stairs-digfall-0101): the Breaker node digs the three blocks he stands on too, one dig a tick, his
+ * own floor last and its top block after the two below it.
  */
 final class SneakAhead1229Cases {
 
@@ -31,6 +34,7 @@ final class SneakAhead1229Cases {
     private static volatile long last = -1;
     private static volatile long sneak = -1;
     private static volatile long warp = -1;
+    private static final List<BlockPos> DIGS = new java.util.concurrent.CopyOnWriteArrayList<>();
 
     private SneakAhead1229Cases() {
     }
@@ -39,20 +43,26 @@ final class SneakAhead1229Cases {
         if (!Mod.isCheat()) {
             return;
         }
-        Pairs1222.both(s, "62-argrim-1229-turnsneak-warp-boom", c -> run(c, true, null));
-        Pairs1222.both(s, "62-argrim-1229-turnsneak-warp-breaker", c -> run(c, false, null));
+        Pairs1222.both(s, "62-argrim-1229-turnsneak-warp-boom", c -> run(c, true, false, null));
+        Pairs1222.both(s, "62-argrim-1229-turnsneak-warp-breaker", c -> run(c, false, false, null));
+        Pairs1222.both(s, "62-argrim-0101-ownfloor", c -> run(c, false, true, null));
+        Pairs1222.both(s, "62-argrim-0101-ownfloor-same-second", c -> {
+            run(c, false, true, null);
+            run(c, false, true, null);
+        });
         Pairs1222.both(s, "62-argrim-1229-turnsneak-warp-same-second", c -> {
-            run(c, true, null);
-            run(c, false, null);
+            run(c, true, false, null);
+            run(c, false, false, null);
         });
         Object[][] acts = {{"use", SameTick.Act.USE}, {"attack", SameTick.Act.ATTACK}, {"swap", SameTick.Act.SWAP},
                 {"click", SameTick.Act.OPEN_CLICK}, {"tp", SameTick.Act.TP}};
         for (Object[] a : acts) {
-            Pairs1222.both(s, "62-argrim-1229-turnsneak-warp-same-" + a[0], c -> run(c, false, (SameTick.Act) a[1]));
+            Pairs1222.both(s, "62-argrim-1229-turnsneak-warp-same-" + a[0], c -> run(c, false, false, (SameTick.Act) a[1]));
+            Pairs1222.both(s, "62-argrim-0101-ownfloor-same-" + a[0], c -> run(c, false, true, (SameTick.Act) a[1]));
         }
     }
 
-    private static void run(Session c, boolean boom, SameTick.Act act) {
+    private static void run(Session c, boolean boom, boolean floor, SameTick.Act act) {
         ClientGameTestContext ctx = c.ctx();
         if (!hooked) {
             hooked = true;
@@ -68,6 +78,13 @@ final class SneakAhead1229Cases {
         } else {
             Map<int[], String> put = new LinkedHashMap<>();
             JsonArray blocks = new JsonArray();
+            if (floor) {
+                put.put(new int[]{13, f - 4, 10}, "minecraft:stone");
+                for (int y = f - 1; y >= f - 3; y--) { // listed first and from the top, as his Stairs route lists them
+                    put.put(new int[]{13, y, 10}, "minecraft:snow_block");
+                    blocks.add("13 " + y + " 10");
+                }
+            }
             for (int x = 12; x <= 14; x++) {
                 put.put(new int[]{x, f + 1, 12}, "minecraft:snow_block");
                 blocks.add(x + " " + (f + 1) + " 12");
@@ -84,6 +101,7 @@ final class SneakAhead1229Cases {
         try {
             ctx.runOnClient(mc -> {
                 dig = last = sneak = warp = -1;
+                DIGS.clear();
                 PacketTrace.tap = p -> {
                     if (before != null) {
                         before.accept(p);
@@ -92,6 +110,7 @@ final class SneakAhead1229Cases {
                             && a.getAction() == ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK) {
                         dig = dig < 0 ? tick : dig;
                         last = tick;
+                        DIGS.add(a.getPos().immutable());
                     }
                     if (p instanceof ServerboundPlayerInputPacket in && in.input().shift() && sneak < 0) {
                         sneak = tick;
@@ -122,12 +141,18 @@ final class SneakAhead1229Cases {
             ctx.waitTicks(20);
             c.note((boom ? "boom" : "breaker") + (act == null ? "" : " same " + act) + ": clicks tick " + dig + "-" + last
                     + ", sneak +" + (sneak - dig) + ", warp +" + (warp - dig));
+            if (floor) {
+                // The top of the three is the highest dug at his feet: nothing may be dug after it.
+                int low = DIGS.stream().mapToInt(BlockPos::getY).min().orElse(0);
+                GrimAutoRoutesTests.check(DIGS.size() == 6 && DIGS.get(3).getY() == low && DIGS.get(4).getY() == low + 1
+                        && DIGS.get(5).getY() == low + 2, "his own floor was not dug last, from below: " + DIGS);
+            }
             if (act != null) {
                 SameTick.judge(c, st[0], "turnsneak warp", SameTick.Expect.ACTED);
                 st[0] = null;
             }
             if (act == null) {
-                GrimAutoRoutesTests.check(sneak == last, "the sneak did not go out in the tick of the node's last click: "
+                GrimAutoRoutesTests.check(floor ? sneak >= 0 && sneak <= last : sneak == last, "the sneak did not go out in the tick of the node's last click: "
                         + "click " + last + ", sneak " + sneak);
                 GrimAutoRoutesTests.check(LogTap.since(mark).stream().noneMatch(l -> l.contains("waiting for the sneak to "
                         + "reach the server")), "the warp stood waiting for the sneak");
