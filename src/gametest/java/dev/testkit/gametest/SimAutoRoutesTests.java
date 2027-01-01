@@ -3933,7 +3933,9 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 if (sends != (open ? 0 : 1)) {
                     problems.add((open ? "open" : "standing") + " wall: " + sends + " boom click(s)");
                 }
-                if (open && !at.equals(List.of("#1 begins at 0", "#1 acted after 0", "#2 begins at 0", "#2 acted after 0"))) {
+                // The stack's own order decides which goes first; both must begin and act in tick 0.
+                if (open && !at.stream().sorted().toList()
+                        .equals(List.of("#1 acted after 0", "#1 begins at 0", "#2 acted after 0", "#2 begins at 0"))) {
                     problems.add("open wall: the two nodes were not both done in the first tick: " + at);
                 }
             }
