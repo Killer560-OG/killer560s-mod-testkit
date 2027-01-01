@@ -1,6 +1,7 @@
 package dev.testkit.gametest;
 
 import dev.testkit.compat.McCompat;
+import dev.testkit.harness.Report;
 import dev.testkit.harness.SuiteVerdict;
 
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -73,7 +74,9 @@ public class SimAcSunkMob1231Tests implements FabricClientGameTest {
         }
         String detail = (failures.isEmpty() ? "" : String.join("; ", failures) + " | ") + did;
         System.out.println("[" + NAME + "] " + (failures.isEmpty() ? "PASS" : "FAIL") + " - " + detail);
-        SuiteVerdict.record(NAME, failures.isEmpty() ? SuiteVerdict.Status.PASS : SuiteVerdict.Status.FAIL, detail);
+        Report.caseStarted(NAME);
+        Report.caseFinished(NAME, failures.isEmpty() ? "PASS" : "FAIL", "n/a (singleplayer)", detail, List.of(), List.of());
+        SuiteVerdict.finished(NAME);
         if (!failures.isEmpty()) {
             throw new AssertionError(failures.size() + " problem(s): " + detail);
         }
@@ -157,7 +160,7 @@ public class SimAcSunkMob1231Tests implements FabricClientGameTest {
                         continue;
                     }
                     BlockPos chest = p.immutable();
-                    for (BlockPos q : BlockPos.withinManhattan(chest, 3, 1, 3)) {
+                    for (BlockPos q : BlockPos.betweenClosed(chest.offset(-3, -1, -3), chest.offset(3, 1, 3))) {
                         if (!q.equals(chest) && mc.level.getBlockState(q).isAir() && mc.level.getBlockState(q.above()).isAir()
                                 && !mc.level.getBlockState(q.below()).isAir()) {
                             return q.immutable();
