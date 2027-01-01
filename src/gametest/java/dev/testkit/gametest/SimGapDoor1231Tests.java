@@ -153,8 +153,14 @@ public class SimGapDoor1231Tests implements FabricClientGameTest {
                         new Object[]{r.name()}));
             }
         }
-        int doors = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(SIM + "SimDoors", "witherDoorsAround",
-                new Class<?>[]{Minecraft.class, String.class}, new Object[]{mc, behind}));
+        int doors = ctx.computeOnClient(mc -> {
+            if (more.isEmpty()) {
+                return (Integer) ModUnderTest.staticCall(SIM + "SimDoors", "witherDoorsAround",
+                        new Class<?>[]{Minecraft.class, String.class}, new Object[]{mc, behind});
+            }
+            ModUnderTest.staticCall(SIM + "SimDoors", "makeWitherDoor", new Class<?>[]{Minecraft.class, int.class}, new Object[]{mc, DOOR});
+            return 1;   // the doors further on stay open
+        });
         ctx.waitTicks(40);
         int placed = x == null ? 0 : SimAutoClearTests.spawnIn(ctx, x, 1, false).size();
         if (ahead) {
@@ -233,6 +239,10 @@ public class SimGapDoor1231Tests implements FabricClientGameTest {
             bad.add("the premise failed: no route for " + routed);
             return "";
         }
+        JsonObject node = route.getAsJsonArray("nodes").get(0).getAsJsonObject();
+        node.addProperty("awaitEnabled", true);   // a route of one tick is over before anything can be planned during it
+        node.addProperty("await", "DELAY");
+        node.addProperty("amount", 500);
         SimAutopilotTests.writeRoutes(ctx, Map.of(routed, route));
         ctx.runOnClient(mc -> SimAutoCryptPrince1225Tests.configure(false, false, "SOLO_300"));
         List<Line> log = SimAutoCryptPrince1225Tests.run(ctx, name, "", 1200, false, bad,
