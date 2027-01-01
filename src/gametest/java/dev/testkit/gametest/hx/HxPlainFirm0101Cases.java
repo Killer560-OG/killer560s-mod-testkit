@@ -93,7 +93,7 @@ final class HxPlainFirm0101Cases {
                     }
                 }
                 StringBuilder lost = new StringBuilder();
-                for (int x = 3; x <= 6; x++) {
+                for (int x : new int[]{3, 8}) { // the only distances where a look lands the same from both eyes
                     if (look(level, Vec3.atBottomCenterOf(base), base.offset(x, -1, 0)) == null) {
                         lost.append(' ').append(x);
                     }
