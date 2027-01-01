@@ -1104,6 +1104,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             AcWalkOut1230Cases.register(s); // Auto Clear walks out of a post before it plans again
             NoRotateLeft1231Cases.register(s); // the aura's No Rotate left on by an earlier case (62-argrim-1231-norotate-left*)
             LandTick1230Cases.register(s); // an await click and a cast in place on the landing's own tick (62-argrim-1230-landtick*)
+            HiddenChest1231Cases.register(s); // the body's look on a chest the server still hides (62-argrim-1231-hiddenchest*)
             PickupCrouch1230Cases.register(s); // a pickup await keeps the route sneak (62-argrim-1230-pickupcrouch*)
             BoomAnswer1230Cases.register(s); // a landing on a Superboom node taps on the answer's own look (62-argrim-1230-boomanswer*)
             s.test("62-argrim-1020-autoclearaura", GrimAutoRoutesTests::caseAutoClearAura); // mod ac-aura-memory-1020
