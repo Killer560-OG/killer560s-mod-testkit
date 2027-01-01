@@ -227,7 +227,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             // arholds-1123: a held hop's replan flies the floor graph's plan with no exact proof first
             "1123-arholds-graphfirst",
             // routeaim-1223: an etherwarp node that cannot warp as saved plans the way onto its landing again, as a path hop does
-            "1223-ewplan-reach", "1223-ewplan-covered", "1223-ewplan-noland", "1223-ewplan-refused", "1223-ewplan-race",
+            "1223-ewplan-reach", "1223-ewplan-covered", "0101-ewplan-covered-onward", "1223-ewplan-noland", "1223-ewplan-refused", "1223-ewplan-race",
             // arstuck-1125: a warp held after both replans gave up lets a fresh movement key take over and a left click send it
             "1125-arstuck-hold",
             // autoroutes-stuck-1126: the Dungeon Breaker use that pairs a chest click goes once, then the warp
@@ -510,6 +510,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "1123-arholds-graphfirst" -> ArRangeCases.graphFirst(ctx);
                         case "1223-ewplan-reach" -> ArRangeCases.ewReach(ctx);
                         case "1223-ewplan-covered" -> ArRangeCases.ewCovered(ctx);
+                        case "0101-ewplan-covered-onward" -> ArRangeCases.ewCoveredOnward(ctx);
                         case "1223-ewplan-noland" -> ArRangeCases.ewNoLanding(ctx);
                         case "1223-ewplan-refused" -> ArMainServerCases.refusedForGood(ctx);
                         case "1223-ewplan-race" -> ArRangeCases.ewRace(ctx);
@@ -15174,7 +15175,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         /**
          * routeaim-1223: his Slime #14 (2026-12-23 11:43, 74 ticks until his click): a chest stands on its landing, one block up
          * and 1.4 across from him, so his look meets the side of the block under it, and nothing comes after it. Done where he stands; from far off the nearest landing is flown to. A
-         * node that another one follows still holds for its own landing: that one fires there and nowhere else.
+         * node that an acting one follows still holds for its own landing: that one fires there and nowhere else (a warp after
+         * it is {@link #ewCoveredOnward}).
          */
         static void ewCovered(ClientGameTestContext ctx) {
             nodeCase(ctx, () -> {
@@ -15192,12 +15194,52 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 check(far.ended && far.at.distanceTo(new Vec3(OX + 0.5, F, MZ + 0.5)) <= 1.6,
                         "the last node with a covered landing did not go to the nearest one: " + far);
                 long m3 = LogTap.mark();
-                Out held = flyOut(ctx, "ewplan-covered held", 40, ew(OX, OZ, OX, MZ, true), ew(OX, MZ, OX, EZ, false));
+                Out held = flyOut(ctx, "ewplan-covered held", 40, ew(OX, OZ, OX, MZ, true), node("UNSNEAK", OX, MZ, 0f, 0f));
                 check(!held.ended && held.uses == 0 && running(ctx) && logHas(m3, "no look from here lands on"),
                         "a node another one follows did not hold for its own landing: " + held);
                 setBlocks(ctx, Map.of(new int[]{OX, F, MZ}, Blocks.AIR.defaultBlockState()));
-                check(waitLanded(ctx, OX, EZ, 60) != null, "its landing free again, the route did not fly on (at "
+                check(waitLanded(ctx, OX, MZ, 60) != null, "its landing free again, the route did not fly on (at "
                         + relPos(ctx) + ")");
+            });
+        }
+
+        /**
+         * nolook-lands-0101: a head stands on an etherwarp node's landing for good (Bridges (53, 53, 15) in all 12 rooms
+         * seen, 2026-12-31: two routes stood 60 ticks and were given up) and only a warp comes after it: that warp's own end
+         * is flown to from where he stands. After an etherwarp node and after a path pair; the head away, both fly as saved.
+         */
+        static void ewCoveredOnward(ClientGameTestContext ctx) {
+            nodeCase(ctx, () -> {
+                JsonObject from = node("PATH", OX, MZ, 0f, 0f);
+                from.addProperty("pair", 1);
+                from.addProperty("planFrom", String.format(Locale.US, "%.6f %.6f %.6f", OX + 0.5, (double) F, MZ + 0.5));
+                from.addProperty("planTo", String.format(Locale.US, "%.6f %.6f %.6f", OX + 0.5, (double) F, EZ + 0.5));
+                from.addProperty("planBreakers", 0);
+                JsonArray hops = new JsonArray();
+                hops.add(String.format(Locale.US, "%.6f %.6f %.6f %.6f %.6f %d %d %d %.6f %.6f %.6f", OX + 0.5, (double) F, MZ + 0.5,
+                        relYawTo(OX, MZ, OX, EZ), pitchTo(OX, MZ, OX, EZ), OX, F - 1, EZ, OX + 0.5, F + 0.05, EZ + 0.5));
+                from.add("hops", hops);
+                JsonObject to = node("PATH", OX, EZ, 0f, 0f);
+                to.addProperty("pair", 1);
+                to.addProperty("pairEnd", true);
+                JsonObject[][] after = {{ew(OX, MZ, OX, EZ, false)}, {from, to}};
+                for (JsonObject[] rest : after) {
+                    String tag = "covered-onward " + rest[0].get("type").getAsString();
+                    List<JsonObject> nodes = new ArrayList<>(List.of(ew(OX, OZ, OX, MZ, true)));
+                    nodes.addAll(List.of(rest));
+                    JsonObject[] all = nodes.toArray(new JsonObject[0]);
+                    setBlocks(ctx, Map.of(new int[]{OX, F, MZ}, Blocks.AIR.defaultBlockState()));
+                    int r0 = replans(ctx);
+                    Out free = flyOut(ctx, tag + " free", 80, all);
+                    check(free.ended && free.on(EZ) && free.uses == 2 && replans(ctx) == r0,
+                            "control: with nothing on its landing the route did not fly as saved: " + free);
+                    setBlocks(ctx, Map.of(new int[]{OX, F, MZ}, Blocks.PLAYER_HEAD.defaultBlockState()));
+                    long m = LogTap.mark();
+                    Out o = flyOut(ctx, tag + " head", 100, all);
+                    check(o.ended && o.on(EZ), "a head on the landing between two warps: the route never came to its end: " + o);
+                    check(o.took <= REPLAN_BOUND && replans(ctx) == r0 + 1, "want one plan and " + REPLAN_BOUND + " ticks at most: " + o);
+                    check(logHas(m, "Player Head stands on it"), "the held line does not say what stands on the landing");
+                }
             });
         }
 
