@@ -21,7 +21,8 @@ import java.util.Map;
  * <ul>
  *   <li>1231-sim-gapdoor-ttt: the door is on its way out before the game is over. On the base he stands through every reply and opens it
  *       after the game. Its detail has the tick X is reached, for the two jars to be compared.</li>
- *   <li>1231-sim-gapdoor-ttt-played: the same with Skip Unnecessary Secrets on, where the run played on decides the wait.</li>
+ *   <li>1231-sim-gapdoor-ttt-played: the same with Skip Unnecessary Secrets on, where the run played on decides the wait, and more mob
+ *       rooms behind X: with X alone the computer's last reply outlasts what is left, and opening early would end nothing sooner.</li>
  *   <li>1231-sim-gapdoor-nokey: the key never comes before the game is over: no trip to the door in a wait.</li>
  *   <li>1231-sim-planahead-clear: K has a mob and a route, and another mob stands two rooms below it: the path to that mob is planned while the
  *       route runs, so it is the one taken. On the base the path planned was to the room's tile and the trip searched again.</li>
@@ -104,6 +105,10 @@ public class SimGapDoor1231Tests implements FabricClientGameTest {
         if (ahead) {
             drawn.put(13, ones.get(2));
         }
+        List<String> more = name.equals(PLAYED) ? ones.subList(2, Math.min(ones.size(), 6)) : List.of();
+        for (int i = 0; i < more.size(); i++) {
+            drawn.put(new int[]{3, 4, 5, 11}[i], more.get(i));
+        }
         String behind = ones.get(1);
         String mobs = ahead ? ones.get(2) : behind;
         ctx.runOnClient(mc -> {
@@ -135,11 +140,14 @@ public class SimGapDoor1231Tests implements FabricClientGameTest {
         ctx.waitTicks(20);
         SimAutoClearTests.Room x = null;
         SimAutoClearTests.Room first = null;
+        List<SimAutoClearTests.Room> beyond = new ArrayList<>();
         for (SimAutoClearTests.Room r : SimAutoClearTests.floor(ctx)) {
             if (r.name().equals(mobs)) {
                 x = r;
             } else if (ahead && r.name().equals(ones.get(0))) {
                 first = r;   // its own clear comes first, so its route runs before the other room's clear
+            } else if (more.contains(r.name())) {
+                beyond.add(r);
             } else if (r.mob()) {
                 ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM + "SimRoomState", "markCleared", new Class<?>[]{String.class},
                         new Object[]{r.name()}));
@@ -152,8 +160,11 @@ public class SimGapDoor1231Tests implements FabricClientGameTest {
         if (ahead) {
             placed = Math.min(placed, first == null ? 0 : SimAutoClearTests.spawnIn(ctx, first, 1, false).size());
         }
-        if (doors != 1 || placed != 1) {
-            bad.add("the premise failed: " + doors + " wither door(s) round " + behind + ", " + placed + " mob(s)");
+        for (SimAutoClearTests.Room r : beyond) {
+            placed = Math.min(placed, SimAutoClearTests.spawnIn(ctx, r, 1, false).size());
+        }
+        if (doors != 1 || placed != 1 || beyond.size() != more.size() || name.equals(PLAYED) && more.size() < 2) {
+            bad.add("the premise failed: " + doors + " wither door(s) round " + behind + ", " + placed + " mob(s), rooms beyond " + more);
             return "";
         }
         SimAutoClearTests.setMode(ctx, "ANY_MOB_ROOM", "HYPERION");
@@ -225,7 +236,14 @@ public class SimGapDoor1231Tests implements FabricClientGameTest {
         SimAutopilotTests.writeRoutes(ctx, Map.of(routed, route));
         ctx.runOnClient(mc -> SimAutoCryptPrince1225Tests.configure(false, false, "SOLO_300"));
         List<Line> log = SimAutoCryptPrince1225Tests.run(ctx, name, "", 1200, false, bad,
-                l -> SimAutoCryptPrince1225Tests.at(l, 0, "[Sim] room cleared: " + mobs + " (") >= 0);
+                l -> {
+                    try {
+                        Thread.sleep(50);   // a real tick's length: the clear's plan is worked out on its own thread while the route runs
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    }
+                    return SimAutoCryptPrince1225Tests.at(l, 0, "[Sim] room cleared: " + mobs + " (") >= 0;
+                });
         int done = SimAutoCryptPrince1225Tests.at(log, 0, "[AutoSecret] route " + routed + " finished");
         int clear = SimAutoCryptPrince1225Tests.at(log, 0, "[Sim] room cleared: " + mobs + " (");
         for (Line l : log) {
