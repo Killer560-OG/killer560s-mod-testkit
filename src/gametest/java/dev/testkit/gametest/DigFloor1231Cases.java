@@ -98,6 +98,9 @@ final class DigFloor1231Cases {
                 st = ctx.computeOnClient(mc -> {
                     // Every other tick: a click or scroll in every tick holds the digs for good (his click goes first).
                     SameTick s = SameTick.start(act, 2, p -> p instanceof ServerboundUseItemPacket, 0, 4).phaseWalk();
+                    if (act == SameTick.Act.ATTACK) {
+                        s.digAnywhereWhen(() -> true); // he looks at air: a swing is his click too
+                    }
                     if (act == SameTick.Act.USE) {
                         s.behindFeature().allow(2);
                     }
