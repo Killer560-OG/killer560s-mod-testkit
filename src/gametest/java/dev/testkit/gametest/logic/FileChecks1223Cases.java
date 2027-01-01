@@ -20,6 +20,9 @@ import java.util.List;
  * file lying in the staging folder.
  *
  * <p>1223-logic-web-address: the Video Browser's custom address is a plain http or https address, or none.
+ *
+ * <p>1223-logic-updater-folder: a folder lying where the download, the picked jar or the installer's own jar goes does
+ * not stop an update.
  */
 final class FileChecks1223Cases {
 
@@ -141,6 +144,54 @@ final class FileChecks1223Cases {
                 "killer560smod-hud.json ", "killer560smod-..json", "killer560smod-a/b.json", "KILLER560SMOD-hud.json",
                 "killer560smod-profileviewer-token.txt"}) {
             c.eq("not a setting file: " + n, false, Mod.staticCall(PM, "isSettingFileName", n));
+        }
+    }
+
+    static void updaterFolder(LogicCase c) throws Exception {
+        String mc = PickedJarCases.mc();
+        String variant = PickedJarCases.variant();
+        Path dir = AutoUpdateCases.tempDir("filechecks-folder");
+        try (AutoUpdateCases.Fake f = new AutoUpdateCases.Fake()) {
+            String name = AutoUpdateCases.jarName(mc, variant);
+            AutoUpdateCases.Release rel = new AutoUpdateCases.Release("dev-latest", true, 13);
+            byte[] jar = Files.readAllBytes(PickedJarCases.ownJar());
+            rel.jars.put(name, jar);
+            rel.publish(f);
+            for (String folder : List.of(name, "old.jar", "old.jar.part")) {
+                Files.createDirectories(dir.resolve(folder).resolve("sub"));
+                Files.writeString(dir.resolve(folder).resolve("sub/tk.txt"), "a note");
+            }
+            Files.createDirectories(dir.resolve("helper"));
+            f.reset();
+            String out = AutoUpdateCases.check("BETA", false, null, mc, variant, AutoUpdateCases.CUR, dir);
+            c.check("an update stages with folders in the way", out.startsWith("STAGED"), out);
+            c.eq("the staged jar is the release's", AutoUpdateCases.sha(jar),
+                    Files.isRegularFile(dir.resolve(name)) ? AutoUpdateCases.sha(Files.readAllBytes(dir.resolve(name))) : null);
+            c.eq("no folder of a jar's name is left", false, Files.exists(dir.resolve("old.jar"))
+                    || Files.exists(dir.resolve("old.jar.part")));
+            c.eq("other folders stay", true, Files.isDirectory(dir.resolve("helper")));
+
+            // The installer, with a folder where its own jar goes.
+            Path mods = Files.createDirectories(dir.resolve("tk-mods"));
+            Path old = Files.write(mods.resolve("killer560smod-tk-old.jar"), new byte[]{1});
+            Files.createDirectories(dir.resolve("helper/SwapHelper.jar/sub"));
+            String log;
+            try {
+                log = AutoUpdateCases.waitHelper(AutoUpdateCases.spawn(999_999_999L, old, dir.resolve(name), dir,
+                        AutoUpdateCases.sha(jar)), dir);
+            } catch (Throwable t) {
+                log = t.toString();
+            }
+            c.eq("the installer runs and swaps the jar in (" + log.lines().reduce((a, b) -> b).orElse("") + ")", List.of(name),
+                    AutoUpdateCases.modJars(mods));
+
+            // A picked jar, with a folder of such a name in its way.
+            Files.createDirectories(dir.resolve("tk-picked-1/sub"));
+            f.reset();
+            out = PickedJarCases.picks(mc, variant, dir, "zoom", false, null);
+            c.check("a picked update stages with a folder in the way", out.startsWith("STAGED"), out);
+        } finally {
+            AutoUpdateCases.deleteTree(dir);
         }
     }
 
