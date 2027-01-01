@@ -835,6 +835,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     s.test("62-argrim-1230-wayround-same-" + a.name().toLowerCase(Locale.ROOT).replace("_", ""), c -> GrimCrusherWaitCases.wayRound(c, a));
                 }
                 // mod arstuck-1125: his left click on a held warp sends it in its own tick, never as an attack.
+                CloseOrder1231Cases.register(s);
                 s.test("62-argrim-1125-heldclick", GrimAutoRoutesTests::caseHeldClick);
                 // mod arstall-1202: a warp over a chunk the client was never sent goes at once. In the -stand row the chunk he
                 // stands in is missing too: no gravity there, or his client falls through the floor it does not have.
