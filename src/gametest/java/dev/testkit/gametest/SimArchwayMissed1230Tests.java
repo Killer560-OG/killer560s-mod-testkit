@@ -20,6 +20,7 @@ import java.util.UUID;
 /**
  * archway-missed-1230: Pick Up Missed Secrets warps one block beside his Archway item and said "no way". The item lies
  * two below its spot, as his run logs show it (the Magnetic Talisman still reaches it), in all four room turns; and,
+ * "under", an item at rest on the lower floor, 2.5 below its spot and past the talisman (alpha, 01-01), in all four turns;
  * "late", an item at its spot that is only shown once he has stood by it. Each must end with the item collected. "gone":
  * no item ever shows and the tab counts every crypt, so the route's crypt node is not run again for it.
  */
@@ -36,17 +37,23 @@ public class SimArchwayMissed1230Tests implements net.fabricmc.fabric.api.client
     static final String R90 = "1230-sim-archway-sunk-r90";
     static final String R180 = "1230-sim-archway-sunk-r180";
     static final String R270 = "1230-sim-archway-sunk-r270";
+    static final String UNDER = "0101-sim-archway-under";
     static final String LATE = "1230-sim-archway-late";
     static final String GONE = "1230-sim-archway-gone";
 
-    private record Case(String name, int rotation, boolean sunk) {
+    private record Case(String name, int rotation, int below) {
+        boolean sunk() {
+            return below > 0;
+        }
     }
 
     private static final List<Case> CASES = List.of(
-            new Case(R0, 0, true), new Case(R90, 90, true),
-            new Case(R180, 180, true), new Case(R270, 270, true),
-            new Case(LATE, 0, false),
-            new Case(GONE, 0, false));
+            new Case(R0, 0, 2), new Case(R90, 90, 2),
+            new Case(R180, 180, 2), new Case(R270, 270, 2),
+            new Case(UNDER + "-r0", 0, 3), new Case(UNDER + "-r90", 90, 3),
+            new Case(UNDER + "-r180", 180, 3), new Case(UNDER + "-r270", 270, 3),
+            new Case(LATE, 0, 0),
+            new Case(GONE, 0, 0));
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
@@ -229,7 +236,7 @@ public class SimArchwayMissed1230Tests implements net.fabricmc.fabric.api.client
             return (BlockPos) ModUnderTest.staticCall(COORDS, "toRealBlock",
                     new Class<?>[]{frame.getClass(), BlockPos.class}, new Object[]{frame, new BlockPos(10, 85, 27)});
         });
-        BlockPos lies = c.sunk() ? spot.below(2) : spot;
+        BlockPos lies = spot.below(c.below());
         System.out.println("[" + name + "] the item secret is at " + spot.toShortString() + ", it will lie at "
                 + lies.toShortString());
         // The sim's own drop is taken over: this case decides when it is shown and where it lies.
