@@ -227,7 +227,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             // arholds-1123: a held hop's replan flies the floor graph's plan with no exact proof first
             "1123-arholds-graphfirst",
             // routeaim-1223: an etherwarp node that cannot warp as saved plans the way onto its landing again, as a path hop does
-            "1223-ewplan-reach", "1223-ewplan-covered", "0101-ewplan-covered-onward", "1223-ewplan-noland", "1223-ewplan-refused", "1223-ewplan-race",
+            "1223-ewplan-reach", "1223-ewplan-covered", "0101-ewplan-covered-onward", "0101-ewplan-covered-beside", "1223-ewplan-noland", "1223-ewplan-refused", "1223-ewplan-race",
             // arstuck-1125: a warp held after both replans gave up lets a fresh movement key take over and a left click send it
             "1125-arstuck-hold",
             // autoroutes-stuck-1126: the Dungeon Breaker use that pairs a chest click goes once, then the warp
@@ -511,6 +511,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "1223-ewplan-reach" -> ArRangeCases.ewReach(ctx);
                         case "1223-ewplan-covered" -> ArRangeCases.ewCovered(ctx);
                         case "0101-ewplan-covered-onward" -> ArRangeCases.ewCoveredOnward(ctx);
+                        case "0101-ewplan-covered-beside" -> ArRangeCases.ewCoveredBeside(ctx);
                         case "1223-ewplan-noland" -> ArRangeCases.ewNoLanding(ctx);
                         case "1223-ewplan-refused" -> ArMainServerCases.refusedForGood(ctx);
                         case "1223-ewplan-race" -> ArRangeCases.ewRace(ctx);
@@ -15052,6 +15053,32 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 setBlocks(ctx, Map.of(new int[]{OX, F, MZ}, Blocks.AIR.defaultBlockState()));
                 check(waitLanded(ctx, OX, MZ, 60) != null, "its landing free again, the route did not fly on (at "
                         + relPos(ctx) + ")");
+            });
+        }
+
+        /**
+         * slime-topchest-0101: Slime's top chest shows itself to whoever stands on its block, so the route warps beside it
+         * and then onto that block. Someone else showed it already: the chest stands on that last landing, and the route is
+         * over on the tick he lands beside it, with no second warp and no standstill.
+         */
+        static void ewCoveredBeside(ClientGameTestContext ctx) {
+            nodeCase(ctx, () -> {
+                setBlocks(ctx, Map.of(new int[]{OX + 1, F, MZ + 1}, Blocks.STONE.defaultBlockState()));
+                JsonObject up = ew(OX, MZ, OX + 1, MZ + 1, false);
+                up.addProperty("landing", String.format(Locale.US, "%.3f %.3f %.3f", OX + 1.5, F + 1.05, MZ + 1.5));
+                up.addProperty("pitch", (float) Math.toDegrees(Math.atan2(0.77, Math.sqrt(2))));
+                Out one = flyOut(ctx, "covered-beside one warp", 80, ew(OX, OZ, OX, MZ, true));
+                check(one.ended && one.uses == 1 && one.on(MZ), "control: the warp beside it alone: " + one);
+                Out open = flyOut(ctx, "covered-beside free", 80, ew(OX, OZ, OX, MZ, true), up);
+                check(open.ended && open.uses == 2 && open.at.distanceTo(new Vec3(OX + 1.5, F + 1, MZ + 1.5)) < 0.6,
+                        "control: with no chest yet the route did not end on its block: " + open);
+                setBlocks(ctx, Map.of(new int[]{OX + 1, F + 1, MZ + 1}, Blocks.CHEST.defaultBlockState()));
+                long m = LogTap.mark();
+                Out there = flyOut(ctx, "covered-beside chest there", 80, ew(OX, OZ, OX, MZ, true), up);
+                check(there.ended && there.uses == 1 && there.on(MZ) && logHas(m, "as near as a warp gets"),
+                        "the chest already there: the route did not end beside it: " + there);
+                check(there.took <= one.took + 1, "it stood beside the chest: " + there.took + " ticks, " + one.took
+                        + " for the warp alone");
             });
         }
 
