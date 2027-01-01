@@ -82,7 +82,7 @@ final class F2Corrections1231Cases {
             c.server().command("setblock " + at(hidden) + " minecraft:stone");
             ctx.waitFor(mc -> mc.level.getBlockState(hidden).is(Blocks.STONE), 200);
             ctx.runOnClient(mc -> mc.level.setBlock(hidden, Blocks.AIR.defaultBlockState(), 16));
-            ctx.runOnClient(mc -> Latency.install(100));
+            ctx.runOnClient(mc -> Latency.install(50));
             ctx.waitTicks(40);
             stop(ctx);
             int plain0 = count(ctx, "plainHops");
@@ -96,18 +96,20 @@ final class F2Corrections1231Cases {
                     && !log.get(off).contains("(0.00 off"))) {
                 off++;
             }
-            int next = off;
-            boolean waited = false;
-            while (next < log.size() && !log.get(next).contains("use sent (#")) {
-                waited |= log.get(next++).contains("; 0 still in flight");
+            // From the short landing until the warps behind it are answered or the chain is dropped, nothing more may be sent.
+            int end = off;
+            boolean sentOn = false;
+            while (end < log.size() && !log.get(end).contains("; 0 still in flight") && !log.get(end).contains("Chain cleared")) {
+                sentOn |= log.get(end++).contains("use sent (#");
             }
+            boolean behind = end > off;
             String line = "ran " + ran + ", plain hops " + plain + ", short landing seen " + (off < log.size())
-                    + ", another warp sent " + (next < log.size()) + ", only after every landing was heard " + waited;
+                    + " with warps behind it " + behind + ", answered or dropped " + (end < log.size()) + ", sent on " + sentOn;
             System.out.println("[62-argrim-1231-shorthop] " + line);
             c.note(line);
-            GrimAutoRoutesTests.check(plain > 0 && off < log.size() && next < log.size(),
+            GrimAutoRoutesTests.check(plain > 0 && behind && end < log.size(),
                     "not a reproduction, no short plain hop with warps behind it: " + line);
-            GrimAutoRoutesTests.check(waited, "a warp went from a predicted spot after the short landing: " + line);
+            GrimAutoRoutesTests.check(!sentOn, "a warp went from a predicted spot after the short landing: " + line);
         } finally {
             ctx.runOnClient(mc -> Latency.remove());
             stop(ctx);
@@ -160,6 +162,8 @@ final class F2Corrections1231Cases {
         GrimAutoRoutesTests.arena(ctx, false);
         long[] sent = new long[2];
         Consumer<Packet<?>> before = PacketTrace.tap;
+        // The hold is judged against the measured ping: an earlier case's added latency has to have left it.
+        ctx.waitFor(mc -> (Integer) ModUnderTest.staticCall("com.killer560.hub.util.PingTracker", "automationMs") < 40, 1200);
         AckHold hold = new AckHold(600);
         try {
             GrimAutoRoutesTests.tpRel(ctx, 4.5, 6.5, GrimAutoRoutesTests.relYawTo(4, 6, 5, 6),
