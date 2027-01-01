@@ -242,18 +242,6 @@ public class SimRealFloors1231Tests implements FabricClientGameTest {
         }
     }
 
-    /** Keeps what a door check found, but for the doors the run itself opens: a wither, blood or entrance door is shut. */
-    static void walkable(SimDoorHeightTests.Check check, String at, List<String> wrong) {
-        for (String f : check.failures()) {
-            String label = f.substring(0, f.indexOf(": "));
-            boolean shut = f.contains("the passage is blocked") && check.lines().stream().anyMatch(l -> l.startsWith(label)
-                    && l.matches(".*\\(first [^)]*(coal_block|red_terracotta|infested_chiseled_stone_bricks).*"));
-            if (!shut) {
-                wrong.add(at + f);
-            }
-        }
-    }
-
     private static List<String> doors(ClientGameTestContext ctx) {
         prepare(ctx, DOORS, 8);
         List<String> wrong = new ArrayList<>();
@@ -265,7 +253,9 @@ public class SimRealFloors1231Tests implements FabricClientGameTest {
             for (String name : d.names) {
                 SimDoorHeightTests.Check check = SimDoorHeightTests.check(ctx, d.code, name);
                 doors += check.doors();
-                walkable(check, "floor " + i + " ", wrong);
+                for (String f : check.failures()) {
+                    wrong.add("floor " + i + " " + f);
+                }
             }
             SimDoorHeightTests.teardown(ctx);
         }

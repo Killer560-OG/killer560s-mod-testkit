@@ -148,7 +148,7 @@ public class SimLRooms1231Tests implements FabricClientGameTest {
         });
         for (Ell e : ells) {
             for (int id : new int[]{e.id, e.inside}) {
-                SimRealFloors1231Tests.walkable(SimDoorHeightTests.check(ctx, d.code, d.names[id]), "", wrong);
+                wrong.addAll(SimDoorHeightTests.check(ctx, d.code, d.names[id]).failures());
             }
         }
     }

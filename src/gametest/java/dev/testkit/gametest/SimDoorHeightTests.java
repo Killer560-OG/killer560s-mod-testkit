@@ -583,7 +583,9 @@ public class SimDoorHeightTests implements FabricClientGameTest {
                 for (int w = -1; w <= 1; w++) {
                     for (int y = f; y <= f + 2; y++) {
                         BlockPos p = at(c, alongX, d, w, y);
-                        if (!level.getBlockState(p).getCollisionShape(level, p).isEmpty()) {
+                        // A wither, blood or entrance door stands shut in the seam until the run opens it.
+                        if (!level.getBlockState(p).getCollisionShape(level, p).isEmpty()
+                                && !(d == 0 && SHUT_DOOR.contains(bare(id(level, p))))) {
                             blocked++;
                             if (firstBlocked == null) {
                                 firstBlocked = "d" + d + " w" + w + " y+" + (y - f) + " " + id(level, p);
