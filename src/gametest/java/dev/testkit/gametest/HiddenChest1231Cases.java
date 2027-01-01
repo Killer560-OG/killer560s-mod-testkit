@@ -133,7 +133,7 @@ final class HiddenChest1231Cases {
                     spots(c, List.of(at));
                     boolean seen = false;
                     for (int i = 0; i < 24; i++) {
-                        if (act == SameTick.Act.TP && (i < 4 || i % EVERY.get(how) == 0)) {
+                        if (act == SameTick.Act.TP && (i < 10 || i % EVERY.get(how) == 0)) {
                             c.server().command(SameTickActs.TP_HERE);
                         }
                         ctx.waitTick();
@@ -147,12 +147,15 @@ final class HiddenChest1231Cases {
                 r.close();
                 String report = r.tick.report();
                 c.note((how == null ? "alone" : how) + ": looked in " + turned + " of " + ROUNDS + " rounds, " + report);
-                if (act == SameTick.Act.USE_CLICK || act == SameTick.Act.ATTACK) {
+                if (act == SameTick.Act.USE_CLICK) {
                     bad = r.tick.done() == 0 || r.tick.playerWindows() == 0 ? "his action never reached the wire"
                             : r.tick.featureWindows() < 2 ? "the look did not come back after his action"
                             : r.tick.both() > 0 ? "the look went in his action's own tick" : null;
                 } else if (act != null) {
-                    bad = r.tick.both() == 0 ? "his action and the look never shared a tick (nothing tested)" : null;
+                    // A held attack may share: the look then rides the movement packet behind his click (GrimAC judges the
+                    // hit by the packet before too), so a player who keeps hitting does not block the chest. No flags, below.
+                    bad = act == SameTick.Act.ATTACK && r.tick.featureWindows() < 2 ? "the look did not come back after his attack"
+                            : r.tick.both() == 0 ? "his action and the look never shared a tick (nothing tested)" : null;
                 }
                 bad = bad == null ? null : bad + " - " + report;
             }
@@ -177,6 +180,7 @@ final class HiddenChest1231Cases {
             c.check(GrimAutoRoutesTests.logHas(m, "click sent: kind=chest"), "the chest was never clicked");
             c.check(done, "the route did not go on after the chest");
             GrimAutoRoutesTests.noteFlags(c, s);
+            c.check(c.scenario().flags().isEmpty(), "GrimAC flagged: " + c.scenario().flags());
         } finally {
             again = false;
             spots(c, null);
