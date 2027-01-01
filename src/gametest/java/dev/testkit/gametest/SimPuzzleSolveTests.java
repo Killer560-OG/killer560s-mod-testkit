@@ -738,7 +738,7 @@ public final class SimPuzzleSolveTests {
     public static final class ThreeWeirdos extends Base {
         public ThreeWeirdos() {
             super(new Spec("threeweirdos", "Three Weirdos", "setAutoWeirdosEnabled", "isAutoWeirdosEnabled",
-                    "WeirdosSolverConfig", "SimQuizPuzzle", AOTV_SLOT, false, 60, Approach.NEAR_WEIRDOS,
+                    "WeirdosSolverConfig", "SimWeirdosPuzzle", AOTV_SLOT, false, 60, Approach.NEAR_WEIRDOS,
                     "WeirdosSolverFeature.getCorrectChestPos", "WeirdosSolverFeature.getWrongChestCount"));
         }
     }
@@ -1004,7 +1004,7 @@ public final class SimPuzzleSolveTests {
     public static final class OffThreeWeirdos extends Base {
         public OffThreeWeirdos() {
             super(new Spec("solveroff-threeweirdos", "Three Weirdos", "setAutoWeirdosEnabled", "isAutoWeirdosEnabled",
-                    "WeirdosSolverConfig", "SimQuizPuzzle", AOTV_SLOT, false, 60, Approach.NEAR_WEIRDOS,
+                    "WeirdosSolverConfig", "SimWeirdosPuzzle", AOTV_SLOT, false, 60, Approach.NEAR_WEIRDOS,
                     "WeirdosSolverFeature.getCorrectChestPos", "WeirdosSolverFeature.getWrongChestCount"));
         }
 
