@@ -20863,8 +20863,13 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 // His attack and our click never share a tick: ActionGate denies every world actor while his attack is
                 // queued (vanilla sends it after us, GrimAC PacketOrderI), so ours waits for his.
                 boolean dig = act == dev.testkit.gametest.SameTick.Act.DIG;
+                // The mod gives way to his right click (TurnFirst) and takes its slot back over his scroll before it is
+                // sent, so those two meet without sharing a wire tick; GrimAC's flags decide the rest.
+                boolean givesWay = act == dev.testkit.gametest.SameTick.Act.USE_CLICK
+                        || act == dev.testkit.gametest.SameTick.Act.SWAP;
                 dev.testkit.gametest.SameTick.judge(c, st, "leaveclick " + act,
-                        dig ? dev.testkit.gametest.SameTick.Expect.APART : dev.testkit.gametest.SameTick.Expect.SHARE);
+                        dig ? dev.testkit.gametest.SameTick.Expect.APART : givesWay ? dev.testkit.gametest.SameTick.Expect.MET
+                                : dev.testkit.gametest.SameTick.Expect.SHARE);
                 check(!dig || logHas(m, "ActionGate refused SECRET_AURA"), "the click was not held for his attack");
                 boolean punched = false;   // GrimAC PacketOrderE: no slot change behind his punch in one server tick
                 for (String name : s.stream().flatMap(x -> x.out().stream()).toList()) {
