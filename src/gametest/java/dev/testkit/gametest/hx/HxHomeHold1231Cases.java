@@ -32,6 +32,8 @@ final class HxHomeHold1231Cases {
             long m = LogTap.mark();
             c.onClient(mc -> {
                 Mod.setField(AS, "phase", Mod.enumValue(AS + "$Phase", "DECIDE"));
+                // Without the run's world Auto Secret takes it for a world change and cancels the trip.
+                Mod.setField(AS, "level", mc.level);
                 Mod.setField(AS, "leaveWaitRoom", "Nowhere");
                 Mod.setField(AS, "leaveWaitTicks", 0);
                 Mod.staticCall(CE, "setHold", true);
