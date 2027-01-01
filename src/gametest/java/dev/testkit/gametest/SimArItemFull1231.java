@@ -11,6 +11,8 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * 96-ar-1231-item-fullfloat: #2 of a route Auto Secret drives waits for an item secret that floats in water 3 blocks beside it,
@@ -21,6 +23,8 @@ import java.util.List;
 final class SimArItemFull1231 {
     private static final String EXECUTOR = "com.killer560.hub.autoroutes.RouteExecutor";
     private static final int MAX = 40;
+    private static final int TAKE_TICKS = 10;
+    private static final Pattern LET_GO = Pattern.compile("await let go at .* after (\\d+) tick");
 
     private SimArItemFull1231() {
     }
@@ -57,7 +61,10 @@ final class SimArItemFull1231 {
             int full = visit(ctx, at, 32767, 120);
             say(m, "full inventory: went on after " + full + " tick(s)");
             SimAutoRoutesTests.check(!SimAutoRoutesTests.logHas(m, "item picked up by you"), "he took the item - the case proves nothing");
-            SimAutoRoutesTests.check(full >= 20, "#2 went on after " + full + " tick(s): it never waited for the item at all");
+            // The mod's own count: half a second is what an item with nowhere to go gets.
+            int held = LogTap.since(m).stream().map(LET_GO::matcher).filter(Matcher::find)
+                    .mapToInt(x -> Integer.parseInt(x.group(1))).findFirst().orElse(-1);
+            SimAutoRoutesTests.check(held >= TAKE_TICKS, "#2 let go after " + held + " tick(s): it never waited for the item");
             SimAutoRoutesTests.check(full <= MAX, "#2 stood " + (full < 0 ? "120+" : full) + " tick(s) for an item a full inventory cannot take");
             SimAutoRoutesTests.check(SimAutoRoutesTests.logHas(m, "the inventory is full"), "#2 did not let go because of the full inventory");
 
