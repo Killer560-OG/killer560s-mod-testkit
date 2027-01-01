@@ -78,6 +78,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxHideLow1129Cases.register(s);   // 1129-hx-hidelow-same-* (ac-hide-low-1129)
                     HxGreenHome1227Cases.register(s);   // 1227-hx-greenhome-same-* (clear-end-greenroom-1227)
                     HxSellFull1223Cases.register(s);   // 1223-hx-sellfull-* (ac-autosell-full-1223)
+                    HxDraftSell1231Cases.register(s);   // 1231-hx-draftsell-* (quiz-sackfull-1231)
                     HxSocialCases.register(s);
                     HxCovCommands1206Cases.register(s); // covgap-commands
                     HxThornParty1223Cases.register(s); // thorn-overkill-party-1223
