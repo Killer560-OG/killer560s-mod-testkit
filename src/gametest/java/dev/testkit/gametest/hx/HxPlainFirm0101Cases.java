@@ -85,22 +85,31 @@ final class HxPlainFirm0101Cases {
                 for (BlockPos at : put) {
                     level.setBlock(at, Blocks.AIR.defaultBlockState(), KEEP_SHAPE);
                 }
-                BlockPos floor = base.offset(4, -1, 0);
-                put.add(floor);
-                level.setBlock(floor, Blocks.STONE.defaultBlockState(), KEEP_SHAPE);
-                boolean open = look(level, Vec3.atBottomCenterOf(base), floor) != null;
+                for (int x = -2; x <= 10; x++) {
+                    for (int z = -3; z <= 3; z++) {
+                        BlockPos floor = base.offset(x, -1, z);
+                        put.add(floor);
+                        level.setBlock(floor, Blocks.STONE.defaultBlockState(), KEEP_SHAPE);
+                    }
+                }
+                StringBuilder lost = new StringBuilder();
+                for (int x = 3; x <= 6; x++) {
+                    if (look(level, Vec3.atBottomCenterOf(base), base.offset(x, -1, 0)) == null) {
+                        lost.append(' ').append(x);
+                    }
+                }
                 return new String[]{String.valueOf(premise), thin, took == null ? "etherwarp" : took[0] + "/" + took[1],
-                        String.valueOf(open)};
+                        lost.toString()};
             } finally {
                 for (BlockPos at : put) {
                     level.setBlock(at, Blocks.AIR.defaultBlockState(), KEEP_SHAPE);
                 }
             }
         });
-        c.note("recorded spot: took " + out[2] + ", thin at " + out[1] + ", open floor taken " + out[3]);
+        c.note("recorded spot: took " + out[2] + ", thin at " + out[1] + ", open floor distances refused:" + out[3]);
         c.check(out[0].equals("true"), "the premise failed: the recorded look no longer predicts the block above");
         c.check(out[1].equals("none"), "a plain look that misses by " + OFF + " was taken: " + out[2] + " " + out[1]);
-        c.check(out[3].equals("true"), "no plain teleport on an open floor");
+        c.check(out[3].isEmpty(), "no plain teleport on an open floor, blocks ahead:" + out[3]);
     }
 
     private static BlockPos cell(String s) {
