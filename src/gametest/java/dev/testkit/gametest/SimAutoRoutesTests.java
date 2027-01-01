@@ -242,7 +242,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             "96-ar-1231-item-coming", "96-ar-1231-item-gone", "96-ar-1231-item-stays", "96-ar-1231-item-full",
             "1130-ar-item-below", "96-ar-1202-awaitfar", "1130-ar-item-absent", "1228-ar-item-full",
             // awaitletgo-1203: an await with nothing countable in reach lets go in the same tick; an item by him still waits
-            "1203-ar-awaitletgo", "1205-ar-pit-chest-await", "1225-ar-essence-await", "1225-ar-standeye-await",
+            "1203-ar-awaitletgo", "1205-ar-pit-chest-await", "1225-ar-essence-await", "0101-ar-essence-skin", "0101-ar-await-batsoon", "1225-ar-standeye-await",
             "1231-ar-stall-await", "1231-ar-hidden-chest",
             // ap-roomtimes-1223: a secret bat out of the range an await counts holds none
             "1224-ar-await-batfar", "1230-ar-await-batseen",
@@ -520,6 +520,15 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "96-ar-1202-awaitfar" -> ArMainServerCases.awaitFar(ctx);
                         case "1203-ar-awaitletgo" -> ArMainServerCases.awaitLetGo(ctx);
                         case "1205-ar-pit-chest-await" -> ArMainServerCases.secretAwait(ctx, new int[]{11, F, 6}, false, 5, 0);
+                        case "0101-ar-essence-skin" -> {
+                            plainHeadFirst = true;
+                            try {
+                                ArMainServerCases.secretAwait(ctx, new int[]{11, F, 9}, true, 3, 0);
+                            } finally {
+                                plainHeadFirst = false;
+                            }
+                        }
+                        case "0101-ar-await-batsoon" -> ArMainServerCases.awaitBatSoon(ctx);
                         case "1225-ar-essence-await" -> ArMainServerCases.secretAwait(ctx, new int[]{11, F, 9}, true, 2, 0);
                         case "1225-ar-standeye-await" -> ArMainServerCases.secretAwait(ctx, new int[]{17, F + 5, 7}, false, 0, 0);
                         case "1231-ar-hidden-chest" -> ArMainServerCases.hiddenChest(ctx);
@@ -8747,6 +8756,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
      */
     /** How far above the floor {@link #waitLanded} looks for him (a case with a raised landing sets it). */
     private static int landUp;
+    /** {@code secretAwait}: a head with no skin stands on the spot before the essence does. */
+    private static boolean plainHeadFirst;
 
     static Vec3 waitLanded(ClientGameTestContext ctx, int x, int z, int ticks) {
         for (int i = 0; i <= ticks; i++) {
@@ -11741,6 +11752,61 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         }
 
         /**
+         * {@code 0101-ar-await-batsoon}: the room's bat by #2 is not there yet as he lands. It comes 3 ticks later: #2 must still
+         * be waiting and count it. It never comes: #2 goes on within the bounded wait.
+         */
+        static void awaitBatSoon(ClientGameTestContext ctx) {
+            ctx.runOnClient(mc -> ModUnderTest.turnOff(CHEAT_CFG, "setSecretAuraEnabled"));
+            arena(ctx, false);
+            giveHotbar(ctx);
+            ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(3));
+            clearItems(ctx);
+            try {
+                for (boolean comes : new boolean[]{true, false}) {
+                    resetRoutes(ctx);
+                    forgetRunMemory(ctx);
+                    clearAllBats(ctx);
+                    writeChain(ctx);
+                    BlockPos spot = realNow(ctx, 14, F + 2, 9);
+                    batSpots(ctx, List.of(spot));
+                    driven(ctx, true);
+                    check(armChain(ctx), "the route did not start");
+                    check(waitLanded(ctx, 14, 6, 60) != null, "#1 never warped him onto #2");
+                    long t0 = ctx.computeOnClient(mc -> mc.level.getGameTime());
+                    long m = LogTap.mark();
+                    if (comes) {
+                        ctx.waitTicks(3);
+                        stillBat(ctx, spot);
+                    }
+                    boolean warped = waitLanded(ctx, 14, 14, 120) != null;
+                    long waited = ctx.computeOnClient(mc -> mc.level.getGameTime()) - t0;
+                    println("awaitbatsoon: bat comes " + comes + ", #2 warped on " + warped + " after " + waited + " tick(s)");
+                    check(logHas(m, "await let go") != comes, comes ? "#2's await let go of a bat about to come"
+                            : "#2's await never let go of a bat that did not come");
+                    check(!comes || logHas(m, "bat spawned"), "the bat was never counted - the case proves nothing");
+                    check(warped && waited <= 25, "#2 stood " + waited + " tick(s)");
+                    stopRoute(ctx);
+                }
+            } finally {
+                batSpots(ctx, null);
+                driven(ctx, false);
+                stopRoute(ctx);
+                resetRoutes(ctx);
+                clearAllBats(ctx);
+            }
+        }
+
+        private static void batSpots(ClientGameTestContext ctx, List<BlockPos> spots) {
+            ctx.runOnClient(mc -> {
+                try {
+                    dev.testkit.gametest.mod.Mod.setField("autosecret.SecretSpots", "batSpotsForTest", spots);
+                } catch (AssertionError e) {
+                    println("  (no hook for bat spots: an older jar)");
+                }
+            });
+        }
+
+        /**
          * {@code 1230-ar-await-batseen}: a secret bat that appeared under the node before, too far from #2 to be remembered for
          * it (over 6 blocks) but inside the 10 an await counts, stays alive: neither its sight nor its kill counts again, so
          * driven by Auto Secret #2 lets go at once. An origin jar stood there until Route Stall.
@@ -11758,6 +11824,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             try {
                 driven(ctx, true);
                 stillBat(ctx, realNow(ctx, 10, F + 2, 13));
+                batSpots(ctx, List.of(realNow(ctx, 10, F + 2, 13))); // a spot whose bat he had adds no wait
                 long m = LogTap.mark();
                 check(armChain(ctx), "the route did not start");
                 check(waitLanded(ctx, 14, 6, 60) != null, "#1 never warped him onto #2");
@@ -11778,6 +11845,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 check(logHas(m, "await let go"), "#2's await never let go");
                 check(warped && waited <= 12, "#2 stood " + waited + " tick(s) for a bat that had already counted");
             } finally {
+                batSpots(ctx, null);
                 driven(ctx, false);
                 stopRoute(ctx);
                 resetRoutes(ctx);
@@ -11916,6 +11984,10 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
          * <p>{@code 1231-ar-stall-await} (Spikes on alpha, 12-31: the server sent nothing for 4.3 s from the landing and the await
          * let go of a chest it had not sent yet): the late chest with the server standing still for 3 s as he lands.
          *
+         * <p>{@code 0101-ar-essence-skin} (alpha, 12-31: seven essences in Painting, Atlas, Altar, Slime and Withermancer were let
+         * go of 1 to 4 ticks after the landing, in the tick their head was there without its skin): a head with no skin on
+         * the spot as he lands, the essence's own 3 ticks later.
+         *
          * @param late ticks from the landing on #2 to the secret's block; 0: there from the start
          */
         static void secretAwait(ClientGameTestContext ctx, int[] at, boolean essence, int late, long stallMs) {
@@ -11940,6 +12012,9 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 secretSpots(ctx, essence, List.of(spot));
                 if (late == 0) {
                     setBlocks(ctx, Map.of(at, Blocks.CHEST.defaultBlockState()));
+                }
+                if (plainHeadFirst) {
+                    setBlocks(ctx, Map.of(at, Blocks.PLAYER_HEAD.defaultBlockState()));
                 }
                 driven(ctx, true);
                 check(armChain(ctx), "the route did not start");
