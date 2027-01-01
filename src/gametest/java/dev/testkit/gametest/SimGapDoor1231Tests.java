@@ -256,6 +256,11 @@ public class SimGapDoor1231Tests implements FabricClientGameTest {
                 });
         int done = SimAutoCryptPrince1225Tests.at(log, 0, "[AutoSecret] route " + routed + " finished");
         int clear = SimAutoCryptPrince1225Tests.at(log, 0, "[Sim] room cleared: " + mobs + " (");
+        // The route leaves its secrets behind, so it is run a second time: the trip to the mob is the one after its last end.
+        for (int next = done; next >= 0 && next < clear; next = SimAutoCryptPrince1225Tests.at(log, next + 1,
+                "[AutoSecret] route " + routed + " finished")) {
+            done = next;
+        }
         for (Line l : log) {
             if (l.text().contains("[Path]") || l.text().contains("planning its clear") || l.text().contains("planning ahead")) {
                 System.out.println("[" + name + "] " + l.tick() + " " + l.text().replaceAll("^.*?(?=\\[(Path|AutoClear|AutoSecret)\\])", ""));
