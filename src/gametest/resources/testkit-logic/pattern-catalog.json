@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2027-01-01T11:50:18",
+ "generatedAt": "2027-01-01T16:06:35",
  "modSource": "batch",
- "modGitSha": "986c70ed4ecd1d3b0ada179fc3e67952325e293f",
+ "modGitSha": "1a31151a38bb6a7bcf02cbfdfe605bbddec4be8e",
  "modSourceDirty": false,
  "count": 1141,
  "byKind": {
@@ -2102,12 +2102,12 @@
    "expr": "\"(?i)(?:[A-Z]:[\\\\\\\\/]+Users[\\\\\\\\/]+|/home/|/Users/)[^\\\\\\\\/\\\\s\\\"':]{1,64}\""
   },
   {
-   "id": "bugreport.BugReportFeature@491",
+   "id": "bugreport.BugReportFeature@508",
    "cls": "bugreport.BugReportFeature",
    "field": null,
    "index": null,
    "file": "src/main/java/com/killer560/hub/bugreport/BugReportFeature.java",
-   "line": 491,
+   "line": 508,
    "regex": null,
    "flags": null,
    "kind": "dynamic",
@@ -2119,7 +2119,7 @@
    "field": "QUOTED_CHAT",
    "index": null,
    "file": "src/main/java/com/killer560/hub/bugreport/BugReportFeature.java",
-   "line": 500,
+   "line": 517,
    "regex": "(\\[ChatObserver] \\S+ threw on \").*",
    "flags": null,
    "kind": "field",
@@ -2131,7 +2131,7 @@
    "field": "LOG_LINE_START",
    "index": null,
    "file": "src/main/java/com/killer560/hub/bugreport/BugReportFeature.java",
-   "line": 502,
+   "line": 519,
    "regex": "^\\[(?:\\d{2}\\w{3}\\d{4} )?\\d{2}:\\d{2}:\\d{2}",
    "flags": null,
    "kind": "field",
@@ -13508,10 +13508,10 @@
    "index": null,
    "file": "src/main/java/com/killer560/hub/util/SackCommands.java",
    "line": 93,
-   "regex": "^Your inventory is full!$",
+   "regex": "^(?:Your inventory is full!|You have no space in your inventory!)$",
    "flags": null,
    "kind": "field",
-   "expr": "\"^Your inventory is full!$\""
+   "expr": "\"^(?:Your inventory is full!|You have no space in your inventory!)$\""
   },
   {
    "id": "util.SackCommands#COOLDOWN",

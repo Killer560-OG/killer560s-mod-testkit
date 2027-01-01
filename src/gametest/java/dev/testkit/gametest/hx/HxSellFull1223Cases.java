@@ -131,7 +131,7 @@ final class HxSellFull1223Cases {
 
     // ---- stage --------------------------------------------------------------------------------------------------------
 
-    private static String listed() {
+    static String listed() {
         return Fixtures.byId("items.enchanted-diamond").payload().getAsJsonObject().get("stack").getAsString();
     }
 
@@ -145,7 +145,7 @@ final class HxSellFull1223Cases {
         built(c);
     }
 
-    private static void stage(Session c) {
+    static void stage(Session c) {
         c.hx().call("dungeon.tp", "x", -419.5, "y", 151.0, "z", -419.5, "yaw", 90f, "pitch", 0f);
         c.ctx().waitTicks(5);
         strip(c, true);
@@ -169,7 +169,7 @@ final class HxSellFull1223Cases {
         c.ctx().waitTicks(20);
     }
 
-    private static void clean(Session c) {
+    static void clean(Session c) {
         c.onClient(mc -> {
             if (Mod.has(SELL)) {
                 Mod.set(AS, "setSellWhenFull", false);
@@ -216,7 +216,7 @@ final class HxSellFull1223Cases {
     }
 
     /** The never-sell stack in slot 0, {@code listed} stacks of the list behind it, sticks, and the last {@code free} slots empty (never slot 8). */
-    private static void fill(Session c, int listed, int free) {
+    static void fill(Session c, int listed, int free) {
         String stack = listed();
         for (int i = 0, n = 0; i < 36; i++) {
             if (i == 8) {
@@ -234,7 +234,7 @@ final class HxSellFull1223Cases {
         return (Integer) Mod.staticCall("autosell.SellSpace", what, mc.player);
     }
 
-    private static int count(Session c, String what) {
+    static int count(Session c, String what) {
         return c.onClient(mc -> (Integer) Mod.staticCall(SELL, what));
     }
 
@@ -247,11 +247,11 @@ final class HxSellFull1223Cases {
         return c.onClient(mc -> (Boolean) Mod.staticCall(SELL, "holdsStep", mc, false));
     }
 
-    private static int asked(Session c) {
+    static int asked(Session c) {
         return commandsStarting(c, "trades").size();
     }
 
-    private static int soldEvents(Session c) {
+    static int soldEvents(Session c) {
         return c.events("sell.sold").size();
     }
 
@@ -260,7 +260,7 @@ final class HxSellFull1223Cases {
                 && "IDLE".equals(state()), SALE_TICKS);
     }
 
-    private static void newRun(Session c) {
+    static void newRun(Session c) {
         c.onClient(mc -> {
             Mod.setField(SELL, "world", 0);
             return null;
