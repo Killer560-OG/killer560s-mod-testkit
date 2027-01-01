@@ -17329,6 +17329,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                                 || p instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket, 7, 8)
                         .armedBy(actArmed::get);
                 t.allow(NOWAY_ACT_TICKS);
+                // His inventory click only right behind a packet of the feature's, in its own tick: one in every tick
+                // released the sneak its warp was waiting for, and none of the clicks shared a tick.
+                if (act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK) {
+                    t.behindFeature();
+                }
                 return t;
             });
             Boolean started = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(as, "start"));
