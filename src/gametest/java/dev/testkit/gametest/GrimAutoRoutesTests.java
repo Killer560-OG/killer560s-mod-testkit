@@ -17324,7 +17324,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             java.util.concurrent.atomic.AtomicBoolean armed = new java.util.concurrent.atomic.AtomicBoolean(false);
             java.util.concurrent.atomic.AtomicBoolean actArmed = new java.util.concurrent.atomic.AtomicBoolean(false);
             st = act == null ? null : ctx.computeOnClient(mc -> {
-                dev.testkit.gametest.SameTick t = dev.testkit.gametest.SameTick.start(act, 1,
+                // An inventory opened every tick releases the sneak before the server has it, so a sneak warp waits for all his
+                // clicks (seed 3307021779037417317): every other tick leaves it one to get there.
+                dev.testkit.gametest.SameTick t = dev.testkit.gametest.SameTick.start(act, act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK ? 2 : 1,
                         p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket
                                 || p instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket, 7, 8)
                         .armedBy(actArmed::get);
