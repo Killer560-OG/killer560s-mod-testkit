@@ -18,7 +18,7 @@ public class SimSlowLine2100Tests implements FabricClientGameTest {
     private static final String NAME = "1231-sim-map-long-slow-line";
     private static final int SLOW_MS = 2100;
     private static final int LONG_TRIP = 26;
-    private static final int TUNERS = -30;
+    private static final int TUNERS = -40;
     private static final long FLOOR = 1138318523638011512L;
 
     @Override
