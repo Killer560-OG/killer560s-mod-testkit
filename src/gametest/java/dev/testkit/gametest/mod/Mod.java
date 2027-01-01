@@ -151,6 +151,10 @@ public final class Mod {
     /** Write a static field (non-final). For flags that are plain statics, e.g. SpotifyLyricsFeature.enabled. */
     /** Holds the shared highlight pulse at its low point (borders their own color) so pixel checks read the same every frame. */
     public static void freezePulse() {
+        // Shots at stand-ins make no arrow, which the mod reads as an empty quiver: no case inherits the last one's.
+        if (has("util.Quiver")) {
+            staticCall("util.Quiver", "clear", "testkit: new case");
+        }
         if (has("util.HighlightPulse")) {
             setField("util.HighlightPulse", "clockForTest", 750L);
         }
