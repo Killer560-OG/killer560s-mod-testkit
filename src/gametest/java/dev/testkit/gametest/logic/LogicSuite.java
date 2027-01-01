@@ -428,6 +428,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.runOffClient(ctx, "1209-logic-icepath-hitbox-style", IcePathHitbox1208Cases::style);
         LogicCase.runOffClient(ctx, "1208-logic-icepath-clip", IcePathClip1208Cases::clip);
         LogicCase.runOffClient(ctx, "1129-logic-autopilot-score-overshoot", ScoreOvershoot1129Cases::overshoot);
+        LogicCase.run(ctx, "0101-logic-ap-needmet", NeedMet0101Cases::needMet);
         LogicCase.runOffClient(ctx, "1130-logic-ap-bloodany", BloodAny1130Cases::bloodAny);
         LogicCase.runOffClient(ctx, "1201-logic-acplay-insta", AcPlay1201Cases::insta);
         LogicCase.run(ctx, "1204-logic-key-chat-rank", KeyChat1204Cases::rank);
@@ -456,6 +457,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.run(ctx, "1223-logic-quiz-servers", QuizLearn1223Cases::servers);
         LogicCase.run(ctx, "1223-logic-quiz-update", QuizLearn1223Cases::update);
         LogicCase.run(ctx, "1223-logic-quiz-minions", QuizLearn1223Cases::minions);
+        LogicCase.run(ctx, "1231-logic-quiz-minions69", QuizMinions1231Cases::alphaTable);
         LogicCase.run(ctx, "1223-logic-quiz-file", QuizLearn1223Cases::file);
         LogicCase.run(ctx, "1223-logic-quiz-clock", QuizLearn1223Cases::clock);
         LogicCase.run(ctx, "1225-logic-golemforge", Golemforge1225Cases::golemforge);
