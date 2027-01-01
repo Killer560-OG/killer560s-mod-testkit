@@ -293,6 +293,8 @@ public final class SimTrapLeave1225Tests {
         int hitchMs;
         double hitchBelow;
         int hitchAt = -1;
+        /** Done there and every tick after in place of the freeze, on the client thread. */
+        Runnable atHitch;
         boolean giveUp;
         boolean wire;
         private final double x0 = -200 + 32 * SimTrapRoutes1121Tests.TRAP_X;
@@ -576,6 +578,9 @@ public final class SimTrapLeave1225Tests {
             if (w.hitchMs > 0 && w.hitchAt < 0 && w.secretAt >= 0) {
                 ctx.runOnClient(mc -> hitch(mc, w));
             }
+            if (w.atHitch != null && w.hitchAt >= 0) {
+                ctx.runOnClient(mc -> w.atHitch.run());
+            }
         }
         ctx.runOnClient(mc -> watch = null);
     }
@@ -583,6 +588,9 @@ public final class SimTrapLeave1225Tests {
     private static void hitch(Minecraft mc, Watch w) {
         if (mc.player.getY() < w.hitchBelow) {
             w.hitchAt = w.tick;
+            if (w.atHitch != null) {
+                return;
+            }
             dev.testkit.harness.LagSpike.start(w.hitchMs);
         }
     }
