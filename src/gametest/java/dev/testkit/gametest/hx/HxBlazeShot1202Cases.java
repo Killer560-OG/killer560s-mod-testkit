@@ -75,6 +75,10 @@ final class HxBlazeShot1202Cases {
 
     /** One tick of the auto in its room. @return whether a volley left the bow */
     private static boolean tickAuto(Minecraft mc) {
+        // The paper bow never makes an arrow, which the mod reads as an empty quiver after a dozen volleys.
+        if (Mod.has("util.Quiver")) {
+            Mod.staticCall("util.Quiver", "clear", "testkit: stand-ins make no arrow");
+        }
         int n = shots % due.size();
         Mod.setField(SOLVER, "orderedBlazes", new ArrayList<>(List.of(due.get(n), behind)));
         Mod.setField(SOLVER, "settled", true);

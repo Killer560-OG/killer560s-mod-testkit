@@ -59,14 +59,15 @@ final class HxSuperboom1108Cases {
             });
             c.ctx().waitTicks(3);
             double[] at = c.onClient(mc -> new double[]{mc.player.getX(), mc.player.getY(), mc.player.getZ()});
-            String wall = String.format(java.util.Locale.ROOT, "%d %d %d", (int) Math.floor(at[0]),
-                    (int) Math.floor(at[1]) + 1, (int) Math.floor(at[2]) + 2);
+            String wall = String.format(java.util.Locale.ROOT, "%d %d %d %d %d %d", (int) Math.floor(at[0]),
+                    (int) Math.floor(at[1]) + 1, (int) Math.floor(at[2]) + 2, (int) Math.floor(at[0]) + 1,
+                    (int) Math.floor(at[1]) + 2, (int) Math.floor(at[2]) + 3);
             String tp = String.format(java.util.Locale.ROOT, "tp @p %.3f %.3f %.3f 0 0", at[0], at[1], at[2]);
             long since = c.hx().head();
             st = c.onClient(mc -> SameTick.start(act, every, p -> p instanceof ServerboundSetCarriedItemPacket h
                     && (h.getSlot() == 2 || h.getSlot() == 4), 4, 5));
             for (int r = 0; r < 6; r++) {
-                c.server().command("setblock " + wall + " minecraft:cracked_stone_bricks");
+                c.server().command("fill " + wall + " minecraft:cracked_stone_bricks");
                 c.waitUntil("the cracked wall under his crosshair", mc -> mc.hitResult instanceof net.minecraft.world.phys.BlockHitResult b
                         && b.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK
                         && mc.level.getBlockState(b.getBlockPos()).is(net.minecraft.world.level.block.Blocks.CRACKED_STONE_BRICKS), 100);

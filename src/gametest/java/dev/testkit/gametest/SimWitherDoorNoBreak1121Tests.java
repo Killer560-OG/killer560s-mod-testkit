@@ -76,7 +76,8 @@ public class SimWitherDoorNoBreak1121Tests implements FabricClientGameTest {
             BlockPos cracked = new BlockPos(c.stand().getX() + 1, c.stand().getY(), c.stand().getZ() + 3);
             sp.getServer().runOnServer(s -> {
                 s.overworld().setBlockAndUpdate(stone, Blocks.STONE_BRICKS.defaultBlockState());
-                s.overworld().setBlockAndUpdate(cracked, Blocks.CRACKED_STONE_BRICKS.defaultBlockState());
+                BlockPos.betweenClosed(cracked, cracked.offset(1, 1, 1)).forEach(p -> s.overworld().setBlockAndUpdate(p,
+                        Blocks.CRACKED_STONE_BRICKS.defaultBlockState()));   // a wall: a lone brick stays
             });
             SimWitherDoor1121.hold(ctx, sp, "DUNGEONBREAKER");
             SimWitherDoor1121.leftClick(ctx, stone);
@@ -87,9 +88,9 @@ public class SimWitherDoorNoBreak1121Tests implements FabricClientGameTest {
             ctx.waitTicks(20);
             boolean boomBroke = sp.getServer().computeOnServer(s -> s.overworld().getBlockState(cracked).isAir());
             if (!dbBroke) failures.add("control: the Dungeonbreaker did not break a stone brick");
-            if (!boomBroke) failures.add("control: Superboom did not break a cracked brick");
+            if (!boomBroke) failures.add("control: Superboom did not open a cracked wall");
             SimWitherDoor1121.row(failures, NAME, failures.isEmpty(), probes + " door probes left every block in place; control: Dungeonbreaker broke stone brick "
-                    + dbBroke + ", Superboom broke cracked brick " + boomBroke);
+                    + dbBroke + ", Superboom opened a cracked wall " + boomBroke);
         } finally {
             SimWitherDoor1121.leave();
         }
