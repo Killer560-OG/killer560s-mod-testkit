@@ -199,6 +199,7 @@ public class SimAutoCryptPrince1225Tests implements FabricClientGameTest {
             return "";
         }
         ctx.runOnClient(mc -> configure(true, true, "SECRET_THEN_CLEAR"));
+        long mark = LogTap.mark();
         List<Line> log = run(ctx, GAP, "", 3000, false, failures, l -> cleared(l, rooms) && boardDone(l)
                 && at(l, 0, PRINCE_FELL) >= 0);
         int out = at(log, 0, "- Leaves meanwhile");
@@ -214,8 +215,10 @@ public class SimAutoCryptPrince1225Tests implements FabricClientGameTest {
         }
         // The run can stop on the click that ends the game, before anyone logs "game over": ask the sim.
         boolean done = boardDone(log);
-        for (int i = 0; i < 40 && !done; i++) {
-            done = SimTttGaps1129Tests.tttWon(ctx);
+        // The computer's ninth mark lands some 62 ticks after his last click.
+        for (int i = 0; i < 160 && !done; i++) {
+            done = SimTttGaps1129Tests.tttWon(ctx)
+                    || LogTap.since(mark).stream().anyMatch(l -> l.contains("TicTacToeSolver] game over"));
             ctx.waitTicks(1);
         }
         if (!done) {
