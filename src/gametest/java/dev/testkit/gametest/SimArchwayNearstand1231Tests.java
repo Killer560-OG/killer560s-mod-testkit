@@ -82,6 +82,49 @@ public class SimArchwayNearstand1231Tests implements net.fabricmc.fabric.api.cli
         }
     }
 
+    private static Object getStatic(String cls, String field) {
+        try {
+            Field f = Class.forName(cls).getDeclaredField(field);
+            f.setAccessible(true);
+            return f.get(null);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    private static Object get(Object on, String field) {
+        try {
+            Field f = on.getClass().getDeclaredField(field);
+            f.setAccessible(true);
+            return f.get(on);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    /** The warm floor graphs with their full one swapped for a new, empty one over the same floor. */
+    private static Object withColdFull(Object graphs) {
+        try {
+            String dir = "com.killer560.hub.livemap.autoclear.";
+            Class<?> warp = Class.forName(dir + "WarpGraph");
+            Class<?> rule = Class.forName(dir + "WarpGraph$LandingRule");
+            Object full = get(graphs, "full");
+            java.lang.reflect.Constructor<?> make = warp.getDeclaredConstructor(double.class, double.class, int.class,
+                    rule, int.class, int.class);
+            make.setAccessible(true);
+            Object cold = make.newInstance(get(full, "range"), get(full, "standOffset"), get(full, "bucket"),
+                    getStatic(PATHS, "graphRule"), get(full, "minY"), get(full, "maxY"));
+            java.lang.reflect.Method tiles = warp.getDeclaredMethod("setTiles", Class.forName(dir + "WarpGraph$Tiles"));
+            tiles.setAccessible(true);
+            tiles.invoke(cold, getStatic(PATHS, "graphTiles"));
+            java.lang.reflect.Constructor<?> both = graphs.getClass().getDeclaredConstructor(warp, warp);
+            both.setAccessible(true);
+            return both.newInstance(cold, get(graphs, "quick"));
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
+    }
+
     private static void one(ClientGameTestContext ctx, Case c) {
         String name = c.name();
         if (Scenario.skip(name)) {
@@ -210,10 +253,11 @@ public class SimArchwayNearstand1231Tests implements net.fabricmc.fabric.api.cli
         ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autosecret.AutoSecretConfig"),
                 "setMissedSecrets", true));
         SimAutopilotTests.setMode(ctx, "SOLO", false);
-        // As at his run: the floor graph is new and its background warm-up has not got to the full graph.
+        // As at his run, made here and not left to timing: the quick graph warm, the full graph not begun.
+        ctx.waitFor(mc -> (Boolean) ModUnderTest.staticCall(PATHS, "graphWarm"), 2400);
         ctx.runOnClient(mc -> {
             setStatic(PATHS, "warmInFlight", true);
-            setStatic(PATHS, "graph", null);
+            setStatic(PATHS, "graph", withColdFull(getStatic(PATHS, "graph")));
         });
         long mark = LogTap.mark();
         if (!Boolean.TRUE.equals(ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS, "startAutopilot")))) {
@@ -229,7 +273,10 @@ public class SimArchwayNearstand1231Tests implements net.fabricmc.fabric.api.cli
                 break;
             }
         }
-        ctx.runOnClient(mc -> setStatic(PATHS, "warmInFlight", false));
+        ctx.runOnClient(mc -> {
+            setStatic(PATHS, "graph", null);
+            setStatic(PATHS, "warmInFlight", false);
+        });
         for (String l : LogTap.since(mark)) {
             if (l.contains("[MissedSecrets]") || l.contains("[AutoSecret]") || l.contains("[Path]")) {
                 System.out.println("[" + name + "]   " + l.substring(0, Math.min(330, l.length())));
