@@ -29,7 +29,7 @@ import java.util.stream.LongStream;
  *       no room twice, every ordinary 1x1 with exactly as many doors as it has doorways, the Entrance on the edge, the whole
  *       main grid filled, puzzles and nothing else of a room's kind in the sixth column of F4-F6. Over all of them: how many
  *       puzzles, rooms to blood, rare rooms, how often the common rooms turn up. Then the sliders, a pin and a filter win.</li>
- *   <li>1231-sim-real-doors: two such F7s built, and every door of every room can be walked through both ways.</li>
+ *   <li>1231-sim-real-doors: two such F7s and one with Duncan (a landing with stairs to the sides behind one doorway) built, and every door of every room can be walked through both ways.</li>
  * </ol>
  * Sim only, so no GrimAC.
  */
@@ -246,8 +246,9 @@ public class SimRealFloors1231Tests implements FabricClientGameTest {
         prepare(ctx, DOORS, 8);
         List<String> wrong = new ArrayList<>();
         int doors = 0;
-        for (int i = 0; i < 2; i++) {
-            Drawn d = ctx.computeOnClient(mc -> draw(7, ANY, ANY, null, null));
+        for (int i = 0; i < 3; i++) {
+            Map<Integer, String> pins = i == 2 ? Map.of(14, "Duncan") : null;
+            Drawn d = ctx.computeOnClient(mc -> draw(7, ANY, ANY, pins, null));
             SimDoorHeightTests.build(ctx, d.code);
             for (String name : d.names) {
                 SimDoorHeightTests.Check check = SimDoorHeightTests.check(ctx, d.code, name);
@@ -264,8 +265,8 @@ public class SimRealFloors1231Tests implements FabricClientGameTest {
             }
             SimDoorHeightTests.teardown(ctx);
         }
-        System.out.println("[" + DOORS + "] " + doors / 2 + " doors walked from both sides on 2 floors");
-        if (doors < 60) {
+        System.out.println("[" + DOORS + "] " + doors / 2 + " doors walked from both sides on 3 floors");
+        if (doors < 90) {
             wrong.add("only " + doors + " door sides were looked at");
         }
         return wrong;
