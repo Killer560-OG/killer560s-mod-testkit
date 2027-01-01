@@ -243,6 +243,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             "1130-ar-item-below", "96-ar-1202-awaitfar", "1130-ar-item-absent", "1228-ar-item-full",
             // awaitletgo-1203: an await with nothing countable in reach lets go in the same tick; an item by him still waits
             "1203-ar-awaitletgo", "1205-ar-pit-chest-await", "1225-ar-essence-await", "1225-ar-standeye-await",
+            "0101-ar-keyawait-item",
             "1231-ar-stall-await",
             // ap-roomtimes-1223: a secret bat out of the range an await counts holds none
             "1224-ar-await-batfar", "1230-ar-await-batseen",
@@ -523,6 +524,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "1205-ar-pit-chest-await" -> ArMainServerCases.secretAwait(ctx, new int[]{11, F, 6}, false, 5, 0);
                         case "1225-ar-essence-await" -> ArMainServerCases.secretAwait(ctx, new int[]{11, F, 9}, true, 2, 0);
                         case "1225-ar-standeye-await" -> ArMainServerCases.secretAwait(ctx, new int[]{17, F + 5, 7}, false, 0, 0);
+                        case "0101-ar-keyawait-item" -> ArKeyItem0101Cases.run(ctx);
                         case "1231-ar-stall-await" -> ArMainServerCases.secretAwait(ctx, new int[]{11, F, 6}, false, 5, 3000);
                         case "1224-ar-await-batfar" -> ArMainServerCases.awaitBatFar(ctx);
                         case "1230-ar-await-batseen" -> ArMainServerCases.awaitBatSeen(ctx);
