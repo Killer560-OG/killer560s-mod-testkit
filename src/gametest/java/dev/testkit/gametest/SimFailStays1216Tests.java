@@ -1,5 +1,6 @@
 package dev.testkit.gametest;
 
+import dev.testkit.harness.SimSeed;
 import dev.testkit.compat.McCompat;
 import dev.testkit.gametest.mod.Mod;
 import dev.testkit.harness.SuiteVerdict;
@@ -15,6 +16,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Collectors;
+import java.util.stream.LongStream;
 
 /**
  * Sim puzzle fails stand until a draft, and a draft works only in its room (mod sim2fix-1216, audit-sim2-1216 A, B, E).
@@ -268,14 +271,17 @@ public class SimFailStays1216Tests implements FabricClientGameTest {
         AtomicReference<String> code = new AtomicReference<>();
         int floors = 150;
         int held = 0;
+        // Replayed, not seeded by hand: a test that seeds the generator itself gets the old layout.
+        SimSeed.caseStarted(BOTH);
+        SimSeed.replay("*=" + LongStream.rangeClosed(1, floors).mapToObj(Long::toString).collect(Collectors.joining("+")));
         for (int i = 0; i < floors; i++) {
-            int n = i;
-            String got = ctx.computeOnClient(mc -> planPair(n, null));
+            String got = ctx.computeOnClient(mc -> planPair(0, null));
             if (got != null) {
                 held++;
                 code.compareAndSet(null, got);
             }
         }
+        SimSeed.replay("");
         notes.add(held + " of " + floors + " generated F7s hold both Quiz and Three Weirdos");
         if (held < 3 || held > 27) {
             failures.add(held + " of " + floors + " floors hold both rooms (Hypixel: 8%)");
@@ -356,12 +362,14 @@ public class SimFailStays1216Tests implements FabricClientGameTest {
 
     /** A planned F7 code with these two rooms pinned, or with nothing pinned; null when it lacks either (Quiz and Three Weirdos then). */
     private static String planPair(int i, Map<Integer, String> pinned) {
-        try {
-            java.lang.reflect.Field rng = Class.forName("com.killer560.hub.roomsim.SimFloorGen").getDeclaredField("RNG");
-            rng.setAccessible(true);
-            ((java.util.Random) rng.get(null)).setSeed(12160L + i);
-        } catch (ReflectiveOperationException e) {
-            throw new RuntimeException(e);
+        if (pinned != null) {
+            try {
+                java.lang.reflect.Field rng = Class.forName("com.killer560.hub.roomsim.SimFloorGen").getDeclaredField("RNG");
+                rng.setAccessible(true);
+                ((java.util.Random) rng.get(null)).setSeed(12160L + i);
+            } catch (ReflectiveOperationException e) {
+                throw new RuntimeException(e);
+            }
         }
         Object floor = ModUnderTest.enumValue("com.killer560.hub.roomsim.SimFloorGen$Floor", "F7");
         Object p = ModUnderTest.staticCall("com.killer560.hub.roomsim.SimFloorGen", "plan",
