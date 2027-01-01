@@ -167,7 +167,15 @@ public class SimAcStuckMaze0101Tests implements FabricClientGameTest {
         });
         ctx.waitTicks(10);
         long mark = LogTap.mark();
-        ctx.runOnClient(mc -> ModUnderTest.staticCall(SECRET, "startAutopilot"));
+        ctx.runOnClient(mc -> {
+            ModUnderTest.staticCall(SECRET, "startAutopilot");
+            // Every secret counted as got, so the clears are all the run has left.
+            Object layout = ModUnderTest.staticCall("com.killer560.hub.livemap.DungeonLayout", "capture");
+            java.util.Set<String> got = secreted();
+            for (int r = 0; r < (Integer) SimKeyDoorTests.inv(layout, "roomCount"); r++) {
+                got.add((String) SimKeyDoorTests.inv(layout, "name", r));
+            }
+        });
         String handed = "handing " + f.b() + " to Auto Clear";
         String gave = "Auto Clear gave up on " + f.b() + ":";
         int moved = -1;
@@ -211,6 +219,17 @@ public class SimAcStuckMaze0101Tests implements FabricClientGameTest {
             failures.add("with the mob staying out of reach the run was not over within " + STAYS_TICKS + " ticks: " + line);
         } else if (comesBack && (!stayed || !dead)) {
             failures.add("Autopilot did not stay on for " + f.b() + "'s mob and take the room again: " + line);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static java.util.Set<String> secreted() {
+        try {
+            var field = Class.forName(SECRET).getDeclaredField("secreted");
+            field.setAccessible(true);
+            return (java.util.Set<String>) field.get(null);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
         }
     }
 
