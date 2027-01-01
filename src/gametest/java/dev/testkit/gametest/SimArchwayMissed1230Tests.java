@@ -37,7 +37,6 @@ public class SimArchwayMissed1230Tests implements net.fabricmc.fabric.api.client
     static final String R90 = "1230-sim-archway-sunk-r90";
     static final String R180 = "1230-sim-archway-sunk-r180";
     static final String R270 = "1230-sim-archway-sunk-r270";
-    static final String UNDER = "0101-sim-archway-under";
     static final String LATE = "1230-sim-archway-late";
     static final String GONE = "1230-sim-archway-gone";
 
@@ -50,8 +49,8 @@ public class SimArchwayMissed1230Tests implements net.fabricmc.fabric.api.client
     private static final List<Case> CASES = List.of(
             new Case(R0, 0, 2), new Case(R90, 90, 2),
             new Case(R180, 180, 2), new Case(R270, 270, 2),
-            new Case(UNDER + "-r0", 0, 3), new Case(UNDER + "-r90", 90, 3),
-            new Case(UNDER + "-r180", 180, 3), new Case(UNDER + "-r270", 270, 3),
+            new Case("0101-sim-archway-under-r0", 0, 3), new Case("0101-sim-archway-under-r90", 90, 3),
+            new Case("0101-sim-archway-under-r180", 180, 3), new Case("0101-sim-archway-under-r270", 270, 3),
             new Case(LATE, 0, 0),
             new Case(GONE, 0, 0));
 
