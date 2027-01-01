@@ -1086,6 +1086,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             SneakAhead1229Cases.register(s); // a stacked warp's sneak goes while its boom or breaker waits (62-argrim-1229-turnsneak-warp*)
             BackpackKit1230Cases.register(s); // a boom skipped for a Superboom in the backpack says so once
             AcWalkOut1230Cases.register(s); // Auto Clear walks out of a post before it plans again
+            NoRotateLeft1231Cases.register(s); // the aura's No Rotate left on by an earlier case (62-argrim-1231-norotate-left*)
             LandTick1230Cases.register(s); // an await click and a cast in place on the landing's own tick (62-argrim-1230-landtick*)
             PickupCrouch1230Cases.register(s); // a pickup await keeps the route sneak (62-argrim-1230-pickupcrouch*)
             BoomAnswer1230Cases.register(s); // a landing on a Superboom node taps on the answer's own look (62-argrim-1230-boomanswer*)
@@ -1647,28 +1648,38 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
 
     /** AOTV slot 0 (ethermerged, 4 tuners), Superboom slot 1, Dungeon Breaker slot 2 (Efficiency V), empty slot 3. */
     static void giveHotbar(ClientGameTestContext ctx, Hx hx, Session s) {
-        hx.give(0, "minecraft:diamond_shovel[custom_data={id:\"ASPECT_OF_THE_VOID\",ethermerge:1,tuned_transmission:4},"
-                + "unbreakable={}]");
-        hx.call("give", "slot", 1, "count", 64, "stack", "minecraft:tnt[custom_data={id:\"SUPERBOOM_TNT\"}]");
-        hx.give(2, "minecraft:diamond_shovel[custom_data={id:\"DUNGEONBREAKER\"},unbreakable={},"
-                + "lore=[{text:\"Charges: 20/20\",italic:false}]]");
+        give(ctx, 0, "ASPECT_OF_THE_VOID", () -> hx.give(0, "minecraft:diamond_shovel[custom_data={id:\"ASPECT_OF_THE_VOID\","
+                + "ethermerge:1,tuned_transmission:4},unbreakable={}]"));
+        give(ctx, 1, "SUPERBOOM_TNT", () -> hx.call("give", "slot", 1, "count", 64, "stack",
+                "minecraft:tnt[custom_data={id:\"SUPERBOOM_TNT\"}]"));
+        give(ctx, 2, "DUNGEONBREAKER", () -> hx.give(2, "minecraft:diamond_shovel[custom_data={id:\"DUNGEONBREAKER\"},"
+                + "unbreakable={},lore=[{text:\"Charges: 20/20\",italic:false}]]"));
         hx.give(4, "minecraft:iron_sword[custom_data={id:\"HYPERION\"},unbreakable={}]");
         ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(2));
         ctx.waitTicks(5);
-        s.server().command("enchant @p minecraft:efficiency 5");
-        ctx.waitTicks(10);
+        give(ctx, 2, "efficiency", () -> s.server().command("enchant @p minecraft:efficiency 5"));
         ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(3));
         ctx.waitTicks(5);
-        String hotbar = ctx.computeOnClient(mc -> {
-            StringBuilder sb = new StringBuilder();
-            for (int i = 0; i < 4; i++) {
-                sb.append(i).append('=').append(mc.player.getInventory().getItem(i).getComponents()).append("; ");
+        println("hotbar: " + slotWords(ctx, 0) + "; " + slotWords(ctx, 1) + "; " + slotWords(ctx, 2));
+    }
+
+    /** Runs {@code send} until the client's slot shows {@code want}: a server under load can drop or delay an item. */
+    private static void give(ClientGameTestContext ctx, int slot, String want, Runnable send) {
+        for (int tries = 0; tries < 3; tries++) {
+            send.run();
+            if (waitFor(ctx, 100, () -> slotWords(ctx, slot).contains(want))) {
+                return;
             }
-            return sb.toString();
+            println("hotbar: no " + want + " yet, sending it again - " + slotWords(ctx, slot));
+        }
+        check(false, "the hotbar was not given: no " + want + " - " + slotWords(ctx, slot));
+    }
+
+    private static String slotWords(ClientGameTestContext ctx, int slot) {
+        return ctx.computeOnClient(mc -> {
+            var stack = mc.player.getInventory().getItem(slot);
+            return "slot " + slot + " holds " + (stack.isEmpty() ? "nothing" : stack.getItem() + " " + stack.getComponents());
         });
-        println("hotbar: " + hotbar);
-        check(hotbar.contains("ASPECT_OF_THE_VOID") && hotbar.contains("SUPERBOOM_TNT") && hotbar.contains("DUNGEONBREAKER")
-                && hotbar.contains("efficiency"), "the hotbar was not given: " + hotbar);
     }
 
     // ============================================================================================ cases
@@ -22680,6 +22691,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             McCompat.setScreen(mc, null);
             ModUnderTest.staticCall(EXECUTOR, "stop", new Class<?>[]{String.class}, new Object[]{"test reset"});
             mc.player.getInventory().setSelectedSlot(3);
+            ModUnderTest.auraTurns();
         });
         forgetRunMemory(ctx);
         writeRoute(ctx, null);
