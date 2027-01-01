@@ -15456,13 +15456,16 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             }
         }
 
-        /** The sides and lid of a one-block cell round #1. */
+        /**
+         * The sides and lid of a one-block cell round #1. The lid is two thick: a look up at a thin one lands on top of it.
+         * Behind him is the strip's own wall.
+         */
         private static Map<int[], BlockState> cell(net.minecraft.world.level.block.Block of) {
             Map<int[], BlockState> m = new LinkedHashMap<>();
-            for (int y = F; y <= F + 2; y++) {
+            for (int y = F; y <= F + 3; y++) {
                 for (int x = -1; x <= 1; x++) {
                     for (int z = -1; z <= 1; z++) {
-                        boolean wall = x != 0 || z != 0 || y == F + 2;
+                        boolean wall = x != 0 || z != 0 || y >= F + 2;
                         if (wall && OZ + z > 2) {
                             m.put(new int[]{OX + x, y, OZ + z}, of.defaultBlockState());
                         }
