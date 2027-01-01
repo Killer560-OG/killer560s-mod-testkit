@@ -269,7 +269,7 @@ public class SimAutoClearTomb1223Tests implements FabricClientGameTest {
     }
 
     /** Autopilot's last phase for {@code room}, from where the case began. */
-    private static List<String> lastPhase(ClientGameTestContext ctx, String room, List<String> failures) {
+    static List<String> lastPhase(ClientGameTestContext ctx, String room, List<String> failures) {
         AtomicReference<Boolean> back = new AtomicReference<>();
         ctx.runOnClient(mc -> {
             var server = mc.getSingleplayerServer();
@@ -294,7 +294,7 @@ public class SimAutoClearTomb1223Tests implements FabricClientGameTest {
     }
 
     /** Where the tombs lie that the log says were being opened. */
-    private static Set<String> tombs(List<String> log) {
+    static Set<String> tombs(List<String> log) {
         Set<String> out = new HashSet<>();
         for (String l : log) {
             Matcher m = TOMB.matcher(l);
