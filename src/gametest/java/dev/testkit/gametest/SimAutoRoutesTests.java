@@ -15157,7 +15157,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             String tag = "ewplan-race " + (pair ? "pair" : "node");
             stopRoute(ctx);
             java.util.concurrent.CountDownLatch gate = new java.util.concurrent.CountDownLatch(1);
-            // Held from before the route loads, so the load-time repair cannot plan the pair again ahead of the flight.
+            // Both plan threads held from before the route loads: the load-time repair proves on its own thread, and its
+            // warps round the wall would be flown instead.
             ctx.runOnClient(mc -> {
                 Runnable busy = () -> {
                     try {
@@ -15167,6 +15168,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                     }
                 };
                 ModUnderTest.staticCall(CLEAR, "onPlanner", new Class<?>[]{Runnable.class}, new Object[]{busy});
+                ((java.util.concurrent.ExecutorService) ModUnderTest.staticCall(
+                        "com.killer560.hub.autoroutes.RoutePathPlanner", "proofThread", new Class<?>[0], new Object[0])).submit(busy);
             });
             setBlocks(ctx, wallAt30(Blocks.STONE));
             if (pair) {
