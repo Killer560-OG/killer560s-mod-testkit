@@ -1,0 +1,190 @@
+package dev.testkit.gametest;
+
+import dev.testkit.compat.McCompat;
+import dev.testkit.harness.SuiteVerdict;
+
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Blocks;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
+
+/**
+ * <b>1231-sim-ac-sunkmob</b> (mod chambers-lostmob-1231): a room's last starred mob in a cellar under the floor whose only
+ * ways out are warps through a narrow opening, narrower than the planner's ray fan. Auto Clear must go down, kill it and
+ * not be left there.
+ */
+@dev.testkit.harness.RequiresMod("killer560smod")
+public class SimAcSunkMob1231Tests implements FabricClientGameTest {
+
+    private static final String NAME = "1231-sim-ac-sunkmob";
+    private static final String ROOM = "Chambers";
+    private static final String AUTO = "com.killer560.hub.autoclear.AutoClearFeature";
+    private static final String SIM_STATE = "com.killer560.hub.roomsim.SimState";
+    private static final String SIM_MOBS = "com.killer560.hub.roomsim.SimMobs";
+
+    @Override
+    public void runTest(ClientGameTestContext ctx) {
+        if (System.getProperty("testkit.scenario", "").isBlank() || Scenario.skip(NAME)) {
+            return;
+        }
+        if (!dev.testkit.gametest.mod.Mod.isCheat()) {
+            Scenario.skipped(NAME, "Auto Clear is cheat build only");
+            return;
+        }
+        ModUnderTest.require("killer560smod");
+        LogTap.install();
+        ctx.waitTicks(40);
+        ctx.runOnClient(mc -> ModUnderTest.turnOff("com.killer560.hub.auction.AuctionConfig", "setAhEnabled"));
+        if (SimMapTests.copyRoomsForOthers() < 20) {
+            Scenario.skipped(NAME, "needs real room captures and room database");
+            return;
+        }
+        Scenario.ensureRoomDatabase(ctx);
+        ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.RoomLibrary", "forceReload"));
+        ctx.waitFor(mc -> (Boolean) ModUnderTest.staticCall("com.killer560.hub.roomsim.RoomLibrary", "isReady"), 2400);
+        ctx.runOnClient(mc -> {
+            ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autopuzzles.AutoPuzzlesConfig"),
+                    "setAutoPuzzlesMasterEnabled", false);
+            Object map = ModUnderTest.config("com.killer560.hub.livemap.LiveMapConfig");
+            ModUnderTest.set(map, "setEnabled", true);
+            ModUnderTest.set(map, "setInteractiveMapEnabled", true);
+        });
+        List<String> failures = new ArrayList<>();
+        String did = "";
+        try {
+            ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_STATE, "enter", new Class<?>[]{String.class},
+                    new Object[]{"gametest"}));
+            SimAutoClearTomb1223Tests.clearOnEntry(ctx, false);
+            did = run(ctx, failures);
+        } catch (Throwable t) {
+            t.printStackTrace(System.out);
+            failures.add("threw: " + t);
+        } finally {
+            SimAutoClearTomb1223Tests.clearOnEntry(ctx, true);
+            SimMobFloorTests.leave(ctx);
+        }
+        String detail = (failures.isEmpty() ? "" : String.join("; ", failures) + " | ") + did;
+        System.out.println("[" + NAME + "] " + (failures.isEmpty() ? "PASS" : "FAIL") + " - " + detail);
+        SuiteVerdict.record(NAME, failures.isEmpty() ? SuiteVerdict.Status.PASS : SuiteVerdict.Status.FAIL, detail);
+        if (!failures.isEmpty()) {
+            throw new AssertionError(failures.size() + " problem(s): " + detail);
+        }
+    }
+
+    private static String run(ClientGameTestContext ctx, List<String> failures) {
+        long before = Scenario.simBuildCount(ctx);
+        ctx.runOnClient(mc -> mc.execute(() -> ModUnderTest.staticCall("com.killer560.hub.roomsim.SimBuilder", "buildSingleRoom",
+                new Class<?>[]{Minecraft.class, String.class}, new Object[]{mc, ROOM})));
+        ctx.waitFor(mc -> mc.level != null && mc.player != null, 2400);
+        Scenario.awaitSimBuild(ctx, before);
+        ctx.waitFor(mc -> McCompat.screen(mc) == null, 1200);
+        ctx.waitFor(mc -> mc.player != null && mc.player.onGround()
+                && !mc.level.getBlockState(mc.player.blockPosition().below()).isAir(), 1800);
+        ctx.waitTicks(60);
+        ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.SimRoomState", "clearRoom",
+                new Class<?>[]{String.class}, new Object[]{ROOM}));
+        loadout(ctx, "ASPECT_OF_THE_VOID", "HYPERION");
+        BlockPos start = ctx.computeOnClient(mc -> mc.player.blockPosition());
+        // The cellar is the open space around the chest far under the floor he starts on.
+        BlockPos spot = ctx.computeOnClient(mc -> cellarSpot(mc, start));
+        if (spot == null) {
+            failures.add("premise: no cellar chest under " + start.toShortString() + " in " + ROOM);
+            return "";
+        }
+        ctx.runOnClient(mc -> {
+            Object k = ModUnderTest.enumValue(SIM_MOBS + "$Kind", "ZOMBIE");
+            ModUnderTest.staticCall(SIM_MOBS, "spawnStarred", new Class<?>[]{Minecraft.class, BlockPos.class, k.getClass()},
+                    new Object[]{mc, spot, k});
+            Object cfg = ModUnderTest.config("com.killer560.hub.autoclear.AutoClearConfig");
+            ModUnderTest.set(cfg, "setEnabled", true);
+            ModUnderTest.set(cfg, "setHyperionHops", true);
+        });
+        ctx.waitTicks(10);
+        SimAutoClearTests.setMode(ctx, "ANY_MOB_ROOM", "HYPERION");
+        if (SimKit.starred(ctx) != 1) {
+            failures.add("premise: " + SimKit.starred(ctx) + " starred mob(s), want 1");
+            return "";
+        }
+        long mark = LogTap.mark();
+        List<String> gave = new ArrayList<>();
+        List<String> log = SimAutoClearTomb1223Tests.clear(ctx, ROOM, gave);
+        double endY = ctx.computeOnClient(mc -> mc.player.getY());
+        int left = SimKit.starred(ctx);
+        for (String l : LogTap.since(mark)) {
+            if (l.contains("[AutoClear]") && !l.contains("reposition plan")) {
+                System.out.println("[" + NAME + "]   " + l);
+            }
+        }
+        // Out again the way the map's click takes him: a cellar he cannot leave would be worse than the room given up.
+        mark = LogTap.mark();
+        ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.livemap.autoclear.ClearExecutor", "etherPath",
+                new Class<?>[]{BlockPos.class, Runnable.class}, new Object[]{start.below(), (Runnable) () -> { }}));
+        int out = -1;
+        for (int t = 1; t <= 300 && out < 0; t++) {
+            ctx.waitTick();
+            if (ctx.computeOnClient(mc -> mc.player.blockPosition().distManhattan(start) <= 2)) {
+                out = t;
+            }
+        }
+        if (out < 0) {
+            for (String l : LogTap.since(mark)) {
+                System.out.println("[" + NAME + "]   out: " + l);
+            }
+            failures.add("not back at " + start.toShortString() + " 300 ticks after asking, at " + ctx.computeOnClient(mc ->
+                    mc.player.blockPosition()).toShortString());
+        }
+        failures.addAll(gave);
+        if (left != 0) {
+            failures.add("the cellar mob at " + spot.toShortString() + " is still alive");
+        }
+        return "cellar mob at " + spot.toShortString() + ", from " + start.toShortString() + ", cleared at y " + endY + ", back out in " + out + " tick(s)";
+    }
+
+    private static BlockPos cellarSpot(Minecraft mc, BlockPos start) {
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+        for (int y = start.getY() - 8; y >= start.getY() - 18; y--) {
+            for (int x = start.getX() - 60; x <= start.getX() + 60; x++) {
+                for (int z = start.getZ() - 60; z <= start.getZ() + 60; z++) {
+                    if (!mc.level.getBlockState(p.set(x, y, z)).is(Blocks.CHEST)) {
+                        continue;
+                    }
+                    BlockPos chest = p.immutable();
+                    for (BlockPos q : BlockPos.withinManhattan(chest, 3, 1, 3)) {
+                        if (!q.equals(chest) && mc.level.getBlockState(q).isAir() && mc.level.getBlockState(q.above()).isAir()
+                                && !mc.level.getBlockState(q.below()).isAir()) {
+                            return q.immutable();
+                        }
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    private static void loadout(ClientGameTestContext ctx, String... ids) {
+        AtomicReference<Boolean> given = new AtomicReference<>();
+        ctx.runOnClient(mc -> {
+            var server = mc.getSingleplayerServer();
+            UUID me = mc.player.getUUID();
+            server.execute(() -> {
+                var inv = server.getPlayerList().getPlayer(me).getInventory();
+                for (int i = 0; i < 36; i++) {
+                    inv.setItem(i, i >= ids.length ? ItemStack.EMPTY : (ItemStack) ModUnderTest.staticCall(
+                            "com.killer560.hub.roomsim.SimItems", "build", new Class<?>[]{String.class}, new Object[]{ids[i]}));
+                }
+                given.set(true);
+            });
+        });
+        ctx.waitFor(mc -> given.get() != null, 200);
+        ctx.waitTicks(10);
+        ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(0));
+    }
+}
