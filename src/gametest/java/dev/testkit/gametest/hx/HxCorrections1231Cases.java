@@ -24,8 +24,8 @@ import java.util.List;
  * <ul>
  *   <li>1231-hx-hopper-end: six plain teleports recorded on Hypixel, each ended by a hopper over a cell with no room for his
  *       feet; before, they were walked past it. Per line: feet, yaw and pitch, eye, range, the server's cell, blocks.</li>
- *   <li>1231-hx-hook-eye: with a tripwire hook in his eye's cell an etherwarp stands him on the hook; one further along the line
- *       is passed (14 of 14 recorded). A warp planner never stops him with a hook at his eye.</li>
+ *   <li>1231-hx-hook-eye: with a tripwire hook in his eye's cell an etherwarp stands him on the hook; one further along
+ *       stands him there too. A warp planner never stops him with a hook at his eye.</li>
  * </ul>
  * The stalled server (sneak and warp heard together) is 1231-hx-standeye-stalled in {@link HxStandEye1123Cases}.
  */
@@ -149,16 +149,20 @@ final class HxCorrections1231Cases {
                 c.note("hook at his eye: " + eye);
                 c.check(own.equals(Mod.call(eye, "pos")) && (boolean) Mod.call(eye, "succeeded"),
                         "a hook at his eye must stand him on it, got " + eye);
+                int past = (int) Mod.call(search(level), "cast", ex, ey, ez, ex + 20.0, ey, ez);
+                c.check(past == 2, "a trip that starts with a hook at his eye must still find a way (2), got " + past);
                 c.check(!stopOver(level, floor), "a planner must not stop him on a block with a hook at his eye");
                 put(level, own, Blocks.AIR.defaultBlockState());
                 c.check(stopOver(level, floor), "with the hook gone the block is a stop again");
                 put(level, mid, hook);
                 Object way = server(level, ex, ey, ez);
                 c.note("hook on the way: " + way);
-                c.check(far.equals(Mod.call(way, "pos")) && (boolean) Mod.call(way, "succeeded"),
-                        "a hook on the way must be passed, got " + way);
-                int cast = (int) Mod.call(search(level), "cast", ex, ey, ez, ex + 20.0, ey, ez);
-                c.check(cast == 2, "the planner's cast must pass a hook on the way and land (2), got " + cast);
+                c.check(mid.equals(Mod.call(way, "pos")) && (boolean) Mod.call(way, "succeeded"),
+                        "a hook on the way must stand him on it, got " + way);
+                Object ray = search(level);
+                int cast = (int) Mod.call(ray, "cast", ex, ey, ez, ex + 20.0, ey, ez);
+                int at = (int) Mod.field(ray, "hitX");
+                c.check(cast == 2 && at == mid.getX(), "the planner's cast must end on the hook too, got " + cast + " at x " + at);
             } finally {
                 for (BlockPos at : List.of(floor, far, own, mid)) {
                     put(level, at, Blocks.AIR.defaultBlockState());
