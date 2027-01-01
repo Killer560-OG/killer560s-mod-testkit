@@ -4,6 +4,7 @@ import dev.testkit.harness.PacketWatch;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
@@ -12,9 +13,10 @@ import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * <b>1231-sim-ac-firsthop-*</b> (mod firsthop-reaim-1231). A trip planned ahead from a landing 0.05 up, flown once he has
- * settled: its first look can miss from there. {@code settle}: the look misses and only the fine aim still sees the
- * landing, so that warp must go at once and not be planned again. {@code blocked}: nothing sees the landing from where he
- * stands, so the trip is planned anew. {@code plain}: planned from exactly where he stands, as before.
+ * settled. A low wall hides the far floor up to its target block, of which only a strip {@code w} wide shows over the wall:
+ * the planned look hits the wall from where he stands. {@code settle}: the strip is too narrow for the sample points but the
+ * fine aim finds it, so that warp must go at once. {@code blocked}: nothing of the block shows, so the trip is planned
+ * anew. {@code plain}: planned from exactly where he stands, as before.
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class SimAcFirstHop1231Tests implements FabricClientGameTest {
@@ -33,14 +35,29 @@ public class SimAcFirstHop1231Tests implements FabricClientGameTest {
     }
 
     private static void flight(ClientGameTestContext ctx, List<String> failures, String name, Kind kind) {
-        ctx.waitTicks(20);
-        Vec3 at = ctx.computeOnClient(mc -> mc.player.position());
-        Vec3 from = kind == Kind.PLAIN ? at : at.add(0, 0.05, 0);
-        Object[] way = ctx.computeOnClient(mc -> find(at, from, kind));
+        Vec3 base = ctx.computeOnClient(mc -> mc.player.position());
+        int x = (int) Math.floor(base.x);
+        int y = (int) Math.floor(base.y) + 40;
+        int edge = (int) Math.floor(base.z);   // the far face of the wall
+        platform(ctx, x, y, edge);
+        Object[] way = null;
+        Vec3 at = null;
+        for (double w : widths(kind)) {
+            Vec3 stand = new Vec3(x + 0.5, y, edge - back(w));
+            place(ctx, stand);
+            at = ctx.computeOnClient(mc -> mc.player.position());
+            Vec3 here = at;
+            way = ctx.computeOnClient(mc -> look(here, kind == Kind.PLAIN ? here : here.add(0, 0.05, 0),
+                    new BlockPos(x, y - 1, edge + FAR - 1), kind, name));
+            if (way != null) {
+                break;
+            }
+        }
         if (way == null) {
-            failures.add("setup: no landing of kind " + kind + " from " + at);
+            failures.add("setup: no stand behind the wall gives kind " + kind);
             return;
         }
+        Vec3 from = kind == Kind.PLAIN ? at : at.add(0, 0.05, 0);
         BlockPos goal = (BlockPos) way[0];
         AtomicReference<String> done = new AtomicReference<>();
         long mark = LogTap.mark();
@@ -86,41 +103,87 @@ public class SimAcFirstHop1231Tests implements FabricClientGameTest {
         }
     }
 
-    /** A landing {@code from} sees that fits {@code kind} from {@code at}: {block, yaw, pitch}; null when none. */
-    static Object[] find(Vec3 at, Vec3 from, Kind kind) {
-        double eh = (Double) ModUnderTest.staticCall(SimAcAudit1216Kit.TP, "eyeHeight", new Class<?>[]{boolean.class},
+    /** How far past the wall's far face the target block ends. */
+    static final int FAR = 12;
+
+    /** The strip widths (seen from where he stands) tried for {@code kind}, first fit taken. */
+    static double[] widths(Kind kind) {
+        return switch (kind) {
+            case SETTLE -> new double[]{0.04, 0.03, 0.06, 0.02, 0.09, 0.012, 0.12};
+            case BLOCKED -> new double[]{-0.1, -0.3};
+            case PLAIN -> new double[]{0.5};
+        };
+    }
+
+    /** How far behind the wall's far face he stands for {@code w} of the target block to show over its 1-block top. */
+    static double back(double w) {
+        return (FAR - w) * (eyeHeight() - 1);
+    }
+
+    private static double eyeHeight() {
+        return (Double) ModUnderTest.staticCall(SimAcAudit1216Kit.TP, "eyeHeight", new Class<?>[]{boolean.class},
                 new Object[]{true});
+    }
+
+    /** Client thread. The look from {@code from} onto {@code goal} when it fits {@code kind} from {@code at}: {block, yaw,
+     *  pitch}; else null. */
+    static Object[] look(Vec3 at, Vec3 from, BlockPos goal, Kind kind, String name) {
         double range = (Double) ModUnderTest.staticCall(SimAcAudit1216Kit.EXEC, "hopRange", new Class<?>[]{},
                 new Object[]{});
-        Vec3 eye = at.add(0, eh, 0);
-        java.util.Set<BlockPos> tried = new java.util.HashSet<>();
-        for (int pitch = 2; pitch <= 80; pitch++) {
-            for (int yaw = 0; yaw < 360; yaw++) {
-                BlockPos l = landing(from.add(0, eh, 0), yaw, pitch);
-                if (l == null) {
-                    continue;
-                }
-                double d = Vec3.atCenterOf(l).distanceTo(at);
-                if (d < 4 || d > 40) {
-                    continue;
-                }
-                if (kind == Kind.PLAIN) {
-                    return new Object[]{l, (float) yaw, (float) pitch};
-                }
-                if (l.equals(landing(eye, yaw, pitch)) || !tried.add(l)
-                        || ModUnderTest.staticCall(SimAcAudit1216Kit.TP, "getEtherwarpDirection", new Class<?>[]{Vec3.class,
-                        BlockPos.class, double.class}, new Object[]{eye, l, range + 1.0}) != null) {
-                    continue;
-                }
-                Object fine = ModUnderTest.staticCall(SimAcAudit1216Kit.TP, "reaim", new Class<?>[]{Vec3.class,
-                        BlockPos.class, double.class, float.class, float.class},
-                        new Object[]{eye, l, range + 1.0, (float) yaw, (float) pitch});
-                if ((fine != null) == (kind == Kind.SETTLE)) {
-                    return new Object[]{l, (float) yaw, (float) pitch};
-                }
-            }
+        Vec3 eye = at.add(0, eyeHeight(), 0);
+        Object planned = ModUnderTest.staticCall(SimAcAudit1216Kit.TP, "getEtherwarpDirection", new Class<?>[]{Vec3.class,
+                BlockPos.class, double.class}, new Object[]{from.add(0, eyeHeight(), 0), goal, range + 1.0});
+        if (planned == null) {
+            System.out.println("[" + name + "] " + kind + ": " + goal.toShortString() + " not seen from " + from);
+            return null;
         }
-        return null;
+        float yaw = (Float) ModUnderTest.call(planned, "yaw", new Class<?>[]{}, new Object[]{});
+        float pitch = (Float) ModUnderTest.call(planned, "pitch", new Class<?>[]{}, new Object[]{});
+        boolean lands = goal.equals(landing(eye, yaw, pitch));
+        boolean coarse = ModUnderTest.staticCall(SimAcAudit1216Kit.TP, "getEtherwarpDirection", new Class<?>[]{Vec3.class,
+                BlockPos.class, double.class}, new Object[]{eye, goal, range + 1.0}) != null;
+        boolean fine = ModUnderTest.staticCall(SimAcAudit1216Kit.TP, "reaim", new Class<?>[]{Vec3.class, BlockPos.class,
+                double.class, float.class, float.class}, new Object[]{eye, goal, range + 1.0, yaw, pitch}) != null;
+        System.out.println("[" + name + "] " + kind + ": from " + at + " onto " + goal.toShortString()
+                + ": planned look lands " + lands + ", sample points " + coarse + ", fine aim " + fine);
+        boolean fits = switch (kind) {
+            case SETTLE -> !lands && !coarse && fine;
+            case BLOCKED -> !lands && !coarse && !fine;
+            case PLAIN -> lands;
+        };
+        return fits ? new Object[]{goal, yaw, pitch} : null;
+    }
+
+    /** A stone floor under {@code y} with air over it and a wall one high across it, its far face at {@code edge}. */
+    private static void platform(ClientGameTestContext ctx, int x, int y, int edge) {
+        ctx.runOnClient(mc -> {
+            var server = mc.getSingleplayerServer();
+            server.execute(() -> {
+                for (int bx = x - 3; bx <= x + 3; bx++) {
+                    for (int bz = edge - 10; bz <= edge + FAR + 3; bz++) {
+                        for (int by = y - 1; by <= y + 5; by++) {
+                            boolean stone = by == y - 1 || by == y && bz == edge - 1;
+                            server.overworld().setBlockAndUpdate(new BlockPos(bx, by, bz),
+                                    (stone ? Blocks.STONE : Blocks.AIR).defaultBlockState());
+                        }
+                    }
+                }
+            });
+        });
+        BlockPos wall = new BlockPos(x, y, edge - 1);
+        ctx.waitFor(mc -> mc.level.getBlockState(wall).is(Blocks.STONE), 200);
+        ctx.waitTicks(20);
+    }
+
+    private static void place(ClientGameTestContext ctx, Vec3 feet) {
+        ctx.runOnClient(mc -> {
+            var server = mc.getSingleplayerServer();
+            java.util.UUID me = mc.player.getUUID();
+            server.execute(() -> server.getPlayerList().getPlayer(me).teleportTo(server.overworld(), feet.x, feet.y,
+                    feet.z, java.util.Set.of(), 0f, 0f, false));
+        });
+        ctx.waitFor(mc -> mc.player.onGround() && mc.player.position().distanceTo(feet) < 0.1, 200);
+        ctx.waitTicks(20);
     }
 
     private static BlockPos landing(Vec3 eye, float yaw, float pitch) {

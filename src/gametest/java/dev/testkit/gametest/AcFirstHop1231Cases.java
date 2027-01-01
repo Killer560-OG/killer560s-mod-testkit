@@ -9,7 +9,6 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.Random;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
@@ -39,32 +38,41 @@ final class AcFirstHop1231Cases {
         boolean hits = act == SameTick.Act.ATTACK;
         GrimAutoRoutesTests.resetRoutes(ctx);
         GrimAutoRoutesTests.arena(ctx, false);
-        // Posts all round him: their edges leave slivers of the blocks behind.
-        Map<int[], String> posts = new LinkedHashMap<>();
+        // The sim case's low wall, across the arena: its far face at relative z 11, the target block the last of FAR behind.
+        Map<int[], String> wall = new LinkedHashMap<>();
         Map<int[], String> gone = new LinkedHashMap<>();
-        Random r = new Random(1231);
-        for (int i = 0; i < 70; i++) {
-            int x = 4 + r.nextInt(23);
-            int z = 4 + r.nextInt(23);
-            if (Math.abs(x - 15) < 2 && Math.abs(z - 15) < 2) {
-                continue;
-            }
-            for (int y = f + r.nextInt(3); y >= f; y--) {
-                posts.put(new int[]{x, y, z}, "minecraft:stone");
-                gone.put(new int[]{x, y, z}, "minecraft:air");
-            }
+        for (int x = 4; x <= 26; x++) {
+            wall.put(new int[]{x, f, 10}, "minecraft:stone");
+            gone.put(new int[]{x, f, 10}, "minecraft:air");
         }
         SameTick st = null;
         try {
-            GrimAutoRoutesTests.setBlocks(ctx, posts);
-            GrimAutoRoutesTests.tpRel(ctx, 15.5, 15.5, 0f, 0f);
+            GrimAutoRoutesTests.setBlocks(ctx, wall);
             ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(0));
-            ctx.waitTicks(20);
-            Vec3 at = ctx.computeOnClient(mc -> mc.player.position());
-            Vec3 from = at.add(0, 0.05, 0);
-            Object[] way = ctx.computeOnClient(mc -> SimAcFirstHop1231Tests.find(at, from,
-                    SimAcFirstHop1231Tests.Kind.SETTLE));
-            check(way != null, "setup: no landing only the fine aim sees from " + at);
+            BlockPos target = ctx.computeOnClient(mc -> {
+                Object frame = ModUnderTest.staticCall("com.killer560.hub.autoroutes.RouteCoords$Frame", "current");
+                return (BlockPos) ModUnderTest.staticCall("com.killer560.hub.autoroutes.RouteCoords", "toRealBlock",
+                        new Class<?>[]{frame.getClass(), BlockPos.class},
+                        new Object[]{frame, new BlockPos(15, f - 1, 11 + SimAcFirstHop1231Tests.FAR - 1)});
+            });
+            Vec3 at = null;
+            Vec3 from = null;
+            Object[] way = null;
+            for (double w : SimAcFirstHop1231Tests.widths(SimAcFirstHop1231Tests.Kind.SETTLE)) {
+                double back = ctx.computeOnClient(mc -> SimAcFirstHop1231Tests.back(w));
+                GrimAutoRoutesTests.tpRel(ctx, 15.5, 11 - back, 0f, 0f);
+                ctx.waitTicks(20);
+                Vec3 here = ctx.computeOnClient(mc -> mc.player.position());
+                at = here;
+                from = here.add(0, 0.05, 0);
+                way = ctx.computeOnClient(mc -> SimAcFirstHop1231Tests.look(here, here.add(0, 0.05, 0), target,
+                        SimAcFirstHop1231Tests.Kind.SETTLE, "62-argrim-1231-firsthop"));
+                if (way != null) {
+                    break;
+                }
+            }
+            check(way != null, "setup: no stand behind the wall where only the fine aim sees " + target);
+            Vec3 planFrom = from;
             if (hits) {
                 c.server().command("execute at @a[limit=1] run summon interaction ~ ~-1.5 ~ {width:5f,height:5f,"
                         + "Tags:[\"firsthophit\"]}");
@@ -87,9 +95,9 @@ final class AcFirstHop1231Cases {
                 c.server().command("execute as @a at @s run tp @s ~ ~ ~");
             }
             ctx.runOnClient(mc -> {
-                SimAcFirstHop1231Tests.go(from, goal, (Float) way[1], (Float) way[2], done);
+                SimAcFirstHop1231Tests.go(planFrom, goal, (Float) way[1], (Float) way[2], done);
                 if ("second".equals(then)) {
-                    SimAcFirstHop1231Tests.go(from, goal, (Float) way[1], (Float) way[2], done);
+                    SimAcFirstHop1231Tests.go(planFrom, goal, (Float) way[1], (Float) way[2], done);
                 }
             });
             boolean finished = GrimAutoRoutesTests.waitFor(ctx, 80, () -> done.get() != null);
