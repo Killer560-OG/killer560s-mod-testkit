@@ -71,6 +71,9 @@ final class HxNoArrows0101Cases {
         try (AutoCloseable g = () -> c.onClient(mc -> Mod.staticCall("util.SkyblockGate", "setEnabled", gate));
              AutoCloseable m = Mod.with(PUZZLES, "AutoPuzzlesMasterEnabled", true);
              AutoCloseable a = Mod.with(PUZZLES, "AutoBlazeEnabled", true);
+             AutoCloseable beams = Mod.with(PUZZLES, "AutoBeamsEnabled", true);
+             AutoCloseable melee = Mod.with(PUZZLES, "AutoBeamsMelee", false);
+             AutoCloseable ice = Mod.with(PUZZLES, "AutoIcePathEnabled", true);
              AutoCloseable b = Mod.with(PUZZLES, "AutoBlazeSecretEnabled", false);
              AutoCloseable warps = Mod.with(PUZZLES, "EtherwarpReposition", false);
              AutoCloseable d = Mod.with("puzzlesolvers.BlazeSolverConfig", "Enabled", true)) {
@@ -93,7 +96,8 @@ final class HxNoArrows0101Cases {
             c.check(due != null, "the name stand never reached the client");
             int first = drive(c, due, 40);
             c.check(first >= 1, "Auto Blaze never shot with arrows: nothing to judge");
-            c.check(planned(c, "higher blaze"), "the planner did not offer the blaze room with arrows");
+            c.check(planned(c, "higher blaze") && planned(c, "creeper beams") && planned(c, "ice path"),
+                    "the planner did not offer the puzzle rooms with arrows");
 
             c.hx().chat("QUIVER! You have run out of Flint Arrows!");
             c.hx().chat("Your quiver is now completely empty!");
@@ -102,8 +106,13 @@ final class HxNoArrows0101Cases {
             int empty = drive(c, due, 60);
             int served = c.hx().events(since, "use_item").size();
             c.check(empty == 0 && served == 0, "with the quiver empty " + empty + " volley(s), server use_item " + served);
-            c.check(!planned(c, "higher blaze") && !planned(c, "lower blaze") && !planned(c, "creeper beams")
-                    && !planned(c, "ice path"), "the planner still offers a room that needs arrows");
+            c.check(!planned(c, "higher blaze") && !planned(c, "lower blaze") && !planned(c, "creeper beams"),
+                    "the planner still offers a room that needs arrows");
+            // Auto Ice Path hits its silverfish, and melee Beams hits its lanterns: neither waits for arrows.
+            c.check(planned(c, "ice path"), "the planner left Ice Path out, which needs no arrows");
+            try (AutoCloseable hits = Mod.with(PUZZLES, "AutoBeamsMelee", true)) {
+                c.check(planned(c, "creeper beams"), "the planner left melee Beams out");
+            }
 
             c.hx().chat("QUIVER! You only have 50 Flint Arrows left!");
             c.ctx().waitTicks(5);
