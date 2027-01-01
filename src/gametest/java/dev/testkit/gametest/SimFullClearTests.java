@@ -102,10 +102,10 @@ public class SimFullClearTests implements FabricClientGameTest {
     private static final String DAP = "com.killer560.hub.autosecret.DungeonsAutopilot";
     private static final String AS_CONFIG = "com.killer560.hub.autosecret.AutoSecretConfig";
 
-    /** His flow: Blood Rush Clear, then the Dungeons Autopilot switch. Returns whether it is on. */
+    /** His flow: Blood Rush Clear (another with -PfullclearRush), then the Dungeons Autopilot switch. Returns whether it is on. */
     private static boolean dungeonsAutopilot(boolean on) {
         if (on) {
-            Object clear = ModUnderTest.enumValue(AS_CONFIG + "$BloodRush", "CLEAR");
+            Object clear = ModUnderTest.enumValue(AS_CONFIG + "$BloodRush", System.getProperty("testkit.fullclearRush", "CLEAR"));
             ModUnderTest.call(ModUnderTest.config(AS_CONFIG), "setBloodRush", new Class<?>[]{clear.getClass()},
                     new Object[]{clear});
         }
