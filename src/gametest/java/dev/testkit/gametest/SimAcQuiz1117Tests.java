@@ -94,6 +94,13 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
      * so the first warp follows the click sooner. Read off the wire.
      */
     private static final String GO = "1223-sim-acquiz-go";
+    /**
+     * quizstart-1231: {@link #PIN_RETURN}'s floor, and the first two trips to the Quiz find no way from the block he stands on (a
+     * live run: a pocket, while the floor was still being worked out). Oruo must still begin within {@link #LOSTWAY_BOUND}
+     * ticks; the origin jar counts both as walk-ins, gives the Quiz up and starts it at the end of the run.
+     */
+    private static final String LOSTWAY = "1231-sim-acquiz-lostway";
+    private static final int LOSTWAY_BOUND = 600;
     /** {@link #SECRET} with Leave Rooms Early's Quiz toggle off: it stays at the Quiz through every countdown. */
     private static final String STAY = "1225-sim-acquiz-stay";
     /**
@@ -125,7 +132,7 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
     }
 
     private static boolean isReturn(String name) {
-        return name.equals(RETURN) || name.equals(RETURN_PARTY) || name.equals(GO) || name.equals(PRESS) || name.equals(LOST) || PINS.containsKey(name);
+        return name.equals(RETURN) || name.equals(RETURN_PARTY) || name.equals(GO) || name.equals(PRESS) || name.equals(LOST) || name.equals(LOSTWAY) || PINS.containsKey(name);
     }
     private static final Pattern GAP_START = Pattern.compile("\\[AutoSecret\\] Quiz: (-?\\d+) tick\\(s\\) until question \\d opens; (?:clearing|doing)");
     private static final Pattern GAP_ROOM = Pattern.compile("(?:clearing|doing) (.+?) meanwhile \\(");
@@ -168,8 +175,9 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
         boolean stay = !Scenario.skip(STAY);
         boolean press = !Scenario.skip(PRESS);
         boolean lost = !Scenario.skip(LOST);
+        boolean lostWay = !Scenario.skip(LOSTWAY);
         if (!gap && !wait && !secret && !routes && !ret && !retParty && !pinParty && !pinRet && !pocket && !early && !noWait && !batch && !quizIce
-                && !offSpot && !mate && !anchor && !go && !stay && !press && !lost) {
+                && !offSpot && !mate && !anchor && !go && !stay && !press && !lost && !lostWay) {
             return;
         }
         if (!dev.testkit.gametest.mod.Mod.isCheat()) {
@@ -178,6 +186,7 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
             if (stay) Scenario.skipped(STAY, "Auto Secret is cheat build only");
             if (press) Scenario.skipped(PRESS, "Auto Secret is cheat build only");
             if (lost) Scenario.skipped(LOST, "Auto Secret is cheat build only");
+            if (lostWay) Scenario.skipped(LOSTWAY, "Auto Secret is cheat build only");
             if (mate) Scenario.skipped(MATE, "Auto Clear is cheat build only");
             if (wait) Scenario.skipped(WAIT, "Auto Clear is cheat build only");
             if (secret) Scenario.skipped(SECRET, "Auto Clear is cheat build only");
@@ -206,6 +215,7 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
             if (stay) Scenario.skipped(STAY, "needs real room captures and room database");
             if (press) Scenario.skipped(PRESS, "needs real room captures and room database");
             if (lost) Scenario.skipped(LOST, "needs real room captures and room database");
+            if (lostWay) Scenario.skipped(LOSTWAY, "needs real room captures and room database");
             if (mate) Scenario.skipped(MATE, "needs real room captures and room database");
             if (wait) Scenario.skipped(WAIT, "needs real room captures and room database");
             if (secret) Scenario.skipped(SECRET, "needs real room captures and room database");
@@ -290,6 +300,9 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
             if (lost) {
                 one(ctx, LOST, true);
             }
+            if (lostWay) {
+                one(ctx, LOSTWAY, true);
+            }
         } finally {
             ctx.runOnClient(mc -> mc.options.renderDistance().set(renderBefore));
         }
@@ -300,7 +313,7 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
         List<String> failures = new ArrayList<>();
         String before = System.getProperty("testkit.mobfloorCode", "");
         String pin = name.equals(EARLY) ? EARLY_PIN : PINS.get(name.equals(POCKET) || name.equals(NOWAIT) || name.equals(BATCH) || name.equals(ANCHOR) ? PIN_PARTY
-                : name.equals(GO) || name.equals(PRESS) || name.equals(LOST) ? PIN_RETURN : name);
+                : name.equals(GO) || name.equals(PRESS) || name.equals(LOST) || name.equals(LOSTWAY) ? PIN_RETURN : name);
         boolean pinned = pin != null && before.isBlank();
         if (pinned) {
             System.setProperty("testkit.mobfloorCode", pin);
@@ -554,6 +567,10 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
             }
             return;
         }
+        if (name.equals(LOSTWAY)) {
+            lostWay(ctx, failures);
+            return;
+        }
         if (name.equals(MATE)) {
             mate(ctx, failures);
             return;
@@ -726,6 +743,50 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
         Object layout = ModUnderTest.staticCall("com.killer560.hub.livemap.DungeonLayout", "capture");
         int here = (Integer) ModUnderTest.call(layout, "currentRoom", new Class<?>[]{}, new Object[]{});
         return here < 0 ? null : (String) ModUnderTest.call(layout, "name", new Class<?>[]{int.class}, new Object[]{here});
+    }
+
+    private static void lostWay(ClientGameTestContext ctx, List<String> failures) {
+        ctx.waitFor(mc -> (Boolean) ModUnderTest.staticCall("com.killer560.hub.roomsim.SimRun", "hasStarted"), 400);
+        long mark = LogTap.mark();
+        if (!Boolean.TRUE.equals(ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS, "startAutopilot")))) {
+            failures.add("the Autopilot refused to start");
+            return;
+        }
+        int failed = 0;
+        int secondAt = -1;
+        int begunAt = -1;
+        for (int t = 1; t <= 2400 && begunAt < 0 && (secondAt < 0 || t - secondAt <= LOSTWAY_BOUND); t++) {
+            ctx.waitTicks(1);
+            if (failed < 2 && ctx.computeOnClient(SimAcQuiz1117Tests::loseTheWay)) {
+                failed++;
+                println(LOSTWAY, "trip " + failed + " to the Quiz found no way, tick " + t);
+                secondAt = failed == 2 ? t : -1;
+            }
+            if (ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(QUIZ_STATE, "started"))) {
+                begunAt = t;
+            }
+        }
+        boolean gaveUp = LogTap.since(mark).stream().anyMatch(l -> l.contains("[AutoSecret] Quiz: Oruo never began after"));
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(AS, "stop", new Class<?>[]{String.class, boolean.class},
+                new Object[]{"test over", true}));
+        println(LOSTWAY, "RESULT " + failed + " trip(s) found no way; Oruo began " + (begunAt < 0 ? "never"
+                : begunAt - secondAt + " tick(s) after the second") + "; given up: " + gaveUp);
+        if (failed < 2) {
+            failures.add("setup: only " + failed + " trip(s) to the Quiz could be failed");
+        } else if (begunAt < 0 || gaveUp) {
+            failures.add("two trips that found no way, and the Quiz was " + (gaveUp ? "given up" : "not begun within " + LOSTWAY_BOUND + " ticks"));
+        }
+    }
+
+    /** A trip to the Quiz is under way: it ends as one that found no path. */
+    private static boolean loseTheWay(Minecraft mc) {
+        if (!"Quiz".equals(dev.testkit.gametest.mod.Mod.field("autosecret.AutoSecretFeature", "target"))
+                || !"TRAVEL".equals(String.valueOf(dev.testkit.gametest.mod.Mod.field("autosecret.AutoSecretFeature", "phase")))) {
+            return false;
+        }
+        dev.testkit.gametest.mod.Mod.staticCall("modules.Activities", "stop", "mapwarps", "");
+        dev.testkit.gametest.mod.Mod.staticCall("autosecret.AutoSecretFeature", "tripFailed", "no etherwarp path");
+        return true;
     }
 
     private static void mate(ClientGameTestContext ctx, List<String> failures) {
