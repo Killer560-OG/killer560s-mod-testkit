@@ -113,6 +113,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxDoorAura1213Cases.register(s); // dooraura-1213
                     HxDoorMoved1226Cases.register(s);
                     HxChestLockedCases.register(s); // chestwp-1212
+                    HxServerBrand1231Cases.register(s); // 1231-hx-brand-* (mod report-server-1231)
                     HxTttLever1225Cases.register(s);
                     HxWeirdos4TickCases.register(s); // weirdos-4tick-1227
                     HxTttLeave1226Cases.register(s);
