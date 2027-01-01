@@ -1,5 +1,6 @@
 package dev.testkit.gametest;
 
+import com.google.gson.JsonObject;
 import dev.testkit.gametest.SimAutoCryptPrince1225Tests.Line;
 import dev.testkit.harness.Report;
 import dev.testkit.harness.SuiteVerdict;
@@ -21,19 +22,22 @@ import java.util.Map;
  *   <li>1231-sim-gapdoor-ttt: the door is on its way out before the game is over. On the base he stands through every reply and opens it
  *       after the game. Its detail has the tick X is reached, for the two jars to be compared.</li>
  *   <li>1231-sim-gapdoor-nokey: the key never comes before the game is over: no trip to the door in a wait.</li>
+ *   <li>1231-sim-planahead-clear: K has a route and a mob stands in the room below it: the path to that mob is planned while the
+ *       route runs, so it is the one taken. On the base the path planned was to the room's tile and the trip searched again.</li>
  * </ul>
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class SimGapDoor1231Tests implements FabricClientGameTest {
     private static final String TTT = "1231-sim-gapdoor-ttt";
     private static final String NOKEY = "1231-sim-gapdoor-nokey";
+    private static final String AHEAD = "1231-sim-planahead-clear";
     private static final int DOOR = 3;
     private static final String SIM = "com.killer560.hub.roomsim.";
     private static final String AS = "com.killer560.hub.autosecret.AutoSecretFeature";
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
-        for (String name : List.of(TTT, NOKEY)) {
+        for (String name : List.of(TTT, NOKEY, AHEAD)) {
             if (System.getProperty("testkit.scenario", "").isBlank() || Scenario.skip(name)) {
                 continue;
             }
@@ -73,7 +77,7 @@ public class SimGapDoor1231Tests implements FabricClientGameTest {
     private static String body(ClientGameTestContext ctx, String name, List<String> bad) {
         List<String> ones = ctx.computeOnClient(mc -> SimApDoorLeave1225Tests.LIKED.stream()
                 .filter(SimApDoorLeave1225Tests::oneCell).toList());
-        if (ones.size() < 2) {
+        if (ones.size() < 3) {
             bad.add("the premise failed: one-cell rooms " + ones);
             return "";
         }
@@ -81,8 +85,10 @@ public class SimGapDoor1231Tests implements FabricClientGameTest {
         drawn.put(0, "Entrance");
         drawn.put(1, ones.get(0));
         drawn.put(2, ones.get(1));
-        drawn.put(7, "Tic Tac Toe");
+        boolean ahead = name.equals(AHEAD);
+        drawn.put(7, ahead ? ones.get(2) : "Tic Tac Toe");
         String behind = ones.get(1);
+        String mobs = ahead ? ones.get(2) : behind;
         ctx.runOnClient(mc -> {
             mc.options.renderDistance().set(16);
             ModUnderTest.staticCall(SIM + "SimState", "enter", new Class<?>[]{String.class}, new Object[]{"gametest"});
@@ -111,7 +117,7 @@ public class SimGapDoor1231Tests implements FabricClientGameTest {
         ctx.waitTicks(20);
         SimAutoClearTests.Room x = null;
         for (SimAutoClearTests.Room r : SimAutoClearTests.floor(ctx)) {
-            if (r.name().equals(behind)) {
+            if (r.name().equals(mobs)) {
                 x = r;
             } else if (r.mob()) {
                 ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM + "SimRoomState", "markCleared", new Class<?>[]{String.class},
@@ -127,6 +133,9 @@ public class SimGapDoor1231Tests implements FabricClientGameTest {
             return "";
         }
         SimAutoClearTests.setMode(ctx, "ANY_MOB_ROOM", "HYPERION");
+        if (ahead) {
+            return ahead(ctx, name, ones.get(0), mobs, bad);
+        }
         SimAutopilotTests.writeRoutes(ctx, Map.of());
         ctx.runOnClient(mc -> SimAutoCryptPrince1225Tests.configure(false, true, "SOLO_300"));
         boolean[] dropped = {false};
@@ -164,6 +173,39 @@ public class SimGapDoor1231Tests implements FabricClientGameTest {
             bad.add("he stood through the replies with the key in hand and the door shut");
         } else if (name.equals(NOKEY) && (wait >= 0 || at[0] < overTick)) {
             bad.add("he went to the door without a key");
+        }
+        return said;
+    }
+
+    private static String ahead(ClientGameTestContext ctx, String name, String routed, String mobs, List<String> bad) {
+        SimAutoSecretTests.Room k = ctx.computeOnClient(SimAutoSecretTests::readRooms).stream().filter(r -> r.name().equals(routed))
+                .findFirst().orElse(null);
+        JsonObject route = k == null ? null : SimAutoSecretTests.routeFor(ctx, k);
+        if (route == null) {
+            bad.add("the premise failed: no route for " + routed);
+            return "";
+        }
+        SimAutopilotTests.writeRoutes(ctx, Map.of(routed, route));
+        ctx.runOnClient(mc -> SimAutoCryptPrince1225Tests.configure(false, false, "SOLO_300"));
+        List<Line> log = SimAutoCryptPrince1225Tests.run(ctx, name, "", 1200, false, bad,
+                l -> SimAutoCryptPrince1225Tests.at(l, 0, "[Sim] room cleared: " + mobs + " (") >= 0);
+        int done = SimAutoCryptPrince1225Tests.at(log, 0, "[AutoSecret] route " + routed + " finished");
+        int clear = SimAutoCryptPrince1225Tests.at(log, 0, "[Sim] room cleared: " + mobs + " (");
+        for (Line l : log) {
+            if (l.text().contains("[Path]") || l.text().contains("planning its clear") || l.text().contains("planning ahead")) {
+                System.out.println("[" + name + "] " + l.tick() + " " + l.text().replaceAll("^.*?(?=\\[(Path|AutoClear|AutoSecret)\\])", ""));
+            }
+        }
+        if (done < 0 || clear < done) {
+            bad.add("the premise failed: the route ended at line " + done + ", " + mobs + " cleared at " + clear);
+            return "";
+        }
+        int ran = SimAutoCryptPrince1225Tests.at(log, done, "[Path] running ");
+        int missed = SimAutoCryptPrince1225Tests.at(log, done, "the path planned ahead was for ");
+        String said = "route over at tick " + log.get(done).tick() + ", first trip after it at " + (ran < 0 ? -1 : log.get(ran).tick())
+                + ": " + (ran < 0 ? "" : log.get(ran).text().replaceAll("^.*?\\[Path\\] ", ""));
+        if (ran < 0 || missed >= 0 && missed < ran || !log.get(ran).text().contains("planned ahead")) {
+            bad.add("the trip to the mob was searched again, not the one planned ahead");
         }
         return said;
     }
