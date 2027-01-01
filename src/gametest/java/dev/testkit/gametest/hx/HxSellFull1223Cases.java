@@ -64,9 +64,10 @@ import static dev.testkit.gametest.hx.HxKit.*;
  *   <li>1228-hx-sellfull-full: no slot free with a zombie in sight sells at once (two free still waits).</li>
  *   <li>1228-hx-sellfull-room: it sells while there is still room for the next room's item secrets.</li>
  *   <li>1228-hx-sellfull-wait: a long wait (the Quiz's countdown) sells already at 10 free slots; a short one does not.</li>
- *   <li>1231-hx-sellfull-enough: 26 stacks of the list and two slots free with three secrets left on the floor: only the stacks
- *       those secrets need are sold, at least 40 ticks sooner than all 26 with the secrets left unknown, and a later step
- *       sells again. A jar that always sells everything fails.</li>
+ *   <li>1231-hx-sellfull-enough: 26 stacks of the list and two slots free, three secrets and no room left on the floor, a run start
+ *       sale behind it: only the stacks the rest of the run needs are sold, at least 25 ticks sooner than all 26, and a later
+ *       step sells again. All 26 go with the secrets left unknown, without Sell at Run Start, before this run had its start
+ *       sale, and with ten rooms left. A jar that always sells everything fails.</li>
  *   <li>1228-hx-sellfull-pace: its visit clicks at Auto Sell's Min wait, never the random slower ticks.</li>
  * </ul>
  * Sell at Run Start (mod sell-at-start-1227), Dungeons Autopilot really armed in a dungeon that has not started:
@@ -483,33 +484,54 @@ final class HxSellFull1223Cases {
             stage1228(c);
             setPace(c, 2, 2);
             fill(c, 26, 2);
-            int[] all = timedSale(c, 0, 0);
+            int[] all = timedSale(c, 0, 0, 0);
+            startSale(c, false, true);
             fill(c, 26, 2);
-            int[] some = timedSale(c, 50, 47);
+            int off = timedSale(c, 50, 47, 0)[0];
+            startSale(c, true, false);
+            fill(c, 26, 2);
+            int none = timedSale(c, 50, 47, 0)[0];
+            startSale(c, true, true);
+            fill(c, 26, 2);
+            int rooms = timedSale(c, 50, 47, 10)[0];
+            c.check(off == 26 && none == 26 && rooms == 26, "want all 26 stacks sold without Sell at Run Start, without its sale"
+                    + " this run and with ten rooms left, got " + off + ", " + none + " and " + rooms);
+            fill(c, 26, 2);
+            int[] some = timedSale(c, 50, 47, 0);
             int free = c.onClient(mc -> space(mc, "free"));
             c.note("secrets left unknown: " + all[0] + " stack(s) in " + all[1] + " tick(s); three left: " + some[0] + " in "
                     + some[1] + ", " + free + " slot(s) free");
             c.check(all[0] == 26, "secrets left unknown: want all 26 stacks sold, got " + all[0]);
-            c.check(some[0] >= 5 && some[0] <= 10 && free >= 3 + 2, "three secrets left: want the 5 to 10 stacks they need sold, got "
+            c.check(some[0] >= 15 && some[0] <= 18 && free >= 3 + 12 + 2, "three secrets left: want the 15 to 18 stacks the rest needs sold, got "
                     + some[0] + " with " + free + " free");
-            c.check(all[1] - some[1] >= 40, "the smaller sale saved only " + (all[1] - some[1]) + " tick(s)");
+            c.check(all[1] - some[1] >= 25, "the smaller sale saved only " + (all[1] - some[1]) + " tick(s)");
             c.check(c.onClient(mc -> mc.player.containerMenu == mc.player.inventoryMenu), "the Trades menu was left open");
             // What it left is no stack the menu refused: full again, the next step sells again.
             fill(c, 26 - some[0], 2);
-            int[] again = timedSale(c, 50, 47);
+            int[] again = timedSale(c, 50, 47, 0);
             c.check(again[0] >= 5, "nearly full again with stacks it had left: sold " + again[0]);
         } finally {
             setPace(c, was[0], was[1]);
+            startSale(c, false, false);
             clean(c);
         }
     }
 
+    /** Sell at Run Start's switch, and whether this run had its sale. */
+    private static void startSale(Session c, boolean on, boolean done) {
+        c.onClient(mc -> {
+            Mod.set(AS, "setSellAtRunStart", on);
+            Mod.setField(SELL, "startDone", done);
+            return null;
+        });
+    }
+
     /** One step's sale with the score calculator reading this many secrets. @return {stacks the server sold, ticks the step was held}. */
-    private static int[] timedSale(Session c, int secrets, int found) {
+    private static int[] timedSale(Session c, int secrets, int found, int roomsLeft) {
         int sales = count(c, "sales");
         int sold = soldEvents(c);
         c.check(c.onClient(mc -> {
-            score(secrets, found);
+            score(secrets, found, roomsLeft);
             return (Boolean) Mod.staticCall(SELL, "holdsStep", mc, false);
         }), "two free slots and a full list: the step was not held");
         int ticks = 0;
@@ -521,7 +543,7 @@ final class HxSellFull1223Cases {
         return new int[]{soldEvents(c) - sold, ticks};
     }
 
-    private static void score(int secrets, int found) {
+    private static void score(int secrets, int found, int roomsLeft) {
         try {
             for (String kind : new String[]{"Inputs", "Result"}) {
                 Class<?> type = Class.forName("com.killer560.hub.scorecalc.ScoreCalculator$" + kind);
@@ -532,6 +554,8 @@ final class HxSellFull1223Cases {
                     types[i] = parts[i].getType();
                     String name = parts[i].getName();
                     args[i] = name.equals("totalSecrets") ? secrets : name.equals("secretsFound") ? found
+                            : name.equals("secretsPercent") ? (secrets == 0 ? 0.0 : 100.0 * found / secrets)
+                            : name.equals("totalRooms") ? 30 : name.equals("completedRooms") ? 30 - roomsLeft
                             : types[i] == String.class ? "F7" : java.lang.reflect.Array.get(java.lang.reflect.Array.newInstance(types[i], 1), 0);
                 }
                 var make = type.getDeclaredConstructor(types);
