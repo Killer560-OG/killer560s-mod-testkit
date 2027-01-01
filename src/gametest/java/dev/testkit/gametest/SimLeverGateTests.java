@@ -710,7 +710,7 @@ public class SimLeverGateTests implements FabricClientGameTest {
         return (T) box.get()[0];
     }
 
-    private static void teardown(ClientGameTestContext ctx) {
+    static void teardown(ClientGameTestContext ctx) {
         ctx.runOnClient(mc -> {
             try {
                 ModUnderTest.staticCall(SIM_STATE, "leave", new Class<?>[]{}, new Object[]{});
