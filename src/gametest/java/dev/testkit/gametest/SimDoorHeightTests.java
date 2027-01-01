@@ -482,7 +482,7 @@ public class SimDoorHeightTests implements FabricClientGameTest {
         }
     }
 
-    private static void build(ClientGameTestContext ctx, String code) {
+    static void build(ClientGameTestContext ctx, String code) {
         long before = Scenario.simBuildCount(ctx);
         long mark = LogTap.mark();
         ctx.runOnClient(mc -> mc.execute(() -> ModUnderTest.staticCall(BUILDER, "build",
@@ -501,11 +501,11 @@ public class SimDoorHeightTests implements FabricClientGameTest {
         }
     }
 
-    private record Check(List<String> lines, List<String> failures, int doors) {
+    record Check(List<String> lines, List<String> failures, int doors) {
     }
 
     /** Every door of {@code room} on the built floor, read on the server thread from the server's level. */
-    private static Check check(ClientGameTestContext ctx, String code, String room) {
+    static Check check(ClientGameTestContext ctx, String code, String room) {
         AtomicReference<Object> out = new AtomicReference<>();
         ctx.runOnClient(mc -> {
             Object decoded = ModUnderTest.staticCall("com.killer560.hub.roomsim.MapCode", "decode",
@@ -785,7 +785,7 @@ public class SimDoorHeightTests implements FabricClientGameTest {
         return s.equals("cave_air") || s.equals("void_air") ? "air" : s;
     }
 
-    private static void teardown(ClientGameTestContext ctx) {
+    static void teardown(ClientGameTestContext ctx) {
         ctx.runOnClient(mc -> {
             try {
                 ModUnderTest.staticCall(SIM_STATE, "leave", new Class<?>[]{}, new Object[]{});

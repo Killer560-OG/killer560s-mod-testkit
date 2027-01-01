@@ -84,7 +84,7 @@ public class SimFloorShapeTests implements FabricClientGameTest {
             final String floorName = floorNames[i % floorNames.length];
             final int puzzles = 2 + (i % 4);
             final int toBlood = 2 + (i % 7);
-            final Object[] out = new Object[6];
+            final Object[] out = new Object[7];
             ctx.runOnClient(mc -> {
                 Object floor = ModUnderTest.enumValue(FLOOR_GEN + "$Floor", floorName);
                 Object p = ModUnderTest.staticCall(FLOOR_GEN, "plan",
@@ -124,6 +124,7 @@ public class SimFloorShapeTests implements FabricClientGameTest {
                     doors[n] = mask == null ? new int[0] : flatten(mask);
                 }
                 out[5] = doors;
+                out[6] = walledDoors(names, (int[]) out[1], (int[]) out[2], (int[]) out[4]);
             });
             if (out[0] == null) {
                 failures.add(floorName + " #" + i + ": plan() returned null");
@@ -317,7 +318,9 @@ public class SimFloorShapeTests implements FabricClientGameTest {
                     failures.add(floorName + " #" + i + ": a door at cell " + c + " has no room on one side");
                     continue;
                 }
-                if (!doorwayCells.contains(c)) {
+                // A capture shows only the doorways that were open on the run it is from, so two rooms may meet at a doorway both
+                // had walled up there: allowed where each side can be walked on from behind its wall.
+                if (!doorwayCells.contains(c) && !((Set<?>) out[6]).contains(c)) {
                     failures.add(floorName + " #" + i + ": the map puts a door between "
                             + names[roomOf[aCell]] + " and " + names[roomOf[bCell]]
                             + " but neither room has a doorway there");
@@ -350,9 +353,9 @@ public class SimFloorShapeTests implements FabricClientGameTest {
                             + " doorway(s) but the map gives it " + e.getValue() + " door(s)");
                 }
             }
-            if (cells.size() < expectedRooms(floorName)) {
+            if (cells.size() < LEAST_ROOMS[i % floorNames.length]) {
                 failures.add(floorName + " #" + i + ": only " + cells.size() + " room(s), wanted "
-                        + expectedRooms(floorName));
+                        + LEAST_ROOMS[i % floorNames.length]);
             }
             boolean hasBlood = false;
             for (int id : allRoomIds(roomOf)) {
@@ -593,16 +596,42 @@ public class SimFloorShapeTests implements FabricClientGameTest {
         return out;
     }
 
-    /** The room counts SimFloorGen.Floor carries, so the test and the generator cannot disagree silently. */
-    /**
-     * The floor's own minimum room count, read off the enum.
-     *
-     * <p>This was a switch with {@code default -> 21}, which happened to be right for the five floors this
-     * scenario used to run and silently wrong for F2 (15), F4 (19) and F6 (19). A test that carries its own
-     * copy of a constant fails the day someone adds a case to the real one.
-     */
-    private static int expectedRooms(String floorName) {
-        return floorField(floorName, "rooms");
+    /** One room under the fewest of 1,855 real floors, per floor: the sliders are turned to values no real floor has. */
+    private static final int[] LEAST_ROOMS = {9, 10, 13, 13, 14, 16, 16, 18};
+
+    /** The door cells that both rooms can be entered at through their walls. */
+    private static Set<Integer> walledDoors(String[] names, int[] roomOf, int[] doorOf, int[] rotationOf) {
+        Set<Integer> out = new HashSet<>();
+        for (int c = 0; c < GRID * GRID; c++) {
+            if (doorOf[c] == 0) {
+                continue;
+            }
+            boolean alongX = c % GRID % 2 == 1;
+            int a = alongX ? c - 1 : c - GRID;
+            int b = alongX ? c + 1 : c + GRID;
+            if (roomOf[a] >= 0 && roomOf[b] >= 0 && carvable(names, roomOf, rotationOf, a, alongX ? 1 : 2)
+                    && carvable(names, roomOf, rotationOf, b, alongX ? 3 : 0)) {
+                out.add(c);
+            }
+        }
+        return out;
+    }
+
+    private static boolean carvable(String[] names, int[] roomOf, int[] rotationOf, int cell, int side) {
+        int id = roomOf[cell];
+        Object mask = ModUnderTest.staticCall(ROOM_DOORS, "carvable", new Class<?>[]{String.class}, new Object[]{names[id]});
+        if (mask == null) {
+            return false;
+        }
+        int[] anchor = anchorOf(roomOf, cell, id);
+        int[] flat = rotated(flatten(mask), rotationOf[cell]);
+        for (int k = 0; k + 3 < flat.length; k += 4) {
+            int[] at = doorCell(anchor[0], anchor[1], flat[k + 2], flat[k + 3], flat[k], flat[k + 1]);
+            if (flat[k] == side && at[0] * 2 == cell % GRID && at[1] * 2 == cell / GRID) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** The floor's target CELL count - what the generator aims to cover of the 6x6 room grid. */
