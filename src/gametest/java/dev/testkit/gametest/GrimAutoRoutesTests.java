@@ -2154,7 +2154,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             standInRoom(hx);
             scanAfresh(ctx, hx);
             check(waitFor(ctx, 300, () -> frameIs(ctx, "New Trap")), "New Trap was not identified: " + frameString(ctx));
-            c.server().command("clear @p minecraft:ender_pearl");
+            hx.call("give", "slot", 5, "count", 16, "stack", "minecraft:ender_pearl[custom_data={id:\"ENDER_PEARL\"}]");
             double[] at = ctx.computeOnClient(mc -> {
                 Object frame = ModUnderTest.staticCall(FRAME, "current");
                 Vec3 v = (Vec3) ModUnderTest.staticCall(COORDS, "toReal", new Class<?>[]{frame.getClass(), double.class,
