@@ -443,6 +443,29 @@ public final class Scenario {
         return scenario;
     }
 
+    /**
+     * Wait until the server has stopped teleporting him. GrimAC teleports a player again on every movement packet until he
+     * has loaded the chunk he stands in; walking off in the middle of that draws one Simulation .150944, mod or no mod
+     * (0101-tpwalk). Standing still sends one position packet a second, so 25 quiet ticks hold at least one.
+     */
+    public static void settle(ClientGameTestContext ctx) {
+        if ("0".equals(System.getenv("TESTKIT_SETTLE"))) {
+            return; // 0101-tpwalk's control: the old way
+        }
+        int seen = dev.testkit.harness.PacketTrace.teleportsIn;
+        for (int quiet = 0, t = 0; quiet < 25; quiet++, t++) {
+            if (t == 400) {
+                System.out.println("[settle] the server was still teleporting him after 400 ticks");
+                return;
+            }
+            ctx.waitTick();
+            if (dev.testkit.harness.PacketTrace.teleportsIn != seen) {
+                seen = dev.testkit.harness.PacketTrace.teleportsIn;
+                quiet = -1;
+            }
+        }
+    }
+
     /** Whether the client is still in this server's world. */
     public boolean connected() {
         return ctx.computeOnClient(mc -> mc.player != null && mc.level != null);
