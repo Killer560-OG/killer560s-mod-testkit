@@ -7094,13 +7094,15 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             long second = LogTap.mark();
             tpRelY(ctx, x, y, z, boomYaw, boomPitch);
             int skipped = waitLog(ctx, second, 100, "it blew its wall earlier this run");
-            int done = waitLog(ctx, second, 200, "Node #2 CRYPT: already done", "up, moving on", "nothing to kill",
+            // Done either way: by the kill run 1 remembered, or by its boom's wall being gone with no crypt mob left.
+            int done = waitLog(ctx, second, 200, "Node #2 CRYPT: its crypts were already killed earlier this run",
+                    "Node #2 CRYPT: already done", "up, moving on", "nothing to kill",
                     "Node #2 CRYPT: every crypt mob", "Stopped");
             ctx.waitTicks(10);
             println(name + " run 2: boom skipped " + (skipped == 0) + ", crypt end " + done + ", gave up "
                     + logHas(second, "gave up on") + ", use held " + logHas(second, "CRYPT: use key held down"));
             check(skipped == 0, "premise: run 2 did not skip the blown boom");
-            check(done == 0 && !logHas(second, "gave up on") && !logHas(second, "CRYPT: use key held down"),
+            check((done == 0 || done == 1) && !logHas(second, "gave up on") && !logHas(second, "CRYPT: use key held down"),
                     name + " run 2: the crypt node did not count its crypt as done (end " + done + ")");
         } finally {
             stopRoute(ctx);
