@@ -10,9 +10,9 @@ import static dev.testkit.gametest.hx.HxKit.*;
 
 /**
  * Auto Superboom "Also When In Blast Range" (superboom-range-1118), cheat jar only. He clicks a plain stone block B at
- * 17,120,129 (north face centered, the Superboom lands at 17.5,120.5,129.0); a target (cracked brick or a crypt lid) sits
- * at an offset from B. The mod's reach is radius 3 from that point to the target's box (SimItems.inReach): inside the
- * swap goes out (server sees held=2), outside nothing does.
+ * 17,120,129 (north face, the Superboom goes off in the block before it, 17.5,120.5,128.5); a target (a 2x2x2 cracked wall or
+ * a crypt lid) sits at an offset from B. A block is in reach when its low corner is within 3 of that point, as recorded on
+ * Hypixel (DashModel.boomInReach): inside the swap goes out (server sees held=2), outside nothing does.
  * <ul>
  *   <li>1118-superboom-range-wall / -crypt: every offset, in and out, the edge included.</li>
  *   <li>1118-superboom-range-off: switch OFF, an in-range click does nothing; a direct cracked click still swaps.</li>
@@ -24,10 +24,10 @@ final class HxSuperboomRange1118Cases {
     private static final String CFG = "autosuperboom.AutoSuperboomConfig";
     private static final String BOOM = "minecraft:tnt[custom_data={id:\"SUPERBOOM_TNT\"},item_name=\"Superboom TNT\"]";
     private static final BlockPos B = new BlockPos(17, 120, 129);
-    /** dx, dy, dz from B, expected in range (box distance from 17.5,120.5,129.0 at most 3). */
+    /** dx, dy, dz of the wall's low corner from B, in range or not. East, up and south reach one block further than west. */
     private static final int[][] WALL = {
-        {0, 0, 1, 1}, {0, 0, 3, 1}, {0, 0, 4, 0}, {3, 0, 0, 1}, {4, 0, 0, 0}, {-3, 0, 0, 1}, {-4, 0, 0, 0},
-        {0, 3, 0, 1}, {0, 4, 0, 0}, {3, 0, 1, 1}, {3, 0, 2, 0}, {2, 0, 2, 1}, {-2, 2, 2, 1}, {-3, 2, 2, 0}};
+        {0, 0, 1, 1}, {0, 0, 2, 1}, {0, 0, 3, 0}, {3, 0, 0, 1}, {4, 0, 0, 0}, {-3, 0, 0, 1}, {-4, 0, 0, 0},
+        {0, 3, 0, 1}, {0, 4, 0, 0}, {3, 0, 1, 1}, {3, 0, 2, 0}, {2, 0, 2, 1}, {-3, 1, 1, 1}, {-3, 2, 1, 0}};
 
     private HxSuperboomRange1118Cases() {
     }
@@ -36,6 +36,7 @@ final class HxSuperboomRange1118Cases {
         s.test("1118-superboom-range-wall", c -> geometry(c, false));
         s.test("1118-superboom-range-crypt", c -> geometry(c, true));
         s.test("1118-superboom-range-off", HxSuperboomRange1118Cases::off);
+        s.test("1231-superboom-lonebrick", HxSuperboomRange1118Cases::loneBrick);
         s.test("1118-same-superboom-range-dig", c -> same(c, SameTick.Act.DIG, 4));
         s.test("1118-same-superboom-range-dig-every-tick", c -> same(c, SameTick.Act.DIG, 1));
         s.test("1118-same-superboom-range-use", c -> same(c, SameTick.Act.USE, 1));
@@ -127,7 +128,8 @@ final class HxSuperboomRange1118Cases {
                         c.server().command(String.format("fill 16 120 %d 18 120 %d minecraft:stone_bricks", t.getZ(), t.getZ() + 1));
                         c.server().command(String.format("fill 16 121 %d 18 121 %d minecraft:smooth_stone_slab[type=bottom]", t.getZ(), t.getZ() + 1));
                     } else {
-                        c.server().command("setblock " + t.getX() + " " + t.getY() + " " + t.getZ() + " minecraft:cracked_stone_bricks");
+                        c.server().command("fill " + t.getX() + " " + t.getY() + " " + t.getZ() + " " + (t.getX() + 1) + " "
+                                + (t.getY() + 1) + " " + (t.getZ() + 1) + " minecraft:cracked_stone_bricks");
                     }
                 });
                 if (crypt) {
@@ -148,6 +150,27 @@ final class HxSuperboomRange1118Cases {
         }
     }
 
+    /** Cracked brick a Superboom leaves standing, clicked and in range, never swaps; the wall it does open swaps. */
+    private static void loneBrick(Session c) {
+        if (!Mod.isCheat()) {
+            c.skipLegit("legit jar: Auto Superboom is cheat-only");
+            return;
+        }
+        boolean gateWas = c.onClient(mc -> (Boolean) Mod.staticCall("util.SkyblockGate", "isEnabled"));
+        try (Settings set = new Settings(c).with(CFG, "Enabled", true)) {
+            gateOff(c, false);
+            prep(c);
+            stage(c, () -> c.server().command("setblock 17 120 129 minecraft:cracked_stone_bricks"));
+            c.check(!clickSwaps(c), "a click on a lone cracked brick swapped");
+            stage(c, () -> c.server().command("fill 17 120 130 18 121 130 minecraft:cracked_stone_bricks"));
+            c.check(!clickSwaps(c), "a click beside a cracked plate one block thick swapped");
+            stage(c, () -> c.server().command("fill 17 120 129 18 121 130 minecraft:cracked_stone_bricks"));
+            c.check(clickSwaps(c), "a click on a cracked wall did not swap (nothing tested)");
+        } finally {
+            cleanup(c, gateWas);
+        }
+    }
+
     private static void off(Session c) {
         if (!Mod.isCheat()) {
             c.skipLegit("legit jar: Auto Superboom is cheat-only");
@@ -157,10 +180,10 @@ final class HxSuperboomRange1118Cases {
         try (Settings set = new Settings(c).with(CFG, "Enabled", true).with(CFG, "BlastRange", false)) {
             gateOff(c, false);
             prep(c);
-            stage(c, () -> c.server().command("setblock 17 120 130 minecraft:cracked_stone_bricks"));
+            stage(c, () -> c.server().command("fill 17 120 130 18 121 131 minecraft:cracked_stone_bricks"));
             c.check(!clickSwaps(c), "switch OFF: an in-range click still swapped");
             // a direct click on the cracked wall keeps working
-            c.server().command("setblock 17 120 129 minecraft:cracked_stone_bricks");
+            c.server().command("fill 17 120 129 18 121 130 minecraft:cracked_stone_bricks");
             c.ctx().waitTicks(3);
             c.check(clickSwaps(c), "a direct cracked-wall click did not swap with the switch OFF");
             c.check(c.onClient(mc -> !(Boolean) Mod.call(Mod.cfg(CFG), "isBlastRange")), "the switch did not read OFF");
@@ -181,7 +204,7 @@ final class HxSuperboomRange1118Cases {
             gateOff(c, false);
             prep(c);
             c.hx().give(6, "minecraft:stick");
-            Runnable target = () -> c.server().command("setblock 17 120 131 minecraft:cracked_stone_bricks");
+            Runnable target = () -> c.server().command("fill 17 120 131 18 121 132 minecraft:cracked_stone_bricks");
             stage(c, target);
             long since = c.hx().head();
             st = c.onClient(mc -> SameTick.start(act, every, p -> p instanceof ServerboundSetCarriedItemPacket h
