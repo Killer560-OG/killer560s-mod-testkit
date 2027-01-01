@@ -445,7 +445,7 @@ public final class SimTttLever1225Tests {
     public static final class WeirdosGone extends SimPuzzleSolveTests.Base {
         public WeirdosGone() {
             super(new SimPuzzleSolveTests.Spec("threeweirdos-1225-gone", "Three Weirdos", "setAutoWeirdosEnabled", "isAutoWeirdosEnabled",
-                    "WeirdosSolverConfig", "SimQuizPuzzle", 0, false, 60, SimPuzzleSolveTests.Approach.NEAR_WEIRDOS,
+                    "WeirdosSolverConfig", "SimWeirdosPuzzle", 0, false, 60, SimPuzzleSolveTests.Approach.NEAR_WEIRDOS,
                     "WeirdosSolverFeature.getCorrectChestPos"));
         }
 

@@ -839,7 +839,7 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
             }
             // Counted from Oruo's line, not from the press before it.
             if (quizDoneAt < 0 && ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(QUIZ_STATE, "done")
-                    && (Boolean) ModUnderTest.staticCall(SIM_QUIZ, "isQuizComplete"))) {
+                    && (Boolean) ModUnderTest.staticCall(SIM_QUIZ, "isComplete"))) {
                 quizDoneAt = ticks;
                 quizLog = LogTap.since(quizMark);
                 if (!withMobs || secret) {

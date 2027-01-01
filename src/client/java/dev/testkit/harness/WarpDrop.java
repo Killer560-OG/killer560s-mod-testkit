@@ -63,6 +63,9 @@ public final class WarpDrop {
         replaying = false;
     }
 
+    /** Count and drop plain teleports too: a trip's last short hop may be one, and its plan again with it. */
+    public static volatile boolean plainToo;
+
     public static void arm(int at) {
         seen = 0;
         dropped = 0;
@@ -90,7 +93,7 @@ public final class WarpDrop {
             dropped++;
             return true;
         }
-        if (replaying || sp == null || !sp.isShiftKeyDown()) {
+        if (replaying || sp == null || !(plainToo || sp.isShiftKeyDown())) {
             return false;
         }
         if (oneLook) {

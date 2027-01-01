@@ -113,6 +113,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxDoorAura1213Cases.register(s); // dooraura-1213
                     HxDoorMoved1226Cases.register(s);
                     HxChestLockedCases.register(s); // chestwp-1212
+                    HxServerBrand1231Cases.register(s); // 1231-hx-brand-* (mod report-server-1231)
                     HxTttLever1225Cases.register(s);
                     HxWeirdos4TickCases.register(s); // weirdos-4tick-1227
                     HxTttLeave1226Cases.register(s);
@@ -298,6 +299,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxPuzzleRestart1210Cases.register(s);
                     // Auto Blaze itself shooting, with his use / attack / scroll / teleport / click in its ticks (1202-same-blazeshot-*, mod blazehydra-1202).
                     HxBlazeShot1202Cases.register(s);
+                    HxNoArrows0101Cases.register(s);
                     HxSolverDraw1206Cases.register(s);
                     // Creeper Beams exit: the warp handed over in the last hit's tick, with his use / dig / scroll / teleport in its ticks (1129-hx-beamsexit-same-*, mod beams-exit-1129).
                     HxBeamsExit1129Cases.register(s);
