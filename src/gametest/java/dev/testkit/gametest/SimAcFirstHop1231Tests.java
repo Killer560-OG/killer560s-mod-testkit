@@ -23,7 +23,7 @@ public class SimAcFirstHop1231Tests implements FabricClientGameTest {
     private static final String BLOCKED = "1231-sim-ac-firsthop-blocked";
     private static final String PLAIN = "1231-sim-ac-firsthop-plain";
 
-    private enum Kind { SETTLE, BLOCKED, PLAIN }
+    enum Kind { SETTLE, BLOCKED, PLAIN }
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
@@ -87,7 +87,7 @@ public class SimAcFirstHop1231Tests implements FabricClientGameTest {
     }
 
     /** A landing {@code from} sees that fits {@code kind} from {@code at}: {block, yaw, pitch}; null when none. */
-    private static Object[] find(Vec3 at, Vec3 from, Kind kind) {
+    static Object[] find(Vec3 at, Vec3 from, Kind kind) {
         double eh = (Double) ModUnderTest.staticCall(SimAcAudit1216Kit.TP, "eyeHeight", new Class<?>[]{boolean.class},
                 new Object[]{true});
         double range = (Double) ModUnderTest.staticCall(SimAcAudit1216Kit.EXEC, "hopRange", new Class<?>[]{},
@@ -130,12 +130,12 @@ public class SimAcFirstHop1231Tests implements FabricClientGameTest {
                 ? (BlockPos) ModUnderTest.call(hit, "pos", new Class<?>[]{}, new Object[]{}) : null;
     }
 
-    private static int replans(ClientGameTestContext ctx) {
+    static int replans(ClientGameTestContext ctx) {
         return ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(SimAcAudit1216Kit.EXEC, "firstHopReplans"));
     }
 
     /** Client thread: a one-warp path planned ahead from {@code from}, then asked for. */
-    private static void go(Vec3 from, BlockPos goal, float yaw, float pitch, AtomicReference<String> done) {
+    static void go(Vec3 from, BlockPos goal, float yaw, float pitch, AtomicReference<String> done) {
         Object node;
         try {
             var ctor = Class.forName(SimAcAudit1216Kit.NODE).getDeclaredConstructor(double.class, double.class,
