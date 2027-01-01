@@ -22681,6 +22681,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             McCompat.setScreen(mc, null);
             ModUnderTest.staticCall(EXECUTOR, "stop", new Class<?>[]{String.class}, new Object[]{"test reset"});
             mc.player.getInventory().setSelectedSlot(3);
+            ModUnderTest.auraTurns();
         });
         forgetRunMemory(ctx);
         writeRoute(ctx, null);
