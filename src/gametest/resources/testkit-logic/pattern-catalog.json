@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2027-01-01T12:50:47",
+ "generatedAt": "2027-01-01T14:26:06",
  "modSource": "batch",
- "modGitSha": "78561f414978f75268865d8ec6c3e34bf8d033f7",
+ "modGitSha": "508810d459feddd1faa0cf76ebf6ecf69e6a8842",
  "modSourceDirty": false,
  "count": 1141,
  "byKind": {
@@ -2102,12 +2102,12 @@
    "expr": "\"(?i)(?:[A-Z]:[\\\\\\\\/]+Users[\\\\\\\\/]+|/home/|/Users/)[^\\\\\\\\/\\\\s\\\"':]{1,64}\""
   },
   {
-   "id": "bugreport.BugReportFeature@491",
+   "id": "bugreport.BugReportFeature@508",
    "cls": "bugreport.BugReportFeature",
    "field": null,
    "index": null,
    "file": "src/main/java/com/killer560/hub/bugreport/BugReportFeature.java",
-   "line": 491,
+   "line": 508,
    "regex": null,
    "flags": null,
    "kind": "dynamic",
@@ -2119,7 +2119,7 @@
    "field": "QUOTED_CHAT",
    "index": null,
    "file": "src/main/java/com/killer560/hub/bugreport/BugReportFeature.java",
-   "line": 500,
+   "line": 517,
    "regex": "(\\[ChatObserver] \\S+ threw on \").*",
    "flags": null,
    "kind": "field",
@@ -2131,7 +2131,7 @@
    "field": "LOG_LINE_START",
    "index": null,
    "file": "src/main/java/com/killer560/hub/bugreport/BugReportFeature.java",
-   "line": 502,
+   "line": 519,
    "regex": "^\\[(?:\\d{2}\\w{3}\\d{4} )?\\d{2}:\\d{2}:\\d{2}",
    "flags": null,
    "kind": "field",

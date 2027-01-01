@@ -887,7 +887,7 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
         quizLogChecks(LogTap.since(talkMark), failures);
         boolean auto = LogTap.since(autoMark).stream().anyMatch(l -> l.contains("[AutoPuzzles] Quiz: answered question"));
         boolean done = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(QUIZ_STATE, "done"));
-        boolean complete = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(SIM_QUIZ, "isQuizComplete"));
+        boolean complete = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(SIM_QUIZ, "isComplete"));
         println(TIMING, "Auto Quiz answered: " + auto + "; QuizState done " + done + "; sim complete " + complete);
         if (!auto) {
             failures.add("the answers were not Auto Quiz's");
