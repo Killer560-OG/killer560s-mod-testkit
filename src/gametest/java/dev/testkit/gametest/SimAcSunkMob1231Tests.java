@@ -9,6 +9,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
 
@@ -99,7 +100,7 @@ public class SimAcSunkMob1231Tests implements FabricClientGameTest {
         // The cellar is the open space around the chest far under the floor he starts on.
         BlockPos spot = ctx.computeOnClient(mc -> cellarSpot(mc, start));
         if (spot == null) {
-            failures.add("premise: no cellar chest under " + start.toShortString() + " in " + ROOM);
+            failures.add("premise: no open cellar by a placed chest under " + start.toShortString() + " in " + ROOM);
             return "";
         }
         ctx.runOnClient(mc -> {
@@ -151,25 +152,37 @@ public class SimAcSunkMob1231Tests implements FabricClientGameTest {
         return "cellar mob at " + spot.toShortString() + ", from " + start.toShortString() + ", cleared at y " + endY + ", back out in " + out + " tick(s)";
     }
 
+    /** Beside the deepest secret chest the sim placed (it may not be in the world until he is near), in the same open space. */
     private static BlockPos cellarSpot(Minecraft mc, BlockPos start) {
-        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
-        for (int y = start.getY() - 8; y >= start.getY() - 18; y--) {
-            for (int x = start.getX() - 60; x <= start.getX() + 60; x++) {
-                for (int z = start.getZ() - 60; z <= start.getZ() + 60; z++) {
-                    if (!mc.level.getBlockState(p.set(x, y, z)).is(Blocks.CHEST)) {
-                        continue;
-                    }
-                    BlockPos chest = p.immutable();
-                    for (BlockPos q : BlockPos.betweenClosed(chest.offset(-3, -1, -3), chest.offset(3, 1, 3))) {
-                        if (!q.equals(chest) && mc.level.getBlockState(q).isAir() && mc.level.getBlockState(q.above()).isAir()
-                                && !mc.level.getBlockState(q.below()).isAir()) {
-                            return q.immutable();
-                        }
-                    }
+        BlockPos chest = null;
+        try {
+            var f = Class.forName("com.killer560.hub.roomsim.SimSecrets").getDeclaredField("PLACED_CHESTS");
+            f.setAccessible(true);
+            for (Object o : (Iterable<?>) f.get(null)) {
+                BlockPos c = (BlockPos) o;
+                if (c.getY() <= start.getY() - 8 && (chest == null || c.getY() < chest.getY())) {
+                    chest = c;
+                }
+            }
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+        if (chest == null) {
+            return null;
+        }
+        List<BlockPos> open = new ArrayList<>(List.of(chest.above()));
+        for (int i = 0; i < open.size(); i++) {
+            for (Direction d : Direction.values()) {
+                BlockPos q = open.get(i).relative(d);
+                if (!open.contains(q) && !q.equals(chest) && Math.abs(q.getX() - chest.getX()) <= 3
+                        && Math.abs(q.getZ() - chest.getZ()) <= 3 && Math.abs(q.getY() - chest.getY()) <= 2
+                        && mc.level.getBlockState(q).isAir()) {
+                    open.add(q);
                 }
             }
         }
-        return null;
+        return open.stream().filter(q -> mc.level.getBlockState(q.above()).isAir() && !mc.level.getBlockState(q.below()).isAir()
+                && !q.below().equals(chest)).findFirst().orElse(null);
     }
 
     private static void loadout(ClientGameTestContext ctx, String... ids) {
