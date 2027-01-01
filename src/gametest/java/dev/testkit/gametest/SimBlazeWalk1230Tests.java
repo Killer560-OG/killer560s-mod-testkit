@@ -119,7 +119,12 @@ public class SimBlazeWalk1230Tests implements FabricClientGameTest {
         return out;
     }
 
-    private static BlockPos real(int[] rel, int[] cr) {
+    /** The table's spots of one room ("L" or "H"), as database blocks. */
+    static List<int[]> spots(String room) {
+        return table(room).stream().map(Spot::at).toList();
+    }
+
+    static BlockPos real(int[] rel, int[] cr) {
         return (BlockPos) ModUnderTest.staticCall("com.killer560.hub.puzzlesolvers.PuzzleCoords", "real",
                 new Class<?>[]{int.class, int.class, int.class, int[].class},
                 new Object[]{rel[0], rel[1], rel[2], cr});
